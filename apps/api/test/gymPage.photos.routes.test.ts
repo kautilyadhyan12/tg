@@ -371,7 +371,10 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       expect(shown.headers["content-type"]).toBe("image/webp");
       expect(shown.headers["x-content-type-options"]).toBe("nosniff");
       expect(shown.headers["content-security-policy"]).toBe("default-src 'none'; sandbox");
-      expect(shown.headers["cache-control"]).toBe("public, max-age=300");
+      // Q14-a: a visitor's browser keeps it for good, a cache many people share five minutes.
+      expect(shown.headers["cache-control"]).toBe("public, max-age=31536000, s-maxage=300, immutable");
+      // Staff's copy is never kept.
+      expect((await get(staffPhotoUrl(gym.org.id, one.id), owner.cookies)).headers["cache-control"]).toBe("private, no-store");
 
       await sql`UPDATE subscriptions SET status = 'expired' WHERE owner_type = 'gym' AND owner_id = ${gym.org.id}`;
       expect(body(await get(publicPhotoUrl(gym.org.slug, one.id)))).toEqual(notFound);
@@ -380,7 +383,10 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
       expect(body(await get(publicPhotoUrl(gym.org.slug, one.id)))).toEqual(notFound);
       await sql`UPDATE gyms SET status = 'active' WHERE id = ${gym.org.id}`;
       await switchOn(gym, owner.cookies, false);
-      expect(body(await get(publicPhotoUrl(gym.org.slug, one.id)))).toEqual(notFound);
+      const off = await get(publicPhotoUrl(gym.org.slug, one.id));
+      expect(body(off)).toEqual(notFound);
+      // "Not there" is never kept as a photo is: switched on again, the page has it at once.
+      expect(off.headers["cache-control"]).toBeUndefined();
       // No such photo, and an address that is not a photo's: the same.
       expect(body(await get(publicPhotoUrl(gym.org.slug, "00000000-0000-4000-8000-000000000000")))).toEqual(notFound);
       expect(body(await get(`/v1/public/gyms/${gym.org.slug}/photos/..%2F..%2Fetc%2Fpasswd`))).toEqual(notFound);

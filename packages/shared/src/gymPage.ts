@@ -901,6 +901,17 @@ export type PublicGymPage = z.infer<typeof publicGymPageSchema>;
 export const publicGymPageResponseSchema = z.object({ page: publicGymPageSchema }).strict();
 export type PublicGymPageResponse = z.infer<typeof publicGymPageResponseSchema>;
 
+/** How the server drew a website before sending it (Q14-a): the moment and the language its days were written with, and
+ *  whether it is the form alone. The website's first drawing is made with the same, so it matches what is on the screen. */
+export const websiteDrawnSchema = z.object({ at: z.iso.datetime(), locale: z.string().min(1).max(35), embedded: z.boolean() }).strict();
+export type WebsiteDrawn = z.infer<typeof websiteDrawnSchema>;
+/** The page's data as the server writes it into a business's website before sending it (Q14-a), so opening one is a single
+ *  trip: the block's id, the business's address it was written for, the page as visitors see it, null for one nobody sees,
+ *  and how it was drawn, where it was. */
+export const WEBSITE_PAGE_DATA_ID = "website-page";
+export const writtenWebsitePageSchema = z.object({ slug: z.string(), page: publicGymPageSchema.nullable(), drawn: websiteDrawnSchema.optional() }).strict();
+export type WrittenWebsitePage = z.infer<typeof writtenWebsitePageSchema>;
+
 /** The form. `trap` is a field no person sees or fills: a robot that fills every
  *  field fills it, and its enquiry is dropped without a word. */
 export const gymEnquiryRequestSchema = z

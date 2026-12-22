@@ -9,12 +9,17 @@
 //
 // The worst thing here: a business's typed words running as code on our website, or a detail it hid reaching a preview or
 // Google. So everything comes from `publicPage`, which sends only what visitors see, and every word is escaped for where it
-// goes: in an attribute or the title as HTML text, in the search engines' block as JSON with nothing that can end it.
-import type { OrgType, PublicGymPage } from "@app/shared";
+// goes: in an attribute or the title as HTML text, in the search engines' block and the page's data as JSON with nothing
+// that can end it.
+//
+// The page's data goes inside it too (Q14-a), so a visitor makes one trip, not a second one for the name, the prices and
+// Join: the very answer `/v1/public/gyms/{slug}` gives, in a block the browser never runs and the website reads.
+import { WEBSITE_PAGE_DATA_ID, type OrgType, type PublicGymPage, type WebsiteDrawn, type WrittenWebsitePage } from "@app/shared";
 
-/** Where the head's own lines go in the built page (`apps/web/gym.html`). */
+/** Where the head's own lines go in the built page (`apps/web/gym.html`), and where the page's data does. */
 const TITLE = /<title>[^<]*<\/title>/;
 const MARK = "<!--website-head-->";
+const DATA_MARK = "<!--website-page-->";
 
 /** A description as search engines show one: about two lines. */
 const DESCRIPTION_CHARS = 160;
@@ -140,6 +145,16 @@ export function websiteHtml(template: string, page: PublicGymPage | null, at: We
   const withTitle = splice(template, TITLE, title ?? "");
   const at2 = withTitle.indexOf(MARK);
   return `${withTitle.slice(0, at2)}${rest.join("\n    ")}${withTitle.slice(at2 + MARK.length)}`;
+}
+
+/** The page with its data written into its body for the website to read, as `slug`'s; `page` null: nobody sees it; `drawn`:
+ *  how the page was drawn, null when it was not (`websiteDrawing.ts`). A built page with no place for it is sent without, and the website asks for the data as it did before Q14-a. No word a business
+ *  typed can be the place: every "<" of theirs is escaped by now. */
+export function websitePageData(html: string, slug: string, page: PublicGymPage | null, drawn: WebsiteDrawn | null = null): string {
+  const at = html.indexOf(DATA_MARK);
+  if (at < 0) return html;
+  const written: WrittenWebsitePage = { slug, page, ...(drawn === null ? {} : { drawn }) };
+  return `${html.slice(0, at)}<script type="application/json" id="${WEBSITE_PAGE_DATA_ID}">${scriptJson(written)}</script>${html.slice(at + DATA_MARK.length)}`;
 }
 
 function splice(text: string, pattern: RegExp, put: string): string {

@@ -5983,7 +5983,8 @@ for a JPEG, the orientation in a block of its own. It keeps the file under a key
 production) until Cloudflare R2 at deploy. The public page shows the main photo large and
 the rest in a row; a tap opens one full size. A photo is served at
 `/v1/public/gyms/{slug}/photos/{id}` only while the page shows (the same 404 otherwise),
-as its checked type with `nosniff` and a sandboxing CSP, cached five minutes.
+as its checked type with `nosniff` and a sandboxing CSP, cached five minutes (a year in a visitor's own browser since
+Q14-a, §16.11).
 
 **Built in 20e-ii-a (2026-10-15; RULINGS 2026-10-08 and `rulings/2026-10-15-20e-ii-a.md`):
 Refer a friend, the offer, the invite link and the lead marked.** Read first: Mindbody's
@@ -7480,6 +7481,32 @@ the logo) and the business's details in the form search engines read, for a page
 plain not-available page otherwise. Everything a business typed is escaped before it is written into the
 page. It changes how the website is served (`infra/Caddyfile`), so it is agreed with the folder that releases
 the server (Stage 5 item 21) before it is built. Risky.
+
+**Q14-a, one trip to open a website.** The page the server sends carries its own data: the very answer
+`/v1/public/gyms/{slug}` gives, in a block of JSON the browser never runs (`#website-page`), every `<`, `>` and `&` in it
+escaped, with the address it was written for. The website draws from it and asks for nothing more; it asks as before when
+the block is not there, cannot be read or is another address's (the server that writes it away: the built page is sent as it
+is). A website nobody sees carries only that. The page is never kept by a browser or a shared cache, as its data never was,
+so Back shows today's prices and offer. A website's photos and logo are kept a year by a visitor's browser, since a new
+picture always has a new address; a shared cache keeps one five minutes, until Stage 4 item 30 can clear one from
+Cloudflare. *The worst thing:* a business's typed words running as code on the page where people pay. Risky.
+
+**Q14-a, the first visit.** The page arrives already drawn: the server draws it with the website's own component before
+sending it, from the very data the page carries, so there is one drawing and no second one that could show another price. The
+website's build makes that component one file for the server (`website-draw-….mjs`, beside `gym.html`, which names it, so a
+page and its drawing are always of one build), writes the page's styles into the page, and builds the website apart from the
+console, so a visitor fetches none of the console's code. The lettering of the business's own look is asked for as the page
+begins to arrive. When the page's code comes it takes over what is on the screen; nothing is drawn again, and nothing moves.
+- *Until the code has come:* every link works; the menu's Join goes to the prices, and a membership's own Join to that
+  membership, whose form opens by itself once the code is there, the page staying where the press took it (the address is
+  tidied only once the page has finished loading); words typed in Get in touch are kept, and Send waits.
+- *Photos wait for the code*, each in a place of its own shape in the look's line colour: the top's first, the others as the
+  visitor nears them.
+- *Days* are written in the language the visitor's browser asks for (`Accept-Language`), for the whole visit; it is read for
+  that and kept nowhere.
+- *When it cannot be drawn* (no drawing file, or it fails) the page goes out as in the first half, and the browser draws it.
+- No script is written into the page: its rule (`contentSecurityPolicy.js`) is unchanged.
+- *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
 
 **Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
 online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.
