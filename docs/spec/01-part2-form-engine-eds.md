@@ -4690,7 +4690,9 @@ own to set: one that has no how-to recorded fails a test.
   which the camera counts no rep then, and a kettlebell thruster from the floor, one of three. Begun at once, with no picture held: 2 of
   234 at 8 pictures a second, 3 at 15 and uneven, 2 of 225 from the floor, no rep counted in any (that bench press, a clean and jerk, a
   split squat begun in its split stance). The phone knocked between two copies of a set, 98 sets: that bench press alone. Kd's three long
-  videos whole, turning and walking to his phone: never. Known open: a dumbbell press done one arm at a time counts nothing (older
+  videos whole, turning and walking to his phone: never; sitting down on a chair and getting up three times running (`usual_v12`) is
+  three other movements, and is told. A weight picked up from the floor before the exercise is one other movement: counted 0 and told
+  nothing in all 128 sets tried (one pick-up, then a set of each of 23 movements), but where it is the exercise itself. Known open: a dumbbell press done one arm at a time counts nothing (older
   than this) and is told, fairly, to press both.
 - **A hold** has no reps: it keeps the lines it has.
 
