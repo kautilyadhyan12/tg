@@ -90,6 +90,16 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
    *  box, so a low step and a high bench are each all the way up at 1). The height is read as the drive is, on the picture
    *  where the picture gives it, else in 3D; none while it was not read standing. */
   z.object({ kind: z.literal("share"), of: measureName }).strict(),
+  /** How far these measures moved from their own value while the person stood ready, above nothing where they grew and under
+   *  it where they shrank, each as "value" reads it, then and now (on the picture where the picture gives it, else in 3D; the
+   *  mean of the measures read). 54n-ii: a chest fly's hands start close together and open a trunk or more; a bar's hands
+   *  stay where they grip it, however wide. The picture alone (as "change" reads it) gives no hands' width while the arms
+   *  point at the phone, where every fly begins. */
+  z.object({ kind: z.literal("moved"), measures }).strict(),
+  /** How far these joints closed from their own angle while the person stood ready, as a share of how far the drive went (both
+   *  angles), each as "value" reads it, then and now: whatever the rep's depth. 54n-ii: in a press the forearm stays upright,
+   *  so the elbow closes as far as the upper arm comes down, about 1; in a fly the elbow keeps its bend, 0 to 0.9. */
+  z.object({ kind: z.literal("fold"), measures }).strict(),
 ]);
 
 /** Where a number came from, in a line: which videos and which rule, or which source. */
@@ -169,6 +179,16 @@ export const movementRuleSchema = z
     before: z.number().int().positive().max(2000).optional(),
     /** For a rule the camera must see: what the screen says when it could not. */
     unseen: words.optional(),
+    /** The rule is asked only of a rep that this reading, taken over the same frames, lies within; of every other rep, and
+     *  where it was not read, nothing is asked. For another movement told by two things together, either of which a proper rep
+     *  may do alone (54n-ii: a fly opens the hands AND leans the forearms out; a dumbbell press whose bells touch at the top
+     *  opens the hands as far, its forearms upright, and a wide bar's forearms lean out, its hands never opening). */
+    only: z
+      .object({ read: movementReadSchema, atLeast: z.number().optional(), atMost: z.number().optional(), from })
+      .strict()
+      .refine((o) => (o.atLeast === undefined) !== (o.atMost === undefined), { message: "what a rule is asked only of has exactly one bound" })
+      .refine((o) => ["drop", "value", "most", "least", "gap", "apart", "moved", "fold"].includes(o.read.kind), { message: "what a rule is asked only of is how far the drive went, a body measure, or one against where the person stood" })
+      .optional(),
     from,
   })
   .strict()
@@ -180,6 +200,12 @@ export const movementRuleSchema = z
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a rule has exactly one bound" })
   .refine((r) => r.read.kind !== "time" || r.at === "rep", { message: "a rep's time is read over the rep" })
   .refine((r) => r.read.kind !== "climb" || r.at === "rep", { message: "a climb from the bottom is read over the rep" })
+  .refine((r) => [r.read, ...(r.only === undefined ? [] : [r.only.read])].every((x) => x.kind !== "fold" || r.at === "bottom" || r.at === "lower half"), {
+    message: "a fold is a share of how far the drive went, so it is read at the bottom or over the lower half",
+  })
+  .refine((r) => r.only === undefined || (r.role === "match" && r.seen === "when-seen" && (r.at === "bottom" || r.at === "lower half")), {
+    message: "only a match rule read at the bottom or over the lower half, where seen, is asked of some reps only",
+  })
   .refine((r) => r.read.kind !== "sink" || r.at === "rep", { message: "a sink below the rep's own highest is read over the rep" })
   .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })

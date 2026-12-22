@@ -174,7 +174,16 @@ export const HELD_CASES: readonly HeldCase[] = [
     ],
     // The bench presses (54n-i), played slower, told a word and never counted, each written on its video: the flat bench's hands
     // sliding out along the bar ("Go lower to count."), the decline dumbbell press's upper arms unread ("Keep your upper body in view.").
-    told: ["slower: bench_decline_dumbbell_2 0-3.17 s", "twice as slow: bench_flat_barbell 0-6.13 s", "twice as slow: bench_decline_dumbbell_2 0-3.17 s"],
+    // The decline fly (54n-ii): one forearm opening out reads as lowered as far as the triceps extension's line, 43: counted one done
+    // 1.5 times as slowly, told "Go lower to count." at 15 pictures a second and twice as slowly, written on its video.
+    open: ["slower: fly_decline_3 0-5 s"],
+    told: [
+      "15 a second: fly_decline_3 0-5 s",
+      "slower: bench_decline_dumbbell_2 0-3.17 s",
+      "twice as slow: bench_flat_barbell 0-6.13 s",
+      "twice as slow: bench_decline_dumbbell_2 0-3.17 s",
+      "twice as slow: fly_decline_3 0-5 s",
+    ],
     stillCounted: true,
   },
   // The bench press (ROADMAP 54n-i): Kd's bench sets of his six folders and his two bench clips, 14 judged. Two fill the picture
@@ -187,6 +196,9 @@ export const HELD_CASES: readonly HeldCase[] = [
     untried: ["nearer: bench_incline_barbell_2", "nearer: bench_decline_barbell_3_side"],
     stillCounted: true,
   },
+  // The chest fly (ROADMAP 54n-ii): Kd's decline and incline dumbbell flies, 6 judged. Three fill the picture already and cannot
+  // be drawn nearer: 81 of 84 rows tried.
+  { name: "chest-fly", videos: 6, untried: ["nearer: fly_decline_1", "nearer: fly_incline_1 0-6.93 s", "nearer: fly_incline_wrong 6.47-13.6 s"] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

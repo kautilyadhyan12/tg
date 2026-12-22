@@ -738,6 +738,17 @@ describe("who is offered it", () => {
     expect(screen.queryByText(SET_UP_WORDS)).toBeNull();
   });
 
+  // 54n-ii, seen on Kd's phone, its sound off: the coach alone said where the phone goes, the screen "where it can see you".
+  it.each([
+    ["Incline Dumbbell Chest Fly", "Place your phone in front of the bench, a few steps past your feet."],
+    ["Two-Handed Kettlebell Swing", "Stand your phone a few steps away, side on to you."],
+  ])("%s: the screen itself says where its phone goes, for somebody with the sound off", async (name, words) => {
+    await openTry(name);
+    await turnOn();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(SET_UP_WORDS_ALONE)).toBeNull();
+  });
+
   it("every exercise the camera counts today is offered, with its target", async () => {
     await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
     await fireEvent.press(await screen.findByRole("tab", { name: "Me" }));

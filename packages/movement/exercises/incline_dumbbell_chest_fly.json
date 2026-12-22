@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "incline_dumbbell_chest_fly",
+  "version": 1,
+  "movement": "chest-fly",
+  "research": "Kd's research file, \"Incline Dumbbell Chest Fly\" (his folder, 1 Dumbbells (continued)/Incline Dumbbell Chest Fly), its eleven common mistakes; its clip is made from his incline_fly_original.mp4, filmed from behind the bench, where the camera cannot see the body: the phone goes in front of the bench (54n-ii).",
+  "cue": {
+    "words": "Set the bench to about thirty degrees. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
+    "source": "Research file, \"Incline Dumbbell Chest Fly\", setup and technique: adjustable bench set to 30°; keep a soft bend in the elbows and open your arms out and slightly down, as if hugging a big barrel; bring the dumbbells back along the same arc."
+  },
+  "mistakes": [
+    {
+      "id": "bends_into_press",
+      "name": "Bending and straightening the elbows",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Bending and straightening the elbows during the rep: Turns the fly into a press and takes tension off the chest\"",
+      "camera": "not checked",
+      "why": "A fly bent all the way into a press is another movement and is not counted, with no word. A smaller bend is not checked: on Kd's proper flies the elbows read 174 to 180 degrees at the top and 98 to 155 at the bottom, as the forearms turn towards the phone, so no line parts it."
+    },
+    {
+      "id": "elbows_too_straight",
+      "name": "Arms locked straight",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Arms fully locked straight: Stresses the elbow joints and the biceps tendon\"; its technique: \"Keep a soft bend in the elbows, about 15-30°\"",
+      "camera": "not checked",
+      "why": "No video shows locked arms. Kd's wrong-form incline fly reads the elbows 140 to 145 at the bottom, bent 35 to 40 degrees by eye too: more than the research file's own soft bend, 15 to 30, an elbow of 150 to 165. A line that caught it would correct a textbook fly."
+    },
+    {
+      "id": "lowers_too_deep",
+      "name": "Lowering too deep",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Lowering too deep (elbows far below the bench): Overstretches the front of the shoulder and risks injury\"",
+      "camera": "not checked",
+      "why": "How low the elbows drop is not checked: no video in Kd's folders shows a fly lowered too deep to set a line from, and his proper ones read the upper arms from 55 to 65 degrees from hanging at their lowest."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Weights too heavy: Form collapses, shoulders take the strain\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the fly (a press, a short rep) is judged as its own mistake."
+    },
+    {
+      "id": "bench_steep",
+      "name": "Bench set too steep",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Bench set too steep (>45°): Front delts dominate and the chest gets less work\"",
+      "camera": "cannot see",
+      "why": "From in front of the bench a lying body reads nearly upright: Kd's proper incline flies read the trunk 3 to 37 degrees from upright on benches set alike, so the bench's slope cannot be told."
+    },
+    {
+      "id": "weights_drop",
+      "name": "Dropping the weights quickly",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Dropping the weights quickly: Uncontrolled stretch is a common cause of shoulder and pec strains\"",
+      "camera": "not checked",
+      "why": "How fast the arms open is not timed: no video in Kd's folders shows the dumbbells dropped to set a line from."
+    },
+    {
+      "id": "shoulders_roll_or_shrug",
+      "name": "Rolling or shrugging the shoulders",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Shoulders rolled forward or shrugged: Takes the chest out of the movement and loads the shoulder joint\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they roll forward or shrug on a bench."
+    },
+    {
+      "id": "arches_back",
+      "name": "Arching the back or lifting the hips",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Arching the back or lifting the hips: Turns it into a sloppy press and strains the lower back\"",
+      "camera": "cannot see",
+      "why": "From in front of the bench the back's arch and the hips' lift point at the phone: the picture does not show them."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Bent wrists: Wrist pain and poor control\"",
+      "camera": "cannot see",
+      "why": "The pose model's hand points are not used for form: no measure reads the wrist's bend against the forearm."
+    },
+    {
+      "id": "clangs",
+      "name": "Clanging the dumbbells together at the top",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Clanging the dumbbells together at the top: Releases chest tension and wastes the best part of the rep\"",
+      "camera": "cannot see",
+      "why": "The dumbbells are not body points, and the hands read 40 to 82 hundredths of a trunk apart at the top on every one of Kd's proper flies: whether the dumbbells touch cannot be told."
+    },
+    {
+      "id": "uses_momentum",
+      "name": "Using momentum",
+      "source": "Research file, \"Incline Dumbbell Chest Fly\": \"Using momentum: Reduces the stretch and the work on the chest\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows a fly bounced or swung to set a line from; the trunk swinging with the arms is another movement and is not counted."
+    }
+  ]
+}
