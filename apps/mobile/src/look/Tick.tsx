@@ -12,7 +12,8 @@ interface TickProps {
   testID?: string;
 }
 
-/** A box to tick, with its words beside it; the whole row takes the press. */
+/** A box to tick, with its words beside it; the whole row takes the press. The box stands beside the words' first line,
+ *  as standard forms place it, so a long sentence reads from the box down (Kd, 43g); one line sits in the row's middle. */
 export function Tick({ label, ticked, onPress, disabled = false, busy = false, testID }: TickProps) {
   return (
     <Pressable
@@ -23,18 +24,21 @@ export function Tick({ label, ticked, onPress, disabled = false, busy = false, t
       onPress={onPress}
       style={styles.row}
     >
-      <View testID={testID} style={[styles.box, ticked ? styles.on : null]}>
-        {ticked ? <Icon name="check" size={13} colour="onOrange" /> : null}
+      <View style={styles.inner}>
+        <View testID={testID} style={[styles.box, ticked ? styles.on : null]}>
+          {ticked ? <Icon name="check" size={13} colour="onOrange" /> : null}
+        </View>
+        <Txt colour={ticked ? "text" : "textSoft"} style={styles.label}>
+          {label}
+        </Txt>
       </View>
-      <Txt colour={ticked ? "text" : "textSoft"} style={styles.label}>
-        {label}
-      </Txt>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press },
+  row: { flexDirection: "row", alignItems: "center", minHeight: sizes.press },
+  inner: { flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 12 },
   box: {
     width: 22,
     height: 22,
@@ -45,5 +49,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   on: { borderColor: colours.orange, backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
-  label: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
+  // The first line's middle (10 + 1) meets the box's (11).
+  label: { flex: 1, marginTop: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },
 });

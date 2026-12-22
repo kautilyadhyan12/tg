@@ -1,4 +1,5 @@
 import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, cardName, coversWords, formatMinor, type AppPurchase, type AppPurchaseRequest, type DeskSigner, type ForSaleLine, type ForSaleResponse, type ForSaleSigner } from "@app/shared";
+import { termsHeading } from "./agreementView";
 import { NOT_PAID, PAY_CHECK, PAY_NOT_OPENED, PAY_WAITING, type PaySaid } from "./payView";
 
 // Buy in the app (ROADMAP Stage 5 item 20g; the server's `/for-sale` and `/for-sale/purchases`, built in 18k-iii). The
@@ -42,9 +43,17 @@ export const WHO_SIGNS = "Who is signing?";
 export const SIGNER_LABELS: Readonly<Record<DeskSigner, string>> = { person: "Me", guardian: "My parent or guardian" };
 export const NOT_READY = "Type the full name and tick the box to pay.";
 export const NOT_READY_WHO = "Choose who is signing, type the full name and tick the box to pay.";
-/** A repeating membership with the gym's agreement: two ticks, the agreement's and the card's. */
-export const NOT_READY_BOTH = "Type the full name and tick both boxes to pay.";
-export const NOT_READY_WHO_BOTH = "Choose who is signing, type the full name and tick both boxes to pay.";
+/** A repeating membership with the gym's agreement: ONE tick, whose sentence agrees to the agreement, named as its heading
+ *  above names it, and then, word for word the server's, to the card's charges (Kd, 43g). A name of the gym's own takes
+ *  "the" unless it starts with "The" or with the business's own name and "'s" ("Iron House's contract"); "Women's
+ *  membership agreement" takes it. */
+export function agreeAndChargeWords(business: string, agreementName: string | null, charge: string): string {
+  const heading = termsHeading(business, agreementName);
+  const start = heading.toLowerCase();
+  const whose = [`${business.toLowerCase()}'s`, `${business.toLowerCase()}’s`].some((own) => start.startsWith(own));
+  const named = agreementName === null || whose || /^the\b/i.test(heading) ? heading : `the ${heading}`;
+  return `I have read and agree to ${named} above. ${charge}`;
+}
 export const NOT_READY_CARD = "Tick the box to pay.";
 export const PAID_WITH = "Paid with";
 export const CHARGING = "Charging your card…";
@@ -188,10 +197,9 @@ export function paidHow(line: Pick<ForSaleLine, "repeats" | "charge">, view: Pic
 }
 
 /** Under Pay while it cannot be pressed yet: what is still to do. */
-export function notReadyLine(agreement: boolean, card: boolean, signerKnown: boolean): string {
+export function notReadyLine(agreement: boolean, signerKnown: boolean): string {
   if (!agreement) return NOT_READY_CARD;
-  if (!card) return signerKnown ? NOT_READY : NOT_READY_WHO;
-  return signerKnown ? NOT_READY_BOTH : NOT_READY_WHO_BOTH;
+  return signerKnown ? NOT_READY : NOT_READY_WHO;
 }
 
 /** "$15.00 paid. Day pass is yours.", where whether an agreement was signed is not known here. */
