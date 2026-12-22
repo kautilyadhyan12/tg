@@ -63,7 +63,7 @@ describe("the worst thing next: no other movement is counted as a bench press, n
 
   it("every other movement's video measured is tried: the overhead presses and push presses, the triceps extensions, the curls, the sit-ups, the hip thrusts, the squats and his own floor videos among them", () => {
     const labels = others.map((r) => r.label);
-    for (const kind of [/press/, /triceps/, /curl/, /sit_up/, /hip_thrust/, /front_raise/, /halo/, /^squat_normal/, /^usual_v/, /^floor_phone_test/]) {
+    for (const kind of [/press/, /triceps/, /curl/, /sit_up/, /hip_thrust/, /front_raise/, /^fly_/, /halo/, /^squat_normal/, /^usual_v/, /^floor_phone_test/]) {
       expect([kind.source, labels.some((l) => kind.test(l))]).toEqual([kind.source, true]);
     }
   });
@@ -208,20 +208,20 @@ describe("the count's rule: the upper arms lowered at least as far as the moveme
     expect(reps(press(165 - 20, 100)).map((r) => r.verdict)).toEqual(["other"]);
   });
 
-  it("the start is the upper arms at 125 or more and the elbows at 127 or more: a bottom held still at 120, or at 131 with the elbows at 125, is never back at the top; a press stopped and held at 131 with its elbows at 130, higher than any bottom Kd's people read (117 and 124 at most), is read as back at the top there (a known limit)", () => {
+  it("the start is the upper arms at 125 or more and the elbows at 127 or more: a bottom held still at 120, or at 131 with the elbows at 125, is never back at the top; a press stopped and held at 131 with its elbows at 128, higher than any bottom Kd's people read (117 and 124 at most), is read as back at the top there, and the rest of its way up as another movement, told nothing (a known limit)", () => {
     const start = (name: string): number | undefined => BENCH.ready.find((r) => r.read.kind === "value" && r.read.measures.includes(name))?.atLeast;
     expect([start("upper arms lean"), start("both elbows")]).toEqual([125, 127]);
     expect(reps(press(120, 125))).toEqual(COUNTED);
     expect(reps(press(131, 125))).toEqual(COUNTED);
-    expect(reps(press(131, 130)).map((r) => r.verdict)).toEqual(["counted", "short"]);
+    expect(reps(press(131, 128)).map((r) => r.verdict)).toEqual(["counted", "other"]);
   });
 });
 
 describe("the movement's match rules: another movement is not counted, and is told nothing", () => {
   it.each([
-    [130, COUNTED],
-    [150, otherBy("elbows bend")],
-  ] as const)("elbows bend: the elbows at %i degrees at the bottom (a chest fly or a pullover keeps them almost straight)", (elbow, want) => {
+    [125, COUNTED],
+    [135, otherBy("elbows bend")],
+  ] as const)("elbows bend: the elbows down to %i degrees, 8 more open over the lower half, the line 135 there (a chest fly or a pullover keeps them open; flies.test.ts draws its two sides)", (elbow, want) => {
     expect(reps(press(85, elbow))).toEqual(want);
   });
 

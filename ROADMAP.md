@@ -1068,7 +1068,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
     - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
-    - **Since 2026-12-10, in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`; spec Part 2 §12.8 "Two folders"): exercise folder 1 builds 54l-ii, 54s-i, 54s-ii, 54t-i, 54t-ii, 54t-iii and 54u, in that order; exercise folder 2 builds 54m-i, 54m-ii, 54n-i, 54n-ii, 54o-i, 54o-ii, 54p, 54q-i, 54q-ii and 54r, in that order. Folder 1, done first, takes folder 2's from the bottom (54r, 54q-ii, 54q-i). The folder that merges second mends a clash, and a mend made after the review goes back to that reviewer.
+    - **Since 2026-12-10, in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`; spec Part 2 §12.8 "Two folders"): exercise folder 1 builds 54l-ii, 54s-i, 54s-ii, 54t-i, 54t-ii, 54t-iii and 54u, in that order; exercise folder 2 builds 54m-i, 54m-ii, 54n-i, 54n-ii, 54n-iii, 54o-i, 54o-ii, 54p, 54q-i, 54q-ii and 54r, in that order. Folder 1, done first, takes folder 2's from the bottom (54r, 54q-ii, 54q-i). The folder that merges second mends a clash, and a mend made after the review goes back to that reviewer.
     - 54k. **On movements the camera already counts:**
         - 54k-i. [x] **Squats with a weight** — merged 2026-12-08 (PR #768).
         - 54w. [x] **A low phone's foot points** — merged 2026-12-08 (PR #775).
@@ -1084,7 +1084,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54m-ii. [x] **Triceps extensions** — merged 2026-12-12 (PR #805).
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
         - 54n-i. [x] **Bench presses** — merged 2026-12-13 (PR #808).
-        - 54n-ii. [ ] **Chest flies and the machine chest press** (4).
+        - 54n-ii. [ ] **The dumbbell chest flies** (2: decline, incline).
+        - 54n-iii. [ ] **The machine chest fly and the machine chest press** (2; `rulings/2026-12-22-54n-ii.md`).
     - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
         - 54o-ii. [ ] **Pulls from above** (4): lat pulldown, reverse-grip, straight-arm, cable face pull.

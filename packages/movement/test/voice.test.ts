@@ -188,6 +188,7 @@ describe("the lines file and the movement files agree", () => {
       "Hold the bell at your chest. Step forward and lower your hips straight down, chest up.",
       "Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up.",
       "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
+      "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
       "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
       "Jump your feet out wide into a squat, then jump them back together.",
       "Keep your chest up.",
@@ -209,6 +210,7 @@ describe("the lines file and the movement files agree", () => {
       "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
       "Raise the plate to shoulder height.",
       "Rise higher onto your toes to count.",
+      "Set the bench to about thirty degrees. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
       "Sink into a half squat, then jump straight up. Land softly with bent knees.",
       "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
       "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
@@ -244,7 +246,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 26 }, () => 12), 1]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 26 }, () => 12), 7]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

@@ -651,17 +651,18 @@ export function proofTable(movement: Movement, all: readonly ProofVideo[] = proo
   const people = [...new Set(setting.map((v) => v.entry.person))];
   const folds = people.map((person) => ({ person, fitted: fit(movement, setting.filter((v) => v.entry.person !== person), also, all, true) }));
   // A known open case is left out of the worst count, and kept in the table, in plain sight.
-  const others = videos.filter((v) => isOther(v.entry, movement.name) && v.entry.open === undefined);
+  const left = folds.map((f) => ({ person: f.person, movement: withNumbers(movement, f.fitted) }));
   let worstOther = 0;
-  for (const fold of folds) {
-    const m = withNumbers(movement, fold.fitted);
-    for (const v of others) worstOther = Math.max(worstOther, runMovement(m, v.video).count);
-  }
   const rows = videos.map((v): ProofRow => {
-    const run = runMovement(full, v.video);
+    // Another movement's video is played from a copy of its pictures, every set of numbers in turn, so that the runs kept by the
+    // video are let go with its row (as `otherRepsOfEach`): kept for all of them at once they filled a test's 4 GB (54n-ii).
+    const other = isOther(v.entry, movement.name);
+    const video = other ? { ...v.video, frames: [...v.video.frames] } : v.video;
+    const run = runMovement(full, video);
+    if (other && v.entry.open === undefined) for (const f of left) worstOther = Math.max(worstOther, runMovement(f.movement, video).count);
     // A row whose person sets the numbers is run with that person's fold too, whether or not this video sets any (52e).
-    const fold = folds.find((f) => f.person === v.entry.person);
-    const leftOut = fold === undefined ? null : runMovement(withNumbers(movement, fold.fitted), v.video).count;
+    const fold = left.find((f) => f.person === v.entry.person);
+    const leftOut = fold === undefined ? null : runMovement(fold.movement, video).count;
     return { label: v.video.label, entry: v.entry, sets: v.video.sets, count: run.count, leftOut, reps: run.reps };
   });
   return { rows, fitted, folds, worstOther };

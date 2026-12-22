@@ -59,21 +59,40 @@
     {
       "name": "elbows bend",
       "role": "match",
-      "at": "bottom",
+      "at": "lower half",
       "read": {
         "kind": "value",
         "measures": [
           "both elbows"
         ]
       },
-      "atMost": 140,
+      "atMost": 135,
       "seen": "when-seen",
       "standard": {
-        "at": 140,
+        "at": 135,
         "room": "none",
-        "source": "Not fitted: at the bottom of a press the elbows bend to about 90 degrees (the research files: forearms vertical), and where the picture refuses them the 3D points read them up to 30 more open (Kd's close-grip flat bench rep, 124.5); a chest fly or a pullover keeps the arms almost straight. Fitted it was 121, refusing that rep, and 103 with the bald decline presser left out."
+        "source": "Not fitted: half way between the most a press's elbows read over its lower half, 113 (Kd's close-grip rep, as filmed and under every held replay; 132 for his head-end decline with the phone on the floor), and the least a decline chest fly's read, 137 (54n-ii; until then 140 at the bottom, which counted two men's flies)."
       },
-      "from": "Set by movement-check from its standard, 140 (its source beside it), used as it is. The people's furthest rep reads 106.07."
+      "from": "Set by movement-check from its standard, 135 (its source beside it), used as it is. The people's furthest rep reads 113.76."
+    },
+    {
+      "name": "hands not wide",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 1.85,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1.85,
+        "room": "none",
+        "source": "Not fitted: just under the least an incline chest fly opens the hands at the bottom, 1.87 trunks under every held replay (54n-ii), so a wide grip is refused as late as can be; the widest a press holds them is 1.74 (Kd's head-end decline). The widest grip the bar's rings allow, 81 cm, is about 1.7 trunks on a man of 175 cm."
+      },
+      "from": "Set by movement-check from its standard, 1.85 (its source beside it), used as it is. The people's furthest rep reads 1.71."
     },
     {
       "name": "forearms upright",

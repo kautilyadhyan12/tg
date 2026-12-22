@@ -23,11 +23,12 @@ import { wordsFor, type OwnWhen } from "./voice";
 export interface Place {
   readonly needs: BodyNeeded;
   readonly spot: "free" | "fixed";
-  /** Where an exercise with no picture of its own is told the phone goes (54t-i): "side on" for one the camera counts only side
+  /** Where the phone goes, told to an exercise with no picture of its own (54t-i): "side on" for one the camera counts only side
    *  on (a kettlebell swing facing the phone counts nothing); "near hand" for a one-handed one counted side on, the weight in the
    *  hand nearer the phone (in the far hand the body hides the arm that holds it, and the camera sees another movement). Left
-   *  out: a few steps away, where the phone can see the person. */
-  readonly side?: "side on" | "near hand";
+   *  out: a few steps away, where the phone can see the person. "in front" is said with a picture too (54n-ii): the incline
+   *  fly's own shows the man from behind the bench, whose back hides him from the camera. */
+  readonly side?: "side on" | "near hand" | "in front";
 }
 
 /** The phone has stood this long with nobody, or not enough of them, in its picture: step back. Kd, his phone put down on the
@@ -198,6 +199,7 @@ export class SetUpGuide {
 
 /** The recorded line that says it: with a picture of the exercise on the screen, or with none, which is told nothing of a picture. */
 export function guideWhen(line: Exclude<GuideLine, "how to">, place: Place, picture: boolean): OwnWhen {
+  if (place.side === "in front" && (line === "place" || line === "no reps")) return "place the phone in front";
   switch (line) {
     case "place":
       return picture ? "place the phone" : place.side === "near hand" ? "place the phone near hand" : place.side === "side on" ? "place the phone side on" : "place the phone alone";
@@ -216,4 +218,7 @@ export function guideWhen(line: Exclude<GuideLine, "how to">, place: Place, pict
 export const NO_REPS_WORDS = "No reps counted yet. Use the same angle as the picture.";
 
 /** What the screen says of it: the coach's own words, but for the one line too long to read. */
-export const adviceWords = (advice: Advice, place: Place, picture: boolean): string => (advice === "no reps" && picture ? NO_REPS_WORDS : wordsFor(guideWhen(advice, place, picture)));
+export const adviceWords = (advice: Advice, place: Place, picture: boolean): string => {
+  const when = guideWhen(advice, place, picture);
+  return when === "no reps" ? NO_REPS_WORDS : wordsFor(when);
+};

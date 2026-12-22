@@ -4071,7 +4071,7 @@ incline coaching video (from his feet the model follows the coach standing behin
   the bottom, each side read on its own (the research files' forearms vertical at the bottom; not fitted: half way between his close-grip
   rep from the foot of the bench, 39.8 on the laptop and 33.8 on the phone, read in 3D with the arms pointing at it, and the triceps
   extensions it alone keeps out as filmed, 4 to 14, his incline presser's; a lying extension reads -40; fitted it was 30, and 58 with the
-  bald decline presser left out, refusing his own presses), **elbows bend** at most 140 at the bottom (not
+  bald decline presser left out, refusing his own presses), **elbows bend** at most 140 at the bottom (135 over the lower half since 54n-ii, with "hands not wide" beside it; not
   fitted: a chest fly or a pullover keeps the arms almost straight; fitted it was 121, refusing his close-grip rep read in 3D at 124.5),
   **lying back** at least 23 over the rep (not fitted: half way between a weighted sit-up's 20.4, its arms moving as a press's do with a
   passer-by hiding its top, where "trunk still" reads nothing, and his incline presser's least, 27.4, whose picture's down is not the
@@ -4131,6 +4131,49 @@ incline coaching video (from his feet the model follows the coach standing behin
   bell drifting to the face, uneven pressing, the wrists, the thumbs, the shoulder blades, the head and the breath, the weight, the spotter
   and getting the weights into place. Try the camera has the seven; none has a Library page yet (the Library's Bench Press, dumbbells,
   waits for the Flat Dumbbell Bench Press's research file).
+**As built, the dumbbell chest flies (54n-ii, 2026-12-22; `rulings/2026-12-22-54n-ii.md`).** Kd's Decline and Incline Dumbbell Chest Fly
+folders, two exercises on one movement of their own (`movements/chest-fly.json`), each a camera file of its research file's every mistake
+with its how-to (voice lines version 25, Kd's recording): the Decline Dumbbell Chest Fly (`exercises/decline_dumbbell_chest_fly.json`, 12)
+and the Incline (`incline_dumbbell_chest_fly.json`, 11). **The machine chest fly and the machine chest press are 54n-iii:** measured with
+these, a machine fly filmed side on (4 of its 5 videos) reads like a press and the machine press is a press sitting up: neither is this
+movement. **The videos:** 7 measured, 6 judged, 14 reps of 5 men, each counted by eye from pictures at 4 a second; 4 men set the numbers.
+- **The incline fly's phone goes in front of the bench, a few steps past the feet.** From behind it, where the exercise's own clip is
+  filmed, the bench's back hides the body: the model finds nobody in 162 of that video's 275 pictures, cut close, turned upside down or
+  asked for weaker guesses too, and it counts 0 of 2 (written open). So the coach says it with the clip on the screen as well
+  (`Place.side` "in front": "Place your phone in front of the bench, a few steps past your feet."), before the first set and in place of "No
+  reps counted yet", whose words send a member to the picture's angle. The decline's phone goes at the head of the bench, as its clip is.
+- **The drive is the upper arms' lean, lowered from pointing up,** the bench press's. **Standing ready:** its upper arms 125 and elbows 127,
+  and the hands within 1.2 trunks of each other, which must be read: a fly begins with the dumbbells together over the chest (0.40 to 0.82), a bar
+  held at a medium or wide grip never does (1.22 to 1.64).
+- **The rules,** set by `movement-check`, each person left out in turn: **depth**, the upper arms lowered at least 57 degrees ("Go lower to
+  count."; Kd's people's shallowest 76.81); and match rules, another movement with no word when broken: **hands open wide**, 1.4 trunks or
+  more at the bottom (flies 1.54 at the least; a press whose forearms read leaning out, 1.22), **forearms lean out**, 163 at most (flies 154, dumbbell
+  presses 171 at the least: in a press the forearms stand upright under the dumbbells), **elbows stay open**, 92 or more over the lower
+  half (flies 103 at the least; a seated shoulder press the other rules let through, 81), **trunk still** within 20 and **takes its time**,
+  half a second. All but depth are not fitted: each is half way between the two movements it parts, its numbers beside it.
+- **The bench press counted flies, and no longer does.** Its "elbows bend" (140 at the bottom) let two men's flies through. Now the
+  elbows bend to 135 or less over the lower half (presses 113 at the most, 132 with the phone on the floor; decline flies 137 at the least), and
+  **hands not wide**, 1.85 trunks at the most at the bottom (presses 1.74; incline flies 1.87 at the least; the widest grip a bar's rings allow is
+  about 1.7 on a man of 175 cm). Every judged press counts as before, as filmed, with each person left out, under every held replay and
+  from the floor. The two lines stand close to the flies' own readings (2 degrees, 0.02 trunks): a later fly read a little closer
+  would need another rule.
+- **Measured:** every judged fly counts by eye under both files, as filmed, with its person left out, under every held replay and from a phone on
+  the floor, nothing marked or said; every other movement's video counts 0 under the fly and is told nothing, as filmed, with every set
+  of numbers and under every held replay (7,215 rows for the fly and the bench press on all the other videos), with no
+  open row. Every other movement counts none of the flies as filmed.
+  The phone's own reading of the 7 videos (Kd's phone, 344 s, `phone-test --kind flies`, kept by `keep-phone-points`) counts and says what the
+  laptop's does on all 282 proof videos under the fly.
+- **Known cases, written on their videos:** the triceps extension, played a decline fly 1.5 times as slowly, counts one (one forearm opening out
+  reads as lowered 43.1 against its 43: it has no line on how far the elbows bend), and tells it "Go lower to count." at 15 pictures a
+  second and twice as slowly.
+- **What the camera does not check:** every mistake of the two files, so the camera counts the flies and coaches none yet. **"Arms too
+  straight" was planned for the incline and dropped by its own condition** (kept only if it never speaks on a proper fly): drawn large at the
+  bottom, his "wrong form" video's elbows still bend 35 to 40 degrees, more than the research file's soft bend (15 to 30) and as much as
+  the proper decline flies read (131 to 155), so any line that caught it would correct them; no video shows an arm locked straight. The
+  engine too refuses a joint's angle for a form line facing the phone (widths alone there, 52b). Kd's three recorded lines for it are kept.
+- **The proof table's memory:** `proofTable` plays each other movement's video from a copy of its pictures, so its working readings go with
+  its row. Kept for every video at once they came to 3.8 GB of a test's 4, and `movementKinds.test.ts` and `movementKindsLunge.test.ts` ran out with these
+  7 videos added; now 2.4 GB, every table the same to the last digit (the squat jump's, the lunge's and the bench press's compared).
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
@@ -4628,7 +4671,8 @@ measurement, never read from this table.
 | 54m-i | The curl, new: the elbow bends, the upper arm stays; tried as one movement standing, seated and at a preacher bench | Barbell Biceps Curl (2) · Standing EZ-Bar Biceps Curl (3) · Seated Dumbbell Biceps Curl (2) · Incline Dumbbell Biceps Curl (6) · EZ-Bar Preacher Curl (4) · Dumbbell Preacher Curl (2) · Dumbbell Hammer Preacher Curl (2) · Cable Preacher Curl (2) | 8 | 23 |
 | 54m-ii | The triceps extension, new | Dumbbell overhead Triceps Extension (3) · Incline Dumbbell Triceps Extension (4) · Lying EZ-Bar Triceps Extension (4) | 3 | 11 |
 | 54n-i | The bench press, new: lying, the arms press up | Flat Barbell Bench Press (1) · Incline Barbell Bench Press (1) · Incline Barbell Bench Press (with a suitable rack) (2) · Decline Barbell Bench Press (with a suitable rack) (3) · Decline Dumbbell Bench Press (3) · Close-Grip Kettlebell Floor Press (3) | 6 | 13 |
-| 54n-ii | The chest fly, and the press seated at a machine, new | Incline Dumbbell Chest Fly (1) · Decline Dumbbell Chest Fly (3) · Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 4 | 13 |
+| 54n-ii | The dumbbell chest fly, new | Incline Dumbbell Chest Fly (1, and 3 Kd found for 54n-ii) · Decline Dumbbell Chest Fly (3) | 2 | 4 |
+| 54n-iii | The chest fly and the press at a machine, new (measured apart from the dumbbell flies 2026-12-22) | Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 2 | 9 |
 | 54o-i | The row, new: bent over or seated, the elbows pull back | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable (2) · seated plate loaded low row (4) · seated row variation look at vid (2) | 5 | 15 |
 | 54o-ii | The pull from above, new | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (4) · atraught arm Lat Pulldown (4) · cable face pull (5) | 4 | 16 |
 | 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
@@ -4654,7 +4698,7 @@ that movements that look alike are measured in one folder, one after the other:
 | Folder | Its families, in order | Jobs | Exercises | Videos |
 |---|---|---|---|---|
 | Exercise folder 1: standing, the whole body, fast | 54l-ii · 54s-i · 54s-ii · 54t-i · 54t-ii · 54t-iii · 54u | 7 | 21 | 86 |
-| Exercise folder 2: the arms, a bench, cables, bars and machines | 54m-i · 54m-ii · 54n-i · 54n-ii · 54o-i · 54o-ii · 54p · 54q-i · 54q-ii · 54r | 10 | 49 | 142 |
+| Exercise folder 2: the arms, a bench, cables, bars and machines | 54m-i · 54m-ii · 54n-i · 54n-ii · 54n-iii · 54o-i · 54o-ii · 54p · 54q-i · 54q-ii · 54r | 11 | 49 | 142 |
 
 - Folder 1's are fewer and the hardest. Done first, it takes folder 2's from the bottom (54r, then 54q-ii, then 54q-i:
   they look like nothing left in its own list), where no branch or pull request is open for that job.
