@@ -50,7 +50,7 @@ describe("the worst thing: nobody whose reps count is asked to hold still", () =
 
 describe("begun at once: said as their first rep ends", () => {
   // A movement counted in a fast rhythm or as a jump reads where they stand on the move: it has no such wait.
-  const WAITS = VIDEOS.filter((v) => !["fast rhythm", "jump"].includes(movementOf(v).counting ?? ""));
+  const WAITS = VIDEOS.filter((v) => !["fast rhythm", "jump"].includes(movementOf(v).counting));
 
   it("every kept set whose reps count, had they never stood still: none counts, and it is said by the end of their first rep", () => {
     const late: string[] = [];
