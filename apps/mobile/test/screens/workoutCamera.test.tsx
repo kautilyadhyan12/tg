@@ -918,7 +918,7 @@ describe("the coach in the rest (53j)", () => {
     expect(ids()).toEqual([]);
   });
 
-  it("the how-to said as the camera's set is set up is kept on the phone; a member who has heard it in three workouts does not hear it", async () => {
+  it("the how-to said as the camera's set is set up is kept on the phone; a member who has heard it in thirty workouts hears it at the start all the same, once (Kd, 2026-12-22)", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
     await start(server().ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
@@ -930,26 +930,26 @@ describe("the coach in the rest (53j)", () => {
     expect([kept1["squat"]?.workouts, kept1["squat/phone"]?.workouts]).toEqual([1, 1]);
     await screen.unmount();
     forgetStores();
-    // Another workout, some days on, the how-to heard in three before it.
+    // Another workout, some days on, the how-to heard in thirty before it.
     for (const one of Paths.document.list()) if (one.name.startsWith("workout-now")) one.delete();
-    howTosFile().write(JSON.stringify({ squat: { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true } }));
+    howTosFile().write(JSON.stringify({ squat: { workouts: 30, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true } }));
     sounds.spoken.length = 0;
     await start(server().ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
     await play(SQUATS);
     expect(screen.getByLabelText("03 / 10")).toBeTruthy();
-    expect(ids()).not.toContain("how_squat");
+    expect(ids().filter((id) => id === "how_squat")).toHaveLength(1);
     expect(ids()).toContain("place_phone");
   });
 
-  it("where the phone goes, heard in three workouts, is not said in the fourth, nor on an exercise's second set (53l)", async () => {
+  it("where the phone goes, heard in three workouts, is not said in the fourth (53l), where the how-to is, on the exercise's first set alone", async () => {
     const heard = { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true };
     howTosFile().write(JSON.stringify({ squat: heard, "squat/phone": heard }));
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
     await start(server().ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
     await play(SQUATS);
-    expect(ids().filter((id) => /^(place_phone|how_)/.test(id))).toEqual([]);
+    expect(ids().filter((id) => /^(place_phone|how_)/.test(id))).toEqual(["how_squat"]);
   });
 });
 

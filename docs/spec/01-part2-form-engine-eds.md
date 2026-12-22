@@ -4586,10 +4586,12 @@ every set has many wordings, not two or three, since a member who trains every d
   workout's own, worked out from its id (`wordingAt`). Until 53j each set counted from nothing, so the second wordings of the count's
   lines were never heard.
 - **The how-to** (Kd, 2026-12-17): counted as said only once its clip is heard to the end, so one cut off by Skip rest or Pause is still
-  owed; once in a workout at most, in the first three workouts with that exercise, then no more until it
-  has not been done for 30 days (`howTos.ts`; a file of the person's own on the phone, never sent, removed with the account). Where the
-  camera says it as its first set is set up (54a), the rest after does not say it again; where a rest has said it, the camera does
-  not.
+  owed; once in a workout at most. **Where the exercise starts it is said in every workout** (Kd, 2026-12-22,
+  `rulings/2026-12-22-53n.md`; in the first three alone until 53n): a workout's first exercise as its first camera set is set up (54a),
+  every later one in the rest that names it, after "Next exercise." and its name; said in one of the two, not in the other. Between an
+  exercise's own sets, where this workout has not said it (a first exercise counted by hand), it is said in the first five workouts with
+  it, then no more until it has not been done for 30 days (`howTos.ts`; a file of the person's own on the phone, never sent, removed with
+  the account).
 - **Later exercises** need nothing: an exercise that joins the Library with a camera file says its `cue` in the rest (a test holds
   each to it); one counted by hand with no how-to recorded has the rest's other lines.
 - **The player** (`VoiceQueue`) says several clips one after the other. A line of the camera's that comes meanwhile is said between two
@@ -4631,7 +4633,7 @@ somebody who has never used the camera, from the moment its screen opens until t
 | When | The coach says (its first wording) | How often |
 |---|---|---|
 | The camera screen opens | "Place your phone like the picture. Match the same angle." | the first camera set of an exercise, in its first three workouts, then again after 30 days without it: counted beside the how-to, by itself (`placeOf`, the same file) |
-| The person is seen | how to do the exercise | as before (53j); never now to an empty room |
+| The person is seen | how to do the exercise | the first camera set of an exercise, in every workout (53n), unless the rest before said it; never now to an empty room |
 | 8 s after the phone stands (or after it was told where to), nobody seen, or a part the exercise needs out of the picture for 2 s | "Step back until your whole body is in view.", or "upper body"; "Move the phone back until ..." where the person cannot step back | once a set |
 | All of them seen, 6 s out of the start position | "Copy the starting position in the picture." | once a set |
 | 20 s in view, moving (`Stillness`), no rep counted | "No reps counted yet. Make sure the camera sees you from the same angle as the person in the picture." | once a set |

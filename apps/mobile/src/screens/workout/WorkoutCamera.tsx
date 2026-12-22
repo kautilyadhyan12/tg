@@ -366,16 +366,16 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
   const { exercise, target } = setOf(run);
   const timed = exercise.measuredIn === "time";
   // This camera set's own engine, kept by the set's name (`cameraSetOf`): Reset set, and the next set, each get a new one.
-  // The exercise's how-to is said on the first set of it the camera counts in this workout, whatever its number, and never in
-  // the middle of a set the app was closed in (`sayHowTo`); nor where the rest before has said it, or the member knows it by
-  // now (`howTos.ts`, 53j). Where the phone goes is said on the same sets, and counted by itself (53l).
+  // The exercise's how-to is said on the first set of it the camera counts in every workout (Kd, 2026-12-22), whatever its number,
+  // and never in the middle of a set the app was closed in (`sayHowTo`); nor where the rest before has said it (`howTos.ts`, 53j).
+  // Where the phone goes is said on the same sets, in the first three workouts, and counted by itself (53l).
   const coach = keep.coach(run);
   const live = keep.live(
     `${run.workoutId}/${of}`,
     () => {
       const first = sayHowTo(run, exercise.exercise);
       const now = Date.now();
-      return new LiveSet(camera.counts, camera.camera, run.set + 1, first && coach.howToDue(exercise.exercise, now), coach.said, {
+      return new LiveSet(camera.counts, camera.camera, run.set + 1, first && coach.howToAtStart(exercise.exercise), coach.said, {
         needs: camera.needs,
         spot: camera.spot,
         ...(camera.side === undefined ? {} : { side: camera.side }),

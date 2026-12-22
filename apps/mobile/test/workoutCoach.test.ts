@@ -3,7 +3,7 @@ import type { Say } from "@app/movement";
 import { exerciseVoiceOf, type RunExercise, type WorkoutRun } from "@app/shared";
 import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLines";
 import { CAMERA_EXERCISES } from "../src/camera/cameraExercises";
-import { HOW_TO_AGAIN_MS, HOW_TO_WORKOUTS, createHowTos, howTosIn, type HowTos } from "../src/camera/howTos";
+import { HOW_TO_AGAIN_MS, HOW_TO_WORKOUTS, PLACE_WORKOUTS, createHowTos, howTosIn, type HowTos } from "../src/camera/howTos";
 import { COACH_WORDS, VOICE, clipOf, wordingAt, wordsFor, type Clip } from "../src/camera/voice";
 import { HOW_TO_AT_MS, HOW_TO_REST_MS, NAMED_MS, NEXT_AT_MS, READY_AT_MS, READY_REST_MS, SHORT_REST_MS, WorkoutCoach } from "../src/camera/workoutCoach";
 import { cameraSetOf, press, startRun, type Press } from "../src/library/workoutRun";
@@ -337,10 +337,12 @@ describe("a short rest, and none", () => {
     expect(ids(new Phone([squat(1, 15), cameraJump(1)]).set().wait(16))).toEqual(["set_complete", "next_exercise", "name_squat_jump", "how_squat_jump"]);
   });
 
-  it("the how-to heard in three workouts: its name still, and then there is room for \"Get ready.\"", () => {
+  // Kd, 2026-12-22: "in rest it wil say about the next exercises how to do which is same for saying in first".
+  it.each([15, 60])("the how-to heard in thirty workouts: a rest of %i s before the exercise still names it and says how to do it", (rest) => {
     const howTos = createHowTos(null);
-    for (const n of [1, 2, 3]) howTos.said("barbell_curl", `w${String(n)}`, T0 - DAY);
-    expect(ids(new Phone([squat(1, 15), curl(1)], howTos).set().wait(16))).toEqual(["set_complete", "next_exercise", "name_barbell_curl", "get_ready"]);
+    for (let n = 0; n < 30; n++) howTos.said("barbell_curl", `w${String(n)}`, T0 - DAY);
+    const said = ids(new Phone([squat(1, rest), curl(1)], howTos).set().wait(rest + 1));
+    expect(said.slice(said.indexOf("next_exercise"), said.indexOf("next_exercise") + 3)).toEqual(["next_exercise", "name_barbell_curl", "how_barbell_curl"]);
   });
 
   it("a rest of 22 to 29 s has room for both; one under 15 s for the name alone", () => {
@@ -430,8 +432,8 @@ describe("a short rest, and none", () => {
   });
 });
 
-// 53l, Kd 2026-12-17: "in the first 3 workouts with that exercise, then again after 30 days without it, as the how-to".
-describe("where the phone goes is said as often as the how-to, and counted by itself", () => {
+// 53l, Kd 2026-12-17: "in the first 3 workouts with that exercise, then again after 30 days without it".
+describe("where the phone goes is said in the first three workouts, and counted by itself", () => {
   /** One workout with the camera on this day: whether it was due as the first set opened, said where it was, the set then done. */
   const workout = (howTos: HowTos, day: number, hear = true): boolean => {
     const id = `1111111${String(day % 10)}-1111-4111-8111-${String(day).padStart(12, "0")}`;
@@ -447,7 +449,7 @@ describe("where the phone goes is said as often as the how-to, and counted by it
   it("in the first three workouts, then no more, and again after 30 days without the exercise", () => {
     const howTos = createHowTos(null);
     expect([0, 1, 2, 3, 4, 20, 49, 80, 81].map((day) => workout(howTos, day))).toEqual([true, true, true, false, false, false, false, true, false]);
-    expect(HOW_TO_AGAIN_MS).toBe(30 * DAY);
+    expect([PLACE_WORKOUTS, HOW_TO_AGAIN_MS]).toEqual([3, 30 * DAY]);
   });
 
   it("cut off by a Pause it is still owed, in the same workout and the next", () => {
@@ -465,8 +467,8 @@ describe("where the phone goes is said as often as the how-to, and counted by it
 
   it("a member who knew the how-to before this was built is told where the phone goes all the same", () => {
     const howTos = createHowTos(null);
-    for (const day of [0, 1, 2]) howTos.said("squat", `w${String(day)}`, T0 + day * DAY);
-    const phone = new Phone([cameraSquat(1)], howTos, T0 + 3 * DAY);
+    for (const day of [0, 1, 2, 3, 4]) howTos.said("squat", `w${String(day)}`, T0 + day * DAY);
+    const phone = new Phone([cameraSquat(1)], howTos, T0 + 5 * DAY);
     expect([phone.coach.howToDue("squat", phone.now), phone.coach.placeDue("squat", phone.now)]).toEqual([false, true]);
   });
 
@@ -645,21 +647,47 @@ describe("a member who trains every day", () => {
     expect(linesOf("encourage").length).toBeGreaterThanOrEqual(15);
   });
 
-  it("the how-to is heard once a workout, in the first three with the exercise, then no more", () => {
+  // Kd, 2026-12-22: "at start it should say always but during rest after 5 i think not needed to say".
+  it("by hand: the first exercise's how-to is heard between its sets in its first five workouts, then no more; every later one's in every workout, once", () => {
     const howTos = createHowTos(null);
-    const squats = CUES.get("squat") ?? "";
-    const heard = Array.from({ length: 30 }, (_, n) => everyday(howTos, T0 + n * DAY, idOf(n)).filter((w) => w === squats).length);
-    expect(heard).toEqual([1, 1, 1, ...Array.from({ length: 27 }, () => 0)]);
-    expect(HOW_TO_WORKOUTS).toBe(3);
+    const days = Array.from({ length: 30 }, (_, n) => everyday(howTos, T0 + n * DAY, idOf(n)));
+    const heard = (id: string) => days.map((said) => said.filter((w) => w === CUES.get(id)).length);
+    expect(heard("squat")).toEqual([1, 1, 1, 1, 1, ...Array.from({ length: 25 }, () => 0)]);
+    for (const id of ["barbell_curl", "squat_jump", "sumo_squat", "calf_raise"]) expect(heard(id), id).toEqual(Array.from({ length: 30 }, () => 1));
+    expect(HOW_TO_WORKOUTS).toBe(5);
   });
 
-  it("not done for 30 days, it is heard again, once, in the workout that comes back to it", () => {
+  it("with the camera: the first exercise's as its first set begins, the next one's in the rest that names it, in every workout, once each", () => {
+    const howTos = createHowTos(null);
+    const days = Array.from({ length: 30 }, (_, n) => {
+      const phone = new Phone([cameraSquat(3), cameraJump(2)], howTos, T0 + n * DAY, idOf(n)).press({ kind: "way", way: "camera" });
+      const heard: string[] = [];
+      let began = -1;
+      while (!phone.over) {
+        const now = phone.run.ex;
+        const here = now === 0 ? "squat" : "squat_jump";
+        // As the camera's screen asks, on the first set of each (WorkoutCamera).
+        if (now !== began && phone.coach.howToAtStart(here)) {
+          phone.camera(howToSay(here));
+          heard.push(`start ${here}`);
+        }
+        began = now;
+        phone.heard();
+        phone.wait(10).cameraSet().wait(61);
+        heard.push(...ids(phone).filter((id) => id.startsWith("how_")));
+      }
+      return heard.join(", ");
+    });
+    expect(days).toEqual(Array.from({ length: 30 }, () => "start squat, how_squat_jump"));
+  });
+
+  it("not done for 30 days, it is heard again between its sets, once, in the workout that comes back to it", () => {
     const howTos = createHowTos(null);
     const squats = CUES.get("squat") ?? "";
     const on = (day: number): number => everyday(howTos, T0 + day * DAY, idOf(day)).filter((w) => w === squats).length;
-    expect([0, 1, 2, 3].map(on)).toEqual([1, 1, 1, 0]);
+    expect([0, 1, 2, 3, 4, 5].map(on)).toEqual([1, 1, 1, 1, 1, 0]);
     // 29 days after the last, 31 days after that, and the day after.
-    expect([32, 63, 64].map(on)).toEqual([0, 1, 0]);
+    expect([34, 65, 66].map(on)).toEqual([0, 1, 0]);
   });
 });
 
@@ -699,9 +727,9 @@ describe("what the phone keeps of the how-tos", () => {
   };
   const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-  it("kept over a closed app: the fourth workout, after the file is read again, says none", async () => {
+  it("kept over a closed app: the sixth workout, after the file is read again, says none between its sets, and still owes it where the exercise starts", async () => {
     const { store, kept } = file(null);
-    for (const n of [1, 2, 3]) {
+    for (const n of [1, 2, 3, 4, 5]) {
       const howTos = createHowTos(store);
       await howTos.ready;
       expect(howTos.due("squat", `w${String(n)}`, T0 + n * DAY), String(n)).toBe(true);
@@ -711,18 +739,18 @@ describe("what the phone keeps of the how-tos", () => {
       // Opened again in the middle of the same workout: not said a second time.
       const again = createHowTos(store);
       await again.ready;
-      expect(again.due("squat", `w${String(n)}`, T0 + n * DAY)).toBe(false);
+      expect([again.due("squat", `w${String(n)}`, T0 + n * DAY), again.owed("squat", `w${String(n)}`)]).toEqual([false, false]);
     }
-    const fourth = createHowTos(store);
-    await fourth.ready;
-    expect(fourth.due("squat", "w4", T0 + 4 * DAY)).toBe(false);
-    expect(fourth.due("barbell_curl", "w4", T0 + 4 * DAY)).toBe(true);
+    const sixth = createHowTos(store);
+    await sixth.ready;
+    expect([sixth.due("squat", "w6", T0 + 6 * DAY), sixth.owed("squat", "w6")]).toEqual([false, true]);
+    expect([sixth.due("barbell_curl", "w6", T0 + 6 * DAY), sixth.owed("barbell_curl", "w6")]).toEqual([true, true]);
     expect(kept.text).toContain("squat");
   });
 
   it("back after 30 days with a set already done, it is still owed for that workout", () => {
     const howTos = createHowTos(null);
-    for (const n of [1, 2, 3]) howTos.said("squat", `w${String(n)}`, T0);
+    for (const n of [1, 2, 3, 4, 5]) howTos.said("squat", `w${String(n)}`, T0);
     const later = T0 + HOW_TO_AGAIN_MS;
     howTos.done("squat", "back", later);
     expect(howTos.due("squat", "back", later + 60_000)).toBe(true);
