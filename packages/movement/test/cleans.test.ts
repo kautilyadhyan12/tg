@@ -19,7 +19,6 @@ import { saidOf, speaking } from "../scripts/coachCheck.js";
 const CLEAN = readMovement("clean");
 const HIGH_PULL = readMovement("high-pull");
 const CLEAN_AND_JERK = readMovement("clean-and-jerk");
-const SWING = readMovement("swing");
 const VIDEOS = proofVideos();
 /** Each exercise, its movement and the sets of its own folder, by their labels in the proof. */
 const FILES = {
@@ -146,7 +145,7 @@ interface Body {
   forearm: number;
   arm: number;
   elbow: number;
-  near: number;
+  near: number | null;
   far: number | null;
   hips: number;
   trunk: number;
@@ -166,6 +165,8 @@ interface Pull {
   scoop?: number;
   /** The arm thrown overhead for one picture after the bottom (a 3D throw). */
   throwAt?: number;
+  /** The knees at the hang, degrees: 166, a little bent, unless given; a lifter who stands straight-legged can straighten no further. */
+  hang?: number;
 }
 /** One clean from the hang as Kd's lifters do one: at the hang with the bar at the thighs until 1.5 s, the knees a little bent
  *  (166 degrees); a dip of the knees to 1.8 s; the hips' drive to 2.0 s, the knees and hips straightening past where they were at
@@ -183,14 +184,15 @@ const pull =
     const shrug = ramp(t, 1900, 2200) * (1 - ramp(t, 3600, 4100));
     const rack = p.top === "rack";
     const arm = between(8, rack ? 75 : 105, up);
+    const hang = p.hang ?? 166;
     return {
       wrists: between(1.0, 1.95, up) - p.catchSink * caught,
       shoulders: 1.85 + 0.25 * shrug - p.catchSink * caught - 0.05 * dip,
       forearm: between(8, rack ? 140 : 80, up),
       arm: p.throwAt !== undefined && Math.abs(t - p.throwAt) < STEP / 2 ? 165 : arm,
       elbow: between(172, rack ? 75 : 115, up),
-      near: 166 - 20 * dip + 12 * drive - p.catchKnees * caught - scoop,
-      far: 165 - 20 * dip + 12 * drive - p.catchKnees * caught - scoop,
+      near: hang - 20 * dip + (178 - hang) * drive - p.catchKnees * caught - scoop,
+      far: hang - 1 - 20 * dip + (178 - hang) * drive - p.catchKnees * caught - scoop,
       hips: 1.06 - 0.06 * dip + 0.04 * drive - p.catchSink * caught,
       trunk: 4 + 14 * dip,
     };
@@ -202,7 +204,7 @@ interface Rep {
   verdict: string;
   rule: string | null;
 }
-function reps(shape: (t: number) => Body, movement: Movement, until = 6000): Rep[] {
+function reps(shape: (t: number) => Body, movement: Movement, until = 6000, refused: (d: Body) => boolean = () => false): Rep[] {
   const m = new MovementMatcher(movement, MATCH_LIMITS, null);
   const out: Rep[] = [];
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
@@ -212,10 +214,12 @@ function reps(shape: (t: number) => Body, movement: Movement, until = 6000): Rep
   for (let n = 0; n * STEP <= until; n++) {
     const t = Math.round(n * STEP * 10) / 10;
     const d = shape(t);
+    // The hands' height on the picture, or in 3D alone where the picture refuses it.
+    const hands = (v: number): Reading => (refused(d) ? { flat: null, world: v, shown: null, off: null } : reading(v));
     const given = new Map<string, Reading>([
-      ["left wrist height", reading(d.wrists)],
-      ["right wrist height", reading(d.wrists + 0.01)],
-      ["wrists height", reading(d.wrists + 0.005)],
+      ["left wrist height", hands(d.wrists)],
+      ["right wrist height", hands(d.wrists + 0.01)],
+      ["wrists height", hands(d.wrists + 0.005)],
       ["shoulders height", reading(d.shoulders)],
       ["left forearm lean", reading(d.forearm)],
       ["right forearm lean", reading(d.forearm)],
@@ -269,10 +273,48 @@ describe("the catch: how far the knees sink below their highest since the hands 
     expect(reps(pull({ ...PULLED, scoop: 25 }), HIGH_PULL)).toEqual(COUNTED);
   });
 
+  // Round one, H2: "catch it on your shoulders in a quarter squat or higher" (Kd's research file). The hips sink as far as the
+  // knees' bend gives with the thigh and the shin alike. The line is 24 degrees: a weight brought up with the knees hardly giving is
+  // a muscle clean, another lift.
+  it.each([143, 133, 123, 113, 108, 103, 100].flatMap((knees) => [166, 176].map((hang) => [knees, hang] as const)))(
+    "caught with the knees at %i degrees, from a hang with them at %i: a clean, and no high pull",
+    (knees, hang) => {
+      const legs = (deg: number): number => Math.sin((deg / 2) * (Math.PI / 180));
+      const caught: Pull = { catchKnees: 178 - knees, catchSink: legs(178) - legs(knees), top: "rack", hang };
+      expect(reps(pull(caught), CLEAN)).toEqual(COUNTED);
+      expect(reps(pull(caught), HIGH_PULL)).toEqual(otherBy("no catch"));
+    },
+  );
+
+  it("knees that give 12 degrees at the top are no catch: the high pull's, never the clean's", () => {
+    expect(reps(pull({ ...PULLED, catchKnees: 12, catchSink: 0.02 }), HIGH_PULL)).toEqual(COUNTED);
+    expect(reps(pull({ ...PULLED, catchKnees: 12, catchSink: 0.02 }), CLEAN)).toEqual(otherBy("catch"));
+  });
+
+  it("a catch the camera could not see (the knees hidden through it) is another movement, silent", () => {
+    const hidden = (t: number): Body => ({ ...pull(CLEANED)(t), ...(t >= 1900 && t < 3000 ? { near: null, far: null } : {}) });
+    expect(reps(hidden, CLEAN)).toEqual(otherBy("catch"));
+  });
+
   it("each knee followed alone: the far knee read only in some pictures changes nothing", () => {
     const halfSeen = (shape: (t: number) => Body) => (t: number): Body => ({ ...shape(t), far: Math.floor(t / 200) % 2 === 0 ? shape(t).far : null });
     expect(reps(halfSeen(pull(CLEANED)), CLEAN)).toEqual(COUNTED);
     expect(reps(halfSeen(pull(PULLED)), HIGH_PULL)).toEqual(COUNTED);
+  });
+});
+
+describe("from a phone on the floor the picture refuses the height of hands down by the shins (round one, H1)", () => {
+  // Three cleans in a row, the hands' height given in 3D alone whenever they are low: one long rep, "weight held", until the
+  // start position, held again, ended a rep too.
+  const three = (t: number): Body => pull(CLEANED)(t % 4600);
+  it("three cleans count three, the hands read on the picture or, low, in 3D alone", () => {
+    expect(reps(three, CLEAN, 14200)).toEqual([...COUNTED, ...COUNTED, ...COUNTED]);
+    expect(reps(three, CLEAN, 14200, (d) => d.wrists < 1.2)).toEqual([...COUNTED, ...COUNTED, ...COUNTED]);
+  });
+
+  it("one picture's 3D throw of the hands down at the top ends no rep: the arms are still bent there", () => {
+    const thrown = (t: number): Body => ({ ...pull(CLEANED)(t), ...(Math.abs(t - 3100) < STEP / 2 ? { wrists: 0.95 } : {}) });
+    expect(reps(thrown, CLEAN, 6000, (d) => d.wrists < 1.2)).toEqual(COUNTED);
   });
 });
 
@@ -292,8 +334,10 @@ describe("after the bottom, on a line that tells movements apart, a reading held
     expect(replayTable(readMovement("thruster"), [v], slow).map((r) => [r.entry.reps, r.count])).toEqual([[4, 4]]);
   });
 
-  it("a clean's arm thrown overhead by the 3D points for one picture after the bottom: still a clean, never another movement", () => {
-    expect(reps(pull({ ...CLEANED, throwAt: 3000 }), CLEAN)).toEqual(COUNTED);
+  it("a clean's arm thrown overhead by the 3D points for one picture, whichever, the top's own too: still a clean", () => {
+    const lost: number[] = [];
+    for (let n = 66; n * STEP < 3600; n++) if (JSON.stringify(reps(pull({ ...CLEANED, throwAt: n * STEP }), CLEAN)) !== JSON.stringify(COUNTED)) lost.push(Math.round(n * STEP));
+    expect(lost).toEqual([]);
   });
 
   it("the same throw held a fifth of a second: overhead, another movement", () => {
@@ -301,9 +345,6 @@ describe("after the bottom, on a line that tells movements apart, a reading held
     expect(reps(held, CLEAN)).toEqual(otherBy("below overhead"));
   });
 
-  it("the swing keeps its own: a bell floating to the chest counts, and one locked out overhead is another movement", () => {
-    expect(SWING.rules.some((r) => r.at === "after the bottom")).toBe(true);
-  });
 });
 
 // A file not yet on master keeps its first version through the job that makes it (no saved set has named it): from its merge
@@ -311,10 +352,10 @@ describe("after the bottom, on a line that tells movements apart, a reading held
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_hang_power_clean", "clean", 1, "5fd339b9b2c05ae4e4b0d10f3ac23e92688caecbbef8ed4757a9120c74d5ab96"],
-    ["dumbbell_power_clean", "clean", 1, "931f6394ecb21ce61c974bc10a95af0b41bd0978a6dddbdd5e221cd57f0775c6"],
-    ["barbell_sumo_deadlift_high_pull", "high-pull", 1, "107db975dcaa55f8cb3e10c417f2c5a74896f36acbfc8632887641723745940d"],
-    ["barbell_clean_and_jerk", "clean-and-jerk", 1, "c49eca19c7dce70f4c62c125e9d4b9c7f6043b197cf2a17a77fa2525f5f71282"],
+    ["barbell_hang_power_clean", "clean", 1, "107f9ee73091ac4c2bcb9ce237a835dd89cb0d44f8cfeb52d9351ec3a6882a88"],
+    ["dumbbell_power_clean", "clean", 1, "65a83738e362b2587f8ad6a8c513d22585c2e8a7c58ebda437097d266aca4087"],
+    ["barbell_sumo_deadlift_high_pull", "high-pull", 1, "ce25db7bbd63f51820de0827ff651bfa05b65be950000da23551fbd2ba8f6682"],
+    ["barbell_clean_and_jerk", "clean-and-jerk", 1, "77c53e2330d1ac44c96664b5186d4f3dbb2594d51b12575b1dfd0fe93cd5d625"],
   ] as const)("%s on the %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

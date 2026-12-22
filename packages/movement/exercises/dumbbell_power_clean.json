@@ -48,8 +48,8 @@
       "id": "curls_weights",
       "name": "Curling the weights up",
       "source": "Research file: \"Curling the dumbbells instead of whipping the elbows under: This turns the lift into a biceps curl and robs the power.\"",
-      "camera": "counting",
-      "rule": "catch"
+      "camera": "not checked",
+      "why": "Weights curled up with no catch under them are another movement to the counter (the clean's \"catch\"): not counted, and the member is told nothing. No video in Kd's folders shows it to set a correction from."
     },
     {
       "id": "rack_elbows_drop",

@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
-import { REPLAYS } from "../scripts/replays.js";
+import { FLOOR_LENS, REPLAYS, onTheFloor } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
@@ -60,6 +60,17 @@ describe("where each exercise's phone stands: exact under every replay, on the f
     // Every rep counted, nothing said and nothing told, but what LOST writes, exactly.
     const off = rows.filter((r) => r.count !== reps || said(r.reps).length > 0 || told(r.reps).length > 0);
     expect(off.map((r) => `${r.replay.name} ${String(r.count)}: ${[...new Set([...said(r.reps), ...told(r.reps)])].join(" / ")}`)).toEqual(LOST[label]);
+  });
+});
+
+// Round one, H1: the phone on the floor is where most members stand it (Kd, 2026-11-20), and only the four references were tried.
+// Every judged set, at four of the leans his own floor phone stood at (6.4 to 14.5 degrees, scripts/replays.ts).
+describe("every judged set from a phone on the floor, at each lean a real one stood at: every rep by eye", () => {
+  it.each([CLEAN, HIGH_PULL, CLEAN_AND_JERK].map((m) => [m.name, m] as const))("%s", (_name, movement) => {
+    const judged = VIDEOS.filter((v) => v.entry.movement === movement.name && v.entry.reps !== null);
+    expect(judged.length).toBeGreaterThanOrEqual(3);
+    const rows = judged.flatMap((v) => [6.4, 12.6, 14, 14.5].map((lean) => [v.video.label, lean, runMovement(movement, { ...v.video, frames: onTheFloor(FLOOR_LENS, lean)(v.video.frames) }), v.entry.reps] as const));
+    expect(rows.filter(([, , run, reps]) => run.count !== reps || run.reps.some((r) => r.reason !== null)).map(([label, lean, run]) => [label, lean, run.count])).toEqual([]);
   });
 });
 

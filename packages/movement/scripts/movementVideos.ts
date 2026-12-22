@@ -675,7 +675,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/fresh_lunge_forward_barbell_2",
     cut: [4.33, 11.3],
     movement: "lunge",
-    under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "The hands on a barbell behind his neck: the pose model's hand points flicker, the forearm reading 160 to 178 degrees up, in 0.1 to 0.3 s, under the curl's half second; moved by the chip's gap or played slower they last longer and count 1 to 4. No job yet (54m-i's handoff, for Kd)." } } },
+    under: { curl: { replayOpen: { replays: ["chip's gap", "passer-by", "slower", "twice as slow"], why: "The hands on a barbell behind his neck: the pose model's hand points flicker, the forearm reading 160 to 178 degrees up, in 0.1 to 0.3 s, under the curl's half second; moved by the chip's gap or played slower they last longer and count 1 to 4. No job yet (54m-i's handoff, for Kd)." } } },
     person: "man, barbell, rooftop",
     view: "side",
     reps: 3,
@@ -1256,9 +1256,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sha256: "4fcc8e435fe42d960a7c2f2092d9ee3caadb73daf7fb81df2f2f0cadbb2b0085",
     under: {
       "high-pull": {
-        told:
-          "54t-ii: with a passer-by in front, under the high pull one of his curls, the bar short of his chin with his shoulders hidden, is told " +
-          '"Pull the bar up to your chin to count." once, never counted: the shrug that keeps a curl out of the high pull is read only where the camera sees it.',
+        replayOpen: {
+          replays: ["passer-by at the bottom"],
+          why:
+            "54t-ii: with a passer-by in front as the bar is up, under the high pull one of his curls counts one: the passer-by hides his shoulders, and the shrug that " +
+            "keeps a curl out of the high pull is read only where the camera sees it. No job yet, for Kd.",
+        },
       },
     },
     seen: 
@@ -3655,6 +3658,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 1,
     sets: true,
     told: SQUAT_COUNTS_A_CATCH('under the squat his catch, 1.5 to 2.0 s, is a quarter squat short of its line and told "Go lower to count." (its hips 0.14 of a leg down)'),
+    under: {
+      curl: {
+        told:
+          "54t-ii: with a passer-by in front as the bar comes up, under the curl his clean, both forearms rising, is a curl lost from view: told \"Keep your upper " +
+          "body in view.\" once, never counted.",
+      },
+    },
     sha256: "b78063f7d0e30587d388a086c4c1eac41922eaf43da2db0569593ae629b1e1b2",
     seen:
       "2026-12-21 (54t-ii; Kd's crossfit/Barbell Hang Power Clean5): the one man facing the phone, a little turned, a navy vest and purple shorts, blue XULT plates, a " +
@@ -3671,6 +3681,15 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 2,
     sets: true,
     told: SQUAT_COUNTS_A_CATCH('under the squat his second catch is a quarter squat short of its line and told "Go lower to count." (its knees at 126)'),
+    under: {
+      curl: {
+        open:
+          "54t-ii: under the curl his first clean from the floor, 1.1 to 2.6 s, counts one: facing the phone his bent trunk is refused on the picture, and what is left, " +
+          "both forearms rising from the thighs to the shoulders with the upper arms still, is a curl's own movement. The two lines tried against it (the hips sinking " +
+          "into the catch; the hands' travel, 0.85 of a leg against a curl's 0.63) each refused a proper preacher curl, whose seated lifter's leg the camera never sees " +
+          "straight (round one, H3): a proper curl is never lost for it. No job yet, for Kd.",
+      },
+    },
     sha256: "098dba24b869ed5f36b075eb2451e41257630e7e5b799e7369a88ccd4477a133",
     seen:
       "2026-12-21 (54t-ii; Kd's crossfit/Dumbbell Power Clean1, the video the clip members are shown was made from, from 4.6 s): the one man facing the phone, shirtless, " +
@@ -3686,17 +3705,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "front",
     reps: 3,
     sets: true,
-    under: {
-      deadlift: {
-        replayOpen: {
-          replays: ["chip's gap"],
-          why:
-            "54t-ii: moved by the phone chip's gap, under the deadlift her third clean, 6.8 to 7.9 s, counts one: her arms read 44.5 degrees from hanging after " +
-            "the bottom, under the deadlift's \"arms stay down\" at 45 (52.7 as filmed), as the dumbbells come up close to her body. Facing the phone, the " +
-            "chip moves her hand points towards her hips. No job yet, for Kd.",
-        },
-      },
-    },
     sha256: "2ea844ac64e3306aaa81df4490d4d0cbf6cb53126a56fc7862d7b9613adfa4f1",
     seen:
       "2026-12-21 (54t-ii; Kd's crossfit/Dumbbell Power Clean2): the one woman facing the phone, an olive top and black shorts, a grey wall with \"OPEX\", a dumbbell in each " +
@@ -3717,6 +3725,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       differences: ["the laptop counts 1, the phone 0", "the phone does not say 5.0 s counted"],
     },
     under: {
+      curl: {
+        replayOpen: {
+          replays: ["passer-by"],
+          why:
+            "54t-ii: with a passer-by in front between her cleans, hiding her trunk as she bends to the floor, under the curl one of her cleans counts one, as Dumbbell " +
+            "Power Clean1's does as filmed: both forearms rise from the thighs to the shoulders. No job yet, for Kd.",
+        },
+      },
       "squat-jack": {
         told:
           "54t-ii: under the squat jack, as she lowers the dumbbells after her third clean, her feet step apart as she sinks to the floor and the jack " +
@@ -3878,8 +3894,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
         replayOpen: {
           replays: ["twice as slow"],
           why:
-            "54t-ii: done twice as slowly, under the deadlift two of her pulls count as sumo deadlifts: she stands up with the bar first and her arms rise " +
-            "after the deadlift has judged the rep, at most 41 degrees from hanging while it looks, under its \"arms stay down\" at 45. A sumo deadlift high " +
+            "54t-ii: done twice as slowly, under the deadlift three of her pulls count as sumo deadlifts: she stands up with the bar first and pulls it to her " +
+            "chin after the deadlift has judged the rep, her hands still more than 0.27 of a leg under her shoulders while it looks. A sumo deadlift high " +
             "pull is a sumo deadlift with the pull on top. No job yet, for Kd.",
         },
       },

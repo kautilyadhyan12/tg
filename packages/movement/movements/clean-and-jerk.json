@@ -120,7 +120,7 @@
       "standard": {
         "at": 4,
         "room": "none",
-        "source": "Two lifts in one rep: from the floor to the jerk's lockout it lasts at least 4 s. Kd's three take 7.53 s at the least (Kd's three, as filmed and under the replays that set numbers); a split jerk read by it, 3.07 to 3.17 s (Barbell Split Jerk7), is another movement."
+        "source": "Two lifts in one rep: from the pull to the bar back down it lasts at least 4 s. Kd's three take 7.53 s at the least (as filmed and under the replays that set numbers); a split jerk read by it, 3.07 to 3.17 s (Barbell Split Jerk7), is another movement. A clean and jerk done quicker than 4 s, bar down and all, is not counted (54t-ii, round one L5)."
       },
       "from": "Set by movement-check from its standard, 4 (its source beside it), used as it is. The people's furthest rep reads 7.53."
     },
@@ -135,15 +135,15 @@
           "right knee"
         ]
       },
-      "atLeast": 20,
+      "atLeast": 24,
       "seen": "or another movement",
       "standard": {
-        "at": 20,
+        "at": 24,
         "room": "none",
-        "source": "The clean's catch under the bar: the knees bend again at least 20 degrees below their straightest after the pull, near the clean's own (19, set from its people). Kd's three catch in a deep front squat, 121.35 at the least (Kd's three, as filmed and under the replays that set numbers)."
+        "source": "The clean's catch under the bar: the knees bend again at least 24 degrees below their straightest once the bar is past half way up, the clean's own line, half way between a high pull's (at most 12.98) and a clean's (at least 35.06). Kd's three bend them 64.93 at the least (as filmed and under the replays that set numbers)."
       },
       "before": 1500,
-      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 121.35."
+      "from": "Set by movement-check from its standard, 24 (its source beside it), used as it is. The people's furthest rep reads 64.93."
     }
   ]
 }

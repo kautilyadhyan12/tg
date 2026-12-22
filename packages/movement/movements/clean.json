@@ -112,9 +112,9 @@
       "standard": {
         "at": 145,
         "room": "none",
-        "source": "Racked, never pressed: the upper arm at most 145 degrees from hanging after the bottom. The highest a clean's arm rises there is 131.97 (Kd's eight people, as filmed and under the replays that set numbers; Barbell Hang Power Clean4, shaken), a jerk's lockout 169.58 (Barbell Split Jerk7 at 8 pictures a second): the clean and jerk is a movement of its own."
+        "source": "Racked, never pressed: the upper arm at most 145 degrees from hanging after the bottom. The highest a clean's arm rises there is 135.60 (Kd's eight people, as filmed and under the replays that set numbers), a jerk's lockout about 170 (Barbell Split Jerk7): the clean and jerk is a movement of its own."
       },
-      "from": "Set by movement-check from its standard, 145 (its source beside it), used as it is. The people's furthest rep reads 131.97."
+      "from": "Set by movement-check from its standard, 145 (its source beside it), used as it is. The people's furthest rep reads 135.60."
     },
     {
       "name": "catch",
@@ -127,30 +127,20 @@
           "right knee"
         ]
       },
-      "atLeast": 19,
+      "atLeast": 24,
       "seen": "or another movement",
       "before": 1500,
-      "from": "Set by movement-check from 8 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: beyond the furthest rep by half its distance from the middle rep (35.06; standing 0)."
-    },
-    {
-      "name": "hips sink",
-      "role": "match",
-      "at": "rep",
-      "read": {
-        "kind": "sink",
-        "measures": [
-          "hips height"
-        ]
-      },
-      "atLeast": 0.17,
-      "seen": "or another movement",
-      "before": 1500,
-      "from": "Set by movement-check from 8 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: beyond the furthest rep by half its distance from the middle rep (0.22; standing 0)."
+      "from": "Set by movement-check from its standard, 24 (its source beside it), used as it is. The people's furthest rep reads 35.06.",
+      "standard": {
+        "at": 24,
+        "room": "none",
+        "source": "Half way between the most a high pull's knees bend again once the bar is past half way up, 12.98 degrees (Kd's five people; Barbell Sumo Deadlift High Pull4, shaken), and the least a clean's catch bends them, 35.06 (his eight; Dumbbell Power Clean2 at 15 pictures a second), as filmed and under the replays that set numbers: a catch in a quarter squat or higher."
+      }
     },
     {
       "name": "stands tall",
       "role": "match",
-      "at": "bottom",
+      "at": "after the bottom",
       "read": {
         "kind": "most",
         "measures": [
@@ -163,9 +153,9 @@
       "standard": {
         "at": 160,
         "room": "none",
-        "source": "Standing tall with the weight: the straighter knee within 20 degrees of straight at the top (the usual definition, the swing's; not fitted). The least a clean reads is 169.30 (Kd's eight people, as filmed and under the replays that set numbers; Barbell Hang Power Clean1, uneven pictures); an EZ-bar preacher curl, sat on its bench, 101.54."
+        "source": "Standing tall with the weight, from the top of the rep on: the straighter knee within 20 degrees of straight (the usual definition, the swing's; not fitted). The least a clean reads is 171.02 (Kd's eight people, as filmed and under the replays that set numbers); an EZ-bar preacher curl, sat on its bench, about 102."
       },
-      "from": "Set by movement-check from its standard, 160 (its source beside it), used as it is. The people's furthest rep reads 169.30."
+      "from": "Set by movement-check from its standard, 160 (its source beside it), used as it is. The people's furthest rep reads 171.02."
     },
     {
       "name": "weight held",
@@ -183,7 +173,7 @@
       "standard": {
         "at": 0.5,
         "room": "none",
-        "source": "The weight held up while the lifter sinks under it: the hands sink at most 0.5 of a leg below their highest, from the moment before the rep to its bottom. Between the most a clean's hands sink, 0.30 (Kd's eight people, as filmed and under the replays that set numbers), and a prisoner squat's hands going down with the body, 0.77 (prisoner_squat_1), nearer the cleans."
+        "source": "The weight held up while the lifter sinks under it: the hands sink at most 0.5 of a leg below their highest, from past half way up to the end of the bottom. Between the most a clean's hands sink, 0.30 (Kd's eight people, as filmed and under the replays that set numbers), and a prisoner squat's hands going down with the body, 0.79 (prisoner_squat_1), nearer the cleans."
       },
       "before": 1500,
       "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.30."

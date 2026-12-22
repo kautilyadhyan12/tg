@@ -157,22 +157,27 @@
       "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (0.70; standing 1.11)."
     },
     {
-      "name": "arms stay down",
+      "name": "hands stay down",
       "role": "match",
       "at": "after the bottom",
       "read": {
-        "kind": "value",
-        "measures": [
-          "higher upper arm lean"
+        "kind": "gap",
+        "from": [
+          "left wrist height",
+          "right wrist height"
+        ],
+        "less": [
+          "shoulders height",
+          "shoulders height"
         ]
       },
-      "atMost": 45,
+      "atMost": -0.27,
       "seen": "when-seen",
-      "from": "Set by movement-check from its standard, 45 (its source beside it), used as it is.",
+      "from": "Set by movement-check from its standard, -0.27 (its source beside it), used as it is. The people's furthest rep reads -0.38.",
       "standard": {
-        "at": 45,
+        "at": -0.27,
         "room": "none",
-        "source": "Half way from the most a deadlift raises its arm after its bottom, 39.08 degrees from hanging (19 people, as filmed and replayed), to the least a clean racks it at the shoulders, 52.7 (Dumbbell Power Clean2, facing the phone); a high pull 122 or more (54t-ii)."
+        "source": "The arms hang through a deadlift: after its bottom the hands stay at least 0.27 of a leg below the shoulders. Half way from the highest a deadlift's hands come, 0.38 below them (a wide snatch grip from a phone on the floor, PVC Snatch-Grip Deadlift2; every deadlift as filmed and from the floor), to a dumbbell clean's on their way up, 0.15 (Dumbbell Power Clean2) (54t-ii, round one L2)."
       }
     }
   ]

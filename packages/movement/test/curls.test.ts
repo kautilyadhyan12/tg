@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { KP, mistakeMark, type ExerciseCamera } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type RepResult, type SteadyBody, type SteadyPoint } from "../src/index.js";
 import { proofTable, proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
+import { FLOOR_LENS, REPLAYS, onTheFloor } from "../scripts/replays.js";
 import { forMovement, isOther } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 
@@ -64,6 +65,18 @@ describe("the worst thing: a proper curl is never miscounted, nor told to change
   it("with each person left out of the numbers, every set still counts by eye, but the cases written on them", () => {
     const mine = TABLE.rows.filter((r) => r.entry.movement === CURL.name && r.entry.reps !== null && r.entry.leftOutOpen === undefined);
     expect(mine.filter((r) => r.count !== r.entry.reps || (r.leftOut !== null && r.leftOut !== r.entry.reps)).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
+  });
+});
+
+// 54t-ii's round one, H3: a line on the hips' sink, tried to keep a dumbbell clean out, lost him a proper curl of four, sat still at a
+// preacher bench, from a phone on the floor and with the phone chip's own gap there; no replay of the proof tries the two together.
+describe("a proper seated curl from a phone on the floor, with the phone chip's own gap, counts by eye", () => {
+  it("EZ-bar Preacher Curl0, four curls, at three leans a real floor phone stood at", () => {
+    const v = VIDEOS.find((x) => x.video.label === "preacher_curl_ez_bar_0");
+    const gap = REPLAYS.find((r) => r.name === "chip's gap");
+    if (v === undefined || gap === undefined) throw new Error("no preacher_curl_ez_bar_0");
+    const counts = [12.6, 13.7, 14.5].map((lean) => runMovement(CURL, { ...v.video, frames: gap.edit(onTheFloor(FLOOR_LENS, lean)(v.video.frames), 7, []) }).count);
+    expect([v.entry.reps, counts]).toEqual([4, [4, 4, 4]]);
   });
 });
 
@@ -412,6 +425,8 @@ describe("each exercise's camera file: every mistake of its research file, marke
 const OPEN_COUNTS = [
   ["floor_phone_test 22.3-31.4 s", 1],
   ["usual_v04 19.2-23.2 s", 1],
+  // A dumbbell clean from the floor, facing the phone (54t-ii): each line tried against it refused a proper seated curl.
+  ["power_clean_dumbbell_1 1.5-7.6 s", 1],
   ["usual_v05", 2],
   ["usual_v12", 4],
 ];
@@ -419,14 +434,14 @@ const OPEN_COUNTS = [
 // balance while the other arm presses overhead, is never a curl (the four 54m-i-b gave "elbows at your sides" to 3, the
 // preacher curls to 2).
 const VERSIONS = [
-    ["barbell_curl", 5, "f7f3f8469509039a52cdee89c75612328fe1772638f0c91cd29f6f6dd9053a70"],
-    ["standing_ez_bar_curl", 5, "5fa7d64bda4b65c8d230cfcd8e023ee96a5a0714eb048eced4f5d13fbc50791a"],
-    ["seated_dumbbell_curl", 5, "0899923f1229a9f79144273bd7a2a4d199211d13f640c8aa910a5db5b7892615"],
-    ["incline_dumbbell_curl", 5, "7677ae287e683b58e50e75a262a2566762a12ae82c7fab6b566bb4dc8963aa99"],
-    ["ez_bar_preacher_curl", 4, "b71705f6937763b039817d90d2df906302852155536151b6bd50d53d7b08b3b0"],
-    ["dumbbell_preacher_curl", 4, "74c63f7e6628d8710ae1c34ca91af7a4ae22099ef21f25b2598e65a5c5ed2c0e"],
-    ["dumbbell_hammer_preacher_curl", 4, "033d93f14ea06efb0bd3988fd93ed3a3114942d1d723fc04985fea8e23a16c0f"],
-    ["cable_preacher_curl", 4, "4006c8eefd52da300ab6b1775262589118496a07ec1f0fd2a33d6fe22a8cecbf"],
+    ["barbell_curl", 5, "0ec80d88154c43f332889bf7d1215a0025dc00efa116da919df4ad8fe2f596a0"],
+    ["standing_ez_bar_curl", 5, "69ba868031733ec1948022ec20f9e3283837411f3427e075fb9b649c83560748"],
+    ["seated_dumbbell_curl", 5, "0c09d42154dbae7747a4d2595bafb8a6f55a3639121a9368cee7622b6c979e35"],
+    ["incline_dumbbell_curl", 5, "f1e776161613f43af2503aae484aa7110cbc38affbbcd116fedfd4d827566a26"],
+    ["ez_bar_preacher_curl", 4, "ebb7b23bec336df138c4bf2d904dcb2f85ae46b1be493d6316f0cc476952cd39"],
+    ["dumbbell_preacher_curl", 4, "284d44b60931008c2962d1dedbb2082f4b52627ed2aef71192cc0be41e6f8a46"],
+    ["dumbbell_hammer_preacher_curl", 4, "21b197114667f2c0c19691e45df5f299980f2c11a3e27861899a90bf21a02bf2"],
+    ["cable_preacher_curl", 4, "fda14998c5ae25d5555eb1901500bc77267f80ba80600b740fe22d2aeb72a8cd"],
 ] as const;
 
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {

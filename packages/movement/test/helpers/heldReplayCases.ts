@@ -101,13 +101,12 @@ export const HELD_CASES: readonly HeldCase[] = [
   },
   // The deadlift (ROADMAP 54l-i): Kd's deadlift sets of his seven folders. Three men fill the picture, head to feet, and
   // cannot be drawn nearer (the replay grows a body only while it stays whole).
-  // Two cleans (54t-ii), each written on its video: a dumbbell clean moved by the chip's gap, its arms read just under "arms stay
-  // down" after the bottom, and a sumo deadlift high pull done twice as slowly, its arms rising after the deadlift has judged it.
+  // A sumo deadlift high pull done twice as slowly (54t-ii), its hands coming up after the deadlift has judged it: written on its video.
   {
     name: "deadlift",
     videos: 20,
     untried: ["nearer: deadlift_sumo_3 1-8.1 s", "nearer: fresh_deadlift_kettlebell_2", "nearer: romanian_deadlift_dumbbell"],
-    open: ["chip's gap: power_clean_dumbbell_2", "twice as slow: sumo_deadlift_high_pull_7"],
+    open: ["twice as slow: sumo_deadlift_high_pull_7"],
     // A high pull a passer-by hides at the bottom (54t-ii): the rep lost, told "Keep your whole body in view.", written on its video.
     told: ["passer-by at the bottom: sumo_deadlift_high_pull_6"],
   },
@@ -125,6 +124,10 @@ export const HELD_CASES: readonly HeldCase[] = [
     videos: 17,
     open: [
       "shaky: back_squat_barbell_3",
+      // A dumbbell clean with a passer-by hiding her trunk (54t-ii).
+      "passer-by: power_clean_dumbbell_3",
+      "chip's gap: fresh_lunge_forward_barbell_2 4.33-11.3 s",
+      "passer-by: fresh_lunge_forward_barbell_2 4.33-11.3 s",
       "slower: fresh_lunge_forward_barbell_2 4.33-11.3 s",
       "slower: usual_v03",
       "twice as slow: usual_v11 8.3-14.2 s",
@@ -139,6 +142,8 @@ export const HELD_CASES: readonly HeldCase[] = [
       // sitting up on a bed, an arm rising part way ("Curl all the way up to count."), and turning round, an arm rising and going out
       // of sight ("Keep your upper body in view.").
       "tilted left: usual_v14",
+      // A hang clean with a passer-by in front as the bar comes up (54t-ii).
+      "passer-by at the bottom: hang_power_clean_barbell_5 0-2.6 s",
       "15 a second: usual_v08",
       "8 a second: usual_v08",
       "uneven: usual_v08",
@@ -224,13 +229,13 @@ export const HELD_CASES: readonly HeldCase[] = [
     untried: ["nearer: fresh_snatch_kettlebell"],
     told: ["farther: usual_v10", "tilted left: usual_v10", "uneven: usual_v10", "passer-by: usual_v10", "passer-by at the bottom: usual_v10"],
   },
-  // The clean (ROADMAP 54t-ii): Kd's hang power cleans and dumbbell power cleans, seven people. The woman in the orange top
+  // The clean (ROADMAP 54t-ii): Kd's hang power cleans and dumbbell power cleans, eight people. The woman in the orange top
   // fills the picture, the bar's plates beyond it, and cannot be drawn nearer.
   { name: "clean", videos: 8, untried: ["nearer: hang_power_clean_barbell_3 0-7.75 s"] },
   // The high pull (ROADMAP 54t-ii): Kd's sumo deadlift high pulls, five people; the two that pull only to the chest or the belly
   // are reported, never judged. A clean and jerk played slowly, past the high pull's 15 s for one rep: written on its video.
   // With a passer-by hiding the shoulders, whose shrug keeps a raise or a curl out (read where seen): two plate front raises
-  // counted 1, an EZ-bar curl told "Pull the bar up to your chin to count.", each written on its video.
+  // and an EZ-bar curl counted 1, each written on its video.
   {
     name: "high-pull",
     videos: 5,
@@ -240,8 +245,8 @@ export const HELD_CASES: readonly HeldCase[] = [
       "passer-by: front_raise_plate",
       "passer-by: front_raise_plate_3 1.65-7 s",
       "passer-by at the bottom: front_raise_plate_3 1.65-7 s",
+      "passer-by at the bottom: fresh_curl_ez_bar_1",
     ],
-    told: ["passer-by: fresh_curl_ez_bar_1", "passer-by at the bottom: fresh_curl_ez_bar_1"],
   },
   // The clean and jerk (ROADMAP 54t-ii): Kd's three judged clean and jerks; two whose camera moves are reported, never judged.
   { name: "clean-and-jerk", videos: 3 },
