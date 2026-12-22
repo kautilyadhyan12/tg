@@ -49,6 +49,7 @@ import {
   TO_MEMBERSHIP,
   VIEW_MEMBERSHIP,
   WHO_SIGNS,
+  agreeAndChargeWords,
   buyBody,
   buySay,
   chargedThrough,
@@ -755,7 +756,7 @@ function LineBody({
         )}
         {charging || said?.toMembership === true || (how.kind !== "page" && how.kind !== "card") ? null : (
           <Txt kind="tiny" style={styles.centre}>
-            {codeBusy ? PROMO_CHECKING : unapplied ? PROMO_PRESS_APPLY : ready ? (how.kind === "card" ? chargedThrough(how.card) : PAY_SECURE) : notReadyLine(line.agreement !== null, how.kind === "card", signer !== null)}
+            {codeBusy ? PROMO_CHECKING : unapplied ? PROMO_PRESS_APPLY : ready ? (how.kind === "card" ? chargedThrough(how.card) : PAY_SECURE) : notReadyLine(line.agreement !== null, signer !== null)}
           </Txt>
         )}
       </>
@@ -857,14 +858,17 @@ function LineBody({
                 <Txt colour="orange">{GUARDIAN_LINE}</Txt>
               ) : null}
               <Field label={nameLabel(signer)} value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy !== null} />
-              <Tick
-                label={AGREEMENT_AGREE_LABEL}
-                ticked={agreed}
-                disabled={busy !== null}
-                onPress={() => {
-                  setAgreed((now) => !now);
-                }}
-              />
+              {/* With a card to charge, the agreement is agreed to in the card's one tick, below. */}
+              {how.kind === "card" ? null : (
+                <Tick
+                  label={AGREEMENT_AGREE_LABEL}
+                  ticked={agreed}
+                  disabled={busy !== null}
+                  onPress={() => {
+                    setAgreed((now) => !now);
+                  }}
+                />
+              )}
             </>
           )}
           {how.kind !== "card" || shared || keptOut ? null : (
@@ -878,13 +882,17 @@ function LineBody({
                 </View>
                 {cardKeptOff ? null : <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />}
               </View>
+              {/* One tick (Kd, 43g): with the gym's agreement, its sentence agrees to both, and ticks both; another card or
+                  other amounts take it away, as does a change to what is signed. */}
               <Tick
                 testID="buy-card-tick"
-                label={how.words}
-                ticked={cardAgreed}
+                label={line.agreement === null ? how.words : agreeAndChargeWords(place.name, line.agreement.name, how.words)}
+                ticked={cardAgreed && (line.agreement === null || agreed)}
                 disabled={busy !== null}
                 onPress={() => {
-                  setCardAgreed((now) => !now);
+                  const now = !(cardAgreed && (line.agreement === null || agreed));
+                  setCardAgreed(now);
+                  if (line.agreement !== null) setAgreed(now);
                 }}
               />
             </>
