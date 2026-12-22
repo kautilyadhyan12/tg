@@ -4477,7 +4477,8 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
 - **Limits, in plain sight, each written on its video:** the push press counts each clean and jerk's jerk once (a split jerk, its twin);
   the deadlift one hang clean's dip (a Romanian deadlift to the knee); the curl one of Dumbbell Power Clean1's two cleans as filmed and one
   of Dumbbell Power Clean3's with a passer-by, the forearms rising from the thighs to the shoulders as a curl's (each line tried against
-  them refused a proper seated curl, round one's H3); the squat a clean's catch on 3 videos as filmed and on 3 more under
+  them refused a proper seated curl, round one's H3; a clean there is told nothing, by a line of a third kind, "words", which decides only
+  whether a refused rep may be told a mistake's words, never the count: the hips sinking into the catch, 0.21 of a leg); the squat a clean's catch on 3 videos as filmed and on 3 more under
   some replays, the squat jack on 3 under replays, and two of Dumbbell Power Clean3's on the
   phone's reading as filmed (Kd ruled 2026-12-22 that a clean's catch counts as a squat, as a thruster's does); two sumo high pulls are sumo
   squats holding a weight between the legs to the squat (54l's H1), Barbell Sumo Deadlift High Pull5 counted 2, High Pull7 short of it by

@@ -124,7 +124,12 @@ export const movementRuleSchema = z
       .string()
       .max(60)
       .regex(/^[A-Za-z0-9][A-Za-z0-9 ]*$/),
-    role: z.enum(["count", "match"]),
+    /** What the rule decides: "match", whether the rep is this movement at all; "count", whether it went far enough to count, with
+     *  words when it did not; "words" (54t-ii), only whether a rep another rule refused may be told a mistake's words (`refused`):
+     *  it never changes a count nor names a rep. A clean done with the curl chosen breaks the curl's "upper arm stays" alone, the
+     *  very rep told "Keep your elbows at your sides.", and no line that keeps a clean out of the curl's count spares every proper
+     *  seated curl; its hips sinking into the catch keep it from the words. */
+    role: z.enum(["count", "match", "words"]),
     /** Read at the bottom of the rep (the middle of the frames nearest the deepest), over its lower half (the middle of
      *  the frames at least half as deep as the deepest: a lunge's legs are split all through it, and at the very bottom
      *  the back knee is often hidden), or over the whole rep, its worst frame (the rep includes a moment after it, so a

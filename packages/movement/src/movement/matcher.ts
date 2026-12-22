@@ -1901,10 +1901,10 @@ export class MovementMatcher {
     return settled || !mustSee(rule) || !this.brokenFrom(rule, samples, deepest.t, rep) ? climb : null;
   }
 
-  /** How far a measure sank below its highest since the drive was last at its lowest, until the rep's bottom (`MovementRead`
-   *  "sink", 54t-ii). The drive's lowest is found over the rule's moment before the rep (`before`, as `Rep.lead` keeps it) and
-   *  the rep until its deepest frame; from there to the deepest frame, the most any reading lay below the highest reading
-   *  before it. A clean's knees straighten as the weight is pulled from its lowest, at the thighs or on the floor, and bend
+  /** How far a measure sank below its highest since the drive was last at its lowest, until the drive leaves the rep's bottom
+   *  (`MovementRead` "sink", 54t-ii). The drive's lowest is found over the rule's moment before the rep (`before`, as `Rep.lead`
+   *  keeps it) up to the rep's start; from there until the drive is last within the bottom's band, and once it is past half way
+   *  to the deepest frame, the most any reading lay below the highest reading before it. A clean's knees straighten as the weight is pulled from its lowest, at the thighs or on the floor, and bend
    *  again into the catch before the weight reaches its highest, at the shoulders once the lifter stands; a high pull's
    *  straighten and stay straight. Never from before the drive's lowest: a high pull from the floor sinks its knees on the
    *  way down to the bar. Nothing where none was read; for a rule the camera must see, where the readings broke off before the

@@ -3904,7 +3904,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           replays: ["twice as slow"],
           why:
             "54t-ii: done twice as slowly, under the curl her last pull, 7.4 to 7.8 s as filmed, counts one curl: her elbows bend to 103 degrees with the upper " +
-            "arm 40 degrees from hanging, and her hips are unread there, so the curl's \"hips stay up\" reads nothing. No job yet, for Kd.",
+            "arm 40 degrees from hanging, a curl's own movement. No job yet, for Kd.",
         },
       },
     },
