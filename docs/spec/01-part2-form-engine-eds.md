@@ -4141,7 +4141,8 @@ movement. **The videos:** 7 measured, 6 judged, 14 reps of 5 men, each counted b
   filmed, the bench's back hides the body: the model finds nobody in 162 of that video's 275 pictures, cut close, turned upside down or
   asked for weaker guesses too, and it counts 0 of 2 (written open). So the coach says it with the clip on the screen as well
   (`Place.side` "in front": "Place your phone in front of the bench, a few steps past your feet."), before the first set and in place of "No
-  reps counted yet", whose words send a member to the picture's angle. The decline's phone goes at the head of the bench, as its clip is.
+  reps counted yet", whose words send a member to the picture's angle. The screen says it before the set as well, for somebody with the sound off, and so do
+  the kettlebell swings' and the snatch's own place lines (`placeWords`; found on Kd's phone: only the coach said them). The decline's phone goes at the head of the bench, as its clip is.
 - **The drive is the upper arms' lean, lowered from pointing up,** the bench press's. **Standing ready:** its upper arms 125 and elbows 127,
   and the hands within 1.2 trunks of each other, which must be read: a fly begins with the dumbbells together over the chest (0.40 to 0.82), a bar
   held at a medium or wide grip never does (1.22 to 1.64).

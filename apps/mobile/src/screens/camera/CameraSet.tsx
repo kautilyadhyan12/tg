@@ -23,7 +23,8 @@ import { BoxFoot } from "./CameraBox";
 // while there is something to say. A tap anywhere opens the box of everything else (`children`, the host's own).
 
 export const STOPPED_WORDS = "The camera stopped. Count this set yourself.";
-/** The set-up's words until the camera sees something to say more of (`LiveView.advice`, 53l). */
+/** The set-up's words until the camera sees something to say more of (`LiveView.advice`, 53l); an exercise whose phone has a
+ *  place of its own says that instead (`LiveSet.placeWords`, 54n-ii). */
 export const SET_UP_WORDS = "Place your phone like the picture, then get into position.";
 /** For an exercise with no picture of its own yet: nothing is said of a picture. */
 export const SET_UP_WORDS_ALONE = "Place your phone where it can see you, then get into position.";
@@ -207,7 +208,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
             <View style={styles.setUp}>
               {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
               <Txt kind="h2" style={styles.shadow}>
-                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
+                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
               </Txt>
               <Txt kind="body" colour="text" style={styles.shadow}>
                 {SET_UP_LINE}

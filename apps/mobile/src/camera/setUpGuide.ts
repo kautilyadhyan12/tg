@@ -214,6 +214,13 @@ export function guideWhen(line: Exclude<GuideLine, "how to">, place: Place, pict
   }
 }
 
+/** Where the phone goes, as the screen says it before the set for somebody with the sound off: the coach's own words where the
+ *  exercise has a place of its own (`Place.side`); null where the screen's own words are said. */
+export function placeWords(place: Place, picture: boolean): string | null {
+  const when = guideWhen("place", place, picture);
+  return when === "place the phone" || when === "place the phone alone" ? null : wordsFor(when);
+}
+
 /** "No reps counted yet. ..." as the screen says it: the coach's own line is too long to be read from 2 to 3 metres away. */
 export const NO_REPS_WORDS = "No reps counted yet. Use the same angle as the picture.";
 
