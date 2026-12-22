@@ -92,10 +92,11 @@ describe('signing in and the console are where they were', () => {
     expect(console_).toContain('<div id="root"></div>');
     expect(console_).toContain('<script type="module" src="/src/main.jsx"></script>');
     const { default: config } = await import('../../vite.config.js');
-    const input = config({ mode: 'production', command: 'build' }).build.rollupOptions.input;
-    // The third, a business's website on its own address, its own bundle (Q6).
-    expect(Object.keys(input).sort()).toEqual(['gym', 'home', 'main']);
-    expect(input.gym.replaceAll('\\', '/')).toMatch(/\/apps\/web\/gym\.html$/);
+    const built = config({ mode: 'production', command: 'build' });
+    const input = built.build.rollupOptions.input;
+    expect(Object.keys(input).sort()).toEqual(['home', 'main']);
+    // The third, a business's website on its own address (Q6), is built after them by itself (Q14-a; `websiteBuild.test.js`).
+    expect(built.plugins.flat().map((plugin) => plugin.name)).toContain('website-build');
     expect(input.main.replaceAll('\\', '/')).toMatch(/\/apps\/web\/index\.html$/);
     expect(input.home.replaceAll('\\', '/')).toMatch(/\/apps\/web\/home\.html$/);
   });
