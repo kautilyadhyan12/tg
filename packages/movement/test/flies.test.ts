@@ -150,9 +150,9 @@ const otherBy = (rule: string) => [{ verdict: "other", rule, reason: null }];
 
 describe("a fly drawn as Kd's people do one, and a press", () => {
   it.each([
-    ["an incline fly", INCLINE, COUNTED, otherBy("hands not wide")],
+    ["an incline fly", INCLINE, COUNTED, otherBy("hands do not open")],
     ["a decline fly, the arms straighter", DECLINE, COUNTED, otherBy("elbows bend")],
-    ["a dumbbell bench press", PRESS, otherBy("forearms lean out"), COUNTED],
+    ["a dumbbell bench press, the bells touching at the top", PRESS, otherBy("elbows keep their bend"), COUNTED],
   ] as const)("%s: under the fly, and under the bench press", (_name, bottom, fly, bench) => {
     expect([reps(FLY, drawn(bottom)), reps(BENCH, drawn(bottom))]).toEqual([fly, bench]);
   });
@@ -168,21 +168,44 @@ describe("the count's rule: the arms opened at least as far as the movement's de
     expect(FLY.rules.find((r) => r.name === "depth")?.atLeast).toBe(57);
   });
 
+  // A fly that stops short reads part way in everything, its hands and forearms too (the reviewer's H2: drawn at a full fly's
+  // bottom they passed, while a real short fly was told nothing). fliesProof.test.ts turns the real ones round.
+  const stopped = (b: Bottom, down: number): Bottom => {
+    const part = (up: number, to: number): number => up + ((to - up) * down) / (172 - b.upper);
+    return { upper: part(172, b.upper), forearm: part(174, b.forearm), elbow: part(176, b.elbow), hands: part(0.5, b.hands) };
+  };
+  // 48 at the shallowest: 45 down, the upper arms still stand at 127, which is standing ready again (125 or more).
   it.each([
-    [172 - 59, "counted", null],
-    [172 - 53, "short", "Go lower to count."],
-  ] as const)("the upper arms down to %i degrees from hanging: %s", (upper, verdict, reason) => {
-    expect(reps(FLY, drawn({ ...DECLINE, upper })).map((r) => [r.verdict, r.reason])).toEqual([[verdict, reason]]);
+    { fly: "an incline fly", down: 59, bottom: INCLINE, want: ["counted", null] },
+    { fly: "an incline fly", down: 53, bottom: INCLINE, want: ["short", "Go lower to count."] },
+    { fly: "an incline fly", down: 48, bottom: INCLINE, want: ["short", "Go lower to count."] },
+    { fly: "a decline fly", down: 59, bottom: DECLINE, want: ["counted", null] },
+    { fly: "a decline fly", down: 53, bottom: DECLINE, want: ["short", "Go lower to count."] },
+    { fly: "a decline fly", down: 48, bottom: DECLINE, want: ["short", "Go lower to count."] },
+  ])("$fly stopped with the upper arms $down degrees down: $want", ({ bottom, down, want }) => {
+    expect(reps(FLY, drawn(stopped(bottom, down))).map((r) => [r.verdict, r.reason])).toEqual([want]);
   });
 });
 
 describe("the fly's match rules: another movement is not counted, and is told nothing", () => {
   it.each([
-    ["hands open wide", { hands: 1.43 }, { hands: 1.37 }],
-    ["forearms lean out", { forearm: 162 }, { forearm: 165 }],
+    // From 0.5 trunks apart at the top; from 176 degrees, the upper arms coming 110 down.
+    ["hands open", { hands: 1.07 }, { hands: 1.03 }],
+    ["elbows keep their bend", { elbow: 176 - 0.93 * 80, upper: 92 }, { elbow: 176 - 0.97 * 80, upper: 92 }],
   ] as const)("%s: counted just inside its line, another movement just outside", (rule, inside, outside) => {
     expect(reps(FLY, drawn({ ...INCLINE, ...inside }))).toEqual(COUNTED);
     expect(reps(FLY, drawn({ ...INCLINE, ...outside }))).toEqual(otherBy(rule));
+  });
+
+  it("hands end wide: hands misread together at the top seem to open; at 0.97 trunks at the bottom another movement, at 1.03 counted", () => {
+    const at = (hands: number) => reps(FLY, drawn(DECLINE, (t) => ({ hands: from(0.1, hands, t) })));
+    expect([at(1.03), at(0.97)]).toEqual([COUNTED, otherBy("hands end wide")]);
+  });
+
+  it("forearms lean out: asked only of a rep lowered as far as the depth, 169 degrees counted there, 171 another movement; short of it, told to go lower", () => {
+    const at = (forearm: number, upper: number) => reps(FLY, drawn({ ...DECLINE, forearm, upper }));
+    expect([at(169, 172 - 59), at(171, 172 - 59)]).toEqual([COUNTED, otherBy("forearms lean out")]);
+    expect(at(175, 172 - 53)).toEqual([{ verdict: "short", rule: "depth", reason: "Go lower to count." }]);
   });
 
   // Read over the lower half: the elbow held from half way down, so what is drawn is what is read.
@@ -192,7 +215,7 @@ describe("the fly's match rules: another movement is not counted, and is told no
   });
 
   it("the hands unseen at the bottom (side on, the far hand behind the body): another movement, no word", () => {
-    expect(reps(FLY, drawn(INCLINE, (t) => (t > 1600 && t < 3700 ? { hands: null } : {})))).toEqual(otherBy("hands open wide"));
+    expect(reps(FLY, drawn(INCLINE, (t) => (t > 1600 && t < 3700 ? { hands: null } : {})))).toEqual(otherBy("hands open"));
   });
 
   it("trunk still: the trunk swinging 40 degrees with the arms is another movement; unseen, it decides nothing", () => {
@@ -201,21 +224,27 @@ describe("the fly's match rules: another movement is not counted, and is told no
   });
 });
 
-describe("the bench press's two lines this job set, at each side of them", () => {
+describe("the bench press's rule this job added: the hands opening AND the forearms leaning out, never either alone", () => {
   it.each([
-    [1.83, COUNTED],
-    [1.87, otherBy("hands not wide")],
-  ] as const)("hands not wide: a press holding its hands %d trunks apart at the bottom", (hands, want) => {
-    expect(reps(BENCH, drawn({ ...PRESS, hands }))).toEqual(want);
+    ["the hands 0.88 trunks further apart, the forearms out", { hands: 1.38, forearm: 150 }, COUNTED],
+    ["the hands 0.92 trunks further apart, the forearms out", { hands: 1.42, forearm: 150 }, otherBy("hands do not open")],
+    ["dumbbells touching at the top and wide at the bottom, the forearms upright", { hands: 2.0, forearm: 165 }, COUNTED],
+    ["the same, the forearms just out", { hands: 2.0, forearm: 162 }, otherBy("hands do not open")],
+  ] as const)("%s", (_name, bottom, want) => {
+    expect(reps(BENCH, drawn({ ...PRESS, ...bottom }))).toEqual(want);
   });
 
-  it("elbows bend: held at 133 degrees through the lower half counted, at 137 another movement", () => {
-    const at = (elbow: number) => drawn(PRESS, (t) => ({ elbow: downAt(t) >= 0.5 ? elbow : 176 }));
-    expect([reps(BENCH, at(133)), reps(BENCH, at(137))]).toEqual([COUNTED, otherBy("elbows bend")]);
+  it.each([1.2, 1.7, 1.9, 2.3])("a bar gripped %d trunks apart, the forearms leaning out all the way: a proper press, however wide", (hands) => {
+    expect(reps(BENCH, drawn({ ...PRESS, forearm: 150 }, () => ({ hands })))).toEqual(COUNTED);
   });
 
-  it("the hands unseen (side on): the press counts", () => {
-    expect(reps(BENCH, drawn(PRESS, () => ({ hands: null })))).toEqual(COUNTED);
+  it("the hands unseen (side on), or seen at the bottom alone: the press counts", () => {
+    expect(reps(BENCH, drawn({ ...PRESS, forearm: 150 }, () => ({ hands: null })))).toEqual(COUNTED);
+    expect(reps(BENCH, drawn({ ...PRESS, forearm: 150, hands: 2.0 }, (t) => (downAt(t) < 0.5 ? { hands: null } : {})))).toEqual(COUNTED);
+  });
+
+  it("the forearms unseen: nothing is asked, and the press counts", () => {
+    expect(reps(BENCH, drawn({ ...PRESS, hands: 2.0 }, () => ({ forearm: null })))).toEqual(COUNTED);
   });
 });
 
@@ -228,13 +257,19 @@ describe("each exercise's camera file", () => {
     ]);
   });
 
-  it("arms locked straight is not corrected: Kd's wrong-form fly bends its elbows as far as proper decline flies do", () => {
+  // A line would part the two on the incline itself (proper 101 to 108, the wrong form 140 and 145), but it would have to stand
+  // under 145, and the research file's own soft bend, 15 to 30 degrees, is an elbow at 150 to 165: every textbook fly corrected.
+  it("arms locked straight is not corrected: a line that caught Kd's wrong-form fly would correct the research file's own soft bend", () => {
     const elbowsOf = (label: string): number[] => {
       const at: Movement = { ...FLY, rules: [...FLY.rules, { name: "elbows", role: "match", at: "bottom", read: { kind: "value", measures: ["both elbows"] }, atMost: 180, seen: "when-seen", from: "This test: read, never judged." }] };
       const v = VIDEOS.find((x) => x.video.label.startsWith(label));
       return v === undefined ? [] : runMovement(at, v.video).reps.flatMap((r) => (r.verdict === "counted" ? [Math.round(r.readings["elbows"] ?? 0)] : []));
     };
-    expect(elbowsOf("fly_incline_wrong")).toEqual([140, 145]);
-    expect([elbowsOf("fly_decline_1"), elbowsOf("fly_decline_3")]).toEqual([[155], [147, 145]]);
+    const wrong = elbowsOf("fly_incline_wrong");
+    const proper = [...elbowsOf("fly_incline_1"), ...elbowsOf("fly_incline_2")];
+    expect([wrong.length, proper.length]).toEqual([2, 6]);
+    expect(Math.max(...proper)).toBeLessThan(Math.min(...wrong));
+    const softBend = [180 - 30, 180 - 15];
+    expect(Math.max(...wrong)).toBeLessThan(Math.min(...softBend));
   });
 });

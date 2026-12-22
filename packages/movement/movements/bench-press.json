@@ -59,40 +59,50 @@
     {
       "name": "elbows bend",
       "role": "match",
-      "at": "lower half",
+      "at": "bottom",
       "read": {
         "kind": "value",
         "measures": [
           "both elbows"
         ]
       },
-      "atMost": 135,
+      "atMost": 140,
       "seen": "when-seen",
       "standard": {
-        "at": 135,
+        "at": 140,
         "room": "none",
-        "source": "Not fitted: half way between the most a press's elbows read over its lower half, 113 (Kd's close-grip rep, as filmed and under every held replay; 132 for his head-end decline with the phone on the floor), and the least a decline chest fly's read, 137 (54n-ii; until then 140 at the bottom, which counted two men's flies)."
+        "source": "Not fitted: at the bottom of a press the elbows bend to about 90 degrees (the research files: forearms vertical), and where the picture refuses them the 3D points read them up to 30 more open (Kd's close-grip flat bench rep, 124.5); a chest fly or a pullover keeps the arms almost straight. Fitted it was 121, refusing that rep, and 103 with the bald decline presser left out."
       },
-      "from": "Set by movement-check from its standard, 135 (its source beside it), used as it is. The people's furthest rep reads 113.76."
+      "from": "Set by movement-check from its standard, 140 (its source beside it), used as it is. The people's furthest rep reads 106.07."
     },
     {
-      "name": "hands not wide",
+      "name": "hands do not open",
       "role": "match",
       "at": "bottom",
       "read": {
-        "kind": "value",
+        "kind": "moved",
         "measures": [
           "hands apart"
         ]
       },
-      "atMost": 1.85,
+      "atMost": 0.9,
       "seen": "when-seen",
       "standard": {
-        "at": 1.85,
+        "at": 0.9,
         "room": "none",
-        "source": "Not fitted: just under the least an incline chest fly opens the hands at the bottom, 1.87 trunks under every held replay (54n-ii), so a wide grip is refused as late as can be; the widest a press holds them is 1.74 (Kd's head-end decline). The widest grip the bar's rings allow, 81 cm, is about 1.7 trunks on a man of 175 cm."
+        "source": "Not fitted (54n-ii): a chest fly opens the hands from close together to wide, 0.99 to 2.12 trunks further apart at the bottom than at the top under every held replay; a bar's hands stay where they grip it, however wide (0.24 at most), Kd's dumbbells 0.44 at most, his narrow grip misread 0.70. Nearer the fly's side: a proper press refused is the worse mistake."
       },
-      "from": "Set by movement-check from its standard, 1.85 (its source beside it), used as it is. The people's furthest rep reads 1.71."
+      "only": {
+        "read": {
+          "kind": "value",
+          "measures": [
+            "forearms lean"
+          ]
+        },
+        "atMost": 163,
+        "from": "Asked only where the forearms lean out at the bottom, the chest fly's half of the rule (not fitted): half way between the most upright a fly's forearms read there, 154 degrees from hanging, and the least a dumbbell press's read, 171. Dumbbells that touch at the top open the hands about as far as a fly does, the forearms upright under them."
+      },
+      "from": "Set by movement-check from its standard, 0.9 (its source beside it), used as it is. The people's furthest rep reads 0.34."
     },
     {
       "name": "forearms upright",

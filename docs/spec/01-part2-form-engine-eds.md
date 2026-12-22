@@ -4071,7 +4071,7 @@ incline coaching video (from his feet the model follows the coach standing behin
   the bottom, each side read on its own (the research files' forearms vertical at the bottom; not fitted: half way between his close-grip
   rep from the foot of the bench, 39.8 on the laptop and 33.8 on the phone, read in 3D with the arms pointing at it, and the triceps
   extensions it alone keeps out as filmed, 4 to 14, his incline presser's; a lying extension reads -40; fitted it was 30, and 58 with the
-  bald decline presser left out, refusing his own presses), **elbows bend** at most 140 at the bottom (135 over the lower half since 54n-ii, with "hands not wide" beside it; not
+  bald decline presser left out, refusing his own presses), **elbows bend** at most 140 at the bottom (a sixth rule beside it since 54n-ii, "hands do not open"; not
   fitted: a chest fly or a pullover keeps the arms almost straight; fitted it was 121, refusing his close-grip rep read in 3D at 124.5),
   **lying back** at least 23 over the rep (not fitted: half way between a weighted sit-up's 20.4, its arms moving as a press's do with a
   passer-by hiding its top, where "trunk still" reads nothing, and his incline presser's least, 27.4, whose picture's down is not the
@@ -4142,22 +4142,35 @@ movement. **The videos:** 7 measured, 6 judged, 14 reps of 5 men, each counted b
   asked for weaker guesses too, and it counts 0 of 2 (written open). So the coach says it with the clip on the screen as well
   (`Place.side` "in front": "Place your phone in front of the bench, a few steps past your feet."), before the first set and in place of "No
   reps counted yet", whose words send a member to the picture's angle. The screen says it before the set as well, for somebody with the sound off, and so do
-  the kettlebell swings' and the snatch's own place lines (`placeWords`; found on Kd's phone: only the coach said them). The decline's phone goes at the head of the bench, as its clip is.
+  the kettlebell swings' and the snatch's own place lines (`placeWords`; found on Kd's phone: only the coach said them). The decline's phone goes at the head of the bench, as its clip is; it has no place line of its own yet, so until its
+  picture is on the screen the member is told only "where it can see you": the line is 54n-iii's, with its recording.
 - **The drive is the upper arms' lean, lowered from pointing up,** the bench press's. **Standing ready:** its upper arms 125 and elbows 127,
   and the hands within 1.2 trunks of each other, which must be read: a fly begins with the dumbbells together over the chest (0.40 to 0.82), a bar
   held at a medium or wide grip never does (1.22 to 1.64).
+- **Three things a movement file may say since this job** (`movementDefinition.ts`): **moved**, how far a measure went from where the person stood
+  ready, more or less, read in 3D where the picture gives none (at a fly's top the arms point at the phone); **fold**, how far a joint
+  closed for each degree the drive went, the same at any depth; and **only**, a rule asked of no rep but those a second reading lies within,
+  for another movement told by two things together, either of which a proper rep may do alone.
 - **The rules,** set by `movement-check`, each person left out in turn: **depth**, the upper arms lowered at least 57 degrees ("Go lower to
-  count."; Kd's people's shallowest 76.81); and match rules, another movement with no word when broken: **hands open wide**, 1.4 trunks or
-  more at the bottom (flies 1.54 at the least; a press whose forearms read leaning out, 1.22), **forearms lean out**, 163 at most (flies 154, dumbbell
-  presses 171 at the least: in a press the forearms stand upright under the dumbbells), **elbows stay open**, 92 or more over the lower
-  half (flies 103 at the least; a seated shoulder press the other rules let through, 81), **trunk still** within 20 and **takes its time**,
-  half a second. All but depth are not fitted: each is half way between the two movements it parts, its numbers beside it.
-- **The bench press counted flies, and no longer does.** Its "elbows bend" (140 at the bottom) let two men's flies through. Now the
-  elbows bend to 135 or less over the lower half (presses 113 at the most, 132 with the phone on the floor; decline flies 137 at the least), and
-  **hands not wide**, 1.85 trunks at the most at the bottom (presses 1.74; incline flies 1.87 at the least; the widest grip a bar's rings allow is
-  about 1.7 on a man of 175 cm). Every judged press counts as before, as filmed, with each person left out, under every held replay and
-  from the floor. The two lines stand close to the flies' own readings (2 degrees, 0.02 trunks): a later fly read a little closer
-  would need another rule.
+  count."; Kd's people's shallowest 76.81); and match rules, another movement with no word when broken: **hands open**, at least 0.55 trunks
+  further apart at the bottom than at the top (flies 0.99, a dumbbell press 0.44 at the most); **hands end wide**, 1.0 or more at the bottom (flies
+  1.54, part way down 1.25; his narrow-grip press 0.81, its hands misread nearly together at the top, which counted as a fly under 3 of the held replays without it); **elbows keep their bend**, a fold of 0.95 at the most (a press
+  folds its elbows as far as the upper arms come down, 0.98 or more; a fly 0.57 at its bottom, 0.92 part way down); **forearms lean out**, 170 at
+  the most, asked only once the arms are lowered 57 degrees (flies 168 there, a press 171 or more); **elbows stay open**, 92 or more over the lower
+  half (flies 103 at the least; a seated shoulder press, 81); **trunk still** within 20 and **takes its time**, half a second. All but depth
+  are not fitted: each lies between the two movements it parts, its numbers beside it.
+- **A fly that stops short is told so.** The first rules were set from full bottoms, and half way down a fly's forearms still stand nearly
+  upright: the reviewer turned Kd's 14 reps round at every picture of the way down, and 64 of 85 short ones got no word, 29 of 325 deep
+  enough did not count. Turned so with a third of a second's hold, 333 of 333 deep enough count and 79 of 85 short ones are told "Go lower to
+  count."; the six others lie 45 to 47 degrees down, as the hands are first read.
+- **The bench press counted flies, and no longer does.** Its "elbows bend" let two men's through, 2 of a decline's 3 and an incline's 4 of 4.
+  One rule keeps them out, **hands do not open**: 0.9 trunks at the most further apart at the bottom than at the top (flies 0.99 at the
+  least), asked only where the forearms lean out, 163 or less (flies 154 at the most, dumbbell presses 171 at the least). A bar's hands stay where they grip
+  it, so no grip is too wide; dumbbells that touch at the top open the hands as far as a fly, the forearms upright. (First built on how wide
+  the hands are, 1.85 trunks: the reviewer drew Kd's presses on wider grips and it refused them.) Every judged press counts as before: as filmed, each
+  person left out, under every held replay, from the floor, and drawn on a grip 0.1 to 0.4 of the shoulders wider on each side.
+- **A limit left:** a fly stopped part way under the bench press, its hands not yet 0.9 apart, can still count there as a press (32 of the 418
+  turned reps; 153 before this job); one done in full never does.
 - **Measured:** every judged fly counts by eye under both files, as filmed, with its person left out, under every held replay and from a phone on
   the floor, nothing marked or said; every other movement's video counts 0 under the fly and is told nothing, as filmed, with every set
   of numbers and under every held replay (7,215 rows for the fly and the bench press on all the other videos), with no
@@ -4169,11 +4182,11 @@ movement. **The videos:** 7 measured, 6 judged, 14 reps of 5 men, each counted b
   second and twice as slowly.
 - **What the camera does not check:** every mistake of the two files, so the camera counts the flies and coaches none yet. **"Arms too
   straight" was planned for the incline and dropped by its own condition** (kept only if it never speaks on a proper fly): drawn large at the
-  bottom, his "wrong form" video's elbows still bend 35 to 40 degrees, more than the research file's soft bend (15 to 30) and as much as
-  the proper decline flies read (131 to 155), so any line that caught it would correct them; no video shows an arm locked straight. The
+  bottom, his "wrong form" video's elbows still bend 35 to 40 degrees (140 and 145), more than the research file's own soft bend, 15 to 30, an
+  elbow of 150 to 165. A line would part it from his proper incline flies (101 to 108), but every textbook fly would be corrected with it; no video shows an arm locked straight. The
   engine too refuses a joint's angle for a form line facing the phone (widths alone there, 52b). Kd's three recorded lines for it are kept.
 - **The proof table's memory:** `proofTable` plays each other movement's video from a copy of its pictures, so its working readings go with
-  its row. Kept for every video at once they came to 3.8 GB of a test's 4, and `movementKinds.test.ts` and `movementKindsLunge.test.ts` ran out with these
+  its row. Kept for every video at once they came to 3.8 GB of a test's 4 (what the program still held after a forced clean-up at the end of one table), and `movementKinds.test.ts` and `movementKindsLunge.test.ts` ran out with these
   7 videos added; now 2.4 GB, every table the same to the last digit (the squat jump's, the lunge's and the bench press's compared).
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),

@@ -256,7 +256,10 @@ export function cameraRun(movement: Movement, video: Video, exercise: ExerciseCa
 export function measuringMovement(movement: Movement): Movement {
   return {
     ...movement,
-    rules: movement.rules.map((r): MovementRule => {
+    rules: movement.rules.map((rule): MovementRule => {
+      // Every rep is read by every rule, one asked only of some reps (`MovementRule.only`) too.
+      const r = { ...rule };
+      delete r.only;
       if (r.read.kind === "drop" && r.role === "count") return { ...r, atLeast: measuringDepthOf(movement) };
       return r.atLeast !== undefined ? { ...r, atLeast: Number.NEGATIVE_INFINITY } : { ...r, atMost: Number.POSITIVE_INFINITY };
     }),
@@ -355,6 +358,7 @@ function step(rule: MovementRule, movement: Movement): number {
       return 0.005;
     case "change":
     case "fall":
+    case "moved":
       // A change of an angle (the sit-up's thighs; a push press's knees bending, 54s-i) to a whole degree, of a height or a
       // width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;

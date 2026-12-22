@@ -168,8 +168,9 @@ export const HELD_CASES: readonly HeldCase[] = [
     untried: ["nearer: bench_incline_barbell_2", "nearer: bench_decline_barbell_3_side"],
     stillCounted: true,
   },
-  // The chest fly (ROADMAP 54n-ii): Kd's decline and incline dumbbell flies, 6 judged.
-  { name: "chest-fly", videos: 6 },
+  // The chest fly (ROADMAP 54n-ii): Kd's decline and incline dumbbell flies, 6 judged. Three fill the picture already and cannot
+  // be drawn nearer: 81 of 84 rows tried.
+  { name: "chest-fly", videos: 6, untried: ["nearer: fly_decline_1", "nearer: fly_incline_1 0-6.93 s", "nearer: fly_incline_wrong 6.47-13.6 s"] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

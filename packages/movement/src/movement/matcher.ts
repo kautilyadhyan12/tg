@@ -425,6 +425,8 @@ function namesOf(read: MovementRead): string[] {
     case "change":
     case "fall":
     case "climb":
+    case "moved":
+    case "fold":
       return read.measures;
     case "gap":
       return [...read.from, ...read.less];
@@ -452,7 +454,7 @@ export function checkMovement(movement: Movement): void {
   const names = [
     movement.drive.measure,
     ...movement.ready.flatMap((r) => namesOf(r.read)),
-    ...movement.rules.flatMap((r) => namesOf(r.read)),
+    ...movement.rules.flatMap((r) => [...namesOf(r.read), ...(r.only === undefined ? [] : namesOf(r.only.read))]),
     ...(movement.side === undefined ? [] : [movement.side.measure]),
   ];
   const unknown = names.filter((n) => !KNOWN.has(n));
@@ -465,6 +467,10 @@ export function checkMovement(movement: Movement): void {
       // A share of a height standing apart, left against right, of a drive on a height: a rise as a share of a box's.
       if (r.read.kind === "share" && !(isLeftAgainstRight(r.read.of) && UNIT.get(r.read.of) === "legs")) return [`"${r.name}" is a share of ${r.read.of}, not a height left against right`];
       if (r.read.kind === "share" && !isHeight(movement.drive.measure)) return [`"${r.name}" is a share of a height, but the drive, ${movement.drive.measure}, is not one`];
+      // A joint's fold as a share of the drive: both angles.
+      const folds = [r.read, ...(r.only === undefined ? [] : [r.only.read])].flatMap((x) => (x.kind === "fold" ? x.measures : []));
+      if (folds.length > 0 && !isAngle(movement.drive.measure)) return [`"${r.name}" is a fold as a share of an angle, but the drive, ${movement.drive.measure}, is not one`];
+      if (folds.some((n) => !isAngle(n))) return folds.filter((n) => !isAngle(n)).map((n) => `"${r.name}" folds ${n}, not an angle`);
       return [];
     }),
     ...(movement.side === undefined || isLeftAgainstRight(movement.side.measure) ? [] : [`its side is told by ${movement.side.measure}, not left against right`]),
@@ -490,6 +496,8 @@ function readOnSide(read: MovementRead, side: Side): MovementRead {
     case "change":
     case "fall":
     case "climb":
+    case "moved":
+    case "fold":
       return { ...read, measures: on(read.measures) };
     case "gap":
       return { ...read, from: on(read.from), less: on(read.less) };
@@ -509,7 +517,7 @@ export function movementOnSide(movement: Movement, side: Side): Movement {
     ...movement,
     drive,
     ready: movement.ready.map((c) => ({ ...c, read: readOnSide(c.read, side) })),
-    rules: movement.rules.map((r) => ({ ...r, read: readOnSide(r.read, side) })),
+    rules: movement.rules.map((r) => ({ ...r, read: readOnSide(r.read, side), ...(r.only === undefined ? {} : { only: { ...r.only, read: readOnSide(r.only.read, side) } }) })),
   };
 }
 
@@ -595,6 +603,22 @@ function mean(values: readonly (number | null)[]): number | null {
   return seen.length === 0 ? null : seen.reduce((a, b) => a + b, 0) / seen.length;
 }
 
+/** How far these measures moved from where the person stood ready: the mean of those read then and now. */
+const movedFrom = (measures: readonly string[], measured: MeasuredBody, standing: Standing): number | null =>
+  mean(
+    measures.map((name) => {
+      const now = either(readingOf(measured, name));
+      const then = standing.values.get(name);
+      return now === null || then === undefined ? null : now - then;
+    }),
+  );
+
+/** What a rule is asked only of (`MovementRule.only`), as a rule of its own read over the same frames. Its name holds a
+ *  comma, which no rule's own name may. */
+function conditionOf(rule: MovementRule, only: NonNullable<MovementRule["only"]>): MovementRule {
+  return { name: `${rule.name}, only`, role: rule.role, at: rule.at, read: only.read, seen: rule.seen, from: only.from };
+}
+
 /** The most a height drive's own stillness may be, legs (`Movement.still`; an angle's is bound by the schema, 30 degrees). */
 const STILL_HEIGHT_MOST = 0.3;
 
@@ -640,6 +664,8 @@ interface Standing {
    *  that a climb half way up the box read as all the way up. Not the picture's alone either: under eight pictures a second,
    *  shaken points or a phone tilted 15 degrees her box went unread there, and her step-up was unseen. */
   readonly apart: ReadonlyMap<string, number>;
+  /** Each measure a rule reads as "moved" or as a "fold", as "value" reads it, the middle of the moment. */
+  readonly values: ReadonlyMap<string, number>;
 }
 
 interface Sample {
@@ -731,6 +757,10 @@ interface Recent {
 export class MovementMatcher {
   private readonly depth: number;
   private readonly watched: readonly string[];
+  /** The measures whose own value while the person stood ready is kept (`Standing.values`). */
+  private readonly kept: readonly string[];
+  /** Every rule, and what each is asked only of (`conditionOf`): what is read in every frame of a rep. */
+  private readonly asked: readonly MovementRule[];
   /** The longest break in a must-see rule's readings that decides nothing, ms (`MatchLimits.gap`). */
   private readonly gap: number;
   private recent: Recent[] = [];
@@ -872,6 +902,8 @@ export class MovementMatcher {
     if (depthRule?.atLeast === undefined || !(depthRule.atLeast > 0)) throw new Error(`${movement.name} has no depth to count a rep by.`);
     this.depth = depthRule.atLeast;
     this.watched = [...new Set(movement.rules.flatMap((r) => (r.read.kind === "rise" || r.read.kind === "change" || r.read.kind === "fall" ? r.read.measures : [])))];
+    this.asked = movement.rules.flatMap((r) => (r.only === undefined ? [r] : [r, conditionOf(r, r.only)]));
+    this.kept = [...new Set(this.asked.flatMap((r) => (r.read.kind === "moved" || r.read.kind === "fold" ? r.read.measures : [])))];
     this.leadFor = Math.max(0, ...movement.rules.map((r) => r.before ?? 0));
     this.gap = breakOf(movement, limits);
     this.onTheMove = movement.counting === "fast rhythm" || movement.counting === "jump";
@@ -1509,10 +1541,15 @@ export class MovementMatcher {
       }));
       if (m !== null) apart.set(of, m);
     }
-    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, formTurn, facing, apart };
+    const values = new Map<string, number>();
+    for (const name of this.kept) {
+      const m = median(frames.flatMap((f) => either(readingOf(f.measured, name)) ?? []));
+      if (m !== null) values.set(name, m);
+    }
+    const partial: Standing = { t: last?.t ?? 0, drive, size, heights, feet, reads: {}, form, formTurn, facing, apart, values };
     const reads: Record<string, number | null> = {};
     for (const rule of this.movement.rules) {
-      reads[rule.name] = ["drop", "rise", "change", "fall", "climb", "lift", "travel", "spread", "outward", "time", "share"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
+      reads[rule.name] = ["drop", "rise", "change", "fall", "climb", "lift", "travel", "spread", "outward", "time", "share", "moved", "fold"].includes(rule.read.kind) ? 0 : median(frames.flatMap((f) => {
         const v = this.read(rule.read, f.measured, partial, f.feet, f.heights, null, null);
         return v === null ? [] : [v];
       }));
@@ -1542,7 +1579,7 @@ export class MovementMatcher {
     const reads: Record<string, number | null> = {};
     const seen: Record<string, number | null> = {};
     const lone: Record<string, boolean> = {};
-    for (const rule of this.movement.rules) {
+    for (const rule of this.asked) {
       // Leaving the floor is worked out when the rep is judged (`liftOf`); a frame says only whether the feet were read.
       const against = rule.read.kind === "fall" ? { ...rep.standing, heights: this.fallFrom(rule, rep) } : rep.standing;
       reads[rule.name] = rule.read.kind === "lift" ? (bothEnds(along) ? 0 : null) : this.read(rule.read, measured, against, placed, heights, rep.narrowest, rep.span);
@@ -1755,6 +1792,14 @@ export class MovementMatcher {
         const d = this.driveOf(measured, this.driveRead);
         const apart = standing?.apart.get(read.of);
         return d === null || standing === null || apart === undefined || !(apart > 0) ? null : (standing.drive - d) / apart;
+      }
+      case "moved":
+        return standing === null ? null : movedFrom(read.measures, measured, standing);
+      case "fold": {
+        // How far the joints closed for each degree the drive went.
+        const d = this.driveOf(measured, this.driveRead);
+        const moved = standing === null ? null : movedFrom(read.measures, measured, standing);
+        return d === null || standing === null || moved === null || !(standing.drive > d) ? null : -moved / (standing.drive - d);
       }
     }
   }
@@ -2128,9 +2173,18 @@ export class MovementMatcher {
     return { verdict: "counted", rule: null, reason: null };
   }
 
-  private judge(rep: Rep): RepResult {
+  /** Every rule's reading over the rep; none for a rule asked only of another kind of rep (`MovementRule.only`). */
+  private readingsOf(rep: Rep): Record<string, number | null> {
     const readings: Record<string, number | null> = {};
-    for (const rule of this.movement.rules) readings[rule.name] = this.statOf(rule, rep);
+    for (const rule of this.movement.rules) {
+      const when = rule.only === undefined ? null : this.statOf(conditionOf(rule, rule.only), rep);
+      readings[rule.name] = rule.only !== undefined && (when === null || !within(when, rule.only)) ? null : this.statOf(rule, rep);
+    }
+    return readings;
+  }
+
+  private judge(rep: Rep): RepResult {
+    const readings = this.readingsOf(rep);
     const end = rep.back ?? rep.samples[rep.samples.length - 1]?.t ?? rep.start;
     const unseen = (r: MovementRule): boolean => r.seen === "always" && (readings[r.name] ?? null) === null;
     const verdict = this.verdictOf(rep, readings, unseen);
@@ -2243,8 +2297,7 @@ export class MovementMatcher {
   /** A rep whose drive was lost from view on its way: judged on what was seen of it, and otherwise undecided, by the
    *  drive's own rule (how far it went), whose words say so. Never counted: its way back up was not seen. */
   private judgeLost(rep: Rep, t: number): RepResult {
-    const readings: Record<string, number | null> = {};
-    for (const rule of this.movement.rules) readings[rule.name] = this.statOf(rule, rep);
+    const readings = this.readingsOf(rep);
     const drive = (r: MovementRule): boolean => r.read.kind === "drop" && r.role === "count";
     const verdict = this.verdictOf(rep, readings, drive);
     // Lost because the person turned to face the phone squarely (`FACING_HIDES_HEELS`), where the body is in view: no word
@@ -2256,8 +2309,7 @@ export class MovementMatcher {
 
   /** A rep longer than any rep of its kind is not one: no count and no word. */
   private judgeLong(rep: Rep, t: number): RepResult {
-    const readings: Record<string, number | null> = {};
-    for (const rule of this.movement.rules) readings[rule.name] = this.statOf(rule, rep);
+    const readings = this.readingsOf(rep);
     return { start: rep.start, end: t, verdict: "other", rule: null, reason: null, readings, standing: rep.standing.reads, form: [], turn: this.turnAtBottom(rep), side: null };
   }
 }
