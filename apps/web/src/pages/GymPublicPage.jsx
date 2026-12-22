@@ -32,7 +32,7 @@ import { V, inputClass, inputStyle } from './pageFormLook';
 import { JoinReturn, PayOnline, PayOnlinePreview } from './WebsitePayOnline';
 import { paidParam } from './websiteJoinView';
 import { keepVisit, visitOf, withFrom, withoutFrom } from './websiteVisit';
-import { joinPlace, placeOf, readerOf, typedEarly, useLive } from './websiteDrawn';
+import { joinPlace, onceLoaded, placeOf, readerOf, typedEarly, useLive } from './websiteDrawn';
 import './gymPage.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
@@ -1189,13 +1189,20 @@ export function Website({ slug, embedded = false, api = consoleApi, written = nu
     if (state.page !== null && typeof document !== 'undefined') document.title = state.page.name;
   }, [state.page]);
 
-  // The visit is counted once the page is on the screen, never before and never in the way of it, once in this tab. The word
-  // comes off the address, so a link copied from the address bar is not counted as the card's. The form alone, inside the
-  // business's own website, is no visit.
+  // The word a visit came with comes off the address, so a link copied from the address bar is not counted as the card's.
+  const shown = !embedded && state.page !== null;
+  useEffect(() => {
+    if (!shown) return undefined;
+    return onceLoaded(() => {
+      const bare = withoutFrom(window.location.href);
+      if (bare !== null) window.history.replaceState(window.history.state, '', bare);
+    });
+  }, [shown]);
+
+  // The visit is counted once the page is on the screen, never before and never in the way of it, once in this tab. The form
+  // alone, inside the business's own website, is no visit.
   useEffect(() => {
     if (embedded || state.page === null) return;
-    const bare = withoutFrom(window.location.href);
-    if (bare !== null) window.history.replaceState(window.history.state, '', bare);
     if (visitSent.current) return;
     visitSent.current = true;
     keepVisit(slug, visit.from, sessionStore());

@@ -4,7 +4,7 @@ import './website.css';
 import { websiteApi, writtenPage } from './api/publicPageApi';
 import { Website } from './pages/GymPublicPage';
 import { websiteAt, writeDaysIn } from './pages/gymPublicView';
-import { joinPressed, withoutPlace } from './pages/websiteDrawn';
+import { joinPressed, onceLoaded, withoutPlace } from './pages/websiteDrawn';
 
 // A business's website on its own address (ROADMAP Stage 2 item 29, Q6): `kwazo.fyi/{slug}`, with `?embed=1` for the form
 // alone in the business's own website. Its own small bundle (`gym.html`), never the console's. On that address the page,
@@ -18,8 +18,10 @@ const api = websiteApi(import.meta.env.DEV ? undefined : '');
 const root = document.getElementById('root');
 const written = writtenPage(slug);
 const pressed = joinPressed(window.location.hash);
-const bare = withoutPlace(window.location.href);
-if (bare !== null) window.history.replaceState(window.history.state, '', bare);
+onceLoaded(() => {
+  const bare = withoutPlace(window.location.href);
+  if (bare !== null) window.history.replaceState(window.history.state, '', bare);
+});
 
 const website = (
   <StrictMode>

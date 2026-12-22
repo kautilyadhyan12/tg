@@ -132,6 +132,7 @@ describe('the page’s code takes over what is on the screen', () => {
     // As a browser leaves them with no code listening.
     box('name').value = 'Asha Rao';
     box('email').value = 'asha@example.com';
+    box('phone').value = '+91 98765 43210';
     box('message').value = 'Do you open on Sundays?';
     box('may-email').checked = true;
     box('source').value = box('source').options[1].value;
@@ -139,13 +140,13 @@ describe('the page’s code takes over what is on the screen', () => {
     expect(send.disabled).toBe(true);
     await codeComes();
     expect(said).toEqual([]);
-    expect([box('name').value, box('email').value, box('message').value, box('may-email').checked]).toEqual(['Asha Rao', 'asha@example.com', 'Do you open on Sundays?', true]);
+    expect([box('name').value, box('email').value, box('phone').value, box('message').value, box('may-email').checked]).toEqual(['Asha Rao', 'asha@example.com', '+91 98765 43210', 'Do you open on Sundays?', true]);
     expect(send.disabled).toBe(false);
     act(() => pass('tok-1'));
     fireEvent.click(send);
     await waitFor(() => expect(globalThis.fetch.mock.calls.some(([url]) => String(url).endsWith('/enquiries'))).toBe(true));
     const [, init] = globalThis.fetch.mock.calls.find(([url]) => String(url).endsWith('/enquiries'));
-    expect(JSON.parse(init.body)).toMatchObject({ fullName: 'Asha Rao', email: 'asha@example.com', message: 'Do you open on Sundays?', mayEmail: true, source: box('source').value });
+    expect(JSON.parse(init.body)).toMatchObject({ fullName: 'Asha Rao', email: 'asha@example.com', phone: '+91 98765 43210', message: 'Do you open on Sundays?', mayEmail: true, source: box('source').value });
   });
 
   it('a membership’s Join pressed before the code came: its own form opens once it has, no other, and the address is clean', async () => {
@@ -161,6 +162,28 @@ describe('the page’s code takes over what is on the screen', () => {
     // It closes as any other does, and stays closed.
     fireEvent.click(within(card('Ten classes')).getByRole('button', { name: 'Cancel' }));
     expect(within(card('Ten classes')).queryByLabelText('Email *')).toBeNull();
+  });
+
+  it('the address is tidied only once the page has finished loading: sooner, the browser throws a visitor who pressed Join back to the top', async () => {
+    // Edge scrolls to the top when a page still loading loses its place from its address; this test's browser does not
+    // scroll, so what is held to here is the moment. The scrolling itself is walked in Edge (round one of this half, H1).
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'interactive' });
+    try {
+      const address = `/iron-house?from=print#pg-join-${id(2)}`;
+      arrive({ path: address });
+      await codeComes();
+      expect(said).toEqual([]);
+      expect(within(card('Ten classes')).getByLabelText('Email *')).toBeTruthy();
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe(address);
+      delete document.readyState;
+      window.dispatchEvent(new Event('load'));
+      await waitFor(() => expect(window.location.pathname + window.location.search + window.location.hash).toBe('/iron-house'));
+      // The visit was counted at once, with the word it came with.
+      expect(globalThis.fetch.mock.calls.filter(([url]) => String(url).endsWith('/visits')).map(([, init]) => JSON.parse(init.body))).toEqual([{ from: 'print' }]);
+      expect(within(card('Ten classes')).getByLabelText('Email *')).toBeTruthy();
+    } finally {
+      delete document.readyState;
+    }
   });
 
   it('the menu’s Join pressed early opens no form, and an address naming a membership that is not there opens none either', async () => {
@@ -240,6 +263,20 @@ describe('the page’s code takes over what is on the screen', () => {
       expect(due.detail).toContain(words);
       document.body.innerHTML = '';
     }
+  });
+
+  it('a page drawn yesterday, a tab opened again say, tells today’s hours once the code has come', async () => {
+    // Each day opens a minute later than the one before: Monday at 6:01, Sunday at 6:07.
+    const week = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, sessions: [{ opensMinute: 360 + weekday, closesMinute: 1320 }] }));
+    const opens = (at) => `Open today 6:0${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Europe/London' }).format(at)) + 1} AM`;
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 86_400_000);
+    arrive({ page: { ...PAGE, hours: { ...PAGE.hours, week } }, drawn: { ...DRAWN, at: yesterday.toISOString() } });
+    const said_ = () => document.querySelector('.pg-meta').textContent;
+    expect(said_()).toContain(opens(yesterday));
+    await codeComes();
+    expect(said).toEqual([]);
+    expect(said_()).toContain(opens(now));
   });
 
   it('New Year’s Eve: drawn while it is still the old year on the server and already the new one where the visitor is', async () => {

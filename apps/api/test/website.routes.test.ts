@@ -16,7 +16,7 @@ import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { EmailMessage } from "../src/email/resend.js";
-import { gymPageResponseSchema, publicGymPageResponseSchema, REPORT_PAGE_WORDS, WEBSITE_PAGE_DATA_ID } from "@app/shared";
+import { gymPageResponseSchema, publicGymPageResponseSchema, REPORT_PAGE_WORDS, WEBSITE_PAGE_DATA_ID, writtenWebsitePageSchema } from "@app/shared";
 import { AGREED_TERMS } from "./agreedTerms.js";
 import { proveAddress } from "./proveAddress.js";
 
@@ -42,7 +42,8 @@ writeFileSync(
 );
 writeFileSync(
   join(folder, "website-draw-test.mjs"),
-  `export function drawWebsite(given) {
+  `globalThis.q14aDrawingRead = (globalThis.q14aDrawingRead ?? 0) + 1;
+  export function drawWebsite(given) {
     if (given.page !== null && given.page.headline === "CANNOT BE DRAWN") throw new Error("SECRET IN THE FAILURE " + given.page.name);
     return "<main>" + JSON.stringify(given).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</main>";
   }`,
@@ -177,6 +178,8 @@ d("a business's website on its own address (real Postgres)", () => {
     return JSON.parse(found[0]?.[1] ?? "null");
   };
 
+  /** How often the drawing file had been read once the server was ready, before anybody visited. */
+  let readBeforeAVisit: unknown;
   /** What the page was drawn from (Q14-a), as the stand-in wrote it in the page's own place; null when it came undrawn. */
   const drawnFrom = (html: string): unknown => {
     const root = /<div id="root">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
@@ -192,6 +195,7 @@ d("a business's website on its own address (real Postgres)", () => {
       ON CONFLICT (code) DO UPDATE SET active = true`;
     setup = await buildApp(loadConfig(baseEnv), { redis, emailSender, robotCheck: passing });
     await must(setup).ready();
+    readBeforeAVisit = Reflect.get(globalThis, "q14aDrawingRead");
     const admin = await makeUser("admin");
     app = await buildApp(loadConfig({ ...baseEnv, ADMIN_USER_ID: admin.userId }), {
       redis,
@@ -322,12 +326,20 @@ d("a business's website on its own address (real Postgres)", () => {
   it(
     "a website arrives drawn (Q14-a): as it is saved now, in the visitor's language; one that cannot be drawn still arrives, undrawn, with its data",
     async () => {
+      // Read as the server started: no visitor waited for it.
+      expect(readBeforeAVisit).toBe(1);
       const owner = await makeUser("drawn-owner");
       const gym = await makeOrg(owner.cookies, "Drawn Gym");
       await saved(gym, owner.cookies, { headline: "The old words" });
       const visit = (language?: string) =>
         must(app).inject({ method: "GET", url: `/v1/public/pages/${gym.org.slug}`, remoteAddress: nextIp(), headers: { host: PAGES_HOST, ...(language === undefined ? {} : { "accept-language": language }) } });
-      expect(drawnFrom((await visit("de-DE,de;q=0.9,en;q=0.8")).body)).toMatchObject({ page: { headline: "The old words" }, drawn: { locale: "de-DE" } });
+      const from = Date.now();
+      const first = drawnFrom((await visit("de-DE,de;q=0.9,en;q=0.8")).body);
+      expect(first).toMatchObject({ page: { headline: "The old words" }, drawn: { locale: "de-DE" } });
+      // As of now, or "Open today" and an offer's last day would be another day's.
+      const at = Date.parse(writtenWebsitePageSchema.parse(first).drawn?.at ?? "");
+      expect(at).toBeGreaterThanOrEqual(from);
+      expect(at).toBeLessThanOrEqual(Date.now());
       // Changed: the next visit is drawn with the new words, nothing of the old kept.
       await saved(gym, owner.cookies, { headline: "The new words" });
       const next = await visit();

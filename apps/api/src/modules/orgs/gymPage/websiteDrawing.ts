@@ -5,6 +5,7 @@
 //
 // Nothing here can stop a website: with no drawing file, or one that fails, the page goes out as it did before, its data
 // inside it, and the visitor's browser draws it.
+import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { WrittenWebsitePage } from "@app/shared";
@@ -24,22 +25,28 @@ interface Log {
 
 /** What draws the built page in `template`, read from its own folder once; null when it names none, or it cannot be read. */
 const read = new Map<string, Draw>();
-/** The files that could not be read, each said once: every visit tries again, and none fills the log. */
-const unread = new Set<string>();
+/** The files that could not be read, each said once, with its size and time when it was last tried ("" when it was not there):
+ *  it is tried again only once it has changed, as one still being copied has, so a broken one costs a visit nothing. */
+const unread = new Map<string, string>();
 async function drawingOf(template: string, pageFile: string, log: Log): Promise<Draw | null> {
   const name = PLACE.exec(template)?.[1];
   if (name === undefined) return null;
   const file = join(dirname(pageFile), name);
   const known = read.get(file);
   if (known !== undefined) return known;
+  let tried = "";
   try {
-    const made: unknown = await import(pathToFileURL(file).href);
+    const { size, mtimeMs } = await stat(file);
+    tried = `${String(size)}-${String(mtimeMs)}`;
+    if (unread.get(file) === tried) return null;
+    // Under an address of its own each time it has changed: Node keeps what it first read under an address, a failure too.
+    const made: unknown = await import(`${pathToFileURL(file).href}?read=${tried}`);
     if (!isDrawing(made)) throw new Error("it exports no drawWebsite");
     read.set(file, made.drawWebsite);
     return made.drawWebsite;
   } catch (err) {
     if (!unread.has(file)) log.error({ err, file: name }, "websites are sent undrawn: the file that draws them could not be read");
-    unread.add(file);
+    unread.set(file, tried);
     return null;
   }
 }

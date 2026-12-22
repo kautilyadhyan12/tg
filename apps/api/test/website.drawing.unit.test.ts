@@ -1,9 +1,11 @@
 // A business's website drawn by the server before it is sent (Q14-a), beside what draws it (`apps/web/src/websiteDraw.test.jsx`):
 // a website is never stopped by its drawing, a failure tells the log nothing a business typed, and the visitor's language is
 // read from what browsers really send.
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import type { WrittenWebsitePage } from "@app/shared";
 import { drawnWebsite, readDrawing, visitorLocale, withDrawing } from "../src/modules/orgs/gymPage/websiteDrawing.js";
@@ -59,11 +61,38 @@ describe("a website drawn by the server", () => {
     expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBeNull();
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("website-draw-late.mjs");
+    made("website-draw-late.mjs", "export const drawWebsite = () => '<p>here now</p>';");
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBe("<p>here now</p>");
+    expect(said).toHaveLength(1);
     const other = logged();
     expect(await drawnWebsite(made("website-draw-0ther.mjs", "export const somethingElse = 1;"), PAGE_FILE, WRITTEN, other.log)).toBeNull();
     expect(await drawnWebsite(made("website-draw-empty.mjs", "export const drawWebsite = () => '';"), PAGE_FILE, WRITTEN, other.log)).toBeNull();
     expect(other.said).toHaveLength(2);
   });
+
+  // Run as the server is run (`infra/Dockerfile`: node with tsx), whose own reading of files is what this is about: this test's
+  // reads a file again by itself, and Node does not.
+  it("a file read while it was still being copied is read again once it is whole, and one that stays broken is read once", () => {
+    const whole = "globalThis.reads = (globalThis.reads ?? 0) + 1; export const drawWebsite = () => '<p>whole</p>';";
+    const script = join(folder, "as-the-server.mts");
+    writeFileSync(
+      script,
+      `import { writeFileSync } from "node:fs";
+       import { drawnWebsite } from ${JSON.stringify(new URL("../src/modules/orgs/gymPage/websiteDrawing.ts", import.meta.url).href)};
+       const folder = ${JSON.stringify(folder)}; const whole = ${JSON.stringify(whole)}; let said = 0; const log = { error: () => { said += 1; } };
+       const draw = (file) => drawnWebsite("<!--website-drawn:" + file + "-->", folder + "/gym.html", { slug: "x", page: null }, log);
+       const out = {};
+       for (const [name, part] of [["half", whole.slice(0, 70)], ["empty", ""]]) {
+         const file = "website-draw-" + name + ".mjs"; writeFileSync(folder + "/" + file, part);
+         const first = [await draw(file), await draw(file)]; writeFileSync(folder + "/" + file, whole); out[name] = [...first, await draw(file)];
+       }
+       writeFileSync(folder + "/website-draw-stays.mjs", "globalThis.broken = (globalThis.broken ?? 0) + 1; throw new Error('broken')");
+       for (let i = 0; i < 5; i++) await draw("website-draw-stays.mjs");
+       console.log(JSON.stringify({ ...out, broken: globalThis.broken, said }));`,
+    );
+    const answer: unknown = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", script], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }));
+    expect(answer).toEqual({ half: [null, null, "<p>whole</p>"], empty: [null, null, "<p>whole</p>"], broken: 1, said: 3 });
+  }, 60_000);
 
   it("read as the server starts, a drawing is ready for the first visitor; one that is not there stops nothing", async () => {
     const { said, log } = logged();

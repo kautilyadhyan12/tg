@@ -55,6 +55,25 @@ export function withoutPlace(href) {
   return url.hash.startsWith('#pg-') ? `${url.pathname}${url.search}` : null;
 }
 
+/** Runs `tidy`, which takes something off the page's address, once the page has finished loading; at once if it has. Edge
+ *  scrolls a page that is still loading back to its top when the part it was sent to leaves the address: a visitor who had
+ *  pressed Join was thrown from the prices to the headline, their form open out of sight. Returns what calls it off. */
+export function onceLoaded(tidy) {
+  if (document.readyState === 'complete') {
+    tidy();
+    return () => {};
+  }
+  let timer;
+  const loaded = () => {
+    timer = setTimeout(tidy, 0);
+  };
+  window.addEventListener('load', loaded, { once: true });
+  return () => {
+    window.removeEventListener('load', loaded);
+    clearTimeout(timer);
+  };
+}
+
 /** What was typed in the form before the page's code came, by the form's own keys: only the boxes that differ from `form`;
  *  null when there is nothing. `boxes`: each key's box in the page. */
 export function typedEarly(form, boxes) {
