@@ -72,7 +72,7 @@ describe("a website drawn by the server", () => {
 
   // Run as the server is run (`infra/Dockerfile`: node with tsx), whose own reading of files is what this is about: this test's
   // reads a file again by itself, and Node does not.
-  it("a file read while it was still being copied is read again once it is whole, and one that stays broken is read once", () => {
+  it("a file read while it was still being copied is read again once it is whole, and one that stays broken runs once however many visit", () => {
     const whole = "globalThis.reads = (globalThis.reads ?? 0) + 1; export const drawWebsite = () => '<p>whole</p>';";
     const script = join(folder, "as-the-server.mts");
     writeFileSync(
