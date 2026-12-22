@@ -2,11 +2,12 @@ import { howTosHeardSchema, type HowToTold } from "@app/shared";
 import type { TextStore } from "../screens/food/outbox";
 
 // When the coach says how to do an exercise (ROADMAP Stage 5 53j, 53n). It is the longest line the coach has, and each exercise has
-// one wording of it. Where the exercise starts it is said in every workout (`owed`; Kd, 2026-12-22: "at start it should say always"): in
-// the rest that names it, or as its first camera set starts. In a rest between its own sets, where neither has said it (a workout's
-// first exercise counted by hand), in the first five workouts with it, then no more, until the member has not done it for 30 days
-// (`due`; "during rest after 5 i think not needed to say"). Once in a workout at most. Kept on this phone alone, in a file of the person's own; a new phone, or a file that cannot be read,
-// starts again, which at worst says a how-to once more.
+// one wording of it. Where the exercise starts it is said in every workout (`owed`; Kd, 2026-12-22: "at start it should say
+// always"): in the rest that names it, or as its first camera set starts; missed there, in the next rest between its sets. A
+// workout's first exercise counted by hand, which has no such start, has it between its sets in the first five workouts with it, then
+// no more, until the member has not done it for 30 days (`due`; "during rest after 5 i think not needed to say"). Once in a
+// workout at most. Kept on this phone alone, in a file of the person's own; a new phone, or a file that cannot be read, starts
+// again, which at worst says a how-to once more.
 
 /** The workouts an exercise's how-to is said in a rest between its own sets, from the first (three until 53n). */
 export const HOW_TO_WORKOUTS = 5;

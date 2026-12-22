@@ -115,10 +115,10 @@ const words = z
   .max(SHOWN_MOST)
   .regex(/^[A-Z][^\n]*[.!]$/);
 
-/** How to do an exercise, as the coach says it (`cue`): one or two short whole sentences, spoken; the screen shows them only after
- *  three other movements in a row (53n), for as long as they take to say, so its line of 80 does not bind them (54h: "Balls of your feet on the step, heels hanging off. Rise as
- *  high as you can, then lower slowly.", 94 characters, 6.1 s as Kd recorded it). 120 since 54m-ii (110 before): the
- *  overhead triceps extension's how-to is 111 characters as Kd recorded it. */
+/** How to do an exercise, as the coach says it (`cue`): one or two short whole sentences, spoken; the screen shows them only
+ *  after three other movements in a row (53n), for as long as they take to say, so its line of 80 does not bind them (54h:
+ *  "Balls of your feet on the step, heels hanging off. Rise as high as you can, then lower slowly.", 94 characters, 6.1 s as Kd
+ *  recorded it). 120 since 54m-ii (110 before): the overhead triceps extension's how-to is 111 characters as Kd recorded it. */
 export const SPOKEN_MOST = 120;
 const spokenWords = z
   .string()

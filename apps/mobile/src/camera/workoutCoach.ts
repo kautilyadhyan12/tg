@@ -14,8 +14,8 @@ import { COACH_WORDS, clipOf, wordsFor, type Clip, type OwnWhen } from "./voice"
 //   - a set ends: "Set complete.", then, where a rest of 30 s or more follows, "Rest." and one line of encouragement; after
 //     "Great form.", or a set ended with nothing done, no encouragement. The workout's last set: "Workout complete.". Then quiet.
 //   - near the rest's end: before another exercise "Next exercise.", its name and how to do it, in every workout, since that is where it
-//     starts (Kd, 2026-12-22); before the same exercise how to do it, where this workout has not said it, in the first five workouts
-//     with it (`howTos.ts`); then "Get ready.", where the next set begins by itself.
+//     starts (Kd, 2026-12-22); before the same exercise how to do it, where its start missed it, or, a first exercise counted by
+//     hand, in the first five workouts with it (`howTos.ts`); then "Get ready.", where the next set begins by itself.
 //   - a shorter rest, before the same exercise: the set's end and "Get ready.". Before another exercise all of it comes at once,
 //     right after the set's end: "Next exercise.", its name, how to do it (from a rest of 15 s), and "Get ready." only where the
 //     how-to leaves room for it (Kd, 2026-12-17: a new exercise is always announced, whatever its rest).
@@ -104,9 +104,18 @@ export class WorkoutCoach {
     return ![...this.asked.values()].includes(exercise) && this.howTos.owed(exercise, this.workoutId);
   }
 
-  /** Whether the exercise's how-to is still to be said in a rest between its own sets: in the first five workouts with it. */
+  /** Whether the exercise's how-to is still to be said in a rest between its own sets: in the first five workouts with it (`howToBetween`
+   *  says it later too, where its start owed it). */
   howToDue(exercise: string, now: number): boolean {
     return ![...this.asked.values()].includes(exercise) && this.howTos.due(exercise, this.workoutId, now);
+  }
+
+  /** Whether it is said in this rest between the exercise's own sets. Where its start was to say it, in the rest that named it or as the
+   *  camera began to count it, and it was not heard to its end (Skip rest, Pause, sound off, a short rest, its clip not come yet), in
+   *  every workout (53n's review, L1); a workout's first exercise counted by hand, which no start says, in its first five. */
+  private howToBetween(run: WorkoutRun, exercise: string, now: number): boolean {
+    const started = run.done[0]?.exercise !== exercise || run.done.some((d) => d.exercise === exercise && d.counted === "camera");
+    return started ? this.howToAtStart(exercise) : this.howToDue(exercise, now);
   }
 
   /** Whether where the phone goes for this exercise is still to be said in this workout: in the first three with it (53l). */
@@ -170,7 +179,7 @@ export class WorkoutCoach {
       return this.clips(...this.nextExercise(after, coming), left(after) >= NAMED_MS && this.howToAtStart(coming.exercise) ? this.ask(coming) : null);
     }
     const again = after.exercises[after.ex];
-    if (coming === null && again !== undefined && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howToDue(again.exercise, now) ? this.ask(again) : null);
+    if (coming === null && again !== undefined && restMs >= SHORT_REST_MS && passed(HOW_TO_AT_MS)) return this.clips(this.howToBetween(after, again.exercise, now) ? this.ask(again) : null);
     if (!passed(READY_AT_MS) || (this.filled === after.done.length && restMs < READY_REST_MS)) return [];
     // Asked how the exercise is counted, the member begins the set by answering; followed, the clip's timer says it.
     if (asking({ ...after, phase: "set" }) || (after.way === "camera" && after.follow === true)) return [];

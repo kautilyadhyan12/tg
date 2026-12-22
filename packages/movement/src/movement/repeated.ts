@@ -2,15 +2,18 @@
 // that are not the exercise, the coach says how to do it). The matcher reads the chosen exercise's own drive alone, so to a squat
 // somebody curling a bar stands still: of the kept sets of one movement played under every other, it saw three other movements in 22
 // of 100. This reads the whole body instead, and names no movement: one of its big parts goes out and comes back, three times alike,
-// one after the other, in one place. What a rep of the exercise is, only the matcher says (`judged`): a movement in which it judged a
-// rep of the exercise, counted or told why not, is never one of these, and it is not asked while a rep is under way.
+// one after the other, in one place. What a rep of the exercise is, only the matcher says: a movement in which it judged a rep of the
+// exercise, counted or told why not, is never one of these, and nothing is said while a rep is under way. Until it has seen the person
+// stand still, as they set up or after the phone was knocked, the matcher judges no rep, their own proper ones neither: a movement from
+// the exercise's start position to its whole depth and back may be one of those then (`MatchFrame.unjudged`), and is not one of these
+// (53n's review, H1).
 //
 // Alike, one after the other and in one place, because a person between reps also bends for a towel, lifts a hand to their face and
 // walks to the phone: none of that is an exercise done wrongly, and nobody is to be told how to do theirs for it.
 import { KP } from "@app/shared/movement";
 import type { MeasureName, MeasuredBody } from "../body/measures.js";
 import type { SteadyBody } from "../body/steady.js";
-import type { RepResult } from "./matcher.js";
+import type { MatchFrame } from "./matcher.js";
 
 /** The big parts, each with how far it goes, at the least, for its going and coming back to be a movement, in its own unit. The arms go
  *  further than those of somebody at rest: Kd, standing with his hands on the move (usual_v02), swung his upper arms 38 degrees and his
@@ -139,8 +142,9 @@ export class RepeatedMovement {
     this.parts = PARTS.flatMap((p) => (["flat", "world"] as const).map((how) => ({ name: p.name, how, part: new Part(p.least, limits), made: [] })));
   }
 
-  /** One picture of the person. */
-  next(steady: SteadyBody, measured: MeasuredBody): void {
+  /** One picture of the person, and what the matcher made of it: when the first of the last `times` movements began, ms, where the person
+   *  has made so many in a row, none of them the exercise's; null otherwise, and in a rep, which may be the exercise. */
+  next(steady: SteadyBody, measured: MeasuredBody, match: Pick<MatchFrame, "state" | "rep" | "unjudged">): number | null {
     if (measured.fresh) this.forget();
     const L = this.limits;
     const at = placeOf(steady);
@@ -151,6 +155,15 @@ export class RepeatedMovement {
       const before = p.made[p.made.length - 1];
       p.made = before !== undefined && this.goesOn(before, made) ? [...p.made.slice(1 - L.times), made] : [made];
     }
+    if (match.rep !== null && match.rep.verdict !== "other") this.from(match.rep.end);
+    if (match.unjudged) this.from(measured.t);
+    return match.state === "rep" ? null : this.since(measured.t);
+  }
+
+  /** Nothing begun before this is one of them: it was the exercise, or may have been. */
+  private from(t: number): void {
+    this.after = t;
+    for (const p of this.parts) p.made = [];
   }
 
   /** Whether a movement goes on from the one before: soon after it, like it, and begun in the same place. */
@@ -160,16 +173,9 @@ export class RepeatedMovement {
     return a.at === null || b.at === null || (Math.abs(a.at.x - b.at.x) <= L.travel && within(a.at.size, b.at.size, 1 + L.nearer));
   }
 
-  /** The matcher judged a rep of the exercise itself (counted, or told why not): what was seen up to its end was the exercise. */
-  judged(rep: RepResult): void {
-    if (rep.verdict === "other") return;
-    this.after = rep.end;
-    for (const p of this.parts) p.made = [];
-  }
-
-  /** When the first of the last `times` movements began, ms, where the person has made so many in a row; null where they have not,
-   *  or stopped longer ago than a pause between two. */
-  since(t: number): number | null {
+  /** When the first of the last `times` movements in a row began; null where there are not so many, or they stopped longer ago than a
+   *  pause between two. */
+  private since(t: number): number | null {
     const L = this.limits;
     const runs = this.parts.flatMap((p) => {
       const first = p.made[0];

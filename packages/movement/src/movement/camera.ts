@@ -130,10 +130,9 @@ export class CameraSet {
     const match = this.carry(s.matcher?.next(steady, measured) ?? null);
     const hold = this.carryHold(s.holder?.next(measured) ?? null);
     if (match?.rep?.verdict === "counted" || hold?.holding === true) s.lock.confirm();
-    s.repeated.next(steady, measured);
-    if (match?.rep != null) s.repeated.judged(match.rep);
-    // In a rep nothing is said of the three before it: it may be the exercise.
-    const others = match === null || match.state === "rep" ? null : s.repeated.since(frame.t);
+    // The phone knocked in a set whose reps counted: until they are read standing again, all they do may be their own reps.
+    const theirs = match?.state === "waiting" && this.carried.reps > 0;
+    const others = match === null ? null : s.repeated.next(steady, measured, theirs ? { ...match, unjudged: true } : match);
     return { person, match, hold, phone, others };
   }
 

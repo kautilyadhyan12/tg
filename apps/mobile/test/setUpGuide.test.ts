@@ -117,7 +117,16 @@ describe("the worst thing: nobody doing it right is told to move", () => {
       return moved.length > 0 || again || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
     });
     // A set the camera counts none of (a phone at his feet, written on its video): its reps are other movements to it.
-    expect(wrong.filter((w) => !w.startsWith("barbell_bench_press_reference:"))).toEqual([]);
+    expect(wrong).toEqual(["barbell_bench_press_reference: place, how to, how to"]);
+  }, 180_000);
+
+  // The review's H1: the same people, who walked back from the phone and began at once.
+  it("begun at once, never standing still first, by three reps or more: how to do it at most once, but in the sets the camera counts none of", () => {
+    const again = PROPER.filter(([, , v]) => (v.entry.reps ?? 0) >= 3).flatMap(([label, e, v]) => {
+      const { said, views } = play(e, v.video.frames.filter((_, i) => i % 2 === 0), {}, { place: false, howTo: false });
+      return kinds(said).includes("how to") ? [`${label}: ${String(views[views.length - 1]?.w.reps ?? 0)}`] : [];
+    });
+    expect(again).toEqual(["barbell_bench_press_reference: 0", "fresh_split_squat_smith_2: 0"]);
   }, 180_000);
 
   it("an incline fly from behind its bench: told the phone goes in front, then how to do it, then that the camera needs their upper body", () => {

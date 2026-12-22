@@ -416,6 +416,51 @@ describe("a short rest, and none", () => {
     expect(paused.set().wait(61).said).toContain("how_squat");
   });
 
+  // The review's L1: from the sixth workout on, one missed where the exercise starts was never said in that workout.
+  describe.each([0, 2, 5, 30])("after %i workouts with it, one missed where the exercise starts is said in the next rest between its sets, once", (workouts) => {
+    const known = (): HowTos => {
+      const howTos = createHowTos(null);
+      for (const id of ["squat", "barbell_curl"]) for (let n = 0; n < workouts; n++) howTos.said(id, `before${String(n)}`, T0 - DAY);
+      return howTos;
+    };
+    const times = (phone: Phone, id: string): number => {
+      for (let sets = 0; !phone.over && sets < 10; sets++) (phone.run.way === "camera" ? phone.cameraSet() : phone.set()).wait(61);
+      expect(phone.over).toBe(true);
+      return phone.said.filter((s) => s === id).length;
+    };
+    it("the camera's: cut off by Pause", () => {
+      const phone = new Phone([cameraSquat(3)], known()).press({ kind: "way", way: "camera" });
+      expect(phone.coach.howToAtStart("squat")).toBe(true);
+      phone.camera(howToSay("squat")).wait(1).press({ kind: "pause" }).press({ kind: "resume" }).cameraSet().wait(61);
+      expect(phone.said).toContain("how_squat...");
+      expect(times(phone, "how_squat")).toBe(1);
+    });
+    it("the camera's: sound off for the first set, then on", () => {
+      const phone = new Phone([cameraSquat(3)], known()).press({ kind: "way", way: "camera" });
+      phone.sound = false;
+      phone.cameraSet();
+      phone.sound = true;
+      expect(times(phone.wait(61), "how_squat")).toBe(1);
+    });
+    it("by hand: Skip rest before the exercise", () => {
+      const phone = new Phone([squat(1, 60), curl(3)], known()).set().wait(46).press({ kind: "main" });
+      expect(phone.said.at(-1)).toBe("how_barbell_curl...");
+      expect(times(phone, "how_barbell_curl")).toBe(1);
+    });
+    it("by hand: a rest too short to say it before the exercise", () => {
+      expect(times(new Phone([squat(1, 10), curl(3)], known()), "how_barbell_curl")).toBe(1);
+    });
+    it("by hand: its clip on the phone only after that rest", () => {
+      let come = false;
+      const phone = new Phone([squat(1, 60), curl(3)], known(), T0, undefined, (file) => (come ? all(file) : null)).set().wait(61);
+      come = true;
+      expect(times(phone, "how_barbell_curl")).toBe(1);
+    });
+    it("the workout's first exercise, by hand: in the first five workouts alone (Kd)", () => {
+      expect(times(new Phone([squat(3)], known()), "how_squat")).toBe(workouts < HOW_TO_WORKOUTS ? 1 : 0);
+    });
+  });
+
   it("every line asked for in a whole workout by hand is heard to its end, in its order", () => {
     const phone = new Phone([squat(2, 60), curl(2, 30), exercise("squat_jump", 2, 15)]);
     while (!phone.over) phone.set().wait(61);
