@@ -655,14 +655,16 @@ export const BODY_MEASURES: readonly { readonly name: MeasureName; readonly unit
 
 const middle = (xs: readonly number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
 
-/** One measure of both sides from the sides' own readings (`BOTH_SIDES`). */
+/** One measure of both sides from the sides' own readings (`BOTH_SIDES`). How far the picture lies from the 3D points is the
+ *  further of its sides', each by its own check (a height is compared above the hips, never above the two floors, 54t-ii: a
+ *  hand of a man lying down read 0.19 of a leg up on the picture and 0.03 in 3D, 0.12 apart by its own check). */
 function bothSides(sides: readonly Reading[]): Reading {
   const pictured = sides.filter((r) => r.flat !== null && r.world !== null);
   if (pictured.length === 0) return { flat: null, world: middle(sides.flatMap((r) => (r.world === null ? [] : [r.world]))), shown: null, off: null };
   const flat = middle(pictured.map((r) => r.flat ?? 0));
   const world = middle(pictured.map((r) => r.world ?? 0));
   const shown = Math.min(...pictured.map((r) => r.shown ?? 0));
-  return { flat, world, shown, off: flat === null || world === null ? null : Math.abs(flat - world) };
+  return { flat, world, shown, off: Math.max(...pictured.map((r) => r.off ?? Number.POSITIVE_INFINITY)) };
 }
 
 /** The arm raised higher and that arm's elbow (`HIGHER_ARM`), from each arm's own readings: the arm whose lean reads higher,

@@ -1852,13 +1852,14 @@ export class MovementMatcher {
       return s.t >= from && v !== null ? [{ t: s.t, v }] : [];
     });
     if (seen.length === 0) return null;
-    // Against an "at most" line, picture by picture the middle of the readings over the last break (54t-ii): a reading held for
-    // less than a break never refuses a rep, as the feet's travel's does not (54w). In a hang clean's fast turnover the 3D points
-    // threw a woman's arm to 154.8 degrees from hanging for one picture, overhead to a kettlebell snatch, where the picture read it
-    // at 42 and then 68. Against an "at least" line the most it reached, as before: a lockout held briefly is a lockout (a
-    // thruster's elbows done twice as slowly, Kd's Barbell Thruster3, read 130.1 against 131 smoothed, its rep refused).
+    // A line that tells this movement from another ("match") reads, picture by picture, the middle of the readings over the last
+    // break (54t-ii): a reading held for less than a break decides nothing, as the feet's travel's (54w). In a hang clean's fast
+    // turnover the 3D points threw a woman's arm to 154.8 degrees from hanging for one picture, overhead to a kettlebell snatch,
+    // where the picture read it at 42 and then 68, and the snatch counted her clean. A line that judges how far the rep went
+    // ("count") reads the most it reached, for the member: a lockout held briefly is a lockout (a thruster's elbows done twice as
+    // slowly, Kd's Barbell Thruster3, read 130.1 against 131 in the middle of three, and his rep was refused).
     const span = this.longestBreak(rep);
-    const read = rule.atLeast !== undefined ? seen.map((r) => r.v) : seen.map((r) => median(seen.filter((x) => x.t > r.t - span && x.t <= r.t).map((x) => x.v)) ?? r.v);
+    const read = rule.role === "count" ? seen.map((r) => r.v) : seen.map((r) => median(seen.filter((x) => x.t > r.t - span && x.t <= r.t).map((x) => x.v)) ?? r.v);
     const furthest = Math.max(...read);
     // Past its line it is decided whatever more pictures would show; within it, only a reading that did not break off.
     const settled = rule.atLeast !== undefined ? furthest >= rule.atLeast : furthest > (rule.atMost ?? Number.POSITIVE_INFINITY);

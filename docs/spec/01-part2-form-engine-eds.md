@@ -4444,9 +4444,10 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
 - **The clean's lines:** depth, the hands at least 0.47 of a leg up (fitted; "Catch it on your shoulders to count."); the hands at the
   shoulders (at most 0.2 of a leg below them); the elbows bent (at most 144, fitted); below overhead after the bottom (145); the catch, the
   knees bending again at least 19 degrees and the hips sinking 0.17 (both fitted); standing tall at the top; the weight held (the hands sink
-  at most 0.5; a prisoner squat's go down with the body, 0.77). After the bottom, against an "at most" line, a reading held for less than
-  a break refuses nothing (a one-picture 3D throw of the arm overhead, Barbell Hang Power Clean3); against an "at least" line the most
-  reached decides, as before (a thruster's brief lockout done twice as slowly).
+  at most 0.5; a prisoner squat's go down with the body, 0.77). After the bottom, on a line that tells one
+  movement from another a reading held for less than a break decides nothing (the 3D points throw an arm overhead for one picture, Barbell
+  Hang Power Clean3, which the snatch counted); on a line that judges how far the rep went the most it reached decides, as before (a
+  thruster's brief lockout done twice as slowly).
 - **The high pull's lines,** each from a stated reason (the number tool's own reading merges a touch-and-go set into one dip): depth 0.6
   ("Pull the bar up to your chin to count."), the hands at the chin (0.3), the elbows leading (141, half way to a one-handed swing's
   148.64), below overhead (145), no catch (26) and no hips sink (0.17), standing tall, the shoulders shrugging (0.19, half way to a
@@ -4458,15 +4459,19 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
   deadlift 2, the kettlebell snatch 1): the swing's arms stay straight after its bottom (79; a dumbbell rack 94.5); the curl's trunk is read
   from a second before and its hips stay up (0.21); the deadlift's arms stay down after its bottom (45; a dumbbell clean 52.7); the lunge's
   arms stay low (133) and its hands climb little (1.1), and its "legs split" is written as its standard (31); the squat jump's arms stay
-  low after its bottom (127; an overhead squat's bar 159.66), so the split jerk's landing 54s-i left to this job counts 0 and is told
-  nothing under the lunge and the squat jump. Their 23 camera files' versions are raised.
+  low after its bottom (127; an overhead squat's bar 159.66), so the split jerks' landings 54s-i left to this job (Barbell Split
+  Jerk3 and 5) count 0 and are told nothing under the lunge and the squat jump, but the first
+  played 1.5 or 2 times as slowly, which the squat jump counts once (written on his video). Their 23 camera files' versions are raised.
 - **Measured:** as filmed every judged set counts by eye under its own files, nothing marked and the coach saying only the count; the two
   cleans' files count each other's sets (twins); under every replay that must hold every clean, high pull and clean and jerk counts by eye;
   each reference exact under every held replay and from a phone on the floor; the phone's own reading of the 17 new videos (Kd's phone,
   423 s) counts and says what the laptop does, but four rows written on their videos (`phoneOpen`).
 - **Limits, in plain sight, each written on its video:** the push press counts each clean and jerk's jerk once (a split jerk, its twin);
   the deadlift one hang clean's dip (a Romanian deadlift to the knee); the squat a clean's catch on 3 videos as filmed and on 3 more under
-  some replays, the squat jack on 3 under replays only (Kd's ruling asked, as the thrusters'); under some replays a sumo high pull is
+  some replays, the squat jack on 3 under replays, and two of Dumbbell Power Clean3's on the
+  phone's reading as filmed (Kd ruled 2026-12-22 that a clean's catch counts as a squat, as a thruster's does); two sumo high pulls are sumo
+  squats holding a weight between the legs to the squat (54l's H1), Barbell Sumo Deadlift High Pull5 counted 2, High Pull7 short of it by
+  0.12 of a degree and once from a phone on the floor (shown); under some replays a sumo high pull is
   counted by the deadlift, the curl and the calf raise, a dumbbell clean by the deadlift, and a clean and jerk played slowly by the high
   pull; with a passer-by hiding the shoulders, whose shrug keeps a raise or a curl out, the high pull counts two plate front raises and
   tells an EZ-bar curl "Pull the bar up to your chin to count." (read always, the shrug lost the high pull's own reps played slower).

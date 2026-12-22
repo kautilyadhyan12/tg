@@ -26,12 +26,13 @@ export const HELD_CASES: readonly HeldCase[] = [
   // The squat jump (ROADMAP 52c-i). One row written on another movement's video: Kd's second squat jack with a passer-by
   // hiding his feet as they come together (scripts/movementVideos.ts says why), counted 1. Until 54b both his jacks were
   // counted 3 and 2 as filmed.
-  { name: "squat-jump", videos: 4, open: ["passer-by: squat_jack_2 1.3-7.4 s"] },
+  // A split jerk played slowly (54t-ii), its arms overhead only after the squat jump has judged the rep: written on its video.
+  { name: "squat-jump", videos: 4, open: ["passer-by: squat_jack_2 1.3-7.4 s", "slower: split_jerk_barbell_3 0-5.2 s", "twice as slow: split_jerk_barbell_3 0-5.2 s"] },
   // The squat jack (ROADMAP 54b). A split jerk's landing (54s-i), a wide squat to it: told "Go lower to count." under eight
   // replays, and counted 1 under two, each written on its video for 54t-ii. The cleans (54t-ii): a catch, the feet jumping apart
   // as the lifter drops under the bar, counted 1 under some replays on three of them, and two told "Go lower to count." (a
-  // dumbbell clean's feet stepping apart as she sets them down, a split jerk's landing), each written on its video for Kd's
-  // ruling on the squat and a clean's catch.
+  // dumbbell clean's feet stepping apart as she sets them down, a split jerk's landing), each written on its video. Kd ruled
+  // 2026-12-22 that a clean's catch counts as a squat.
   {
     name: "squat-jack",
     videos: 2,
@@ -252,7 +253,7 @@ export const HELD_CASES: readonly HeldCase[] = [
  *  filmed (54). None other since 54b: Kd's second squat jack, done 1.5 or 2 times as slowly, was counted two and one squats
  *  until the squat's "feet stay in line" read its feet jumping out. His sit-and-stand on a chair (usual_v08), open under every
  *  replay since 52d-i, is out of this table: onePerson.test.ts. Three cleans (54t-ii), a clean's catch counted as a squat under
- *  some replays, each written on its video for Kd's ruling on the squat and a clean's catch (the thrusters' of 54s-ii). */
+ *  some replays, each written on its video: Kd ruled 2026-12-22 that it counts, as a thruster's squat does (54s-ii). */
 export const SQUAT_OTHERS_OPEN: readonly string[] = [
   "uneven: deadlift_sumo_3 1-8.1 s",
   "15 a second: hang_power_clean_barbell_3 0-7.75 s", "8 a second: hang_power_clean_barbell_3 0-7.75 s", "uneven: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s", "twice as slow: clean_and_jerk_barbell_5 0-13.85 s",

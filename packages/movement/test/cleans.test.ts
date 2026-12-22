@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KP, type ExerciseCamera, type Movement } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
-import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
+import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
+import { REPLAYS } from "../scripts/replays.js";
 import { forMovement } from "../scripts/movementVideos.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 
@@ -275,7 +276,22 @@ describe("the catch: how far the knees sink below their highest since the hands 
   });
 });
 
-describe("after the bottom, a reading held for less than a break decides nothing (54t-ii)", () => {
+describe("after the bottom, on a line that tells movements apart, a reading held for less than a break decides nothing (54t-ii)", () => {
+  // The real case, and the one GitHub caught: her arm thrown overhead for one picture, a snatch's lockout to the snatch.
+  it("the woman's hang clean whose arm the 3D points throw to 154.8 degrees for one picture is no kettlebell snatch", () => {
+    const v = VIDEOS.find((x) => x.video.label === "hang_power_clean_barbell_3 0-7.75 s");
+    if (v === undefined) throw new Error("no hang_power_clean_barbell_3");
+    const run = runMovement(readMovement("kettlebell-snatch"), v.video);
+    expect([run.count, told(run.reps)]).toEqual([0, []]);
+  });
+
+  it("a line that judges how far the rep went reads the most it reached: a thruster locked out briefly, done twice as slowly, counts all four", () => {
+    const v = VIDEOS.find((x) => x.video.label === "thruster_barbell_3 2.3-16.6 s");
+    const slow = REPLAYS.filter((r) => r.name === "twice as slow");
+    if (v === undefined || slow.length !== 1) throw new Error("no thruster_barbell_3 twice as slow");
+    expect(replayTable(readMovement("thruster"), [v], slow).map((r) => [r.entry.reps, r.count])).toEqual([[4, 4]]);
+  });
+
   it("a clean's arm thrown overhead by the 3D points for one picture after the bottom: still a clean, never another movement", () => {
     expect(reps(pull({ ...CLEANED, throwAt: 3000 }), CLEAN)).toEqual(COUNTED);
   });

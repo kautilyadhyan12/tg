@@ -156,11 +156,11 @@ const PUSH_PRESS_COUNTS_A_JERK =
   "the jerk's own movement, and a member doing clean and jerks under the push press has done a jerk each time.";
 /** Under the squat and the squat jack (54t-ii), a clean's catch: the bar caught on the shoulders in a quick quarter squat, the hips
  *  sinking 0.2 to 0.3 of a leg with the knees at 102 to 115 degrees, or in a clean and jerk a full front squat, at the squat's own lines.
- *  Written on each video, for Kd's ruling (the thrusters' of 54s-ii). */
+ *  Written on each video. Kd ruled 2026-12-22 that it counts as a squat, as a thruster's squat does (54s-ii). */
 const SQUAT_COUNTS_A_CATCH = (what: string): string =>
   `54t-ii: ${what}. Without the bar the camera cannot tell a clean's catch, the bar caught on the shoulders in a quarter or a full front squat ` +
   "and stood up from, from a front squat: the hands rise to the shoulders before it as Kd's own squats raise the arms (their " +
-  "hands move up to 1.10 of a leg before the bottom). Kd's ruling, as the thrusters' (54s-ii), is asked.";
+  "hands move up to 1.10 of a leg before the bottom). Kd ruled 2026-12-22 that it counts as a squat, as a thruster's does (54s-ii).";
 /** Under a movement whose rep ends within 15 s (`MatchLimits.longest`), a clean and jerk played slowly (54t-ii): as filmed its one
  *  rep under that movement, the whole lift, is another movement, and played 1.5 or 2 times as slowly it lasts 19.7 to 26.2 s, past the
  *  15 s, so that rep is ended there and what follows is read afresh. Nobody does a clean and jerk so slowly. */
@@ -3091,9 +3091,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "not done: played to 5.2 s, before that dip, as a video cut off in a rep is: one.",
     under: {
       "squat-jump": {
-        open:
-          "54t-ii, written 54s-i: counts 1. His dip to 102 degrees and his feet jumping 17 cm into the split are a squat jump to the squat jump, which reads " +
-          "no arms: the bar driven overhead with straight arms comes after its rep is back up. The clean and jerk splits the feet the same way (54t-ii).",
+        replayOpen: {
+          replays: ["slower", "twice as slow"],
+          why:
+            "54t-ii: played 1.5 or 2 times as slowly, under the squat jump his dip and his feet jumping into the split count one squat jump: his arms pass overhead " +
+            "after its rep is back up and judged, where as filmed (counted 1 until 54t-ii) they do so while it looks, and it counts 0. A longer look would hold back " +
+            "every squat jump's count. No job yet, for Kd.",
+        },
       },
     },
   },
@@ -3721,6 +3725,15 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           replays: ["shaky", "chip's gap", "slower", "twice as slow"],
           why: SQUAT_COUNTS_A_CATCH("with shaken points, the chip's gap or done slower, under the squat jack her feet stepping apart as she sinks count one jack"),
         },
+        phoneOpen: {
+          why: SQUAT_COUNTS_A_CATCH("on the phone's reading, as filmed, under the squat jack two of her catches, 2.5 and 5.0 s, count as jacks, her feet read going wide as she sinks"),
+          differences: [
+            "the laptop counts 0, the phone 2",
+            "the laptop says 7.7 s short (knees bent), the phone 2.5 s counted",
+            "the phone also says 5.0 s counted",
+            'the coach says "Go lower to count." on the laptop, "" on the phone',
+          ],
+        },
       },
     },
     sha256: "a029a1a769a44e623d5ea4379d1af729db70caab908fa56771d5b55208a42a50",
@@ -3837,6 +3850,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "between",
     reps: 4,
     sets: true,
+    open:
+      "54t-ii: under the squat her second pull, 3.1 to 3.9 s, is a sumo squat holding a weight between the legs in every reading but one, by 0.12 of a degree " +
+      "(its knees at 114.6 against 115, its hips and knees 34.12 apart against 34), as Barbell Sumo Deadlift High Pull5's and the sumo deadlift's facing the " +
+      "phone (54l's review, H1): counted 0 as filmed, once from a phone on the floor (shown). Held as another movement it would draw the squat's \"chest up\" " +
+      "in to 44 with a person left out, refusing proper squats, so it sets no line of the squat's. Until such a sumo squat is filmed (54, the squat's twins).",
     phoneOpen: {
       why:
         "54t-ii: under the squat, on the phone's reading, as she lowers the bar after her first pull in her wide stance, 3.1 s, the squat reads a sumo " +
