@@ -1058,6 +1058,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53m-i. [x] **The camera's question with its own picture, and a small picture for the lists** — merged 2026-12-18 (PR #854).
     - 53m-ii. [x] **A limit on exercise downloads** — merged 2026-12-19 (PR #857).
     - 53m-iii. [x] **The Library kept on the phone is read once** — merged 2026-12-19 (PR #859).
+    - 53n. [ ] **After three movements in a row that are not the exercise, the coach says how to do it**, once a set (Kd, 2026-12-22, `rulings/2026-12-21-54t-ii.md`): never a
+      correction, beside "No reps counted yet" (53l). Exercise folder 1.
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).
@@ -1102,7 +1104,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54x. [x] **Each replayed video read once** — merged 2026-12-13 (PR #813).
     - 54t. **The fast lifts:**
         - 54t-i. [x] **Kettlebell swings and the kettlebell snatch** — merged 2026-12-21 (PR #869).
-        - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
+        - 54t-ii. [x] **Cleans** — merged 2026-12-22 (PR #873).
         - 54t-iii. [ ] **Snatches** (4): power, squat, dumbbell squat, snatch balance.
     - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.

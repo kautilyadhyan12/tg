@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "barbell_sumo_deadlift_high_pull",
+  "version": 1,
+  "movement": "high-pull",
+  "research": "Kd's research file \"Barbell Sumo Deadlift High Pull (SDHP)\" (his folder, crossfit/Barbell Sumo Deadlift High Pull), its eleven common mistakes; its clip is made from Barbell Sumo Deadlift High Pull3.mp4 from 2.70 s, filmed half turned (54t-ii, 2026-12-21).",
+  "cue": {
+    "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+    "source": "Research file, correct procedure: a wide stance and a narrow grip; drive the hips and legs; shrug and pull the elbows up and out, the bar to about chin height."
+  },
+  "mistakes": [
+    {
+      "id": "arms_pull_early",
+      "name": "Pulling with the arms early",
+      "source": "Research file: \"Pulling with the arms early: This kills power and turns the lift into an upright row. Keep the arms straight until the hips finish.\"",
+      "camera": "not checked",
+      "why": "The camera sees the elbows bend, not what the hips are doing at that instant, and no video in Kd's folders shows an early pull to set a line from."
+    },
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips rising faster than shoulders: This turns the first pull into a stiff-leg deadlift and overloads the lower back.\"",
+      "camera": "not checked",
+      "why": "The first pull from the floor raises the hips and the shoulders together on every one of Kd's pulls; no video shows the hips shooting up first, so no line can be set from his videos."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounded back: This is a serious injury risk, so keep the spine neutral throughout.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "weight_swings_away",
+      "name": "Letting the weight swing away from the body",
+      "source": "Research file: \"Bar drifting away from the body: It swings forward and pulls you off balance. Keep it brushing the shins and thighs.\"",
+      "camera": "not checked",
+      "why": "The weight is not a body point: the camera sees the hands that hold it, and side on the plate or the bells hide them as they pass the thighs; no video in Kd's folders shows the weight swinging away to set a line from."
+    },
+    {
+      "id": "knees_cave_in",
+      "name": "Knees caving inward",
+      "source": "Research file: \"Knees collapsing inward: This stresses the knees and loses hip power. Push them out over the toes.\"",
+      "camera": "not checked",
+      "why": "The squat reads it from the knees' width against the feet's, facing the phone, its line set from squatters; a sumo stance sets the feet far wider, and of Kd's five judged high pulls one faces the phone: no line can be set from one."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back or hyperextending at the top: Finish tall with the glutes, not by arching the lower back.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "elbows_low",
+      "name": "Elbows low or pointing down",
+      "source": "Research file: \"Elbows low or pointing down: The elbows should lead and stay above the hands, not pull the bar into the chest.\"",
+      "camera": "not checked",
+      "why": "The elbows' height against the hands is the upper arm's and the forearm's lean, and half turned or facing the phone the arm raised out to the side points towards it: Kd's proper pulls read the upper arm 71 to 130 degrees from hanging at the top (measured 2026-12-21), and no video shows low elbows to set a line from."
+    },
+    {
+      "id": "pulls_too_high",
+      "name": "Pulling the bar too high",
+      "source": "Research file: \"Pulling the bar too high: Chin or upper chest is enough. Going higher usually means leaning back or over-using the arms.\"",
+      "camera": "not checked",
+      "why": "Kd's proper pulls reach the chin, the hands 0.19 of a leg under the shoulders to 0.16 over them (measured 2026-12-21); a bar taken overhead is another movement (\"below overhead\"), and no video shows one pulled past the chin to set a line from."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting: Keep the weight on the mid-foot to heel until the final extension.\"",
+      "camera": "cannot see",
+      "why": "On proper squats the heel point alone reads up to 11.5 cm above where it stood from a phone on the floor (52b-ii-a), and a strong drive ends on the toes: a heel rising early and a proper extension cannot be told apart."
+    },
+    {
+      "id": "grip_too_wide",
+      "name": "Gripping too wide on the bar",
+      "source": "Research file: \"Grip too wide: This makes the movement an awkward snatch-style pull and reduces the shrug.\"",
+      "camera": "not checked",
+      "why": "The hands' width is read only across the picture, facing the phone, and half turned the far hand is behind the body; of Kd's five judged high pulls one faces the phone, and no video shows a wide grip to set a line from."
+    },
+    {
+      "id": "lowers_fast",
+      "name": "Lowering too fast",
+      "source": "Research file: \"Rushing the return: Lowering the bar quickly with a rounded back is a common cause of injury.\"",
+      "camera": "not checked",
+      "why": "A return's pace is a time, and no source gives one: Kd's people lower the bar to the floor in about half a second, touch and go, as the research file's high-rep conditioning work does; no video shows a rushed return to set a line from."
+    }
+  ]
+}

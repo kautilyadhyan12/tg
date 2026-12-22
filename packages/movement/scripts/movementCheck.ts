@@ -92,11 +92,18 @@ export const MEASURING_FOREARM = 40;
  *  A drive that raises them (the front raise, the overhead press, 54d) keeps the trunk's 15, with which their numbers were set. */
 export const MEASURING_UPPER_ARM = 40;
 
+/** The same for a drive on both hands' height (54t-ii, the cleans and the high pull), legs: a rep starts at half of it, 0.3, and
+ *  is back within that of where the hands began. Kd's lifters raise the bar 0.63 to 2.39 of a leg, and between two pulls it rests
+ *  on the floor a little higher or lower than it began; measured with the hips' 0.15, a woman's four high pulls done with no pause
+ *  read as one, and her standing up with the bar before them, 0.34, as a pull (round one, L4). */
+export const MEASURING_HANDS = 0.6;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
   if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
+  if (movement.drive.measure === "wrists height") return MEASURING_HANDS;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
 
@@ -355,6 +362,7 @@ function step(rule: MovementRule, movement: Movement): number {
       return 0.005;
     case "change":
     case "fall":
+    case "sink":
       // A change of an angle (the sit-up's thighs; a push press's knees bending, 54s-i) to a whole degree, of a height or a
       // width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;

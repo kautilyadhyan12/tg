@@ -16,9 +16,10 @@ describe("the worst thing: with each person left out of the numbers, a proper th
     const mine = table.rows.filter((r) => r.entry.movement === movement.name && r.entry.reps !== null && r.entry.open === undefined);
     expect(mine.length).toBe(sets);
     expect(mine.filter((r) => r.count !== r.entry.reps || (r.leftOut !== null && r.leftOut !== r.entry.reps)).map((r) => [r.label, r.count, r.leftOut])).toEqual([]);
-    // The worst thing next: no other movement is counted as this one, nor told anything, with every set of numbers.
+    // The worst thing next (a video written as told this movement's words, never a count, aside: a sumo high pull, 54t-ii): no other
+    // movement is counted as this one, nor told anything, with every set of numbers.
     const others = table.rows.filter((r) => isOther(r.entry, movement.name) && r.entry.open === undefined);
-    expect(others.filter((r) => r.count !== 0 || told(r.reps).length > 0 || (r.leftOut ?? 0) !== 0).map((r) => [r.label, r.count, r.leftOut, told(r.reps)])).toEqual([]);
+    expect(others.filter((r) => r.count !== 0 || (told(r.reps).length > 0 && r.entry.told === undefined) || (r.leftOut ?? 0) !== 0).map((r) => [r.label, r.count, r.leftOut, told(r.reps)])).toEqual([]);
     expect(table.worstOther).toBe(0);
   });
 });

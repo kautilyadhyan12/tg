@@ -226,6 +226,11 @@ describe("the rule, case by case", () => {
       "two-handed-kettlebell-swing": "counts",
       "one-handed-kettlebell-swing": "counts",
       "kettlebell-snatch": "counts",
+      // 54t-ii: the cleans, the high pull and the clean and jerk check nothing yet, so the camera counts them only.
+      "barbell-hang-power-clean": "counts",
+      "dumbbell-power-clean": "counts",
+      "barbell-sumo-deadlift-high-pull": "counts",
+      "barbell-clean-and-jerk": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

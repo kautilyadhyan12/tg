@@ -149,6 +149,25 @@
       "atMost": 43,
       "seen": "when-seen",
       "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 524 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.78)."
+    },
+    {
+      "name": "arms stay low",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 127,
+      "seen": "when-seen",
+      "from": "Set by movement-check from its standard, 127 (its source beside it), used as it is. The people's furthest rep reads 95.00.",
+      "standard": {
+        "at": 127,
+        "room": "none",
+        "source": "The arms stay below overhead after the bottom: the higher upper arm at most 127 degrees from hanging. Half way from the most a squat jumper's arms swing up, 95.00 (4 people, as filmed and replayed; squat_jump_2 shaken), to an overhead squat's bar overhead, 159.66 (Barbell Overhead Squat4 at 8 pictures a second): a split jerk's landing, its arms at 173, is no squat jump (54t-ii)."
+      }
     }
   ]
 }

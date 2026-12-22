@@ -73,7 +73,9 @@ function squatOthersChecks(rows: readonly ReplayRow[], played: Played): void {
       // helpers/heldReplayCases.ts says why each is written.
       expect(open.map((r) => `${r.replay.name}: ${r.label}`)).toEqual(playedOf(SQUAT_OTHERS_OPEN, played));
       for (const r of open) expect(r.count).toBeLessThanOrEqual(1);
-      for (const r of open) expect(r.reps.filter((x) => x.verdict === "short" || x.verdict === "refused").length).toBe(0);
+      // A row open is told nothing but what its video's `told` names, "Go lower to count." (54t-ii: a hang clean's dip at 8 pictures
+      // a second, before its catch is counted), as a row judged is.
+      for (const r of open) expect(r.reps.filter((x) => x.verdict === "refused" || (x.verdict === "short" && (r.entry.told === undefined || x.reason !== "Go lower to count."))).length).toBe(0);
     });
   });
 }

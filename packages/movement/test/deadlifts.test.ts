@@ -86,7 +86,7 @@ describe("the worst thing next: no other movement is counted as a deadlift, nor 
 
 // ── Each rule the job added, drawn on its own ─────────────────────────────────────────────────────────────────────────────
 interface Hinge {
-  /** How far the shoulders have sunk, legs (the drive: the shoulders' height falls from 1.45). */
+  /** How far the shoulders have sunk, legs (the drive: the shoulders' height falls from 1.75, as Kd's people stand). */
   sunk: number;
   trunk: number;
   /** The upper arms' lean from hanging, degrees; null where the camera does not see the arms. */
@@ -125,7 +125,7 @@ function reps(shape: (t: number) => Hinge, until = 6000): Rep[] {
     const t = Math.round(n * STEP * 10) / 10;
     const d = shape(t);
     const given = new Map<string, Reading>([
-      ["shoulders height", reading(1.45 - d.sunk)],
+      ["shoulders height", reading(1.75 - d.sunk)],
       ["trunk lean", reading(d.trunk)],
       ["left upper arm lean", reading(d.arms)],
       ["right upper arm lean", reading(d.arms)],
@@ -262,13 +262,13 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["conventional_barbell_deadlift", 1, "b203763b05ab4d190aee07cce94b3c49b1290310883594c672b9fb61f131c071"],
-    ["sumo_barbell_deadlift", 1, "b19a1999fa0ed0e8e0fc1ab2d45c13dd9df676efec1dffb975fdea12c2a40117"],
-    ["kettlebell_deadlift", 1, "66d418990eb2be134cfb1b29b1af4280d9ff0e7aaaf317a99bf05c0314616773"],
-    ["barbell_rack_pull", 1, "3dda9ecfa6702c98931683ff356327bc92696056f46fee70159f85374b1a086e"],
-    ["pvc_snatch_grip_deadlift", 1, "7c944233eeeeff7fee026fc38367bcdbf589df3538ed1ad99017f1d6a814965c"],
-    ["barbell_romanian_deadlift", 1, "81e5284beff13bec898b816fc332f4ffa13020766e3fea0d8918a4de26eb3aea"],
-    ["dumbbell_romanian_deadlift", 1, "abe4d8e5df7a8e9d92a8fe62bb38d9cba7659fa1051760082ff308a12df9df84"],
+    ["conventional_barbell_deadlift", 2, "1924245618462eee5baf9cbea7384dd19b6e6cbb06efe4fc7655c99e718172c1"],
+    ["sumo_barbell_deadlift", 2, "7b56357ae15180d8e63682aadeab736ed2049793fb86353206d449efda45db68"],
+    ["kettlebell_deadlift", 2, "a72a254da06d72cd2b093c3438d32d886bc1ee28ec1698a6fcea68bd7b14a401"],
+    ["barbell_rack_pull", 2, "f64bc2856bfacd675f5f91d110987001d64eb3b66206a402ed6e1d031d587c99"],
+    ["pvc_snatch_grip_deadlift", 2, "b0da70bea03c333a080166cd6f1028264ce7a79fa2c7f5f116d7766897d82eba"],
+    ["barbell_romanian_deadlift", 2, "a69cbdbc27d5ca41a17f30166650207a5e6f86c88dbb8f810a432d1f3de66c16"],
+    ["dumbbell_romanian_deadlift", 2, "7d814e7ad3e4a10d2f7849375333a75315a537af3c042e554504f7ceeb43c222"],
   ] as const)("%s: its file and the deadlift's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/deadlift.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

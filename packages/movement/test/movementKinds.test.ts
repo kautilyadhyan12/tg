@@ -61,12 +61,15 @@ describe.each([SQUAT_JUMP, SQUAT_JACK])("the worst thing: no other movement is c
 });
 
 describe("the open cases, each in plain sight", () => {
-  it("the squat jack has none, the squat jump two since 54s-i: Kd's squat jacks, counted 3 and 2 as squat jumps until 54b, count 0 under it, their feet seen going wide", () => {
-    // Two split jerks: the dip and the feet jumping into the split are a squat jump to it, which reads no arms (54t-ii).
+  it("neither has one, as filmed (the squat jump two split jerks from 54s-i to 54t-ii): Kd's squat jacks, counted 3 and 2 as squat jumps until 54b, count 0 under it, their feet seen going wide", () => {
+    // Two split jerks, the dip and the feet jumping into the split, were squat jumps to it, which read no arms, until 54t-ii read
+    // them: a squat jump's arms stay low after its bottom, and theirs hold a bar overhead.
     expect([SQUAT_JUMP, SQUAT_JACK].map((m) => [m.name, tableOf(m).rows.filter((r) => r.entry.open !== undefined).map((r) => [r.label, r.count])])).toEqual([
-      [SQUAT_JUMP.name, [["split_jerk_barbell_3 0-5.2 s", 1], ["split_jerk_barbell_5", 1]]],
+      [SQUAT_JUMP.name, []],
       [SQUAT_JACK.name, []],
     ]);
+    const jerks = ["split_jerk_barbell_3 0-5.2 s", "split_jerk_barbell_5"];
+    expect(tableOf(SQUAT_JUMP).rows.filter((r) => jerks.includes(r.label)).map((r) => [r.label, r.count])).toEqual(jerks.map((label) => [label, 0]));
     const jacks = tableOf(SQUAT_JUMP).rows.filter((r) => r.entry.movement === SQUAT_JACK.name);
     expect(jacks.map((r) => [r.label, r.count])).toEqual([
       ["squat_jack_1", 0],

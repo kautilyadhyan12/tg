@@ -155,6 +155,30 @@
       "seen": "always",
       "unseen": "Keep your whole body in view.",
       "from": "Set by movement-check from 19 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 388 reps: beyond the furthest rep by half its distance from the middle rep (0.70; standing 1.11)."
+    },
+    {
+      "name": "hands stay down",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left wrist height",
+          "right wrist height"
+        ],
+        "less": [
+          "shoulders height",
+          "shoulders height"
+        ]
+      },
+      "atMost": -0.27,
+      "seen": "when-seen",
+      "from": "Set by movement-check from its standard, -0.27 (its source beside it), used as it is. The people's furthest rep reads -0.38.",
+      "standard": {
+        "at": -0.27,
+        "room": "none",
+        "source": "The arms hang through a deadlift: after its bottom the hands stay at least 0.27 of a leg below the shoulders. Half way from the highest a deadlift's hands come, 0.38 below them (a wide snatch grip from a phone on the floor, PVC Snatch-Grip Deadlift2; every deadlift as filmed and from the floor), to a dumbbell clean's on their way up, 0.15 (Dumbbell Power Clean2) (54t-ii, round one L2)."
+      }
     }
   ]
 }
