@@ -574,7 +574,11 @@ describe("I picked the squat and curl instead: after three of them the coach say
     const shown: number[] = [];
     for (const e of CURLS) {
       await play([e]);
-      if (within(screen.getByTestId("camera-screen")).queryByText(HOW) !== null) shown.push(e.t);
+      const words = within(screen.getByTestId("camera-screen")).queryByText(HOW);
+      if (words === null) continue;
+      shown.push(e.t);
+      // Its lines as tall as their letters: a height of their own cut the last one's "g" on the phone.
+      expect(StyleSheet.flatten(words.props.style as object)).toHaveProperty("lineHeight", undefined);
     }
     expect(countSays()).toBe("00 / 10");
     // For as long as it takes to say, and gone again before the pictures end.
