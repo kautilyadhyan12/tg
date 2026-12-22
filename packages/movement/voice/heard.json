@@ -1,5 +1,5 @@
 {
-  "version": 25,
+  "version": 26,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -694,6 +694,42 @@
       "by": "ggml-base.en",
       "sha256": "df3f2341471b810adb9797667b158015418d07dd82372b6b95a2b58214357126",
       "seconds": 5.1,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_clean_and_jerk_1.m4a",
+      "words": "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
+      "heard": "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive, and lock your arms out overhead.",
+      "by": "ggml-base.en",
+      "sha256": "63ef7f1edf487bc736d5d3a518b8b1e2ebf9cac889ae57ee6c304ed9c5c2bad8",
+      "seconds": 7.17,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_hang_power_clean_1.m4a",
+      "words": "Bar at your thighs. Push your hips back, jump, and catch the bar on your shoulders with fast elbows.",
+      "heard": "Bar at your thighs. Push your hips back, jump, and catch the bar on your shoulders with fast elbows.",
+      "by": "ggml-base.en",
+      "sha256": "31b033fbe6bfa156ac5bfdd6004789e433a99a465acdfe5988a8a7a1c70ba1eb",
+      "seconds": 6.47,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_dumbbell_power_clean_1.m4a",
+      "words": "Dumbbells at your feet, back flat. Drive up, shrug, and catch them on your shoulders in a quarter squat.",
+      "heard": "Dumbbells at your feet back flat. Drive up, shrug, and catch them on your shoulders in a quarter squat.",
+      "by": "ggml-base.en",
+      "sha256": "8f3e34fad2da73d6ae08bdbb335c4760d8a2ada708e053b7c89e12f42b4190d8",
+      "seconds": 6.5,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_barbell_sumo_deadlift_high_pull_1.m4a",
+      "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+      "heard": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+      "by": "ggml-base.en",
+      "sha256": "d0dbef663a36821b9b594f721e6ed891ce766f4f54f682fed631d508b0ecdc5d",
+      "seconds": 6.2,
       "lufs": -16.2
     },
     {
@@ -2855,6 +2891,78 @@
       "sha256": "10290f7165214ed9831c8d87300c01aac7c1388cac1095b912d24ce0da997129",
       "seconds": 1.29,
       "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_clean_and_jerk_1.m4a",
+      "words": "Barbell clean and jerk.",
+      "heard": "Barbell Clean and Jerk.",
+      "by": "ggml-base.en",
+      "sha256": "d7bd038a1814fe252ac94d6fd1adc8b8a3011b3347cc76c174bb739355e263a1",
+      "seconds": 1.57,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_hang_power_clean_1.m4a",
+      "words": "Barbell hang power clean.",
+      "heard": "Barbell hang power clean.",
+      "by": "ggml-base.en",
+      "sha256": "5a436a2f000b8622915386e7dfa521b0f25e47eb9c404f8f3adddcac544ed7e0",
+      "seconds": 1.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_dumbbell_power_clean_1.m4a",
+      "words": "Dumbbell power clean.",
+      "heard": "Dumbbell power clean.",
+      "by": "ggml-base.en",
+      "sha256": "e9c78172db4a8dbd63fa04b4121c0f578991b440f94b73822bf24775f9a56df3",
+      "seconds": 1.44,
+      "lufs": -16
+    },
+    {
+      "file": "name_barbell_sumo_deadlift_high_pull_1.m4a",
+      "words": "Barbell sumo deadlift high pull.",
+      "heard": "Barbell Sumo Deadlift High Pull",
+      "by": "ggml-small.en",
+      "sha256": "39e112429f83ea77723096f0a40d850e7b7dcfacc73e67f77dea6540b9716768",
+      "seconds": 2.21,
+      "lufs": -16.1
+    },
+    {
+      "file": "catch_on_shoulders_1.m4a",
+      "words": "Catch it on your shoulders to count.",
+      "heard": "Catch it on your shoulders to count.",
+      "by": "ggml-base.en",
+      "sha256": "b8ec4134da48f7a37b988a9ebe6d336d6b02f23a13673291881adb8ad3c3877a",
+      "seconds": 2.08,
+      "lufs": -16
+    },
+    {
+      "file": "catch_on_shoulders_2.m4a",
+      "words": "Bring the weight up to your shoulders to count.",
+      "heard": "Bring the weight up to your shoulders to count.",
+      "by": "ggml-base.en",
+      "sha256": "f80813f56d3f45c2fcf610e087b76b5bd33e4bd4a008074f57afd4afe16fbe9b",
+      "seconds": 2.65,
+      "lufs": -16.1
+    },
+    {
+      "file": "pull_to_chin_1.m4a",
+      "words": "Pull the bar up to your chin to count.",
+      "heard": "Pull the bar up to your chin to count.",
+      "by": "ggml-base.en",
+      "sha256": "df651080c9185963c9ccfcb91bc90eb6b660d1a27c6bfd163ae4da367cad841d",
+      "seconds": 2.44,
+      "lufs": -16.1
+    },
+    {
+      "file": "pull_to_chin_2.m4a",
+      "words": "Pull it up to your chin to count.",
+      "heard": "Pull it up to your chin to count.",
+      "by": "ggml-base.en",
+      "sha256": "18453a75ba78b565ebc424e966c8edf92aa02fec823db32dd37d1f8d133a7fc1",
+      "seconds": 2.04,
+      "lufs": -16.2
     },
     {
       "file": "name_plank_1.m4a",

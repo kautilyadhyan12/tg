@@ -47,6 +47,10 @@ import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_sq
 import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
 import kettlebellPushPressCamera from "@app/movement/exercises/kettlebell_push_press.json";
 import kettlebellSnatchCamera from "@app/movement/exercises/kettlebell_snatch.json";
+import barbellCleanAndJerkCamera from "@app/movement/exercises/barbell_clean_and_jerk.json";
+import barbellHangPowerCleanCamera from "@app/movement/exercises/barbell_hang_power_clean.json";
+import barbellSumoDeadliftHighPullCamera from "@app/movement/exercises/barbell_sumo_deadlift_high_pull.json";
+import dumbbellPowerCleanCamera from "@app/movement/exercises/dumbbell_power_clean.json";
 import kettlebellThrusterCamera from "@app/movement/exercises/kettlebell_thruster.json";
 import oneHandedSwingCamera from "@app/movement/exercises/one_handed_kettlebell_swing.json";
 import prisonerSquatCamera from "@app/movement/exercises/prisoner_squat.json";
@@ -81,6 +85,9 @@ import goodMorning from "@app/movement/movements/good-morning.json";
 import hipExtension from "@app/movement/movements/hip-extension.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import kettlebellSnatch from "@app/movement/movements/kettlebell-snatch.json";
+import clean from "@app/movement/movements/clean.json";
+import cleanAndJerk from "@app/movement/movements/clean-and-jerk.json";
+import highPull from "@app/movement/movements/high-pull.json";
 import lSit from "@app/movement/movements/l-sit.json";
 import lunge from "@app/movement/movements/lunge.json";
 import overheadPress from "@app/movement/movements/overhead-press.json";
@@ -233,6 +240,13 @@ const barbellSotsPressWithCamera = withCamera(sotsPress, barbellSotsPressCamera)
 const twoHandedSwingWithCamera = withCamera(swing, twoHandedSwingCamera);
 const oneHandedSwingWithCamera = withCamera(swing, oneHandedSwingCamera);
 const kettlebellSnatchWithCamera = withCamera(kettlebellSnatch, kettlebellSnatchCamera);
+// The cleans (54t-ii), three movements of their own, each counted from both hands rising from the thighs or the floor: the clean,
+// caught on the shoulders as the knees bend again and stood up from; the high pull, pulled to the chin with no catch; the clean
+// and jerk, the clean driven on overhead.
+const barbellHangPowerCleanWithCamera = withCamera(clean, barbellHangPowerCleanCamera);
+const dumbbellPowerCleanWithCamera = withCamera(clean, dumbbellPowerCleanCamera);
+const barbellSumoDeadliftHighPullWithCamera = withCamera(highPull, barbellSumoDeadliftHighPullCamera);
+const barbellCleanAndJerkWithCamera = withCamera(cleanAndJerk, barbellCleanAndJerkCamera);
 
 // The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
 // bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
@@ -345,6 +359,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "two-handed-kettlebell-swing", name: "Two-Handed Kettlebell Swing", ...twoHandedSwingWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free", side: "side on" },
   { key: "one-handed-kettlebell-swing", name: "One-Handed Kettlebell Swing", ...oneHandedSwingWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free", side: "near hand" },
   { key: "kettlebell-snatch", name: "Kettlebell Snatch", ...kettlebellSnatchWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free", side: "near hand" },
+  { key: "barbell-hang-power-clean", name: "Barbell Hang Power Clean", ...barbellHangPowerCleanWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "fixed" },
+  { key: "dumbbell-power-clean", name: "Dumbbell Power Clean", ...dumbbellPowerCleanWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free" },
+  { key: "barbell-sumo-deadlift-high-pull", name: "Barbell Sumo Deadlift High Pull", ...barbellSumoDeadliftHighPullWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "fixed" },
+  { key: "barbell-clean-and-jerk", name: "Barbell Clean and Jerk", ...barbellCleanAndJerkWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 

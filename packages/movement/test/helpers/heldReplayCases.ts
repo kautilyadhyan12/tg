@@ -26,25 +26,39 @@ export const HELD_CASES: readonly HeldCase[] = [
   // The squat jump (ROADMAP 52c-i). One row written on another movement's video: Kd's second squat jack with a passer-by
   // hiding his feet as they come together (scripts/movementVideos.ts says why), counted 1. Until 54b both his jacks were
   // counted 3 and 2 as filmed.
-  { name: "squat-jump", videos: 4, open: ["passer-by: squat_jack_2 1.3-7.4 s"] },
+  // A split jerk played slowly (54t-ii), its arms overhead only after the squat jump has judged the rep: written on its video.
+  { name: "squat-jump", videos: 4, open: ["passer-by: squat_jack_2 1.3-7.4 s", "slower: split_jerk_barbell_3 0-5.2 s", "twice as slow: split_jerk_barbell_3 0-5.2 s"] },
   // The squat jack (ROADMAP 54b). A split jerk's landing (54s-i), a wide squat to it: told "Go lower to count." under eight
-  // replays, and counted 1 under two, each written on its video for 54t-ii.
+  // replays, and counted 1 under two, each written on its video for 54t-ii. The cleans (54t-ii): a catch, the feet jumping apart
+  // as the lifter drops under the bar, counted 1 under some replays on three of them, and two told "Go lower to count." (a
+  // dumbbell clean's feet stepping apart as she sets them down, a split jerk's landing), each written on its video. Kd ruled
+  // 2026-12-22 that a clean's catch counts as a squat.
   {
     name: "squat-jack",
     videos: 2,
-    open: ["15 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5"],
-    told: ["farther: split_jerk_barbell_5", "tilted right: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "shaky: split_jerk_barbell_5", "chip's gap: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "faster: split_jerk_barbell_5"],
+    open: [
+      "15 a second: split_jerk_barbell_5",
+      "uneven: split_jerk_barbell_5",
+      "15 a second: hang_power_clean_barbell_4", "8 a second: hang_power_clean_barbell_4", "uneven: hang_power_clean_barbell_4", "shaky: power_clean_dumbbell_3", "chip's gap: power_clean_dumbbell_3", "passer-by at the bottom: clean_and_jerk_barbell_4 0-11.9 s", "faster: hang_power_clean_barbell_4", "slower: power_clean_dumbbell_3", "twice as slow: power_clean_dumbbell_3",
+    ],
+    told: [
+      "farther: split_jerk_barbell_5",
+      "tilted right: split_jerk_barbell_5",
+      "8 a second: split_jerk_barbell_5",
+      "uneven: split_jerk_barbell_5",
+      "shaky: split_jerk_barbell_5",
+      "chip's gap: split_jerk_barbell_5",
+      "passer-by: split_jerk_barbell_5",
+      "faster: split_jerk_barbell_5",
+      "nearer: power_clean_dumbbell_3", "nearer: clean_and_jerk_barbell_5 0-13.85 s", "farther: power_clean_dumbbell_3", "farther: clean_and_jerk_barbell_5 0-13.85 s", "tilted left: power_clean_dumbbell_3", "tilted left: clean_and_jerk_barbell_5 0-13.85 s", "tilted right: power_clean_dumbbell_3", "tilted right: clean_and_jerk_barbell_5 0-13.85 s", "15 a second: power_clean_dumbbell_3", "15 a second: clean_and_jerk_barbell_5 0-13.85 s", "8 a second: power_clean_dumbbell_3", "8 a second: clean_and_jerk_barbell_1 0-10.15 s", "8 a second: clean_and_jerk_barbell_5 0-13.85 s", "uneven: power_clean_dumbbell_3", "uneven: clean_and_jerk_barbell_1 0-10.15 s", "uneven: clean_and_jerk_barbell_5 0-13.85 s", "shaky: power_clean_dumbbell_3", "shaky: clean_and_jerk_barbell_1 0-10.15 s", "shaky: clean_and_jerk_barbell_5 0-13.85 s", "chip's gap: clean_and_jerk_barbell_5 0-13.85 s", "passer-by: power_clean_dumbbell_3", "passer-by: clean_and_jerk_barbell_5 0-13.85 s", "passer-by at the bottom: clean_and_jerk_barbell_5 0-13.85 s", "faster: power_clean_dumbbell_3", "faster: clean_and_jerk_barbell_1 0-10.15 s", "faster: clean_and_jerk_barbell_5 0-13.85 s", "slower: power_clean_dumbbell_3", "slower: clean_and_jerk_barbell_5 0-13.85 s", "twice as slow: clean_and_jerk_barbell_5 0-13.85 s",
+    ],
   },
   // The lunge (ROADMAP 52c-i); every lunge counted is given the leg the pictures show in front. A split jerk's landing
-  // (54s-i): the front knee bent and the back leg long, a lunge to it, which reads no arms. Told "Go lower to count." under
-  // every replay that tries it, and counted 1 under five, each written on its video for 54t-ii. A thruster's squat (54s-ii),
-  // its shins read up to 25.2 degrees apart beside a caption on the floor, set "legs split" at 31, and counts 0 under all of them.
-  {
-    name: "lunge",
-    videos: 4,
-    open: ["15 a second: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "passer-by at the bottom: split_jerk_barbell_5"],
-    told: ["farther: split_jerk_barbell_5", "tilted left: split_jerk_barbell_5", "tilted right: split_jerk_barbell_5", "15 a second: split_jerk_barbell_5", "8 a second: split_jerk_barbell_5", "uneven: split_jerk_barbell_5", "shaky: split_jerk_barbell_5", "chip's gap: split_jerk_barbell_5", "passer-by: split_jerk_barbell_5", "passer-by at the bottom: split_jerk_barbell_5", "faster: split_jerk_barbell_5", "slower: split_jerk_barbell_5", "twice as slow: split_jerk_barbell_5"],
-  },
+  // (54s-i), the front knee bent and the back leg long, was a lunge to it, told "Go lower to count." under every replay and
+  // counted under five, until 54t-ii read the arms: its arms stay low, and a bar overhead is no lunge (counted 0, told nothing).
+  // A thruster's squat (54s-ii), its shins read up to 25.2 degrees apart beside a caption on the floor, set "legs split" at 31,
+  // its standard since 54t-ii, and counts 0 under all of them.
+  { name: "lunge", videos: 4 },
   // The step-up (ROADMAP 54k-iii): Kd's two step-up women. The second woman fills the picture, head to feet, and cannot be
   // drawn nearer (the replay grows a body only while it stays whole).
   { name: "step-up", videos: 2, untried: ["nearer: step_up_dumbbell"] },
@@ -56,7 +70,9 @@ export const HELD_CASES: readonly HeldCase[] = [
     name: "calf-raise",
     videos: 6,
     untried: ["nearer: calf_raise_smith_2 0-11.5 s", "nearer: calf_raise", "nearer: fresh_calf_raise_2 0-10.8 s"],
-    told: ["farther: strict_press_barbell_1 0-7.33 s", "chip's gap: strict_press_dumbbell_1 0-3.1 s", "twice as slow: usual_v14"],
+    told: ["farther: strict_press_barbell_1 0-7.33 s", "chip's gap: strict_press_dumbbell_1 0-3.1 s", "twice as slow: usual_v14", "15 a second: sumo_deadlift_high_pull_7", "8 a second: sumo_deadlift_high_pull_7", "chip's gap: hang_power_clean_barbell_1"],
+    // A sumo deadlift high pull's finish rising onto the toes (54t-ii), with a passer-by in front between her pulls: written on its video.
+    open: ["passer-by: sumo_deadlift_high_pull_7"],
   },
   // The front raise (ROADMAP 54d): Kd's three videos. Every replay changes each of them (42 of 42 rows tried): none is left untried.
   { name: "front-raise", videos: 3, untried: [] },
@@ -85,7 +101,15 @@ export const HELD_CASES: readonly HeldCase[] = [
   },
   // The deadlift (ROADMAP 54l-i): Kd's deadlift sets of his seven folders. Three men fill the picture, head to feet, and
   // cannot be drawn nearer (the replay grows a body only while it stays whole).
-  { name: "deadlift", videos: 20, untried: ["nearer: deadlift_sumo_3 1-8.1 s", "nearer: fresh_deadlift_kettlebell_2", "nearer: romanian_deadlift_dumbbell"] },
+  // A sumo deadlift high pull done twice as slowly (54t-ii), its hands coming up after the deadlift has judged it: written on its video.
+  {
+    name: "deadlift",
+    videos: 20,
+    untried: ["nearer: deadlift_sumo_3 1-8.1 s", "nearer: fresh_deadlift_kettlebell_2", "nearer: romanian_deadlift_dumbbell"],
+    open: ["twice as slow: sumo_deadlift_high_pull_7"],
+    // A high pull a passer-by hides at the bottom (54t-ii): the rep lost, told "Keep your whole body in view.", written on its video.
+    told: ["passer-by at the bottom: sumo_deadlift_high_pull_6"],
+  },
   // The good morning (ROADMAP 54l-ii): Kd's three good mornings; the hip extensions among the others that count 0.
   { name: "good-morning", videos: 3, untried: [] },
   // The 45-degree hip extension (ROADMAP 54l-ii): Kd's four; the good mornings among the others that count 0. Three fill the
@@ -99,8 +123,9 @@ export const HELD_CASES: readonly HeldCase[] = [
     name: "curl",
     videos: 17,
     open: [
-      "uneven: usual_v13",
       "shaky: back_squat_barbell_3",
+      // A dumbbell clean with a passer-by hiding her trunk (54t-ii).
+      "passer-by: power_clean_dumbbell_3",
       "chip's gap: fresh_lunge_forward_barbell_2 4.33-11.3 s",
       "passer-by: fresh_lunge_forward_barbell_2 4.33-11.3 s",
       "slower: fresh_lunge_forward_barbell_2 4.33-11.3 s",
@@ -108,6 +133,8 @@ export const HELD_CASES: readonly HeldCase[] = [
       "twice as slow: usual_v11 8.3-14.2 s",
       "twice as slow: fresh_lunge_forward_barbell_2 4.33-11.3 s",
       "twice as slow: usual_v03",
+      // A sumo deadlift high pull done twice as slowly, her hips unread (54t-ii).
+      "twice as slow: sumo_deadlift_high_pull_7",
       "twice as slow: usual_v07",
     ],
     told: [
@@ -115,9 +142,10 @@ export const HELD_CASES: readonly HeldCase[] = [
       // sitting up on a bed, an arm rising part way ("Curl all the way up to count."), and turning round, an arm rising and going out
       // of sight ("Keep your upper body in view.").
       "tilted left: usual_v14",
+      // A hang clean with a passer-by in front as the bar comes up (54t-ii).
+      "passer-by at the bottom: hang_power_clean_barbell_5 0-2.6 s",
       "15 a second: usual_v08",
       "8 a second: usual_v08",
-      "8 a second: usual_v13",
       "uneven: usual_v08",
       "uneven: usual_v10",
       "uneven: usual_v14",
@@ -188,7 +216,14 @@ export const HELD_CASES: readonly HeldCase[] = [
   },
   // The thruster (ROADMAP 54s-ii): Kd's barbell and kettlebell thrusters. One of its videos fills the picture already: the
   // nearer replay cannot bring it nearer, and leaves it as filmed.
-  { name: "thruster", videos: 8, untried: ["nearer: thruster_barbell_4 0.3-7.2 s"] },
+  // A sumo deadlift high pull facing the phone (54t-ii), the bar coming down from his chin read as racked for a moment, his dip
+  // short of the thruster's squat: told "Go lower to count." under every replay, never counted, written on its video.
+  {
+    name: "thruster",
+    videos: 8,
+    untried: ["nearer: thruster_barbell_4 0.3-7.2 s"],
+    told: ["nearer: sumo_deadlift_high_pull_5 1.45-7.7 s", "farther: sumo_deadlift_high_pull_5 1.45-7.7 s", "tilted left: sumo_deadlift_high_pull_5 1.45-7.7 s", "tilted right: sumo_deadlift_high_pull_5 1.45-7.7 s", "15 a second: sumo_deadlift_high_pull_5 1.45-7.7 s", "8 a second: sumo_deadlift_high_pull_5 1.45-7.7 s", "uneven: sumo_deadlift_high_pull_5 1.45-7.7 s", "shaky: sumo_deadlift_high_pull_5 1.45-7.7 s", "chip's gap: sumo_deadlift_high_pull_5 1.45-7.7 s", "passer-by: sumo_deadlift_high_pull_5 1.45-7.7 s", "passer-by at the bottom: sumo_deadlift_high_pull_5 1.45-7.7 s", "faster: sumo_deadlift_high_pull_5 1.45-7.7 s", "slower: sumo_deadlift_high_pull_5 1.45-7.7 s", "twice as slow: sumo_deadlift_high_pull_5 1.45-7.7 s"],
+  },
   // The Sots press (ROADMAP 54s-ii): Kd's two Sots press videos.
   { name: "sots-press", videos: 2 },
   // The swing (ROADMAP 54t-i): Kd's two-handed and one-handed swings, six people. One row written on another movement's video:
@@ -206,6 +241,27 @@ export const HELD_CASES: readonly HeldCase[] = [
     untried: ["nearer: fresh_snatch_kettlebell"],
     told: ["farther: usual_v10", "tilted left: usual_v10", "uneven: usual_v10", "passer-by: usual_v10", "passer-by at the bottom: usual_v10"],
   },
+  // The clean (ROADMAP 54t-ii): Kd's hang power cleans and dumbbell power cleans, eight people. The woman in the orange top
+  // fills the picture, the bar's plates beyond it, and cannot be drawn nearer.
+  { name: "clean", videos: 8, untried: ["nearer: hang_power_clean_barbell_3 0-7.75 s"] },
+  // The high pull (ROADMAP 54t-ii): Kd's sumo deadlift high pulls, five people; the two that pull only to the chest or the belly
+  // are reported, never judged. A clean and jerk played slowly, past the high pull's 15 s for one rep: written on its video.
+  // With a passer-by hiding the shoulders, whose shrug keeps a raise or a curl out (read where seen): two plate front raises
+  // and an EZ-bar curl counted 1, each written on its video.
+  {
+    name: "high-pull",
+    videos: 5,
+    open: [
+      "slower: clean_and_jerk_barbell_5 0-13.85 s",
+      "twice as slow: clean_and_jerk_barbell_5 0-13.85 s",
+      "passer-by: front_raise_plate",
+      "passer-by: front_raise_plate_3 1.65-7 s",
+      "passer-by at the bottom: front_raise_plate_3 1.65-7 s",
+      "passer-by at the bottom: fresh_curl_ez_bar_1",
+    ],
+  },
+  // The clean and jerk (ROADMAP 54t-ii): Kd's three judged clean and jerks; two whose camera moves are reported, never judged.
+  { name: "clean-and-jerk", videos: 3 },
 ];
 
 /** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".
@@ -213,8 +269,12 @@ export const HELD_CASES: readonly HeldCase[] = [
  *  legs does, and with pictures dropped unevenly the squat counts its first pull; written on the video until such a squat is
  *  filmed (54). None other since 54b: Kd's second squat jack, done 1.5 or 2 times as slowly, was counted two and one squats
  *  until the squat's "feet stay in line" read its feet jumping out. His sit-and-stand on a chair (usual_v08), open under every
- *  replay since 52d-i, is out of this table: onePerson.test.ts. */
-export const SQUAT_OTHERS_OPEN: readonly string[] = ["uneven: deadlift_sumo_3 1-8.1 s"];
+ *  replay since 52d-i, is out of this table: onePerson.test.ts. Three cleans (54t-ii), a clean's catch counted as a squat under
+ *  some replays, each written on its video: Kd ruled 2026-12-22 that it counts, as a thruster's squat does (54s-ii). */
+export const SQUAT_OTHERS_OPEN: readonly string[] = [
+  "uneven: deadlift_sumo_3 1-8.1 s",
+  "15 a second: hang_power_clean_barbell_3 0-7.75 s", "8 a second: hang_power_clean_barbell_3 0-7.75 s", "uneven: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s", "twice as slow: clean_and_jerk_barbell_5 0-13.85 s",
+];
 
 /** Floor work (ROADMAP 52c-ii), the same replays: helpers/floorWorkReplays.ts says what each must hold. */
 export const FLOOR_CASES: readonly string[] = ["sit-up", "hip-thrust"];

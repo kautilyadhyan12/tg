@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 25) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 26) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -53,6 +53,10 @@ import clip_how_sots_press_1 from "@app/movement/voice/clips/how_sots_press_1.m4
 import clip_how_two_handed_kettlebell_swing_1 from "@app/movement/voice/clips/how_two_handed_kettlebell_swing_1.m4a";
 import clip_how_one_handed_kettlebell_swing_1 from "@app/movement/voice/clips/how_one_handed_kettlebell_swing_1.m4a";
 import clip_how_kettlebell_snatch_1 from "@app/movement/voice/clips/how_kettlebell_snatch_1.m4a";
+import clip_how_barbell_clean_and_jerk_1 from "@app/movement/voice/clips/how_barbell_clean_and_jerk_1.m4a";
+import clip_how_barbell_hang_power_clean_1 from "@app/movement/voice/clips/how_barbell_hang_power_clean_1.m4a";
+import clip_how_dumbbell_power_clean_1 from "@app/movement/voice/clips/how_dumbbell_power_clean_1.m4a";
+import clip_how_barbell_sumo_deadlift_high_pull_1 from "@app/movement/voice/clips/how_barbell_sumo_deadlift_high_pull_1.m4a";
 import clip_how_barbell_curl_1 from "@app/movement/voice/clips/how_barbell_curl_1.m4a";
 import clip_how_ez_bar_curl_1 from "@app/movement/voice/clips/how_ez_bar_curl_1.m4a";
 import clip_how_seated_dumbbell_curl_1 from "@app/movement/voice/clips/how_seated_dumbbell_curl_1.m4a";
@@ -129,6 +133,10 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_two_handed_kettlebell_swing: [clip_how_two_handed_kettlebell_swing_1],
   how_one_handed_kettlebell_swing: [clip_how_one_handed_kettlebell_swing_1],
   how_kettlebell_snatch: [clip_how_kettlebell_snatch_1],
+  how_barbell_clean_and_jerk: [clip_how_barbell_clean_and_jerk_1],
+  how_barbell_hang_power_clean: [clip_how_barbell_hang_power_clean_1],
+  how_dumbbell_power_clean: [clip_how_dumbbell_power_clean_1],
+  how_barbell_sumo_deadlift_high_pull: [clip_how_barbell_sumo_deadlift_high_pull_1],
   how_barbell_curl: [clip_how_barbell_curl_1],
   how_ez_bar_curl: [clip_how_ez_bar_curl_1],
   how_seated_dumbbell_curl: [clip_how_seated_dumbbell_curl_1],

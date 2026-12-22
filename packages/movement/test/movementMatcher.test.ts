@@ -65,7 +65,7 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     expect(r.count).toBe(0);
   });
 
-  it("the open cases: each thruster, whose squat counts as a squat (54s-ii, Kd's ruling), and his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
+  it("the open cases: each thruster, whose squat counts as a squat (54s-ii, Kd's ruling), the cleans' catches, the same (54t-ii, his ruling), two sumo high pulls, and his sit-and-stand on a chair, a chair squat (54); the kettlebell push press, counted 3 until the depth was set from the squat's form standard, counts 0", () => {
     // 54s-ii: without the bar the camera cannot tell a thruster from a squat whose arms rise overhead as the person stands (his own,
     // usual_v11 30 to 39 s), and Kd ruled that his squat counts: a thruster's squat counts too, never more than its reps (two whose
     // legs a caption covers count none). Since 52d-i his second sit-and-stand counts, a chair squat by eye, the squat's twin:
@@ -80,9 +80,17 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
       ["thruster_barbell_6 3.6-12.8 s", 3],
       ["thruster_kettlebell_1 0.6-6.72 s", 3],
       ["thruster_kettlebell_2", 3],
+      // 54t-ii: Kd ruled a clean's catch counts as a squat (2026-12-22): two cleans, and a deep dip before a jerk (reported). Two sumo
+      // high pulls are a sumo squat holding a weight between the legs (54l's H1), one of them short of it by 0.12 of a degree.
+      ["hang_power_clean_barbell_1", 1],
+      ["power_clean_dumbbell_3", 1],
+      ["sumo_deadlift_high_pull_5 1.45-7.7 s", 2],
+      ["sumo_deadlift_high_pull_7", 0],
+      ["clean_and_jerk_barbell_3", 1],
       ["usual_v08", 0],
     ]);
-    expect(TABLE.rows.filter((r) => r.entry.open !== undefined && r.count > (r.entry.reps ?? 0)).map((r) => r.label)).toEqual([]);
+    // Never more than its reps by eye; the reported clean and jerk, whose camera moves, has none written, and is one by eye.
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined && r.count > (r.entry.reps ?? 0)).map((r) => [r.label, r.entry.reps, r.count])).toEqual([["clean_and_jerk_barbell_3", null, 1]]);
     expect(row("fresh_push_press_kettlebell").count).toBe(0);
   });
 
@@ -170,15 +178,17 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     }
   });
 
-  it("the ones told: the push presses' dips, a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
+  it("the ones told: the push presses' dips and three cleans' catches or dips (54t-ii), a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
     const told = others.filter((r) => r.entry.told !== undefined);
     // Since 54s-i every push press and jerk is the push press's own video: those whose dips the squat tells so.
-    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_4", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s"]);
+    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_4", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s", "hang_power_clean_barbell_3 0-7.75 s", "hang_power_clean_barbell_5 0-2.6 s", "power_clean_dumbbell_1 1.5-7.6 s"]);
+    // One is told so at 8 pictures a second alone (heldReplayCases.ts), and nothing as filmed.
+    expect(told.filter((r) => r.reps.every((x) => x.reason === null)).map((r) => r.label)).toEqual(["hang_power_clean_barbell_3 0-7.75 s"]);
     for (const r of told) {
       expect(r.count).toBe(0);
       // The squat's own words for a dip too shallow, by its depth or its knees, never another line.
       const shorts = r.reps.filter((x) => x.verdict === "short");
-      expect(shorts.length).toBeGreaterThan(0);
+      expect(shorts.length > 0).toBe(r.reps.some((x) => x.reason !== null));
       expect(shorts.filter((x) => !["depth", "knees bent"].includes(x.rule ?? "") || x.reason !== "Go lower to count.").map((x) => [r.label, x.rule, x.reason])).toEqual([]);
     }
   });

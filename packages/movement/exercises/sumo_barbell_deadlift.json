@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "sumo_barbell_deadlift",
-  "version": 1,
+  "version": 2,
   "movement": "deadlift",
   "research": "Kd's research file, \"Sumo Barbell Deadlift\" (his folder, crossfit/Sumo Barbell Deadlift), its twelve common mistakes; its reference video, the one members are shown, is Sumo Barbell Deadlift2.mp4, filmed half turned (54l, 2026-12-10).",
   "cue": {

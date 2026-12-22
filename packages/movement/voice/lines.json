@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 25,
+  "version": 26,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -71,6 +71,10 @@
     { "id": "how_two_handed_kettlebell_swing", "when": "rule", "wordings": ["Hike the bell back between your legs, then snap your hips and let it float to chest height."] },
     { "id": "how_one_handed_kettlebell_swing", "when": "rule", "wordings": ["One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height."] },
     { "id": "how_kettlebell_snatch", "when": "rule", "wordings": ["Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead."] },
+    { "id": "how_barbell_clean_and_jerk", "when": "rule", "wordings": ["Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead."] },
+    { "id": "how_barbell_hang_power_clean", "when": "rule", "wordings": ["Bar at your thighs. Push your hips back, jump, and catch the bar on your shoulders with fast elbows."] },
+    { "id": "how_dumbbell_power_clean", "when": "rule", "wordings": ["Dumbbells at your feet, back flat. Drive up, shrug, and catch them on your shoulders in a quarter squat."] },
+    { "id": "how_barbell_sumo_deadlift_high_pull", "when": "rule", "wordings": ["Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high."] },
     { "id": "straight_line_top", "when": "rule", "wordings": ["Stop when your body is in a straight line.", "Rise only until your body is straight."] },
     { "id": "how_barbell_curl", "when": "rule", "wordings": ["Elbows pinned to your sides. Curl the bar to your shoulders, then lower it slowly."] },
     { "id": "how_ez_bar_curl", "when": "rule", "wordings": ["Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly."] },
@@ -205,6 +209,12 @@
     { "id": "name_two_handed_kettlebell_swing", "when": "name", "wordings": ["Two-handed kettlebell swing."] },
     { "id": "name_one_handed_kettlebell_swing", "when": "name", "wordings": ["One-handed kettlebell swing."] },
     { "id": "name_kettlebell_snatch", "when": "name", "wordings": ["Kettlebell snatch."] },
+    { "id": "name_barbell_clean_and_jerk", "when": "name", "wordings": ["Barbell clean and jerk."] },
+    { "id": "name_barbell_hang_power_clean", "when": "name", "wordings": ["Barbell hang power clean."] },
+    { "id": "name_dumbbell_power_clean", "when": "name", "wordings": ["Dumbbell power clean."] },
+    { "id": "name_barbell_sumo_deadlift_high_pull", "when": "name", "wordings": ["Barbell sumo deadlift high pull."] },
+    { "id": "catch_on_shoulders", "when": "rule", "wordings": ["Catch it on your shoulders to count.", "Bring the weight up to your shoulders to count."] },
+    { "id": "pull_to_chin", "when": "rule", "wordings": ["Pull the bar up to your chin to count.", "Pull it up to your chin to count."] },
     { "id": "name_plank", "when": "name", "wordings": ["Plank."] },
     { "id": "name_lying_ez_bar_triceps_extension", "when": "name", "wordings": ["Lying easy bar triceps extension."] }
   ]

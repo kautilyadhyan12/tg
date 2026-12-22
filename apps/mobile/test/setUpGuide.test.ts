@@ -400,7 +400,7 @@ describe("the guide's own clock, answer by answer", () => {
 describe("what is said, and shown", () => {
   it("who can step back is decided for each exercise, by name: a new one fails here until somebody has asked whether a person with it in their hands, on their back or under it can walk backwards", () => {
     expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
-      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
+      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-power-clean", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
       "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
       "kettlebell-snatch", "kettlebell-thruster", "lunge", "one-handed-kettlebell-swing", "overhead-triceps-extension", "plate-front-raise",
       "plate-goblet-squat", "plate-lunge", "plate-overhead-press", "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat",

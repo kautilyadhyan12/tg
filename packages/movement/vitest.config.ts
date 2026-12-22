@@ -38,12 +38,13 @@ export const PROOF_FILES = [
   "test/pushPressesProof.test.ts",
   "test/thrustersProof.test.ts",
   "test/swingsProof.test.ts",
+  "test/cleansProof.test.ts",
   "test/onePersonProof.test.ts",
   "test/movementCamera.test.ts",
   "test/phoneMovedProof.test.ts",
 ];
 
-/** GitHub runs the proof on eleven machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
+/** GitHub runs the proof on twelve machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
  *  on that reading (test/helpers/replayProofs.ts): seven files, each one group of videos, on three machines. Until then
  *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
@@ -56,7 +57,9 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts", "test/replayTables.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
   "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts"],
-  "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts"],
+  "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts"],
+  // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
+  "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts", "test/fliesProof.test.ts"],
   "references-presses": ["test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's

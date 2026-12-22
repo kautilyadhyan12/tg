@@ -586,10 +586,13 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q12. Joined into Q11 on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
    - Q13. **The website's styles**, the ten of Kd's video (Kd, 2026-12-10, `rulings/2026-12-09-q3.md`), in four jobs, not ten (Kd, 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`), the two 3D worlds last; each kind of business with its own pictures. Each style within a size limit per visit, tested, and no videos (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`). After Q3. Screen or wording, each; Opus high.
      - Q13-a. [ ] **The first style, with what every style shares**: the scroll-driven comic, the business choosing its style, and each kind of business's own pictures.
-     - Q13-b. [ ] **Four more styles**: x-ray cursor, paper cutout collage, liquid gradient, pull-back reveal. After Q13-a.
+     - Q13-b. [ ] **Four more styles**: x-ray cursor, paper cutout collage, liquid gradient, pull-back reveal. After Q13-a and Q14-b (Kd, 2026-12-22, `rulings/2026-12-22-q14-advice.md`): as drawn, X-ray, Paper cutouts and Liquid stutter on a cheap phone, and Pull-back's, X-ray's and Paper cutouts' pictures are two to four times over the phone's limit.
      - Q13-c. [ ] **Three styles with depth**: isometric flyover, draggable 3D gallery, point cloud portrait. After Q13-b.
      - Q13-d. [ ] **The two 3D worlds**: drivable world, walk-in showroom. After Q13-c.
-   - Q14. [ ] **Every business's website stays fast with 2000 businesses on it** (Kd, 2026-12-18: people scan a card to these pages, and Join and pay are on them, so a slow or lagging page hurts the business). Fable's advice first, in a planning terminal on his own laptop: Q6's light page, Cloudflare cache and sized pictures checked at that size; the eight moving designs measured on a cheap phone on slow mobile data (only the business's own design sent, a lighter version for weak phones, Join and pay never waiting on a moving picture). Built in feature folder 1 (Kd, 2026-12-18, `rulings/2026-12-18-q14.md`), never while Q13-a's app build changes the website's code; the designs' demo, kept out of git, reaches that laptop as one file Kd copies over. Its plan says whether Q13-a's app build waits for it.
+   - Q14. **Every business's website stays fast with 2000 businesses on it** (Kd, 2026-12-18, `rulings/2026-12-18-q14.md`). The advice is given (2026-12-22, `handoff/2026-12-22-q14-advice.md`: the number of businesses does not slow a visit; three of the moving designs stutter on a cheap phone) and Kd agreed its plan, built only when he says (`rulings/2026-12-22-q14-advice.md`): two jobs in feature folder 1, after Q13-a has merged, never while another job changes the website's code.
+     - Q14-a. [ ] **One trip to open a website, and photos that may be kept**: the page's data sent inside the page (its database reads once a visit, not twice; the business's words escaped as Q6's head is), a website's photos and logo saying they may be kept long, and the time until Join shows on slow mobile data measured on the built page before and after. Risky (it writes a business's words into a page); Opus xhigh.
+     - Q14-b. [ ] **The rule every moving design follows**: the name, prices and Join first as a plain page and the moving picture after; a still picture alone on a weak phone, where less motion is asked for, or when the first frames are slow; a test that measures a design's frames and weight, which Q13-b to Q13-d must pass; checked once on Kd's phone. After Q14-a. Screen or wording; Opus high.
+   - Q15. [ ] **The two extra passes over the business websites and Join and pay** (Q1 to Q11, with Q4, Q6 and Q7): owed since Q7 (`handoff/2026-12-12-q7.md`) and held by no line until now (Kd, 2026-12-22, `rulings/2026-12-22-q14-advice.md`). Before any real business publishes its website or any real person pays. Its fixes include the website page telling the browser to run only our own scripts. The web folder, each pass in a fresh terminal. Risky; Opus xhigh.
 
 ## Stage 3 — Money
 
@@ -689,7 +692,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 29. **The member pages leave the website** (Kd, 2026-12-07, `rulings/2026-12-07-member-web-off-1.md`): members use the phone app; the console and the kept pages stay. Two parts, then the feature's two extra passes:
     - 29a. [x] **Sign-in opens the console only** — merged 2026-12-07 (PR #758).
     - 29b. [x] **The member-only files deleted** — merged 2026-12-07 (PR #762).
-30. [ ] **The server moves to Hetzner** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): once KWAZO is live in both stores and before any business is approached. Stage 4 item 2 first; the region and the machine settled in its plan. The website and the business pages' address (`kwazo.fyi`) behind Cloudflare's free cache, so the businesses' pages cost no data (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`). Risky.
+30. [ ] **The server moves to Hetzner** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): once KWAZO is live in both stores and before any business is approached. Stage 4 item 2 first; the region and the machine settled in its plan. The website and the business pages' address (`kwazo.fyi`) behind Cloudflare's free cache, so the businesses' pages cost no data (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`). Risky. Also here (Q14's advice; Kd, 2026-12-22, `rulings/2026-12-22-q14-advice.md`): once Cloudflare is in front, check that it really keeps a website's photos, and clear them from it the moment a website is switched off or taken down.
 
 ## Stage 5 — The phone app
 
@@ -1055,6 +1058,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53m-i. [x] **The camera's question with its own picture, and a small picture for the lists** — merged 2026-12-18 (PR #854).
     - 53m-ii. [x] **A limit on exercise downloads** — merged 2026-12-19 (PR #857).
     - 53m-iii. [x] **The Library kept on the phone is read once** — merged 2026-12-19 (PR #859).
+    - 53n. [ ] **After three movements in a row that are not the exercise, the coach says how to do it**, once a set (Kd, 2026-12-22, `rulings/2026-12-21-54t-ii.md`): never a
+      correction, beside "No reps counted yet" (53l). Exercise folder 1.
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).
@@ -1084,7 +1089,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54m-ii. [x] **Triceps extensions** — merged 2026-12-12 (PR #805).
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
         - 54n-i. [x] **Bench presses** — merged 2026-12-13 (PR #808).
-        - 54n-ii. [ ] **The dumbbell chest flies** (2: decline, incline).
+        - 54n-ii. [x] **The dumbbell chest flies** (2: decline, incline) — merged 2026-12-22 (PR #875).
         - 54n-iii. [ ] **The machine chest fly and the machine chest press** (2; `rulings/2026-12-22-54n-ii.md`), and a spoken line for where the decline fly's phone goes.
     - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
@@ -1100,7 +1105,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54x. [x] **Each replayed video read once** — merged 2026-12-13 (PR #813).
     - 54t. **The fast lifts:**
         - 54t-i. [x] **Kettlebell swings and the kettlebell snatch** — merged 2026-12-21 (PR #869).
-        - 54t-ii. [ ] **Cleans** (4): clean and jerk, hang power clean, dumbbell power clean, sumo deadlift high pull.
+        - 54t-ii. [x] **Cleans** — merged 2026-12-22 (PR #873).
         - 54t-iii. [ ] **Snatches** (4): power, squat, dumbbell squat, snatch balance.
     - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.

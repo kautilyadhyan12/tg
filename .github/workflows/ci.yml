@@ -254,18 +254,19 @@ jobs:
       - name: definition linter (Part 2 §9.2)
         run: pnpm --filter @app/engine lint:defs
   movement-tests:
-    name: movement tests (${{ matrix.part }} of 4)
+    name: movement tests (${{ matrix.part }} of 5)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.changes.outputs.movement != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Two machines since 54k-ii: one took 16 to 25 minutes as the proof videos grew, and a part past 25 is red. Three since
     # 54m-i: the second of two took 18.5 to 22.8 minutes, then 25.2 on the curls' merge to master, and was cut off. Four since
-    # 21i-ii's merge (2026-12-16): the second of three took 21.7 to 23.6 minutes on master, then 25.1, and was cut off.
+    # 21i-ii's merge (2026-12-16): the second of three took 21.7 to 23.6 minutes on master, then 25.1, and was cut off. Five since
+    # 54t-ii (2026-12-22): the cleans' 17 videos took the third of four to 23.9 and 21.7 minutes.
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -276,7 +277,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @app/movement exec vitest run --shard=${{ matrix.part }}/4
+      - run: pnpm --filter @app/movement exec vitest run --shard=${{ matrix.part }}/5
   movement-proof:
     name: the movement proof, ${{ matrix.part }} (Part 2 §12.5)
     needs: changes
@@ -286,7 +287,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [replays-squat, replays-presses, replays-rest, references-squats, references-legs, references-arms, references-presses, person, camera, holds-floor, rest]
+        part: [replays-squat, replays-presses, replays-rest, references-squats, references-legs, references-hinges, references-arms, references-presses, person, camera, holds-floor, rest]
     steps:
       - uses: actions/checkout@v4
         with:

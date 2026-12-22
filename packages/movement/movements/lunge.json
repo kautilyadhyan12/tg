@@ -80,7 +80,12 @@
       },
       "atLeast": 31,
       "seen": "or another movement",
-      "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 270 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (25.19: movementCheck.ts `keptOut`), nearer than the usual room (36.61; standing 14.66)."
+      "from": "Set by movement-check from its standard, 31 (its source beside it), used as it is.",
+      "standard": {
+        "at": 31,
+        "room": "none",
+        "source": "Half way from the split squats' narrowest rep, 36.61 (9 people, as filmed and replayed), to the nearest other movement's rep only this rule kept out until 54t-ii, a thruster's squat beside a caption printed on the floor, 25.19 (Barbell Thruster2): since 54t-ii its arms overhead keep it out too."
+      }
     },
     {
       "name": "chest up",
@@ -96,6 +101,45 @@
       "seen": "always",
       "unseen": "Keep your whole body in view.",
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 659 reps: beyond the furthest rep by half its distance from the middle rep (43.58; standing 2.94)."
+    },
+    {
+      "name": "arms stay low",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 133,
+      "seen": "when-seen",
+      "from": "Set by movement-check from its standard, 133 (its source beside it), used as it is. The people's furthest rep reads 102.33.",
+      "standard": {
+        "at": 133,
+        "room": "none",
+        "source": "The arms stay low: the higher upper arm at most 133 degrees from hanging after the bottom. Between the most a lunge's arm rises there, 102.33 (9 people, as filmed and replayed), and a split jerk's landing, its arms locked out overhead, 173.05 (Barbell Split Jerk5 at 15 pictures a second), nearer the lunges (54t-ii)."
+      }
+    },
+    {
+      "name": "hands climb little",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "climb",
+        "measures": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 1.1,
+      "seen": "when-seen",
+      "from": "Set by movement-check from its standard, 1.1 (its source beside it), used as it is. The people's furthest rep reads 0.84.",
+      "standard": {
+        "at": 1.1,
+        "room": "none",
+        "source": "The hands climb little: at most 1.1 of a leg over the rep. Half way from the most a lunge's hands climb, 0.84 (9 people, as filmed and replayed), to a sumo deadlift high pull's, 1.36 (Barbell Sumo Deadlift High Pull3, shaken), its bar from the floor to the chin, rounded (54t-ii)."
+      }
     }
   ]
 }
