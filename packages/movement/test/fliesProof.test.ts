@@ -72,7 +72,8 @@ describe("a real fly turned round part way down", () => {
     expect(deep.filter((x) => x.rep.verdict !== "counted").map((x) => [x.at, x.rep.rule])).toEqual([]);
   });
 
-  it("short of it: told to go lower, never left with no word", () => {
+  // Every third picture is tried. Of every picture, 6 of 85 short ones get no word, 45 to 47 degrees down (spec Part 2 §12.5).
+  it("short of it: each one tried is told to go lower", () => {
     const short = turned.filter((x) => !x.deep);
     expect(short.length).toBeGreaterThan(SHORT_LEAST);
     expect(short.filter((x) => x.rep.reason !== "Go lower to count.").map((x) => [x.at, x.rep.rule])).toEqual([]);

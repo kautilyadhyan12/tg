@@ -4168,8 +4168,10 @@ movement. **The videos:** 7 measured, 6 judged, 14 reps of 5 men, each counted b
   least), asked only where the forearms lean out, 163 or less (flies 154 at the most, dumbbell presses 171 at the least). A bar's hands stay where they grip
   it, so no grip is too wide; dumbbells that touch at the top open the hands as far as a fly, the forearms upright. (First built on how wide
   the hands are, 1.85 trunks: the reviewer drew Kd's presses on wider grips and it refused them.) Every judged press counts as before: as filmed, each
-  person left out, under every held replay, from the floor, and drawn on a grip 0.1 to 0.4 of the shoulders wider on each side.
-- **A limit left:** a fly stopped part way under the bench press, its hands not yet 0.9 apart, can still count there as a press (32 of the 418
+  person left out, under every held replay, from the floor, and drawn on a grip 0.1 to 0.4 of the shoulders wider on each side, but
+  his narrow-grip rep, whose hands are misread nearly together at the top (drawn 0.25 wider they seem to open 0.92, and it is lost).
+- **Two limits left:** one dumbbell press drawn with its bells touching at the top and its elbows flared counts 1 of its 3 reps as a fly at 8
+  pictures a second, its forearms at 169.4 against 170 (1 of the reviewer's 800 drawn tries; no real press does, under any held replay). And a fly stopped part way under the bench press, its hands not yet 0.9 apart, can still count there as a press (32 of the 418
   turned reps; 153 before this job); one done in full never does.
 - **Measured:** every judged fly counts by eye under both files, as filmed, with its person left out, under every held replay and from a phone on
   the floor, nothing marked or said; every other movement's video counts 0 under the fly and is told nothing, as filmed, with every set
