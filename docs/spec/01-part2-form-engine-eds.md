@@ -4696,6 +4696,29 @@ own to set: one that has no how-to recorded fails a test.
   than this) and is told, fairly, to press both.
 - **A hold** has no reps: it keeps the lines it has.
 
+**As built, begun before standing still (53o, 2026-12-22; `rulings/2026-12-22-53o.md`).** Every rep is measured from where the person
+stood still, 0.2 s of it. Somebody who walks back from the phone and begins at once has given the camera no such moment: their reps count
+nothing, and until 53o they heard no reason before "No reps counted yet." at 20 s. For every exercise the camera counts by reps, with
+nothing of its own to set:
+- **As their first rep ends**, the screen and the coach say "Hold still so the camera can find you." (`MatchFrame.early`: not yet read
+  standing, back in the start position after going out as far as a rep begins, of whatever depth; `LiveSet`, `EARLY_SHOWN_MS`). They hold
+  still, "go" sounds, and every rep from there counts one by one. The same after the phone is knocked in the middle of a set, at the foot.
+- **The words have their time:** shown at least 2.5 s, as long as they take to hear, even where the camera reads the person meanwhile, so
+  that "go" comes after them and never under them; a rep begun meanwhile ends them and counts. Gone 8 s after the last such rep, when the
+  person is lost, or as the phone moves. Said once the voice is quiet, never dropped behind the how-to; again no sooner than 10 s after, at
+  the end of a rep. Where the coach then says how to do the exercise, or that no reps are counted, the screen shows that instead.
+- **The reps before it are never added back** (Kd: a count that goes from 0 to 3 looks like a fault). Tried on the laptop and left out for a
+  second reason: read again against the standing found later, a hang clean, two squat jumps, two clean and jerks and a thruster each counted
+  a rep of another exercise. Reading where they stand on the move instead, with no stillness asked, let 52 pairs of a set and another movement count where 21
+  did. The stillness is what keeps other movements out.
+- **Measured** on the 234 kept sets counted by eye. The camera kept from reading them standing until their first rep was under way: 215 lose
+  reps, 208 of them told, half within 1.8 s of beginning and 9 in 10 within 2.8. Never read standing at all: every set told by the end of
+  its first rep but three, told at their second. Standing still first: never told once read, nor in a rep; one set is, a man lying down
+  whose reps the camera counts none of however he begins. Another movement than the exercise, begun at once: told in 15 of 100 pairs; it is
+  true of them too, and they count nothing, as before.
+- **Known open:** a rep begun in the camera's first half second, while it learns the body, is seen by nobody and lost with no word. Played
+  from their very first picture, 116 sets lose reps and 52 of them are not told, this among the reasons.
+
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
   thing the engine detects and plays only when that has just happened; nothing plays on a
