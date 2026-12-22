@@ -44,6 +44,11 @@ async function drawingOf(template: string, pageFile: string, log: Log): Promise<
   }
 }
 
+/** Reads the file that draws the built page as the server starts, so no visitor waits for it (half a second, 2026-12-22). */
+export async function readDrawing(template: string, pageFile: string, log: Log): Promise<void> {
+  await drawingOf(template, pageFile, log);
+}
+
 /** The website as HTML, or null when it cannot be drawn. */
 export async function drawnWebsite(template: string, pageFile: string, written: WrittenWebsitePage, log: Log): Promise<string | null> {
   const draw = await drawingOf(template, pageFile, log);

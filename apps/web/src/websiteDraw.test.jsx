@@ -140,8 +140,21 @@ describe('the page as it arrives', () => {
       expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml,/);
       expect(decodeURIComponent(img.getAttribute('src'))).toContain("width='2000' height='1500'");
       expect(img.getAttribute('srcset')).not.toContain('/photos/');
+      // In the photo's own widths, each at its shape.
+      expect(decodeURIComponent(img.getAttribute('srcset')).match(/width='\d+' height='\d+'\/> \d+w/g)).toEqual(["width='1200' height='900'/> 1200w", "width='2000' height='1500'/> 2000w"]);
     }
     expect(document.querySelector('link[href*="/photos/"]')).toBeNull();
+  });
+
+  it.each([
+    ['clean', ['plus-jakarta-sans-400-800']],
+    ['bold', ['barlow-condensed-800', 'barlow-400']],
+    ['photo', ['archivo', 'manrope-400-800']],
+    ['calm', ['fraunces-600-italic', 'lora-400-700']],
+  ])('asks at once for the lettering of its own look, and no other’s: %s', (look, fonts) => {
+    const drawn = opened(drawWebsite({ slug: 'iron-house', page: { ...page, look }, drawn: DRAWN })).document;
+    const asked = [...drawn.querySelectorAll('link[rel="preload"][as="font"]')].map((link) => link.getAttribute('href').replace(/^.*\//, '').replace(/(-latin)?\.woff2$/, ''));
+    expect(asked).toEqual(fonts);
   });
 
   it('has nothing to send: a form’s button waits for the code that sends it, and no box carries its words into an address', () => {

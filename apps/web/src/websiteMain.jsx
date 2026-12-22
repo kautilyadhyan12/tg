@@ -3,7 +3,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import './website.css';
 import { websiteApi, writtenPage } from './api/publicPageApi';
 import { Website } from './pages/GymPublicPage';
-import { websiteAt } from './pages/gymPublicView';
+import { websiteAt, writeDaysIn } from './pages/gymPublicView';
 import { joinPressed, withoutPlace } from './pages/websiteDrawn';
 
 // A business's website on its own address (ROADMAP Stage 2 item 29, Q6): `kwazo.fyi/{slug}`, with `?embed=1` for the form
@@ -27,5 +27,7 @@ const website = (
   </StrictMode>
 );
 // Drawn by the server, for this very address: taken over as it stands. Else drawn here, as before.
-if (written !== null && written.drawn !== null && written.drawn.embedded === embedded && root.firstElementChild !== null) hydrateRoot(root, website);
-else createRoot(root).render(website);
+if (written !== null && written.drawn !== null && written.drawn.embedded === embedded && root.firstElementChild !== null) {
+  writeDaysIn(written.drawn.locale);
+  hydrateRoot(root, website);
+} else createRoot(root).render(website);

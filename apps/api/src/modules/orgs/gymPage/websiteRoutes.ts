@@ -19,7 +19,7 @@ import { createDualRateLimit } from "../../auth/rateLimit.js";
 import { OrgsError } from "../service.js";
 import * as repo from "./repo.js";
 import * as service from "./service.js";
-import { drawnWebsite, visitorLocale, withDrawing } from "./websiteDrawing.js";
+import { drawnWebsite, readDrawing, visitorLocale, withDrawing } from "./websiteDrawing.js";
 import { websiteHtml, websitePageData, websiteRobots, websiteSitemap, type WebsiteAddresses } from "./websiteHead.js";
 
 /** How the websites are served (config, Q6). */
@@ -96,6 +96,18 @@ export function registerWebsiteRoutes(
       logo: (logoId, small) => `${pictures}/logo/${logoId}${small ? "/small" : ""}`,
     };
   };
+
+  // The file that draws the websites, read before the first visitor comes. Nothing about it stops the server from starting.
+  app.addHook("onReady", async () => {
+    const { pageFile } = serving;
+    if (pageFile === null) return;
+    try {
+      const template = await builtPage(pageFile);
+      if (template !== null) await readDrawing(template, pageFile, app.log);
+    } catch (err) {
+      app.log.error({ err }, "the websites' built page could not be read as the server started");
+    }
+  });
 
   app.get("/v1/public/pages/:slug", async (req, reply) => {
     if (!onWebsitesAddress(req)) return notHere(req, reply);

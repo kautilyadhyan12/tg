@@ -2,9 +2,9 @@
 //
 // The server draws the page with this same component before sending it (`websiteDraw.jsx`), so a visitor reads the name,
 // the prices and Join at once, while the page's code is still on its way. When the code comes it takes over what is already
-// on the screen (`websiteMain.jsx`). For that its first drawing must be word for word the server's, so whatever only the
-// visitor's own browser knows (the way it writes a day, its clock) waits until the code has taken over; and what the visitor
-// did meanwhile (pressed Join, typed in the form) is kept.
+// on the screen (`websiteMain.jsx`). For that its first drawing must be word for word the server's, so the visitor's own clock
+// waits until the code has taken over, and days stay in the language the server wrote them in; and what the visitor did
+// meanwhile (pressed Join, typed in the form) is kept.
 import { useSyncExternalStore } from 'react';
 
 const never = () => () => {};
@@ -15,8 +15,9 @@ const no = () => false;
  *  the server's, true from then on; true at once on a page nobody drew beforehand (the console's, the preview's). */
 export const useLive = () => useSyncExternalStore(never, yes, no);
 
-/** How days are written on the page: the moment and year they are read against, and the language (undefined: the browser's
- *  own). `drawn` is how the server drew the page, `{ at, locale }`; null, or once `live`, the visitor's own. */
+/** How days are written on the page: the moment and year they are read against, and the language (undefined: the one the page
+ *  keeps to, `writeDaysIn`). `drawn` is how the server drew the page, `{ at, locale }`; null, or once `live`, the visitor's
+ *  own clock. */
 export function readerOf(drawn, live) {
   if (live || drawn === null) {
     const now = new Date();
@@ -27,11 +28,15 @@ export function readerOf(drawn, live) {
   return { now, year: now.getUTCFullYear(), locale: drawn.locale };
 }
 
+const emptyPicture = (width, height) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'/>`)}`;
+
 /** A photo's place while it waits for the page's code: an empty picture of the photo's own size, so nothing on the page
- *  moves when the photo comes. */
+ *  moves when the photo comes. Offered in the same widths as the photo's own copies: the browser scales the place by the copy
+ *  it picks, and with other widths it drew the place at another size while the photo was on its way. */
 export function placeOf(photo) {
-  const src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${photo.width}' height='${photo.height}'/>`)}`;
-  return { src, srcSet: photo.srcSet === undefined ? undefined : `${src} ${photo.width}w` };
+  const src = emptyPicture(photo.width, photo.height);
+  const srcSet = photo.srcSet?.replace(/\S+ (\d+)w/g, (_copy, width) => `${emptyPicture(width, Math.round((Number(width) * photo.height) / photo.width))} ${width}w`);
+  return { src, srcSet };
 }
 
 /** Where a membership's Join goes: to that membership, with nothing but the browser's own link. */

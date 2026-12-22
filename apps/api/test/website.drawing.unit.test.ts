@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { WrittenWebsitePage } from "@app/shared";
-import { drawnWebsite, visitorLocale, withDrawing } from "../src/modules/orgs/gymPage/websiteDrawing.js";
+import { drawnWebsite, readDrawing, visitorLocale, withDrawing } from "../src/modules/orgs/gymPage/websiteDrawing.js";
 
 const folder = mkdtempSync(join(tmpdir(), "q14a-drawing-"));
 afterAll(() => {
@@ -63,6 +63,16 @@ describe("a website drawn by the server", () => {
     expect(await drawnWebsite(made("website-draw-0ther.mjs", "export const somethingElse = 1;"), PAGE_FILE, WRITTEN, other.log)).toBeNull();
     expect(await drawnWebsite(made("website-draw-empty.mjs", "export const drawWebsite = () => '';"), PAGE_FILE, WRITTEN, other.log)).toBeNull();
     expect(other.said).toHaveLength(2);
+  });
+
+  it("read as the server starts, a drawing is ready for the first visitor; one that is not there stops nothing", async () => {
+    const { said, log } = logged();
+    const template = made("website-draw-ready.mjs", "globalThis.q14aRead = (globalThis.q14aRead ?? 0) + 1; export const drawWebsite = () => `<p>${globalThis.q14aRead}</p>`;");
+    await readDrawing(template, PAGE_FILE, log);
+    expect(Reflect.get(globalThis, "q14aRead")).toBe(1);
+    expect(await drawnWebsite(template, PAGE_FILE, WRITTEN, log)).toBe("<p>1</p>");
+    await readDrawing(naming("website-draw-never.mjs"), PAGE_FILE, log);
+    expect(said).toHaveLength(1);
   });
 
   it("a drawing that fails tells the log which website, and none of the words a business typed", async () => {

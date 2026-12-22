@@ -113,6 +113,14 @@ export function embedCode(address, gymName) {
 
 // ── The special offer (Q9-b) ──
 
+/** The language days are written in where none is given: undefined, the browser's own. */
+let daysIn = undefined;
+/** Days on this page are written in `locale` from here on (Q14-a): the one the server drew it in, which the visitor's browser
+ *  asked for, so no date turns round under the reader and the payment box writes them the same way. */
+export function writeDaysIn(locale) {
+  daysIn = locale;
+}
+
 /** A day as the visitor reads dates ("31 January"), with its year when it is not this year's. `as`: the `year` and `locale`
  *  a page drawn by the server was written with (Q14-a); the visitor's own without. */
 export function dayWords(day, now = new Date(), as = {}) {
@@ -120,7 +128,7 @@ export function dayWords(day, now = new Date(), as = {}) {
   if (m === null) return '';
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   const sameYear = Number(m[1]) === (as.year ?? now.getFullYear());
-  return new Intl.DateTimeFormat(as.locale, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(as.locale ?? daysIn, { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(date);
 }
 
 /** A day short, as the visitor reads dates ("31 Jan", or "Jan 31" where the month comes first): the order `dayWords` uses,
@@ -129,7 +137,7 @@ export function shortDayWords(day, as = {}) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (m === null) return '';
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return new Intl.DateTimeFormat(as.locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(as.locale ?? daysIn, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
 }
 
 /** The offer's last day, as its band says it ("Ends 31 January"). */

@@ -300,29 +300,43 @@ function Jump({ to, className, children }) {
   );
 }
 
+/** How far below the screen a waiting photo is asked for: near, so the top's own photo has the line to itself first. */
+const NEAR = '150px 0px';
+
 /** A photo on the page. On a page the server drew (Q14-a) its place is kept, at its own shape, until the page's code has come:
- *  on slow data a photo would take the line from that code, and Join's form would open later. */
+ *  on slow data a photo would take the line from that code, and Join's form would open later. Then the top's is fetched, and a
+ *  `loading="lazy"` one as the visitor nears it (the browser's own waiting ends once a place has been filled, and all of them
+ *  would come together, before the top's); each goes into its place whole, once it is here, so nothing moves. */
 function PagePhoto({ photo, sizes, loading = undefined }) {
   const live = useLive();
-  const [waited] = useState(!live);
-  const [came, setCame] = useState(false);
-  const { src, srcSet } = live ? photo : placeOf(photo);
-  /** The photo is here, or never will be; the place's own empty picture is neither. */
-  const settled = (e) => {
-    if (!e.currentTarget.currentSrc.startsWith('data:')) setCame(true);
-  };
-  return (
-    <img
-      src={src}
-      srcSet={srcSet}
-      sizes={sizes}
-      alt={photo.alt}
-      loading={loading}
-      className={waited && !came ? 'pg-wait' : undefined}
-      onLoad={waited && !came ? settled : undefined}
-      onError={waited && !came ? settled : undefined}
-    />
-  );
+  const [came, setCame] = useState(live);
+  const [near, setNear] = useState(loading !== 'lazy' || typeof IntersectionObserver === 'undefined');
+  const imgRef = useRef(null);
+  useEffect(() => {
+    if (came || near) return undefined;
+    const watch = new IntersectionObserver((seen) => {
+      if (seen.some((one) => one.isIntersecting)) setNear(true);
+    }, { rootMargin: NEAR });
+    watch.observe(imgRef.current);
+    return () => watch.disconnect();
+  }, [came, near]);
+  const { src: full, srcSet: copies } = photo;
+  useEffect(() => {
+    if (came || !near) return undefined;
+    const aside = new Image();
+    // One that cannot be fetched goes in too: its words are shown in its place, as on any page.
+    aside.onload = () => setCame(true);
+    aside.onerror = () => setCame(true);
+    aside.sizes = sizes;
+    if (copies !== undefined) aside.srcset = copies;
+    aside.src = full;
+    return () => {
+      aside.onload = null;
+      aside.onerror = null;
+    };
+  }, [came, near, sizes, full, copies]);
+  const { src, srcSet } = came ? photo : placeOf(photo);
+  return <img ref={imgRef} src={src} srcSet={srcSet} sizes={sizes} alt={photo.alt} loading={loading} className={came ? undefined : 'pg-wait'} />;
 }
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
@@ -719,8 +733,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const live = useLive();
-  /** How the page's days are written: the server's way until the page's code has taken over its drawing (Q14-a), then the
-   *  visitor's own. */
+  /** The clock the page's days are read against: the server's until the page's code has taken over its drawing (Q14-a), then
+   *  the visitor's own. */
   const reader = readerOf(serverDrew, live);
   const hours = hoursView(page.hours, reader.now);
   const facilities = facilityLines(page);

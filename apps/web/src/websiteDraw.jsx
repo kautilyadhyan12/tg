@@ -3,6 +3,8 @@ import { renderToString } from 'react-dom/server';
 import { writtenWebsitePageSchema } from '@app/shared';
 import { websiteApi } from './api/publicPageApi';
 import { Website } from './pages/GymPublicPage';
+import { lookOf } from './pages/gymPageLooks';
+import WebsiteLettering from './WebsiteLettering';
 
 // A business's website drawn by the server, before it is sent (ROADMAP Stage 2 item 29, Q14-a; spec Part 3 §16.11): the very
 // component the visitor's browser draws it with, so the two can never show a different price. The website's build makes this
@@ -17,6 +19,7 @@ export function drawWebsite(written) {
   const { slug, page, drawn } = writtenWebsitePageSchema.required({ drawn: true }).parse(written);
   return renderToString(
     <StrictMode>
+      <WebsiteLettering look={lookOf(page).look} />
       <Website slug={slug} embedded={drawn.embedded} api={api} written={{ page, drawn }} />
     </StrictMode>,
   );

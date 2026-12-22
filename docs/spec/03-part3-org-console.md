@@ -7491,6 +7491,22 @@ so Back shows today's prices and offer. A website's photos and logo are kept a y
 picture always has a new address; a shared cache keeps one five minutes, until Stage 4 item 30 can clear one from
 Cloudflare. *The worst thing:* a business's typed words running as code on the page where people pay. Risky.
 
+**Q14-a, the first visit.** The page arrives already drawn: the server draws it with the website's own component before
+sending it, from the very data the page carries, so there is one drawing and no second one that could show another price. The
+website's build makes that component one file for the server (`website-draw-….mjs`, beside `gym.html`, which names it, so a
+page and its drawing are always of one build), writes the page's styles into the page, and builds the website apart from the
+console, so a visitor fetches none of the console's code. The lettering of the business's own look is asked for as the page
+begins to arrive. When the page's code comes it takes over what is on the screen; nothing is drawn again, and nothing moves.
+- *Until the code has come:* every link works; the menu's Join goes to the prices, and a membership's own Join to that
+  membership, whose form opens by itself once the code is there; words typed in Get in touch are kept, and Send waits.
+- *Photos wait for the code*, each in a place of its own shape in the look's line colour: the top's first, the others as the
+  visitor nears them.
+- *Days* are written in the language the visitor's browser asks for (`Accept-Language`), for the whole visit; it is read for
+  that and kept nowhere.
+- *When it cannot be drawn* (no drawing file, or it fails) the page goes out as in the first half, and the browser draws it.
+- No script is written into the page: its rule (`contentSecurityPolicy.js`) is unchanged.
+- *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
+
 **Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
 online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.
 - Your website turns it on or off (Q4; Kd, 2026-12-19): each membership in the "Your memberships" question and its box

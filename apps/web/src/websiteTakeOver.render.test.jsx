@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { WEBSITE_PAGE_DATA_ID } from '@app/shared';
 import { drawWebsite } from './websiteDraw';
-import { dayWords } from './pages/gymPublicView';
 
 const id = (n) => `eeeeeeee-eeee-4eee-8eee-${String(n).padStart(12, '0')}`;
 const PHOTO = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -72,10 +71,22 @@ const root = () => document.getElementById('root');
 const card = (name) => screen.getByRole('heading', { level: 3, name }).closest('li');
 /** What React says when its first drawing is not what is on the screen: in the console, and as an error of the page's. */
 let said = [];
+/** The photos fetched aside, in the order they were asked for: `here()` when one has come. */
+let fetched = [];
+class Aside {
+  constructor() {
+    fetched.push(this);
+  }
+  here() {
+    act(() => this.onload());
+  }
+}
 const heard = (e) => said.push(String(e.error ?? e.message));
 
 beforeEach(() => {
   said = [];
+  fetched = [];
+  vi.stubGlobal('Image', Aside);
   // As built: the page asks its own address for everything (Vite's own server, which this test's is, asks the api's).
   vi.stubEnv('DEV', false);
   window.sessionStorage.clear();
@@ -179,28 +190,56 @@ describe('the page’s code takes over what is on the screen', () => {
     const before = photos();
     expect(before.map((img) => img.getAttribute('src').slice(0, 19))).toEqual(['data:image/svg+xml,', 'data:image/svg+xml,']);
     expect(before.every((img) => img.className === 'pg-wait')).toBe(true);
+    expect(fetched).toEqual([]);
     await codeComes();
+    // Asked for, the small copy offered; the place stays as it was until the photo is here.
+    expect(fetched.map((one) => one.src)).toEqual([`/v1/public/gyms/iron-house/photos/${PHOTO}/small`, `/v1/public/gyms/iron-house/photos/${LOGO}`]);
+    expect(fetched[0].srcset).toBe(`/v1/public/gyms/iron-house/photos/${PHOTO}/small 1200w, /v1/public/gyms/iron-house/photos/${PHOTO} 2000w`);
+    expect(before[0].getAttribute('src')).toMatch(/^data:image/);
+    fetched[0].here();
     expect(photos()).toEqual(before);
-    expect(before.map((img) => img.getAttribute('src'))).toEqual([`/v1/public/gyms/iron-house/photos/${PHOTO}/small`, `/v1/public/gyms/iron-house/photos/${LOGO}`]);
-    expect(before[0].getAttribute('srcset')).toBe(`/v1/public/gyms/iron-house/photos/${PHOTO}/small 1200w, /v1/public/gyms/iron-house/photos/${PHOTO} 2000w`);
-    // The place's own empty picture is not the photo; the photo is.
-    const arrives = (img, src) => {
-      Object.defineProperty(img, 'currentSrc', { configurable: true, value: src });
-      fireEvent.load(img);
-    };
-    arrives(before[0], 'data:image/svg+xml,x');
-    expect(before[0].className).toBe('pg-wait');
-    arrives(before[0], 'http://localhost/v1/public/gyms/iron-house/photos/x');
-    expect(before[0].className).toBe('');
+    expect([before[0].getAttribute('src'), before[0].getAttribute('srcset'), before[0].className]).toEqual([fetched[0].src, fetched[0].srcset, '']);
+    expect(before[1].className).toBe('pg-wait');
+    // One that never comes: its place says what it was, in its words.
+    act(() => fetched[1].onerror());
+    expect([before[1].getAttribute('src'), before[1].getAttribute('alt')]).toEqual([fetched[1].src, 'Iron House, About us photo 1 of 1']);
   });
 
-  it('days are then written the visitor’s own way, with nothing said about it', async () => {
-    arrive({ drawn: { ...DRAWN, locale: 'de' } });
-    const ends = () => document.querySelector('.pg-offer-ends').textContent;
-    expect(ends()).toBe('Ends 31. Januar 2027');
+  it('a photo further down comes as the visitor nears it, not with the top’s', async () => {
+    let near = null;
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(tell) {
+        near = tell;
+      }
+      observe() {}
+      disconnect() {}
+    });
+    arrive();
     await codeComes();
     expect(said).toEqual([]);
-    expect(ends()).toBe(`Ends ${dayWords('2027-01-31')}`);
+    const asked = () => fetched.map((one) => one.src.replace(/^.*photos\//, ''));
+    expect(asked()).toEqual([`${PHOTO}/small`]);
+    act(() => near([{ isIntersecting: false }]));
+    expect(asked()).toEqual([`${PHOTO}/small`]);
+    act(() => near([{ isIntersecting: true }]));
+    expect(asked()).toEqual([`${PHOTO}/small`, LOGO]);
+  });
+
+  it('no date turns round under the reader: days stay in the language the visitor’s browser asked for, in the payment box too', async () => {
+    for (const [locale, words] of [['de', '31. Januar'], ['en-US', 'January 31'], ['en-GB', '31 January']]) {
+      arrive({ drawn: { ...DRAWN, locale } });
+      const ends = () => document.querySelector('.pg-offer-ends').textContent;
+      const before = ends();
+      expect(before).toContain(words);
+      await codeComes();
+      expect(said).toEqual([]);
+      expect(ends()).toBe(before);
+      // The very code the page runs, and what the payment box writes its days with.
+      const { dueToday } = await import('./pages/websiteJoinView');
+      const due = dueToday({ currency: 'USD', firstPayment: { part: true, covers: { from: '2027-01-18', to: '2027-01-31' }, joiningFeeMinor: 0, amountMinor: 3000 } });
+      expect(due.detail).toContain(words);
+      document.body.innerHTML = '';
+    }
   });
 
   it('New Year’s Eve: drawn while it is still the old year on the server and already the new one where the visitor is', async () => {
