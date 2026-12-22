@@ -7508,6 +7508,22 @@ begins to arrive. When the page's code comes it takes over what is on the screen
 - No script is written into the page: its rule (`contentSecurityPolicy.js`) is unchanged.
 - *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
 
+**Q13-a, Comic, the first moving design.** A fifth look, chosen, saved and published as the others are. The top of the website is
+a comic page of a first visit, in five drawings made for the business's kind (a clinic gets the personal trainer's). The page is
+held while the visitor scrolls: the view goes from picture to picture, each inked in as it is reached, then draws back to the
+whole page, and the website goes on. A finger drives it as a wheel does.
+- *What it says* is what visitors may see, and two short greetings from the people drawn: the name, the headline, the town and
+  today's hours in the first picture, with See memberships; the business's reasons to choose it, its facilities and its hours in
+  the next; the offer in the fifth. A part the business hides is hidden here too.
+- *Under it* every part of the website, each coming in once: words beside photos, the coaches in a row, the questions as speech,
+  the hours beside Get in touch, a strip of the drawings going past, and a last picture with the button to the memberships.
+- *Before the code comes* the first picture, the prices and Join are already there (Q14-a).
+- *Limits, tested:* a visit's drawings and lettering are 450 KB or less on a phone and 900 KB or less on a computer, for every
+  kind; no videos; every word at 7 to 1 or more in every colour.
+- *A colour's name* is what is drawn: Black is called White on Bold, which draws it white.
+- What the next designs share (the held screen, the coming in, the layout under it) is apart from Comic's own paint.
+- *The worst thing:* it shows what the business hid, or hides a price or Join. Screen or wording.
+
 **Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
 online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.
 - Your website turns it on or off (Q4; Kd, 2026-12-19): each membership in the "Your memberships" question and its box

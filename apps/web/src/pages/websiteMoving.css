@@ -96,7 +96,8 @@ button.pg-coach-face { cursor: zoom-in; }
    (`--pg-least`). In a very low window (a phone on its side) nothing is held: the whole page is drawn as it ends. */
 .pg-moving { --pg-least: 560px; --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100vh) - var(--pg-bar))); }
 @supports (height: 100svh) { .pg-moving { --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100svh) - var(--pg-bar))); } }
-.pg-editing.pg-moving { --pg-bar: 0px; --pg-vh: calc(100vh - 130px); }
+/* In Your website, the room its box has: under the console's bar, and on a phone over the bar at the foot too. */
+.pg-editing.pg-moving { --pg-bar: 0px; --pg-vh: calc(100vh - 170px); }
 .pg-tall { height: calc(var(--pg-pin) * 6); }
 .pg-pin { position: sticky; top: var(--pg-bar); height: var(--pg-pin); overflow: hidden; }
 
@@ -107,6 +108,7 @@ button.pg-coach-face { cursor: zoom-in; }
 
 @container (min-width: 760px) {
   .pg-moving { --pg-pad: 24px; --pg-gap: 104px; --pg-least: 400px; }
+  .pg-editing.pg-moving { --pg-vh: calc(100vh - 130px); }
   .pg-moving .pg-sec { gap: 28px; }
   .pg-moving .pg-words .pg-text:first-child { font-size: 21px; }
   .pg-moving .pg-words .pg-text { font-size: 17px; }
