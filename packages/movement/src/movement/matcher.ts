@@ -244,6 +244,10 @@ export interface MatchFrame {
    *  in this frame, their drive having gone from it to a whole rep's depth: it may have been a rep of the movement, which nothing
    *  judged (53n's review, H1). False in every other frame. */
   readonly unjudged: boolean;
+  /** Not yet read standing still, the person is back in the start position in this frame, their drive having gone from it at least as
+   *  far as a rep begins: whatever they did was not counted because the camera has not read them standing, and it cannot count the next
+   *  either until they hold still (53o). As `unjudged`, but for a rep of any depth. False in every other frame. */
+  readonly early: boolean;
 }
 
 /** Whether the camera must see a rule for the rep to be judged: "always" (unseen, the rep decides nothing) or "or another
@@ -881,9 +885,11 @@ export class MovementMatcher {
   /** When the person was last in the start position with the drive read (`MatchFrame.poised`), ms; null before. */
   private poisedAt: number | null = null;
   /** With no standing known: where the drive was in the start position, and how far it has gone from there since (0 while less than
-   *  begins a rep); and this frame's `MatchFrame.unjudged`. */
-  private loose: { top: number; far: number } | null = null;
+   *  begins a rep), `gone` while they are out there; and this frame's `MatchFrame.unjudged`. */
+  private loose: { top: number; far: number; gone: boolean } | null = null;
   private unjudgedNow = false;
+  /** This frame's `MatchFrame.early`. */
+  private earlyNow = false;
   /** The drive is the heels' lift (`HEEL_MEASURES`), which facing the phone squarely is not read (`FACING_HIDES_HEELS`). */
   private readonly heelDrive: boolean;
   /** Whether the drive is a height: only then does standing ready wait for the feet on the floor line (the floor under
@@ -1033,7 +1039,7 @@ export class MovementMatcher {
     const standDrive = onPicture ?? (allRead ? drive : null);
     this.poisedNow = ready && standDrive !== null && !this.sideOnNow;
     if (this.poisedNow) this.poisedAt = t;
-    this.unjudgedNow = this.looseRep(drive);
+    this.looseRep(drive);
     this.recent.push({ t, drive: standDrive, ready, heights, feet, size: body.size, measured, facing });
     if (this.leadFor > 0) this.leading = [...this.leading.filter((x) => t - x.t <= this.leadFor), { t, heights, drive }];
     // Between two reps, from the rep before's way back up, in the start position: the frames a mistake read at the top reads
@@ -1336,30 +1342,36 @@ export class MovementMatcher {
     return Math.max(...seen) - Math.min(...seen) <= this.stillBy && Math.min(...seen) >= L.startShare * this.depth;
   }
 
-  /** Whether, no standing known, the person is back in the start position in this frame, their drive having gone from it to a whole
-   *  rep's depth and come back, by a rep's own shares. A shallower dip, or one that ends elsewhere, is no proper rep. */
-  private looseRep(drive: number | null): boolean {
+  /** With no standing known, whether the person is back in the start position in this frame, by a rep's own shares, their drive having
+   *  gone from it as far as a rep begins (`early`), or to a whole rep's depth (`unjudged`). A dip that ends elsewhere is neither. */
+  private looseRep(drive: number | null): void {
+    this.unjudgedNow = false;
+    this.earlyNow = false;
     if (this.standing !== null || this.rep !== null) {
       this.loose = null;
-      return false;
+      return;
     }
-    if (drive === null || (this.loose === null && !this.poisedNow)) return false;
-    const was = this.loose ?? { top: drive, far: 0 };
+    if (drive === null || (this.loose === null && !this.poisedNow)) return;
+    const was = this.loose ?? { top: drive, far: 0, gone: false };
     // Where the start position's drive is: the last seen in it before going out (a movement whose start position holds all through
     // its rep: the highest).
     const top = this.poisedNow && was.far === 0 && !this.drivesAlone ? drive : Math.max(was.top, drive);
     const out = top - drive;
-    const far = Math.max(was.far, out >= this.limits.startShare * this.depth ? out : 0);
-    const done = this.poisedNow && far >= this.depth && out <= this.limits.endShare * far;
-    this.loose = { top, far: done ? 0 : far };
-    return done;
+    const begun = out >= this.limits.startShare * this.depth;
+    const far = Math.max(was.far, begun ? out : 0);
+    const gone = was.gone || begun;
+    const back = this.poisedNow && gone && out <= this.limits.endShare * far;
+    this.earlyNow = back;
+    this.unjudgedNow = back && far >= this.depth;
+    this.loose = { top, far: this.unjudgedNow ? 0 : far, gone: gone && !back };
   }
 
   /** A frame that decides nothing. */
   private still(t: number): MatchFrame {
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
     this.unjudgedNow = false;
-    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null, unjudged: this.unjudgedNow };
+    this.earlyNow = false;
+    return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null, unjudged: this.unjudgedNow, early: this.earlyNow };
   }
 
   private deepest(rep: Rep): number {
@@ -1421,6 +1433,7 @@ export class MovementMatcher {
     this.poisedAt = null;
     this.loose = null;
     this.unjudgedNow = false;
+    this.earlyNow = false;
   }
 
   private end(t: number, result: RepResult): MatchFrame {
@@ -1462,7 +1475,7 @@ export class MovementMatcher {
   private frame(t: number, drop: number | null, rep: RepResult | null): MatchFrame {
     if (rep?.verdict === "counted") this.count++;
     const state: MatchState = this.rep !== null ? "rep" : this.standing !== null ? "ready" : "waiting";
-    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null, unjudged: this.unjudgedNow };
+    return { t, state, count: this.count, progress: this.rep !== null && drop !== null ? drop / this.depth : null, rep, seen: this.seenNow, turned: this.turnedNow, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null, unjudged: this.unjudgedNow, early: this.earlyNow };
   }
 
   /** Whether the person has stood ready, the drive seen and still, for the whole of the last `lower`. */
@@ -2602,7 +2615,7 @@ class BothSides {
 
   /** A side's frame where its matcher gave none at the set's end. */
   private quiet(t: number): MatchFrame {
-    return { t, state: "waiting", count: 0, progress: null, rep: null, seen: false, turned: null, poised: false, sideOn: false, heelsHidden: false, unjudged: false };
+    return { t, state: "waiting", count: 0, progress: null, rep: null, seen: false, turned: null, poised: false, sideOn: false, heelsHidden: false, unjudged: false, early: false };
   }
 
   private joined(t: number, frames: readonly [MatchFrame, MatchFrame], rep: RepResult | null): MatchFrame {
@@ -2621,6 +2634,8 @@ class BothSides {
       sideOn: a.sideOn || b.sideOn,
       heelsHidden: a.heelsHidden || b.heelsHidden,
       unjudged: a.unjudged || b.unjudged,
+      // One arm read standing counts: nothing is asked of a person the camera has.
+      early: state === "waiting" && (a.early || b.early),
     };
   }
 }
