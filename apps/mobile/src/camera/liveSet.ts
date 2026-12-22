@@ -1,7 +1,7 @@
 import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, worksOf, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
 import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
-import { SetUpGuide, adviceWords, guideWhen, type Place } from "./setUpGuide";
+import { SetUpGuide, adviceWords, guideWhen, placeWords, type Place } from "./setUpGuide";
 import { COACH_WORDS, wordsFor } from "./voice";
 
 // The camera screen (ROADMAP Stage 5 53a, 53b-i; spec Part 2 §12.1, §12.6; Kd's drawing of 2026-11-26): what the screen
@@ -223,6 +223,11 @@ export class LiveSet {
     this.setUp = setUp;
     this.stillness = new Stillness("movement" in counts ? worksOf(counts.movement) : "body");
     this.record = exercise === null ? null : "hold" in counts ? new HoldRecord(exercise, counts.hold, set) : new SetRecord(exercise, counts.movement, set);
+  }
+
+  /** Where this exercise's phone goes, for the screen to say before the set; null where it has no place of its own. */
+  placeWords(picture: boolean): string | null {
+    return placeWords(this.setUp, picture);
   }
 
   /** The screen after one answer. An answer that is broken, or whose clock went back, changes nothing and says nothing:

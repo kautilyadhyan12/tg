@@ -76,6 +76,35 @@
       "from": "Set by movement-check from its standard, 140 (its source beside it), used as it is. The people's furthest rep reads 106.07."
     },
     {
+      "name": "hands do not open",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 0.9,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.9,
+        "room": "none",
+        "source": "Not fitted (54n-ii): a chest fly opens the hands from close together to wide, 0.99 to 2.12 trunks further apart at the bottom than at the top under every held replay; a bar's hands stay where they grip it, however wide (0.24 at most), Kd's dumbbells 0.44 at most, his narrow grip misread 0.70. Nearer the fly's side: a proper press refused is the worse mistake."
+      },
+      "only": {
+        "read": {
+          "kind": "value",
+          "measures": [
+            "forearms lean"
+          ]
+        },
+        "atMost": 163,
+        "from": "Asked only where the forearms lean out at the bottom, the chest fly's half of the rule (not fitted): half way between the most upright a fly's forearms read there, 154 degrees from hanging, and the least a dumbbell press's read, 171. Dumbbells that touch at the top open the hands about as far as a fly does, the forearms upright under them."
+      },
+      "from": "Set by movement-check from its standard, 0.9 (its source beside it), used as it is. The people's furthest rep reads 0.34."
+    },
+    {
       "name": "forearms upright",
       "role": "match",
       "at": "bottom",

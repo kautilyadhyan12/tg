@@ -18,6 +18,8 @@ import zercherSquatCamera from "@app/movement/exercises/barbell_zercher_squat.js
 import cablePreacherCurlCamera from "@app/movement/exercises/cable_preacher_curl.json";
 import calfRaiseCamera from "@app/movement/exercises/calf_raise.json";
 import closeGripKettlebellFloorPressCamera from "@app/movement/exercises/close_grip_kettlebell_floor_press.json";
+import declineDumbbellChestFlyCamera from "@app/movement/exercises/decline_dumbbell_chest_fly.json";
+import inclineDumbbellChestFlyCamera from "@app/movement/exercises/incline_dumbbell_chest_fly.json";
 import conventionalDeadliftCamera from "@app/movement/exercises/conventional_barbell_deadlift.json";
 import declineBarbellBenchPressCamera from "@app/movement/exercises/decline_barbell_bench_press.json";
 import declineDumbbellBenchPressCamera from "@app/movement/exercises/decline_dumbbell_bench_press.json";
@@ -74,6 +76,7 @@ import plateGobletCamera from "@app/movement/exercises/weight_plate_goblet_squat
 import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overhead_press.json";
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
 import benchPress from "@app/movement/movements/bench-press.json";
+import chestFly from "@app/movement/movements/chest-fly.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
@@ -127,7 +130,7 @@ export interface CameraExercise {
   readonly needs: Place["needs"];
   readonly spot: Place["spot"];
   /** Where the phone goes, said where the exercise has no picture: side on, or side on with the weight in the hand nearer the
-   *  phone (54t-i; `Place.side`). Left out: a few steps away. */
+   *  phone (54t-i); or, said with a picture too, in front of the bench (54n-ii; `Place.side`). Left out: a few steps away. */
   readonly side?: Place["side"];
 }
 
@@ -274,6 +277,10 @@ const inclineBarbellBenchPressWithCamera = withCamera(benchPress, inclineBarbell
 const declineBarbellBenchPressWithCamera = withCamera(benchPress, declineBarbellBenchPressCamera);
 const declineDumbbellBenchPressWithCamera = withCamera(benchPress, declineDumbbellBenchPressCamera);
 const closeGripKettlebellFloorPressWithCamera = withCamera(benchPress, closeGripKettlebellFloorPressCamera);
+// The dumbbell chest flies (54n-ii), a movement of their own: the arms open wide from close together over the chest and close
+// again. The camera counts them. The incline fly's phone goes in front of the bench, though its picture shows the man from behind.
+const declineDumbbellChestFlyWithCamera = withCamera(chestFly, declineDumbbellChestFlyCamera);
+const inclineDumbbellChestFlyWithCamera = withCamera(chestFly, inclineDumbbellChestFlyCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
@@ -340,6 +347,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "decline-barbell-bench-press", name: "Decline Barbell Bench Press", ...declineBarbellBenchPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "decline-dumbbell-bench-press", name: "Decline Dumbbell Bench Press", ...declineDumbbellBenchPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "kettlebell-floor-press", name: "Close-Grip Kettlebell Floor Press", ...closeGripKettlebellFloorPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "decline-dumbbell-chest-fly", name: "Decline Dumbbell Chest Fly", ...declineDumbbellChestFlyWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "incline-dumbbell-chest-fly", name: "Incline Dumbbell Chest Fly", ...inclineDumbbellChestFlyWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "in front" },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },

@@ -2144,6 +2144,126 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "elbows out to his sides. It begins at his chest (0.8 to 1.2 s); from 1.7 s, where he first holds them up: up (1.8 to 2.0), at his chest " +
       "(2.8 to 3.0), up (3.6 to 4.0), at his chest (4.8 to 5.0) and up (5.6 to 6.9): two.",
   },
+  // ── The chest fly (54n-ii), a movement of its own: Kd's Decline and Incline Dumbbell Chest Fly folders, six men (1 Dumbbells
+  //    (continued)), each counted by eye from pictures at 4 a second with the time printed on each, the model's points drawn on
+  //    8 of them, 2026-12-22. An incline fly is seen from in front of the bench, past the feet: from behind it the bench hides him.
+  {
+    file: "movement-points/fly_decline_1",
+    movement: "chest-fly",
+    person: "man, black top, decline bench, brick wall",
+    view: "front",
+    reps: 1,
+    sets: false,
+    sha256: "b5692f12299e7c12e98f73d424e3c79f04e39e278febc8f57d548e68ec45b015",
+    seen:
+      "2026-12-22 (54n-ii; Kd's 1 Dumbbells (continued)/Decline Dumbbell Chest Fly1, the source of the decline fly clip members will be shown): " +
+      "on a decline bench, from the head end and above, looking along him. The dumbbells up (0 to 0.8 s), out wide (2.1 to 2.7), up (3.8 to " +
+      "4.4) and out wide (5.8 to 6.4) as it ends: one. It sets no number: the camera slides up to 16 cm a second from 0 to 1.67 s and drifts after.",
+  },
+  {
+    file: "movement-points/fly_decline_2",
+    movement: "chest-fly",
+    person: "man, black vest, blue wrist wraps, decline bench",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "7a32b8b4e0c7a69d098b96ff0f1d2356a6876704b910a6dcad6e2f0755db49e7",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Decline Dumbbell Chest Fly2): on a low decline bench, from above his head and to one side. Out wide as it " +
+      "begins (0 to 0.3 s), up (1.3 to 1.8), wide (2.8 to 3.0), up (4.0 to 4.3), wide (5.0 to 5.5), up (6.2 to 6.5), wide (7.3 to 7.5), up " +
+      "(8.2 to 8.5) and wide (9.3) as it ends: three. His elbows bend the most of the decline flies.",
+  },
+  {
+    file: "movement-points/fly_decline_3",
+    cut: [0, 5.0],
+    movement: "chest-fly",
+    under: {
+      "triceps-extension": {
+        told:
+          "54n-ii: at 15 pictures a second and done twice as slowly, one forearm opening out reads as lowered 42 degrees of the triceps " +
+          "extension's 43, his upper arms still high, and it tells that \"Go lower to count.\".",
+        replayOpen: {
+          replays: ["slower"],
+          why:
+            "Done 1.5 times as slowly that same forearm reads 43.1 and counts one: the triceps extension has no line on how far the elbows " +
+            "bend, which a fly barely does (147 at the bottom). As filmed it counts none and says nothing. No job yet.",
+        },
+      },
+    },
+    person: "man, pink vest, decline bench in a rack",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "f6d8e203c7f27bc9d678d90e8258ef0115428872ad3ca87ba13b9714df101ff3",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Decline Dumbbell Chest Fly3): on a decline bench inside a rack, its bar on the hooks above him, from the head " +
+      "end, a play button over him as it begins. Up (0 s), wide (1.0 to 1.5), up (2.0 to 2.3), wide (3.3 to 3.5), up (4.3 to 4.5) and " +
+      "lowering: two. His third is cut off just short of the top (6.67 s), so the set is played to 5.0 s.",
+  },
+  {
+    file: "movement-points/fly_incline_1",
+    cut: [0, 6.93],
+    movement: "chest-fly",
+    person: "man, shirtless, black shorts, dumbbell racks",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "455872daa9baa58b02f38bfe4c9acb1478bdc1e5a1983418742ce6eed879c747",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Incline Dumbbell Chest Fly, his good-form video): on an incline bench, from in front, his legs below the " +
+      "picture, a green tick and the dumbbells' path drawn in green. Up (0 s), wide (1.5 to 2.2), up (3.3 to 3.6), wide (5.5 to 5.8) and up " +
+      "(6.8 to 6.9): two. At 6.97 and 14.33 s the same take begins again, so only its first round is played.",
+    checked: { kinds: ["camera"], why: "The camera drifts 7 cm over the 6.9 s played, 1 cm a second, slowly and without turning: it changes no angle or width the fly reads." },
+  },
+  {
+    file: "movement-points/fly_incline_2",
+    movement: "chest-fly",
+    person: "man, green T-shirt, cap, incline bench, green turf",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "bb042de2962ce8c7c861972a8d173160be4e60b6ac3f75fa9408b77f1bf8ff2e",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Incline Dumbbell Chest Fly2): on an incline bench, from in front and a little to one side, his whole body in " +
+      "the picture. Up (0 s), wide (1.5 to 2.0), up (3.2), wide (5.0 to 5.5), up (6.7), wide (8.7 to 9.0), up (10.2), wide (12.1 to 12.4) and " +
+      "up (13.1): four.",
+  },
+  {
+    file: "movement-points/fly_incline_wrong",
+    cut: [6.47, 13.6],
+    movement: "chest-fly",
+    person: "man, shirtless, black shorts, dumbbell racks",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "f5f6b0a54729d89e5948e13fe3d361a9c1e3a35d7b66443945d75fe924b8801c",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Incline Dumbbell Chest Fly wrong form, his wrong-form video): the same man on the same bench, a red cross and " +
+      "the path drawn in red, his arms straighter than in his good-form video as they open. Up (6.5 s), wide (8.6 to 8.9), up (10.0 to 10.4), " +
+      "wide (12.3 to 12.6) and up (13.5): two. At 6.47 s the same take begins again, from the top, where its first round began part way down. " +
+      "Drawn large at its bottom, its elbows still bend 35 to 40 degrees, more than the research file's soft bend (15 to 30): a proper fly, so it " +
+      "shows no mistake a line could be set from.",
+    checked: { kinds: ["camera"], why: "The camera drifts 5 cm over the 7.1 s played, under 1 cm a second, slowly and without turning: it changes no angle or width the fly reads." },
+  },
+  {
+    file: "movement-points/fly_incline_behind",
+    movement: "chest-fly",
+    under: {
+      "chest-fly": {
+        open:
+          "Counted 0 of 2, told nothing: from behind the bench its back hides his body, and the pose model finds nobody in 162 of the 275 " +
+          "pictures, cut close, upside down or asked for weaker guesses too (measured 2026-12-22). So an incline fly's phone goes in front of the bench.",
+      },
+    },
+    person: "man, white T-shirt, incline bench, from behind",
+    view: "front",
+    reps: 2,
+    sets: false,
+    sha256: "3add638070e977af4c7ffbca8e1a2fa21d5116d94c0a16d69b3a24cbc745ab49",
+    seen:
+      "2026-12-22 (54n-ii; Kd's own incline_fly_original, the source of the incline fly clip members will be shown): on an incline bench, from " +
+      "behind it. He sits back (0 to 0.5 s), the dumbbells up (1.0 to 2.5), wide (4.0 to 4.5), up (5.7 to 6.0), wide (7.5 to 8.0) and up (9.0): two.",
+  },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
   //    model's points. A sit-up is from lying back, up, and back down; a video that starts sat up does not count its first

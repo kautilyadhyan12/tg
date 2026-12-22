@@ -1,0 +1,196 @@
+{
+  "format": 1,
+  "name": "chest-fly",
+  "counting": "rep",
+  "phone": "Raised on a bench, a box or a shelf, 2 to 3 metres away, both arms in the picture as they open wide. A decline fly: at the head of the bench. An incline fly: in front of the bench, a few steps past the feet, facing it; never behind it, where the bench's back hides the body and nothing counts.",
+  "drive": {
+    "measure": "upper arms lean",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 125,
+      "from": "The arms raised over the chest: the upper arms within 55 degrees of pointing straight up, the bench press's own (not fitted); the flies' tops read 150 or more, their bottoms 111 at most."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 127,
+      "seen": "when-seen",
+      "from": "The arms nearly straight, a soft bend in the elbows: the bench press's own, 53 degrees from straight where read (not fitted); the flies' tops read 174 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 1.2,
+      "from": "The dumbbells close together over the chest (the research files: \"close but not touching, about 10-15 cm apart\"): the hands within 1.2 trunks (not fitted), between the flies' tops, 0.40 to 0.82, and a bar held at a medium or a wide grip, 1.22 to 1.64."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 57,
+      "seen": "always",
+      "short": "Go lower to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from 4 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 130 reps: a quarter of the way back towards standing from the shallowest rep (76.81; standing 0)."
+    },
+    {
+      "name": "hands open",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atLeast": 0.55,
+      "seen": "or another movement",
+      "standard": {
+        "at": 0.55,
+        "room": "none",
+        "source": "Not fitted: between the most a dumbbell press moves the hands apart from the top to the bottom, 0.44 trunks (Kd's head-end presser, under every held replay), and the least a fly opens them once lowered far enough to be judged, 0.60 (his flies turned round part way down; 0.99 at a proper fly's bottom). Unseen, side on, it is another movement: a fly's phone sees both hands."
+      },
+      "from": "Set by movement-check from its standard, 0.55 (its source beside it), used as it is. The people's furthest rep reads 0.99."
+    },
+    {
+      "name": "hands end wide",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atLeast": 1,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "Not fitted: half way, to a tenth, between the widest a narrow-grip bench press reads its hands at the bottom, 0.81 trunks (Kd's, misread nearly together at its top, so they seem to open), and the least a fly's read once it is lowered far enough to count, 1.25 (his flies turned round part way down; 1.54 at a proper fly's bottom)."
+      },
+      "from": "Set by movement-check from its standard, 1 (its source beside it), used as it is. The people's furthest rep reads 1.58."
+    },
+    {
+      "name": "elbows keep their bend",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "fold",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 0.95,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.95,
+        "room": "none",
+        "source": "Not fitted: a press folds the elbows as far as the upper arms come down, a fly keeps their bend. Half way between the most a fly folds them for each degree, 0.92 (Kd's flies turned round part way down; 0.57 at a proper fly's bottom), and the least a dumbbell press does, 0.98 (his bench clips, turned round the same way). A share, so a fly that stops short is still read as a fly."
+      },
+      "from": "Set by movement-check from its standard, 0.95 (its source beside it), used as it is. The people's furthest rep reads 0.57."
+    },
+    {
+      "name": "forearms lean out",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 170,
+      "seen": "when-seen",
+      "standard": {
+        "at": 170,
+        "room": "none",
+        "source": "Not fitted: half way, to a whole degree, between the most upright a fly's forearms read once lowered that far, 168 degrees from hanging (Kd's flies turned round part way down), and the least a dumbbell press's read at the bottom, 171 (his bench clips, under every held replay). A press whose dumbbells touch at the top opens the hands too, and its elbows fold only just more than a fly's may."
+      },
+      "only": {
+        "read": {
+          "kind": "drop"
+        },
+        "atLeast": 57,
+        "from": "Asked only of a rep lowered as far as the movement's depth: half way down a fly's forearms still stand nearly upright, 161 to 176 degrees from hanging, and a fly that stops there is told to go lower."
+      },
+      "from": "Set by movement-check from its standard, 170 (its source beside it), used as it is. The people's furthest rep reads 153.90."
+    },
+    {
+      "name": "elbows stay open",
+      "role": "match",
+      "at": "lower half",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 92,
+      "seen": "when-seen",
+      "standard": {
+        "at": 92,
+        "room": "none",
+        "source": "Not fitted: half way between the least a fly's elbows read over its lower half, 103 (Kd's man in the green T-shirt, under every held replay), and a seated dumbbell shoulder press the fly's other rules let through, 81: a press folds the elbows, a fly holds one soft bend (the research files)."
+      },
+      "from": "Set by movement-check from its standard, 92 (its source beside it), used as it is. The people's furthest rep reads 104.17."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: only the arms move (each research file): the bench press's own line; a sit-up moves the trunk 54 or more."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 7.82."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the bench press's half second; Kd's quickest fly takes 1.4 s from half way down to back up, and a hand's point thrown for a picture or two reads as a dip of under a fifth of a second."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.33."
+    }
+  ]
+}

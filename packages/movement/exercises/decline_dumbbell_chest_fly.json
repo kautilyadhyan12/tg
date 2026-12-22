@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "decline_dumbbell_chest_fly",
+  "version": 1,
+  "movement": "chest-fly",
+  "research": "Kd's research file, \"Decline Dumbbell Chest Fly\" (his folder, 1 Dumbbells (continued)/Decline Dumbbell Chest Fly), its twelve common mistakes; its clip is made from Decline Dumbbell Chest Fly1.mp4, filmed from the head of the bench and above (54n-ii).",
+  "cue": {
+    "words": "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
+    "source": "Research file, \"Decline Dumbbell Chest Fly\", technique: hook your ankles under the pads; keep a soft bend in the elbows and open your arms out and slightly down, as if hugging a wide barrel; drive your upper arms toward each other along the same arc."
+  },
+  "mistakes": [
+    {
+      "id": "bends_into_press",
+      "name": "Bending and straightening the elbows",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Bending and straightening the elbows during the rep: Turns the fly into a press and takes tension off the chest\"",
+      "camera": "not checked",
+      "why": "A fly bent all the way into a press is another movement and is not counted, with no word. A smaller bend is not checked: on Kd's proper flies the elbows read 174 to 180 degrees at the top and 98 to 155 at the bottom, as the forearms turn towards the phone, so no line parts it."
+    },
+    {
+      "id": "elbows_too_straight",
+      "name": "Arms locked straight",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Arms fully locked straight: Stresses the elbow joints and the biceps tendon\"",
+      "camera": "not checked",
+      "why": "From the head of a decline bench a proper fly reads as straight as a wrong one: Kd's three proper decline flies read the elbows 131 to 155 degrees at the bottom, his wrong-form incline fly 140 to 145. No line parts them, and no video shows a decline fly done with locked arms."
+    },
+    {
+      "id": "lowers_too_deep",
+      "name": "Lowering too deep",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Going too deep at the bottom: Overstretches the front of the shoulder and risks injury\"",
+      "camera": "not checked",
+      "why": "How low the elbows drop is not checked: no video in Kd's folders shows a fly lowered too deep to set a line from, and his proper ones read the upper arms from 67 to 111 degrees from hanging at their lowest."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Weights too heavy: Form collapses and the shoulders take the strain\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the fly (a press, a short rep) is judged as its own mistake."
+    },
+    {
+      "id": "bench_steep",
+      "name": "Bench set too steep",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Bench set too steep (>30°): More head-down pressure and a worse arm path\"",
+      "camera": "not checked",
+      "why": "The bench's slope is the trunk's lean while lying on it, but Kd's videos are not filmed level (his decline flies read the trunk 118 to 149 degrees from upright, the picture's down not the room's): no line can be set from them."
+    },
+    {
+      "id": "ankles_loose",
+      "name": "Not securing the ankles",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"No ankle lock: You slide down the bench mid-rep\"",
+      "camera": "cannot see",
+      "why": "From the head of the bench, where the phone stands, the pads and the feet are behind the body."
+    },
+    {
+      "id": "weights_drop",
+      "name": "Dropping the weights quickly",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Dropping the weights quickly: Uncontrolled stretch is a common cause of pec and shoulder strains\"",
+      "camera": "not checked",
+      "why": "How fast the arms open is not timed: no video in Kd's folders shows the dumbbells dropped to set a line from."
+    },
+    {
+      "id": "shoulders_roll_or_shrug",
+      "name": "Rolling or shrugging the shoulders",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Shoulders rolled forward or shrugged: Takes the chest out of the movement and loads the shoulder joint\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they roll forward or shrug on a bench."
+    },
+    {
+      "id": "holds_breath",
+      "name": "Holding your breath",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Holding your breath for long: Raises pressure in the head and neck\"",
+      "camera": "cannot see",
+      "why": "Breathing is not something the body's points show."
+    },
+    {
+      "id": "bounces",
+      "name": "Using momentum or bouncing at the bottom",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Using momentum or bouncing at the bottom: Reduces tension on the chest and stresses the joint\"",
+      "camera": "not checked",
+      "why": "No video in Kd's folders shows a fly bounced or swung to set a line from; the trunk swinging with the arms is another movement and is not counted."
+    },
+    {
+      "id": "clangs",
+      "name": "Clanging the dumbbells together at the top",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Clanging the dumbbells together at the top: Releases chest tension\"",
+      "camera": "cannot see",
+      "why": "The dumbbells are not body points, and the hands read 40 to 82 hundredths of a trunk apart at the top on every one of Kd's proper flies: whether the dumbbells touch cannot be told."
+    },
+    {
+      "id": "struggles_into_place",
+      "name": "Struggling to get the weight into place",
+      "source": "Research file, \"Decline Dumbbell Chest Fly\": \"Struggling to get the weights into position alone: A common cause of shoulder injury before the set even starts\"",
+      "camera": "cannot see",
+      "why": "Getting the weights into place comes before the set: the camera begins only once the person holds still, arms raised."
+    }
+  ]
+}

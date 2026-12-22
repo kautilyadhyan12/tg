@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 25,
+  "version": 26,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -95,6 +95,8 @@
     { "id": "how_incline_bench_press", "when": "rule", "wordings": ["Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders."] },
     { "id": "how_decline_barbell_bench_press", "when": "rule", "wordings": ["Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up."] },
     { "id": "how_decline_dumbbell_bench_press", "when": "rule", "wordings": ["Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up."] },
+    { "id": "how_decline_dumbbell_chest_fly", "when": "rule", "wordings": ["Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together."] },
+    { "id": "how_incline_dumbbell_chest_fly", "when": "rule", "wordings": ["Set the bench to about thirty degrees. Open your arms wide, elbows slightly bent, then bring the dumbbells together."] },
     { "id": "how_kettlebell_floor_press", "when": "rule", "wordings": ["Hold the bell by the horns, elbows tucked. Lower until your upper arms touch the floor, then press up."] },
     {
       "id": "knees_out",
@@ -109,6 +111,7 @@
     { "id": "place_phone_alone", "when": "place the phone alone", "wordings": ["Place your phone a few steps away, where it can see you.", "Stand your phone a few steps away, facing you."] },
     { "id": "place_phone_side_on", "when": "place the phone side on", "wordings": ["Stand your phone a few steps away, side on to you.", "Place your phone a few steps to your side."] },
     { "id": "place_phone_near_hand", "when": "place the phone near hand", "wordings": ["Stand side on to your phone, the bell in the hand nearer it.", "Hold the bell in the hand nearer your phone, side on to it."] },
+    { "id": "place_phone_in_front", "when": "place the phone in front", "wordings": ["Place your phone in front of the bench, a few steps past your feet.", "Stand your phone a few steps past your feet, facing the bench."] },
     { "id": "step_back_whole", "when": "step back whole", "wordings": ["Step back until your whole body is in view.", "Take a step back. Your whole body needs to be in view."] },
     { "id": "step_back_upper", "when": "step back upper", "wordings": ["Step back until your upper body is in view.", "Take a step back. Your upper body needs to be in view."] },
     { "id": "phone_back_whole", "when": "phone back whole", "wordings": ["Move the phone back until your whole body is in view.", "Move your phone further back. Your whole body needs to be in view."] },
@@ -194,6 +197,8 @@
     { "id": "name_decline_barbell_bench_press", "when": "name", "wordings": ["Decline barbell bench press."] },
     { "id": "name_decline_dumbbell_bench_press", "when": "name", "wordings": ["Decline dumbbell bench press."] },
     { "id": "name_close_grip_kettlebell_floor_press", "when": "name", "wordings": ["Close-grip kettlebell floor press."] },
+    { "id": "name_decline_dumbbell_chest_fly", "when": "name", "wordings": ["Decline dumbbell chest fly."] },
+    { "id": "name_incline_dumbbell_chest_fly", "when": "name", "wordings": ["Incline dumbbell chest fly."] },
     { "id": "name_barbell_push_press", "when": "name", "wordings": ["Barbell push press."] },
     { "id": "name_kettlebell_push_press", "when": "name", "wordings": ["Kettlebell push press."] },
     { "id": "name_barbell_push_jerk", "when": "name", "wordings": ["Barbell push jerk."] },

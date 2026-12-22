@@ -58,6 +58,7 @@ export const VOICE_WHENS = [
   "place the phone alone",
   "place the phone side on",
   "place the phone near hand",
+  "place the phone in front",
   "step back whole",
   "step back upper",
   "phone back whole",
