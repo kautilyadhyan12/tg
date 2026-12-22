@@ -371,7 +371,8 @@ fresh: never a rule added on top of the old counter in `packages/engine`, which 
 web's old workout pages keep. A rep counts, and advice is given, only while what the camera
 sees matches the chosen exercise's whole movement (where the body is, what moves together,
 what stays still, the path, the speed, left against right, the person's own body); never
-from one angle alone, and every other movement gets no count and no word. An exercise is
+from one angle alone, and every other movement gets no count and no word (but for how to do the
+exercise after three of them in a row, once a set: Kd, 2026-12-22, `rulings/2026-12-22-53n.md`). An exercise is
 data, made on the line: Kd names it and gives 3 to 5 videos of different people and a
 research file; he never records himself and is never asked to. The videos are measured on
 his laptop and never go into this repository; for the iPhone's proof alone they may be uploaded to a place of their own

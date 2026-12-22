@@ -1,8 +1,8 @@
 // The member web's own pictures, made small (spec Part 6 §16.3a): 900 pixels on the
 // long side, WebP. Made by docs/design/phone/compact.py; never the web's full-size files.
 // `cave` is Kd's "prehistoric-cave-brightened" (2026-10-28), its fire made to glow: a person's page in a gym.
-// The tops shown whole on every phone (31j, 2026-12-05): `greenrunner` is Kd's "Translucent Runner Fitness Poster" for the
-// Dashboard, `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
+// The tops shown whole on every phone (31j, 2026-12-05): `greenwarrior` is Kd's "Translucent Green Anatomical Figures" for the Dashboard (43a,
+// 2026-12-21), `fitnessflow` his "Connected Fitness Flow Diagram" for Settings, `elder` his "Completing the Elder's Balanced
 // Dumbbell" for the Exercise Library, and `laurel` his "Laurel-Crowned Woman in Classical Style" for Achievements, lifted off
 // her white as the goddess was (docs/design/phone/whole_tops.py). `setting` is no page's top since then; it stays for the
 // design drawing of Me (docs/design/phone/pages/Me.src.html), which the test ties to the shipped files.
@@ -13,10 +13,17 @@
 // Progress's chalk drawings are Kd's posters (35c-i, 2026-11-04), cut without their words or made-up
 // numbers, the ink ones made negative: `runner`, `pushup`, `etch`, `rope`, `steps`, `balance`, `anatomy`, `plank`.
 // `setup` is the browser's setup picture (its Vitruvian figure), its lines drawn light and glowing for the dark page.
+// Setup (43b, Kd 2026-12-20): `setupabout`, `setupweek` and `setuphealth` are his paintings for About you, Your week and
+// Health.
 // Achievements (35c-iii, 2026-11-05): `goddess` is Kd's "Greek Goddess Flexing in Classical Attire", cut from its white;
 // `greekyoga`, `vikingbell` and `egyptpush` are his painted posters, cut without their carved words.
 // Running (37a, 2026-11-05): `track` is Kd's "Silhouette Sprint and Long Shadow"; `greekrun` his "Ivory Greek
 // chiton running poster", cut above its carved words and its numbers.
+// The Gym tab's boxes (43e, 2026-12-21): `gyminbox` to `gymupdates` are Kd's eight stickers on black, one for each thing a
+// place offers, cut to the sticker and shrunk.
+// The pages inside the Gym tab (43f-ii, 2026-12-21): `topinbox` to `topupdates` are the same stickers, made bigger for the
+// black band at the top of each page; `gymbuy`, `gymwaiver`, `topbuy` and `topwaiver` are Kd's two stickers for Buy and
+// Waiver ("Fitness Membership Gift Bag", "Verified Document Signing"), for their boxes and their pages' band.
 // Invite a friend (20a, 2026-11-06): `highfive` is Kd's poster "High five across the bridge", cut above its words and
 // logo, its sky made the page's black and its people warm black-and-white (Kd: "too much red … match my theme").
 // Your runs (37c-i, 2026-11-07): `runners` is his "Runners in timeless monochrome", cut to its two runners.
@@ -49,7 +56,17 @@ import goalsbox from "../../assets/pictures/goalsbox.webp";
 import goddess from "../../assets/pictures/goddess.webp";
 import greekrun from "../../assets/pictures/greekrun.webp";
 import greekyoga from "../../assets/pictures/greekyoga.webp";
-import greenrunner from "../../assets/pictures/greenrunner.webp";
+import greenwarrior from "../../assets/pictures/greenwarrior.webp";
+import gymbuy from "../../assets/pictures/gymbuy.webp";
+import gymchallenges from "../../assets/pictures/gymchallenges.webp";
+import gymclasses from "../../assets/pictures/gymclasses.webp";
+import gymevents from "../../assets/pictures/gymevents.webp";
+import gyminbox from "../../assets/pictures/gyminbox.webp";
+import gymleaderboard from "../../assets/pictures/gymleaderboard.webp";
+import gymmembership from "../../assets/pictures/gymmembership.webp";
+import gympt from "../../assets/pictures/gympt.webp";
+import gymupdates from "../../assets/pictures/gymupdates.webp";
+import gymwaiver from "../../assets/pictures/gymwaiver.webp";
 import hero from "../../assets/pictures/hero.webp";
 import highfive from "../../assets/pictures/highfive.webp";
 import hourstrained from "../../assets/pictures/hourstrained.webp";
@@ -76,6 +93,9 @@ import runners from "../../assets/pictures/runners.webp";
 import running from "../../assets/pictures/running.webp";
 import setting from "../../assets/pictures/setting.webp";
 import setup from "../../assets/pictures/setup.webp";
+import setupabout from "../../assets/pictures/setupabout.webp";
+import setuphealth from "../../assets/pictures/setuphealth.webp";
+import setupweek from "../../assets/pictures/setupweek.webp";
 import signin from "../../assets/pictures/signin.webp";
 import squat from "../../assets/pictures/squat.webp";
 import steps from "../../assets/pictures/steps.webp";
@@ -84,6 +104,14 @@ import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
 import thisweek from "../../assets/pictures/thisweek.webp";
 import totalworkout from "../../assets/pictures/totalworkout.webp";
+import topbuy from "../../assets/pictures/topbuy.webp";
+import topclasses from "../../assets/pictures/topclasses.webp";
+import topevents from "../../assets/pictures/topevents.webp";
+import topinbox from "../../assets/pictures/topinbox.webp";
+import topmembership from "../../assets/pictures/topmembership.webp";
+import toppt from "../../assets/pictures/toppt.webp";
+import topupdates from "../../assets/pictures/topupdates.webp";
+import topwaiver from "../../assets/pictures/topwaiver.webp";
 import track from "../../assets/pictures/track.webp";
 import vikingbell from "../../assets/pictures/vikingbell.webp";
 import weeklychallenges from "../../assets/pictures/weeklychallenges.webp";
@@ -117,7 +145,17 @@ export const pictures = {
   goddess,
   greekrun,
   greekyoga,
-  greenrunner,
+  greenwarrior,
+  gymbuy,
+  gymchallenges,
+  gymclasses,
+  gymevents,
+  gyminbox,
+  gymleaderboard,
+  gymmembership,
+  gympt,
+  gymupdates,
+  gymwaiver,
   hero,
   highfive,
   hourstrained,
@@ -144,6 +182,9 @@ export const pictures = {
   running,
   setting,
   setup,
+  setupabout,
+  setuphealth,
+  setupweek,
   signin,
   squat,
   steps,
@@ -151,6 +192,14 @@ export const pictures = {
   texfat,
   texprotein,
   thisweek,
+  topbuy,
+  topclasses,
+  topevents,
+  topinbox,
+  topmembership,
+  toppt,
+  topupdates,
+  topwaiver,
   totalworkout,
   track,
   vikingbell,
@@ -166,9 +215,15 @@ export type PictureName = keyof typeof pictures;
  *  and should come fully"): its shape, and the colour round it where the phone is wider or shorter than the picture. A
  *  picture whose edges are not one colour has the page's black round it. */
 export const wholeTops = {
-  greenrunner: { width: 600, height: 900, ground: colours.creamGround },
+  greenwarrior: { width: 900, height: 600, ground: colours.creamGround },
   fitnessflow: { width: 600, height: 900, ground: colours.paperGround },
-  elder: { width: 900, height: 600, ground: colours.page },
+  // A painting to its edges: on a screen much wider than it, it stands whole at the band's right, the page's colour running
+  // into it from the left (21h-iii-a), never two bare strips of ground beside it.
+  elder: { width: 900, height: 600, ground: colours.page, atRight: true },
+  // Setup's three paintings (43b, Kd 2026-12-20), shown whole on top of their screens.
+  setupabout: { width: 900, height: 600, ground: colours.page, atRight: true },
+  setupweek: { width: 900, height: 600, ground: colours.page, atRight: true },
+  setuphealth: { width: 900, height: 600, ground: colours.page, atRight: true },
 } as const;
 
 export type WholeTopName = keyof typeof wholeTops;

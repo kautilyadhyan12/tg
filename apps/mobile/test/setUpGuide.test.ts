@@ -6,7 +6,7 @@ import { readFiles } from "../../../packages/movement/scripts/voiceLines";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
 import { LiveSet, STILL_WORDS, type LiveView } from "../src/camera/liveSet";
 import type { PoseEvent } from "../src/camera/poseFrame";
-import { NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
+import { HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
 import { VOICE, clipOf, wordsFor } from "../src/camera/voice";
 
 // Where the phone goes, and the person (ROADMAP Stage 5 53l; Kd, rulings/2026-12-17-53l-plan.md), on real people's kept videos
@@ -47,7 +47,7 @@ interface Said {
 }
 /** A first set of the exercise over these pictures: all the guide says, and every view. */
 function play(e: CameraExercise, frames: readonly MovementFrame[], now: { picture?: boolean; speaking?: (t: number) => boolean } = {}, owed = { place: true, howTo: true }): { said: Said[]; views: { t: number; w: LiveView }[] } {
-  const live = new LiveSet(e.counts, e.camera, 1, owed.howTo, undefined, { needs: e.needs, spot: e.spot, sayPlace: owed.place });
+  const live = new LiveSet(e.counts, e.camera, 1, owed.howTo, undefined, { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), sayPlace: owed.place });
   const start = frames[0]?.t ?? 0;
   const views = frames.map((f) => ({ t: f.t - start, w: live.next(eventOf(f), { byHand: 0, target: null, picture: now.picture ?? true, speaking: now.speaking?.(f.t - start) ?? false }) }));
   return { views, said: views.flatMap(({ t, w }) => (w.say !== null && GUIDE.has(w.say.kind) ? [{ t, kind: w.say.kind, words: w.say.words }] : [])) };
@@ -95,7 +95,9 @@ for (const e of CAMERA_EXERCISES) {
 }
 
 describe("the worst thing: nobody doing it right is told to move", () => {
-  const PROPER = VIDEOS.flatMap((v) => {
+  // The incline fly filmed from behind its bench (54n-ii), where the camera hardly sees the man, is no proper set-up: its own test.
+  const BEHIND = "fly_incline_behind";
+  const PROPER = VIDEOS.filter((v) => v.video.label !== BEHIND).flatMap((v) => {
     const e = v.entry.movement === null ? undefined : BY_MOVEMENT.get(v.entry.movement);
     return e === undefined ? [] : [[v.video.label, e, v] as const];
   });
@@ -110,10 +112,30 @@ describe("the worst thing: nobody doing it right is told to move", () => {
     const wrong = PROPER.flatMap(([label, e, v]) => {
       const { said } = play(e, withLeadIn(v.video).frames);
       const moved = kinds(said).filter((k) => k !== "place" && k !== "how to");
-      return moved.length > 0 || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
+      // How to do it once, as the set is set up: said again (53n), it would be over the reps of somebody doing them properly.
+      const again = kinds(said).filter((k) => k === "how to").length > 1;
+      return moved.length > 0 || again || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
     });
-    expect(wrong).toEqual([]);
+    // A set the camera counts none of (a phone at his feet, written on its video): its reps are other movements to it.
+    expect(wrong).toEqual(["barbell_bench_press_reference: place, how to, how to"]);
   }, 180_000);
+
+  // The review's H1: the same people, who walked back from the phone and began at once.
+  it("begun at once, never standing still first, by three reps or more: how to do it at most once, but in the sets the camera counts none of", () => {
+    const again = PROPER.filter(([, , v]) => (v.entry.reps ?? 0) >= 3).flatMap(([label, e, v]) => {
+      const { said, views } = play(e, v.video.frames.filter((_, i) => i % 2 === 0), {}, { place: false, howTo: false });
+      return kinds(said).includes("how to") ? [`${label}: ${String(views[views.length - 1]?.w.reps ?? 0)}`] : [];
+    });
+    expect(again).toEqual(["barbell_bench_press_reference: 0", "fresh_split_squat_smith_2: 0"]);
+  }, 180_000);
+
+  it("an incline fly from behind its bench: told the phone goes in front, then how to do it, then that the camera needs their upper body", () => {
+    const { said, views } = play(exercise("incline-dumbbell-chest-fly"), withLeadIn(video(BEHIND).video).frames);
+    expect(kinds(said)).toEqual(["place", "how to", "step back"]);
+    expect(said[0]?.words).toBe(wordsFor("place the phone in front"));
+    expect(said[2]?.words).toBe(wordsFor("phone back upper"));
+    expect(views[views.length - 1]?.w.reps).toBe(0);
+  });
 
   // Round one, L1 and T1: real people standing, never one frozen picture, the model guessing an arm it cannot see and all.
   it.each([
@@ -315,8 +337,62 @@ describe("one line at a time: the guide waits until the voice is quiet", () => {
   });
 });
 
+describe("three movements in a row that are not the exercise: how to do it, once a set (53n)", () => {
+  // Kd, 2026-12-22: "after three movements in a row that are not the exercise, the coach says how to do it, once a set."
+  const none = { place: false, howTo: false };
+  const curls = (ms: number) => looped(withLeadIn(video("curl_seated_dumbbell_1").video).frames, ms);
+  const squats = (ms: number) => looped(withLeadIn(video("prisoner_squat_1").video).frames, ms);
+  const cue = (e: CameraExercise): string => e.camera?.cue?.words ?? "";
+
+  it("Maya, on the squat in her tenth workout with it, curls instead: told how to squat, once; the screen says it as long; no count, no other word on it", () => {
+    const e = exercise("squat");
+    const { said, views } = play(e, curls(60_000), {}, none);
+    expect(kinds(said).filter((k) => k === "how to")).toHaveLength(1);
+    const at = said.find((s) => s.kind === "how to")?.t ?? 0;
+    expect(said.find((s) => s.kind === "how to")?.words).toBe(cue(e));
+    const shown = views.filter(({ w }) => w.line?.words === cue(e) || w.advice === cue(e)).map(({ t }) => t);
+    expect([shown[0], Math.round(((shown[shown.length - 1] ?? 0) - at) / 100) / 10]).toEqual([at, HOW_TO_MS / 1000]);
+    expect(views[views.length - 1]?.w.reps).toBe(0);
+    expect(views.filter(({ w }) => w.line !== null && w.line.words !== cue(e)).map(({ w }) => w.line?.words).filter((w) => w !== NO_REPS_WORDS)).toEqual([]);
+  });
+
+  it("every exercise the camera counts by reps says its own, whichever other movement is made; one with no camera file has no words for it", () => {
+    const [curling, squatting] = [curls(25_000), squats(20_000)];
+    // Each set is played only until it is said: that it is said once is Maya's, above.
+    const wrong = CAMERA_EXERCISES.flatMap((e) => {
+      if ("hold" in e.counts) return [];
+      const live = new LiveSet(e.counts, e.camera, 1, false, undefined, { needs: e.needs, spot: e.spot, sayPlace: false });
+      let words: string | null = null;
+      const arms = /arm|wrist/.test(e.counts.movement.drive.measure);
+      for (const f of e.camera === null ? curling.slice(0, 300) : arms ? squatting : curling) {
+        const { say } = live.next(eventOf(f), { byHand: 0, target: null });
+        if (say?.kind !== "how to") continue;
+        words = say.words;
+        break;
+      }
+      const due = e.camera?.cue?.words ?? null;
+      return words === due && (e.camera === null || due !== null) ? [] : [`${e.key}: ${words ?? "nothing"}`];
+    });
+    expect(wrong).toEqual([]);
+  }, 120_000);
+
+  it("the first workout: told how to as she is seen; the movements made while it is said are not the three; then told again, never sooner", () => {
+    const { said } = play(exercise("squat"), curls(40_000));
+    const at = said.filter((s) => s.kind === "how to").map((s) => s.t);
+    expect(at).toHaveLength(2);
+    expect((at[1] ?? 0) - (at[0] ?? 0)).toBeGreaterThan(HOW_TO_MS + 3_000);
+  });
+
+  it("the voice saying something else: it waits until it is quiet; counted by hand, or squatting properly after: nothing more", () => {
+    const loud = play(exercise("squat"), curls(40_000), { speaking: (t) => t < 20_000 }, none).said.filter((s) => s.kind === "how to");
+    expect(loud).toHaveLength(1);
+    expect(loud[0]?.t).toBeGreaterThanOrEqual(20_000);
+    expect(kinds(play(exercise("squat"), squats(40_000), {}, none).said)).toEqual([]);
+  });
+});
+
 describe("the guide's own clock, answer by answer", () => {
-  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, quiet: true, ...over });
+  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, others: null, quiet: true, ...over });
   const run = (ms: number, at: (t: number) => Partial<GuideSeen>, owed = { place: false, howTo: false }, timed = false): [string, number][] => {
     const guide = new SetUpGuide(owed, timed);
     const out: [string, number][] = [];
@@ -342,6 +418,11 @@ describe("the guide's own clock, answer by answer", () => {
     ["the phone put down after 10 s: 8 s from then", (t) => (t < 10_000 ? { standing: false, view: "nobody" } : { view: "part" }), [["step back", 10_000 - 100 + STEP_BACK_MS]]],
     ["another line says what to do: no second one on the start position", () => ({ waits: true }), []],
     ["the voice never quiet: nothing", () => ({ quiet: false }), []],
+    ["three others, again and again: how to do it, once; then, no rep counted, the angle, the time it takes to say left out", (t) => ({ ...trying, others: t >= 6_000 ? t - 4_000 : null }), [["how to again", 6_000], ["no reps", NO_REPS_MS + HOW_TO_MS - 100]]],
+    ["three others, with reps counted before them: how to do it all the same", (t) => ({ ...trying, count: 4, begun: true, others: t >= 6_000 ? 2_000 : null }), [["how to again", 6_000]]],
+    ["three others while a rep is under way: said once it is over", (t) => ({ ...trying, count: 1, others: 2_000, inRep: t < 3_000 }), [["how to again", 3_000]]],
+    ["three others while the camera waits for something else: that first", (t) => ({ ...trying, count: 1, others: 2_000, waits: t < 3_000 }), [["how to again", 3_000]]],
+    ["three others while the phone is moving: nothing", () => ({ ...trying, count: 1, others: 2_000, standing: false }), []],
   ])("%s", (_, at, expected) => {
     expect(run(45_000, at)).toEqual(expected);
   });
@@ -358,6 +439,14 @@ describe("the guide's own clock, answer by answer", () => {
     expect(run(45_000, () => ({ ...trying, count: 2 }), owed)).toEqual([["place", 0], ["how to", 100]]);
     // The camera's own first rep counted, they are under way.
     expect(run(45_000, () => ({ ...trying, count: 1, begun: true }), owed)).toEqual([]);
+  });
+
+  it("told how to do it as they are seen: only three others begun since they have heard it count, and it is no longer owed", () => {
+    const owed = { place: false, howTo: true };
+    expect(run(HOW_TO_MS + 5_000, (t) => ({ ...trying, count: 1, others: t >= 4_000 ? t - 3_000 : null }), owed)).toEqual([["how to", 0], ["how to again", HOW_TO_MS + 3_000]]);
+    const guide = new SetUpGuide(owed, false);
+    expect(guide.next(seen(0, { ...trying, begun: true, count: 1, others: 0 })).say).toBe("how to again");
+    expect(guide.owes("how to")).toBe(false);
   });
 
   it("a hold has no reps: never told that none counted; the start position, yes", () => {
@@ -390,11 +479,11 @@ describe("the guide's own clock, answer by answer", () => {
 describe("what is said, and shown", () => {
   it("who can step back is decided for each exercise, by name: a new one fails here until somebody has asked whether a person with it in their hands, on their back or under it can walk backwards", () => {
     expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
-      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
+      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-power-clean", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
       "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
-      "kettlebell-thruster", "lunge", "overhead-triceps-extension", "plate-front-raise", "plate-goblet-squat", "plate-lunge", "plate-overhead-press",
-      "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat", "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump",
-      "standing-ez-bar-curl", "sumo-squat",
+      "kettlebell-snatch", "kettlebell-thruster", "lunge", "one-handed-kettlebell-swing", "overhead-triceps-extension", "plate-front-raise",
+      "plate-goblet-squat", "plate-lunge", "plate-overhead-press", "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat",
+      "pvc-snatch-grip-deadlift", "squat", "squat-jack", "squat-jump", "standing-ez-bar-curl", "sumo-squat", "two-handed-kettlebell-swing",
     ]);
   });
 
@@ -408,7 +497,11 @@ describe("what is said, and shown", () => {
 
   it("each has a recorded line of its own, and the screen says the coach's first wording, but for the one too long to read", () => {
     const lines = (["place", "step back", "start position", "no reps"] as const).flatMap((line) =>
-      (["whole", "upper"] as const).flatMap((needs) => (["free", "fixed"] as const).flatMap((spot) => [true, false].map((picture) => guideWhen(line, { needs, spot }, picture)))),
+      (["whole", "upper"] as const).flatMap((needs) =>
+        (["free", "fixed"] as const).flatMap((spot) =>
+          ([undefined, "side on", "near hand", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
+        ),
+      ),
     );
     for (const when of lines) expect(VOICE.lines.filter((l) => l.when === when), when).toHaveLength(1);
     expect(adviceWords("no reps", { needs: "whole", spot: "free" }, true)).toBe(NO_REPS_WORDS);
@@ -418,8 +511,56 @@ describe("what is said, and shown", () => {
 
   it("no line says a phone matches a picture, or that the angle is wrong (Kd, 2026-12-17)", () => {
     const words = VOICE.lines.filter((l) => /^(place_phone|step_back|phone_back|start_position|no_reps)/.test(l.id)).flatMap((l) => l.wordings);
-    expect(words.length).toBe(22);
+    expect(words.length).toBe(28);
     for (const w of [...words, NO_REPS_WORDS]) expect(w).not.toMatch(/phone matches|match(es)? the picture|wrong/i);
-    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.endsWith("near hand") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+  });
+
+  // 54t-i's round one (H1, H2): with no picture of its own, an exercise counted only side on is told so ("facing you" was false: a
+  // kettlebell snatch facing the phone counts 0 of 2), and a one-handed one counted side on is told to hold the bell in the hand
+  // nearer the phone (in the far hand the body hides the arm that holds it, and the camera counts nothing). With a picture, the
+  // picture shows where the phone goes.
+  it("where the phone goes, with no picture: side on for a swing, side on with the bell in the hand nearer it for a one-handed swing or a snatch", () => {
+    const placeOf = (key: string) => {
+      const e = CAMERA_EXERCISES.find((x) => x.key === key);
+      if (e === undefined) throw new Error(key);
+      return { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }) };
+    };
+    expect(["two-handed-kettlebell-swing", "one-handed-kettlebell-swing", "kettlebell-snatch", "squat"].map((k) => [k, guideWhen("place", placeOf(k), false), guideWhen("place", placeOf(k), true)])).toEqual([
+      ["two-handed-kettlebell-swing", "place the phone side on", "place the phone"],
+      ["one-handed-kettlebell-swing", "place the phone near hand", "place the phone"],
+      ["kettlebell-snatch", "place the phone near hand", "place the phone"],
+      ["squat", "place the phone alone", "place the phone"],
+    ]);
+    // No rep after a while (the re-check's L7): the same lines, said again, so a member who changed hands for the next set is told.
+    expect(["two-handed-kettlebell-swing", "one-handed-kettlebell-swing", "squat"].map((k) => [k, guideWhen("no reps", placeOf(k), false), guideWhen("no reps", placeOf(k), true)])).toEqual([
+      ["two-handed-kettlebell-swing", "place the phone side on", "no reps"],
+      ["one-handed-kettlebell-swing", "place the phone near hand", "no reps"],
+      ["squat", "no reps alone", "no reps"],
+    ]);
+    expect(adviceWords("no reps", placeOf("kettlebell-snatch"), false)).toBe("Stand side on to your phone, the bell in the hand nearer it.");
+    expect(wordsFor("place the phone side on")).toBe("Stand your phone a few steps away, side on to you.");
+    expect(wordsFor("place the phone near hand")).toBe("Stand side on to your phone, the bell in the hand nearer it.");
+    // Only these say it yet: every other exercise keeps what it said.
+    expect(CAMERA_EXERCISES.filter((e) => e.side !== undefined).map((e) => [e.key, e.side])).toEqual([
+      ["incline-dumbbell-chest-fly", "in front"],
+      ["two-handed-kettlebell-swing", "side on"],
+      ["one-handed-kettlebell-swing", "near hand"],
+      ["kettlebell-snatch", "near hand"],
+    ]);
+  });
+
+  // 54n-ii: the incline fly's own picture shows the man from behind the bench, where the camera sees nobody: told "like the picture",
+  // a member would put the phone there and nothing would count.
+  it("the incline fly's phone goes in front of the bench, said with its picture on the screen too, first and when no rep has counted", () => {
+    const fly = CAMERA_EXERCISES.find((x) => x.key === "incline-dumbbell-chest-fly");
+    if (fly?.side === undefined) throw new Error("the incline fly says no side");
+    const place = { needs: fly.needs, spot: fly.spot, side: fly.side };
+    for (const picture of [true, false]) {
+      expect([guideWhen("place", place, picture), guideWhen("no reps", place, picture)]).toEqual(["place the phone in front", "place the phone in front"]);
+      expect(adviceWords("no reps", place, picture)).toBe("Place your phone in front of the bench, a few steps past your feet.");
+    }
+    // The decline fly's picture is taken from the head of the bench, where its phone stands: told to match it, as any other.
+    expect(CAMERA_EXERCISES.find((x) => x.key === "decline-dumbbell-chest-fly")?.side).toBeUndefined();
   });
 });

@@ -90,9 +90,12 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
     });
 
     // A picture or clip belongs to one exercise: named by a second, the second would show another's movement (62a).
+    // So does its small picture and the camera question's picture (53m-i), within one exercise too.
     for (const [at, named] of [
       ["picture.file", ex.picture?.file],
       ["clip.file", ex.clip?.file],
+      ["picture.small.file", ex.picture?.small?.file],
+      ["tracked.file", ex.tracked?.file],
     ] as const) {
       if (named === undefined) continue;
       const held = media.get(named);
@@ -102,6 +105,10 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
     // The clip and the picture come from one final folder: both tall, or both wide.
     if (ex.picture !== null && ex.clip !== null && ex.picture.width > ex.picture.height !== ex.clip.width > ex.clip.height) {
       fault("clip", "the clip and the picture are not the same shape (one tall, one wide): they come from one final folder");
+    }
+    // The camera question's picture is a frame of the exercise's own clip (53m-i): with no clip it has none, and it is the clip's size.
+    if (ex.tracked !== undefined && (ex.clip === null || ex.tracked.width !== ex.clip.width || ex.tracked.height !== ex.clip.height)) {
+      fault("tracked", "the camera question's picture needs this exercise's own clip, and is the clip's size");
     }
     // A floor line is a row of its own picture or clip (65a): one past its foot would run the floor's colour round nothing.
     for (const [at, media] of [["picture.floor.at", ex.picture], ["clip.floor.at", ex.clip]] as const) {

@@ -68,6 +68,10 @@ async function openMembership(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  // One place at a time on the Gym tab (43e): the place is picked on the switch where there are two.
+  await screen.findAllByLabelText(/^My membership at /);
+  const other = screen.queryByRole("radio", { name: place.name });
+  if (other !== null) await fireEvent.press(other);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));
@@ -192,6 +196,8 @@ describe("pressing it", () => {
     });
     expect(removePosts(server.asked)).toHaveLength(0);
     expect(page().getByText("Visa ending 4242")).toBeTruthy();
+    // A saved card says who keeps it (43f-ii, Kd: for trust).
+    expect(page().getByText("Your card details are securely stored by Square.")).toBeTruthy();
   });
 
   it("refused because a membership was given meanwhile: the box says why, only Close is left, and Card on file says it too", async () => {

@@ -498,7 +498,7 @@ d("join by invitation (real Postgres)", () => {
         const who = await signIn(addr(one.local));
         if (one.ownAge !== null) await sql`UPDATE users SET date_of_birth = ${yearsAgo(one.ownAge)} WHERE id = ${who.userId}`;
         const invitation = (await invitationsOf(who)).invitations.find((found) => found.gym.id === one.gym.id);
-        // Under 18 by either date of birth: a parent or guardian signs the business's waiver at the front desk.
+        // Under 18 by either date of birth: a parent or guardian signs the business's waiver for them (14e-ii-b).
         const minor = [one.listAge, one.ownAge].some((age) => age !== null && age[0] < 18);
         expect([one.local, invitation?.minor]).toEqual([one.local, minor]);
         const res = await accept(who, await inviteIdOf(one.gym, addr(one.local)));

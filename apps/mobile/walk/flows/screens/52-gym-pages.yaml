@@ -1,5 +1,6 @@
 # The pages the Gym tab opens, each from the tab. Each of the business's buttons is read with the business's name
-# ("Updates at Harbour Strength").
+# ("Updates at Harbour Strength"). Since 43e each is a box with its picture, two to a row under Show my pass; the walker
+# trains at one place, so the tab has no switch of places.
 appId: ${APP_ID}
 ---
 - runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Inbox.*", NAME: 52-gym-inbox, HIDES: "Show my pass" } }

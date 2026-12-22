@@ -471,13 +471,7 @@ describe("Account", () => {
     expect((JSON.parse(store.value ?? "{}") as { setupDone?: boolean }).setupDone).not.toBe(true);
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
     expect(server.asked.filter((a) => a.path === ME && a.method === "PATCH")).toEqual([]);
-    // And setup itself is in the units chosen: About you weighs in pounds.
-    await fireEvent.press(await screen.findByRole("button", { name: "Keep my weight" }));
-    await fireEvent.press(screen.getByRole("button", { name: "Build muscle" }));
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Continue" }).props.accessibilityState).toMatchObject({ disabled: false });
-    });
-    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+    // And setup itself is in the units chosen: About you, its first screen since 43b, weighs in pounds.
     await screen.findByRole("header", { name: "About you" });
     expect(within(screen.getByTestId("setup")).getByRole("button", { name: "Pounds, feet and inches" }).props.accessibilityState).toMatchObject({ selected: true });
   });

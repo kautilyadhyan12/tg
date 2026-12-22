@@ -232,6 +232,9 @@ describe("where Buy is, and what a line's page asks", () => {
     });
     await openGym(server.ask);
     expect(await screen.findByLabelText("Buy a membership or pack at Iron House")).toBeTruthy();
+    // One place at a time on the Gym tab (43e).
+    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    expect(await screen.findByLabelText(`My membership at ${LOTUS.name}`)).toBeTruthy();
     expect(screen.queryByLabelText("Buy a membership or pack at Lotus Yoga")).toBeNull();
 
     await fireEvent.press(screen.getByLabelText(`My membership at ${LOTUS.name}`));
@@ -239,6 +242,7 @@ describe("where Buy is, and what a line's page asks", () => {
     expect(within(screen.getByTestId("membership-page")).queryByText(BUY_A_MEMBERSHIP)).toBeNull();
     await fireEvent.press(within(screen.getByTestId("membership-page")).getByLabelText("Back"));
 
+    await fireEvent.press(await screen.findByRole("radio", { name: "Iron House" }));
     await fireEvent.press(await screen.findByLabelText(`My membership at ${IRON.name}`));
     await fireEvent.press(await within(screen.getByTestId("membership-page")).findByText(BUY_A_MEMBERSHIP));
     expect(await onBuy().findByText("10-class pack")).toBeTruthy();

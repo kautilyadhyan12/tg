@@ -49,6 +49,8 @@ export interface Pay {
   can: boolean;
   /** The business stops new bookings until a membership agreement of theirs is signed (18u-iv; 20c). */
   unsigned?: boolean;
+  /** A booking can be made (43f-ii): the membership as a box, its name and a line at the left, how many are left at its right. */
+  box?: { name: string; line: string; fact: string };
 }
 
 /** What a booking on a day would use, or why it cannot be made; null where the gym sells no memberships and there
@@ -67,7 +69,11 @@ export function payText(view: MemberPtResponse, day: Day, orgType: unknown): Pay
   if (pays.membership === null) return null;
   if (pays.sessionsLeft === null && limit !== null) {
     const of = `${String(limit.left)} of ${String(limit.limit)} ${limit.limit === 1 ? "session" : "sessions"}`;
-    return { text: `You have ${pays.membership}: ${of} left ${periodWords(limit.period, day.localDate, view.today)}.`, can: true };
+    return {
+      text: `You have ${pays.membership}: ${of} left ${periodWords(limit.period, day.localDate, view.today)}.`,
+      can: true,
+      box: { name: pays.membership, line: `Sessions left ${periodWords(limit.period, day.localDate, view.today)}`, fact: `${String(limit.left)} of ${String(limit.limit)}` },
+    };
   }
   if (pays.sessionsLeft === null) return { text: `Personal training is included in your membership: ${pays.membership}.`, can: true };
   const left = pays.sessionsLeft === 1 ? "1 session left" : `${String(pays.sessionsLeft)} sessions left`;
@@ -392,4 +398,19 @@ export function ptZoneNote(timezone: string, gymName: string, phoneZone: string,
  *  place on a live plan. */
 export function couldNotRead(status: number | null, name: string): string {
   return status === 404 ? `${name}’s personal training isn’t available right now.` : "Couldn’t load personal training.";
+}
+
+/** A session's two lines on its box (43f-ii): its day and time, and who it is with. */
+export function sessionLines(s: MemberPtSession, clock: GymClockFormat): { when: string; with: string } {
+  return { when: `${shortDay(s.localDate)} · ${sessionSpan(s.localStartMinute, s.minutes, clock)}`, with: `with ${trainerText(s.trainerName)}` };
+}
+
+/** A trainer's initials, for the round mark at a session's right: "Priya Shah" is "PS". */
+export function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
 }

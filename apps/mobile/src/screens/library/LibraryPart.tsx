@@ -1,6 +1,7 @@
 import { EXERCISE_KINDS, type PhoneLibraryEntry } from "@app/shared";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AppState, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { useAcross } from "../../look/Across";
 import { Button } from "../../look/Button";
 import { Card } from "../../look/Card";
 import { Chip } from "../../look/Chip";
@@ -26,7 +27,7 @@ import { MyWorkoutFull } from "./MyWorkoutFull";
 import type { Units } from "../../library/records";
 import { useWorkoutLayer } from "../workout/WorkoutLayer";
 import { useKeeper } from "./useKeeper";
-import { useMyWorkoutVoices } from "./useMyWorkoutVoices";
+import { useMyWorkoutMedia } from "./useMyWorkoutMedia";
 import { useLibrary, useMyWorkout, useSetupFacts, type MyWorkoutHook } from "./useLibrary";
 import { useCameraReach } from "./useCameraReach";
 
@@ -52,7 +53,7 @@ export function LibraryPart({ parts, units, onOpenMine, file, asked = 0 }: { par
   const mine = useMyWorkout();
   // A change made here, with a card's plus or an exercise's page, saves a named workout by itself too (64c).
   useKeeper(state.kind === "ready" ? state.library : null);
-  useMyWorkoutVoices(state.kind === "ready" ? state.library : null, mine?.list ?? NO_LIST);
+  useMyWorkoutMedia(state.kind === "ready" ? state.library : null, mine?.list ?? NO_LIST);
   const ownSets = useWorkoutLayer()?.ownSets ?? null;
   const ownStore = ownSets?.store ?? null;
   // The person's own numbers as their account holds them now, so a change made on another phone shows here (63g): read when
@@ -408,7 +409,7 @@ function BodyButton({ sex, library, onOpen }: { sex: Sex; library: readonly Phon
  *  fixed bar over the Library's picture after a flick back to the top (Kd's "the bar is like stuck"). */
 const Cards = memo(Grid);
 
-/** Two cards a row; an odd last one keeps its half. Each card's plus adds it to My Workout, or takes it out, with the
+/** Two cards a row on a phone, three or four on a tablet (21h-iii-a); an unfilled last row keeps each card its share. Each card's plus adds it to My Workout, or takes it out, with the
  *  person's own numbers for it copied as they are now (63g); a full My Workout takes no more and says so (`onFull`). */
 function Grid({
   entries,
@@ -433,8 +434,9 @@ function Grid({
     else if (does === "add") mine.add(e.id, ownPlanOf(e, own?.get(e.id)));
     else onFull();
   };
+  const across = useAcross(2, 240, 4);
   const rows: PhoneLibraryEntry[][] = [];
-  for (let i = 0; i < entries.length; i += 2) rows.push(entries.slice(i, i + 2));
+  for (let i = 0; i < entries.length; i += across) rows.push(entries.slice(i, i + across));
   return (
     <View style={styles.grid}>
       {rows.map((row) => (
@@ -458,7 +460,9 @@ function Grid({
                   })}
             />
           ))}
-          {row.length === 1 ? <View style={styles.gap} /> : null}
+          {Array.from({ length: across - row.length }, (_, k) => (
+            <View key={`room${String(k)}`} style={styles.gap} />
+          ))}
         </View>
       ))}
     </View>

@@ -15,6 +15,7 @@ const api = {
   joinCode: vi.fn(),
   joinPay: vi.fn(),
   joinStatus: vi.fn(),
+  visit: vi.fn(),
 };
 vi.mock('../api/publicPageApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -28,6 +29,7 @@ vi.mock('../api/publicPageApi', async (importOriginal) => {
       joinCode: (slug, body) => api.joinCode(slug, body),
       joinPay: (slug, body) => api.joinPay(slug, body),
       joinStatus: (slug, id) => api.joinStatus(slug, id),
+      visit: (slug, from) => api.visit(slug, from),
     }),
   };
 });
@@ -79,6 +81,7 @@ const turnstile = { render: vi.fn(), reset: vi.fn(), remove: vi.fn() };
 beforeEach(() => {
   window.turnstile = turnstile;
   window.history.replaceState(null, '', '/gyms/canal-street-gym');
+  window.sessionStorage.clear();
   for (const fn of [...Object.values(api), ...Object.values(turnstile), leave]) fn.mockReset();
   turnstile.render.mockReturnValue('widget-1');
   api.getPage.mockResolvedValue({ data: { page: PAGE } });
@@ -151,6 +154,22 @@ describe('THE WORST THING: a member without a payment, or Pay for something the 
       agreement: { agreementId: AGREEMENT },
     });
     expect(screen.queryByText(/you.re a member|welcome|you have joined/i)).toBeNull();
+  });
+
+  it('opened from the card posted online, Pay says so (Q5), and nothing else in it changes', async () => {
+    window.history.replaceState(null, '', '/gyms/canal-street-gym?from=post');
+    const box = await openGold();
+    expect(api.visit).toHaveBeenCalledWith('canal-street-gym', 'post');
+    fill(box);
+    fireEvent.click(within(box).getByRole('button', { name: 'Email me a code' }));
+    await within(box).findByLabelText('Code from the email');
+    fireEvent.change(within(box).getByLabelText('Code from the email'), { target: { value: '123456' } });
+    fireEvent.click(within(box).getByRole('button', { name: /Pay \$135\.00/ }));
+    await waitFor(() => expect(api.joinPay).toHaveBeenCalledTimes(1));
+    const [, body] = api.joinPay.mock.calls[0];
+    expect(body.from).toBe('post');
+    expect(body.typeId).toBe(GOLD);
+    expect(body.amountMinor).toBe(13500);
   });
 
   it('Pay pressed again sends the same key, so one payment page opens; a new code is a new press', async () => {

@@ -4,6 +4,7 @@ import { CAMERA_OFF } from "../../look/cameraWords";
 import { colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { PictureTop } from "../../look/PictureTop";
+import { PAGE_COLUMN, READABLE_MOST } from "../../look/sizing";
 import { Txt } from "../../look/Txt";
 import { CameraPrivacy } from "./CameraPrivacy";
 
@@ -48,7 +49,9 @@ export function CameraFirst({ off, onTurnOn, onByHand, onBack }: { off: boolean;
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   back: { width: 54, height: 54, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.overPicture, alignItems: "center", justifyContent: "center" },
-  words: { paddingHorizontal: sizes.edge, gap: 10, paddingTop: 4 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 },
+  // On a wide screen the words and the buttons stay a column in the middle, as a tab page's boxes do (21h-iii-a).
+  words: { ...PAGE_COLUMN, paddingHorizontal: sizes.edge, gap: 10, paddingTop: 4 },
+  // Its buttons stay a phone's width, never a bar across a tablet.
+  row: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16, maxWidth: READABLE_MOST },
   grow: { flex: 1 },
 });

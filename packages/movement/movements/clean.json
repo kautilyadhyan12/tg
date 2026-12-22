@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "name": "clean",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side-on or facing you, the whole body and the weight in the picture, the shoulders included.",
+  "lastRep": "may end at the far end",
+  "startPosition": "left as the rep begins",
+  "drive": {
+    "measure": "wrists height",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 45,
+      "from": "The arms hanging, the weight at the thighs or on the floor: the forearms within 45 degrees of hanging (a definition, not fitted)."
+    },
+    {
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left elbow",
+          "right elbow"
+        ]
+      },
+      "atLeast": 140,
+      "seen": "when-seen",
+      "from": "The arms straight: the more bent elbow within 40 degrees of straight where the camera sees it (a definition, not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.45,
+      "seen": "when-seen",
+      "from": "On the feet, not sitting or lying: the hips at least 0.45 of a leg above the floor where the camera reads them (a definition, not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.47,
+      "seen": "always",
+      "short": "Catch it on your shoulders to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from 8 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: a quarter of the way back towards standing from the shallowest rep (0.63; standing 0)."
+    },
+    {
+      "name": "hands at the shoulders",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "gap",
+        "from": [
+          "left wrist height",
+          "right wrist height"
+        ],
+        "less": [
+          "shoulders height",
+          "shoulders height"
+        ]
+      },
+      "atLeast": -0.2,
+      "seen": "or another movement",
+      "standard": {
+        "at": -0.2,
+        "room": "none",
+        "source": "The weight racked at the shoulders: both wrists at most 0.2 of a leg below them at the top (the rack; a definition, not fitted). The lowest a clean racks it is 0.02 below them (Kd's eight people, as filmed and under the replays that set numbers; Dumbbell Power Clean2, tilted)."
+      },
+      "from": "Set by movement-check from its standard, -0.2 (its source beside it), used as it is. The people's furthest rep reads -0.02."
+    },
+    {
+      "name": "elbows bent",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 144,
+      "seen": "or another movement",
+      "from": "Set by movement-check from 8 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 140 reps: beyond the furthest rep by half its distance from the middle rep (128.52; standing 172.53)."
+    },
+    {
+      "name": "below overhead",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atMost": 145,
+      "seen": "when-seen",
+      "standard": {
+        "at": 145,
+        "room": "none",
+        "source": "Racked, never pressed: the upper arm at most 145 degrees from hanging after the bottom. The highest a clean's arm rises there is 135.60 (Kd's eight people, as filmed and under the replays that set numbers), a jerk's lockout about 170 (Barbell Split Jerk7): the clean and jerk is a movement of its own."
+      },
+      "from": "Set by movement-check from its standard, 145 (its source beside it), used as it is. The people's furthest rep reads 135.60."
+    },
+    {
+      "name": "catch",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "sink",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 24,
+      "seen": "or another movement",
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 24 (its source beside it), used as it is. The people's furthest rep reads 35.06.",
+      "standard": {
+        "at": 24,
+        "room": "none",
+        "source": "Half way between the most a high pull's knees bend again once the bar is past half way up, 12.98 degrees (Kd's five people; Barbell Sumo Deadlift High Pull4, shaken), and the least a clean's catch bends them, 35.06 (his eight; Dumbbell Power Clean2 at 15 pictures a second), as filmed and under the replays that set numbers: a catch in a quarter squat or higher."
+      }
+    },
+    {
+      "name": "stands tall",
+      "role": "match",
+      "at": "after the bottom",
+      "read": {
+        "kind": "most",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "seen": "or another movement",
+      "standard": {
+        "at": 160,
+        "room": "none",
+        "source": "Standing tall with the weight, from the top of the rep on: the straighter knee within 20 degrees of straight (the usual definition, the swing's; not fitted). The least a clean reads is 171.02 (Kd's eight people, as filmed and under the replays that set numbers); an EZ-bar preacher curl, sat on its bench, about 102."
+      },
+      "from": "Set by movement-check from its standard, 160 (its source beside it), used as it is. The people's furthest rep reads 171.02."
+    },
+    {
+      "name": "weight held",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "sink",
+        "measures": [
+          "left wrist height",
+          "right wrist height"
+        ]
+      },
+      "atMost": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "The weight held up while the lifter sinks under it: the hands sink at most 0.5 of a leg below their highest, from past half way up to the end of the bottom. Between the most a clean's hands sink, 0.30 (Kd's eight people, as filmed and under the replays that set numbers), and a prisoner squat's hands going down with the body, 0.79 (prisoner_squat_1), nearer the cleans."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.30."
+    }
+  ]
+}

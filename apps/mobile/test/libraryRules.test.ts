@@ -1,12 +1,12 @@
 // The Exercise Library's rules on the phone (63a): search order, the effort bands, muscle wording, which
 // shapes of a figure light, and the copy kept on the phone. Every test reads the real exercise files.
 import { readdirSync, readFileSync } from "node:fs";
-import { EXERCISE_MUSCLES, readPhoneLibrary, type PhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
-import { describe, expect, it } from "vitest";
+import { EXERCISE_MUSCLES, phoneLibraryEntrySchema, readPhoneLibrary, type PhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
+import { describe, expect, it, vi } from "vitest";
 import { DEEP_UNDER, DRAWN_MUSCLES, litMuscles, sideFor } from "../src/library/figure";
 import { FIGURES } from "../src/library/figures";
 import { normalise, searchExercises } from "../src/library/search";
-import { LIBRARY_PATH, offered, readKept, refreshLibrary, type LibraryFile } from "../src/library/store";
+import { forgetHeldCopy, keptText, LIBRARY_PATH, offered, readCopy, readKept, refreshLibrary, SLICE_MS, slices, type LibraryFile } from "../src/library/store";
 import { effortOf, equipmentLine, muscleLine, muscleNames, plainWord, splitMistake, targetLine } from "../src/library/words";
 import type { Answer, Request, Shape } from "../src/session/calls";
 
@@ -278,5 +278,215 @@ describe("the copy kept on the phone", () => {
     expect(await readKept(memory("{not json"))).toBeNull();
     expect(await readKept(memory(JSON.stringify({ hello: 1 })))).toBeNull();
     expect(await readKept(memory(null))).toBeNull();
+  });
+});
+
+describe("53m-iii: the copy kept on the phone, read once and a slice at a time", () => {
+  /** A file as the phone's: its stamp is its own and changes each time it is written; how often it was read is counted. */
+  let files = 0;
+  const phoneFile = (text: string | null = null) => {
+    files += 1;
+    const own = files;
+    const f = {
+      text,
+      written: 0,
+      reads: 0,
+      read: () => {
+        f.reads += 1;
+        return Promise.resolve(f.text);
+      },
+      write: (t: string) => {
+        f.text = t;
+        f.written += 1;
+        return Promise.resolve();
+      },
+      stamp: () => (f.text === null ? null : { name: "library-me.json", mark: `${String(own)}:${String(f.written)}` }),
+    };
+    return f;
+  };
+  const askWith = (body: unknown) => <T>(_request: Omit<Request, "token">, shape: Shape<T>): Promise<Answer<T>> => {
+    const read = shape.safeParse(body);
+    return Promise.resolve(read.success ? { kind: "ok", data: read.data } : { kind: "no_answer" });
+  };
+
+  it("kept one exercise to a line, it reads back as the download did, a fact this phone does not know kept for a newer one", async () => {
+    const raw = realDownload([{ ...real("plank"), id: "new_fact", says: "a fact from a newer server" }]);
+    const text = await keptText(raw);
+    const lines = text.split("\n");
+    expect(lines).toHaveLength(readdirSync(FOLDER).length + 2);
+    expect(await readCopy(text)).toEqual(readPhoneLibrary(raw));
+    expect(lines.at(-1)).toContain("a fact from a newer server");
+  });
+
+  it("a copy kept before 53m-iii, the download on one line, still reads", async () => {
+    const raw = realDownload();
+    expect(await readCopy(JSON.stringify(raw))).toEqual(readPhoneLibrary(raw));
+  });
+
+  it("a Library with no exercises keeps and reads back", async () => {
+    const raw = { fingerprint: "a".repeat(64), version: 1, list: { exercises: [], camera: [] } };
+    const text = await keptText(raw);
+    expect(text).not.toContain("\n");
+    expect(await readCopy(text)).toEqual(readPhoneLibrary(raw));
+  });
+
+  it("a copy with a line lost or broken is no copy, never a Library short of exercises (its fingerprint would stop the whole one coming again)", async () => {
+    const text = await keptText(realDownload());
+    const lines = text.split("\n");
+    expect(await readKept(phoneFile(lines.slice(0, -1).join("\n")))).toBeNull();
+    expect(await readKept(phoneFile([...lines.slice(0, -1), lines.at(-1)?.slice(0, 40) ?? ""].join("\n")))).toBeNull();
+    expect(await readKept(phoneFile([...lines, lines.at(-1) ?? ""].join("\n")))).toBeNull();
+  });
+
+  it("pages asking at once, and after, share one reading; a file that changed is read again", async () => {
+    forgetHeldCopy();
+    const file = phoneFile(await keptText(realDownload()));
+    const [a, b] = await Promise.all([readKept(file), readKept(file)]);
+    expect(a).not.toBeNull();
+    expect(b).toBe(a);
+    expect(await readKept(file)).toBe(a);
+    expect(file.reads).toBe(1);
+    await file.write(await keptText(realDownload([], "c".repeat(64))));
+    expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
+    expect(file.reads).toBe(2);
+  });
+
+  it("a newer copy from the server is held as it is kept: no page reads the file again for it", async () => {
+    forgetHeldCopy();
+    const file = phoneFile(await keptText(realDownload()));
+    const kept = await readKept(file);
+    const state = await refreshLibrary(askWith(realDownload([], "b".repeat(64))), file, kept);
+    expect(file.written).toBe(1);
+    expect(await readKept(file)).toBe(state.kind === "ready" ? state.library : null);
+    expect(file.reads).toBe(1);
+  });
+
+  it("the server's newer copy has its exercises checked once, not twice", async () => {
+    const raw = realDownload([], "b".repeat(64));
+    const check = vi.spyOn(phoneLibraryEntrySchema, "safeParse");
+    try {
+      await refreshLibrary(askWith(raw), phoneFile(), null);
+      expect(check).toHaveBeenCalledTimes(readdirSync(FOLDER).length);
+    } finally {
+      check.mockRestore();
+    }
+  });
+
+  it("a copy the server sends that is not a Library is still refused whole, as before", async () => {
+    const file = phoneFile();
+    expect(await refreshLibrary(askWith({ fingerprint: "nope", version: 1, list: { exercises: [] } }), file, null)).toEqual({ kind: "failed" });
+    expect(file.written).toBe(0);
+  });
+
+  it("the reading gives the phone back once each slice: never while the clock stands still, then after every SLICE_MS of reading", async () => {
+    let clock = 0;
+    const step = slices(() => clock);
+    expect(step()).toBeUndefined();
+    clock += SLICE_MS - 1;
+    expect(step()).toBeUndefined();
+    clock += 1;
+    const wait = step();
+    expect(wait).toBeInstanceOf(Promise);
+    await wait;
+    expect(step()).toBeUndefined();
+  });
+
+  it("read in slices, a Library of 2000 exercises gives the phone back between them, and reads as it would whole", async () => {
+    const plank = real("plank");
+    const raw = { fingerprint: "a".repeat(64), version: 1, list: { exercises: Array.from({ length: 2000 }, (_, n) => ({ ...plank, id: `plank_${String(n)}` })), camera: [] } };
+    const text = await keptText(raw);
+    let asked = 0;
+    let gave = 0;
+    const library = await readCopy(text, () => {
+      asked += 1;
+      if (asked % 100 !== 0) return undefined;
+      gave += 1;
+      return Promise.resolve();
+    });
+    expect(library).toEqual(readPhoneLibrary(raw));
+    // Once after each line, then once after each exercise is checked.
+    expect(asked).toBe(4000);
+    expect(gave).toBe(40);
+  });
+
+  it("every reader gives the phone back while it reads, under a clock that moves: the kept copy, and the server's newer copy", async () => {
+    forgetHeldCopy();
+    const kept = await keptText(realDownload(), () => undefined);
+    let clock = 0;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => (clock += 5));
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    const gaveBack = () => timers.mock.calls.filter(([, ms]) => ms === 0).length;
+    try {
+      await readKept(phoneFile(kept));
+      const afterKept = gaveBack();
+      expect(afterKept).toBeGreaterThan(0);
+      await refreshLibrary(askWith(realDownload([], "b".repeat(64))), phoneFile(), null);
+      expect(gaveBack()).toBeGreaterThan(afterKept);
+    } finally {
+      now.mockRestore();
+      timers.mockRestore();
+    }
+  });
+
+  it("a reading that failed for a moment is not held: the next page reads the copy again (round one, L1)", async () => {
+    forgetHeldCopy();
+    const file = phoneFile(await keptText(realDownload()));
+    const plain = file.read;
+    file.read = () => {
+      file.read = plain;
+      return Promise.reject(new Error("the phone was busy"));
+    };
+    expect(await readKept(file)).toBeNull();
+    expect((await readKept(file))?.fingerprint).toBe("a".repeat(64));
+  });
+
+  it("a newer copy the phone did not write (an account being deleted) is never held as the file's (round one, L2)", async () => {
+    forgetHeldCopy();
+    const file = phoneFile(await keptText(realDownload()));
+    const kept = await readKept(file);
+    file.write = () => Promise.resolve();
+    await refreshLibrary(askWith(realDownload([], "b".repeat(64))), file, kept);
+    expect((await readKept(file))?.fingerprint).toBe("a".repeat(64));
+  });
+
+  it("a copy kept before 53m-iii is written again one exercise to a line once read, and held as the new file (round one, L3)", async () => {
+    forgetHeldCopy();
+    const raw = realDownload();
+    const file = phoneFile(JSON.stringify(raw));
+    const library = await readKept(file);
+    expect(library).toEqual(readPhoneLibrary(raw));
+    // Kept again after the page has its copy.
+    await vi.waitFor(() => {
+      expect(file.written).toBe(1);
+    });
+    expect(file.text?.split("\n")).toHaveLength(readdirSync(FOLDER).length + 1);
+    expect(await readCopy(file.text ?? "")).toEqual(library);
+    expect(await readKept(file)).toBe(library);
+    expect(file.reads).toBe(1);
+  });
+
+  it("a file written while it was read: read again at the next page, and an old copy is never written over the newer one (round one, T2)", async () => {
+    forgetHeldCopy();
+    const newer = JSON.stringify(realDownload([], "c".repeat(64)));
+    const file = phoneFile(JSON.stringify(realDownload()));
+    const plain = file.read;
+    file.read = () => {
+      file.read = plain;
+      // Written by somebody else after the file's mark was taken, before its words were read.
+      file.text = newer;
+      file.written += 1;
+      return plain();
+    };
+    expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
+    await new Promise((settled) => setTimeout(settled, 50));
+    expect(file.text).toBe(newer);
+    expect((await readKept(file))?.fingerprint).toBe("c".repeat(64));
+    expect(file.reads).toBe(2);
+  });
+
+  it("a kept copy with a broken line is none, said as none, never thrown (round one, L4)", async () => {
+    const lines = (await keptText(realDownload())).split("\n");
+    await expect(readCopy([...lines.slice(0, -1), "{broken"].join("\n"))).resolves.toBeNull();
+    await expect(readCopy("{broken")).resolves.toBeNull();
   });
 });

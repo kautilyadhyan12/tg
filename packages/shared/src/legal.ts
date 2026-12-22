@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-16";
+export const LEGAL_UPDATED_ON = "2026-12-21";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -398,6 +398,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "A copy of the workouts you save to do again.",
             "The settings you choose for an exercise on its page.",
             "A workout in progress, which is saved on your device at every step.",
+            "The date you last did each exercise in a workout, so that the exercise's pictures, video, and voice instructions stay on your device while you use it. Each date is removed the first time you open the Application 90 days or more after it.",
+            "How many workouts the coach has told you how to do each exercise in, and when, so that the instructions are not repeated in every workout.",
           ),
           p("A workout you finish, with the effort you report for it, and any saved workout you add or delete or exercise setting you change, is kept on your device until it reaches our servers, so that nothing you record is lost when the Application closes or there is no internet connection."),
           h3("3.6. Camera-Based Exercise Analysis"),
@@ -684,6 +686,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           list("Name.", "Email address.", "Phone number.", "The message submitted through the enquiry form.", "The membership or trial the individual asked to join, if any."),
           p("Where a business takes payments through KWAZO, an individual aged 18 or over may also join a membership or pack on its website and pay online. They enter their name, email address, and phone number, confirm the email address with a code sent to it, read and accept the business's agreement where it has one, and pay on Square's own payment page, which may offer card, Apple Pay, Google Pay, and, in the United States, Cash App Pay. KWAZO fills in their confirmed email address on Square's page, so that Square can email them a receipt, and does not receive their card or Cash App details. Once Square confirms the payment, KWAZO adds the individual to the business's member list with the membership, its payment and receipt, and the signed agreement, as records of that business (Section 7.6), marks a matching enquiry as joined, and sends a welcome email with an invitation to the Application to the confirmed email address. While the payment page is open, KWAZO keeps the name, email address, and phone number with the payment, and removes them from it once the payment is recorded or the page closes."),
           p(`When an individual reports a business's website with Report this page, KWAZO receives the reason they choose and anything they write, with the page they reported. KWAZO does not ask who they are, and does not keep their IP address or device with the report. As with every request, their IP address is still recorded in server logs (Section 3.2), checked by the bot-verification service (Section 5.1), and used for one hour to limit how many reports can be sent from one address. KWAZO uses the report to review that website, and deletes it ${String(WEBSITE_REPORT_KEEP_DAYS)} days after it is sent.`),
+          p("When an individual opens a business's website, KWAZO adds one to that day's count of visits for that business, by where the visit came from as the website's address says: the business's printed card, its card posted online, the link it shared, or anywhere else. When they send a Join or trial form, or open a payment page to join, KWAZO adds one in the same way to that day's count of people who asked to join. Only these daily numbers are kept, and the business sees them for the last 30 days. KWAZO does not record who visited, and does not keep their IP address or device with the count. So that a page opened again in the same browser tab is not counted twice, the website notes in that tab's storage that the visit was counted, and where it came from, until the tab is closed. As with every request, their IP address is still recorded in server logs (Section 3.2), and it is used for one hour to limit how many visits from one address are counted."),
           h3("9.4. Access, Correction, and Deletion Requests"),
           p("Individuals who wish to access, correct, or delete information that a participating business keeps about them should direct their request to the relevant business. They may also contact KWAZO for assistance."),
           p(emailNow(facts)),
@@ -878,6 +881,9 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("3.3. If you have an existing medical condition, physical injury, are pregnant, take any medication, or have any specific health-related concerns, you should consult a qualified healthcare professional before making significant modifications to your exercise routine, physical activity, or dietary habits. You should follow the advice and recommendations provided by such professionals."),
           p("3.4. KWAZO is not a medical device and is not intended to diagnose, treat, or prevent any medical condition or disease."),
           p("3.5. If you think you may be experiencing a medical emergency, stop exercising and contact your local emergency services immediately."),
+          p("3.6. Your answers to the health question in setup only make KWAZO more careful in what it suggests. They are not a diagnosis and not medical advice."),
+          p("3.7. The daily calories, protein, carbohydrates, and fat, the weekly pace, and the training plan KWAZO suggests are general guidance, not medical advice. Check them with a doctor or another qualified professional before you follow them, and follow their advice."),
+          p("3.8. By pressing Agree and continue when you start using KWAZO, you agree to this Section, including Sections 3.6 and 3.7, for every screen of the Application."),
         ],
       },
       {

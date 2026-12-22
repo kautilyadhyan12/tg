@@ -334,6 +334,7 @@ export function UnderLine({ under }: { under: LowestKcal | null | undefined }) {
 export function GymFrom({ gym, plan }: { gym: GymOfMine; plan: Pick<MyGymMealPlan, "name" | "writtenBy"> }) {
   return (
     <FromRow
+      cut
       badge={{ initials: initialsOf(plan.writtenBy ?? gym.name) }}
       title={plan.name}
       sub={plan.writtenBy === null ? gym.name : `By ${plan.writtenBy} · ${gym.name}`}

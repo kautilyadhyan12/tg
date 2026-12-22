@@ -86,6 +86,15 @@ jest.mock("expo-keep-awake", () => ({
 // (`mealStore`); every other test gets this one, in memory, which forgets nothing between tests.
 jest.mock("expo-file-system", () => {
   const files = new Map();
+  // A file's size is its text's bytes unless a test gives it one (`File.sizes`, 53m-ii: a folder past 40 MB without 40 MB of
+  // text), and its time the moment it was last written unless a test gives it one (`File.times`).
+  const sizes = new Map();
+  const times = new Map();
+  const wrote = (uri) => {
+    times.set(uri, Date.now());
+    sizes.delete(uri);
+  };
+  const sizeOf = (uri) => sizes.get(uri) ?? Buffer.byteLength(String(files.get(uri) ?? ""));
   class File {
     constructor(dir, name) {
       this.uri = name === undefined ? dir : `${dir.uri}/${name}`;
@@ -101,12 +110,25 @@ jest.mock("expo-file-system", () => {
     }
     create() {
       files.set(this.uri, "");
+      wrote(this.uri);
     }
     delete() {
       files.delete(this.uri);
+      sizes.delete(this.uri);
+      times.delete(this.uri);
     }
     write(text) {
       files.set(this.uri, text);
+      wrote(this.uri);
+    }
+    get size() {
+      return files.has(this.uri) ? sizeOf(this.uri) : 0;
+    }
+    get modificationTime() {
+      return files.has(this.uri) ? (times.get(this.uri) ?? null) : null;
+    }
+    info() {
+      return files.has(this.uri) ? { exists: true, uri: this.uri, size: sizeOf(this.uri), modificationTime: times.get(this.uri) ?? null } : { exists: false };
     }
     base64() {
       return files.has(this.uri) ? Promise.resolve(files.get(this.uri)) : Promise.reject(new Error("no such file"));
@@ -117,11 +139,18 @@ jest.mock("expo-file-system", () => {
     }
     move(to) {
       files.set(to.uri, files.get(this.uri));
+      if (sizes.has(this.uri)) sizes.set(to.uri, sizes.get(this.uri));
+      else sizes.delete(to.uri);
+      times.set(to.uri, times.get(this.uri) ?? Date.now());
       files.delete(this.uri);
+      sizes.delete(this.uri);
+      times.delete(this.uri);
       this.uri = to.uri;
       return Promise.resolve();
     }
   }
+  File.sizes = sizes;
+  File.times = times;
   // A download is a test's to answer (`File.downloadFileAsync.mockImplementation`); by default it lands.
   // As on the phone: a folder that is gone refuses the file, and a download stopped before it lands writes nothing.
   const folders = new Set();
@@ -129,6 +158,7 @@ jest.mock("expo-file-system", () => {
     if (options?.signal?.aborted) return Promise.reject(new Error("The operation was aborted."));
     if (!folders.has(to.uri.slice(0, to.uri.lastIndexOf("/")))) return Promise.reject(new Error("no such folder"));
     files.set(to.uri, "photo");
+    wrote(to.uri);
     return Promise.resolve(to);
   });
   class Directory {
@@ -141,6 +171,13 @@ jest.mock("expo-file-system", () => {
     }
     get name() {
       return this.uri.slice(this.uri.lastIndexOf("/") + 1);
+    }
+    /** Every file's bytes inside it, as the phone counts them; null for a folder that is not there. */
+    get size() {
+      if (!folders.has(this.uri)) return null;
+      let bytes = 0;
+      for (const uri of files.keys()) if (uri.startsWith(`${this.uri}/`)) bytes += sizeOf(uri);
+      return bytes;
     }
     /** What is right inside it, files and folders, as the phone lists them. */
     list() {
@@ -156,6 +193,30 @@ jest.mock("expo-file-system", () => {
     }
   }
   return { File, Directory, Paths: { document: new Directory({ uri: "documents" }), cache: new Directory({ uri: "cache" }) } };
+});
+// Expo's older file calls, by name (53m-ii reads the downloads' folder through them): the same files as the newer ones above.
+// A folder's size is every file's inside it, as the phone counts it; a time is in seconds, as these calls give it.
+jest.mock("expo-file-system/legacy", () => {
+  const { File, Directory } = jest.requireMock("expo-file-system");
+  return {
+    readDirectoryAsync: jest.fn(async (uri) => {
+      const here = new Directory(uri);
+      if (!here.exists) throw new Error(`no such folder: ${uri}`);
+      return here.list().map((one) => one.name);
+    }),
+    getInfoAsync: jest.fn(async (uri) => {
+      const here = new Directory(uri);
+      if (here.exists) return { exists: true, isDirectory: true, uri, size: here.size, modificationTime: 0 };
+      const info = new File(uri).info();
+      if (!info.exists) return { exists: false, isDirectory: false, uri };
+      return { exists: true, isDirectory: false, uri, size: info.size, modificationTime: (info.modificationTime ?? 0) / 1000 };
+    }),
+    deleteAsync: jest.fn(async (uri, options) => {
+      const one = new File(uri);
+      if (one.exists) one.delete();
+      else if (options?.idempotent !== true) throw new Error(`no such file: ${uri}`);
+    }),
+  };
 });
 // The phone's own Share box (19b): it takes a file's address; a test reads what it was given
 // (`shareAsync.mock.calls`) or says it fails (`mockRejectedValueOnce`, `isAvailableAsync.mockResolvedValueOnce(false)`).

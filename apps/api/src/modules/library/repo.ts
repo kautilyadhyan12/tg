@@ -136,16 +136,25 @@ export async function checkedCopyText(sql: Sql | TransactionSql, version: number
   return copy.body;
 }
 
-/** Whether a published exercise names this picture, clip (job 62a) or voice clip (53k): one the Library shows or history still names,
- *  never a removed one's, and never a file no exercise names. A read of the Library's rows, about 200 at most. */
-export async function namesMedia(sql: Sql | TransactionSql, file: string): Promise<boolean> {
-  const rows = await sql<{ named: boolean }[]>`
-    SELECT EXISTS (
-      SELECT 1 FROM library_exercises
-      WHERE status <> 'removed' AND (entry->'picture'->>'file' = ${file} OR entry->'clip'->>'file' = ${file}
-        OR entry->'voice'->>'name' = ${file} OR entry->'voice'->>'howTo' = ${file})
-    ) AS named`;
-  return rows[0]?.named === true;
+/** Every file a published exercise names, which the media address may send: its picture, its clip (job 62a), its voice's two
+ *  clips (53k), its small picture for the lists and its camera question's picture (53m-i); of every exercise the Library shows or
+ *  history still names, never a removed one's. A read of every row: the route keeps it, and reads it again only after a publish
+ *  (`newestCopyNumber`). */
+export async function namedMedia(sql: Sql | TransactionSql): Promise<Set<string>> {
+  const rows = await sql<{ file: string }[]>`
+    SELECT file FROM (
+      SELECT unnest(ARRAY[entry->'picture'->>'file', entry->'clip'->>'file', entry->'voice'->>'name', entry->'voice'->>'howTo',
+        entry->'picture'->'small'->>'file', entry->'tracked'->>'file']) AS file
+      FROM library_exercises WHERE status <> 'removed'
+    ) named WHERE file IS NOT NULL`;
+  return new Set(rows.map((r) => r.file));
+}
+
+/** The newest Library copy's number, of either channel (one numbering for both), 0 with none: a publish that changes anything the
+ *  Library names adds a copy, so a larger number says the files named may have changed. Read by its key alone. */
+export async function newestCopyNumber(sql: Sql | TransactionSql): Promise<number> {
+  const rows = await sql<{ version: number | null }[]>`SELECT max(version) AS version FROM library_copies`;
+  return rows[0]?.version ?? 0;
 }
 
 /** The rules of the one flag that puts a person on beta (Part 2 §9.3): the same flag as the old

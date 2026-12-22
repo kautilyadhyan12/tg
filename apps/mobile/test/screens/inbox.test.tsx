@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react-n
 import { AppState, Linking } from "react-native";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -63,7 +63,7 @@ const page = () => within(screen.getByTestId("inbox-page"));
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
 const isOn = (one: { props: { value?: unknown } }) => one.props.value === true;
 async function openSwitches(place: Place = IRON) {
-  await fireEvent.press(await page().findByText(`Choose what ${place.name} can send you`));
+  await fireEvent.press(await page().findByLabelText(`Choose what ${place.name} can send you`));
 }
 const membershipSwitch = () => screen.findByLabelText("About your membership and bookings");
 const newsSwitch = (place: Place = IRON) => screen.findByLabelText(`News and greetings from ${place.name}`);
@@ -225,12 +225,13 @@ describe("the messages", () => {
     );
     await openGym(server.ask);
     expect(await screen.findByLabelText("Inbox at Iron House, 2 new messages")).toBeTruthy();
-    expect(screen.getByText("Inbox (2)")).toBeTruthy();
+    expect(screen.getByText("2 new")).toBeTruthy();
     expect(screen.getByTestId("dot-Gym")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Inbox at Iron House, 2 new messages"));
     const first = within(await page().findByTestId(`message-${M1}`));
     expect(first.getByText("Closed on Friday for Diwali.")).toBeTruthy();
-    expect(first.getByText("New · 3 hours ago")).toBeTruthy();
+    expect(first.getByText("New")).toBeTruthy();
+    expect(first.getByText("3 hours ago")).toBeTruthy();
     const second = within(page().getByTestId(`message-${M2}`));
     expect(second.queryByText("New")).toBeNull();
     expect(second.getByText("2 days ago")).toBeTruthy();
@@ -240,7 +241,7 @@ describe("the messages", () => {
     // The ids this read showed: one written before `asOf` and saved after the read stays new (item 18's data pass).
     expect(seen.map((one) => one.body)).toEqual([{ upTo: ASOF, ids: [M1, M2] }]);
     // The New marks stay while it is open; the count and the dot go.
-    expect(first.getByText("New · 3 hours ago")).toBeTruthy();
+    expect(first.getByText("New")).toBeTruthy();
     expect(screen.queryByTestId("dot-Gym")).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
     expect(await screen.findByLabelText("Inbox at Iron House")).toBeTruthy();
@@ -249,7 +250,8 @@ describe("the messages", () => {
   it("an inbox with nothing in it says so; one with nothing new marks nothing", async () => {
     const server = fakeServer(routes());
     await openInbox(server.ask);
-    expect(await page().findByText("No messages from Iron House yet. When they send you one, it shows up here.")).toBeTruthy();
+    expect(await page().findByText("No messages yet")).toBeTruthy();
+    expect(page().getByText("When Iron House sends you one, it shows up here. Messages stay for 30 days.")).toBeTruthy();
     await settle();
     expect(server.asked.some((one) => one.path.endsWith("/inbox/read"))).toBe(false);
   });
@@ -265,10 +267,12 @@ describe("the messages", () => {
     const pinned = within(await page().findByTestId("inbox-pinned"));
     expect(pinned.getByText("You're on a roll.")).toBeTruthy();
     expect(pinned.getByText("Pinned · 5 hours ago")).toBeTruthy();
-    expect(page().queryByText(/No messages from/)).toBeNull();
+    expect(page().queryByText("No messages yet")).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
+    // One place at a time on the Gym tab (43e).
+    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
     await fireEvent.press(await screen.findByLabelText("Inbox at Lotus Yoga"));
-    expect(await page().findByText("No messages from Lotus Yoga yet. When they send you one, it shows up here.")).toBeTruthy();
+    expect(await page().findByText("When Lotus Yoga sends you one, it shows up here. Messages stay for 30 days.")).toBeTruthy();
     expect(page().queryByTestId("inbox-pinned")).toBeNull();
   });
 
@@ -403,5 +407,21 @@ describe("Contact the gym", () => {
     );
     await openInbox(server.ask, LOTUS);
     expect(await page().findByText("Contact the studio")).toBeTruthy();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, each message's Leave a review and Add card, Contact the gym and the switches", async () => {
+    const messages = [message(M1, "How was your month?", { kind: "review", link: "https://g.page/r/iron-house/review" }), message(M2, "Please add a card.", { kind: "card_request", read: true })];
+    const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { messages, unread: 1, contact: { phone: "+91 20 1234 5678", email: null } })) }));
+    await openInbox(server.ask);
+    await page().findByText("How was your month?");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Leave a review", "Add card at Iron House", "Contact the gym", "Choose what Iron House can send you"]);
+  });
+  it("empty: Back and the switches", async () => {
+    const server = fakeServer(routes());
+    await openInbox(server.ask);
+    await page().findByText("No messages yet");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Choose what Iron House can send you"]);
   });
 });

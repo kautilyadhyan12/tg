@@ -437,11 +437,7 @@ export async function processCardCharges(
 
   // Tries again first: they are fewer, and each has waited days already.
   let looked = 0;
-  const looks: { find: typeof charges.dueBills; again: boolean }[] = [
-    { find: charges.retryBills, again: true },
-    { find: charges.dueBills, again: false },
-  ];
-  for (const { find, again } of looks) {
+  for (const find of [charges.retryBills, charges.dueBills]) {
     let after: { gymId: string; billId: string } | null = null;
     while (run.charged < CARD_CHARGE.perRun && looked < CARD_CHARGE.lookPerRun) {
       const due = await find(deps.sql, { environment: square.environment, now: deps.now(), limit: 50, after, gymIds });
@@ -451,7 +447,7 @@ export async function processCardCharges(
         after = { gymId: bill.gymId, billId: bill.billId };
         if (run.charged >= CARD_CHARGE.perRun) break;
         try {
-          const step = await chargeDueBill(deps, square, bill, again);
+          const step = await chargeDueBill(deps, square, bill);
           if (step === undefined) continue;
           run.charged += 1;
           if (step?.done === "paid") run.paid += 1;
@@ -467,7 +463,7 @@ export async function processCardCharges(
 
 /** One bill the app charges by itself, or undefined where the write's own check found it should not
  *  be charged after all (it is looked at again next minute only if it still qualifies then). */
-export async function chargeDueBill(deps: PaymentsDeps, square: SquareSettings, bill: charges.DueBill, again: boolean): Promise<Step | undefined> {
+export async function chargeDueBill(deps: PaymentsDeps, square: SquareSettings, bill: charges.DueBill): Promise<Step | undefined> {
   const row = await repo.readConnection(deps.sql, bill.gymId, square.environment);
   if (row?.state !== "connected" || row.locationId === null) return undefined;
   const now = deps.now();
@@ -494,9 +490,10 @@ export async function chargeDueBill(deps: PaymentsDeps, square: SquareSettings, 
   if (written.kind !== "new") {
     if (written.kind !== "not_allowed" && written.kind !== "no_card") deps.log.warn({ event: "square.card_charge_skipped", gymId: bill.gymId, why: written.kind }, "a bill due was not charged");
     // A try again the write's own checks refuse is staff's from now: the bill stops showing its day. Not while a pause or a chargeback
-    // holds it: those end, and the try comes back with them.
+    // holds it: those end, and the try comes back with them. Only the day of the decline it was listed for: a charge of the bill made
+    // since, by another worker or by staff in that moment, keeps the day its own decline set (a third try, never a fourth).
     const held = written.kind === "not_allowed" && ((await autopayPausedOf(deps.sql, bill.gymId, [bill.membershipId])).size > 0 || (await chargesStoppedOf(deps.sql, bill.gymId, [bill.membershipId])).size > 0);
-    if (again && !held && (written.kind === "not_allowed" || written.kind === "no_card" || written.kind === "currency")) await charges.clearRetry(deps.sql, bill.gymId, bill.billId);
+    if (bill.declineId !== null && !held && (written.kind === "not_allowed" || written.kind === "no_card" || written.kind === "currency")) await charges.clearRetry(deps.sql, bill.gymId, bill.declineId);
     return undefined;
   }
   return await advance(deps, square, written.charge, leaseFrom(now));

@@ -92,11 +92,18 @@ export const MEASURING_FOREARM = 40;
  *  A drive that raises them (the front raise, the overhead press, 54d) keeps the trunk's 15, with which their numbers were set. */
 export const MEASURING_UPPER_ARM = 40;
 
+/** The same for a drive on both hands' height (54t-ii, the cleans and the high pull), legs: a rep starts at half of it, 0.3, and
+ *  is back within that of where the hands began. Kd's lifters raise the bar 0.63 to 2.39 of a leg, and between two pulls it rests
+ *  on the floor a little higher or lower than it began; measured with the hips' 0.15, a woman's four high pulls done with no pause
+ *  read as one, and her standing up with the bar before them, 0.34, as a pull (round one, L4). */
+export const MEASURING_HANDS = 0.6;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
   if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
+  if (movement.drive.measure === "wrists height") return MEASURING_HANDS;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
 
@@ -256,7 +263,10 @@ export function cameraRun(movement: Movement, video: Video, exercise: ExerciseCa
 export function measuringMovement(movement: Movement): Movement {
   return {
     ...movement,
-    rules: movement.rules.map((r): MovementRule => {
+    rules: movement.rules.map((rule): MovementRule => {
+      // Every rep is read by every rule, one asked only of some reps (`MovementRule.only`) too.
+      const r = { ...rule };
+      delete r.only;
       if (r.read.kind === "drop" && r.role === "count") return { ...r, atLeast: measuringDepthOf(movement) };
       return r.atLeast !== undefined ? { ...r, atLeast: Number.NEGATIVE_INFINITY } : { ...r, atMost: Number.POSITIVE_INFINITY };
     }),
@@ -355,6 +365,8 @@ function step(rule: MovementRule, movement: Movement): number {
       return 0.005;
     case "change":
     case "fall":
+    case "moved":
+    case "sink":
       // A change of an angle (the sit-up's thighs; a push press's knees bending, 54s-i) to a whole degree, of a height or a
       // width to a hundredth.
       return rule.read.measures.every((n) => unit(n) === "degrees") ? 1 : 0.01;
@@ -441,7 +453,7 @@ export function alsoOf(movement: Movement, all: readonly ProofVideo[] = proofVid
 }
 
 /** Whether a rule is one the other movement has too, a "match" rule of the same name and reading. */
-const sharedWith = (also: Also | null, rule: MovementRule): boolean =>
+export const sharedWith = (also: Also | null, rule: MovementRule): boolean =>
   rule.role === "match" && also !== null && also.movement.rules.some((r) => r.name === rule.name && r.role === "match" && JSON.stringify(r.read) === JSON.stringify(rule.read));
 
 /** Every rep of every other movement's video as filmed (no known open case under this movement), read with no line on any
@@ -512,24 +524,25 @@ function keptOut(movement: Movement, rule: MovementRule, bounds: ReadonlyMap<str
 /** Sets every rule's number from the reps of the videos given, as filmed and as each replay that sets numbers, by the
  *  rules above; a "match" rule the movement shares with `also` (`Movement.alsoFrom`) from that movement's people as well,
  *  their dips read by this movement. `all`: every proof video, for the other movements' reps a match rule must keep out
- *  (`keptOut`); null sets the lines from the movement's own reps alone. */
-export function fit(movement: Movement, videos: readonly ProofVideo[], also: Also | null = null, all: readonly ProofVideo[] | null = null): Fitted[] {
+ *  (`keptOut`); null sets the lines from the movement's own reps alone. `leftOut`: the videos are the movement's people but one
+ *  (a fold), where a line set from its stated reason needs no rep of its own (54t-i); in the full fit every line must read one. */
+export function fit(movement: Movement, videos: readonly ProofVideo[], also: Also | null = null, all: readonly ProofVideo[] | null = null, leftOut = false): Fitted[] {
   // Set once in a run for the very same movement and videos (54v): every proof file asks for the same folds again, and
   // each `replayTable` call read the proof list afresh, so its folds were set from cold every time.
   const one = (v: ProofVideo): unknown => [v.entry, v.video.label, v.video.sets, nameOf(v.video.frames)];
   const key = createHash("sha256")
-    .update(JSON.stringify([movement, videos.map(one), also === null ? null : [also.movement, also.videos.map(one)], all === null ? null : all.map(one)], (_k, v: unknown) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v)))
+    .update(JSON.stringify([movement, videos.map(one), also === null ? null : [also.movement, also.videos.map(one)], all === null ? null : all.map(one), leftOut], (_k, v: unknown) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v)))
     .digest("hex");
   const known = fits.get(key);
   if (known !== undefined) return [...known];
-  const fresh = fitAfresh(movement, videos, also, all);
+  const fresh = fitAfresh(movement, videos, also, all, leftOut);
   fits.set(key, fresh);
   return [...fresh];
 }
 const fits = new Map<string, readonly Fitted[]>();
 
 /** `fit` as it was before 54v, never remembered: for its test. */
-export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], also: Also | null, all: readonly ProofVideo[] | null): Fitted[] {
+export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], also: Also | null, all: readonly ProofVideo[] | null, leftOut = false): Fitted[] {
   const ownReps = repsOf(movement, videos.flatMap((v) => [v, ...asReplayed(v)]));
   const alsoReps = also === null ? [] : repsOf(movement, also.videos.flatMap((v) => [v, ...asReplayed(v)]));
   // Each person's own reps, for the middle rep: each person counts once there, as each is left out once (52a-ii-b-i).
@@ -554,6 +567,11 @@ export function fitAfresh(movement: Movement, videos: readonly ProofVideo[], als
       const v = r.standing[rule.name] ?? null;
       return v === null ? [] : [v];
     }));
+    // With a person left out, a line set from its stated reason, used as it is, needs no rep to be set (54t-i: the kettlebell
+    // snatch's one setting person left out); any other line, and every line of the full fit, needs reps to be placed from.
+    if (values.length === 0 && leftOut && rule.standard?.room === "none") {
+      return { rule: rule.name, bound: rule.standard.at, from: Number.NaN, standing: Number.NaN, reps: 0 };
+    }
     if (values.length === 0) throw new Error(`No rep of ${movement.name} read "${rule.name}": nothing to set it from.`);
     const atLeast = rule.atLeast !== undefined;
     // The rep furthest the way the rule refuses: for a count rule the shallowest, for a match rule the furthest out.
@@ -643,19 +661,20 @@ export function proofTable(movement: Movement, all: readonly ProofVideo[] = proo
   const fitted = fit(movement, setting, also, all);
   const full = withNumbers(movement, fitted);
   const people = [...new Set(setting.map((v) => v.entry.person))];
-  const folds = people.map((person) => ({ person, fitted: fit(movement, setting.filter((v) => v.entry.person !== person), also, all) }));
+  const folds = people.map((person) => ({ person, fitted: fit(movement, setting.filter((v) => v.entry.person !== person), also, all, true) }));
   // A known open case is left out of the worst count, and kept in the table, in plain sight.
-  const others = videos.filter((v) => isOther(v.entry, movement.name) && v.entry.open === undefined);
+  const left = folds.map((f) => ({ person: f.person, movement: withNumbers(movement, f.fitted) }));
   let worstOther = 0;
-  for (const fold of folds) {
-    const m = withNumbers(movement, fold.fitted);
-    for (const v of others) worstOther = Math.max(worstOther, runMovement(m, v.video).count);
-  }
   const rows = videos.map((v): ProofRow => {
-    const run = runMovement(full, v.video);
+    // Another movement's video is played from a copy of its pictures, every set of numbers in turn, so that the runs kept by the
+    // video are let go with its row (as `otherRepsOfEach`): kept for all of them at once they filled a test's 4 GB (54n-ii).
+    const other = isOther(v.entry, movement.name);
+    const video = other ? { ...v.video, frames: [...v.video.frames] } : v.video;
+    const run = runMovement(full, video);
+    if (other && v.entry.open === undefined) for (const f of left) worstOther = Math.max(worstOther, runMovement(f.movement, video).count);
     // A row whose person sets the numbers is run with that person's fold too, whether or not this video sets any (52e).
-    const fold = folds.find((f) => f.person === v.entry.person);
-    const leftOut = fold === undefined ? null : runMovement(withNumbers(movement, fold.fitted), v.video).count;
+    const fold = left.find((f) => f.person === v.entry.person);
+    const leftOut = fold === undefined ? null : runMovement(fold.movement, video).count;
     return { label: v.video.label, entry: v.entry, sets: v.video.sets, count: run.count, leftOut, reps: run.reps };
   });
   return { rows, fitted, folds, worstOther };
@@ -786,7 +805,7 @@ export function replayTables(tables: readonly TableOf[], videos: readonly ProofV
   const folds = tables.map((t, k) => {
     const mine = sets[k];
     if (mine === undefined) return new Map<string, Movement>();
-    const made = new Map(mine.left.map((person) => [person, withNumbers(t.movement, fit(t.movement, mine.setting.filter((v) => v.entry.person !== person), mine.also, every))]));
+    const made = new Map(mine.left.map((person) => [person, withNumbers(t.movement, fit(t.movement, mine.setting.filter((v) => v.entry.person !== person), mine.also, every, true))]));
     if (!shared.has(t.movement.name)) letGo(mine.setting);
     return made;
   });

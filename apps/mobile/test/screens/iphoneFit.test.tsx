@@ -156,12 +156,18 @@ describe("every picture under the phone's clock", () => {
   // Pictures drawn by another file as a Page's or a CoverPage's own top, framed there by Page and CoverPage: Food's (`top`
   // of Food.tsx's Page), Achievements' and Progress' (the `hero` of their CoverPages).
   const FOR_A_PAGE = ["FoodTop.tsx", join("achievements", "parts.tsx"), join("progress", "parts.tsx")];
+  // Setup's paintings (43b) lie under the phone's strip, never under its clock: Setup.tsx pads its page by the strip.
+  const UNDER_THE_STRIP = [join("setup", "SetupScreens.tsx")];
+  it("setup pads its page by the phone's strip, so its paintings are never under the clock (43b)", () => {
+    expect(readFileSync(join(__dirname, "..", "..", "src", "screens", "setup", "Setup.tsx"), "utf8")).toMatch(/style=\{\[styles\.page, \{ paddingTop: insets\.top \}\]\}/);
+  });
+
   it("is a Page's or a CoverPage's, has a bar of its own, or draws the strip with its scroll round each of its pictures", () => {
     const bare: string[] = [];
     for (const file of sourceFiles()) {
       const whole = readFileSync(file, "utf8");
       if (!/<PictureTop\b|<WholePictureTop\b|<OwnTop\b|pictureTopHeight\(/.test(whole)) continue;
-      if (/look[\\/](PictureTop|Page|CoverPage)\.tsx$/.test(file) || [...STILL, ...FOR_A_PAGE].some((name) => file.endsWith(name))) continue;
+      if (/look[\\/](PictureTop|Page|CoverPage)\.tsx$/.test(file) || [...STILL, ...FOR_A_PAGE, ...UNDER_THE_STRIP].some((name) => file.endsWith(name))) continue;
       if (/<Page\b|<CoverPage\b/.test(whole) || /setScrolled\(/.test(whole)) continue;
       const strip = /const (\w+) = useTopStrip\(/.exec(whole)?.[1];
       // And each picture framed itself, so the strip waits for its foot and its words fade (21j): unframed, the black came
@@ -241,7 +247,7 @@ describe("the worst thing: a button on a page's picture, nearly gone under the c
   it("takes no press once nearly gone, and takes one again back at the top", async () => {
     const start = jest.fn();
     await render(
-      <Page top={<WholePictureTop picture="greenrunner" fade="light" foot={<Button label="Start Training" compact onPress={start} />} />}>
+      <Page top={<WholePictureTop picture="greenwarrior" fade="light" foot={<Button label="Start Training" compact onPress={start} />} />}>
         <Txt>Total Sessions</Txt>
       </Page>,
     );
@@ -404,7 +410,7 @@ describe("the strip behind the phone's clock", () => {
   // A picture's words, wired: they fade as the page takes them toward the clock, and are back at the top.
   it("a tab's page: the picture's greeting fades as it nears the clock and is back at the top", async () => {
     await render(
-      <Page top={<WholePictureTop picture="greenrunner" fade="light" above={<Txt>Good evening</Txt>} />}>
+      <Page top={<WholePictureTop picture="greenwarrior" fade="light" above={<Txt>Good evening</Txt>} />}>
         <Txt>Total Sessions</Txt>
       </Page>,
     );
@@ -623,7 +629,7 @@ describe("the strip behind the phone's clock", () => {
   it("what fades on a picture is measured from the picture's own top: nothing between moves it", async () => {
     const tops: [string, ReactElement][] = [
       ["page-top", <Page top={<PictureTop picture="exhero" tall={0.62} above={<Txt>Hello</Txt>} eyebrow="Library" title="15 Exercises" foot={<Button label="Start" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
-      ["page-top", <Page top={<WholePictureTop picture="greenrunner" fade="light" above={<Txt>Good evening</Txt>} foot={<Button label="Start Training" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
+      ["page-top", <Page top={<WholePictureTop picture="greenwarrior" fade="light" above={<Txt>Good evening</Txt>} foot={<Button label="Start Training" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
       ["page-top", <Page top={<FoodTop eyebrow="Nutrition" title="Fuel Your Training" foot={<Button label="Scan food" onPress={() => undefined} />} />}><Txt>a</Txt></Page>],
       ["cover-top", <CoverPage open title="Progress" onClose={() => undefined} hero={<ProgressHero tab="overview" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],
       ["cover-top", <CoverPage open title="Achievements" onClose={() => undefined} hero={<AchievementsHero xp={null} badges={null} tabs={ACHIEVEMENT_TABS} tab="badges" onTab={() => undefined} />}><Txt>a</Txt></CoverPage>],

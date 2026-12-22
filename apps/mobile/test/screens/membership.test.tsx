@@ -3,7 +3,8 @@ import { AppState } from "react-native";
 import { myMembershipResponseSchema, receiptSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -105,6 +106,7 @@ async function openMembership(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));
@@ -131,6 +133,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
     await fireEvent.press(screen.getByLabelText("Done"));
 
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${IRON.name}`));
     expect(await page().findByText("Iron Gold")).toBeTruthy();
     expect(page().queryByText("Lotus Ten Classes")).toBeNull();
@@ -152,6 +155,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
       expect(server.paths()).toContain(pathOf(IRON));
     });
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${LOTUS.name}`));
     expect(await page().findByText("Lotus Ten Classes")).toBeTruthy();
     release({ status: 200, body: answer("Iron House", { memberships: [membership(M1, "Iron Gold")] }) });
@@ -246,7 +250,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
   });
 
   it.each([
-    ["none", "Iron House hasn’t linked a membership to your account yet. Ask them to, and it shows here."],
+    ["none", "Ask Iron House to link your membership, and it shows here."],
     ["shared", "Your membership at Iron House is linked to more than one account, so it isn’t shown here. Ask Iron House to give each person their own."],
   ] as const)("a record %s shows no money and says why", async (record, words) => {
     const server = fakeServer({
@@ -338,7 +342,9 @@ describe("the My membership page", () => {
     await openMembership(server.ask, IRON);
     const card = within(await page().findByTestId(`membership-${M1}`));
     expect(card.getByText("Active")).toBeTruthy();
-    expect(card.getByText("Next payment: ₹1,500.00 on 4 Nov 2026")).toBeTruthy();
+    expect(card.getByLabelText("Next payment: ₹1,500.00 on 4 Nov 2026")).toBeTruthy();
+    expect(card.getByText("Next payment")).toBeTruthy();
+    expect(card.getByText("₹1,500.00")).toBeTruthy();
     expect(card.getByText("₹1,500.00 · Card at the desk")).toBeTruthy();
     expect(card.getByText("Paid 4 Oct 2026 · for 4 Oct – 3 Nov 2026")).toBeTruthy();
     expect(card.getByText("₹500.00 given back · Cash")).toBeTruthy();
@@ -442,6 +448,7 @@ describe("the My membership page", () => {
     await fireEvent.press(page().getByLabelText("Try again"));
     expect(await page().findByText("Gold Monthly")).toBeTruthy();
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`My membership at ${LOTUS.name}`));
     expect(await page().findByText("Lotus Yoga isn’t showing your membership right now.")).toBeTruthy();
   });
@@ -509,5 +516,30 @@ describe("the My membership page", () => {
     });
     expect(await page().findByText("Iron House isn’t showing your membership right now.")).toBeTruthy();
     expect(page().queryByText("Gold Monthly")).toBeNull();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, each payment's Receipt and Cancel membership", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [pathOf(IRON)]: ok(answer("Iron House", { memberships: [membership(M1, "Gold Monthly", { payments: [payment(12), payment(11)], fees: [fee()], owed: { amountMinor: 150_000, dueOn: "2026-11-04", state: "due", periodIndex: 1 }, cancel: { state: "can", button: "Cancel membership" } }), membership(M2, "Ten Classes", { kind: "pack", renewsOn: null, classesLeft: 4, packClasses: 10 })] })),
+    });
+    await openMembership(server.ask, IRON);
+    await page().findByText("Ten Classes");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
+      "View receipt #12 for Gold Monthly",
+      "View receipt #11 for Gold Monthly",
+      "Cancel membership: Gold Monthly",
+      "View receipt #12 for Ten Classes",
+    ]);
+  });
+  it("empty: Back", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [pathOf(IRON)]: ok(answer("Iron House", { record: "none", memberships: [] })) });
+    await openMembership(server.ask, IRON);
+    await page().findByText(/linked/);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
   });
 });

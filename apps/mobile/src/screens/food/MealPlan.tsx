@@ -20,7 +20,7 @@ import { dayRows, useDayMeals } from "./dayRows";
 import { ideaName } from "./ideaRules";
 import { FoodChoiceRow, shownOf, useFoodChoice, type Shown } from "./FoodChoice";
 import { GymFrom, GymPlanBox, NoGymPlan, UnderLine, useGymPlans, useNamedGym, type WeekAsk } from "./GymMealPlan";
-import { AllergyFoot, DayBar, FoodBox, foodsLine, FromRow, LoggedPill, MealThumb, nextMealWords, PlanMealCard } from "./MealCard";
+import { AllergyFoot, DayBar, fewFoods, FoodBox, foodsLine, FromRow, LoggedPill, MealThumb, nextMealWords, PlanMealCard } from "./MealCard";
 import { GYM_NOTHING_TODAY, gymMeal, notCheckedFoods, notCheckedLine, type GymOfMine } from "./gymPlanRules";
 import { MealIdeas, NO_PLAN_YET, type PlannedNow } from "./MealIdeas";
 import { useMealOutbox } from "./MealOutbox";
@@ -694,7 +694,7 @@ function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { 
     labelCaution: plan.labelCaution,
     ...(from === undefined ? {} : { from }),
     note: <UnderLine under={today?.under} />,
-    notChecked: plan.gymName !== undefined && meal !== null ? notCheckedLine(notCheckedFoods(meal, plan.labelCaution), plan.gymName) : null,
+    notChecked: plan.gymName !== undefined && meal !== null ? notCheckedLine(notCheckedFoods(meal, plan.labelCaution), plan.gymName, fewFoods) : null,
   };
   return <MealIdeas onMore={onMore} onLog={onLog} planned={planned} choices={choices} />;
 }

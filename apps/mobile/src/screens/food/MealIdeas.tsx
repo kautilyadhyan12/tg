@@ -21,7 +21,7 @@ import { useMealOutbox } from "./MealOutbox";
 import { useLookOpen } from "../setupFirst";
 import { DietUnknown, useAskFirstContext } from "../askFirst";
 import { useKindTabs } from "../dashboard/KindTabs";
-import { AllergyFoot, ART_SIZE, EmptyBox, Eyebrow, FoodBox, FoodLines, FromRow, NumberTiles, nextMealWords, PickedTop, planFoods } from "./MealCard";
+import { AllergyFoot, ART_SIZE, EmptyBox, Eyebrow, fewFoods, FoodBox, FoodLines, FOODS_SHOWN, FromRow, NumberTiles, nextMealWords, PickedTop, planFoods } from "./MealCard";
 import { planDayName, planDayOf } from "./planRules";
 
 export const IDEAS_READ = "/v1/nutrition/suggestions";
@@ -195,7 +195,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
           {from}
           <View style={styles.mealWords}>
             <Eyebrow words={nextMealWords(meal)} />
-            <FoodLines foods={planFoods(meal)} />
+            <FoodLines foods={planFoods(meal)} most={{ lines: FOODS_SHOWN, onMore }} />
           </View>
         </>
       );
@@ -204,7 +204,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
           <NumberTiles kcal={meal.totals.kcalPoint} proteinG={meal.totals.proteinG} carbsG={meal.totals.carbsG} fatG={meal.totals.fatG} />
           {meal.outsideDiet.length === 0 ? null : (
             <Txt kind="tiny" colour="gold">
-              Not in your diet: {meal.outsideDiet.join(", ")}.
+              Not in your diet: {fewFoods(meal.outsideDiet)}.
             </Txt>
           )}
           <DietUnknown />
@@ -302,7 +302,7 @@ export function MealIdeas({ onMore, onAnswered, fresh = 0, below = null, bare = 
             <FromRow badge={{ icon: "sparkles" }} title="Picked for you" sub={IDEA_WHY_WORDS[best.why]} />
             <View style={styles.mealWords}>
               <Eyebrow words="Today’s idea" />
-              <FoodLines foods={best.items.map((f) => ({ name: f.name, amount: ideaAmountWords(f) }))} />
+              <FoodLines foods={best.items.map((f) => ({ name: f.name, amount: ideaAmountWords(f) }))} {...(onMore === undefined ? {} : { most: { lines: FOODS_SHOWN, onMore } })} />
             </View>
           </>
         )}

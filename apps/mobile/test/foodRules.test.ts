@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Meal, MealPage, NutritionTargetsResponse } from "@app/shared";
-import { MOST_MEAL_PAGES, aboutKcal, addDays, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay } from "../src/screens/food/day";
+import { MOST_MEAL_PAGES, aboutKcal, addDays, creditOf, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay } from "../src/screens/food/day";
 import { OVER_THE_MOST_WORDS, amountFor, startWords, chosenItem, overTheMost, parseAmount, shownMeasures, loggedAmount, measureWords, startingAmount, stepped, underAGram, unitWords } from "../src/screens/food/measures";
 import { typedAmount } from "../src/screens/food/rows";
 
@@ -269,6 +269,26 @@ describe("the food data's credits", () => {
       "Packaged products contain information from Open Food Facts, which is made available here under the Open Database License (ODbL).",
     );
     expect(off?.parts.flatMap((p) => ("link" in p ? [p.link] : []))).toEqual(["https://openfoodfacts.org", "https://opendatacommons.org/licenses/odbl/1-0/"]);
+  });
+
+  it("name the UK's table with its licence's own statement, for a food of that table only (43d)", () => {
+    expect(creditOf("usda", "usda_cofid_1101700832")).toBe("uk");
+    expect(creditOf("usda", "usda_fndds_2705394")).toBe("usda");
+    expect(creditOf("usda", "usda_sr_167512")).toBe("usda");
+    expect(creditOf("curated", "usda_cofid_1101700832")).toBe("curated");
+    expect(creditOf("estimate", null)).toBe("estimate");
+    const all = creditsFor(new Set(["usda", "uk", "openfoodfacts"]));
+    expect(all.map((c) => c.key)).toEqual(["usda", "uk", "openfoodfacts"]);
+    const uk = all[1];
+    expect(uk === undefined ? "" : words(uk)).toBe(
+      "UK food data from McCance and Widdowson’s Composition of Foods. Contains public sector information licensed under the Open Government Licence v3.0.",
+    );
+    expect(uk?.parts.flatMap((p) => ("link" in p ? [p.link] : []))).toEqual([
+      "https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid",
+      "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    ]);
+    // Only USDA's own foods on screen: the UK's line is not said.
+    expect(creditsFor(new Set(["usda"])).map((c) => c.key)).toEqual(["usda"]);
   });
 });
 

@@ -1,17 +1,21 @@
 // The clip line's laptop command, its pure parts (job 62a, `tools/library-media-lib.ts`). The worst thing it could do
 // is put one exercise's clip or picture in another exercise's file: `withMedia` writes only into the file whose id it
-// is given, and refuses a clip and a picture of different shapes, which cannot come from one final folder.
+// is given, and refuses a clip and a picture of different shapes, which cannot come from one final folder. Since 53m-i it
+// also takes a frame of the clip for the camera's question, so its worst thing is a real person filmed in a gym shown in the
+// app: only a final folder of Kd's made clips is ever read, never his videos of real people (first below).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { exerciseFileSchema } from "@app/shared";
+import { exerciseFileSchema, KP, SMALL_PICTURE_SIDE, type ExerciseTracked } from "@app/shared";
 import {
+  bentness,
   borderColour,
   EDGE_MELT_FOOT,
   EDGE_MELT_SIDE,
   EDGE_MELT_TOP,
   EDGE_OFF_MOST,
   edgeOff,
+  deepestFrame,
   fillAt,
   finalFiles,
   groundRows,
@@ -31,10 +35,18 @@ import {
   ownShareMask,
   PERSON_OFF_LEAST,
   personTop,
+  POSE_MODEL,
+  POSE_MODEL_SHA256,
+  RINGED,
+  SEEN_JOINTS_LEAST,
   shifted,
+  smallSize,
   topColour,
   topMelt,
   TOP_SHORT_OF,
+  trackedPoints,
+  type ClipFrame,
+  type ModelPoint,
   WALL_STOPS,
   wallOf,
   withMedia,
@@ -44,23 +56,54 @@ const SQUAT = readFileSync(new URL("../../../packages/shared/library/exercises/s
 const hash = "d".repeat(64);
 const picture = { file: `${hash}.webp`, width: 720, height: 1280, bytes: 30_000, ground: "#D5D5D5" };
 const clip = { file: `${hash}.mp4`, width: 720, height: 1280, bytes: 188_000, seconds: 4, mark: "left" as const };
+const anew = { tracked: null, replace: true };
+
+describe("53m-i's worst thing: a real person filmed in a gym shown in the app", () => {
+  it.each([
+    join("D:", "vidoe referene", "exercise video collection", "squat"),
+    join("D:", "vidoe referene", "exercise video collection", "squat", "final"),
+    join("D:", "vidoe referene", "Exercise Video Collection", "barbell curl", "final_side"),
+    join("D:", "Projects", "ai-home-gym-ex1", "measured", "squat3"),
+    join("D:", "Projects", "ai-home-gym-ex1", "measured", "final"),
+  ])("a folder among Kd's videos of real people, or what is measured from them, is never read, final or not: %s", (given) => {
+    expect(() => finalFiles(given)).toThrow("among videos of real people");
+  });
+
+  it("his made clips' folders are read, the question's frame from the very clip the clip is made from", () => {
+    expect(finalFiles(join("D:", "vidoe referene", "squat normal")).clip).toBe(join("D:", "vidoe referene", "squat normal", "final", "final.mp4"));
+    expect(finalFiles(join("D:", "Projects", "ai-home-gym-ex2", "media", "staging", "calf raise", "final")).clip).toBe(join("D:", "Projects", "ai-home-gym-ex2", "media", "staging", "calf raise", "final", "final.mp4"));
+    // A folder whose name only holds the words is not among them.
+    expect(() => finalFiles(join("D:", "vidoe referene", "measured squat", "final"))).not.toThrow();
+  });
+
+  it("pins the command's two call sites that read a clip (the pose model's and the frame's cut) to clipIn: the guard itself is finalFiles, above", () => {
+    const tool = readFileSync(new URL("../tools/library-media.ts", import.meta.url), "utf8");
+    expect(tool).toContain('const { clip: clipIn, picture: pictureIn } = finalFiles(given);');
+    expect(tool).toContain('python(["clip", "--video", clipIn, "--out", clipPointsFile]);');
+    expect(tool).toContain('execFileSync("ffmpeg", ["-v", "error", "-y", "-i", clipIn, "-vf", `select=eq(n');
+    // Nothing else is ever handed to the pose model or cut a frame from.
+    expect(tool.match(/"--video", /g)).toHaveLength(1);
+    expect(tool.match(/select=eq\(n/g)).toHaveLength(1);
+  });
+});
 
 describe("the worst thing: one exercise's clip or picture written into another's file", () => {
   it("writes into the file whose id it is given, and refuses another's", () => {
-    const out = exerciseFileSchema.parse(JSON.parse(withMedia(SQUAT, "squat", picture, clip)));
+    const out = exerciseFileSchema.parse(JSON.parse(withMedia(SQUAT, "squat", picture, clip, anew)));
     expect(out.id).toBe("squat");
     expect(out.picture).toEqual(picture);
     expect(out.clip).toEqual(clip);
-    expect(() => withMedia(SQUAT, "plank", picture, clip)).toThrow('the file\'s id is "squat", not "plank"');
+    expect(() => withMedia(SQUAT, "plank", picture, clip, anew)).toThrow('the file\'s id is "squat", not "plank"');
   });
 
   it("refuses a clip and a picture of different shapes", () => {
-    expect(() => withMedia(SQUAT, "squat", picture, { ...clip, width: 1280, height: 720 })).toThrow("not the same shape");
+    expect(() => withMedia(SQUAT, "squat", picture, { ...clip, width: 1280, height: 720 }, anew)).toThrow("not the same shape");
   });
 
   it("changes nothing else in the file, and writes it as the files are written", () => {
-    const out = withMedia(SQUAT, "squat", picture, clip);
     const before = exerciseFileSchema.parse(JSON.parse(SQUAT));
+    // Its own question picture (53m-i) written again as it is, so nothing else changes.
+    const out = withMedia(SQUAT, "squat", picture, clip, { tracked: before.tracked ?? null, replace: true });
     expect(JSON.parse(out)).toEqual({ ...before, picture, clip });
     expect(out.endsWith("}\n")).toBe(true);
     expect(out.split("\n")[1]).toBe('  "id": "squat",');
@@ -497,5 +540,184 @@ describe("a clip's grey meets its picture's", () => {
   it("the clip's grey is the mean of its frames' edges", () => {
     expect(meanColour(["#D0D0D0", "#D2D4D6"])).toBe("#D1D2D3");
     expect(() => meanColour([])).toThrow("no colours");
+  });
+});
+
+describe("53m-i: a published picture or clip keeps its name, and the question's picture is written with them", () => {
+  const published = exerciseFileSchema.parse(JSON.parse(SQUAT));
+  const tracked: ExerciseTracked = { file: `${"e".repeat(64)}.webp`, width: 720, height: 1280, bytes: 20_000, points: null };
+
+  it("the squat's own picture and clip made again (the same names) are written, with its small picture and its question's picture", () => {
+    if (published.picture === null || published.clip === null) throw new Error("the squat has no picture or clip published");
+    const small = { file: `${"f".repeat(64)}.webp`, width: 244, height: 432, bytes: 6_000 };
+    const out = exerciseFileSchema.parse(JSON.parse(withMedia(SQUAT, "squat", { ...published.picture, small }, published.clip, { tracked, replace: false })));
+    expect(out.picture?.file).toBe(published.picture.file);
+    expect(out.picture?.small).toEqual(small);
+    expect(out.tracked).toEqual(tracked);
+  });
+
+  it("another name for a picture or clip already published is refused, unless --replace", () => {
+    if (published.picture === null || published.clip === null) throw new Error("the squat has no picture or clip published");
+    expect(() => withMedia(SQUAT, "squat", picture, published.clip ?? clip, { tracked, replace: false })).toThrow("already names another picture");
+    expect(() => withMedia(SQUAT, "squat", published.picture ?? picture, clip, { tracked, replace: false })).toThrow("already names another clip");
+    expect(() => withMedia(SQUAT, "squat", picture, clip, { tracked, replace: true })).not.toThrow();
+  });
+
+  it("an exercise with none yet takes its first; the question's picture made again replaces the last, and none removes it", () => {
+    const bare = JSON.stringify({ ...published, picture: null, clip: null });
+    const first = withMedia(bare, "squat", picture, clip, { tracked, replace: false });
+    expect(exerciseFileSchema.parse(JSON.parse(first)).tracked).toEqual(tracked);
+    const again = withMedia(first, "squat", picture, clip, { tracked: { ...tracked, points: Array.from({ length: 33 }, () => null) }, replace: false });
+    expect(exerciseFileSchema.parse(JSON.parse(again)).tracked?.points).toHaveLength(33);
+    expect(exerciseFileSchema.parse(JSON.parse(withMedia(first, "squat", picture, clip, anew)))).not.toHaveProperty("tracked");
+  });
+});
+
+describe("the size the picture is made small at for the lists", () => {
+  it.each([
+    [720, 1280, 244, 432],
+    [612, 1088, 244, 432],
+    [1280, 720, 432, 244],
+    [1080, 1080, 432, 432],
+    [300, 400, 300, 400],
+  ])("%i×%i → %i×%i", (w, h, sw, sh) => {
+    const made = smallSize(w, h);
+    expect(made).toEqual({ width: sw, height: sh });
+    expect(Math.max(made.width, made.height)).toBeLessThanOrEqual(SMALL_PICTURE_SIDE);
+    expect(Math.abs(made.width / made.height - w / h)).toBeLessThan(0.01);
+  });
+});
+
+/** 33 points, each unsure and nowhere but those given: [x, y] seen, or [x, y, seen, in the picture]. */
+function body(given: Record<number, readonly number[]>): ModelPoint[] {
+  return Array.from({ length: 33 }, (_, k): ModelPoint => {
+    const p = given[k];
+    if (p === undefined) return [0, 0, 0, 0];
+    return [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0.99, p[3] ?? 0.99];
+  });
+}
+/** A person standing side-on (nose to ankles 0.2 to 0.9 of a tall picture), the hips and knees lowered by `down`, the knees
+ *  forward by half of it: a squat's bottom at down 0.2. */
+function standing(down = 0, unsure: readonly number[] = []): ModelPoint[] {
+  const at: Record<number, number[]> = {
+    [KP.nose]: [0.5, 0.2 + down],
+    [KP.left_shoulder]: [0.5, 0.3 + down],
+    [KP.right_shoulder]: [0.52, 0.3 + down],
+    [KP.left_elbow]: [0.55, 0.42 + down],
+    [KP.right_elbow]: [0.57, 0.42 + down],
+    [KP.left_wrist]: [0.58, 0.52 + down],
+    [KP.right_wrist]: [0.6, 0.52 + down],
+    [KP.left_hip]: [0.5, 0.55 + down],
+    [KP.right_hip]: [0.52, 0.55 + down],
+    [KP.left_knee]: [0.5 + down / 2, 0.72 + down / 2],
+    [KP.right_knee]: [0.52 + down / 2, 0.72 + down / 2],
+    [KP.left_ankle]: [0.5, 0.9],
+    [KP.right_ankle]: [0.52, 0.9],
+  };
+  for (const k of unsure) {
+    const p = at[k];
+    if (p !== undefined) at[k] = [p[0] ?? 0, p[1] ?? 0, 0.3];
+  }
+  return body(at);
+}
+const tall = { width: 720, height: 1280 };
+/** Side-on, the far arm and knee hidden (eight joints seen), and one more (seven: too few). */
+const ENOUGH: readonly number[] = [KP.left_elbow, KP.left_wrist, KP.left_knee, KP.left_shoulder];
+const TOO_FEW: readonly number[] = [...ENOUGH, KP.left_hip];
+const frames = (...points: (ModelPoint[] | null)[]): ClipFrame[] => points.map((p, n) => ({ n, points: p }));
+
+/** The same body, its wrists raised towards its shoulders by `lift` (a curl's top at 1). */
+function curled(lift: number): ModelPoint[] {
+  return standing().map((p, k): ModelPoint => {
+    if (k === KP.left_wrist) return [0.55 + 0.03 * (1 - lift), 0.52 - 0.18 * lift, p[2], p[3]];
+    if (k === KP.right_wrist) return [0.57 + 0.03 * (1 - lift), 0.52 - 0.18 * lift, p[2], p[3]];
+    return p;
+  });
+}
+
+describe("the question's frame is the movement's deepest moment (a rule that picks: every class of case)", () => {
+  it("a squat: down and up again, its bottom is chosen", () => {
+    expect(deepestFrame(frames(standing(), standing(0.05), standing(0.12), standing(0.2), standing(0.12), standing()), tall)).toBe(3);
+  });
+
+  it("a clip that starts at its bottom and jumps (Kd's squat jump): the bottom, never the jump", () => {
+    const jump = standing().map((p): ModelPoint => [p[0], p[1] - 0.15, p[2], p[3]]);
+    expect(deepestFrame(frames(standing(0.2), standing(0.1), jump, standing(0.05), standing(0.18)), tall)).toBe(0);
+  });
+
+  it("an arm's exercise: a curl's top, its elbows bent shut, is chosen", () => {
+    expect(deepestFrame(frames(curled(0), curled(0.5), curled(1), curled(0.4)), tall)).toBe(2);
+  });
+
+  it("frames with nobody, or too few joints seen, are never chosen, however bent they seem", () => {
+    expect(deepestFrame(frames(null, standing(0.05), null, standing(0.1)), tall)).toBe(3);
+    expect(RINGED.length - TOO_FEW.length).toBe(SEEN_JOINTS_LEAST - 1);
+    expect(deepestFrame(frames(standing(), standing(0.1), standing(0.35, TOO_FEW), standing(0.05)), tall)).toBe(1);
+  });
+
+  it("side-on, the far arm and knee hidden (eight seen): chosen from the bends it has", () => {
+    expect(deepestFrame(frames(standing(0, ENOUGH), standing(0.2, ENOUGH), standing(0.1, ENOUGH)), tall)).toBe(1);
+    expect(bentness(standing(0.2, ENOUGH), tall)).not.toBeNull();
+  });
+
+  it("a point the model says is outside the picture counts as unsure: its bend is not read", () => {
+    const outside = standing(0.2).map((p, k): ModelPoint => (TOO_FEW.includes(k) ? [p[0], p[1], 0.99, 0.3] : p));
+    expect(deepestFrame(frames(standing(), outside, standing(0.1)), tall)).toBe(2);
+  });
+
+  it("two frames as bent: the first", () => {
+    expect(deepestFrame(frames(standing(), standing(0.2), standing(0.1), standing(0.2)), tall)).toBe(1);
+  });
+
+  it("bends are read on the screen, as the lines are drawn: straight is 0, a right angle 90", () => {
+    const straight = body({ [KP.left_hip]: [0.5, 0.5], [KP.left_knee]: [0.5, 0.7], [KP.left_ankle]: [0.5, 0.9], [KP.left_shoulder]: [0.5, 0.3] });
+    expect(bentness(straight, tall)).toBeCloseTo(0, 6);
+    // A knee at a right angle on the screen: 0.1 of a picture 1280 tall is as long as 0.1778 of one 720 wide.
+    const square = body({ [KP.left_hip]: [0.5 - 0.1 * (1280 / 720), 0.7], [KP.left_knee]: [0.5, 0.7], [KP.left_ankle]: [0.5, 0.8], [KP.left_shoulder]: [0.5 - 0.2 * (1280 / 720), 0.7] });
+    expect(bentness(square, tall)).toBeCloseTo((90 + 0) / 2, 6);
+  });
+
+  it("none to choose: nobody, every frame with too few joints, or fewer than two bends seen", () => {
+    expect(deepestFrame(frames(null, null), tall)).toBeNull();
+    expect(deepestFrame(frames(standing(0, TOO_FEW), standing(0.2, TOO_FEW)), tall)).toBeNull();
+    const armsOnly = body({ [KP.left_shoulder]: [0.5, 0.3], [KP.left_elbow]: [0.55, 0.42], [KP.left_wrist]: [0.58, 0.52] });
+    expect(bentness(armsOnly, tall)).toBeNull();
+  });
+});
+
+describe("the points kept with the question's picture are the ones the camera would draw", () => {
+  it("each sure point in the picture is kept to a thousandth; an unsure one, or one outside the picture, is none", () => {
+    const read = standing(0.2).map((p, k): ModelPoint => (k === KP.nose ? [0.51234, 0.40004, 0.9, 0.9] : k === 30 ? [1.02, 0.95, 0.9, 0.9] : k === 31 ? [-0.01, 0.95, 0.9, 0.9] : p));
+    const kept = trackedPoints(read);
+    expect(kept).toHaveLength(33);
+    expect(kept[KP.nose]).toEqual([0.512, 0.4]);
+    expect(kept[KP.left_knee]).toEqual([0.6, 0.82]);
+    expect([kept[30], kept[31], kept[KP.left_eye]]).toEqual([null, null, null]);
+  });
+
+  it("a frame with fewer than eight joints seen, nobody, or not 33 points is refused, to give another moment or no lines", () => {
+    expect(() => trackedPoints(standing(0.2, TOO_FEW))).toThrow("only 7 of the camera's 12 joints");
+    expect(trackedPoints(standing(0.2, ENOUGH))).toHaveLength(33);
+    expect(() => trackedPoints(null)).toThrow("finds nobody");
+    expect(() => trackedPoints(standing().slice(1))).toThrow("not 33");
+  });
+});
+
+describe("ONE pose model: the question's points are read by the phone's own", () => {
+  it("is the model the phone's camera runs, as the phone test pinned it", () => {
+    const kotlin = readFileSync(new URL("../../mobile/modules/pose-camera/android/src/main/java/expo/modules/posecamera/PoseCameraView.kt", import.meta.url), "utf8");
+    expect(kotlin).toContain(`private const val MODEL = "${POSE_MODEL}"`);
+    const pinned = readFileSync(new URL("../../../packages/movement/scripts/phoneRun.ts", import.meta.url), "utf8");
+    expect(pinned).toContain(`name: "${POSE_MODEL.replace(/\.task$/, "")}", bytes: 9_398_198, sha256: "${POSE_MODEL_SHA256}"`);
+  });
+
+  it("the Python half draws and keeps by the camera's own rules: its lines, its joints and how sure", () => {
+    const py = readFileSync(new URL("../tools/library-pose.py", import.meta.url), "utf8");
+    const skeleton = readFileSync(new URL("../../mobile/src/camera/skeleton.ts", import.meta.url), "utf8");
+    expect(skeleton).toContain("const SURE = 0.5;");
+    expect(py).toContain("MIN_CONFIDENCE = 0.5");
+    expect(skeleton).toContain("const ROOM = 0.06;");
+    expect(py).toContain("ROOM = 0.06");
+    expect(py).toContain(`JOINTS = [${RINGED.join(", ")}]`);
   });
 });

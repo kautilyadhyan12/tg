@@ -20,7 +20,7 @@ export const usdaFoods = pgTable(
     /** USDA's own id, unique across both releases — SR Legacy runs from 167512,
      *  the survey release from 2705383 — so it is the importer's upsert key. */
     fdcId: integer("fdc_id").primaryKey(),
-    release: text("release").notNull(), // sr_legacy | fndds
+    release: text("release").notNull(), // sr_legacy | fndds | cofid (the UK's table, ROADMAP 43d)
     description: text("description").notNull(),
     /** The description as the search reads it, accents folded and in lower case
      *  (`usdaSearchText`, which reads a typed query too). The index is built
@@ -56,7 +56,7 @@ export const usdaFoods = pgTable(
     search: tsvector("search").generatedAlwaysAs(sql`to_tsvector('english', "search_text")`),
   },
   (t) => [
-    check("usda_foods_release_check", sql`${t.release} IN ('sr_legacy', 'fndds')`),
+    check("usda_foods_release_check", sql`${t.release} IN ('sr_legacy', 'fndds', 'cofid')`),
     check("usda_foods_word_count_check", sql`${t.wordCount} > 0`),
     check("usda_foods_serving_grams_check", sql`${t.servingGrams} > 0`),
     index("usda_foods_search_idx").using("gin", t.search),
@@ -81,4 +81,19 @@ export const usdaFoodPortions = pgTable(
     primaryKey({ name: "usda_food_portions_pkey", columns: [t.fdcId, t.seqNum] }),
     check("usda_food_portions_gram_weight_check", sql`${t.gramWeight} > 0`),
   ],
+);
+
+/** Every word of the food list's `search_text`, and how many foods that can be priced use it
+ *  (ROADMAP 43c, migration `0288_usda_words.sql`): the words a typed word is compared with
+ *  ("biriyani" read as "biryani", `usdaSpelling.ts`). Whether a typed word is known is the
+ *  index's answer, never this list's (`searchUsdaFoods`). Public data, no
+ *  owner. Written only by `usdaWordsRefresh` (`tools/usda-table.ts`), in the importer's own
+ *  transaction, so it is never a release behind the foods. */
+export const usdaWordList = pgTable(
+  "usda_words",
+  {
+    word: text("word").primaryKey(),
+    foods: integer("foods").notNull(),
+  },
+  (t) => [check("usda_words_foods_check", sql`${t.foods} > 0`)],
 );

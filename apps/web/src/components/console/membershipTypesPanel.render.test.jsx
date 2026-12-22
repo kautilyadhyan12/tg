@@ -988,7 +988,7 @@ describe('sell in the app (18k-i)', () => {
     type_('Name', 'Quarter');
     type_('Price (GBP)', '120');
     const tick = await screen.findByRole('checkbox', { name: /Sell in the app/ });
-    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay by card through Square.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay through Square.')).toBeTruthy());
     expect(tick.disabled).toBe(false);
     fireEvent.click(tick);
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
@@ -1057,7 +1057,7 @@ describe('sell in the app (18k-i)', () => {
     expect(within(row).queryByText('Sold in the app')).toBeNull();
     await addPaidOnce();
     expect(screen.getByText('Lets members buy it in the app.')).toBeTruthy();
-    expect(screen.queryByText('Members can buy it in the app and pay by card through Square.')).toBeNull();
+    expect(screen.queryByText('Members can buy it in the app and pay through Square.')).toBeNull();
     expect(screen.getByRole('checkbox', { name: /Sell in the app/ }).disabled).toBe(false);
   });
 
@@ -1096,7 +1096,7 @@ describe('sell in the app (18k-i)', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Day pass/ }));
     type_('Name', 'Drop-in');
     type_('Price (GBP)', '0');
-    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay by card through Square.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Members can buy it in the app and pay through Square.')).toBeTruthy());
     fireEvent.click(screen.getByRole('checkbox', { name: /Sell in the app/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect(await screen.findByText("A free membership can't be sold in the app. Untick Sell in the app.")).toBeTruthy();

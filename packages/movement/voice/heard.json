@@ -1,5 +1,5 @@
 {
-  "version": 23,
+  "version": 26,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -670,6 +670,69 @@
       "lufs": -16.2
     },
     {
+      "file": "how_two_handed_kettlebell_swing_1.m4a",
+      "words": "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
+      "heard": "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
+      "by": "ggml-base.en",
+      "sha256": "be8c1dd7efb4073cadeca3b7341e440a44b319c5447504c49107e25f9cb81162",
+      "seconds": 5.01,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_one_handed_kettlebell_swing_1.m4a",
+      "words": "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
+      "heard": "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
+      "by": "ggml-small.en",
+      "sha256": "e03d893d6f69af515eb7467dd3d9e303fee84b77326cf70409fb4e385789858e",
+      "seconds": 6.53,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_kettlebell_snatch_1.m4a",
+      "words": "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
+      "heard": "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
+      "by": "ggml-base.en",
+      "sha256": "df3f2341471b810adb9797667b158015418d07dd82372b6b95a2b58214357126",
+      "seconds": 5.1,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_clean_and_jerk_1.m4a",
+      "words": "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
+      "heard": "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive, and lock your arms out overhead.",
+      "by": "ggml-base.en",
+      "sha256": "63ef7f1edf487bc736d5d3a518b8b1e2ebf9cac889ae57ee6c304ed9c5c2bad8",
+      "seconds": 7.17,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_hang_power_clean_1.m4a",
+      "words": "Bar at your thighs. Push your hips back, jump, and catch the bar on your shoulders with fast elbows.",
+      "heard": "Bar at your thighs. Push your hips back, jump, and catch the bar on your shoulders with fast elbows.",
+      "by": "ggml-base.en",
+      "sha256": "31b033fbe6bfa156ac5bfdd6004789e433a99a465acdfe5988a8a7a1c70ba1eb",
+      "seconds": 6.47,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_dumbbell_power_clean_1.m4a",
+      "words": "Dumbbells at your feet, back flat. Drive up, shrug, and catch them on your shoulders in a quarter squat.",
+      "heard": "Dumbbells at your feet back flat. Drive up, shrug, and catch them on your shoulders in a quarter squat.",
+      "by": "ggml-base.en",
+      "sha256": "8f3e34fad2da73d6ae08bdbb335c4760d8a2ada708e053b7c89e12f42b4190d8",
+      "seconds": 6.5,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_barbell_sumo_deadlift_high_pull_1.m4a",
+      "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+      "heard": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+      "by": "ggml-base.en",
+      "sha256": "d0dbef663a36821b9b594f721e6ed891ce766f4f54f682fed631d508b0ecdc5d",
+      "seconds": 6.2,
+      "lufs": -16.2
+    },
+    {
       "file": "straight_line_top_1.m4a",
       "words": "Stop when your body is in a straight line.",
       "heard": "Stop when your body is in a straight line.",
@@ -875,6 +938,24 @@
       "sha256": "baaa7d084834ee1713d019b08fc8172cc7c87bc5edc528056266e3cc96373c77",
       "seconds": 6.13,
       "lufs": -16.4
+    },
+    {
+      "file": "how_decline_dumbbell_chest_fly_1.m4a",
+      "words": "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
+      "heard": "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
+      "by": "ggml-base.en",
+      "sha256": "a4e581d3785a9c5eea2784338dcd2c877860d8cdf750485ffae78bb4d8b8b376",
+      "seconds": 6.95,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_incline_dumbbell_chest_fly_1.m4a",
+      "words": "Set the bench to about thirty degrees. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
+      "heard": "Set the bench to about 30 degrees. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
+      "by": "ggml-base.en",
+      "sha256": "14a0a15d6abad6699a7f06cd56765d3db193f15f76bb8c8ce734ad1dae19d548",
+      "seconds": 7.37,
+      "lufs": -16.1
     },
     {
       "file": "how_kettlebell_floor_press_1.m4a",
@@ -1190,6 +1271,60 @@
       "sha256": "331fbb02ef699764caf3b45c120c530f2f749c42de90aa7e1adfbb19b2e1a322",
       "seconds": 2.99,
       "lufs": -16.2
+    },
+    {
+      "file": "place_phone_side_on_1.m4a",
+      "words": "Stand your phone a few steps away, side on to you.",
+      "heard": "Stand your phone a few steps away. Side on to you.",
+      "by": "ggml-base.en",
+      "sha256": "4ca3ffeddff03ed38b8d234ae184856f80d44319f4e0c427fb31cfe1746467ef",
+      "seconds": 3.39,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_side_on_2.m4a",
+      "words": "Place your phone a few steps to your side.",
+      "heard": "Place your phone a few steps to your side.",
+      "by": "ggml-base.en",
+      "sha256": "68277241fa5b32c67f63e0b04cfb5fe67622cc5ce5773090954a29fed9cee67c",
+      "seconds": 2.57,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_hand_1.m4a",
+      "words": "Stand side on to your phone, the bell in the hand nearer it.",
+      "heard": "Stand side on to your phone. The bell in the hand nearer it.",
+      "by": "ggml-small.en",
+      "sha256": "0ebe9c6a298524c06580aac8d053657d61d9f3be710ef1b2ffc16bd7b762aed6",
+      "seconds": 3.89,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_hand_2.m4a",
+      "words": "Hold the bell in the hand nearer your phone, side on to it.",
+      "heard": "Hold the bell in the hand nearer your phone. Side on to it.",
+      "by": "ggml-base.en",
+      "sha256": "66c6b9c6c234a54da63f1d24b77e15ae9637c94a0bf553b9b5a33c1930ca1567",
+      "seconds": 3.61,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_in_front_1.m4a",
+      "words": "Place your phone in front of the bench, a few steps past your feet.",
+      "heard": "Place your phone in front of the bench a few steps past your feet.",
+      "by": "ggml-base.en",
+      "sha256": "ef22c31133b1d6a7c6c49d0f4575a03996bf803dde4e08eeec6e3ddab2f1592c",
+      "seconds": 3.76,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_in_front_2.m4a",
+      "words": "Stand your phone a few steps past your feet, facing the bench.",
+      "heard": "Stand your phone a few steps past your feet facing the bench.",
+      "by": "ggml-base.en",
+      "sha256": "582fcbb1ffa57870877b516518a37e7e1732919518c04a3d0c3ad9b9a3329cba",
+      "seconds": 3.77,
+      "lufs": -16.1
     },
     {
       "file": "step_back_whole_1.m4a",
@@ -2650,6 +2785,24 @@
       "lufs": -16
     },
     {
+      "file": "name_decline_dumbbell_chest_fly_1.m4a",
+      "words": "Decline dumbbell chest fly.",
+      "heard": "Decline dumbbell chest fly.",
+      "by": "ggml-small.en",
+      "sha256": "bbe97f5dd4d9d7f51e0d91329224196aee6806d71eabbeb6d348a940a1605e09",
+      "seconds": 2.03,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_incline_dumbbell_chest_fly_1.m4a",
+      "words": "Incline dumbbell chest fly.",
+      "heard": "Incline dumbbell chest fly.",
+      "by": "ggml-base.en",
+      "sha256": "c66a3334a902ccde0d7c802bb22c0bba8a2911ae9684c95b455b638c75df9237",
+      "seconds": 1.9,
+      "lufs": -16.1
+    },
+    {
       "file": "name_barbell_push_press_1.m4a",
       "words": "Barbell push press.",
       "heard": "barbell push press",
@@ -2711,6 +2864,105 @@
       "sha256": "6d3e9d7b8df7ae10168409fc528e2bdacaa557c46f4a04decdf56ffffdcd9e28",
       "seconds": 1.74,
       "lufs": -16.1
+    },
+    {
+      "file": "name_two_handed_kettlebell_swing_1.m4a",
+      "words": "Two-handed kettlebell swing.",
+      "heard": "Two-handed kettlebell swing.",
+      "by": "ggml-base.en",
+      "sha256": "fe70d303e1e3d3e0e27fae11e3849f3d6e88ad7e53e61c89445640da2c45b2e1",
+      "seconds": 1.71,
+      "lufs": -16
+    },
+    {
+      "file": "name_one_handed_kettlebell_swing_1.m4a",
+      "words": "One-handed kettlebell swing.",
+      "heard": "One-handed kettlebell swing.",
+      "by": "ggml-base.en",
+      "sha256": "c41cc81ca5447c04acc12786fad278829e61dc88b106b0d5169dd48463d3241a",
+      "seconds": 1.67,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_kettlebell_snatch_1.m4a",
+      "words": "Kettlebell snatch.",
+      "heard": "kettlebell snatch",
+      "by": "ggml-base.en",
+      "sha256": "10290f7165214ed9831c8d87300c01aac7c1388cac1095b912d24ce0da997129",
+      "seconds": 1.29,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_clean_and_jerk_1.m4a",
+      "words": "Barbell clean and jerk.",
+      "heard": "Barbell Clean and Jerk.",
+      "by": "ggml-base.en",
+      "sha256": "d7bd038a1814fe252ac94d6fd1adc8b8a3011b3347cc76c174bb739355e263a1",
+      "seconds": 1.57,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_hang_power_clean_1.m4a",
+      "words": "Barbell hang power clean.",
+      "heard": "Barbell hang power clean.",
+      "by": "ggml-base.en",
+      "sha256": "5a436a2f000b8622915386e7dfa521b0f25e47eb9c404f8f3adddcac544ed7e0",
+      "seconds": 1.88,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_dumbbell_power_clean_1.m4a",
+      "words": "Dumbbell power clean.",
+      "heard": "Dumbbell power clean.",
+      "by": "ggml-base.en",
+      "sha256": "e9c78172db4a8dbd63fa04b4121c0f578991b440f94b73822bf24775f9a56df3",
+      "seconds": 1.44,
+      "lufs": -16
+    },
+    {
+      "file": "name_barbell_sumo_deadlift_high_pull_1.m4a",
+      "words": "Barbell sumo deadlift high pull.",
+      "heard": "Barbell Sumo Deadlift High Pull",
+      "by": "ggml-small.en",
+      "sha256": "39e112429f83ea77723096f0a40d850e7b7dcfacc73e67f77dea6540b9716768",
+      "seconds": 2.21,
+      "lufs": -16.1
+    },
+    {
+      "file": "catch_on_shoulders_1.m4a",
+      "words": "Catch it on your shoulders to count.",
+      "heard": "Catch it on your shoulders to count.",
+      "by": "ggml-base.en",
+      "sha256": "b8ec4134da48f7a37b988a9ebe6d336d6b02f23a13673291881adb8ad3c3877a",
+      "seconds": 2.08,
+      "lufs": -16
+    },
+    {
+      "file": "catch_on_shoulders_2.m4a",
+      "words": "Bring the weight up to your shoulders to count.",
+      "heard": "Bring the weight up to your shoulders to count.",
+      "by": "ggml-base.en",
+      "sha256": "f80813f56d3f45c2fcf610e087b76b5bd33e4bd4a008074f57afd4afe16fbe9b",
+      "seconds": 2.65,
+      "lufs": -16.1
+    },
+    {
+      "file": "pull_to_chin_1.m4a",
+      "words": "Pull the bar up to your chin to count.",
+      "heard": "Pull the bar up to your chin to count.",
+      "by": "ggml-base.en",
+      "sha256": "df651080c9185963c9ccfcb91bc90eb6b660d1a27c6bfd163ae4da367cad841d",
+      "seconds": 2.44,
+      "lufs": -16.1
+    },
+    {
+      "file": "pull_to_chin_2.m4a",
+      "words": "Pull it up to your chin to count.",
+      "heard": "Pull it up to your chin to count.",
+      "by": "ggml-base.en",
+      "sha256": "18453a75ba78b565ebc424e966c8edf92aa02fec823db32dd37d1f8d133a7fc1",
+      "seconds": 2.04,
+      "lufs": -16.2
     },
     {
       "file": "name_plank_1.m4a",

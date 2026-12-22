@@ -129,6 +129,10 @@ async function openMembership(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  // One place at a time on the Gym tab (43e): the place is picked on the switch where there are two.
+  await screen.findAllByLabelText(/^My membership at /);
+  const other = screen.queryByRole("radio", { name: place.name });
+  if (other !== null) await fireEvent.press(other);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));
@@ -401,10 +405,15 @@ describe("the page while Square's boxes work", () => {
       [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01")),
     });
     await openMembership(server.ask, IRON);
+    // Who keeps the card is said on Add card and under a saved card (43f-ii, Kd: for trust); with no card saved, Card on file
+    // says nothing of card details that are not there (round one, L2).
+    expect(within(await page().findByTestId("card-on-file")).queryByText("Your card details are securely stored by Square.")).toBeNull();
     await fireEvent.press(await page().findByText("Add card"));
     await waitFor(() => {
       expect(cardBoxes()).toHaveLength(1);
     });
+    // Right under Square's card boxes.
+    expect(within(screen.getByTestId("add-card")).getByText("Your card details are securely stored by Square.")).toBeTruthy();
     const save = screen.getByLabelText("Save this card for Iron House");
     expect(save).toBeDisabled();
     expect(screen.getByText("Type your card and tick the box to save it.")).toBeTruthy();

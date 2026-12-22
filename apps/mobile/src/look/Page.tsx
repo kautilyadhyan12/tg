@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSynthe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomRoom } from "./BottomRoom";
 import { colours, shadows, sizes } from "./colours";
+import { PAGE_COLUMN, PAGE_MOST } from "./sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 
 /** A tab's page: the near-black page, its boxes one under another. `top` is its own picture, edge to
@@ -120,7 +121,7 @@ export function Page({
           pointerEvents={stuck ? "none" : "auto"}
           style={[styles.bar, { paddingTop: flowTop }]}
         >
-          <View style={styles.barLines}>{bar(!stuck)}</View>
+          <View testID="page-bar-lines" style={styles.barLines}>{bar(!stuck)}</View>
         </View>
       )}
       <View
@@ -154,7 +155,7 @@ export function Page({
         pointerEvents={stuck ? "auto" : "none"}
         style={[styles.bar, styles.kept, { paddingTop: keptTop, opacity: stuck ? 1 : 0 }]}
       >
-        <View style={styles.barLines}>{bar(stuck)}</View>
+        <View testID="page-bar-lines" style={styles.barLines}>{bar(stuck)}</View>
       </View>
     </View>
   );
@@ -178,7 +179,8 @@ const BAR_UP_SHORT = 3;
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   bar: { paddingHorizontal: sizes.edge, paddingBottom: BAR_FOOT, borderBottomWidth: 1, borderBottomColor: "transparent" },
-  barLines: { gap: sizes.gap },
+  // On a wide screen the bar's lines and the boxes stay a column in the middle; the page's colour and picture run across.
+  barLines: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: sizes.gap },
   kept: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colours.page, borderBottomColor: colours.line, boxShadow: shadows.lift },
-  boxes: { paddingHorizontal: sizes.edge, paddingBottom: 24, gap: sizes.gap },
+  boxes: { ...PAGE_COLUMN, paddingHorizontal: sizes.edge, paddingBottom: 24, gap: sizes.gap },
 });

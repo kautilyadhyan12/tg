@@ -28,6 +28,9 @@ const REPLACED: Readonly<Record<string, string>> = {
   "More next month.": "\"More on 1 January.\" and the rest of \"More {when}.\"",
   // When more come is the server's UTC day, said on the phone's calendar (21i-ii round one, H2): built, never written whole.
   "More tomorrow.": "\"More {tomorrow, later today or on 1 January}.\"",
+  // A government food list is not named under each food (Kd, 2026-12-21, 43d: "no need to show usda uk in each and every
+  // food"): its credit, "Food data from USDA FoodData Central, …", is behind the ⓘ under the list.
+  USDA: "the credits behind the ⓘ under the list",
 };
 
 const before: readonly string[] = (JSON.parse(readFileSync(join(__dirname, "fixtures", "food-words.json"), "utf8")) as string[]).map((w) => w.trim()).filter((w) => w !== "");

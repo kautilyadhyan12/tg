@@ -20,7 +20,9 @@ export const VOICE_FORMAT = 1;
  *   - "halfway", "two more", "last one": the set's count against its target;
  *   - "set complete": the set has ended;
  *   - "place the phone": the camera screen opens for an exercise: where the phone goes, like the picture (53l); "alone": for an
- *     exercise with no picture of its own, which is told nothing of a picture;
+ *     exercise with no picture of its own, which is told nothing of a picture; "side on": for one with no picture that the camera
+ *     counts only side on (54t-i: a kettlebell swing facing the phone counts nothing); "near hand": for a one-handed exercise
+ *     counted side on, the weight in the hand nearer the phone (54t-i: in the far hand the body hides the arm that holds it);
  *   - "step back ...", "phone back ...": some part of the body the exercise needs ("whole", or "upper" for one the arms alone
  *     do) is not in the picture: the person steps back, or, where the exercise is done at a bench, a machine, a rack or a
  *     bar that stands still, the phone is moved back (53l);
@@ -54,6 +56,9 @@ export const VOICE_WHENS = [
   "set complete",
   "place the phone",
   "place the phone alone",
+  "place the phone side on",
+  "place the phone near hand",
+  "place the phone in front",
   "step back whole",
   "step back upper",
   "phone back whole",

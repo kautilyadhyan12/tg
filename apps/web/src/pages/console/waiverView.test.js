@@ -107,6 +107,19 @@ describe("a person's page", () => {
     expect(waiverLine({ waiverSigned: { name: 'Luis Reyes', at: 'nonsense' } }, () => '')).toBe('Waiver signed as Luis Reyes');
   });
 
+  it('says a parent or guardian signed, in their own name, as the desk says it (14e-ii-b)', () => {
+    const parent = { waiverSigned: { name: 'Ruth Young', at: '2026-10-13T09:00:00.000Z', signer: 'guardian' } };
+    expect(waiverLineParts(parent, when)).toEqual({ tone: 'good', label: 'Waiver signed', rest: ' on 13 October 2026 by Ruth Young, parent or guardian' });
+    expect(waiverLine(parent, when)).toBe('Waiver signed on 13 October 2026 by Ruth Young, parent or guardian');
+    expect(waiverLine({ waiverSigned: { ...parent.waiverSigned, at: 'nonsense' } }, () => '')).toBe('Waiver signed by Ruth Young, parent or guardian');
+    // On an email a family shares, it is still never said that this record signed.
+    expect(waiverLineParts({ ...parent, sharedEmail: true }, when)).toEqual({
+      tone: 'plain',
+      label: 'Signed by Ruth Young, parent or guardian',
+      rest: " on 13 October 2026. This email address is shared, so we can't tell which of them it was for.",
+    });
+  });
+
   it('says so when they have not, and never guesses', () => {
     expect(waiverLine({ waiverSigned: null }, when)).toBe('Waiver not signed');
     expect(waiverLine({}, when)).toBe('Waiver not signed');

@@ -2,6 +2,49 @@
 // Pure, so tested alone.
 import { sizes } from "./colours";
 
+/** The widest a form is drawn (21h-iii-a): a box from the bottom, the sign-in box, setup's questions, a row of buttons. On a
+ *  tablet or an opened folding phone a form stays this wide in the middle, as Google's boxes from the bottom do (640). Wider
+ *  than any phone, so a phone's form is as it was. */
+export const READABLE_MOST = 640;
+
+/** A form's column: as wide as the page, up to `READABLE_MOST`, in the middle. */
+export const READABLE = { width: "100%", maxWidth: READABLE_MOST, alignSelf: "center" } as const;
+
+/** The widest a page's boxes are drawn (21h-iii-a, Kd's click-through: a 640 column left half a tablet empty). On a wide
+ *  screen the page uses the screen, its boxes two to four a row (`acrossFor`), with a margin only past this; its own picture
+ *  runs edge to edge. Wider than any phone, so a phone's page is as it was. */
+export const PAGE_MOST = 1040;
+
+/** A page's column: as wide as the page, up to `PAGE_MOST`, in the middle. */
+export const PAGE_COLUMN = { width: "100%", maxWidth: PAGE_MOST, alignSelf: "center" } as const;
+
+/** A whole page's insides, its head and its list, in the column (a page over the app that draws its own, 21h-iii-a). */
+export const PAGE_FILL = { flex: 1, width: "100%", maxWidth: PAGE_MOST, alignSelf: "center" } as const;
+
+/** How far a page's boxes stand from the page's sides, and words laid over its picture with them: the page's edge on a phone;
+ *  on a wide screen, in line with the column (`most` wide: a page's, or a form's), so a title sits over the boxes it heads. */
+export function columnSide(pageWidth: number, most: number = PAGE_MOST): number {
+  return Math.max(sizes.edge, (pageWidth - most) / 2 + sizes.edge);
+}
+
+/** How many boxes a row of the page holds (21h-iii-a): on a phone, as it always has (`phone`); on a wide screen as many as
+ *  fit at `least` points each, never fewer than a phone's and never more than `most`. */
+export function acrossFor(pageWidth: number, phone: number, least: number, most: number): number {
+  if (!(pageWidth > READABLE_MOST)) return phone;
+  const inside = Math.min(pageWidth, PAGE_MOST) - sizes.edge * 2;
+  const fit = Math.floor((inside + sizes.gap) / (least + sizes.gap));
+  return Math.max(phone, Math.min(most, fit));
+}
+
+/** How much of what the phone keeps clear at a side (its camera's hole on a phone-shaped big screen, the opened iPhone Duo's
+ *  clock) the page still keeps clear itself: none where the column's own margin is already wider, so the page's colour and
+ *  picture run to the screen's edge there (21h-iii-a: a black band ran down a tablet's side). */
+export function sideKept(windowWidth: number, inset: number): number {
+  if (!(inset > 0)) return 0;
+  const margin = Math.max(0, (windowWidth - PAGE_MOST) / 2);
+  return margin >= inset + sizes.edge ? 0 : inset;
+}
+
 /** The most of the screen's height a page's own picture takes. On a tall phone it never binds; on a
  *  wide screen (an opened Fold or iPhone Duo, a tablet, a phone on its side) the picture would
  *  otherwise fill the screen. */
@@ -12,6 +55,31 @@ export const PICTURE_TOP_MOST = 0.55;
 export function floorLineIn(box: { width: number; height: number }, shape: { width: number; height: number }, at: number): number {
   const scale = Math.min(box.width / shape.width, box.height / shape.height);
   return (box.height - shape.height * scale) / 2 + at * scale;
+}
+
+/** The least share of a page's own picture its band may show drawn across a wide screen (21h-iii-a); under it the picture
+ *  stands whole at the band's right instead (`pictureTopSplit`). */
+export const PICTURE_TOP_LEAST_SHOWN = 0.6;
+
+/** On a wide screen, how wide a page's own picture is drawn standing whole at the right of its band (21h-iii-a, Kd: pictures
+ *  cut, pictures in a box): where drawn across the screen its band would show under `PICTURE_TOP_LEAST_SHOWN` of it (the
+ *  camera page's squat showed the top of a head, an exercise's photo a chest). The page's colour runs from the left under the
+ *  page's words, into the picture. Null where it runs edge to edge, as on every phone. `tall` is the picture's own shape for
+ *  the width, `band` how much of it a phone shows. */
+export function pictureTopSplit(width: number, screenHeight: number, tall: number, band: number): number | null {
+  if (!(width > READABLE_MOST) || !(tall > 0)) return null;
+  const bandHeight = pictureTopHeight(width, screenHeight, band);
+  if (bandHeight / (width * tall) >= PICTURE_TOP_LEAST_SHOWN) return null;
+  return Math.round(Math.min(width, bandHeight / tall));
+}
+
+/** The black band at the top of a page inside the Gym tab (43f-ii, drawn 230 tall on a 432 phone): its share of the width,
+ *  never more than its share of the screen's height (an opened folding phone), and how tall its sticker stands in it. */
+export const STICKER_TOP_TALL = 0.53;
+export const STICKER_TOP_MOST = 0.34;
+export const STICKER_SHARE = 0.83;
+export function stickerTopHeight(width: number, screenHeight: number): number {
+  return Math.round(Math.min(width * STICKER_TOP_TALL, screenHeight * STICKER_TOP_MOST));
 }
 
 /** How tall a page's own picture is drawn: its shape for the phone's width, but never more than its
@@ -28,6 +96,13 @@ export function wholeTopFit(width: number, screenHeight: number, shape: { width:
   const height = Math.round(Math.min(width * (shape.height / shape.width), screenHeight * most));
   const drawn = Math.min(width, (height * shape.width) / shape.height);
   return { height, side: Math.max(0, Math.round((width - drawn) / 2)) };
+}
+
+/** How far down a whole picture starts so that what is at its very top (the Dashboard's face) is clear of the phone's clock
+ *  and battery (Kd, 2026-12-21: "fce is geting cuted by the battery"): nearly all of the phone's own strip, whose icons
+ *  end a little above its foot. 0 on a phone with no strip. */
+export function underClock(strip: number): number {
+  return Math.max(0, Math.round(strip - 8));
 }
 
 /** The least height a whole picture is drawn at, however little room is left: a wide screen still shows the person. */

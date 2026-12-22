@@ -11,6 +11,7 @@ import { authEmailSchema, signInCodeSchema } from "./auth.js";
 import { forSaleAgreementSchema, forSaleItemSchema } from "./forSale.js";
 import { MEMBER_LIST_MAX_NAME_CHARS, MEMBER_LIST_MAX_TYPED_PHONE_CHARS } from "./memberList.js";
 import { factsKeySchema } from "./membershipAgreement.js";
+import { websiteFromSchema } from "./websiteVisits.js";
 
 const minorSchema = z.number().int().min(0).max(99_999_999);
 
@@ -45,6 +46,8 @@ export const websiteJoinPayRequestSchema = z
     code: signInCodeSchema,
     adult: z.literal(true),
     agreement: z.object({ agreementId: z.uuid() }).strict().nullable(),
+    /** The word the website was opened with (Q5): read only to count an asked to join, never by the payment. */
+    from: websiteFromSchema,
   })
   .strict();
 export type WebsiteJoinPayRequest = z.infer<typeof websiteJoinPayRequestSchema>;
@@ -91,6 +94,8 @@ export const WEBSITE_JOIN_WORDS = {
   in_app: (gym: string): string => `You're already a member of ${gym} in the KWAZO app. Buy this in the app.`,
   /** The same for a line the iPhone app does not sell (41l-ii, `iphoneSales.ts`): Apple's rule binds the app, not the website. */
   in_app_online: (gym: string): string => `You're already a member of ${gym} in the KWAZO app. Buy this in the app on Android, or at the front desk.`,
+  /** The same for a line paid for online on the website that the app does not sell (Q4: the website's own setting). */
+  in_app_desk: (gym: string): string => `You're already a member of ${gym} in the KWAZO app. Buy this at the front desk.`,
   under_18: "As you're under 18, join at the front desk with a parent or guardian.",
   already_held: (name: string): string => `You already have ${name}.`,
   owed: (amount: string, gym: string): string => `You owe ${amount} at ${gym}. Pay it at the front desk, then join.`,

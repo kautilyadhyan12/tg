@@ -213,6 +213,9 @@ describe("the rule, case by case", () => {
       "decline-barbell-bench-press": "counts",
       "decline-dumbbell-bench-press": "counts",
       "kettlebell-floor-press": "counts",
+      // 54n-ii: the flies check nothing yet either.
+      "decline-dumbbell-chest-fly": "counts",
+      "incline-dumbbell-chest-fly": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",
@@ -222,6 +225,15 @@ describe("the rule, case by case", () => {
       "barbell-thruster": "counts",
       "kettlebell-thruster": "counts",
       "barbell-sots-press": "counts",
+      // 54t-i: the kettlebell swings and the snatch check nothing yet, so the camera counts them only.
+      "two-handed-kettlebell-swing": "counts",
+      "one-handed-kettlebell-swing": "counts",
+      "kettlebell-snatch": "counts",
+      // 54t-ii: the cleans, the high pull and the clean and jerk check nothing yet, so the camera counts them only.
+      "barbell-hang-power-clean": "counts",
+      "dumbbell-power-clean": "counts",
+      "barbell-sumo-deadlift-high-pull": "counts",
+      "barbell-clean-and-jerk": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

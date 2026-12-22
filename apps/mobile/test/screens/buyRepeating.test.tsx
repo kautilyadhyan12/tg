@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState, type AppStateStatus } from "react-native";
 import { APP_PURCHASE_WORDS, AGREEMENT_AGREE_LABEL, type ForSaleLine } from "@app/shared";
 import { App } from "../../src/App";
-import { CARD_NOT_TAKEN, CONFIRMING_TITLE, NOT_COMPLETED_TITLE, NOT_READY_BOTH, NOT_READY_CARD, PAID_TITLE } from "../../src/screens/gym/buyView";
+import { CARD_NOT_TAKEN, CONFIRMING_TITLE, NOT_COMPLETED_TITLE, NOT_READY, NOT_READY_CARD, PAID_TITLE, agreeAndChargeWords } from "../../src/screens/gym/buyView";
 import { ADD_CARD, UPDATE_CARD } from "../../src/screens/gym/cardView";
 import { PAY_NO_ANSWER, PAY_WAITING } from "../../src/screens/gym/payView";
 import type { Ask } from "../../src/session/calls";
@@ -125,15 +125,16 @@ async function cardPageOpensFrom(button: ReturnType<typeof screen.getByText>) {
     expect(screen.queryByTestId("add-card")).toBeNull();
   });
 }
-/** Signs the gym's agreement and ticks the card's own box. */
+/** The one tick of a repeating line with the gym's agreement (43g): the agreement, then the card's charges. */
+const oneTick = (gold: ForSaleLine) => agreeAndChargeWords("Iron House", gold.agreement?.name ?? null, gold.charge ?? "");
+/** Types the full name and gives the one tick. */
 async function signAndTick(gold: ForSaleLine) {
   await fireEvent.changeText(await screen.findByLabelText("Full name"), "Asha Walk");
-  await fireEvent.press(screen.getByLabelText(AGREEMENT_AGREE_LABEL));
-  await fireEvent.press(screen.getByLabelText(gold.charge ?? ""));
+  await fireEvent.press(screen.getByLabelText(oneTick(gold)));
 }
 
 describe("the worst thing: the card is charged only for what was shown and ticked, once a press", () => {
-  it("Pay waits for both ticks, sends the card's tick word for word with today's amount to that place alone, opens no page, and reads bought only on the server's paid", async () => {
+  it("one tick names the agreement, the card, the amounts and that it repeats; Pay waits for it and the name, sends the card's words word for word with the signature and today's amount to that place alone, opens no page, and reads bought only on the server's paid", async () => {
     const gold = lineOf(GOLD_TYPE, { card: VISA, factsKey: "d".repeat(64) });
     expect(gold.charge).toBe("I agree that Iron House may charge my Visa ending 1111 $49.99 today, then $49.99 every month from 12 Dec 2026, until my membership ends or I cancel it.");
     const server = fakeServer({
@@ -153,12 +154,22 @@ describe("the worst thing: the card is charged only for what was shown and ticke
     expect(within(screen.getByTestId("buy-card")).getByText("Visa ending 1111")).toBeTruthy();
     await cardPageOpensFrom(within(screen.getByTestId("buy-card")).getByText(UPDATE_CARD));
     expect(disabled(payGold())).toBe(true);
-    expect(screen.getByText(NOT_READY_BOTH)).toBeTruthy();
-    // The agreement alone is not enough: the card's own tick is asked for too.
-    await fireEvent.changeText(await screen.findByLabelText("Full name"), "Asha Walk");
-    await fireEvent.press(screen.getByLabelText(AGREEMENT_AGREE_LABEL));
+    expect(screen.getByText(NOT_READY)).toBeTruthy();
+    // ONE tick: the agreement's own is not asked for apart, and the one sentence holds both, the card's word for word.
+    expect(oneTick(gold)).toBe(
+      "I have read and agree to Iron House’s terms above. I agree that Iron House may charge my Visa ending 1111 $49.99 today, then $49.99 every month from 12 Dec 2026, until my membership ends or I cancel it.",
+    );
+    expect(screen.queryByLabelText(AGREEMENT_AGREE_LABEL)).toBeNull();
+    expect(screen.queryByLabelText(gold.charge ?? "")).toBeNull();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    // The tick without the name is not enough, nor the name without the tick.
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
+    expect(ticked(screen.getByLabelText(oneTick(gold)))).toBe(true);
     expect(disabled(payGold())).toBe(true);
-    await fireEvent.press(screen.getByLabelText(gold.charge ?? ""));
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
+    await fireEvent.changeText(await screen.findByLabelText("Full name"), "Asha Walk");
+    expect(disabled(payGold())).toBe(true);
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
     expect(disabled(payGold())).toBe(false);
     expect(screen.getByText("Your Visa ending 1111 is charged through Square.")).toBeTruthy();
 
@@ -290,7 +301,7 @@ describe("the worst thing: the card is charged only for what was shown and ticke
     expect(screen.getByText(NOT_READY_CARD)).toBeTruthy();
   });
 
-  it("another card takes the card's tick alone: the gym's agreement, unchanged, stays signed", async () => {
+  it("another card takes the one tick away, and it is given again on the new card's words", async () => {
     let card = VISA;
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
@@ -306,9 +317,64 @@ describe("the worst thing: the card is charged only for what was shown and ticke
     await appIs("background");
     await appIs("active");
     expect(await within(screen.getByTestId("buy-card")).findByText("Mastercard ending 4444")).toBeTruthy();
-    expect(ticked(screen.getByLabelText(AGREEMENT_AGREE_LABEL))).toBe(true);
-    expect(ticked(screen.getByLabelText(lineOf(GOLD_TYPE, { card: MASTERCARD }).charge ?? ""))).toBe(false);
+    const master = oneTick(lineOf(GOLD_TYPE, { card: MASTERCARD }));
+    expect(ticked(screen.getByLabelText(master))).toBe(false);
     expect(disabled(payGold())).toBe(true);
+    // The name typed stays: the one tick, given again, is all that is asked.
+    await fireEvent.press(screen.getByLabelText(master));
+    expect(disabled(payGold())).toBe(false);
+  });
+});
+
+describe("the one tick goes when what it agrees to changes (43g)", () => {
+  it("choosing who signs after the tick takes the one tick away; given again, Pay signs as the one chosen", async () => {
+    const gold = lineOf(GOLD_TYPE, { card: VISA });
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [forSalePath(IRON)]: forSale([gold], { signer: "either" }),
+      [buyPath(IRON)]: ok({ purchase: purchase() }),
+    });
+    await openBuy(server.ask);
+    await openGold();
+    const line = () => within(screen.getByTestId("buy-line"));
+    await fireEvent.press(line().getByLabelText("Me"));
+    await fireEvent.changeText(screen.getByLabelText("Full name"), "Asha Walk");
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
+    expect(disabled(payGold())).toBe(false);
+
+    await fireEvent.press(line().getByLabelText("My parent or guardian"));
+    expect(ticked(screen.getByLabelText(oneTick(gold)))).toBe(false);
+    expect(disabled(payGold())).toBe(true);
+    await fireEvent.press(screen.getByLabelText(oneTick(gold)));
+    expect(disabled(payGold())).toBe(false);
+    await fireEvent.press(payGold());
+    await passTheBank();
+    expect(await screen.findByTestId("buy-paid")).toBeTruthy();
+    expect(posts(server.asked, buyPath(IRON))[0]?.body).toMatchObject({ agreement: { signer: "guardian", name: "Asha Walk" }, charge: { words: gold.charge } });
+  });
+
+  it("new details read again after the tick take the one tick away", async () => {
+    let key = "d";
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [forSalePath(IRON)]: () => forSale([lineOf(GOLD_TYPE, { card: VISA, factsKey: key.repeat(64) })])(),
+    });
+    await openBuy(server.ask);
+    await openGold();
+    const gold = lineOf(GOLD_TYPE, { card: VISA });
+    await signAndTick(gold);
+    expect(disabled(payGold())).toBe(false);
+
+    key = "e";
+    await appIs("background");
+    await appIs("active");
+    await waitFor(() => {
+      expect(ticked(screen.getByLabelText(oneTick(gold)))).toBe(false);
+    });
+    expect(disabled(payGold())).toBe(true);
+    expect(screen.getByText(NOT_READY)).toBeTruthy();
   });
 });
 

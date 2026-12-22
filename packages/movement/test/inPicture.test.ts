@@ -62,7 +62,7 @@ describe("real videos", () => {
 it("the words for a rep the camera could not see are the arms' own for a movement that reads the arms and the trunk alone", () => {
   const unseen = new Map(readFiles().movements.map(({ name, file }) => [name, "rules" in file ? [...new Set(file.rules.flatMap((r) => r.unseen ?? []))] : "unseen" in file ? [file.unseen] : []]));
   const upper = [...unseen].filter(([, w]) => w.includes("Keep your upper body in view.")).map(([name]) => name);
-  expect(upper.sort()).toEqual(["bench-press", "curl", "triceps-extension"]);
+  expect(upper.sort()).toEqual(["bench-press", "chest-fly", "curl", "triceps-extension"]);
   for (const name of upper) {
     expect(unseen.get(name)).toEqual(["Keep your upper body in view."]);
     const m = readMovement(name);

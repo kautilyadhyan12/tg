@@ -49,7 +49,7 @@ import { welcomeFromWebsite } from "./websiteJoinWelcome.js";
 import type { InviteSettings } from "../invites/settings.js";
 import { insertAgreement } from "./cardsRepo.js";
 import { COLUMNS, toRow, type AppPayRow, type RawPay } from "./appPaymentsRepo.js";
-import { soldInAppLine } from "./forSaleRepo.js";
+import { paidOnWebsiteLine, soldInAppLine } from "./forSaleRepo.js";
 import { stillConnectedTo } from "./repo.js";
 import type { SquareEnvironment } from "./square.js";
 
@@ -134,13 +134,14 @@ export function promoFor(d: DiscountRow | null, code: string | null, line: { typ
   return fits.ok ? { id: d.id, code, name: d.name, kind: d.kind, percentBp: d.percentBp, amountMinor: d.amountMinor, membershipPayments: d.membershipPayments } : null;
 }
 
-/** The line as this record would buy it now, with what buying it gives; null where it is not sold in the app now.
- *  `promo`: the code typed and its discount, already found usable by this record today (18k-v). */
+/** The line as this record would buy it now, with what buying it gives; null where it is not sold there now: in the app, or,
+ *  `via` the website, paid for online there (Q4). `promo`: the code typed and its discount, already found usable by this
+ *  record today (18k-v). */
 export async function workedFor(
   tx: SqlOrTx,
-  s: { gymId: string; entryId: string | null; typeId: string; gymName: string; today: string; personName: string; promo?: { code: string; discount: DiscountRow } | null },
+  s: { gymId: string; entryId: string | null; typeId: string; gymName: string; today: string; personName: string; via: "app" | "website"; promo?: { code: string; discount: DiscountRow } | null },
 ): Promise<{ worked: NonNullable<ReturnType<typeof forSaleWorked>>; m: ReturnType<typeof giveHeldMembership> } | null> {
-  const line = await soldInAppLine(tx, s.gymId, s.typeId);
+  const line = s.via === "website" ? await paidOnWebsiteLine(tx, s.gymId, s.typeId) : await soldInAppLine(tx, s.gymId, s.typeId);
   if (line === null) return null;
   const promo = s.promo == null ? null : promoFor(s.promo.discount, s.promo.code, { typeId: s.typeId, currency: line.type.currency }, s.today);
   const [contact, billDay, taxIncluded] = await Promise.all([gymContact(tx, s.gymId), billDayOf(tx, s.gymId), taxIncludedOf(tx, s.gymId)]);
@@ -267,7 +268,7 @@ async function purchasableIn(tx: TransactionSql, s: Buying): Promise<Purchasable
   }
   // From the website, the line as the page showed it to anybody: a gift waiting on a record found by their email stays for
   // their next purchase, as the page could not show it before the email was proved.
-  const found = await workedFor(tx, { gymId: s.gymId, entryId: website ? null : landsOn, typeId: s.typeId, gymName: s.gymName, today: s.today, personName: person.fullName, promo });
+  const found = await workedFor(tx, { gymId: s.gymId, entryId: website ? null : landsOn, typeId: s.typeId, gymName: s.gymName, today: s.today, personName: person.fullName, via: s.via, promo });
   if (found === null || !found.m.ok) return { kind: "changed" };
   const { item, given } = found.worked;
   if (promo !== null && item.firstPayment.promo === null) return { kind: "promo", words: PROMO_CODE_WORDS.not_for(item.name) };

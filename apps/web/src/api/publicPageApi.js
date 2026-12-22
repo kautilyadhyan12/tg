@@ -3,12 +3,14 @@
 // everything it asks for is on that same address, so a visitor loads nothing from getkwazo.com; inside the console (its
 // `/gyms/{slug}` and Your website's preview) it asks the api's own address. No cookie is sent: the website signs nobody in.
 import {
+  WEBSITE_PAGE_DATA_ID,
   gymEnquiryResponseSchema,
   publicGymPageResponseSchema,
   sendCodeResponseSchema,
   websiteJoinPaymentResponseSchema,
   websiteJoinQuoteResponseSchema,
   websiteReportResponseSchema,
+  writtenWebsitePageSchema,
 } from '@app/shared';
 
 const API = import.meta.env.VITE_API_URL ?? '';
@@ -25,6 +27,23 @@ function replyError(status, data) {
   const err = new Error(`request failed with ${status}`);
   err.response = { status, data };
   return err;
+}
+
+/** The page's data the server wrote into this page before sending it (Q14-a): `{ page, drawn }`, its `page` null for a website
+ *  nobody sees. Null when there is none, or none this page can read, or it is another business's: the website then asks for
+ *  it, as it always did (the server that writes it was away, or older than the page). `drawn`: how the server drew the page
+ *  too, null where it did not. */
+export function writtenPage(slug, doc = document) {
+  const block = doc.getElementById(WEBSITE_PAGE_DATA_ID);
+  if (block === null) return null;
+  let data;
+  try {
+    data = JSON.parse(block.textContent);
+  } catch {
+    return null;
+  }
+  const parsed = writtenWebsitePageSchema.safeParse(data);
+  return parsed.success && parsed.data.slug === slug ? { page: parsed.data.page, drawn: parsed.data.drawn ?? null } : null;
 }
 
 /** `base`: where the api is, '' for the page's own address. */
@@ -62,6 +81,11 @@ export function websiteApi(base = API) {
     joinCode: (slug, body) => read(sendCodeResponseSchema, 'your code', call(`${page(slug)}/join/code`, post(body))),
     joinPay: (slug, body) => read(websiteJoinPaymentResponseSchema, 'your payment', call(`${page(slug)}/join/payments`, post(body))),
     joinStatus: (slug, id) => read(websiteJoinPaymentResponseSchema, 'your payment', call(`${page(slug)}/join/payments/${encodeURIComponent(id)}`)),
+    /** A visit (Q5), with the word the address came with: sent once the page is on the screen, never waited for, and its answer
+     *  never read (it is the same for every page). */
+    visit: (slug, from) => {
+      fetch(at(`${page(slug)}/visits`), { ...post(from === null ? {} : { from }), credentials: 'omit', keepalive: true }).catch(() => {});
+    },
     /** A photo's address; `small` its small copy (the photo where it has none). */
     photoUrl: (slug, photoId, small = false) => at(`${page(slug)}/photos/${encodeURIComponent(photoId)}${small ? '/small' : ''}`),
     logoUrl: (slug, logoId, small = false) => at(`${page(slug)}/logo/${encodeURIComponent(logoId)}${small ? '/small' : ''}`),

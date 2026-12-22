@@ -159,6 +159,13 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
     expect(server.paths()).not.toContain("/v1/users/me");
   });
 
+  it("a mark kept on v5's paragraph still opens the tabs with no internet: it said more than today's line (43b)", async () => {
+    const [, terms, privacy, parent] = START_VERSION.split("|");
+    const { server } = await openApp({ "/health": lost, "/v1/auth/refresh": lost, "/v1/users/me": notTicked }, `v5|${terms ?? ""}|${privacy ?? ""}|${parent ?? ""}`);
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
+    expect(server.paths()).not.toContain("/v1/users/me");
+  });
+
   it("a mark kept on older words (the note's v4, before the date of birth) is not enough: the server is asked", async () => {
     const { server } = await openApp({ "/v1/users/me": notTicked }, "v4");
     expect(await screen.findByRole("header", { name: START_WORDS.heading })).toBeTruthy();
@@ -168,6 +175,26 @@ describe("the worst thing: nobody too young gets in, and nothing of theirs is ke
 });
 
 describe("giving the date and agreeing", () => {
+  it("THE WORST THING (43b): under 18 without the parent's box, Agree and continue stays off and nothing is sent", async () => {
+    const { server } = await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": started });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    await pickDate(1, 1, bornYear(17));
+    agreeIs("off");
+    await press(START_WORDS.agreeButton);
+    expect(server.paths()).not.toContain("/v1/users/me/start");
+    expect(screen.getByText(START_WORDS.parentStillToDo)).toBeTruthy();
+    noTabs();
+  });
+
+  it("shows the one line and the agreement, with no paragraph and no tick (43b)", async () => {
+    await openApp({ "/v1/users/me": notTicked });
+    await screen.findByRole("header", { name: START_WORDS.heading });
+    expect(NOTE_WORDS).toBe("KWAZO gives fitness and nutrition guidance, not medical advice.");
+    expect(screen.getByText(NOTE_WORDS)).toBeTruthy();
+    expect(screen.queryByText(/not a substitute|note above/)).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
   it("an adult: the date picked shows in its box, Agree and continue sends it with every agreement at once, and the tabs open", async () => {
     const { server, store } = await openApp({ "/v1/users/me": notTicked, "/v1/users/me/start": started });
     await screen.findByRole("header", { name: START_WORDS.heading });

@@ -1,4 +1,4 @@
-import { mealTypeAtHour, type Meal, type MealItem, type MealPageEach, type MealType, type NutritionTargetsResponse } from "@app/shared";
+import { mealTypeAtHour, UK_FOOD_TABLE_PREFIX, type Meal, type MealItem, type MealPageEach, type MealType, type NutritionTargetsResponse } from "@app/shared";
 import { count } from "../dashboard/words";
 
 // One day of the person's food, in the phone's own days, as the old website read it
@@ -176,11 +176,18 @@ export function monthWeeks(month: Date): (Date | null)[][] {
 
 /** The data's own credits, for the sources on screen. USDA FoodData Central asks only to be named as
  *  the source; Open Food Facts' licence (ODbL 1.0, section 4.3a) asks for its notice wherever its data
- *  is shown, the database and the licence each linked. Words as the browser's. */
+ *  is shown, the database and the licence each linked; the UK's table (ROADMAP 43d) is shown under the
+ *  Open Government Licence v3.0, whose attribution statement is given whole and linked. Words as the
+ *  browser's. Behind the ⓘ under the list (Kd, 2026-12-21), never under each food. */
 export interface Credit {
-  key: "usda" | "openfoodfacts";
+  key: "usda" | "uk" | "openfoodfacts";
   parts: ({ text: string } | { text: string; link: string })[];
 }
+
+/** The credit a food on screen calls for: a food of the UK's table is a `usda` source by its kind, and
+ *  its own table by its canonical. */
+export const creditOf = (source: string, canonical: string | null | undefined): string =>
+  source === "usda" && canonical?.startsWith(UK_FOOD_TABLE_PREFIX) === true ? "uk" : source;
 
 export function creditsFor(sources: ReadonlySet<string>): Credit[] {
   const credits: Credit[] = [];
@@ -191,6 +198,18 @@ export function creditsFor(sources: ReadonlySet<string>): Credit[] {
         { text: "Food data from " },
         { text: "USDA FoodData Central", link: "https://fdc.nal.usda.gov" },
         { text: ", U.S. Department of Agriculture, Agricultural Research Service." },
+      ],
+    });
+  }
+  if (sources.has("uk")) {
+    credits.push({
+      key: "uk",
+      parts: [
+        { text: "UK food data from " },
+        { text: "McCance and Widdowson’s Composition of Foods", link: "https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid" },
+        { text: ". Contains public sector information licensed under the " },
+        { text: "Open Government Licence v3.0", link: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" },
+        { text: "." },
       ],
     });
   }

@@ -3,7 +3,8 @@ import { AppState } from "react-native";
 import { lateCancelFeeWords } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -60,6 +61,7 @@ async function openClasses(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`Classes at ${place.name}`));
 }
 const classBox = (sessionId: string) => within(screen.getByTestId(`class-${sessionId}`));
@@ -365,6 +367,7 @@ describe("the worst thing: nothing is booked twice, no fee is taken that was not
     expect(classBox(S2).getByText("18:30 · 45 min · 4 of 12 places left")).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`Classes at ${IRON.name}`));
     expect(await screen.findByText("Iron Spin")).toBeTruthy();
     expect(screen.queryByText("Lotus Flow")).toBeNull();
@@ -497,5 +500,33 @@ describe("the Classes page", () => {
     expect(await page().findByText("Iron House’s classes aren’t available right now.")).toBeTruthy();
     expect(page().queryByText("Spin")).toBeNull();
     expect(page().queryByText("Join class")).toBeNull();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  const S3 = "33333333-3333-4333-8333-333333333333";
+  it("filled: Back, Earlier, Later, and each class's Book, Join waitlist and Cancel booking", async () => {
+    const classes = [
+      klass(S1, "Spin"),
+      klass(S2, "Yoga", { booked: 12, can: can({ joinWaitlist: true }) }),
+      klass(S3, "Pilates", { booked: 9, mine: { status: "booked", waitlistPlace: null, packCharged: false }, can: can({ cancel: "free" }) }),
+    ];
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [classesOf(IRON)]: ok(week(classes)) });
+    await openClasses(server.ask, IRON);
+    await screen.findByText("Pilates");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
+      "Earlier",
+      "Later",
+      "Book: Spin, 6:30 PM · 45 min",
+      "Join waitlist: Yoga, 6:30 PM · 45 min",
+      "Cancel booking: Pilates, 6:30 PM · 45 min",
+    ]);
+  });
+  it("empty: Back, Earlier, Later, and the box's Next week", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [classesOf(IRON)]: ok(week([])) });
+    await openClasses(server.ask, IRON);
+    await screen.findByText(/has no classes/);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later", "Next week"]);
   });
 });

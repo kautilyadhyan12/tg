@@ -677,28 +677,34 @@ d("change email (real Postgres)", { timeout: T }, () => {
 
   // ── Item 19's data-integrity pass (reviews/19-integrity-findings.md) ──
 
-  /** Holds the person's row, as a request inside its own work would; the returned call lets it go. */
-  const holdRow = async (userId: string): Promise<() => Promise<void>> => {
+  /** Holds the person's row, as a request inside its own work would, until `release`. `queued` waits until `count`
+   *  requests wait behind it, one behind another counted too: never another test file's in the same database, which would
+   *  let the row go before the second request had arrived. */
+  const holdRow = async (userId: string): Promise<{ queued: (count: number) => Promise<void>; release: () => Promise<void> }> => {
     const held = await sql.reserve();
     await held`BEGIN`;
-    await held`SELECT 1 FROM users WHERE id = ${userId} FOR UPDATE`;
-    return async () => {
-      await held`COMMIT`;
-      held.release();
+    const [holder] = await held<{ pid: number }[]>`SELECT pg_backend_pid() AS pid FROM users WHERE id = ${userId} FOR UPDATE`;
+    if (holder === undefined) throw new Error("no such person to hold");
+    return {
+      queued: async (count) => {
+        await expect
+          .poll(
+            async () =>
+              (await sql<{ n: number }[]>`
+                WITH RECURSIVE behind AS (
+                  SELECT pid FROM pg_stat_activity WHERE ${holder.pid}::int = ANY (pg_blocking_pids(pid))
+                  UNION
+                  SELECT a.pid FROM pg_stat_activity a JOIN behind b ON b.pid = ANY (pg_blocking_pids(a.pid)))
+                SELECT count(*)::int AS n FROM behind`)[0]?.n ?? 0,
+            { timeout: 10_000, interval: 25 },
+          )
+          .toBeGreaterThanOrEqual(count);
+      },
+      release: async () => {
+        await held`COMMIT`;
+        held.release();
+      },
     };
-  };
-  /** Waits until `count` requests are queued on a lock, in a statement like `pattern` (by default, behind
-   *  the held row). */
-  const queuedOn = async (count: number, pattern = "%FROM users%FOR UPDATE%") => {
-    await expect
-      .poll(
-        async () =>
-          (await sql<{ n: number }[]>`
-            SELECT count(*)::int AS n FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE ${pattern}`)[0]?.n ?? 0,
-        { timeout: 10_000, interval: 25 },
-      )
-      .toBeGreaterThanOrEqual(count);
   };
 
   it("a Google sign-in at the old address while the account moves off it never links Google to the moved account (integrity H1)", async () => {
@@ -710,12 +716,12 @@ d("change email (real Postgres)", { timeout: T }, () => {
     if (code === undefined) throw new Error("no change code was sent");
     const oldGoogle = `google-rae-old-${randomUUID()}`;
 
-    const release = await holdRow(rae.userId);
+    const row = await holdRow(rae.userId);
     const moving = confirm(rae, raeNew, code);
-    await queuedOn(1);
+    await row.queued(1);
     const signingIn = googleReply(oldGoogle, rae.email);
-    await queuedOn(2);
-    await release();
+    await row.queued(2);
+    await row.release();
     const [moved, signedIn] = await Promise.all([moving, signingIn]);
 
     expect(moved.statusCode, moved.body).toBe(200);
@@ -739,12 +745,12 @@ d("change email (real Postgres)", { timeout: T }, () => {
     const signInCode = signInCodes.get(sam.email);
     if (signInCode === undefined) throw new Error("no sign-in code was sent");
 
-    const release = await holdRow(sam.userId);
+    const row = await holdRow(sam.userId);
     const moving = confirm(sam, samNew, code);
-    await queuedOn(1);
+    await row.queued(1);
     const signingIn = inject("POST", "/v1/auth/code/verify", {}, { email: sam.email, code: signInCode });
-    await queuedOn(2);
-    await release();
+    await row.queued(2);
+    await row.release();
     const [moved, signedIn] = await Promise.all([moving, signingIn]);
 
     expect(moved.statusCode, moved.body).toBe(200);
@@ -823,6 +829,18 @@ d("change email (real Postgres)", { timeout: T }, () => {
     expect([atT3a.userId === tom.userId, atT3a.isNewAccount]).toEqual([false, true]);
   });
 
+  /** After an Undo, a sign-in at the address it moved the account off: signed into an account of its own, or, where it
+   *  finished before the undo, on hers and ended by it. Never on hers and still signed in. */
+  const neverLeftOnHers = async (signedIn: Reply & { cookies: { name: string; value: string }[] }, her: Person) => {
+    expect(signedIn.statusCode, signedIn.body).toBe(200);
+    expect((await sql`SELECT 1 FROM refresh_tokens WHERE user_id = ${her.userId} AND revoked_at IS NULL`).length).toBe(0);
+    const opened = (JSON.parse(signedIn.body) as { user: { id: string } }).user.id;
+    const me = await inject("GET", "/v1/users/me", cookieMap(signedIn));
+    const reads = me.statusCode === 200 ? (JSON.parse(me.body) as { user: { id: string } }).user.id : me.statusCode;
+    expect(reads).toBe(opened === her.userId ? 401 : opened);
+    return opened;
+  };
+
   it("a sign-in already past its check when Undo this change is pressed begins no session on the account put back (integrity re-check, N1)", async () => {
     const una = await person("una");
     const unaNew = address("una-new");
@@ -834,20 +852,31 @@ d("change email (real Postgres)", { timeout: T }, () => {
     const code = signInCodes.get(unaNew) ?? "";
 
     // The sign-in's check first in the queue for the person's row, the undo behind it.
-    const release = await holdRow(una.userId);
+    const row = await holdRow(una.userId);
     const signingIn = inject("POST", "/v1/auth/code/verify", {}, { email: unaNew, code });
-    await queuedOn(1);
+    await row.queued(1);
     const undoing = undo(token);
-    await queuedOn(2);
-    await release();
+    await row.queued(2);
+    await row.release();
     const [signedIn, undone] = await Promise.all([signingIn, undoing]);
 
     expect(undone.statusCode, undone.body).toBe(200);
     expect(await emailOf(una.userId)).toBe(una.email);
-    // The new address's holder is signed into an account of their own, never hers.
-    expect(signedIn.statusCode, signedIn.body).toBe(200);
-    expect((JSON.parse(signedIn.body) as { user: { id: string } }).user.id).not.toBe(una.userId);
-    expect((await sql`SELECT 1 FROM refresh_tokens WHERE user_id = ${una.userId} AND revoked_at IS NULL`).length).toBe(0);
+    // Either may take the row first once it is let go.
+    await neverLeftOnHers(signedIn, una);
+  });
+
+  it("the same sign-in, finished just before Undo this change is pressed, is ended by it", async () => {
+    const una = await person("una-first");
+    const unaNew = address("una-first-new");
+    expect((await change(una, unaNew)).statusCode).toBe(200);
+    await pastTheGap(unaNew);
+    signInCodes.delete(unaNew);
+    expect((await inject("POST", "/v1/auth/code/send", {}, { email: unaNew })).statusCode).toBe(200);
+    const signedIn = await inject("POST", "/v1/auth/code/verify", {}, { email: unaNew, code: signInCodes.get(unaNew) ?? "" });
+    expect((await undo(tokenOf(undoLinks.get(una.email)))).statusCode).toBe(200);
+    expect(await emailOf(una.userId)).toBe(una.email);
+    expect(await neverLeftOnHers(signedIn, una)).toBe(una.userId);
   });
 
   it("a sign-in at the old address while its Undo is being pressed waits, then opens the account put back (integrity re-check, N2)", async () => {
@@ -860,13 +889,13 @@ d("change email (real Postgres)", { timeout: T }, () => {
     const code = signInCodes.get(val.email) ?? "";
 
     // The undo holds its change and waits on the person's row; the sign-in waits on the change.
-    const release = await holdRow(val.userId);
+    const row = await holdRow(val.userId);
     const undoing = undo(token);
-    await queuedOn(1);
+    await row.queued(1);
     const signingIn = inject("POST", "/v1/auth/code/verify", {}, { email: val.email, code });
     // Queued on the change, or (were it not to wait) already answered.
-    await Promise.race([queuedOn(1, "%FROM email_changes%FOR SHARE%"), signingIn]);
-    await release();
+    await Promise.race([row.queued(2), signingIn]);
+    await row.release();
     const [undone, signedIn] = await Promise.all([undoing, signingIn]);
 
     expect(undone.statusCode, undone.body).toBe(200);

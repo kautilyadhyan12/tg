@@ -1776,7 +1776,7 @@ gym's wi-fi at an induction (ROADMAP Stage 4 item 10's lesson); the list read 60
 - Routes: `GET /v1/orgs/invitations` (`{ address, invitations }`: `pending` and `declined` ones, at an active gym whose current list holds the address, where the caller is not a member, each with `canTakeMembers`), `POST …/:invitationId/accept`, `POST …/:invitationId/decline`. Limits: 60 reads an hour a person, 3,000 an address; answers 10 a person, 600 an address (200 people each tapping Join, perhaps No thanks and Join again).
 - **Who an invitation opens for.** The caller's account address must be proved AND the caller's sign-in session must be live and have begun at or after the first proof; an access token now carries its session (`fid`). Everything is looked up by the HMAC of that address; any other invitation id is `404 no_invitation`, whose sentence names only the caller's own address. The first proof of an address (a code, Google, the old verification link) ends any password and session set up before it, in the proof's own transaction: `POST /v1/auth/register` let anybody make a password account under an address they do not hold ("pre-account hijacking", Sudhodanan & Paverd, USENIX Security 2022). Since 2026-12-04 the password routes exist only on test servers and every account password is wiped (`rulings/2026-12-04-old-password-sign-in.md`); the same migration ended every sign-in still open on an address never proved. A password sign-in or change that was checked before the proof cannot write after it: each write holds the same users row lock and needs the checked hash still in place (round one's C1). A sign-in that has not proved the address reads `addressProved: false`, and Join and No thanks answer `403 address_not_proved`: "To see your invitations, sign in again with a code sent to {address}."
 - **Join**, under the gym's lock: the gym active; the invitation `pending` or `declined` (a declined one may still join, RULINGS 2026-09-23 gap C); a current record holding the address; a live plan (else `409 gym_not_taking_members`, "{gym} can't take new members in the app right now — tell the front desk", never why); a free place (else `409 gym_full`, and the invitation reads `pending` with `waiting_since`, which staff see on the person's page). The membership has no code, the tap's consent time, `last_listed_at`, and `entry_id` when exactly ONE current record holds the address — a family sharing an address is linked to neither, since the list cannot say whose it is. Already a member: `already_member`, linking the record where the membership had none. Twice is one membership (the gym's lock and the live-membership unique index).
-- **The age** (14e-ii; `rulings/2026-12-17-14e-ii.md`): Invite, Send again, the sender's last check before each email and Join use the app's age for the business's country, read at that moment (`businessAppAge`: 16 in the United States, Canada, the United Kingdom and the EU, 18 in India, anywhere whose law was not read, and with no country). Join refuses (`409 under_age`) a person under it by their own date of birth (on their own day or the business's), by any live business's list, or when every record at the address is under it. A member under 18 joins with no signature kept: a parent or guardian signs the waiver at the front desk. My Invitations says so with `minor`.
+- **The age** (14e-ii; `rulings/2026-12-17-14e-ii.md`): Invite, Send again, the sender's last check before each email and Join use the app's age for the business's country, read at that moment (`businessAppAge`: 16 in the United States, Canada, the United Kingdom and the EU, 18 in India, anywhere whose law was not read, and with no country). Join refuses (`409 under_age`) a person under it by their own date of birth (on their own day or the business's), by any live business's list, or when every record at the address is under it. A member under 18 has their parent or guardian sign the waiver on the phone (14e-ii-b, below); My Invitations says so with `minor`.
 - **Withdrawn**: taking a record off by hand withdraws the invitation unless another current record still holds the address (the family's other person stays invited); removing a member, one or by Remove all, withdraws theirs. Putting a record back re-opens nothing; Send again does, before its "an email is still waiting" check (an email waiting for a withdrawn invitation would otherwise be skipped by the worker, and the person could never join). A whole-list upload that drops somebody withdraws nothing: they are let in again the moment a good upload holds them. The worker's reason for a withdrawn invitation's email is `invitation_withdrawn`, "you took this person off your list or removed them from the app".
 - Joining two records moves `entry_id` onto the kept one; deleting a record clears it and keeps the membership.
 - The web (the member web, until the phone app): straight after "Before you start" and before setup, a person with a `pending` invitation sees "You're invited to {gym}", the "What {gym} can see" sheet, and Join · No thanks, with Not now (for the visit) or Continue; a read that fails lets them on. A gym that cannot take members shows its sentence in place of the sheet, and No thanks without Join, so the invitation can still be answered. The console's routes never ask. Settings → Gym lists open invitations, a declined one with Join. `/join/{slug}` sends a signed-out person to sign in through the member door and a signed-in one to `/invitations`. The food-and-weight switch of RULINGS 2026-09-22 comes with ROADMAP 19e.
@@ -2047,12 +2047,22 @@ they never saw, or put a signature on a relative when a family shares one email 
   removed and joins again keeps that one signature.
 - **Join** (10.2): where the gym has a waiver, the Join screen shows it in full under "What
   {gym} can see", with a box for the person's full name and a tick; Join waits for both.
-  `POST …/invitations/:id/accept` takes `{ waiver: { id, name } }` and writes the signature
-  in the membership's own transaction, under the gym's lock, which Save also takes. With no
-  signature it joins nobody (`409 waiver_needed`), but a member under 18 (their own date of
-  birth, or the one record at the address) joins with nothing kept, and a parent or guardian
-  signs at the front desk (14e-ii). A gym with no waiver is joined on the
-  one tap, as before.
+  `POST …/invitations/:id/accept` takes `{ waiver: { id, name, signer } }` and writes the
+  signature in the membership's own transaction, under the gym's lock, which Save also
+  takes. With no signature it joins nobody (`409 waiver_needed`). A gym with no waiver is
+  joined on the one tap, as before.
+- **Under 18 a parent or guardian signs on the phone** (14e-ii-b; Kd, `rulings/2026-12-17-14e-ii.md`,
+  as PushPress does): at Join and on the Gym tab, by the rule the business's agreements use
+  (their own date of birth on their day or the business's, a business's list, or the one record
+  at the address), the screen shows "As you're under 18, your parent or guardian signs this for
+  you.", "Parent or guardian's full name" (the phone's saved name is not offered) and "I'm their
+  parent or guardian and I agree to this waiver for them."; it sends `signer: "guardian"` and
+  the signature keeps it (`gym_waiver_signatures.signer`, `0287`). Their own signature is refused
+  (`409 guardian_needed`), and so is a parent's for somebody 18 or over (`409 person_signs`); the
+  screen then shows the right box with the name emptied. A phone built before 14e-ii-b sends no
+  `signer`: under 18 that joins and keeps nothing, so the waiver is still to sign on the Gym tab
+  or at the front desk, which stays a second way. The person's page says "Waiver signed on {day}
+  by {name}, parent or guardian", as the desk does.
 - **People already in the app** are asked on their gym's card in My Gyms: "Read and sign",
   the words, the name, the tick, Sign. `GET /v1/orgs/:gymId/waiver/mine` and
   `POST /v1/orgs/:gymId/waiver/sign`, for a live member only; anybody else reads 404.
@@ -5973,7 +5983,8 @@ for a JPEG, the orientation in a block of its own. It keeps the file under a key
 production) until Cloudflare R2 at deploy. The public page shows the main photo large and
 the rest in a row; a tap opens one full size. A photo is served at
 `/v1/public/gyms/{slug}/photos/{id}` only while the page shows (the same 404 otherwise),
-as its checked type with `nosniff` and a sandboxing CSP, cached five minutes.
+as its checked type with `nosniff` and a sandboxing CSP, cached five minutes (a year in a visitor's own browser since
+Q14-a, §16.11).
 
 **Built in 20e-ii-a (2026-10-15; RULINGS 2026-10-08 and `rulings/2026-10-15-20e-ii-a.md`):
 Refer a friend, the offer, the invite link and the lead marked.** Read first: Mindbody's
@@ -7425,13 +7436,21 @@ later as data, never as a new page. Ordinary (it saves on the server).
   A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names its
   parts only where they fit beside the logo and Join (from 1,000 px wide); narrower, the logo and Join.
 
-**Q4, the card.**
-- **Get your card**, in Your website, offered only while the website is published; while it is off, the button that
-  switches it on is there instead. Four shapes: a poster (A4 in India; Letter in the United States and Canada),
-  a counter card, a square picture and a tall story picture. The card is drawn in the page's own look and
-  colour: the logo or the name biggest, one line ("Scan to see our memberships and join"), the QR, the page's
-  address in words under it for a phone that cannot scan, and KWAZO's name small. Downloaded as a picture at
-  print quality, made in the browser from what the console already reads.
+**Q4, the card** (built 2026-12-19, `rulings/2026-12-18-q4.md`; Kd approved each design as pictures first).
+- **Your card**, the first box in Your website's side panel, with a small picture of the business's own card and
+  **Get your card** while the website is published; while it is off, a line to publish it first. Its box opens the
+  card's choices in the panel and the card drawn large beside them (under the design and size on a phone).
+- **Three designs**, which the business picks from, in its own colour whatever its website's look: **Big photo** (the
+  photo clear across the top, the offer on a band of the colour under it), **Clean** (the photo behind, words on it)
+  and **Calm** (the photo in an arch). Each in **two sizes**: **to print**, a page (A4; Letter in the United States and
+  Canada), and **to post**, a square of 1080 for Instagram, Facebook and WhatsApp. Downloaded as a picture, or printed,
+  made in the browser from the website as visitors see it.
+- **What it says comes from the website, and is picked, never typed.** It starts filled in: the big line is the offer
+  with its last day, else "Book a free trial", else "Join today"; the top photo; the first three Why choose us; the
+  address and phone, where the website shows them; and a tab on the QR that says what scanning does. The business picks
+  another big line (or none, or its headline) or photo (or none), ticks up to three Why choose us, the address and the
+  phone. A point the design has no room for is named under the ticks. Each **Change** button opens that part of Your
+  website, and **Back to your card** returns with the picks kept. No prices: a printed price is wrong the day it changes.
 - **One QR on this card**, to the page (*the terminal's own, Kd's to overrule*). The older invite card, for
   people who are already members, with a QR for each app store (RULINGS 2026-09-13; ROADMAP After launch),
   stays a card of its own; its line "never shared on social media" was about the join code it carried, and this
@@ -7440,15 +7459,20 @@ later as data, never as a new page. Ordinary (it saves on the server).
   that address (Stage 4 item 1, as Stage 5's 13b does). A business's `slug` is never changed after it is made:
   nothing changes it today, and Q4 adds the test that keeps it so. A page switched off, or a business gone,
   opens a plain page that says the page is not available, never an error.
-- **The QR is proved by reading it back**, as a phone does (`jsqr`, already the web's, in tests): each shape's
-  QR opens that business's exact address. It is drawn with `qrcode-generator` 2.0.4 (MIT, no dependencies of
-  its own, already the phone app's); adding it to the web needs Kd's yes at Q4's plan.
+- **The QR is proved by reading it back**, as a phone does (`jsqr`), on every card the browser draws, before Download
+  or Print is offered: a coloured QR that does not read back is drawn plain black, and one that still does not is
+  refused. It is drawn with `qrcode-generator` 2.0.4 (MIT, no dependencies of its own, the phone app's version), which
+  Kd took for the web at Q4's plan. The database refuses any change to a business's `slug`.
 - *The worst thing:* a printed card that opens another business's page, or nothing. Ordinary.
 
-**Q5, where people came from.** Each shape's QR and the copied link carry a short word (`?from=poster`, from a
-fixed list; anything else is ignored). Your website says, for the last 30 days, how many times the page was
-opened and how many asked to join, by where they came from ("Poster 14 · Instagram story 31"). Counted as a
-number a day for each business and source: no address, no device and nothing about a person is kept. Ordinary.
+**Q5, where people came from** (built in Q4's job). The printed card's QR, the posted card's and the copied link carry
+a short word (`?from=print`, `post`, `link`); a visit with none, or with any other word, counts as Other. The
+website sends one visit a tab after it has appeared, and takes the word off the address bar. Your website's **Open**
+carries `yours`: the business looking at its own website is never counted, as website builders leave out their owners. **Visits in the last 30
+days**, the second box in Your website's side panel, shows the visits and how many asked to join (Join or Book a trial
+sent, or a payment page opened to join) in two big numbers, then each place with a bar, in the business's own days; read again when staff come back to the window or back to the page.
+Counted as a number a day for each business and source: no address, no device and nothing about a person is kept with
+it; one address counts at most 30 visits an hour to one website. Ordinary.
 
 **Q6, the link looks right when shared, and Google can read it.** The website is drawn in the browser, so a
 link pasted into WhatsApp, Instagram or Messages shows no name or picture, and a search engine reads an empty
@@ -7458,8 +7482,44 @@ plain not-available page otherwise. Everything a business typed is escaped befor
 page. It changes how the website is served (`infra/Caddyfile`), so it is agreed with the folder that releases
 the server (Stage 5 item 21) before it is built. Risky.
 
-**Q7, pay online when joining.** For a membership or pack the business both shows on its page and sells in the
-app, Join offers **Pay online**.
+**Q14-a, one trip to open a website.** The page the server sends carries its own data: the very answer
+`/v1/public/gyms/{slug}` gives, in a block of JSON the browser never runs (`#website-page`), every `<`, `>` and `&` in it
+escaped, with the address it was written for. The website draws from it and asks for nothing more; it asks as before when
+the block is not there, cannot be read or is another address's (the server that writes it away: the built page is sent as it
+is). A website nobody sees carries only that. The page is never kept by a browser or a shared cache, as its data never was,
+so Back shows today's prices and offer. A website's photos and logo are kept a year by a visitor's browser, since a new
+picture always has a new address; a shared cache keeps one five minutes, until Stage 4 item 30 can clear one from
+Cloudflare. *The worst thing:* a business's typed words running as code on the page where people pay. Risky.
+
+**Q14-a, the first visit.** The page arrives already drawn: the server draws it with the website's own component before
+sending it, from the very data the page carries, so there is one drawing and no second one that could show another price. The
+website's build makes that component one file for the server (`website-draw-….mjs`, beside `gym.html`, which names it, so a
+page and its drawing are always of one build), writes the page's styles into the page, and builds the website apart from the
+console, so a visitor fetches none of the console's code. The lettering of the business's own look is asked for as the page
+begins to arrive. When the page's code comes it takes over what is on the screen; nothing is drawn again, and nothing moves.
+- *Until the code has come:* every link works; the menu's Join goes to the prices, and a membership's own Join to that
+  membership, whose form opens by itself once the code is there, the page staying where the press took it (the address is
+  tidied only once the page has finished loading); words typed in Get in touch are kept, and Send waits.
+- *Photos wait for the code*, each in a place of its own shape in the look's line colour: the top's first, the others as the
+  visitor nears them.
+- *Days* are written in the language the visitor's browser asks for (`Accept-Language`), for the whole visit; it is read for
+  that and kept nowhere.
+- *When it cannot be drawn* (no drawing file, or it fails) the page goes out as in the first half, and the browser draws it.
+- No script is written into the page: its rule (`contentSecurityPolicy.js`) is unchanged.
+- *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
+
+**Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
+online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.
+- Your website turns it on or off (Q4; Kd, 2026-12-19): each membership in the "Your memberships" question and its box
+  is a box of its own, with **Online payment**, On or Off, a switch and one line saying what visitors do ("Visitors
+  choose: pay online when they join, or pay at the front desk." / "Visitors send their details and pay at the front
+  desk."). It is the website's own setting, saved with its Save by whoever may save the website (only the switches
+  changed are sent), never a free line or a trial, in the business's history; Sell in the app is the app's and is not
+  changed by it. A line made free on the price list stops being paid online, in its history too. While Square is not set
+  up, a line that is Off says so with Connect Square, and one that is On says Waiting for Square and can still be turned
+  off. A saved line says On only when visitors can pay for it now; otherwise Not working, with the reason (its price not in
+  Square's money, no plan, Square to reconnect). A member the app holds who pays on the website for a line the app does
+  not sell is sent to the front desk.
 - The visitor gives a name and an email, and proves the email with a code sent to it (hashed, ten minutes, one
   use, the entry points' own limits), so a paid membership never lands on a mistyped or a stranger's address;
   reads the business's agreement and ticks it, as the phone's Buy does; then pays on Square's own page. The

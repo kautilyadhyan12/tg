@@ -1,14 +1,15 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AppState, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, FlatList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gymEventsResponseSchema, memberGymEventResponseSchema, type GymClockFormat, type GymEventsResponse, type MemberGymEvent } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Card, Pill } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
-import { Icon } from "../../look/Icon";
+import { PAGE_FILL } from "../../look/sizing";
 import { posterHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
+import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -19,6 +20,7 @@ import {
   EVENTS_NOT_READ,
   EVENTS_NOT_SHOWN,
   NO_EVENTS,
+  eventDateTile,
   eventActions,
   eventIsOn,
   eventMine,
@@ -72,8 +74,9 @@ export function EventsPage({ place, onClose }: { place: EventsPlace | null; onCl
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="events-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
-        {place === null ? null : <EventsBody key={`${place.id}:${place.eventId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} />}
+      <View testID="events-page" accessibilityViewIsModal style={styles.page}>
+        {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
+        <View style={PAGE_FILL}>{place === null ? null : <EventsBody key={`${place.id}:${place.eventId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} />}</View>
       </View>
     </Modal>
   );
@@ -210,13 +213,16 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
   const lister = useRef<FlatList<MemberGymEvent>>(null);
   const scrolledTo = useRef(false);
   const retried = useRef(false);
+  // Scrolled to under the Back bar, never behind it.
+  const barHeight = useBackBarHeight();
   const askedIndex = place.eventId === undefined || list === null ? -1 : list.events.findIndex((e) => e.id === place.eventId);
   useEffect(() => {
     if (askedIndex < 0 || scrolledTo.current) return;
     scrolledTo.current = true;
-    lister.current?.scrollToIndex({ index: askedIndex, animated: true });
-  }, [askedIndex]);
+    lister.current?.scrollToIndex({ index: askedIndex, animated: true, viewOffset: barHeight });
+  }, [askedIndex, barHeight]);
   const note = list === null ? null : eventsZoneNote(list.events, place.name, list.timezone, phoneZone());
+  const band = useBandScrolled();
   const onWaitlist = list?.events.some((e) => e.going.mine?.status === "waitlisted" && !e.cancelled) ?? false;
 
   // Told to check back, they need not leave and return: read on while waiting on a place.
@@ -265,48 +271,46 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
           }}
         />
       </Card>
+    ) : list?.status === "paused" ? (
+      <EmptyBox bold={EVENTS_NOT_SHOWN} />
     ) : (
-      <Txt>{list?.status === "paused" ? EVENTS_NOT_SHOWN : NO_EVENTS}</Txt>
+      <EmptyBox bold={NO_EVENTS} />
     );
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">Events</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
+      <BackOver title="Events" scrolled={band.scrolled} onClose={onClose} />
       <FlatList
         ref={lister}
         onScrollToIndexFailed={(info) => {
           // Not drawn yet: as near as the drawn ones say, then exactly once it is.
-          lister.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+          lister.current?.scrollToOffset({ offset: Math.max(0, info.averageItemLength * info.index - barHeight), animated: false });
           if (retried.current) return;
           retried.current = true;
-          requestAnimationFrame(() => lister.current?.scrollToIndex({ index: info.index, animated: true }));
+          requestAnimationFrame(() => lister.current?.scrollToIndex({ index: info.index, animated: true, viewOffset: barHeight }));
         }}
         style={styles.grow}
         contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
+        scrollEventThrottle={32}
+        onScroll={band.onScroll}
         data={list === null || list.status === "paused" ? [] : list.events}
         keyExtractor={(e) => e.id}
         initialNumToRender={NEAR_THE_SCREEN}
         maxToRenderPerBatch={NEAR_THE_SCREEN}
         windowSize={NEAR_THE_SCREEN}
-        ListEmptyComponent={empty}
+        ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
         ListHeaderComponent={
-          note === null ? null : (
-            <Txt kind="small" colour="orange">
-              {note}
-            </Txt>
-          )
+          <View style={styles.head}>
+            <StickerTop sticker="topevents" eyebrow={place.name} title="Events" />
+            {note === null ? null : (
+              <View style={styles.edge}>
+                <ZoneLine words={note} />
+              </View>
+            )}
+          </View>
         }
         renderItem={({ item }) => (
+          <View style={styles.edge}>
           <EventBox
             event={item}
             today={list?.today ?? ""}
@@ -323,6 +327,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
               else void press(item, kind);
             }}
           />
+          </View>
         )}
       />
       <Sheet
@@ -369,17 +374,6 @@ interface EventBoxProps {
   onPress: (kind: EventAct) => void;
 }
 
-function Fact({ icon, words }: { icon: "calendar" | "pin" | "users"; words: string }) {
-  return (
-    <View style={styles.fact}>
-      <Icon name={icon} size={16} colour="orange" />
-      <Txt kind="small" colour="text" style={styles.grow}>
-        {words}
-      </Txt>
-    </View>
-  );
-}
-
 function EventBox({ event, today, readAt, clock, posterUrl, files, photoRound, busyKind, blocked, said, onPress }: EventBoxProps) {
   const { height } = useWindowDimensions();
   const places = eventPlacesLeft(event);
@@ -388,10 +382,11 @@ function EventBox({ event, today, readAt, clock, posterUrl, files, photoRound, b
   const whyNot = eventWhyNot(event);
   const waitNote = waitlistNote(event);
   const { poster } = event;
+  const tile = eventDateTile(event.startsOn);
   // The card's own width: a poster fills it, and a tall one sits in the middle of its box.
   const [cardWidth, setCardWidth] = useState<number | null>(null);
   return (
-    <Card testID={`event-${event.id}`} style={styles.card}>
+    <Card testID={`event-${event.id}`} style={[gymPage.box, styles.card]}>
       {poster === null ? null : (
         <View
           accessible
@@ -407,14 +402,24 @@ function EventBox({ event, today, readAt, clock, posterUrl, files, photoRound, b
       )}
       <View style={styles.box}>
         <View style={styles.row}>
-          <Txt kind="h3" style={[styles.grow, event.cancelled ? styles.struck : null]}>
-            {event.name}
-          </Txt>
-          {event.cancelled ? <Pill label="Cancelled" tone="bad" /> : on ? <Pill label="On now" tone="good" /> : null}
+          <View style={styles.grow}>
+            <View style={styles.nameRow}>
+              <Txt kind="h3" style={event.cancelled ? styles.struck : null}>
+                {event.name}
+              </Txt>
+              {event.cancelled ? <Pill label="Cancelled" tone="bad" /> : on ? <Pill label="On now" tone="good" /> : null}
+            </View>
+            <Txt kind="small">{event.place === "" ? eventWhen(event, today, clock) : `${eventWhen(event, today, clock)} · ${event.place}`}</Txt>
+            {places === null || event.cancelled ? null : <Txt kind="small">{places}</Txt>}
+          </View>
+          {poster !== null || tile === null ? null : (
+            // The date line above already says it: a screen reader skips the mark.
+            <View testID={`date-${event.id}`} accessible={false} importantForAccessibility="no-hide-descendants" style={styles.tile}>
+              <Txt kind="eyebrow">{tile.month}</Txt>
+              <Txt kind="big">{tile.day}</Txt>
+            </View>
+          )}
         </View>
-        <Fact icon="calendar" words={eventWhen(event, today, clock)} />
-        {event.place === "" ? null : <Fact icon="pin" words={event.place} />}
-        {places === null || event.cancelled ? null : <Fact icon="users" words={places} />}
         {event.details === "" ? null : <Txt kind="small">{event.details}</Txt>}
         {mine === null || event.cancelled ? null : (
           <View style={styles.mine}>{mine.good ? <Pill label={mine.pill} tone="good" icon="check" /> : <Pill label={mine.pill} tone="gold" />}</View>
@@ -449,24 +454,25 @@ function EventBox({ event, today, readAt, clock, posterUrl, files, photoRound, b
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingTop: sizes.edge, paddingBottom: 8 },
-  back: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
-  card: { padding: 0 },
+  head: { gap: 10 },
+  edge: { paddingHorizontal: sizes.edge },
+  list: { gap: sizes.gap },
+  card: { padding: 0, gap: 0 },
   poster: { width: "100%", backgroundColor: colours.fill },
   faded: { opacity: 0.5 },
-  box: { padding: 16, gap: 10 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 8 },
+  box: { padding: 14, gap: 10 },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 2 },
+  tile: {
+    minWidth: 52,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colours.orangeLine,
+    backgroundColor: colours.orangeFill,
+    alignItems: "center",
+  },
   mine: { flexDirection: "row" },
   grow: { flex: 1 },
   struck: { textDecorationLine: "line-through", opacity: 0.6 },

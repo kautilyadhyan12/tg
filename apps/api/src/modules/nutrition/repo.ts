@@ -16,6 +16,7 @@ import type { UsdaPortion } from "./measures.js";
 import { decideWeighIns, keptKg } from "./weighInsFromApp.js";
 import { stem } from "./foods.js";
 import { USDA_TIE_KCAL } from "./scanMatch.js";
+import { candidateBand, mayBeRespelt, nearestListWord, type ListWord } from "./usdaSpelling.js";
 import { usdaWords } from "./usdaWords.js";
 import { ownNutritionTargetsSchema, ringTargetsSourceSchema } from "./schemas.js";
 import type {
@@ -1063,9 +1064,11 @@ export const usdaSearchWords = (query: string): string[] => usdaWords(query).sli
  *  nothing rather than everything. */
 export function usdaTsQuery(query: string): string | null {
   const words = usdaSearchWords(query);
-  if (words.length === 0) return null;
-  return words.map((word, at) => (at === words.length - 1 ? `${word}:*` : word)).join(" & ");
+  return words.length === 0 ? null : tsQueryOf(words);
 }
+
+const tsQueryOf = (words: readonly string[], lastAsStart = true): string =>
+  words.map((word, at) => (lastAsStart && at === words.length - 1 ? `${word}:*` : word)).join(" & ");
 
 const usdaRow = (r: {
   fdc_id: number; release: string; description: string; kcal: number; protein_g: number;
@@ -1124,8 +1127,53 @@ type UsdaColumns = Parameters<typeof usdaRow>[0];
  *  is Postgres's own, which already reads a plural as its word. */
 export async function searchUsdaFoods(sql: SqlOrTx, query: string, limit: number): Promise<UsdaFoodRow[]> {
   const words = usdaSearchWords(query);
-  const tsQuery = usdaTsQuery(query);
-  if (tsQuery === null || limit < 1) return [];
+  if (words.length === 0 || limit < 1) return [];
+  const found = await usdaFoodsForWords(sql, words, limit);
+  if (found.length > 0) return found;
+  const respelt = await respeltWords(sql, words);
+  return respelt === null ? [] : await usdaFoodsForWords(sql, respelt.words, limit, !respelt.lastSwapped);
+}
+
+/** A typed word the food list does not know, read as the word it nearly is (ROADMAP 43c):
+ *  "biriyani" searches as "biryani". Asked only when the words as typed find nothing, so a
+ *  search that finds a food is never changed; and of those words, only one the index finds
+ *  no food for ALONE (the last as the start of a word, as the search reads it) is respelt,
+ *  so a word any food's description holds ("ham", "rice", "eggs" by Postgres's own English
+ *  reading) never is, a food that cannot be priced included. The rule is `usdaSpelling.ts`.
+ *
+ *  A swapped last word is searched WHOLE: nothing starts with what was typed, and the list's
+ *  word as a start finds every word it begins ("reis" read as "res" would find fifteen
+ *  Restaurant dishes). Null when no word changed. Two statements for each word asked: a
+ *  query of ten unknown words is 26 ms in all (measured on the full list, 2026-12-21), one that
+ *  finds a food none. */
+async function respeltWords(sql: SqlOrTx, words: readonly string[]): Promise<{ words: string[]; lastSwapped: boolean } | null> {
+  const asked = words.map((word, at) => ({ word, query: at === words.length - 1 ? `${word}:*` : word })).filter((w) => mayBeRespelt(w.word));
+  if (asked.length === 0) return null;
+  const swaps = new Map<string, string>();
+  for (const { word, query } of asked) {
+    // One word at a time, and COUNTED: the index answers a count, where an EXISTS, or a
+    // tsquery read from a row of the same statement, is planned as a read of every food once
+    // the statement is prepared (20 ms, measured 2026-12-21). A stop word ("with", "from")
+    // is not in the index at all, and reads as known.
+    const [alone] = await sql<{ indexed: boolean; foods: number }[]>`
+      SELECT to_tsvector('english', ${word}) <> ''::tsvector AS indexed, count(*)::int AS foods
+      FROM usda_foods WHERE search @@ to_tsquery('english', ${query})`;
+    if (alone === undefined || !alone.indexed || alone.foods > 0) continue;
+    const band = candidateBand(word);
+    const near = await sql<ListWord[]>`
+      SELECT word, foods FROM usda_words
+      WHERE word = ${band.other ?? ""}
+         OR (left(word, 1) = ${band.first} AND length(word) BETWEEN ${band.shortest} AND ${band.longest})`;
+    const nearest = nearestListWord(word, near);
+    // The list's word goes into the tsquery: it must be one search word, as a typed one is.
+    if (nearest !== null && usdaWords(nearest).join(" ") === nearest) swaps.set(word, nearest);
+  }
+  if (swaps.size === 0) return null;
+  return { words: words.map((word) => swaps.get(word) ?? word), lastSwapped: swaps.has(words.at(-1) ?? "") };
+}
+
+async function usdaFoodsForWords(sql: SqlOrTx, words: readonly string[], limit: number, lastAsStart = true): Promise<UsdaFoodRow[]> {
+  const tsQuery = tsQueryOf(words, lastAsStart);
   const typed = words.join(" ");
   const firstWord = words[0] ?? "";
   const single = words.map(stem).join(" ");
@@ -1138,7 +1186,7 @@ export async function searchUsdaFoods(sql: SqlOrTx, query: string, limit: number
     ORDER BY (search_text = ${typed} OR search_text LIKE ${`${typed},%`} OR search_text = ${single} OR search_text LIKE ${`${single},%`}) DESC,
              (search_text LIKE ${`${typed}%`} OR search_text LIKE ${`${single}%`}) DESC,
              (first_word = ${firstWord} OR first_word = ${firstSingle}) DESC,
-             (release = 'fndds') DESC, word_count ASC, fdc_id ASC
+             (release = 'fndds') DESC, (release = 'cofid') ASC, word_count ASC, fdc_id ASC
     LIMIT ${limit}`;
   return rows.map(usdaRow);
 }
@@ -1209,6 +1257,10 @@ export async function usdaFoodForScan(
         AND (search_text = ${named} OR search_text LIKE ${`${named},%`}
              OR to_tsvector('english', first_word) @@ to_tsquery('english', ${words.join(" | ")}))
         AND kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL
+        -- USDA's two releases only: the scan's rules were made and checked on their names. The UK's
+        -- table (ROADMAP 43d) is for the search; read by these rules a plate's "Whole chicken" was
+        -- its raw chicken and a "Grilled sausage" its beef sausage.
+        AND release <> 'cofid'
     )
     SELECT fdc_id, release, description, kcal, protein_g, carbs_g, fat_g, fiber_g, serving_grams, serving_unit,
            CASE step WHEN 0 THEN 'name' WHEN 1 THEN 'head' ELSE 'words' END AS match
@@ -1222,13 +1274,15 @@ export async function usdaFoodForScan(
 }
 
 /** The release a canonical names. The table stores SR Legacy as `sr_legacy`;
- *  a canonical spells it `sr`, as the curated list's citations do. */
+ *  a canonical spells it `sr`, as the curated list's citations do. `cofid` is the UK's
+ *  table (ROADMAP 43d), ranked after USDA's two where a search finds both. */
 const CANONICAL_RELEASES: ReadonlyMap<string, string> = new Map([
   ["sr", "sr_legacy"],
   ["fndds", "fndds"],
+  ["cofid", "cofid"],
 ]);
 
-const USDA_CANONICAL = /^usda_(sr|fndds)_(\d{1,10})$/;
+const USDA_CANONICAL = /^usda_(sr|fndds|cofid)_(\d{1,10})$/;
 
 /** `usda_foods.fdc_id` is an `integer` column, so an id past its range is not a
  *  food — and asking anyway is not a miss but a database error ("value
@@ -1239,7 +1293,7 @@ const MAX_FDC_ID = 2_147_483_647;
 /** `usda_sr_167512` / `usda_fndds_2710472`. A saved meal keeps this, and comes
  *  back to the same row for as long as the release carries it. */
 export const usdaCanonical = (row: { fdcId: number; release: string }): string =>
-  `usda_${row.release === "fndds" ? "fndds" : "sr"}_${String(row.fdcId)}`;
+  `usda_${row.release === "fndds" || row.release === "cofid" ? row.release : "sr"}_${String(row.fdcId)}`;
 
 /** A canonical of the USDA table, read: its release and id, or null. */
 function usdaCanonicalParts(canonical: string): { release: string; fdcId: number } | null {

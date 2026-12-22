@@ -6,6 +6,9 @@ import {
   GYM_SEES_IF_YOU_ALLOW,
   INVITATION_WORDS,
   WAIVER_AGREE_LABEL,
+  WAIVER_GUARDIAN_AGREE_LABEL,
+  WAIVER_GUARDIAN_LINE,
+  WAIVER_GUARDIAN_NAME_LABEL,
   WAIVER_NAME_MAX_CHARS,
   acceptInvitationResponseSchema,
   cleanSignedName,
@@ -32,13 +35,18 @@ import { NO_ANSWER } from "./SignIn";
 // Invitations (spec Part 3 §10.2): one box each, and a page over the tab to review one —
 // who invited the person, what the place can see, its waiver — with Join held at the bottom.
 // Nothing is sent until the person presses; Join waits for the waiver's name and tick, and the
-// server checks everything again.
+// server checks everything again. Under 18 the person's parent or guardian signs the waiver,
+// typing their own name (14e-ii-b).
 
 export type Answered = "joined" | "declined" | "not_me";
 
 export const invitationsPath = "/v1/orgs/invitations";
 const answerPath = (id: string, what: "accept" | "decline" | "not-me") =>
   `${invitationsPath}/${encodeURIComponent(id)}/${what}`;
+
+/** The line under Join while the waiver waits for its name and tick. */
+export const joinNotReady = (minor: boolean): string =>
+  minor ? "Your parent or guardian enters their full name and ticks the box to join." : "Enter your full name and tick the box to join.";
 
 /** "Gym · Pune", "Yoga studio". */
 export const placeLine = (orgType: unknown, city: string | null) =>
@@ -168,28 +176,38 @@ function InvitationReview({
   const [joined, setJoined] = useState<{ name: string; featuresOn: boolean } | null>(null);
   // The gym can change its waiver while this is open: the last one read is what is signed.
   const [waiver, setWaiver] = useState<WaiverToRead | null>(invitation.waiver);
+  // Under 18, a parent or guardian signs it; read again with the waiver when the server says otherwise.
+  const [minor, setMinor] = useState(invitation.minor);
   const [signedName, setSignedName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const collapsed = notMe && !mistake;
   const plan = invitation.yourPlan !== null && invitation.canTakeMembers ? yourPlanWords(gym.name, invitation.yourPlan) : null;
   const waiverReady = waiver === null || waiverReadyToSign(signedName, agreed);
+  // "A parent or guardian signs" is said once: over the parent's box once it shows, at the foot until then.
+  const said = minor && waiver !== null && problem === WAIVER_GUARDIAN_LINE ? "" : problem;
   const canJoin = invitation.canTakeMembers && !collapsed;
 
   const join = async () => {
     setBusy("join");
     setProblem("");
-    const body = waiver === null ? {} : { waiver: { id: waiver.id, name: cleanSignedName(signedName) } };
+    const body = waiver === null ? {} : { waiver: { id: waiver.id, name: cleanSignedName(signedName), signer: minor ? ("guardian" as const) : ("person" as const) } };
     const answer = await session.signedIn({ method: "POST", path: answerPath(invitation.id, "accept"), body }, acceptInvitationResponseSchema);
     if (answer.kind === "ok") {
       setJoined({ name: answer.data.gym.name, featuresOn: answer.data.featuresOn !== false });
       onAnswered("joined");
     } else {
       setProblem(answer.kind === "refused" ? answer.message : NO_ANSWER);
-      // The gym wrote or changed its waiver after this was read: its new words are shown to agree to.
-      if (answer.kind === "refused" && (answer.error === "waiver_needed" || answer.error === "waiver_changed")) {
+      // The gym wrote or changed its waiver after this was read: its new words are shown to agree to. Or who signs
+      // changed (a date of birth changed, or an 18th birthday came): the name was the wrong person's, so it goes too.
+      const resign = answer.kind === "refused" && (answer.error === "guardian_needed" || answer.error === "person_signs");
+      if (answer.kind === "refused" && (answer.error === "waiver_needed" || answer.error === "waiver_changed" || resign)) {
         setAgreed(false);
+        if (resign) setSignedName("");
         const fresh = await session.signedIn({ method: "GET", path: invitationsPath }, myInvitationsResponseSchema);
-        if (fresh.kind === "ok") setWaiver(fresh.data.invitations.find((other) => other.id === invitation.id)?.waiver ?? null);
+        const now = fresh.kind === "ok" ? fresh.data.invitations.find((other) => other.id === invitation.id) : undefined;
+        if (fresh.kind === "ok") setWaiver(now?.waiver ?? null);
+        if (now !== undefined) setMinor(now.minor);
+        else if (resign) setMinor(answer.error === "guardian_needed");
       }
     }
     setBusy(null);
@@ -237,7 +255,7 @@ function InvitationReview({
 
   const foot = (
     <>
-      {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
+      {said === "" ? null : <Txt colour="badText">{said}</Txt>}
       {canJoin ? (
         <>
           <Button
@@ -249,7 +267,7 @@ function InvitationReview({
           />
           {waiverReady ? null : (
             <Txt kind="tiny" style={styles.centre}>
-              Enter your full name and tick the box to join.
+              {joinNotReady(minor)}
             </Txt>
           )}
         </>
@@ -335,9 +353,18 @@ function InvitationReview({
               <ScrollView nestedScrollEnabled style={styles.waiver} contentContainerStyle={styles.waiverWords}>
                 <Txt colour="text">{waiver.text}</Txt>
               </ScrollView>
-              <Field label="Full name" value={signedName} onChange={setSignedName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} />
+              {minor ? <Txt colour="orange">{WAIVER_GUARDIAN_LINE}</Txt> : null}
+              {/* The phone's own saved name is the member's, never the parent's: it is not offered for the parent's. */}
+              <Field
+                label={minor ? WAIVER_GUARDIAN_NAME_LABEL : "Full name"}
+                value={signedName}
+                onChange={setSignedName}
+                fills={minor ? "off" : "name"}
+                name
+                maxLength={WAIVER_NAME_MAX_CHARS}
+              />
               <Tick
-                label={WAIVER_AGREE_LABEL}
+                label={minor ? WAIVER_GUARDIAN_AGREE_LABEL : WAIVER_AGREE_LABEL}
                 ticked={agreed}
                 disabled={busy !== null}
                 onPress={() => {

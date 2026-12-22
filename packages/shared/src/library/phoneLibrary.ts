@@ -4,6 +4,7 @@
 // fact is kept out of the way, and one exercise that cannot be read is left out while the rest are shown.
 // What is never loosened: an exercise whose cautions cannot be read is left out, never shown without them.
 import { z } from "zod";
+import { KEYPOINT_COUNT } from "../pose.js";
 import { voiceFileSchema } from "../voice.js";
 
 const word = z.string().min(1).max(60);
@@ -20,6 +21,33 @@ const phoneWallSide = z.array(z.string().regex(/^#[0-9A-Fa-f]{6}$/)).min(2).max(
 const phoneWallSchema = z.object({ left: phoneWallSide, right: phoneWallSide }).nullable().catch(null).default(null);
 
 const phoneVoiceFile = voiceFileSchema.nullable().catch(null).default(null);
+
+const phoneWebp = z.string().regex(/^[0-9a-f]{64}\.webp$/);
+
+/** The picture made small for the lists (53m-i): none when it has none, or when the phone cannot read it, and the lists show
+ *  the full picture, as before. */
+const phoneSmallSchema = z
+  .object({ file: phoneWebp, width: z.number().int().min(1).max(10_000), height: z.number().int().min(1).max(10_000) })
+  .nullable()
+  .catch(null)
+  .default(null);
+
+/** One of the tracked picture's 33 points: shares of its width and height, or null where it is not drawn. A point the phone
+ *  cannot read is not drawn; the others are. */
+const phonePointSchema = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).nullable().catch(null);
+
+/** The camera question's picture (53m-i): none when it has none, or when the phone cannot read it, and the question is 53l's
+ *  box. Points that cannot be read as 33 are none: the picture is shown with no lines. */
+const phoneTrackedSchema = z
+  .object({
+    file: phoneWebp,
+    width: z.number().int().min(1).max(10_000),
+    height: z.number().int().min(1).max(10_000),
+    points: z.array(phonePointSchema).length(KEYPOINT_COUNT).nullable().catch(null).default(null),
+  })
+  .nullable()
+  .catch(null)
+  .default(null);
 
 /** One exercise as the phone reads it. Facts it does not know are ignored (not refused). */
 export const phoneLibraryEntrySchema = z.object({
@@ -73,10 +101,14 @@ export const phoneLibraryEntrySchema = z.object({
        *  that line. One the phone cannot read is none: the wall's colour runs all round, as before. */
       wall: phoneWallSchema,
       floor: phoneFloorSchema,
+      /** The picture made small for the lists (53m-i). */
+      small: phoneSmallSchema,
     })
     .nullable()
     .catch(null)
     .default(null),
+  /** The camera question's picture with the body's points (53m-i). */
+  tracked: phoneTrackedSchema,
   /** The exercise's clip (62a; played in 62b). One the phone cannot read is none. */
   clip: z
     .object({
@@ -126,6 +158,27 @@ export interface PhoneLibrary {
 
 /** Reads a download, exercise by exercise; null when its frame itself cannot be read. */
 export function readPhoneLibrary(raw: unknown): PhoneLibrary | null {
+  const reading = readEach(raw);
+  let at = reading.next();
+  while (at.done !== true) at = reading.next();
+  return at.value;
+}
+
+/** The same reading, with `step` asked after each exercise: where it gives a wait, the reading waits for it (53m-iii). A phone
+ *  reading 2000 exercises gives itself back to a finger between them, never held for the whole Library at once. */
+export async function readPhoneLibraryInSteps(raw: unknown, step: () => Promise<void> | undefined): Promise<PhoneLibrary | null> {
+  const reading = readEach(raw);
+  let at = reading.next();
+  while (at.done !== true) {
+    const wait = step();
+    if (wait !== undefined) await wait;
+    at = reading.next();
+  }
+  return at.value;
+}
+
+/** One reading for both: it stops after each exercise. */
+function* readEach(raw: unknown): Generator<undefined, PhoneLibrary | null, undefined> {
   const frame = phoneLibraryDownloadSchema.safeParse(raw);
   if (!frame.success) return null;
   const exercises: PhoneLibraryEntry[] = [];
@@ -133,12 +186,12 @@ export function readPhoneLibrary(raw: unknown): PhoneLibrary | null {
   let unread = 0;
   for (const one of frame.data.list.exercises) {
     const entry = phoneLibraryEntrySchema.safeParse(one);
-    if (!entry.success || seen.has(entry.data.id)) {
-      unread += 1;
-      continue;
+    if (!entry.success || seen.has(entry.data.id)) unread += 1;
+    else {
+      seen.add(entry.data.id);
+      exercises.push(entry.data);
     }
-    seen.add(entry.data.id);
-    exercises.push(entry.data);
+    yield undefined;
   }
   return { fingerprint: frame.data.fingerprint, version: frame.data.version, exercises, camera: frame.data.list.camera, unread };
 }

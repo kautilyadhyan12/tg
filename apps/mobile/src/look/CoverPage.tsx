@@ -3,9 +3,11 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type Lay
 import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
+import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./sizing";
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
+import { useFreedSides } from "./Sides";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 import { Txt } from "./Txt";
 
@@ -54,6 +56,8 @@ const NEAR_END = 600;
  *  picture's foot, after the picture's own title has faded (21j). */
 export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
+  // On a wide screen the ✕ and the button across from it stay clear of a camera's hole at the screen's edge (round one, L1).
+  const freed = useFreedSides();
   const top = hero !== undefined || picture !== undefined || whole !== undefined;
   // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
   // Its title in the middle, as this page's own bar has it where there is no picture (41b-ii's round one, L4).
@@ -63,7 +67,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
         {!top ? (
-          <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
+          <View style={[styles.bar, { paddingTop: insets.top + 8, paddingLeft: 8 + freed.left, paddingRight: 8 + freed.right }]}>
             <View style={action === undefined ? null : styles.side}>
               <Pressable accessibilityRole="button" accessibilityLabel="Close"
             testID={`close-${title}`} onPress={onClose} style={styles.close}>
@@ -98,7 +102,10 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
               {hero !== undefined ? hero : whole !== undefined ? <WholePictureTop picture={whole} {...(titleOnPicture ? { title } : {})} fade={fade} {...(wholeMost === undefined ? {} : { most: wholeMost })} /> : picture === undefined ? null : <PictureTop picture={picture} tall={tall} title={title} fade={fade} />}
             </StripPicture>
           ) : null}
-          {children}
+          {/* On a wide screen what the page says stays a column in the middle; its picture still runs across. */}
+          <View testID="cover-column" style={[styles.column, top ? styles.columnUnderPicture : null]}>
+            {children}
+          </View>
         </ScrollView>
         {top ? strip.strip : null}
         {!top ? null : (
@@ -107,13 +114,19 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
             accessibilityLabel="Close"
             testID={`close-${title}`}
             onPress={onClose}
-            style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP }]}
+            style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP, left: 8 + freed.left }]}
           >
             <Icon name="x" size={20} />
           </Pressable>
         )}
-        {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP }]}>{pictureAction}</View>}
-        {foot === undefined ? null : <View style={[styles.foot, { paddingBottom: insets.bottom + 12 }]}>{foot}</View>}
+        {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP, right: sizes.edge + freed.right }]}>{pictureAction}</View>}
+        {foot === undefined ? null : (
+          <View style={[styles.foot, { paddingBottom: insets.bottom + 12 }]}>
+            <View testID="cover-foot" style={styles.footLines}>
+              {foot}
+            </View>
+          </View>
+        )}
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -129,11 +142,15 @@ const styles = StyleSheet.create({
   sideEnd: { alignItems: "flex-end" },
   body: { paddingHorizontal: sizes.edge, paddingTop: 8, paddingBottom: 24, gap: 24 },
   underPicture: { paddingTop: 0, gap: 16 },
+  // Inside the page's edge already, so as wide as a tab page's boxes inside theirs.
+  column: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: 24 },
+  columnUnderPicture: { gap: 16 },
   bleed: { marginHorizontal: -sizes.edge },
   onPicture: { position: "absolute", left: 8, backgroundColor: colours.veil },
   onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
+  // Its one action stays a button's width, never a bar across a tablet.
+  footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 6 },
   foot: {
-    gap: 6,
     paddingTop: 12,
     paddingHorizontal: sizes.edge,
     borderTopWidth: 1,

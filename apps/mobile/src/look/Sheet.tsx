@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, shadows, sheetBandShade, sizes } from "./colours";
 import { Icon } from "./Icon";
 import { pictures, type PictureName } from "./pictures";
-import { MIDDLE_INSET } from "./sizing";
+import { MIDDLE_INSET, READABLE } from "./sizing";
 import { Txt } from "./Txt";
 
 /** A step back inside a box: true where it went back a step, false where it had none to go. */
@@ -83,6 +83,7 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
       <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={[styles.lift, { paddingTop: insets.top + SHEET_TOP_GAP }, middle ? styles.liftMiddle : null]}>
         <View
           accessibilityViewIsModal
+          testID="sheet-box"
           style={[styles.sheet, middle ? styles.sheetMiddle : { paddingBottom: insets.bottom + 24 }]}
           onLayout={(e) => {
             setSheetWidth(e.nativeEvent.layout.width);
@@ -152,7 +153,9 @@ const styles = StyleSheet.create({
   // Pressed to close; the dim itself is the box's ground, painted once across the whole screen (`Modal`'s `ground`, 41j-i).
   scrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
   lift: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, justifyContent: "flex-end" },
+  // On a wide screen a box stays a column in the middle (`READABLE`), never stretched from side to side.
   sheet: {
+    ...READABLE,
     flexShrink: 1,
     gap: 14,
     paddingTop: 10,

@@ -6,7 +6,7 @@
 // table is on `USER_LINKED_NOT_PURGED_TABLES`, and a closed gym's leads are deleted
 // with its list (`archiveSweep.ts`).
 import { sql } from "drizzle-orm";
-import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { citext, createdAt } from "./common.js";
 import { users } from "./identity.js";
 import { gyms } from "./tenancy.js";
@@ -428,5 +428,25 @@ export const websiteReports = pgTable(
     check("website_reports_details_check", sql`char_length(${t.details}) <= 1000`),
     index("website_reports_open_idx").on(t.createdAt.desc(), t.id).where(sql`${t.handledAt} IS NULL`),
     index("website_reports_gym_idx").on(t.gymId),
+  ],
+);
+
+/** Where a business's website visitors came from (0286; Q4 with Q5): a number a day for each source, the business's own day.
+ *  Nothing about a person is kept. It goes with its business. */
+export const websiteVisitDays = pgTable(
+  "website_visit_days",
+  {
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    source: text("source").notNull(),
+    opened: integer("opened").notNull().default(0),
+    asked: integer("asked").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ name: "website_visit_days_pk", columns: [t.gymId, t.day, t.source] }),
+    check("website_visit_days_source_check", sql`${t.source} IN ('print','post','link','other')`),
+    check("website_visit_days_counts_check", sql`${t.opened} >= 0 AND ${t.asked} >= 0`),
   ],
 );

@@ -23,7 +23,8 @@ import { BoxFoot } from "./CameraBox";
 // while there is something to say. A tap anywhere opens the box of everything else (`children`, the host's own).
 
 export const STOPPED_WORDS = "The camera stopped. Count this set yourself.";
-/** The set-up's words until the camera sees something to say more of (`LiveView.advice`, 53l). */
+/** The set-up's words until the camera sees something to say more of (`LiveView.advice`, 53l); an exercise whose phone has a
+ *  place of its own says that instead (`LiveSet.placeWords`, 54n-ii). */
 export const SET_UP_WORDS = "Place your phone like the picture, then get into position.";
 /** For an exercise with no picture of its own yet: nothing is said of a picture. */
 export const SET_UP_WORDS_ALONE = "Place your phone where it can see you, then get into position.";
@@ -206,8 +207,8 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
           {setUp ? (
             <View style={styles.setUp}>
               {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
-              <Txt kind="h2" style={styles.shadow}>
-                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
+              <Txt kind="h2" style={[styles.shadow, styles.whole]}>
+                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
               </Txt>
               <Txt kind="body" colour="text" style={styles.shadow}>
                 {SET_UP_LINE}
@@ -262,7 +263,7 @@ function Foot({ line }: { line: FootLine }) {
   const amber = line.tone === "short";
   return (
     <View testID="camera-line" style={[styles.line, line.tone === "unseen" ? styles.lineRed : amber ? styles.lineAmber : styles.lineDark]} accessibilityLiveRegion="polite">
-      <Txt kind={line.tone === "stopped" ? "big" : "h1"} colour={amber ? "onFootAmber" : "text"} style={styles.centre}>
+      <Txt kind={line.tone === "stopped" ? "big" : "h1"} colour={amber ? "onFootAmber" : "text"} style={[styles.centre, styles.whole]}>
         {line.words}
       </Txt>
     </View>
@@ -298,6 +299,9 @@ const styles = StyleSheet.create({
   lineRed: { backgroundColor: colours.footRed },
   lineDark: { backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   centre: { textAlign: "center" },
+  // Lines as tall as their letters, whatever the phone's text size: at a height of their own the last line's "g" was cut, how to do an
+  // exercise running to several lines (53n). Android grows a large number less than a small one, so no fixed height keeps up.
+  whole: { lineHeight: undefined },
   scrim: { backgroundColor: colours.scrim },
   resume: { marginBottom: 8 },
   shadow: { textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },

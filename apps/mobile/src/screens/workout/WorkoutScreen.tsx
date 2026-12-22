@@ -9,7 +9,7 @@ import { Icon } from "../../look/Icon";
 import { useReducedMotion } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
 import { PictureGround } from "../../look/PictureGround";
-import { workoutPictureHeight } from "../../look/sizing";
+import { READABLE, READABLE_MOST, workoutPictureHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { FadesAtTop, STRIP_THROTTLE, StripPicture, useStripBlackFoot, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt } from "../../look/Txt";
@@ -28,7 +28,7 @@ import { ClipOver } from "../library/ExerciseClip";
 import { useCameraReach } from "../library/useCameraReach";
 import { useKeepMedia, useOwnPicture, type OwnClip, type OwnPicture } from "../library/ExerciseImage";
 import { Led } from "../library/Records";
-import { useNamed } from "../library/useLibrary";
+import { useNamedRead } from "../library/useLibrary";
 import { PlateFace } from "../library/WeightPlate";
 import { HeartMonitorSheet } from "../../heart/HeartMonitor";
 import { HeartPill } from "../../heart/HeartPill";
@@ -148,11 +148,17 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   const last = run.done[run.done.length - 1];
   const done = run.done.length;
   // The exercise's own picture and clip (62b), from the Library kept on the phone: in a rest, the exercise coming up next.
-  // Every exercise's are asked for as the workout opens, so none is missing later with no internet.
-  const named = useNamed();
+  // Every exercise's are asked for as the workout opens, so none is missing later with no internet: its small picture for the
+  // workout's list and the camera question's picture too (53m-i).
+  const { named, read } = useNamedRead();
   const own = named(exercise.exercise);
   const files = useMemo(
-    () => run.exercises.flatMap((e) => { const n = named(e.exercise); return [n.picture?.file, n.clip?.file].filter((f): f is string => f !== undefined); }),
+    () =>
+      run.exercises.flatMap((e) => {
+        const n = named(e.exercise);
+        // The question's picture only for an exercise the camera counts in this workout (53m-i's review, D3).
+        return [n.picture?.file, n.picture?.small?.file, n.clip?.file, e.camera === true ? n.tracked?.file : undefined].filter((f): f is string => typeof f === "string");
+      }),
     [run.exercises, named],
   );
   useKeepMedia(files);
@@ -310,6 +316,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
               above={top}
               eyebrow={eyebrowWords(run)}
               title={exercise.name}
+              column={READABLE_MOST}
               {...(run.phase === "rest" ? { foot: <Txt kind="body" colour="text">{setLine(run, units)}</Txt> } : {})}
             />
           </StripPicture>
@@ -444,7 +451,8 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
             to the hand: else nobody would know why the camera did not come on (53j). */}
         {inSet && !run.paused && offerCamera && ((starterOnly && proSaidFor === run.ex) || (run.set === 0 && proOnly(run, starterOnly) && askedAt.current !== run.ex)) ? <CameraProSaid run={run} /> : null}
       </View>
-      {askingWay(run) ? <CameraAsk run={run} press={press} /> : null}
+      {/* Made again for each exercise it asks for: its picture is looked for once, as it opens (53m-i). */}
+      {askingWay(run) ? <CameraAsk key={run.ex} run={run} press={press} tracked={read ? (own.tracked ?? null) : "reading"} /> : null}
       {endSheet}
     </View>
   );
@@ -593,12 +601,13 @@ const styles = StyleSheet.create({
   topPill: { flexDirection: "row", gap: 8, minHeight: TOP, paddingHorizontal: 16, borderRadius: TOP / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
   topMiddle: { flex: 1 },
   topEnd: { minHeight: TOP, paddingHorizontal: 18, borderRadius: TOP / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
-  body: { paddingHorizontal: 16, paddingTop: 6, gap: 12 },
+  // The counter and its rows keep a phone's width in the middle of a wide screen, never stretched across (21h-iii-a).
+  body: { ...READABLE, paddingHorizontal: 16, paddingTop: 6, gap: 12 },
   ownBand: { paddingBottom: OWN_FOOT },
   ownFill: { width: "100%", height: "100%" },
   ownFade: { experimental_backgroundImage: workoutPictureFade },
   ownAbove: { position: "absolute", left: sizes.edge, right: sizes.edge },
-  ownWords: { paddingHorizontal: sizes.edge, paddingTop: 6, gap: 8 },
+  ownWords: { ...READABLE, paddingHorizontal: sizes.edge, paddingTop: 6, gap: 8 },
   wall: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 22, borderWidth: 1, borderColor: colours.timerEdge, backgroundColor: colours.timerFace },
   label: { fontFamily: fonts.bold, letterSpacing: 1.1, color: colours.timerWords },
   countRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, paddingBottom: 10 },
@@ -627,7 +636,7 @@ const styles = StyleSheet.create({
   plateUnit: { position: "absolute", bottom: 12, left: 0, right: 0, textAlign: "center", fontFamily: fonts.bold, letterSpacing: 1.2 },
   pausedCover: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 22, backgroundColor: colours.timerFace, alignItems: "center", justifyContent: "center" },
   next: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 4 },
-  foot: { paddingHorizontal: 16, paddingTop: 10, gap: 2, backgroundColor: colours.page },
+  foot: { ...READABLE, paddingHorizontal: 16, paddingTop: 10, gap: 2, backgroundColor: colours.page },
   links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", paddingHorizontal: 6 },
   stopped: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   two: { flexDirection: "row", gap: 10 },

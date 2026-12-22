@@ -69,6 +69,46 @@ export function weekTrained(
   return { trained, days: trained.filter(Boolean).length, workouts };
 }
 
+export interface TodayTotals {
+  sessions: number;
+  /** Null until the day's runs are known. `kcal` null: there was training and nobody measured what it burned. */
+  sums: { durationMs: number; kcal: number | null } | null;
+}
+
+/** Today's sessions, training time and calories, workouts and runs together, for the Dashboard's four boxes (43a): only
+ *  what the server keyed to `today`, the person's own calendar day. The week's read says how many runs a day had but not
+ *  their time or calories, so those come from the run list. Null when the list does not hold the same number of today's
+ *  runs as the week counted: one of the two is older, and which one is not known. */
+export function todayTotals(
+  week: { points: readonly { date: string; workouts: number; kcal: number; durationMs: number }[]; runDays: readonly { date: string; runs: number }[] },
+  runs: readonly { day: string; durationS: number; kcalPoint: number | null }[] | null,
+  today: string,
+): TodayTotals | null {
+  const sum = (numbers: number[]) => numbers.reduce((n, one) => n + Math.max(0, one), 0);
+  const workouts = week.points.filter((p) => p.date === today);
+  const ran = sum(week.runDays.filter((r) => r.date === today).map((r) => r.runs));
+  const listed = (runs ?? []).filter((r) => r.day === today);
+  const sessions = sum(workouts.map((p) => p.workouts)) + ran;
+  if (runs === null && ran > 0) return { sessions, sums: null };
+  if (listed.length !== ran) return null;
+  const kcal = sum(workouts.map((p) => p.kcal)) + sum(listed.map((r) => r.kcalPoint ?? 0));
+  return {
+    sessions,
+    // The server adds a watch's workout with no calories as 0: a day that trained and burned "0" was not measured.
+    sums: { durationMs: sum(workouts.map((p) => p.durationMs)) + sum(listed.map((r) => r.durationS * 1000)), kcal: kcal === 0 && sessions > 0 ? null : kcal },
+  };
+}
+
+/** How many of what waits on the phone to be sent was done today, by the phone's calendar. */
+export function waitingToday(waiting: readonly { startedAt: string }[], now: Date): number {
+  return waiting.filter((one) => dayKey(new Date(one.startedAt)) === dayKey(now)).length;
+}
+
+/** How long until the phone's next calendar day begins, a day the clocks change on included. */
+export function msToNextDay(now: Date): number {
+  return Math.max(1, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime());
+}
+
 export function activeDaysWords(days: number): string {
   return `${count(days)} of 7 days active`;
 }

@@ -3,8 +3,8 @@
 // (cheatsheetseries.owasp.org), and the signs JavaScript's own `replace` reads in a replacement ("$&", "$'"), never the
 // code's own list.
 import { describe, expect, it } from "vitest";
-import { publicGymPageSchema, type PublicGymPage } from "@app/shared";
-import { escapeHtml, scriptJson, websiteHtml, websiteRobots, websiteSitemap, type WebsiteAddresses } from "../src/modules/orgs/gymPage/websiteHead.js";
+import { WEBSITE_PAGE_DATA_ID, publicGymPageSchema, writtenWebsitePageSchema, type PublicGymPage } from "@app/shared";
+import { escapeHtml, scriptJson, websiteHtml, websitePageData, websiteRobots, websiteSitemap, type WebsiteAddresses } from "../src/modules/orgs/gymPage/websiteHead.js";
 
 const TEMPLATE = `<!doctype html>
 <html lang="en">
@@ -13,7 +13,7 @@ const TEMPLATE = `<!doctype html>
     <title>Business website</title>
     <!--website-head-->
   </head>
-  <body><div id="root"></div><script type="module" src="/assets/gym-abc.js"></script></body>
+  <body><div id="root"></div><!--website-page--><script type="module" src="/assets/gym-abc.js"></script></body>
 </html>`;
 
 const AT: WebsiteAddresses = {
@@ -52,6 +52,9 @@ const ATTACKS = [
   `</script><script>alert(1)</script>`,
   `</title><script>alert(1)</script>`,
   `<!--website-head--><script>alert(1)</script>`,
+  `<!--website-page--><script>alert(1)</script>`,
+  `<!--<script>`,
+  `--></script><script>alert(1)</script>`,
   `<svg/onload=alert(1)>`,
   `javascript:alert(1)`,
   `" onmouseover="alert(1)`,
@@ -81,6 +84,44 @@ describe("a business's website's head", () => {
     // The template's own script is still there, once, and nothing else of the page moved.
     expect(html.match(/<script type="module" src="\/assets\/gym-abc.js"><\/script>/g)).toHaveLength(1);
     expect(html).not.toContain("<!--website-head-->");
+  });
+
+  // Q14-a: the page's own data goes inside the page too, so every box a business types in is now written into it.
+  it.each(ATTACKS)("the worst thing: the page's data is one block of text nothing typed can end, and reads back as typed: %s", (attack) => {
+    const title = attack.slice(0, 40); // a title's box takes no more
+    const typed = page({
+      name: `Iron ${attack}`,
+      city: attack,
+      headline: attack,
+      about: attack,
+      ownFacilities: [attack],
+      reach: { address: attack, phone: attack, whatsapp: null, email: attack },
+      highlights: [{ title, line: attack }],
+      questions: [{ question: attack, answer: attack }],
+      offer: { title, line: attack, ends: "2027-01-31" },
+      sections: [{ id: MAIN, title, words: attack }],
+      coaches: [{ id: LOGO, name: attack, role: attack, words: attack }],
+    });
+    const html = websitePageData(websiteHtml(TEMPLATE, typed, AT), "iron-house", typed);
+    // The search engines' block and the page's data, and nothing a business made.
+    const blocks = scripts(html);
+    expect(blocks.map((block) => block.split("|")[0])).toEqual([` type="application/ld+json"`, ` type="application/json" id="${WEBSITE_PAGE_DATA_ID}"`]);
+    const json = (blocks[1] ?? "").split("|").slice(1).join("|");
+    // Not one sign that could end the block, open a comment or start an element.
+    expect(json).not.toMatch(/[<>&\u2028\u2029]/);
+    expect(writtenWebsitePageSchema.parse(JSON.parse(json))).toEqual({ slug: "iron-house", page: typed });
+    // It is in the body, after the place the page is drawn in; the built page's own script is still there, once.
+    expect(html.indexOf(`id="${WEBSITE_PAGE_DATA_ID}"`)).toBeGreaterThan(html.indexOf(`<div id="root">`));
+    expect(html.match(/<script type="module" src="\/assets\/gym-abc.js"><\/script>/g)).toHaveLength(1);
+    expect(html).not.toContain("<!--website-page-->");
+    expect(html).not.toMatch(/<(img|svg)\b/i);
+  });
+
+  it("a page nobody sees carries only that it is not there; a built page with no place for the data is sent without it", () => {
+    const gone = websitePageData(websiteHtml(TEMPLATE, null, AT), "iron-house", null);
+    expect(scripts(gone)).toEqual([` type="application/json" id="${WEBSITE_PAGE_DATA_ID}"|{"slug":"iron-house","page":null}`]);
+    const older = TEMPLATE.replace("<!--website-page-->", "");
+    expect(websitePageData(older, "iron-house", page())).toBe(older);
   });
 
   it("escapes every sign that can start markup or end an attribute", () => {

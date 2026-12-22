@@ -275,6 +275,154 @@ d("a gym's waiver (real Postgres)", () => {
   // THE WORST THING: SIGNED FOR WORDS NEVER SEEN, OR FOR SOMEBODY ELSE
   // =========================================================================
 
+  /** Every signature at the gym with who typed it (14e-ii-b). */
+  const signersAt = (gym: Gym) =>
+    sql<{ user_id: string; signed_name: string; signer: string }[]>`
+      SELECT user_id, signed_name, signer FROM gym_waiver_signatures WHERE gym_id = ${gym.id} ORDER BY signed_at`;
+  const said = (res: { statusCode: number; body: string }) => {
+    const { error, message } = errorOf(res);
+    return [res.statusCode, { error, message }];
+  };
+  const yearsAgo = (years: number, days = 0) => sql`((now() AT TIME ZONE 'UTC')::date - ${`${String(years)} years ${String(days)} days`}::interval)::date`;
+
+  it(
+    "the worst thing (14e-ii-b): a 16- or 17-year-old's own name is never kept as the waiver's signature; their parent or guardian signs, at Join and on the Gym tab, and the business sees who signed",
+    async () => {
+      // A business in the United Kingdom, which invites from 16 (14e-ii), with a waiver.
+      const gym = await makeGym("Kids Lift");
+      const v1 = savedId(await save(gym, PASTED));
+
+      // Uma is 16 by her own date of birth. The phone shows her the parent's box.
+      const umaEntry = await addInvited(gym, { fullName: "Uma Young", email: addr("worst-uma") });
+      const uma = await signIn(addr("worst-uma"));
+      await sql`UPDATE users SET date_of_birth = ${yearsAgo(16, 3)} WHERE id = ${uma.userId}`;
+      const umaInvite = await invitationAt(uma, gym);
+      expect(umaInvite).toMatchObject({ minor: true, waiver: { id: v1 } });
+      // Her own name, as herself: refused, she is not a member and nothing is kept.
+      const own = await join(uma, umaInvite.id, { waiver: { id: v1, name: "Uma Young", signer: "person" } });
+      expect(said(own)).toEqual([409, { error: "guardian_needed", message: WAIVER_WORDS.guardian_signs }]);
+      // Nothing at all: the waiver is asked for, as for anybody.
+      const bare = await join(uma, umaInvite.id, {});
+      expect([bare.statusCode, errorOf(bare).error]).toEqual([409, "waiver_needed"]);
+      expect(await isMember(gym, uma)).toBe(false);
+      expect(await signersAt(gym)).toEqual([]);
+      // Her mother types her own name: Uma joins, and the signature is her mother's, said as hers everywhere.
+      const signed = await join(uma, umaInvite.id, { waiver: { id: v1, name: "Ruth Young", signer: "guardian" } });
+      expect(signed.statusCode, signed.body).toBe(200);
+      expect(await isMember(gym, uma)).toBe(true);
+      expect(await signersAt(gym)).toEqual([{ user_id: uma.userId, signed_name: "Ruth Young", signer: "guardian" }]);
+      expect((await myWaiver(gym, uma)).signed).toEqual({ name: "Ruth Young", at: expect.any(String) as string, signer: "guardian" });
+      expect((await personPage(gym, umaEntry)).members).toMatchObject([{ userId: uma.userId, waiverSigned: { name: "Ruth Young", signer: "guardian" } }]);
+      // Her own download says who signed it (round one, T3).
+      expect((await buildUserExport({ sql }, uma.userId)).data["gym_waiver_signatures"]).toMatchObject([{ gym_name: "Kids Lift", signed_name: "Ruth Young", signer: "guardian" }]);
+
+      // Wes is an adult by his own date of birth, but the one record at his address says 17: a parent signs for it.
+      await addInvited(gym, { fullName: "Wes Young", email: addr("worst-wes") });
+      await sql`UPDATE gym_member_list_entries SET date_of_birth = ${yearsAgo(17)} WHERE gym_id = ${gym.id} AND email = ${addr("worst-wes")}`;
+      const wes = await signIn(addr("worst-wes"));
+      await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id = ${wes.userId}`;
+      const wesInvite = await invitationAt(wes, gym);
+      expect(wesInvite).toMatchObject({ minor: true });
+      const wesOwn = await join(wes, wesInvite.id, { waiver: { id: v1, name: "Wes Young", signer: "person" } });
+      expect([wesOwn.statusCode, errorOf(wesOwn).error]).toEqual([409, "guardian_needed"]);
+      expect((await join(wes, wesInvite.id, { waiver: { id: v1, name: "Pat Young", signer: "guardian" } })).statusCode).toBe(200);
+
+      // Bo is an adult by his own date of birth and here, but another business he belongs to has him as 17: under 18.
+      const club = await makeGym("Teen Club");
+      const clubEntry = await addInvited(club, { fullName: "Bo Young", email: addr("worst-bo") });
+      await sql`UPDATE gym_member_list_entries SET date_of_birth = ${yearsAgo(17)} WHERE gym_id = ${club.id} AND id = ${clubEntry}`;
+      const bo = await signIn(addr("worst-bo"));
+      await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id = ${bo.userId}`;
+      expect((await join(bo, (await invitationAt(bo, club)).id, {})).statusCode).toBe(200);
+      await addInvited(gym, { fullName: "Bo Young", email: addr("worst-bo") });
+      const boInvite = await invitationAt(bo, gym);
+      expect(boInvite).toMatchObject({ minor: true });
+      const boOwn = await join(bo, boInvite.id, { waiver: { id: v1, name: "Bo Young", signer: "person" } });
+      expect([boOwn.statusCode, errorOf(boOwn).error]).toEqual([409, "guardian_needed"]);
+      expect(await isMember(gym, bo)).toBe(false);
+      expect((await join(bo, boInvite.id, { waiver: { id: v1, name: "Jo Young", signer: "guardian" } })).statusCode).toBe(200);
+
+      // Vic, 17, joins from a phone built before 14e-ii-b, which sends his own name and no signer: he joins, nothing is
+      // kept, and nowhere says he signed. On the Gym tab his own signature is refused, and his father's is kept.
+      const vicEntry = await addInvited(gym, { fullName: "Vic Young", email: addr("worst-vic") });
+      const vic = await signIn(addr("worst-vic"));
+      await sql`UPDATE users SET date_of_birth = ${yearsAgo(17)} WHERE id = ${vic.userId}`;
+      expect((await join(vic, (await invitationAt(vic, gym)).id, { waiver: { id: v1, name: "Vic Young" } })).statusCode).toBe(200);
+      expect((await signersAt(gym)).filter((row) => row.user_id === vic.userId)).toEqual([]);
+      expect(await myWaiver(gym, vic)).toMatchObject({ minor: true, signed: null });
+      expect((await personPage(gym, vicEntry)).members).toMatchObject([{ userId: vic.userId, waiverSigned: null }]);
+      expect(await waiverStates(vic)).toMatchObject({ "Kids Lift": "to_sign" });
+      for (const body of [{ waiverId: v1, name: "Vic Young" }, { waiverId: v1, name: "Vic Young", signer: "person" }]) {
+        const refused = await sign(gym, vic, body);
+        expect(said(refused)).toEqual([409, { error: "guardian_needed", message: WAIVER_WORDS.guardian_signs }]);
+      }
+      expect((await signersAt(gym)).filter((row) => row.user_id === vic.userId)).toEqual([]);
+      const father = await sign(gym, vic, { waiverId: v1, name: "Sam Young", signer: "guardian" });
+      expect(father.statusCode, father.body).toBe(200);
+      expect(signWaiverResponseSchema.parse(JSON.parse(father.body)).signed).toMatchObject({ name: "Sam Young", signer: "guardian" });
+      expect((await signersAt(gym)).filter((row) => row.user_id === vic.userId)).toEqual([{ user_id: vic.userId, signed_name: "Sam Young", signer: "guardian" }]);
+      expect((await personPage(gym, vicEntry)).members).toMatchObject([{ userId: vic.userId, waiverSigned: { name: "Sam Young", signer: "guardian" } }]);
+      expect(await waiverStates(vic)).toMatchObject({ "Kids Lift": "signed" });
+
+      // An adult signs herself: a parent's signature for her is refused, at Join and on the Gym tab.
+      const adaEntry = await addInvited(gym, { fullName: "Ada Grown", email: addr("worst-ada") });
+      const ada = await signIn(addr("worst-ada"));
+      await sql`UPDATE users SET date_of_birth = '1990-01-01' WHERE id = ${ada.userId}`;
+      const adaInvite = await invitationAt(ada, gym);
+      expect(adaInvite).toMatchObject({ minor: false });
+      const forHer = await join(ada, adaInvite.id, { waiver: { id: v1, name: "Mum Grown", signer: "guardian" } });
+      expect(said(forHer)).toEqual([409, { error: "person_signs", message: WAIVER_WORDS.person_signs }]);
+      expect(await isMember(gym, ada)).toBe(false);
+      expect((await join(ada, adaInvite.id, { waiver: { id: v1, name: "Ada Grown", signer: "person" } })).statusCode).toBe(200);
+      const adaPage = (await personPage(gym, adaEntry)).members[0]?.waiverSigned;
+      expect(adaPage).toEqual({ name: "Ada Grown", at: expect.any(String) as string });
+      const v2 = savedId(await save(gym, CHANGED));
+      // The Gym tab reads Wes (his record says 17) and Bo (another business's list says 17) as Join does (round one, T2).
+      for (const [who, parent] of [
+        [wes, "Pat Young"],
+        [bo, "Jo Young"],
+      ] as const) {
+        expect(await myWaiver(gym, who)).toMatchObject({ minor: true, signed: null });
+        const ownSign = await sign(gym, who, { waiverId: v2, name: "Own Name", signer: "person" });
+        expect([ownSign.statusCode, errorOf(ownSign).error]).toEqual([409, "guardian_needed"]);
+        expect((await sign(gym, who, { waiverId: v2, name: parent, signer: "guardian" })).statusCode).toBe(200);
+        expect((await myWaiver(gym, who)).signed).toMatchObject({ name: parent, signer: "guardian" });
+      }
+      const parentForAdult = await sign(gym, ada, { waiverId: v2, name: "Mum Grown", signer: "guardian" });
+      expect([parentForAdult.statusCode, errorOf(parentForAdult).error]).toEqual([409, "person_signs"]);
+      expect((await signersAt(gym)).filter((row) => row.user_id === ada.userId).map((row) => [row.signed_name, row.signer])).toEqual([["Ada Grown", "person"]]);
+
+      // Eighteen today, on her own day and the business's: she signs herself.
+      const londonToday = dayInTz(new Date(), "Europe/London");
+      if (!londonToday.endsWith("-02-29")) {
+        await addInvited(gym, { fullName: "Eve Today", email: addr("worst-eve") });
+        const eve = await signIn(addr("worst-eve"));
+        const born = `${String(Number(londonToday.slice(0, 4)) - 18)}${londonToday.slice(4)}`;
+        await sql`UPDATE users SET date_of_birth = ${born}, timezone = 'Europe/London' WHERE id = ${eve.userId}`;
+        const eveInvite = await invitationAt(eve, gym);
+        expect(eveInvite).toMatchObject({ minor: false });
+        const eveParent = await join(eve, eveInvite.id, { waiver: { id: v2, name: "Mum Today", signer: "guardian" } });
+        expect([eveParent.statusCode, errorOf(eveParent).error]).toEqual([409, "person_signs"]);
+        expect((await join(eve, eveInvite.id, { waiver: { id: v2, name: "Eve Today", signer: "person" } })).statusCode).toBe(200);
+      }
+      // The business's record of each signature says who signed, at Join and on the Gym tab (round one, T5).
+      const noted = await sql<{ actor: string; via: string; signer: string }[]>`
+        SELECT actor_user_id AS actor, meta->>'via' AS via, meta->>'signer' AS signer FROM audit_log
+        WHERE gym_id = ${gym.id} AND action = 'org.waiver_signed' AND actor_user_id = ANY(${[uma.userId, vic.userId, ada.userId]}::uuid[])`;
+      expect(noted.map((row) => [row.actor, row.via, row.signer]).sort()).toEqual(
+        [
+          [uma.userId, "join", "guardian"],
+          [vic.userId, "app", "guardian"],
+          [ada.userId, "join", "person"],
+        ].sort(),
+      );
+      // Nobody under 18 has a signature of their own anywhere.
+      const minors = [uma.userId, wes.userId, bo.userId, vic.userId];
+      expect((await signersAt(gym)).filter((row) => minors.includes(row.user_id) && row.signer !== "guardian")).toEqual([]);
+    },
+    TEST_TIMEOUT_MS,
+  );
+
   /** What the Gym tab's own read says of each place's waiver for this person (20b). */
   const waiverStates = async (who: User): Promise<Record<string, string | null>> => {
     const res = await get("/v1/orgs/mine", who.cookies);
@@ -429,7 +577,7 @@ d("a gym's waiver (real Postgres)", () => {
   );
 
   it(
-    "under 18 by their own date of birth (14e-i): the waiver says a parent or guardian signs at the front desk, Sign writes nothing, and Join keeps no signature of theirs (14e-ii)",
+    "under 18 by their own date of birth (14e-i): their own Sign writes nothing, and Join from a phone built before 14e-ii-b keeps no signature of theirs (14e-ii)",
     async () => {
       const gym = await makeGym("Junior House");
       const { who: tia } = await member(gym, "teen-tia", "Tia Young");
@@ -439,15 +587,12 @@ d("a gym's waiver (real Postgres)", () => {
       expect(await myWaiver(gym, tia)).toMatchObject({ minor: true, signed: null });
       const refused = await sign(gym, tia, { waiverId: v1, name: "Tia Young" });
       expect(refused.statusCode, refused.body).toBe(409);
-      expect(JSON.parse(refused.body)).toMatchObject({
-        error: "guardian_needed",
-        message: "As you're under 18, a parent or guardian signs Junior House's waiver for you at the front desk.",
-      });
+      expect(JSON.parse(refused.body)).toMatchObject({ error: "guardian_needed", message: "As you're under 18, your parent or guardian signs this for you." });
       expect((await signaturesAt(gym)).filter((row) => row.user_id === tia.userId)).toEqual([]);
 
       // Uma, 16 by her own date of birth, is invited by a business in the United Kingdom, which invites from 16
-      // (14e-ii). She types her name and ticks, as the phone's Join screen still asks: she joins, and nothing she
-      // sent is kept as a signature; her parent or guardian signs at the front desk.
+      // (14e-ii). She types her name and ticks on a phone built before 14e-ii-b, which sends no signer: she joins, and
+      // nothing she sent is kept as a signature; her parent or guardian signs on the Gym tab or at the front desk.
       await addInvited(gym, { fullName: "Uma Young", email: addr("teen-uma") });
       const uma = await signIn(addr("teen-uma"));
       await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '16 years' - interval '3 days')::date WHERE id = ${uma.userId}`;
@@ -458,14 +603,15 @@ d("a gym's waiver (real Postgres)", () => {
       expect(await isMember(gym, uma)).toBe(true);
       expect((await signaturesAt(gym)).filter((row) => row.user_id === uma.userId)).toEqual([]);
       expect(await myWaiver(gym, uma)).toMatchObject({ minor: true, signed: null });
-      // Vic, 17, sends no waiver at all, as the phone will once it shows the parent's line: he joins too.
+      // Vic, 17, sends no waiver at all: it is asked for, as for anybody (14e-ii-b), and he is not a member.
       await addInvited(gym, { fullName: "Vic Young", email: addr("teen-vic") });
       const vic = await signIn(addr("teen-vic"));
       await sql`UPDATE users SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '17 years')::date WHERE id = ${vic.userId}`;
       const vicJoined = await join(vic, (await invitationAt(vic, gym)).id, {});
-      expect(vicJoined.statusCode, vicJoined.body).toBe(200);
-      expect((await signaturesAt(gym)).filter((row) => row.user_id === vic.userId)).toEqual([]);
-      // An adult whose one record at the address says 17 is linked to that record: a parent signs for it at the desk.
+      expect([vicJoined.statusCode, errorOf(vicJoined).error]).toEqual([409, "waiver_needed"]);
+      expect(await isMember(gym, vic)).toBe(false);
+      // An adult whose one record at the address says 17 is linked to that record: a parent signs for it, and a phone built
+      // before 14e-ii-b keeps nothing.
       await addInvited(gym, { fullName: "Wes Young", email: addr("teen-wes") });
       await sql`UPDATE gym_member_list_entries SET date_of_birth = ((now() AT TIME ZONE 'UTC')::date - interval '17 years')::date WHERE gym_id = ${gym.id} AND email = ${addr("teen-wes")}`;
       const wes = await signIn(addr("teen-wes"));
@@ -497,7 +643,7 @@ d("a gym's waiver (real Postgres)", () => {
   );
 
   it(
-    "Join reads under 18 as a business's agreements do: 18 on their own day but 17 on the business's keeps no signature (14e-ii round one, L1)",
+    "Join reads under 18 as a business's agreements do: 18 on their own day but 17 on the business's, their own signature is refused and a parent's is kept (14e-ii round one, L1; 14e-ii-b)",
     async () => {
       // Kiritimati is UTC+14 and Pago Pago UTC-11: their calendar days are always one or two days apart.
       const ownDay = dayInTz(new Date(), "Pacific/Kiritimati");
@@ -511,10 +657,14 @@ d("a gym's waiver (real Postgres)", () => {
       await sql`UPDATE users SET date_of_birth = ${born}, timezone = 'Pacific/Kiritimati' WHERE id = ${kai.userId}`;
       const invitation = await invitationAt(kai, gym);
       expect(invitation).toMatchObject({ minor: true });
-      const joined = await join(kai, invitation.id, { waiver: { id: v1, name: "Kai Edge" } });
+      const own = await join(kai, invitation.id, { waiver: { id: v1, name: "Kai Edge", signer: "person" } });
+      expect([own.statusCode, errorOf(own).error]).toEqual([409, "guardian_needed"]);
+      const joined = await join(kai, invitation.id, { waiver: { id: v1, name: "Lea Edge", signer: "guardian" } });
       expect(joined.statusCode, joined.body).toBe(200);
       expect(await isMember(gym, kai)).toBe(true);
-      expect((await signaturesAt(gym)).filter((row) => row.user_id === kai.userId)).toEqual([]);
+      expect((await signersAt(gym)).filter((row) => row.user_id === kai.userId)).toEqual([{ user_id: kai.userId, signed_name: "Lea Edge", signer: "guardian" }]);
+      // The Gym tab reads him by the same rule.
+      expect(await myWaiver(gym, kai)).toMatchObject({ minor: true, signed: { name: "Lea Edge", signer: "guardian" } });
     },
     TEST_TIMEOUT_MS,
   );
@@ -548,7 +698,9 @@ d("a gym's waiver (real Postgres)", () => {
       expect(refused.statusCode, refused.body).toBe(409);
       expect(errorOf(refused).error).toBe("guardian_needed");
       // The statement itself: the 30-year-old's date the check read is no longer his, so nothing is written.
-      expect(await waiverRepo.signAsMember(sql, { gymId: gym.id, waiverId: v1, userId: tom.userId, name: "Tom Changed", at: new Date(), dateOfBirth: thirty?.born ?? null })).toBe(false);
+      expect(
+        await waiverRepo.signAsMember(sql, { gymId: gym.id, waiverId: v1, userId: tom.userId, name: "Tom Changed", signer: "person", at: new Date(), dateOfBirth: thirty?.born ?? null }),
+      ).toBe(false);
       expect((await signaturesAt(gym)).filter((row) => row.user_id === tom.userId)).toEqual([]);
 
       // Through the route: Ada, an adult, changes to a 17-year-old's date after Sign checked hers, before it writes.
@@ -764,7 +916,7 @@ d("a gym's waiver (real Postgres)", () => {
       const { who: zoe } = await member(gym, "zoe", "Zoe Adams");
       const { who: other } = await member(gym, "yan", "Yan Brook");
       const out = await buildUserExport({ sql }, zoe.userId);
-      expect(out.data["gym_waiver_signatures"]).toMatchObject([{ gym_name: "Export Gym", waiver_version: 1, waiver_text: KEPT, signed_name: "Zoe Adams" }]);
+      expect(out.data["gym_waiver_signatures"]).toMatchObject([{ gym_name: "Export Gym", waiver_version: 1, waiver_text: KEPT, signed_name: "Zoe Adams", signer: "person" }]);
       expect(JSON.stringify(out.data["gym_waiver_signatures"])).not.toContain("Yan Brook");
       expect(other.userId).not.toBe(zoe.userId);
     },

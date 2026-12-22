@@ -63,7 +63,7 @@ describe("the worst thing next: no other movement is counted as a bench press, n
 
   it("every other movement's video measured is tried: the overhead presses and push presses, the triceps extensions, the curls, the sit-ups, the hip thrusts, the squats and his own floor videos among them", () => {
     const labels = others.map((r) => r.label);
-    for (const kind of [/press/, /triceps/, /curl/, /sit_up/, /hip_thrust/, /front_raise/, /halo/, /^squat_normal/, /^usual_v/, /^floor_phone_test/]) {
+    for (const kind of [/press/, /triceps/, /curl/, /sit_up/, /hip_thrust/, /front_raise/, /^fly_/, /halo/, /^squat_normal/, /^usual_v/, /^floor_phone_test/]) {
       expect([kind.source, labels.some((l) => kind.test(l))]).toEqual([kind.source, true]);
     }
   });

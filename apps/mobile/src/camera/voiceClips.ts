@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 23) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 26) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -64,6 +64,12 @@ import clip_place_phone_4 from "../../assets/voice/place_phone_4.m4a";
 import clip_place_phone_5 from "../../assets/voice/place_phone_5.m4a";
 import clip_place_phone_alone_1 from "../../assets/voice/place_phone_alone_1.m4a";
 import clip_place_phone_alone_2 from "../../assets/voice/place_phone_alone_2.m4a";
+import clip_place_phone_side_on_1 from "../../assets/voice/place_phone_side_on_1.m4a";
+import clip_place_phone_side_on_2 from "../../assets/voice/place_phone_side_on_2.m4a";
+import clip_place_phone_near_hand_1 from "../../assets/voice/place_phone_near_hand_1.m4a";
+import clip_place_phone_near_hand_2 from "../../assets/voice/place_phone_near_hand_2.m4a";
+import clip_place_phone_in_front_1 from "../../assets/voice/place_phone_in_front_1.m4a";
+import clip_place_phone_in_front_2 from "../../assets/voice/place_phone_in_front_2.m4a";
 import clip_step_back_whole_1 from "../../assets/voice/step_back_whole_1.m4a";
 import clip_step_back_whole_2 from "../../assets/voice/step_back_whole_2.m4a";
 import clip_step_back_upper_1 from "../../assets/voice/step_back_upper_1.m4a";
@@ -166,9 +172,13 @@ import clip_encourage_14 from "../../assets/voice/encourage_14.m4a";
 import clip_encourage_15 from "../../assets/voice/encourage_15.m4a";
 import clip_encourage_16 from "../../assets/voice/encourage_16.m4a";
 import clip_encourage_17 from "../../assets/voice/encourage_17.m4a";
+import clip_catch_on_shoulders_1 from "../../assets/voice/catch_on_shoulders_1.m4a";
+import clip_catch_on_shoulders_2 from "../../assets/voice/catch_on_shoulders_2.m4a";
+import clip_pull_to_chin_1 from "../../assets/voice/pull_to_chin_1.m4a";
+import clip_pull_to_chin_2 from "../../assets/voice/pull_to_chin_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 23;
+export const VOICE_CLIPS_VERSION = 26;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -194,6 +204,9 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   set_complete: [clip_set_complete_1, clip_set_complete_2, clip_set_complete_3, clip_set_complete_4, clip_set_complete_5, clip_set_complete_6],
   place_phone: [clip_place_phone_1, clip_place_phone_2, clip_place_phone_3, clip_place_phone_4, clip_place_phone_5],
   place_phone_alone: [clip_place_phone_alone_1, clip_place_phone_alone_2],
+  place_phone_side_on: [clip_place_phone_side_on_1, clip_place_phone_side_on_2],
+  place_phone_near_hand: [clip_place_phone_near_hand_1, clip_place_phone_near_hand_2],
+  place_phone_in_front: [clip_place_phone_in_front_1, clip_place_phone_in_front_2],
   step_back_whole: [clip_step_back_whole_1, clip_step_back_whole_2],
   step_back_upper: [clip_step_back_upper_1, clip_step_back_upper_2],
   phone_back_whole: [clip_phone_back_whole_1, clip_phone_back_whole_2],
@@ -219,4 +232,6 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   keep_going: [clip_keep_going_1, clip_keep_going_2, clip_keep_going_3, clip_keep_going_4, clip_keep_going_5, clip_keep_going_6, clip_keep_going_7, clip_keep_going_8, clip_keep_going_9, clip_keep_going_10],
   keep_holding: [clip_keep_holding_1, clip_keep_holding_2, clip_keep_holding_3, clip_keep_holding_4, clip_keep_holding_5],
   encourage: [clip_encourage_1, clip_encourage_2, clip_encourage_3, clip_encourage_4, clip_encourage_5, clip_encourage_6, clip_encourage_7, clip_encourage_8, clip_encourage_9, clip_encourage_10, clip_encourage_11, clip_encourage_12, clip_encourage_13, clip_encourage_14, clip_encourage_15, clip_encourage_16, clip_encourage_17],
+  catch_on_shoulders: [clip_catch_on_shoulders_1, clip_catch_on_shoulders_2],
+  pull_to_chin: [clip_pull_to_chin_1, clip_pull_to_chin_2],
 };

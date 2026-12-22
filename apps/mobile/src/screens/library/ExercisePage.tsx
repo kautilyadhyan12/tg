@@ -11,7 +11,7 @@ import { WHOLE_PICTURE_FOOT, WholePictureTop } from "../../look/WholePictureTop"
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
 import { DEEP_UNDER, litMuscles, sideFor, type Sex, type Side } from "../../library/figure";
-import { cameraHere, cameraWithPro, coaches, onThisPhone } from "../../camera/cameraExercises";
+import { cameraHere, cameraWithPro, coaches, onThisPhone, questionPictureOf } from "../../camera/cameraExercises";
 import { countedBy } from "../../library/filters";
 import { addPress, type Plan } from "../../library/myWorkout";
 import { keptFrom, numbersOf, ownPlanOf, samePlan } from "../../library/ownSets";
@@ -127,8 +127,10 @@ export function ExercisePage({
   // Its own picture (62a), once it has come: shown whole, the name under it. Until then, and for an exercise with none,
   // the app's picture of its kind with the name over its foot, as before.
   const ownUri = useOwnPicture(entry.picture);
-  // Its voice (53k), asked for as its page opens: Start is on this page.
-  useKeepMedia(voiceFiles(entry.voice));
+  // Its voice (53k), and its camera question's picture where the camera counts it (53m-i), asked for as its page opens: Start is on
+  // this page. One the camera does not count never opens the question, so its picture is never downloaded (53m-i's review, D3).
+  const question = questionPictureOf(entry);
+  useKeepMedia(question === null ? voiceFiles(entry.voice) : [...voiceFiles(entry.voice), question]);
   const own = entry.picture !== null && ownUri !== null ? { ...entry.picture, uri: ownUri } : null;
   // Its clip (62b), once it has come, plays over the picture, looping with no sound; the button at the band's corner
   // stops and starts it. With the phone's Remove animations on it waits for that button.

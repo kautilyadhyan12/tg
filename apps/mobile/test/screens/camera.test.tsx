@@ -553,6 +553,45 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
   });
 });
 
+describe("I picked the squat and curl instead: after three of them the coach says how to squat (53n)", () => {
+  // A seated man's two curls four times over, his last picture held between them.
+  const over = (events: readonly PoseEvent[]): PoseEvent[] => {
+    const whole = (events[events.length - 1]?.t ?? 0) - (events[0]?.t ?? 0) + 33;
+    return [0, 1, 2, 3].flatMap((k) => events.map((e) => ({ ...e, t: e.t + k * whole })));
+  };
+  const CURLS = over(squats("curl_seated_dumbbell_1"));
+  const HOW = "Feet shoulder-width apart. Push your hips back and keep your chest up.";
+
+  it.each([true, false])("sound on: %s. How to squat is on the screen, said the same, and my curls count nothing", async (sound) => {
+    await openTry();
+    await turnOn();
+    const press = async (name: string) => {
+      await fireEvent.press(screen.getByTestId("camera-tap"));
+      await fireEvent.press(screen.getByRole("button", { name }));
+      await fireEvent.press(screen.getByTestId("camera-box-close"));
+    };
+    if (!sound) await press("Sound on");
+    const shown: number[] = [];
+    for (const e of CURLS) {
+      await play([e]);
+      const words = within(screen.getByTestId("camera-screen")).queryByText(HOW);
+      if (words === null) continue;
+      shown.push(e.t);
+      // Its lines as tall as their letters: a height of their own cut the last one's "g" on the phone.
+      expect(StyleSheet.flatten(words.props.style as object)).toHaveProperty("lineHeight", undefined);
+    }
+    expect(countSays()).toBe("00 / 10");
+    // For as long as it takes to say, and gone again before the pictures end.
+    const [first = 0, last = 0] = [shown[0], shown[shown.length - 1]];
+    expect(Math.round((last - first) / 1000)).toBe(8);
+    expect(last).toBeLessThan((CURLS[CURLS.length - 1]?.t ?? 0) - 500);
+    // As the set is set up, and once after the three.
+    expect(sounds.spoken.filter((c) => c.id === "how_squat")).toHaveLength(sound ? 2 : 0);
+    // The choice is kept on the phone: on again for the tests after this one.
+    if (!sound) await press("Sound off");
+  });
+});
+
 describe("when the camera cannot count the set", () => {
   it("the camera stops: said in one line, the set goes on by hand with what it had counted", async () => {
     await openTry();
@@ -736,6 +775,17 @@ describe("who is offered it", () => {
     // The lunge has no picture of its own yet: there is no picture to stand like.
     expect(screen.getByText(SET_UP_WORDS_ALONE)).toBeTruthy();
     expect(screen.queryByText(SET_UP_WORDS)).toBeNull();
+  });
+
+  // 54n-ii, seen on Kd's phone, its sound off: the coach alone said where the phone goes, the screen "where it can see you".
+  it.each([
+    ["Incline Dumbbell Chest Fly", "Place your phone in front of the bench, a few steps past your feet."],
+    ["Two-Handed Kettlebell Swing", "Stand your phone a few steps away, side on to you."],
+  ])("%s: the screen itself says where its phone goes, for somebody with the sound off", async (name, words) => {
+    await openTry(name);
+    await turnOn();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText(SET_UP_WORDS_ALONE)).toBeNull();
   });
 
   it("every exercise the camera counts today is offered, with its target", async () => {

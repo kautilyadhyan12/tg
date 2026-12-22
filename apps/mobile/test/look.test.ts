@@ -87,7 +87,10 @@ describe("the icons and the pictures are the design's", () => {
     // nor Running's track photo and Greek runner, from his posters (37a), nor Invite a friend's high five, from his poster (20a),
     // nor Your runs' two runners (37c-i), nor sign-in's tall poster (12e), nor Food's bowl, meals and plate (32c-i),
     // nor the four tops from Kd's own pictures, shown whole (31j): the Dashboard's, Achievements', Settings' and the Exercise Library's.
-    const drawn = [...Object.keys(JSON.parse(read(join(design, "images.json"))) as Record<string, string>), "anatomy", "balance", "cave", "egyptpush", "elder", "etch", "fitnessflow", "foodbowl", "foodfloat", "goals", "goalsbox", "goddess", "greekrun", "greekyoga", "greenrunner", "highfive", "laurel", "mealbreakfast", "mealdinner", "meallunch", "mealsnack", "motivation", "plank", "pushup", "rope", "runner", "runners", "setup", "signin", "steps", "texcarbs", "texfat", "texprotein", "track", "vikingbell"].sort();
+    // nor setup's three paintings, his own (43b).
+    // nor the Gym tab's eight stickers, his own (43e).
+    // nor the same six stickers made bigger for the black band of the pages inside the Gym tab, and his Buy and Waiver (43f-ii).
+    const drawn = [...Object.keys(JSON.parse(read(join(design, "images.json"))) as Record<string, string>), "anatomy", "balance", "cave", "egyptpush", "elder", "etch", "fitnessflow", "foodbowl", "foodfloat", "goals", "goalsbox", "goddess", "greekrun", "greekyoga", "greenwarrior", "gymbuy", "gymchallenges", "gymclasses", "gymevents", "gyminbox", "gymleaderboard", "gymmembership", "gympt", "gymupdates", "gymwaiver", "highfive", "laurel", "mealbreakfast", "mealdinner", "meallunch", "mealsnack", "motivation", "plank", "pushup", "rope", "runner", "runners", "setup", "setupabout", "setuphealth", "setupweek", "signin", "steps", "texcarbs", "texfat", "texprotein", "topbuy", "topclasses", "topevents", "topinbox", "topmembership", "toppt", "topupdates", "topwaiver", "track", "vikingbell"].sort();
     const folder = join(here, "assets", "pictures");
     const shipped = readdirSync(folder).sort();
     expect(shipped).toEqual(drawn.map((name) => `${name}.webp`));

@@ -403,7 +403,7 @@ d("Pause automatic payments (real Postgres)", { timeout: T }, () => {
       const listed = (await retryBills(sql, { environment: settings.environment, now: clock, limit: 50, after: null, gymIds: [gym.id] })).find((b) => b.billId === billId);
       if (listed === undefined) throw new Error("the retry was not listed on its day");
       await pause(gym, rex.entryId);
-      expect(await chargeDueBill(workDeps(), settings, listed, true)).toBeUndefined();
+      expect(await chargeDueBill(workDeps(), settings, listed)).toBeUndefined();
       expect(await chargesByTheApp(billId)).toHaveLength(1);
       await resume(gym, rex.entryId);
       expect((await pendingRetries(sql, gym.id, [billId], clock)).size).toBe(1);

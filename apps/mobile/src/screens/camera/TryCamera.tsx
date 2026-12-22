@@ -44,7 +44,7 @@ const sayHere = (say: Say): void => {
 };
 
 /** A set's own engine, which says where the phone goes (53l) and the exercise's how-to where they are still to be said. */
-const liveOf = (e: CameraExercise, sayPlace: boolean, howTo: boolean): LiveSet => new LiveSet(e.counts, e.camera, 1, howTo, undefined, { needs: e.needs, spot: e.spot, sayPlace });
+const liveOf = (e: CameraExercise, sayPlace: boolean, howTo: boolean): LiveSet => new LiveSet(e.counts, e.camera, 1, howTo, undefined, { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), sayPlace });
 
 type Step = { kind: "first"; exercise: CameraExercise } | { kind: "set"; exercise: CameraExercise };
 

@@ -20,7 +20,7 @@ import type { PoseEvent } from "../../src/camera/poseFrame";
 import { CAMERA_OFF, CAMERA_PRIVACY } from "../../src/look/cameraWords";
 import { colours } from "../../src/look/colours";
 import { forgetStores } from "../../src/library/myWorkout";
-import { LIBRARY_PATH } from "../../src/library/store";
+import { forgetHeldCopy, LIBRARY_PATH } from "../../src/library/store";
 import { PAUSED_WORDS, SET_UP_WORDS, STOPPED_WORDS } from "../../src/screens/camera/CameraSet";
 import { ASK_ONCE, RESUMES_WORDS } from "../../src/screens/workout/cameraWords";
 import type { Ask } from "../../src/session/calls";
@@ -358,6 +358,188 @@ describe("the question", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
     expect(await screen.findByTestId("pose-camera")).toBeTruthy();
     expect(camera.asked).toBe(1);
+  });
+});
+
+describe("the question with the exercise's own picture (53m-i, Kd's drawing)", () => {
+  /** The squat's own question picture, as the Library sends it: its file and its points. */
+  const squatTracked = () => (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { tracked: { file: string; points: unknown } }).tracked;
+  const inFolder = (file: string) => new File(new Directory(Paths.document, "library-media"), file);
+  /** Downloaded already: this phone keeps the squat's question picture. */
+  const keepPicture = () => {
+    inFolder(squatTracked().file).write("the squat's frame");
+  };
+  /** The squat's and the goblet squat's question pictures as test bytes, each named by their own sha256, and a server that sends
+   *  them: what the phone downloads is kept only when it is the file its name names. */
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const FRAMES: Record<string, string> = { squat: "the squat's frame", kettlebell_goblet_squat: "the goblet squat's frame" };
+  const named = (id: string) => `${sha(FRAMES[id] ?? id)}.webp`;
+  const withFrames = () => download((e) => (typeof e["id"] === "string" && e["id"] in FRAMES ? { ...e, tracked: { ...(e["tracked"] as Record<string, unknown>), file: named(e["id"]) } } : e));
+  const landed = jest.mocked(File.downloadFileAsync).getMockImplementation();
+  /** Downloads held back until `release` (no internet yet as the question opens); null: each lands at once. */
+  let gate: (() => void)[] | null = null;
+  const serveFrames = (held = false) => {
+    gate = held ? [] : null;
+    jest.mocked(File.downloadFileAsync).mockImplementation(async (url, to) => {
+      const name = url.slice(url.lastIndexOf("/") + 1);
+      const body = Object.values(FRAMES).find((text) => `${sha(text)}.webp` === name);
+      if (body === undefined) throw new Error("UnableToDownload: 404");
+      const waiting = gate;
+      if (waiting !== null) await new Promise<void>((go) => waiting.push(go));
+      (to as File).write(body);
+      return to as File;
+    });
+  };
+  const release = async () => {
+    const waiting = gate ?? [];
+    gate = null;
+    await act(async () => {
+      for (const go of waiting) go();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  };
+  afterEach(() => {
+    gate = null;
+    if (landed !== undefined) jest.mocked(File.downloadFileAsync).mockImplementation(landed);
+  });
+
+  it("on the phone: the picture from the top with the camera's lines on the body, the exercise's name alone over the same words", async () => {
+    keepPicture();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "squat_jump", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    const page = within(await screen.findByTestId("camera-ask"));
+    expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
+    expect(page.getByTestId("camera-ask-body")).toBeTruthy();
+    expect(page.getByText("Squat")).toBeTruthy();
+    expect(screen.queryByText(/^(SQUAT|Live form check)$/)).toBeNull();
+    expect(page.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
+    expect(within(page.getByTestId("camera-privacy")).getByText(CAMERA_PRIVACY)).toBeTruthy();
+    expect(page.getByText(ASK_ONCE)).toBeTruthy();
+    // Count manually: the camera never comes on, as from the box.
+    await fireEvent.press(page.getByRole("button", { name: "Count manually" }));
+    expect(screen.queryByTestId("camera-ask")).toBeNull();
+    expect(cameraOn()).toBe(false);
+    expect(poseCamera.actives).toEqual([]);
+  });
+
+  it("Start with camera from the picture turns the camera on for the set", async () => {
+    keepPicture();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
+    expect(await screen.findByTestId("pose-camera")).toBeTruthy();
+  });
+
+  it("a member's first workout: asked for with My Workout's voices before Start is pressed, the first question is already the picture", async () => {
+    serveFrames();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(withFrames()).ask);
+    expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
+    const asked = jest.mocked(File.downloadFileAsync).mock.calls.map((c) => c[0].slice(c[0].lastIndexOf("/") + 1));
+    expect(asked).toEqual(expect.arrayContaining([named("squat"), named("kettlebell_goblet_squat")]));
+  });
+
+  it("not come yet as the question opens (no internet till then): 53l's box; come while it is read, the box stays; the next question is the picture", async () => {
+    serveFrames(true);
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }, { id: "kettlebell_goblet_squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(withFrames()).ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+    await release();
+    expect(inFolder(named("squat")).exists).toBe(true);
+    // Come since: the question in front of the person is not changed under them.
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start with camera" })).toBeTruthy();
+    // Skipped unanswered, the next exercise the camera counts asks: its picture is on the phone by then, so it is the picture.
+    await fireEvent.press(screen.getByRole("button", { name: "Skip exercise" }));
+    const next = within(await screen.findByTestId("camera-ask"));
+    expect(next.getByText("Kettlebell Goblet Squat")).toBeTruthy();
+    expect(next.getByTestId("camera-ask-picture")).toBeTruthy();
+  });
+
+  it("an exercise's own page asks for its picture as it opens (Start is on it): its first question is the picture", async () => {
+    serveFrames();
+    const from = jest.mocked(File.downloadFileAsync).mock.calls.length;
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server(withFrames()).ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Squat,/ }));
+    await settle(50);
+    const asked = jest.mocked(File.downloadFileAsync).mock.calls.slice(from).map((c) => c[0].slice(c[0].lastIndexOf("/") + 1));
+    expect(asked).toContain(named("squat"));
+    // Not the goblet squat's: only the exercise about to be done.
+    expect(asked).not.toContain(named("kettlebell_goblet_squat"));
+    await fireEvent.press(await screen.findByRole("button", { name: "Start Squat now" }));
+    expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
+  });
+
+  it("while the Library kept on the phone is still being read: the box's own dim cover over the workout, then the question (review D2)", async () => {
+    keepPicture();
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await render(<App extra={extra} store={memoryStore(kept(1))} ask={server().ask} />);
+    await fireEvent.press(await screen.findByRole("tab", { name: "Workout" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^My Workout/ }));
+    // From here every read of the Library kept on the phone waits until let go. My Workout has read it already, and every page
+    // shares that reading (53m-iii): it is forgotten, as when the app has just opened and nothing has read it yet.
+    forgetHeldCopy();
+    const waiting: (() => void)[] = [];
+    const read = Reflect.get(File.prototype, "text");
+    const spy = jest.spyOn(File.prototype, "text").mockImplementation(function held(this: File) {
+      const own = read.call(this);
+      return this.name.startsWith("library-") ? new Promise<string>((done) => waiting.push(() => void own.then(done))) : own;
+    });
+    try {
+      await fireEvent.press(await screen.findByRole("button", { name: "Start workout" }));
+      const cover = await screen.findByTestId("camera-ask-reading");
+      expect(StyleSheet.flatten(cover.props.style as StyleProp<ViewStyle>).backgroundColor).toBe(colours.scrim);
+      expect(screen.queryByTestId("camera-ask")).toBeNull();
+      await act(async () => {
+        for (const go of waiting) go();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(within(await screen.findByTestId("camera-ask")).getByTestId("camera-ask-picture")).toBeTruthy();
+      expect(screen.queryByTestId("camera-ask-reading")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("an exercise with no picture for the question (the Library's before 53m-i, or the curl's): the box", async () => {
+    const none = download((e) => {
+      const rest = { ...e };
+      delete rest["tracked"];
+      return rest;
+    });
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(none).ask);
+    expect(await screen.findByTestId("camera-ask")).toBeTruthy();
+    await settle(50);
+    expect(screen.queryByTestId("camera-ask-picture")).toBeNull();
+  });
+
+  it("its lines read wrong on the laptop (no points): the picture with no lines, the same question", async () => {
+    keepPicture();
+    const noLines = download((e) => (e["id"] === "squat" ? { ...e, tracked: { ...(e["tracked"] as Record<string, unknown>), points: null } } : e));
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server(noLines).ask);
+    const page = within(await screen.findByTestId("camera-ask"));
+    expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
+    expect(page.queryByTestId("camera-ask-body")).toBeNull();
+    expect(page.getByRole("button", { name: "Start with camera" })).toBeTruthy();
+  });
+
+  it("the camera turned off for the app in the phone's settings: the picture's page says so in the box's own words", async () => {
+    keepPicture();
+    camera.permission = BLOCKED;
+    camera.afterAsk = BLOCKED;
+    keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
+    await start(server().ask);
+    const page = within(await screen.findByTestId("camera-ask"));
+    expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
+    expect(await page.findByText(CAMERA_OFF.title)).toBeTruthy();
+    expect(page.getByText(CAMERA_OFF.line)).toBeTruthy();
+    expect(page.getByRole("button", { name: "Open settings" })).toBeTruthy();
+    await fireEvent.press(page.getByRole("button", { name: "Count manually" }));
+    expect(cameraOn()).toBe(false);
   });
 });
 
@@ -736,7 +918,7 @@ describe("the coach in the rest (53j)", () => {
     expect(ids()).toEqual([]);
   });
 
-  it("the how-to said as the camera's set is set up is kept on the phone; a member who has heard it in three workouts does not hear it", async () => {
+  it("the how-to said as the camera's set is set up is kept on the phone; a member who has heard it in thirty workouts hears it at the start all the same, once (Kd, 2026-12-22)", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 10, rest: null }]);
     await start(server().ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
@@ -748,26 +930,26 @@ describe("the coach in the rest (53j)", () => {
     expect([kept1["squat"]?.workouts, kept1["squat/phone"]?.workouts]).toEqual([1, 1]);
     await screen.unmount();
     forgetStores();
-    // Another workout, some days on, the how-to heard in three before it.
+    // Another workout, some days on, the how-to heard in thirty before it.
     for (const one of Paths.document.list()) if (one.name.startsWith("workout-now")) one.delete();
-    howTosFile().write(JSON.stringify({ squat: { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true } }));
+    howTosFile().write(JSON.stringify({ squat: { workouts: 30, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true } }));
     sounds.spoken.length = 0;
     await start(server().ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
     await play(SQUATS);
     expect(screen.getByLabelText("03 / 10")).toBeTruthy();
-    expect(ids()).not.toContain("how_squat");
+    expect(ids().filter((id) => id === "how_squat")).toHaveLength(1);
     expect(ids()).toContain("place_phone");
   });
 
-  it("where the phone goes, heard in three workouts, is not said in the fourth, nor on an exercise's second set (53l)", async () => {
+  it("where the phone goes, heard in three workouts, is not said in the fourth (53l), where the how-to is, on the exercise's first set alone", async () => {
     const heard = { workouts: 3, at: Date.now() - 2 * 24 * 60 * 60_000, workoutId: "before", due: true, said: true };
     howTosFile().write(JSON.stringify({ squat: heard, "squat/phone": heard }));
     keptWorkout([{ id: "squat", sets: 2, reps: 3, rest: null }]);
     await start(server().ask);
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
     await play(SQUATS);
-    expect(ids().filter((id) => /^(place_phone|how_)/.test(id))).toEqual([]);
+    expect(ids().filter((id) => /^(place_phone|how_)/.test(id))).toEqual(["how_squat"]);
   });
 });
 

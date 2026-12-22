@@ -33,6 +33,7 @@ const PRICE_RETRIES_MOST = 30;
 const PRICE_REFUSED = "This food’s calories can’t be worked out. Pick another amount.";
 
 export function BarcodeProduct({ product: first, onClose, onSaved }: { product: FoundProduct; onClose: () => void; onSaved: (type: MealType, name: string, meal: string) => void }) {
+  const creditsScroll = useRef<ScrollView | null>(null);
   const { session } = useSession();
   const [product, setProduct] = useState(first);
   const [changing, setChanging] = useState(false);
@@ -156,7 +157,7 @@ export function BarcodeProduct({ product: first, onClose, onSaved }: { product: 
   const credits = new Set<string>([food.source, ...(product.allergensFrom === null ? [] : [product.allergensFrom])]);
   return (
     <Sheet open title={food.name} onClose={onClose}>
-      <ScrollView style={styles.list} contentContainerStyle={styles.listInner} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={creditsScroll} style={styles.list} contentContainerStyle={styles.listInner} keyboardShouldPersistTaps="handled">
         <SourceLine source={food.source} />
         {labelId === null ? null : (
           <View style={styles.labelActions}>
@@ -183,7 +184,7 @@ export function BarcodeProduct({ product: first, onClose, onSaved }: { product: 
             <Chip key={m.type} label={m.name} on={mealType === m.type} onPress={() => { setMealType(m.type); }} />
           ))}
         </View>
-        <Credits sources={credits} />
+        <Credits onOpen={() => { creditsScroll.current?.scrollToEnd({ animated: true }); }} sources={credits} />
       </ScrollView>
       {panel ? null : (
         <View style={styles.foot}>

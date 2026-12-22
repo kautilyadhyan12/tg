@@ -1,11 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { CHECK_FIRST_PICK, DISCLAIMER_WORDINGS, START_VERSION, deriveHealthFlags, missingPlanInputSchema, type OnboardingAnswers } from "@app/shared";
+import { CHECK_FIRST_PICK, CURRENT_DISCLAIMER_VERSION, DISCLAIMER_WORDINGS, START_VERSION, deriveHealthFlags, missingPlanInputSchema, type OnboardingAnswers } from "@app/shared";
 import { App } from "../../src/App";
 import { SessionProvider, useSession } from "../../src/session/SessionProvider";
-import { Setup } from "../../src/screens/setup/Setup";
-import { ANSWER_FAILED, NOTE_VERSION, PLAN_NOTE_VERSION, TICK_FAILED } from "../../src/screens/setup/useHealthStep";
+import { NAME_NEEDED, Setup, startReady } from "../../src/screens/setup/Setup";
+import { ANSWER_FAILED } from "../../src/screens/setup/useHealthStep";
 import { LOAD_FAILED, SAVE_FAILED } from "../../src/screens/setup/useSetupAnswers";
 import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
 
@@ -105,21 +107,12 @@ function missingOf(a: OnboardingAnswers): string[] {
 
 const SETUP = "/v1/users/me/onboarding";
 const HEALTH = "/v1/users/me/health-screening";
-const CONSENTS = "/v1/users/me/consents";
 
 type Stored = { hasCondition: boolean; checkFirst: "cleared" | "not_yet" | null } | null;
 const screeningOf = (stored: Stored) =>
   stored === null
     ? { answered: false, hasCondition: null, checkFirst: null, safeMode: false, noCalorieCut: false, updatedAt: null }
     : { answered: true, ...stored, ...deriveHealthFlags(stored), updatedAt: "2026-10-28T09:00:00.000Z" };
-const consentRow = (purpose: string, wordingVersion: string) => ({
-  id: "6f1c1d1e-2a3b-4c5d-8e9f-0a1b2c3d4e5f",
-  purpose,
-  wordingVersion,
-  wording: "The words.",
-  appVersion: "1.0.0",
-  recordedAt: "2026-10-28T09:00:00.000Z",
-});
 
 // Setup starts in the phone's own units (pounds on a US phone), so each test says which phone it is.
 const realOptions = new Intl.DateTimeFormat().resolvedOptions();
@@ -140,7 +133,6 @@ async function openSetup(
   start: Partial<OnboardingAnswers> = {},
   {
     health = null,
-    ticks = [],
     healthLoadFails = false,
     front = false,
     invitations = [],
@@ -149,7 +141,6 @@ async function openSetup(
     mePatch,
   }: {
     health?: Stored;
-    ticks?: { purpose: string; wordingVersion: string }[];
     healthLoadFails?: boolean;
     front?: boolean;
     invitations?: object[];
@@ -172,8 +163,6 @@ async function openSetup(
       void ok;
     },
     failHealthLoad: healthLoadFails,
-    failTick: false,
-    ticks: ticks.map((t) => consentRow(t.purpose, t.wordingVersion)),
   };
   const reply = (): Reply => {
     const missing = missingOf(held.answers);
@@ -225,16 +214,6 @@ async function openSetup(
       }
       return { status: 200, body: { healthScreening: screeningOf(held.health) } };
     },
-    [CONSENTS]: (body) => {
-      if (body === undefined) return { status: 200, body: { consents: held.ticks, total: held.ticks.length } };
-      if (held.failTick) {
-        held.failTick = false;
-        return refusal(503, "unavailable", "Not now.");
-      }
-      const row = consentRow((body as { purpose: string }).purpose, (body as { wordingVersion: string }).wordingVersion);
-      held.ticks.unshift(row);
-      return { status: 201, body: { consent: row } };
-    },
   });
   const keptNow = JSON.parse(kept(1, { ...RAVI, units }, NOTE_VERSION_SIGN_UP, !front)) as object;
   const store = memoryStore(JSON.stringify(unitsChosen ? { ...keptNow, unitsChosen } : keptNow));
@@ -266,8 +245,7 @@ async function openSetup(
   }
   const saves = () => server.asked.filter((one) => one.path === SETUP && one.body !== undefined).map((one) => one.body);
   const healthSaves = () => server.asked.filter((one) => one.path === HEALTH && one.body !== undefined).map((one) => one.body);
-  const tickSaves = () => server.asked.filter((one) => one.path === CONSENTS && one.body !== undefined).map((one) => one.body);
-  return { server, held, saves, healthSaves, tickSaves, store };
+  return { server, held, saves, healthSaves, store };
 }
 
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
@@ -301,13 +279,12 @@ describe("the worst thing: nobody's plan is built on an age, height or weight th
     expect(saves()).toEqual([]);
   });
 
-  it("About you shows the age from the date of birth as a line, never a scale", async () => {
+  it("About you asks no age at all: the date of birth was already given (43b)", async () => {
     const { saves } = await openSetup({ weightGoal: "maintain", age: 17 });
     await screen.findByRole("header", { name: "About you" });
-    expect(screen.getByText("17 years")).toBeTruthy();
-    expect(screen.getByText("From your date of birth")).toBeTruthy();
+    expect(screen.queryByText("17 years")).toBeNull();
+    expect(screen.queryByText("From your date of birth")).toBeNull();
     expect(screen.queryByTestId("Age scale")).toBeNull();
-    expect(screen.queryByText(/18 or older/)).toBeNull();
     expect(saves()).toEqual([]);
   });
 
@@ -364,16 +341,60 @@ describe("the worst thing: nobody's plan is built on an age, height or weight th
 });
 
 // Every answer but the food ones, which setup no longer asks (14f): with the health question open, setup opens on
-// Health; with it answered and its note ticked, on the plan.
+// Health; with it answered, on You're all set.
 const BEFORE_FOOD: Partial<OnboardingAnswers> = { ...ALL };
-const TICKED = [{ purpose: "health_step", wordingVersion: NOTE_VERSION }];
-const tickBox = () => screen.getByRole("checkbox", { name: "I have read and understood this" });
-const ticked = (): unknown => {
-  const state: unknown = tickBox().props.accessibilityState;
-  return typeof state === "object" && state !== null && "checked" in state ? state.checked : undefined;
-};
+/** You're all set's title: the last screen of setup (43b). */
+const ALL_SET = /^You’re all set/;
 const NOT_YET = /^Not yet\./;
 const CLEARED = /^A professional has cleared me\./;
+
+describe("THE WORST THING (43b): a Yes on Health with no Check first never reaches Start", () => {
+  it("Continue stays held on Health, the steps cannot be jumped, and Start is never pressed", async () => {
+    const { saves, healthSaves } = await openSetup(BEFORE_FOOD, { front: true });
+    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
+    await press("Yes");
+    expect(await screen.findByText(CHECK_FIRST_PICK)).toBeTruthy();
+    expect(disabled("Continue")).toBe(true);
+    await press("Continue");
+    expect(screen.getByRole("header", { name: "Health" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    // Back and on again: still held, and nothing about the question was saved.
+    await press("Back");
+    await screen.findByRole("header", { name: "Your week" });
+    await press("Continue");
+    await screen.findByRole("header", { name: "Health" });
+    await press("Yes");
+    expect(disabled("Continue")).toBe(true);
+    expect(healthSaves()).toEqual([]);
+    expect(saves().filter((one) => typeof one === "object" && one !== null && "onboardingCompleted" in one)).toEqual([]);
+    expect(screen.queryByRole("tab", { name: "Dashboard" })).toBeNull();
+  });
+
+  it("on You're all set with the question unanswered, Start waits and says to answer it", async () => {
+    function OnceSignedIn() {
+      const { state } = useSession();
+      return state.kind === "in" ? <Setup open at="plan" onClose={() => undefined} /> : null;
+    }
+    const server = fakeServer({
+      "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
+      [SETUP]: () => ({ status: 200, body: { answers: { ...EMPTY, ...ALL }, plan: PLAN, missing: [] } }),
+      [HEALTH]: () => ({ status: 200, body: { healthScreening: screeningOf(null) } }),
+    });
+    await render(
+      <SafeAreaProvider>
+        <SessionProvider server={{ apiUrl: extra.apiUrl, ask: server.ask }} store={memoryStore(kept(1))} google={noGoogle} wait={noWait}>
+          <OnceSignedIn />
+        </SessionProvider>
+      </SafeAreaProvider>,
+    );
+    expect(await screen.findByText("Before you finish, answer the health question.")).toBeTruthy();
+    expect(disabled("Start")).toBe(true);
+    await press("Start");
+    expect(server.asked.filter((one) => one.path === SETUP && one.body !== undefined)).toEqual([]);
+    await press("Go to Health");
+    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
+  });
+});
 
 describe("the worst thing: a health answer is saved exactly as the person tapped it", () => {
   it("Yes saves nothing until Check first is picked; Not yet is saved as Safe mode and the daily number is read again", async () => {
@@ -417,6 +438,8 @@ describe("the worst thing: a health answer is saved exactly as the person tapped
 
   it("an answer the server did not take goes back to the stored one, and says so", async () => {
     const { held } = await openSetup(BEFORE_FOOD, { health: { hasCondition: false, checkFirst: null } });
+    await screen.findByRole("header", { name: ALL_SET });
+    await press("Back");
     await screen.findByRole("header", { name: "Health" });
     expect(selected("No")).toBe(true);
     held.failHealth = true;
@@ -430,6 +453,8 @@ describe("the worst thing: a health answer is saved exactly as the person tapped
 
   it("a stored Not yet opens as it was left, Safe mode picked", async () => {
     await openSetup(BEFORE_FOOD, { health: { hasCondition: true, checkFirst: "not_yet" } });
+    await screen.findByRole("header", { name: ALL_SET });
+    await press("Back");
     await screen.findByRole("header", { name: "Health" });
     expect(selected("Yes")).toBe(true);
     expect(selected(NOT_YET)).toBe(true);
@@ -438,10 +463,10 @@ describe("the worst thing: a health answer is saved exactly as the person tapped
 });
 
 describe("round one: nobody leaves Health on an answer the server does not hold", () => {
-  const STORED_NO = { health: { hasCondition: false, checkFirst: null }, ticks: TICKED } as const;
+  const STORED_NO = { health: { hasCondition: false, checkFirst: null } } as const;
   const onHealth = async (opts: Parameters<typeof openSetup>[1]) => {
     const set = await openSetup(BEFORE_FOOD, opts);
-    await screen.findByRole("header", { name: "Your plan" });
+    await screen.findByRole("header", { name: ALL_SET });
     await press("Back");
     await screen.findByRole("header", { name: "Health" });
     return set;
@@ -482,32 +507,14 @@ describe("round one: nobody leaves Health on an answer the server does not hold"
     expect(healthSaves()).toEqual([{ hasCondition: true, checkFirst: "cleared" }]);
   });
 
-  it("a tick on older words is asked again, and ticking it keeps the person on Health", async () => {
-    await openSetup(BEFORE_FOOD, { health: { hasCondition: false, checkFirst: null }, ticks: [{ purpose: "health_step", wordingVersion: "v1" }] });
+  it("there is no box to tick: a stored No lets the person on at once (43b)", async () => {
+    await openSetup(BEFORE_FOOD, { health: { hasCondition: false, checkFirst: null } });
+    await screen.findByRole("header", { name: ALL_SET });
+    await press("Back");
     await screen.findByRole("header", { name: "Health" });
-    await fireEvent.press(tickBox());
-    await waitFor(() => {
-      expect(ticked()).toBe(true);
-    });
-    expect(screen.getByRole("header", { name: "Health" })).toBeTruthy();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByText("Tick this to continue.")).toBeNull();
     expect(disabled("Continue")).toBe(false);
-  });
-
-  it("a tick the server refuses stays unticked, says so, and Continue stays held", async () => {
-    const { held } = await openSetup(BEFORE_FOOD, { health: { hasCondition: false, checkFirst: null } });
-    await screen.findByRole("header", { name: "Health" });
-    held.failTick = true;
-    await fireEvent.press(tickBox());
-    expect(await screen.findByText(TICK_FAILED)).toBeTruthy();
-    expect(ticked()).toBe(false);
-    expect(disabled("Continue")).toBe(true);
-  });
-
-  it("a tick held with the question unanswered does not open Continue", async () => {
-    await openSetup(BEFORE_FOOD, { ticks: TICKED });
-    await screen.findByRole("header", { name: "Health" });
-    expect(ticked()).toBe(true);
-    expect(disabled("Continue")).toBe(true);
   });
 
   it("a health answer that does not load shows no screen, and Try again loads it", async () => {
@@ -518,73 +525,25 @@ describe("round one: nobody leaves Health on an answer the server does not hold"
   });
 });
 
-describe("the health note's tick, and Food from Your plan", () => {
-  it("Continue waits for the answer and the tick; the tick is kept with today's words", async () => {
-    const { tickSaves } = await openSetup(BEFORE_FOOD);
+describe("the health note, and Food from Your plan", () => {
+  it("the note is plain words with no tick and no line about what is kept; No is enough to go on to You're all set", async () => {
+    await openSetup(BEFORE_FOOD);
     await screen.findByRole("header", { name: "Health" });
-    expect(screen.getByText(DISCLAIMER_WORDINGS.health_step[NOTE_VERSION] ?? "")).toBeTruthy();
+    expect(screen.getByText(DISCLAIMER_WORDINGS.health_step[CURRENT_DISCLAIMER_VERSION.health_step] ?? "")).toBeTruthy();
+    expect(screen.queryByText(/^We keep only your answer/)).toBeNull();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     await press("No");
     await waitFor(() => {
-      expect(selected("No")).toBe(true);
+      expect(disabled("Continue")).toBe(false);
     });
-    expect(disabled("Continue")).toBe(true);
-    expect(screen.getByText("Tick this to continue.")).toBeTruthy();
-    await fireEvent.press(tickBox());
-    await waitFor(() => {
-      expect(ticked()).toBe(true);
-    });
-    expect(tickSaves()).toEqual([{ purpose: "health_step", wordingVersion: NOTE_VERSION, appVersion: expect.any(String) as unknown }]);
-    expect(disabled("Continue")).toBe(false);
-    // Health is setup's last question (14f): the plan comes next, never Food.
+    // Health is setup's last question (14f): You're all set comes next, never Food.
     await press("Continue");
-    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
-    expect(stepOf()).toBe("Step 6 of 6");
-  });
-
-  it("a tick the server holds on today's words is shown ticked; one on older words is asked again", async () => {
-    await openSetup(BEFORE_FOOD, { health: { hasCondition: false, checkFirst: null }, ticks: TICKED });
-    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
-    await press("Back");
-    await screen.findByRole("header", { name: "Health" });
-    expect(ticked()).toBe(true);
-    await screen.unmount();
-    await openSetup(BEFORE_FOOD, { health: { hasCondition: false, checkFirst: null }, ticks: [{ purpose: "health_step", wordingVersion: "v1" }] });
-    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
-    expect(ticked()).toBe(false);
-  });
-
-  // Start setup again clears every setup answer (14f, Kd at the click-through: both notes were already ticked). The ticks
-  // are kept in the consent log for good, so they count only from when this round of setup began.
-  it("after Start setup again, a tick from before it is asked again: Health and the plan's note both unticked", async () => {
-    // The ticks were made 2026-10-28; this round of setup began 2026-12-07.
-    await openSetup({ ...BEFORE_FOOD, startedAt: "2026-12-07T10:00:00.000Z" }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
-    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
-    expect(ticked()).toBe(false);
-    expect(screen.getByText("Tick this to continue.")).toBeTruthy();
-    expect(disabled("Continue")).toBe(true);
-    await fireEvent.press(tickBox());
-    await waitFor(() => {
-      expect(ticked()).toBe(true);
-    });
-    await press("Continue");
-    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
-    expect(ticked()).toBe(false);
-    expect(screen.getByText("Tick this to finish setup.")).toBeTruthy();
-    expect(disabled("Finish setup")).toBe(true);
-  });
-
-  it("a tick made in this round of setup counts; with no answer kept yet, none from before does", async () => {
-    await openSetup({ ...BEFORE_FOOD, startedAt: "2026-10-01T10:00:00.000Z" }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
-    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
-    expect(ticked()).toBe(true);
-    await screen.unmount();
-    await openSetup({ ...BEFORE_FOOD, startedAt: null }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
-    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
-    expect(ticked()).toBe(false);
+    expect(await screen.findByRole("header", { name: ALL_SET })).toBeTruthy();
+    expect(stepOf()).toBe("Step 4 of 4");
   });
 
   it("Food is opened from Your plan after setup: it saves the diet and the meals a day, and comes straight back", async () => {
-    const { saves } = await openSetup({ ...BEFORE_FOOD, onboardingCompleted: true }, { health: { hasCondition: false, checkFirst: null }, ticks: BOTH_TICKED });
+    const { saves } = await openSetup({ ...BEFORE_FOOD, onboardingCompleted: true }, { health: { hasCondition: false, checkFirst: null } });
     await screen.findByRole("header", { name: "Your plan" });
     await press("Answer Food");
     await screen.findByRole("header", { name: "Food" });
@@ -711,30 +670,88 @@ describe("setup on the phone", () => {
     expect(screen.getByText("154.1 lb")).toBeTruthy();
   });
 
-  it("opens on the first question not answered, Continue waits for its answer, and Back goes back", async () => {
-    const { saves } = await openSetup();
-    expect(await screen.findByRole("header", { name: "Your goal" })).toBeTruthy();
-    // The goal, about you, the target, the week, the health question, then the plan (14f).
-    expect(stepOf()).toBe("Step 1 of 6");
+  it("opens on About you, with Your goal on it; Continue waits for every answer there, and Back goes back", async () => {
+    const { saves } = await openSetup({ age: 30 });
+    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
+    // About you, Your week, Health, You're all set (43b), whatever the goal.
+    expect(stepOf()).toBe("Step 1 of 4");
+    expect(screen.getByText("Your goal")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
     await press("Keep my weight");
     await press("Build muscle");
+    await press("Male");
+    await step("Height", "increment");
+    await step("Weight", "increment");
     await waitFor(() => {
       expect(disabled("Continue")).toBe(false);
     });
-    // Keep my weight asks for no target, so the steps are five.
-    expect(stepOf()).toBe("Step 1 of 5");
+    expect(stepOf()).toBe("Step 1 of 4");
     await press("Continue");
-    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
-    expect(saves()).toEqual([{ weightGoal: "maintain" }, { fitnessGoals: ["muscle_gain"] }]);
+    expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
+    // Keep asks for no target: the screen starts at the days.
+    expect(screen.queryByTestId("Target weight scale")).toBeNull();
+    expect(saves()).toEqual([{ weightGoal: "maintain" }, { fitnessGoals: ["muscle_gain"] }, { gender: "male" }, { heightCm: 171 }, { weightKg: 70.1 }]);
     await press("Back");
-    expect(await screen.findByRole("header", { name: "Your goal" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
+  });
+
+  it("an empty name box, never touched, is asked for on Continue (round one, L1)", async () => {
+    const front = RAVI.email.split("@")[0] ?? "";
+    await openSetup({ ...ALL, displayName: front }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    for (let i = 0; i < 3; i += 1) await press("Back");
+    await screen.findByRole("header", { name: "About you" });
+    await press("Continue");
+    expect(await screen.findByText(NAME_NEEDED)).toBeTruthy();
+    expect(screen.getByRole("header", { name: "About you" })).toBeTruthy();
+  });
+
+  it("a name typed that is the front of the email is kept, and greets on You're all set (round one, L2)", async () => {
+    const front = RAVI.email.split("@")[0] ?? "";
+    const { saves } = await openSetup({ ...ALL, displayName: front }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    for (let i = 0; i < 3; i += 1) await press("Back");
+    await screen.findByRole("header", { name: "About you" });
+    await fireEvent.changeText(screen.getByLabelText("Your name"), front);
+    await press("Continue");
+    expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
+    await press("Continue");
+    await press("Continue");
+    expect(await screen.findByRole("header", { name: `You’re all set, ${front}` })).toBeTruthy();
+    expect(saves()).toEqual([{ displayName: front }]);
+  });
+
+  it("Start waits for every answer, nothing open, no Yes waiting for Check first and nothing away (round one)", () => {
+    const ready = { allAnswered: true, open: 0, pendingYes: false, saving: false, busy: false };
+    expect(startReady(ready)).toBe(true);
+    const held = [
+      ["a Yes waiting for Check first", { pendingYes: true }],
+      ["a screen not answered", { allAnswered: false }],
+      ["an answer the server names as open", { open: 1 }],
+      ["a health answer saving", { saving: true }],
+      ["a save or a finish away", { busy: true }],
+    ] as const;
+    expect(held.filter(([, change]) => startReady({ ...ready, ...change })).map(([what]) => what)).toEqual([]);
+    // And setup hands it the health step's own Yes waiting (re-check, Low): Continue holds that Yes earlier, so a screen
+    // walk cannot reach it.
+    const source = readFileSync(join(__dirname, "..", "..", "src", "screens", "setup", "Setup.tsx"), "utf8");
+    expect(source).toMatch(/const canFinish = startReady\(\{[^}]*pendingYes: health\.pendingYes[^}]*\}\)/);
+  });
+
+  it("the name box starts empty while the name is still the front of the email (Kd, 2026-12-20)", async () => {
+    await openSetup({ displayName: RAVI.email.split("@")[0] ?? "" });
+    await screen.findByRole("header", { name: "About you" });
+    expect(screen.getByLabelText("Your name").props.value).toBe("");
+    await screen.unmount();
+    await openSetup({ displayName: "Ravi" });
+    await screen.findByRole("header", { name: "About you" });
+    expect(screen.getByLabelText("Your name").props.value).toBe("Ravi");
   });
 
   it("a person who left halfway comes back to the first question still open", async () => {
     await openSetup({ ...ALL, sessionMinutes: null, dayActivity: null });
     expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
-    expect(stepOf()).toBe("Step 4 of 6");
+    expect(stepOf()).toBe("Step 2 of 4");
   });
 
   it("Your week asks the days, the length and the normal day, and Continue waits for all three", async () => {
@@ -746,13 +763,18 @@ describe("setup on the phone", () => {
     expect(selected("45 minutes")).toBe(true);
     expect(screen.getByText("A normal day, not counting workouts")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
-    await press(/^On my feet most of the day\./);
+    // The examples show only under the one picked (43b).
+    expect(screen.queryByText("Nursing, waiting tables, a trade.")).toBeNull();
+    await press("On my feet most of the day");
     await waitFor(() => {
       expect(disabled("Continue")).toBe(false);
     });
     expect(saves()).toEqual([{ dayActivity: "active" }]);
-    // The last answer the plan needed: the daily number is on the screen at once.
-    expect(await screen.findByText("1,267")).toBeTruthy();
+    expect(screen.getByText("Nursing, waiting tables, a trade.")).toBeTruthy();
+    expect(screen.queryByText("Desk work, driving, studying.")).toBeNull();
+    // No daily number before You're all set, and no "How it's worked out" anywhere.
+    expect(screen.queryByText("1,267")).toBeNull();
+    expect(screen.queryByText(/How it’s worked out/)).toBeNull();
     await press("Continue");
     expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
   });
@@ -761,30 +783,53 @@ describe("setup on the phone", () => {
     // Nothing answered that setup does not ask, and the health question still open.
     await openSetup({ ...ALL, fitnessLevel: null, availableEquipment: [], trainingPlaces: [] });
     expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
-    expect(stepOf()).toBe("Step 5 of 6");
+    expect(stepOf()).toBe("Step 3 of 4");
     await press("Back");
     expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
+    // Your target is on Your week for Lose (43b).
+    expect(screen.getByTestId("Target weight scale")).toBeTruthy();
     await press("Back");
-    expect(await screen.findByRole("header", { name: "Your target" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
   });
 
-  it("the server's daily number is on every screen once it has one, and opens how it is worked out", async () => {
-    await openSetup({ ...ALL });
-    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
-    expect(screen.getByText("1,267")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: /^Your daily number, 1,267 kcal a day/ }));
-    expect(await screen.findByText("Reach 65 kg around Nov 19, 2026.")).toBeTruthy();
+  it("You're all set shows the server's plan: the day on the plate, the week and the target, with no figure (Kd, 2026-12-21)", async () => {
+    await openSetup({ ...ALL, gender: "male" }, { health: ANSWERED_NO });
+    expect(await screen.findByRole("header", { name: "You’re all set, Ravi" })).toBeTruthy();
+    expect(screen.getByLabelText("1,267 kcal a day")).toBeTruthy();
     expect(screen.getByText("140 g")).toBeTruthy();
-    expect(screen.getByText("1,817")).toBeTruthy();
-    expect(screen.getByText("These numbers are general guidance, not medical advice.")).toBeTruthy();
-    await press("The formulas and sources");
-    expect(screen.getByText(/^The Mifflin-St Jeor equation/)).toBeTruthy();
+    expect(screen.getByText("98 g")).toBeTruthy();
+    expect(screen.getByText("35 g")).toBeTruthy();
+    expect(screen.getByText("3 days a week")).toBeTruthy();
+    expect(screen.getByText("45 minutes per workout")).toBeTruthy();
+    expect(screen.getByText("About 0.5 kg a week")).toBeTruthy();
+    expect(screen.getByText(/^70\.0/)).toBeTruthy();
+    expect(screen.getByText("65.0 kg")).toBeTruthy();
+    expect(screen.queryByTestId("all-set-figure")).toBeNull();
+    expect(screen.getByText(DISCLAIMER_WORDINGS.plan_screen[CURRENT_DISCLAIMER_VERSION.plan_screen] ?? "")).toBeTruthy();
+    // GONE (43b): the tick, the answers with Adjust, How it's worked out.
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /^Adjust / })).toBeNull();
+    expect(screen.queryByText(/How it’s worked out/)).toBeNull();
+    expect(disabled("Start")).toBe(false);
+  });
+
+  it("You're all set: no target for Keep; Lose shows it", async () => {
+    await openSetup({ ...ALL, gender: "prefer_not_to_say", weightGoal: "maintain", targetWeightKg: null, pace: null }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    expect(screen.queryByTestId("all-set-figure")).toBeNull();
+    expect(screen.queryByText("Your target")).toBeNull();
+    expect(screen.getByText("Your week")).toBeTruthy();
+    await screen.unmount();
+    await openSetup({ ...ALL, gender: "other" }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    expect(screen.queryByTestId("all-set-figure")).toBeNull();
+    expect(screen.getByText("Your target")).toBeTruthy();
   });
 
   it("Equipment, opened from Your plan after setup, asks where before what, and comes straight back", async () => {
     const { saves } = await openSetup(
       { ...ALL, availableEquipment: [], trainingPlaces: [], onboardingCompleted: true },
-      { health: ANSWERED_NO, ticks: BOTH_TICKED },
+      { health: ANSWERED_NO },
     );
     await screen.findByRole("header", { name: "Your plan" });
     await press("Answer Equipment");
@@ -802,7 +847,7 @@ describe("setup on the phone", () => {
   });
 
   it("Full gym ticks every piece in one press, reads as Full gym on Your plan, and pressed again clears them", async () => {
-    const { saves } = await openSetup({ ...ALL, availableEquipment: [], trainingPlaces: ["gym"], onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    const { saves } = await openSetup({ ...ALL, availableEquipment: [], trainingPlaces: ["gym"], onboardingCompleted: true }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: "Your plan" });
     // The place is given, so the line reads Adjust.
     await press("Adjust Equipment");
@@ -826,7 +871,7 @@ describe("setup on the phone", () => {
   });
 
   it("No equipment and a piece of equipment never go together", async () => {
-    const { saves } = await openSetup({ ...ALL, availableEquipment: [], onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    const { saves } = await openSetup({ ...ALL, availableEquipment: [], onboardingCompleted: true }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: "Your plan" });
     await press("Adjust Equipment");
     await screen.findByRole("header", { name: "Equipment" });
@@ -841,7 +886,7 @@ describe("setup on the phone", () => {
 
   it("a target under the lowest healthy weight is said as it is picked, and can still be picked", async () => {
     const { saves } = await openSetup({ ...ALL, targetWeightKg: null, pace: null, heightCm: 170, weightKg: 60 });
-    await screen.findByRole("header", { name: "Your target" });
+    await screen.findByRole("header", { name: "Your week" });
     // The scale runs from 30.0 kg, a tick a tenth: 50.0 kg is the 200th row.
     await slide("Target weight", 200);
     await waitFor(() => {
@@ -856,7 +901,7 @@ describe("setup on the phone", () => {
 
   it("a Lose weight scale ends a tenth under the current weight", async () => {
     const { saves } = await openSetup({ ...ALL, targetWeightKg: null, pace: null });
-    await screen.findByRole("header", { name: "Your target" });
+    await screen.findByRole("header", { name: "Your week" });
     await slide("Target weight", 100_000);
     await waitFor(() => {
       expect(saves()).toEqual([{ targetWeightKg: 69.9 }]);
@@ -865,7 +910,7 @@ describe("setup on the phone", () => {
 
   it("an answer the server did not take goes back, and says so", async () => {
     const { held } = await openSetup();
-    await screen.findByRole("header", { name: "Your goal" });
+    await screen.findByRole("header", { name: "About you" });
     held.failNext = true;
     await press("Lose weight");
     expect(await screen.findByText(SAVE_FAILED)).toBeTruthy();
@@ -917,8 +962,6 @@ describe("setup on the phone", () => {
 
 const EVERYTHING: Partial<OnboardingAnswers> = { ...ALL, diet: "non_vegetarian", mealsPerDay: 3 };
 const ANSWERED_NO: Stored = { hasCondition: false, checkFirst: null };
-const BOTH_TICKED = [...TICKED, { purpose: "plan_screen", wordingVersion: PLAN_NOTE_VERSION }];
-const planTick = () => screen.getByRole("checkbox", { name: "I have read and understood this" });
 const finishes = (saves: () => unknown[]) =>
   saves().filter((one) => typeof one === "object" && one !== null && "onboardingCompleted" in one);
 const LOTUS = { id: "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a", name: "Lotus Yoga", city: null, orgType: "yoga_studio" };
@@ -933,36 +976,21 @@ const invitationFrom = (gym: { id: string; name: string; city: string | null; or
   waiver: null,
 });
 
-describe("the worst thing: nobody reaches the tabs without the health answer and both notes ticked", () => {
+describe("the worst thing: nobody reaches the tabs without the health answer", () => {
   it("a person who has not finished setup opens the app on setup, never the tabs, with no way to close it", async () => {
     await openSetup({}, { front: true });
-    expect(await screen.findByRole("header", { name: "Your goal" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Dashboard" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
-  it("Finish waits for the plan's tick, and nothing is sent until it is pressed", async () => {
-    const { saves, tickSaves } = await openSetup(EVERYTHING, { front: true, health: ANSWERED_NO, ticks: TICKED });
-    expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
-    expect(disabled("Finish setup")).toBe(true);
-    expect(screen.getByText("Tick this to finish setup.")).toBeTruthy();
-    await press("Finish setup");
-    expect(finishes(saves)).toEqual([]);
-    await fireEvent.press(planTick());
-    await waitFor(() => {
-      expect(disabled("Finish setup")).toBe(false);
-    });
-    expect(tickSaves()).toEqual([{ purpose: "plan_screen", wordingVersion: PLAN_NOTE_VERSION, appVersion: expect.any(String) as unknown }]);
-    expect(finishes(saves)).toEqual([]);
-  });
-
   it("a health answer the server no longer holds stops Finish there, says so, and opens the question", async () => {
-    const { held, saves } = await openSetup(EVERYTHING, { front: true, health: ANSWERED_NO, ticks: BOTH_TICKED });
-    await screen.findByRole("header", { name: "Your plan" });
+    const { held, saves } = await openSetup(EVERYTHING, { front: true, health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
     // Reset on another device after this phone read it.
     held.health = null;
-    await press("Finish setup");
+    await press("Start");
     expect(await screen.findByText("Before you finish, answer the health question.")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Dashboard" })).toBeNull();
     expect(finishes(saves)).toHaveLength(1);
@@ -976,40 +1004,32 @@ describe("the worst thing: nobody reaches the tabs without the health answer and
   it("setup finishes on what it asks alone: no level, no equipment and no food answer holds Finish, and none is listed", async () => {
     const { held, saves } = await openSetup(
       { ...ALL, fitnessLevel: null, availableEquipment: [], trainingPlaces: [] },
-      { front: true, health: ANSWERED_NO, ticks: BOTH_TICKED },
+      { front: true, health: ANSWERED_NO },
     );
-    await screen.findByRole("header", { name: "Your plan" });
-    expect(stepOf()).toBe("Step 6 of 6");
-    for (const asked of ["Your goal", "About you", "Your target", "Your week", "Health"]) {
-      expect(screen.getByRole("button", { name: `Adjust ${asked}` })).toBeTruthy();
-    }
-    for (const later of ["Your training", "Equipment", "Food"]) {
-      expect(screen.queryByRole("button", { name: new RegExp(`^(Adjust|Answer) ${later}$`) })).toBeNull();
-    }
+    await screen.findByRole("header", { name: ALL_SET });
+    expect(stepOf()).toBe("Step 4 of 4");
     expect(screen.queryByText(/^Before you finish/)).toBeNull();
-    expect(disabled("Finish setup")).toBe(false);
-    await press("Finish setup");
-    expect(await screen.findByRole("header", { name: "You’re all set" })).toBeTruthy();
+    expect(disabled("Start")).toBe(false);
+    await press("Start");
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     expect(finishes(saves)).toEqual([{ availableEquipment: [], onboardingCompleted: true }]);
     expect(held.answers).toMatchObject({ onboardingCompleted: true, diet: null, mealsPerDay: null, fitnessLevel: null });
   });
 
-  it("with every answer and both ticks, Finish is stored, says so, and Start opens the tabs; the phone remembers it", async () => {
-    const { held, saves, store } = await openSetup(EVERYTHING, { front: true, health: ANSWERED_NO, ticks: BOTH_TICKED });
-    await screen.findByRole("header", { name: "Your plan" });
-    await press("Finish setup");
-    expect(await screen.findByRole("header", { name: "You’re all set" })).toBeTruthy();
+  it("with every answer, Start finishes setup and opens the tabs, with no page after it; the phone remembers it", async () => {
+    const { held, saves, store } = await openSetup(EVERYTHING, { front: true, health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    await press("Start");
+    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     expect(finishes(saves)).toEqual([{ availableEquipment: ["dumbbells"], onboardingCompleted: true }]);
     expect(held.answers.onboardingCompleted).toBe(true);
     expect(JSON.parse(store.value ?? "")).toMatchObject({ setupDone: true });
-    await press("Start");
-    expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
   });
 });
 
 describe("the plan screen", () => {
   it("shows the week asked for and every answer, and Adjust goes to that answer and straight back", async () => {
-    await openSetup(EVERYTHING, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: "Your plan" });
     expect(screen.getByText("3 workouts a week, 45 minutes each")).toBeTruthy();
     expect(screen.getByText("Beginner · Home · Dumbbells")).toBeTruthy();
@@ -1020,30 +1040,37 @@ describe("the plan screen", () => {
     expect(await screen.findByRole("header", { name: "Your plan" })).toBeTruthy();
   });
 
-  it("Adjust to a new weight goal asks its target first", async () => {
-    await openSetup({ ...EVERYTHING, weightGoal: "maintain", targetWeightKg: null, pace: null }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
-    await screen.findByRole("header", { name: "Your plan" });
-    await press("Adjust Your goal");
-    await screen.findByRole("header", { name: "Your goal" });
+  it("going back to change Keep to Lose weight asks the target on Your week before Start", async () => {
+    await openSetup({ ...EVERYTHING, weightGoal: "maintain", targetWeightKg: null, pace: null }, { health: ANSWERED_NO });
+    await screen.findByRole("header", { name: ALL_SET });
+    await press("Back");
+    await screen.findByRole("header", { name: "Health" });
+    await press("Back");
+    await screen.findByRole("header", { name: "Your week" });
+    await press("Back");
+    await screen.findByRole("header", { name: "About you" });
     await press(/^Lose weight/);
     await waitFor(() => {
       expect(disabled("Continue")).toBe(false);
     });
     await press("Continue");
-    expect(await screen.findByRole("header", { name: "Your target" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Your week" })).toBeTruthy();
+    expect(screen.getByTestId("Target weight scale")).toBeTruthy();
+    expect(disabled("Continue")).toBe(true);
   });
 
-  it("in Safe mode it names no workouts and says why", async () => {
-    await openSetup(EVERYTHING, { health: { hasCondition: true, checkFirst: "not_yet" }, ticks: BOTH_TICKED });
-    await screen.findByRole("header", { name: "Your plan" });
-    expect(screen.queryByText("3 workouts a week, 45 minutes each")).toBeNull();
+  it("in Safe mode You're all set names no workouts and says why, in place of Your week", async () => {
+    await openSetup(EVERYTHING, { health: { hasCondition: true, checkFirst: "not_yet" } });
+    await screen.findByRole("header", { name: ALL_SET });
+    expect(screen.queryByText("3 days a week")).toBeNull();
     expect(screen.getByText(/^Safe mode: no workout or run plans/)).toBeTruthy();
   });
 
   it("for somebody who finished long ago it is their plan, with Done, never Finish again", async () => {
-    const { saves } = await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    const { saves } = await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: "Your plan" });
-    expect(screen.queryByRole("button", { name: "Finish setup" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(screen.queryByText(/How it’s worked out/)).toBeNull();
     expect(screen.queryByLabelText(/^Step \d+ of \d+$/)).toBeNull();
     await press("Done");
     await waitFor(() => {
@@ -1055,7 +1082,7 @@ describe("the plan screen", () => {
   it("after setup it lists every answer, the ones setup never asked with Answer, and each opens its screen and comes straight back", async () => {
     const { saves } = await openSetup(
       { ...ALL, fitnessLevel: null, availableEquipment: [], trainingPlaces: [], onboardingCompleted: true },
-      { health: ANSWERED_NO, ticks: BOTH_TICKED },
+      { health: ANSWERED_NO },
     );
     await screen.findByRole("header", { name: "Your plan" });
     for (const asked of ["Your goal", "About you", "Your target", "Your week", "Health"]) {
@@ -1083,7 +1110,7 @@ describe("the plan screen", () => {
   });
 
   it("each screen opens at its own top: the list's scroll is never carried into the screen it opens", async () => {
-    await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: "Your plan" });
     const list = screen.getByTestId("setup-plan");
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 900 }, contentSize: { height: 2400, width: 400 }, layoutMeasurement: { height: 800, width: 400 } } });
@@ -1097,7 +1124,7 @@ describe("the plan screen", () => {
   });
 
   it("after setup an answer setup asks still waits to be answered before it is left by the button", async () => {
-    await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO, ticks: BOTH_TICKED });
+    await openSetup({ ...EVERYTHING, onboardingCompleted: true }, { health: ANSWERED_NO });
     await screen.findByRole("header", { name: "Your plan" });
     await press("Adjust Health");
     await screen.findByRole("header", { name: "Health" });
@@ -1113,11 +1140,10 @@ describe("the place step", () => {
     await openSetup(EVERYTHING, {
       front: true,
       health: ANSWERED_NO,
-      ticks: BOTH_TICKED,
       invitations: [invitationFrom(LOTUS, "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e")],
     });
-    await screen.findByRole("header", { name: "Your plan" });
-    expect(stepOf()).toBe("Step 7 of 7");
+    await screen.findByRole("header", { name: ALL_SET });
+    expect(stepOf()).toBe("Step 5 of 5");
     await press("Back");
     expect(await screen.findByRole("header", { name: "Your yoga studio" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "View invitation from Lotus Yoga" })).toBeTruthy();
@@ -1128,10 +1154,9 @@ describe("the place step", () => {
     await openSetup(EVERYTHING, {
       front: true,
       health: ANSWERED_NO,
-      ticks: BOTH_TICKED,
       invitations: [invitationFrom(LOTUS, "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"), invitationFrom(IRON, "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d")],
     });
-    await screen.findByRole("header", { name: "Your plan" });
+    await screen.findByRole("header", { name: ALL_SET });
     await press("Back");
     expect(await screen.findByRole("header", { name: "Where you train" })).toBeTruthy();
   });
@@ -1140,7 +1165,7 @@ describe("the place step", () => {
 describe("setup in front of the tabs", () => {
   it("Sign out asks first, and Cancel keeps the person where they were", async () => {
     const { store } = await openSetup({}, { front: true });
-    await screen.findByRole("header", { name: "Your goal" });
+    await screen.findByRole("header", { name: "About you" });
     await press("Sign out");
     expect(screen.getByText("Sign out?")).toBeTruthy();
     await press("Cancel");
@@ -1156,38 +1181,11 @@ describe("setup in front of the tabs", () => {
 });
 
 describe("round one's gaps", () => {
-  it("the health note not ticked holds Finish on the plan, says so, and opens Health", async () => {
-    // No screen leads here with the note unticked; opened on the plan, as a goal opens setup on one answer.
-    function OnceSignedIn() {
-      const { state } = useSession();
-      return state.kind === "in" ? <Setup open at="plan" onClose={() => undefined} /> : null;
-    }
-    const server = fakeServer({
-      "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }),
-      [SETUP]: () => ({ status: 200, body: { answers: { ...EMPTY, ...EVERYTHING }, plan: PLAN, missing: [] } }),
-      [HEALTH]: () => ({ status: 200, body: { healthScreening: screeningOf(ANSWERED_NO) } }),
-      [CONSENTS]: () => ({ status: 200, body: { consents: [consentRow("plan_screen", PLAN_NOTE_VERSION)], total: 1 } }),
-    });
-    await render(
-      <SafeAreaProvider>
-        <SessionProvider server={{ apiUrl: extra.apiUrl, ask: server.ask }} store={memoryStore(kept(1))} google={noGoogle} wait={noWait}>
-          <OnceSignedIn />
-        </SessionProvider>
-      </SafeAreaProvider>,
-    );
-    expect(await screen.findByText("Read the note on the Health screen and tick it.")).toBeTruthy();
-    expect(disabled("Finish setup")).toBe(true);
-    await press("Finish setup");
-    expect(server.asked.filter((one) => one.path === SETUP && one.body !== undefined)).toEqual([]);
-    await press("Go to Health");
-    expect(await screen.findByRole("header", { name: "Health" })).toBeTruthy();
-  });
-
   it("in front of the tabs, Android's back on the first screen leaves nobody on the tabs", async () => {
     await openSetup({}, { front: true });
-    await screen.findByRole("header", { name: "Your goal" });
+    await screen.findByRole("header", { name: "About you" });
     await fireEvent(screen.getByTestId("setup"), "requestClose");
-    expect(screen.getByRole("header", { name: "Your goal" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "About you" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Dashboard" })).toBeNull();
   });
 });
@@ -1228,12 +1226,12 @@ describe("the setup gate's answers", () => {
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     gate.route.now = notSetUp;
     await gate.front();
-    expect(await screen.findByRole("header", { name: "Your goal" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
   });
 
   it("finished in the browser while setup is open: coming back to the front lets them through, and the phone keeps it", async () => {
     const gate = await openGate(notSetUp);
-    expect(await screen.findByRole("header", { name: "Your goal" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "About you" })).toBeTruthy();
     gate.route.now = setUp;
     await gate.front();
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
@@ -1249,6 +1247,6 @@ describe("the setup gate's answers", () => {
     await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(screen.queryByRole("header", { name: "Your goal" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "About you" })).toBeNull();
   });
 });

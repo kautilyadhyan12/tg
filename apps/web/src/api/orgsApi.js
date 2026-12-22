@@ -42,6 +42,7 @@ import {
   leadEnquiriesResponseSchema,
   leadEmailSettingsResponseSchema,
   publicGymPageResponseSchema,
+  websiteVisitsResponseSchema,
   closeGymDayResponseSchema,
   confirmApplicationResponseSchema,
   createOrgResponseSchema,
@@ -1189,6 +1190,10 @@ export const orgService = {
   /** GET …/page — the gym's own page as its staff see it (20c-iv-a). */
   getGymPage: (gymId) =>
     readThrough(gymPageResponseSchema, 'your website', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/page`)),
+
+  /** GET …/page/visits — how many opened the website, and asked to join, from each source in the last 30 days (Q5). */
+  getWebsiteVisits: (gymId) =>
+    readThrough(websiteVisitsResponseSchema, 'your website visits', authApi.get(`/v1/orgs/${encodeURIComponent(gymId)}/page/visits`)),
 
   /** PUT …/page — the owner saves the whole page. */
   setGymPage: (gymId, body) =>

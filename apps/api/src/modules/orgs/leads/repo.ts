@@ -636,6 +636,16 @@ export interface EnquiryValues {
 /** A message the same as one kept this recently is the same message sent twice. */
 const ENQUIRY_REPEAT_MS = 10 * 60 * 1000;
 
+/** Whether this lead already sent a Join or a trial on the business's day of `at` (Q5: each person counts once a day). */
+export async function askedOnDay(tx: TransactionSql, gymId: string, leadId: string, timezone: string, at: Date): Promise<boolean> {
+  const rows = await tx<{ one: number }[]>`
+    SELECT 1 AS one FROM gym_lead_enquiries
+    WHERE gym_id = ${gymId} AND lead_id = ${leadId} AND ask IS NOT NULL
+      AND (created_at AT TIME ZONE ${timezone})::date = (${at}::timestamptz AT TIME ZONE ${timezone})::date
+    LIMIT 1`;
+  return rows.length > 0;
+}
+
 export async function addEnquiry(
   tx: TransactionSql,
   gymId: string,

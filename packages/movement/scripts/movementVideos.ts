@@ -147,6 +147,32 @@ const SQUAT_COUNTS_A_THRUSTER =
   "the bar the camera cannot tell a thruster from a squat whose arms rise overhead as the person stands (Kd's own, usual_v11 30 to 39 s): " +
   "the arm's climb from the bottom, the elbows' straightening, both together and the elbows' bend at the bottom all overlap, and a proper " +
   "squat refused is the counter's fault.";
+/** Under the push press (54t-ii), a clean and jerk's jerk: after the clean the lifter stands still with the bar in the rack, dips,
+ *  drives and splits under it overhead, a split jerk in every way the push press reads, and its jerks are twins of the push press
+ *  (54s-i). Written on each clean and jerk video, never mended: what came before the rack, the clean, is not the jerk's own. */
+const PUSH_PRESS_COUNTS_A_JERK =
+  "54t-ii: the jerk of a clean and jerk is a split jerk, the push press's twin (54s-i): after the clean the lifter stands still with the " +
+  "bar on the shoulders, dips, drives and splits under it overhead, and the push press counts that jerk, once. The clean before it is not " +
+  "the jerk's own movement, and a member doing clean and jerks under the push press has done a jerk each time.";
+/** Under the squat and the squat jack (54t-ii), a clean's catch: the bar caught on the shoulders in a quick quarter squat, the hips
+ *  sinking 0.2 to 0.3 of a leg with the knees at 102 to 115 degrees, or in a clean and jerk a full front squat, at the squat's own lines.
+ *  Written on each video. Kd ruled 2026-12-22 that it counts as a squat, as a thruster's squat does (54s-ii). */
+const SQUAT_COUNTS_A_CATCH = (what: string): string =>
+  `54t-ii: ${what}. Without the bar the camera cannot tell a clean's catch, the bar caught on the shoulders in a quarter or a full front squat ` +
+  "and stood up from, from a front squat: the hands rise to the shoulders before it as Kd's own squats raise the arms (their " +
+  "hands move up to 1.10 of a leg before the bottom). Kd ruled 2026-12-22 that it counts as a squat, as a thruster's does (54s-ii).";
+/** Under a movement whose rep ends within 15 s (`MatchLimits.longest`), a clean and jerk played slowly (54t-ii): as filmed its one
+ *  rep under that movement, the whole lift, is another movement, and played 1.5 or 2 times as slowly it lasts 19.7 to 26.2 s, past the
+ *  15 s, so that rep is ended there and what follows is read afresh. Nobody does a clean and jerk so slowly. */
+const SLOW_CLEAN_AND_JERK = (what: string): string =>
+  `54t-ii: played 1.5 or 2 times as slowly, her clean and jerk lasts 19.7 to 26.2 s, past the 15 s ${what}. A clean and jerk is done in 8 to 13 s ` +
+  "(Kd's three), and the clean and jerk's own file gives it 30.";
+/** Under the kettlebell snatch (54t-i), a body lost in the middle of a rep the snatch had begun: its standing reads the knees and the
+ *  hips only where the camera sees them (the bearded man's feet are below the picture), so it begins a rep where the swing does not,
+ *  and the camera says what it says to any rep it loses. Written on each video, never a count. */
+const SNATCH_LOSES = (what: string): string =>
+  `54t-i: ${what}, and the kettlebell snatch, whose drive is the trunk's lean and whose standing reads the knees and hips only where ` +
+  'seen, has begun a rep: the body lost before it is back up, it is told "Keep your whole body in view.", as any rep the camera loses is, and counted 0.';
 const floorOther = (label: string, phone: "floor" | "raised", view: View, seen: string): MovementVideo => ({ ...other(`movement-points/${label}`, FLOOR_PERSON, view, seen), ...(phone === "floor" ? { floor: true } : {}) });
 
 export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
@@ -973,6 +999,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "side",
     reps: null,
     sets: false,
+    under: {
+      "kettlebell-snatch": { told: SNATCH_LOSES("the picture fades to white at 5.9 s as she bends again") },
+      swing: {
+        told:
+          "54t-i: the picture fades to white at 5.9 s as she bends again, and the swing, whose drive is the trunk's lean, has begun a rep: the body lost before it " +
+          "is back up, it is told \"Keep your whole body in view.\", as any rep the camera loses is, and counted 0.",
+      },
+    },
     seen:
       "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift1, the reference the clip members are shown was made from): the one woman, side on and a little to the phone, facing right, filmed by a hand. " +
       "She is at the bottom as it begins (0 to 1.7 s), stands (2.0 to 4.0) and is bending again (4.3 to 5.6) as the picture fades to white (5.9): no whole rep from standing, and the camera slides up to 11 cm a second (1.0 to 3.5 s). Reported, never judged.",
@@ -984,6 +1018,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "between",
     reps: null,
     sets: false,
+    under: { "kettlebell-snatch": { told: SNATCH_LOSES("the picture fades to black from 12.2 s as he bends again") } },
     seen:
       "2026-12-10 (54l; Kd's Straight barbell/Barbell Romanian Deadlift): the one man, half turned to the phone, green plates, filmed by a hand that slides up to 11 cm a second three times (4.2 to 11.5 s). " +
       "He is bent over as it begins (0 to 2.6 s), stands (3.6 to 4.6), bends (5.0 to 7.0), stands (7.3 to 8.9), bends (9.2 to 10.6), stands (10.9 to 11.9) and is bending as it fades to black (12.2 to 13.5): reported, never judged.",
@@ -1067,10 +1102,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   // ── The pulls nearest a deadlift (54l's review, L6), from the folders of later jobs (54t): each pulls a weight from the floor or
   //    the thigh and then raises it with the arms; under the deadlift and every other movement each counts 0 and says nothing. Three
   //    more were measured and left out of the list for 54t: the squat counts Kd's Barbell Hang Power Clean1 and Barbell Power Snatch1
-  //    once each, their catch a quarter squat, and tells his Dumbbell Power Clean1 "Go lower to count." (54l's handoff). ──────────
-  other("movement-points/sumo_deadlift_high_pull_1", "man, sumo deadlift high pull, half turned", "between", "54l, 2026-12-10 (Kd's crossfit/Barbell Sumo Deadlift High Pull1): a man half turned to the phone pulls a barbell from the floor in a wide stance up to his chin, three times; the video jumps to another take at 3.03 s."),
-  other("movement-points/sumo_deadlift_high_pull_2", "man, sumo deadlift high pull, facing", "front", "54l, 2026-12-10 (Kd's crossfit/Barbell Sumo Deadlift High Pull2): a man facing the phone, small in the picture, pulls a barbell from the floor in a wide stance up to his chin; filmed by a hand that drifts 17 cm."),
-  other("movement-points/hang_power_clean_barbell_2", "woman, hang power clean, facing", "front", "54l, 2026-12-10 (Kd's crossfit/Barbell Hang Power Clean2): a woman facing the phone hinges with the bar at her thighs and cleans it to her shoulders; a play button over her as it begins."),
+  //    once each, their catch a quarter squat, and tells his Dumbbell Power Clean1 "Go lower to count." (54l's handoff). Since 54t-ii the
+  //    high pulls and the hang power cleans are each their own movement's, with the cleans (below). ──────────
   // ── The good morning (54l-ii), a movement of its own, with the 45-degree hip extension on it: Kd's Barbell Good Morning folder
   //    and his 45-Degree Hip Extension folder (measured 2026-12-10 as one movement: the hips fold while the knees stay nearly
   //    straight and the hands stay at the shoulders or the chest; standing in a good morning, the thighs resting on the bench's
@@ -1221,6 +1254,16 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 3,
     sets: true,
     sha256: "4fcc8e435fe42d960a7c2f2092d9ee3caadb73daf7fb81df2f2f0cadbb2b0085",
+    under: {
+      "high-pull": {
+        replayOpen: {
+          replays: ["passer-by at the bottom"],
+          why:
+            "54t-ii: with a passer-by in front as the bar is up, under the high pull one of his curls counts one: the passer-by hides his shoulders, and the shrug that " +
+            "keeps a curl out of the high pull is read only where the camera sees it. No job yet, for Kd.",
+        },
+      },
+    },
     seen: 
       "2026-12-10 (54m-i; Kd's EZ curl bar/Standing EZ-Bar Biceps Curl1; kept 2026-11-19 as another movement's): facing the phone, words along the bottom. " +
       "Curls at 0.9, 2.7, 4.5 and 6.3 s, the bar at the thighs between (1.8 to 2.1, 3.6 to 3.9, 5.1 to 5.7); the last ends with the video: three curls.",
@@ -1869,6 +1912,15 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           differences: ["the laptop counts 2, the phone 3", "the phone also says 26.4 s counted"],
         },
       },
+      "clean-and-jerk": {
+        phoneOpen: {
+          why:
+            "54t-ii, reported, never judged (the model follows the coach behind the bench): under the clean and jerk, at 14.8 s, as the " +
+            "model's points jump between him and the coach, the laptop's reading loses the hands at the top of a rep it had begun and says " +
+            "\"Keep your whole body in view.\"; the phone's reading begins no rep there. Counted 0 on both.",
+          differences: ["the phone does not say 14.8 s unseen (depth)"],
+        },
+      },
     },
     person: "man, olive T-shirt, incline bench, a coach behind",
     view: "front",
@@ -2091,6 +2143,126 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-12 (54n-i; the same video to 6.9 s, \"Making This Dumbbell Chest Press Mistake\" and \"Elbows Flared at 90 °\"): pressed with his " +
       "elbows out to his sides. It begins at his chest (0.8 to 1.2 s); from 1.7 s, where he first holds them up: up (1.8 to 2.0), at his chest " +
       "(2.8 to 3.0), up (3.6 to 4.0), at his chest (4.8 to 5.0) and up (5.6 to 6.9): two.",
+  },
+  // ── The chest fly (54n-ii), a movement of its own: Kd's Decline and Incline Dumbbell Chest Fly folders, six men (1 Dumbbells
+  //    (continued)), each counted by eye from pictures at 4 a second with the time printed on each, the model's points drawn on
+  //    8 of them, 2026-12-22. An incline fly is seen from in front of the bench, past the feet: from behind it the bench hides him.
+  {
+    file: "movement-points/fly_decline_1",
+    movement: "chest-fly",
+    person: "man, black top, decline bench, brick wall",
+    view: "front",
+    reps: 1,
+    sets: false,
+    sha256: "b5692f12299e7c12e98f73d424e3c79f04e39e278febc8f57d548e68ec45b015",
+    seen:
+      "2026-12-22 (54n-ii; Kd's 1 Dumbbells (continued)/Decline Dumbbell Chest Fly1, the source of the decline fly clip members will be shown): " +
+      "on a decline bench, from the head end and above, looking along him. The dumbbells up (0 to 0.8 s), out wide (2.1 to 2.7), up (3.8 to " +
+      "4.4) and out wide (5.8 to 6.4) as it ends: one. It sets no number: the camera slides up to 16 cm a second from 0 to 1.67 s and drifts after.",
+  },
+  {
+    file: "movement-points/fly_decline_2",
+    movement: "chest-fly",
+    person: "man, black vest, blue wrist wraps, decline bench",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "7a32b8b4e0c7a69d098b96ff0f1d2356a6876704b910a6dcad6e2f0755db49e7",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Decline Dumbbell Chest Fly2): on a low decline bench, from above his head and to one side. Out wide as it " +
+      "begins (0 to 0.3 s), up (1.3 to 1.8), wide (2.8 to 3.0), up (4.0 to 4.3), wide (5.0 to 5.5), up (6.2 to 6.5), wide (7.3 to 7.5), up " +
+      "(8.2 to 8.5) and wide (9.3) as it ends: three. His elbows bend the most of the decline flies.",
+  },
+  {
+    file: "movement-points/fly_decline_3",
+    cut: [0, 5.0],
+    movement: "chest-fly",
+    under: {
+      "triceps-extension": {
+        told:
+          "54n-ii: at 15 pictures a second and done twice as slowly, one forearm opening out reads as lowered 42 degrees of the triceps " +
+          "extension's 43, his upper arms still high, and it tells that \"Go lower to count.\".",
+        replayOpen: {
+          replays: ["slower"],
+          why:
+            "Done 1.5 times as slowly that same forearm reads 43.1 and counts one: the triceps extension has no line on how far the elbows " +
+            "bend, which a fly barely does (147 at the bottom). As filmed it counts none and says nothing. No job yet.",
+        },
+      },
+    },
+    person: "man, pink vest, decline bench in a rack",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "f6d8e203c7f27bc9d678d90e8258ef0115428872ad3ca87ba13b9714df101ff3",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Decline Dumbbell Chest Fly3): on a decline bench inside a rack, its bar on the hooks above him, from the head " +
+      "end, a play button over him as it begins. Up (0 s), wide (1.0 to 1.5), up (2.0 to 2.3), wide (3.3 to 3.5), up (4.3 to 4.5) and " +
+      "lowering: two. His third is cut off just short of the top (6.67 s), so the set is played to 5.0 s.",
+  },
+  {
+    file: "movement-points/fly_incline_1",
+    cut: [0, 6.93],
+    movement: "chest-fly",
+    person: "man, shirtless, black shorts, dumbbell racks",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "455872daa9baa58b02f38bfe4c9acb1478bdc1e5a1983418742ce6eed879c747",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Incline Dumbbell Chest Fly, his good-form video): on an incline bench, from in front, his legs below the " +
+      "picture, a green tick and the dumbbells' path drawn in green. Up (0 s), wide (1.5 to 2.2), up (3.3 to 3.6), wide (5.5 to 5.8) and up " +
+      "(6.8 to 6.9): two. At 6.97 and 14.33 s the same take begins again, so only its first round is played.",
+    checked: { kinds: ["camera"], why: "The camera drifts 7 cm over the 6.9 s played, 1 cm a second, slowly and without turning: it changes no angle or width the fly reads." },
+  },
+  {
+    file: "movement-points/fly_incline_2",
+    movement: "chest-fly",
+    person: "man, green T-shirt, cap, incline bench, green turf",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "bb042de2962ce8c7c861972a8d173160be4e60b6ac3f75fa9408b77f1bf8ff2e",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Incline Dumbbell Chest Fly2): on an incline bench, from in front and a little to one side, his whole body in " +
+      "the picture. Up (0 s), wide (1.5 to 2.0), up (3.2), wide (5.0 to 5.5), up (6.7), wide (8.7 to 9.0), up (10.2), wide (12.1 to 12.4) and " +
+      "up (13.1): four.",
+  },
+  {
+    file: "movement-points/fly_incline_wrong",
+    cut: [6.47, 13.6],
+    movement: "chest-fly",
+    person: "man, shirtless, black shorts, dumbbell racks",
+    view: "front",
+    reps: 2,
+    sets: true,
+    sha256: "f5f6b0a54729d89e5948e13fe3d361a9c1e3a35d7b66443945d75fe924b8801c",
+    seen:
+      "2026-12-22 (54n-ii; Kd's Incline Dumbbell Chest Fly wrong form, his wrong-form video): the same man on the same bench, a red cross and " +
+      "the path drawn in red, his arms straighter than in his good-form video as they open. Up (6.5 s), wide (8.6 to 8.9), up (10.0 to 10.4), " +
+      "wide (12.3 to 12.6) and up (13.5): two. At 6.47 s the same take begins again, from the top, where its first round began part way down. " +
+      "Drawn large at its bottom, its elbows still bend 35 to 40 degrees, more than the research file's soft bend (15 to 30): a proper fly, so it " +
+      "shows no mistake a line could be set from.",
+    checked: { kinds: ["camera"], why: "The camera drifts 5 cm over the 7.1 s played, under 1 cm a second, slowly and without turning: it changes no angle or width the fly reads." },
+  },
+  {
+    file: "movement-points/fly_incline_behind",
+    movement: "chest-fly",
+    under: {
+      "chest-fly": {
+        open:
+          "Counted 0 of 2, told nothing: from behind the bench its back hides his body, and the pose model finds nobody in 162 of the 275 " +
+          "pictures, cut close, upside down or asked for weaker guesses too (measured 2026-12-22). So an incline fly's phone goes in front of the bench.",
+      },
+    },
+    person: "man, white T-shirt, incline bench, from behind",
+    view: "front",
+    reps: 2,
+    sets: false,
+    sha256: "3add638070e977af4c7ffbca8e1a2fa21d5116d94c0a16d69b3a24cbc745ab49",
+    seen:
+      "2026-12-22 (54n-ii; Kd's own incline_fly_original, the source of the incline fly clip members will be shown): on an incline bench, from " +
+      "behind it. He sits back (0 to 0.5 s), the dumbbells up (1.0 to 2.5), wide (4.0 to 4.5), up (5.7 to 6.0), wide (7.5 to 8.0) and up (9.0): two.",
   },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
@@ -2387,6 +2559,12 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     sets: true,
     sha256: "09320d59c1f02496cd35bd1ce66f4c26df183db2a91281f6c87a3160b86ecc14",
     under: {
+      "high-pull": {
+        replayOpen: {
+          replays: ["passer-by"],
+          why: "54t-ii: with a passer-by in front, under the high pull his second raise, the plate to his chin with his elbows soft (134), counts one: the passer-by hides his shoulders, and their shrug is the line that keeps a raise or a curl out of the high pull, read only where the camera sees it (read always, it lost Kd's own high pulls played slower). No job yet, for Kd.",
+        },
+      },
       "front-raise": {
         leftOutOpen: {
           count: 2,
@@ -2410,6 +2588,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 3,
     sets: true,
     sha256: "0302ff2919a1cc8b37eca0520d02b2f078f2aefa755a9efe0d1ee41e9cc76d56",
+    under: {
+      "high-pull": {
+        replayOpen: {
+          replays: ["passer-by", "passer-by at the bottom"],
+          why: "54t-ii: with a passer-by in front, under the high pull one raise, the plate to his chin with his elbows soft (119 to 125), counts one: the passer-by hides his shoulders, and their shrug is the line that keeps a raise or a curl out of the high pull, read only where the camera sees it (read always, it lost Kd's own high pulls played slower). No job yet, for Kd.",
+        },
+      },
+    },
     seen: "2026-12-02 (54d), 16 frames drawn with the model's points: the one man, half turned to the phone (facing the picture's left), a caption over his hips. The video starts with the plate raised (the model's arms not yet on it in its first picture) and lowers it to his thighs by 1.6 s, a rep begun before the video; played from 1.65 s, as his arms hang lowest after it (a live set begins with the person at the start position). Then three raises to shoulder height (the tops at 2.5, 4.7 and 6.4 s), the third lowered to his thighs as it ends at 7.0 s.",
   },
   {
@@ -3028,9 +3214,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "not done: played to 5.2 s, before that dip, as a video cut off in a rep is: one.",
     under: {
       "squat-jump": {
-        open:
-          "54t-ii, written 54s-i: counts 1. His dip to 102 degrees and his feet jumping 17 cm into the split are a squat jump to the squat jump, which reads " +
-          "no arms: the bar driven overhead with straight arms comes after its rep is back up. The clean and jerk splits the feet the same way (54t-ii).",
+        replayOpen: {
+          replays: ["slower", "twice as slow"],
+          why:
+            "54t-ii: played 1.5 or 2 times as slowly, under the squat jump his dip and his feet jumping into the split count one squat jump: his arms pass overhead " +
+            "after its rep is back up and judged, where as filmed (counted 1 until 54t-ii) they do so while it looks, and it counts 0. A longer look would hold back " +
+            "every squat jump's count. No job yet, for Kd.",
+        },
       },
     },
   },
@@ -3058,36 +3248,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "button over him as it begins. The bar at his shoulders, a dip at 0.4 s, the split 0.8 to 2.4, the feet together 2.8 to 3.6, lowered 4.0, at his shoulders to 5.4, a dip at 5.6, the " +
       "split 6.0 to 7.6, the feet together 8.0 to 8.4, lowered 8.8, at his shoulders to 9.8, a dip at 10.0, the split 10.4 to 12.4, and the bar overhead as it ends: three.",
     under: {
-      "squat-jump": {
-        open:
-          "54t-ii, written 54s-i: counts 1. His first dip and his feet jumping 12 cm into the split are a squat jump to the squat jump, which reads no arms " +
-          "(his arms 173 degrees overhead over that rep, a squat jumper's swing at most 104). The clean and jerk splits the feet the same way (54t-ii).",
-        phoneOpen: {
-          why: "54t-ii, written 54s-i: the phone's reading of his first split lands it a little lower, and the squat jump counts nothing there; the laptop's count is the open case above.",
-          differences: ["the laptop counts 1, the phone 0", "the phone does not say 1.0 s counted"],
-        },
-      },
-      lunge: {
-        told:
-          "54s-i: his split landings, the front knee bent and the back leg long, are a lunge not deep enough to the lunge, which reads no arms: told " +
-          "\"Go lower to count.\", never counted.",
-        replayOpen: {
-          replays: ["15 a second", "8 a second", "uneven", "passer-by", "passer-by at the bottom"],
-          why: "54t-ii, written 54s-i: with fewer or uneven pictures, or a passer-by, one of his split landings reads deep enough for a lunge and counts 1, as on the phone's reading (below).",
-        },
-        phoneOpen: {
-          why:
-            "54t-ii, written 54s-i: on the phone's reading his second split lands deep enough for a lunge, which reads no arms (the bar is overhead), " +
-            "and counts 1 there; the laptop's reading stops it just short. The clean and jerk splits the feet the same way: the lunge and the squat " +
-            "jump learn to read a bar held overhead there (54t-ii).",
-          differences: [
-            "the laptop counts 0, the phone 1",
-            "the laptop says 10.5 s short (knees bent), the phone 6.1 s counted",
-            "the phone also says 10.5 s short (knees bent)",
-            "the coach says \"Go lower to count.\" on the laptop, \"Go lower to count. / That one counts. / Go lower to count.\" on the phone",
-          ],
-        },
-      },
       "squat-jack": {
         told:
           "54s-i: his split landings read to the squat jack as wide squats not deep enough: told \"Go lower to count.\", never counted.",
@@ -3338,8 +3498,678 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "4.6, where it is played from; pressed 5.0 to 5.6, overhead 6.0 to 6.6, lowered 7.0 to 7.3, at rest on his back 7.3 to 8.6, pressed 9.0 to 9.3, overhead 9.5 to 10.0, and back " +
       "on his back 10.6 to 12.0: two.",
   },
+  {
+    file: "movement-points/swing_kettlebell",
+    movement: "swing",
+    person: "woman, two-handed swing, blonde",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "022272884c1bf5d0b7aaabeb62bd536086cdc31c4a88bdb015cb1a8621a62997",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Two-Handed Kettlebell Swing.mp4, the video the clip members are shown was made from): the one woman side on facing the picture's left, " +
+      "blonde, a blue-grey T-shirt and black shorts, a wooden wall, one kettlebell in both hands, a play button over her as it begins. Bent over the bell on the floor as it begins, " +
+      "she hikes it back (0.9 to 1.7 s) and swings it up: the bell at the top 2.3 to 2.8, between her legs 3.3 to 3.5, at the top 4.1 to 4.4, between her legs 5.0 to 5.1, at the top " +
+      "5.8 to 6.1, between her legs 6.7 to 6.8, at the top 7.4 to 7.7; she swings it back once more (8.3 to 8.5) and parks it on the floor, bent over it to the end: three, from the " +
+      "first top (the first swing begins low, as a video begun bent over is counted).",
+  },
+  {
+    file: "movement-points/fresh_swing_kettlebell_1",
+    movement: "swing",
+    person: "man, two-handed swing, grey T-shirt",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "e535ac7214152b56f3ab7c90da36b48abbf56f49b21e75d4f74049192f3395bc",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Two-Handed Kettlebell Swing1): the one man half turned to the phone, a grey T-shirt and navy shorts, barefoot, a chequered bench and " +
+      "surfboards behind him, one kettlebell in both hands, a play button over him as it begins. Hiking the bell as it begins (0 to 0.4 s), the bell at the top 0.9 to 1.2, between " +
+      "his legs 1.8 to 1.9, at the top 2.6 to 2.8, between his legs 3.4 to 3.6, and at the top as it ends (4.0 to 4.35): two, from the first top.",
+  },
+  {
+    file: "movement-points/fresh_swing_kettlebell_2",
+    movement: "swing",
+    person: "woman, two-handed swing, pink top",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "cc779e218e81536f6ac8528338a9bc1ff4510243a54bca4a372d96b45c2dcd04",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Two-Handed Kettlebell Swing2): the one woman side on facing the picture's left, a pink top, olive shorts and white socks, a rack behind " +
+      "her, one kettlebell in both hands, a play button over her as it begins. The bell at the top as it begins (0 to 0.6 s), between her legs 1.2 to 1.4, at the top 1.9 to 2.2, " +
+      "between her legs 2.8 to 2.9, at the top 3.5 to 3.7, between her legs 4.4 to 4.5, and at the top as it ends (5.1 to 5.4): three.",
+  },
+  {
+    file: "movement-points/fresh_swing_one_hand",
+    movement: "swing",
+    cut: [0, 4.4],
+    person: "man, one-handed swing, ThinkFit",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "82e7e9be5f722088e1e0f3a473fecc2e5c98c77ede329d42ae331e04297daeb9",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing.mp4): the one man side on facing the picture's right, a black T-shirt and blue shorts, barefoot on green turf " +
+      "before a \"THINKFIT\" wall, one pink kettlebell in his right hand, his free arm thrown back at each bottom, a play button over him at 0.5 to 1.0 s. Half bent over the bell as it " +
+      "begins (0 to 0.37 s: his trunk 21 degrees forward, his knees 129 to 143), between his legs 0.5 to 0.7, at the top 1.3 to 1.5, between his legs 2.2 to 2.3, at the top 3.0 to " +
+      "3.2, and between his legs 4.1 to 4.4; the video jumps to another take at 4.43 s (him facing the phone, the bell on the floor), played to 4.4: one, from the first top (the " +
+      "first swing begins half bent, never standing).",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-i, 2026-12-21: filmed by a hand that slides up to 8 cm a second from 1.0 to 2.4 s and drifts 4 cm after, never turning. The swing is counted from the trunk's lean " +
+        "and read on the arms' lean, angles a camera sliding beside him does not change; the heights it reads stand on his own feet in each picture.",
+    },
+  },
+  {
+    file: "movement-points/swing_one_hand_1",
+    movement: "swing",
+    person: "man, one-handed swing, by a window",
+    view: "between",
+    reps: 2,
+    sets: true,
+    replayOpen: {
+      replays: ["on the floor"],
+      why:
+        "54t-i: drawn as a phone on the floor would see it (shown, not held), his second swing reads as a squat to the squat, which reads no " +
+        "arms: his knees at 105 degrees, his chest 35 forward and his hips and knees bending together. As filmed and under every held replay " +
+        "the squat counts none of the 13 swings; the bell low between the legs tells a swing apart, and the squat cannot read it, since a sumo " +
+        "squat holds its weight there too (54l's review, H1). The squat's own job (54, the squat's twins) mends it.",
+    },
+    sha256: "3d8db3e57aeb7d4f4f3cbc9155b85eccf49fdd127b92daea56c89384d7d4121e",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing1): the one man half turned to the phone, a navy T-shirt and black shorts, green shoes, a shuttered window " +
+      "behind him, one kettlebell in his right hand, his free arm thrown back at each bottom, a play button over him as it begins. Rising from a swing as it begins (0 to 0.3 s), the " +
+      "bell at the top 0.7 to 0.9, between his legs 1.5 to 1.7, at the top 2.3 to 2.5, between his legs 3.2 to 3.3, and at the top as it ends (3.9 to 4.16): two, from the first top.",
+  },
+  {
+    file: "movement-points/swing_one_hand_2",
+    movement: "swing",
+    cut: [0.6, 4.16],
+    person: "man, one-handed swing, drawn",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "d6df71cb97b53463895084dd9368ba00df856b14787bf167bb8f910409082813",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/One-Handed Kettlebell Swing2, the video the clip members are shown was made from): a drawn, computer-made man side on facing the " +
+      "picture's left, turned a little to the phone, a black T-shirt and red shorts, in a white room with windows and a blue ball, one kettlebell in his left hand, the free arm " +
+      "hanging, \"ing\" of a caption at the picture's left, a play button over him to 0.6 s, where it is played from (the model put his head wrong under it). Rising from the bell " +
+      "between his legs at 0.6, the bell at the top 1.0 to 1.2, between his legs 1.8 to 2.0, at the top 2.6 to 2.8, between his legs 3.5 to 3.6, and rising to the top as it ends " +
+      "(4.0 to 4.16): two, from the first top.",
+  },
+  {
+    file: "movement-points/fresh_snatch_kettlebell",
+    movement: "kettlebell-snatch",
+    person: "man, kettlebell snatch, beard",
+    view: "side",
+    reps: 4,
+    sets: true,
+    under: {
+      swing: {
+        replayOpen: {
+          replays: ["twice as slow"],
+          why:
+            "54t-i: done twice as slowly his bell locks out overhead 1.2 to 1.4 s after he stands, past the swing's one second's look after a rep (its own bell " +
+            "tops 0.3 to 0.5 s after), so the swing reads his arm rising to 134 and 138 degrees, under its 142, and counts two of his four. A kettlebell snatch " +
+            "cannot be done twice as slowly: its bell is carried up by the hips' snap (the research file: \"Snap your hips\"); as filmed, and 1.5 times as slowly, " +
+            "every one is another movement under the swing, silent.",
+        },
+      },
+    },
+    sha256: "1164f94d03cb7cae9e8a47a1a05117996c95a858523b72687966662f67c7cee0",
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch.mp4, the video the clip members are shown was made from): the one man side on facing the picture's right, a beard " +
+      "and a long bun, a grey T-shirt and black trousers, before a \"SWING THIS KETTLEBELL STUDIO\" banner, one kettlebell in his right hand, a caption \"Swing This KB Snatch Tips\" " +
+      "at the bottom, a play button over him at 0.3 to 0.7 s; his feet below the picture nearly all through, the bell above it at each lockout. Overhead as it begins (0 to 0.6 s), " +
+      "between his legs 1.5 to 1.6, overhead 2.3 to 2.8, between his legs 3.5 to 3.7, overhead 4.4 to 4.7, between his legs 5.5 to 5.6, overhead 6.3 to 6.7, between his legs " +
+      "7.5 to 7.6, overhead 8.3 to 8.7 as it ends: four.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-i, 2026-12-21: filmed by a hand that drifts 13 cm over the 8.7 s, slowly, second by second. The snatch is counted from the trunk's lean and read on the arm's lean, " +
+        "angles a camera drifting beside him does not change; with his feet below the picture no height is read, and none decides.",
+    },
+  },
+  {
+    file: "movement-points/snatch_kettlebell_1",
+    movement: "kettlebell-snatch",
+    person: "man, kettlebell snatch, beanie",
+    view: "front",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch1): the one man facing the phone, shirtless, a red-trimmed black beanie, grey shorts and red shoes, a rack and green " +
+      "plates beside him and people training behind him, one kettlebell in his right hand, a play button over him as it begins. Hiking the bell from the floor as it begins (0 to " +
+      "0.4 s, the first snatch begun low), overhead 1.3 to 2.3, between his legs 2.9 to 3.1, overhead 3.9 to 4.4, between his legs 5.4 to 5.6, overhead 6.3 to 7.0, and between " +
+      "his legs 7.6 to 7.8 as it ends: two by eye. Reported, never judged: the hand-held camera follows him closer, sliding up to 24 cm a second from 0.6 s, and his feet leave " +
+      "the picture at times after 2.5 s, so the floor every height stands on moves with it (his hands read 1.79 legs up at the bottom of his first snatch); the model also finds " +
+      "nobody at 5.53 and 7.93 s.",
+  },
+  {
+    file: "movement-points/snatch_kettlebell_2",
+    movement: "kettlebell-snatch",
+    person: "woman, kettlebell snatch, maroon leggings",
+    view: "front",
+    reps: 2,
+    sets: false,
+    under: {
+      "kettlebell-snatch": {
+        open:
+          "54t-i: facing the phone her trunk leans straight at it, and the picture refuses its lean from 40 degrees in 3D on (the deadlift's finding, 54l-i): a rep " +
+          "begins only on the picture's own reading of the drive, so no snatch begins, and her small sways at lockout, 13 to 14 degrees, are no snatch either (her " +
+          "two counted 0, nothing said). The snatch, as the swing, is counted side on or half turned, where its clip and its reference stand the phone (the bell " +
+          "swung towards a phone in front is also in its path). She sets no number: her sways would set them from nothing.",
+      },
+    },
+    seen:
+      "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch2): the one woman facing the phone, a black T-shirt and maroon leggings, windows and plants behind her, one kettlebell " +
+      "in her right hand, the free arm held out to her side, a caption \"THE SNATCH DROP\" at the bottom from 0.3 s, a play button over her as it begins. The bell rising from her " +
+      "shoulder as it begins (0 to 0.3 s), overhead 0.6 to 1.0, between her legs 1.7 to 1.8, overhead 2.6 to 3.1, between her legs 3.8 to 4.0, and overhead 4.7 to 4.9 as it " +
+      "ends: two.",
+  },
+  // ── The cleans (54t-ii): the clean, the high pull and the clean and jerk, three movements of their own, each counted from both hands
+  //    rising from the thighs or the floor (`wrists height`). Kd's crossfit folders Barbell Clean and Jerk (5), Barbell Hang Power Clean (5),
+  //    Dumbbell Power Clean (3) and Barbell Sumo Deadlift High Pull (7): each video counted by eye from 16 pictures drawn with the model's
+  //    points (measured/<label>-look16), the one lifter followed in each. ───────────────────────────────────────────────────────────
+  {
+    file: "movement-points/hang_power_clean_barbell_1",
+    movement: "clean",
+    person: "man, cleans, F T-shirt",
+    view: "side",
+    reps: 2,
+    sets: true,
+    open: SQUAT_COUNTS_A_CATCH("under the squat his second catch, 4.8 to 5.6 s, counts one squat (its hips 0.22 of a leg down, its knees at 111.8)"),
+    under: {
+      "calf-raise": {
+        told:
+          "54t-ii: moved by the phone chip's gap, under the calf raise his drive, rising onto his toes as the bar leaves his thighs, is short of a calf raise: " +
+          'told "Rise higher onto your toes to count." once, never counted. A clean\'s drive rises onto the toes as a calf raise does.',
+      },
+    },
+    sha256: "fc7d47a7dd91daa475d0a46c9ac57e3ccb4c6310ce3dc5ddb5ee9eca9287ecd0",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Hang Power Clean1, the video the clip members are shown was made from, from 0.47 s): the one man side on facing the " +
+      "picture's right, a navy T-shirt with an \"F\", grey shorts, a dark gym with a whiteboard behind him, a play button over him as it begins. At the hang, the bar at his " +
+      "thighs, 0 to 0.4 s; dips 0.4, drives 0.8, catches the bar on his shoulders in a quarter squat 1.2 to 1.7, stands with it there 2.1 to 2.5, lowers it 2.9, at the hang " +
+      "3.3 to 3.7, dips 4.2, drives 4.6, catches 5.0 to 5.4 and stands with it at his shoulders 5.8 to 6.2 as it ends: two.",
+  },
+  {
+    file: "movement-points/hang_power_clean_barbell_2",
+    movement: "clean",
+    person: "woman, hang power clean, lime shorts",
+    view: "front",
+    reps: 1,
+    sets: true,
+    sha256: "7590a2a7d93a62e6602485e04b186175c72768b389bd5d53e3b5524fd4e7b428",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Hang Power Clean2, measured in 54l): the one woman facing the phone, a white top and lime shorts, a busy gym behind her, a " +
+      "play button over her as it begins. At the hang 0 to 1.0 s, hinges 1.3 to 1.7, drives 2.0, catches the bar on her shoulders 2.3 to 2.6, stands with it there 3.0 to " +
+      "3.6, lowers it 4.0, drops it to the floor 4.3 and stands empty-handed 4.6 to 5.0: one.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-ii, 2026-12-21: filmed by a hand that drifts 7 cm over its 5 s, never turning. The clean is counted from both hands' height above her own feet in each picture " +
+      "and read on her joints' angles and her hands against her shoulders, which a slow drift beside her does not change.",
+    },
+  },
+  {
+    file: "movement-points/hang_power_clean_barbell_3",
+    movement: "clean",
+    cut: [0, 7.75],
+    person: "woman, hang power clean, orange top",
+    view: "side",
+    reps: 1,
+    sets: true,
+    replayOpen: {
+      replays: ["15 a second", "8 a second", "uneven", "twice as slow"],
+      why: SQUAT_COUNTS_A_CATCH(
+        "with fewer pictures, pictures dropped unevenly or done twice as slowly, under the squat her catch, 5.7 to 6.7 s, counts one squat (its hips 0.31 to 0.32 " +
+          "of a leg down, its knees at 102 to 103); as filmed it stays just short of the squat's lines",
+      ),
+    },
+    told: SQUAT_COUNTS_A_CATCH('at 8 pictures a second, under the squat her hang dip, 5.1 to 5.6 s, is read as a quarter squat short of its line and told "Go lower to count." once'),
+    under: {
+      deadlift: {
+        open:
+          "54t-ii: under the deadlift her hang dip, 5.0 to 5.5 s, counts one Romanian deadlift: she lowers the bar to just above her knees, her trunk 29 " +
+          "degrees forward and her shoulders 0.31 of a leg down, past the deadlift's 0.30, and stands; her clean's turnover begins 0.2 s after, as its catch " +
+          "begins the deadlift's next dip, and a rep is judged on what it had when the next begins, before the bar reaches her shoulders. Side on, the bar's " +
+          "plate hides her hands, so \"hands stay low\" reads nothing. A Romanian deadlift to the knee moves just so: the next job that mends a deadlift's " +
+          "moment after mends it.",
+      },
+    },
+    sha256: "02fe25a9a383a8c672dcf346857b2ff64e7ad5fad2b1176570cae1f69afe23b4",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Hang Power Clean3): the one woman side on facing the picture's right, an orange top and grey shorts, a brick wall and a " +
+      "television behind her, a play button over her at 1.1 s. Bent over the bar 0 to 2.7 s, stands up with it 3.3 (a deadlift, its bar on the floor first), at the hang 3.3 " +
+      "to 4.9, dips 5.0, drives 5.4, catches the bar on her shoulders 6.0, stands with it there 6.5 to 7.1, lets it drop 7.6 and is bent over it 8.2: one. Played to 7.75 s: as she bends down after the bar, fast, the plain sign of a changed body fires at 7.80.",
+  },
+  {
+    file: "movement-points/hang_power_clean_barbell_4",
+    movement: "clean",
+    person: "woman, cleans, ELEIKO wall",
+    view: "front",
+    reps: 1,
+    sets: true,
+    under: {
+      "squat-jack": {
+        replayOpen: {
+          replays: ["15 a second", "8 a second", "uneven", "faster"],
+          why: SQUAT_COUNTS_A_CATCH(
+            "with fewer pictures, pictures dropped unevenly or done faster, under the squat jack her catch, 2.3 to 3.3 s, counts one jack: her feet jump apart " +
+              "0.16 of a leg as she catches the bar in a squat, its hips 0.24 to 0.32 of a leg down and its knees at 107 to 108",
+          ),
+        },
+      },
+    },
+    sha256: "4e127244a0fa76cd2167af392c1b9f6a27571de80adfa0df9ca10f5dc6e850ed",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Hang Power Clean4): the one woman facing the phone, a little turned, a grey T-shirt and black leggings, a brick wall with " +
+      "an \"ELEIKO\" banner behind her, a play button over her as it begins. Bent at the bar as it begins, at the hang 0.4 to 1.2 s, dips 1.6, drives 2.0, catches the bar on " +
+      "her shoulders in a squat 2.4 to 3.2, her elbows high, stands with it there 3.6 to 4.8, lowers it 5.2 and puts it on the floor 5.6 to 6.0: one.",
+  },
+  {
+    file: "movement-points/hang_power_clean_barbell_5",
+    movement: "clean",
+    cut: [0, 2.6],
+    person: "man, hang power clean, XULT caption",
+    view: "front",
+    reps: 1,
+    sets: true,
+    told: SQUAT_COUNTS_A_CATCH('under the squat his catch, 1.5 to 2.0 s, is a quarter squat short of its line and told "Go lower to count." (its hips 0.14 of a leg down)'),
+    under: {
+      curl: {
+        told:
+          "54t-ii: with a passer-by in front as the bar comes up, under the curl his clean, both forearms rising, is a curl lost from view: told \"Keep your upper " +
+          "body in view.\" once, never counted.",
+      },
+    },
+    sha256: "b78063f7d0e30587d388a086c4c1eac41922eaf43da2db0569593ae629b1e1b2",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Hang Power Clean5): the one man facing the phone, a little turned, a navy vest and purple shorts, blue XULT plates, a " +
+      "caption \"Keep arms straight when pulling\" over the top of the picture all through, a play button over him to 0.3 s. At the hang 0 to 0.6 s, dips 0.6 to 1.0, drives " +
+      "1.2, catches the bar on his shoulders 1.4 to 1.9 and stands with it there 2.1 to 2.5; the video jumps to another take at 2.63 s (his face, close), played to 2.6: " +
+      "one.",
+  },
+  {
+    file: "movement-points/power_clean_dumbbell_1",
+    movement: "clean",
+    cut: [1.5, 7.6],
+    person: "man, dumbbell power clean, shirtless",
+    view: "front",
+    reps: 2,
+    sets: true,
+    told: SQUAT_COUNTS_A_CATCH('under the squat his second catch is a quarter squat short of its line and told "Go lower to count." (its knees at 126)'),
+    under: {
+      curl: {
+        open:
+          "54t-ii: under the curl his first clean from the floor, 1.1 to 2.6 s, counts one: facing the phone his bent trunk is refused on the picture, and what is left, " +
+          "both forearms rising from the thighs to the shoulders with the upper arms still, is a curl's own movement. The two lines tried against it (the hips sinking " +
+          "into the catch; the hands' travel, 0.85 of a leg against a curl's 0.63) each refused a proper preacher curl, whose seated lifter's leg the camera never sees " +
+          "straight (round one, H3): a proper curl is never lost for it. No job yet, for Kd.",
+      },
+    },
+    sha256: "098dba24b869ed5f36b075eb2451e41257630e7e5b799e7369a88ccd4477a133",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Dumbbell Power Clean1, the video the clip members are shown was made from, from 4.6 s): the one man facing the phone, shirtless, " +
+      "black shorts, a dark room, a dumbbell in each hand. Holding them at his shoulders as it begins (0 to 0.8 s), lowers them past his thighs 1.6, at the floor 2.0 to " +
+      "2.4, cleans them to his shoulders 2.8 and stands with them there 3.2 to 3.6, lowers them 4.0, at the floor 4.4 to 4.8, cleans them 5.4, stands 6.0 to 6.4, at the " +
+      "floor 7.1, and cleans them again 7.9 to 8.7, cut off by a logo card from 8.83 s. Played from 1.5 s, the weights coming down, as a live set begins with them down, to " +
+      "7.6: two.",
+  },
+  {
+    file: "movement-points/power_clean_dumbbell_2",
+    movement: "clean",
+    person: "woman, dumbbell power clean, OPEX",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "2ea844ac64e3306aaa81df4490d4d0cbf6cb53126a56fc7862d7b9613adfa4f1",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Dumbbell Power Clean2): the one woman facing the phone, an olive top and black shorts, a grey wall with \"OPEX\", a dumbbell in each " +
+      "hand, \"POWER CLEAN\" low on the left from 1.2 s. Standing with the dumbbells at her thighs 0 to 0.6 s, at the floor 1.2 to 1.8, cleans them to her shoulders 2.4 to " +
+      "3.0, stands with them there 3.1, lowers them 3.7, at the floor 4.3 to 4.9, cleans 5.5, stands 6.1, lowers 6.7, at the floor 7.3, cleans 7.9 to 8.5 and stands with " +
+      "them at her shoulders 9.1 as it ends: three.",
+  },
+  {
+    file: "movement-points/power_clean_dumbbell_3",
+    movement: "clean",
+    person: "woman, dumbbell power clean, teal top",
+    view: "side",
+    reps: 3,
+    sets: true,
+    open: SQUAT_COUNTS_A_CATCH("under the squat her second catch, 5.0 to 5.6 s, counts one squat (its hips 0.31 of a leg down, its knees at 114.2)"),
+    phoneOpen: {
+      why: "54t-ii: under the squat her second catch, on the edge of the squat's lines (its knees at 114.2), counts one squat on the laptop's reading and none on the phone's.",
+      differences: ["the laptop counts 1, the phone 0", "the phone does not say 5.0 s counted"],
+    },
+    under: {
+      curl: {
+        replayOpen: {
+          replays: ["passer-by"],
+          why:
+            "54t-ii: with a passer-by in front between her cleans, hiding her trunk as she bends to the floor, under the curl one of her cleans counts one, as Dumbbell " +
+            "Power Clean1's does as filmed: both forearms rise from the thighs to the shoulders. No job yet, for Kd.",
+        },
+      },
+      "squat-jack": {
+        told:
+          "54t-ii: under the squat jack, as she lowers the dumbbells after her third clean, her feet step apart as she sinks to the floor and the jack " +
+          'reads them going wide, short of its depth: told "Go lower to count." once, never counted as filmed.',
+        replayOpen: {
+          replays: ["shaky", "chip's gap", "slower", "twice as slow"],
+          why: SQUAT_COUNTS_A_CATCH("with shaken points, the chip's gap or done slower, under the squat jack her feet stepping apart as she sinks count one jack"),
+        },
+        phoneOpen: {
+          why: SQUAT_COUNTS_A_CATCH("on the phone's reading, as filmed, under the squat jack two of her catches, 2.5 and 5.0 s, count as jacks, her feet read going wide as she sinks"),
+          differences: [
+            "the laptop counts 0, the phone 2",
+            "the laptop says 7.7 s short (knees bent), the phone 2.5 s counted",
+            "the phone also says 5.0 s counted",
+            'the coach says "Go lower to count." on the laptop, "" on the phone',
+          ],
+        },
+      },
+    },
+    sha256: "a029a1a769a44e623d5ea4379d1af729db70caab908fa56771d5b55208a42a50",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Dumbbell Power Clean3): the one woman side on facing the picture's right, a teal T-shirt and navy leggings, a white brick wall, a " +
+      "dumbbell in each hand, a \"Subscribe\" caption low on the left. Standing with the dumbbells at her thighs 0 to 0.6 s, at the floor 1.7, cleans them to her shoulders " +
+      "2.3 to 2.8, stands with them there 3.4, at the floor 4.0, cleans 4.6 to 5.1, stands 5.7, lowers them 6.3, at the floor 6.8, cleans 7.4 to 8.0 and stands with them at " +
+      "her shoulders 8.5 as it ends: three.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_1",
+    movement: "high-pull",
+    cut: [0, 3.0],
+    person: "man, cleans, F T-shirt",
+    view: "between",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull1, measured in 54l): the man of the hang power clean reference, half turned to the phone. Rising " +
+      "from the bar as it begins, the bar at his chest 0.6 to 0.8 s with his elbows out, lowering 1.0, at the hang 1.3 to 1.5, back to the floor 1.9 to 3.0; the video jumps " +
+      "to another take at 3.03 s, played to 3.0. Reported, never judged: by eye his one pull, begun before the video, reaches his lower chest, and the model's points put " +
+      "his hands 0.36 of a leg below his shoulders at its top, short of a high pull's chin, so a person cannot be sure it is one.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_2",
+    movement: "high-pull",
+    person: "man, sumo deadlift high pull, facing, small",
+    view: "front",
+    reps: null,
+    sets: false,
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull2, measured in 54l): a man facing the phone, small in the picture, a white T-shirt, a blue wall, " +
+      "filmed by a hand that drifts 17 cm. At the bar 0.6 to 1.5 s, stands up with it 1.8 to 2.1, the bar at his hips with a small shrug 2.1 to 3.6 (the model's points put " +
+      "his hands half a leg below his shoulders), back to the floor 3.9 to 4.2. Reported, never judged: by eye a sumo deadlift with a shrug, the bar never above his belly, " +
+      "and the camera moves.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_3",
+    movement: "high-pull",
+    person: "woman, cleans, ELEIKO wall",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "3636321f08279d1c064cf6cc8259e524b0b79f95d9372da624d98e1e3bb58f05",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull3, the video the clip members are shown was made from, from 2.7 s): the woman of Barbell Hang Power " +
+      "Clean4, half turned to the phone, a wide stance, the \"ELEIKO\" banner behind her, a play button over her as it begins. Standing 0 to 0.6 s, walks into the bar 0.6, " +
+      "bent at it 1.2 to 2.4, pulls it to her chin 3.4 to 3.7, her elbows high and out, lowers it 4.3, bent at the bar 4.9, pulls 5.5, lowers 6.1, bent at it 6.8, pulls 7.9 " +
+      "and lowers it 8.5, bent at it 9.1 as it ends: three.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_4",
+    movement: "high-pull",
+    cut: [0, 5.57],
+    person: "man, high pull, grey T-shirt, white doors",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "27eadf092f14235e54e45bdf65020a7a162b4767134888e486d3fea8a65ed6c8",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull4): the one man half turned to the phone, a grey T-shirt and black leggings, white doors and " +
+      "kettlebells behind him, a play button over him as it begins. Bent at the bar as it begins, pulls it to his chin 0.6 to 0.8 s, lowers it 1.3 to 1.7, at the bar 1.7 to " +
+      "2.1, pulls 2.5 to 3.0, lowers 3.4 to 3.8, pulls 4.2 to 4.6 and lowers it 5.1 to 5.5; the video jumps to another take at 5.60 s, played to 5.57: three.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_5",
+    movement: "high-pull",
+    cut: [1.45, 7.7],
+    person: "man, sumo deadlift high pull, SF T-shirt",
+    view: "front",
+    reps: 3,
+    sets: true,
+    open:
+      "54t-ii: under the squat, as the sumo deadlift facing the phone of 54l-i, two of his pulls count as squats: each time he lowers the bar from his chin " +
+      "to the floor and pulls it up he moves as a sumo squat holding a weight between the legs does (his hips 0.39 to 0.41 of a leg down, his knees at 98), " +
+      "and the squat cannot tell the bar's height from a sumo squat's goblet (54l's review, H1). Until such a sumo squat is filmed (54, the squat's twins).",
+    under: {
+      thruster: {
+        told:
+          "54t-ii: under the thruster, the bar coming down from his chin reads as racked for a moment, and his sumo pull's dip is short of the thruster's squat: " +
+          'told "Go lower to count." on two of his pulls, never counted. A thruster is pressed from the shoulders, never pulled from the floor.',
+      },
+    },
+    sha256: "680d071caa13b9a194e64051e5eb68da105b2e2f4b45303f3b071434f855e1a0",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull5): the one man facing the phone, a black \"SF\" T-shirt and shorts, a wide stance, a dark gym with a " +
+      "kettlebell logo. Pulling up as it begins, the bar at his knees, at his chin 0.5 to 1.0 s, at the bar 1.5, his chin 2.6 to 3.1, the bar 3.6, his chin 4.6 to 5.1, the " +
+      "bar 5.6, his chin 6.7 to 7.2, the bar 7.7 as it ends. Played from 1.45 s, his arms straight as he lowers the bar after the first, begun before the video (a live set begins at the bar): three.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_6",
+    movement: "high-pull",
+    person: "man, high pull, red T-shirt, white background",
+    view: "between",
+    reps: 1,
+    sets: true,
+    under: {
+      deadlift: {
+        told:
+          "54t-ii: with a passer-by in front at the bottom of his pull, the deadlift loses the rep it had begun as he stands up with the bar and says what the " +
+          'camera says to any rep it loses, "Keep your whole body in view.", never a count.',
+      },
+    },
+    sha256: "1071f187f2bf859ca1b6d77a17fa31d00385399134bf6cb5b25bd7ea8e036952",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull6): the one man half turned to the phone on a plain white background, a red T-shirt and black " +
+      "shorts, green plates, \"PULL\" at the top left and a play button over him to 0.4 s. Rising from the bar as it begins, the bar at his chin 0.5 to 0.9 s, lowering 1.0 to " +
+      "1.6, back on the floor 2.0 to 2.6 as it ends: one.",
+  },
+  {
+    file: "movement-points/sumo_deadlift_high_pull_7",
+    movement: "high-pull",
+    person: "woman, sumo deadlift high pull, black wall",
+    view: "between",
+    reps: 4,
+    sets: true,
+    open:
+      "54t-ii: under the squat her second pull, 3.1 to 3.9 s, is a sumo squat holding a weight between the legs in every reading but one, by 0.12 of a degree " +
+      "(its knees at 114.6 against 115, its hips and knees 34.12 apart against 34), as Barbell Sumo Deadlift High Pull5's and the sumo deadlift's facing the " +
+      "phone (54l's review, H1): counted 0 as filmed, once from a phone on the floor (shown). Held as another movement it would draw the squat's \"chest up\" " +
+      "in to 44 with a person left out, refusing proper squats, so it sets no line of the squat's. Until such a sumo squat is filmed (54, the squat's twins).",
+    phoneOpen: {
+      why:
+        "54t-ii: under the squat, on the phone's reading, as she lowers the bar after her first pull in her wide stance, 3.1 s, the squat reads a sumo " +
+        'squat short of its knees and tells her "Go lower to count." once, as a push press\'s dip is (52b-i); the laptop\'s reading says nothing. Never counted.',
+      differences: ["the phone also says 3.1 s short (knees bent)", 'the coach says "" on the laptop, "Go lower to count." on the phone'],
+    },
+    under: {
+      "calf-raise": {
+        told:
+          "54t-ii: with fewer pictures, under the calf raise her second pull's finish, 4.0 to 4.6 s, rising onto her toes as the bar reaches her chin, is short " +
+          'of a calf raise: told "Rise higher onto your toes to count." once, never counted.',
+        replayOpen: {
+          replays: ["passer-by"],
+          why:
+            "54t-ii: with a passer-by in front between her pulls, under the calf raise her second pull's finish, 4.2 to 4.4 s, counts one calf raise: what the " +
+            "passer-by leaves of her rise onto her toes is 0.11 of a leg up, over her toes, the knees straight. A high pull's finish rises onto the toes as a calf " +
+            "raise does. No job yet, for Kd.",
+        },
+      },
+      deadlift: {
+        replayOpen: {
+          replays: ["twice as slow"],
+          why:
+            "54t-ii: done twice as slowly, under the deadlift three of her pulls count as sumo deadlifts: she stands up with the bar first and pulls it to her " +
+            "chin after the deadlift has judged the rep, her hands still more than 0.27 of a leg under her shoulders while it looks. A sumo deadlift high " +
+            "pull is a sumo deadlift with the pull on top. No job yet, for Kd.",
+        },
+      },
+      curl: {
+        replayOpen: {
+          replays: ["twice as slow"],
+          why:
+            "54t-ii: done twice as slowly, under the curl her last pull, 7.4 to 7.8 s as filmed, counts one curl: her elbows bend to 103 degrees with the upper " +
+            "arm 40 degrees from hanging, a curl's own movement. No job yet, for Kd.",
+        },
+      },
+    },
+    sha256: "698fc4481bb7f51ba216a501d76de78465e88ab5c59e511c03c3159f6d158bff",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Sumo Deadlift High Pull7): the one woman half turned to the phone, a black top and grey leggings, a wide stance, a black " +
+      "brick wall and a rack, a play button over her as it begins. Bent at the bar as it begins, standing up with it 1.1 to 1.6 s, pulls it to her chin 2.7, lowers 3.3, " +
+      "pulls 4.4, lowers 4.9, pulls 6.0, lowers 6.6, pulls 7.7 and lowers it 8.2 as it ends: four.",
+  },
+  {
+    file: "movement-points/clean_and_jerk_barbell_1",
+    movement: "clean-and-jerk",
+    cut: [0, 10.15],
+    person: "man, clean and jerk, cap",
+    view: "between",
+    reps: 1,
+    sets: true,
+    replayOpen: {
+      replays: ["twice as slow"],
+      why: SQUAT_COUNTS_A_CATCH("done twice as slowly, under the squat his catch in a deep front squat, 3.6 to 5.0 s as filmed, counts one squat (its hips 0.78 of a leg down, its knees at 54)"),
+    },
+    under: {
+      "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
+      "squat-jack": {
+        told:
+          "54t-ii: with fewer or uneven pictures, shaken points or done faster, under the squat jack his split jerk's landing, his feet jumping apart as he " +
+          'sinks under the bar overhead, reads as a jack short of its depth: told "Go lower to count." once, never counted (the split jerks of 54s-i, the same).',
+      },
+    },
+    sha256: "28cb11ac254cfbc6c57b69cea13c92fad7ac234e72bf500429ce4b0d6b2cd6b4",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Clean and Jerk1): the one man half turned to the phone, a cap and a black T-shirt, a warehouse gym with people far behind " +
+      "him, a play button over him at 0.7 s. Bent at the bar 0 to 1.5 s, pulls it 1.5 to 2.9, catches it on his shoulders in a front squat 4.4, stands with it there 5.1 to " +
+      "7.4, dips 8.1, splits under it overhead 8.8, brings his feet together under it 9.6, drops it to the floor by 10.3 and is bent over it 11.0 as it ends: one. Played to 10.15 s: as he drops the bar and bends after it, fast, the plain sign of a changed body fires at 10.20.",
+  },
+  {
+    file: "movement-points/clean_and_jerk_barbell_2",
+    movement: "clean-and-jerk",
+    person: "man, clean and jerk, green turf",
+    view: "between",
+    reps: null,
+    sets: false,
+    under: { "push-press": { open: PUSH_PRESS_COUNTS_A_JERK } },
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Clean and Jerk2): a man half turned to the phone, a black T-shirt, green turf and a rack behind him. Bent at the bar 0 to " +
+      "0.8 s, stands up 1.6, catches the bar on his shoulders 2.4, stands with it there 3.2 to 8.0, splits under it overhead 9.6, overhead 10.4, back on his shoulders 11.2, " +
+      "lowering it 12.0. Reported, never judged: the video check finds the camera drifting 29 cm and zooming 5% over the whole video (a hand); one by eye.",
+  },
+  {
+    file: "movement-points/clean_and_jerk_barbell_3",
+    movement: "clean-and-jerk",
+    person: "woman, clean and jerk, people behind",
+    view: "front",
+    reps: null,
+    sets: false,
+    open:
+      "54t-ii, reported: under the squat her deep jerk dip, 9.2 to 9.9 s, counts one squat: with the bar on her shoulders she sinks 0.32 of a leg, her knees at 98, " +
+      "a front squat's dip in every way the squat reads. The push press's dip is told \"Go lower to count.\" as a quarter squat (52b-i); hers goes as deep as a squat.",
+    under: {
+      "push-press": {
+        open: PUSH_PRESS_COUNTS_A_JERK,
+        phoneOpen: {
+          why: "54t-ii, reported (the camera moves): under the push press her jerk counts one on the laptop's reading and none on the phone's.",
+          differences: ["the laptop counts 1, the phone 0", "the phone does not say 10.1 s counted"],
+        },
+      },
+      thruster: {
+        phoneOpen: {
+          why:
+            "54t-ii, reported (the camera moves): under the thruster, on the phone's reading her deep jerk dip with the bar on her shoulders, 9.3 s, " +
+            'reads as a thruster\'s squat short of its depth and is told "Go lower to count." once; the laptop\'s says nothing. Never counted.',
+          differences: ["the phone also says 9.3 s short (depth)", 'the coach says "" on the laptop, "Go lower to count." on the phone'],
+        },
+      },
+    },
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Clean and Jerk3): a woman facing the phone, a little turned, a white vest, other people behind her, a play button over her " +
+      "at 0.9 s. Bent at the bar 0 to 3.5 s, pulls 4.4, catches the bar on her shoulders 5.2, stands with it there 6.1 to 8.7, dips deep 9.6, splits under it 10.5, overhead " +
+      "11.3 to 12.2, lowering it as it ends. Reported, never judged: the video check finds the camera sliding up to 9 cm a second from 0.47 to 1.77 s and drifting 8 cm " +
+      "after, and her feet out of the picture from 12.03 s; one by eye.",
+  },
+  {
+    file: "movement-points/clean_and_jerk_barbell_4",
+    movement: "clean-and-jerk",
+    cut: [0, 11.9],
+    person: "woman, clean and jerk, LA athletics",
+    view: "between",
+    reps: 1,
+    sets: true,
+    under: {
+      "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
+      "squat-jack": {
+        replayOpen: {
+          replays: ["passer-by at the bottom"],
+          why: SQUAT_COUNTS_A_CATCH(
+            "with a passer-by in front at the bottom, under the squat jack her catch in a deep front squat, 2.6 to 4.1 s, counts one jack: her feet jump apart " +
+              "0.22 of a leg as she drops under the bar, its hips 0.59 of a leg down",
+          ),
+        },
+      },
+    },
+    sha256: "ce95faf3b4e68e330d5ade1537af31b1f057126cfabdd2ef7114cf0fcaf6df5c",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Clean and Jerk4, the video the clip members are shown was made from, from 1.70 s): the one woman half turned to the phone, " +
+      "a grey top and black shorts, wooden doors and \"LA athletics\" lit up behind her, a play button over her as it begins. Crouched at the bar 0 to 1.6 s, pulls it 2.5, " +
+      "catches it on her shoulders in a deep front squat 3.3, stands 4.1, holds it there 4.9 to 5.7, dips 6.5, splits under it overhead 7.4 to 8.2, brings her feet together " +
+      "under it 9.0 to 9.8, lowers it to her shoulders 10.6 and to the floor 11.4, crouched at it 12.3 as it ends: one. Played to 11.9 s: as she crouches to the bar, fast, the plain sign of a changed body fires at 11.93.",
+  },
+  {
+    file: "movement-points/clean_and_jerk_barbell_5",
+    movement: "clean-and-jerk",
+    cut: [0, 13.85],
+    person: "woman, clean and jerk, USA weightlifting",
+    view: "front",
+    reps: 1,
+    sets: true,
+    replayOpen: {
+      replays: ["twice as slow"],
+      why: SQUAT_COUNTS_A_CATCH("done twice as slowly, under the squat her catch in a deep front squat, 1.4 to 3.0 s as filmed, counts one squat (its hips 0.67 of a leg down, its knees at 52)"),
+    },
+    under: {
+      "push-press": { open: PUSH_PRESS_COUNTS_A_JERK },
+      "high-pull": {
+        replayOpen: {
+          replays: ["slower", "twice as slow"],
+          why: SLOW_CLEAN_AND_JERK(
+            "the high pull gives one rep: it is ended there, and the bar coming down from overhead to her hips and lifting a little, 13.0 to 13.9 s as filmed, " +
+              "is read afresh as a pull to the chin, one",
+          ),
+        },
+      },
+      "squat-jack": {
+        told:
+          "54t-ii: under the squat jack, her split jerk's landing, her feet jumping apart as she sinks under the bar overhead, reads as a jack short of its depth: " +
+          'told "Go lower to count." once, never counted (the split jerks of 54s-i, the same).',
+      },
+    },
+    sha256: "24ba0d94606bf370f65ff98190defe649fc3635b88d7547e6dea70f3dd9fbaf8",
+    seen:
+      "2026-12-21 (54t-ii; Kd's crossfit/Barbell Clean and Jerk5): the one woman facing the phone, a little turned, a black top and maroon leggings, racks and a \"USA " +
+      "Weightlifting\" banner behind her, a play button over her as it begins. Crouched at the bar 0 to 1.0 s, pulls it 1.0, catches it on her shoulders in a deep front " +
+      "squat 2.0, stands 2.9, holds it there 3.8 to 7.6, dips 8.6, splits under it overhead 9.6, brings her feet together under it 10.5 to 12.4, lowers it 13.4 and puts it " +
+      "on the floor 14.3 as it ends: one. Played to 13.85 s: as she lowers the bar and bends after it, fast, the plain sign of a changed body fires at 13.90.",
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
-  other("movement-points/swing_kettlebell", "kettlebell swing", "side", "A two-handed kettlebell swing."),
   other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
   {
     file: "movement-points/split_squat_smith",
@@ -3516,10 +4346,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
   other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
-  other("movement-points/fresh_swing_kettlebell_1", "fresh: two-handed kettlebell swing, 1", "between", "Fresh: a two-handed kettlebell swing."),
-  other("movement-points/fresh_swing_kettlebell_2", "fresh: two-handed kettlebell swing, 2", "between", "Fresh: a two-handed kettlebell swing."),
-  other("movement-points/fresh_swing_one_hand", "fresh: one-handed kettlebell swing, one", "side", "Fresh: a one-handed kettlebell swing."),
-  other("movement-points/fresh_snatch_kettlebell", "fresh: kettlebell snatch, one", "side", "Fresh: a kettlebell snatch."),
   other("movement-points/fresh_row_kettlebell", "fresh: one-arm kettlebell row, one", "side", "Fresh: a one-arm kettlebell row."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
@@ -3590,7 +4416,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     ...floorOther("usual_v08", "floor", "side", "The phone on the floor, upright; barefoot: he sits on a chair side on, gets up, sits (a chair squat's movement: 54)."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" under the curl with 15 or 8 pictures a second, pictures dropped unevenly, the chip's gap, or played slower or twice as slowly, never as filmed: getting up from the chair he swings a forearm up to 63 to 66 degrees from hanging, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd)." } },
+    under: { "kettlebell-snatch": { told: SNATCH_LOSES("as the video ends he walks to the phone and bends down to it, out of the picture from 18.1 s") }, curl: { told: "Told \"Curl all the way up to count.\" under the curl with 15 or 8 pictures a second, pictures dropped unevenly, the chip's gap, or played slower or twice as slowly, never as filmed: getting up from the chair he swings a forearm up to 63 to 66 degrees from hanging, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd)." } },
     open:
       "54, where the chair squat is made on the squat: sitting down on a chair and getting up is a chair squat's movement, which this list " +
       "counts as a twin of the squat (chair_squat_reference). Drawn 2026-11-25 (52d-i), a picture a second: he walks from the phone, sits at " +
@@ -3616,11 +4442,10 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     },
   },
   floorOther("usual_v09", "floor", "side", "The phone on the floor, upright: he stands at a chair, one leg lifted and bent."),
-  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
+  { ...floorOther("usual_v10", "floor", "side", "The phone on the floor, on its long side: he sits on a chair, gets up, sits (54)."), under: { "kettlebell-snatch": { told: SNATCH_LOSES("as the video ends he comes to the phone, out of the picture from 24.8 s") }, curl: { told: "Told \"Curl all the way up to count.\" once under the curl with pictures dropped unevenly, or played slower or twice as slowly, never as filmed: as he gets up from the chair a forearm rises to 71 from hanging, the elbow bent, short of the curl's line, 78. No job yet (54m-i's handoff, for Kd)." } } },
   { ...floorOther("usual_v12", "raised", "between", "The phone raised, upright: he sits on a chair from the front and the side, stands, puts one knee on the chair."), under: { curl: { open: "Counted 4 under the curl: standing with one knee on the chair he waves his left hand, the forearm rising 79 to 154 degrees with the upper arm still: a curl's movement with no weight, and told \"Curl all the way up to count.\" four times as his hand rises short of the curl's line and \"Keep your upper body in view.\" once (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand).", told: "Told \"Curl all the way up to count.\" four times under the curl as he waves his hand, the forearm rising short of the curl's line, and \"Keep your upper body in view.\" once as it goes out of sight (54m-i's limit, no job yet: its handoff, for Kd)." } } },
   {
     ...floorOther("usual_v13", "raised", "side", "The phone raised, on its long side: he lies on a bed, raises a leg, sits up."),
-    under: { curl: { told: "Told \"Curl all the way up to count.\" once under the curl at 8 pictures a second, never as filmed: sitting up on the bed a forearm rises to 76 from hanging with the upper arm still, short of the curl's line, 78 (54m-i's limit, no job yet: its handoff, for Kd).", replayOpen: { replays: ["uneven"], why: "Sitting up on the bed a forearm rises to 78 from hanging with the upper arm still, a curl's movement with no weight: with unevenly dropped pictures it lasts the curl's half second and counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:

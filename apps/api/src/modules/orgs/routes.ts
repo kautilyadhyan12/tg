@@ -171,7 +171,7 @@ export function registerOrgRoutes(
     /** For the browser's trial mark, set as the session cookies are (2c). */
     config: AppConfig;
     /** The lines Join may offer Pay online for on a business's website now (Q7). */
-    onlineJoin?: (gymId: string) => Promise<ReadonlySet<string>>;
+    onlineJoin?: (gymId: string) => Promise<{ ids: ReadonlySet<string>; currency: string | null }>;
   },
   overrides: OrgRouteOverrides = {},
 ): void {

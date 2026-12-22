@@ -82,7 +82,9 @@ node tools/check-test-server.mjs --inside   # all must pass
 Caddy is recreated after every new console: it holds the folder it started with, so a folder removed and
 made again answers 404 for every page until then (seen 2026-11-15, 21c-i: 9 of 40 checks failed, all
 passed after the recreate). The folder is emptied in place and the api recreated with it (Q6): the api reads the business
-websites' built page (`gym.html`) from the same folder.
+websites' built page (`gym.html`) from the same folder, and the file that page names, `website-draw-….mjs`, which draws a
+website before it is sent (Q14-a). The build makes both; copy the whole folder, never `gym.html` alone. Without the file the
+websites still open, slower, and the api's log says "websites are sent undrawn".
 
 ## The business websites' own address (Q6, kwazo.fyi)
 
@@ -142,11 +144,16 @@ The pictures and clips are not in git and not in the image (job 62a): the laptop
 folder, each named by its own sha256. On the machine they live in `/srv/kwazo/photos/library-media/`, which the api
 reaches as `/data/photos/library-media` through the photo folder's mount (`LIBRARY_MEDIA_DIR` in `api.env`, since
 2026-11-30); nothing removes a file there but by its name, and the nightly backup carries them. When an exercise's file
-names a new picture or clip, copy the files the Library names before the seed (the sha256 of each must be its name):
+names a new picture or clip, copy the files the Library names before the seed (the sha256 of each must be its name). Since
+53m-i each exercise also names its small picture for the lists and its camera question's picture, made in exercise folder 1;
+run it from the exercise folder that made the newest files, and copy into it first, by name, any it says is missing (from the
+other folder's `media/library`: each is named by its sha256, so a copy that is not those bytes is refused by the server):
 
 ```
-cd /d/Projects/ai-home-gym-ex2/media/library
-tar -cf - $(grep -rhoE '[0-9a-f]{64}\.(mp4|webp)' ../../packages/shared/library | sort -u) | ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'tar -x -C /srv/kwazo/photos/library-media && chmod 644 /srv/kwazo/photos/library-media/*'
+cd /d/Projects/ai-home-gym-ex1/media/library   # or ai-home-gym-ex2, the folder that made the newest
+names=$(grep -rhoE '[0-9a-f]{64}\.(mp4|webp)' ../../packages/shared/library | sort -u)
+for n in $names; do [ -f "$n" ] || echo "missing here: $n"; done
+tar -cf - $names | ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'tar -x -C /srv/kwazo/photos/library-media && chmod 644 /srv/kwazo/photos/library-media/*'
 ```
 
 A file the server lacks answers 404 and the phone shows the app's own picture; a request that is not signed in gets 401.

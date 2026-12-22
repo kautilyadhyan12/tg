@@ -20,6 +20,7 @@ import type { RobotCheck } from "../gymPage/robotCheck.js";
 import { parseOr400 } from "../posts/routes.js";
 import type { PaymentsDeps } from "./service.js";
 import * as join from "./websiteJoin.js";
+import { countJoinAskedOnce } from "../gymPage/visits.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 /** A whole gym on its own wi-fi is ONE internet address: 200 people joining in an hour (ROADMAP Stage 4 item 10) are all
@@ -66,6 +67,16 @@ export function registerWebsiteJoinRoutes(app: FastifyInstance, deps: WebsiteJoi
   };
   const url = "/v1/public/gyms/:slug/join";
 
+  /** A payment page opened to join is an asked to join, from where the website was opened (Q5): once for each payment, however
+   *  often Pay is pressed again for it. Never in the way of the payment: Redis down, or the count failing, counts nothing. */
+  const countPaymentPage = async (req: FastifyRequest, slug: string, paymentId: string, from: unknown): Promise<void> => {
+    try {
+      await countJoinAskedOnce(deps, slug, paymentId, from, deps.now());
+    } catch (err) {
+      req.log.warn({ event: "website_visit.asked_not_counted", err }, "a join's visit was not counted");
+    }
+  };
+
   app.post(`${url}/quote`, async (req, reply) => {
     const params = parseOr400(slugParamsSchema, req.params, req, reply);
     if (params === null) return;
@@ -106,6 +117,7 @@ export function registerWebsiteJoinRoutes(app: FastifyInstance, deps: WebsiteJoi
       throw err;
     }
     if (paid === null) return;
+    await countPaymentPage(req, params.slug, paid.payment.id, body.from);
     return reply.status(200).header("cache-control", "no-store").send(paid);
   });
 

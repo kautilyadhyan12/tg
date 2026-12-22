@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { AppState, Linking, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   INBOX_NOTE,
   contactGymLabel,
-  emptyInboxLine,
   gymContactWays,
   gymInboxResponseSchema,
   gymMessageSwitchResponseSchema,
@@ -19,17 +18,19 @@ import {
   type GymNudge,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card } from "../../look/Card";
+import { Card, Pill } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
+import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
-import { fonts, Txt } from "../../look/Txt";
+import { BackOver, EmptyBox, LinkRow, StickerTop, gymPage, useBandScrolled } from "../../look/StickerTop";
+import { Txt } from "../../look/Txt";
 import { clearGym, setInboxOpen } from "../../notifications/phone";
 import { useSession } from "../../session/SessionProvider";
 import { ADD_CARD } from "./cardView";
 import { NO_ANSWER } from "../SignIn";
-import { INBOX_NOT_READ, LINK_NOT_OPENED, SWITCH_NOT_SAVED, inboxPath, inboxReadPath, inboxRow, inboxSwitchPath } from "./inboxView";
+import { CHOOSE_WHAT, INBOX_NOT_READ, LINK_NOT_OPENED, NO_MESSAGES, SWITCH_NOT_SAVED, emptyInboxSoft, inboxPath, inboxReadPath, inboxRow, inboxSwitchPath, whenLine } from "./inboxView";
 
 // A place's messages to its member (spec Part 3 §16.1; ROADMAP Stage 5 item 18a): the place's pinned note, then its
 // messages, newest first, Contact the gym, and the member's two switches. A page over the Gym tab, read when it opens
@@ -61,8 +62,9 @@ export function InboxPage({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="inbox-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
-        {place === null ? null : <InboxBody key={place.id} place={place} onClose={onClose} onUnread={onUnread} onAddCard={onAddCard} bottom={insets.bottom} />}
+      <View testID="inbox-page" accessibilityViewIsModal style={styles.page}>
+        {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
+        <View style={PAGE_FILL}>{place === null ? null : <InboxBody key={place.id} place={place} onClose={onClose} onUnread={onUnread} onAddCard={onAddCard} bottom={insets.bottom} />}</View>
       </View>
     </Modal>
   );
@@ -181,132 +183,113 @@ function InboxBody({
   const rows = inbox === null || paused ? [] : inbox.messages.map((m) => inboxRow(m, held.kind === "ok" ? held.readAt : 0));
   const contact = gymContactWays(inbox?.contact, place.name);
   const switchRows = switches === null ? [] : memberMessageSwitches(place.name, place.orgType, switches.off, switches.groupMessages);
+  const band = useBandScrolled();
+
+  const empty = rows.length === 0 && pinned === null;
+  const openSwitches = () => {
+    setSwitchesOpen(true);
+  };
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">Inbox</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
-      <ScrollView style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}>
-        {held.kind === "loading" ? <Txt kind="small">Loading…</Txt> : null}
-        {held.kind === "failed" ? (
-          <Card style={styles.box}>
-            <Txt colour="badText">{INBOX_NOT_READ}</Txt>
-            <Button
-              label="Try again"
-              kind="soft"
-              small
-              onPress={() => {
-                setHeld({ kind: "loading" });
-                void load(false);
-              }}
-            />
-          </Card>
-        ) : null}
-        {paused ? <Txt>{pausedInboxLine(place.name)}</Txt> : null}
-        {inbox === null || paused ? null : (
-          <>
-            {pinned === null ? null : (
-              <Card testID="inbox-pinned" style={[styles.box, styles.pinned]}>
-                <View style={styles.row}>
-                  <Icon name="pin" size={16} colour="orange" />
-                  <Txt colour="text" style={styles.grow}>
-                    {pinned.text}
-                  </Txt>
-                </View>
-                <Txt kind="tiny">{pinned.when === null ? "Pinned" : `Pinned · ${pinned.when}`}</Txt>
-              </Card>
-            )}
-            {rows.length === 0 && pinned === null ? <Txt>{emptyInboxLine(place.name)}</Txt> : null}
-            {rows.map((row) => (
-              <Card key={row.id} testID={`message-${row.id}`} style={styles.box}>
-                <View style={styles.row}>
-                  <Icon name="mail" size={16} colour={row.isNew ? "orange" : "textFaint"} />
-                  <Txt colour="text" style={styles.grow}>
-                    {row.body}
-                  </Txt>
-                </View>
-                {row.link === null ? null : (
-                  <Button
-                    label="Leave a review"
-                    kind="soft"
-                    small
-                    style={styles.under}
-                    onPress={() => {
-                      if (row.link !== null) open(row.link, row.id);
-                    }}
-                  />
-                )}
-                {row.addCard ? (
-                  <Button
-                    label={ADD_CARD}
-                    icon="card"
-                    kind="soft"
-                    small
-                    say={`${ADD_CARD} at ${place.name}`}
-                    style={styles.under}
-                    onPress={() => {
-                      // The place whose inbox this is: the message was read from its own inbox alone.
-                      onAddCard(place);
-                    }}
-                  />
-                ) : null}
-                {notOpened === row.id ? (
-                  <Txt kind="small" colour="badText" style={styles.under}>
-                    {LINK_NOT_OPENED}
-                  </Txt>
-                ) : null}
-                {row.isNew || row.when !== null ? (
-                  <Txt kind="tiny" style={styles.underLine}>
-                    {row.isNew ? (
-                      <Txt kind="tiny" colour="orange" style={styles.strong}>
-                        New
-                      </Txt>
-                    ) : null}
-                    {row.isNew && row.when !== null ? " · " : ""}
-                    {row.when}
-                  </Txt>
-                ) : null}
-              </Card>
-            ))}
-            <Txt kind="small">{INBOX_NOTE}</Txt>
-            {contact.none === null ? (
+      <BackOver title="Inbox" scrolled={band.scrolled} onClose={onClose} />
+      <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
+        <StickerTop sticker="topinbox" eyebrow={place.name} title="Inbox" />
+        <View style={gymPage.list}>
+          {held.kind === "loading" ? <Txt kind="small">Loading…</Txt> : null}
+          {held.kind === "failed" ? (
+            <Card style={styles.box}>
+              <Txt colour="badText">{INBOX_NOT_READ}</Txt>
               <Button
-                label={contactGymLabel(place.orgType)}
+                label="Try again"
                 kind="soft"
-                icon="phone"
-                wide
+                small
                 onPress={() => {
-                  setContactOpen(true);
+                  setHeld({ kind: "loading" });
+                  void load(false);
                 }}
               />
-            ) : (
-              <Txt kind="small">{contact.none}</Txt>
-            )}
-            {notOpened === "contact" ? (
-              <Txt kind="small" colour="badText">
-                {LINK_NOT_OPENED}
-              </Txt>
-            ) : null}
-            <Button
-              label={memberSwitchesHeading(place.name)}
-              kind="link"
-              icon="settings"
-              style={styles.middle}
-              onPress={() => {
-                setSwitchesOpen(true);
-              }}
-            />
-          </>
-        )}
+            </Card>
+          ) : null}
+          {paused ? <Txt>{pausedInboxLine(place.name)}</Txt> : null}
+          {inbox === null || paused ? null : (
+            <>
+              {pinned === null ? null : (
+                <Card testID="inbox-pinned" style={[styles.box, styles.pinned]}>
+                  <View style={styles.row}>
+                    <Icon name="pin" size={16} colour="orange" />
+                    <Txt colour="text" style={styles.grow}>
+                      {pinned.text}
+                    </Txt>
+                  </View>
+                  <Txt kind="tiny">{pinned.when === null ? "Pinned" : `Pinned · ${pinned.when}`}</Txt>
+                </Card>
+              )}
+              {empty ? <EmptyBox bold={NO_MESSAGES} soft={emptyInboxSoft(place.name)} button={{ label: CHOOSE_WHAT, say: memberSwitchesHeading(place.name), onPress: openSwitches }} /> : null}
+              {rows.map((row) => (
+                <View key={row.id} testID={`message-${row.id}`} style={gymPage.box}>
+                  <View style={styles.row}>
+                    <Txt colour="text" style={styles.grow}>
+                      {row.body}
+                    </Txt>
+                    {row.isNew ? <Pill label="New" tone="orange" /> : null}
+                  </View>
+                  {row.link === null ? null : (
+                    <Button
+                      label="Leave a review"
+                      kind="soft"
+                      small
+                      style={styles.under}
+                      onPress={() => {
+                        if (row.link !== null) open(row.link, row.id);
+                      }}
+                    />
+                  )}
+                  {row.addCard ? (
+                    <Button
+                      label={ADD_CARD}
+                      icon="card"
+                      kind="soft"
+                      small
+                      say={`${ADD_CARD} at ${place.name}`}
+                      style={styles.under}
+                      onPress={() => {
+                        // The place whose inbox this is: the message was read from its own inbox alone.
+                        onAddCard(place);
+                      }}
+                    />
+                  ) : null}
+                  {notOpened === row.id ? (
+                    <Txt kind="small" colour="badText">
+                      {LINK_NOT_OPENED}
+                    </Txt>
+                  ) : null}
+                  {row.when === null ? null : <Txt kind="tiny">{whenLine(row.when)}</Txt>}
+                </View>
+              ))}
+              {empty ? null : <Txt kind="small">{INBOX_NOTE}</Txt>}
+              {contact.none === null ? (
+                <Button
+                  label={contactGymLabel(place.orgType)}
+                  kind="plain"
+                  icon="phone"
+                  wide
+                  onPress={() => {
+                    setContactOpen(true);
+                  }}
+                />
+              ) : (
+                <Txt kind="small">{contact.none}</Txt>
+              )}
+              {notOpened === "contact" ? (
+                <Txt kind="small" colour="badText">
+                  {LINK_NOT_OPENED}
+                </Txt>
+              ) : null}
+              {empty ? null : <LinkRow icon="settings" label={memberSwitchesHeading(place.name)} onPress={openSwitches} />}
+            </>
+          )}
+        </View>
       </ScrollView>
       <Sheet
         open={contactOpen}
@@ -369,29 +352,11 @@ function InboxBody({
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingTop: sizes.edge, paddingBottom: 8 },
-  back: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
   box: { padding: 16, gap: 8 },
   pinned: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   grow: { flex: 1 },
-  middle: { alignSelf: "center" },
-  // Under the words, beside the envelope.
-  under: { marginLeft: 26, alignSelf: "flex-start" },
-  // The message's time, the width of the words above it: sized to itself, Android measured "just now" a little short and
-  // drew "just" alone.
-  underLine: { marginLeft: 26 },
-  strong: { fontFamily: fonts.semibold },
+  under: { alignSelf: "flex-start" },
   sheet: { gap: 12 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press },
 });

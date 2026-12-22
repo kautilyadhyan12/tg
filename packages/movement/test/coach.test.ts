@@ -386,6 +386,14 @@ describe("the exercise's how-to (54a)", () => {
     expect(EXERCISE.cue?.words).toBe("Feet shoulder-width apart. Push your hips back and keep your chest up.");
     expect(new Coach(null, WORDS).howTo(500)).toBeNull();
   });
+
+  it("said again after three other movements, whether it was said before or not (53n); then no longer owed for the first time", () => {
+    const coach = new Coach(EXERCISE, WORDS);
+    expect([coach.howTo(500)?.words, coach.howToAgain(20_000)?.words]).toEqual([EXERCISE.cue?.words, EXERCISE.cue?.words]);
+    const late = new Coach(EXERCISE, WORDS);
+    expect([late.howToAgain(9_000)?.kind, late.howTo(9_500)]).toEqual(["how to", null]);
+    expect(new Coach(null, WORDS).howToAgain(500)).toBeNull();
+  });
 });
 
 describe("the person lost", () => {

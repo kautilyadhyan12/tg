@@ -2,10 +2,11 @@ import { onboardingResponseSchema, type PhoneLibraryEntry } from "@app/shared";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSession } from "../../session/SessionProvider";
 import type { Sex } from "../../library/figure";
-import { figureFile, keptLibraryMedia, libraryFile, myWorkoutFile } from "../../library/files";
+import { figureFile, keptCopyFiles, keptPersonTexts, libraryFile, myWorkoutFile } from "../../library/files";
 import { EMPTY, storeFor, type MyWorkout, type MyWorkoutStore } from "../../library/myWorkout";
-import { cleanMedia } from "../../library/media";
-import { mediaNames, readKept, refreshLibrary, type LibraryFile, type LibraryState } from "../../library/store";
+import { cleanMedia, keepToRoom } from "../../library/media";
+import { exercisesInUse } from "../../library/mediaRoom";
+import { filesOf, mediaOfExercises, namesOf, readKept, refreshLibrary, type LibraryFile, type LibraryState } from "../../library/store";
 import { setupPath } from "../setup/useSetupAnswers";
 import { namedFrom, type Named } from "../workout/pastWords";
 
@@ -35,13 +36,15 @@ export function useLibrary(file?: LibraryFile): { state: LibraryState; again: ()
   }, [load]);
   // The server has answered, so the phone holds the newest Library: every kept picture and clip that neither it nor any
   // Library copy kept on this phone names is deleted, once for each answer. Never from the kept copy alone: with no
-  // internet it may be older than the newest.
+  // internet it may be older than the newest. Then the downloads are kept within their room (53m-ii), never a file of an
+  // exercise somebody on this phone uses.
   useEffect(() => {
     if (state.kind !== "ready" || !state.fresh) return;
-    const named = mediaNames(state.library);
-    void keptLibraryMedia().then((kept) => {
-      for (const name of kept) named.add(name);
-      cleanMedia(named);
+    const fresh = state.library;
+    void keptCopyFiles().then(async (kept) => {
+      const copies = [filesOf(fresh), ...kept];
+      await cleanMedia(namesOf(copies));
+      await keepToRoom(async () => mediaOfExercises(copies, exercisesInUse(await keptPersonTexts(), Date.now())));
     });
   }, [state]);
   const again = useCallback(() => {
@@ -73,8 +76,14 @@ export function useKeptEntries(on = true): readonly PhoneLibraryEntry[] | null {
 /** Exercises named from the Library kept on the phone, so History names them with no internet (64a-v); an exercise it
  *  does not hold, and every one until the copy is read, by its id word made readable. */
 export function useNamed(): Named {
+  return useNamedRead().named;
+}
+
+/** The same, and whether the Library kept on the phone has been read yet: until it has, every exercise is named by its id and
+ *  has no picture, which a screen that decides once (the camera's question, 53m-i) must not take for the answer. */
+export function useNamedRead(): { named: Named; read: boolean } {
   const entries = useKeptEntries();
-  return useMemo(() => namedFrom(entries), [entries]);
+  return useMemo(() => ({ named: namedFrom(entries), read: entries !== null }), [entries]);
 }
 
 /** What the Library reads of the person's setup answers, asked once for both. `sex`: whose body the figures show, the

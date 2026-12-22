@@ -10,7 +10,8 @@ import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-han
 import { GYM_POST_PHONE_PHOTO_MAX_BYTES, gymPostsResponseSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { RAVI, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
+import { RAVI, buttonNames, fakeServer, kept, lost, memoryStore, profile, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -84,6 +85,7 @@ async function openUpdates(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`Updates at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("updates-page"));
@@ -122,6 +124,7 @@ describe("the worst thing: no other place's posts here, a blocked person's posts
     expect(server.paths().filter((path) => path.endsWith("/posts"))).toEqual([postsOf(LOTUS)]);
 
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
     expect(await page().findByText("Iron news")).toBeTruthy();
     expect(page().queryByText("Lotus news")).toBeNull();
@@ -155,6 +158,7 @@ describe("the worst thing: no other place's posts here, a blocked person's posts
       expect(server.paths()).toContain(postsOf(IRON));
     });
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${LOTUS.name}`));
     expect(await page().findByText("Lotus news")).toBeTruthy();
     release({ status: 200, body: feed(IRON, [post(P1, { body: "Iron news" })]) });
@@ -313,6 +317,7 @@ describe("the posts, as the browser shows them", () => {
     await openUpdates(server.ask, IRON);
     expect(await page().findByText("Iron House hasn't posted anything yet.")).toBeTruthy();
     await fireEvent.press(page().getByLabelText("Back"));
+    await showPlace(LOTUS.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${LOTUS.name}`));
     expect(await page().findByText("Lotus Yoga's updates aren't showing at the moment.")).toBeTruthy();
   });
@@ -1057,6 +1062,8 @@ describe("the worst thing for posting: a photo never goes up saying where it was
     expect(await page().findByRole("button", { name: "Finish your post" })).toBeTruthy();
     await fireEvent.press(page().getByLabelText("Back"));
 
+    await showPlace(LOTUS.name);
+
     await fireEvent.press(await screen.findByLabelText(`Updates at ${LOTUS.name}`));
     expect(await page().findByRole("button", { name: "Write a post" })).toBeTruthy();
     expect(page().queryByRole("button", { name: "Finish your post" })).toBeNull();
@@ -1074,6 +1081,7 @@ describe("the worst thing for posting: a photo never goes up saying where it was
     const tab = (await screen.findAllByRole("tab"))[3];
     if (tab === undefined) throw new Error("no fourth tab");
     await fireEvent.press(tab);
+    await showPlace(IRON.name);
     await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
     expect(await page().findByRole("button", { name: "Write a post" })).toBeTruthy();
     expect(page().queryByRole("button", { name: "Finish your post" })).toBeNull();
@@ -1720,5 +1728,38 @@ describe("a post's photos", () => {
     await openUpdates(server.ask, IRON);
     await page().findByTestId(`photos-${P1}`);
     expect(page().queryByTestId(`photo-dots-${P1}`)).toBeNull();
+  });
+});
+
+describe("the restyled page keeps every button (43f-ii)", () => {
+  it("filled: Back, Write a post, each post's menu, React and Comment", async () => {
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [postsOf(IRON)]: ok(feed(IRON, [post(P1), member(P2)], { posting: "on", pinned: [post(P3, { pinned: true, body: "Welcome." })] })),
+    });
+    await openUpdates(server.ask, IRON);
+    await page().findByText("Leg day done!");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual([
+      "Back",
+      "React to this post",
+      "Comment on this post",
+      "Report this post by Sam Coach",
+      "React to this post",
+      "Comment on this post",
+      "Report this post by Sam Coach",
+      "See Asha W.'s profile",
+      "React to this post",
+      "Comment on this post",
+      "Report this post by Asha W.",
+      "Block Asha W.",
+      "Write a post",
+    ]);
+  });
+  it("empty: Back and Write a post", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [postsOf(IRON)]: ok(feed(IRON, [], { posting: "on" })) });
+    await openUpdates(server.ask, IRON);
+    await settle();
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Write a post"]);
   });
 });

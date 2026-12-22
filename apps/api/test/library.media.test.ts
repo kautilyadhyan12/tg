@@ -53,6 +53,11 @@ const mp4 = (what: string) => Buffer.concat([Buffer.from("\x00\x00\x00\x18ftypis
 const SQUAT_PICTURE = webp("the squat's own picture");
 const PLANK_PICTURE = webp("the plank's own picture");
 const SQUAT_CLIP = mp4("the squat's own clip");
+/** The squat's picture made small for the lists, and the camera question's picture (53m-i). */
+const SQUAT_SMALL = webp("the squat's own small picture");
+const SQUAT_TRACKED = webp("the squat's own frame for the camera's question");
+const SQUAT_SMALL_FILE = `${sha(SQUAT_SMALL)}.webp`;
+const SQUAT_TRACKED_FILE = `${sha(SQUAT_TRACKED)}.webp`;
 const SQUAT_PICTURE_FILE = `${sha(SQUAT_PICTURE)}.webp`;
 const PLANK_PICTURE_FILE = `${sha(PLANK_PICTURE)}.webp`;
 const SQUAT_CLIP_FILE = `${sha(SQUAT_CLIP)}.mp4`;
@@ -70,6 +75,13 @@ const REMOVED_PICTURE = webp("the removed curl's own picture");
 const REMOVED_CLIP = mp4("the removed curl's own clip");
 const REMOVED_PICTURE_FILE = `${sha(REMOVED_PICTURE)}.webp`;
 const REMOVED_CLIP_FILE = `${sha(REMOVED_CLIP)}.mp4`;
+/** A question picture the squat comes to name only after the test's first requests (53m-i: the files named are kept in memory). */
+const LATER = webp("the squat's question picture, published later");
+const LATER_FILE = `${sha(LATER)}.webp`;
+const REMOVED_SMALL = webp("the removed curl's own small picture");
+const REMOVED_TRACKED = webp("the removed curl's own frame for the camera's question");
+const REMOVED_SMALL_FILE = `${sha(REMOVED_SMALL)}.webp`;
+const REMOVED_TRACKED_FILE = `${sha(REMOVED_TRACKED)}.webp`;
 
 /** What the server's folder holds, by name; the plank's clip holds the squat's clip's bytes. */
 const held = new Map<string, Buffer>([
@@ -81,11 +93,18 @@ const held = new Map<string, Buffer>([
   [NOT_A_PICTURE_FILE, NOT_A_PICTURE],
   [REMOVED_PICTURE_FILE, REMOVED_PICTURE],
   [REMOVED_CLIP_FILE, REMOVED_CLIP],
+  [SQUAT_SMALL_FILE, SQUAT_SMALL],
+  [SQUAT_TRACKED_FILE, SQUAT_TRACKED],
+  [REMOVED_SMALL_FILE, REMOVED_SMALL],
+  [REMOVED_TRACKED_FILE, REMOVED_TRACKED],
+  [LATER_FILE, LATER],
 ]);
 const store: LibraryMediaStore = { read: (file) => Promise.resolve(held.get(file) ?? null) };
 
 const picture = (file: string) => ({ file, width: 720, height: 1280, bytes: 30_000, ground: "#D5D5D5" });
 const clip = (file: string) => ({ file, width: 720, height: 1280, bytes: 188_000, seconds: 4 });
+const withSmall = (file: string, small: string) => ({ ...picture(file), small: { file: small, width: 244, height: 432, bytes: 6_000 } });
+const tracked = (file: string) => ({ file, width: 720, height: 1280, bytes: 20_000, points: null });
 
 d("an exercise's picture and clip (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 3 });
@@ -127,10 +146,10 @@ d("an exercise's picture and clip (real Postgres)", () => {
         UPDATE library_exercises SET entry = entry || ${JSON.stringify(change)}::text::jsonb, status = ${status ?? row.status}
         WHERE exercise_id = ${row.exercise_id}`;
     };
-    await set("squat", { picture: picture(SQUAT_PICTURE_FILE), clip: clip(SQUAT_CLIP_FILE) });
+    await set("squat", { picture: withSmall(SQUAT_PICTURE_FILE, SQUAT_SMALL_FILE), clip: clip(SQUAT_CLIP_FILE), tracked: tracked(SQUAT_TRACKED_FILE) });
     await set("plank", { picture: picture(PLANK_PICTURE_FILE), clip: clip(PLANK_CLIP_FILE) });
     // A removed exercise's picture is no longer sent: the curl stands in for one.
-    await set("barbell_curl", { picture: picture(REMOVED_PICTURE_FILE), clip: clip(REMOVED_CLIP_FILE) }, "removed");
+    await set("barbell_curl", { picture: withSmall(REMOVED_PICTURE_FILE, REMOVED_SMALL_FILE), clip: clip(REMOVED_CLIP_FILE), tracked: tracked(REMOVED_TRACKED_FILE) }, "removed");
   }, 120_000);
 
   afterAll(async () => {
@@ -152,6 +171,8 @@ d("an exercise's picture and clip (real Postgres)", () => {
         [SQUAT_PICTURE_FILE, SQUAT_PICTURE, "image/webp"],
         [PLANK_PICTURE_FILE, PLANK_PICTURE, "image/webp"],
         [SQUAT_CLIP_FILE, SQUAT_CLIP, "video/mp4"],
+        [SQUAT_SMALL_FILE, SQUAT_SMALL, "image/webp"],
+        [SQUAT_TRACKED_FILE, SQUAT_TRACKED, "image/webp"],
       ] as const) {
         const res = await media(file);
         expect(res.statusCode, file).toBe(200);
@@ -188,6 +209,9 @@ d("an exercise's picture and clip (real Postgres)", () => {
       expect(holdsItsName(named(REMOVED_PICTURE_FILE), REMOVED_PICTURE)).toBe(true);
       expect((await media(REMOVED_PICTURE_FILE)).statusCode).toBe(404);
       expect((await media(REMOVED_CLIP_FILE)).statusCode).toBe(404);
+      expect(holdsItsName(named(REMOVED_SMALL_FILE), REMOVED_SMALL)).toBe(true);
+      expect((await media(REMOVED_SMALL_FILE)).statusCode).toBe(404);
+      expect((await media(REMOVED_TRACKED_FILE)).statusCode).toBe(404);
     });
 
     it("a name an exercise names that the server does not hold is 404 (the phone keeps the app's own picture)", async () => {
@@ -241,6 +265,47 @@ d("an exercise's picture and clip (real Postgres)", () => {
       expect((await media(unpublished)).statusCode).toBe(404);
       expect((await media(voiceOf("barbell_curl")?.howTo ?? "")).statusCode).toBe(404);
     });
+  });
+
+  it("53m-i: the files named are kept in memory, and a publish is seen by the very next request", async () => {
+    const own = lock;
+    if (own === undefined) throw new Error("beforeAll did not take the publish lock");
+    // Named by no exercise: refused, and the server now holds what the Library names in memory.
+    expect((await media(LATER_FILE)).statusCode).toBe(404);
+    const [squat] = await own<{ exercise_id: string }[]>`SELECT l.exercise_id FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id WHERE e.slug = 'squat'`;
+    if (squat === undefined) throw new Error("the seed published no squat");
+    await own`UPDATE library_exercises SET entry = entry || ${JSON.stringify({ tracked: tracked(LATER_FILE) })}::text::jsonb WHERE exercise_id = ${squat.exercise_id}`;
+    // A row changed with no publish is not read again: only a publish changes what the Library names.
+    expect((await media(LATER_FILE)).statusCode).toBe(404);
+    // A publish adds a copy (here the newest live copy again, so no phone's download changes): the next request reads again.
+    const added: number[] = [];
+    const publish = async () => {
+      const [copy] = await own<{ version: number }[]>`
+        INSERT INTO library_copies (channel, sha256, body)
+        SELECT channel, sha256, body FROM library_copies WHERE channel = 'live' ORDER BY version DESC LIMIT 1
+        RETURNING version`;
+      if (copy !== undefined) added.push(copy.version);
+    };
+    const [was] = await own<{ status: string }[]>`SELECT status FROM library_exercises WHERE exercise_id = ${squat.exercise_id}`;
+    try {
+      await publish();
+      const res = await media(LATER_FILE);
+      expect(res.statusCode).toBe(200);
+      expect(res.rawPayload.equals(LATER)).toBe(true);
+      // The squat's picture and question picture as before are still sent; the removed curl's still are not.
+      expect((await media(SQUAT_PICTURE_FILE)).statusCode).toBe(200);
+      expect((await media(REMOVED_TRACKED_FILE)).statusCode).toBe(404);
+      // And the other way (53m-i's review, T1): the squat removed by a publish, what was kept for it is never sent again, from the
+      // very next request; a kept set that only ever grew would still send it.
+      await own`UPDATE library_exercises SET status = 'removed' WHERE exercise_id = ${squat.exercise_id}`;
+      await publish();
+      expect((await media(LATER_FILE)).statusCode).toBe(404);
+      expect((await media(SQUAT_PICTURE_FILE)).statusCode).toBe(404);
+      expect((await media(SQUAT_SMALL_FILE)).statusCode).toBe(404);
+    } finally {
+      await own`UPDATE library_exercises SET status = ${was?.status ?? "live"} WHERE exercise_id = ${squat.exercise_id}`;
+      for (const version of added) await own`DELETE FROM library_copies WHERE version = ${version}`;
+    }
   });
 
   it("a phone that holds the file is told so (304), and a file is kept a year", async () => {

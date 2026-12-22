@@ -183,6 +183,18 @@ export const STORE_BLOCKED_PERMISSIONS = [
   "android.permission.WRITE_SETTINGS",
 ];
 
+/** The store's code shrunk (ROADMAP Stage 5 21h-i): Android's shrinking tool takes out the code and the pictures nothing
+ *  uses and gives what is left short names, in the store's Android build alone. keep-rules.pro holds what it cannot see
+ *  is used; scripts/shrinkCheck.mjs reads the built file and refuses it if anything was lost. A folder's copy is built as
+ *  before. The way back: the store's build handed no `android` settings here, and its next build is as it was. */
+export function storeShrinking(): { enableMinifyInReleaseBuilds: boolean; enableShrinkResourcesInReleaseBuilds: boolean; extraProguardRules: string } {
+  return {
+    enableMinifyInReleaseBuilds: true,
+    enableShrinkResourcesInReleaseBuilds: true,
+    extraProguardRules: readFileSync(join(__dirname, "keep-rules.pro"), "utf8"),
+  };
+}
+
 /** Google Play's highest build number. Each upload must carry a higher one than every upload before it. */
 export const MOST_VERSION_CODE = 2_100_000_000;
 
@@ -404,12 +416,19 @@ function appConfig(build: Build): ExpoConfig {
       // On iPhone it also writes its own defaults (test/iphoneSceneStart.test.ts holds all four), among them Expo's
       // ready-made iPhone modules, named here as every Xcode 27 build was made: a patch to one of those modules' iPhone
       // code would be dropped, so the test is red while any patch touches iPhone code (patches/ today: Android alone).
-      ["expo-build-properties", { ios: { enableSceneSupport: true, usePrecompiledModules: true } }],
+      // The store's Android build also gets its code shrunk (21h-i, storeShrinking).
+      [
+        "expo-build-properties",
+        { ios: { enableSceneSupport: true, usePrecompiledModules: true }, ...(build.signedForTheStore ? { android: storeShrinking() } : {}) },
+      ],
       // Google's sign-in package on iPhone (41k-i), by its own plugin: the address Google's page opens the app again at,
       // and three of its parts given what CocoaPods asks (41a found them). Nothing on Android.
       ["react-native-nitro-google-signin", { iosUrlScheme: GOOGLE_IPHONE_URL_SCHEME }],
       // The pose library's hidden copy of Google's download helper, taken out so sign-in's own is the one (its file).
       "./plugins/mediapipeFetcher.js",
+      // Android's upright lock taken out (21h-iii-a): a phone is held upright by modules/screen-turn, and a tablet or an
+      // opened folding phone turns, as Google Play asks. `orientation` above still keeps the iPhone upright.
+      "./plugins/screenTurn.js",
     ],
     extra,
   };

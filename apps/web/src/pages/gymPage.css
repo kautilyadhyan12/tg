@@ -131,6 +131,9 @@
 .pg-photo-main { display: block; width: fit-content; max-width: 100%; margin-inline: auto; border: 0; padding: 0; border-radius: var(--pg-r);
   overflow: hidden; background: none; cursor: zoom-in; line-height: 0; --pg-pic-h: min(60vh, 520px); }
 .pg-photo-main img, .pg-pics img { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--pg-pic-h); }
+/* A photo's place on a page that arrived already drawn (Q14-a), until the photo has come: at the photo's own shape, in the
+   page's line colour. */
+.pg-in img.pg-wait { background: var(--pg-line); }
 
 .pg-bold .pg-name::after { content: ''; display: block; width: 64px; height: 6px; background: var(--pg-accent); margin-top: 16px; }
 .pg-bold .pg-photo-main { border-radius: 4px; }

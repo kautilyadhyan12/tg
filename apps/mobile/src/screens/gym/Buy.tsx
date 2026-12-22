@@ -12,6 +12,7 @@ import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
 import { Tick } from "../../look/Tick";
+import { BackOver, StickerTop, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { AddCardPage, type CardPlace } from "./AddCard";
@@ -48,6 +49,7 @@ import {
   TO_MEMBERSHIP,
   VIEW_MEMBERSHIP,
   WHO_SIGNS,
+  agreeAndChargeWords,
   buyBody,
   buySay,
   chargedThrough,
@@ -128,7 +130,7 @@ export function BuyPage({ place, onClose, onMembership, onPass }: { place: BuyPl
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <View testID="buy-page" accessibilityViewIsModal style={[styles.page, { paddingTop: insets.top }]}>
+      <View testID="buy-page" accessibilityViewIsModal style={styles.page}>
         {place === null ? null : <BuyBody key={place.id} place={place} onClose={onClose} onMembership={onMembership} onPass={onPass} bottom={insets.bottom} />}
       </View>
     </Modal>
@@ -299,21 +301,13 @@ function BuyBody({
       void readWith("");
     },
   };
+  const band = useBandScrolled();
 
   return (
     <>
-      <View style={styles.head}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
-          <Icon name="back" size={18} />
-        </Pressable>
-        <View style={styles.grow}>
-          <Txt kind="h2">{BUY}</Txt>
-          <Txt kind="small" numberOfLines={1}>
-            {place.name}
-          </Txt>
-        </View>
-      </View>
-      <ScrollView style={styles.grow} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}>
+      <BackOver title={BUY} scrolled={band.scrolled} onClose={onClose} />
+      <ScrollView style={styles.grow} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
+        <StickerTop sticker="topbuy" eyebrow={place.name} title={BUY} bleed />
         {buy.busy?.at === RESUMED ? <Txt kind="small">{buy.busy.line}</Txt> : null}
         {held.kind === "loading" ? (
           <Txt kind="small">Loading…</Txt>
@@ -762,7 +756,7 @@ function LineBody({
         )}
         {charging || said?.toMembership === true || (how.kind !== "page" && how.kind !== "card") ? null : (
           <Txt kind="tiny" style={styles.centre}>
-            {codeBusy ? PROMO_CHECKING : unapplied ? PROMO_PRESS_APPLY : ready ? (how.kind === "card" ? chargedThrough(how.card) : PAY_SECURE) : notReadyLine(line.agreement !== null, how.kind === "card", signer !== null)}
+            {codeBusy ? PROMO_CHECKING : unapplied ? PROMO_PRESS_APPLY : ready ? (how.kind === "card" ? chargedThrough(how.card) : PAY_SECURE) : notReadyLine(line.agreement !== null, signer !== null)}
           </Txt>
         )}
       </>
@@ -864,14 +858,17 @@ function LineBody({
                 <Txt colour="orange">{GUARDIAN_LINE}</Txt>
               ) : null}
               <Field label={nameLabel(signer)} value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy !== null} />
-              <Tick
-                label={AGREEMENT_AGREE_LABEL}
-                ticked={agreed}
-                disabled={busy !== null}
-                onPress={() => {
-                  setAgreed((now) => !now);
-                }}
-              />
+              {/* With a card to charge, the agreement is agreed to in the card's one tick, below. */}
+              {how.kind === "card" ? null : (
+                <Tick
+                  label={AGREEMENT_AGREE_LABEL}
+                  ticked={agreed}
+                  disabled={busy !== null}
+                  onPress={() => {
+                    setAgreed((now) => !now);
+                  }}
+                />
+              )}
             </>
           )}
           {how.kind !== "card" || shared || keptOut ? null : (
@@ -885,13 +882,17 @@ function LineBody({
                 </View>
                 {cardKeptOff ? null : <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />}
               </View>
+              {/* One tick (Kd, 43g): with the gym's agreement, its sentence agrees to both, and ticks both; another card or
+                  other amounts take it away, as does a change to what is signed. */}
               <Tick
                 testID="buy-card-tick"
-                label={how.words}
-                ticked={cardAgreed}
+                label={line.agreement === null ? how.words : agreeAndChargeWords(place.name, line.agreement.name, how.words)}
+                ticked={cardAgreed && (line.agreement === null || agreed)}
                 disabled={busy !== null}
                 onPress={() => {
-                  setCardAgreed((now) => !now);
+                  const now = !(cardAgreed && (line.agreement === null || agreed));
+                  setCardAgreed(now);
+                  if (line.agreement !== null) setAgreed(now);
                 }}
               />
             </>

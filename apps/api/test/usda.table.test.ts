@@ -7,6 +7,8 @@
 // "zqxfixture", so these tests find their own rows and nothing else whether or
 // not the machine has had `tools/import-usda.ts` run against it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import postgres from "postgres";
 import {
   searchUsdaFoods,
@@ -17,7 +19,8 @@ import {
   usdaTsQuery,
 } from "../src/modules/nutrition/repo.js";
 import { energySeen } from "../src/modules/nutrition/scanMatch.js";
-import { importUsda } from "../tools/usda-table.js";
+import { usdaWords } from "../src/modules/nutrition/usdaWords.js";
+import { importUsda, usdaWordsRefresh } from "../tools/usda-table.js";
 import { USDA_NUTRIENTS, type UsdaEntry, type UsdaNutrient, type UsdaPortion, type UsdaRelease } from "../tools/usda-files.js";
 
 const url = process.env["DATABASE_URL"];
@@ -55,6 +58,8 @@ d("the USDA food table (real Postgres)", () => {
   const clean = async (): Promise<void> => {
     await sql`DELETE FROM usda_food_portions WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}`;
     await sql`DELETE FROM usda_foods WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}`;
+    // The fixtures' words go with their foods, as an import would take them.
+    await sql.begin((tx) => usdaWordsRefresh(tx));
   };
 
   /** The fixture foods the search rule is read off. The fifth member is the
@@ -293,6 +298,72 @@ d("the USDA food table (real Postgres)", () => {
       expect(await found("zqxdecimal 3.25")).toEqual([90_000_016]);
     });
 
+    it("writes the list's words as the search cuts them, for a word typed another way (ROADMAP 43c)", async () => {
+      const rows = await sql<{ search_text: string }[]>`
+        SELECT search_text FROM usda_foods WHERE fdc_id BETWEEN ${FIRST_ID} AND ${LAST_ID}
+          AND kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL`;
+      const words = [...new Set(rows.flatMap((r) => usdaWords(r.search_text)))];
+      const kept = new Set((await sql<{ word: string }[]>`SELECT word FROM usda_words WHERE word IN ${sql(words)}`).map((r) => r.word));
+      expect(words.filter((w) => !kept.has(w))).toEqual([]);
+      expect(kept.has("3.25")).toBe(true);
+      expect(kept.has("zqxpate")).toBe(true);
+      expect((await sql`SELECT 1 FROM usda_words WHERE word = 'zqxpâté'`).length).toBe(0);
+    });
+
+    // Each reads ONE picture of both tables, the words locked first: other files' fixtures
+    // come and go while these run.
+    const onePicture = async <T,>(work: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> =>
+      (await sql.begin("isolation level repeatable read", async (tx) => {
+        await tx`LOCK TABLE usda_words IN SHARE ROW EXCLUSIVE MODE`;
+        return [await work(tx)] as const;
+      }))[0];
+    // USDA's two releases: the UK's table's words are never compared with (ROADMAP 43d).
+    const priceable = (tx: postgres.TransactionSql) => tx<{ search_text: string }[]>`
+      SELECT search_text FROM usda_foods WHERE kcal IS NOT NULL AND protein_g IS NOT NULL AND carbs_g IS NOT NULL AND fat_g IS NOT NULL
+        AND release <> 'cofid'`;
+
+    it("writes each word's count of foods, and takes away a word no food uses any more", async () => {
+      const [kept, counted] = await onePicture(async (tx) => {
+        await tx`INSERT INTO usda_words (word, foods) VALUES ('zqxgone', 1) ON CONFLICT (word) DO NOTHING`;
+        await usdaWordsRefresh(tx);
+        const counts = new Map<string, number>();
+        for (const r of await priceable(tx)) for (const w of new Set(usdaWords(r.search_text))) counts.set(w, (counts.get(w) ?? 0) + 1);
+        const words = new Map((await tx<{ word: string; foods: number }[]>`SELECT word, foods FROM usda_words`).map((r) => [r.word, r.foods]));
+        return [words, counts] as const;
+      });
+      expect(kept.has("zqxgone")).toBe(false);
+      expect(kept.get("zqxdecimal")).toBe(1);
+      expect(kept).toEqual(counted);
+    });
+
+    it("migration 0288 fills the words as the importer writes them, on the USDA-only table it ran on", async () => {
+      const shipped = readFileSync(join(import.meta.dirname, "..", "drizzle", "0288_usda_words.sql"), "utf8");
+      const fill = shipped.slice(shipped.indexOf('INSERT INTO "usda_words"')).replace('INSERT INTO "usda_words"', 'INSERT INTO "usda_words_0288"');
+      // 0288 ran before the UK's table was loaded (43d's 0289): its rows are set aside in a
+      // transaction that is undone, so the table reads as 0288 found it.
+      const undone = new Error("undone");
+      let read: readonly [{ word: string; foods: number }[], { word: string; foods: number }[]] = [[], []];
+      await sql
+        .begin("isolation level repeatable read", async (tx) => {
+          await tx`LOCK TABLE usda_words IN SHARE ROW EXCLUSIVE MODE`;
+          await tx`DELETE FROM usda_foods WHERE release = 'cofid'`;
+          await usdaWordsRefresh(tx);
+          await tx`CREATE TEMP TABLE usda_words_0288 (LIKE usda_words INCLUDING ALL) ON COMMIT DROP`;
+          await tx.unsafe(fill);
+          read = [
+            await tx<{ word: string; foods: number }[]>`SELECT word, foods FROM usda_words_0288 ORDER BY word`,
+            await tx<{ word: string; foods: number }[]>`SELECT word, foods FROM usda_words ORDER BY word`,
+          ];
+          throw undone;
+        })
+        .catch((e: unknown) => {
+          if (e !== undone) throw e;
+        });
+      const [byMigration, byImporter] = read;
+      expect(byMigration.length).toBeGreaterThan(0);
+      expect(byMigration).toEqual(byImporter);
+    });
+
     it("honours the limit it is given, and asks nothing of the database below one", async () => {
       expect(await found("zqxfixture cappuccino", 2)).toEqual([90_000_001, 90_000_003]);
       expect(await found("zqxfixture cappuccino", 0)).toEqual([]);
@@ -300,6 +371,21 @@ d("the USDA food table (real Postgres)", () => {
   });
 
   describe("the USDA row a scanned food's name finds (ROADMAP 7a-iii-b)", () => {
+    it("never takes a row of the UK's table, which is for the search (ROADMAP 43d)", async () => {
+      await importUsda(sql, [["cofid", [entry(90_000_098, "Zqxfixture ukdish, grilled")]]]);
+      expect(await usdaFoodForScan(sql, "Zqxfixture ukdish, grilled", null)).toBeNull();
+      const found = await searchUsdaFoods(sql, "zqxfixture ukdish", 5);
+      expect(found.map((r) => [r.fdcId, r.release])).toEqual([[90_000_098, "cofid"]]);
+      expect(found.map((r) => usdaCanonical(r))).toEqual(["usda_cofid_90000098"]);
+      expect((await usdaFoodByCanonical(sql, "usda_cofid_90000098"))?.description).toBe("Zqxfixture ukdish, grilled");
+      // Its words are found as typed, and never compared with for a slip (43d round one, H1).
+      expect((await sql`SELECT 1 FROM usda_words WHERE word = 'ukdish'`).length).toBe(0);
+      expect(await usdaFoodByCanonical(sql, "usda_sr_90000098")).toBeNull();
+      // Gone again, so the importer's own counts below read only the catalogue.
+      await sql`DELETE FROM usda_foods WHERE fdc_id = 90000098`;
+      await sql.begin((tx) => usdaWordsRefresh(tx));
+    });
+
     const scanned = async (hint: string, kcalSeen: number | null = null): Promise<[number, string] | null> => {
       const seen = kcalSeen === null ? null : energySeen({ kcal: kcalSeen, proteinG: 0, carbsG: 0, fatG: 0 });
       const found = await usdaFoodForScan(sql, hint, seen);

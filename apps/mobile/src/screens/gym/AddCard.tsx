@@ -28,6 +28,7 @@ import {
   myCardPath,
   myCardReadPath,
 } from "./cardView";
+import { BySquare } from "./CardOnFile";
 import { newRequestKey } from "./classesView";
 
 // Add card and Update card (ROADMAP Stage 5 item 20d): a page over My membership with Square's own card boxes, the
@@ -290,6 +291,8 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
                   />
                 </View>
               )}
+              {/* Right under Square's card boxes: who keeps what is typed in them. */}
+              <BySquare />
               <Tick
                 testID="card-agree"
                 label={view.agreement}

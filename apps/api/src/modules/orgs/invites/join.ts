@@ -68,8 +68,7 @@ async function callerAddress(deps: JoinDeps, caller: Caller): Promise<Address> {
 
 /** Join's waiver for somebody under 18 (14e-ii), by the rule a business's agreements use (`signerUnder18`): their one
  *  answer (their own day), their own date of birth on the business's day `today`, or the business's one record at their
- *  address, which the membership is linked to. A parent or guardian signs the waiver at the front desk, and nothing the
- *  person sends is kept as a signature, as the app's own waiver page refuses them (14e-i). */
+ *  address, which the membership is linked to. Their parent or guardian signs it, typing their own name (14e-ii-b). */
 function joinsAsMinor(person: { dateOfBirth: string | null; under18: boolean } | null, holders: readonly repo.AddressHolder[], today: string): boolean {
   const record = holders.length === 1 ? holders[0] : undefined;
   return signerUnder18(person, record?.dateOfBirth ?? null, today) === true;
@@ -120,12 +119,19 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
 type AcceptOutcome =
   | { kind: "none" }
   | { kind: "joined" | "already_member"; org: OrgRow; featuresOn: boolean }
-  | { kind: "full" | "not_taking" | "under_age" | "too_young" | "waiver_needed" | "waiver_changed"; org: OrgRow };
+  | { kind: "full" | "not_taking" | "under_age" | "too_young" | "waiver_needed" | "waiver_changed"; org: OrgRow }
+  | { kind: "guardian_signs" | "person_signs" };
 
 /** Join: the ONE tap, on "What {gym} can see". Everything that decides it is checked
  *  again under the gym's lock at the moment of the tap. Where the gym asks for a waiver,
- *  the person's signature of the wording they were shown is written with the membership,
- *  and a Join that carries no signature, or one of other words, joins nobody. */
+ *  the signature of the wording they were shown is written with the membership, and a
+ *  Join that carries no signature, or one of other words, joins nobody.
+ *
+ *  WHO SIGNS (14e-ii-b): under 18, their parent or guardian, never they alone; 18 or over
+ *  (or where nobody knows), they themselves, never a parent for them. Anything else joins
+ *  nobody. Under 18 with no `signer` at all, from a phone built before 14e-ii-b, joins and
+ *  keeps no signature, as it did then: the waiver is still to sign, on the Gym tab or at
+ *  the front desk, and nothing says it was signed. */
 export async function acceptInvitation(
   deps: JoinDeps,
   caller: Caller,
@@ -166,20 +172,24 @@ export async function acceptInvitation(
     // the list cannot say, so the membership is linked to none of them.
     const entryId = holders.length === 1 ? (holders[0]?.entryId ?? null) : null;
     // Saving a waiver takes this same lock, so the wording read here is the gym's now.
-    // Under 18, the waiver is a parent's or guardian's to sign at the front desk: Join asks for none and keeps none.
-    const waiver = minor ? null : await waiverRepo.waiverInUse(tx, gymId);
+    const waiver = await waiverRepo.waiverInUse(tx, gymId);
     if (waiver !== null && body.waiver === undefined) return { kind: "waiver_needed", org };
     if (waiver !== null && body.waiver?.id !== waiver.id) return { kind: "waiver_changed", org };
+    // The account's row is held, so the date of birth that decided `minor` is still theirs when this is written.
+    const signer = body.waiver?.signer;
+    if (waiver !== null && minor && signer === "person") return { kind: "guardian_signs" };
+    if (waiver !== null && !minor && signer === "guardian") return { kind: "person_signs" };
+    const signs = waiver === null || body.waiver === undefined ? null : minor ? (signer === "guardian" ? "guardian" : null) : "person";
     const claim = await claimSeatByInvitation(tx, { org, userId: caller.id, entryId, at });
     if (claim.kind === "seat_cap") {
       await repo.markWaitingForPlace(tx, { gymId, inviteId: invite.id, at });
       return { kind: "full", org };
     }
     await repo.answerInvitation(tx, { gymId, inviteId: invite.id, state: "accepted", at });
-    if (waiver !== null && body.waiver !== undefined) {
+    if (waiver !== null && body.waiver !== undefined && signs !== null) {
       // Somebody who signed these words before, was removed and joins again keeps that signature.
-      if (await waiverRepo.signAtJoin(tx, { gymId, waiverId: waiver.id, userId: caller.id, name: body.waiver.name, at })) {
-        await insertAudit(tx, { actorUserId: caller.id, gymId, action: "org.waiver_signed", targetType: "gym_waiver", targetId: waiver.id, meta: { via: "join" } });
+      if (await waiverRepo.signAtJoin(tx, { gymId, waiverId: waiver.id, userId: caller.id, name: body.waiver.name, signer: signs, at })) {
+        await insertAudit(tx, { actorUserId: caller.id, gymId, action: "org.waiver_signed", targetType: "gym_waiver", targetId: waiver.id, meta: { via: "join", signer: signs } });
       }
     }
     await insertAudit(tx, {
@@ -212,6 +222,10 @@ export async function acceptInvitation(
       throw new OrgsError(409, "waiver_needed", WAIVER_WORDS.waiver_needed(outcome.org.name));
     case "waiver_changed":
       throw new OrgsError(409, "waiver_changed", WAIVER_WORDS.waiver_changed(outcome.org.name));
+    case "guardian_signs":
+      throw new OrgsError(409, "guardian_needed", WAIVER_WORDS.guardian_signs);
+    case "person_signs":
+      throw new OrgsError(409, "person_signs", WAIVER_WORDS.person_signs);
     case "joined":
     case "already_member":
       // The gym's member features follow the membership; the cached answer must not
