@@ -185,6 +185,7 @@ export const movementRuleSchema = z
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
   .refine((r) => (r.seen === "always") === (r.unseen !== undefined), { message: "a rule the camera must see, and only such a rule, says what to do when it could not" })
   .refine((r) => r.seen !== "or another movement" || r.role === "match", { message: "only a match rule makes a rep it cannot see another movement" })
+  .refine((r) => r.role !== "words" || r.seen === "when-seen", { message: "a words rule never changes a count, so what it could not see decides nothing" })
   .refine((r) => r.standard === undefined || r.role === "count" || r.standard.room === "none", {
     message: "only a count rule is set from a form standard moved by the camera's room",
   });

@@ -398,6 +398,15 @@ describe("a movement file the engine cannot use rightly is refused before it is 
     expect(movementSchema.safeParse(withRule(at("chest up"), { name: "constructor" })).success).toBe(true);
   });
 
+  it("refuses a words rule the camera must see: unseen, it would keep a rep from counting (54t-ii)", () => {
+    const curl = readMovement("curl");
+    const asked = (seen: object): unknown => ({ ...curl, rules: curl.rules.map((r) => (r.name === "hips stay up" ? { ...r, ...seen } : r)) });
+    expect(curl.rules.find((r) => r.name === "hips stay up")?.role).toBe("words");
+    expect(movementSchema.safeParse(asked({})).success).toBe(true);
+    expect(movementSchema.safeParse(asked({ seen: "always", unseen: "Keep your whole body in view." })).success).toBe(false);
+    expect(movementSchema.safeParse(asked({ seen: "or another movement" })).success).toBe(false);
+  });
+
   it("refuses a depth of 0 or less, and a second count rule on the drive", () => {
     expect(movementSchema.safeParse(withRule(at("depth"), { atLeast: 0 })).success).toBe(false);
     expect(movementSchema.safeParse(withRule(at("depth"), { atLeast: -1 })).success).toBe(false);
