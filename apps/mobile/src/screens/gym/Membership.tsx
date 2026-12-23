@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { AppState, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { myCardResponseSchema, myMembershipResponseSchema, receiptSchema, type MyCardView, type MyMembership, type MyMembershipResponse, type Receipt } from "@app/shared";
+import { myCardResponseSchema, myMembershipResponseSchema, receiptSchema, type MyCardView, type MyMembership, type MyMembershipResponse, type MyPaysFor, type Receipt } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
@@ -24,20 +24,23 @@ import { BUY_A_MEMBERSHIP } from "./buyView";
 import { usePayInApp } from "./usePayInApp";
 import {
   NO_MEMBERSHIP_LINKED,
+  PAGE_CHANGED,
   askToLink,
   cancelledLine,
   couldNotOpenReceipt,
   couldNotRead,
   feesOf,
-  frontOf,
+  frontAmong,
   myMembershipReadPath,
   myReceiptPath,
   noRecordText,
+  paidByText,
   paysForText,
   receiptHead,
   receiptLines,
   receiptNotes,
   receiptTitle,
+  stillThere,
 } from "./membershipView";
 
 // A place's My membership for its member (spec Part 3 §14.2; ROADMAP Stage 5 item 16c), laid out since 44b as Kd drew it
@@ -71,17 +74,14 @@ export function MembershipPage({ place, onClose, onBuy = null }: { place: Member
 type Held = { kind: "loading" } | { kind: "failed"; status: number | null } | { kind: "ok"; view: MyMembershipResponse };
 type Opened = { number: number; refund: boolean } & ({ kind: "loading" } | { kind: "failed"; status: number | null } | { kind: "ok"; receipt: Receipt });
 
-/** Which membership is in front, of the reader's own ("own") and of each person they pay for (by their place in the list). */
-type Fronts = Readonly<Record<string, string>>;
-const whose = (person: number | null): string => (person === null ? "own" : String(person));
-
 function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPlace; onClose: () => void; onBuy: (() => void) | null; bottom: number }) {
   const { session } = useSession();
   const [held, setHeld] = useState<Held>({ kind: "loading" });
   // The pages open over this one, the last on top (44b): Leo Walker, then his Payments.
   const [screens, setScreens] = useState<readonly Screen[]>(place.addCard === true ? [{ kind: "card" }] : []);
-  // Chosen as the place is read, and kept while it is held: a bill paid never sends its card behind another.
-  const [fronts, setFronts] = useState<Fronts>({});
+  // The memberships in front, the reader's own and one of each person they pay for. Chosen as the place is read, and kept
+  // while it is held: a bill paid never sends its card behind another.
+  const [fronts, setFronts] = useState<readonly string[]>([]);
   const [opened, setOpened] = useState<Opened | null>(null);
   // The membership whose agreement page is open over this one (20c), or null.
   const [agreementAt, setAgreementAt] = useState<AgreementPlace | null>(null);
@@ -117,25 +117,18 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
       if (answer.kind === "ok") {
         const view = answer.data;
         setHeld({ kind: "ok", view });
-        setFronts((before) => {
-          const now: Record<string, string> = {};
-          const own = frontOf(view.memberships, before[whose(null)], view.today);
-          if (own !== null) now[whose(null)] = own.id;
-          view.paysFor.forEach((p, i) => {
-            const theirs = frontOf(p.memberships, before[whose(i)], view.today);
-            if (theirs !== null) now[whose(i)] = theirs.id;
-          });
-          return now;
-        });
+        setFronts((before) => [view, ...view.paysFor].flatMap((one) => frontAmong(one.memberships, before, view.today)?.id ?? []));
         return;
       }
-      // A read made by itself never takes the page away over a lost connection; a place that no longer shows it does, and with
-      // it every page of its money that is open over it.
-      if (!quiet || (answer.kind === "refused" && answer.status === 404)) {
-        setHeld({ kind: "failed", status: answer.kind === "refused" ? answer.status : null });
-        setScreens((now) => now.filter((one) => one.kind === "card"));
-        setOpened(null);
-      }
+      // A read made by itself never takes the page away over a lost connection; a place that no longer shows it does. A page
+      // open over it then says so in place of its money (`instead`), and what was held goes: the card, and a receipt.
+      const gone = answer.kind === "refused" && answer.status === 404;
+      if (!quiet || gone) setHeld({ kind: "failed", status: answer.kind === "refused" ? answer.status : null });
+      if (!gone) return;
+      setCard(null);
+      setRemoving((r) => (r?.busy === true ? r : null));
+      receiptAsked.current += 1;
+      setOpened(null);
     },
     [session, place.id],
   );
@@ -151,6 +144,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     const answer = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
     if (!live.current || number !== cardStarted.current) return;
     if (answer.kind !== "ok") {
+      if (answer.kind === "refused" && answer.status === 404) setCard(null);
       setCardFailed(true);
       return;
     }
@@ -252,15 +246,15 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     buy: onBuy,
     said: cancelSaid,
   };
-  const holdings = (shown: MyMembershipResponse, person: number | null, onTop: boolean) => {
-    const list = person === null ? shown.memberships : (shown.paysFor[person]?.memberships ?? []);
+  const holdings = (shown: MyMembershipResponse, theirs: MyPaysFor | null, onTop: boolean) => {
+    const list = (theirs ?? shown).memberships;
     return (
       <Holdings
         view={shown}
-        person={person}
-        front={frontOf(list, fronts[whose(person)], shown.today)}
+        theirs={theirs}
+        front={frontAmong(list, fronts, shown.today)}
         onFront={(membershipId) => {
-          setFronts((now) => ({ ...now, [whose(person)]: membershipId }));
+          setFronts((now) => [...now.filter((id) => !list.some((m) => m.id === id)), membershipId]);
         }}
         cardLine={card === null ? null : cardFact(card)}
         pay={pay}
@@ -344,14 +338,26 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     </>
   );
 
+  /** What an open page says in place of what it showed, once that is not there to show (round one, H1 to H4): the place, the
+   *  record or who pays changed while it was open. Said where the person is, and the page stays until they go back: an iPhone
+   *  asked to close several windows at once leaves the lowest on the screen. Null while the page has what it is for. */
+  const instead = (screen: Screen): string | null => {
+    if (held.kind === "failed" && (held.status === 404 || screen.kind !== "card")) return couldNotRead(held.status, place.name);
+    const none = view === null ? null : noRecordText(view);
+    if (none !== null) return none;
+    if (screen.kind === "card") return card === null ? null : noRecordText({ gym: { name: card.gymName }, record: card.record });
+    if (view === null || (screen.kind !== "person" && screen.kind !== "fees")) return null;
+    if (screen.who !== null) return stillThere(view.paysFor, screen.who) === null ? PAGE_CHANGED : null;
+    return view.paidBy === null ? null : paidByText(view.paidBy, view.gym.name);
+  };
   /** A page's title, what is said under it, and what it holds. */
   const pageOf = (screen: Screen, onTop: boolean): { title: string; under: string; inside: ReactNode } => {
     if (screen.kind === "card") return { title: CARD_TITLE, under: place.name, inside: cardInside };
     const reading = <Txt kind="small">Loading…</Txt>;
     switch (screen.kind) {
       case "person": {
-        const name = view?.paysFor[screen.person]?.name ?? "";
-        return { title: name, under: name === "" ? place.name : paysForText(name), inside: view === null ? reading : holdings(view, screen.person, onTop) };
+        const theirs = view === null ? null : stillThere(view.paysFor, screen.who);
+        return { title: screen.who.name, under: theirs === null ? place.name : paysForText(theirs.name), inside: view === null || theirs === null ? reading : holdings(view, theirs, onTop) };
       }
       case "payments": {
         const m = membershipOf(screen.membershipId);
@@ -364,9 +370,12 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
         return { title: "Terms", under: m?.name ?? place.name, inside: view === null ? reading : <TermsList m={m} gym={view.gym.name} /> };
       }
       case "fees": {
-        const of = screen.person === null ? null : (view?.paysFor[screen.person] ?? null);
-        const memberships = screen.person === null ? (view?.memberships ?? []) : (of?.memberships ?? []);
-        return { title: "Fees", under: of?.name ?? place.name, inside: view === null ? reading : <FeesList fees={feesOf(memberships)} gym={view.gym.name} today={view.today} pay={pay} acts={acts} /> };
+        const of = view === null || screen.who === null ? view : stillThere(view.paysFor, screen.who);
+        return {
+          title: "Fees",
+          under: screen.who?.name ?? place.name,
+          inside: view === null || of === null ? reading : <FeesList fees={feesOf(of.memberships)} older={of.earlierNotShown > 0} gym={view.gym.name} today={view.today} pay={pay} acts={acts} />,
+        };
       }
       case "purchases":
         return { title: "Purchases", under: place.name, inside: view === null ? reading : <PurchasesList view={view} acts={acts} /> };
@@ -414,6 +423,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     const screen = screens[at];
     if (screen === undefined) return boxes;
     const page = pageOf(screen, at === screens.length - 1);
+    const changed = instead(screen);
     return (
       <CoverPage
         open
@@ -425,7 +435,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
         }}
       >
         <View testID={`page-${screen.kind}`} style={styles.inside}>
-          {page.inside}
+          {changed === null ? page.inside : <Txt colour="text">{changed}</Txt>}
         </View>
         {over(at + 1)}
       </CoverPage>
@@ -449,6 +459,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
               onPress={() => {
                 setHeld({ kind: "loading" });
                 void load(false);
+                void loadCard();
               }}
             />
           </View>

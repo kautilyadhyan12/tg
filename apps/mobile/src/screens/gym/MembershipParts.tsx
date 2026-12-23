@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { formatMinor, type MyMembership, type MyMembershipResponse } from "@app/shared";
+import { formatMinor, type MyMembership, type MyMembershipResponse, type MyPaysFor } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Pill } from "../../look/Card";
 import { colours } from "../../look/colours";
@@ -40,6 +40,7 @@ import {
   paymentText,
   paymentsFact,
   paysForFact,
+  personOf,
   purchaseLines,
   purchasePaid,
   receiptSay,
@@ -49,6 +50,7 @@ import {
   termsFact,
   theirNoMembershipText,
   type FeeItem,
+  type PaidForPerson,
 } from "./membershipView";
 
 // What My membership shows (44b, Kd's drawing of 2026-12-22): one membership's card, what Pay did under it, and lines of one
@@ -58,12 +60,12 @@ import {
 
 /** What a page of My membership can open. */
 export type Screen =
-  /** Somebody the reader pays for, by their place in the server's list. */
-  | { kind: "person"; person: number }
+  /** Somebody the reader pays for. */
+  | { kind: "person"; who: PaidForPerson }
   | { kind: "payments"; membershipId: string }
   | { kind: "terms"; membershipId: string }
   /** Whose fees: a person's, or null for the reader's own. */
-  | { kind: "fees"; person: number | null }
+  | { kind: "fees"; who: PaidForPerson | null }
   | { kind: "purchases" }
   | { kind: "card" };
 
@@ -80,12 +82,12 @@ export interface MembershipActs {
   said: { membershipId: string; line: string } | null;
 }
 
-/** One person's memberships: the card in front, the others behind it, and its lines. `person`: somebody the reader pays for;
+/** One person's memberships: the card in front, the others behind it, and its lines. `theirs`: somebody the reader pays for;
  *  null for the reader. `onTop`: nothing is open over this page, so a payment that is about something not shown on it is said
  *  here too, and never missed. */
 export function Holdings({
   view,
-  person,
+  theirs,
   front,
   onFront,
   cardLine,
@@ -94,7 +96,7 @@ export function Holdings({
   onTop,
 }: {
   view: MyMembershipResponse;
-  person: number | null;
+  theirs: MyPaysFor | null;
   front: MyMembership | null;
   onFront: (membershipId: string) => void;
   cardLine: { text: string; waits: boolean } | null;
@@ -104,10 +106,8 @@ export function Holdings({
 }) {
   const gym = view.gym.name;
   const today = view.today;
-  const theirs = person === null ? null : view.paysFor[person];
-  const memberships = theirs?.memberships ?? view.memberships;
-  const earlier = theirs?.earlierNotShown ?? view.earlierNotShown;
-  const paidBy = person === null ? view.paidBy : null;
+  const { memberships, earlierNotShown: earlier } = theirs ?? view;
+  const paidBy = theirs === null ? view.paidBy : null;
   const fees = feesOf(memberships);
   const card = cardLine === null ? null : (
     <LineRow
@@ -134,29 +134,30 @@ export function Holdings({
         </View>
       )}
       {front === null ? (
-        person === null ? (
+        theirs === null ? (
           <EmptyBox bold={noMembershipText(gym)} button={paidBy === null && acts.buy !== null ? { label: BUY_A_MEMBERSHIP, say: `Buy a membership or pack at ${gym}`, onPress: acts.buy } : null} />
         ) : (
-          <Txt>{theirNoMembershipText(theirs?.name ?? "", gym)}</Txt>
+          <Txt>{theirNoMembershipText(theirs.name, gym)}</Txt>
         )
       ) : (
         <InFront m={front} others={memberships.filter((m) => m.id !== front.id)} gym={gym} paidBy={paidBy} today={today} pay={pay} acts={acts} card={paidBy === null ? card : null} onFront={onFront} />
       )}
       <LineGroup heading={alsoAt(gym)} testID="also-at">
         {front === null && paidBy === null ? card : null}
-        {person === null || fees.length > 0 ? (
+        {/* Where somebody else pays, the fees are theirs to read: the server sends none, which is not "None" (round one, H4). */}
+        {(theirs === null ? paidBy === null : fees.length > 0) ? (
           <LineRow
             key="fees"
             testID="fees-line"
             name="Fees"
-            fact={feesFact(fees).text}
-            waits={feesFact(fees).waits}
+            fact={feesFact(fees, earlier > 0).text}
+            waits={feesFact(fees, earlier > 0).waits}
             onPress={() => {
-              acts.open({ kind: "fees", person });
+              acts.open({ kind: "fees", who: theirs === null ? null : personOf(theirs) });
             }}
           />
         ) : null}
-        {person === null ? (
+        {theirs === null ? (
           <LineRow
             key="purchases"
             testID="purchases-line"
@@ -167,7 +168,7 @@ export function Holdings({
             }}
           />
         ) : null}
-        {person === null
+        {theirs === null
           ? view.paysFor.map((one, i) => {
               const fact = paysForFact(one.memberships, today);
               return (
@@ -178,13 +179,13 @@ export function Holdings({
                   fact={fact.text}
                   waits={fact.waits}
                   onPress={() => {
-                    acts.open({ kind: "person", person: i });
+                    acts.open({ kind: "person", who: personOf(one) });
                   }}
                 />
               );
             })
           : null}
-        {person === null && acts.buy !== null && front !== null ? <LineRow key="buy" name={BUY_A_MEMBERSHIP} say={`Buy a membership or pack at ${gym}`} onPress={acts.buy} /> : null}
+        {theirs === null && acts.buy !== null && front !== null ? <LineRow key="buy" name={BUY_A_MEMBERSHIP} say={`Buy a membership or pack at ${gym}`} onPress={acts.buy} /> : null}
       </LineGroup>
       {paidBy === null ? null : <Txt kind="small">{paidByText(paidBy, gym)}</Txt>}
       {earlier > 0 ? <Txt kind="small">{olderMemberships(gym)}</Txt> : null}
@@ -462,9 +463,10 @@ export function TermsList({ m, gym }: { m: MyMembership | null; gym: string }) {
   );
 }
 
-/** Each fee with its state, what happens next, its receipt or Pay, and how Pay ended under it. */
-export function FeesList({ fees, gym, today, pay, acts }: { fees: readonly FeeItem[]; gym: string; today: string; pay: PayInApp; acts: MembershipActs }) {
-  if (fees.length === 0) return <Txt colour="text">{NO_FEES}</Txt>;
+/** Each fee with its state, what happens next, its receipt or Pay, and how Pay ended under it. `older`: memberships were left
+ *  off the answer, and their fees with them. */
+export function FeesList({ fees, older, gym, today, pay, acts }: { fees: readonly FeeItem[]; older: boolean; gym: string; today: string; pay: PayInApp; acts: MembershipActs }) {
+  if (fees.length === 0) return <Txt colour="text">{older ? olderMemberships(gym) : NO_FEES}</Txt>;
   return (
     <View testID="fees-list">
       {fees.map((item, i) => {
@@ -488,6 +490,11 @@ export function FeesList({ fees, gym, today, pay, acts }: { fees: readonly FeeIt
           </View>
         );
       })}
+      {older ? (
+        <Txt kind="small" style={styles.last}>
+          {olderMemberships(gym)}
+        </Txt>
+      ) : null}
     </View>
   );
 }

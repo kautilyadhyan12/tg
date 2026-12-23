@@ -10,6 +10,7 @@ import {
   type MyFee,
   type MyMembership,
   type MyMembershipResponse,
+  type MyPaysFor,
   type Receipt,
   type SaleReceipt,
 } from "@app/shared";
@@ -132,8 +133,12 @@ export function heldState(m: MyMembership, today: string): "well" | "due" | "ove
   return m.status === "ended" || m.status === "cancelled" ? "over" : "well";
 }
 
+/** Paid in the app, and the front desk has yet to check it with Square: never asked for again meanwhile. */
+const PENDING: LineFact = { text: "Payment pending", waits: true };
+
 /** What a membership waits for, or what it is once it is not in use: said beside its name while it is behind another. */
 export function behindFact(m: MyMembership, today: string): LineFact | null {
+  if (m.owed?.check === true) return PENDING;
   const state = heldState(m, today);
   if (state === "overdue") return { text: "Overdue", waits: true };
   if (state === "due") return { text: "Payment due", waits: true };
@@ -154,11 +159,28 @@ export function frontOf(list: readonly MyMembership[], asked: string | undefined
   );
 }
 
-/** Payments' fact: who pays where somebody else does; the last one paid; "None yet"; and null for no line at all, where the
+/** `frontOf`, where the ones asked for are kept by their own ids, everybody's together. */
+export const frontAmong = (list: readonly MyMembership[], asked: readonly string[], today: string): MyMembership | null => frontOf(list, list.find((m) => asked.includes(m.id))?.id, today);
+
+/** Somebody the reader pays for, as their page was opened: by their name and memberships, never by their place in the list,
+ *  which another person takes once the business takes them off it (round one, H1). */
+export interface PaidForPerson {
+  name: string;
+  membershipIds: readonly string[];
+}
+export const personOf = (p: MyPaysFor): PaidForPerson => ({ name: p.name, membershipIds: p.memberships.map((m) => m.id) });
+/** That same person in the newest list; null once they are not in it, or where it cannot be told that it is them. */
+export function stillThere(paysFor: readonly MyPaysFor[], who: PaidForPerson): MyPaysFor | null {
+  return paysFor.find((p) => p.name === who.name && (who.membershipIds.length === 0 ? p.memberships.length === 0 : p.memberships.some((m) => who.membershipIds.includes(m.id)))) ?? null;
+}
+/** Said on their page once they are not. */
+export const PAGE_CHANGED = "This page has changed. Go back to see it as it is now.";
+
+/** Payments' fact: who pays where somebody else does; the last one paid, by its day (the server sends them by bill); "None yet"; and null for no line at all, where the
  *  app says nothing of payments (`NO_PAYMENTS`). */
 export function paymentsFact(m: MyMembership, paidBy: string | null): LineFact | null {
   if (paidBy !== null) return { text: `Paid by ${paidBy}`, waits: false };
-  const last = m.payments[0];
+  const last = m.payments.reduce<MyMembership["payments"][number] | undefined>((latest, p) => (latest === undefined || p.paidOn > latest.paidOn ? p : latest), undefined);
   if (last !== undefined) return { text: `Last: ${formatMinor(last.amountMinor, m.currency)} on ${dayText(last.paidOn)}`, waits: false };
   if (m.olderPeriodsNotShown > 0) return { text: "", waits: false };
   return nonePaid(m) ? { text: "None yet", waits: false } : null;
@@ -175,8 +197,8 @@ export function termsFact(m: MyMembership): LineFact | null {
 }
 
 /** Fees' fact: how many are to pay and what they come to, or how many there are; a fee the front desk is checking a payment
- *  for is not asked for again. */
-export function feesFact(fees: readonly FeeItem[]): LineFact {
+ *  for is not asked for again. `older`: memberships were left off the answer, whose fees the app cannot say. */
+export function feesFact(fees: readonly FeeItem[], older = false): LineFact {
   const owed = fees.filter((f) => f.fee.state === "due" || f.fee.state === "overdue");
   const toPay = owed.filter((f) => !f.fee.check);
   const first = toPay[0];
@@ -185,16 +207,19 @@ export function feesFact(fees: readonly FeeItem[]): LineFact {
     // Memberships in two currencies have no one sum.
     return { text: toPay.every((f) => f.currency === first.currency) ? `${words} · ${formatMinor(toPay.reduce((sum, f) => sum + f.fee.amountMinor, 0), first.currency)}` : words, waits: true };
   }
-  if (owed.length > 0) return { text: "Payment pending", waits: true };
-  return { text: fees.length === 0 ? "None" : String(fees.length), waits: false };
+  if (owed.length > 0) return PENDING;
+  if (fees.length === 0) return { text: older ? "" : "None", waits: false };
+  return { text: String(fees.length), waits: false };
 }
 
 /** Somebody the reader pays for: that they do, or what waits to be paid for them. */
 export function paysForFact(memberships: readonly MyMembership[], today: string): LineFact {
-  const states = memberships.map((m) => heldState(m, today));
-  const fees = feesOf(memberships).filter((f) => !f.fee.check);
+  const states = memberships.filter((m) => m.owed?.check !== true).map((m) => heldState(m, today));
+  const owed = feesOf(memberships).filter((f) => f.fee.state === "due" || f.fee.state === "overdue");
+  const fees = owed.filter((f) => !f.fee.check);
   if (states.includes("overdue") || fees.some((f) => f.fee.state === "overdue")) return { text: "Overdue", waits: true };
   if (states.includes("due") || fees.some((f) => f.fee.state === "due")) return { text: "Payment due", waits: true };
+  if (owed.length > 0 || memberships.some((m) => m.owed?.check === true)) return PENDING;
   return { text: "You pay for their membership", waits: false };
 }
 
@@ -303,7 +328,7 @@ export function receiptSay(number: number, what: string, refund = false): string
 }
 
 /** Where the page holds no money for them, the one line saying why; null for their own record. */
-export function noRecordText(view: MyMembershipResponse): string | null {
+export function noRecordText(view: { gym: { name: string }; record: MyMembershipResponse["record"] }): string | null {
   const gym = view.gym.name;
   if (view.record === "none") return `${gym} hasn’t linked a membership to your account yet. Ask them to, and it shows here.`;
   if (view.record === "shared") return `Your membership at ${gym} is linked to more than one account, so it isn’t shown here. Ask ${gym} to give each person their own.`;

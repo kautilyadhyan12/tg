@@ -7,6 +7,7 @@ import { BACK_TOP, PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./siz
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
+import { underBox } from "./Sheet";
 import { useFreedSides } from "./Sides";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "./TopStrip";
 import { Txt } from "./Txt";
@@ -46,6 +47,10 @@ interface CoverPageProps {
   pictureAction?: ReactNode;
   /** Scrolled near its foot: a long list reads its next part (Your runs, 37c-i). */
   onNearEnd?: () => void;
+  /** A box drawn on the page, over all of it (`PageBox`); what is under it is not read out meanwhile. */
+  box?: ReactNode;
+  /** Once the page has left the screen. */
+  onGone?: (() => void) | undefined;
   /** The height of the part of the page that shows between the bar and the foot. */
   onSeenHeight?: (height: number) => void;
 }
@@ -61,7 +66,7 @@ const NEAR_END = 600;
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
  *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii), at the
  *  picture's foot, after the picture's own title has faded (21j). */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, titleAtStart = false, back = false, under, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, titleAtStart = false, back = false, under, fade, hero, pictureAction, onNearEnd, onSeenHeight, box = null, onGone }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   // On a wide screen the ✕ and the button across from it stay clear of a camera's hole at the screen's edge (round one, L1).
   const freed = useFreedSides();
@@ -72,8 +77,8 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
   const gap = back ? BACK_TOP : CLOSE_GAP;
   const strip = useTopStrip({ above: gap, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
   return (
-    <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
+    <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose} onGone={onGone}>
+      <KeyboardAvoidingView accessibilityViewIsModal={box === null} {...underBox(box !== null)} behavior="padding" style={styles.page}>
         {under !== undefined ? (
           <View testID="cover-bar" style={[styles.linedBar, { paddingTop: insets.top + 8, paddingLeft: sizes.edge + freed.left, paddingRight: sizes.edge + freed.right }]}>
             <Pressable accessibilityRole="button" accessibilityLabel={back ? "Back" : "Close"} testID={`close-${title}`} onPress={onClose} style={[styles.close, styles.round]}>
@@ -152,6 +157,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
           </View>
         )}
       </KeyboardAvoidingView>
+      {box}
     </Modal>
   );
 }

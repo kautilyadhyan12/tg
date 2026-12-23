@@ -9,6 +9,7 @@ import {
   feeText,
   feesFact,
   feesOf,
+  frontAmong,
   frontOf,
   heldState,
   myReceiptPath,
@@ -17,12 +18,14 @@ import {
   paymentText,
   paymentsFact,
   paysForFact,
+  personOf,
   purchasePaid,
   receiptHead,
   receiptLines,
   receiptNotes,
   receiptTitle,
   statusTag,
+  stillThere,
   termsFact,
 } from "../src/screens/gym/membershipView";
 
@@ -359,6 +362,9 @@ describe("My membership as one card and its lines (44b)", () => {
     expect(behindFact(held({ owed: owes("2026-10-29", "due") }), TODAY)).toEqual({ text: "Payment due", waits: true });
     expect(behindFact(held({ agreement: toSign }), TODAY)).toEqual({ text: "Agreement to sign", waits: true });
     expect(behindFact(held({ status: "ended" }), TODAY)).toEqual({ text: "Ended", waits: false });
+    // Paid, and the front desk has yet to check it: never asked for again.
+    expect(behindFact(held({ owed: owes("2026-10-04", "overdue", true) }), TODAY)).toEqual({ text: "Payment pending", waits: true });
+    expect(behindFact(held({ owed: owes("2026-10-29", "due", true) }), TODAY)).toEqual({ text: "Payment pending", waits: true });
     expect(behindFact(held({ status: "frozen" }), TODAY)).toEqual({ text: "Frozen", waits: false });
   });
 
@@ -372,11 +378,16 @@ describe("My membership as one card and its lines (44b)", () => {
     // One no longer held is asked for by nobody.
     expect(frontOf([plain, late], id(9), TODAY)?.id).toBe(late.id);
     expect(frontOf([], plain.id, TODAY)).toBeNull();
+    // Everybody's kept together: each list finds its own.
+    expect(frontAmong([plain, sign, late], [due.id, sign.id], TODAY)?.id).toBe(sign.id);
+    expect(frontAmong([plain, late], [due.id, sign.id], TODAY)?.id).toBe(late.id);
   });
 
   const paid = { amountMinor: 150_000, method: "cash" as const, paidOn: "2026-10-04", covers: null, receiptNumber: 12, refunds: [] };
   it("Payments: who pays, the last one, none yet; and no line where the app says nothing of payments", () => {
     expect(paymentsFact(held({ payments: [paid, { ...paid, paidOn: "2026-09-04", receiptNumber: 11 }] }), null)?.text).toBe("Last: ₹1,500.00 on 4 Oct 2026");
+    // The server sends them by bill, the newest bill first: an older bill paid later is still the last payment.
+    expect(paymentsFact(held({ payments: [paid, { ...paid, amountMinor: 80_000, paidOn: "2026-10-10", receiptNumber: 13 }, { ...paid, paidOn: "2026-09-04", receiptNumber: 11 }] }), null)?.text).toBe("Last: ₹800.00 on 10 Oct 2026");
     expect(paymentsFact(held({ priceMinor: null }), "Jordan Walker")?.text).toBe("Paid by Jordan Walker");
     expect(paymentsFact(held(), null)?.text).toBe("None yet");
     expect(paymentsFact(held({ olderPeriodsNotShown: 2 }), null)).toEqual({ text: "", waits: false });
@@ -403,6 +414,8 @@ describe("My membership as one card and its lines (44b)", () => {
     expect(facts(fee("01", { check: true }))).toEqual({ text: "Payment pending", waits: true });
     expect(facts(fee("01", { check: true }), fee("02"))).toEqual({ text: "1 payment due · ₹200.00", waits: true });
     expect(facts(fee("01", { state: "paid", receiptNumber: 3 }), fee("02", { state: "waived" }))).toEqual({ text: "2", waits: false });
+    // Memberships left off the answer may hold a fee: never "None" then.
+    expect(feesFact([], true)).toEqual({ text: "", waits: false });
     // Two currencies have no one sum.
     expect(feesFact(feesOf([held({ fees: [fee("01")] }), held({ id: id(2), currency: "USD", fees: [fee("02")] })]))).toEqual({ text: "2 payments due", waits: true });
   });
@@ -413,7 +426,27 @@ describe("My membership as one card and its lines (44b)", () => {
     expect(paysForFact([held(), held({ id: id(2), owed: owes("2026-10-04", "overdue") })], TODAY)).toEqual({ text: "Overdue", waits: true });
     expect(paysForFact([held({ owed: owes("2026-10-29", "due") })], TODAY)).toEqual({ text: "Payment due", waits: true });
     expect(paysForFact([held({ fees: [fee("01")] })], TODAY)).toEqual({ text: "Payment due", waits: true });
-    expect(paysForFact([held({ fees: [fee("01", { check: true })] })], TODAY)).toEqual({ text: "You pay for their membership", waits: false });
+    // Being checked by the front desk is said, and never hides what is still to pay.
+    expect(paysForFact([held({ fees: [fee("01", { check: true })] })], TODAY)).toEqual({ text: "Payment pending", waits: true });
+    expect(paysForFact([held({ owed: owes("2026-10-04", "overdue", true) })], TODAY)).toEqual({ text: "Payment pending", waits: true });
+    expect(paysForFact([held({ owed: owes("2026-10-04", "overdue", true), fees: [fee("01")] })], TODAY)).toEqual({ text: "Payment due", waits: true });
+    expect(paysForFact([held({ fees: [fee("01", { state: "paid", receiptNumber: 3 })] })], TODAY)).toEqual({ text: "You pay for their membership", waits: false });
+  });
+
+  it("somebody the reader pays for is known by their name and memberships, never by their place in the list", () => {
+    const person = (name: string, ...ids: number[]) => ({ name, memberships: ids.map((n) => held({ id: id(n) })), earlierNotShown: 0 });
+    const [leo, maya] = [person("Leo Walker", 1, 2), person("Maya Walker", 3)];
+    expect(stillThere([leo, maya], personOf(leo))).toBe(leo);
+    expect(stillThere([maya, leo], personOf(leo))).toBe(leo);
+    // Taken off: nobody, never whoever took their place.
+    expect(stillThere([maya], personOf(leo))).toBeNull();
+    expect(stillThere([], personOf(leo))).toBeNull();
+    // One membership over and another begun is still them; the same name with none of theirs is somebody else.
+    expect(stillThere([person("Leo Walker", 2, 4)], personOf(leo))?.name).toBe("Leo Walker");
+    expect(stillThere([person("Leo Walker", 5)], personOf(leo))).toBeNull();
+    // With no membership yet, only while they still have none.
+    expect(stillThere([person("Leo Walker")], personOf(person("Leo Walker")))?.name).toBe("Leo Walker");
+    expect(stillThere([leo], personOf(person("Leo Walker")))).toBeNull();
   });
 
   it("a payment about something not on the page is named: a membership, their own or somebody's they pay for, or a fee", () => {

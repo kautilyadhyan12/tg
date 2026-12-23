@@ -15,6 +15,7 @@ import {
   TERMS_VERSION,
   businessAgreedNow,
   createOrgRequestSchema,
+  createOrgResponseSchema,
   patchOnboardingRequestSchema,
   putHealthScreeningRequestSchema,
   startRequestSchema,
@@ -117,8 +118,9 @@ async function start(token: string): Promise<void> {
   await call(token, "POST", "/v1/users/me/start", body);
 }
 
-/** A business the walker trains at, and a workout of yesterday's. */
-async function gym(token: string): Promise<void> {
+/** A business the walker trains at, with the walker on its member list (without a record there, My membership has no lines to
+ *  open: 44b), and a workout of yesterday's. */
+async function gym({ id, token }: { id: string; token: string }): Promise<void> {
   const org = createOrgRequestSchema.parse({
     agreed: businessAgreedNow(),
     trainsHere: true,
@@ -127,7 +129,8 @@ async function gym(token: string): Promise<void> {
     country: "US",
     timezone: "America/Chicago",
   });
-  await call(token, "POST", "/v1/orgs", org);
+  const made = createOrgResponseSchema.parse(await call(token, "POST", "/v1/orgs", org));
+  await call(token, "POST", `/v1/orgs/${made.org.id}/member-list/entries/from-member/${id}`);
   const started = Date.now() - 26 * 3_600_000;
   const sets: WorkoutSave["sets"] = [];
   let at = 0;
@@ -174,7 +177,7 @@ try {
   if (step === "answers") await answers(who.token);
   else if (step === "start") await start(who.token);
   else if (step === "finish") await call(who.token, "PATCH", `/v1/users/me/onboarding?timeZone=${ZONE}`, { onboardingCompleted: true });
-  else if (step === "gym") await gym(who.token);
+  else if (step === "gym") await gym(who);
   else {
     // Where the walker stands, for the walk to decide its next part: one line of JSON.
     const rows = await sql<{ started: boolean; set_up: boolean }[]>`

@@ -3,7 +3,7 @@ import { myCancelAskSchema, myKeepAskSchema, myMembershipResponseSchema } from "
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Asked, type Reply } from "../kit";
-import { backFrom, bringForward, openPerson } from "./membershipPage";
+import { backFrom, bringForward, openFees, openPerson } from "./membershipPage";
 
 // Cancel and Keep a membership on the phone (ROADMAP Stage 5 item 20k; the server is 18l's and 18l-ii-a's,
 // `myCancel.routes.test.ts`, `myKeep.routes.test.ts`). The server works out every sentence; the phone shows the box it
@@ -275,6 +275,33 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
     const sent = posts(s.asked, "/cancel");
     expect(sent).toHaveLength(2);
     expect(sent[1]?.body).toEqual(sent[0]?.body);
+  });
+
+  it("a lost Cancel is still the same press after another page was opened in between: one cancel, never two", async () => {
+    let calls = 0;
+    const s = server(() => {
+      calls += 1;
+      return calls === 1 ? lost() : { status: 200, body: done("Cancelled. Off-peak Monthly ends on 11 Dec 2026.") };
+    });
+    await openMembership(s.ask);
+    await openCancel(OFFPEAK);
+    await fireEvent.press(await box().findByText("Cancel membership"));
+    await box().findByText("Couldn’t connect, so we don’t know if it went through. Check your internet and press it again.");
+    await fireEvent.press(box().getByText("Go back"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("cancel-box")).toBeNull();
+    });
+    // A page of My membership opened and left: the box is drawn from another page meanwhile.
+    await openFees();
+    await backFrom("Fees");
+    await openCancel(OFFPEAK);
+    await fireEvent.press(await box().findByText("Cancel membership"));
+    await waitFor(() => {
+      expect(screen.getByTestId("cancel-done")).toBeTruthy();
+    });
+    const sent = posts(s.asked, "/cancel").map((a) => a.body as { requestKey: string });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
   });
 
   it("a press after a refusal is a new press with a new request key", async () => {

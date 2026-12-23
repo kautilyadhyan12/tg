@@ -14,11 +14,12 @@ import { CARD_BY_SQUARE, NO_CARD, REMOVE_CARD, cardBox } from "./cardView";
 
 export function CardOnFile({ view, said, off, onAdd, onRemove }: { view: MyCardView; said: string | null; off: string | null; onAdd: () => void; onRemove: () => void }) {
   const box = cardBox(view, said !== null);
-  // Opened from the place's card request (20l) where it takes no cards in the app now: the line says so.
+  // Opened from the place's card request (20l) where it takes no cards in the app now: the line says so. "No card on file"
+  // only where there is none: one saved with an earlier Square account is not that.
   if (box === null)
     return (
       <View testID="card-not-here" style={styles.page}>
-        <NoBankCard words={NO_CARD} />
+        {view.earlierCard === null ? <NoBankCard words={NO_CARD} /> : null}
         {off === null ? null : <Txt colour="text">{off}</Txt>}
       </View>
     );

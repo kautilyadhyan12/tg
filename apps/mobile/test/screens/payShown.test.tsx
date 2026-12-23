@@ -74,11 +74,20 @@ const doStep = async (step: Step, page: Page) => {
   else if (step === "tick") await fireEvent.press(screen.getByLabelText(AGREEMENT_AGREE_LABEL));
   else await fireEvent.press(screen.getByLabelText(page.line.agreement === null ? (page.line.charge ?? "") : agreeAndChargeWords("Iron House", page.line.agreement.name, page.line.charge ?? "")));
 };
+/** Every amount printed on a thing for sale, in the order drawn; the dark line behind one on foil is the same words. */
+const printedPrices = () =>
+  screen.getAllByTestId(/^thing-/, { includeHiddenElements: true }).map((thing) => {
+    const words = thing.queryAll((node) => typeof node.props["content"] === "string").map((node) => String(node.props["content"]));
+    const amounts = new Set(words.filter((one) => /[0-9]/.test(one) && one.includes("$")));
+    expect(amounts.size).toBe(1);
+    return [...amounts][0];
+  });
 const sentTo = (server: Awaited<ReturnType<typeof openLine>>) => server.asked.filter((a) => a.method === "POST" && a.path === BUY);
 
 describe("the worst thing: nobody is charged for what they did not see or agree to", () => {
   it.each(pages)("%s: Pay waits for everything the page asks, each left out in turn, then sends the amount the page showed", async (_name, page) => {
     const amount = formatMinor(page.amountMinor, "USD");
+    const price = formatMinor(page.line.priceMinor, "USD");
     const payName = `Pay ${amount} for ${page.line.name}`;
     // Each thing left out in turn: a press sends nothing.
     for (const missing of page.steps) {
@@ -93,6 +102,8 @@ describe("the worst thing: nobody is charged for what they did not see or agree 
       });
     }
     const server = await openLine(page);
+    // The price printed on the thing itself, on its shelf and alone on its page, is the line's own.
+    expect(printedPrices()).toEqual([price, price]);
     // What it costs today is said in its own box, and it is what Pay says.
     expect(within(screen.getByTestId("buy-today")).getByText(amount)).toBeTruthy();
     for (const step of page.steps) await doStep(step, page);

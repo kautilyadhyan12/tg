@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import { cardAgreementWords, myCardViewSchema, myMembershipResponseSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer, kept, lost, memoryStore, tokens, type Reply, type Route } from "../kit";
+import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
 import { showPlace } from "./places";
 
 // Add card from a place's card request (ROADMAP Stage 5 item 20l): the message in the Inbox has Add card under it, which
@@ -235,6 +235,41 @@ describe("where a card can't be added now, My membership opens and says why", ()
     expect(await membership().findByText("Iron House can’t save cards in the app right now. Ask at the front desk.")).toBeTruthy();
     expect(membership().getByText("Card on file")).toBeTruthy();
     expect(screen.queryByTestId("add-card")).toBeNull();
+  });
+
+  // The server sends no card for a record that is not theirs alone, whether or not there is one (round one, H3).
+  it.each([
+    ["shared", "Your membership at Iron House is linked to more than one account, so it isn’t shown here. Ask Iron House to give each person their own."],
+    ["none", "Iron House hasn’t linked a membership to your account yet. Ask them to, and it shows here."],
+  ] as const)("their record is %s now: the page says why, and never that there is no card", async (record, words) => {
+    const server = fakeServer(
+      twoPlaces({
+        [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01", { record, canSave: false, form: null })),
+        [membershipPath(IRON)]: ok({ ...membershipOf("Iron House"), record }),
+      }),
+    );
+    await openInbox(server.ask, IRON);
+    await pressAddCard(IRON);
+    expect(await within(await screen.findByTestId("page-card")).findByText(words)).toBeTruthy();
+    expect(screen.queryByText("No card on file")).toBeNull();
+    expect(screen.queryByTestId("add-card")).toBeNull();
+  });
+
+  it("the place stopped showing them their membership: the page says that, not that the card could not be loaded", async () => {
+    const gone = () => refusal(404, "org_not_found", "Organisation not found.");
+    const server = fakeServer(twoPlaces({ [cardPath(IRON)]: gone, [membershipPath(IRON)]: gone }));
+    await openInbox(server.ask, IRON);
+    await pressAddCard(IRON);
+    expect(await within(await screen.findByTestId("page-card")).findByText("Iron House isn’t showing your membership right now.")).toBeTruthy();
+    expect(screen.queryByText("Couldn’t load your card.")).toBeNull();
+  });
+
+  it("a card kept with the place's earlier Square account, and no cards taken in the app now: never No card on file", async () => {
+    const server = fakeServer(twoPlaces({ [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01", { state: "connect", canSave: false, form: null, earlierCard: { brand: "VISA", last4: "1111" } })) }));
+    await openInbox(server.ask, IRON);
+    await pressAddCard(IRON);
+    expect(await membership().findByText("Iron House can’t save cards in the app right now. Ask at the front desk.")).toBeTruthy();
+    expect(screen.queryByText("No card on file")).toBeNull();
   });
 
   it("opened by itself, the same place says nothing about cards, as before", async () => {

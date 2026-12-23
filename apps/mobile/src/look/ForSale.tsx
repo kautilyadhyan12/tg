@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Stop, Text } from "react-native-svg";
 import { colours, foils, objects, shadows, shopObject as ink } from "./colours";
 import { medalPictures } from "./medals";
+import { usePageSize } from "./Sides";
 import { SHOP_THING, printedName, printedSize, shopThingWide } from "./sizing";
 import { fonts } from "./Txt";
 
@@ -196,7 +197,7 @@ function Price({ price, x, y, size, fill, edge }: { price: string; x: number; y:
 
 /** A thing standing on its shelf, what is said of it beside it. `turn`: how it leans, by its place. */
 export function OnShelf({ thing, price, business, turn, children }: { thing: Thing; turn: number; children: ReactNode } & Printed) {
-  const { width } = useWindowDimensions();
+  const { width } = usePageSize();
   return (
     <View style={styles.row}>
       <View style={styles.ledge} pointerEvents="none" />
@@ -211,7 +212,7 @@ const TURNS = [2, -2, 3, -3] as const;
 
 /** A thing alone in a light of its own, at the top of its page, with its name and what it gives under it. */
 export function InItsLight({ thing, price, business, children }: { thing: Thing; children: ReactNode } & Printed) {
-  const { width } = useWindowDimensions();
+  const { width } = usePageSize();
   return (
     <View testID="in-its-light" style={styles.spot}>
       <View style={styles.leans}>

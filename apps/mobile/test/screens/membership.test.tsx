@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState } from "react-native";
-import { myMembershipResponseSchema, receiptSchema } from "@app/shared";
+import { cardAgreementWords, myCardViewSchema, myMembershipResponseSchema, receiptSchema } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
-import { backFrom, bringForward, inside, openFees, openPayments, openPerson, openPurchases, openTerms } from "./membershipPage";
+import { backFrom, bringForward, inside, openCard, openFees, openPayments, openPerson, openPurchases, openTerms } from "./membershipPage";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -111,6 +111,33 @@ async function openMembership(ask: Ask, place: Place) {
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));
+/** Listens as the phone does; the answer brings the app back to the front. */
+function watchTheApp(): () => Promise<void> {
+  const listeners: ((state: string) => void)[] = [];
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+    listeners.push(handler as (state: string) => void);
+    return { remove: () => undefined };
+  });
+  return () =>
+    act(() => {
+      for (const listener of listeners) listener("active");
+    });
+}
+const cardPath = (place: Place) => `/v1/orgs/${place.id}/my-card`;
+const visaCard = (gym: string) => ({
+  myCard: myCardViewSchema.parse({
+    record: "own",
+    state: "ready",
+    card: { brand: "VISA", last4: "1111", expMonth: 12, expYear: 2028, expired: false, expiresThisMonth: false, expiryReminder: null, expiryReminderOn: null, savedAt: "2026-10-10T10:00:00.000Z", savedFrom: "app" },
+    earlierCard: null,
+    paidBy: null,
+    canSave: false,
+    canRemove: true,
+    gymName: gym,
+    agreement: cardAgreementWords(gym),
+    form: null,
+  }),
+});
 
 describe("the worst thing: nobody else's money on this phone, and no fee reads Paid while it is owed", () => {
   it("each place's page reads and shows only that place's membership, and its receipts open under that place", async () => {
@@ -216,6 +243,9 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
     await openMembership(paidFor.ask, IRON);
     expect(await page().findByText("Paid by Priya Sharma. Ask Iron House for the payments and receipts.")).toBeTruthy();
     expect(page().getByText("Started 4 Oct 2026 · Renews 4 Nov 2026")).toBeTruthy();
+    // Their fees are the payer's to read and the server sends none of them: no Fees line, never "None".
+    expect(page().queryByTestId("fees-line")).toBeNull();
+    expect(page().getByTestId("purchases-line")).toBeTruthy();
     expect(page().queryByText(/₹/)).toBeNull();
     expect(page().queryByText("Receipt")).toBeNull();
     // Payments says who pays, and nothing of what.
@@ -531,30 +561,142 @@ describe("the My membership page", () => {
     expect(plain.queryByText("Terms")).toBeNull();
   });
 
-  it("a page whose place no longer shows it, found when the app comes back, takes the old money off the screen", async () => {
+  // Every page that can be open over it, and what it holds before the place stops showing it.
+  const GONE = "Iron House isn’t showing your membership right now.";
+  it.each<[string, () => Promise<unknown>, string | RegExp]>([
+    ["Payments", () => openPayments("Gold Monthly"), "₹1,500.00 · Cash"],
+    ["Terms", () => openTerms("Gold Monthly"), "30 days"],
+    ["Fees", () => openFees(), "Late cancel fee · Yoga Flow"],
+    ["Purchases", () => openPurchases(), "1 × Water bottle"],
+    ["Card on file", () => openCard(), /1111/],
+    ["Aarav Sharma", () => openPerson("Aarav Sharma"), "Junior Monthly"],
+    ["a receipt", async () => {
+      await openPayments("Gold Monthly");
+      await fireEvent.press(page().getByLabelText("View receipt #12 for Gold Monthly"));
+      await screen.findByTestId("receipt");
+    }, "Ravi Kumar"],
+  ])("a place that no longer shows it, found when the app comes back with %s open: that page says so, and nothing of theirs stays on the screen", async (_name, open, held) => {
     let gone = false;
-    const listeners: ((state: string) => void)[] = [];
-    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
-      listeners.push(handler as (state: string) => void);
-      return { remove: () => undefined };
-    });
+    const comeBack = watchTheApp();
+    const lines = { lines: [{ name: "Water bottle", quantity: 1, totalMinor: 2_500 }], receiptNumber: 20, soldOn: "2026-10-22", method: "upi", currency: "INR", totalMinor: 2_500, refunds: [] };
+    const orGone = (body: unknown) => () => (gone ? refusal(404, "org_not_found", "Organisation not found.") : { status: 200, body });
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
       "/v1/orgs/mine": mine(IRON),
-      [pathOf(IRON)]: () => (gone ? refusal(404, "org_not_found", "Organisation not found.") : { status: 200, body: answer("Iron House") }),
+      [pathOf(IRON)]: orGone(
+        answer("Iron House", {
+          memberships: [membership(M1, "Gold Monthly", { fees: [fee()], terms: [{ key: "notice", label: "Notice to cancel", value: "30 days" }] })],
+          purchases: [lines],
+          paysFor: [{ name: "Aarav Sharma", memberships: [membership(M2, "Junior Monthly")], earlierNotShown: 0 }],
+        }),
+      ),
+      [cardPath(IRON)]: orGone(visaCard("Iron House")),
+      [receiptOf(IRON, 12)]: ok(paymentReceipt(12, "Iron House")),
     });
     await openMembership(server.ask, IRON);
-    // With their payments open over it: that page of money goes too.
-    const list = await openPayments("Gold Monthly");
-    expect(list.getByText("₹1,500.00 · Cash")).toBeTruthy();
+    await page().findByTestId("card-line");
+    await open();
+    expect(screen.getAllByText(held).length).toBeGreaterThan(0);
     gone = true;
-    await act(() => {
-      for (const listener of listeners) listener("active");
+    await comeBack();
+    // Said on the page they are on, and on My membership under it.
+    await waitFor(() => {
+      expect(screen.getAllByText(GONE).length).toBe(2);
     });
-    expect(await page().findByText("Iron House isn’t showing your membership right now.")).toBeTruthy();
-    expect(page().queryByText("Gold Monthly")).toBeNull();
-    expect(screen.queryByTestId("page-payments")).toBeNull();
-    expect(screen.queryByText(/₹/)).toBeNull();
+    for (const theirs of [held, "Gold Monthly", "Junior Monthly", /₹/, /1111/, "Update card", "Remove card"]) expect(screen.queryAllByText(theirs)).toEqual([]);
+    expect(screen.queryByTestId("card-face")).toBeNull();
+    expect(screen.queryByTestId("receipt")).toBeNull();
+  });
+});
+
+describe("whose page it is, after the list is read again (round one, H1)", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+  const M3 = "33333333-3333-4333-8333-333333333333";
+  const JUDO = "5d0f2f8e-6b0a-4c1e-9a43-2f6c1d9e7a11";
+  const SWIM = "5d0f2f8e-6b0a-4c1e-9a43-2f6c1d9e7a12";
+  const LEO = { name: "Leo Walker", memberships: [membership(M2, "Teen Monthly", { fees: [fee({ id: JUDO, forName: "Kids judo", amountMinor: 1_000 })] })], earlierNotShown: 0 };
+  const MAYA = { name: "Maya Walker", memberships: [membership(M3, "Junior Monthly", { fees: [fee({ id: SWIM, forName: "Swim", amountMinor: 7_500 })] })], earlierNotShown: 0 };
+  /** My membership of somebody who owes a fee of their own, paying for `first`; `then` is the list once the app comes back. */
+  async function open(first: unknown[], then: unknown[]) {
+    let paysFor = first;
+    const comeBack = watchTheApp();
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [pathOf(IRON)]: () => ({ status: 200, body: answer("Iron House", { memberships: [membership(M1, "Gold Monthly", { fees: [fee({ forName: "Spin at 6", amountMinor: 1_100 })] })], paysFor }) }),
+    });
+    await openMembership(server.ask, IRON);
+    await page().findByTestId("fees-line");
+    return async () => {
+      paysFor = then;
+      await comeBack();
+    };
+  }
+  const CHANGED = "This page has changed. Go back to see it as it is now.";
+
+  it.each<[string, unknown[], unknown[]]>([
+    ["somebody else takes their place in the list", [LEO, MAYA], [MAYA]],
+    ["they were the only one", [LEO], []],
+    ["somebody of the same name, with none of their memberships", [LEO], [{ ...MAYA, name: "Leo Walker" }]],
+  ])("taken off the reader's payment (%s): their Fees and their page say so, never another person's money and never the reader's own", async (_name, first, then) => {
+    const takenOff = await open(first, then);
+    await openPerson("Leo Walker");
+    await fireEvent.press(inside("person").getByTestId("fees-line"));
+    expect(within(await screen.findByTestId("fees-list")).getByText("Late cancel fee · Kids judo")).toBeTruthy();
+    await takenOff();
+    expect(await inside("fees").findByText(CHANGED)).toBeTruthy();
+    // Still under Leo's name: nothing of Maya's, nothing of the reader's, and no "No fees.".
+    for (const other of [/Swim/, /Spin at 6/, "No fees.", /₹/]) expect(inside("fees").queryByText(other)).toBeNull();
+    await backFrom("Fees");
+    expect(inside("person").getByText(CHANGED)).toBeTruthy();
+    expect(inside("person").queryByTestId("fees-line")).toBeNull();
+    expect(inside("person").queryByText(/hasn’t added a membership/)).toBeNull();
+    // Back on My membership, the list as it is now.
+    await backFrom("Leo Walker");
+    expect(within(page().getByTestId("fees-line")).getByText("1 payment due · ₹11.00")).toBeTruthy();
+    expect(page().queryAllByTestId(/^pays-for-/)).toHaveLength(then.length);
+  });
+
+  it("the person above them taken off: their own page and Fees stay theirs", async () => {
+    const takenOff = await open([LEO, MAYA], [MAYA]);
+    await openPerson("Maya Walker");
+    await fireEvent.press(inside("person").getByTestId("fees-line"));
+    await screen.findByTestId("fees-list");
+    await takenOff();
+    await waitFor(() => {
+      expect(screen.queryByTestId("pays-for-1")).toBeNull();
+    });
+    expect(inside("fees").getByText("Late cancel fee · Swim")).toBeTruthy();
+    await backFrom("Fees");
+    expect(inside("person").getByText("Junior Monthly")).toBeTruthy();
+  });
+
+  it("the reader's own Fees open as somebody else starts to pay for them: it says who pays, never No fees", async () => {
+    let paidBy: string | null = null;
+    const comeBack = watchTheApp();
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [pathOf(IRON)]: () => ({ status: 200, body: answer("Iron House", paidBy === null ? { memberships: [membership(M1, "Gold Monthly", { fees: [fee()] })] } : { paidBy, memberships: [membership(M1, "Gold Monthly", { priceMinor: null, payments: [] })] }) }),
+    });
+    await openMembership(server.ask, IRON);
+    await page().findByTestId("fees-line");
+    await openFees();
+    paidBy = "Priya Sharma";
+    await comeBack();
+    expect(await inside("fees").findByText("Paid by Priya Sharma. Ask Iron House for the payments and receipts.")).toBeTruthy();
+    expect(inside("fees").queryByText("No fees.")).toBeNull();
+  });
+
+  it("memberships left off the answer may hold a fee: Fees says nothing of none, and its page names who has the rest", async () => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [pathOf(IRON)]: ok(answer("Iron House", { earlierNotShown: 2 })) });
+    await openMembership(server.ask, IRON);
+    expect(within(await page().findByTestId("fees-line")).queryByText("None")).toBeNull();
+    const fees = await openFees();
+    expect(fees.queryByText("No fees.")).toBeNull();
+    expect(fees.getByText("Older memberships aren’t shown here. Iron House has them.")).toBeTruthy();
   });
 });
 

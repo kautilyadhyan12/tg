@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AppState, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WAIVER_NAME_MAX_CHARS, AGREEMENT_AGREE_LABEL, PROMO_CODE_WORDS, cardName, cleanSignedName, forSaleResponseSchema, formatMinor, waiverReadyToSign, type DeskSigner, type ForSaleLine, type ForSaleResponse } from "@app/shared";
@@ -10,7 +10,7 @@ import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { ResultBand } from "../../look/ResultBand";
-import { Sheet } from "../../look/Sheet";
+import { PageBox, underBox } from "../../look/Sheet";
 import { Tick } from "../../look/Tick";
 import { BackOver, StickerTop, useBandScrolled } from "../../look/StickerTop";
 import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
@@ -129,10 +129,21 @@ export function useSellsInApp(gymIds: readonly string[], read: unknown): Readonl
 /** The page over the Gym tab; closed while `place` is null. */
 export function BuyPage({ place, onClose, onMembership, onPass }: { place: BuyPlace | null; onClose: () => void; onMembership: (place: BuyPlace) => void; onPass: (place: BuyPlace) => void }) {
   const insets = useSafeAreaInsets();
+  // The phone's own back button closes the box over the list first, where one is up.
+  const boxBack = useRef<(() => void) | null>(null);
   return (
-    <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal
+      visible={place !== null}
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={() => {
+        if (boxBack.current === null) onClose();
+        else boxBack.current();
+      }}
+    >
       <View testID="buy-page" accessibilityViewIsModal style={styles.page}>
-        {place === null ? null : <BuyBody key={place.id} place={place} onClose={onClose} onMembership={onMembership} onPass={onPass} bottom={insets.bottom} />}
+        {place === null ? null : <BuyBody key={place.id} place={place} onClose={onClose} onMembership={onMembership} onPass={onPass} bottom={insets.bottom} boxBack={boxBack} />}
       </View>
     </Modal>
   );
@@ -148,12 +159,14 @@ function BuyBody({
   onMembership,
   onPass,
   bottom,
+  boxBack,
 }: {
   place: BuyPlace;
   onClose: () => void;
   onMembership: (place: BuyPlace) => void;
   onPass: (place: BuyPlace) => void;
   bottom: number;
+  boxBack: RefObject<(() => void) | null>;
 }) {
   const { session } = useSession();
   const [held, setHeld] = useState<Held>({ kind: "loading" });
@@ -256,11 +269,10 @@ function BuyBody({
     resume(place.resume);
   }, [place.resume, resume]);
 
-  // Bought: its page closes, and the box in the middle says so over the list.
+  // Bought: the box in the middle says so, on the line's page, which closes with it.
   const boughtNow = buy.paid !== null;
   useEffect(() => {
     if (!boughtNow) return;
-    setOpenLine(null);
     // A code goes with one purchase: the list is read again without it.
     setTyped("");
     setCodeSaid(null);
@@ -280,8 +292,18 @@ function BuyBody({
     void readWith(next);
   };
   const line = view === null || openLine === null ? null : (view.items.find((one) => one.typeId === openLine) ?? null);
+  // My membership or the pass, from a line's page: that page leaves first, by itself, then Buy. An iPhone asked to close
+  // both at once leaves Buy on the screen (round one, H5).
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const leave = (to: (place: BuyPlace) => void) => {
+    if (openLine === null) to(place);
+    else
+      setLeaving(() => () => {
+        to(place);
+      });
+  };
   const toMembership = () => {
-    onMembership(place);
+    leave(onMembership);
   };
   const open = (typeId: string) => {
     buy.clear();
@@ -303,20 +325,29 @@ function BuyBody({
     },
   };
   const band = useBandScrolled();
-  // Over a line's page while one is open, from inside it: an iPhone opens one window over another only from the one on top.
-  const result = (
+  const closeResult = () => {
+    // A line just bought is not offered again behind its box: its page closes too.
+    if (buy.paid !== null && buy.paid.at === openLine) setOpenLine(null);
+    buy.dismiss();
+  };
+  // Drawn on whichever page is on top: the line's while one is open, or else the list's.
+  const result = hasEnded(buy) ? (
     <ResultBox
       gym={place.name}
       buy={buy}
+      onClose={closeResult}
       onMembership={toMembership}
       onPass={() => {
-        onPass(place);
+        leave(onPass);
       }}
     />
-  );
+  ) : null;
+  const overList = openLine === null ? result : null;
+  boxBack.current = overList === null ? null : closeResult;
 
   return (
     <>
+      <View style={styles.grow} {...underBox(overList !== null)}>
       <BackOver title={BUY} scrolled={band.scrolled} onClose={onClose} />
       <ScrollView style={styles.grow} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="topbuy" eyebrow={place.name} title={BUY} bleed />
@@ -376,15 +407,25 @@ function BuyBody({
         )}
         {held.kind === "ok" ? <Button label={MY_PURCHASES} kind="link" icon="folder" small say={`${MY_PURCHASES} at ${place.name}`} style={styles.middle} onPress={toMembership} /> : null}
       </ScrollView>
+      </View>
+      {overList}
+      {openLine === null ? null : (
       <LinePage
-        open={openLine !== null}
+        key={openLine}
         place={place}
         line={line}
         view={view}
         buy={buy}
         typeId={openLine}
         promo={promo}
+        open={leaving === null}
+        onGone={leaving ?? undefined}
+        box={result}
         onClose={() => {
+          if (result !== null) {
+            closeResult();
+            return;
+          }
           setOpenLine(null);
           buy.clear();
           // A code goes with the page it was typed on: the list is read without it again.
@@ -410,20 +451,22 @@ function BuyBody({
                 readAgain();
               }}
             />
-            {result}
           </>
         }
       />
-      {openLine === null ? result : null}
+      )}
     </>
   );
 }
 
 const SHARED_LINE = "Two app accounts share your record here, so buy at the front desk.";
 
-/** How a page ended, in a box in the middle of the screen, over whatever is open: bought, with Show my pass and My
- *  membership; cancelled, pending, or not answered yet with Check status. A refusal at Pay is said beside Pay instead. */
-function ResultBox({ gym, buy, onMembership, onPass }: { gym: string; buy: BuyInApp; onMembership: () => void; onPass: () => void }) {
+/** A payment ended, or its page did: the box says how. A refusal at Pay is said beside Pay instead. */
+const hasEnded = (buy: BuyInApp): boolean => buy.paid !== null || buy.said?.said.ended === true;
+
+/** How a page ended, in a box in the middle of the page that is on top (`PageBox`): bought, with Show my pass and My
+ *  membership; cancelled, pending, or not answered yet with Check status. */
+function ResultBox({ gym, buy, onClose, onMembership, onPass }: { gym: string; buy: BuyInApp; onClose: () => void; onMembership: () => void; onPass: () => void }) {
   const paid = buy.paid?.purchase ?? null;
   const said = buy.said?.said.ended === true ? buy.said.said : null;
   const busy = buy.busy !== null && said !== null ? buy.busy.line : null;
@@ -434,7 +477,7 @@ function ResultBox({ gym, buy, onMembership, onPass }: { gym: string; buy: BuyIn
   const parts = said === null ? null : splitSaid(said.line);
   const words = paid !== null ? `${paidShortLine(paid)} ${PASS_LINE}` : said === null ? "" : cancelled ? NOT_CHARGED : parts?.title === title ? (parts.line ?? "") : said.line;
   return (
-    <Sheet open={paid !== null || said !== null} place="middle" bare title={title} onClose={buy.dismiss}>
+    <PageBox title={title} onClose={onClose}>
       <View testID={paid !== null ? "buy-paid" : "buy-ended"} style={styles.result}>
         {paid === null ? null : <InTheBag />}
         <ResultBand tone={tone} title={title} line={words === "" ? null : words} />
@@ -448,15 +491,15 @@ function ResultBox({ gym, buy, onMembership, onPass }: { gym: string; buy: BuyIn
         <View style={styles.resultButtons}>
           <Button label={SHOW_PASS} icon="qr" wide say={`${SHOW_PASS} at ${gym}`} onPress={onPass} />
           <Button label={VIEW_MEMBERSHIP} kind="link" icon="folder" style={styles.middle} onPress={onMembership} />
-          <Button label="Done" kind="quiet" style={styles.middle} onPress={buy.dismiss} />
+          <Button label="Done" kind="quiet" style={styles.middle} onPress={onClose} />
         </View>
       ) : (
         <View style={styles.resultButtons}>
           {said?.again === true ? <Button label={CHECK_AGAIN} wide busy={busy !== null} onPress={buy.checkAgain} /> : null}
-          {said?.again === true ? <Button label="Close" kind="quiet" style={styles.middle} onPress={buy.dismiss} /> : <Button label="OK" kind="plain" wide onPress={buy.dismiss} />}
+          {said?.again === true ? <Button label="Close" kind="quiet" style={styles.middle} onPress={onClose} /> : <Button label="OK" kind="plain" wide onPress={onClose} />}
         </View>
       )}
-    </Sheet>
+    </PageBox>
   );
 }
 
@@ -533,66 +576,23 @@ function PromoBox({
   );
 }
 
-/** A line's page: what they pay today, its details, the agreement to sign where the gym asks for one, and Pay. Closed while
- *  `open` is false. `line` is the newest list's; null where the gym no longer sells it. */
+/** A line's page: what they pay today, its details, the agreement to sign where the gym asks for one, and Pay. `line` is the
+ *  newest list's; null where the gym no longer sells it. */
 function LinePage({
+  place,
+  line,
+  view,
+  buy,
+  typeId,
+  promo,
+  onClose,
+  onMembership,
+  onCard,
+  check,
+  over,
+  box,
   open,
-  place,
-  line,
-  view,
-  buy,
-  typeId,
-  promo,
-  onClose,
-  onMembership,
-  onCard,
-  check,
-  over,
-}: {
-  open: boolean;
-  place: BuyPlace;
-  line: ForSaleLine | null;
-  view: ForSaleResponse | null;
-  buy: BuyInApp;
-  typeId: string | null;
-  promo: PromoControl;
-  onClose: () => void;
-  onMembership: () => void;
-  onCard: () => void;
-  check: (ask: BankCheckAsk) => Promise<BankCheckOutcome>;
-  /** The windows that open over this page: the bank's check, Add card, and how a payment ended. */
-  over: ReactNode;
-}) {
-  return open && typeId !== null ? (
-    <LineBody
-      key={typeId}
-      place={place}
-      line={line}
-      view={view}
-      buy={buy}
-      typeId={typeId}
-      promo={promo}
-      onClose={onClose}
-      onMembership={onMembership}
-      onCard={onCard}
-      check={check}
-      over={over}
-    />
-  ) : null;
-}
-
-function LineBody({
-  place,
-  line,
-  view,
-  buy,
-  typeId,
-  promo,
-  onClose,
-  onMembership,
-  onCard,
-  check,
-  over,
+  onGone,
 }: {
   place: BuyPlace;
   line: ForSaleLine | null;
@@ -606,7 +606,13 @@ function LineBody({
   onCard: () => void;
   /** The bank's check before a repeating membership is charged (20i-ii). */
   check: (ask: BankCheckAsk) => Promise<BankCheckOutcome>;
+  /** The windows that open over this page: the bank's check and Add card. */
   over: ReactNode;
+  /** How a payment ended, drawn on this page; null for nothing. */
+  box: ReactNode;
+  /** False once it is leaving for another page; `onGone` once it has left. */
+  open: boolean;
+  onGone: (() => void) | undefined;
 }) {
   const known = view === null ? null : signerOf(view.signer);
   const [picked, setPicked] = useState<DeskSigner | null>(null);
@@ -739,7 +745,7 @@ function LineBody({
   // The same foil as on its shelf: its place among the list's memberships.
   const among = line === null || view === null ? 0 : view.items.filter((one) => one.kind !== "pack").findIndex((one) => one.typeId === line.typeId);
   return (
-    <CoverPage open under={null} title={line?.name ?? ""} onClose={onClose} foot={foot}>
+    <CoverPage open={open} under={null} title={line?.name ?? ""} onClose={onClose} foot={foot} box={box} onGone={onGone}>
       {line === null ? (
         <View testID="buy-gone" style={styles.alone}>
           {said === null ? null : <SaidBand whole testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />}
