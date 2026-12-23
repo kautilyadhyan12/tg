@@ -6,7 +6,7 @@ import { colours, shadows, sheetBandShade, sizes } from "./colours";
 import { Icon } from "./Icon";
 import { pictures, type PictureName } from "./pictures";
 import { MIDDLE_INSET, READABLE } from "./sizing";
-import { Txt } from "./Txt";
+import { Txt, WHOLE_LETTERS } from "./Txt";
 
 /** A step back inside a box: true where it went back a step, false where it had none to go. */
 type Step = () => boolean;
@@ -107,7 +107,11 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
             )}
             <Txt kind="h2" style={[styles.title, picture === undefined ? null : styles.titleOnPicture]}>
               {title}
-              {titleNote === undefined ? null : <Txt kind="small"> {titleNote}</Txt>}
+              {titleNote === undefined ? null : (
+                <Txt kind="small" style={WHOLE_LETTERS}>
+                  {` ${titleNote}`}
+                </Txt>
+              )}
             </Txt>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, picture === undefined ? null : styles.closeOnPicture]}>
               <Icon name="x" size={18} />

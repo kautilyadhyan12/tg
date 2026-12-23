@@ -108,7 +108,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
           testID="cover-body"
           keyboardShouldPersistTaps="handled"
           {...(onSeenHeight === undefined ? {} : { onLayout: (e: LayoutChangeEvent) => { onSeenHeight(e.nativeEvent.layout.height); } })}
-          contentContainerStyle={[styles.body, top ? styles.underPicture : null]}
+          contentContainerStyle={[styles.body, top ? styles.underPicture : under === undefined ? null : styles.underLine]}
           {...(onNearEnd === undefined && !top
             ? {}
             : {
@@ -170,6 +170,7 @@ const styles = StyleSheet.create({
   sideEnd: { alignItems: "flex-end" },
   body: { paddingHorizontal: sizes.edge, paddingTop: 8, paddingBottom: 24, gap: 24 },
   underPicture: { paddingTop: 0, gap: 16 },
+  underLine: { paddingTop: 16 },
   // Inside the page's edge already, so as wide as a tab page's boxes inside theirs.
   column: { ...PAGE_COLUMN, maxWidth: PAGE_MOST - sizes.edge * 2, gap: 24 },
   columnUnderPicture: { gap: 16 },

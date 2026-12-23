@@ -35,7 +35,7 @@ export function CardOnFile({ view, said, off, onAdd, onRemove }: { view: MyCardV
       {said === null ? null : <SaidBand testID="card-said" tone="good" line={said} />}
       {box.line === null ? null : <Txt colour="text">{box.line}</Txt>}
       {box.kind === "card" ? <BySquare /> : null}
-      {box.button === null ? null : <Button label={box.button} kind={main ? "main" : "plain"} wide say={box.kind === "card" && view.card !== null ? `${box.button}, ${cardName(view.card)}` : box.button} onPress={onAdd} />}
+      {box.button === null ? null : <Button label={box.button} kind={main ? "main" : "plain"} wide middle say={box.kind === "card" && view.card !== null ? `${box.button}, ${cardName(view.card)}` : box.button} onPress={onAdd} />}
       {box.kind === "card" && box.remove ? <Button label={REMOVE_CARD} kind="dangerLink" onPress={onRemove} style={styles.remove} /> : null}
     </View>
   );

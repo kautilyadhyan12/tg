@@ -474,8 +474,9 @@ export const objects = {
   chip: "linear-gradient(135deg, #E9D29A, #A98A3F)",
   /** The light a thing for sale stands in on its own page. */
   spot: `radial-gradient(circle at 50% 42%, rgba(255,138,31,0.34) 0%, rgba(255,138,31,0) 62%)`,
-  /** Behind the bag of a payment that went through: the black its picture stands on, into the box under it. */
-  bagWall: `linear-gradient(to bottom, ${colours.pictureBlack} 0%, ${colours.pictureBlack} 78%, ${colours.resultBox} 100%)`,
+  /** Behind the bag of a payment that went through: the black its picture stands on, into the box only past the picture's
+   *  foot, so its square never shows. */
+  bagWall: `linear-gradient(to bottom, ${colours.pictureBlack} 0%, ${colours.pictureBlack} 84%, ${colours.resultBox} 100%)`,
 } as const;
 
 /** The things for sale (44b, Kd's drawing of 2026-12-23): each membership's card has a foil of its own, by its place in the

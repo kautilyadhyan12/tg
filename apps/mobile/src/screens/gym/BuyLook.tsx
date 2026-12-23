@@ -140,6 +140,7 @@ export function AgreementWords({ words }: { words: string }) {
           label={MORE}
           kind="link"
           small
+          style={styles.more}
           say={MORE_SAY}
           onPress={() => {
             setOpened(words);
@@ -188,7 +189,9 @@ const styles = StyleSheet.create({
   factValue: { flex: 3 },
   agreement: { gap: 2, borderRadius: 16, borderWidth: 1, borderColor: colours.fieldLine, backgroundColor: colours.field, paddingHorizontal: 15, paddingVertical: 13 },
   words: { lineHeight: 21 },
-  bag: { alignSelf: "stretch", alignItems: "center", marginTop: -16, marginHorizontal: -16, paddingTop: 14, experimental_backgroundImage: objects.bagWall },
+  // Level with the words over it: words alone keep a little room at their sides.
+  more: { marginLeft: -5 },
+  bag: { alignSelf: "stretch", alignItems: "center", marginTop: -16, marginHorizontal: -16, paddingTop: 14, paddingBottom: 36, marginBottom: -14, experimental_backgroundImage: objects.bagWall },
   bagPicture: { width: 170, height: 170 },
   bagLight: { position: "absolute", top: 0, bottom: 0, width: 260 },
   quiet: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderColor: colours.fieldLine, backgroundColor: colours.field, paddingHorizontal: 15, paddingVertical: 10 },

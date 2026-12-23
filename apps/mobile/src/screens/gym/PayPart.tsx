@@ -20,7 +20,7 @@ export function PayButton({ target, pay, keptOut = false, wide = false }: { targ
   return (
     <Button
       label={label}
-      {...(wide ? { wide: true } : { compact: true })}
+      {...(wide ? { wide: true, middle: true } : { compact: true })}
       say={paySay(target)}
       busy={line !== null && !wide}
       disabled={pay.busy !== null || unanswered}

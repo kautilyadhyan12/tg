@@ -21,6 +21,8 @@ interface ButtonProps {
   /** Drawn 34 tall over a picture where a full button would hide it; its touch area stays 44. */
   compact?: boolean;
   wide?: boolean;
+  /** With `wide`: under a card wider than a form (an opened folding phone), it stands in the card's middle (44b). */
+  middle?: boolean;
   /** Drawn 52 tall with depth: a main button lit along its top, a white one lifted (sign-in, 12e). */
   raised?: boolean;
   /** Drawn faint, and a press does nothing. */
@@ -57,6 +59,7 @@ export function Button({
   small = false,
   compact = false,
   wide = false,
+  middle = false,
   raised = false,
   disabled = false,
   greyOff = false,
@@ -80,6 +83,7 @@ export function Button({
         compact ? styles.compact : null,
         words ? styles.words : null,
         wide ? styles.wide : null,
+        middle ? styles.middle : null,
         raised ? (kind === "main" ? styles.raisedMain : kind === "dark" ? styles.raisedDark : styles.raised) : null,
         pressed ? styles.pressed : null,
         disabled ? (greyOff && !busy ? styles.grey : styles.disabled) : null,
@@ -133,6 +137,8 @@ const styles = StyleSheet.create({
   words: { paddingHorizontal: 4 },
   // As wide as its box on a phone; on a wide screen no wider than a form, never a bar across a tablet (21h-iii-a).
   wide: { alignSelf: "stretch", maxWidth: READABLE_MOST },
+  // In the middle of what it is under, where that is wider than a form.
+  middle: { alignSelf: "center", width: "100%" },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.45 },
   // The same edge as lit: Android closed the app where a gradient came as a border went (15b).

@@ -447,13 +447,13 @@ function ResultBox({ gym, buy, onMembership, onPass }: { gym: string; buy: BuyIn
       {paid !== null ? (
         <View style={styles.resultButtons}>
           <Button label={SHOW_PASS} icon="qr" wide say={`${SHOW_PASS} at ${gym}`} onPress={onPass} />
-          <Button label={VIEW_MEMBERSHIP} kind="link" icon="folder" onPress={onMembership} />
-          <Button label="Done" kind="quiet" onPress={buy.dismiss} />
+          <Button label={VIEW_MEMBERSHIP} kind="link" icon="folder" style={styles.middle} onPress={onMembership} />
+          <Button label="Done" kind="quiet" style={styles.middle} onPress={buy.dismiss} />
         </View>
       ) : (
         <View style={styles.resultButtons}>
           {said?.again === true ? <Button label={CHECK_AGAIN} wide busy={busy !== null} onPress={buy.checkAgain} /> : null}
-          {said?.again === true ? <Button label="Close" kind="quiet" onPress={buy.dismiss} /> : <Button label="OK" kind="plain" wide onPress={buy.dismiss} />}
+          {said?.again === true ? <Button label="Close" kind="quiet" style={styles.middle} onPress={buy.dismiss} /> : <Button label="OK" kind="plain" wide onPress={buy.dismiss} />}
         </View>
       )}
     </Sheet>

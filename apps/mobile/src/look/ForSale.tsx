@@ -170,7 +170,7 @@ function GoldTicket({ price, business }: Printed) {
         DAY PASS
       </Text>
       <Text transform="translate(68 85)" fontFamily={fonts.bold} fontSize={6.8} letterSpacing={0.9} fill={ink.ticketInk}>
-        {printedName(business, 18).toUpperCase()}
+        {printedName(business, 20).toUpperCase()}
       </Text>
       <Price price={price} x={172} y={126} size={printedSize(price, 24, 140)} fill={ink.ticketInk} />
     </>
