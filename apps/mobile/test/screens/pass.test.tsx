@@ -127,16 +127,19 @@ describe("THE WORST THING (44a): on its badge the pass is still the code a desk'
       expect(drawn()).toBe(RAVI_PASS);
     });
     type Node = ReturnType<typeof screen.getByTestId>;
-    const placedFreely = (node: Node): Node[] => {
+    // Each said by its name or its style, never as the node itself: a failure would print the whole screen.
+    const placedFreely = (node: Node): string[] => {
       const inside = node.children.flatMap((child) => (typeof child === "string" ? [] : placedFreely(child)));
       const flat: unknown = StyleSheet.flatten(node.props.style as object);
-      return typeof flat === "object" && flat !== null && "position" in flat && flat.position === "absolute" ? [node, ...inside] : inside;
+      if (typeof flat !== "object" || flat === null || !("position" in flat) || flat.position !== "absolute") return inside;
+      const name: unknown = node.props.testID;
+      return [typeof name === "string" ? name : JSON.stringify(flat), ...inside];
     };
     // Round the code itself, the bar and the words under it: nothing at all.
     expect(placedFreely(screen.getByTestId("pass-ready"))).toEqual([]);
     // In the rest of the badge, only the head's own stripes and slot, and the head cuts them at its edge.
     const head = screen.getByTestId("pass-head");
-    expect(placedFreely(screen.getByTestId("pass-badge"))).toHaveLength(placedFreely(head).length);
+    expect(placedFreely(screen.getByTestId("pass-badge"))).toEqual(placedFreely(head));
     expect(StyleSheet.flatten(head.props.style as object)).toMatchObject({ overflow: "hidden" });
     // The strap and its clip, which lie over the head, end before the head does; the title and Close end above the badge.
     const { height } = Dimensions.get("window");
