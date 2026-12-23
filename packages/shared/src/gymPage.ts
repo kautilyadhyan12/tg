@@ -6,7 +6,7 @@
 // the gym's name, town, opening hours, its own "About us" and the facilities it ticked,
 // and a form. A person who sends the form becomes one of the gym's leads, or, when a
 // lead already has their email or phone, a message on that lead. Off until the gym
-// switches it on. Up to ten photos of the gym (20c-iv-b).
+// switches it on. Its photos, up to 43, each in its own part (20c-iv-b; Q3).
 import { z } from "zod";
 import { pageMembershipSchema } from "./forSale.js";
 import { leadSourceSchema, pageAskSchema, type LeadSource, type PageAsk } from "./leads.js";
@@ -97,11 +97,11 @@ export const GYM_ENQUIRIES_KEPT_PER_LEAD = 20;
 
 /** Where a photo sits on the page (Q3; Kd, 2026-12-09: "photos for a relevant section not like photos stack together
  *  somewhere ... like 2 3 photo for each section"): the big one at the top, or one of a part's own. */
-export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities"] as const;
+export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities", "faq"] as const;
 export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
 export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
 /** How many photos each place shows: one at the top, three in a part. */
-export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3 };
+export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3, faq: 3 };
 
 // ── SECTIONS OF THE BUSINESS'S OWN (ROADMAP Stage 2 item 29, Q10; spec Part 3 §16.11) ──
 //
@@ -245,6 +245,7 @@ export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   about: "About us",
   memberships: "Memberships",
   facilities: "Facilities",
+  faq: "FAQ",
 };
 
 /** The most photos one page shows (every place and every section full), and how big each may be once the browser has shrunk
@@ -439,13 +440,15 @@ export const GYM_PAGE_MEMBERSHIP_WORDS = {
 
 // ── THE PAGE'S LOOK AND COLOUR (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11) ──
 //
-// The business picks one of four looks and one colour. Every colour reads at 7 to 1 or more in every look: the shades
-// themselves are the web's (`apps/web/src/pages/gymPageLooks.js`), measured by its test. More looks are added here as data.
+// The business picks one look and one colour. Every colour reads at 7 to 1 or more in every look: the shades themselves are
+// the web's (`apps/web/src/pages/gymPageLooks.js`), measured by its test. More looks are added here as data. The four still
+// looks came with Q3; the styles of Kd's video come after them (Q13, `rulings/2026-12-09-q3.md`), each drawn with KWAZO's
+// pictures for the business's kind: the first, Comic, with Q13-a.
 
-export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm"] as const;
+export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm", "comic"] as const;
 export const gymPageLookSchema = z.enum(GYM_PAGE_LOOKS);
 export type GymPageLook = z.infer<typeof gymPageLookSchema>;
-export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = { clean: "Clean", bold: "Bold", photo: "Big photo", calm: "Calm" };
+export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = { clean: "Clean", bold: "Bold", photo: "Big photo", calm: "Calm", comic: "Comic" };
 
 export const GYM_PAGE_COLOURS = ["orange", "red", "pink", "purple", "blue", "teal", "green", "yellow", "black"] as const;
 export const gymPageColourSchema = z.enum(GYM_PAGE_COLOURS);

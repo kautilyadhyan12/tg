@@ -293,7 +293,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     await deps.redis.incrWithTtl(robotKey(req, slug), ENQUIRY_PAGE_WINDOW_S);
   };
   /** Adding, removing and moving photos. Each photo is its own request, so swapping a
-   *  full page of ten is 21 (ten removes, ten adds, one order): 300 an hour is fourteen
+   *  full page of 43 is 87 (43 removes, 43 adds, one order): 300 an hour is three
    *  such swaps for one person, across every gym they own, and 1,000 an address lets
    *  several owners at one address (a co-working space, a carrier's gateway) do the same. */
   const photoWriteLimit = createDualRateLimit({
@@ -304,7 +304,7 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  /** A page opened is its photos fetched too, up to ten of them. */
+  /** A page opened is its photos fetched too, up to 43 of them: 6,000 an hour is 139 of the fullest pages for one address. */
   const publicPhotoLimit = createDualRateLimit({
     name: "gym_page_public_photo",
     max: 6000,

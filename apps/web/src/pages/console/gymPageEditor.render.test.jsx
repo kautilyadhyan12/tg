@@ -1284,6 +1284,25 @@ describe('the look and colour (Q3)', () => {
     expect(api.setGymPage.mock.calls[1][1]).toEqual({ shown: false, headline: '', about: 'Open late.', facilities: [], ownFacilities: [] });
   });
 
+  it('Comic (Q13-a): one look more, drawn at once with the drawings for the business’s own kind, waiting for Save', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage({ orgType: 'yoga_studio' });
+    await screen.findByRole('radiogroup', { name: 'Look' });
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
+    expect(within(frame()).queryAllByTestId('comic-panel')).toEqual([]);
+    fireEvent.click(look('Comic'));
+    expect(frame().querySelector('.pg-in').className).toContain('pg-comic');
+    const drawn = within(frame()).getAllByTestId('comic-panel').map((figure) => figure.querySelector('img').getAttribute('src'));
+    // The first screen's five, on a website with nothing in it yet.
+    expect(drawn).toEqual([1, 2, 3, 4, 5].map((n) => expect.stringContaining(`/comic/yoga_studio/${String(n)}-1100.webp`)));
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage).toHaveBeenCalledTimes(1);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: 'comic' });
+  });
+
   it('Cancel changes puts back the saved look and colour', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
     drawPage();
@@ -1480,6 +1499,37 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(order(api.orderGymPagePhotos)).toBeLessThan(order(api.addGymPagePhoto));
     expect(order(api.addGymPagePhoto)).toBeLessThan(order(api.orderGymPagePhotos, 1));
     expect(screen.queryByText('Not saved')).toBeNull();
+  });
+
+  // Kd, at Q13-a's click-through: "no pic can be added in faq?", and of a photo there, "it should adjust it self to sizes".
+  it('an empty FAQ says what puts it on the website, and with a photo and no question it is on it', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main')], { look: 'comic', questions: [] }) } });
+    drawPage();
+    const box = await open('faq');
+    const line = 'No questions yet. Visitors don’t see this part until you add one or add a photo.';
+    expect(within(frame()).getByText(line)).toBeTruthy();
+    pick(box, 'Choose photos for FAQ', 'car-park.jpg');
+    expect(await within(frame()).findByRole('img', { name: 'FAQ, photo 1 of 1' })).toBeTruthy();
+    expect(within(frame()).queryByText(line)).toBeNull();
+  });
+
+  it('FAQ takes photos: drawn whole at their own shape before Save, then sent to FAQ', async () => {
+    const questions = [{ question: 'Is there parking?', answer: 'Yes, behind the gym.' }];
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main')], { look: 'comic', questions }) } });
+    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { id: NEW, width: 1000, height: 2000, place: 'faq', uploadKey: 'key-car-park.jpg' } } });
+    drawPage();
+    const box = await open('faq');
+    expect(within(box).getByText('Optional. Up to 3 photos of what people ask about. No photos? Leave this empty.')).toBeTruthy();
+    pick(box, 'Choose photos for FAQ', 'car-park.jpg');
+    const drawnPic = await within(frame()).findByRole('img', { name: 'FAQ, photo 1 of 1' });
+    Object.defineProperties(drawnPic, { naturalWidth: { value: 1000 }, naturalHeight: { value: 2000 } });
+    fireEvent.load(drawnPic);
+    expect(drawnPic.closest('li').style.getPropertyValue('--r')).toBe('0.5');
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'faq')], { look: 'comic', questions }) } });
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-car-park.jpg', 'key-car-park.jpg', 'faq', null);
   });
 
   it('a part holds three: Add photos cannot be pressed then, and photos picked past three are said and left out', async () => {

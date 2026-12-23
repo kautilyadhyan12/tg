@@ -108,19 +108,20 @@
     background: rgba(255, 138, 31, 0.6);
   }
 
-  /* The legal pages are light: a standard scrollbar there, full width, its grip 3 to 1 on its track (LegalPage.jsx). */
-  html.legal-page {
+  /* The legal pages are light, and a business's website is its own page (`pg-full`, GymPublicPage.jsx): a standard scrollbar
+     there, full width, its grip 3 to 1 on its track (LegalPage.jsx). */
+  html.legal-page, html:has(.pg-full) {
     scrollbar-color: #7A7368 #E7E3DC;
     scrollbar-width: auto;
   }
-  html.legal-page::-webkit-scrollbar {
+  html.legal-page::-webkit-scrollbar, html:has(.pg-full)::-webkit-scrollbar {
     width: 14px;
     height: 14px;
   }
-  html.legal-page::-webkit-scrollbar-track {
+  html.legal-page::-webkit-scrollbar-track, html:has(.pg-full)::-webkit-scrollbar-track {
     background: #E7E3DC;
   }
-  html.legal-page::-webkit-scrollbar-thumb {
+  html.legal-page::-webkit-scrollbar-thumb, html:has(.pg-full)::-webkit-scrollbar-thumb {
     background: #7A7368;
     border: 3px solid #E7E3DC;
     border-radius: 7px;

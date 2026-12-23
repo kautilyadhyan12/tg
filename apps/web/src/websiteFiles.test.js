@@ -138,6 +138,22 @@ describe('every page the website keeps has everything it uses', () => {
     expect(noPicture).toEqual([]);
   });
 
+  // Kd, at Q13-a's click-through: "there is no scrolling option in page in right". It was the console's own bar, 4 px wide.
+  it('a website, at its console address too, and Your website have a bar to scroll by, as wide as any other page’s', () => {
+    const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rulesOf = (css, selector) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, on]) => on.split(',').some((one) => one.trim() === selector)).map(([, , body]) => body).join(';');
+    // The website's own files leave the browser's bar as it is.
+    for (const file of ['./website.css', './pages/gymPage.css', './pages/websiteMoving.css']) expect(read(file), file).not.toContain('::-webkit-scrollbar');
+    const page = rulesOf(read('./index.css'), 'html:has(.pg-full)');
+    expect(page).toMatch(/scrollbar-width:\s*auto/);
+    expect(page).toMatch(/scrollbar-color:/);
+    for (const box of ['.c-wb-body', '.c-wb-scroll', '.c-wb-view']) {
+      const rule = rulesOf(read('./components/console/console.css'), box);
+      expect(rule, box).toMatch(/scrollbar-width:\s*auto/);
+      expect(rule, box).toMatch(/scrollbar-color:\s*var\(--t3\) var\(--raise\)/);
+    }
+  });
+
   it("no page builds a file's address from pieces, which no walk could check: it names the file whole", () => {
     expect(pieces).toEqual([]);
   });
