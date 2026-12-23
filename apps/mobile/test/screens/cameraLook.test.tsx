@@ -230,7 +230,7 @@ describe("the look", () => {
   it("the lane ends over what is said at the foot when that is taller than usual, and is not drawn again when it is not", async () => {
     await open();
     await see(COUNTING);
-    const tall = () => Number((screen.getByTestId("camera-lane", { includeHiddenElements: true }).children[0] as { props: { bbHeight?: number; height?: number } }).props.bbHeight ?? 0);
+    const tall = () => (screen.getByTestId("camera-lane", { includeHiddenElements: true }).children[0] as { props: { bbHeight?: number } }).props.bbHeight ?? 0;
     const foot = async (height: number) => {
       await fireEvent(screen.getByTestId("camera-foot"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } });
     };
