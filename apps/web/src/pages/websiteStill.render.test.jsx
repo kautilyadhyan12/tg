@@ -348,6 +348,49 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(part(5).top + part(5).height / 2).toBeCloseTo(100, 0);
   });
 
+  // The review's R3: a phone's browser says `resize` when its address bar hides or comes back, which scrolling itself does.
+  it.each([
+    ['at the prices, scrolled on', 6000, 285],
+    ['at the prices, scrolled back up until the bar came back', 6000, -225],
+    ['further down, back up', 7500, -385],
+    ['in the middle of the comic, scrolled on', 1500, 493],
+  ])('the address bar hides or comes back under the finger, %s: nobody is pulled back to where they last stopped', (_, from, on) => {
+    draw(page);
+    scrollTo(from);
+    rests();
+    scrollTo(from + on);
+    act(() => window.dispatchEvent(new Event('resize')));
+    expect(device.scrolled).toBe(from + on);
+    rests();
+    act(() => window.dispatchEvent(new Event('resize')));
+    expect(device.scrolled).toBe(from + on);
+  });
+
+  it('turned while they still scroll, with no rest since: they are at the part they had come to, not the one they last stopped at', () => {
+    draw(page);
+    scrollTo(67 + 4200 + 600);
+    rests();
+    // On and on, a moment at a time, never still for long.
+    for (let y = 0; y <= 3000; y += 100) {
+      scrollTo(67 + 4200 + 600 + y - 84);
+      act(() => vi.advanceTimersByTime(40));
+    }
+    turned(true);
+    const reading = [...document.querySelectorAll('.pg-main, .pg-wrap > *, .pg-footer')].filter((el) => el.getBoundingClientRect().top <= 100).length - 1;
+    // The part they had come to is the sixth; the last quarter of a second of scrolling may still count as the one before.
+    expect([5, 6]).toContain(reading);
+  });
+
+  it('the page told of its new shape by a scroll, before the window says so: they are at what they were looking at', () => {
+    draw(page);
+    scrollTo(67 + 4200 + 3 * 600 - 84);
+    rests();
+    device.low = true;
+    document.dispatchEvent(new Event('scroll'));
+    rests();
+    expect(part(3).top).toBe(84);
+  });
+
   it('turned in the middle of the comic: they are at the comic still, not thrown past it', () => {
     draw(page);
     scrollTo(1750);

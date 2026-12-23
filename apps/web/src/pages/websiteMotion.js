@@ -152,7 +152,8 @@ function lookingAt(page, tall, pin) {
   // Between the first screen and the first part.
   if (part === undefined) return () => tall.getBoundingClientRect().bottom - pinBottom;
   const { top, height } = part.getBoundingClientRect();
-  if (top >= 0) return () => topOf(part) - top;
+  // Its top is in sight, or as good as: its heading stays where it is.
+  if (top > -8) return () => topOf(part) - top;
   const into = (READING_PX - top) / Math.max(1, height);
   return () => {
     const now = part.getBoundingClientRect();
@@ -234,19 +235,40 @@ function motionRule() {
      *  design that holds nothing. While it moves, a window of another shape leaves them at what they were looking at. Returns what
      *  ends it. */
     watch() {
-      let toThere = null;
+      /** What they were looking at when the page last looked, and the page's own shape then: its width and its first screen's
+       *  height. Only another shape moves anybody: a phone's browser says `resize` as well when its address bar hides or comes
+       *  back, which their own scrolling does, and that changes neither. */
+      let seen = null;
+      let soon = 0;
+      const shape = () => `${page.clientWidth} ${heldIn(page).offsetHeight}`;
       const sized = () => {
-        const by = toThere?.() ?? 0;
+        if (seen === null || shape() === seen.shape) return;
+        const by = seen.toThere();
+        seen.shape = shape();
         if (Math.abs(by) >= 1) scrollerOf(page).scrollBy({ top: by, behavior: 'instant' });
       };
+      const look = () => {
+        // A shape the window has not told of yet: they are put back first, or they would be noted at the wrong place.
+        sized();
+        const tall = heldIn(page);
+        seen = state === 'on' && tall !== null ? { shape: shape(), toThere: lookingAt(page, tall, tall.firstElementChild) } : null;
+      };
+      /** While they scroll it looks again five times a second, for whoever turns their phone before they stop. */
+      const scrolled = () => {
+        if (soon !== 0) return;
+        soon = setTimeout(() => {
+          soon = 0;
+          look();
+        }, 200);
+      };
       const note = () => {
+        look();
         const tall = heldIn(page);
         const pin = tall?.firstElementChild ?? null;
         const taller = state === 'on' && pin !== null && tall.offsetHeight - pin.offsetHeight > 1;
         window.history.scrollRestoration = taller ? 'manual' : 'auto';
         const past = taller ? heldAt(tall, pin) === 1 : pin !== null && scrollerOf(page).scrollTop > TOP_PX;
         keepPlace(past ? Math.round(topOf(pin)) : null);
-        toThere = state === 'on' && pin !== null ? lookingAt(page, tall, pin) : null;
         if (state === 'arrived' && !inSight(tall)) set('off');
       };
       const touched = (e) => {
@@ -256,9 +278,12 @@ function motionRule() {
       for (const type of TOUCHES) document.addEventListener(type, touched, { capture: true, passive: true });
       note();
       window.addEventListener('resize', sized);
+      document.addEventListener('scroll', scrolled, { capture: true, passive: true });
       const off = atRest(note);
       return () => {
         off();
+        clearTimeout(soon);
+        document.removeEventListener('scroll', scrolled, { capture: true });
         window.removeEventListener('resize', sized);
         for (const type of TOUCHES) document.removeEventListener(type, touched, { capture: true });
         window.history.scrollRestoration = 'auto';
