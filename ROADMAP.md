@@ -974,7 +974,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 43g. [x] **One tick and one name when buying a monthly membership** — merged 2026-12-22, PR #872 (`handoff/2026-12-22-43g.md`).
 44. **The Places tab, redrawn** (Kd, 2026-12-22 to 2026-12-24, `rulings/2026-12-24-44-places-redesign-plan.md`; every page drawn and passed, feature folder 2's `reviews/2026-12-22-gym-tab-drawing/`; `handoff/2026-12-24-44-places-redesign-plan.md` before any plan). Built as drawn with nothing a page does changed, each job from its brief in that folder's `reviews/44-briefs/` (`RULES.md` first). Four jobs in two folders, none split without need: 44a, then 44b and 44c side by side, then 44d.
     - 44a. [x] **The tab's own page, the invitation, the pass, the waiver, Invite a friend and Attendance** · merged 2026-12-23 · PR #881
-    - 44b. [ ] **Buy and My membership, with paying, the card, cancelling and the agreement** (feature folder 2, after 44a). Risky; no amount, route or rule changes.
+    - 44b. [x] **Buy and My membership, with paying, the card, cancelling and the agreement** · merged 2026-12-24 · PR #885
     - 44c. [ ] **Classes, Events, Inbox, Personal training, Leaderboard and Challenges** (feature folder 1, after 44a). Ordinary.
     - 44d. [ ] **Updates and a person's page, with a person's own picture** (feature folder 1, last): an upload, so Risky, with the two extra passes over the picture once and the privacy policy's words with it.
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
