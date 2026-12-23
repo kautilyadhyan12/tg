@@ -93,7 +93,7 @@ function Stand({ person, seat }: { person: BoardPerson | null; seat: 1 | 2 | 3 }
         )}
       </View>
       {person.mark === undefined ? null : <View style={styles.standMark}>{person.mark}</View>}
-      <View style={[styles.step, person.isMe ? styles.stepMine : styles[STEP_STYLE[metal]], { height: STEP_TALL[step] }]}>
+      <View testID="podium-step" style={[styles.step, person.isMe ? styles.stepMine : styles[STEP_STYLE[metal]], { height: STEP_TALL[step] }]}>
         {coin === null ? null : <Image source={coin} accessible={false} style={[styles.stepCoin, step === 1 ? styles.firstCoin : null, step === 3 ? styles.lowCoin : null]} />}
       </View>
     </>
@@ -140,7 +140,7 @@ export function Lane({ person, length }: { person: BoardPerson; length: number }
         </View>
         <View style={styles.track}>
           <View style={styles.trackLine} />
-          <View style={[styles.runRow, { flex: Math.max(length, 0.0001) }]}>
+          <View testID="lane-run" style={[styles.runRow, { flex: Math.max(length, 0.0001) }]}>
             {length > 0 ? <View style={[styles.run, { backgroundColor: torch }]} /> : null}
             <View style={styles.torch}>
               <Torch colour={torch} />

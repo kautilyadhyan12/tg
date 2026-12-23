@@ -112,15 +112,19 @@ export const LINES_SHOWN = 3;
 /** Room at the end of the third line for "… More". */
 const ROOM_FOR_MORE = 9;
 
+const letters = (text: string) => Array.from(text.trimEnd());
+
 /** A long message's first three lines, as the phone laid them out, ending at a whole word with room for More; null for one
- *  that is shown whole. */
+ *  that is shown whole. The widest line says how much a line holds: a short third line ("24 Dec") has the room already and
+ *  loses nothing. */
 export function cutToLines(lines: readonly string[]): string | null {
   if (lines.length <= LINES_WHOLE) return null;
   const kept = lines.slice(0, LINES_SHOWN);
   const before = kept.slice(0, -1).join("");
-  const last = (kept.at(-1) ?? "").trimEnd();
-  const room = Array.from(last).slice(0, Math.max(0, Array.from(last).length - ROOM_FOR_MORE)).join("");
+  const last = letters(kept.at(-1) ?? "");
+  const holds = Math.max(...lines.map((line) => letters(line).length)) - ROOM_FOR_MORE;
+  const room = last.slice(0, Math.max(0, holds)).join("");
   // Cut at a word, but a last line that is one long word (a web address) is cut inside it.
-  const at = room.lastIndexOf(" ");
+  const at = last.length > holds ? room.lastIndexOf(" ") : -1;
   return `${before}${at > 0 ? room.slice(0, at) : room}`.replace(/[\s,.;:–-]+$/u, "");
 }

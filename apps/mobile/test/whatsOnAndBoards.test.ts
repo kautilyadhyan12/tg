@@ -352,6 +352,12 @@ describe("Inbox: what a message is about, when it came, and a long one", () => {
     expect(cutToLines(lines.slice(0, LINES_WHOLE))).toBeNull();
     expect(cutToLines([])).toBeNull();
   });
+  it("a third line with room for More keeps all its words: a greeting, a blank line, a list of days", () => {
+    expect(cutToLines(["Hi everyone,\n", "\n", "Good news!\n", "\n", "We are open on Friday from eight."])).toBe("Hi everyone,\n\nGood news!");
+    expect(cutToLines(["Closed on:\n", "24 Dec\n", "25 Dec\n", "26 Dec\n", "and every Sunday after the new year."])).toBe("Closed on:\n24 Dec\n25 Dec");
+    // Nearly as long as the longest: only what More needs is taken, at a word.
+    expect(cutToLines(["one\n", "two\n", "We are open again on Monday\n", "four\n", "The desk is open from eight until"])).toBe("one\ntwo\nWe are open again on");
+  });
   it("a last line that is one long word is cut inside it, never lost, and an emoji is never cut in half", () => {
     expect(cutToLines(["a ", "b ", "https://ironhouse.example/holidays", "x", "y"])).toBe("a b https://ironhouse.example");
     const cut = cutToLines(["a ", "b ", "💪".repeat(12), "x", "y"]);

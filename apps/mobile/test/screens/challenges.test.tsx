@@ -616,6 +616,22 @@ describe("the whole board", () => {
     });
   });
 
+  it("where the fastest wins, the leader's torch is the furthest along and a slower one is behind it", async () => {
+    const fast = { lowestWins: true, countedBy: "staff", unit: "seconds", words: { ...WORDS, one: "second", many: "seconds", how: "staff", perDay: false } };
+    const slow = (n: number, place: number, value: number) => row(`${String(n).repeat(8)}-1212-4212-8212-121212121212`, `Slow ${String(n)}.`, place, value);
+    const server = fakeServer({
+      ...routes(IRON, listOf(IRON, [challenge(C1, "Fast Row", fast)])),
+      [boardOf(IRON, C1)]: ok(boardReply(C1, { ranked: 5, rows: [row(PRIYA, "Priya S.", 1, 100), row(ASHA, "Asha K.", 2, 110), row(RAVI, "Ravi M.", 3, 120), slow(4, 4, 125), slow(5, 5, 200)] })),
+    });
+    await openChallenges(server.ask, IRON);
+    await openOne("Fast Row");
+    await fireEvent.press(await screen.findByLabelText("See the whole board of Fast Row"));
+    const whole = within(await screen.findByTestId("challenge-board"));
+    await whole.findByText("Slow 5.");
+    const along = whole.getAllByTestId("lane-run").map((one) => StyleSheet.flatten(one.props.style as StyleProp<ViewStyle>).flex);
+    expect(along).toEqual([0.8, 0.5]);
+  });
+
   it("the member past the first hundred reads their own place under the list", async () => {
     const server = fakeServer({
       ...routes(IRON, listOf(IRON, [challenge(C1, "October Six")])),

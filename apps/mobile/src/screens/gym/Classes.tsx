@@ -17,7 +17,7 @@ import { colours, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { EmptyBox, PinnedBack, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
+import { EmptyBox, PinnedBack, StickerTop, ZoneLine, usePinnedRow } from "../../look/StickerTop";
 import { fonts, Txt } from "../../look/Txt";
 import { SoftBar } from "../../look/Waiting";
 import { useSession } from "../../session/SessionProvider";
@@ -111,19 +111,22 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
   // The class a notification opened the page on: scrolled to once its day and its box are laid out.
   const scroller = useRef<ScrollView>(null);
   const dayAt = useRef<number | null>(null);
+  // Each measured from the one round it: the class from its part of the day, that part from the day, the day from the list.
+  const partAt = useRef<number | null>(null);
   const boxAt = useRef<{ y: number; first: boolean } | null>(null);
   const scrolledTo = useRef(false);
+  const top = usePinnedRow();
   // Scrolled to under the Back bar and the row of days it holds, never behind them.
-  const barHeight = useRef(0);
-  barHeight.current = useBackBarHeight();
-  const rowTall = useRef(0);
+  const covered = useRef(top.covered);
+  covered.current = top.covered;
   const toAsked = useCallback(() => {
     const box = boxAt.current;
     const day = dayAt.current;
-    if (scrolledTo.current || box === null || day === null) return;
+    // The first class of its day keeps the day's heading above it on the screen, so its part of the day is not asked for.
+    const down = box?.first === true ? 0 : box === null || partAt.current === null ? null : partAt.current + box.y - 8;
+    if (scrolledTo.current || day === null || down === null) return;
     scrolledTo.current = true;
-    // The first class of its day keeps the day's heading above it on the screen.
-    scroller.current?.scrollTo({ y: Math.max(0, (box.first ? day : day + box.y - 8) - barHeight.current - rowTall.current), animated: true });
+    scroller.current?.scrollTo({ y: Math.max(0, day + down - covered.current()), animated: true });
   }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
   // What the server last said about a class, by its id, over the list as it was read.
@@ -277,7 +280,6 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
   const ask = asking === null ? null : cancelAsk(asking, place.clockFormat, place.name);
   const bookBox = confirming === null ? null : bookAsk(confirming.c, confirming.action, place.clockFormat, Date.now(), place.name);
   const last = week === MEMBER_CLASSES_WEEKS - 1;
-  const top = usePinnedRow();
   // The week on its way is seven days on from the one last read.
   const from = list?.from ?? (lastRead.current === null ? null : addDays(lastRead.current.from, (week - lastRead.current.week) * 7));
   const today = week === 0 ? from : null;
@@ -313,14 +315,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
       </PinnedBack>
       <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={top.onScroll}>
         <StickerTop sticker="topclasses" eyebrow={place.name} title="Classes" bleed />
-        <View
-          onLayout={(event) => {
-            rowTall.current = event.nativeEvent.layout.height;
-            top.onRow(event);
-          }}
-        >
-          {week7}
-        </View>
+        <View onLayout={top.onRow}>{week7}</View>
         {held.kind === "loading" ? (
           <View style={styles.waiting}>
             <SoftBar width="62%" />
@@ -370,7 +365,17 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
                 {`${dayHeading(picked, today)}${onDay.length < BUSY_DAY ? "" : ` · ${String(onDay.length)} classes`}`}
               </Txt>
               {dayGroups(onDay).map((group) => (
-                <View key={group.part ?? "day"}>
+                <View
+                  key={group.part ?? "day"}
+                  {...(group.classes.some((c) => c.sessionId === place.sessionId)
+                    ? {
+                        onLayout: (e: LayoutChangeEvent) => {
+                          partAt.current = e.nativeEvent.layout.y;
+                          toAsked();
+                        },
+                      }
+                    : {})}
+                >
                   {group.part === null ? null : (
                     <Txt kind="strong" colour="textSoft" style={styles.part}>
                       {group.part}

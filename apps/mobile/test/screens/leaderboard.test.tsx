@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { leaderboardCountedResponseSchema, leaderboardResponseSchema, type LeaderboardBoard, type LeaderboardPeriod } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
@@ -167,6 +167,8 @@ describe("the worst thing: nobody the server left out is on the podium or in a l
     await openBoard(server.ask, IRON);
     await page().findByText("Priya S.");
     expect(page().getAllByTestId("wreath")).toHaveLength(2);
+    // They stand level, on first place's step, and the third on the lowest: left, middle, right.
+    expect(page().getAllByTestId("podium-step").map((one) => StyleSheet.flatten(one.props.style as StyleProp<ViewStyle>).height)).toEqual([96, 96, 48]);
     expect(within(page().getByTestId("row-44444444-4444-4444-8444-444444444444")).queryByTestId("wreath")).toBeNull();
   });
 

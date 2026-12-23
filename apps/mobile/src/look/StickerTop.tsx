@@ -17,6 +17,9 @@ import { useNow, useWatched, type Watched } from "./watched";
 
 /** The bar that holds the Back button once the page has scrolled. */
 const BACK_BAR = BACK_TOP + sizes.press + 8;
+/** Under the page's row in the bar, and the bar's own line. */
+const BAR_ROW_FOOT = 8;
+const BAR_LINE = 1;
 /** How far a page scrolls before its band's line begins to slide under the Back button. */
 const BAND_PAST = stickerTopHeight(0) - BACK_BAR;
 
@@ -78,10 +81,12 @@ interface Scrolled {
 
 /** A page whose list scrolls under Back and, where it has one, under a row that stays at the top (the seven days, 44c). What
  *  has scrolled away is told to `PinnedBack` alone, never drawing the list again. `onRow`: the row's own layout, measured from
- *  the list's top. */
-export function usePinnedRow(): { scrolled: Watched<Scrolled>; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; onRow: (event: LayoutChangeEvent) => void } {
+ *  the list's top. `covered`: how much of the screen's top the bar takes with that row in it, so that a place scrolled to for
+ *  the person shows under it. */
+export function usePinnedRow(): { scrolled: Watched<Scrolled>; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; onRow: (event: LayoutChangeEvent) => void; covered: () => number } {
   const bar = useBackBarHeight();
   const rowAt = useRef<number | null>(null);
+  const rowTall = useRef<number | null>(null);
   const { watched, change } = useWatched<Scrolled>({ band: false, row: false }, (x, y) => x.band === y.band && x.row === y.row);
   return {
     scrolled: watched,
@@ -91,7 +96,9 @@ export function usePinnedRow(): { scrolled: Watched<Scrolled>; onScroll: (event:
     },
     onRow: (event) => {
       rowAt.current = event.nativeEvent.layout.y;
+      rowTall.current = event.nativeEvent.layout.height;
     },
+    covered: () => bar + (rowTall.current === null ? 0 : rowTall.current + BAR_ROW_FOOT + BAR_LINE),
   };
 }
 
@@ -212,11 +219,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     backgroundColor: colours.page,
-    borderBottomWidth: 1,
+    borderBottomWidth: BAR_LINE,
     borderBottomColor: colours.lineStrong,
   },
   barTitle: { justifyContent: "flex-end", paddingLeft: sizes.edge + sizes.press + 12, paddingRight: sizes.edge, paddingBottom: 8 + (sizes.press - 20) / 2 },
-  barRow: { paddingHorizontal: sizes.edge, paddingBottom: 8 },
+  barRow: { paddingHorizontal: sizes.edge, paddingBottom: BAR_ROW_FOOT },
   empty: { backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, borderRadius: 18, paddingVertical: 26, paddingHorizontal: 22, gap: 6, alignItems: "center" },
   centre: { textAlign: "center" },
   emptyButton: { marginTop: 10 },

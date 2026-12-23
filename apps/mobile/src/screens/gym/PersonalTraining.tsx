@@ -4,7 +4,6 @@ import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   MEMBER_PT_WEEKS,
-  addDays,
   PT_LATE_CANCEL_ERROR,
   memberPtResponseSchema,
   memberPtSessionResponseSchema,
@@ -17,12 +16,12 @@ import { boardLook, colours, sizes } from "../../look/colours";
 import { MOST_TEXT_GROWTH, PAGE_FILL, PAGE_MOST } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { usePageSize } from "../../look/Sides";
-import { PinnedBack, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
+import { EmptyBox, PinnedBack, StickerTop, ZoneLine, usePinnedRow } from "../../look/StickerTop";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
 import { SignToBook } from "./Agreement";
-import { clockParts, newRequestKey, shortDay, weekDays } from "./classesView";
+import { clockParts, newRequestKey } from "./classesView";
 import { DayRow } from "./DayRow";
 import { TimeRow } from "./TimeRow";
 import {
@@ -109,10 +108,8 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
   const started = useRef(0);
   const live = useRef(true);
   const scroll = useRef<ScrollView>(null);
-  // The first day of the week this phone last read, and which week it was: the days beside it are known from it.
-  const lastRead = useRef<{ week: number; from: string } | null>(null);
   const timesAt = useRef(0);
-  const barHeight = useBackBarHeight();
+  const top = usePinnedRow();
 
   const load = useCallback(
     async (quiet: boolean) => {
@@ -129,7 +126,6 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
           const slot = id.slice(id.indexOf("|") + 1);
           if (theirs.some((s) => `${s.localDate}|${String(s.localStartMinute)}` === slot && !kept.known.has(s.id))) keys.current.delete(id);
         }
-        lastRead.current = { week, from: answer.data.from };
         setHeld({ kind: "ok", view: answer.data });
         // A read made by itself never takes the times away over a lost connection; a place that no longer shows them
         // (a 404) does.
@@ -167,10 +163,10 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
   }, [load]);
 
   // What happened is said where it happened: a booking made or a session cancelled at the top, over their sessions; a time
-  // that could not be booked over the times, where another is picked.
+  // that could not be booked over the times, where another is picked, under the bar and the row of days it then holds.
   const tell = (next: Said) => {
     setSaid(next);
-    scroll.current?.scrollTo({ y: next.at === "sessions" ? 0 : Math.max(0, timesAt.current - barHeight), animated: true });
+    scroll.current?.scrollTo({ y: next.at === "sessions" ? 0 : Math.max(0, timesAt.current - top.covered()), animated: true });
   };
 
   const book = async (c: Choosing) => {
@@ -249,20 +245,11 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
   const lastWeek = week === MEMBER_PT_WEEKS - 1 || (view !== null && view.to >= view.lastDay);
   const bookBox = choosing === null || view === null ? null : ptBookAsk(view, choosing, choosing.pay, place.clockFormat, Date.now(), place.name);
   const ask = asking === null || view === null ? null : ptCancelAsk(asking, view.timezone, place.clockFormat, place.name);
-  const top = usePinnedRow();
   const { width, fontScale } = usePageSize();
   const textScale = Math.min(MOST_TEXT_GROWTH, Math.max(1, fontScale));
-  // The week on its way is seven days on from the one last read.
-  const from = view?.from ?? (lastRead.current === null ? null : addDays(lastRead.current.from, (week - lastRead.current.week) * 7));
-  const days =
-    row !== null
-      ? row.days.map((d) => ({ day: d.localDate, say: d.label, mine: hasSessionOn(view?.sessions ?? [], d.localDate), faint: !d.hasTimes }))
-      : from === null
-        ? null
-        : weekDays(from).map((d) => ({ day: d, say: shortDay(d), mine: false }));
   const week7 = (
     <DayRow
-      days={days}
+      days={row === null ? null : row.days.map((d) => ({ day: d.localDate, say: d.label, mine: hasSessionOn(view?.sessions ?? [], d.localDate), faint: !d.hasTimes }))}
       picked={shown}
       onPick={(d) => {
         setPicked(d);
@@ -301,7 +288,7 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
   return (
     <>
       <PinnedBack title={`Personal training · ${place.name}`} scrolled={top.scrolled} onClose={onClose}>
-        {view === null ? null : week7}
+        {view === null || view.trainers.length === 0 ? null : week7}
       </PinnedBack>
       <ScrollView ref={scroll} style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={top.onScroll}>
         <StickerTop sticker="toppt" eyebrow={place.name} title="Personal training" bleed />
@@ -336,99 +323,106 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
                 ))}
               </View>
             )}
-            <Txt kind="eyebrow" style={styles.section}>
-              Book a session
-            </Txt>
-            {empty !== null || day === null || day.notOpen !== null || day.pay === null ? null : day.pay.box !== undefined ? (
-              <View testID="pt-pays" accessible accessibilityLabel={day.pay.text} style={styles.pays}>
-                <View style={styles.grow}>
-                  <Txt kind="h3">{day.pay.box.name}</Txt>
-                  <Txt kind="small">{day.pay.box.line}</Txt>
-                </View>
-                <Txt kind="big">{day.pay.box.fact}</Txt>
-              </View>
-            ) : day.pay.unsigned === true && onSignAgreement !== null ? (
-              <SignToBook onSign={onSignAgreement} />
+            {held.view.trainers.length === 0 ? (
+              // Nobody takes sessions here: the one line, with no days to press.
+              <EmptyBox bold={empty ?? ""} />
             ) : (
-              <Txt colour={day.pay.can ? "text" : "orange"}>{day.pay.text}</Txt>
-            )}
-            <View onLayout={top.onRow}>{week7}</View>
-            <View
-              style={styles.times}
-              onLayout={(event) => {
-                timesAt.current = event.nativeEvent.layout.y;
-              }}
-            >
-              {saidHere("times")}
-              {empty !== null || day === null || shown === null ? (
-                <Txt>{empty ?? ""}</Txt>
-              ) : (
-                <>
-                  {note === null ? null : <ZoneLine words={note} />}
-                  <Txt kind="eyebrow" style={styles.dayHeading}>
-                    {shownLabel}
-                  </Txt>
-                  {day.notOpen !== null ? <Txt kind="small">{day.notOpen}</Txt> : day.can ? null : <Txt kind="small">Available times.</Txt>}
-                  {day.notOpen === null && day.fees !== null ? <Txt kind="small">{day.fees}</Txt> : null}
-                  {(day.notOpen === null ? day.trainers : []).map((t, n) => (
-                    <View key={t.trainerId} testID={`pt-trainer-${t.trainerId}`} style={[styles.trainer, n === 0 ? null : styles.line]}>
-                      <View style={styles.row}>
-                        <View style={styles.initials}>
-                          <Txt kind="tiny" colour="orange" style={styles.initialsWords}>
-                            {initialsOf(t.name)}
-                          </Txt>
-                        </View>
-                        <View style={styles.grow}>
-                          <Txt kind="h3">{t.name}</Txt>
-                          <Txt kind="small">{day.can && t.times.length > 0 ? `${t.lengthText} · press a time to book it` : t.lengthText}</Txt>
-                        </View>
-                      </View>
-                      {t.times.length === 0 ? (
-                        <Txt kind="small">{t.later ?? "No available times on this day."}</Txt>
-                      ) : (
-                        <View style={styles.timesRow}>
-                          {t.times.map((time) =>
-                            day.can ? (
-                              <Pressable
-                                key={time.minute}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Book ${time.text} with ${t.name}, ${shownLabel}`}
-                                accessibilityState={{ disabled: busy }}
-                                disabled={busy}
-                                onPress={() => {
-                                  setChoosing({
-                                    trainerId: t.trainerId,
-                                    trainerName: t.name,
-                                    sessionMinutes: t.sessionMinutes,
-                                    localDate: shown,
-                                    dayLabel: shownLabel,
-                                    minute: time.minute,
-                                    timeText: time.text,
-                                    pay: day.pay,
-                                  });
-                                }}
-                                style={({ pressed }) => [styles.time, timeWide, pressed ? styles.pressed : null]}
-                              >
-                                <Txt colour="orange" style={styles.timeWords} numberOfLines={1} fit>
-                                  {time.text}
-                                </Txt>
-                              </Pressable>
-                            ) : (
-                              <View key={time.minute} style={[styles.time, timeWide, styles.timeOff]}>
-                                <Txt colour="textSoft" style={styles.timeWords} numberOfLines={1} fit>
-                                  {time.text}
-                                </Txt>
-                              </View>
-                            ),
-                          )}
-                        </View>
-                      )}
-                      {t.times.length > 0 && t.later !== null ? <Txt kind="small">{t.later}</Txt> : null}
+              <>
+                <Txt kind="eyebrow" style={styles.section}>
+                  Book a session
+                </Txt>
+                {empty !== null || day === null || day.notOpen !== null || day.pay === null ? null : day.pay.box !== undefined ? (
+                  <View testID="pt-pays" accessible accessibilityLabel={day.pay.text} style={styles.pays}>
+                    <View style={styles.grow}>
+                      <Txt kind="h3">{day.pay.box.name}</Txt>
+                      <Txt kind="small">{day.pay.box.line}</Txt>
                     </View>
-                  ))}
-                </>
-              )}
-            </View>
+                    <Txt kind="big">{day.pay.box.fact}</Txt>
+                  </View>
+                ) : day.pay.unsigned === true && onSignAgreement !== null ? (
+                  <SignToBook onSign={onSignAgreement} />
+                ) : (
+                  <Txt colour={day.pay.can ? "text" : "orange"}>{day.pay.text}</Txt>
+                )}
+                <View onLayout={top.onRow}>{week7}</View>
+                <View
+                  style={styles.times}
+                  onLayout={(event) => {
+                    timesAt.current = event.nativeEvent.layout.y;
+                  }}
+                >
+                  {saidHere("times")}
+                  {empty !== null || day === null || shown === null ? (
+                    <Txt>{empty ?? ""}</Txt>
+                  ) : (
+                    <>
+                      {note === null ? null : <ZoneLine words={note} />}
+                      <Txt kind="eyebrow" style={styles.dayHeading}>
+                        {shownLabel}
+                      </Txt>
+                      {day.notOpen !== null ? <Txt kind="small">{day.notOpen}</Txt> : day.can ? null : <Txt kind="small">Available times.</Txt>}
+                      {day.notOpen === null && day.fees !== null ? <Txt kind="small">{day.fees}</Txt> : null}
+                      {(day.notOpen === null ? day.trainers : []).map((t, n) => (
+                        <View key={t.trainerId} testID={`pt-trainer-${t.trainerId}`} style={[styles.trainer, n === 0 ? null : styles.line]}>
+                          <View style={styles.row}>
+                            <View style={styles.initials}>
+                              <Txt kind="tiny" colour="orange" style={styles.initialsWords}>
+                                {initialsOf(t.name)}
+                              </Txt>
+                            </View>
+                            <View style={styles.grow}>
+                              <Txt kind="h3">{t.name}</Txt>
+                              <Txt kind="small">{day.can && t.times.length > 0 ? `${t.lengthText} · press a time to book it` : t.lengthText}</Txt>
+                            </View>
+                          </View>
+                          {t.times.length === 0 ? (
+                            <Txt kind="small">{t.later ?? "No available times on this day."}</Txt>
+                          ) : (
+                            <View style={styles.timesRow}>
+                              {t.times.map((time) =>
+                                day.can ? (
+                                  <Pressable
+                                    key={time.minute}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Book ${time.text} with ${t.name}, ${shownLabel}`}
+                                    accessibilityState={{ disabled: busy }}
+                                    disabled={busy}
+                                    onPress={() => {
+                                      setChoosing({
+                                        trainerId: t.trainerId,
+                                        trainerName: t.name,
+                                        sessionMinutes: t.sessionMinutes,
+                                        localDate: shown,
+                                        dayLabel: shownLabel,
+                                        minute: time.minute,
+                                        timeText: time.text,
+                                        pay: day.pay,
+                                      });
+                                    }}
+                                    style={({ pressed }) => [styles.time, timeWide, pressed ? styles.pressed : null]}
+                                  >
+                                    <Txt colour="orange" style={styles.timeWords} numberOfLines={1} fit>
+                                      {time.text}
+                                    </Txt>
+                                  </Pressable>
+                                ) : (
+                                  <View key={time.minute} style={[styles.time, timeWide, styles.timeOff]}>
+                                    <Txt colour="textSoft" style={styles.timeWords} numberOfLines={1} fit>
+                                      {time.text}
+                                    </Txt>
+                                  </View>
+                                ),
+                              )}
+                            </View>
+                          )}
+                          {t.times.length > 0 && t.later !== null ? <Txt kind="small">{t.later}</Txt> : null}
+                        </View>
+                      ))}
+                    </>
+                  )}
+                </View>
+              </>
+            )}
           </>
         )}
       </ScrollView>
