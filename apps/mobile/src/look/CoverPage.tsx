@@ -29,6 +29,9 @@ interface CoverPageProps {
   back?: boolean;
   /** The title beside the ✕ in place of the middle (the invitation's page, 44a, as drawn). */
   titleAtStart?: boolean;
+  /** The bar as a page of one membership or one thing for sale has it (44b, as drawn): its button in a round at the left, the
+   *  title beside it with these words under it (null for the title alone), and a line under the bar. */
+  under?: string | null;
   /** In place of `picture`, a picture shown whole on every phone (31j), the title over its foot and the ✕ on it. */
   whole?: WholeTopName;
   /** The most of the screen `whole` takes: less than a page picture's share, for a page that must fit one screen (21e-ii). */
@@ -58,7 +61,7 @@ const NEAR_END = 600;
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
  *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii), at the
  *  picture's foot, after the picture's own title has faded (21j). */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, titleAtStart = false, back = false, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, titleAtStart = false, back = false, under, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   // On a wide screen the ✕ and the button across from it stay clear of a camera's hole at the screen's edge (round one, L1).
   const freed = useFreedSides();
@@ -71,7 +74,23 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
-        {!top ? (
+        {under !== undefined ? (
+          <View testID="cover-bar" style={[styles.linedBar, { paddingTop: insets.top + 8, paddingLeft: sizes.edge + freed.left, paddingRight: sizes.edge + freed.right }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={back ? "Back" : "Close"} testID={`close-${title}`} onPress={onClose} style={[styles.close, styles.round]}>
+              <Icon name={back ? "back" : "x"} size={18} />
+            </Pressable>
+            <View style={styles.barWords}>
+              <Txt kind="h3" numberOfLines={under === null ? 2 : 1}>
+                {title}
+              </Txt>
+              {under === null ? null : (
+                <Txt kind="small" numberOfLines={2}>
+                  {under}
+                </Txt>
+              )}
+            </View>
+          </View>
+        ) : !top ? (
           <View style={[styles.bar, { paddingTop: insets.top + 8, paddingLeft: 8 + freed.left, paddingRight: 8 + freed.right }]}>
             <View style={action === undefined ? null : styles.side}>
               <Pressable accessibilityRole="button" accessibilityLabel="Close"
@@ -126,7 +145,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
         )}
         {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP, right: sizes.edge + freed.right }]}>{pictureAction}</View>}
         {foot === undefined ? null : (
-          <View style={[styles.foot, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={[styles.foot, under === undefined ? null : styles.footRaised, { paddingBottom: insets.bottom + 12 }]}>
             <View testID="cover-foot" style={styles.footLines}>
               {foot}
             </View>
@@ -140,6 +159,9 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingBottom: 8 },
+  linedBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colours.line },
+  round: { backgroundColor: colours.fill, borderWidth: 1, borderColor: colours.lineStrong },
+  barWords: { flex: 1, gap: 1 },
   close: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center", borderRadius: sizes.round },
   title: { flex: 1, textAlign: "center" },
   titleStart: { textAlign: "left" },
@@ -158,6 +180,7 @@ const styles = StyleSheet.create({
   onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
   // Its one action stays a button's width, never a bar across a tablet.
   footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 6 },
+  footRaised: { backgroundColor: colours.footBar },
   foot: {
     paddingTop: 12,
     paddingHorizontal: sizes.edge,

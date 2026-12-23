@@ -31,6 +31,11 @@ interface SheetProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Said small after the title: "· optional" (44b). */
+  titleNote?: string;
+  /** No title and no ✕ above what is in it: a payment's end says itself, large, and its buttons close it (44b). `title` is then
+   *  what a screen reader calls the box. */
+  bare?: boolean;
   /** "middle": a box in the middle of the screen, for a thing to be shown rather than answered (a receipt). */
   place?: "bottom" | "middle";
   /** The box's own step back, after any deeper one (`useSheetBack`): true where it went back a step. */
@@ -44,7 +49,7 @@ interface SheetProps {
 
 /** The box from the bottom, or in the middle (`place`): a question, or a short task, over the page it
  *  was opened from. */
-export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb }: SheetProps) {
+export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb, titleNote, bare = false }: SheetProps) {
   const middle = place === "middle";
   const [sheetWidth, setSheetWidth] = useState(0);
   const bandTall = picture !== undefined && "source" in picture && picture.whole === true ? wholeTall(picture.source, sheetWidth) : BAND_TALL;
@@ -84,7 +89,8 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
         <View
           accessibilityViewIsModal
           testID="sheet-box"
-          style={[styles.sheet, middle ? styles.sheetMiddle : { paddingBottom: insets.bottom + 24 }]}
+          {...(bare ? { "aria-label": title } : {})}
+          style={[styles.sheet, bare ? styles.bare : null, middle ? styles.sheetMiddle : { paddingBottom: insets.bottom + 24 }]}
           onLayout={(e) => {
             setSheetWidth(e.nativeEvent.layout.width);
           }}
@@ -92,6 +98,7 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
           {picture === undefined || middle ? null : <SheetBand picture={picture} tall={bandTall} />}
           {middle ? null : <View style={styles.grab} />}
           {picture === undefined || middle ? null : <View style={{ height: bandTall - (BAND_TALL - BAND_ROOM) }} />}
+          {bare ? null : (
           <View style={styles.head}>
             {thumb === undefined ? null : (
               <View style={styles.thumb}>
@@ -100,11 +107,13 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
             )}
             <Txt kind="h2" style={[styles.title, picture === undefined ? null : styles.titleOnPicture]}>
               {title}
+              {titleNote === undefined ? null : <Txt kind="small"> {titleNote}</Txt>}
             </Txt>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, picture === undefined ? null : styles.closeOnPicture]}>
               <Icon name="x" size={18} />
             </Pressable>
           </View>
+          )}
           <BackSteps.Provider value={steps}>{children}</BackSteps.Provider>
         </View>
       </KeyboardAvoidingView>
@@ -168,6 +177,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     boxShadow: shadows.sheet,
   },
+  bare: { backgroundColor: colours.resultBox, overflow: "hidden" },
   liftMiddle: { justifyContent: "center", paddingHorizontal: sizes.edge },
   sheetMiddle: { paddingTop: 16, paddingBottom: 20, paddingHorizontal: MIDDLE_INSET - sizes.edge, borderBottomWidth: 1, borderRadius: 24 },
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 999, backgroundColor: colours.grab },

@@ -29,6 +29,8 @@ import {
   todayLine,
   todayParts,
   agreeAndChargeWords,
+  shelvesOf,
+  thingOf,
 } from "../src/screens/gym/buyView";
 import { NOT_PAID, PAY_CHECK, PAY_WAITING } from "../src/screens/gym/payView";
 import { AGREEMENT_ID, DAY_TYPE, GOLD_TYPE, PACK_ID, PACK_TYPE, SPRING20, SUMMER_TYPE, lineOf, listCard } from "./forSaleLines";
@@ -296,5 +298,60 @@ describe("an iPhone asks what Apple's rule keeps out of the app (41l-ii)", () =>
   it.each(["bank_no", "card_refused", "closed", "not_reached"] as const)("the bank's check ended %s: never asks for a card where the app takes none", (outcome) => {
     expect(saidLine(bankSaid(outcome), false)).toBe(bankSaid(outcome).line);
     expect(saidLine(bankSaid(outcome), true)).not.toMatch(/update your card|add a card/i);
+  });
+});
+
+describe("the thing each line is on its shelf (44b)", () => {
+  const of = (over: Parameters<typeof lineOf>[0], options?: Parameters<typeof lineOf>[1]) => thingOf(lineOf(over, options), 3);
+  const recurring = (termCount: number, termUnit: "day" | "week" | "month" | "year") => of({ ...GOLD_TYPE, termCount, termUnit });
+  const pack = (packClasses: number) => of({ ...PACK_TYPE, packClasses });
+
+  // Every line is worded by the server's own code (`forSaleWorked`), so what is read here is what a phone is sent.
+  it("a membership is a member's card, with how often it is paid printed under its price", () => {
+    expect(recurring(1, "month")).toEqual({ kind: "card", foil: 3, per: "A MONTH" });
+    expect(recurring(1, "week").kind === "card" && recurring(1, "week")).toMatchObject({ per: "A WEEK" });
+    expect(recurring(1, "year")).toMatchObject({ per: "A YEAR" });
+    expect(recurring(2, "week")).toMatchObject({ per: "EVERY 2 WEEKS" });
+    expect(recurring(3, "month")).toMatchObject({ per: "EVERY 3 MONTHS" });
+    expect(recurring(30, "day")).toMatchObject({ per: "EVERY 30 DAYS" });
+    // Paid once: the app is not told for how long, so that is what is printed.
+    expect(of(SUMMER_TYPE)).toEqual({ kind: "card", foil: 3, per: "PAID ONCE" });
+    // Tax added on top is said beside it, never printed.
+    expect(of(GOLD_TYPE, { taxes: [{ name: "Sales tax", pcm: 8250 }] })).toMatchObject({ per: "A MONTH" });
+    expect(of(SUMMER_TYPE, { taxes: [{ name: "GST", pcm: 18000 }] })).toMatchObject({ per: "PAID ONCE" });
+  });
+
+  it("a pack is a punch card with a hole for each class, up to twenty; past that it says how many and has none", () => {
+    expect(pack(10)).toEqual({ kind: "punch", holes: 10, label: "10 CLASSES" });
+    expect(pack(1)).toEqual({ kind: "punch", holes: 1, label: "1 CLASS" });
+    expect(pack(20)).toEqual({ kind: "punch", holes: 20, label: "20 CLASSES" });
+    expect(pack(21)).toEqual({ kind: "punch", holes: 0, label: "21 CLASSES" });
+    expect(pack(100)).toEqual({ kind: "punch", holes: 0, label: "100 CLASSES" });
+    expect(of(PACK_TYPE, { taxes: [{ name: "Sales tax", pcm: 8250 }] })).toMatchObject({ holes: 10 });
+  });
+
+  it("a day pass is a ticket, never a punch card of one", () => {
+    expect(of(DAY_TYPE)).toEqual({ kind: "ticket" });
+  });
+
+  it("words that say neither how often nor how many print nothing, never a guess", () => {
+    const facts = (value: string) => [{ label: "Price", value }];
+    expect(thingOf({ kind: "recurring", dayPass: false, facts: facts("$49.99") }, 0)).toEqual({ kind: "card", foil: 0, per: null });
+    expect(thingOf({ kind: "recurring", dayPass: false, facts: [] }, 0)).toEqual({ kind: "card", foil: 0, per: null });
+    expect(thingOf({ kind: "pack", dayPass: false, facts: facts("$90.00") }, 0)).toEqual({ kind: "punch", holes: 0, label: "" });
+  });
+
+  it("the shop has its memberships first, each with a foil of its own in order, then its packs and passes; an empty shelf has no heading", () => {
+    const items = [lineOf(PACK_TYPE), lineOf(GOLD_TYPE), lineOf(DAY_TYPE), lineOf(SUMMER_TYPE)];
+    const shelves = shelvesOf(items);
+    expect(shelves.map((s) => [s.heading, s.lines.map((l) => l.line.name)])).toEqual([
+      ["Memberships", ["Gold Monthly", "Summer month"]],
+      ["Packs and passes", ["10-class pack", "Day pass"]],
+    ]);
+    expect(shelves[0]?.lines.map((l) => l.thing.kind === "card" && l.thing.foil)).toEqual([0, 1]);
+    // Every line sent is on a shelf, once.
+    expect(shelves.flatMap((s) => s.lines.map((l) => l.line.typeId)).sort()).toEqual(items.map((i) => i.typeId).sort());
+    expect(shelvesOf([lineOf(DAY_TYPE)]).map((s) => s.heading)).toEqual(["Packs and passes"]);
+    expect(shelvesOf([])).toEqual([]);
   });
 });

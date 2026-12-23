@@ -307,6 +307,27 @@ export const colours = {
   strapGrey: "#5B5650",
   strapGreyDeep: "#3A3632",
   strapGreyLight: "#8A847C",
+  /** How a payment ended, in a band with its mark (44b): cancelled grey, pending orange, failed red (`goodBand` the green). */
+  plainBand: "rgba(255,255,255,0.07)",
+  plainBandLine: "rgba(255,255,255,0.22)",
+  plainMark: "rgba(255,255,255,0.85)",
+  onPlainMark: "#111111",
+  warnBand: "rgba(255,138,31,0.14)",
+  warnBandLine: "rgba(255,138,31,0.55)",
+  onWarnMark: "#1A0F00",
+  badBand: "rgba(239,68,68,0.13)",
+  badBandLine: "rgba(248,113,113,0.55)",
+  onBadMark: "#2A0707",
+  /** A membership's card: its edge, and the edge once a payment is due, overdue, or the membership is over. */
+  memberEdge: "rgba(255,214,170,0.30)",
+  memberDueEdge: "rgba(255,138,31,0.75)",
+  memberOverdueEdge: "rgba(248,113,113,0.70)",
+  memberOverEdge: "rgba(255,255,255,0.14)",
+  memberSlotEdge: "rgba(255,255,255,0.14)",
+  /** A box in the middle that says how a payment ended. */
+  resultBox: "#1A1815",
+  spotEdge: "rgba(255,138,31,0.30)",
+  todayEdge: "rgba(255,138,31,0.40)",
 } as const;
 
 export type ColourName = keyof typeof colours;
@@ -443,6 +464,53 @@ export const objects = {
   wallBoth: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 14%, ${colours.pictureBlack} 86%, ${colours.page} 100%)`,
   place: "linear-gradient(135deg, #24201B 0%, #131110 55%, #0D0C0B 100%)",
   letters: `linear-gradient(135deg, ${colours.orangeLight}, ${colours.orangeDeep})`,
+  /** A membership's card (44b): well, due, overdue, over. */
+  member: "linear-gradient(135deg, #2B241C 0%, #15120F 55%, #0D0C0B 100%)",
+  memberDue: "linear-gradient(135deg, #3A2410 0%, #17110C 55%, #0D0C0B 100%)",
+  memberOverdue: "linear-gradient(135deg, #3A1616 0%, #170F0F 55%, #0D0C0B 100%)",
+  memberOver: "linear-gradient(135deg, #1C1B1A 0%, #111110 100%)",
+  /** The saved card drawn as a bank card, and its chip. */
+  bank: "linear-gradient(135deg, #3A3129 0%, #1A1613 60%, #0F0D0C 100%)",
+  chip: "linear-gradient(135deg, #E9D29A, #A98A3F)",
+  /** The light a thing for sale stands in on its own page. */
+  spot: `radial-gradient(circle at 50% 42%, rgba(255,138,31,0.34) 0%, rgba(255,138,31,0) 62%)`,
+  /** Behind the bag of a payment that went through: the black its picture stands on, into the box under it. */
+  bagWall: `linear-gradient(to bottom, ${colours.pictureBlack} 0%, ${colours.pictureBlack} 78%, ${colours.resultBox} 100%)`,
+} as const;
+
+/** The things for sale (44b, Kd's drawing of 2026-12-23): each membership's card has a foil of its own, by its place in the
+ *  list; the dark of the card, its gold, a punch card's paper, a day pass's gold, and what is printed on them. */
+export const foils = [
+  { deep: "#FF8A1F", light: "#FFD08A" },
+  { deep: "#2FB3C4", light: "#B8F0FF" },
+  { deep: "#8E4FD0", light: "#E0C6FF" },
+  { deep: "#F2C14E", light: "#FFF3C4" },
+  { deep: "#E2483B", light: "#FFB9A6" },
+] as const;
+export const shopObject = {
+  cardTop: "#3A2C20",
+  cardMiddle: "#17120E",
+  cardFoot: "#0B0A09",
+  goldLight: "#FFF3C4",
+  gold: "#F2C14E",
+  goldDeep: "#A8741A",
+  clipEdge: "rgba(0,0,0,0.4)",
+  clipShade: "rgba(0,0,0,0.22)",
+  hole: "#0A0908",
+  priceEdge: "rgba(0,0,0,0.5)",
+  price: "#FFFFFF",
+  name: "rgba(255,255,255,0.88)",
+  punchTop: "#FFF8E6",
+  punchMiddle: "#F1E0B8",
+  punchFoot: "#D9C08C",
+  punchRule: "rgba(90,50,5,0.35)",
+  punchHole: "rgba(90,60,20,0.10)",
+  punchHoleEdge: "#A8741A",
+  punchInk: "#2A1608",
+  ticketStops: ["#FFF7CF", "#F4CC58", "#B8821C", "#FFE28A", "#A26D14"],
+  ticketEdge: "rgba(60,35,5,0.55)",
+  ticketDashes: "rgba(70,40,5,0.6)",
+  ticketInk: "#3A1F05",
 } as const;
 
 /** Over a page's picture whose words lie at its top and whose foot a card covers (the Gym tab, 44a, as drawn). */

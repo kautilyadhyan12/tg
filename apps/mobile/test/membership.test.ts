@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { myMembershipSchema, receiptSchema, type MyMembership } from "@app/shared";
 import {
+  behindFact,
   classesText,
   datesText,
   daysText,
   dayText,
   feeText,
+  feesFact,
   feesOf,
+  frontOf,
+  heldState,
   myReceiptPath,
   owedText,
+  paidFor,
   paymentText,
+  paymentsFact,
+  paysForFact,
   purchasePaid,
   receiptHead,
   receiptLines,
   receiptNotes,
   receiptTitle,
   statusTag,
+  termsFact,
 } from "../src/screens/gym/membershipView";
 
 // My membership's words, every class of case: what the server says in, what the member reads out. Read through the
@@ -98,9 +106,9 @@ describe("days", () => {
 describe("a membership", () => {
   it("each status is the gym list's own word, and only Active is green", () => {
     expect((["upcoming", "active", "frozen", "ended", "cancelled"] as const).map((status) => statusTag(held({ status })))).toEqual([
-      { label: "Not started", tone: "plain" },
+      { label: "Not started", tone: "orange" },
       { label: "Active", tone: "good" },
-      { label: "Frozen", tone: "orange" },
+      { label: "Frozen", tone: "plain" },
       { label: "Ended", tone: "plain" },
       { label: "Cancelled", tone: "plain" },
     ]);
@@ -325,5 +333,95 @@ describe("a receipt's lines, as the browser prints them", () => {
     expect(receiptHead(payment({ person: "Aarav Sharma", paidBy: "Priya Sharma" })).at(-1)).toEqual({ label: "Paid by", value: "Priya Sharma" });
     expect(receiptHead(payment({ paidBy: " " })).at(-1)).toEqual({ label: "Paid by", value: "No name on their record" });
     expect(receiptHead(payment({ paidBy: null, paidByDeleted: true })).at(-1)).toEqual({ label: "Paid by", value: "A deleted member" });
+  });
+});
+
+describe("My membership as one card and its lines (44b)", () => {
+  const TODAY = "2026-10-29";
+  const owes = (dueOn: string, state: "due" | "overdue", check = false) => ({ amountMinor: 150_000, dueOn, state, periodIndex: 0, check });
+  const fee = (id: string, over: object = {}) => ({ id: `5d0f2f8e-6b0a-4c1e-9a43-2f6c1d9e7a${id}`, fee: "late_cancel" as const, forName: "Yoga Flow", on: "2026-10-12", amountMinor: 20_000, dueOn: "2026-10-13", state: "due" as const, refundedMinor: 0, refundPending: false, receiptNumber: null, stillOwed: true, check: false, ...over });
+  const toSign = { state: "to_sign" as const, signedOn: null, signedName: null, view: false, why: null };
+  const id = (n: number) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
+
+  it("the card is orange once a payment is due, red once it is overdue, grey once it is over, and never coloured before its day", () => {
+    expect(heldState(held(), TODAY)).toBe("well");
+    expect(heldState(held({ owed: owes("2026-11-04", "due") }), TODAY)).toBe("well");
+    expect(heldState(held({ owed: owes("2026-10-29", "due") }), TODAY)).toBe("due");
+    expect(heldState(held({ owed: owes("2026-10-04", "overdue") }), TODAY)).toBe("overdue");
+    expect(heldState(held({ status: "ended" }), TODAY)).toBe("over");
+    // Over, and money still owed on it: what is owed is said first.
+    expect(heldState(held({ status: "cancelled", owed: owes("2026-10-04", "overdue") }), TODAY)).toBe("overdue");
+  });
+
+  it("one behind the card says what it waits for, or what it is once it is not in use", () => {
+    expect(behindFact(held(), TODAY)).toBeNull();
+    expect(behindFact(held({ owed: owes("2026-10-04", "overdue") }), TODAY)).toEqual({ text: "Overdue", waits: true });
+    expect(behindFact(held({ owed: owes("2026-10-29", "due") }), TODAY)).toEqual({ text: "Payment due", waits: true });
+    expect(behindFact(held({ agreement: toSign }), TODAY)).toEqual({ text: "Agreement to sign", waits: true });
+    expect(behindFact(held({ status: "ended" }), TODAY)).toEqual({ text: "Ended", waits: false });
+    expect(behindFact(held({ status: "frozen" }), TODAY)).toEqual({ text: "Frozen", waits: false });
+  });
+
+  it("in front: the one asked for while it is held, then overdue, due, to sign, then the first", () => {
+    const [plain, sign, due, late] = [held({ id: id(1) }), held({ id: id(2), agreement: toSign }), held({ id: id(3), owed: owes("2026-10-29", "due") }), held({ id: id(4), owed: owes("2026-10-04", "overdue") })];
+    expect(frontOf([plain, sign, due, late], undefined, TODAY)?.id).toBe(late.id);
+    expect(frontOf([plain, sign, due], undefined, TODAY)?.id).toBe(due.id);
+    expect(frontOf([plain, sign], undefined, TODAY)?.id).toBe(sign.id);
+    expect(frontOf([plain, held({ id: id(5) })], undefined, TODAY)?.id).toBe(plain.id);
+    expect(frontOf([plain, sign, due, late], plain.id, TODAY)?.id).toBe(plain.id);
+    // One no longer held is asked for by nobody.
+    expect(frontOf([plain, late], id(9), TODAY)?.id).toBe(late.id);
+    expect(frontOf([], plain.id, TODAY)).toBeNull();
+  });
+
+  const paid = { amountMinor: 150_000, method: "cash" as const, paidOn: "2026-10-04", covers: null, receiptNumber: 12, refunds: [] };
+  it("Payments: who pays, the last one, none yet; and no line where the app says nothing of payments", () => {
+    expect(paymentsFact(held({ payments: [paid, { ...paid, paidOn: "2026-09-04", receiptNumber: 11 }] }), null)?.text).toBe("Last: ₹1,500.00 on 4 Oct 2026");
+    expect(paymentsFact(held({ priceMinor: null }), "Jordan Walker")?.text).toBe("Paid by Jordan Walker");
+    expect(paymentsFact(held(), null)?.text).toBe("None yet");
+    expect(paymentsFact(held({ olderPeriodsNotShown: 2 }), null)).toEqual({ text: "", waits: false });
+    // From the place's own list it is paid in the place's other software, and a free one is never paid: nothing is said.
+    expect(paymentsFact(held({ fromList: true }), null)).toBeNull();
+    expect(paymentsFact(held({ priceMinor: 0 }), null)).toBeNull();
+  });
+
+  it("Terms: the notice, or the first of its terms; none, no line", () => {
+    const notice = { key: "notice" as const, label: "Notice to cancel", value: "30 days" };
+    const minimum = { key: "minimum_term" as const, label: "Minimum term", value: "12 months, to 3 Nov 2027" };
+    const cooling = { key: "cooling_off" as const, label: "Cooling-off period", value: "until 7 Nov 2026, to cancel with a full refund" };
+    expect(termsFact(held({ terms: [minimum, notice, cooling] }))?.text).toBe("Notice to cancel: 30 days");
+    expect(termsFact(held({ terms: [minimum, cooling] }))?.text).toBe("Minimum term: 12 months, to 3 Nov 2027");
+    expect(termsFact(held({ terms: [cooling] }))?.text).toBe("Cooling-off period");
+    expect(termsFact(held())).toBeNull();
+  });
+
+  it("Fees: how many are to pay and what they come to; one the desk is checking is not asked for again; never Paid while one is owed", () => {
+    const facts = (...fees: ReturnType<typeof fee>[]) => feesFact(feesOf([held({ fees })]));
+    expect(facts()).toEqual({ text: "None", waits: false });
+    expect(facts(fee("01"))).toEqual({ text: "1 payment due · ₹200.00", waits: true });
+    expect(facts(fee("01"), fee("02", { state: "overdue", amountMinor: 30_000 }), fee("03", { state: "paid", receiptNumber: 3 }))).toEqual({ text: "2 payments due · ₹500.00", waits: true });
+    expect(facts(fee("01", { check: true }))).toEqual({ text: "Payment pending", waits: true });
+    expect(facts(fee("01", { check: true }), fee("02"))).toEqual({ text: "1 payment due · ₹200.00", waits: true });
+    expect(facts(fee("01", { state: "paid", receiptNumber: 3 }), fee("02", { state: "waived" }))).toEqual({ text: "2", waits: false });
+    // Two currencies have no one sum.
+    expect(feesFact(feesOf([held({ fees: [fee("01")] }), held({ id: id(2), currency: "USD", fees: [fee("02")] })]))).toEqual({ text: "2 payments due", waits: true });
+  });
+
+  it("somebody the reader pays for: what waits to be paid for them is on their line", () => {
+    expect(paysForFact([held()], TODAY)).toEqual({ text: "You pay for their membership", waits: false });
+    expect(paysForFact([], TODAY)).toEqual({ text: "You pay for their membership", waits: false });
+    expect(paysForFact([held(), held({ id: id(2), owed: owes("2026-10-04", "overdue") })], TODAY)).toEqual({ text: "Overdue", waits: true });
+    expect(paysForFact([held({ owed: owes("2026-10-29", "due") })], TODAY)).toEqual({ text: "Payment due", waits: true });
+    expect(paysForFact([held({ fees: [fee("01")] })], TODAY)).toEqual({ text: "Payment due", waits: true });
+    expect(paysForFact([held({ fees: [fee("01", { check: true })] })], TODAY)).toEqual({ text: "You pay for their membership", waits: false });
+  });
+
+  it("a payment about something not on the page is named: a membership, their own or somebody's they pay for, or a fee", () => {
+    const teen = held({ id: id(2), name: "Teen Monthly", fees: [fee("07")] });
+    const view = { memberships: [held({ id: id(1) })], paysFor: [{ name: "Aarav Sharma", memberships: [teen], earlierNotShown: 0 }] };
+    expect(paidFor(`bill:${id(1)}:3`, view)).toBe("Gold Monthly");
+    expect(paidFor(`bill:${id(2)}:0`, view)).toBe("Teen Monthly");
+    expect(paidFor("fee:5d0f2f8e-6b0a-4c1e-9a43-2f6c1d9e7a07", view)).toBe("Late cancel fee · Yoga Flow");
+    expect(paidFor(`bill:${id(9)}:0`, view)).toBeNull();
   });
 });

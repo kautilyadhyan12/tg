@@ -1,83 +1,61 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { formatMinor, myCardResponseSchema, myMembershipResponseSchema, receiptSchema, type MyCardView, type MyMembership, type MyMembershipAgreement, type MyMembershipResponse, type Receipt } from "@app/shared";
+import { myCardResponseSchema, myMembershipResponseSchema, receiptSchema, type MyCardView, type MyMembership, type MyMembershipResponse, type Receipt } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card, Pill } from "../../look/Card";
 import { colours } from "../../look/colours";
+import { CoverPage } from "../../look/CoverPage";
 import { PAGE_FILL } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { RECEIPT_MOST } from "../../look/sizing";
-import { BackOver, EmptyBox, StickerTop, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
+import { BackOver, EmptyBox, StickerTop, gymPage, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
 import { AddCardPage, type CardPlace } from "./AddCard";
 import { AgreementPage, type AgreementPlace } from "./Agreement";
-import { membershipAgreementRow } from "./agreementView";
-import { CancelBox, KeepBox, type BoxFor } from "./CancelBox";
-import { CardNotHere, CardOnFile } from "./CardOnFile";
-import { CARD_NOT_IN_APP, CARD_NOT_READ, askedCardStep, cardBox, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
+import { CancelBox, KeepBox, useLostPress, type BoxFor } from "./CancelBox";
+import { CardOnFile } from "./CardOnFile";
+import { CARD_NOT_IN_APP, CARD_NOT_READ, CARD_TITLE, askedCardStep, cardFact, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
+import { FeesList, Holdings, PaymentsList, PurchasesList, TermsList, type MembershipActs, type Screen } from "./MembershipParts";
 import { RemoveCardAsk, type RemoveAsk } from "./RemoveCardAsk";
 import { BUY_A_MEMBERSHIP } from "./buyView";
-import { NotPaidInApp, PayButton, PayLines } from "./PayPart";
-import { billKeyStart, billTarget, feeKey, feeTarget } from "./payView";
-import { usePayInApp, type PayInApp } from "./usePayInApp";
+import { usePayInApp } from "./usePayInApp";
 import {
   NO_MEMBERSHIP_LINKED,
-  NO_PAYMENTS,
   askToLink,
   cancelledLine,
-  classesText,
-  coolingOffAsk,
   couldNotOpenReceipt,
   couldNotRead,
-  datesText,
-  feeText,
   feesOf,
+  frontOf,
   myMembershipReadPath,
   myReceiptPath,
-  noMembershipText,
   noRecordText,
-  olderMemberships,
-  olderPayments,
-  olderPurchases,
-  owedSplit,
-  paidByText,
-  paymentText,
   paysForText,
-  purchaseLines,
-  purchasePaid,
   receiptHead,
   receiptLines,
   receiptNotes,
-  receiptSay,
   receiptTitle,
-  refundText,
-  statusTag,
-  termValue,
-  theirNoMembershipText,
-  type FeeItem,
-  type Tone,
 } from "./membershipView";
 
-// A place's My membership for its member (spec Part 3 §14.2; ROADMAP Stage 5 item 16c), laid out as Kd asked
-// (`rulings/2026-10-15-18m.md`, `rulings/2026-10-29-16b.md`): Memberships (each with when it renews, what is owed and
-// each payment with its refunds under it), Fees (every late cancel, no-show and freeze fee), Purchases (what they
-// bought at the desk), and the people they pay for. Every payment, refund, purchase and paid fee opens its receipt
-// in the middle box; none is emailed. Each membership shows its terms as its agreement says them (16d). Read when it opens and when the app comes back; the server decides whose
-// money is shown.
+// A place's My membership for its member (spec Part 3 §14.2; ROADMAP Stage 5 item 16c), laid out since 44b as Kd drew it
+// (`rulings/2026-12-24-44-places-redesign-plan.md`): one membership's card at a time, and lines that each open a page of their
+// own: Payments (each with its refunds under it), Card, Agreement, Terms, Cancel; Fees, Purchases and each person they pay
+// for. Every payment, refund, purchase and paid fee opens its receipt in the middle box; none is emailed. Read when it opens
+// and when the app comes back; the server decides whose money is shown.
 
 export interface MembershipPlace {
   id: string;
   name: string;
-  /** Opened from the place's card request (20l): Add card opens once the card is read, where it can be added. */
+  /** Opened from the place's card request (20l): Card on file is open over it, and Add card over that once the card is read,
+   *  where it can be added. */
   addCard?: boolean;
 }
 
 /** The page over the Gym tab; closed while `place` is null. `onBuy` opens the place's Buy where it sells something in the
- *  app (20g): offered where they hold no membership there. */
+ *  app (20g). */
 export function MembershipPage({ place, onClose, onBuy = null }: { place: MembershipPlace | null; onClose: () => void; onBuy?: (() => void) | null }) {
   const insets = useSafeAreaInsets();
   return (
@@ -93,12 +71,17 @@ export function MembershipPage({ place, onClose, onBuy = null }: { place: Member
 type Held = { kind: "loading" } | { kind: "failed"; status: number | null } | { kind: "ok"; view: MyMembershipResponse };
 type Opened = { number: number; refund: boolean } & ({ kind: "loading" } | { kind: "failed"; status: number | null } | { kind: "ok"; receipt: Receipt });
 
-const PILL_TONES: Readonly<Record<Tone, "good" | "orange" | "bad" | "plain">> = { good: "good", orange: "orange", bad: "bad", plain: "plain" };
-const TEXT_TONES: Readonly<Record<Tone, "goodText" | "orange" | "badText" | "textSoft">> = { good: "goodText", orange: "orange", bad: "badText", plain: "textSoft" };
+/** Which membership is in front, of the reader's own ("own") and of each person they pay for (by their place in the list). */
+type Fronts = Readonly<Record<string, string>>;
+const whose = (person: number | null): string => (person === null ? "own" : String(person));
 
 function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPlace; onClose: () => void; onBuy: (() => void) | null; bottom: number }) {
   const { session } = useSession();
   const [held, setHeld] = useState<Held>({ kind: "loading" });
+  // The pages open over this one, the last on top (44b): Leo Walker, then his Payments.
+  const [screens, setScreens] = useState<readonly Screen[]>(place.addCard === true ? [{ kind: "card" }] : []);
+  // Chosen as the place is read, and kept while it is held: a bill paid never sends its card behind another.
+  const [fronts, setFronts] = useState<Fronts>({});
   const [opened, setOpened] = useState<Opened | null>(null);
   // The membership whose agreement page is open over this one (20c), or null.
   const [agreementAt, setAgreementAt] = useState<AgreementPlace | null>(null);
@@ -112,42 +95,14 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
   const [cancelling, setCancelling] = useState<BoxFor | null>(null);
   const [keeping, setKeeping] = useState<BoxFor | null>(null);
   const [cancelSaid, setCancelSaid] = useState<{ membershipId: string; line: string } | null>(null);
+  // A Cancel or Keep whose answer was lost, held here so it is the same press after any page was opened in between.
+  const cancelLost = useLostPress();
+  const keepLost = useLostPress();
   const cardStarted = useRef(0);
   // A card request's Add card (20l), still to act on: the first read of the card that answers acts on it, once.
   const cardAsked = useRef(place.addCard === true);
-  // That read failed: said in the box's place, with Try again.
+  // The card could not be read: said on its page, with Try again.
   const [cardFailed, setCardFailed] = useState(false);
-  // Opened from a card request, the page is scrolled to Card on file once it is drawn: what Add card did, or why it cannot
-  // be added, is in view behind Add card's page and when it closes.
-  // The box can be drawn before the page knows how tall it is, and a scroll then stops short: the place to scroll to is
-  // kept until the page is tall enough to reach it, or the person scrolls by hand.
-  const scroller = useRef<ScrollView>(null);
-  const scrolledToCard = useRef(place.addCard !== true);
-  const scrollTarget = useRef<number | null>(null);
-  const pageTall = useRef({ content: 0, shown: 0 });
-  const scrollToCard = useCallback(() => {
-    const y = scrollTarget.current;
-    if (y === null) return;
-    scroller.current?.scrollTo({ y, animated: false });
-    if (pageTall.current.content - pageTall.current.shown >= y) scrollTarget.current = null;
-  }, []);
-  // Where the box is, and whether Add card's page, opened by the request, has yet to close: a scroll made while that page
-  // covers this one can be lost on Android, so it is made again as the page closes.
-  const cardY = useRef<number | null>(null);
-  // Card on file is scrolled to under the Back bar, never behind it.
-  const barHeight = useRef(0);
-  barHeight.current = useBackBarHeight();
-  const againOnAddClose = useRef(place.addCard === true);
-  const cardDrawn = useCallback(
-    (e: LayoutChangeEvent) => {
-      cardY.current = Math.max(0, e.nativeEvent.layout.y - 8 - barHeight.current);
-      if (scrolledToCard.current) return;
-      scrolledToCard.current = true;
-      scrollTarget.current = cardY.current;
-      scrollToCard();
-    },
-    [scrollToCard],
-  );
   // Reads are numbered as they start: an answer stands only if no later read has started.
   const started = useRef(0);
   const receiptAsked = useRef(0);
@@ -159,9 +114,28 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
       const number = started.current;
       const answer = await session.signedIn({ method: "GET", path: myMembershipReadPath(place.id, Platform.OS === "ios") }, myMembershipResponseSchema);
       if (!live.current || number !== started.current) return;
-      if (answer.kind === "ok") setHeld({ kind: "ok", view: answer.data });
-      // A read made by itself never takes the page away over a lost connection; a place that no longer shows it does.
-      else if (!quiet || (answer.kind === "refused" && answer.status === 404)) setHeld({ kind: "failed", status: answer.kind === "refused" ? answer.status : null });
+      if (answer.kind === "ok") {
+        const view = answer.data;
+        setHeld({ kind: "ok", view });
+        setFronts((before) => {
+          const now: Record<string, string> = {};
+          const own = frontOf(view.memberships, before[whose(null)], view.today);
+          if (own !== null) now[whose(null)] = own.id;
+          view.paysFor.forEach((p, i) => {
+            const theirs = frontOf(p.memberships, before[whose(i)], view.today);
+            if (theirs !== null) now[whose(i)] = theirs.id;
+          });
+          return now;
+        });
+        return;
+      }
+      // A read made by itself never takes the page away over a lost connection; a place that no longer shows it does, and with
+      // it every page of its money that is open over it.
+      if (!quiet || (answer.kind === "refused" && answer.status === 404)) {
+        setHeld({ kind: "failed", status: answer.kind === "refused" ? answer.status : null });
+        setScreens((now) => now.filter((one) => one.kind === "card"));
+        setOpened(null);
+      }
     },
     [session, place.id],
   );
@@ -170,21 +144,21 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
   const readAgain = useCallback(() => void load(true), [load]);
   const pay = usePayInApp(place.id, readAgain);
 
-  // The box reads by itself: a read that fails leaves it as it was, and the page stands without it.
+  // The card reads by itself: a read that fails leaves it as it was, and the page stands without its line.
   const loadCard = useCallback(async () => {
     cardStarted.current += 1;
     const number = cardStarted.current;
     const answer = await session.signedIn({ method: "GET", path: myCardReadPath(place.id, Platform.OS === "ios") }, myCardResponseSchema);
     if (!live.current || number !== cardStarted.current) return;
     if (answer.kind !== "ok") {
-      if (cardAsked.current) setCardFailed(true);
+      setCardFailed(true);
       return;
     }
     setCard(answer.data.myCard);
     setCardFailed(false);
     if (!cardAsked.current) return;
     cardAsked.current = false;
-    // Only where the box itself offers Add card; otherwise the box, or the line in its place, says how things stand.
+    // Only where Card on file itself offers Add card; otherwise its page says how things stand.
     if (askedCardStep(answer.data.myCard) === "add") setAddingCard({ id: place.id, name: place.name });
   }, [session, place.id, place.name]);
 
@@ -217,7 +191,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     },
     [session, place.id],
   );
-  // The card the box named goes, or the box says why not; Card on file behind it reads again either way.
+  // The card the box named goes, or the box says why not; Card on file under it reads again either way.
   const closed = useCallback(() => !live.current, []);
   const removeCard = useCallback(async () => {
     const shown = card?.card ?? null;
@@ -256,107 +230,51 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
     void loadCard();
   }, [card, removing, session, place.id, place.name, loadCard, closed]);
 
-  const receiptButton = (number: number, what: string, refund = false) => (
-    <Button label="Receipt" kind="plain" compact say={receiptSay(number, what, refund)} onPress={() => void openReceipt(number, refund)} />
-  );
   const band = useBandScrolled();
+  const view = held.kind === "ok" ? held.view : null;
+  const acts: MembershipActs = {
+    open: (screen) => {
+      setCardSaid(null);
+      setScreens((now) => [...now, screen]);
+    },
+    receipt: (number, refund) => void openReceipt(number, refund),
+    agreement: (m) => {
+      setAgreementAt({ id: place.id, name: place.name, membershipId: m.id, membershipName: m.name });
+    },
+    cancel: (m) => {
+      setCancelSaid(null);
+      setCancelling({ membershipId: m.id, name: m.name });
+    },
+    keep: (m) => {
+      setCancelSaid(null);
+      setKeeping({ membershipId: m.id, name: m.name });
+    },
+    buy: onBuy,
+    said: cancelSaid,
+  };
+  const holdings = (shown: MyMembershipResponse, person: number | null, onTop: boolean) => {
+    const list = person === null ? shown.memberships : (shown.paysFor[person]?.memberships ?? []);
+    return (
+      <Holdings
+        view={shown}
+        person={person}
+        front={frontOf(list, fronts[whose(person)], shown.today)}
+        onFront={(membershipId) => {
+          setFronts((now) => ({ ...now, [whose(person)]: membershipId }));
+        }}
+        cardLine={card === null ? null : cardFact(card)}
+        pay={pay}
+        acts={acts}
+        onTop={onTop}
+      />
+    );
+  };
+  /** A membership the reader holds or pays for, as it is now; null once it is no longer there. */
+  const membershipOf = (id: string): MyMembership | null => (view === null ? null : ([...view.memberships, ...view.paysFor.flatMap((p) => p.memberships)].find((m) => m.id === id) ?? null));
 
-  return (
+  // The boxes and pages that open from any page here, over whichever is on top.
+  const boxes = (
     <>
-      <BackOver title="My membership" scrolled={band.scrolled} onClose={onClose} />
-      <ScrollView
-        ref={scroller}
-        testID="membership-scroll"
-        style={styles.grow}
-        contentContainerStyle={[gymPage.list, { paddingBottom: bottom + 24 }]}
-        scrollEventThrottle={32}
-        onScroll={band.onScroll}
-        onLayout={(e) => {
-          pageTall.current.shown = e.nativeEvent.layout.height;
-          scrollToCard();
-        }}
-        onContentSizeChange={(_width, height) => {
-          pageTall.current.content = height;
-          scrollToCard();
-        }}
-        // A press of their own anywhere on the page: never scrolled for them after it (a reader's scroll starts with one too).
-        onTouchStart={() => {
-          scrollTarget.current = null;
-        }}
-        onScrollBeginDrag={() => {
-          scrollTarget.current = null;
-        }}
-      >
-        <StickerTop sticker="topmembership" eyebrow={place.name} title="My membership" bleed />
-        {held.kind === "loading" ? (
-          <Txt kind="small">Loading…</Txt>
-        ) : held.kind === "failed" ? (
-          <Card style={styles.box}>
-            <Txt colour="badText">{couldNotRead(held.status, place.name)}</Txt>
-            <Button
-              label="Try again"
-              kind="soft"
-              small
-              onPress={() => {
-                setHeld({ kind: "loading" });
-                void load(false);
-              }}
-            />
-          </Card>
-        ) : (
-          <Sections
-            view={held.view}
-            card={
-              card === null ? (
-                cardFailed ? (
-                  <CardNotHere
-                    onLayout={cardDrawn}
-                    line={CARD_NOT_READ}
-                    onAgain={() => {
-                      setCardFailed(false);
-                      void loadCard();
-                    }}
-                  />
-                ) : null
-              ) : place.addCard === true && cardBox(card, cardSaid !== null) === null && askedCardStep(card) === "off" ? (
-                <CardNotHere onLayout={cardDrawn} line={card.notOnIphone === true ? CARD_NOT_IN_APP : cardsNotSavedLine(card.gymName)} onAgain={null} />
-              ) : (
-                <CardOnFile
-                  onLayout={cardDrawn}
-                  view={card}
-                  said={cardSaid}
-                  onAdd={() => {
-                    setCardSaid(null);
-                    setAddingCard({ id: place.id, name: place.name });
-                  }}
-                  onRemove={() => {
-                    if (card.card === null) return;
-                    setCardSaid(null);
-                    setRemoving({ card: card.card, gymName: card.gymName, busy: false, problem: null, final: false });
-                  }}
-                />
-              )
-            }
-            receiptButton={receiptButton}
-            pay={pay}
-            onBuy={onBuy}
-            cancels={{
-              said: cancelSaid,
-              onCancel: (m) => {
-                setCancelSaid(null);
-                setCancelling({ membershipId: m.id, name: m.name });
-              },
-              onKeep: (m) => {
-                setCancelSaid(null);
-                setKeeping({ membershipId: m.id, name: m.name });
-              },
-            }}
-            onAgreement={(m) => {
-              setAgreementAt({ id: place.id, name: place.name, membershipId: m.id, membershipName: m.name });
-            }}
-          />
-        )}
-      </ScrollView>
       <ReceiptBox
         opened={opened}
         onAgain={(o) => void openReceipt(o.number, o.refund)}
@@ -370,19 +288,13 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
         onSaved={(_gymId, saved) => {
           cardStarted.current += 1;
           setCard(saved);
+          setCardFailed(false);
           if (saved.card !== null) setCardSaid(cardSavedLine(saved.card));
         }}
         onClose={() => {
           setAddingCard(null);
-          // What the page learnt meanwhile (somebody now pays, a card saved elsewhere) shows in the box behind it.
+          // What the page learnt meanwhile (somebody now pays, a card saved elsewhere) shows on Card on file under it.
           void loadCard();
-          if (againOnAddClose.current && cardY.current !== null) {
-            againOnAddClose.current = false;
-            scrollTarget.current = cardY.current;
-            scrollToCard();
-            // Once, as it closes: what the page does after is the person's.
-            scrollTarget.current = null;
-          }
         }}
       />
       <RemoveCardAsk
@@ -396,6 +308,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
       <CancelBox
         gymId={place.id}
         open={cancelling}
+        lost={cancelLost}
         onDone={(membershipId, line) => {
           setCancelSaid({ membershipId, line });
           void load(true);
@@ -408,6 +321,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
       <KeepBox
         gymId={place.id}
         open={keeping}
+        lost={keepLost}
         onDone={(membershipId, line) => {
           setCancelSaid({ membershipId, line });
           void load(true);
@@ -429,308 +343,135 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
       />
     </>
   );
-}
 
-type ReceiptButton = (number: number, what: string, refund?: boolean) => React.JSX.Element;
+  /** A page's title, what is said under it, and what it holds. */
+  const pageOf = (screen: Screen, onTop: boolean): { title: string; under: string; inside: ReactNode } => {
+    if (screen.kind === "card") return { title: CARD_TITLE, under: place.name, inside: cardInside };
+    const reading = <Txt kind="small">Loading…</Txt>;
+    switch (screen.kind) {
+      case "person": {
+        const name = view?.paysFor[screen.person]?.name ?? "";
+        return { title: name, under: name === "" ? place.name : paysForText(name), inside: view === null ? reading : holdings(view, screen.person, onTop) };
+      }
+      case "payments": {
+        const m = membershipOf(screen.membershipId);
+        // Who pays is said on the reader's own payments alone.
+        const own = view?.memberships.some((one) => one.id === screen.membershipId) === true;
+        return { title: "Payments", under: m?.name ?? place.name, inside: view === null ? reading : <PaymentsList m={m} gym={view.gym.name} paidBy={own ? view.paidBy : null} acts={acts} /> };
+      }
+      case "terms": {
+        const m = membershipOf(screen.membershipId);
+        return { title: "Terms", under: m?.name ?? place.name, inside: view === null ? reading : <TermsList m={m} gym={view.gym.name} /> };
+      }
+      case "fees": {
+        const of = screen.person === null ? null : (view?.paysFor[screen.person] ?? null);
+        const memberships = screen.person === null ? (view?.memberships ?? []) : (of?.memberships ?? []);
+        return { title: "Fees", under: of?.name ?? place.name, inside: view === null ? reading : <FeesList fees={feesOf(memberships)} gym={view.gym.name} today={view.today} pay={pay} acts={acts} /> };
+      }
+      case "purchases":
+        return { title: "Purchases", under: place.name, inside: view === null ? reading : <PurchasesList view={view} acts={acts} /> };
+    }
+  };
+  const cardInside = (
+    <>
+      {card === null ? (
+        cardFailed ? (
+          <View testID="card-not-here" style={styles.alone}>
+            <Txt colour="badText">{CARD_NOT_READ}</Txt>
+            <Button
+              label="Try again"
+              kind="plain"
+              small
+              onPress={() => {
+                setCardFailed(false);
+                void loadCard();
+              }}
+            />
+          </View>
+        ) : (
+          <Txt kind="small">Loading…</Txt>
+        )
+      ) : (
+        <CardOnFile
+          view={card}
+          said={cardSaid}
+          off={askedCardStep(card) !== "off" ? null : card.notOnIphone === true ? CARD_NOT_IN_APP : cardsNotSavedLine(card.gymName)}
+          onAdd={() => {
+            setCardSaid(null);
+            setAddingCard({ id: place.id, name: place.name });
+          }}
+          onRemove={() => {
+            if (card.card === null) return;
+            setCardSaid(null);
+            setRemoving({ card: card.card, gymName: card.gymName, busy: false, problem: null, final: false });
+          }}
+        />
+      )}
+    </>
+  );
+  // Each page is drawn inside the one under it: an iPhone opens one window over another only from the one on top.
+  const over = (at: number): ReactNode => {
+    const screen = screens[at];
+    if (screen === undefined) return boxes;
+    const page = pageOf(screen, at === screens.length - 1);
+    return (
+      <CoverPage
+        open
+        back
+        title={page.title}
+        under={page.under}
+        onClose={() => {
+          setScreens((now) => now.slice(0, at));
+        }}
+      >
+        <View testID={`page-${screen.kind}`} style={styles.inside}>
+          {page.inside}
+        </View>
+        {over(at + 1)}
+      </CoverPage>
+    );
+  };
 
-/** Cancel and Keep (20k): what each membership's buttons open, and the line the last box left under its membership. */
-interface Cancels {
-  said: { membershipId: string; line: string } | null;
-  onCancel: (m: MyMembership) => void;
-  onKeep: (m: MyMembership) => void;
-}
-
-function Sections({
-  view,
-  card,
-  receiptButton,
-  pay,
-  onBuy,
-  cancels,
-  onAgreement,
-}: {
-  view: MyMembershipResponse;
-  card: React.ReactNode;
-  receiptButton: ReceiptButton;
-  pay: PayInApp;
-  onBuy: (() => void) | null;
-  cancels: Cancels;
-  onAgreement: (m: MyMembership) => void;
-}) {
-  const gym = view.gym.name;
-  const today = view.today;
-  const none = noRecordText(view);
-  // Where they hold nothing here and the place sells in the app: Buy, under the line saying so (20g). A shared record buys
-  // at the front desk.
-  const buy = onBuy === null ? null : { label: BUY_A_MEMBERSHIP, say: `Buy a membership or pack at ${gym}`, onPress: onBuy };
-  if (none !== null) {
-    return view.record === "none" ? <EmptyBox bold={NO_MEMBERSHIP_LINKED} soft={askToLink(gym)} button={buy} /> : <EmptyBox bold={none} />;
-  }
-  const fees = feesOf(view.memberships);
   return (
     <>
-      <View style={styles.section}>
-        {view.paidBy === null ? null : (
-          <Txt colour="text">
-            {paidByText(view.paidBy, gym)}
-          </Txt>
-        )}
-        {view.memberships.length === 0 ? <EmptyBox bold={noMembershipText(gym)} button={view.paidBy === null ? buy : null} /> : null}
-        {view.memberships.map((m) => (
-          <MembershipCard key={m.id} m={m} gym={gym} paidBy={view.paidBy !== null} receiptButton={receiptButton} pay={pay} today={today} cancels={cancels} onAgreement={onAgreement} />
-        ))}
-        {view.earlierNotShown > 0 ? <Txt kind="small">{olderMemberships(gym)}</Txt> : null}
-      </View>
-
-      {card}
-
-      {fees.length === 0 ? null : (
-        <View style={styles.section}>
-          <Txt kind="eyebrow">Fees</Txt>
-          {fees.map((item, i) => (
-            <FeeCard key={`${item.fee.on}-${String(i)}`} item={item} gym={gym} receiptButton={receiptButton} pay={pay} today={today} />
-          ))}
-        </View>
-      )}
-
-      {view.purchases.length === 0 ? null : (
-        <View style={styles.section}>
-          <Txt kind="eyebrow">Purchases</Txt>
-          {view.purchases.map((p) => (
-            <Card key={p.receiptNumber} testID={`purchase-${String(p.receiptNumber)}`} style={[gymPage.box, styles.box]}>
-              {purchaseLines(p).map((line, i) => (
-                <View key={`${line.label}-${String(i)}`} style={styles.amountRow}>
-                  <Txt colour="text" style={styles.grow}>
-                    {line.label}
-                  </Txt>
-                  <Txt colour="text">{line.amount}</Txt>
-                </View>
-              ))}
-              <View style={styles.amountRow}>
-                <Txt kind="h3" style={styles.grow}>
-                  Total
-                </Txt>
-                <Txt kind="h3">{formatMinor(p.totalMinor, p.currency)}</Txt>
-              </View>
-              <View style={styles.row}>
-                <Txt kind="small" style={styles.grow}>
-                  {purchasePaid(p)}
-                </Txt>
-                {receiptButton(p.receiptNumber, `your purchase of ${p.lines.map((l) => l.name).join(", ")}`)}
-              </View>
-              {p.refunds.map((r) => {
-                const t = refundText(r, p.currency);
-                return (
-                  <View key={r.receiptNumber} style={[styles.row, styles.under]}>
-                    <View style={styles.grow}>
-                      <Txt colour="text">{t.title}</Txt>
-                      <Txt kind="small">{t.line}</Txt>
-                    </View>
-                    {receiptButton(r.receiptNumber, `your purchase of ${p.lines.map((l) => l.name).join(", ")}`, true)}
-                  </View>
-                );
-              })}
-            </Card>
-          ))}
-          {view.purchasesNotShown > 0 ? <Txt kind="small">{olderPurchases(gym)}</Txt> : null}
-        </View>
-      )}
-
-      {view.paysFor.map((person, i) => {
-        const theirFees = feesOf(person.memberships);
-        return (
-          <View key={`${person.name}-${String(i)}`} style={styles.section} testID={`pays-for-${String(i)}`}>
-            <Txt kind="eyebrow">{person.name}</Txt>
-            <Txt>{paysForText(person.name)}</Txt>
-            {person.memberships.length === 0 ? <Txt>{theirNoMembershipText(person.name, gym)}</Txt> : null}
-            {person.memberships.map((m) => (
-              <MembershipCard key={m.id} m={m} gym={gym} paidBy={false} receiptButton={receiptButton} pay={pay} today={today} cancels={cancels} onAgreement={null} />
-            ))}
-            {theirFees.map((item, j) => (
-              <FeeCard key={`${item.fee.on}-${String(j)}`} item={item} gym={gym} receiptButton={receiptButton} pay={pay} today={today} />
-            ))}
-            {person.earlierNotShown > 0 ? <Txt kind="small">{olderMemberships(gym)}</Txt> : null}
+      <BackOver title="My membership" scrolled={band.scrolled} onClose={onClose} />
+      <ScrollView testID="membership-scroll" style={styles.grow} contentContainerStyle={[gymPage.list, styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
+        <StickerTop sticker="topmembership" eyebrow={place.name} title="My membership" bleed />
+        {held.kind === "loading" ? (
+          <Txt kind="small">Loading…</Txt>
+        ) : held.kind === "failed" ? (
+          <View style={styles.alone}>
+            <Txt colour="badText">{couldNotRead(held.status, place.name)}</Txt>
+            <Button
+              label="Try again"
+              kind="plain"
+              small
+              onPress={() => {
+                setHeld({ kind: "loading" });
+                void load(false);
+              }}
+            />
           </View>
-        );
-      })}
+        ) : (
+          <Own view={held.view} onBuy={onBuy}>
+            {holdings(held.view, null, screens.length === 0)}
+          </Own>
+        )}
+      </ScrollView>
+      {over(0)}
     </>
   );
 }
 
-function MembershipCard({
-  m,
-  gym,
-  paidBy,
-  receiptButton,
-  pay,
-  today,
-  cancels,
-  onAgreement,
-}: {
-  m: MyMembership;
-  gym: string;
-  paidBy: boolean;
-  receiptButton: ReceiptButton;
-  pay: PayInApp;
-  today: string;
-  cancels: Cancels;
-  onAgreement: ((m: MyMembership) => void) | null;
-}) {
-  const tag = statusTag(m);
-  const dates = datesText(m);
-  const classes = classesText(m);
-  const owed = owedSplit(m, today);
-  return (
-    <Card testID={`membership-${m.id}`} style={[gymPage.box, styles.box]}>
-      <View style={styles.row}>
-        <View style={styles.grow}>
-          <Txt kind="h3">{m.name}</Txt>
-          {dates === null ? null : <Txt kind="small">{dates}</Txt>}
-        </View>
-        <Pill label={tag.label} tone={PILL_TONES[tag.tone]} />
-      </View>
-      {classes === null ? null : <Txt kind="small">{classes}</Txt>}
-      {owed === null ? null : (
-        <View testID={`owed-${m.id}`} style={styles.split}>
-          {/* Read out as one sentence: "Next payment: ₹1,500.00 on 4 Nov 2026". */}
-          <View accessible accessibilityLabel={owed.say} style={styles.row}>
-            <View style={styles.grow}>
-              <Txt kind="small" colour={TEXT_TONES[owed.tone]}>
-                {owed.label}
-              </Txt>
-              {owed.when === null ? null : <Txt kind="strong">{owed.when}</Txt>}
-            </View>
-            <Txt kind="big" colour={owed.tone === "plain" ? "text" : TEXT_TONES[owed.tone]}>
-              {owed.amount}
-            </Txt>
-          </View>
-          <View style={styles.pay}>
-            <PayButton target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />
-          </View>
-        </View>
-      )}
-      {owed === null ? null : <NotPaidInApp testID={`not-paid-${m.id}`} target={billTarget(m, today)} pay={pay} keptOut={m.notOnIphone === true} />}
-      {/* What Pay did stays under the membership once the bill it paid is gone from it. */}
-      <PayLines testID={`pay-${m.id}`} mine={(key) => key.startsWith(billKeyStart(m.id))} check={m.owed?.check === true} pay={pay} />
-      {m.payments.map((p) => {
-        const t = paymentText(p, m.currency);
-        return (
-          <View key={p.receiptNumber} style={styles.payment}>
-            <View style={styles.row}>
-              <View style={styles.grow}>
-                <Txt colour="text">{t.title}</Txt>
-                <Txt kind="small">{t.line}</Txt>
-              </View>
-              {receiptButton(p.receiptNumber, m.name)}
-            </View>
-            {p.refunds.map((r) => {
-              const rt = refundText(r, m.currency);
-              return (
-                <View key={r.receiptNumber} style={[styles.row, styles.under]}>
-                  <View style={styles.grow}>
-                    <Txt colour="text">{rt.title}</Txt>
-                    <Txt kind="small">{rt.line}</Txt>
-                  </View>
-                  {receiptButton(r.receiptNumber, m.name, true)}
-                </View>
-              );
-            })}
-          </View>
-        );
-      })}
-      {!paidBy && !m.fromList && m.payments.length === 0 && m.priceMinor !== null && m.priceMinor > 0 ? <Txt kind="small">{NO_PAYMENTS}</Txt> : null}
-      {m.olderPeriodsNotShown > 0 ? <Txt kind="small">{olderPayments(gym)}</Txt> : null}
-      {m.terms.length === 0 ? null : (
-        <View testID={`terms-${m.id}`} style={styles.terms}>
-          {m.terms.map((t) => (
-            <View key={t.key}>
-              <Txt colour="text">{t.label}</Txt>
-              <Txt kind="small">{termValue(t.value)}</Txt>
-              {t.key === "cooling_off" ? <Txt kind="small">{coolingOffAsk(gym)}</Txt> : null}
-            </View>
-          ))}
-        </View>
-      )}
-      {m.agreement === null || onAgreement === null ? null : <AgreementRow m={m} agreement={m.agreement} gym={gym} onOpen={onAgreement} />}
-      <CancelRow m={m} cancels={cancels} />
-    </Card>
-  );
-}
-
-/** Cancel in the app (20k), as the server says for this membership: the button, who can cancel it instead, or the line
- *  once it was cancelled in the app with Keep my membership while it can still be kept. What the last box did is said
- *  here, under the membership it was about. */
-function CancelRow({ m, cancels }: { m: MyMembership; cancels: Cancels }) {
-  const said = cancels.said?.membershipId === m.id ? cancels.said.line : null;
-  const c = m.cancel;
-  if (c === null && said === null) return null;
-  return (
-    <View testID={`cancel-row-${m.id}`} style={styles.cancelRow}>
-      {said === null ? null : <Txt colour="goodText">{said}</Txt>}
-      {c === null ? null : c.state === "can" ? (
-        <Button label={c.button} kind="plain" small wide say={`${c.button}: ${m.name}`} onPress={() => {
-            cancels.onCancel(m);
-          }} />
-      ) : c.state === "elsewhere" ? (
-        <Txt kind="small">{c.line}</Txt>
-      ) : (
-        <>
-          {said === null ? <Txt kind="small">{c.line}</Txt> : null}
-          {c.keep === null ? null : <Button label={c.keep} kind="soft" small say={`${c.keep}: ${m.name}`} onPress={() => {
-            cancels.onKeep(m);
-          }} />}
-        </>
-      )}
-    </View>
-  );
-}
-
-/** Its agreement (20c): signed, with View; to sign, with Sign; or to sign at the front desk. */
-function AgreementRow({ m, agreement, gym, onOpen }: { m: MyMembership; agreement: MyMembershipAgreement; gym: string; onOpen: (m: MyMembership) => void }) {
-  const row = membershipAgreementRow(agreement, gym);
-  return (
-    <View testID={`agreement-row-${m.id}`} style={[styles.row, styles.agreement]}>
-      <View style={styles.grow}>
-        <Txt colour={row.tone === "warn" ? "orange" : "text"}>{row.title}</Txt>
-        {row.line === "" ? null : <Txt kind="small">{row.line}</Txt>}
-      </View>
-      {row.button === null ? null : (
-        <Button
-          label={row.button}
-          kind="soft"
-          small
-          say={`${row.button === "Sign" ? "Sign" : "View"} the agreement for ${m.name}`}
-          onPress={() => {
-            onOpen(m);
-          }}
-        />
-      )}
-    </View>
-  );
-}
-
-function FeeCard({ item, gym, receiptButton, pay, today }: { item: FeeItem; gym: string; receiptButton: ReceiptButton; pay: PayInApp; today: string }) {
-  const t = feeText(item, gym);
-  const key = feeKey(item.fee.id);
-  return (
-    <Card style={[gymPage.box, styles.box]}>
-      <View style={styles.row}>
-        <Txt kind="h3" style={styles.grow}>
-          {t.title}
-        </Txt>
-        <Pill label={t.tag.label} tone={PILL_TONES[t.tag.tone]} />
-      </View>
-      <View style={styles.row}>
-        <View style={styles.grow}>
-          <Txt kind="small">{t.line}</Txt>
-          {t.note === null ? null : <Txt colour={TEXT_TONES[t.tag.tone]}>{t.note}</Txt>}
-        </View>
-        {t.receipt === null ? null : receiptButton(t.receipt, t.title)}
-        <PayButton target={feeTarget(item, today)} pay={pay} />
-      </View>
-      <PayLines testID={`pay-${item.fee.id}`} mine={(k) => k === key} check={item.fee.check} pay={pay} />
-    </Card>
-  );
+/** What the reader holds, or the one line saying why the app holds no money for them here. */
+function Own({ view, onBuy, children }: { view: MyMembershipResponse; onBuy: (() => void) | null; children: ReactNode }) {
+  const none = noRecordText(view);
+  if (none === null) return children;
+  // Where they hold nothing here and the place sells in the app: Buy, under the line saying so (20g). A shared record buys
+  // at the front desk.
+  if (view.record === "none")
+    return <EmptyBox bold={NO_MEMBERSHIP_LINKED} soft={askToLink(view.gym.name)} button={onBuy === null ? null : { label: BUY_A_MEMBERSHIP, say: `Buy a membership or pack at ${view.gym.name}`, onPress: onBuy }} />;
+  return <EmptyBox bold={none} />;
 }
 
 function ReceiptBox({ opened, onAgain, onClose }: { opened: Opened | null; onAgain: (o: Opened) => void; onClose: () => void }) {
@@ -747,7 +488,7 @@ function ReceiptBox({ opened, onAgain, onClose }: { opened: Opened | null; onAga
           {opened.status === 404 ? null : (
             <Button
               label="Try again"
-              kind="soft"
+              kind="plain"
               small
               onPress={() => {
                 onAgain(opened);
@@ -802,20 +543,13 @@ function ReceiptBox({ opened, onAgain, onClose }: { opened: Opened | null; onAga
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  section: { gap: 10 },
-  box: { gap: 10 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  split: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line, gap: 8 },
-  pay: { alignItems: "flex-end" },
+  list: { gap: 14 },
+  inside: { gap: 14 },
+  alone: { gap: 12, alignItems: "flex-start" },
   amountRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   grow: { flex: 1 },
-  payment: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line },
-  under: { paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: colours.orangeLine },
   ask: { gap: 12 },
   receipt: { gap: 12 },
-  terms: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line },
-  agreement: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line, gap: 10 },
-  cancelRow: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line, gap: 10 },
   rule: { gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line },
   middle: { alignSelf: "center" },
 });

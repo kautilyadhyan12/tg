@@ -1,27 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WAIVER_NAME_MAX_CHARS, AGREEMENT_AGREE_LABEL, PROMO_CODE_WORDS, cardName, cleanSignedName, forSaleResponseSchema, formatMinor, waiverReadyToSign, type DeskSigner, type ForSaleLine, type ForSaleResponse } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Avatar, Card } from "../../look/Card";
-import { Options } from "../../look/Choice";
+import { Pill } from "../../look/Choice";
 import { colours, sizes } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
+import { ResultBand } from "../../look/ResultBand";
 import { Sheet } from "../../look/Sheet";
 import { Tick } from "../../look/Tick";
 import { BackOver, StickerTop, useBandScrolled } from "../../look/StickerTop";
-import { Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { AddCardPage, type CardPlace } from "./AddCard";
 import { useBankCheck, type BankCheckAsk, type BankCheckOutcome } from "./BankCheck";
 import { termsHeading } from "./agreementView";
+import { AgreementWords, FactRows, InTheBag, LineInItsLight, LineOnShelf, PageHeading, QuietBox } from "./BuyLook";
 import { ADD_CARD, UPDATE_CARD } from "./cardView";
 import {
   BUY,
-  BUY_HEADING,
   BUY_SECURE,
   FACTS_HEADING,
   GUARDIAN_LINE,
@@ -51,12 +51,10 @@ import {
   WHO_SIGNS,
   agreeAndChargeWords,
   buyBody,
-  buySay,
   chargedThrough,
   codeOf,
   couldNotLoadForSale,
   forSaleListPath,
-  lineSummary,
   notReadyLine,
   paidHow,
   type PaidHow,
@@ -69,15 +67,17 @@ import {
   promoLine,
   saidLine,
   sellsHere,
+  shelvesOf,
   signerOf,
-  todayLine,
+  thingOf,
   todayParts,
   WHAT_YOU_GET,
   whatYouGet,
 } from "./buyView";
-import { SaidBox } from "./PayPart";
-import { CHECK_AGAIN, NOT_PAID, NOT_PAID_IN_APP, PAY_WAITING } from "./payView";
+import { SaidBand } from "./PayPart";
+import { CHECK_AGAIN, NOT_PAID, NOT_PAID_IN_APP, PAY_WAITING, splitSaid } from "./payView";
 import { RESUMED, useBuyInApp, type BuyInApp } from "./useBuyInApp";
+import { PAY_AWAY } from "./usePayInApp";
 
 // Buy in the app (ROADMAP Stage 5 item 20g; spec Part 3 §14.8; Kd's drawing of 2026-11-12, `reviews/20g-mock.png`). The
 // Gym tab's Buy, where the place sells something in the app, opens what it sells: its packs, day passes and memberships
@@ -90,6 +90,7 @@ import { RESUMED, useBuyInApp, type BuyInApp } from "./useBuyInApp";
 // opens over the page and the list is read again once it closes. A promo code (20j) is typed on a line's page, under what
 // they pay today, as checkouts ask for one: Apply reads the list again with it, the page says what it takes off or why
 // not, and Pay waits while that read is on its way or while a code is typed and not applied. Closing the page drops it.
+// How it looks (44b) is `BuyLook.tsx`: each line is the thing itself on a shelf.
 
 export interface BuyPlace {
   id: string;
@@ -302,6 +303,17 @@ function BuyBody({
     },
   };
   const band = useBandScrolled();
+  // Over a line's page while one is open, from inside it: an iPhone opens one window over another only from the one on top.
+  const result = (
+    <ResultBox
+      gym={place.name}
+      buy={buy}
+      onMembership={toMembership}
+      onPass={() => {
+        onPass(place);
+      }}
+    />
+  );
 
   return (
     <>
@@ -312,12 +324,12 @@ function BuyBody({
         {held.kind === "loading" ? (
           <Txt kind="small">Loading…</Txt>
         ) : held.kind === "failed" ? (
-          <Card style={styles.box}>
+          <View style={styles.alone}>
             <Txt colour="badText">{couldNotLoadForSale(held.status, place.name)}</Txt>
             {held.status === 404 ? null : (
               <Button
                 label="Try again"
-                kind="soft"
+                kind="plain"
                 small
                 onPress={() => {
                   setHeld({ kind: "loading" });
@@ -325,35 +337,44 @@ function BuyBody({
                 }}
               />
             )}
-          </Card>
+          </View>
         ) : held.view.items.length === 0 ? (
-          <Card style={styles.box}>
-            <Txt colour="text">{nothingForSale(held.view.gym.name)}</Txt>
-          </Card>
+          <Txt colour="text">{nothingForSale(held.view.gym.name)}</Txt>
         ) : (
           <View style={styles.section}>
-            <Txt kind="eyebrow" colour="textFaint">
-              {BUY_HEADING}
-            </Txt>
-            {/* Never above lines that are all kept out of the iPhone app (41l-ii): it names the front desk. */}
-            {held.view.record === "shared" && held.view.items.some(sellsHere) ? <Txt colour="orange">{SHARED_LINE}</Txt> : null}
-            {held.view.items.map((item) => (
-              <LineCard
-                key={item.typeId}
-                item={item}
-                canBuy={held.view.record !== "shared"}
-                onOpen={() => {
-                  open(item.typeId);
-                }}
-              />
+            {shelvesOf(held.view.items).map((shelf, s) => (
+              <View key={shelf.heading}>
+                <PageHeading>{shelf.heading}</PageHeading>
+                {/* Never above lines that are all kept out of the iPhone app (41l-ii): it names the front desk. */}
+                {s === 0 && held.view.record === "shared" && held.view.items.some(sellsHere) ? (
+                  <Txt colour="orangeLight" style={styles.shared}>
+                    {SHARED_LINE}
+                  </Txt>
+                ) : null}
+                {shelf.lines.map(({ line: item, thing }, i) => (
+                  <LineOnShelf
+                    key={item.typeId}
+                    item={item}
+                    thing={thing}
+                    business={held.view.gym.name}
+                    turn={i + s}
+                    canBuy={held.view.record !== "shared"}
+                    onOpen={() => {
+                      open(item.typeId);
+                    }}
+                  />
+                ))}
+              </View>
             ))}
-            <View style={styles.secure}>
-              <Icon name="shield" size={12} colour="textFaint" />
-              <Txt kind="tiny">{BUY_SECURE}</Txt>
-            </View>
+            {/* Under a list nobody here can buy from, nothing is paid. */}
+            {held.view.record === "shared" ? null : (
+              <Txt kind="small" style={styles.centre}>
+                {BUY_SECURE}
+              </Txt>
+            )}
           </View>
         )}
-        {held.kind === "ok" ? <Button label={MY_PURCHASES} kind="link" icon="folder" small say={`${MY_PURCHASES} at ${place.name}`} onPress={toMembership} /> : null}
+        {held.kind === "ok" ? <Button label={MY_PURCHASES} kind="link" icon="folder" small say={`${MY_PURCHASES} at ${place.name}`} style={styles.middle} onPress={toMembership} /> : null}
       </ScrollView>
       <LinePage
         open={openLine !== null}
@@ -376,26 +397,24 @@ function BuyBody({
           setAddingCard({ id: place.id, name: place.name });
         }}
         check={bank.run}
+        over={
+          <>
+            {bank.view}
+            <AddCardPage
+              place={addingCard}
+              // Saving closes the page, and closing reads the list again.
+              onSaved={() => undefined}
+              onClose={() => {
+                setAddingCard(null);
+                // The card saved, or what the page learnt meanwhile: the list names the card and the tick again.
+                readAgain();
+              }}
+            />
+            {result}
+          </>
+        }
       />
-      {bank.view}
-      <AddCardPage
-        place={addingCard}
-        // Saving closes the page, and closing reads the list again.
-        onSaved={() => undefined}
-        onClose={() => {
-          setAddingCard(null);
-          // The card saved, or what the page learnt meanwhile: the list names the card and the tick again.
-          readAgain();
-        }}
-      />
-      <ResultBox
-        gym={place.name}
-        buy={buy}
-        onMembership={toMembership}
-        onPass={() => {
-          onPass(place);
-        }}
-      />
+      {openLine === null ? result : null}
     </>
   );
 }
@@ -410,17 +429,15 @@ function ResultBox({ gym, buy, onMembership, onPass }: { gym: string; buy: BuyIn
   const busy = buy.busy !== null && said !== null ? buy.busy.line : null;
   const cancelled = said?.line === NOT_PAID;
   const title = paid !== null ? PAID_TITLE : said === null ? "" : said.again === true ? CONFIRMING_TITLE : cancelled ? CANCELLED_TITLE : said.tone === "warn" ? PENDING_TITLE : NOT_COMPLETED_TITLE;
-  const icon = paid !== null ? "check" : cancelled ? "x" : "info";
-  const tone = paid !== null ? styles.markGood : said?.tone === "bad" ? styles.markBad : cancelled ? styles.markPlain : styles.markWarn;
-  const iconColour = paid !== null ? "goodText" : said?.tone === "bad" ? "badText" : cancelled ? "textSoft" : "orange";
-  const words = paid !== null ? `${paidShortLine(paid)} ${PASS_LINE}` : said === null ? "" : cancelled ? NOT_CHARGED : said.line;
+  const tone = paid !== null ? "good" : said?.tone === "bad" ? "bad" : cancelled ? "plain" : "warn";
+  // "Payment pending. The front desk will confirm it." under its own title says its first part once.
+  const parts = said === null ? null : splitSaid(said.line);
+  const words = paid !== null ? `${paidShortLine(paid)} ${PASS_LINE}` : said === null ? "" : cancelled ? NOT_CHARGED : parts?.title === title ? (parts.line ?? "") : said.line;
   return (
-    <Sheet open={paid !== null || said !== null} place="middle" title={title} onClose={buy.dismiss}>
+    <Sheet open={paid !== null || said !== null} place="middle" bare title={title} onClose={buy.dismiss}>
       <View testID={paid !== null ? "buy-paid" : "buy-ended"} style={styles.result}>
-        <View style={[styles.mark, tone]}>
-          <Icon name={icon} size={28} colour={iconColour} />
-        </View>
-        <Txt style={styles.centre}>{words}</Txt>
+        {paid === null ? null : <InTheBag />}
+        <ResultBand tone={tone} title={title} line={words === "" ? null : words} />
         {busy === null ? null : (
           <Txt kind="small" style={styles.centre}>
             {busy}
@@ -436,7 +453,7 @@ function ResultBox({ gym, buy, onMembership, onPass }: { gym: string; buy: BuyIn
       ) : (
         <View style={styles.resultButtons}>
           {said?.again === true ? <Button label={CHECK_AGAIN} wide busy={busy !== null} onPress={buy.checkAgain} /> : null}
-          {said?.again === true ? <Button label="Close" kind="quiet" onPress={buy.dismiss} /> : <Button label="OK" wide onPress={buy.dismiss} />}
+          {said?.again === true ? <Button label="Close" kind="quiet" onPress={buy.dismiss} /> : <Button label="OK" kind="plain" wide onPress={buy.dismiss} />}
         </View>
       )}
     </Sheet>
@@ -463,6 +480,7 @@ function PromoBox({
   applied,
   typed,
   busy,
+  checking,
   said,
   onType,
   onApply,
@@ -471,6 +489,8 @@ function PromoBox({
   applied: string;
   typed: string;
   busy: boolean;
+  /** The list with the code is on its way: said under the box, as Pay says it at the foot. */
+  checking: boolean;
   said: string | null;
   onType: (text: string) => void;
   onApply: () => void;
@@ -480,10 +500,9 @@ function PromoBox({
     return (
       <View testID="promo-applied" style={styles.said}>
         <View style={styles.row}>
-          <Icon name="check" size={18} colour="goodText" />
-          <Txt colour="text" style={styles.grow}>
-            {promoApplied(applied)}
-          </Txt>
+          <View style={styles.applied}>
+            <Txt kind="strong">{promoApplied(applied)}</Txt>
+          </View>
           <Button label={PROMO_REMOVE} kind="link" small disabled={busy} say={`${PROMO_REMOVE} the code ${applied}`} onPress={onRemove} />
         </View>
         {said === null ? null : (
@@ -499,9 +518,13 @@ function PromoBox({
         <View style={styles.grow}>
           <Field label={PROMO_LABEL} bare placeholder={PROMO_LABEL} value={typed} onChange={onType} maxLength={PROMO_MAX} disabled={busy} onDone={onApply} />
         </View>
-        <Button label={PROMO_APPLY} kind="soft" busy={busy} disabled={busy || codeOf(typed) === ""} say={`${PROMO_APPLY} the promo code`} onPress={onApply} />
+        <Button label={PROMO_APPLY} kind="plain" busy={busy} disabled={busy || codeOf(typed) === ""} say={`${PROMO_APPLY} the promo code`} onPress={onApply} />
       </View>
-      {said === null ? null : (
+      {said === null ? (
+        checking ? (
+          <Txt kind="small">{PROMO_CHECKING}</Txt>
+        ) : null
+      ) : (
         <Txt kind="small" colour="badText">
           {said}
         </Txt>
@@ -509,65 +532,6 @@ function PromoBox({
     </View>
   );
 }
-
-function LineCard({ item, canBuy, onOpen }: { item: ForSaleLine; canBuy: boolean; onOpen: () => void }) {
-  const summary = lineSummary(item);
-  // On an iPhone, a line Apple's rule keeps out of the app (41l-ii): its details read, and where Buy was, it says so.
-  const sells = sellsHere(item);
-  const today = sells ? todayLine(item) : null;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${formatMinor(item.priceMinor, item.currency)}.${sells ? "" : ` ${NOT_FOR_SALE_IN_APP}`} ${DETAILS}`}
-      onPress={onOpen}
-      style={({ pressed }) => (pressed ? styles.pressed : null)}
-    >
-      <Card testID={`for-sale-${item.typeId}`} style={styles.box}>
-        <View style={styles.row}>
-          <Txt kind="h3" style={styles.grow}>
-            {item.name}
-          </Txt>
-          <Txt kind="h3">{formatMinor(item.priceMinor, item.currency)}</Txt>
-        </View>
-        <View style={styles.lines}>
-          {item.includes.map((one) => (
-            <Txt key={one} kind="small" colour="text">
-              {one}
-            </Txt>
-          ))}
-          <Txt kind="small">{summary.price}</Txt>
-          {summary.until === null ? null : <Txt kind="small">{summary.until}</Txt>}
-          {item.description === null || item.description.trim() === "" ? null : <Txt kind="small">{item.description}</Txt>}
-          {today === null ? null : (
-            <Txt kind="small" colour="orange">
-              {today}
-            </Txt>
-          )}
-          {item.promoWords === null ? null : <Txt kind="small">{item.promoWords}</Txt>}
-        </View>
-        {sells ? (
-          <View style={[styles.row, styles.rule]}>
-            <Txt kind="small" colour="orange" style={styles.grow}>
-              {DETAILS}
-            </Txt>
-            {canBuy ? <Button label={BUY} compact say={buySay(item)} onPress={onOpen} /> : null}
-          </View>
-        ) : (
-          <View testID={`not-for-sale-${item.typeId}`} style={[styles.row, styles.rule]}>
-            <Txt kind="small" colour="text" style={styles.grow}>
-              {NOT_FOR_SALE_IN_APP}
-            </Txt>
-            <Txt kind="small" colour="orange">
-              {DETAILS}
-            </Txt>
-          </View>
-        )}
-      </Card>
-    </Pressable>
-  );
-}
-
-const DETAILS = "See details";
 
 /** A line's page: what they pay today, its details, the agreement to sign where the gym asks for one, and Pay. Closed while
  *  `open` is false. `line` is the newest list's; null where the gym no longer sells it. */
@@ -583,6 +547,7 @@ function LinePage({
   onMembership,
   onCard,
   check,
+  over,
 }: {
   open: boolean;
   place: BuyPlace;
@@ -595,6 +560,8 @@ function LinePage({
   onMembership: () => void;
   onCard: () => void;
   check: (ask: BankCheckAsk) => Promise<BankCheckOutcome>;
+  /** The windows that open over this page: the bank's check, Add card, and how a payment ended. */
+  over: ReactNode;
 }) {
   return open && typeId !== null ? (
     <LineBody
@@ -609,6 +576,7 @@ function LinePage({
       onMembership={onMembership}
       onCard={onCard}
       check={check}
+      over={over}
     />
   ) : null;
 }
@@ -624,6 +592,7 @@ function LineBody({
   onMembership,
   onCard,
   check,
+  over,
 }: {
   place: BuyPlace;
   line: ForSaleLine | null;
@@ -637,6 +606,7 @@ function LineBody({
   onCard: () => void;
   /** The bank's check before a repeating membership is charged (20i-ii). */
   check: (ask: BankCheckAsk) => Promise<BankCheckOutcome>;
+  over: ReactNode;
 }) {
   const known = view === null ? null : signerOf(view.signer);
   const [picked, setPicked] = useState<DeskSigner | null>(null);
@@ -701,6 +671,8 @@ function LineBody({
     buy.pay(line.typeId, buyBody(line, sign), ask === null ? undefined : () => check(ask));
   };
 
+  // What Pay is doing is said on the button; the long line while Square's page is open is said under it.
+  const onButton = busy !== null && busy !== PAY_AWAY ? busy : null;
   const foot =
     line === null ? undefined : keptOut ? (
       <View testID="buy-not-for-sale">
@@ -710,30 +682,26 @@ function LineBody({
       </View>
     ) : shared ? (
       <View testID="buy-shared">
-        <Txt colour="orange" style={styles.centre}>
+        <Txt colour="orangeLight" style={styles.centre}>
           {SHARED_LINE}
         </Txt>
       </View>
     ) : (
       <>
-        {busy !== null ? (
-          <Txt kind="small" style={styles.centre}>
-            {busy}
-          </Txt>
-        ) : said !== null ? (
+        {said === null || busy !== null ? null : (
           <View style={styles.said}>
-            <SaidBox testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />
-            {said.again === true ? <Button label={CHECK_AGAIN} kind="link" small onPress={buy.checkAgain} /> : null}
+            <SaidBand whole testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />
+            {said.again === true ? <Button label={CHECK_AGAIN} kind="link" small style={styles.middle} onPress={buy.checkAgain} /> : null}
           </View>
-        ) : null}
-        {said?.updateCard === true && how.kind === "card" && !cardKeptOff ? <Button label={UPDATE_CARD} kind="link" icon="card" small onPress={onCard} /> : null}
+        )}
+        {said?.updateCard === true && how.kind === "card" && !cardKeptOff ? <Button label={UPDATE_CARD} kind="link" icon="card" small style={styles.middle} onPress={onCard} /> : null}
         {charging ? (
           <View testID="buy-charging" style={styles.said}>
-            <SaidBox testID="buy-charging-said" tone="warn" line={PAY_WAITING} />
+            <SaidBand whole testID="buy-charging-said" tone="warn" line={PAY_WAITING} />
             <Button label={CHECK_AGAIN} wide onPress={buy.checkAgain} />
           </View>
         ) : how.kind === "no_record" || how.kind === "changed" ? (
-          <Txt colour="orange" style={styles.centre}>
+          <Txt colour="orangeLight" style={styles.centre}>
             {how.line}
           </Txt>
         ) : (how.kind === "add_card" || how.kind === "update_card") && cardKeptOff ? (
@@ -744,7 +712,7 @@ function LineBody({
           </View>
         ) : how.kind === "add_card" || how.kind === "update_card" ? (
           <View testID="buy-card-first" style={styles.said}>
-            <Txt colour="orange" style={styles.centre}>
+            <Txt colour="orangeLight" style={styles.centre}>
               {how.line}
             </Txt>
             <Button label={how.kind === "add_card" ? ADD_CARD : UPDATE_CARD} icon="card" wide onPress={onCard} />
@@ -752,10 +720,14 @@ function LineBody({
         ) : said?.toMembership === true ? (
           <Button label={TO_MEMBERSHIP} icon="folder" wide onPress={onMembership} />
         ) : (
-          <Button label={payLabel(line)} icon="shield" wide busy={busy !== null} disabled={busy !== null || !ready} say={`${payLabel(line)} for ${line.name}`} onPress={pay} />
+          <Button label={onButton ?? payLabel(line)} icon="shield" wide greyOff disabled={busy !== null || !ready} say={`${payLabel(line)} for ${line.name}`} onPress={pay} />
         )}
-        {charging || said?.toMembership === true || (how.kind !== "page" && how.kind !== "card") ? null : (
-          <Txt kind="tiny" style={styles.centre}>
+        {busy !== null && onButton === null ? (
+          <Txt kind="small" colour="text" style={styles.centre}>
+            {busy}
+          </Txt>
+        ) : charging || busy !== null || said?.toMembership === true || (how.kind !== "page" && how.kind !== "card") ? null : (
+          <Txt kind="small" colour={ready || codeBusy ? "textSoft" : "orangeLight"} style={styles.centre}>
             {codeBusy ? PROMO_CHECKING : unapplied ? PROMO_PRESS_APPLY : ready ? (how.kind === "card" ? chargedThrough(how.card) : PAY_SECURE) : notReadyLine(line.agreement !== null, signer !== null)}
           </Txt>
         )}
@@ -764,33 +736,23 @@ function LineBody({
 
   const parts = line === null ? null : todayParts(line);
   const off = line === null ? null : promoLine(line);
+  // The same foil as on its shelf: its place among the list's memberships.
+  const among = line === null || view === null ? 0 : view.items.filter((one) => one.kind !== "pack").findIndex((one) => one.typeId === line.typeId);
   return (
-    <CoverPage open title={line?.name ?? ""} onClose={onClose} foot={foot}>
+    <CoverPage open under={null} title={line?.name ?? ""} onClose={onClose} foot={foot}>
       {line === null ? (
-        <Card testID="buy-gone" style={styles.paper}>
-          {said === null ? null : <SaidBox testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />}
+        <View testID="buy-gone" style={styles.alone}>
+          {said === null ? null : <SaidBand whole testID="buy-said" tone={said.tone} line={saidLine(said, cardKeptOff)} />}
           <Txt colour="text">{view === null ? couldNotLoadForSale(null, place.name) : view.items.length === 0 ? nothingForSale(view.gym.name) : notSoldNow(view.gym.name)}</Txt>
-        </Card>
+        </View>
       ) : (
-        <Card testID="buy-line" style={styles.paper}>
-          <View style={styles.row}>
-            <Avatar name={place.name} size={52} />
-            <View style={styles.grow}>
-              <Txt kind="h3" numberOfLines={1}>
-                {place.name}
-              </Txt>
-              <Txt kind="small" numberOfLines={2}>
-                {line.name}
-              </Txt>
-            </View>
-          </View>
+        <View testID="buy-line" style={styles.line}>
+          <LineInItsLight item={line} thing={thingOf(line, Math.max(0, among))} business={place.name} />
           <View testID="buy-what" style={styles.what}>
-            <Txt kind="eyebrow" colour="textFaint">
-              {WHAT_YOU_GET}
-            </Txt>
+            <PageHeading>{WHAT_YOU_GET}</PageHeading>
             {whatYouGet(line).map((one) => (
               <View key={one} style={styles.whatRow}>
-                <Icon name="check" size={16} colour="orange" />
+                <Icon name="check" size={16} colour="goodText" />
                 <Txt colour="text" style={styles.grow}>
                   {one}
                 </Txt>
@@ -800,7 +762,7 @@ function LineBody({
           {keptOut ? null : (
             <View testID="buy-today" style={styles.today}>
               <View style={styles.grow}>
-                <Txt colour="text">{TODAY_TITLE}</Txt>
+                <Txt kind="strong">{TODAY_TITLE}</Txt>
                 {parts === null ? null : <Txt kind="small">{parts}</Txt>}
                 {off === null ? null : (
                   <Txt kind="small" colour="goodText">
@@ -809,55 +771,49 @@ function LineBody({
                 )}
                 {line.firstPayment.promo?.instead == null ? null : <Txt kind="small">{PROMO_INSTEAD}</Txt>}
               </View>
-              <Txt kind="h3">{formatMinor(line.firstPayment.amountMinor, line.currency)}</Txt>
+              <Txt kind="big" style={styles.amount}>
+                {formatMinor(line.firstPayment.amountMinor, line.currency)}
+              </Txt>
             </View>
           )}
           {shared || keptOut ? null : (
-            <PromoBox applied={lineCode} typed={promo.typed} busy={codeBusy || busy !== null} said={codeSaid} onType={promo.onType} onApply={promo.onApply} onRemove={promo.onRemove} />
+            <PromoBox applied={lineCode} typed={promo.typed} busy={codeBusy || busy !== null} checking={codeBusy} said={codeSaid} onType={promo.onType} onApply={promo.onApply} onRemove={promo.onRemove} />
           )}
-          <Txt kind="eyebrow" colour="textFaint">
-            {FACTS_HEADING}
-          </Txt>
-          <View testID="buy-facts" style={styles.facts}>
-            {line.facts.map((fact) => (
-              <View key={fact.label} style={styles.fact}>
-                <Txt kind="small" style={styles.factLabel}>
-                  {fact.label}
-                </Txt>
-                <Txt colour="text" style={styles.factValue}>
-                  {fact.value}
-                </Txt>
-              </View>
-            ))}
+          <View>
+            <PageHeading>{FACTS_HEADING}</PageHeading>
+            <FactRows testID="buy-facts" facts={line.facts} />
           </View>
           {line.agreement === null || shared || keptOut ? null : (
             <>
-              <View style={styles.line} />
-              <Txt kind="eyebrow" colour="textFaint">
-                {termsHeading(place.name, line.agreement.name)}
-              </Txt>
-              <Txt colour="text" style={styles.words}>
-                {line.agreement.text}
-              </Txt>
-              <View style={styles.line} />
+              <View style={styles.agreement}>
+                <PageHeading>{termsHeading(place.name, line.agreement.name)}</PageHeading>
+                <AgreementWords words={line.agreement.text} />
+              </View>
               {known === null ? (
                 <View style={styles.who}>
-                  <Txt colour="text">{WHO_SIGNS}</Txt>
-                  <Options
-                    solid
-                    options={(["person", "guardian"] as const).map((value) => ({ value, label: SIGNER_LABELS[value] }))}
-                    selected={picked}
-                    disabled={busy !== null}
-                    onPick={(value) => {
-                      setPicked(value);
-                      setAgreed(false);
-                    }}
-                  />
+                  <Txt kind="small" colour="text">
+                    {WHO_SIGNS}
+                  </Txt>
+                  <View style={styles.whoRow}>
+                    {(["person", "guardian"] as const).map((value) => (
+                      <Pill
+                        key={value}
+                        label={SIGNER_LABELS[value]}
+                        selected={picked === value}
+                        disabled={busy !== null}
+                        style={styles.whoPill}
+                        onPress={() => {
+                          setPicked(value);
+                          setAgreed(false);
+                        }}
+                      />
+                    ))}
+                  </View>
                 </View>
               ) : known === "guardian" ? (
-                <Txt colour="orange">{GUARDIAN_LINE}</Txt>
+                <Txt colour="orangeLight">{GUARDIAN_LINE}</Txt>
               ) : null}
-              <Field label={nameLabel(signer)} value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy !== null} />
+              <Field label={nameLabel(signer)} placeholder={nameLabel(signer)} value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy !== null} />
               {/* With a card to charge, the agreement is agreed to in the card's one tick, below. */}
               {how.kind === "card" ? null : (
                 <Tick
@@ -873,15 +829,13 @@ function LineBody({
           )}
           {how.kind !== "card" || shared || keptOut ? null : (
             <>
-              <View style={styles.line} />
-              <View testID="buy-card" style={styles.row}>
-                <Icon name="card" size={18} colour="orange" />
+              <QuietBox testID="buy-card">
                 <View style={styles.grow}>
                   <Txt kind="small">{PAID_WITH}</Txt>
-                  <Txt colour="text">{cardName(how.card)}</Txt>
+                  <Txt kind="strong">{cardName(how.card)}</Txt>
                 </View>
                 {cardKeptOff ? null : <Button label={UPDATE_CARD} kind="link" small disabled={busy !== null} say={`${UPDATE_CARD}, ${cardName(how.card)}`} onPress={onCard} />}
-              </View>
+              </QuietBox>
               {/* One tick (Kd, 43g): with the gym's agreement, its sentence agrees to both, and ticks both; another card or
                   other amounts take it away, as does a change to what is signed. */}
               <Tick
@@ -897,64 +851,45 @@ function LineBody({
               />
             </>
           )}
-        </Card>
+        </View>
       )}
+      {over}
     </CoverPage>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingTop: sizes.edge, paddingBottom: 8 },
-  back: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
-  section: { gap: 10 },
-  box: { padding: 16, gap: 10 },
+  section: { gap: 14 },
+  shared: { paddingTop: 6 },
+  alone: { gap: 14, alignItems: "flex-start" },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  lines: { gap: 2 },
-  rule: { paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line },
   grow: { flex: 1 },
-  secure: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingTop: 4 },
   promoRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  said: { gap: 4 },
-  paper: { padding: 16, gap: 14 },
+  said: { gap: 6 },
+  middle: { alignSelf: "center" },
+  line: { gap: 18 },
   today: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: colours.orangeLine,
+    borderColor: colours.todayEdge,
     backgroundColor: colours.orangeFill,
   },
-  facts: { gap: 8 },
-  fact: { flexDirection: "row", gap: 14 },
-  // The label and its value side by side, as the agreement lists them; each grows with the largest text.
-  factLabel: { flex: 2 },
-  factValue: { flex: 3 },
-  line: { height: 1, backgroundColor: colours.line },
-  words: { lineHeight: 21 },
-  who: { gap: 10 },
+  amount: { fontFamily: fonts.bold, fontSize: 24, ...WHOLE_LETTERS },
+  agreement: { gap: 8 },
+  who: { gap: 8 },
+  whoRow: { flexDirection: "row", gap: 8 },
+  whoPill: { flex: 1, borderRadius: 14, paddingHorizontal: 8 },
+  applied: { flex: 1, minHeight: sizes.press, justifyContent: "center", paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: colours.fieldLine, backgroundColor: colours.field },
   centre: { textAlign: "center" },
-  pressed: { opacity: 0.85 },
   what: { gap: 8 },
   whatRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  result: { alignItems: "center", gap: 12 },
-  resultButtons: { gap: 4, alignItems: "center", alignSelf: "stretch", paddingTop: 8 },
-  mark: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", borderWidth: 1 },
-  markGood: { backgroundColor: colours.goodFill, borderColor: colours.goodLine },
-  markBad: { backgroundColor: colours.badFill, borderColor: colours.badLine },
-  markWarn: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  markPlain: { backgroundColor: colours.fill, borderColor: colours.lineStrong },
+  result: { gap: 12 },
+  resultButtons: { gap: 4, alignItems: "center", alignSelf: "stretch" },
 });

@@ -1,9 +1,9 @@
 // The Places tab's objects (44a): what is written on paper is read easily, a sticker stands on its shelf, the badge hangs
 // where its words stay on screen.
 import { describe, expect, it } from "vitest";
-import { colours } from "../src/look/colours";
+import { colours, foils, shopObject } from "../src/look/colours";
 import { stickerStands } from "../src/look/pictures";
-import { BADGE_HANGS, SHELF, STICKER_WIDEST, TOP_ROW, badgeHangs, stickerOnShelf } from "../src/look/sizing";
+import { BADGE_HANGS, SHELF, STICKER_WIDEST, TOP_ROW, badgeHangs, printedName, printedSize, shopThingWide, stickerOnShelf } from "../src/look/sizing";
 import { PASS_GOOD_MS, passLeft } from "../src/screens/gym/passView";
 
 const channel = (value: number) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
@@ -58,5 +58,51 @@ describe("the badge", () => {
     ["a time that cannot be read", Number.NaN, 0],
   ])("its bar: %s", (_name, changesAt, share) => {
     expect(passLeft(changesAt, now)).toBeCloseTo(share, 5);
+  });
+});
+
+describe("the things for sale (44b)", () => {
+  it("a price is as large as drawn, and smaller only where it would run off the card, never past its room", () => {
+    expect(printedSize("$129.00", 25, 150)).toBe(25);
+    expect(printedSize("£50.00", 25, 150)).toBe(25);
+    for (const price of ["$1,290.00", "₹1,29,999.00", "AED 12,500.00", "CHF 1’250.00", "$99,999.99"]) {
+      const size = printedSize(price, 25, 150);
+      expect(size).toBeLessThanOrEqual(25);
+      expect(size).toBeGreaterThan(12);
+      // No digit of the carved font is wider than this share of its size.
+      expect((price.match(/[0-9]/g)?.length ?? 0) * 0.672 * size).toBeLessThanOrEqual(150);
+    }
+  });
+
+  it("a long name is cut with …, a short one never", () => {
+    expect(printedName("Asana Studio Austin", 28)).toBe("Asana Studio Austin");
+    expect(printedName("The Women's Strength and Conditioning Collective", 28)).toBe("The Women's Strength and Co…");
+    expect(Array.from(printedName("The Women's Strength and Conditioning Collective", 18)).length).toBeLessThanOrEqual(18);
+  });
+
+  it("stands as drawn on Kd's phone, and leaves the words more than half of a small phone's shelf", () => {
+    expect(shopThingWide(432)).toBe(168);
+    expect(shopThingWide(360)).toBe(138);
+    expect((360 - 32 - 14 - shopThingWide(360)) / (360 - 32)).toBeGreaterThan(0.5);
+    expect(shopThingWide(690)).toBe(168);
+    expect(shopThingWide(432, true)).toBe(290);
+  });
+
+  it("five foils, none like the next", () => {
+    expect(new Set(foils.map((f) => f.deep)).size).toBe(5);
+  });
+
+  it("a price reads 7 to 1 or more on the paper and on the ticket's own gold where it lies", () => {
+    expect(ratio(shopObject.punchInk, shopObject.punchFoot)).toBeGreaterThanOrEqual(7);
+    expect(ratio(shopObject.ticketInk, shopObject.ticketStops[3])).toBeGreaterThanOrEqual(7);
+  });
+
+  it.each([
+    ["onPlainMark", "#DADADA"],
+    ["onWarnMark", colours.orange],
+    ["onBadMark", colours.badText],
+    ["onGoodMark", colours.goodText],
+  ] as const)("the mark of a band, %s, is 5 to 1 or more on its round", (ink, round) => {
+    expect(ratio(colours[ink], round)).toBeGreaterThanOrEqual(5);
   });
 });

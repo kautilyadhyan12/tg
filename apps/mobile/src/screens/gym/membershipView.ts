@@ -51,7 +51,7 @@ export interface Tag {
   tone: Tone;
 }
 
-const STATUS_TONES: Readonly<Record<HeldMembershipShown, Tone>> = { upcoming: "plain", active: "good", frozen: "orange", ended: "plain", cancelled: "plain" };
+const STATUS_TONES: Readonly<Record<HeldMembershipShown, Tone>> = { upcoming: "orange", active: "good", frozen: "plain", ended: "plain", cancelled: "plain" };
 
 /** The word beside a membership's name, as the gym's own list says it. */
 export function statusTag(m: MyMembership): Tag {
@@ -115,6 +115,102 @@ export function owedSplit(m: MyMembership, today: string): { label: string; when
   if (m.owed.dueOn > today) return { label: "Next payment", when: dayText(m.owed.dueOn), amount, tone: "plain", say: said.text };
   return { label: "Payment due", when: null, amount, tone: "orange", say: said.text };
 }
+
+// ── My membership as one card and its lines (44b, Kd's drawing of 2026-12-22) ──────────────────────────────────────
+
+/** A line's one fact; `waits`: it waits for the person, in orange. */
+export interface LineFact {
+  text: string;
+  waits: boolean;
+}
+
+/** The card's look: orange once a payment is due, red once it is overdue, grey once the membership is over. */
+export function heldState(m: MyMembership, today: string): "well" | "due" | "overdue" | "over" {
+  const tone = owedText(m, today)?.tone;
+  if (tone === "bad") return "overdue";
+  if (tone === "orange") return "due";
+  return m.status === "ended" || m.status === "cancelled" ? "over" : "well";
+}
+
+/** What a membership waits for, or what it is once it is not in use: said beside its name while it is behind another. */
+export function behindFact(m: MyMembership, today: string): LineFact | null {
+  const state = heldState(m, today);
+  if (state === "overdue") return { text: "Overdue", waits: true };
+  if (state === "due") return { text: "Payment due", waits: true };
+  if (m.agreement?.state === "to_sign") return { text: "Agreement to sign", waits: true };
+  return m.status === "active" ? null : { text: HELD_STATUS_WORDS[m.status], waits: false };
+}
+
+/** Which membership is in front: the one asked for while it is still held; otherwise the first with a payment overdue, then
+ *  due, then an agreement to sign, then the list's first. */
+export function frontOf(list: readonly MyMembership[], asked: string | undefined, today: string): MyMembership | null {
+  return (
+    list.find((m) => m.id === asked) ??
+    list.find((m) => heldState(m, today) === "overdue") ??
+    list.find((m) => heldState(m, today) === "due") ??
+    list.find((m) => m.agreement?.state === "to_sign") ??
+    list[0] ??
+    null
+  );
+}
+
+/** Payments' fact: who pays where somebody else does; the last one paid; "None yet"; and null for no line at all, where the
+ *  app says nothing of payments (`NO_PAYMENTS`). */
+export function paymentsFact(m: MyMembership, paidBy: string | null): LineFact | null {
+  if (paidBy !== null) return { text: `Paid by ${paidBy}`, waits: false };
+  const last = m.payments[0];
+  if (last !== undefined) return { text: `Last: ${formatMinor(last.amountMinor, m.currency)} on ${dayText(last.paidOn)}`, waits: false };
+  if (m.olderPeriodsNotShown > 0) return { text: "", waits: false };
+  return nonePaid(m) ? { text: "None yet", waits: false } : null;
+}
+/** Given in the app with a price, and nothing paid on it yet (`NO_PAYMENTS`). */
+export const nonePaid = (m: MyMembership): boolean => !m.fromList && m.payments.length === 0 && m.priceMinor !== null && m.priceMinor > 0;
+
+/** Terms' fact: its notice to cancel, or the first of its terms; null for none. A cooling-off period's words are a sentence,
+ *  so its name alone. */
+export function termsFact(m: MyMembership): LineFact | null {
+  const term = m.terms.find((t) => t.key === "notice") ?? m.terms[0];
+  if (term === undefined) return null;
+  return { text: term.key === "cooling_off" ? term.label : `${term.label}: ${term.value}`, waits: false };
+}
+
+/** Fees' fact: how many are to pay and what they come to, or how many there are; a fee the front desk is checking a payment
+ *  for is not asked for again. */
+export function feesFact(fees: readonly FeeItem[]): LineFact {
+  const owed = fees.filter((f) => f.fee.state === "due" || f.fee.state === "overdue");
+  const toPay = owed.filter((f) => !f.fee.check);
+  const first = toPay[0];
+  if (first !== undefined) {
+    const words = toPay.length === 1 ? "1 payment due" : `${String(toPay.length)} payments due`;
+    // Memberships in two currencies have no one sum.
+    return { text: toPay.every((f) => f.currency === first.currency) ? `${words} · ${formatMinor(toPay.reduce((sum, f) => sum + f.fee.amountMinor, 0), first.currency)}` : words, waits: true };
+  }
+  if (owed.length > 0) return { text: "Payment pending", waits: true };
+  return { text: fees.length === 0 ? "None" : String(fees.length), waits: false };
+}
+
+/** Somebody the reader pays for: that they do, or what waits to be paid for them. */
+export function paysForFact(memberships: readonly MyMembership[], today: string): LineFact {
+  const states = memberships.map((m) => heldState(m, today));
+  const fees = feesOf(memberships).filter((f) => !f.fee.check);
+  if (states.includes("overdue") || fees.some((f) => f.fee.state === "overdue")) return { text: "Overdue", waits: true };
+  if (states.includes("due") || fees.some((f) => f.fee.state === "due")) return { text: "Payment due", waits: true };
+  return { text: "You pay for their membership", waits: false };
+}
+
+/** What a Pay key is about, for a payment whose bill is not on the page being looked at: the membership's name, or the fee. */
+export function paidFor(key: string, view: Pick<MyMembershipResponse, "memberships" | "paysFor">): string | null {
+  const all = [...view.memberships, ...view.paysFor.flatMap((p) => p.memberships)];
+  const bill = all.find((m) => key.startsWith(`bill:${m.id}:`));
+  if (bill !== undefined) return bill.name;
+  const fee = feesOf(all).find((f) => key === `fee:${f.fee.id}`);
+  return fee === undefined ? null : `${MEMBER_FEE_WORDS[fee.fee.fee]} · ${fee.fee.forName}`;
+}
+
+export const THIS_MEMBERSHIP = "This membership";
+export const alsoAt = (gym: string): string => `Also at ${gym}`;
+export const NO_FEES = "No fees.";
+export const NO_PURCHASES = "No purchases yet.";
 
 /** A place that has linked no membership to them (43f-ii): the empty page's two lines. */
 export const NO_MEMBERSHIP_LINKED = "No membership linked yet";

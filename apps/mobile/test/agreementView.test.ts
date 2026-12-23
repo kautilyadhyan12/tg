@@ -1,7 +1,8 @@
 // The Membership agreement page's words (ROADMAP Stage 5 item 20c): what My membership, the copy and the desk say.
 import { describe, expect, it } from "vitest";
 import { MY_AGREEMENTS_TO_SIGN_MAX, MY_AGREEMENT_WORDS, myAgreementResponseSchema } from "@app/shared";
-import { agreementNotRead, agreementsAskLine, copyLine, dayLong, membershipAgreementRow, notInAppLine, termsHeading } from "../src/screens/gym/agreementView";
+import { agreementFact, agreementNotRead, agreementsAskLine, copyLine, notInAppLine, termsHeading } from "../src/screens/gym/agreementView";
+import { dayText } from "../src/screens/gym/membershipView";
 
 const page = (over: Record<string, unknown>) =>
   myAgreementResponseSchema.parse({
@@ -20,37 +21,18 @@ const page = (over: Record<string, unknown>) =>
   });
 
 describe("My membership's agreement line", () => {
-  it("says each state in the business's words, with Sign only where it can be signed here and View only where it may be read", () => {
-    expect(membershipAgreementRow({ state: "signed", signedOn: "2026-11-07", signedName: "Maya Patel", view: true, why: null }, "Iron House")).toEqual({
-      title: "Agreement signed",
-      line: "7 November 2026, as Maya Patel",
-      tone: "plain",
-      button: "View",
-    });
-    expect(membershipAgreementRow({ state: "signed", signedOn: "2026-11-07", signedName: "Maya Patel", view: false, why: null }, "Iron House").button).toBeNull();
-    expect(membershipAgreementRow({ state: "to_sign", signedOn: null, signedName: null, view: false, why: null }, "Iron House")).toEqual({
-      title: "Agreement not signed",
-      line: "Iron House asks you to sign it.",
-      tone: "warn",
-      button: "Sign",
-    });
-    expect(membershipAgreementRow({ state: "at_desk", signedOn: null, signedName: null, view: false, why: null }, "Iron House")).toEqual({
-      title: "Agreement not signed",
-      line: "Sign it at the front desk.",
-      tone: "warn",
-      button: null,
-    });
+  const row = (over: Partial<Parameters<typeof agreementFact>[0]>) => agreementFact({ state: "to_sign", signedOn: null, signedName: null, view: false, why: null, ...over }, dayText);
+  it("one fact a state, opening its page to sign only where it can be signed here, and to read only where it may be read", () => {
+    expect(row({ state: "signed", signedOn: "2026-11-07", signedName: "Maya Patel", view: true })).toEqual({ text: "Signed 7 Nov 2026", waits: false, opens: "View" });
+    // Not opened here: who signed it is said on the line.
+    expect(row({ state: "signed", signedOn: "2026-11-07", signedName: "Maya Patel", view: false })).toEqual({ text: "Signed 7 Nov 2026 as Maya Patel", waits: false, opens: null });
+    expect(row({ state: "to_sign" })).toEqual({ text: "To sign", waits: true, opens: "Sign" });
+    expect(row({ state: "at_desk" })).toEqual({ text: "Sign it at the front desk.", waits: true, opens: null });
   });
 
   it("a membership signed at the front desk says why where the app knows it", () => {
-    expect(membershipAgreementRow({ state: "at_desk", signedOn: null, signedName: null, view: false, why: "minor" }, "Iron House").line).toBe(MY_AGREEMENT_WORDS.minor);
-    expect(membershipAgreementRow({ state: "at_desk", signedOn: null, signedName: null, view: false, why: "paid_by_other" }, "Iron House").line).toBe(MY_AGREEMENT_WORDS.paid_by_other);
-  });
-
-  it("writes the day the server sends as it is, whatever the phone's own time zone", () => {
-    expect(dayLong("2026-11-07")).toBe("7 November 2026");
-    expect(dayLong("2027-01-31")).toBe("31 January 2027");
-    expect(dayLong("not a day")).toBe("not a day");
+    expect(row({ state: "at_desk", why: "minor" }).text).toBe(MY_AGREEMENT_WORDS.minor);
+    expect(row({ state: "at_desk", why: "paid_by_other" }).text).toBe(MY_AGREEMENT_WORDS.paid_by_other);
   });
 });
 
