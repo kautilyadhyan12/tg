@@ -471,7 +471,7 @@ export function FeesList({ fees, gym, today, pay, acts }: { fees: readonly FeeIt
         const t = feeText(item, gym);
         const key = feeKey(item.fee.id);
         return (
-          <View key={item.fee.id} testID={`fee-${item.fee.id}`} style={[styles.block, i === 0 ? null : styles.rule]}>
+          <View key={`${item.fee.id}-${String(i)}`} testID={`fee-${item.fee.id}`} style={[styles.block, i === 0 ? null : styles.rule]}>
             <View style={styles.row}>
               <View style={styles.grow}>
                 <View style={styles.titled}>

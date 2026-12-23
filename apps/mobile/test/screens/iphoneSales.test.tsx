@@ -8,6 +8,7 @@ import { NOT_PAID_IN_APP } from "../../src/screens/gym/payView";
 import type { Ask } from "../../src/session/calls";
 import { forgetBankPages, listCard, passTheBank } from "../bankCheck";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { bringForward, openFees } from "./membershipPage";
 import { DAY_TYPE, GOLD_TYPE, PACK_ID, PACK_TYPE, lineOf } from "../forSaleLines";
 
 // What the iPhone app does not sell (ROADMAP Stage 5 item 41l-ii; the server's rule is `iphoneSales.ts`, run on a real
@@ -270,10 +271,12 @@ describe("My membership on an iPhone (41l-ii)", () => {
     const everyClass = within(await screen.findByTestId(`membership-${GOLD}`));
     expect(everyClass.getByText(NOT_PAID_IN_APP)).toBeTruthy();
     expect(everyClass.queryByLabelText("Pay £49.00 for Every class")).toBeNull();
-    expect(within(screen.getByTestId(`membership-${FLOOR}`)).getByLabelText("Pay £49.00 for Gym floor")).toBeTruthy();
-    // A fee buys nothing: it is paid in the app on an iPhone too.
-    expect(screen.getByLabelText("Pay £10.00 for No-show fee, Hatha Yoga")).toBeTruthy();
     expect(screen.getAllByText(NOT_PAID_IN_APP)).toHaveLength(1);
+    expect((await bringForward(FLOOR, "Gym floor")).getByLabelText("Pay £49.00 for Gym floor")).toBeTruthy();
+    // A fee buys nothing: it is paid in the app on an iPhone too.
+    await openFees();
+    expect(screen.getByLabelText("Pay £10.00 for No-show fee, Hatha Yoga")).toBeTruthy();
+    expect(screen.queryByText(NOT_PAID_IN_APP)).toBeNull();
     expect(reads(s.asked).every((a) => a.search === "?iphone=true")).toBe(true);
   });
 

@@ -7,6 +7,7 @@ import { PAY_AWAY } from "../../src/screens/gym/usePayInApp";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
+import { backFrom, bringForward, openFees, openPerson } from "./membershipPage";
 
 // Pay what I owe, on the phone (ROADMAP Stage 5 item 20f). The server decides what can be paid and how a page ended
 // (`appPayments.routes.test.ts`); the phone offers Pay beside what is due, sends exactly what it showed to that place,
@@ -161,6 +162,9 @@ describe("the worst thing: never Paid unless the server says so, and Pay pays ex
       [closePath(IRON)]: () => ok({ payment: closeAnswer })(),
     });
     await openMembership(server.ask, IRON);
+    // Their line on the reader's own page says a payment waits; their own page has it.
+    expect(within(await onPage().findByTestId("pays-for-0")).getByText("Payment due")).toBeTruthy();
+    await openPerson("Aarav Sharma");
     // A bill due today shows "Payment due" and its amount, with no day under it.
     expect(within(await onPage().findByTestId(`owed-${TEEN}`)).getByText("Payment due")).toBeTruthy();
     expect(within(onPage().getByTestId(`owed-${TEEN}`)).getByText("$29.00")).toBeTruthy();
@@ -173,10 +177,16 @@ describe("the worst thing: never Paid unless the server says so, and Pay pays ex
     expect(onPage().getByText(PAY_AWAY)).toBeTruthy();
 
     await backFromTab();
-    expect(await onPage().findByText(NOT_PAID)).toBeTruthy();
+    expect(await onPage().findByLabelText(NOT_PAID)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
-    expect(onPage().queryByText(/^Payment successful/)).toBeNull();
+    expect(onPage().queryByLabelText(/^Payment successful/)).toBeNull();
     expect(onPage().getByLabelText("Pay $29.00 for Teen Monthly")).toBeTruthy();
+
+    // Back on the reader's own page the end of it is said there too, with whose it was: never missed.
+    await backFrom("Aarav Sharma");
+    const elsewhere = within(onPage().getByTestId("pay-elsewhere"));
+    expect(elsewhere.getByText("Teen Monthly")).toBeTruthy();
+    expect(elsewhere.getByLabelText(NOT_PAID)).toBeTruthy();
 
     // Her own bill: Square says paid, and only then does it read Paid, and the place is read again for its receipt.
     closeAnswer = page({ state: "paid", url: null, closesAt: null, receiptNumber: 12 });
@@ -185,7 +195,10 @@ describe("the worst thing: never Paid unless the server says so, and Pay pays ex
     await waitFor(() => { expect(tab.opened).toHaveLength(2); });
     expect(posts(server.asked, paymentsPath(IRON))[1]?.body).toMatchObject({ membershipId: GOLD, amountMinor: 4900, periodIndex: 1 });
     await backFromTab();
-    expect(await within(screen.getByTestId(`pay-${GOLD}-said`)).findByText("Payment successful. $49.00 paid.")).toBeTruthy();
+    expect(await onPage().findByLabelText("Payment successful. $49.00 paid.")).toBeTruthy();
+    // Said large, in a band of its own under the card it paid.
+    expect(within(onPage().getByTestId(`pay-${GOLD}-said`)).getByText("Payment successful")).toBeTruthy();
+    expect(within(onPage().getByTestId(`pay-${GOLD}-said`)).getByText("$49.00 paid.")).toBeTruthy();
     await waitFor(() => { expect(memberships).toBeGreaterThan(before); });
   });
 
@@ -205,11 +218,11 @@ describe("the worst thing: never Paid unless the server says so, and Pay pays ex
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
     await waitFor(() => { expect(tab.opened).toHaveLength(1); });
     await backFromTab();
-    expect(await onPage().findByText(PAY_CHECK)).toBeTruthy();
-    expect(onPage().queryByText(/^Payment successful/)).toBeNull();
+    expect(await onPage().findByLabelText(PAY_CHECK)).toBeTruthy();
+    expect(onPage().queryByLabelText(/^Payment successful/)).toBeNull();
     await waitFor(() => { expect(onPage().queryByLabelText("Pay $49.00 for Gold Monthly")).toBeNull(); });
     // Read again later, the line stays, once.
-    expect(onPage().getAllByText(PAY_CHECK)).toHaveLength(1);
+    expect(onPage().getAllByLabelText(PAY_CHECK)).toHaveLength(1);
   });
 });
 
@@ -232,15 +245,19 @@ describe("what has Pay", () => {
     });
     await openMembership(server.ask, IRON);
     expect(await onPage().findByLabelText("Pay $49.00 for Gold Monthly")).toBeTruthy();
+    expect(within(onPage().getByTestId("fees-line")).getByText("1 payment due · $10.00")).toBeTruthy();
+    await openFees();
     expect(onPage().getByLabelText("Pay $10.00 for No-show fee, Spin")).toBeTruthy();
     expect(onPage().queryByLabelText("Pay $10.00 for No-show fee, Yoga")).toBeNull();
-    expect(within(onPage().getByTestId("pay-6e1f3a9f-7c1b-4d2f-8b54-3a7d2e0f8b12-check")).getByText(PAY_CHECK)).toBeTruthy();
-    expect(onPage().getByLabelText("Next payment: $29.00 on 20 Nov 2026")).toBeTruthy();
+    expect(within(onPage().getByTestId("fee-6e1f3a9f-7c1b-4d2f-8b54-3a7d2e0f8b12")).getByLabelText(PAY_CHECK)).toBeTruthy();
+    await backFrom("Fees");
     // What the rows show: what it is, when, and the amount.
     const gold = within(onPage().getByTestId(`owed-${GOLD}`));
     expect(gold.getByText("Overdue")).toBeTruthy();
     expect(gold.getByText("Due 4 Nov 2026")).toBeTruthy();
     expect(gold.getByText("$49.00")).toBeTruthy();
+    await bringForward(TEEN, "Off-peak Monthly");
+    expect(onPage().getByLabelText("Next payment: $29.00 on 20 Nov 2026")).toBeTruthy();
     expect(onPage().getByText("Next payment")).toBeTruthy();
     expect(onPage().getByText("20 Nov 2026")).toBeTruthy();
     expect(onPage().getByText("$29.00")).toBeTruthy();
@@ -269,7 +286,8 @@ describe("coming back, and every way it ends", () => {
   it("a page found still open when the place is read (the app was closed on it) is closed, and how it ended is said", async () => {
     const server = fakeServer(routes({ [paymentsPath(IRON)]: payments(true, [page()]) }));
     await openMembership(server.ask, IRON);
-    expect(await within(await onPage().findByTestId(`pay-${GOLD}-said`)).findByText(NOT_PAID)).toBeTruthy();
+    await onPage().findByTestId(`pay-${GOLD}-said`);
+    expect(onPage().getByLabelText(NOT_PAID)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
     expect(tab.opened).toEqual([]);
   });
@@ -293,7 +311,7 @@ describe("coming back, and every way it ends", () => {
     await act(() => {
       tab.close();
     });
-    expect(await onPage().findByText(NOT_PAID)).toBeTruthy();
+    expect(await onPage().findByLabelText(NOT_PAID)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
   });
 
@@ -302,7 +320,7 @@ describe("coming back, and every way it ends", () => {
     const server = fakeServer(routes());
     await openMembership(server.ask, IRON);
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
-    expect(await onPage().findByText(NOT_PAID)).toBeTruthy();
+    expect(await onPage().findByLabelText(NOT_PAID)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
   });
 
@@ -311,7 +329,7 @@ describe("coming back, and every way it ends", () => {
     const server = fakeServer(routes());
     await openMembership(server.ask, IRON);
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
-    expect(await onPage().findByText(PAY_NOT_OPENED)).toBeTruthy();
+    expect(await onPage().findByLabelText(PAY_NOT_OPENED)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
 
     tab.answer = "opened";
@@ -320,7 +338,7 @@ describe("coming back, and every way it ends", () => {
     await fireEvent.press(onPage().getByLabelText("Pay $49.00 for Gold Monthly"));
     await waitFor(() => { expect(opened).toHaveBeenCalledWith(SQUARE_URL); });
     await backFromTab();
-    expect(await onPage().findByText(NOT_PAID)).toBeTruthy();
+    expect(await onPage().findByLabelText(NOT_PAID)).toBeTruthy();
     opened.mockRestore();
   });
 
@@ -331,10 +349,14 @@ describe("coming back, and every way it ends", () => {
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
     await waitFor(() => { expect(tab.opened).toHaveLength(1); });
     await backFromTab();
-    expect(await onPage().findByText(PAY_WAITING)).toBeTruthy();
+    expect(await onPage().findByLabelText(PAY_WAITING)).toBeTruthy();
+    // While Square has not said, Pay waits: a second page for the same bill is never asked for.
+    expect(onPage().getByLabelText("Pay $49.00 for Gold Monthly")).toBeDisabled();
+    await fireEvent.press(onPage().getByLabelText("Pay $49.00 for Gold Monthly"));
+    expect(posts(server.asked, paymentsPath(IRON))).toHaveLength(1);
     answer = page({ state: "paid", url: null, closesAt: null, receiptNumber: 12 });
     await fireEvent.press(onPage().getByLabelText("Check status"));
-    expect(await onPage().findByText("Payment successful. $49.00 paid.")).toBeTruthy();
+    expect(await onPage().findByLabelText("Payment successful. $49.00 paid.")).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(2);
   });
 
@@ -349,7 +371,7 @@ describe("coming back, and every way it ends", () => {
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
     await waitFor(() => { expect(tab.opened).toHaveLength(1); });
     await backFromTab();
-    expect(await onPage().findByText(PAY_WAITING)).toBeTruthy();
+    expect(await onPage().findByLabelText(PAY_WAITING)).toBeTruthy();
     // The worker records it and Payment received goes out (20h).
     answer = page({ state: "paid", url: null, closesAt: null, receiptNumber: 12 });
     held = view("Iron House", { memberships: [membership(GOLD, "Gold Monthly", { owed: null })] });
@@ -360,8 +382,8 @@ describe("coming back, and every way it ends", () => {
     const server = await waitingThenPaid();
     await appIs("background");
     await appIs("active");
-    expect(await onPage().findByText("Payment successful. $49.00 paid.")).toBeTruthy();
-    expect(onPage().queryByText(PAY_WAITING)).toBeNull();
+    expect(await onPage().findByLabelText("Payment successful. $49.00 paid.")).toBeTruthy();
+    expect(onPage().queryByLabelText(PAY_WAITING)).toBeNull();
     expect(onPage().queryByLabelText("Pay $49.00 for Gold Monthly")).toBeNull();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(2);
   });
@@ -378,7 +400,7 @@ describe("coming back, and every way it ends", () => {
     await act(() => {
       for (const one of [...notifications.received]) one({ request: { content: { data } } });
     });
-    expect(await onPage().findByText("Payment successful. $49.00 paid.")).toBeTruthy();
+    expect(await onPage().findByLabelText("Payment successful. $49.00 paid.")).toBeTruthy();
     expect(onPage().queryByLabelText("Pay $49.00 for Gold Monthly")).toBeNull();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(2);
     // Tapped as well: the place is read again, and nothing is asked twice of a page already ended.
@@ -409,7 +431,7 @@ describe("coming back, and every way it ends", () => {
     });
     await openMembership(server.ask, IRON);
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
-    expect(await onPage().findByText(PAY_NO_ANSWER)).toBeTruthy();
+    expect(await onPage().findByLabelText(PAY_NO_ANSWER)).toBeTruthy();
     await appIs("background");
     await appIs("active");
     await waitFor(() => {
@@ -419,7 +441,7 @@ describe("coming back, and every way it ends", () => {
     await waitFor(() => {
       expect(tab.opened).toHaveLength(1);
     });
-    expect(onPage().queryByText(NOT_PAID)).toBeNull();
+    expect(onPage().queryByLabelText(NOT_PAID)).toBeNull();
     const keys = posts(server.asked, paymentsPath(IRON)).map((a) => (a.body as { requestKey: string }).requestKey);
     expect(keys).toEqual([made[0], made[0], expect.not.stringMatching(made[0] ?? "") as unknown]);
   });
@@ -454,12 +476,12 @@ describe("coming back, and every way it ends", () => {
     const server = fakeServer(routes({ [paymentsPath(IRON)]: (body?: unknown) => (body === undefined ? payments()() : reply()) }));
     await openMembership(server.ask, IRON);
     await fireEvent.press(await onPage().findByLabelText("Pay $49.00 for Gold Monthly"));
-    expect(await onPage().findByText(APP_PAYMENT_WORDS.at_desk)).toBeTruthy();
+    expect(await onPage().findByLabelText(APP_PAYMENT_WORDS.at_desk)).toBeTruthy();
     expect(tab.opened).toEqual([]);
 
     reply = lost;
     await fireEvent.press(onPage().getByLabelText("Pay $49.00 for Gold Monthly"));
-    expect(await onPage().findByText("Couldn’t connect. Check your internet and try again.")).toBeTruthy();
+    expect(await onPage().findByLabelText("Couldn’t connect. Check your internet and try again.")).toBeTruthy();
     reply = ok({ payment: page() });
     await fireEvent.press(onPage().getByLabelText("Pay $49.00 for Gold Monthly"));
     await waitFor(() => { expect(tab.opened).toHaveLength(1); });
@@ -493,7 +515,7 @@ describe("Android closes the app behind Square's page", () => {
     });
     expect(JSON.parse(store.get("pay-away") ?? "{}")).toMatchObject({ userId: RAVI_ID, gymId: IRON.id });
     await backFromTab();
-    expect(await onPage().findByText(NOT_PAID)).toBeTruthy();
+    expect(await onPage().findByLabelText(NOT_PAID)).toBeTruthy();
     expect(store.has("pay-away")).toBe(false);
   });
 
@@ -501,7 +523,7 @@ describe("Android closes the app behind Square's page", () => {
     store.set("pay-away", JSON.stringify({ userId: RAVI_ID, gymId: IRON.id, at: Date.now() - 60_000 }));
     const server = fakeServer(routes());
     await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
-    expect(await within(await screen.findByTestId("membership-page")).findByText(NOT_PAID)).toBeTruthy();
+    expect(await within(await screen.findByTestId("membership-page")).findByLabelText(NOT_PAID)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
     expect(store.has("pay-away")).toBe(false);
   });

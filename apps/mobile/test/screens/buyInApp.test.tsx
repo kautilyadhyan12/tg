@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState, type AppStateStatus } from "react-native";
 import { APP_PURCHASE_WORDS, AGREEMENT_AGREE_LABEL, myMembershipResponseSchema, type ForSaleLine } from "@app/shared";
 import { App } from "../../src/App";
-import { BUY_A_MEMBERSHIP, CANCELLED_TITLE, MY_PURCHASES, NOT_COMPLETED_TITLE, NOT_READY, NOT_READY_WHO, PAID_TITLE, SHOW_PASS, TO_MEMBERSHIP, VIEW_MEMBERSHIP, WHAT_YOU_GET, nothingForSale } from "../../src/screens/gym/buyView";
-import { PAY_CHECK, PAY_NO_ANSWER, PAY_WAITING } from "../../src/screens/gym/payView";
+import { BUY_A_MEMBERSHIP, CANCELLED_TITLE, MY_PURCHASES, NOT_COMPLETED_TITLE, NOT_READY, NOT_READY_WHO, PAID_TITLE, PENDING_TITLE, SHOW_PASS, TO_MEMBERSHIP, VIEW_MEMBERSHIP, WHAT_YOU_GET, nothingForSale } from "../../src/screens/gym/buyView";
+import { PAY_NO_ANSWER, PAY_WAITING } from "../../src/screens/gym/payView";
 
 const NOT_CHARGED = "You weren’t charged.";
 import { PAY_AWAY } from "../../src/screens/gym/usePayInApp";
@@ -190,7 +190,9 @@ describe("the worst thing: never bought unless the server says so, and Pay buys 
       expect(tab.opened).toHaveLength(1);
     });
     await backFromTab();
-    expect(await screen.findByText(PAY_CHECK)).toBeTruthy();
+    const pending = within(await screen.findByTestId("buy-ended"));
+    expect(pending.getByText(PENDING_TITLE)).toBeTruthy();
+    expect(pending.getByText("The front desk will confirm it.")).toBeTruthy();
     expect(screen.queryByTestId("buy-paid")).toBeNull();
   });
 

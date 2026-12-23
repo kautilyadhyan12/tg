@@ -5,6 +5,7 @@ import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
+import { backFrom, bringForward, inside, openFees, openPayments, openPerson, openPurchases, openTerms } from "./membershipPage";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -126,11 +127,13 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
     // Its membership and whether it takes payments in the app (20f), both Lotus's alone.
     expect(server.paths().filter((path) => path.includes("/my-membership")).sort()).toEqual([pathOf(LOTUS), `${pathOf(LOTUS)}/payments`]);
 
+    await openPayments("Lotus Ten Classes");
     await fireEvent.press(page().getByLabelText("View receipt #40 for Lotus Ten Classes"));
     expect(await screen.findByText("Receipt #40")).toBeTruthy();
     expect(within(screen.getByTestId("receipt")).getByText("Lotus Yoga")).toBeTruthy();
     expect(server.paths().filter((path) => path.includes("/receipts/"))).toEqual([receiptOf(LOTUS, 40)]);
     await fireEvent.press(screen.getByLabelText("Done"));
+    await backFrom("Payments");
 
     await fireEvent.press(page().getByLabelText("Back"));
     await showPlace(IRON.name);
@@ -184,7 +187,9 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
       ),
     });
     await openMembership(server.ask, IRON);
-    expect(await page().findByText("Fees")).toBeTruthy();
+    // The line itself: two are still to pay, and what they come to; the paid and the waived one are not in it.
+    expect(within(await page().findByTestId("fees-line")).getByText("2 payments due · ₹500.00")).toBeTruthy();
+    await openFees();
     const due = page().getByText("Late cancel fee · Spin at 6");
     expect(due).toBeTruthy();
     expect(page().getAllByText("Payment due")).toHaveLength(1);
@@ -194,8 +199,8 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
     expect(page().getByText("Due 19 Oct 2026")).toBeTruthy();
     expect(page().getAllByText("Paid")).toHaveLength(1);
     expect(page().getByText("Iron House waived this fee.")).toBeTruthy();
-    // One receipt for the membership's payment, one for the paid fee: none for the owed or waived ones.
-    expect(page().getAllByText("Receipt")).toHaveLength(2);
+    // One receipt, for the paid fee: none for the owed or waived ones.
+    expect(page().getAllByText("Receipt")).toHaveLength(1);
     expect(page().getByLabelText("View receipt #31 for Late cancel fee · Boxing")).toBeTruthy();
     expect(page().queryByLabelText(/for Late cancel fee · Spin at 6$/)).toBeNull();
     expect(page().queryByLabelText(/for No-show fee · /)).toBeNull();
@@ -212,7 +217,12 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
     expect(await page().findByText("Paid by Priya Sharma. Ask Iron House for the payments and receipts.")).toBeTruthy();
     expect(page().getByText("Started 4 Oct 2026 · Renews 4 Nov 2026")).toBeTruthy();
     expect(page().queryByText(/₹/)).toBeNull();
+    expect(page().queryByText("Receipt")).toBeNull();
+    // Payments says who pays, and nothing of what.
+    const payments = await openPayments("Gold Monthly");
+    expect(payments.getByText("Paid by Priya Sharma. Ask Iron House for the payments and receipts.")).toBeTruthy();
     expect(page().queryByText("No payments yet.")).toBeNull();
+    expect(page().queryByText(/₹/)).toBeNull();
     expect(page().queryByText("Receipt")).toBeNull();
   });
 
@@ -234,19 +244,32 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
       ),
     });
     await openMembership(server.ask, IRON);
-    const theirs = within(await page().findByTestId("pays-for-0"));
-    expect(theirs.getByText("Aarav Sharma")).toBeTruthy();
-    expect(theirs.getByText("You pay for Aarav Sharma’s membership.")).toBeTruthy();
-    expect(theirs.getByText("Junior Monthly")).toBeTruthy();
-    expect(theirs.getByText("₹800.00 · Cash")).toBeTruthy();
-    expect(theirs.queryByText("Gold Monthly")).toBeNull();
-    expect(theirs.getByText("Late cancel fee · Junior Judo")).toBeTruthy();
-    // The reader's own Fees part is theirs alone: with no fee of their own it is not drawn at all.
-    expect(page().queryByText("Fees")).toBeNull();
-    expect(page().getAllByText("Late cancel fee · Junior Judo")).toHaveLength(1);
-    const own = within(page().getByTestId(`membership-${M1}`));
+    // Their line says that something of theirs is overdue; the reader's own Fees say they have none.
+    const line = within(await page().findByTestId("pays-for-0"));
+    expect(line.getByText("Aarav Sharma")).toBeTruthy();
+    expect(line.getByText("Overdue")).toBeTruthy();
+    expect(within(page().getByTestId("fees-line")).getByText("None")).toBeTruthy();
+    const own = await openPayments("Gold Monthly");
     expect(own.getByText("₹1,500.00 · Cash")).toBeTruthy();
     expect(own.queryByText("₹800.00 · Cash")).toBeNull();
+    await backFrom("Payments");
+    expect((await openFees()).getByText("No fees.")).toBeTruthy();
+    await backFrom("Fees");
+
+    // Their own page, under their own name, with their own card, payments and fees.
+    const theirs = await openPerson("Aarav Sharma");
+    expect(screen.getByText("You pay for Aarav Sharma’s membership.")).toBeTruthy();
+    expect(theirs.getByTestId(`membership-${M2}`)).toBeTruthy();
+    expect(theirs.getByText("Junior Monthly")).toBeTruthy();
+    expect(theirs.queryByText("Gold Monthly")).toBeNull();
+    // Theirs to buy or not, and what the reader bought is not theirs: neither line is on their page.
+    expect(theirs.queryByText("Purchases")).toBeNull();
+    await fireEvent.press(theirs.getByLabelText("Payments for Junior Monthly"));
+    expect(within(await screen.findByTestId("payments-list")).getByText("₹800.00 · Cash")).toBeTruthy();
+    expect(within(screen.getByTestId("payments-list")).queryByText("₹1,500.00 · Cash")).toBeNull();
+    await backFrom("Payments");
+    await fireEvent.press(within(theirs.getByTestId("fees-line")).getByText("1 payment due · ₹200.00"));
+    expect(within(await screen.findByTestId("fees-list")).getByText("Late cancel fee · Junior Judo")).toBeTruthy();
   });
 
   it.each([
@@ -278,6 +301,7 @@ describe("the worst thing: nobody else's money on this phone, and no fee reads P
       [receiptOf(IRON, 12)]: ok(paymentReceipt(99, "Iron House")),
     });
     await openMembership(server.ask, IRON);
+    await openPayments("Gold Monthly");
     await fireEvent.press(await page().findByLabelText("View receipt #13 for Gold Monthly"));
     expect(await screen.findByText("Opening the receipt…")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Done"));
@@ -345,11 +369,13 @@ describe("the My membership page", () => {
     expect(card.getByLabelText("Next payment: ₹1,500.00 on 4 Nov 2026")).toBeTruthy();
     expect(card.getByText("Next payment")).toBeTruthy();
     expect(card.getByText("₹1,500.00")).toBeTruthy();
-    expect(card.getByText("₹1,500.00 · Card at the desk")).toBeTruthy();
-    expect(card.getByText("Paid 4 Oct 2026 · for 4 Oct – 3 Nov 2026")).toBeTruthy();
-    expect(card.getByText("₹500.00 given back · Cash")).toBeTruthy();
+    expect(card.getByText("Last: ₹1,500.00 on 4 Oct 2026")).toBeTruthy();
+    const list = await openPayments("Gold Monthly");
+    expect(list.getByText("₹1,500.00 · Card at the desk")).toBeTruthy();
+    expect(list.getByText("Paid 4 Oct 2026 · for 4 Oct – 3 Nov 2026")).toBeTruthy();
+    expect(list.getByText("₹500.00 given back · Cash")).toBeTruthy();
 
-    await fireEvent.press(card.getByLabelText("View receipt #12 for Gold Monthly"));
+    await fireEvent.press(list.getByLabelText("View receipt #12 for Gold Monthly"));
     const receipt = within(await screen.findByTestId("receipt"));
     expect(receipt.getByText("12 MG Road, Pune")).toBeTruthy();
     expect(receipt.getByText("Ravi Kumar")).toBeTruthy();
@@ -359,7 +385,7 @@ describe("the My membership page", () => {
     expect(receipt.getByText("₹500.00 given back on 10 Oct 2026 (refund receipt #14).")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Done"));
 
-    await fireEvent.press(card.getByLabelText("View refund receipt #14 for Gold Monthly"));
+    await fireEvent.press(list.getByLabelText("View refund receipt #14 for Gold Monthly"));
     expect(await screen.findByText("Refund receipt #14")).toBeTruthy();
     expect(within(screen.getByTestId("receipt")).getByText("Refund for receipt #12")).toBeTruthy();
     expect(within(screen.getByTestId("receipt")).getByText("Given back by cash")).toBeTruthy();
@@ -392,6 +418,9 @@ describe("the My membership page", () => {
     });
     await openMembership(server.ask, IRON);
     expect(await page().findByText("Iron House hasn’t added a membership for you here.")).toBeTruthy();
+    // Three older ones are not sent: they are counted, and said on the page.
+    expect(within(page().getByTestId("purchases-line")).getByText("4")).toBeTruthy();
+    await openPurchases();
     const sale = within(page().getByTestId("purchase-20"));
     expect(sale.getByText("2 × Water bottle")).toBeTruthy();
     expect(sale.getByText("₹130.00")).toBeTruthy();
@@ -418,6 +447,7 @@ describe("the My membership page", () => {
       },
     });
     await openMembership(server.ask, IRON);
+    await openPayments("Gold Monthly");
     await fireEvent.press(await page().findByLabelText("View receipt #13 for Gold Monthly"));
     expect(await screen.findByText("That receipt was not found.")).toBeTruthy();
     expect(within(screen.getByTestId("receipt-failed")).queryByLabelText("Try again")).toBeNull();
@@ -465,9 +495,11 @@ describe("the My membership page", () => {
     await openMembership(server.ask, IRON);
     const listed = within(await page().findByTestId(`membership-${M1}`));
     expect(listed.getByText("Renews 4 Nov 2026")).toBeTruthy();
-    expect(listed.queryByText("No payments yet.")).toBeNull();
+    expect(listed.queryByText("Payments")).toBeNull();
     // One staff gave in the app, with nothing paid on it, still says so.
-    expect(within(page().getByTestId(`membership-${M2}`)).getByText("No payments yet.")).toBeTruthy();
+    const given = await bringForward(M2, "Silver Monthly");
+    expect(given.getByText("None yet")).toBeTruthy();
+    expect((await openPayments("Silver Monthly")).getByText("No payments yet.")).toBeTruthy();
   });
 
   it("each membership shows its own terms under it, as the server words them; one with none shows none (16d)", async () => {
@@ -483,6 +515,8 @@ describe("the My membership page", () => {
       [pathOf(IRON)]: ok(answer("Iron House", { memberships: [membership(M1, "Gold Max", { terms }), membership(M2, "Gold Plain")] })),
     });
     await openMembership(server.ask, IRON);
+    expect(within(await page().findByTestId("terms-line")).getByText("Notice to cancel: 30 days")).toBeTruthy();
+    await openTerms("Gold Max");
     const max = within(await page().findByTestId(`terms-${M1}`));
     for (const t of terms) {
       expect(max.getByText(t.label)).toBeTruthy();
@@ -491,9 +525,10 @@ describe("the My membership page", () => {
     expect(max.getByText("Until 7 Nov 2026, to cancel with a full refund")).toBeTruthy();
     expect(max.getByText("To cancel, ask Iron House.")).toBeTruthy();
     expect(page().getAllByText("To cancel, ask Iron House.")).toHaveLength(1);
-    expect(within(page().getByTestId(`membership-${M2}`)).queryByText("Minimum term")).toBeNull();
-    expect(page().queryByTestId(`terms-${M2}`)).toBeNull();
     expect(page().getAllByText("Cooling-off period")).toHaveLength(1);
+    await backFrom("Terms");
+    const plain = await bringForward(M2, "Gold Plain");
+    expect(plain.queryByText("Terms")).toBeNull();
   });
 
   it("a page whose place no longer shows it, found when the app comes back, takes the old money off the screen", async () => {
@@ -509,18 +544,22 @@ describe("the My membership page", () => {
       [pathOf(IRON)]: () => (gone ? refusal(404, "org_not_found", "Organisation not found.") : { status: 200, body: answer("Iron House") }),
     });
     await openMembership(server.ask, IRON);
-    expect(await page().findByText("Gold Monthly")).toBeTruthy();
+    // With their payments open over it: that page of money goes too.
+    const list = await openPayments("Gold Monthly");
+    expect(list.getByText("₹1,500.00 · Cash")).toBeTruthy();
     gone = true;
     await act(() => {
       for (const listener of listeners) listener("active");
     });
     expect(await page().findByText("Iron House isn’t showing your membership right now.")).toBeTruthy();
     expect(page().queryByText("Gold Monthly")).toBeNull();
+    expect(screen.queryByTestId("page-payments")).toBeNull();
+    expect(screen.queryByText(/₹/)).toBeNull();
   });
 });
 
 describe("the restyled page keeps every button (43f-ii)", () => {
-  it("filled: Back, each payment's Receipt and Cancel membership", async () => {
+  it("filled: Back, the one behind, each line, and what each opens", async () => {
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
       "/v1/orgs/mine": mine(IRON),
@@ -528,18 +567,49 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     });
     await openMembership(server.ask, IRON);
     await page().findByText("Ten Classes");
-    expect(buttonNames(page().getAllByRole("button"))).toEqual([
-      "Back",
-      "View receipt #12 for Gold Monthly",
-      "View receipt #11 for Gold Monthly",
-      "Cancel membership: Gold Monthly",
-      "View receipt #12 for Ten Classes",
-    ]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Show Ten Classes", "Payments for Gold Monthly", "Cancel membership: Gold Monthly", "Fees", "Purchases"]);
+    await openPayments("Gold Monthly");
+    expect(buttonNames(inside("payments").getAllByRole("button"))).toEqual(["View receipt #12 for Gold Monthly", "View receipt #11 for Gold Monthly"]);
+    await backFrom("Payments");
+    // Its classes left, as words and a bar; the lines under the card are this one's now.
+    const pack = await bringForward(M2, "Ten Classes");
+    expect(pack.getByText("4 of 10 classes left")).toBeTruthy();
+    expect(pack.getByTestId("classes-left-bar")).toBeTruthy();
+    expect(pack.queryByText("Cancel membership")).toBeNull();
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Show Gold Monthly", "Payments for Ten Classes", "Fees", "Purchases"]);
   });
   it("empty: Back", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [pathOf(IRON)]: ok(answer("Iron House", { record: "none", memberships: [] })) });
     await openMembership(server.ask, IRON);
     await page().findByText(/linked/);
     expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
+  });
+  it("four memberships: the one overdue is in front, one to sign is never behind the line that opens the rest, and that line opens them all", async () => {
+    const [M3, M4, M5] = ["33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555"];
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [pathOf(IRON)]: ok(
+        answer("Iron House", {
+          memberships: [
+            membership(M1, "Gold Monthly"),
+            membership(M2, "Spin add-on", { owed: { amountMinor: 50_000, dueOn: "2026-10-04", state: "overdue", periodIndex: 0 } }),
+            membership(M3, "Old Monthly", { status: "ended", renewsOn: null, endsOn: "2026-09-30" }),
+            membership(M4, "Older Monthly", { status: "cancelled", renewsOn: null, endsOn: "2026-08-30" }),
+            membership(M5, "Family plan", { agreement: { state: "to_sign", signedOn: null, signedName: null, view: false, why: null } }),
+          ],
+        }),
+      ),
+    });
+    await openMembership(server.ask, IRON);
+    expect(await page().findByTestId(`membership-${M2}`)).toBeTruthy();
+    expect(page().getByTestId("held-overdue")).toBeTruthy();
+    const behind = () => buttonNames(page().getAllByRole("button")).filter((name) => name.startsWith("Show "));
+    expect(behind()).toEqual(["Show 2 more memberships", "Show Gold Monthly", "Show Family plan, Agreement to sign"]);
+    await fireEvent.press(page().getByLabelText("Show 2 more memberships"));
+    expect(behind()).toEqual(["Show Older Monthly, Cancelled", "Show Old Monthly, Ended", "Show Gold Monthly", "Show Family plan, Agreement to sign"]);
+    await fireEvent.press(page().getByLabelText("Show Old Monthly, Ended"));
+    expect(page().getByTestId("held-over")).toBeTruthy();
+    expect(within(page().getByTestId(`membership-${M3}`)).getByText("Ended")).toBeTruthy();
   });
 });
