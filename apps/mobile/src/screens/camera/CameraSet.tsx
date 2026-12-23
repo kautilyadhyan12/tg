@@ -14,7 +14,7 @@ import { MOST_TEXT_GROWTH, cameraSizes } from "../../look/sizing";
 import { Txt, WHOLE_LETTERS, fonts } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { BoxBar } from "./CameraBox";
-import { CarvedCount, Mark, OutlinedWords, SetTitle, SetUpPanel, TorchLane } from "./CameraLook";
+import { CarvedCount, KEPT, Mark, OutlinedWords, SetTitle, SetUpPanel, TorchLane } from "./CameraLook";
 
 // The camera screen (ROADMAP Stage 5 53a; its look 53p, Kd's drawing of 2026-12-24): the selfie camera's picture across the
 // whole phone, seen by somebody 2 to 3 metres from it who can press nothing. Over it only what they can read from there: the
@@ -199,7 +199,7 @@ export function CameraSet({ live, title, sets, digits, of, done, timed, paused, 
         <View style={[styles.lane, { top: laneTop }]} pointerEvents="none">
           <TorchLane done={done} target={now.target ?? 0} timed={timed} tall={laneTall} />
         </View>
-        <View style={[styles.count, { top: insets.top + COUNT_TOP }]} accessible accessibilityLabel={`${digits} ${of}`} pointerEvents="none">
+        <View {...KEPT} style={[styles.count, { top: insets.top + COUNT_TOP - COUNT_ROOM.top }]} accessible accessibilityLabel={`${digits} ${of}`} pointerEvents="none">
           <CarvedCount text={digits} counted={view.flash && !paused} tall={sizes.digits} room={countRoom} />
           <Txt kind="h1" style={styles.of}>
             {of}
@@ -214,7 +214,7 @@ export function CameraSet({ live, title, sets, digits, of, done, timed, paused, 
             {follow === undefined ? null : (
               <Pressable accessibilityRole="button" accessibilityLabel={FOLLOW_WORDS} onPress={follow} hitSlop={{ bottom: 8 }} style={styles.follow}>
                 <Icon name="expand" size={13} colour="text" />
-                <Txt kind="small" colour="text" style={styles.followWords}>
+                <Txt kind="small" colour="text" numberOfLines={1} fit style={styles.followWords}>
                   {FOLLOW_WORDS}
                 </Txt>
               </Pressable>
@@ -306,6 +306,8 @@ function saysOtherwise(a: LiveView, b: LiveView): boolean {
 /** How far the count stands from the phone's side and from under its status bar, and the room between it and its target. */
 const COUNT_LEFT = 16;
 const COUNT_TOP = 12;
+/** Room round the count inside what is kept drawn: its soft edge, and a carved 3, 5 or 9, whose foot hangs under the line. */
+const COUNT_ROOM = { left: 10, top: 12, right: 10, bottom: 24 } as const;
 const OF_GAP = 8;
 /** About how wide a letter of the target's words is, at the phone's own text size. */
 const OF_LETTER = 15;
@@ -324,7 +326,7 @@ const saidWords: TextStyle = { fontFamily: fonts.bold, color: colours.text };
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page, overflow: "hidden" },
-  count: { position: "absolute", left: COUNT_LEFT, flexDirection: "row", alignItems: "flex-end", gap: OF_GAP },
+  count: { position: "absolute", left: COUNT_LEFT - COUNT_ROOM.left, paddingLeft: COUNT_ROOM.left, paddingTop: COUNT_ROOM.top, paddingRight: COUNT_ROOM.right, paddingBottom: COUNT_ROOM.bottom, flexDirection: "row", alignItems: "flex-end", gap: OF_GAP },
   // Its letters stand on the line the numerals stand on: Inter's own room under a line is about 7 points here.
   of: { marginBottom: -6, color: colours.text, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   lane: { position: "absolute", left: 8 },
@@ -334,7 +336,7 @@ const styles = StyleSheet.create({
   // Drawn over the clip's edge, so the clip keeps its size as the set starts.
   ring: { position: "absolute", left: -RING, right: -RING, top: -RING, borderWidth: RING, borderColor: colours.orange, borderTopLeftRadius: 14 + RING, borderTopRightRadius: 14 + RING },
   ringAlone: { borderBottomLeftRadius: 14 + RING, borderBottomRightRadius: 14 + RING },
-  // Joined to the clip's foot, as wide as it: at the largest text its words take a second line.
+  // Joined to the clip's foot, as wide as it: its words stay on one line, a little smaller at the phone's larger text.
   follow: { minHeight: 40, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderTopWidth: 1, borderTopColor: colours.laneEdge, backgroundColor: colours.cameraTab, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 4, paddingVertical: 4 },
   followWords: { flexShrink: 1, fontFamily: fonts.bold, textAlign: "center" },
   busy: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colours.cameraBarLine },

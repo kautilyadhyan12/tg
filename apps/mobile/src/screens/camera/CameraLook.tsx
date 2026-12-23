@@ -9,11 +9,17 @@ import { Txt, WHOLE_LETTERS, fonts } from "../../look/Txt";
 
 // The camera screen's own pieces since its new look (ROADMAP Stage 5 53p; Kd's drawing of 2026-12-24): the count in carved
 // numerals, the torch climbing the lane up the left edge, the coach's words straight on the picture, the dots beside the set's
-// title. Each is drawn again only when what it shows changes, never with a picture of the camera, and none is blurred or
-// lit by a shadow the phone would work out afresh under every picture.
+// title. Each is drawn again only when what it shows changes, never with a picture of the camera. The phone lays every picture
+// of the camera under them afresh, though, and works out large letters and their soft edges again each time unless it is told
+// to keep them drawn (`KEPT`): measured on Kd's phone (53p), the big numeral took the drawing thread from 14 ms a picture to
+// as much as 21, on a phone with 3.4 GB of memory that has nothing to spare for it.
+
+/** Kept drawn by Android as one picture, made again only when it changes. A kept picture ends at its view's edges, so a view
+ *  that is kept has room round its letters for their soft edge. The iPhone keeps its words this way by itself. */
+export const KEPT = { renderToHardwareTextureAndroid: true } as const;
 
 /** The count, `tall` points high as the lit digits were, or as high as `room` across lets it be. It does not grow with the
- *  phone's text size: it is as large as the screen lets it be already. */
+ *  phone's text size: it is as large as the screen lets it be already. Its row is kept drawn (`KEPT`). */
 export function CarvedCount({ text, counted, tall, room }: { text: string; counted: boolean; tall: number; room: number }) {
   const size = carvedSize(text, tall, room);
   return (
@@ -116,10 +122,10 @@ const AROUND = Array.from({ length: 8 }, (_, i) => ({ x: Math.round(Math.cos((i 
  *  the words do; a screen reader finds the words once. */
 export const OutlinedWords = memo(function OutlinedWords({ words, style }: { words: string; style: StyleProp<TextStyle> }) {
   return (
-    <View style={styles.outlined}>
+    <View {...KEPT} style={styles.outlined}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {AROUND.map(({ x, y }) => (
-          <View key={`${String(x)} ${String(y)}`} style={[styles.copy, { left: x, right: -x, top: y }]}>
+          <View key={`${String(x)} ${String(y)}`} style={[styles.copy, { left: EDGE + 1 + x, right: EDGE + 1 - x, top: EDGE + 1 + y }]}>
             <Txt kind="big" style={[style, styles.edge]}>
               {words}
             </Txt>
@@ -177,7 +183,8 @@ export function SetUpPanel({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   carved: { fontFamily: fonts.carved, includeFontPadding: false, color: colours.text, textShadowColor: colours.wordShadow, textShadowRadius: 8, textShadowOffset: { width: 0, height: 3 } },
   counted: { color: colours.ledGreen },
-  outlined: { alignSelf: "stretch" },
+  // Room for the outline inside what is kept drawn.
+  outlined: { alignSelf: "stretch", padding: EDGE + 1, margin: -(EDGE + 1) },
   copy: { position: "absolute" },
   edge: { color: colours.cameraWordEdge, textAlign: "center" },
   centre: { textAlign: "center" },
