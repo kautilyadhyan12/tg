@@ -336,7 +336,7 @@ d("Refer a friend: the member's gift (real Postgres)", () => {
           {
             gym_id: gymA.org.id,
             kind: "referral_gift",
-            body: "A friend you invited has joined Northside Member Gift A and made their first payment. You get £10.00 off your next membership payment: it comes off by itself.",
+            body: "A friend you invited has joined Northside Member Gift A and made their first payment. You get £10.00 off your next membership payment, applied automatically.",
           },
         ]);
         expect(await messagesOf(ben.person.id)).toEqual([]);

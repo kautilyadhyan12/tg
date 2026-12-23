@@ -72,6 +72,10 @@ interface PlacesLineProps {
   onInvitation: (invitation: MyInvitation) => void;
 }
 
+/** What the line says of the places that lately removed them, or null: the place they had is gone from the page, and that is
+ *  never silent. Nothing waits for them there, so it is not in the orange count. */
+export const endedWords = (left: number): string | null => (left === 0 ? null : left === 1 ? "1 membership ended" : `${String(left)} memberships ended`);
+
 /** The line under the place's card, and the list it opens: each place with its own circle, its kind and what it asks them to
  *  sign, a tick on the one shown; then their invitations; then a place that removed them. Not drawn where the place shown is
  *  all there is. */
@@ -82,21 +86,25 @@ export function PlacesLine({ places, shownId, heading, invitations, left, onPick
   const waiting = places.filter((place) => place.id !== shownId && toSignWords(place) !== null).length + invitations.filter((one) => one.state === "pending").length;
   const words =
     places.length > 1 ? `${String(places.length)} places · choose another` : invitations.length > 0 ? `${String(invitations.length)} invitation${invitations.length === 1 ? "" : "s"}` : "Your places";
+  const ended = endedWords(left.length);
   return (
     <>
       <Pressable
         testID="places-line"
         accessibilityRole="button"
-        accessibilityLabel={waiting === 0 ? words : `${words}, ${String(waiting)} waiting for you`}
+        accessibilityLabel={[words, ...(waiting === 0 ? [] : [`${String(waiting)} waiting for you`]), ...(ended === null ? [] : [ended])].join(", ")}
         accessibilityState={{ expanded: open }}
         onPress={() => {
           setOpen(true);
         }}
         style={({ pressed }) => [styles.line, pressed ? styles.pressed : null]}
       >
-        <Txt colour="text" style={styles.lineWords}>
-          {words}
-        </Txt>
+        <View style={styles.lineWords}>
+          <Txt colour="text" style={styles.lineFirst}>
+            {words}
+          </Txt>
+          {ended === null ? null : <Txt kind="small">{ended}</Txt>}
+        </View>
         {waiting === 0 ? null : (
           <View style={styles.dot}>
             <Txt colour="onStrip" style={styles.count}>
@@ -246,7 +254,8 @@ const styles = StyleSheet.create({
   // As wide as its words beside the sentence; the whole row where it stands under it.
   pass: { flexGrow: 1 },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: sizes.press, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: colours.fieldLine, backgroundColor: colours.fill },
-  lineWords: { flex: 1, fontFamily: fonts.semibold },
+  lineWords: { flex: 1, paddingVertical: 8 },
+  lineFirst: { fontFamily: fonts.semibold },
   dot: { minWidth: 22, minHeight: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: colours.orange },
   count: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17 },
   toSign: { fontFamily: fonts.semibold },

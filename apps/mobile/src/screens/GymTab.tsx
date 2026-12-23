@@ -587,7 +587,8 @@ export function GymScreen() {
       <InvitationList
         label="Invitations"
         // On the page only for somebody with no place yet; a place's own page is that place's alone.
-        listed={joined.length === 0}
+        // Not while the places are still being read, when nobody knows yet whether there is one.
+        listed={mine !== null && joined.length === 0}
         asked={invitationAsked}
         invitations={open}
         answers={answers}

@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { memberReferralResponseSchema, referralMemberGiftWords, referralTickets } from "@app/shared";
 import { App } from "../../src/App";
 import { toSignWords } from "../../src/screens/gym/PlaceCards";
+import { placeLogo } from "../../src/screens/gym/placeLogos";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Route } from "../kit";
 import { openPlaces, placeInFront, showPlace } from "./places";
 
@@ -146,7 +147,9 @@ describe("a place's page is that place's alone (Kd, 2026-12-23), and nothing tha
     });
     // Its own ask is on its own card, and nothing of anybody else's is on the page.
     expect(await screen.findByTestId(`waiver-ask-${IRON.id}`)).toBeTruthy();
-    expect(await screen.findByLabelText("2 places · choose another, 2 waiting for you")).toBeTruthy();
+    // A place that removed them is never silent, and counts as nothing waiting.
+    expect(await screen.findByLabelText("2 places · choose another, 2 waiting for you, 1 membership ended")).toBeTruthy();
+    expect(screen.getByText("1 membership ended")).toBeTruthy();
     for (const name of ["Lotus Yoga", "Riverside Climbing", "Harbour Boxing"]) expect(screen.queryByText(new RegExp(name))).toBeNull();
     expect(screen.queryByTestId(`waiver-ask-${LOTUS.id}`)).toBeNull();
 
@@ -188,7 +191,7 @@ describe("a place's page is that place's alone (Kd, 2026-12-23), and nothing tha
     // My membership closing reads the places again, as the tab does.
     await fireEvent.press(screen.getByLabelText("My membership at Iron House"));
     await fireEvent.press(within(await screen.findByTestId("membership-page")).getByLabelText("Back"));
-    expect(await screen.findByLabelText("Your places")).toBeTruthy();
+    expect(await screen.findByLabelText("Your places, 1 membership ended")).toBeTruthy();
     expect((await openPlaces()).getByText("You’re no longer a member of Harbour Boxing")).toBeTruthy();
   });
 
@@ -334,6 +337,38 @@ describe("a business's own logo in its circle (44a)", () => {
     expect(download).toHaveBeenCalledTimes(1);
   });
 
+  it("one already on the phone is shown with nothing read, as at each start with no signal", async () => {
+    const kept = "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e03";
+    const folder = new Directory(Paths.cache, "place-logos");
+    folder.create({ intermediates: true, idempotent: true });
+    new File(folder, kept).write("a logo");
+    await openGym({ "/v1/orgs/mine": mine(org(IRON, { logoId: kept })) });
+    expect(await screen.findByTestId(`place-logo-${IRON.id}`, { includeHiddenElements: true })).toBeTruthy();
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("signing out forgets every logo: the folder goes, and the next person's phone asks for it again", async () => {
+    const logo = "8d9e0f1a-2b3c-4d4e-8f5a-6b7c8d9e0f14";
+    const folder = () => new Directory(Paths.cache, "place-logos");
+    await openGym({ "/v1/orgs/mine": mine(org(IRON, { logoId: logo })), "/v1/auth/logout": () => ({ status: 200, body: {} }) });
+    expect(await screen.findByTestId(`place-logo-${IRON.id}`, { includeHiddenElements: true })).toBeTruthy();
+    expect(folder().exists).toBe(true);
+    expect(download).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
+    const inTheBox = screen.getAllByRole("button", { name: "Sign out" })[1];
+    if (inTheBox === undefined) throw new Error("the box's Sign out was expected");
+    await fireEvent.press(inTheBox);
+    expect(await screen.findByLabelText("Email")).toBeTruthy();
+    expect(folder().exists).toBe(false);
+    // Neither the file nor the answer in memory is there for whoever is next.
+    const signIn = { accessToken: () => "access-9", refresh: () => Promise.resolve(), refreshIfDue: () => Promise.resolve() };
+    await placeLogo("http://localhost:3000/v1/orgs/x/logo/y", logo, signIn);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(download.mock.calls[1]?.[2]).toMatchObject({ headers: { authorization: "Bearer access-9" } });
+  });
+
   it("one that does not come leaves the letters, and the place works as before", async () => {
     download.mockRejectedValueOnce(new Error("response has status: 404"));
     await openGym({ "/v1/orgs/mine": mine(org(LOTUS, { logoId: LOTUS_LOGO })) });
@@ -355,6 +390,37 @@ describe("a business's own logo in its circle (44a)", () => {
 });
 
 describe("while the places are read (44a)", () => {
+  it("an invitation that answers first is not drawn under the grey card: with a place of theirs it belongs in the list", async () => {
+    let answer: (reply: { status: number; body: unknown }) => void = () => undefined;
+    let reads = 0;
+    const invitation = { id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", state: "pending", gym: { id: LOTUS.id, name: LOTUS.name, city: "London", orgType: "yoga_studio" }, canTakeMembers: true, notMe: false, yourPlan: null, waiver: null };
+    const server = await openGym({
+      "/v1/orgs/mine": () => {
+        reads += 1;
+        if (reads === 1) return { status: 200, body: { orgs: [org(IRON)], formerOrgs: [] } };
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+      "/v1/orgs/invitations": () => ({ status: 200, body: { address: "ravi@example.com", addressProved: true, invitations: [invitation] } }),
+    });
+    expect(await screen.findByTestId("place-waiting")).toBeTruthy();
+    // The invitations have been read for the tab (the first read was the page before the tabs).
+    await waitFor(() => {
+      expect(server.paths().filter((path) => path === "/v1/orgs/invitations").length).toBeGreaterThan(1);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(screen.queryByText("Lotus Yoga")).toBeNull();
+    await act(async () => {
+      answer({ status: 200, body: { orgs: [org(IRON)], formerOrgs: [] } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(await screen.findByLabelText("1 invitation, 1 waiting for you")).toBeTruthy();
+    expect(screen.queryByText("Lotus Yoga")).toBeNull();
+  });
+
   it("the page keeps its shape in soft grey, and nothing of it can be pressed", async () => {
     let answer: (reply: { status: number; body: unknown }) => void = () => undefined;
     let reads = 0;

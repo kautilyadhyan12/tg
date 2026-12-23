@@ -31,7 +31,7 @@ interface SheetProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** "middle": a box in the middle of the screen, for a thing to be shown rather than answered (the pass). */
+  /** "middle": a box in the middle of the screen, for a thing to be shown rather than answered (a receipt). */
   place?: "bottom" | "middle";
   /** The box's own step back, after any deeper one (`useSheetBack`): true where it went back a step. */
   onBack?: () => boolean;

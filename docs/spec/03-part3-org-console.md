@@ -6104,7 +6104,7 @@ gift, money off.** Migration `0121`. Free days, the owner's second choice, is 20
   offer was then.
 - **Told** in the member's inbox, once a friend (kind `referral_gift`, never one of the day's
   automatic messages, never switched off): "A friend you invited has joined Iron Gym and made
-  their first payment. You get £10.00 off your next payment: it comes off by itself." The
+  their first payment. You get £10.00 off your next payment, applied automatically." The
   friend is not named. A member in the app with no record on Members is told "…your next
   payment at Iron Gym." instead, and the lead says the gift waits until staff add them to the
   list, with **Find Ned Fox in the app** (Members, In the app).

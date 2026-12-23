@@ -240,7 +240,7 @@ export const colours = {
   inkOrange: "#763300",
   inkGood: "#0B5129",
   inkBad: "#821B1B",
-  inkHint: "rgba(44,30,16,0.72)",
+  inkHint: "rgba(44,30,16,0.85)",
   inkRule: "rgba(44,30,16,0.55)",
   inkRuleThin: "rgba(44,30,16,0.22)",
   stampGreen: "#1B8048",
@@ -268,7 +268,6 @@ export const colours = {
   dashOnPaper: "#C9B99A",
   /** A place's card and what lies on a picture beside it: its warm edge, its faint circles. */
   placeEdge: "rgba(255,214,170,0.26)",
-  placeEdgeSoft: "rgba(255,214,170,0.14)",
   placeEdgeDashed: "rgba(255,214,170,0.32)",
   placeArcs: "rgba(255,255,255,0.07)",
   placeNone: "rgba(16,14,12,0.86)",
@@ -420,7 +419,6 @@ export const objects = {
   /** The same behind one sticker on the page, going back to the page's own colour under it too. */
   wallBoth: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 14%, ${colours.pictureBlack} 86%, ${colours.page} 100%)`,
   place: "linear-gradient(135deg, #24201B 0%, #131110 55%, #0D0C0B 100%)",
-  placeBehind: "linear-gradient(135deg, #1B1815, #100F0D)",
   letters: `linear-gradient(135deg, ${colours.orangeLight}, ${colours.orangeDeep})`,
 } as const;
 
@@ -454,7 +452,6 @@ export const shadows = {
   sheet: "0 -12px 48px rgba(0,0,0,0.6)",
   /** The camera screen's reference clip, lifted off the camera's picture (53a). */
   cameraTile: "0 12px 30px rgba(0,0,0,0.45)",
-  /** A run's round Start, Pause and Resume (37a): a halo, then the glow under it. */
   /** The Places tab's objects (44a): lying on the page, hanging off it, and a shelf's shade under it. */
   object: "0 14px 24px rgba(0,0,0,0.65)",
   slip: "0 8px 14px rgba(0,0,0,0.5)",
@@ -462,6 +459,7 @@ export const shadows = {
   shelf: "0 10px 18px rgba(0,0,0,0.7)",
   metal: "0 6px 10px rgba(0,0,0,0.6)",
   wax: "0 3px 6px rgba(0,0,0,0.5)",
+  /** A run's round Start, Pause and Resume (37a): a halo, then the glow under it. */
   roundButton: "0 0 0 10px rgba(255,138,31,0.12), 0 0 0 22px rgba(255,138,31,0.05), 0 10px 38px rgba(255,138,31,0.55)",
 } as const;
 

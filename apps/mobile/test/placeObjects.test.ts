@@ -17,6 +17,12 @@ describe("words on paper", () => {
   it.each(["ink", "inkSoft", "inkFaint", "inkHead", "inkPen", "inkOrange", "inkGood", "inkBad"] as const)("%s is 7 to 1 or more on the paper's darkest, its foot", (name) => {
     expect(ratio(colours[name], colours.paperFoot)).toBeGreaterThanOrEqual(7);
   });
+  it("the words waiting on the signing line, ink not at its full strength, are 7 to 1 or more there too", () => {
+    const [r, g, b, a] = (/^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(colours.inkHint) ?? []).slice(1).map(Number);
+    const foot = [1, 3, 5].map((at) => parseInt(colours.paperFoot.slice(at, at + 2), 16));
+    const seen = [r, g, b].map((ink, at) => Math.round((ink ?? NaN) * (a ?? NaN) + (foot[at] ?? NaN) * (1 - (a ?? NaN))));
+    expect(ratio(`#${seen.map((one) => one.toString(16).padStart(2, "0")).join("")}`, colours.paperFoot)).toBeGreaterThanOrEqual(7);
+  });
   it.each([colours.orange, colours.orangeLight])("the month and the count of messages are 7 to 1 or more on orange %s", (orange) => {
     expect(ratio(colours.onStrip, orange)).toBeGreaterThanOrEqual(7);
   });

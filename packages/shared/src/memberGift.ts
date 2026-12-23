@@ -58,12 +58,12 @@ export function memberGiftWords(gift: MemberGiftTerms): string {
 
 /** The message in the member's inbox when their gift is given. The friend is not named:
  *  the member may have sent their link to many people, and joining is the friend's own. It
- *  promises "by itself" only where a record of theirs on the gym's list can take it (`listed`);
+ *  promises "automatically" only where a record of theirs on the gym's list can take it (`listed`);
  *  otherwise the gym takes it off when they next pay (round one, H3). */
 export function memberGiftMessage(gift: MemberGiftTerms, gymName: string, listed = true, on: MemberGiftOn = "membership"): string {
   const gym = gymName.trim();
   const off = `You get ${memberGiftWords(gift)} ${nextPayment(on)}`;
-  return `A friend you invited has joined ${gym} and made their first payment. ${listed ? `${off}: it comes off by itself.` : `${off} at ${gym}.`}`;
+  return `A friend you invited has joined ${gym} and made their first payment. ${listed ? `${off}, applied automatically.` : `${off} at ${gym}.`}`;
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

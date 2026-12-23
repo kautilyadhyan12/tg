@@ -238,7 +238,7 @@ function Badge({ name, cold, onClose, children }: { name: string | null; cold: b
       <ScrollView testID="pass-scroll" contentContainerStyle={[styles.scroll, { paddingTop: hangs, paddingBottom: insets.bottom + 24 }]} bounces={false}>
         <Strap cold={cold} top={hangs - BADGE_HANGS} />
         <View testID="pass-badge" style={[styles.badge, { width: wide }]}>
-          <View style={styles.head}>
+          <View testID="pass-head" style={styles.head}>
             <View style={styles.stripes} pointerEvents="none">
               <View style={[styles.stripe, styles.stripeWide]} />
               <View style={[styles.stripe, styles.stripeThin]} />
@@ -267,7 +267,7 @@ function Badge({ name, cold, onClose, children }: { name: string | null; cold: b
           {children}
         </View>
       </ScrollView>
-      <View style={[styles.bar, { top: insets.top + 8 }]} pointerEvents="box-none">
+      <View testID="pass-bar" style={[styles.bar, { top: insets.top + 8 }]} pointerEvents="box-none">
         <Txt kind="h2" style={styles.title}>
           Your pass
         </Txt>
@@ -301,7 +301,7 @@ function Glow({ cold }: { cold: boolean }) {
 function Strap({ cold, top }: { cold: boolean; top: number }) {
   const [edge, body, light] = cold ? [colours.strapGreyDeep, colours.strapGrey, colours.strapGreyLight] : [colours.strapDeep, colours.orange, colours.strapLight];
   return (
-    <View style={[styles.strap, { top }]} pointerEvents="none">
+    <View testID="pass-strap" style={[styles.strap, { top }]} pointerEvents="none">
       <Svg width={150} height={150} viewBox="0 0 150 150">
         <Defs>
           <LinearGradient id="strap" x1="0" y1="0" x2="1" y2="0">
@@ -345,7 +345,7 @@ function Square({ dashed = false, children }: { dashed?: boolean; children: Reac
 
 function ReadyPass({ pass, changesAt, trainer, offline }: { pass: string; changesAt: number; trainer: boolean; offline: boolean }) {
   return (
-    <View style={styles.ready}>
+    <View testID="pass-ready" style={styles.ready}>
       <PassCode pass={pass} />
       <TimeLeft changesAt={changesAt} />
       <View style={styles.words}>

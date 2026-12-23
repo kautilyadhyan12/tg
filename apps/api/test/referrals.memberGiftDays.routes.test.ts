@@ -460,7 +460,7 @@ d("Refer a friend: the member's gift as free days (real Postgres)", () => {
           expect((await daysGifts(gymA.org.id)).filter((g) => g.friend_entry_id === friend.entryId)).toMatchObject([{ days: null, used_membership_id: null, taken_back_why: null }]);
           expect((await memberships(gymA.org.id, entryId, owner.cookies)).memberGift).toMatchObject({ words: "£10.00 off", on: "membership", friendName });
           expect((await messagesOf(person.id)).map((m) => m.body)).toEqual([
-            "A friend you invited has joined Northside Free Days A and made their first payment. You get £10.00 off your next membership payment: it comes off by itself.",
+            "A friend you invited has joined Northside Free Days A and made their first payment. You get £10.00 off your next membership payment, applied automatically.",
           ]);
           expect((await withDays(gymA.org.id)).filter((m) => m.entry_id === entryId)).toEqual([]);
         }

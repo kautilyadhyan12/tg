@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, Dimensions, Platform, StyleSheet } from "react-native";
+import { Animated, AppState, Dimensions, Platform, StyleSheet } from "react-native";
 import * as Brightness from "expo-brightness";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import type { CheckinPassResponse } from "@app/shared";
@@ -16,7 +16,7 @@ import {
   type FetchPass,
   type MakeOwnPass,
 } from "../../src/screens/gym/Pass";
-import { MIDDLE_INSET, passSide } from "../../src/look/sizing";
+import { BADGE_HANGS, MIDDLE_INSET, badgeHangs, passSide } from "../../src/look/sizing";
 import { setMotionAllowed } from "../../src/look/Motion";
 import { PASS_QUIET_CELLS, passCells, passPath } from "../../src/screens/gym/passView";
 import { makePhonePass, phoneDay } from "../../src/screens/gym/phonePass";
@@ -81,7 +81,7 @@ beforeEach(() => {
 });
 
 describe("THE WORST THING (44a): on its badge the pass is still the code a desk's scanner reads", () => {
-  const numberOf = (style: unknown, key: "width" | "height" | "padding"): number => {
+  const numberOf = (style: unknown, key: "width" | "height" | "top" | "minHeight"): number => {
     const flat: unknown = StyleSheet.flatten(style as object);
     const value: unknown = typeof flat === "object" && flat !== null && key in flat ? (flat as Record<string, unknown>)[key] : undefined;
     return typeof value === "number" ? value : 0;
@@ -114,9 +114,37 @@ describe("THE WORST THING (44a): on its badge the pass is still the code a desk'
     expect(code.props.fill).toEqual({ type: 0, payload: 0xff000000 });
     expect(code.props.d).toBe(passPath(cells));
 
-    // The badge's white goes round it, and nothing of the badge lies over it: the code's box holds the drawing alone.
+    // The badge's white goes round it, and the code's own box holds the drawing alone.
     expect(numberOf(screen.getByTestId("pass-badge").props.style, "width")).toBeGreaterThanOrEqual(side + 16);
     expect(box.children).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it("nothing is laid over it: what is placed freely is in the badge's head, or ends above where the code begins", async () => {
+    const fetchPass: FetchPass = () => Promise.resolve({ kind: "ok", data: passOf(RAVI_PASS) });
+    const view = await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await waitFor(() => {
+      expect(drawn()).toBe(RAVI_PASS);
+    });
+    type Node = ReturnType<typeof screen.getByTestId>;
+    const placedFreely = (node: Node): Node[] => {
+      const inside = node.children.flatMap((child) => (typeof child === "string" ? [] : placedFreely(child)));
+      const flat: unknown = StyleSheet.flatten(node.props.style as object);
+      return typeof flat === "object" && flat !== null && "position" in flat && flat.position === "absolute" ? [node, ...inside] : inside;
+    };
+    // Round the code itself, the bar and the words under it: nothing at all.
+    expect(placedFreely(screen.getByTestId("pass-ready"))).toEqual([]);
+    // In the rest of the badge, only the head's own stripes and slot, and the head cuts them at its edge.
+    const head = screen.getByTestId("pass-head");
+    expect(placedFreely(screen.getByTestId("pass-badge"))).toHaveLength(placedFreely(head).length);
+    expect(StyleSheet.flatten(head.props.style as object)).toMatchObject({ overflow: "hidden" });
+    // The strap and its clip, which lie over the head, end before the head does; the title and Close end above the badge.
+    const { height } = Dimensions.get("window");
+    const strap = screen.getByTestId("pass-strap").props.style as unknown;
+    expect(numberOf(strap, "top") + numberOf(strap, "height")).toBeLessThan(badgeHangs(height) + numberOf(head.props.style, "minHeight"));
+    expect(badgeHangs(height)).toBe(BADGE_HANGS);
+    const bar = screen.getByTestId("pass-bar").props.style as unknown;
+    expect(numberOf(bar, "top") + 44).toBeLessThan(badgeHangs(400));
     await view.unmount();
   });
 });
@@ -754,16 +782,55 @@ describe("the badge (44a)", () => {
     await view.unmount();
   });
 
-  it("the bar is there with the code, and starts again with the next one", async () => {
+  /** Each time the bar sets off: how full it is, where it goes and how long it takes. */
+  function barRuns() {
+    const runs: { from: number; to: unknown; ms: number | undefined }[] = [];
+    const timing = Animated.timing;
+    jest.spyOn(Animated, "timing").mockImplementation((value, config) => {
+      runs.push({ from: (value as unknown as { __getValue: () => number }).__getValue(), to: config.toValue, ms: config.duration });
+      return timing(value, config);
+    });
+    return runs;
+  }
+
+  it("the bar runs out at the moment the code changes, and starts again with the next one", async () => {
     setMotionAllowed(true);
+    const runs = barRuns();
+    // The first's window ends 20 seconds on; the next is asked for after 25 at the latest, whatever its window says.
     const queue = [good(RAVI_PASS, 20_000)];
-    const view = await show("Ravi Kumar", jest.fn(() => Promise.resolve(queue.shift() ?? good(NEXT_PASS, 30_000))));
+    const fetchPass: FetchPass = jest.fn(() => Promise.resolve(queue.shift() ?? good(NEXT_PASS, 30_000)));
+    const view = await show("Ravi Kumar", fetchPass);
     await later(0);
     expect(drawn()).toBe(RAVI_PASS);
     expect(screen.getByTestId("pass-time", { includeHiddenElements: true })).toBeTruthy();
-    await later(20_000);
+    expect(runs).toEqual([{ from: expect.closeTo(20 / 30, 5) as number, to: 0, ms: expect.closeTo(20_000, 0) as number }]);
+    await later(19_999);
+    expect(drawn()).toBe(RAVI_PASS);
+    await later(1);
     expect(drawn()).toBe(NEXT_PASS);
-    expect(screen.getByTestId("pass-time", { includeHiddenElements: true })).toBeTruthy();
+    expect(runs).toHaveLength(2);
+    expect(runs[1]).toEqual({ from: expect.closeTo(25 / 30, 5) as number, to: 0, ms: expect.closeTo(25_000, 0) as number });
+    await later(24_999);
+    expect(fetchPass).toHaveBeenCalledTimes(2);
+    await later(1);
+    expect(fetchPass).toHaveBeenCalledTimes(3);
+    await view.unmount();
+  });
+
+  it("with no signal the bar runs to the end of the phone's own window, when its next code is made", async () => {
+    setMotionAllowed(true);
+    const runs = barRuns();
+    // 10:00:05: the window ends at 10:00:30.
+    const own: MakeOwnPass = (nowMs) => makePhonePass(OWN_KEYS, RAVI.id, nowMs);
+    const view = await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={() => Promise.resolve({ kind: "no_answer" })} makeOwnPass={own} />);
+    await later(0);
+    const first = makePhonePass(OWN_KEYS, RAVI.id, start);
+    expect(drawn(first)).toBe(first);
+    expect(runs.at(-1)).toEqual({ from: expect.closeTo(25 / 30, 5) as number, to: 0, ms: expect.closeTo(25_000, 0) as number });
+    await later(25_000);
+    const second = makePhonePass(OWN_KEYS, RAVI.id, start + 25_000);
+    expect(drawn(second)).toBe(second);
+    expect(runs.at(-1)).toEqual({ from: expect.closeTo(1, 5) as number, to: 0, ms: expect.closeTo(30_000, 0) as number });
     await view.unmount();
   });
 });
