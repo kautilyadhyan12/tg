@@ -7,7 +7,7 @@ const sum = (list) => list.reduce((all, one) => all + one, 0);
 
 /** Photos together at least this many times as wide as they are tall lie in one row across the page. Narrower ones, which would be
  *  taller than the window there, stand beside the part's words. */
-export const ACROSS = 2.1;
+export const ACROSS = 2.2;
 
 /** Where a part's photos go: `beside` its words, `across` the page under them, or null for none. */
 export const photoSide = (shapes) => (shapes.length === 0 ? null : sum(shapes) < ACROSS ? 'beside' : 'across');
@@ -18,16 +18,23 @@ export const slidesOnPhone = (shapes) => shapes.length > 1 && sum(shapes) > 1.75
 /** Words this long are taller than the photo beside them: they start level with it, and it stays in sight while they are read. */
 export const longWords = (words) => words.length > 900;
 
-/** How many columns `n` short lines stand in, `most` or one fewer: the fewest places left empty at the end. */
-export function columnsFor(n, most) {
-  if (n <= most) return Math.max(1, n);
-  const empty = (columns) => (columns - (n % columns)) % columns;
-  return empty(most - 1) < empty(most) ? most - 1 : most;
+/** Words this long are read at the left, never line by line in the middle. */
+export const wordsToRead = (words) => words.length > 240;
+
+/** How many equal boxes stand on a row, of the numbers in `rows` (the biggest first): all of them where they fit on one, else the
+ *  number that leaves the fewest places empty on the last row, which stands in the middle. */
+export function columnsFor(count, rows) {
+  if (count <= rows[0]) return Math.max(1, count);
+  const empty = (across) => (across - (count % across)) % across;
+  return rows.reduce((best, across) => (empty(across) < empty(best) ? across : best));
 }
 
-/** How the memberships stand: `cards` side by side, or `rows` one under another, as a price list: beside photos, one alone, and more
- *  than fit on one row, where the last row of cards would be part empty. */
-export const plansAs = (count, beside) => (!beside && count >= 2 && count <= 4 ? 'cards' : 'rows');
+/** Memberships on a row, or coaches with no photos: `mid` on a tablet and in Your website, `big` on a computer. */
+export const cardsAcross = (count) => ({ mid: columnsFor(count, [3, 2]), big: columnsFor(count, [4, 3]) });
+
+/** Where the box a Join opens stands among the memberships (their CSS `order`, ten apart): under the row its own is on, the others in
+ *  their order and of one size still. `at`: its place in the list; `across`: how many stand on a row. */
+export const orderOpen = (at, across) => (Math.floor(at / across) + 1) * across * 10 - 5;
 
 /** How the coaches stand. One is laid out as a part of its own: the photo beside the words, or, with none, a box beside the heading.
  *  More: `cards`, `wide` ones with the photo beside the words where two photos held upright would be taller than the window. */

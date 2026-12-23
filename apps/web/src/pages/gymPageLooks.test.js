@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
 import { GYM_PAGE_PART_WORDS, JOIN_WORDS } from '@app/shared';
+import { styleRules, styleSaid } from './websiteTestPage';
 import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, contrast, fieldEdges, lookOf, menuPlan, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
 
 /** The looks on a dark page. */
@@ -16,9 +17,9 @@ const DARK = ['bold', 'xray', 'liquid', 'pull'];
 describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
     const pairs = wordPairs();
-    // Nine looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs; and in
-    // Comic the strip over each drawing: words, grey words and each of the nine colours.
-    expect(pairs).toHaveLength(9 * (10 + 3 + 9 * 4) + 2 + 9);
+    // Nine looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs; in Comic the
+    // strip over each drawing: words, grey words and each of the nine colours; and those and a problem on the four dark looks' band.
+    expect(pairs).toHaveLength(9 * (10 + 3 + 9 * 4) + (2 + 9) + DARK.length * (2 + 1 + 9));
     const low = pairs.filter(([, words, behind]) => contrast(words, behind) < 7).map(([what, words, behind]) => `${what}: ${contrast(words, behind).toFixed(2)}`);
     expect(low).toEqual([]);
   });
@@ -36,7 +37,7 @@ describe('the worst thing: words a visitor cannot read', () => {
 
   it('the page draws its colours only from the measured lists: each variable is one of them', () => {
     const measured = new Set([
-      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow, ...(l.note === undefined ? [] : [l.note]), ...Object.values(l.own ?? {})]),
+      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow, ...[l.note, l.band].filter((one) => one !== undefined), ...Object.values(l.own ?? {})]),
       ...Object.values(FLOW_COLOURS),
       ...Object.values(PAGE_COLOURS).flatMap((c) => [c.light.fill, c.light.on, c.light.ink, c.dark.fill, c.dark.on, c.dark.ink]),
     ]);
@@ -100,10 +101,37 @@ describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
 
   it('no words under 14 px (Kd, 2026-11-19): every size in pixels, or never under so many, 14 or more, and none set in the page\'s own markup', () => {
     const sizes = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim());
+    // A heading's size is times its look's own (`--pg-h`): measured in the look that makes it the smallest.
+    const smallest = Math.min(1, ...[...css.matchAll(/--pg-h:\s*([\d.]+)/g)].map((m) => Number(m[1])));
+    expect(smallest).toBeGreaterThan(0.5);
+    const least = (size) => {
+      const times = /^calc\(var\(--pg-h, 1\) \* (.+)\)$/.exec(size)?.[1];
+      const px = /^(?:(\d+)px|clamp\((\d+)px, .+\))$/.exec(times ?? size);
+      return px === null ? 0 : Number(px[1] ?? px[2]) * (times === undefined ? 1 : smallest);
+    };
+    expect([least('13px'), least('clamp(12px, 2cqw, 20px)'), least('2vw'), least('calc(var(--pg-h, 1) * 14px)') < 14, least('1em')]).toEqual([13, 12, 0, true, 0]);
     expect(own.length).toBeGreaterThan(10);
     expect(sizes.length).toBeGreaterThan(60);
-    expect(sizes.filter((size) => !/^(\d+px|clamp\(\d+px, .+\))$/.test(size) || Number.parseInt(size.replace('clamp(', ''), 10) < 14)).toEqual([]);
+    expect(sizes.filter((size) => least(size) < 14)).toEqual([]);
     expect(markup.match(/fontSize|\btext-(xs|sm)\b|\bc-s1[23]\b/g) ?? []).toEqual([]);
+  });
+
+  it('the coloured band has one measured pair in it: a button’s words on the business’s colour, or, in Big photo, the page’s own turned round', () => {
+    const said = styleSaid(styleRules(css));
+    expect(['--pg-strong', '--pg-on-strong'].map((name) => said('.pg-in', name))).toEqual(['var(--pg-fill)', 'var(--pg-on-fill)']);
+    expect(['--pg-strong', '--pg-on-strong'].map((name) => said('.pg-in.pg-photo', name))).toEqual(['var(--pg-ink)', 'var(--pg-bg)']);
+    const band = (name) => said(".pg-in [data-tone='colour']", name);
+    for (const behind of ['--pg-bg', '--pg-surface', '--pg-plan', '--pg-on-fill']) expect(band(behind), behind).toBe('var(--pg-strong)');
+    for (const words of ['--pg-ink', '--pg-muted', '--pg-accent', '--pg-fill']) expect(band(words), words).toBe('var(--pg-on-strong)');
+    // Paper cutouts' strip there stays the page's own paper, with the page's own words on it.
+    expect([said(".pg-in.pg-cutouts [data-tone='colour']", '--pg-surface'), said(".pg-in.pg-cutouts [data-tone='colour'] .pg-h2", 'color'), said('.pg-in', '--pg-words-ink')]).toEqual(['var(--pg-tone)', 'var(--pg-words-ink)', 'var(--pg-ink)']);
+  });
+
+  it('Calm has every heading in the middle, on a phone too', () => {
+    const said = styleSaid(styleRules(css));
+    const phone = '@container (max-width: 759.98px)';
+    expect(said('.pg-in.pg-calm', '--in')).toBe('center');
+    expect(['align-self', 'text-align'].map((name) => said('.pg-calm :is(.pg-col, .pg-split .pg-sec) > .pg-h2', name, phone))).toEqual(['center', 'center']);
   });
 
   it('no colour written into the styles: every one comes from the measured lists, through a variable', () => {
@@ -118,7 +146,8 @@ describe('no photo is cut or boxed (Kd, 2026-12-10, at the click-through: "it sh
 
   it('each photo keeps its own shape: sized by itself, never stretched, trimmed or set in a shape of the page\'s', () => {
     expect(rules.find(([at]) => at === '.pg-photo-main img')?.[1]).toMatch(/width: auto; height: auto; max-width: 100%; max-height: var\(--pg-pic-h\)/);
-    const shaped = rules.filter(([at, body]) => /pg-photo-main/.test(at) && /aspect-ratio|object-fit|(?<![-\w])(width|height):\s*\d/.test(body));
+    const shaped = rules.filter(([at, body]) => /pg-photo-main/.test(at) && /aspect-ratio|object-fit|(?<![-\w])height:\s*\d|(?<![-\w])width:\s*(?!100%)\d/.test(body));
+    // As wide as its column at the most, and as tall as that makes it.
     expect(shaped.map(([at]) => at)).toEqual([]);
     expect(css).not.toMatch(/object-fit/);
   });
@@ -133,47 +162,57 @@ describe('no photo is cut or boxed (Kd, 2026-12-10, at the click-through: "it sh
 describe('the menu’s room for its names (Q10, Q11)', () => {
   // The menu's names as the page says them: the named parts, Memberships as Join's heading, the coaches by the longest of the
   // kinds' words (Instructors); and Get in touch, always there.
-  const NAMED = Object.entries(GYM_PAGE_PART_WORDS).map(([part, words]) => (part === 'memberships' ? JOIN_WORDS.heading : part === 'coaches' ? 'Instructors' : words));
+  const NAMED = Object.entries(GYM_PAGE_PART_WORDS).map(([part, words]) => [part, part === 'memberships' ? JOIN_WORDS.heading : part === 'coaches' ? 'Instructors' : words]);
   const TOUCH = ['Get in touch'];
-  const room = (names) => names.reduce((sum, name) => sum + name.length + 3, 0);
+  const ROOM = { 760: 38, 840: 47, 880: 55, 1000: 74, 1240: 91 };
+  const long = (names) => names.reduce((sum, name) => sum + name.length + 3, 0);
+  /** What a visitor comes for, first: the order the names are taken in. */
+  const FIRST = ['memberships', 'classes', 'about', 'coaches', 'facilities'];
+  const rank = (part) => (FIRST.includes(part) ? FIRST.indexOf(part) : FIRST.length);
 
-  /** The page width each name is in the bar from: the first of four with the room for it and those before it. */
-  const from = (used) => [[38, 760], [55, 880], [74, 1000], [91, 1240]].find(([most]) => used <= most)?.[1] ?? null;
-
-  it('every set of the named parts: as many as fit, in the page’s order, from 760 px, more on a wider page, Get in touch always', () => {
+  it('every set of the named parts, at every width: they fit, no more would, and one asked for more is left out only for a shorter one', () => {
     expect(NAMED).toHaveLength(8);
     for (let mask = 0; mask < 1 << NAMED.length; mask++) {
-      const names = NAMED.filter((_, i) => mask & (1 << i));
-      const marks = menuPlan(names, TOUCH);
-      const said = names.join(', ');
-      names.forEach((_, i) => {
-        expect(marks[i], said).toBe(from(room([...TOUCH, ...names.slice(0, i + 1)])));
-      });
-      // Never a part left out with a later one named: the names stay in the page's order.
-      const widths = marks.map((m) => m ?? 9999);
-      expect([...widths].sort((a, b) => a - b), said).toEqual(widths);
-      // The sets Q10 named whole still are: five from 1,000 px, seven from 1,240 px.
-      if (names.length + 1 <= 5 && !names.includes('Classes') && !names.includes('Instructors')) expect(marks.every((m) => m !== null && m <= 1000), said).toBe(true);
+      const parts = NAMED.filter((_, i) => mask & (1 << i));
+      const marks = menuPlan(parts, TOUCH);
+      for (const [width, room] of Object.entries(ROOM)) {
+        const said = `${parts.map(([, name]) => name).join(', ')} at ${width}`;
+        const there = parts.filter((_, i) => marks[i] !== null && marks[i] <= Number(width));
+        const left = parts.filter((one) => !there.includes(one));
+        const used = long([...TOUCH, ...there.map(([, name]) => name)]);
+        expect(used, said).toBeLessThanOrEqual(room);
+        for (const [part, name] of left) {
+          expect(used + long([name]), said).toBeGreaterThan(room);
+          for (const [other, named] of there) if (rank(part) < rank(other)) expect(name.length, `${said}: ${name}, ${named}`).toBeGreaterThan(named.length);
+        }
+      }
+      // Whoever sells memberships has them in the bar wherever it names anything.
+      const at = parts.findIndex(([part]) => part === 'memberships');
+      if (at >= 0) expect(marks[at], parts.join()).toBe(760);
     }
   });
 
-  it('a whole website: one name from 760 px, two from 880, four from 1,000, six from 1,240, the last two in the foot of the page', () => {
-    const full = ['About us', 'Why choose us', 'Memberships', 'Classes', 'Facilities', 'Trainers', 'FAQ', 'Opening hours'];
-    expect(menuPlan(full, TOUCH)).toEqual([760, 880, 1000, 1000, 1240, 1240, null, null]);
+  it('a whole website: Memberships first, and all but its longest names from 1,240 px', () => {
+    const names = { about: 'About us', highlights: 'Why choose us', memberships: 'Memberships', classes: 'Classes', facilities: 'Facilities', coaches: 'Trainers', faq: 'FAQ', hours: 'Opening hours' };
+    const plan = (parts) => Object.fromEntries(menuPlan(parts.map((part) => [part, names[part]]), TOUCH).map((width, i) => [parts[i], width]));
+    expect(plan(Object.keys(names))).toEqual({ memberships: 760, faq: 760, classes: 840, about: 1000, coaches: 1000, facilities: 1240, highlights: null, hours: null });
+    // Kd's own website, in Your website and on his laptop.
+    expect(plan(['about', 'memberships', 'faq', 'hours'])).toEqual({ about: 840, memberships: 760, faq: 760, hours: 1000 });
     // Before Q11, this page named all seven of its parts from 1,240 px; it still does.
-    const before = ['About us', 'Why choose us', 'Memberships', 'Facilities', 'FAQ', 'Opening hours'];
-    expect(menuPlan(before, TOUCH).every((m) => m !== null)).toBe(true);
+    expect(Object.values(plan(['about', 'highlights', 'memberships', 'facilities', 'faq', 'hours'])).every((width) => width !== null)).toBe(true);
   });
 
-  it('a section’s own title counts by its length: a short one like a named part, a long one leaves the names after it out', () => {
-    expect(menuPlan(['About us', 'Kids classes', 'Facilities'], TOUCH)).toEqual([760, 880, 880]);
-    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'], TOUCH)).toEqual([760, 1000, 1240]);
-    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning'], TOUCH)).toEqual([760, 1000, null]);
+  it('a section’s own title counts by its length: a short one like a named part, a long one is left out for the others', () => {
+    const of = (...titles) => titles.map((title, i) => [title === 'About us' ? 'about' : title === 'Facilities' ? 'facilities' : `section ${i}`, title]);
+    const CHILDREN = 'Saturday morning gymnastics for children';
+    expect(menuPlan(of('About us', 'Kids classes', 'Facilities'), TOUCH)).toEqual([760, 880, 840]);
+    expect(menuPlan(of('About us', CHILDREN, 'Facilities'), TOUCH)).toEqual([760, 1240, 840]);
+    expect(menuPlan(of('About us', CHILDREN, 'Women-only hours every weekday morning'), TOUCH)).toEqual([760, 1000, null]);
     // Six sections of the most a title holds: one fits, then none.
-    expect(menuPlan(Array.from({ length: 6 }, () => 'x'.repeat(40)), TOUCH)).toEqual([1000, null, null, null, null, null]);
+    expect(menuPlan(of(...Array.from({ length: 6 }, () => 'x'.repeat(40))), TOUCH)).toEqual([1000, null, null, null, null, null]);
     expect(menuPlan([], TOUCH)).toEqual([]);
     // With no Get in touch in the bar (no membership: the bar's own button is Get in touch), the room is the parts'.
-    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'])).toEqual([760, 880, 1000]);
+    expect(menuPlan(of('About us', CHILDREN, 'Facilities'))).toEqual([760, 1000, 760]);
   });
 
   it('the parts are the named ones and the business’s own sections the page has, each once', () => {

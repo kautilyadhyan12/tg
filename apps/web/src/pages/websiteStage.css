@@ -6,7 +6,6 @@
 .pg-xray, .pg-cutouts, .pg-liquid, .pg-pull { --pg-font: 'PG Inter', system-ui, sans-serif; --pg-head: 'PG Inter', system-ui, sans-serif; --pg-r: 14px; --pg-r-btn: 999px; }
 /* The held screen is never taller than the window, so that nothing said in it is out of sight. */
 .pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull) { --pg-least: 400px; }
-:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull) .pg-h2 { font-size: 26px; letter-spacing: -0.02em; }
 :is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull) .pg-name { letter-spacing: -0.03em; }
 /* A dark logo on a dark page is shown on a light tile. */
 :is(.pg-xray, .pg-liquid, .pg-pull) .pg-nav-logo img { background: var(--pg-plate); padding: 6px 10px; border-radius: 8px; box-sizing: content-box; }
@@ -68,7 +67,6 @@
 :is(.pg-xray, .pg-liquid) [data-rise] { position: relative; }
 
 @container (min-width: 760px) {
-  :is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull) .pg-h2 { font-size: 34px; }
 }
 /* An upright tablet: the picture on top as on a phone, and more of it. */
 @container (min-width: 600px) {

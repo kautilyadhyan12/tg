@@ -26,11 +26,13 @@ describe('nothing a visitor needs is taken off the screen', () => {
       // Paper cutouts: the four drawings that drop onto the board as a visitor scrolls (a page still for good has all six); the fade
       // over its last picture, which is a paper beside the words.
       ".pg-cutouts:not([data-motion='off']) .pg-laid-late",
-      // And on a computer the tape on every membership but the first: a price list is held by one piece.
-      "@container (min-width: 760px) .pg-cutouts .pg-plans[data-as='rows'] > .pg-plan:not(:first-child)::before",
+      // And the drawing stuck to a small heading.
+      '.pg-in.pg-cutouts .pg-help .pg-h2::after',
       '.pg-cutouts .pg-close-words::before',
-      // The arrows over the coaches, where a finger slides them, and where all of them are in sight.
+      // The arrows over the coaches, where a finger slides them, and where all of them are in sight; and the tape or the corners of a
+      // box, on one coach with no photo, who stands in none.
       '.pg-arrows',
+      '.pg-in .pg-team > .pg-coach-plain:only-child::before',
       "@container (min-width: 1000px) .pg-arrows[data-slides='narrow']",
       // Liquid's still dots, once the same dots flow over them.
       ".pg-flow[data-flows='yes'] .pg-dots",

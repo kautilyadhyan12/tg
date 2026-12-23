@@ -30,7 +30,7 @@ import Jump from './websiteJump';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import { SHAPE_UNKNOWN, coachShape, photoRow, shapeOf } from './websiteFrames';
-import { columnsFor, longWords, mainPhotoPlan, photoSide, plansAs, slidesOnPhone, teamAs } from './websiteLayout';
+import { cardsAcross, columnsFor, longWords, mainPhotoPlan, orderOpen, photoSide, slidesOnPhone, teamAs, wordsToRead } from './websiteLayout';
 import PageLinkIcon from './PageLinkIcon';
 import WebsiteReport from './WebsiteReport';
 import { Field } from './pageForm';
@@ -352,10 +352,13 @@ function useShapes() {
   return { shape, sized, learn };
 }
 
+/** How many boxes stand on a row, for the styles: on a tablet, and on a computer. */
+const rowsOf = ({ mid, big }) => ({ '--mid': mid, '--big': big });
+
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. `beside`: a photo
  *  stands beside them; `laid` puts the part and its `pictures` on the page. */
-function Memberships({ page, send, preview, beside = false, pictures = null, laid, join = null, pressed = null, moving = false, star = false }) {
+function Memberships({ page, send, preview, pictures = null, laid, join = null, pressed = null, moving = false, star = false }) {
   /** The line whose form is open; until one is opened or closed here, the one whose Join was pressed before the page's code
    *  came (`pressed`, Q14-a). */
   const [chosen, setOpen] = useState(undefined);
@@ -373,19 +376,24 @@ function Memberships({ page, send, preview, beside = false, pictures = null, lai
   useLayoutEffect(() => {
     if (allBox.current?.checked === true) setAll(true);
   }, []);
+  /** The box a Join opens stands under its row, which may be past the foot of the window. */
+  const openBox = useRef(null);
+  useEffect(() => {
+    if (chosen) openBox.current?.scrollIntoView?.({ block: 'nearest', behavior: lessMotion() ? 'instant' : 'smooth' });
+  }, [chosen]);
   const lines = page.memberships ?? [];
   if (lines.length === 0) return null;
   const whole = !moving || all || lines.length <= FIRST_PLANS || lines.findIndex((m) => m.typeId === open) >= FIRST_PLANS;
-  const as = plansAs(lines.length, beside);
+  const across = whole ? cardsAcross(lines.length) : { mid: 2, big: FIRST_PLANS };
   const plans = (
     <>
-      <ul className="pg-plans" data-as={as} data-all={moving ? (whole ? 'yes' : 'no') : undefined} style={as === 'cards' ? { '--two': lines.length === 3 ? 3 : 2, '--four': lines.length } : undefined}>
-        {lines.map((m) => {
+      <ul className="pg-plans" data-all={moving ? (whole ? 'yes' : 'no') : undefined} style={rowsOf(across)}>
+        {lines.map((m, i) => {
           const opened = open === m.typeId;
           const takesOnline = m.online === true && (join !== null || preview);
           const online = takesOnline && !atDesk;
           return (
-            <li key={m.typeId} id={joinPlace(m.typeId)} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
+            <li key={m.typeId} id={joinPlace(m.typeId)} ref={opened ? openBox : undefined} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} style={opened ? { '--under-mid': orderOpen(i, across.mid), '--under-big': orderOpen(i, across.big) } : { '--nth': i * 10 }} data-testid="page-membership">
               {star && m.free ? (
                 <span className="pg-burst" data-story aria-hidden="true">
                   Free!
@@ -483,7 +491,7 @@ function Memberships({ page, send, preview, beside = false, pictures = null, lai
       )}
     </>
   );
-  return laid('memberships', plans, pictures, { className: 'pg-open', label: JOIN_WORDS.heading, long: lines.length > 3 });
+  return laid('memberships', plans, pictures, { className: 'pg-open', label: JOIN_WORDS.heading });
 }
 /** How many memberships a moving design shows before See all. */
 const FIRST_PLANS = 4;
@@ -522,7 +530,7 @@ const initials = (name) =>
 /** The coaches the business shows (Q11), each with their name, role and a few lines, and their photo, whole at its own shape, or their
  *  initials. One is a part like any other, the photo beside the words. More are cards on one row, their photos of one height; past
  *  four the row slides (`teamAs`). */
-function Coaches({ title, coaches, photos, onOpen, flip = false }) {
+function Coaches({ title, coaches, photos, onOpen, tone, flip = false }) {
   const row = useRef(null);
   const { shape, sized, learn } = useShapes();
   const slide = (way) => row.current?.scrollBy?.({ left: way * row.current.clientWidth, behavior: lessMotion() ? 'instant' : 'smooth' });
@@ -546,12 +554,12 @@ function Coaches({ title, coaches, photos, onOpen, flip = false }) {
   if (as === 'one') {
     const [one] = team;
     return (
-      <section id="pg-coaches" className="pg-sec pg-split" data-flip={flip ? 'yes' : undefined} style={photoRow([sized(one.photo)], shapes)}>
+      <section id="pg-coaches" className="pg-sec pg-split" data-tone={tone} data-flip={flip ? 'yes' : undefined} style={photoRow([sized(one.photo)], shapes)}>
         <div className="pg-col">
           <h2 className="pg-h2">{title}</h2>
           {said(one.c)}
         </div>
-        <div className="pg-frames" data-count="1">
+        <div className="pg-frames">
           <div className="pg-coach-one" style={{ '--r': shapes[0] }}>
             {face(one, FRAME_SIZES)}
           </div>
@@ -561,9 +569,9 @@ function Coaches({ title, coaches, photos, onOpen, flip = false }) {
   }
   if (as === 'alone' || as === 'plain') {
     return (
-      <section id="pg-coaches" className={as === 'alone' ? 'pg-sec pg-lead' : 'pg-sec'}>
-        <TeamHead title={title} slides={slides} slide={slide} />
-        <ul className="pg-team pg-team-plain" ref={row} data-slides={slides} style={{ '--two': team.length === 4 ? 2 : Math.min(3, team.length), '--four': Math.min(4, team.length) }}>
+      <section id="pg-coaches" className="pg-sec pg-mid" data-tone={tone}>
+        <TeamHead title={title} />
+        <ul className="pg-team pg-team-plain" ref={row} data-slides={slides} style={rowsOf(cardsAcross(team.length))}>
           {team.map(({ c }) => (
             <li key={c.id} className="pg-coach pg-coach-plain">
               <span className="pg-coach-initials" aria-hidden="true">
@@ -582,7 +590,7 @@ function Coaches({ title, coaches, photos, onOpen, flip = false }) {
   const wide = team.map(({ photo }) => (photo === undefined ? usual : coachShape(shape(photo))));
   const together = (most) => wide.slice(0, most).reduce((all, r) => all + r, 0);
   return (
-    <section id="pg-coaches" className="pg-sec">
+    <section id="pg-coaches" className="pg-sec pg-mid" data-tone={tone}>
       <TeamHead title={title} slides={slides} slide={slide} />
       <ul className={as === 'wide' ? 'pg-team pg-team-wide' : 'pg-team'} ref={row} data-slides={slides} style={{ '--in-three': Math.min(3, team.length), '--three': together(3), '--in-four': Math.min(4, team.length), '--four': together(4), '--most': Math.max(...wide), '--least': Math.min(...wide) }}>
         {team.map((one, i) => (
@@ -621,10 +629,10 @@ function TeamHead({ title, slides, slide }) {
   );
 }
 
-/** The business's words, a paragraph each; in a moving design the first is larger, as the lead. */
+/** The business's words, a paragraph each. */
 function Paragraphs({ text }) {
   return (
-    <div className="pg-words">
+    <div className="pg-words" data-read={wordsToRead(text) ? 'yes' : undefined}>
       {text
         .split(/\n+/)
         .filter((words) => words.trim() !== '')
@@ -640,14 +648,14 @@ function Paragraphs({ text }) {
 
 /** The next seven days of classes (Q11): a button for each day, today's open, and that day's classes in time order, each with
  *  its time on the business's own clock, how long it runs and its coach where the website shows them. */
-function Timetable({ title, timetable, reader, moving = false }) {
+function Timetable({ title, timetable, reader, tone }) {
   const [at, setAt] = useState(0);
   const week = weekView(timetable, reader.now, reader);
   const day = week[at] ?? week[0];
   return (
-    <section id="pg-classes" className="pg-sec">
+    <section id="pg-classes" className="pg-sec pg-mid" data-tone={tone}>
       <h2 className="pg-h2">{title}</h2>
-      <div className={moving ? 'pg-box' : 'contents'}>
+      <div className="pg-timetable">
         <div className="pg-days" role="group" aria-label="Pick a day">
           {week.map((d, i) => (
             <button key={d.day} type="button" aria-pressed={i === at} aria-label={d.full} onClick={() => setAt(i)} className={i === at ? 'pg-day pg-day-on' : 'pg-day'}>
@@ -696,7 +704,7 @@ function Timetable({ title, timetable, reader, moving = false }) {
             </dl>
           </div>
         ) : null}
-        <Jump to="pg-contact" className="pg-btn pg-btn-2 pg-btn-sm pg-classes-ask">
+        <Jump to="pg-contact" className="pg-btn pg-btn-2 pg-btn-sm">
           Ask about a class
         </Jump>
       </div>
@@ -864,7 +872,7 @@ const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
 const WIDE_SIZES = '(min-width: 1230px) 1180px, 100vw';
 /** What of a moving design comes in as it is reached (`useComingIn`). */
 const PIECES =
-  '.pg-sec > .pg-h2, .pg-col > .pg-h2, .pg-visit-head, .pg-row-head, .pg-words, .pg-frames, .pg-main > .pg-frame, .pg-highlight, .pg-plan, .pg-coach, .pg-col > .pg-coach-text, .pg-facilities, .pg-qa, .pg-box, .pg-close';
+  '.pg-sec > .pg-h2, .pg-col > .pg-h2, .pg-visit-head, .pg-row-head, .pg-words, .pg-frames, .pg-main > .pg-frame, .pg-highlight, .pg-plan, .pg-coach, .pg-col > .pg-coach-text, .pg-facilities, .pg-timetable, .pg-qa, .pg-box, .pg-close';
 
 export function GymPageView({ page, photos, logoSrc, send, preview = false, moveAnyway = false, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
   const [viewing, setViewing] = useState(null);
@@ -916,7 +924,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   /** Photos on one row, each whole at its own shape, all of one height; a press opens one full size. */
   const pictures = (list, words) =>
     list.length === 0 ? null : (
-      <ul className="pg-frames" data-count={list.length} data-slides={slidesOnPhone(list.map(shape)) ? 'yes' : undefined} style={photoRow(list.map(sized), list.map(shape))} aria-label={words}>
+      <ul className="pg-frames" data-slides={slidesOnPhone(list.map(shape)) ? 'yes' : undefined} style={photoRow(list.map(sized), list.map(shape))} aria-label={words}>
         {list.map((photo) => (
           <li key={photo.key} style={{ '--r': shape(photo) }}>
             <button type="button" className="pg-frame" onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
@@ -938,12 +946,12 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const partLinks = shows.filter((part) => has[part]).map((part) => [`pg-${part}`, titleOf(part)]);
   const touch = offer !== null ? [['pg-contact', 'Get in touch']] : [];
   const marks = menuPlan(
-    partLinks.map(([, words]) => words),
+    partLinks.map(([to, words]) => [to.slice(3), words]),
     touch.map(([, words]) => words),
   );
   const menu = [...partLinks.map(([to, words], i) => [to, words, marks[i]]).filter(([, , from]) => from !== null), ...touch.map(([to, words]) => [to, words, 760])];
   const empty = (part) => (
-    <section id={`pg-${part}`} className="pg-sec">
+    <section id={`pg-${part}`} className="pg-sec pg-mid" data-tone="page">
       <h2 className="pg-h2">{titleOf(part)}</h2>
       <p className="pg-text">{EMPTY_PART[own.has(part) ? 'section' : part === 'coaches' && (page.coachesUnseen ?? 0) > 0 ? 'coachesUnseen' : part]}</p>
     </section>
@@ -977,48 +985,70 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
     name === 'coaches' ? team.length === 1 && teamPhotos.length === 1 : sideOf(photosIn(name)) === 'beside' || sideOf(photosBy(name)) === 'beside';
   /** Beside its words, a part's photos are on the right, the next part's on the left, and so on down the page. */
   const turned = new Map();
-  for (const name of visible) if (photoBeside(name)) turned.set(name, turned.size % 2 === 1);
+  const topRight = !moving && look !== 'photo' && main !== undefined && sideOf([main]) === 'beside' ? 1 : 0;
+  for (const name of visible) if (photoBeside(name)) turned.set(name, (turned.size + topRight) % 2 === 1);
   const flip = (name) => (turned.get(name) ? 'yes' : undefined);
   const rowOf = (list) => photoRow(list.map(sized), list.map(shape));
   const photosWords = (name) => `${GYM_PAGE_PHOTO_PLACE_WORDS[name] ?? titleOf(name)} photos`;
   const picturesOf = (name) => pictures(photosIn(name), photosWords(name));
-  /** One part: its heading, what is in it, and its photos, beside them or in a row under both. `lead`: words, which stand beside the
-   *  heading where no photo stands beside them; `long`: more of them than a photo is tall. */
-  const laid = (name, inside, pics, { lead = false, long = false, className = '', label = undefined } = {}) => {
+  const footLinks = pageLinkList(page);
+  const footReach = reachList(page);
+  const reachable = footLinks.length > 0 || footReach.length > 0;
+  // In a moving design the week's hours, where they come last, stand beside the form, as Kd approved them in the demo, but for a business
+  // whose ways to reach it stand there; in the others they are a part of their own above it (Kd, 2026-12-11).
+  const hoursBeside = moving && visible.at(-1) === 'hours' && !reachable;
+  /** Every part is a band across the window, its background the other one of the look's two from the part's before it. */
+  const bands = [...visible.filter((name) => name !== 'hours' || !hoursBeside), 'contact'];
+  const toneOf = (name) => {
+    if (name === 'highlights') return 'colour';
+    return (bands.indexOf(name) + (moving ? 0 : 1)) % 2 === 1 ? 'other' : 'page';
+  };
+  /** Whether a part shares its band with photos that are another's own (`withPhotos`). */
+  const joined = (name) => plan !== null && (plan.beside === name || plan.own === name || (plan.own === 'under' && name === 'about'));
+  /** One part: its heading, what is in it, and its photos: beside them; or its heading in the middle, and its photos in one row
+   *  under them, as wide as every other part. `long`: more words than a photo is tall. */
+  const laid = (name, inside, pics, { long = false, className = '', label = undefined } = {}) => {
     const list = photosIn(name);
-    const split = sideOf(list) === 'beside';
-    const classes = ['pg-sec', className, split ? 'pg-split' : lead && inside !== null && !photoBeside(name) ? 'pg-lead' : ''].filter(Boolean).join(' ');
+    const side = sideOf(list);
+    const split = side === 'beside' && name !== 'memberships';
+    const classes = ['pg-sec', className, split ? 'pg-split' : photoBeside(name) && name !== 'memberships' ? '' : 'pg-mid'].filter(Boolean).join(' ');
     const head = <h2 className="pg-h2">{titleOf(name)}</h2>;
+    const body = (
+      <>
+        {head}
+        {inside}
+      </>
+    );
     return (
-      <section id={`pg-${name}`} className={classes} aria-label={label} data-flip={split ? flip(name) : undefined} data-long={split && long ? 'yes' : undefined} style={split ? rowOf(list) : undefined}>
-        {split ? (
-          <div className="pg-col">
-            {head}
-            {inside}
+      <section id={`pg-${name}`} className={classes} aria-label={label} data-tone={joined(name) ? undefined : toneOf(name)} data-flip={split ? flip(name) : undefined} data-long={split && long ? 'yes' : undefined} style={split ? rowOf(list) : undefined}>
+        {split ? <div className="pg-col">{body}</div> : body}
+        {name === 'memberships' && side === 'beside' ? (
+          <div className="pg-split pg-help" data-flip={flip(name)} style={rowOf(list)}>
+            <div className="pg-col">
+              <h3 className="pg-h2">Not sure which one?</h3>
+              <p className="pg-text">Send a message and {page.name} will help you choose.</p>
+              <Jump to="pg-contact" className="pg-btn">
+                Ask a question
+              </Jump>
+            </div>
+            {pics}
           </div>
         ) : (
-          <>
-            {head}
-            {inside}
-          </>
+          pics
         )}
-        {pics}
       </section>
     );
   };
-  const facilitiesIn = photoBeside('facilities') ? { '--two': 2, '--four': 2 } : { '--two': columnsFor(facilities.length, 3), '--four': columnsFor(facilities.length, 4) };
-  // In a moving design the week's hours, where they come last, stand beside the form, as Kd approved them in the demo; in the others they
-  // are a part of their own above it (Kd, 2026-12-11).
-  const hoursBeside = moving && visible.at(-1) === 'hours';
+  const facilitiesIn = rowsOf({ mid: columnsFor(facilities.length, [4, 3]), big: columnsFor(facilities.length, [6, 5, 4]) });
   const sections = {
-    about: has.about ? laid('about', hasAbout ? <Paragraphs text={page.about} /> : null, picturesOf('about'), { lead: true, long: longWords(page.about ?? '') }) : null,
+    about: has.about ? laid('about', hasAbout ? <Paragraphs text={page.about} /> : null, picturesOf('about'), { long: longWords(page.about ?? '') }) : null,
     highlights: has.highlights
       ? laid(
           'highlights',
           <ul
             className="pg-highlights"
             data-as={photoBeside('highlights') ? 'rows' : 'cards'}
-            style={{ '--two': highlights.length === 3 ? 3 : Math.min(2, highlights.length), '--four': highlights.length }}
+            style={rowsOf(cardsAcross(highlights.length))}
           >
             {highlights.map((h, i) => (
               <li key={`${String(i)}:${h.title}`} className="pg-highlight">
@@ -1031,7 +1061,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
             ))}
           </ul>,
           null,
-          { lead: highlights.length === 1 },
         )
       : null,
     memberships: (
@@ -1039,7 +1068,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         page={{ ...page, memberships: lines }}
         send={send}
         preview={preview}
-        beside={photoBeside('memberships')}
         pictures={picturesOf('memberships')}
         laid={laid}
         join={preview ? null : join}
@@ -1048,8 +1076,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         star={look === 'comic'}
       />
     ),
-    classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} reader={reader} moving={moving} /> : null,
-    coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} flip={turned.get('coaches') === true} /> : null,
+    classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} reader={reader} tone={toneOf('classes')} /> : null,
+    coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} tone={toneOf('coaches')} flip={turned.get('coaches') === true} /> : null,
     faq: has.faq
       ? laid(
           'faq',
@@ -1067,7 +1095,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
             </div>
           ) : null,
           picturesOf('faq'),
-          { lead: true },
         )
       : null,
     facilities: has.facilities
@@ -1087,10 +1114,10 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         )
       : null,
     ...Object.fromEntries(
-      [...own.values()].map((one) => [one.id, has[one.id] ? laid(one.id, one.words !== '' ? <Paragraphs text={one.words} /> : null, picturesOf(one.id), { lead: true, long: longWords(one.words) }) : null]),
+      [...own.values()].map((one) => [one.id, has[one.id] ? laid(one.id, one.words !== '' ? <Paragraphs text={one.words} /> : null, picturesOf(one.id), { long: longWords(one.words) }) : null]),
     ),
     hours: hasWeek ? (
-      <section id="pg-hours" className={hoursBeside ? 'pg-box' : 'pg-sec pg-lead pg-week'}>
+      <section id="pg-hours" className={hoursBeside ? 'pg-box' : 'pg-sec pg-mid pg-week'} data-tone={hoursBeside ? undefined : toneOf('hours')}>
         <h2 className="pg-h2">Opening hours</h2>
         <dl className="pg-hours">
           {hours.week.map((day) => (
@@ -1111,16 +1138,17 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
     ) : null,
   };
   const part = (name) => (editor === null ? sections[name] : editor.part(name, has[name] ? sections[name] : empty(name), !has[name]));
-  const footLinks = pageLinkList(page);
-  const footReach = reachList(page);
-  const reachable = footLinks.length > 0 || footReach.length > 0;
-  // In Your website the whole of Get in touch is one frame, but where the week's hours, a part of their own, stand in it.
-  const inContact = (node) => (editor === null || !hoursBeside ? node : editor.contact(node));
+  // In Your website the whole of Get in touch is one frame, but where the week's hours, a part of their own, stand in it: then the form is.
+  const form = (
+    <div className="pg-box">
+      <EnquiryForm page={page} send={send} preview={preview} wide />
+    </div>
+  );
   // Get in touch as wide as every other part, as a business website's contact part is (Kd, 2026-12-11, at Q10's click-through:
   // "get in touch box seems long out of context shape"): its heading, the week's hours and how to reach the business on the left, the
   // form on the right, both ending on one line; one under the other on a phone.
   const contact = (
-    <section id="pg-contact" className="pg-sec pg-contact">
+    <section id="pg-contact" className="pg-sec pg-contact" data-tone={toneOf('contact')}>
       <div className="pg-visit" data-side={hoursBeside || reachable ? 'yes' : 'no'}>
         <div className="pg-visit-side">
           <div className="pg-visit-head">
@@ -1128,19 +1156,13 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
             <p className="pg-contact-line">Have a question? Send a message and {page.name} will get back to you.</p>
           </div>
           {hoursBeside ? part('hours') : null}
-          {reachable
-            ? inContact(
-                <div className="pg-box pg-box-reach">
-                  <ReachLines page={page} preview={preview} />
-                </div>,
-              )
-            : null}
+          {reachable ? (
+            <div className="pg-box pg-box-reach">
+              <ReachLines page={page} preview={preview} />
+            </div>
+          ) : null}
         </div>
-        {inContact(
-          <div className="pg-box">
-            <EnquiryForm page={page} send={send} preview={preview} wide />
-          </div>,
-        )}
+        {editor !== null && hoursBeside ? editor.contact(form) : form}
       </div>
     </section>
   );
@@ -1238,7 +1260,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
     const pics = pictures(list, words);
     const split = sideOf(list) === 'beside';
     return (
-      <div className={split ? 'pg-split' : 'pg-stack'} data-flip={split ? flip(name) : undefined} data-long={split && name === 'about' && longWords(page.about ?? '') ? 'yes' : undefined} style={split ? rowOf(list) : undefined}>
+      <div className={split ? 'pg-split' : 'pg-stack'} data-tone={toneOf(name)} data-flip={split ? flip(name) : undefined} data-long={split && name === 'about' && longWords(page.about ?? '') ? 'yes' : undefined} style={split ? rowOf(list) : undefined}>
         {node}
         {editor === null ? pics : frame(pics)}
       </div>

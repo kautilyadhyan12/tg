@@ -4,12 +4,12 @@
 // THE WORST THING: a photo stands by another part's words in some designs, so one of a part the business hid could be shown by a part
 // it did not hide. So the first test counts the photos, for every order of the parts and with each hidden in turn, in all nine looks.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { GymPageView } from './GymPublicPage';
 import { LOOK_CHOICES, MOVING_LOOKS } from './gymPageLooks';
-import { A, B, C, D, E, F, G, KIDS, WHOLE, placed } from './websiteTestPage';
+import { A, B, C, D, E, F, G, GOLD, KIDS, WHOLE, placed } from './websiteTestPage';
 
-const LOOKS = LOOK_CHOICES.map((look) => look.value);
+const LOOKS = LOOK_CHOICES.map((look) => look.key);
 const STILL_LOOKS = LOOKS.filter((look) => !MOVING_LOOKS.includes(look));
 
 beforeEach(() => {
@@ -26,7 +26,10 @@ afterEach(async () => {
 const draw = (page, look, editor = null) => {
   const photos = page.photos.map((p) => ({ ...p, key: p.id, src: `/photos/${p.id}`, alt: `Photo ${p.id}` }));
   render(<GymPageView page={{ ...page, look }} photos={photos} logoSrc={null} send={() => {}} editor={editor} />);
-  return document.querySelector('.pg-in');
+  const root = document.querySelector('.pg-in');
+  // A look this file misspells is drawn as Clean, and nothing here would say so.
+  expect(root.classList.contains(`pg-${look}`), String(look)).toBe(true);
+  return root;
 };
 /** The business's photos on the page, by their ids. */
 const photosOf = (root) => [...root.querySelectorAll('img[src^="/photos/"]')].map((img) => img.getAttribute('src').slice('/photos/'.length));
@@ -66,10 +69,12 @@ describe('the worst thing: a photo of a part the business hid, or one lost', () 
 
 describe('photos beside words', () => {
   const beside = (root) => [...root.querySelectorAll('.pg-wrap .pg-split')].map((row) => [photosOf(row).join(), row.dataset.flip === 'yes' ? 'left' : 'right']);
-  it.each(LOOKS)('%s: on the right, then the left, and so on down the page', (look) => {
+  // At the top a still look has the main photo on the right, and Big photo on the left; a moving one, a picture of KWAZO's across it.
+  it.each(LOOKS)('%s: on one side, then the other, and so on down the page, from the side the top’s is not on', (look) => {
     const sides = beside(draw(WHOLE, look)).map(([, side]) => side);
     expect(sides.length).toBeGreaterThan(5);
-    expect(sides).toEqual(sides.map((_, i) => (i % 2 === 0 ? 'right' : 'left')));
+    const [one, other] = look === 'photo' || MOVING_LOOKS.includes(look) ? ['right', 'left'] : ['left', 'right'];
+    expect(sides).toEqual(sides.map((_, i) => (i % 2 === 0 ? one : other)));
   });
 
   it.each(MOVING_LOOKS)('%s, whose first screen is KWAZO’s picture: the main photo is by About us, and About us’s own by the reasons', (look) => {
@@ -88,15 +93,21 @@ describe('photos beside words', () => {
   });
 });
 
+/** A business that gives no way to reach it but the form. */
+const UNREACHED = { reach: { address: null, phone: null, whatsapp: null, email: null }, links: { instagram: null, facebook: null, tiktok: null, youtube: null, website: null } };
+
 describe('the week’s hours', () => {
-  it.each(MOVING_LOOKS)('%s: last, they stand beside the form; anywhere else, they are a part in their place', (look) => {
-    const last = draw(WHOLE, look);
+  it.each(MOVING_LOOKS)('%s: last, they stand beside the form where nothing else does; else they are a part in their place', (look) => {
+    const last = draw({ ...WHOLE, ...UNREACHED }, look);
     expect(last.querySelectorAll('#pg-hours')).toHaveLength(1);
     expect(last.querySelector('#pg-contact #pg-hours')).not.toBeNull();
     cleanup();
-    const first = draw({ ...WHOLE, parts: turn(WHOLE.parts, 8) }, look);
-    expect(first.querySelectorAll('#pg-hours')).toHaveLength(1);
-    expect(first.querySelector('#pg-contact #pg-hours')).toBeNull();
+    for (const page of [{ ...WHOLE, ...UNREACHED, parts: turn(WHOLE.parts, 8) }, WHOLE, { ...WHOLE, ...UNREACHED, reach: { ...UNREACHED.reach, phone: '0113 496 0000' } }]) {
+      const own = draw(page, look);
+      expect(own.querySelectorAll('#pg-hours')).toHaveLength(1);
+      expect(own.querySelector('#pg-contact #pg-hours')).toBeNull();
+      cleanup();
+    }
   });
   it.each(STILL_LOOKS)('%s: a part of their own right above Get in touch (Kd, 2026-12-11)', (look) => {
     const root = draw(WHOLE, look);
@@ -119,12 +130,42 @@ describe('the coaches', () => {
     ['one with a photo: a part like any other, no card', 1, 1, { cards: 0, arrows: 0 }],
     ['one with none', 1, 0, { cards: 1, arrows: 0 }],
     ['four with none: all in sight', 4, 0, { cards: 4, arrows: 0 }],
-    ['five with none: the row slides', 5, 0, { cards: 5, arrows: 2 }],
+    ['five with none: all in sight, on two rows', 5, 0, { cards: 5, arrows: 0 }],
     ['three with photos: all in sight', 3, 3, { cards: 3, arrows: 0 }],
     ['four with photos: they slide where they are too narrow', 4, 4, { cards: 4, arrows: 2 }],
     ['twelve, some with photos', 9, 4, { cards: 9, arrows: 2 }],
   ])('%s; everybody’s name and photo is there', (_, n, pictured, want) => {
     expect(row(n, pictured)).toEqual({ ...want, photos: pictured, names: n });
+  });
+});
+
+describe('the memberships', () => {
+  const PLANS = [1, 2, 3, 4, 5].map((n) => ({ ...GOLD, typeId: `${String(n).repeat(8)}-cccc-4ccc-8ccc-cccccccccccc`, name: `Plan ${String(n)}` }));
+  it.each(LOOKS)('%s: a Join opens under its own row and is brought into sight, and the others stand in their order', (look) => {
+    const went = [];
+    Element.prototype.scrollIntoView = function goTo(how) {
+      went.push([this.id, how.block]);
+    };
+    try {
+      const root = draw({ ...WHOLE, memberships: PLANS }, look);
+      const plans = () => [...root.querySelectorAll('.pg-plan')];
+      expect(went).toEqual([]);
+      fireEvent.click(within(plans()[1]).getByRole('button', { name: 'Join' }));
+      expect(went).toEqual([[`pg-join-${PLANS[1].typeId}`, 'nearest']]);
+      expect(plans().map((one) => one.classList.contains('pg-plan-open'))).toEqual([false, true, false, false, false]);
+      // Five stand three to a row; a moving look shows four first, two to a row on a tablet.
+      const rows = MOVING_LOOKS.includes(look) ? { '--under-mid': [1, 2, 3, 4, 5], '--under-big': [1, 3, 4, 2, 5] } : { '--under-mid': [1, 3, 2, 4, 5], '--under-big': [1, 3, 2, 4, 5] };
+      for (const [under, want] of Object.entries(rows)) {
+        const place = (one) => Number(one.style.getPropertyValue(one.classList.contains('pg-plan-open') ? under : '--nth'));
+        const stood = plans().map((one, i) => [i + 1, place(one)]).sort((one, two) => one[1] - two[1]);
+        expect(stood.map(([n]) => n), under).toEqual(want);
+      }
+      fireEvent.click(within(plans()[1]).getByRole('button', { name: 'Cancel' }));
+      expect(plans().some((one) => one.classList.contains('pg-plan-open'))).toBe(false);
+      expect(went).toHaveLength(1);
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
   });
 });
 
@@ -145,6 +186,12 @@ describe('in Your website', () => {
     for (const frame of root.querySelectorAll('[data-frame]')) expect(frame.parentElement.closest('[data-frame]'), frame.dataset.frame).toBeNull();
     expect(screen.getAllByRole('heading', { name: 'Get in touch' })).toHaveLength(1);
     cleanup();
-    expect(draw(WHOLE, look, editor).querySelectorAll('[data-frame="contact"]')).toHaveLength(MOVING_LOOKS.includes(look) ? 2 : 1);
+    for (const page of [WHOLE, { ...WHOLE, ...UNREACHED }]) {
+      const drawn = draw(page, look, editor);
+      for (const name of ['contact', 'hours']) expect(drawn.querySelectorAll(`[data-frame="${name}"]`), name).toHaveLength(1);
+      for (const frame of drawn.querySelectorAll('[data-frame]')) expect(frame.parentElement.closest('[data-frame]'), frame.dataset.frame).toBeNull();
+      expect(drawn.querySelector('[data-frame="contact"] form')).not.toBeNull();
+      cleanup();
+    }
   });
 });

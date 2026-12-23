@@ -20,7 +20,7 @@
 
 /* The page is squared paper, its boxes marked at their corners as a plan's are. */
 .pg-xray.pg-in { --grid: color-mix(in srgb, var(--pg-beam) 7%, transparent); background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px, var(--pg-bg); }
-.pg-xray :is(.pg-plan, .pg-coach, .pg-highlight, .pg-box, .pg-close, .pg-facilities) { --c: var(--pg-beam); background:
+.pg-xray :is(.pg-plan, .pg-coach, .pg-box, .pg-mid > .pg-facilities > li) { --c: var(--pg-beam); background:
   linear-gradient(var(--c), var(--c)) 0 0 / 14px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 14px, linear-gradient(var(--c), var(--c)) 100% 0 / 14px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 14px,
   linear-gradient(var(--c), var(--c)) 0 100% / 14px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 14px, linear-gradient(var(--c), var(--c)) 100% 100% / 14px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 14px,
   var(--pg-surface); background-repeat: no-repeat; background-origin: border-box; }

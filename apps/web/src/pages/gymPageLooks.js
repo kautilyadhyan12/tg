@@ -50,6 +50,8 @@ export const PAGE_LOOKS = {
     line: 'A dark page with big capital letters.',
     bg: '#0E0E10',
     surface: '#19191C',
+    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
+    band: '#1D1D21',
     plan: '#202024',
     field: '#0E0E10',
     footer: '#000000',
@@ -64,7 +66,7 @@ export const PAGE_LOOKS = {
   },
   photo: {
     shade: 'light',
-    line: 'Your main photo across the top, your name over it.',
+    line: 'Your main photo big at the top, your name on your colour beside it.',
     bg: '#FFFFFF',
     surface: '#F4F3F0',
     plan: '#F4F3F0',
@@ -81,7 +83,7 @@ export const PAGE_LOOKS = {
   },
   calm: {
     shade: 'light',
-    line: 'Soft cream with round corners, everything centred.',
+    line: 'Soft cream with round corners and centred words.',
     bg: '#F6EFE4',
     surface: '#FFFCF7',
     plan: '#FFFCF7',
@@ -122,6 +124,8 @@ export const PAGE_LOOKS = {
     line: 'A line of light shows the plan under a drawn room. It moves as visitors scroll.',
     bg: '#0B0B0D',
     surface: '#161514',
+    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
+    band: '#1D1C1A',
     plan: '#161514',
     field: '#0B0B0D',
     footer: '#0B0B0D',
@@ -160,6 +164,8 @@ export const PAGE_LOOKS = {
     line: 'Flowing dots of colour that gather into a figure. It moves as visitors scroll.',
     bg: '#0B0B0D',
     surface: '#161514',
+    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
+    band: '#1D1C1A',
     plan: '#161514',
     field: '#0B0B0D',
     footer: '#0B0B0D',
@@ -177,6 +183,8 @@ export const PAGE_LOOKS = {
     line: 'Starts close up, then pulls back to the whole room. It moves as visitors scroll.',
     bg: '#0B0B0D',
     surface: '#161514',
+    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
+    band: '#1D1C1A',
     plan: '#161514',
     field: '#0B0B0D',
     footer: '#0B0B0D',
@@ -224,21 +232,31 @@ export function pageParts(page) {
  *  button, in letters. */
 const MENU_ROOM = [
   [760, 38],
+  [840, 47],
   [880, 55],
   [1000, 74],
   [1240, 91],
 ];
-/** From how wide a page the menu bar names each of its parts, from how long the names are: as many as fit in the page's order, after
+/** What people come to a business's website for, first: these are named in the menu bar before the rest. */
+const MENU_FIRST = ['memberships', 'classes', 'about', 'coaches', 'facilities'];
+/** From how wide a page the menu bar names each of its parts (`[part, name]`), from how long the names are: as many as fit, the most asked for first, after
  *  the names that are always there (`last`: Get in touch); null: not in the bar at any width (the page scrolls to it, and the foot of the
  *  page links it). Each name counts its letters and three for the space around it (Q9-b's walk). Narrower than 760 px the bar is
  *  the logo and Join, as on a phone. A section's own title counts the same way (Q10). Before Q11 the bar named all the parts or none;
  *  with Classes and the coaches a full page would have named none. */
-export function menuPlan(names, last = []) {
+export function menuPlan(parts, last = []) {
+  const rank = ([part]) => (MENU_FIRST.includes(part) ? MENU_FIRST.indexOf(part) : MENU_FIRST.length);
+  const wanted = [...parts].sort((a, b) => rank(a) - rank(b));
+  const from = new Map();
   let used = last.reduce((sum, name) => sum + name.length + 3, 0);
-  return names.map((name) => {
-    used += name.length + 3;
-    return MENU_ROOM.find(([, room]) => used <= room)?.[0] ?? null;
-  });
+  for (const [width, room] of MENU_ROOM) {
+    for (const one of wanted) {
+      if (from.has(one) || used + one[1].length + 3 > room) continue;
+      from.set(one, width);
+      used += one[1].length + 3;
+    }
+  }
+  return parts.map((one) => from.get(one) ?? null);
 }
 
 /** Liquid's flowing colour, for no words: bright enough to be seen flowing on the dark page, 4 to 1 or more, and deeper than the
@@ -262,6 +280,8 @@ export function pageColours(look, colour) {
   return {
     '--pg-bg': l.bg,
     '--pg-surface': l.surface,
+    '--pg-page': l.bg,
+    '--pg-tone': l.band ?? l.surface,
     '--pg-plan': l.plan,
     '--pg-field': l.field,
     '--pg-footer': l.footer,
@@ -303,14 +323,15 @@ export function contrast(a, b) {
 export function wordPairs() {
   const out = [];
   for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
-    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer', ...(l.note === undefined ? [] : ['note'])]) {
+    const extra = ['note', 'band'].filter((one) => l[one] !== undefined);
+    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer', ...extra]) {
       for (const words of ['ink', 'muted']) out.push([`${lookKey}: ${words} on ${behind}`, l[words], l[behind]]);
     }
-    for (const behind of ['bg', 'surface', 'field']) out.push([`${lookKey}: a form's problem on ${behind}`, l.bad, l[behind]]);
+    for (const behind of ['bg', 'surface', 'field', ...(l.band === undefined ? [] : ['band'])]) out.push([`${lookKey}: a form's problem on ${behind}`, l.bad, l[behind]]);
     for (const [colourKey, colour] of Object.entries(PAGE_COLOURS)) {
       const c = colour[l.shade];
       out.push([`${lookKey} ${colourKey}: a button's words`, c.on, c.fill]);
-      for (const behind of ['bg', 'surface', 'plan', ...(l.note === undefined ? [] : ['note'])]) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
+      for (const behind of ['bg', 'surface', 'plan', ...extra]) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
     }
   }
   return out;
@@ -320,7 +341,7 @@ export function wordPairs() {
 export function fieldEdges() {
   const out = [];
   for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
-    for (const behind of ['field', 'bg', 'surface']) out.push([`${lookKey}: a field's edge on ${behind}`, l.fieldLine, l[behind]]);
+    for (const behind of ['field', 'bg', 'surface', 'plan']) out.push([`${lookKey}: a field's edge on ${behind}`, l.fieldLine, l[behind]]);
   }
   return out;
 }

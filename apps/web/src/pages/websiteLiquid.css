@@ -14,8 +14,8 @@
 /* Where the opening words start higher (a special offer), the figure stands higher too: its top is empty. */
 .pg-liquid.pg-in:has(.pg-offer) .pg-stage { --art: 0.6; --up: -0.09; }
 
-/* Two waves between the parts, in the middle of the space there. */
-.pg-waves { position: relative; height: 32px; margin-block: calc(-0.5 * (var(--pg-gap) + 32px)); overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 32px; pointer-events: none; }
+/* Two waves along the line between two parts. */
+.pg-waves { position: relative; z-index: 1; height: 32px; margin-block: -16px; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 32px; pointer-events: none; }
 .pg-waves i { position: absolute; top: 0; left: 0; width: calc(100% + 320px); height: 24px; background: var(--pg-accent); opacity: 0.7;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cpath d='M0 12C53 0 107 0 160 12S267 24 320 12' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / 320px 24px repeat-x;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cpath d='M0 12C53 0 107 0 160 12S267 24 320 12' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / 320px 24px repeat-x; }

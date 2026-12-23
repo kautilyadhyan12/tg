@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { coachShape, photoRow, shapeOf } from './websiteFrames';
-import { photoSide, slidesOnPhone } from './websiteLayout';
+import { photoSide, slidesOnPhone, teamAs } from './websiteLayout';
 import { styleRules, styleSaid, styleSum } from './websiteTestPage';
 
 // Kd, at Q13-a's click-through: "when uploading a photo it gets cuted in the website and looks bad only half pic is shown like
@@ -20,9 +20,14 @@ const said = styleSaid(rules);
 const WIDE = '@container (min-width: 760px)';
 const WIDER = '@container (min-width: 1000px)';
 const PHONE = '@container (max-width: 759.98px)';
-/** The page's own spaces, as the styles have them on a phone or a computer; `--pg-edge` is Paper cutouts' white paper round a photo. */
-const spaces = (wide, edge = 0) => ({
-  ...Object.fromEntries(['--pg-gut', '--pg-card', '--pg-tallest'].map((name) => [name, (wide ? said('.pg-in', name, WIDE) : undefined) ?? said('.pg-in', name)])),
+/** The page on a phone, in Your website on a laptop, on a laptop and on a big monitor: its width, and how much of it its boxes and photos have. */
+const PAGES = { phone: [390, 350], preview: [853, 773], laptop: [1366, 1180], monitor: [2560, 1440] };
+/** What the styles say of the page itself at that width. */
+const ofPage = (page, name) => (PAGES[page][0] >= 1000 ? said('.pg-in', name, WIDER) : undefined) ?? (PAGES[page][0] >= 760 ? said('.pg-in', name, WIDE) : undefined) ?? said('.pg-in', name);
+/** The page's own spaces there; `--pg-edge` is Paper cutouts' white paper round a photo. */
+const spaces = (page, edge = 0) => ({
+  ...Object.fromEntries(['--pg-gut', '--pg-card', '--pg-tallest'].map((name) => [name, ofPage(page, name)])),
+  '--pg-side': `${String((PAGES[page][0] - PAGES[page][1]) / 2)}px`,
   '--pg-edge': `${String(edge)}px`,
 });
 /** `flex: grow shrink basis`, or `flex-basis`, of a rule. */
@@ -53,16 +58,29 @@ function boxes(shapes, room, [grow, , basis], given, more = () => ({})) {
 }
 const across = (list, gap) => sum(list.map((box) => box.w)) + (list.length - 1) * gap;
 
+describe('the pages these tests are of', () => {
+  it('are as wide as the styles make them', () => {
+    expect(said('.pg-in', '--pg-wide')).toBe('clamp(1180px, 68cqw, 1440px)');
+    for (const [page, [wide, room]] of Object.entries(PAGES)) {
+      const side = Math.max(parseFloat(ofPage(page, '--pg-pad')), (wide - Math.min(1440, Math.max(1180, wide * 0.68))) / 2);
+      expect(wide - 2 * side, page).toBeCloseTo(page === 'laptop' ? 1180 : room, 3);
+    }
+  });
+});
+
 describe('a business’s photos are drawn whole, and those on a row at one height', () => {
   it('knows every set of one, two and three', () => expect(sets.length).toBe(9 + 81 + 729));
 
   it.each([
-    [354, 'a phone', false, 0],
-    [842, 'Your website on a laptop', true, 0],
-    [1180, 'a computer', true, 0],
-    [1180, 'Paper cutouts, each on its paper', true, 20],
-  ])('%s px wide, %s: a row’s photos are of one height and reach both its ends', (room, _, wide, edge) => {
-    const given = spaces(wide, edge);
+    ['phone', 0],
+    ['preview', 0],
+    ['laptop', 0],
+    ['monitor', 0],
+    ['phone', 20],
+    ['laptop', 20],
+  ])('on a %s, %s px of paper round each: a row’s photos are of one height and reach both its ends', (page, edge) => {
+    const given = spaces(page, edge);
+    const room = PAGES[page][1];
     for (const set of sets) {
       const drawn = boxes(shapesOf(set), room, flexOf('.pg-frames > *'), given);
       expect(spread(drawn.map((box) => box.h)), set.join()).toBeLessThan(0.01);
@@ -72,29 +90,41 @@ describe('a business’s photos are drawn whole, and those on a row at one heigh
 
   it('on a phone a row that slides is of one height too, and shows the next photo’s edge', () => {
     for (const edge of [0, 20]) {
-      const given = spaces(false, edge);
+      const given = spaces('phone', edge);
       for (const set of sets.filter((one) => slidesOnPhone(shapesOf(one)))) {
-        const drawn = boxes(shapesOf(set), 354, flexOf(".pg-frames[data-slides='yes'] > *", PHONE), given, () => ({ '--most': Math.max(...shapesOf(set)), '--tall': '9999px' }));
+        const drawn = boxes(shapesOf(set), 350, flexOf(".pg-frames[data-slides='yes'] > *", PHONE), given, () => ({ '--most': Math.max(...shapesOf(set)), '--tall': '9999px' }));
         // Room left over is shared by their shapes: still one height.
         expect(spread(drawn.map((box) => box.h)), set.join()).toBeLessThan(0.01);
-        expect(Math.max(...drawn.map((box) => box.w)), set.join()).toBeLessThanOrEqual(354);
+        expect(Math.max(...drawn.map((box) => box.w)), set.join()).toBeLessThanOrEqual(350);
       }
     }
   });
 
-  it('beside words they have half the page at the most, and are about as tall wherever they stand', () => {
-    for (const room of [842, 1180]) {
+  it('beside words they have a little over half the page at the most, are never taller than the window, and are large enough to see', () => {
+    for (const page of ['preview', 'laptop', 'monitor']) {
       for (const edge of [0, 20]) {
         for (const set of sets.filter((one) => photoSide(shapesOf(one)) === 'beside')) {
-          const line = sum(shapesOf(set));
-          const given = { ...spaces(true, edge), ...photoRow([], shapesOf(set)) };
-          const pics = styleSum(said('.pg-split', '--pics', WIDE), given, { whole: room, h: 768 });
-          expect(pics, set.join()).toBeLessThanOrEqual(room / 2);
-          const tall = (pics - (set.length - 1) * 16 - set.length * edge) / line;
-          expect(tall, set.join()).toBeLessThanOrEqual(440.01);
-          expect(tall, set.join()).toBeGreaterThan(room === 1180 ? 225 : 140);
+          const given = { ...spaces(page, edge), ...photoRow([], shapesOf(set)) };
+          const pics = styleSum(said('.pg-split', '--pics', WIDE), given, { w: PAGES[page][0], h: 768 });
+          expect(pics, set.join()).toBeLessThanOrEqual(PAGES[page][1] * 0.54);
+          const tall = (pics - (set.length - 1) * parseFloat(given['--pg-card']) - set.length * edge) / sum(shapesOf(set));
+          expect(tall, set.join()).toBeLessThanOrEqual(768 - 149);
+          expect(tall, set.join()).toBeGreaterThan(page === 'preview' ? 130 : 220);
         }
       }
+    }
+  });
+
+  it('a little photo stays little: beside words, in a row across the page and at the top', () => {
+    for (const set of sets) {
+      // The smallest is 200 px tall, as a photo passed on in a chat may be.
+      const photos = shapesOf(set).map((r, i) => ({ width: Math.round(200 * (i + 1) * r), height: 200 * (i + 1) }));
+      const given = { ...spaces('laptop'), ...photoRow(photos, shapesOf(set)) };
+      const tallIn = (width) => (width - (set.length - 1) * parseFloat(given['--pg-card'])) / sum(shapesOf(set));
+      expect(tallIn(styleSum(said('.pg-in .pg-frames', 'max-width'), given)), set.join()).toBeLessThan(300.01);
+      expect(tallIn(styleSum(said('.pg-split', '--pics', WIDE), given, { w: 1366, h: 768 })), set.join()).toBeLessThan(300.01);
+      if (set.length > 1) continue;
+      for (const top of [".pg-has-photo[data-side='beside']", ".pg-photo .pg-has-photo[data-side='beside']"]) expect(tallIn(styleSum(said(top, '--pics', WIDE), given, { w: 1366, h: 768 })), `${top} ${set.join()}`).toBeLessThan(300.01);
     }
   });
 
@@ -121,17 +151,40 @@ describe('the coaches’ cards', () => {
   });
 
   it.each([
-    [842, 3, WIDE, 0],
-    [842, 3, WIDE, 20],
-    [1180, 4, WIDER, 0],
-    [1180, 4, WIDER, 20],
-  ])('%s px wide, %s on a row (%s, %s px of paper): their photos are of one height, and the row reaches both its ends', (room, most, inside, edge) => {
-    const given = spaces(true, edge);
+    ['preview', 3, WIDE, 0],
+    ['preview', 3, WIDE, 20],
+    ['laptop', 4, WIDER, 0],
+    ['laptop', 4, WIDER, 20],
+    ['monitor', 4, WIDER, 0],
+  ])('on a %s, %s on a row (%s, %s px of paper): their photos are of one height, and the row reaches both its ends', (page, most, inside, edge) => {
+    const given = spaces(page, edge);
+    const room = PAGES[page][1];
+    // The styles write it whole at one width, and only the basis at the next.
+    const flex = inside === WIDE ? flexOf('.pg-coach', WIDE) : ['0', '0', said('.pg-coach', 'flex-basis', WIDER)];
     for (const team of [...teams(2), ...teams(3), ...teams(4)]) {
-      const drawn = boxes(team, room, flexOf('.pg-coach', inside), { ...given, ...row(team) });
+      const drawn = boxes(team, room, flex, { ...given, ...row(team) });
       expect(spread(drawn.map((box) => box.h)), team.join()).toBeLessThan(0.01);
-      expect(across(drawn.slice(0, most), 16), team.join()).toBeCloseTo(room, 3);
+      expect(across(drawn.slice(0, most), parseFloat(given['--pg-card'])), team.join()).toBeCloseTo(room, 3);
     }
+  });
+
+  it('two people, each photo beside its words: as tall as each other in every look, and never nothing', () => {
+    const ruled = said('.pg-coach-wide .pg-coach-face', 'width', WIDE);
+    expect(ruled).toBe('calc(var(--r) * var(--face))');
+    // Paper cutouts gives a coach's photo a width of its own, less its paper: not where the card's own words need the rest.
+    expect(said('.pg-in.pg-cutouts .pg-coach-wide > .pg-coach-face', 'width', WIDE)).toBe(ruled);
+    for (const page of ['preview', 'laptop', 'monitor']) {
+      for (const team of teams(2).filter((two) => teamAs(two, 2) === 'wide')) {
+        const tall = styleSum(said('.pg-coach-wide', '--face', WIDE), { ...spaces(page), ...row(team) }, { w: PAGES[page][0] });
+        expect(tall, team.join()).toBeGreaterThan(110);
+        // The words have two fifths of the card, at the least.
+        expect(Math.max(...team) * tall, team.join()).toBeLessThan(((PAGES[page][1] - 20) / 2) * 0.6);
+      }
+    }
+  });
+
+  it('a piece of tape is placed on what it holds', () => {
+    for (const held of ['.pg-frame', '.pg-coach', '.pg-moving .pg-plan', '.pg-paper']) expect(said(held, 'position'), held).toBe('relative');
   });
 
   it('a look’s row counts in what its card takes from the photo at each side', () => {
@@ -142,13 +195,13 @@ describe('the coaches’ cards', () => {
     expect([edge('.pg-cutouts .pg-team'), said('.pg-cutouts .pg-coach:not(.pg-coach-plain) > .pg-coach-face', 'width')]).toEqual(['20px', 'calc(100% - 20px)']);
   });
 
-  it.each([196, 304, 354, 394])('on a phone %s px wide: of one height for every photo held upright or square, no card too narrow for a name or wider than the page', (room) => {
-    const given = spaces(false);
+  it.each([240, 304, 350, 390])('on a phone %s px wide: of one height for every photo held upright or square, no card too narrow for a name or wider than the page', (room) => {
+    const given = spaces('phone');
     for (const team of [...teams(2), ...teams(3)]) {
       const drawn = boxes(team, room, flexOf('.pg-coach'), { ...given, ...row(team) });
       for (const box of drawn) {
         expect(box.w, team.join()).toBeLessThanOrEqual(room + 0.01);
-        expect(box.w, team.join()).toBeGreaterThan(room === 196 ? 119 : 139.9);
+        expect(box.w, team.join()).toBeGreaterThan(room === 240 ? 119 : 139.9);
       }
       if (Math.max(...team) <= 1 && room > 300) expect(spread(drawn.map((box) => box.h)), team.join()).toBeLessThan(0.01);
     }
@@ -163,7 +216,7 @@ describe('the styles never give a photo’s frame a shape of its own', () => {
     for (const box of ['.pg-frame', '.pg-coach-face']) expect(said(box, 'aspect-ratio'), box).toBe('var(--r)');
   });
   it('and is never drawn so much bigger than the photo is that it is a blur', () => {
-    for (const row of ['.pg-in .pg-frames', ".pg-in .pg-frames[data-count='1']"]) expect(said(row, 'max-width'), row).toContain('var(--tall)');
+    expect(said('.pg-in .pg-frames', 'max-width')).toContain('var(--tall)');
     expect(said('.pg-split', '--pics', WIDE)).toContain('var(--tall)');
     expect(said('.pg-moving .pg-main .pg-frame', 'width')).toContain('var(--tall)');
   });

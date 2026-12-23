@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { GymPageView } from './GymPublicPage';
 import { MOVING_LOOKS } from './gymPageLooks';
-import { GOLD, TRIAL, WHOLE, given } from './websiteTestPage';
+import { GOLD, TRIAL, WHOLE, given, placed } from './websiteTestPage';
 
 /** What the browser says of the device, and the frames of the page run by hand, `ms` apart. */
 let device;
@@ -476,7 +476,7 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
 
 // A link glides to its part, but not for somebody who asked for less motion: in every look, and in the row of coaches too.
 describe('a press that takes the visitor somewhere', () => {
-  // Past four the row of coaches slides, and has its arrows.
+  // Past four with photos the row of coaches slides, and has its arrows.
   const COACHES = [1, 2, 3, 4, 5].map((n) => ({ ...WHOLE.coaches[0], id: `22222222-bbbb-4bbb-8bbb-bbbbbbbbbbb${String(n)}`, name: `Coach ${String(n)}` }));
   it.each([
     [false, 'smooth'],
@@ -487,7 +487,7 @@ describe('a press that takes the visitor somewhere', () => {
     Element.prototype.scrollIntoView = (how) => went.push(how.behavior);
     Element.prototype.scrollBy = (how) => went.push(how.behavior);
     try {
-      draw({ ...WHOLE, look: MOVING_LOOKS[0], coaches: COACHES });
+      draw({ ...WHOLE, look: MOVING_LOOKS[0], coaches: COACHES, photos: placed(COACHES.map((one) => [one.id, `coach:${one.id}`])) });
       fireEvent.click(document.querySelector('.pg-nav a[href="#pg-memberships"]'));
       fireEvent.click(document.querySelector('.pg-arrows button'));
       expect(went).toEqual([behavior, behavior]);

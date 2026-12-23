@@ -822,7 +822,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(main.closest('header')).not.toBeNull();
     expect(within(document.getElementById('pg-about')).getByRole('img').getAttribute('alt')).toBe('Canal Street Gym, About us photo 1 of 1');
     const list = within(document.getElementById('pg-facilities')).getByRole('list', { name: 'Facilities photos' });
-    expect(list.dataset.count).toBe('2');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     const facilities = within(list).getAllByRole('img');
     expect(facilities.map((img) => img.getAttribute('alt'))).toEqual(['Canal Street Gym, Facilities photo 1 of 2', 'Canal Street Gym, Facilities photo 2 of 2']);
     expect(facilities[1].getAttribute('src')).toMatch(new RegExp(`/photos/${D}$`));
@@ -1099,7 +1099,7 @@ describe('sections of the business’s own (Q10)', () => {
     expect(ids()).toEqual(['pg-about', 'pg-contact']);
   });
 
-  it('the menu names as many parts as fit, in the page’s order: those after a long title from 1,240 px or only in the foot', async () => {
+  it('the menu names as many parts as fit, in the page’s order: a long title from a wider page, or only in the foot', async () => {
     const long = { id: KIDS, title: 'Saturday morning gymnastics for children', words: 'Ages 6 to 12.' };
     /** The bar's names, each with the page's width it is named from: 760 px, or what its class says (`pg-nav-from-1240`). */
     const bar = (menu) => [...menu.querySelectorAll('.pg-nav-links a')].map((a) => [a.textContent, Number(/pg-nav-from-(\d+)/.exec(a.className)?.[1] ?? 760)]);
@@ -1110,8 +1110,8 @@ describe('sections of the business’s own (Q10)', () => {
     // No membership: the bar's own button is Get in touch, so the names have the room it would take.
     expect(bar(menu)).toEqual([
       ['About us', 760],
-      ['Kids classes', 760],
-      ['Facilities', 880],
+      ['Kids classes', 840],
+      ['Facilities', 760],
     ]);
     cleanup();
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: [long, { id: LADIES, title: 'Ladies hours', words: 'Ten till twelve.' }] } } });
@@ -1119,9 +1119,9 @@ describe('sections of the business’s own (Q10)', () => {
     const longMenu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
     expect(bar(longMenu)).toEqual([
       ['About us', 760],
-      ['Saturday morning gymnastics for children', 880],
-      ['Ladies hours', 1000],
-      ['Facilities', 1240],
+      ['Saturday morning gymnastics for children', 1240],
+      ['Ladies hours', 840],
+      ['Facilities', 760],
     ]);
     cleanup();
     const more = [long, { id: LADIES, title: 'Women-only hours every weekday morning', words: 'Ten till twelve.' }];
@@ -1130,7 +1130,8 @@ describe('sections of the business’s own (Q10)', () => {
     const full = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
     expect(bar(full)).toEqual([
       ['About us', 760],
-      ['Saturday morning gymnastics for children', 880],
+      ['Saturday morning gymnastics for children', 1000],
+      ['Facilities', 760],
     ]);
     // Those the bar has no room for are in the foot of the page, with every other part.
     expect(foot()).toEqual(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning', 'Facilities', 'Get in touch']);

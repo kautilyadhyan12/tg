@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACROSS, columnsFor, longWords, mainPhotoPlan, photoSide, plansAs, slidesOnPhone, teamAs } from './websiteLayout';
+import { ACROSS, cardsAcross, columnsFor, longWords, mainPhotoPlan, orderOpen, photoSide, slidesOnPhone, teamAs, wordsToRead } from './websiteLayout';
 
 // Kd, 2026-12-24, at Q13-b's click-through: "some boxes big some small , some pic big some small , uneveb layout , some thing are a
 // long list". Every number of things a business may show, and every shape a phone, a camera or a poster gives.
@@ -10,15 +10,15 @@ const shapesOf = (set) => set.map((name) => SHAPES[name]);
 const total = (set) => shapesOf(set).reduce((all, one) => all + one, 0);
 
 describe('photos beside the words, or across the page', () => {
-  it('every one, two and three photos: a row across is never taller than 560 on the widest page, and one beside is never low', () => {
+  it('every one, two and three photos: a row across is never taller than the window, and one beside is never low', () => {
     expect(sets).toHaveLength(9 + 81 + 729);
     for (const set of sets) {
       const across = photoSide(shapesOf(set)) === 'across';
       expect(across, set.join()).toBe(total(set) >= ACROSS);
-      // 1,180 across; half of it, less the space between, beside words.
-      const tall = ((across ? 1180 : 566) - (set.length - 1) * 16) / total(set);
-      if (across) expect(tall, set.join()).toBeLessThanOrEqual(562);
-      else expect(tall, set.join()).toBeGreaterThan(250);
+      // The page's words are 1,180 px wide on a laptop and 1,440 on a big monitor; photos beside words have a little over half of that.
+      const tall = (room) => (room - (set.length - 1) * 20) / total(set);
+      if (across) expect([tall(1180) < 540, tall(1440) < 655], set.join()).toEqual([true, true]);
+      else expect(tall((1180 - 72) * 0.54), set.join()).toBeGreaterThan(250);
     }
   });
   it.each([
@@ -27,50 +27,76 @@ describe('photos beside the words, or across the page', () => {
     [['film'], 'beside'],
     [['portrait', 'portrait'], 'beside'],
     [['poster', 'square'], 'beside'],
+    [['square', 'square'], 'beside'],
+    [['camera', 'portrait'], 'beside'],
+    [['wide', 'portrait'], 'across'],
     [['camera', 'camera'], 'across'],
     [['wide', 'square'], 'across'],
     [['portrait', 'portrait', 'portrait'], 'across'],
     [['story', 'story', 'story'], 'beside'],
   ])('%s: %s', (set, side) => expect(photoSide(shapesOf(set))).toBe(side));
-  it('on a phone 390 wide, a row that does not slide is 200 or taller, and one that slides would be lower than that', () => {
+  it('on a phone 390 wide, a row that does not slide is worth seeing, and one that slides would be lower than that', () => {
     for (const set of sets) {
-      const tall = (390 - 36 - (set.length - 1) * 12) / total(set);
+      const tall = (390 - 40 - (set.length - 1) * 14) / total(set);
       if (slidesOnPhone(shapesOf(set))) expect(tall, set.join()).toBeLessThan(200);
-      else if (set.length > 1) expect(tall, set.join()).toBeGreaterThan(185);
+      else if (set.length > 1) expect(tall, set.join()).toBeGreaterThan(180);
     }
   });
   it('words of 900 letters or fewer are never taller than the photo beside them; longer ones start level with it', () => {
     expect([longWords(''), longWords('x'.repeat(900)), longWords('x'.repeat(901))]).toEqual([false, false, true]);
   });
+  it('up to four lines of words may stand in the middle; more are read at the left', () => {
+    expect([wordsToRead(''), wordsToRead('x'.repeat(240)), wordsToRead('x'.repeat(241))]).toEqual([false, false, true]);
+  });
 });
 
 describe('boxes on rows', () => {
-  it('up to thirty things in up to four columns: never more than two places empty, and never more rows than one fewer column gives', () => {
-    for (const most of [3, 4]) {
+  /** What the page asks for: the memberships and the coaches with no photos on a computer and on a tablet, and the facilities. */
+  const ROWS = [[4, 3], [6, 5, 4], [3, 2]];
+  const last = (n, across) => n % across || across;
+  it('one row for as many as fit on it; for more, none of the other numbers leaves fewer places empty on the last row', () => {
+    for (const rows of ROWS) {
       for (let n = 1; n <= 30; n += 1) {
-        const columns = columnsFor(n, most);
-        const empty = (columns - (n % columns)) % columns;
-        expect(columns, `${n} in ${most}`).toBeLessThanOrEqual(most);
-        expect(empty, `${n} in ${most}`).toBeLessThanOrEqual(2);
-        if (n > most) expect(columns, `${n} in ${most}`).toBeGreaterThanOrEqual(most - 1);
+        const across = columnsFor(n, rows);
+        if (n <= rows[0]) expect(across, `${n} of ${rows}`).toBe(n);
+        else {
+          expect(rows, `${n} of ${rows}`).toContain(across);
+          for (const other of rows) expect(across - last(n, across), `${n} of ${rows}`).toBeLessThanOrEqual(other - last(n, other));
+        }
       }
     }
   });
-  it.each([[1, 1], [2, 2], [3, 3], [4, 4], [5, 3], [6, 3], [7, 4], [8, 4], [9, 3], [10, 4], [12, 4]])('%d things stand in %d columns', (n, columns) => expect(columnsFor(n, 4)).toBe(columns));
+  it.each([[1, 1], [2, 2], [3, 3], [4, 4], [5, 3], [6, 3], [7, 4], [8, 4], [9, 3], [11, 4], [12, 4]])('%d things, up to four on a row: %d', (n, across) => expect(columnsFor(n, [4, 3])).toBe(across));
+  it('nothing at all is one', () => expect(columnsFor(0, [4, 3])).toBe(1));
 });
 
 describe('memberships', () => {
   it.each([
-    [1, false, 'rows'],
-    [2, false, 'cards'],
-    [3, false, 'cards'],
-    [4, false, 'cards'],
-    [5, false, 'rows'],
-    [60, false, 'rows'],
-    [1, true, 'rows'],
-    [3, true, 'rows'],
-    [9, true, 'rows'],
-  ])('%d of them, a photo beside them %s: %s', (count, beside, as) => expect(plansAs(count, beside)).toBe(as));
+    [1, 1, 1],
+    [2, 2, 2],
+    [3, 3, 3],
+    [4, 2, 4],
+    [5, 3, 3],
+    [6, 3, 3],
+    [8, 2, 4],
+    [9, 3, 3],
+    [10, 2, 4],
+    [60, 3, 4],
+  ])('%d of them: %d on a row on a tablet, %d on a computer', (count, mid, big) => expect(cardsAcross(count)).toEqual({ mid, big }));
+
+  it('the box a Join opens is under its own row, and the others keep their order', () => {
+    for (const across of [1, 2, 3, 4]) {
+      for (let count = 1; count <= 12; count += 1) {
+        for (let at = 0; at < count; at += 1) {
+          const others = Array.from({ length: count }, (_, i) => ({ i, order: i === at ? orderOpen(at, across) : i * 10 })).sort((one, two) => one.order - two.order).map((one) => one.i);
+          const row = Math.floor(at / across);
+          const before = Array.from({ length: Math.min(count, (row + 1) * across) }, (_, i) => i).filter((i) => i !== at);
+          const after = Array.from({ length: count }, (_, i) => i).slice((row + 1) * across);
+          expect(others, `${at} of ${count}, ${across} on a row`).toEqual([...before, at, ...after]);
+        }
+      }
+    }
+  });
 });
 
 describe('the coaches', () => {
