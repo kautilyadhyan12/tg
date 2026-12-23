@@ -309,7 +309,8 @@ describe("the rest", () => {
     expect(await screen.findByText("You're no longer a member of Iron House.")).toBeTruthy();
     expect(within(screen.getByTestId("waiver-paper-failed")).queryByText("Try again")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Close"));
-    // Lotus Yoga's ask is above the cards, never hidden behind it (43e's review, H1).
+    // Lotus Yoga's ask is on its own page (Kd, 2026-12-23).
+    await showPlace("Lotus Yoga");
     await fireEvent.press(await screen.findByTestId(`waiver-ask-${LOTUS.id}`));
     expect(await screen.findByText("We couldn't load Lotus Yoga's waiver. Check your connection and try again.")).toBeTruthy();
     // The page's own, over the tab.

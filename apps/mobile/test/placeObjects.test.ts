@@ -2,7 +2,8 @@
 // where its words stay on screen.
 import { describe, expect, it } from "vitest";
 import { colours } from "../src/look/colours";
-import { BADGE_HANGS, SHELF, badgeHangs, stickerOnShelf, stickerTopHeight } from "../src/look/sizing";
+import { stickerStands } from "../src/look/pictures";
+import { BADGE_HANGS, SHELF, STICKER_WIDEST, TOP_ROW, badgeHangs, stickerOnShelf } from "../src/look/sizing";
 import { PASS_GOOD_MS, passLeft } from "../src/screens/gym/passView";
 
 const channel = (value: number) => (value / 255 <= 0.03928 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
@@ -21,23 +22,15 @@ describe("words on paper", () => {
   });
 });
 
-describe("a page's sticker on its shelf", () => {
-  const waiver = { width: 376 / 480, height: 414 / 480, right: 54 / 480, foot: 44 / 480 };
-  const classes = { width: 474 / 480, height: 266 / 480, right: 3 / 480, foot: 96 / 480 };
-  it.each([
-    ["Kd's phone", 432, 960],
-    ["a small phone", 360, 720],
-    ["an opened folding phone", 690, 829],
-  ])("%s: its foot is on the shelf and it stays in the band, whatever empty room its picture has", (_name, width, height) => {
-    const band = stickerTopHeight(width, height);
-    for (const stands of [waiver, classes]) {
-      const at = stickerOnShelf(band, stands);
-      const foot = at.bottom + stands.foot * at.side;
-      expect(foot).toBeGreaterThan(SHELF - 4);
-      expect(foot).toBeLessThanOrEqual(SHELF);
-      expect(foot + stands.height * at.side).toBeLessThan(band);
-      expect(Math.abs(at.right + stands.right * at.side - 12)).toBeLessThanOrEqual(0.5);
-    }
+describe("a page's sticker, in one line with Back and the title", () => {
+  it.each(Object.entries(stickerStands))("%s stands on the shelf, within the line's height, and leaves the title its room", (_name, stands) => {
+    const at = stickerOnShelf(stands);
+    const foot = at.bottom + stands.foot * at.side;
+    expect(foot).toBeGreaterThan(SHELF - 4);
+    expect(foot).toBeLessThanOrEqual(SHELF);
+    expect(foot + stands.height * at.side).toBeLessThanOrEqual(SHELF + TOP_ROW);
+    expect(at.wide).toBeLessThanOrEqual(STICKER_WIDEST);
+    expect(Math.abs(at.right + stands.right * at.side - 12)).toBeLessThanOrEqual(0.5);
   });
 });
 

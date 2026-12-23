@@ -2,11 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { File } from "expo-file-system";
 import { memberReferralResponseSchema, referralMemberGiftWords, referralTickets } from "@app/shared";
 import { App } from "../../src/App";
+import { toSignWords } from "../../src/screens/gym/PlaceCards";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Route } from "../kit";
-import { placeInFront } from "./places";
+import { openPlaces, placeInFront, showPlace } from "./places";
 
-// The Gym tab as drawn (44a): a picture on top, one place at a time as a card with the others behind it, its things as
-// stickers on shelves.
+// The Gym tab as drawn (44a): a picture on top, one place at a time as a card, its things as stickers on shelves, and every
+// other place in one list.
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000", webUrl: "http://localhost:5173" };
 const noWait = () => Promise.resolve();
@@ -30,12 +31,18 @@ const mine = (...orgs: object[]): Route => () => ({ status: 200, body: { orgs, f
 async function openGym(routes: Record<string, Route>) {
   const server = fakeServer({ "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }), ...routes });
   await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
+  // An invitation still waiting is asked first, before the tabs: it is put off here.
+  await waitFor(() => {
+    expect(screen.queryAllByRole("tab").length + screen.queryAllByRole("button", { name: "Not now" }).length).toBeGreaterThan(0);
+  });
+  const notNow = screen.queryByRole("button", { name: "Not now" });
+  if (notNow !== null) await fireEvent.press(notNow);
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
   return server;
 }
-const pick = (name: string) => fireEvent.press(screen.getByRole("button", { name: `Show ${name}` }));
+const pick = showPlace;
 
 const { notifications } = jest.requireMock<{ notifications: { taps: ((response: unknown) => void)[] } }>("expo-notifications");
 const tapInbox = (gymId: string) => ({ notification: { request: { identifier: `n-${gymId}`, content: { data: { kind: "gym_inbox", gymId } } } } });
@@ -74,11 +81,10 @@ describe("the worst thing: one place's pass, membership or messages never shown 
 
     await pick("Lotus Yoga");
     expect(await screen.findByLabelText("Inbox at Lotus Yoga")).toBeTruthy();
-    // Nothing of Iron House is left on the page but its name on the card behind.
+    // Nothing of Iron House is left on the page, not even its name.
     expect(screen.queryByLabelText(/at Iron House/)).toBeNull();
     expect(screen.queryByText("2")).toBeNull();
-    expect(screen.getAllByText("Iron House")).toHaveLength(1);
-    expect(within(screen.getByTestId(`place-behind-${IRON.id}`)).getByText("Iron House")).toBeTruthy();
+    expect(screen.queryByText("Iron House")).toBeNull();
     expect(within(screen.getByTestId(`place-card-${LOTUS.id}`)).getByText("Yoga studio · London")).toBeTruthy();
     // The days they came are read for Lotus Yoga.
     await waitFor(() => {
@@ -122,27 +128,94 @@ describe("the worst thing, where the second place's reads fail", () => {
   });
 });
 
-describe("no ask to sign is hidden behind another place (43e's review, H1)", () => {
-  it("another place's waiver ask is above the cards and names its place; the tab does not move", async () => {
-    await openGym({ "/v1/orgs/mine": mine(org(IRON, { waiver: "to_sign" }), org(LOTUS, { waiver: "to_sign" })) });
-    // Both ask: the first is shown, and Lotus Yoga's ask is on the screen too.
+describe("a place's page is that place's alone (Kd, 2026-12-23), and nothing that waits elsewhere is lost", () => {
+  const invited = (state = "pending") => ({
+    status: 200,
+    body: {
+      address: "ravi@example.com",
+      addressProved: true,
+      invitations: [{ id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", state, gym: { id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f61", name: "Riverside Climbing", city: "Austin", orgType: "gym" }, canTakeMembers: true, notMe: false, yourPlan: null, waiver: null }],
+    },
+  });
+  const goneOrg = { ...org({ ...IRON, id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a72", name: "Harbour Boxing" }), removedAt: "2026-12-20T10:00:00.000Z" };
+
+  it("another place's waiver, an invitation and a place that removed them are not on it; the line counts what waits, and the list says each", async () => {
+    await openGym({
+      "/v1/orgs/mine": () => ({ status: 200, body: { orgs: [org(IRON, { waiver: "to_sign" }), org(LOTUS, { waiver: "to_sign" })], formerOrgs: [goneOrg] } }),
+      "/v1/orgs/invitations": () => invited(),
+    });
+    // Its own ask is on its own card, and nothing of anybody else's is on the page.
     expect(await screen.findByTestId(`waiver-ask-${IRON.id}`)).toBeTruthy();
-    expect(screen.getByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
-    expect(String(screen.getByTestId(`waiver-ask-${LOTUS.id}`).props.accessibilityLabel)).toContain("Lotus Yoga");
-    expect(placeInFront()).toBe("Iron House");
+    expect(await screen.findByLabelText("2 places · choose another, 2 waiting for you")).toBeTruthy();
+    for (const name of ["Lotus Yoga", "Riverside Climbing", "Harbour Boxing"]) expect(screen.queryByText(new RegExp(name))).toBeNull();
+    expect(screen.queryByTestId(`waiver-ask-${LOTUS.id}`)).toBeNull();
+
+    const list = await openPlaces();
+    expect(list.getByRole("radio", { name: "Lotus Yoga, Yoga studio · London, Waiver to sign" })).toBeTruthy();
+    expect(list.getByRole("button", { name: "View invitation from Riverside Climbing" })).toBeTruthy();
+    expect(list.getByText("You’re no longer a member of Harbour Boxing")).toBeTruthy();
+    // Picked, Lotus Yoga's ask is on its own card.
+    await fireEvent.press(list.getByRole("radio", { name: /^Lotus Yoga, / }));
+    expect(await screen.findByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
+    expect(screen.queryByTestId(`waiver-ask-${IRON.id}`)).toBeNull();
   });
 
-  it("an ask that arrives later at the place not shown is on the screen at the next read", async () => {
-    let lotusAsks = false;
-    await openGym({ "/v1/orgs/mine": () => ({ status: 200, body: { orgs: [org(IRON), org(LOTUS, lotusAsks ? { waiver: "to_sign" } : {})], formerOrgs: [] } }) });
-    expect(await screen.findByLabelText("Inbox at Iron House")).toBeTruthy();
-    expect(screen.queryByTestId(`waiver-ask-${LOTUS.id}`)).toBeNull();
-    lotusAsks = true;
+  it("an invitation opens from the list, the list closed; a declined one is there and counts as nothing waiting", async () => {
+    const server = await openGym({
+      "/v1/orgs/mine": mine(org(IRON)),
+      "/v1/orgs/invitations": () => invited(),
+      "/v1/orgs/invitations/a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d/decline": () => ({ status: 200, body: { state: "declined" } }),
+    });
+    expect(await screen.findByLabelText("1 invitation, 1 waiting for you")).toBeTruthy();
+    const list = await openPlaces();
+    await fireEvent.press(list.getByRole("button", { name: "View invitation from Riverside Climbing" }));
+    expect(await screen.findByText("Riverside Climbing invited you to join as a member.")).toBeTruthy();
+    expect(screen.queryByTestId("places-list")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Decline" }));
+    expect(await screen.findByText("You declined this invitation. You can still join.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+    expect(await screen.findByLabelText("1 invitation")).toBeTruthy();
+    expect((await openPlaces()).getByText("Declined")).toBeTruthy();
+    expect(server.paths().filter((path) => path.endsWith("/decline"))).toHaveLength(1);
+  });
+
+  it("with one place and nothing else there is no line at all; with one that removed them there is", async () => {
+    let gone: object[] = [];
+    await openGym({ "/v1/orgs/mine": () => ({ status: 200, body: { orgs: [org(IRON)], formerOrgs: gone } }) });
+    expect(await screen.findByTestId(`place-card-${IRON.id}`)).toBeTruthy();
+    expect(screen.queryByTestId("places-line")).toBeNull();
+    gone = [goneOrg];
     // My membership closing reads the places again, as the tab does.
     await fireEvent.press(screen.getByLabelText("My membership at Iron House"));
     await fireEvent.press(within(await screen.findByTestId("membership-page")).getByLabelText("Back"));
-    expect(await screen.findByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
+    expect(await screen.findByLabelText("Your places")).toBeTruthy();
+    expect((await openPlaces()).getByText("You’re no longer a member of Harbour Boxing")).toBeTruthy();
+  });
+
+  it("an ask that arrives later at another place is counted at the next read, and the tab does not move", async () => {
+    let lotusAsks = false;
+    await openGym({ "/v1/orgs/mine": () => ({ status: 200, body: { orgs: [org(IRON), org(LOTUS, lotusAsks ? { waiver: "to_sign" } : {})], formerOrgs: [] } }) });
+    expect(await screen.findByLabelText("2 places · choose another")).toBeTruthy();
+    lotusAsks = true;
+    await fireEvent.press(screen.getByLabelText("My membership at Iron House"));
+    await fireEvent.press(within(await screen.findByTestId("membership-page")).getByLabelText("Back"));
+    expect(await screen.findByLabelText("2 places · choose another, 1 waiting for you")).toBeTruthy();
     expect(placeInFront()).toBe("Iron House");
+  });
+});
+
+describe("what a place asks to sign, in the list's few words", () => {
+  const agreement = (n: number) => Array.from({ length: n }, (_, i) => ({ membershipId: `1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e${String(50 + i)}`, name: "Unlimited" }));
+  it.each([
+    [null, 0, null],
+    ["signed", 0, null],
+    ["to_sign", 0, "Waiver to sign"],
+    ["signed", 1, "Agreement to sign"],
+    [null, 2, "Agreements to sign"],
+    ["to_sign", 1, "Waiver and agreement to sign"],
+    ["to_sign", 3, "Waiver and agreements to sign"],
+  ] as const)("waiver %s, %i agreements: %s", (waiver, n, words) => {
+    expect(toSignWords({ waiver, agreementsToSign: agreement(n) })).toBe(words);
   });
 });
 
@@ -180,27 +253,25 @@ describe("one place at a time", () => {
     expect(within(screen.getByLabelText("Inbox at Iron House")).queryByText(/\d/)).toBeNull();
   });
 
-  it("with two places the other's card looks out behind; pressing it brings that place to the front, and the first goes behind", async () => {
+  it("with two places the line under the card opens both; the one picked is the page, and the other is in the list", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON), org(LOTUS)) });
     expect(await screen.findByLabelText("Classes at Iron House")).toBeTruthy();
-    expect(screen.getByTestId(`place-card-${IRON.id}`)).toBeTruthy();
-    expect(screen.getByTestId(`place-behind-${LOTUS.id}`)).toBeTruthy();
-    expect(screen.queryByText(/choose another/)).toBeNull();
-    await pick("Lotus Yoga");
+    expect(screen.queryByText("Lotus Yoga")).toBeNull();
+    const list = await openPlaces();
+    expect(list.getByRole("radio", { name: "Iron House, Gym · Pune" }).props.accessibilityState).toEqual({ selected: true });
+    await fireEvent.press(list.getByRole("radio", { name: "Lotus Yoga, Yoga studio · London" }));
     expect(await screen.findByLabelText("Classes at Lotus Yoga")).toBeTruthy();
     expect(screen.queryByLabelText("Classes at Iron House")).toBeNull();
     expect(screen.getByTestId(`place-card-${LOTUS.id}`)).toBeTruthy();
-    expect(screen.getByTestId(`place-behind-${IRON.id}`)).toBeTruthy();
   });
 
-  it("with four, two look out behind and one line opens them all; a place that looks out of nowhere is picked there", async () => {
+  it("with four, the same line opens them all; every thing the tab has shown every business stays, a trainer's too", async () => {
     const more = [
       { ...IRON, id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f60", name: "Harbour Boxing" },
       { ...IRON, id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a71", name: "Coach Maya", orgType: "personal_trainer" },
     ];
     await openGym({ "/v1/orgs/mine": mine(org(IRON), org(LOTUS), ...more.map((one) => org(one))) });
     expect(await screen.findByLabelText("Classes at Iron House")).toBeTruthy();
-    expect(screen.getAllByTestId(/^place-behind-/)).toHaveLength(2);
     expect(screen.queryByText("Coach Maya")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "4 places · choose another" }));
     const list = within(await screen.findByTestId("places-list"));

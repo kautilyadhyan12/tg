@@ -9,8 +9,8 @@ import {
   gymAttendanceHistoryResponseSchema,
   myInvitationsResponseSchema,
   myOrgsResponseSchema,
-  orgWords,
   unreadBadge,
+  type MyInvitation,
   type MyInvitationsResponse,
   type MyOrgsResponse,
 } from "@app/shared";
@@ -22,13 +22,12 @@ import { Page } from "../look/Page";
 import { PictureTop } from "../look/PictureTop";
 import { Shelves, WaitingShelves, type ShelfThing } from "../look/Shelves";
 import { typedName } from "./greeting";
-import { PlaceCard, PlacesBehind, PlacesLine, WaitingCard } from "./gym/PlaceCards";
-import { PlaceCircle } from "./gym/PlaceCircle";
+import { PlaceCard, PlaceLeft, PlacesLine, WaitingCard } from "./gym/PlaceCards";
 import { Txt } from "../look/Txt";
 import { useTapAsked } from "../notifications/Notifications";
 import { weekOfDay } from "../notifications/phone";
 import { useSession } from "../session/SessionProvider";
-import { InvitationList, invitationsPath } from "./Invitation";
+import { InvitationList, invitationsPath, useInvitationAnswers } from "./Invitation";
 import { usePlaces } from "./places";
 import { placesHeading } from "./placesHeading";
 import { ClassesPage, type ClassesPlace } from "./gym/Classes";
@@ -51,8 +50,7 @@ import { makePhonePass, phoneDay } from "./gym/phonePass";
 import { NO_ANSWER } from "./SignIn";
 import { useProState } from "./pro/ProState";
 
-// The Gym tab (drawn again in 44a, Kd's drawings of 2026-12-22: his picture on top, one place at a time as a card with the
-// others behind it, its things as his stickers on shelves, its days on a wall calendar): the places the person joined, each
+// The Gym tab (drawn again in 44a, Kd's drawings of 2026-12-22: his picture on top, one place at a time as a card, its things as his stickers on shelves, its days on a wall calendar): the places the person joined, each
 // with Show my pass, its waiver to sign where it asks for one, its Inbox, its Updates, its Classes, its Events, its Personal training, My membership, Buy where it sells
 // something in the app (20g), Invite a friend where it
 // has switched Refer a friend on, and the days they came there, a place that removed them, and every invitation still open for their address. It reads again when the
@@ -90,6 +88,7 @@ export function GymScreen() {
    *  until a read that started after it has come back. */
   const [invitesRead, setInvitesRead] = useState(0);
   const invitesStarted = useRef(0);
+  const answers = useInvitationAnswers(invitesRead, () => invitesStarted.current);
   const [checking, setChecking] = useState(false);
   // "Check for an invitation" was pressed and found none: the sentence says what to do.
   const [checked, setChecked] = useState(false);
@@ -128,6 +127,8 @@ export function GymScreen() {
   const [agreementClosed, setAgreementClosed] = useState(0);
   // The place brought to the front (43e), or null until one is: then the first that asks for a signature, else the first.
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // The invitation opened from the list of places, a new object each time.
+  const [invitationAsked, setInvitationAsked] = useState<{ invitation: MyInvitation } | null>(null);
 
   const fetchPass = useCallback(() => session.signedIn({ method: "GET", path: PASS_PATH }, checkinPassResponseSchema), [session]);
   const makeOwnPass = useMemo(
@@ -277,13 +278,12 @@ export function GymScreen() {
   }, [asked, tapAsked, tapOpened]);
 
   // A place's asks to sign (its waiver, its agreements), each a slip of paper naming the place and opening its own page.
-  const asksAt = (org: (typeof joined)[number], lean: "left" | "right") => (
+  const asksAt = (org: (typeof joined)[number]) => (
     <>
       {org.waiver === "to_sign" ? (
         <WaiverAsk
           gymId={org.id}
           gymName={org.name}
-          lean={lean}
           onOpen={() => {
             setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city, logoId: org.logoId });
           }}
@@ -294,7 +294,6 @@ export function GymScreen() {
           testId={`agreement-ask-${org.agreementsToSign[0].membershipId}`}
           title={AGREEMENT_ASK_TITLE}
           line={agreementAskLine(org.name, org.agreementsToSign[0].name)}
-          lean={lean}
           onOpen={() => {
             const one = org.agreementsToSign[0];
             if (one !== undefined) setAgreementAt({ id: org.id, name: org.name, membershipId: one.membershipId, membershipName: one.name });
@@ -308,7 +307,6 @@ export function GymScreen() {
             org.name,
             org.agreementsToSign.map((a) => a.name),
           )}
-          lean={lean}
           onOpen={() => {
             setMembershipAt({ id: org.id, name: org.name });
           }}
@@ -347,8 +345,8 @@ export function GymScreen() {
   };
 
   const heading = placesHeading(joined.map((org) => org.orgType));
-  // One place at a time (43e): the one brought to the front; until then the first that asks for a signature, so no ask is
-  // hidden behind it, else the first. A place no longer theirs falls back the same way.
+  // One place at a time (43e): the one chosen; until then the first that asks for a signature, else the first. What another
+  // place asks is on its own page, and said in the list of places (Kd, 2026-12-23). A place no longer theirs falls back the same way.
   const place = joined.find((org) => org.id === pickedId) ?? joined.find(asks) ?? joined[0];
   // The place shown is kept: signing there never moves the tab to another place under the person.
   const shownId = place?.id ?? null;
@@ -408,29 +406,26 @@ export function GymScreen() {
         </View>
       ) : null}
 
-      {/* Every other place's asks, above the cards: an ask to sign is never hidden behind one (43e's review, H1). */}
-      {place === undefined
-        ? null
-        : joined
-            .filter((org) => org.id !== place.id && asks(org))
-            .map((org) => (
-              <View key={`asks-${org.id}`} style={styles.asks}>
-                {asksAt(org, "right")}
-              </View>
-            ))}
-
       {place === undefined ? null : (
         // The place and the days you came there, side by side on a tablet (21h-iii-a). Keyed by the place, so nothing of
         // one place is ever drawn under another's name after the switch.
         <Across key={place.id} least={440} most={2}>
           <View style={styles.place}>
-            <View>
-              {joined.length > 1 ? <PlacesBehind places={joined} shownId={place.id} onPick={setPickedId} /> : null}
-              <PlaceCard place={place} onPass={() => { setPassOrgType(place.orgType); }}>
-                {asks(place) ? <View style={styles.asks}>{asksAt(place, "left")}</View> : null}
-              </PlaceCard>
-            </View>
-            {joined.length > 2 ? <PlacesLine places={joined} shownId={place.id} heading={heading} onPick={setPickedId} /> : null}
+            <PlaceCard place={place} onPass={() => { setPassOrgType(place.orgType); }}>
+              {asks(place) ? <View style={styles.asks}>{asksAt(place)}</View> : null}
+            </PlaceCard>
+            <PlacesLine
+              places={joined}
+              shownId={place.id}
+              heading={heading}
+              // As the person has answered them on this phone: one joined is a place, one declined says so.
+              invitations={open.filter((one) => answers.of(one.id) !== "joined").map((one) => (answers.of(one.id) === undefined ? one : { ...one, state: "declined" as const }))}
+              left={removed}
+              onPick={setPickedId}
+              onInvitation={(invitation) => {
+                setInvitationAsked({ invitation });
+              }}
+            />
             <Shelves rows={shelvesAt(place)} />
             <InviteLine
               gymId={place.id}
@@ -591,9 +586,11 @@ export function GymScreen() {
       {/* Kept even when the list empties, so a page opened from it stays open with what happened. */}
       <InvitationList
         label="Invitations"
+        // On the page only for somebody with no place yet; a place's own page is that place's alone.
+        listed={joined.length === 0}
+        asked={invitationAsked}
         invitations={open}
-        read={invitesRead}
-        started={() => invitesStarted.current}
+        answers={answers}
         onAnswered={(_, kind) => {
           // The page says what happened; the places above read again under it.
           if (kind === "joined") {
@@ -629,19 +626,7 @@ export function GymScreen() {
         </View>
       ) : null}
 
-      {removed.map((org) => (
-        <View key={org.id} testID={`place-left-${org.id}`} style={styles.gone}>
-          <PlaceCircle gymId={org.id} name={org.name} logoId={org.logoId} size={40} />
-          <View style={styles.grow}>
-            <Txt kind="h3" numberOfLines={1}>
-              {org.name}
-            </Txt>
-            <Txt kind="small">
-              You’re no longer a {orgWords(org.orgType).person} of {org.name}
-            </Txt>
-          </View>
-        </View>
-      ))}
+      {joined.length > 0 ? null : removed.map((org) => <PlaceLeft key={org.id} org={org} />)}
 
       {mine?.kind === "ok" && invites?.kind === "failed" ? (
         <View style={styles.row}>
@@ -686,5 +671,4 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colours.fill,
   },
-  gone: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: colours.grab },
 });

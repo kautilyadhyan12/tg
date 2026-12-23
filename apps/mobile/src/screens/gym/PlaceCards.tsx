@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
-import type { MyOrg } from "@app/shared";
+import { orgWords, type FormerOrg, type MyInvitation, type MyOrg } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Pill } from "../../look/Card";
 import { colours, objects, shadows, sizes } from "../../look/colours";
@@ -12,9 +12,10 @@ import { SoftBar } from "../../look/Waiting";
 import { placeLine } from "../Invitation";
 import { PlaceCircle } from "./PlaceCircle";
 
-// The places somebody belongs to, as cards (44a, Kd's drawing of 2026-12-22): the one shown lies in front with Show my
-// pass, and the next look out behind it, their names on their edges; a press brings one to the front. With three or more
-// one line under the cards opens the list of them all.
+// The place shown, as a card with Show my pass, and the one line under it that opens every other thing there is about the
+// person's places (44a; Kd at its click-through, 2026-12-23: "what are you trying to make a mix veg?"): a place's page is
+// that place's alone. Another place, what it asks them to sign, an invitation and a place that removed them are all in the
+// list, and a count on the line says something there waits for them.
 
 /** The place in front: who it is, that the person is a member, what it asks them to sign, and their pass. */
 export function PlaceCard({ place, onPass, children }: { place: MyOrg; onPass: () => void; children: ReactNode }) {
@@ -53,47 +54,40 @@ export function PlaceCard({ place, onPass, children }: { place: MyOrg; onPass: (
   );
 }
 
-/** How many cards look out behind the front one, and how far each runs on under the card before it. */
-const BEHIND = 2;
-const BACK_UNDER = 22;
-
-/** The cards behind the front one, the next places in their order, over it on the page and under it in the pile. */
-export function PlacesBehind({ places, shownId, onPick }: { places: readonly MyOrg[]; shownId: string; onPick: (id: string) => void }) {
-  const at = places.findIndex((place) => place.id === shownId);
-  const next = [...places.slice(at + 1), ...places.slice(0, Math.max(0, at))].slice(0, BEHIND);
-  return (
-    <View>
-      {next.map((place, i) => (
-        <Pressable
-          key={place.id}
-          testID={`place-behind-${place.id}`}
-          accessibilityRole="button"
-          accessibilityLabel={`Show ${place.name}`}
-          onPress={() => {
-            onPick(place.id);
-          }}
-          style={({ pressed }) => [styles.back, { marginHorizontal: 12 * (next.length - i) }, pressed ? styles.pressed : null]}
-        >
-          <Txt colour="text" numberOfLines={1} style={styles.backName}>
-            {place.name}
-          </Txt>
-          <Icon name="go" size={15} colour="textSoft" />
-        </Pressable>
-      ))}
-    </View>
-  );
+/** What a place asks the person to sign, in a few words for the list; null for nothing. */
+export function toSignWords(place: Pick<MyOrg, "waiver" | "agreementsToSign">): string | null {
+  const agreement = place.agreementsToSign.length === 0 ? null : place.agreementsToSign.length === 1 ? "greement" : "greements";
+  if (place.waiver === "to_sign") return agreement === null ? "Waiver to sign" : `Waiver and a${agreement} to sign`;
+  return agreement === null ? null : `A${agreement} to sign`;
 }
 
-/** With three places or more, the line that opens them all: each with its own circle and its kind, a tick on the one shown. */
-export function PlacesLine({ places, shownId, heading, onPick }: { places: readonly MyOrg[]; shownId: string; heading: string; onPick: (id: string) => void }) {
+interface PlacesLineProps {
+  places: readonly MyOrg[];
+  shownId: string;
+  heading: string;
+  invitations: readonly MyInvitation[];
+  /** The places that lately removed them. */
+  left: readonly FormerOrg[];
+  onPick: (id: string) => void;
+  onInvitation: (invitation: MyInvitation) => void;
+}
+
+/** The line under the place's card, and the list it opens: each place with its own circle, its kind and what it asks them to
+ *  sign, a tick on the one shown; then their invitations; then a place that removed them. Not drawn where the place shown is
+ *  all there is. */
+export function PlacesLine({ places, shownId, heading, invitations, left, onPick, onInvitation }: PlacesLineProps) {
   const [open, setOpen] = useState(false);
   const { height } = useWindowDimensions();
-  const line = `${String(places.length)} places · choose another`;
+  if (places.length < 2 && invitations.length === 0 && left.length === 0) return null;
+  const waiting = places.filter((place) => place.id !== shownId && toSignWords(place) !== null).length + invitations.filter((one) => one.state === "pending").length;
+  const words =
+    places.length > 1 ? `${String(places.length)} places · choose another` : invitations.length > 0 ? `${String(invitations.length)} invitation${invitations.length === 1 ? "" : "s"}` : "Your places";
   return (
     <>
       <Pressable
+        testID="places-line"
         accessibilityRole="button"
-        accessibilityLabel={line}
+        accessibilityLabel={waiting === 0 ? words : `${words}, ${String(waiting)} waiting for you`}
         accessibilityState={{ expanded: open }}
         onPress={() => {
           setOpen(true);
@@ -101,8 +95,15 @@ export function PlacesLine({ places, shownId, heading, onPick }: { places: reado
         style={({ pressed }) => [styles.line, pressed ? styles.pressed : null]}
       >
         <Txt colour="text" style={styles.lineWords}>
-          {line}
+          {words}
         </Txt>
+        {waiting === 0 ? null : (
+          <View style={styles.dot}>
+            <Txt colour="onStrip" style={styles.count}>
+              {String(waiting)}
+            </Txt>
+          </View>
+        )}
         <Icon name="down" size={16} colour="textSoft" />
       </Pressable>
       <Sheet
@@ -113,31 +114,90 @@ export function PlacesLine({ places, shownId, heading, onPick }: { places: reado
         }}
       >
         <ScrollView testID="places-list" style={{ maxHeight: height * 0.62 }}>
-          {places.map((place, i) => (
+          {places.map((place, i) => {
+            const kind = placeLine(place.orgType, place.city);
+            const toSign = toSignWords(place);
+            return (
+              <Pressable
+                key={place.id}
+                accessibilityRole="radio"
+                accessibilityLabel={`${place.name}, ${kind}${toSign === null ? "" : `, ${toSign}`}`}
+                accessibilityState={{ selected: place.id === shownId }}
+                onPress={() => {
+                  setOpen(false);
+                  onPick(place.id);
+                }}
+                style={({ pressed }) => [styles.row, i === 0 ? null : styles.rowLine, pressed ? styles.pressed : null]}
+              >
+                <PlaceCircle gymId={place.id} name={place.name} logoId={place.logoId} size={42} />
+                <View style={styles.grow}>
+                  <Txt kind="strong" numberOfLines={2}>
+                    {place.name}
+                  </Txt>
+                  <Txt kind="small">{kind}</Txt>
+                  {toSign === null ? null : (
+                    <Txt kind="small" colour="orange" style={styles.toSign}>
+                      {toSign}
+                    </Txt>
+                  )}
+                </View>
+                {place.id === shownId ? <Icon name="check" size={18} colour="orange" /> : null}
+              </Pressable>
+            );
+          })}
+          {invitations.length === 0 ? null : (
+            <Txt kind="eyebrow" style={styles.part}>
+              Invitations
+            </Txt>
+          )}
+          {invitations.map((invitation, i) => (
             <Pressable
-              key={place.id}
-              accessibilityRole="radio"
-              accessibilityLabel={`${place.name}, ${placeLine(place.orgType, place.city)}`}
-              accessibilityState={{ selected: place.id === shownId }}
+              key={invitation.id}
+              accessibilityRole="button"
+              accessibilityLabel={`View invitation from ${invitation.gym.name}`}
               onPress={() => {
                 setOpen(false);
-                onPick(place.id);
+                onInvitation(invitation);
               }}
               style={({ pressed }) => [styles.row, i === 0 ? null : styles.rowLine, pressed ? styles.pressed : null]}
             >
-              <PlaceCircle gymId={place.id} name={place.name} logoId={place.logoId} size={42} />
+              <PlaceCircle gymId={invitation.gym.id} name={invitation.gym.name} logoId={invitation.gym.logoId} size={42} />
               <View style={styles.grow}>
                 <Txt kind="strong" numberOfLines={2}>
-                  {place.name}
+                  {invitation.gym.name}
                 </Txt>
-                <Txt kind="small">{placeLine(place.orgType, place.city)}</Txt>
+                <Txt kind="small">{placeLine(invitation.gym.orgType, invitation.gym.city)}</Txt>
+                <Txt kind="small" colour={invitation.state === "pending" ? "orange" : "textSoft"} style={styles.toSign}>
+                  {invitation.state === "pending" ? "Invited" : "Declined"}
+                </Txt>
               </View>
-              {place.id === shownId ? <Icon name="check" size={18} colour="orange" /> : null}
+              <Icon name="go" size={16} colour="textSoft" />
             </Pressable>
+          ))}
+          {left.length === 0 ? null : <View style={styles.leftGap} />}
+          {left.map((org) => (
+            <PlaceLeft key={org.id} org={org} />
           ))}
         </ScrollView>
       </Sheet>
     </>
+  );
+}
+
+/** A place that lately removed them: its name and that sentence, faint, with nothing to press. */
+export function PlaceLeft({ org }: { org: FormerOrg }) {
+  return (
+    <View testID={`place-left-${org.id}`} style={styles.gone}>
+      <PlaceCircle gymId={org.id} name={org.name} logoId={org.logoId} size={40} />
+      <View style={styles.grow}>
+        <Txt kind="h3" numberOfLines={1}>
+          {org.name}
+        </Txt>
+        <Txt kind="small">
+          You’re no longer a {orgWords(org.orgType).person} of {org.name}
+        </Txt>
+      </View>
+    </View>
   );
 }
 
@@ -185,25 +245,14 @@ const styles = StyleSheet.create({
   say: { flexGrow: 100, flexShrink: 1, flexBasis: 160 },
   // As wide as its words beside the sentence; the whole row where it stands under it.
   pass: { flexGrow: 1 },
-  // Each looks out by its name's height and runs on under the next.
-  back: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: sizes.press + BACK_UNDER,
-    paddingBottom: BACK_UNDER,
-    paddingHorizontal: 16,
-    marginBottom: -BACK_UNDER,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    borderColor: colours.placeEdgeSoft,
-    backgroundColor: colours.box,
-    experimental_backgroundImage: objects.placeBehind,
-  },
-  backName: { flex: 1, fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, minHeight: sizes.press, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: colours.fieldLine, backgroundColor: colours.fill },
   lineWords: { flex: 1, fontFamily: fonts.semibold },
+  dot: { minWidth: 22, minHeight: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: colours.orange },
+  count: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17 },
+  toSign: { fontFamily: fonts.semibold },
+  part: { marginTop: 18, marginBottom: 4 },
+  leftGap: { height: 14 },
+  gone: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: colours.grab },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 10 },
   rowLine: { borderTopWidth: 1, borderTopColor: colours.line },
   waitingCircle: { width: 50, height: 50, borderRadius: 25, backgroundColor: colours.track },

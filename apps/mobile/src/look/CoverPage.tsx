@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type Lay
 import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
-import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./sizing";
+import { BACK_TOP, PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./sizing";
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
@@ -66,7 +66,8 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
   // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
   // Its title in the middle, as this page's own bar has it where there is no picture (41b-ii's round one, L4).
   const side = Math.max(CLOSE_GAP + sizes.press + 12, pictureAction === undefined ? 0 : ACTION_ROOM);
-  const strip = useTopStrip({ above: CLOSE_GAP, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
+  const gap = back ? BACK_TOP : CLOSE_GAP;
+  const strip = useTopStrip({ above: gap, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
@@ -118,9 +119,9 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
             accessibilityLabel="Close"
             testID={`close-${title}`}
             onPress={onClose}
-            style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP, left: 8 + freed.left }]}
+            style={[styles.close, back ? styles.back : styles.onPicture, { top: insets.top + gap, left: (back ? sizes.edge : 8) + freed.left }]}
           >
-            <Icon name={back ? "back" : "x"} size={20} />
+            <Icon name={back ? "back" : "x"} size={back ? 18 : 20} />
           </Pressable>
         )}
         {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP, right: sizes.edge + freed.right }]}>{pictureAction}</View>}
@@ -152,6 +153,8 @@ const styles = StyleSheet.create({
   columnUnderPicture: { gap: 16 },
   bleed: { marginHorizontal: -sizes.edge },
   onPicture: { position: "absolute", left: 8, backgroundColor: colours.veil },
+  // As the Back button of every page inside the Gym tab (StickerTop).
+  back: { position: "absolute", borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.fill },
   onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
   // Its one action stays a button's width, never a bar across a tablet.
   footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 6 },

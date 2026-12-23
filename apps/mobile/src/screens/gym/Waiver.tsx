@@ -61,9 +61,9 @@ export interface WaiverPlace {
   logoId: string | null;
 }
 
-/** The ask on the card, above Show my pass; `lean` where it lies over another place's card. */
-export function WaiverAsk({ gymId, gymName, lean, onOpen }: { gymId: string; gymName: string; lean?: "left" | "right"; onOpen: () => void }) {
-  return <PaperSlip testID={`waiver-ask-${gymId}`} picture="topwaiver" title={WAIVER_ASK_TITLE} line={waiverAskLine(gymName)} {...(lean === undefined ? {} : { lean })} onPress={onOpen} />;
+/** The ask on the card, above Show my pass. */
+export function WaiverAsk({ gymId, gymName, onOpen }: { gymId: string; gymName: string; onOpen: () => void }) {
+  return <PaperSlip testID={`waiver-ask-${gymId}`} picture="topwaiver" title={WAIVER_ASK_TITLE} line={waiverAskLine(gymName)} onPress={onOpen} />;
 }
 
 type Held = { kind: "loading" } | { kind: "failed"; status: number | "other" | null } | { kind: "ok"; view: MyWaiverResponse };

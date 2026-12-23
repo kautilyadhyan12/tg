@@ -73,25 +73,24 @@ export function pictureTopSplit(width: number, screenHeight: number, tall: numbe
   return Math.round(Math.min(width, bandHeight / tall));
 }
 
-/** The top of a page inside the Gym tab (44a, drawn 198 tall on a 432 phone): its share of the width, never more than its
- *  share of the screen's height (an opened folding phone). */
-export const STICKER_TOP_TALL = 0.458;
-export const STICKER_TOP_MOST = 0.32;
-export function stickerTopHeight(width: number, screenHeight: number): number {
-  return Math.round(Math.min(width * STICKER_TOP_TALL, screenHeight * STICKER_TOP_MOST));
-}
-
-/** The shelf a page's sticker stands on: its height, and the most a sticker's picture is drawn (its file is 480 wide). */
+/** The top of a page inside the Gym tab is one line (Kd at 44a's click-through, 2026-12-23: "that symbol then the texts and
+ *  the logo on right all need to be in single line"): the Back button, the place's name over the page's title, and the page's
+ *  sticker on its shelf. `BACK_TOP`: Back's gap under the phone's clock; `TOP_ROW`: the line's height, more with the largest
+ *  text; `SHELF`: the shelf under it. */
+export const BACK_TOP = 16;
+export const TOP_ROW = 76;
 export const SHELF = 9;
-export const STICKER_MOST = 200;
+/** How tall that top is under a clock strip `clock` tall. */
+export const stickerTopHeight = (clock: number): number => Math.round(clock + TOP_ROW + SHELF);
 
-/** How a page's sticker stands on its shelf in a top `band` tall: its picture's side, and how far the picture's right and
- *  foot lie from the top's, so that the sticker itself stands on the shelf 12 from the side, whatever empty room its
- *  picture has. As tall as the room under the phone's clock, never wider than 200. */
-export function stickerOnShelf(band: number, stands: { width: number; height: number; right: number; foot: number }): { side: number; right: number; bottom: number } {
-  const tall = band * 0.72;
-  const side = Math.round(Math.min(STICKER_MOST, tall / stands.height, STICKER_MOST / stands.width));
-  return { side, right: Math.round(12 - stands.right * side), bottom: Math.round(SHELF - 2 - stands.foot * side) };
+/** The widest a page's sticker is drawn in the line, so the title keeps its room. */
+export const STICKER_WIDEST = 132;
+
+/** How a page's sticker stands on its shelf: its picture's side, and how far the picture's right and foot lie from the
+ *  top's, so that the sticker itself stands on the shelf 12 from the side, whatever empty room its picture has. */
+export function stickerOnShelf(stands: { width: number; height: number; right: number; foot: number }): { side: number; right: number; bottom: number; wide: number } {
+  const side = Math.round(Math.min((TOP_ROW - 2) / stands.height, STICKER_WIDEST / stands.width));
+  return { side, right: Math.round(12 - stands.right * side), bottom: Math.round(SHELF - 2 - stands.foot * side), wide: Math.round(stands.width * side) };
 }
 
 /** How tall a page's own picture is drawn: its shape for the phone's width, but never more than its

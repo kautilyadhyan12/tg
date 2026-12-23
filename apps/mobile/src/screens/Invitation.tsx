@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import {
   GYM_CAN_SEE,
@@ -57,31 +57,55 @@ export const joinNotReady = (minor: boolean): string =>
 export const placeLine = (orgType: unknown, city: string | null) =>
   city === null ? orgWords(orgType).itToMembersCap : `${orgWords(orgType).itToMembersCap} · ${city}`;
 
-/** Each invitation in its own envelope; View invitation opens it to review. `onAnswered` once the server has answered.
- *  `read` is the newest finished read of these invitations, numbered as reads start, and `started` how
+/** What the person has answered on this phone, by invitation. */
+export interface InvitationAnswers {
+  of: (id: string) => Answered | undefined;
+  put: (id: string, kind: Answered) => void;
+}
+
+/** `read` is the newest finished read of the invitations, numbered as reads start, and `started` how
  *  many have started: an answer stands until a read that started after it has come back, which says
  *  what is true now (the gym may have invited the person again since). A read already on its way
  *  when the person answered never undoes the answer. */
+export function useInvitationAnswers(read: number, started: () => number): InvitationAnswers {
+  const [answers, setAnswers] = useState<Readonly<Record<string, { kind: Answered; after: number }>>>({});
+  return {
+    of: (id) => {
+      const one = answers[id];
+      return one !== undefined && read <= one.after ? one.kind : undefined;
+    },
+    put: (id, kind) => {
+      setAnswers((before) => ({ ...before, [id]: { kind, after: started() } }));
+    },
+  };
+}
+
+/** Each invitation in its own envelope; View invitation opens it to review. `onAnswered` once the server has answered.
+ *  `answers`: the page's own (`useInvitationAnswers`), where it shows them elsewhere too.
+ *  `listed` false: the envelopes are not drawn, and the page opens for the invitation `asked` names, a new object each time
+ *  it is asked (the Gym tab's list of places, 44a). */
 export function InvitationList({
   invitations,
+  listed = true,
+  asked = null,
   label,
-  read = 0,
-  started = () => read,
+  answers,
   onAnswered,
 }: {
   invitations: MyInvitation[];
+  listed?: boolean;
+  asked?: { invitation: MyInvitation } | null;
   label?: string;
-  read?: number;
-  started?: () => number;
+  answers?: InvitationAnswers;
   onAnswered: (id: string, kind: Answered) => void;
 }) {
   // The invitation as it was opened: the page stays open, with what happened, after the list has moved on.
   const [open, setOpen] = useState<MyInvitation | null>(null);
-  const [answers, setAnswers] = useState<Readonly<Record<string, { kind: Answered; after: number }>>>({});
-  const answered = (id: string): Answered | undefined => {
-    const one = answers[id];
-    return one !== undefined && read <= one.after ? one.kind : undefined;
-  };
+  useEffect(() => {
+    if (asked !== null) setOpen(asked.invitation);
+  }, [asked]);
+  const own = useInvitationAnswers(0, () => 0);
+  const { of: answered, put } = answers ?? own;
   const found = open ?? undefined;
   // Opened again after an answer, the page starts from that answer, never from the first read.
   const answer = found === undefined ? undefined : answered(found.id);
@@ -93,42 +117,44 @@ export function InvitationList({
         : { ...found, state: "declined" as const, notMe: answer === "not_me" || found.notMe };
   return (
     <>
-      <View style={styles.cards}>
-        {label === undefined || invitations.length === 0 ? null : (
-          <Txt kind="eyebrow" style={styles.label}>
-            {label}
-          </Txt>
-        )}
-        {invitations.map((invitation) => (
-          <View key={invitation.id} style={styles.invite}>
-            <Envelope testID={`invitation-${invitation.id}`}>
-              <View style={styles.card}>
-                <View style={styles.grow}>
-                  <Txt kind="printed">Invitation</Txt>
-                  <Txt kind="paperStrong" style={styles.name}>
-                    {invitation.gym.name}
-                  </Txt>
-                  <Txt kind="paperSmall">{placeLine(invitation.gym.orgType, invitation.gym.city)}</Txt>
-                  <StateTag invitation={invitation} answered={answered(invitation.id)} />
+      {!listed ? null : (
+        <View style={styles.cards}>
+          {label === undefined || invitations.length === 0 ? null : (
+            <Txt kind="eyebrow" style={styles.label}>
+              {label}
+            </Txt>
+          )}
+          {invitations.map((invitation) => (
+            <View key={invitation.id} style={styles.invite}>
+              <Envelope testID={`invitation-${invitation.id}`}>
+                <View style={styles.card}>
+                  <View style={styles.grow}>
+                    <Txt kind="printed">Invitation</Txt>
+                    <Txt kind="paperStrong" style={styles.name}>
+                      {invitation.gym.name}
+                    </Txt>
+                    <Txt kind="paperSmall">{placeLine(invitation.gym.orgType, invitation.gym.city)}</Txt>
+                    <StateTag invitation={invitation} answered={answered(invitation.id)} />
+                  </View>
+                  <PlaceCircle gymId={invitation.gym.id} name={invitation.gym.name} logoId={invitation.gym.logoId} size={50} />
                 </View>
-                <PlaceCircle gymId={invitation.gym.id} name={invitation.gym.name} logoId={invitation.gym.logoId} size={50} />
-              </View>
-            </Envelope>
-            {answered(invitation.id) === "joined" ? null : (
-              <Button
-                label="View invitation"
-                say={`View invitation from ${invitation.gym.name}`}
-                kind="plain"
-                wide
-                style={styles.view}
-                onPress={() => {
-                  setOpen(invitation);
-                }}
-              />
-            )}
-          </View>
-        ))}
-      </View>
+              </Envelope>
+              {answered(invitation.id) === "joined" ? null : (
+                <Button
+                  label="View invitation"
+                  say={`View invitation from ${invitation.gym.name}`}
+                  kind="plain"
+                  wide
+                  style={styles.view}
+                  onPress={() => {
+                    setOpen(invitation);
+                  }}
+                />
+              )}
+            </View>
+          ))}
+        </View>
+      )}
       {shown === null ? null : (
         <InvitationReview
           key={shown.id}
@@ -137,7 +163,7 @@ export function InvitationList({
             setOpen(null);
           }}
           onAnswered={(kind) => {
-            setAnswers((before) => ({ ...before, [shown.id]: { kind, after: started() } }));
+            put(shown.id, kind);
             onAnswered(shown.id, kind);
           }}
         />

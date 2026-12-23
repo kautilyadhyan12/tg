@@ -55,8 +55,8 @@ export interface AgreementPlace {
 }
 
 /** The ask on the card, above Show my pass: one membership's, or one for several (`testId` names which). */
-export function AgreementAsk({ testId, title, line, lean, onOpen }: { testId: string; title: string; line: string; lean?: "left" | "right"; onOpen: () => void }) {
-  return <PaperSlip testID={testId} picture="topmembership" title={title} line={line} {...(lean === undefined ? {} : { lean })} onPress={onOpen} />;
+export function AgreementAsk({ testId, title, line, onOpen }: { testId: string; title: string; line: string; onOpen: () => void }) {
+  return <PaperSlip testID={testId} picture="topmembership" title={title} line={line} onPress={onOpen} />;
 }
 
 /** Where the business stops new bookings until the agreement is signed and the member can sign it here: the line,

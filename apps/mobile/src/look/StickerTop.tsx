@@ -5,18 +5,16 @@ import { Button } from "./Button";
 import { colours, objects, shadows, sizes } from "./colours";
 import { Icon, type IconName } from "./Icon";
 import { pictures, stickerStands, type PictureName } from "./pictures";
-import { usePageSize } from "./Sides";
 import { StandLight } from "./Shelves";
-import { SHELF, stickerOnShelf, stickerTopHeight } from "./sizing";
+import { BACK_TOP, SHELF, TOP_ROW, stickerOnShelf, stickerTopHeight } from "./sizing";
 import { FadesAtTop } from "./TopStrip";
 import { Txt } from "./Txt";
 
-// The pages inside the Gym tab (43f-ii, Kd 2026-12-21; on its shelf since 44a): a black band from the top of the phone, and
-// at its foot the app's own shelf: the page's sticker stands on it at the right in a soft light, the place's name and the
-// page's title at the left.
+// The pages inside the Gym tab (43f-ii, Kd 2026-12-21; one line on its shelf since 44a): a black band from the top of the
+// phone, and in one line the Back button, the place's name over the page's title, and the page's sticker standing on the
+// app's own shelf at the right in a soft light.
 
-/** The Back button's place under the phone's clock, and the bar that holds it once the page has scrolled. */
-const BACK_TOP = 12;
+/** The bar that holds the Back button once the page has scrolled. */
 const BACK_BAR = BACK_TOP + sizes.press + 8;
 
 /** A picture with no empty edge of its own. */
@@ -26,26 +24,24 @@ const WHOLE = { width: 1, height: 1, right: 0, foot: 0 };
 /** `bleed`: it sits in a list that keeps the page's edge, and runs past that edge to the phone's (a place measured in the
  *  list, such as a class a notification opened, is then measured from the list's own top). */
 export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker: PictureName; eyebrow: string; title: string; bleed?: boolean }) {
-  const { width, height } = usePageSize();
   const top = useSafeAreaInsets().top;
-  const band = stickerTopHeight(width, height);
-  const at = stickerOnShelf(band, stickerStands[sticker] ?? WHOLE);
+  const at = stickerOnShelf(stickerStands[sticker] ?? WHOLE);
   return (
-    <View testID="sticker-top" style={[styles.band, bleed ? styles.bleed : null, { minHeight: band, paddingTop: top + BACK_BAR }]}>
+    <View testID="sticker-top" style={[styles.band, bleed ? styles.bleed : null, { paddingTop: top }]}>
       {/* Kept to the band: the picture's own black runs on below the sticker's foot. */}
       <View style={styles.stands} pointerEvents="none">
         <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: at.side, height: at.side, right: at.right, bottom: at.bottom }]} accessible={false} />
       </View>
-      <View style={[styles.light, { height: band * 0.7 }]} pointerEvents="none">
+      <View style={[styles.light, { width: at.wide + 60 }]} pointerEvents="none">
         <StandLight />
       </View>
       <View style={styles.shelf} pointerEvents="none" />
-      <FadesAtTop testID="picture-title" style={styles.words}>
-        {/* A shade behind the words: on a narrow phone the title runs over the sticker's foot. */}
-        <Txt kind="eyebrow" numberOfLines={1} style={styles.shade}>
+      {/* Between the Back button and the sticker, each on one line: a long title draws smaller to fit whole. */}
+      <FadesAtTop testID="picture-title" style={[styles.words, { marginRight: at.wide + 12 }]}>
+        <Txt kind="eyebrow" numberOfLines={1}>
           {eyebrow}
         </Txt>
-        <Txt kind="h1" style={styles.shade}>
+        <Txt kind="h1" numberOfLines={1} fit>
           {title}
         </Txt>
       </FadesAtTop>
@@ -55,10 +51,9 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
 
 /** Whether the page has scrolled its band under the Back button, which then gets a bar so it never sits on the rows. */
 export function useBandScrolled(): { scrolled: boolean; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void } {
-  const { width, height } = usePageSize();
-  const top = useSafeAreaInsets().top;
   const [scrolled, setScrolled] = useState(false);
-  const past = stickerTopHeight(width, height) - top - BACK_BAR;
+  // Once the line has begun to slide under the Back button.
+  const past = stickerTopHeight(0) - BACK_BAR;
   return {
     scrolled,
     onScroll: (event) => {
@@ -159,14 +154,13 @@ export const gymPage = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  band: { backgroundColor: colours.pictureBlack, justifyContent: "flex-end", paddingHorizontal: sizes.edge, paddingBottom: SHELF + 14, marginBottom: 12 },
+  band: { backgroundColor: colours.pictureBlack, paddingHorizontal: sizes.edge, paddingBottom: SHELF, marginBottom: 12 },
   bleed: { marginHorizontal: -sizes.edge },
   stands: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
   sticker: { position: "absolute" },
-  light: { position: "absolute", right: -14, bottom: SHELF, width: 230 },
+  light: { position: "absolute", right: -18, bottom: SHELF, height: TOP_ROW },
   shelf: { position: "absolute", left: -4, right: -4, bottom: 0, height: SHELF, borderRadius: 3, experimental_backgroundImage: objects.shelf, boxShadow: shadows.shelf },
-  words: { gap: 4 },
-  shade: { textShadowColor: colours.wordShadow, textShadowRadius: 8 },
+  words: { minHeight: TOP_ROW, justifyContent: "center", gap: 2, marginLeft: sizes.press + 12, paddingVertical: 6 },
   back: {
     position: "absolute",
     zIndex: 3,

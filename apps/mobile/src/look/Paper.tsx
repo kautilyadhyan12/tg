@@ -121,14 +121,14 @@ const Cross = () => (
 );
 
 /** A slip of paper that asks for something: the sticker of what it is, what it asks, and an arrow. It leans a little. */
-export function PaperSlip({ picture, title, line, testID, lean = "left", onPress }: { picture: PictureName; title: string; line: string; testID: string; lean?: "left" | "right"; onPress: () => void }) {
+export function PaperSlip({ picture, title, line, testID, onPress }: { picture: PictureName; title: string; line: string; testID: string; onPress: () => void }) {
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${line}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.slip, lean === "left" ? styles.leanLeft : styles.leanRight, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.slip, pressed ? styles.pressed : null]}
     >
       <View style={styles.chip}>
         <Image source={pictures[picture]} resizeMode="contain" style={styles.chipPicture} accessible={false} />
@@ -206,9 +206,8 @@ const styles = StyleSheet.create({
     backgroundColor: colours.paperMiddle,
     experimental_backgroundImage: objects.paper,
     boxShadow: shadows.slip,
+    transform: [{ rotate: "-1deg" }],
   },
-  leanLeft: { transform: [{ rotate: "-1deg" }] },
-  leanRight: { transform: [{ rotate: "1deg" }] },
   chip: { width: 54, height: 54, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: colours.pictureBlack },
   chipPicture: { width: 50, height: 50 },
   grow: { flex: 1, gap: 2 },
