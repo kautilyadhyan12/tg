@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, type AppStateStatus } from "react-native";
+import { AccessibilityInfo, AppState, Keyboard, type AppStateStatus } from "react-native";
 import { APP_PURCHASE_WORDS, AGREEMENT_AGREE_LABEL, myMembershipResponseSchema, type ForSaleLine } from "@app/shared";
 import { App } from "../../src/App";
 import { BUY_A_MEMBERSHIP, CANCELLED_TITLE, MY_PURCHASES, NOT_COMPLETED_TITLE, NOT_READY, NOT_READY_WHO, PAID_TITLE, PENDING_TITLE, SHOW_PASS, TO_MEMBERSHIP, VIEW_MEMBERSHIP, WHAT_YOU_GET, nothingForSale } from "../../src/screens/gym/buyView";
@@ -378,7 +378,7 @@ describe("how a payment ended is never lost, and never leaves a page behind", ()
     fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
       "/v1/orgs/mine": mine(IRON),
-      [forSalePath(IRON)]: forSale([lineOf(PACK_TYPE)]),
+      [forSalePath(IRON)]: forSale([lineOf(PACK_TYPE), lineOf(DAY_TYPE, { agreement: false })]),
       [buyPath(IRON)]: ok({ purchase: purchase() }),
       [closePath(IRON)]: close,
       [membershipPath(IRON)]: noMembership,
@@ -408,6 +408,49 @@ describe("how a payment ended is never lost, and never leaves a page behind", ()
     expect(screen.queryByTestId("buy-line")).toBeNull();
     // Buy itself, ready again.
     expect(onBuy().getByLabelText("Buy 10-class pack, $90.00")).toBeTruthy();
+  });
+
+  it("as it arrives the keyboard is put away, so no button is under it, and an iPhone's screen reader is told; not before", async () => {
+    const away = jest.spyOn(Keyboard, "dismiss").mockImplementation(() => undefined);
+    const told = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => undefined);
+    try {
+      away.mockClear();
+      told.mockClear();
+      const server = shop(paidAnswer);
+      await openBuy(server.ask);
+      await readAndSign(lineOf(PACK_TYPE));
+      await fireEvent.press(payButton("$90.00", "10-class pack"));
+      await waitFor(() => {
+        expect(tab.opened).toHaveLength(1);
+      });
+      expect(away).not.toHaveBeenCalled();
+      expect(told).not.toHaveBeenCalled();
+      await backFromTab();
+      await screen.findByTestId("buy-paid");
+      expect(away).toHaveBeenCalled();
+      expect(told.mock.calls).toEqual([[PAID_TITLE]]);
+      // Android's is told by the box itself.
+      expect(screen.getByTestId("sheet-box").props["accessibilityLiveRegion"]).toBe("polite");
+    } finally {
+      away.mockRestore();
+      told.mockRestore();
+    }
+  });
+
+  it("another line opened while the first page is still leaving: that line opens, and Buy is not stuck", async () => {
+    await payAndComeBack(paidAnswer);
+    await screen.findByTestId("buy-paid");
+    await fireEvent.press(screen.getByLabelText(`${SHOW_PASS} at Iron House`));
+    await fireEvent.press(onBuy().getByLabelText("Buy Day pass, $15.00"));
+    expect(await screen.findByLabelText("Pay $15.00 for Day pass")).toBeEnabled();
+    expect(screen.queryByTestId("buy-paid")).toBeNull();
+    // Longer than a page takes to leave: the pass does not open over it.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 900)));
+    expect(screen.queryByText("Your pass")).toBeNull();
+    await phoneBack();
+    expect(screen.queryByTestId("buy-line")).toBeNull();
+    await fireEvent.press(onBuy().getByLabelText("Buy Day pass, $15.00"));
+    expect(await screen.findByTestId("buy-line")).toBeTruthy();
   });
 
   it("the phone's back button closes a bought line's box and its page, and never Buy with them", async () => {

@@ -36,7 +36,6 @@ import {
   olderPurchases,
   owedSplit,
   paidByText,
-  paidFor,
   paymentText,
   paymentsFact,
   paysForFact,
@@ -92,6 +91,7 @@ export function Holdings({
   onFront,
   cardLine,
   pay,
+  payingFor,
   acts,
   onTop,
 }: {
@@ -101,6 +101,8 @@ export function Holdings({
   onFront: (membershipId: string) => void;
   cardLine: { text: string; waits: boolean } | null;
   pay: PayInApp;
+  /** What the payment on its way, or the last one, is for, in words. */
+  payingFor: string | null;
   acts: MembershipActs;
   onTop: boolean;
 }) {
@@ -123,16 +125,11 @@ export function Holdings({
     />
   );
   // A payment about a bill or fee that is not on this page: said here, with what it was for.
-  const key = pay.busy?.key ?? pay.said?.key ?? null;
-  const elsewhere = onTop && key !== null && (front === null || !key.startsWith(billKeyStart(front.id))) ? key : null;
+  const key = payingKey(pay);
+  const elsewhere = onTop && key !== null && (front === null || !key.startsWith(billKeyStart(front.id)));
   return (
     <>
-      {elsewhere === null ? null : (
-        <View testID="pay-elsewhere" style={styles.section}>
-          {paidFor(elsewhere, view) === null ? null : <Txt kind="strong">{paidFor(elsewhere, view)}</Txt>}
-          <PayLines testID="pay-elsewhere" mine={(k) => k === elsewhere} check={false} pay={pay} />
-        </View>
-      )}
+      {elsewhere ? <PaidElsewhere what={payingFor} pay={pay} /> : null}
       {front === null ? (
         theirs === null ? (
           <EmptyBox bold={noMembershipText(gym)} button={paidBy === null && acts.buy !== null ? { label: BUY_A_MEMBERSHIP, say: `Buy a membership or pack at ${gym}`, onPress: acts.buy } : null} />
@@ -190,6 +187,20 @@ export function Holdings({
       {paidBy === null ? null : <Txt kind="small">{paidByText(paidBy, gym)}</Txt>}
       {earlier > 0 ? <Txt kind="small">{olderMemberships(gym)}</Txt> : null}
     </>
+  );
+}
+
+/** What the payment on its way, or the last one that ended, is about; null for none. */
+export const payingKey = (pay: PayInApp): string | null => pay.busy?.key ?? pay.said?.key ?? null;
+
+/** A payment whose bill or fee is not on the page being looked at: what it was for (`what`), and how it goes or ended. */
+export function PaidElsewhere({ what, pay }: { what: string | null; pay: PayInApp }) {
+  if (payingKey(pay) === null) return null;
+  return (
+    <View testID="pay-elsewhere" style={styles.section}>
+      {what === null ? null : <Txt kind="strong">{what}</Txt>}
+      <PayLines testID="pay-elsewhere" mine={() => true} check={false} pay={pay} />
+    </View>
   );
 }
 

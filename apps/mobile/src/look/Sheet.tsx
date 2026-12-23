@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image, KeyboardAvoidingView, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { AccessibilityInfo, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, shadows, sheetBandShade, sizes } from "./colours";
@@ -123,15 +123,22 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
 /** A box in the middle of the page, drawn on the page itself and not in a window of its own: an iPhone asked for a window
  *  while another is closing (Square's page, the bank's) never shows it, and how a payment ended must never be missed (44b's
  *  round one, H5). It says itself, large, so it has no title and no ✕; `title` is what a screen reader calls it. Drawn last in
- *  its page, whose other parts are given `underBox`; the phone's back button is the page's to hand to `onClose`. */
+ *  its page, whose other parts are given `underBox`; the phone's back button is the page's to hand to `onClose`. What a window
+ *  gets from the phone it does itself: the keyboard is put away, and a screen reader is told that it is there. */
 export function PageBox({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  useEffect(() => {
+    Keyboard.dismiss();
+  }, []);
+  useEffect(() => {
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(title);
+  }, [title]);
   return (
     <View testID="page-box" accessibilityViewIsModal style={styles.overPage}>
       <Pressable accessible={false} onPress={onClose} style={styles.scrim} />
       <View pointerEvents="box-none" style={[styles.lift, styles.liftMiddle, { paddingTop: insets.top + SHEET_TOP_GAP }]}>
         <Rise style={styles.rises}>
-          <View testID="sheet-box" aria-label={title} style={[styles.sheet, styles.sheetMiddle, styles.pageBox]}>
+          <View testID="sheet-box" aria-label={title} accessibilityLiveRegion="polite" style={[styles.sheet, styles.sheetMiddle, styles.pageBox]}>
             {children}
           </View>
         </Rise>

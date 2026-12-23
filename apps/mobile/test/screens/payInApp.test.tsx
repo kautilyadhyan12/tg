@@ -7,7 +7,7 @@ import { PAY_AWAY } from "../../src/screens/gym/usePayInApp";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
-import { backFrom, bringForward, openFees, openPerson } from "./membershipPage";
+import { backFrom, bringForward, inside, openFees, openPerson } from "./membershipPage";
 
 // Pay what I owe, on the phone (ROADMAP Stage 5 item 20f). The server decides what can be paid and how a page ended
 // (`appPayments.routes.test.ts`); the phone offers Pay beside what is due, sends exactly what it showed to that place,
@@ -200,6 +200,33 @@ describe("the worst thing: never Paid unless the server says so, and Pay pays ex
     expect(within(onPage().getByTestId(`pay-${GOLD}-said`)).getByText("Payment successful")).toBeTruthy();
     expect(within(onPage().getByTestId(`pay-${GOLD}-said`)).getByText("$49.00 paid.")).toBeTruthy();
     await waitFor(() => { expect(memberships).toBeGreaterThan(before); });
+  });
+
+  it("paid as the business takes that person off: their page says it changed and still says the payment went through and what it was for", async () => {
+    let paysFor: Row[] = [{ name: "Aarav Sharma", memberships: [membership(TEEN, "Teen Monthly", { priceMinor: 2900, owed: { amountMinor: 2900, dueOn: "2026-11-12", state: "due", periodIndex: 1 } })], earlierNotShown: 0 }];
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [membershipPath(IRON)]: () => ok(view("Iron House", { paysFor }))(),
+      [paymentsPath(IRON)]: (body) => (body === undefined ? payments()() : ok({ payment: page({ membershipId: TEEN, amountMinor: 2900 }) })()),
+      [closePath(IRON)]: ok({ payment: page({ membershipId: TEEN, amountMinor: 2900, state: "paid", url: null, closesAt: null, receiptNumber: 12 }) }),
+    });
+    await openMembership(server.ask, IRON);
+    await onPage().findByTestId("pays-for-0");
+    await openPerson("Aarav Sharma");
+    await fireEvent.press(await onPage().findByLabelText("Pay $29.00 for Teen Monthly"));
+    await waitFor(() => { expect(tab.opened).toHaveLength(1); });
+    paysFor = [];
+    await backFromTab();
+    expect(await inside("person").findByText("This page has changed. Go back to see it as it is now.")).toBeTruthy();
+    const said = within(await inside("person").findByTestId("pay-elsewhere"));
+    expect(said.getByText("Teen Monthly")).toBeTruthy();
+    expect(said.getByLabelText("Payment successful. $29.00 paid.")).toBeTruthy();
+    // On My membership too, still with what it was for: never read as the reader's own bill.
+    await backFrom("Aarav Sharma");
+    const main = within(onPage().getByTestId("pay-elsewhere"));
+    expect(main.getByText("Teen Monthly")).toBeTruthy();
+    expect(main.getByLabelText("Payment successful. $29.00 paid.")).toBeTruthy();
   });
 
   it("a page Square may have taken money on reads the front desk's check, never Paid, and Pay is not offered again", async () => {

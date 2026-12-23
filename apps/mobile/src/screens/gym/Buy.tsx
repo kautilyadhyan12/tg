@@ -306,7 +306,9 @@ function BuyBody({
     leave(onMembership);
   };
   const open = (typeId: string) => {
-    buy.clear();
+    // A line opened while another's page is still leaving is what they want now.
+    setLeaving(null);
+    buy.dismiss();
     setOpenLine(typeId);
   };
   const promo: PromoControl = {
@@ -328,6 +330,7 @@ function BuyBody({
   const closeResult = () => {
     // A line just bought is not offered again behind its box: its page closes too.
     if (buy.paid !== null && buy.paid.at === openLine) setOpenLine(null);
+    setLeaving(null);
     buy.dismiss();
   };
   // Drawn on whichever page is on top: the line's while one is open, or else the list's.

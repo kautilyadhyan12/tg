@@ -18,7 +18,7 @@ import { AgreementPage, type AgreementPlace } from "./Agreement";
 import { CancelBox, KeepBox, useLostPress, type BoxFor } from "./CancelBox";
 import { CardOnFile } from "./CardOnFile";
 import { CARD_NOT_IN_APP, CARD_NOT_READ, CARD_TITLE, askedCardStep, cardFact, cardRemovedLine, cardSavedLine, cardsNotSavedLine, myCardReadPath, myCardRemovePath, removeRefusalLine } from "./cardView";
-import { FeesList, Holdings, PaymentsList, PurchasesList, TermsList, type MembershipActs, type Screen } from "./MembershipParts";
+import { FeesList, Holdings, PaidElsewhere, PaymentsList, PurchasesList, TermsList, payingKey, type MembershipActs, type Screen } from "./MembershipParts";
 import { RemoveCardAsk, type RemoveAsk } from "./RemoveCardAsk";
 import { BUY_A_MEMBERSHIP } from "./buyView";
 import { usePayInApp } from "./usePayInApp";
@@ -35,6 +35,7 @@ import {
   myReceiptPath,
   noRecordText,
   paidByText,
+  paidFor,
   paysForText,
   receiptHead,
   receiptLines,
@@ -226,6 +227,13 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
 
   const band = useBandScrolled();
   const view = held.kind === "ok" ? held.view : null;
+  // What a payment is for, kept in words from when it was pressed: its bill, or whose it was, may be gone from the place as
+  // it ends, and how it ended is never said without it.
+  const [paying, setPaying] = useState<{ key: string; what: string } | null>(null);
+  const payKey = payingKey(pay);
+  const payWhat = payKey === null || view === null ? null : paidFor(payKey, view);
+  if (payKey !== null && payWhat !== null && (paying?.key !== payKey || paying.what !== payWhat)) setPaying({ key: payKey, what: payWhat });
+  const payingFor = payWhat ?? (paying !== null && paying.key === payKey ? paying.what : null);
   const acts: MembershipActs = {
     open: (screen) => {
       setCardSaid(null);
@@ -258,6 +266,7 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
         }}
         cardLine={card === null ? null : cardFact(card)}
         pay={pay}
+        payingFor={payingFor}
         acts={acts}
         onTop={onTop}
       />
@@ -435,7 +444,14 @@ function MembershipBody({ place, onClose, onBuy, bottom }: { place: MembershipPl
         }}
       >
         <View testID={`page-${screen.kind}`} style={styles.inside}>
-          {changed === null ? page.inside : <Txt colour="text">{changed}</Txt>}
+          {changed === null ? (
+            page.inside
+          ) : (
+            <>
+              <Txt colour="text">{changed}</Txt>
+              {at === screens.length - 1 ? <PaidElsewhere what={payingFor} pay={pay} /> : null}
+            </>
+          )}
         </View>
         {over(at + 1)}
       </CoverPage>
