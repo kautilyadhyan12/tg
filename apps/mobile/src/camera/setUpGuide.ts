@@ -50,6 +50,9 @@ export const NO_REPS_MS = 20_000;
  *  2026-12-23: "otherwise users will be waiting forever and camera will be searching forever"). Everybody who really stands still in the
  *  start position is read within a second, on every kept set; asked in the middle of a rep, they first finish it. */
 export const ASKED_MS = 8_000;
+/** The phone moving this long in a row is being put elsewhere, and every wait starts afresh; for less it was knocked, and they go on (the
+ *  re-check's N4: a phone knocked again and again must not keep anybody waiting for ever). */
+export const ELSEWHERE_MS = 1_000;
 /** Still longer than this, in position or not, is a rest, or somebody yet to begin: that time is not counted towards `NO_REPS_MS`. */
 export const REST_MS = 3_000;
 /** How long the screen keeps "No reps counted yet. ...". */
@@ -146,6 +149,8 @@ export class SetUpGuide {
    *  counted. */
   private handUntil = Number.NEGATIVE_INFINITY;
   private wasReady = false;
+  /** Since when the phone has been moving, in a row; null while it stands. */
+  private movingSince: number | null = null;
   /** Until when the person hears, or reads, how to do the exercise; and the same of the time they were told it again. */
   private toldUntil = Number.NEGATIVE_INFINITY;
   private againUntil = Number.NEGATIVE_INFINITY;
@@ -193,14 +198,16 @@ export class SetUpGuide {
     else if (s.standing && seen && !s.waits && t >= this.againUntil && (this.stillSince === null || t - this.stillSince <= REST_MS)) this.trying += passed;
 
     const angleTold = this.said.has("no reps");
-    if (s.ready || !s.standing) this.askedFor = 0;
-    else if (s.asked) this.askedFor += passed;
+    this.movingSince = s.standing ? null : (this.movingSince ?? t);
+    const elsewhere = this.movingSince !== null && t - this.movingSince >= ELSEWHERE_MS;
+    if (s.ready || elsewhere) this.askedFor = 0;
+    else if (s.asked && s.standing) this.askedFor += passed;
     // The phone put elsewhere, as they were told: what they did before says nothing of where it stands now.
-    if (angleTold && !s.standing) this.trying = 0;
+    if (angleTold && elsewhere) this.trying = 0;
     // The camera has them, or a rep counts: nothing of what went before is so.
     const theirs = s.ready && !this.wasReady;
     this.wasReady = s.ready;
-    if (theirs || !s.standing || s.count > 0) this.handUntil = Number.NEGATIVE_INFINITY;
+    if (theirs || elsewhere || s.count > 0) this.handUntil = Number.NEGATIVE_INFINITY;
     const stepBack = missing >= PART_MS && t - this.standsAt >= STEP_BACK_MS;
     const never = this.trying >= NO_REPS_MS || (this.askedFor >= ASKED_MS && s.count <= 0);
     const noReps = !this.timed && never && !s.inRep && !this.said.has("no reps");
@@ -249,11 +256,12 @@ export class SetUpGuide {
     return noReps ? "no reps" : null;
   }
 
-  /** `now`: what it said is over in this very answer, and is not kept for `OVER_MS`. */
+  /** `now`: that nothing counts is over in this very answer, and is not kept for `OVER_MS`; any other line is, so that one picture read
+   *  otherwise does not make it blink (the re-check's N3). */
   private show(t: number, advice: Advice | null, now: boolean): Advice | null {
     const was = this.shown;
     if (advice !== null) this.shown = { advice, over: null };
-    else if (was !== null) this.shown = now || (was.over !== null && t - was.over >= OVER_MS) ? null : { ...was, over: was.over ?? t };
+    else if (was !== null) this.shown = (now && (was.advice === "no reps" || was.advice === "by hand")) || (was.over !== null && t - was.over >= OVER_MS) ? null : { ...was, over: was.over ?? t };
     return this.shown?.advice ?? null;
   }
 }
