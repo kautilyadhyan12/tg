@@ -1,0 +1,328 @@
+{
+  "id": "weight_plate_forward_lunge",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus"
+    ],
+    "steady": [
+      "glute_med",
+      "calves",
+      "soleus",
+      "abs",
+      "obliques",
+      "lower_back",
+      "front_delts",
+      "biceps",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "weight_plate"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Plate Forward Lunge",
+      "otherNames": [
+        "Weight-plate forward lunge",
+        "Plate lunge"
+      ],
+      "about": "A forward lunge holding one weight plate against your chest. It works one leg at a time, builds the thighs and glutes, and trains your balance.",
+      "steps": [
+        "Hold a light weight plate by its sides against your upper chest, elbows pointing down.",
+        "Stand tall with your feet hip-width apart, brace your abdominals and look straight ahead.",
+        "Take a long step forward with one leg, landing on your heel and then your whole foot.",
+        "Bend both knees and lower your hips straight down, with your body upright and the plate against your chest.",
+        "Lower until your front thigh is about parallel to the floor and your back knee is a few centimetres above it.",
+        "Push through your whole front foot to return to standing.",
+        "Step with your other leg on the next rep, and keep changing legs until the set is done."
+      ],
+      "mistakes": [
+        {
+          "id": "step_length",
+          "says": "Step too short or too long. Step so that your front shin is about vertical at the bottom."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Front knee falls inward. Push it out in line with your toes."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and the plate close to your body."
+        },
+        {
+          "id": "front_heel_lifts",
+          "says": "Front heel lifts off the floor. Keep your whole front foot flat."
+        },
+        {
+          "id": "feet_in_line",
+          "says": "Feet on a tightrope, one directly in line with the other. Keep them hip-width apart side to side, like train tracks."
+        },
+        {
+          "id": "knee_slams",
+          "says": "Back knee hits the floor. Lower under control and stop just above the floor."
+        },
+        {
+          "id": "back_foot_push",
+          "says": "Pushing off your back foot. Drive back up through your front leg."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Plate is too heavy to keep your balance. Choose a lighter one."
+        }
+      ],
+      "cautions": [
+        "Stop if you feel sharp knee or hip pain."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Forward Lunge",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/94/forward-lunge/"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Lunge (muscles worked)",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/BBLunge"
+    }
+  ],
+  "clip": {
+    "file": "d35f257f5578de3ce06de56a0ba2d6b53e0bc79ca73d5890b3400764aa034a8d.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 210546,
+    "seconds": 7.71,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C1C5C0",
+        "#C1C5C2",
+        "#C1C5C2",
+        "#C5C3C2",
+        "#C5C3C2",
+        "#C4C3C2",
+        "#C5C3C2",
+        "#C5C6C1",
+        "#C5C9C3"
+      ],
+      "right": [
+        "#C1C5C0",
+        "#C0C5C2",
+        "#C4C9C3",
+        "#C4C9C6",
+        "#C0C5C2",
+        "#C4C7C5",
+        "#C4C9C6",
+        "#C4C9C5",
+        "#C2C7C2"
+      ]
+    },
+    "floor": {
+      "at": 458,
+      "colour": "#7C8282"
+    }
+  },
+  "picture": {
+    "file": "13a7752fc9965cc77ee39fdc3fc8aa79dfc34320a440e6726ad37d26b279adb6.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 17858,
+    "ground": "#C1C5C0",
+    "wall": {
+      "left": [
+        "#C1C5C0",
+        "#C1C4BF",
+        "#C2C5C0",
+        "#C4C4C2",
+        "#C4C4C2",
+        "#C2C4C0",
+        "#C4C4C2",
+        "#C4C6C1",
+        "#C4C8C2"
+      ],
+      "right": [
+        "#C1C5C0",
+        "#BFC4C0",
+        "#C3C8C2",
+        "#C3C8C4",
+        "#C0C6C2",
+        "#C3C6C3",
+        "#C3C8C4",
+        "#C3C8C2",
+        "#C2C7C1"
+      ]
+    },
+    "floor": {
+      "at": 458,
+      "colour": "#7B8282"
+    },
+    "small": {
+      "file": "0eb135b6fd129e4ef6dd3faba9e664c7880b047ee403abc402b1bf771ae1e486.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2998
+    }
+  },
+  "tracked": {
+    "file": "23abf674d4f865c6d89d21f03e0bf7d55bc65696b7e3802f9ff44fdefcb4fb1a.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14080,
+    "points": [
+      [
+        0.446,
+        0.355
+      ],
+      [
+        0.451,
+        0.339
+      ],
+      [
+        0.453,
+        0.339
+      ],
+      [
+        0.455,
+        0.34
+      ],
+      [
+        0.449,
+        0.338
+      ],
+      [
+        0.449,
+        0.338
+      ],
+      [
+        0.449,
+        0.337
+      ],
+      [
+        0.471,
+        0.348
+      ],
+      [
+        0.463,
+        0.347
+      ],
+      [
+        0.45,
+        0.373
+      ],
+      [
+        0.448,
+        0.372
+      ],
+      [
+        0.5,
+        0.455
+      ],
+      [
+        0.45,
+        0.438
+      ],
+      [
+        0.515,
+        0.577
+      ],
+      [
+        0.425,
+        0.569
+      ],
+      [
+        0.46,
+        0.547
+      ],
+      [
+        0.408,
+        0.524
+      ],
+      [
+        0.446,
+        0.533
+      ],
+      [
+        0.4,
+        0.51
+      ],
+      [
+        0.447,
+        0.517
+      ],
+      [
+        0.402,
+        0.503
+      ],
+      [
+        0.45,
+        0.518
+      ],
+      [
+        0.407,
+        0.504
+      ],
+      [
+        0.487,
+        0.68
+      ],
+      [
+        0.454,
+        0.662
+      ],
+      [
+        0.51,
+        0.865
+      ],
+      [
+        0.368,
+        0.692
+      ],
+      [
+        0.597,
+        0.817
+      ],
+      [
+        0.4,
+        0.856
+      ],
+      [
+        0.612,
+        0.795
+      ],
+      [
+        0.413,
+        0.88
+      ],
+      [
+        0.6,
+        0.879
+      ],
+      [
+        0.361,
+        0.897
+      ]
+    ]
+  }
+}

@@ -1,0 +1,314 @@
+{
+  "id": "weight_plate_goblet_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductor_magnus",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "steady": [
+      "glute_med",
+      "calves",
+      "abs",
+      "obliques",
+      "lower_back",
+      "upper_traps",
+      "rhomboids",
+      "front_delts",
+      "biceps",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "weight_plate"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Plate Goblet Squat",
+      "otherNames": [
+        "Weight-plate goblet squat",
+        "Plate squat"
+      ],
+      "about": "A squat holding one weight plate against your chest. The plate in front helps you stay upright and sit deeper, which makes it a good way to learn to squat with weight. It builds strength in the thighs and glutes.",
+      "steps": [
+        "Hold a light weight plate by its sides against your upper chest, just under your chin, elbows pointing down.",
+        "Stand with your feet about shoulder-width apart, toes turned slightly out.",
+        "Take a big breath into your belly and brace your abdominals and glutes.",
+        "Push your hips back slightly and bend your knees at the same time, chest up and the plate against your chest.",
+        "Lower slowly until your thighs are at least parallel to the floor, as far as your back stays flat and your heels stay down.",
+        "Push through your whole foot to stand up, and squeeze your glutes at the top without leaning back."
+      ],
+      "mistakes": [
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you lower. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and the plate close to you."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "plate_drifts",
+          "says": "Plate drifts away from your chest, which loads your shoulders and back. Keep it tucked in."
+        },
+        {
+          "id": "drops_into_bottom",
+          "says": "Dropping into the bottom. Lower under control instead of bouncing out of the squat."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Lower and stand up at a steady, controlled pace."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Plate is too heavy to keep your posture. Choose one that lets you keep your chest up on every rep."
+        }
+      ],
+      "cautions": [
+        "Stop if you feel sharp knee or hip pain."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Goblet Squat",
+      "url": "https://www.nasm.org/resource-center/exercise-library/goblet-squat"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Goblet Squat",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/362/goblet-squat/"
+    }
+  ],
+  "clip": {
+    "file": "0528ada3d9946d6f719a68458195a839bc1f28b2bd0b19475e06be1c661d962a.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 240731,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CCC8C8",
+        "#CAC7C7",
+        "#CEC9C9",
+        "#D1CBCC",
+        "#D2CCCD",
+        "#D1CBCC",
+        "#D1CBCC",
+        "#CDC8C9",
+        "#CCC9C8"
+      ],
+      "right": [
+        "#CCC8C8",
+        "#C9C5C5",
+        "#CECAC9",
+        "#CFCCCC",
+        "#D1CDCD",
+        "#D1CCCC",
+        "#CECCCC",
+        "#CCCAC9",
+        "#CBC9C9"
+      ]
+    },
+    "floor": {
+      "at": 798,
+      "colour": "#90918B"
+    }
+  },
+  "picture": {
+    "file": "4e158a3f2a316d1bb3c43524b8db8056cfc58e0c757ace854dde785f29cb12e5.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 33782,
+    "ground": "#CCC8C8",
+    "wall": {
+      "left": [
+        "#CCC8C8",
+        "#C8C4C4",
+        "#CAC6C6",
+        "#CDC8C9",
+        "#CCC8C8",
+        "#CDC9CA",
+        "#CCC9C9",
+        "#CCC8C8",
+        "#CCC9C9"
+      ],
+      "right": [
+        "#CCC8C8",
+        "#CBC7C7",
+        "#CDCAC9",
+        "#CECAC9",
+        "#CDCACA",
+        "#CECACA",
+        "#CECACA",
+        "#CCC9C9",
+        "#CCC9C9"
+      ]
+    },
+    "floor": {
+      "at": 658,
+      "colour": "#9B9796"
+    },
+    "small": {
+      "file": "5b9c0d6bd9d6db14e9f99679d0b011166e5881d6c612a9ba1ef55e362e7374f9.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 4560
+    }
+  },
+  "tracked": {
+    "file": "fd503c740d0b1ca991dce99ded4b2843da41297587937d26c4053bae7a473629.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 18442,
+    "points": [
+      [
+        0.653,
+        0.344
+      ],
+      [
+        0.636,
+        0.327
+      ],
+      [
+        0.635,
+        0.327
+      ],
+      [
+        0.632,
+        0.326
+      ],
+      [
+        0.63,
+        0.328
+      ],
+      [
+        0.624,
+        0.328
+      ],
+      [
+        0.617,
+        0.329
+      ],
+      [
+        0.588,
+        0.337
+      ],
+      [
+        0.574,
+        0.34
+      ],
+      [
+        0.648,
+        0.365
+      ],
+      [
+        0.64,
+        0.364
+      ],
+      [
+        0.547,
+        0.441
+      ],
+      [
+        0.497,
+        0.449
+      ],
+      null,
+      [
+        0.533,
+        0.594
+      ],
+      null,
+      [
+        0.685,
+        0.523
+      ],
+      null,
+      [
+        0.716,
+        0.507
+      ],
+      null,
+      [
+        0.7,
+        0.493
+      ],
+      null,
+      [
+        0.686,
+        0.497
+      ],
+      [
+        0.358,
+        0.632
+      ],
+      [
+        0.307,
+        0.647
+      ],
+      [
+        0.614,
+        0.689
+      ],
+      [
+        0.6,
+        0.721
+      ],
+      [
+        0.51,
+        0.84
+      ],
+      [
+        0.488,
+        0.884
+      ],
+      [
+        0.479,
+        0.86
+      ],
+      [
+        0.446,
+        0.913
+      ],
+      [
+        0.628,
+        0.872
+      ],
+      [
+        0.624,
+        0.915
+      ]
+    ]
+  }
+}

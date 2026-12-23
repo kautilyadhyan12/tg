@@ -1,0 +1,314 @@
+{
+  "id": "kettlebell_forward_lunge",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus"
+    ],
+    "steady": [
+      "glute_med",
+      "calves",
+      "soleus",
+      "abs",
+      "obliques",
+      "lower_back",
+      "front_delts",
+      "biceps",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Kettlebell Forward Lunge",
+      "otherNames": [
+        "Kettlebell lunge",
+        "Goblet lunge"
+      ],
+      "about": "A forward lunge holding one kettlebell against your chest. It works one leg at a time, builds the thighs and glutes, and trains your core and balance to keep you upright.",
+      "steps": [
+        "Pick up a kettlebell with a flat back and hold it by the horns against your upper chest, elbows pointing down.",
+        "Stand tall with your feet hip-width apart, brace your abdominals and look straight ahead.",
+        "Take a long step forward with one leg, landing on your heel and then your whole foot.",
+        "Bend both knees and lower your hips straight down, with your body upright and the kettlebell against your chest.",
+        "Lower until your front thigh is about parallel to the floor and your back knee is a few centimetres above it.",
+        "Push through your whole front foot to return to standing.",
+        "Step with your other leg on the next rep, and keep changing legs until the set is done."
+      ],
+      "mistakes": [
+        {
+          "id": "step_length",
+          "says": "Step too short or too long. Step so that your front shin is about vertical at the bottom."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Front knee falls inward. Push it out in line with your toes."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and the kettlebell close to your body."
+        },
+        {
+          "id": "front_heel_lifts",
+          "says": "Front heel lifts off the floor. Keep your whole front foot flat."
+        },
+        {
+          "id": "feet_in_line",
+          "says": "Feet on a tightrope, one directly in line with the other. Keep them hip-width apart side to side, like train tracks."
+        },
+        {
+          "id": "bell_drifts",
+          "says": "Kettlebell drifts away from your chest, which loads your shoulders and back. Keep it tucked in."
+        },
+        {
+          "id": "bell_hits_chin",
+          "says": "Kettlebell bumps your chin or collarbone. Hold it a little lower, with your elbows tucked in."
+        },
+        {
+          "id": "knee_slams",
+          "says": "Back knee hits the floor. Lower under control and stop just above the floor."
+        },
+        {
+          "id": "back_foot_push",
+          "says": "Pushing off your back foot. Drive back up through your front leg."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Kettlebell is too heavy to keep your balance. Choose a lighter one."
+        }
+      ],
+      "cautions": [
+        "If you have knee, hip or lower-back problems, start light and check with a coach or physiotherapist first.",
+        "Stop if you feel sharp knee or hip pain."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Forward Lunge",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/94/forward-lunge/"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Lunge (muscles worked)",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/BBLunge"
+    }
+  ],
+  "clip": {
+    "file": "afaea292c8ff2e75fe18b405aa8456fb1ad984ac5597a2ba80f9dcb14af086b9.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 161067,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#9FA5A3",
+        "#8C9391",
+        "#919896",
+        "#919896",
+        "#8E9593",
+        "#89908E",
+        "#8B928F",
+        "#8E9592",
+        "#ABB0AF"
+      ],
+      "right": [
+        "#9FA5A3",
+        "#939997",
+        "#979D9B",
+        "#989D9B",
+        "#949997",
+        "#919694",
+        "#969B99",
+        "#939996",
+        "#ABB0AF"
+      ]
+    }
+  },
+  "picture": {
+    "file": "a5c8e54b860c9c7907e6ed508226adf94b1dbc9bc2827fbfcd91f58054786b51.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21116,
+    "ground": "#D1D1D6",
+    "wall": {
+      "left": [
+        "#D1D1D6",
+        "#D1D0D5",
+        "#D1D1D6",
+        "#D1D1D5",
+        "#D1D1D5",
+        "#D1D1D5",
+        "#D1D0D5",
+        "#D1D1D6",
+        "#D1D1D5"
+      ],
+      "right": [
+        "#D1D1D6",
+        "#D1D1D6",
+        "#D1D1D6",
+        "#D0D0D5",
+        "#D1D1D5",
+        "#D1D0D5",
+        "#D0D0D5",
+        "#D1D0D5",
+        "#D1D1D5"
+      ]
+    },
+    "small": {
+      "file": "29eece62f73d37d9f94ee8f084b201f8e3494ed201e26e20501495d531dfec57.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2790
+    }
+  },
+  "tracked": {
+    "file": "1d4fcc87111a2ff3f14b5f13718445528f726fc54df8c8073036c555d46161a3.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 10892,
+    "points": [
+      [
+        0.623,
+        0.317
+      ],
+      [
+        0.617,
+        0.298
+      ],
+      [
+        0.617,
+        0.297
+      ],
+      [
+        0.616,
+        0.297
+      ],
+      [
+        0.615,
+        0.298
+      ],
+      [
+        0.613,
+        0.298
+      ],
+      [
+        0.61,
+        0.298
+      ],
+      [
+        0.599,
+        0.304
+      ],
+      [
+        0.594,
+        0.306
+      ],
+      [
+        0.62,
+        0.336
+      ],
+      [
+        0.618,
+        0.336
+      ],
+      [
+        0.595,
+        0.419
+      ],
+      [
+        0.567,
+        0.427
+      ],
+      null,
+      [
+        0.6,
+        0.573
+      ],
+      null,
+      [
+        0.627,
+        0.449
+      ],
+      null,
+      [
+        0.635,
+        0.427
+      ],
+      null,
+      [
+        0.628,
+        0.417
+      ],
+      null,
+      [
+        0.624,
+        0.422
+      ],
+      [
+        0.583,
+        0.68
+      ],
+      [
+        0.573,
+        0.684
+      ],
+      [
+        0.555,
+        0.882
+      ],
+      [
+        0.695,
+        0.725
+      ],
+      [
+        0.449,
+        0.87
+      ],
+      [
+        0.67,
+        0.943
+      ],
+      [
+        0.429,
+        0.853
+      ],
+      [
+        0.658,
+        0.967
+      ],
+      [
+        0.457,
+        0.937
+      ],
+      [
+        0.722,
+        0.978
+      ]
+    ]
+  }
+}

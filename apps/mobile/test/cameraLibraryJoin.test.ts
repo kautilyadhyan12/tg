@@ -193,6 +193,44 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(new Set(names).size).toBe(names.length);
   });
 
+  // 65c: eight squats and five lunges and step-ups, many of them one movement with other equipment, so a mixed-up join would
+  // still look right on the page and count.
+  const SIXTY_FIVE_C = [
+    ["barbell_back_squat", "back-squat", "Barbell Back Squat", "coaches"],
+    ["barbell_front_squat", "front-squat", "Barbell Front Squat", "coaches"],
+    ["barbell_overhead_squat", "overhead-squat", "Barbell Overhead Squat", "coaches"],
+    ["barbell_zercher_squat", "zercher-squat", "Barbell Zercher Squat", "coaches"],
+    ["kettlebell_front_squat", "kettlebell-front-squat", "Kettlebell Front Squat", "coaches"],
+    ["pvc_front_squat", "pvc-front-squat", "PVC Front Squat", "coaches"],
+    ["pvc_overhead_squat", "pvc-overhead-squat", "PVC Overhead Squat", "coaches"],
+    ["weight_plate_goblet_squat", "plate-goblet-squat", "Plate Goblet Squat", "coaches"],
+    ["barbell_forward_lunge", "barbell-forward-lunge", "Barbell Forward Lunge", "coaches"],
+    ["dumbbell_reverse_lunge", "dumbbell-reverse-lunge", "Dumbbell Reverse Lunge", "coaches"],
+    ["kettlebell_forward_lunge", "kettlebell-forward-lunge", "Kettlebell Forward Lunge", "coaches"],
+    ["weight_plate_forward_lunge", "plate-lunge", "Plate Forward Lunge", "coaches"],
+    ["dumbbell_step_up", "dumbbell-step-up", "Dumbbell Step-Up", "counts"],
+  ] as const;
+
+  it.each(SIXTY_FIVE_C)("65c, the worst thing: %s opens its own camera file, never a twin's with other equipment", (libraryId, key, name, level) => {
+    const page = LIBRARY.find((l) => l.id === libraryId);
+    expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+  });
+
+  it("65c, the worst thing: each of the thirteen shows its own clip, picture, small picture and question picture, 52 files and no two the same", () => {
+    const files = SIXTY_FIVE_C.flatMap(([id]) => {
+      const e = LIBRARY.find((l) => l.id === id);
+      return [e?.clip?.file, e?.picture?.file, e?.picture?.small?.file, e?.tracked?.file];
+    });
+    expect(files.filter((f) => typeof f !== "string")).toEqual([]);
+    expect(new Set(files).size).toBe(52);
+  });
+
+  it("65c: the Dumbbell Step-Up is the starter of its movement, and no other of the thirteen is one (their movements have theirs)", () => {
+    expect(SIXTY_FIVE_C.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["dumbbell_step_up"]);
+  });
+
   it("54m-i: the Library's Barbell Curl opens its own camera file, which coaches since 54m-i-b (its elbows), its page showing that file's six mistakes", () => {
     const e = cameraFor("barbell_curl", "reps");
     expect([e?.key, e?.camera?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["barbell-curl", "barbell_curl", "coaches"]);

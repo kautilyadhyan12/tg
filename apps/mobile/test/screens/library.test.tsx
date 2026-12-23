@@ -606,6 +606,20 @@ describe("62b: each exercise's clip plays", () => {
       expect(screen.queryByTestId("clip-melt-kettlebell_goblet_squat")).toBeNull();
     });
 
+    it("a clip standing in another room than its picture (Kd's front squat, 65c) has its own top's colour above it, never its picture's", async () => {
+      serveAll();
+      const dark = { ...roomed, clip: { ...roomed.clip, wall: { left: ["#8B8D8C", "#9A9C9B"], right: ["#8B8D8C", "#999B9A"] }, floor: { at: 940, colour: "#878988" } } };
+      await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([dark, withMedia("dumbbell_romanian_deadlift.json", name("rdlPicture"), name("rdlClip"), "#D1D1D1")]) }) }).ask);
+      await openExercise(/^Kettlebell Goblet Squat,/);
+      await waitFor(() => {
+        expect(players()).toEqual([{ file: name("gobletClip"), playing: true }]);
+      });
+      await laidOut("clip-kettlebell_goblet_squat", 360, 800);
+      await laidOut("clip-ground-kettlebell_goblet_squat", 360, 800);
+      expect(styleOf("clip-ground-kettlebell_goblet_squat")).toMatchObject({ backgroundColor: "#8B8D8C" });
+      expect(styleOf("own-ground-kettlebell_goblet_squat")).toMatchObject({ backgroundColor: "#D5D5D5" });
+    });
+
     it("a clip made before 65a, with no wall or floor of its own, keeps the phone's melt of its edges into its picture's grey", async () => {
       serveAll();
       await open();

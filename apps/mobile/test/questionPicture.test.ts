@@ -8,8 +8,8 @@ import { listFile, mediaNames } from "../src/library/store";
 
 // The camera question's picture (ROADMAP Stage 5 53m-i; Kd's drawing docs/design/phone/pages/camera-question.webp), the rules
 // that need no screen: the body drawn by the camera's own rules and sizes, where the picture sits so the body is seen whole on
-// every phone, which file a list shows, and that the clean-up keeps both new pictures. The cases are the Library's own 13
-// exercises, their points read by the phone's own model on the laptop, on four phones.
+// every phone, which file a list shows, and that the clean-up keeps both new pictures. The cases are the Library's own
+// exercises with a picture, their points read by the phone's own model on the laptop, on four phones.
 
 const FOLDER = `${__dirname}/../../../packages/shared/library/exercises/`;
 interface RealTracked {
@@ -18,6 +18,11 @@ interface RealTracked {
   height: number;
   points: StillPoint[] | null;
 }
+/** The Library's exercises that have a picture, by id: every one of them has its small picture and its question's picture too. */
+const PICTURED: string[] = readdirSync(FOLDER).flatMap((name) => {
+  const file = JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; picture: object | null };
+  return file.picture === null ? [] : [file.id];
+});
 const REAL: RealTracked[] = readdirSync(FOLDER).flatMap((name) => {
   const file = JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; tracked?: { width: number; height: number; points: StillPoint[] | null } };
   return file.tracked === undefined ? [] : [{ id: file.id, ...file.tracked }];
@@ -59,7 +64,7 @@ describe("the camera's own drawing, on a still picture", () => {
   });
 });
 
-describe("the picture sits so the body is seen whole, on every phone (the Library's own 13)", () => {
+describe("the picture sits so the body is seen whole, on every phone (the Library's own)", () => {
   // In the screen's points: a phone held upright (411 × 914), Kd's opened folding phone's shape (1812 × 2176 at 420 dpi), a
   // small phone (720 × 1520 at 320 dpi); the band from its tallest (short words) to the least it is given (the largest text).
   const PHONES = [
@@ -69,8 +74,9 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
   ] as const;
   const SHARES = [0.62, 0.5, 0.38];
 
-  it("the Library's 13 exercises with a picture each have one, with their points", () => {
-    expect(REAL.map((r) => r.id).sort()).toHaveLength(13);
+  it("the Library's exercises with a picture each have one, with their points", () => {
+    expect(PICTURED.length).toBeGreaterThanOrEqual(26);
+    expect(REAL.map((r) => r.id)).toEqual(PICTURED);
     expect(REAL.every((r) => r.points !== null)).toBe(true);
   });
 
@@ -191,7 +197,7 @@ describe("the lists' picture, and what the clean-up keeps (53m-i)", () => {
     const names = mediaNames(library);
     const smalls = library.exercises.flatMap((e) => (e.picture?.small === null || e.picture?.small === undefined ? [] : [e.picture.small.file]));
     const questions = library.exercises.flatMap((e) => (e.tracked === null ? [] : [e.tracked.file]));
-    expect([smalls.length, questions.length]).toEqual([13, 13]);
+    expect([smalls.length, questions.length]).toEqual([PICTURED.length, PICTURED.length]);
     for (const file of [...smalls, ...questions]) expect(names.has(file), file).toBe(true);
   });
 });

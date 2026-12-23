@@ -33,6 +33,9 @@ import {
   meanColour,
   ownShare,
   ownShareMask,
+  THING_OFF_LEAST,
+  wallClear,
+  CUT_OFF_CLEAR,
   PERSON_OFF_LEAST,
   personTop,
   POSE_MODEL,
@@ -484,6 +487,44 @@ describe("what the phone runs round a picture, row by row", () => {
 });
 
 // KWAZO in a corner of every clip (62b): the app's wordmark picture (890 × 348, its pill 256 tall inside its shadow).
+describe("65c: a bar's end crossing a side is no shading of the wall behind it", () => {
+  const grey = (v: number) => `#${v.toString(16).padStart(2, "0").toUpperCase().repeat(3)}`;
+
+  it("Kd's front squat clip, its right side as read: the bar's end is taken out, the wall's own shading kept", () => {
+    const right = ["#8B8D8C", "#919392", "#999B9A", "#6C6E6B", "#9B9E9A", "#989B98", "#969993", "#919291", "#8A8C8B"];
+    expect(wallClear(right)).toEqual([...right.slice(0, 3), "#9A9D9A", ...right.slice(4)]);
+  });
+
+  it.each([
+    ["a plain wall", [200, 200, 200, 200, 200]],
+    ["a wall lighter part way down", [178, 190, 208, 196, 180]],
+    ["a step to a darker foot (a floor not read as one)", [200, 200, 200, 150, 150]],
+    ["a wall's own bump just under the least a thing is", [200, 200, 200 - THING_OFF_LEAST + 1, 200, 200]],
+    ["a dark first or last colour", [150, 200, 200, 200, 150]],
+    ["a colour between two that do not agree", [200, 200, 150, 220, 220]],
+  ])("%s is left as it is", (_, values) => {
+    expect(wallClear(values.map(grey))).toEqual(values.map(grey));
+  });
+
+  it("a lighter thing (a steel bar on a dark wall) is taken out too", () => {
+    expect(wallClear([90, 90, 160, 94, 90].map(grey))).toEqual([90, 90, 92, 94, 90].map(grey));
+  });
+});
+
+describe("65c: a clip that cuts the person off at its top or foot is all wall and floor in the rows along them", () => {
+  it("the rows along the top and the foot are none of the clip, and it is all its own from where the melt ends", () => {
+    expect([0, CUT_OFF_CLEAR, 29].map((y) => ownShare(640, y, 1280, 720, 29, CUT_OFF_CLEAR))).toEqual([0, 0, 1]);
+    expect([719, 719 - CUT_OFF_CLEAR, 690].map((y) => ownShare(640, y, 1280, 720, 29, CUT_OFF_CLEAR))).toEqual([0, 0, 1]);
+    expect(ownShare(640, CUT_OFF_CLEAR, 1280, 720, 29)).toBeGreaterThan(0);
+    expect(ownShare(640, 719 - CUT_OFF_CLEAR, 1280, 720, 29)).toBeGreaterThan(0);
+  });
+
+  it("ffmpeg's mask says the same, and is as before where no rows are kept clear", () => {
+    expect(ownShareMask(1280, 720, 29, CUT_OFF_CLEAR)).toContain(",(H-1-Y-8)/20.800),(Y-8)/21.000),0,1)");
+    expect(ownShareMask(1280, 720, 29, 0)).toBe(ownShareMask(1280, 720, 29));
+  });
+});
+
 describe("KWAZO's place in a clip", () => {
   const mark = { width: 890, height: 348 };
   it.each([

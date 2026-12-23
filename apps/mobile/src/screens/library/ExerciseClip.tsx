@@ -21,11 +21,12 @@ const MELT_FOOT = 0.018;
  *  come, and nothing on a copy of the app with no player: the picture under it shows. Each exercise's clip has a player
  *  of its own and stays unseen until its own first frame is drawn, so the last exercise's clip is never what shows.
  *  `ground` is the picture's own grey round it; once the clip is seen, its own wall and floor run round it (65a: a clip's
- *  floor is not where its picture's is), `below` further, under the box, as the picture's do. */
+ *  floor is not where its picture's is), `below` further, under the box, as the picture's do, and above it its own wall's top,
+ *  which is its picture's grey but for a clip that stands in another room (65c). */
 export function ClipOver({ id, clip, playing, ground, below = 0 }: { id: string; clip: OwnClip | null; playing: boolean; ground: string; below?: number }) {
   const uri = useOwnClip(clip);
   if (clip === null || uri === null || ClipNative === null) return null;
-  return <Shown key={`${id} ${clip.file}`} id={id} uri={uri} playing={playing} shape={clip} ground={ground} wall={clip.wall} floor={clip.floor} below={below} />;
+  return <Shown key={`${id} ${clip.file}`} id={id} uri={uri} playing={playing} shape={clip} ground={clip.wall?.left[0] ?? ground} wall={clip.wall} floor={clip.floor} below={below} />;
 }
 
 function Shown({

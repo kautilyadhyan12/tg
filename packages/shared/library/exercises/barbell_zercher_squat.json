@@ -1,0 +1,339 @@
+{
+  "id": "barbell_zercher_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductors",
+      "adductor_magnus",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "steady": [
+      "abs",
+      "obliques",
+      "lower_back",
+      "lats",
+      "upper_traps",
+      "rhomboids",
+      "biceps",
+      "brachialis",
+      "forearm_flexors",
+      "front_delts"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 6
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Zercher Squat",
+      "otherNames": [
+        "Zercher squat"
+      ],
+      "about": "A squat with the bar held in the crooks of your elbows, in front of your body. The bar's place keeps you upright, so your thighs and glutes do the lifting while your core and upper back work hard to hold you up.",
+      "steps": [
+        "Set the bar in a rack at about hip height, with the safety pins just below the lowest point of your squat. Wrap it with a pad or towel if your elbows are sensitive.",
+        "Bend down, place the bar in the crooks of your elbows and clasp your hands in front of your chest.",
+        "Stand up to lift it off and step back. Set your feet about shoulder-width apart, toes slightly out.",
+        "Take a big breath into your belly and brace, with the bar held close against your body.",
+        "Sit your hips down between your heels, keeping your body upright and your knees in line with your toes.",
+        "Lower until your thighs are at least parallel to the floor, with your elbows between or just inside your knees.",
+        "Push through your whole foot to stand up, your hips and chest rising together.",
+        "Stand tall without leaning back. After the last rep, walk the bar to the rack and lower it in carefully."
+      ],
+      "mistakes": [
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward, so the bar drifts ahead. Keep your chest up and the bar close to you."
+        },
+        {
+          "id": "bar_slides",
+          "says": "Bar slides down your arms. Keep your elbows up and squeeze your arms in."
+        },
+        {
+          "id": "upper_back_rounds",
+          "says": "Upper back rounds under the bar. Keep your shoulder blades back and your upper back tight."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest. Drive your hips and chest up together."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you lower. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "quarter_reps",
+          "says": "Squat stops well above parallel. Lower until your thighs are at least parallel, as far as your back stays flat."
+        },
+        {
+          "id": "zercher_elbows",
+          "says": "Elbows point down or out, so the bar loses its place. Keep them forward and slightly in."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stand tall and squeeze your glutes instead."
+        },
+        {
+          "id": "no_padding",
+          "says": "No padding when the bar hurts your arms. Use a bar pad, a towel or elbow sleeves."
+        },
+        {
+          "id": "drops_bar",
+          "says": "Dropping the bar from standing. Lower it back into the rack under control."
+        }
+      ],
+      "cautions": [
+        "Set the rack's safety pins just below your lowest point: a heavy bar held in your elbows is hard to get away from."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "BarBend, Zercher Squat Ultimate Guide (Mike Dewar, CSCS)",
+      "url": "https://barbend.com/zercher-squat-ultimate-guide"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Front Squat (muscles worked)",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/BBFrontSquat"
+    }
+  ],
+  "clip": {
+    "file": "7d6a00e987ecb59085260346fd89e95d523113b99b30d74da8e3d89f88a26883.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 162123,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D5",
+        "#D1D0D5",
+        "#D2D0D5",
+        "#D2D0D5",
+        "#D1D0D5",
+        "#D1D0D5",
+        "#D1D0D5"
+      ],
+      "right": [
+        "#D1D0D4",
+        "#D0D0D5",
+        "#D0D0D4",
+        "#D0D0D4",
+        "#D1D0D4",
+        "#D1D0D5",
+        "#D1D0D5",
+        "#D0D0D5",
+        "#CFCFD4"
+      ]
+    },
+    "floor": {
+      "at": 548,
+      "colour": "#96959B"
+    }
+  },
+  "picture": {
+    "file": "db8020ebba2bd3b018977678dfef9fecb6f620f97e9a2b51cd1935808d5b7eb5.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 24374,
+    "ground": "#D1D0D4",
+    "wall": {
+      "left": [
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D3",
+        "#D2D1D4"
+      ],
+      "right": [
+        "#D1D0D4",
+        "#D1D0D3",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4",
+        "#D1D0D4"
+      ]
+    },
+    "floor": {
+      "at": 540,
+      "colour": "#959396"
+    },
+    "small": {
+      "file": "a84960f467aa1349b940dfebbce4b19f421790f0b019c664400167f9a6677c44.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3372
+    }
+  },
+  "tracked": {
+    "file": "91d2b22fc6dd07808e8735cb6558ccf61ede16c303540074f1a2b343cbcd755a.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14330,
+    "points": [
+      [
+        0.464,
+        0.494
+      ],
+      [
+        0.471,
+        0.479
+      ],
+      [
+        0.474,
+        0.478
+      ],
+      [
+        0.478,
+        0.478
+      ],
+      [
+        0.464,
+        0.48
+      ],
+      [
+        0.462,
+        0.48
+      ],
+      [
+        0.461,
+        0.48
+      ],
+      [
+        0.49,
+        0.487
+      ],
+      [
+        0.468,
+        0.486
+      ],
+      [
+        0.472,
+        0.514
+      ],
+      [
+        0.465,
+        0.514
+      ],
+      [
+        0.526,
+        0.595
+      ],
+      [
+        0.455,
+        0.605
+      ],
+      [
+        0.522,
+        0.728
+      ],
+      null,
+      [
+        0.501,
+        0.747
+      ],
+      [
+        0.428,
+        0.638
+      ],
+      [
+        0.496,
+        0.752
+      ],
+      [
+        0.42,
+        0.616
+      ],
+      [
+        0.494,
+        0.737
+      ],
+      [
+        0.422,
+        0.608
+      ],
+      [
+        0.495,
+        0.735
+      ],
+      [
+        0.425,
+        0.615
+      ],
+      [
+        0.52,
+        0.786
+      ],
+      [
+        0.479,
+        0.787
+      ],
+      [
+        0.518,
+        0.71
+      ],
+      [
+        0.408,
+        0.722
+      ],
+      [
+        0.534,
+        0.864
+      ],
+      [
+        0.443,
+        0.852
+      ],
+      [
+        0.537,
+        0.882
+      ],
+      [
+        0.455,
+        0.883
+      ],
+      [
+        0.518,
+        0.918
+      ],
+      [
+        0.408,
+        0.897
+      ]
+    ]
+  }
+}
