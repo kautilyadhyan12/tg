@@ -13,7 +13,7 @@ import { useMotion } from "../../look/Motion";
 import { BADGE_HANGS, BADGE_SIDE, MIDDLE_INSET, badgeHangs, passSide } from "../../look/sizing";
 import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import type { Answer } from "../../session/calls";
-import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passLeft, passPath } from "./passView";
+import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passChangesInMs, passLeft, passPath } from "./passView";
 import { untilNextWindowMs } from "./phonePass";
 import { lettersOf } from "./PlaceCircle";
 import { usePageSize } from "../../look/Sides";
@@ -145,7 +145,8 @@ function PassBody({ name, trainer, onClose, fetchPass, makeOwnPass }: Omit<PassS
       shownAt = askedAt;
       // A slow answer has used up part of the wait already.
       const wait = Math.max(1_000, nextPassDelayMs(answer.data.refreshAt, Date.now()) - age);
-      setShown({ status: "ready", pass: answer.data.pass, changesAt: Date.now() + wait });
+      const now = Date.now();
+      setShown({ status: "ready", pass: answer.data.pass, changesAt: now + passChangesInMs(answer.data.refreshAt, now, wait) });
       stale = setTimeout(takeOff, Math.max(0, PASS_GOOD_MS - age));
       // Not "active": the state the app starts in may not be known yet, and a pass on screen is in front.
       if (AppState.currentState !== "background") {
@@ -367,9 +368,9 @@ function TimeLeft({ changesAt }: { changesAt: number }) {
   const left = useRef(new Animated.Value(passLeft(changesAt, Date.now()))).current;
   useEffect(() => {
     if (!moves) return undefined;
-    const now = passLeft(changesAt, Date.now());
-    left.setValue(now);
-    const run = Animated.timing(left, { toValue: 0, duration: now * PASS_GOOD_MS, easing: Easing.linear, useNativeDriver: true });
+    const now = Date.now();
+    left.setValue(passLeft(changesAt, now));
+    const run = Animated.timing(left, { toValue: 0, duration: Math.max(0, changesAt - now), easing: Easing.linear, useNativeDriver: true });
     run.start();
     return () => {
       run.stop();

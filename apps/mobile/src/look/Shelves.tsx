@@ -98,9 +98,11 @@ function WholeWords({ label }: { label: string }) {
   const shrink = room === null || widest === null || widest <= room ? 1 : (room / widest) * SHRINK_SPARE;
   return (
     <View
+      testID="shelf-name"
       style={styles.name}
       onLayout={(event) => {
-        setRoom(event.nativeEvent.layout.width);
+        // Between its sides: a word that fits the box alone would still be cut.
+        setRoom(event.nativeEvent.layout.width - NAME_SIDE * 2);
       }}
     >
       <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -145,6 +147,7 @@ export function WaitingShelves() {
 
 const NAME_SIZE = 13;
 const NAME_LINE = 17;
+const NAME_SIDE = 4;
 /** A little under the measured room, so a shrunk word is never a hair too wide and cut after all. */
 const SHRINK_SPARE = 0.97;
 const LEDGE = 9;
@@ -159,7 +162,7 @@ const styles = StyleSheet.create({
   light: { position: "absolute", left: -8, right: -8, top: 8, bottom: 0 },
   dot: { position: "absolute", top: 0, right: -4, minWidth: 22, minHeight: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: colours.orange },
   count: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17 },
-  name: { alignSelf: "stretch", marginTop: LEDGE + 9, paddingHorizontal: 4 },
+  name: { alignSelf: "stretch", marginTop: LEDGE + 9, paddingHorizontal: NAME_SIDE },
   word: { fontSize: NAME_SIZE, lineHeight: NAME_LINE, textAlign: "center" },
   // Off the thing, never seen: wide enough that no word of a name wraps while it is measured.
   measure: { position: "absolute", left: 0, top: 0, width: 1000, opacity: 0 },

@@ -39,8 +39,8 @@ export function passPath(cells: readonly (readonly boolean[])[]): string {
  *  clock is not trusted to say more. */
 export const PASS_GOOD_MS = 30_000;
 
-/** How much of a pass's 30 seconds is left, from 1 to 0, for the bar that runs down under it: `changesAt` is when this phone
- *  takes the next, by its own clock, worked out from the answer that brought the pass (its `refreshAt`). */
+/** How much of a pass's 30 seconds is left, from 1 to 0, for the bar that runs down under it: `changesAt` is when the code
+ *  changes, by this phone's clock (`passChangesInMs`, or the end of the window the phone made its own pass for). */
 export function passLeft(changesAt: number, nowMs: number): number {
   const left = (changesAt - nowMs) / PASS_GOOD_MS;
   return Number.isFinite(left) ? Math.max(0, Math.min(1, left)) : 0;
@@ -48,6 +48,8 @@ export function passLeft(changesAt: number, nowMs: number): number {
 
 const SOONEST_MS = 7_000;
 const LATEST_MS = 25_000;
+/** How far a phone's clock is commonly out. */
+const CLOCK_SLACK_MS = 2_000;
 
 /** How long to wait before asking for the next pass. The server says when this one's window ends;
  *  the phone's clock may be wrong, so the wait is held between 7 and 25 seconds: 25 leaves the next
@@ -57,4 +59,13 @@ export function nextPassDelayMs(refreshAt: string, nowMs: number): number {
   const at = Date.parse(refreshAt);
   if (Number.isNaN(at) || !Number.isFinite(nowMs)) return LATEST_MS;
   return Math.min(LATEST_MS, Math.max(SOONEST_MS, at - nowMs));
+}
+
+/** When the code on screen changes, for the bar alone. It is asked for again after `askInMs`; where its window ends later
+ *  than that the server gives the same code again, and the next ask after it brings the new one. A window said to have more
+ *  than a pass's 30 seconds left is this phone's clock being wrong, and only the ask is known. */
+export function passChangesInMs(refreshAt: string, nowMs: number, askInMs: number): number {
+  const left = Date.parse(refreshAt) - nowMs;
+  if (!(left > askInMs && left <= PASS_GOOD_MS + CLOCK_SLACK_MS)) return askInMs;
+  return askInMs + nextPassDelayMs(refreshAt, nowMs + askInMs);
 }

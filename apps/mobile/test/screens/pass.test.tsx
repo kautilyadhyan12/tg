@@ -18,7 +18,7 @@ import {
 } from "../../src/screens/gym/Pass";
 import { BADGE_HANGS, MIDDLE_INSET, badgeHangs, passSide } from "../../src/look/sizing";
 import { setMotionAllowed } from "../../src/look/Motion";
-import { PASS_QUIET_CELLS, passCells, passPath } from "../../src/screens/gym/passView";
+import { PASS_GOOD_MS, PASS_QUIET_CELLS, passCells, passPath } from "../../src/screens/gym/passView";
 import { makePhonePass, phoneDay } from "../../src/screens/gym/phonePass";
 import type { Answer, Ask } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, lost as lostRoute, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
@@ -812,11 +812,52 @@ describe("the badge (44a)", () => {
     await later(1);
     expect(drawn()).toBe(NEXT_PASS);
     expect(runs).toHaveLength(2);
-    expect(runs[1]).toEqual({ from: expect.closeTo(25 / 30, 5) as number, to: 0, ms: expect.closeTo(25_000, 0) as number });
+    // Its window ends in 30: the ask after 25 brings the same code, and the one 7 seconds after that the next.
+    expect(runs[1]).toEqual({ from: 1, to: 0, ms: expect.closeTo(32_000, 0) as number });
     await later(24_999);
     expect(fetchPass).toHaveBeenCalledTimes(2);
     await later(1);
     expect(fetchPass).toHaveBeenCalledTimes(3);
+    await view.unmount();
+  });
+
+  it.each([1_000, 9_000, 20_000])("against a server whose codes last 30 seconds, opened %i ms into one: the bar is empty when the code changes, and never fills up again under the same code", async (into) => {
+    setMotionAllowed(true);
+    jest.setSystemTime(Date.parse("2026-10-28T10:00:00.000Z") + into);
+    const runs = barRuns();
+    const codes = [RAVI_PASS, NEXT_PASS];
+    const window = () => Math.floor(Date.now() / PASS_GOOD_MS);
+    const first = window();
+    const fetchPass: FetchPass = () => Promise.resolve({ kind: "ok", data: { pass: codes[(window() - first) % 2] ?? RAVI_PASS, refreshAt: new Date((window() + 1) * PASS_GOOD_MS).toISOString() } });
+    const view = await show("Ravi Kumar", fetchPass);
+    await later(0);
+    let code = drawn();
+    let bar = { from: 0, ms: 1, at: Date.now() };
+    let seen = 0;
+    let changes = 0;
+    let emptyFor = 0;
+    const left = () => Math.max(0, bar.from * (1 - (Date.now() - bar.at) / bar.ms));
+    for (let second = 0; second < 90; second += 1) {
+      const before = left();
+      const same = drawn() === code;
+      if (!same) {
+        // What was left of the bar at the last look, a second ago at most.
+        expect(before).toBeLessThanOrEqual(0.05);
+        // Nor long empty by then.
+        expect(emptyFor).toBeLessThanOrEqual(2);
+        changes += 1;
+        code = drawn();
+      }
+      const run = runs.at(-1);
+      if (runs.length > seen && run !== undefined) {
+        if (same && seen > 0) expect(run.from).toBeLessThanOrEqual(before + 0.05);
+        seen = runs.length;
+        bar = { from: run.from, ms: run.ms ?? 1, at: Date.now() };
+      }
+      emptyFor = left() === 0 ? emptyFor + 1 : 0;
+      await later(1_000);
+    }
+    expect(changes).toBeGreaterThanOrEqual(2);
     await view.unmount();
   });
 
