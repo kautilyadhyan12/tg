@@ -275,8 +275,9 @@ describe("what an event says", () => {
     await show([event(E1, "Open day", { place: "Main hall", details: "Bring a towel.", going: going({ coming: 18, can: can({ come: true }) }) })]);
     await screen.findByText("Open day");
     const card = box(E1);
-    expect(card.getByText("Mon 2 Nov · 10:00 AM – 1:00 PM · Main hall")).toBeTruthy();
-    // Without a poster, its day stands at its right; a screen reader skips it, the line above already says it.
+    expect(card.getByText("Mon 2 Nov · 10:00 AM – 1:00 PM")).toBeTruthy();
+    expect(card.getByText("Main hall")).toBeTruthy();
+    // Its day stands beside its name; a screen reader skips it, the line above already says it.
     const mark = within(screen.getByTestId(`date-${E1}`, { includeHiddenElements: true }));
     expect(mark.getByText("Nov", { includeHiddenElements: true })).toBeTruthy();
     expect(mark.getByText("2", { includeHiddenElements: true })).toBeTruthy();
@@ -303,6 +304,13 @@ describe("what an event says", () => {
     expect(server.asked.some((one) => one.method === "DELETE")).toBe(false);
   });
 
+  it("events in two months stand under their months' names, each event once; in one month there is no heading", async () => {
+    await show([event(E1, "Open day"), event(E2, "New Year run", { startsOn: "2100-01-03", endsOn: "2100-01-03", startsAt: "2100-01-03T04:30:00.000Z", endsAt: "2100-01-03T07:30:00.000Z" })]);
+    await page().findByText("Open day");
+    const order = page().getAllByText(/^(November 2099|January 2100|Open day|New Year run)$/).map((one) => String(one.props.children));
+    expect(order).toEqual(["November 2099", "Open day", "January 2100", "New Year run"]);
+  });
+
   it("On now while it runs", async () => {
     await show([event(E1, "Open day", { startsAt: "2020-01-01T00:00:00.000Z", endsAt: "2099-01-01T00:00:00.000Z", going: going({ can: can({ why: "event_started" }) }) })]);
     await screen.findByText("Open day");
@@ -314,9 +322,8 @@ describe("what an event says", () => {
     await show([event(E1, "Open day", { places: 1, going: going({ coming: 1, waiting: 3, mine: { status: "waitlisted", waitlistPlace: 2 }, can: can({ cancel: true }) }) })]);
     await screen.findByText("Open day");
     expect(box(E1).getByText("On the waitlist")).toBeTruthy();
-    expect(box(E1).getByText("Not booked yet · 2nd in line")).toBeTruthy();
-    expect(box(E1).getByText("Check back here if a place opens.")).toBeTruthy();
-    expect(box(E1).getByText("Full · 3 on the waitlist")).toBeTruthy();
+    expect(box(E1).getByText("2nd in line · Full · 3 on the waitlist")).toBeTruthy();
+    expect(box(E1).getByText("Not booked yet. Check back here if a place opens.")).toBeTruthy();
     expect(box(E1).getByLabelText("Leave waitlist: Open day")).toBeTruthy();
   });
 
@@ -607,6 +614,9 @@ describe("posters", () => {
     expect(url).toBe(`http://localhost:3000/v1/orgs/${IRON.id}/events/${E1}/poster/${POSTER}`);
     expect((options as { headers: Record<string, string> }).headers.authorization).toMatch(/^Bearer /);
     expect(box(E1).getByLabelText("Poster for Open day")).toBeTruthy();
+    // Its day lies on the poster, once, and a press on the poster is no button.
+    expect(box(E1).getAllByTestId(`date-${E1}`, { includeHiddenElements: true })).toHaveLength(1);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Book: Open day"]);
   });
 
   it("a poster refused says so in its place, keeps the event, and is asked for again at the next read", async () => {

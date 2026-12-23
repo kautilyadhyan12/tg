@@ -417,14 +417,14 @@ describe("a tapped notification about a place", () => {
     poster: null,
     going: { coming: 1, waiting: 0, mine: { status: "coming", waitlistPlace: null }, can: { come: false, joinWaitlist: false, claim: false, cancel: true, why: null } },
   };
-  const placeRoutes = () =>
+  const placeRoutes = (classes: unknown[] = [flow]) =>
     routes({
-      [`/v1/orgs/${IRON.id}/member-classes`]: ok({ week: 2, from: "2099-11-15", to: "2099-11-21", timezone: "Asia/Kolkata", classes: [flow], more: false }),
+      [`/v1/orgs/${IRON.id}/member-classes`]: ok({ week: 2, from: "2099-11-15", to: "2099-11-21", timezone: "Asia/Kolkata", classes, more: false }),
       [`/v1/orgs/${IRON.id}/events`]: ok({ gymId: IRON.id, gymName: IRON.name, timezone: "Asia/Kolkata", today: "2099-10-31", status: "shown", events: [openDay] }),
     });
   /** The server, with every address the app asked for kept whole, its week included. */
-  const watched = () => {
-    const server = fakeServer(placeRoutes());
+  const watched = (classes?: unknown[]) => {
+    const server = fakeServer(placeRoutes(classes));
     const urls: string[] = [];
     const ask: typeof server.ask = (url, init) => {
       urls.push(url);
@@ -459,10 +459,37 @@ describe("a tapped notification about a place", () => {
     const page = within(await screen.findByTestId("classes-page"));
     await page.findByText("Morning Flow");
     // Its day drawn 500 down the list, the class first in it: the day's heading is scrolled to, less the bar's 68 (16 + 44 + 8,
-    // no clock strip in the test).
+    // no clock strip in the test) and the row of days the bar then holds: its 70, the 8 under it and the bar's line (44c).
+    const [firstDay] = page.getAllByRole("radio");
+    if (firstDay === undefined) throw new Error("no days");
+    await fireEvent(firstDay, "layout", { nativeEvent: { layout: { x: 0, y: 97, width: 390, height: 70 } } });
     await fireEvent(page.getByTestId("day-2099-11-16"), "layout", { nativeEvent: { layout: { x: 0, y: 500, width: 390, height: 200 } } });
     await fireEvent(page.getByTestId("classes-asked"), "layout", { nativeEvent: { layout: { x: 0, y: 30, width: 390, height: 120 } } });
-    expect(scrolled.mock.calls).toEqual([[{ y: 432, animated: true }]]);
+    expect(scrolled.mock.calls).toEqual([[{ y: 353, animated: true }]]);
+  });
+
+  it("on a busy day the class is scrolled to in its own part of the day, not as if the day began there (44c's review)", async () => {
+    const scrolled = jest.fn();
+    jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void }, "scrollTo").mockImplementation(scrolled);
+    notifications.permission = YES;
+    const other = (n: number, localStartMinute: number) => ({ ...flow, sessionId: `${String(n).repeat(8)}-3333-4333-8333-333333333333`, className: `Class ${String(n)}`, localStartMinute });
+    await open(watched([other(3, 360), other(4, 420), other(5, 480), other(6, 540), other(7, 1080), { ...flow, localStartMinute: 1140 }, other(8, 1200)]));
+    await act(async () => {
+      for (const tap of notifications.taps) tap(placeTap(IRON.id, "class", SESSION, daysOn(15)));
+      await Promise.resolve();
+    });
+    const page = within(await screen.findByTestId("classes-page"));
+    await page.findByText("Morning Flow");
+    const at = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 390, height } } });
+    const [firstDay] = page.getAllByRole("radio");
+    if (firstDay === undefined) throw new Error("no days");
+    await fireEvent(firstDay, "layout", at(97, 70));
+    await fireEvent(page.getByTestId("day-2099-11-16"), "layout", at(200, 1200));
+    // Its place inside Evening comes first, as the phone lays the inner boxes out first; Evening is 650 down the day.
+    await fireEvent(page.getByTestId("classes-asked"), "layout", at(110, 72));
+    expect(scrolled).not.toHaveBeenCalled();
+    await fireEvent(page.getByText("Evening"), "layout", at(650, 260));
+    expect(scrolled.mock.calls).toEqual([[{ y: 200 + 650 + 110 - 8 - 68 - 79, animated: true }]]);
   });
 
   it("a second tap while that gym's Classes is open moves it to the second class's week", async () => {

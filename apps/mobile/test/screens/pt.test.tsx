@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, ScrollView } from "react-native";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
@@ -467,6 +467,58 @@ describe("the page", () => {
     expect(await page().findByText("Iron House has no trainers taking personal training sessions yet.")).toBeTruthy();
   });
 
+  it("a refused time is said over the times, where another is picked, and goes when another day is; a booking is said over their sessions", async () => {
+    const NEXT = new Date(Date.parse(`${DAY}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    let refuse = true;
+    const twoDays = ptWeek(DAY, { to: NEXT, lastDay: NEXT, days: [day(DAY), day(NEXT)], sessions: [pt(480, DAY)] });
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [ptOf(IRON)]: ok(twoDays),
+      [`${ptOf(IRON)}/sessions`]: () => (refuse ? refusal(409, "taken", "That time has just been booked. Pick another time.") : { status: 200, body: { session: pt(600, DAY) } }),
+    });
+    await openPt(server.ask, IRON);
+    const order = () => page().getAllByText(/^(Your sessions|Book a session|That time has just been booked\. Pick another time\.|Booked: .*|Priya Coach)$/).map((one) => String(one.props.children).slice(0, 14));
+    await fireEvent.press(await screen.findByLabelText(/^Book 10:00 AM – 11:00 AM with Sam Trainer, /));
+    await fireEvent.press(await screen.findByLabelText("Book session"));
+    await page().findByText("That time has just been booked. Pick another time.");
+    expect(order()).toEqual(["Your sessions", "Book a session", "That time has ", "Priya Coach"]);
+    // The next day has no times, and nothing said about yesterday's.
+    await fireEvent.press(page().getByTestId(`day-pick-${NEXT}`));
+    expect(page().queryByText("That time has just been booked. Pick another time.")).toBeNull();
+    expect(page().getAllByText("No available times on this day.")).toHaveLength(2);
+    await fireEvent.press(page().getByTestId(`day-pick-${DAY}`));
+    refuse = false;
+    await fireEvent.press(await screen.findByLabelText(/^Book 10:00 AM – 11:00 AM with Sam Trainer, /));
+    await fireEvent.press(await screen.findByLabelText("Book session"));
+    await page().findByText(/^Booked: /);
+    expect(order().slice(0, 3)).toEqual(["Your sessions", "Booked: ".padEnd(8) + String(page().getByText(/^Booked: /).props.children).slice(8, 14), "Book a session"]);
+    // The day they have a session on has its dot.
+    expect(page().getByTestId(`day-mine-${DAY}`)).toBeTruthy();
+    expect(page().queryByTestId(`day-mine-${NEXT}`)).toBeNull();
+  });
+
+  it("a refused time's words are scrolled to under the bar and the row of days it then holds, never behind them", async () => {
+    const scrolled = jest.fn();
+    jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void }, "scrollTo").mockImplementation(scrolled);
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [ptOf(IRON)]: ok(ptWeek(DAY)),
+      [`${ptOf(IRON)}/sessions`]: () => refusal(409, "taken", "That time has just been booked. Pick another time."),
+    });
+    await openPt(server.ask, IRON);
+    const at = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 390, height } } });
+    await fireEvent(await page().findByTestId(`day-pick-${DAY}`), "layout", at(500, 70));
+    await fireEvent(page().getByText("Priya Coach"), "layout", at(580, 900));
+    await fireEvent.press(await screen.findByLabelText(/^Book 10:00 AM – 11:00 AM with Sam Trainer, /));
+    await fireEvent.press(await screen.findByLabelText("Book session"));
+    await page().findByText("That time has just been booked. Pick another time.");
+    // The words begin 580 down the page. Over them stand the bar's 68 (16 + 44 + 8, no clock strip in the test) and the days it
+    // holds: their 70, the 8 under them and the bar's own line.
+    expect(scrolled.mock.calls).toEqual([[{ y: 580 - 68 - 79, animated: true }]]);
+  });
+
   it("Back closes the page", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY)) });
     await openPt(server.ask, IRON);
@@ -494,11 +546,13 @@ describe("the restyled page keeps every button (43f-ii)", () => {
       "Book 10:00 AM – 11:00 AM with Priya Coach, DAY",
     ]);
   });
-  it("empty: Back, Earlier, Later and the days", async () => {
+  it("nobody takes sessions: Back and the one line, with no days to press", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY, { trainers: [] })) });
     await openPt(server.ask, IRON);
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Earlier", "Later"]);
+    expect(await page().findByText("Iron House has no trainers taking personal training sessions yet.")).toBeTruthy();
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back"]);
+    expect(page().queryAllByRole("radio")).toEqual([]);
+    expect(page().queryByText("Book a session")).toBeNull();
   });
 });
 
