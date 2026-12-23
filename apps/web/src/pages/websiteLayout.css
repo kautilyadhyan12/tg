@@ -36,12 +36,13 @@
 
 /* ── the coaches ────────────────────────────────────────────────────────── */
 /* Cards on one row, each as wide as its photo is at the row's one height, so all are whole; more than fit slide. `--most` and `--least`
-   are the widest and the narrowest of their shapes: on a phone the widest fits the page, and the narrowest has room for a name. */
+   are the widest and the narrowest of their shapes: on a phone the widest fits the page, and the narrowest has room for a name. A card's
+   border is part of its width (`--pg-edge`, both its sides), and none of the photo's. */
 .pg-row-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .pg-arrows { display: none; gap: 8px; }
 .pg-arrows button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--pg-line);
   background: var(--pg-surface); color: var(--pg-ink); cursor: pointer; }
-.pg-in .pg-team { display: flex; gap: var(--pg-card); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+.pg-in .pg-team { --pg-edge: 2px; display: flex; gap: var(--pg-card); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
   margin-inline: calc(-1 * var(--pg-bleed)); padding-inline: var(--pg-bleed); scroll-padding-inline: var(--pg-bleed); }
 .pg-coach { flex: calc(var(--r) * 100) 0 min(100%, var(--r) * min(330px, max(140px / var(--least), (100% - var(--pg-edge)) / var(--most))) + var(--pg-edge)); display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-bottom: 20px; overflow: hidden; scroll-snap-align: start; }
 .pg-coach-face { position: relative; flex: none; display: block; width: 100%; aspect-ratio: var(--r); padding: 0; border: 0; overflow: hidden; background: var(--pg-surface); }

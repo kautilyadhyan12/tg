@@ -33,6 +33,7 @@
 .pg-cutouts .pg-wrap > :nth-child(6n) .pg-h2::after { background-image: var(--cut6); }
 .pg-cutouts .pg-wrap > :nth-child(n) .pg-box > .pg-h2 { padding: 0; background: none; box-shadow: none; rotate: none; }
 
+.pg-cutouts .pg-team { --pg-edge: 20px; }
 .pg-cutouts .pg-coach { overflow: visible; }
 .pg-cutouts .pg-coach:not(.pg-coach-plain) > .pg-coach-face { width: calc(100% - 20px); margin: 10px 10px 0; }
 @container (min-width: 760px) {

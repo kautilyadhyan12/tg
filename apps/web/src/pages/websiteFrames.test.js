@@ -134,6 +134,14 @@ describe('the coaches’ cards', () => {
     }
   });
 
+  it('a look’s row counts in what its card takes from the photo at each side', () => {
+    const edge = (on) => said(on, '--pg-edge');
+    expect([edge('.pg-in .pg-team'), said('.pg-coach', 'border')]).toEqual(['2px', '1px solid var(--pg-line)']);
+    // Comic's line is drawn 2 px wide on an ordinary screen: a browser rounds a border down to whole dots.
+    expect([edge('.pg-comic .pg-team'), said('.pg-comic .pg-coach', 'border'), said('.pg-comic', '--pg-thin')]).toEqual(['4px', 'var(--pg-thin)', '2.5px solid var(--pg-ink)']);
+    expect([edge('.pg-cutouts .pg-team'), said('.pg-cutouts .pg-coach:not(.pg-coach-plain) > .pg-coach-face', 'width')]).toEqual(['20px', 'calc(100% - 20px)']);
+  });
+
   it.each([196, 304, 354, 394])('on a phone %s px wide: of one height for every photo held upright or square, no card too narrow for a name or wider than the page', (room) => {
     const given = spaces(false);
     for (const team of [...teams(2), ...teams(3)]) {

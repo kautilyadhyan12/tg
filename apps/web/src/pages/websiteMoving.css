@@ -168,6 +168,7 @@
 .pg-comic .pg-highlight, .pg-moving.pg-comic .pg-facilities { background: var(--pg-note); }
 .pg-comic .pg-highlight-text .pg-h3 { font-size: 20px; }
 .pg-comic .pg-highlight-text .pg-text { line-height: 1.4; }
+.pg-comic .pg-team { --pg-edge: 4px; }
 .pg-comic .pg-coach-face { border-bottom: var(--pg-thin); }
 .pg-comic .pg-coach-role { color: var(--pg-ink); }
 .pg-comic .pg-arrows button { border: var(--pg-thin); }

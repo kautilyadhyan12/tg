@@ -103,12 +103,14 @@ export function styleRules(text) {
   }
   return rules;
 }
+/** The selectors of a rule, each whole: a comma inside `:is(…)` is not the end of one. */
+const selectorsOf = (on) => on.split(/,(?![^(]*\))/).map((one) => one.trim());
 /** What `rules` say of `name` on `on`, the last word of it. */
 export const styleSaid =
   (rules) =>
   (on, name, inside = '') =>
     rules
-      .filter((r) => r.inside === inside && r.on.split(',').some((one) => one.trim() === on))
+      .filter((r) => r.inside === inside && selectorsOf(r.on).includes(on))
       .flatMap((r) => r.what.split(';').map((d) => d.trim()))
       .filter((d) => d.startsWith(`${name}:`))
       .map((d) => d.slice(name.length + 1).trim())
