@@ -44,33 +44,61 @@ describe('nothing a visitor needs is taken off the screen', () => {
       // On a phone, where a finger slides the coaches; a tick beside a box of its own; a reason's line, said on the page below.
       '.pg-moving .pg-arrows',
       '.pg-moving .pg-highlight > .pg-ic',
+      // A piece still under the window, on a page that moves: the page's code says which (`useComingIn`).
+      "[data-rise='wait']",
       '.pg-comic .pg-say ~ .pg-note span',
       '@container (max-width: 359px) .pg-comic .pg-say ~ .pg-note',
       '@media print .pg-moving .pg-more',
     ]);
   });
 
-  it('a part that has been reached is there: whole once it is in, and whole where nothing waits', () => {
-    expect(rules.filter((r) => /--rise:/.test(r.what) && !r.on.startsWith('@property')).map((r) => [r.on, r.what])).toEqual([
-      ["[data-rise='wait']", '--rise: 0;'],
-      ["[data-rise='in']", '--rise: 1;'],
+  it('a part that has been reached is there: only one that waits is unseen, turned or in ink, and what moves it costs a weak phone little', () => {
+    const waits = rules.filter((r) => r.on.includes("[data-rise='wait']"));
+    expect(waits.map((r) => [r.on, r.what, r.inside])).toEqual([
+      ["[data-rise='wait']", 'opacity: 0; translate: 0 28px;', ''],
+      [".pg-close[data-rise='wait'] .pg-inked", 'clip-path: inset(0 0 100% 0);', ''],
+      [".pg-comic [data-rise='wait']", 'translate: none; scale: 1.16; rotate: -2.5deg;', ''],
+      // On a computer alone: on a phone it cost a frame in seven.
+      [".pg-comic .pg-frames[data-rise='wait'] .pg-frame img", 'filter: grayscale(1) contrast(1.5);', WIDE],
     ]);
-    expect(css).toMatch(/@property --rise \{[^}]*initial-value: 1;/);
-    expect(said('[data-rise]', 'opacity')).toBe('var(--rise)');
-    expect(said('.pg-comic [data-rise]', 'opacity')).toBe('clamp(0, calc(var(--rise) * 3), 1)');
+    // Come in, a piece is drawn as if it had never waited: its other rules say how it gets there, and nothing else.
+    const comes = rules.filter((r) => r.on.includes('[data-rise]') && r.inside === '');
+    expect(comes.length).toBeGreaterThan(2);
+    for (const r of comes) for (const d of r.what.split(';').map((one) => one.trim()).filter(Boolean)) expect(d, r.on).toMatch(/^transition(-delay)?:/);
+    // Q14-b: a number of the page's own in a transition is worked out in everything inside the piece, at every frame: it halved
+    // the frames under the first screen.
+    for (const r of rules) for (const [, what] of r.what.matchAll(/(?:^|; ?)transition: ([^;]+)/g)) expect(what, r.on).not.toMatch(/--/);
+    expect(css).not.toMatch(/@property|mix-blend-mode/);
   });
 
-  it('the first screen is held: a tall box, and in it a screen that stays under the bar', () => {
+  // Q14-b. The visitor with a weak phone, or with no code yet, has the prices one screen down and every drawing's words.
+  it('still, unless the page moves: the first screen is one screen tall, and nothing waits, hides or stands half drawn', () => {
+    expect(said('.pg-moving .pg-tall', 'height')).toBe('var(--pg-pin)');
+    const MOVES = /\[data-motion='on'\]/;
+    // Whatever inks a drawing in, or paints a photo by how far it has come in, is behind the page moving; `--ink: 1` is whole.
+    // A piece that waits does so only on a page that moves (`useComingIn`).
+    const half = rules.filter((r) => /--ink:|will-change/.test(r.what) && !/--ink: 1(?![.\d])/.test(r.what));
+    expect(half.filter((r) => !MOVES.test(r.on)).map((r) => [r.on, r.what])).toEqual([]);
+    expect(half.length).toBeGreaterThan(2);
+    // On a computer the comic page is whole too, from the first moment where the device asks for less motion.
+    expect(said("[data-motion='off'] .pg-book", 'transform')).toBe('none');
+    expect(said(".pg-moving:not([data-motion='on']) .pg-book", 'transform', '@media (prefers-reduced-motion: reduce)')).toBe('none');
+    // Written after the close first view, or that would win.
+    const at = (on) => rules.findIndex((r) => r.on === on && r.what.includes('transform'));
+    expect(at("[data-motion='off'] .pg-book")).toBeGreaterThan(rules.findIndex((r) => r.on === '.pg-book' && r.inside === WIDE));
+  });
+
+  it('while it moves the first screen is held: a tall box, and in it a screen that stays under the bar', () => {
     expect(said('.pg-pin', 'position')).toBe('sticky');
     expect(said('.pg-pin', 'top')).toBe('var(--pg-bar)');
-    expect(said('.pg-tall', 'height')).toBe('calc(var(--pg-pin) * 6)');
+    expect(said("[data-motion='on'] .pg-tall", 'height')).toBe('calc(var(--pg-pin) * 6)');
     // The keyboard sent back to its start stops with the bar over it, as a wheel does.
-    expect(said('.pg-tall', 'scroll-margin-top')).toBe('var(--pg-bar)');
+    expect(said('.pg-moving .pg-tall', 'scroll-margin-top')).toBe('var(--pg-bar)');
   });
 
   it('printed, or in a very low window, nothing is held: the whole page of pictures is there, inked in', () => {
     for (const inside of ['@media print', '@media (max-height: 479px)']) {
-      expect(said('.pg-tall', 'height', inside), inside).toBe('auto');
+      expect(said('.pg-moving .pg-tall', 'height', inside), inside).toBe('auto');
       expect(said('.pg-pin', 'position', inside), inside).toBe('relative');
       expect(said('.pg-moving .pg-book', 'transform', inside), inside).toBe('none !important');
       expect(said('.pg-moving .pg-book .pg-panel', '--ink', inside), inside).toBe('1 !important');

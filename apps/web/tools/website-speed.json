@@ -1,0 +1,55 @@
+{
+  "comic": {
+    "phone": {
+      "on": "2026-12-23",
+      "fps": 51,
+      "late": 2,
+      "held": {
+        "fps": 54,
+        "late": 2
+      },
+      "under": {
+        "fps": 49,
+        "late": 3
+      },
+      "began": "on",
+      "still": false,
+      "foot": 0,
+      "kb": 415
+    },
+    "weak": {
+      "on": "2026-12-23",
+      "fps": 43,
+      "late": 6,
+      "held": {
+        "fps": 45,
+        "late": 5
+      },
+      "under": {
+        "fps": 41,
+        "late": 6
+      },
+      "began": "on",
+      "still": true,
+      "foot": 0,
+      "kb": 415
+    },
+    "computer": {
+      "on": "2026-12-23",
+      "fps": 59,
+      "late": 0,
+      "held": {
+        "fps": 59,
+        "late": 0
+      },
+      "under": {
+        "fps": 58,
+        "late": 0
+      },
+      "began": "on",
+      "still": false,
+      "foot": 0,
+      "kb": 771
+    }
+  }
+}

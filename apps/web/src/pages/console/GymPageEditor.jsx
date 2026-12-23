@@ -7,7 +7,7 @@ import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleS
 import { Question } from '../../components/console/ConsoleBoxes';
 import { GymPageView } from '../GymPublicPage';
 import { embedCode, gymPageUrl } from '../gymPublicView';
-import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch } from './GymPageLook';
+import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch, StillHere } from './GymPageLook';
 import {
   AboutControls,
   AddSection,
@@ -193,6 +193,8 @@ function Website({ org }) {
   /** Phone or Computer, on a screen wide enough to draw a computer's website; a phone's screen draws the phone's. */
   const [wide] = useState(() => typeof window === 'undefined' || window.innerWidth >= 900);
   const [size, setSize] = useState(wide ? 'computer' : 'phone');
+  /** Pressed to see a moving design move on a device set to less motion (Q14-b). */
+  const [moves, setMoves] = useState(false);
 
   /** The business's opening hours, which the website shows and Settings holds. */
   const [hours, setHours] = useState({ value: null, failed: false });
@@ -356,6 +358,7 @@ function Website({ org }) {
         <div className="c-field">
           <span className="c-label">Look</span>
           <LookPicker value={draft.look} colour={draft.colour} orgType={org.orgType} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
+          <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
         </div>
         <div className="c-field">
           <span className="c-label">Colour</span>
@@ -589,6 +592,7 @@ function Website({ org }) {
           <div className="c-field">
             <span className="c-label">Look</span>
             <LookSwitch value={draft.look} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
+            <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
             <span className="c-label pt-2">Colour</span>
             <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => g.edit({ ...draft, colour })} />
           </div>
@@ -664,7 +668,7 @@ function Website({ org }) {
             </div>
           ) : shown !== null ? (
             <div className="c-pged-frame" data-testid="page-frame" data-size={size}>
-              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview editor={editor} />
+              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview moveAnyway={moves} editor={editor} />
             </div>
           ) : null}
         </div>

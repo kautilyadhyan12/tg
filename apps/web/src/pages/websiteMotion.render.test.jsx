@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
-import { ease, heldAt, useComingIn, useHeldScreen } from './websiteMotion';
+import { MotionProvider, ease, frameJudge, heldAt, useComingIn, useHeldScreen } from './websiteMotion';
 
 afterEach(() => {
   cleanup();
@@ -59,6 +59,9 @@ describe('the held first screen follows the visitor', () => {
     };
     return at;
   };
+  /** A page that moves (`useMotion`), which is told how long each frame took. */
+  const frame = vi.fn();
+  const Moving = ({ children }) => <MotionProvider value={{ on: true, frame }}>{children}</MotionProvider>;
   function Screen({ paint }) {
     const tall = useRef(null);
     useHeldScreen(tall, paint);
@@ -72,7 +75,7 @@ describe('the held first screen follows the visitor', () => {
   it('scrolled before the page’s code came: it starts from the first picture, the one on the screen, and glides on', () => {
     const at = held();
     at.scrolled = 1750;
-    render(<Screen paint={(p) => at.painted.push(p)} />);
+    render(<Screen paint={(p) => at.painted.push(p)} />, { wrapper: Moving });
     expect(at.painted).toEqual([0]);
     at.settle();
     expect(at.painted.at(-1)).toBeCloseTo(0.5, 6);
@@ -83,12 +86,36 @@ describe('the held first screen follows the visitor', () => {
   it('a window made smaller half way down: its place is worked out again at once, not at the next scroll', () => {
     const at = held();
     at.scrolled = 1750;
-    render(<Screen paint={(p) => at.painted.push(p)} />);
+    render(<Screen paint={(p) => at.painted.push(p)} />, { wrapper: Moving });
     at.settle();
     at.tall = 3200;
     at.sized();
     at.settle();
     expect(at.painted.at(-1)).toBeCloseTo(0.7, 6);
+  });
+
+  it('on a page that does not move it draws nothing and asks for no frame, and one that stops moving is put back as the styles draw it', () => {
+    const at = held();
+    at.scrolled = 1750;
+    const moves = { on: false, frame };
+    const page = () => (
+      <MotionProvider value={{ ...moves }}>
+        <Screen paint={paint} />
+      </MotionProvider>
+    );
+    const paint = (p) => at.painted.push(p);
+    const { rerender } = render(page());
+    document.dispatchEvent(new Event('scroll'));
+    expect([at.painted, at.frames]).toEqual([[], []]);
+    moves.on = true;
+    rerender(page());
+    at.settle();
+    expect(at.painted.at(-1)).toBeCloseTo(0.5, 6);
+    moves.on = false;
+    rerender(page());
+    expect(at.painted.at(-1)).toBe(0);
+    document.dispatchEvent(new Event('scroll'));
+    expect(at.frames).toEqual([]);
   });
 });
 
@@ -167,5 +194,48 @@ describe('what comes in as it is reached', () => {
     rerender(<Page name="two" />);
     expect(screen.getByText('at 900').className).toBe('piece two');
     expect(rise()).toEqual([undefined, 'in', 'wait']);
+  });
+});
+
+describe('whether the first moments of movement stutter', () => {
+  /** What the judge says of frames that take these times, over and over, and how many it read. */
+  const said = (times, loaded = () => true) => {
+    const judge = frameJudge(loaded);
+    for (let i = 0; i < 400; i += 1) {
+      const word = judge(times[i % times.length]);
+      if (word !== null) return word;
+    }
+    return null;
+  };
+  /** Frames as a browser times them on a 60-a-second screen: whole steps of 16.7 ms, `each` of a hundred taking two. */
+  const of100 = (late) => Array.from({ length: 100 }, (_, i) => (Math.floor(((i + 1) * late) / 100) > Math.floor((i * late) / 100) ? 33.4 : 16.7));
+
+  // The speeds measured for Q14's advice on a phone's screen with the processor slowed six times (`handoff/2026-12-22-q14-advice.md`).
+  it.each([
+    ['Comic, 54 a second', 11, 'smooth'],
+    ['Flyover, 58', 4, 'smooth'],
+    ['Pull-back, 54', 11, 'smooth'],
+    ['3D gallery, 51', 18, 'smooth'],
+    ['Liquid, 41', 46, 'slow'],
+    ['Paper cutouts, 39', 54, 'slow'],
+    ['X-ray, 38', 58, 'slow'],
+  ])('%s', (_, late, want) => expect(said(of100(late))).toBe(want));
+
+  it.each([
+    ['Dots, 27 a second', [37], 'slow'],
+    ['a phone saving its battery, 30', [33.3], 'slow'],
+    ['a very slow phone, 5', [200], 'slow'],
+    ['a fast screen, 120', [8.3], 'smooth'],
+    ['a screen of 50 a second', [20], 'smooth'],
+    ['one long pause while a photo is unpacked, then smooth', [16.7, 16.7, 16.7, 16.7, 900, ...Array(60).fill(16.7)], 'smooth'],
+    ['a pause every few frames', [16.7, 16.7, 16.7, 100], 'slow'],
+    ['the first frames, while the movement starts, are not counted', [400, 400, 400, ...Array(397).fill(16.7)], 'smooth'],
+  ])('%s: %s', (_, times, want) => expect(said(times)).toBe(want));
+
+  it('while the page is still loading a stutter is forgiven once: smooth after it, it moves; still stuttering, it is slow', () => {
+    const loading = () => false;
+    expect(said([...Array(30).fill(50), ...Array(370).fill(16.7)], loading)).toBe('smooth');
+    expect(said([50], loading)).toBe('slow');
+    expect(said([...Array(30).fill(50), ...Array(370).fill(16.7)])).toBe('slow');
   });
 });

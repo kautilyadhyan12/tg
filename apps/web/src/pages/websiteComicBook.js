@@ -8,17 +8,28 @@ const between = (a, b, k) => a + (b - a) * k;
 export const WIDE = ['a', 'b', 'c', 'd', 'e', null];
 const NARROW = [null, 'b', 'c', 'd', 'e', null];
 
+/** How much of each picture is inked, as last written: one at a time changes, and writing the others again made a weak phone work
+ *  out all five at every frame (Q14-b). */
+const inked = new WeakMap();
+const ink = (el, much) => {
+  if (inked.get(el) === much) return;
+  inked.set(el, much);
+  if (much === null) el.style.removeProperty('--ink');
+  else el.style.setProperty('--ink', much);
+};
+
 /** The held page at `p`, 0 to 1. At 0 the styles have it where it stands (`.pg-book` in websiteMoving.css), so the page the
  *  server drew does not move when its code comes. */
 export function paintBook(book, p, moving) {
   const pin = book.parentElement;
   const W = pin.clientWidth;
   const H = pin.clientHeight;
-  book.style.willChange = moving ? 'transform' : '';
+  const will = moving ? 'transform' : '';
+  if (book.style.willChange !== will) book.style.willChange = will;
   const panels = [...book.querySelectorAll('[data-panel]')];
   if (p === 0 || W === 0 || H === 0) {
     book.style.transform = '';
-    for (const el of panels) el.style.removeProperty('--ink');
+    for (const el of panels) ink(el, null);
     return;
   }
   const order = W < 760 ? NARROW : WIDE;
@@ -38,5 +49,5 @@ export function paintBook(book, p, moving) {
   const from = view(order[i]);
   const to = view(order[i + 1]);
   book.style.transform = `translate(${between(from.x, to.x, k).toFixed(2)}px, ${between(from.y, to.y, k).toFixed(2)}px) scale(${between(from.s, to.s, k).toFixed(4)})`;
-  panels.forEach((el, j) => el.style.setProperty('--ink', j === 0 ? '1' : ease((at - j + 0.55) / 0.5).toFixed(3)));
+  panels.forEach((el, j) => ink(el, j === 0 ? '1' : ease((at - j + 0.55) / 0.5).toFixed(3)));
 }
