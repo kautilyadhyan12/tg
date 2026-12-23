@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Clock, MapPin } from 'lucide-react';
 import Jump from './websiteJump';
 import { PHONE_MEDIA } from './websiteArt';
@@ -65,9 +65,20 @@ export function ComicFirst({ page, today, open, highlights, facilities, buttons,
   }, []);
   useHeldScreen(tall, paint);
   /** The keyboard on one of the first picture's buttons while the view is on another picture: back to the start, where the
-   *  button can be seen. A press by a mouse or a finger lands on one in sight, and nothing moves from under it. */
+   *  button can be seen. A press by a mouse or a finger lands on one in sight, and nothing moves from under it. A visitor back
+   *  from another tab or window is where they were: the browser tells the button it left again, which is no keyboard. */
+  const leftOn = useRef(null);
+  useEffect(() => {
+    const leaving = () => {
+      leftOn.current = document.activeElement;
+    };
+    window.addEventListener('blur', leaving);
+    return () => window.removeEventListener('blur', leaving);
+  }, []);
   const toStart = (e) => {
-    if (!e.target.matches(':focus-visible') || heldAt(tall.current, tall.current.firstElementChild) === 0) return;
+    const cameBack = e.target === leftOn.current;
+    leftOn.current = null;
+    if (cameBack || !e.target.matches(':focus-visible') || heldAt(tall.current, tall.current.firstElementChild) === 0) return;
     tall.current.scrollIntoView?.({ behavior: 'instant', block: 'start' });
   };
   const words = comicWords({ orgType: page.orgType, highlights, offer: page.offer ?? null, facilities, today: open ? today : null });

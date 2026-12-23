@@ -7,7 +7,7 @@
 // adds for its story is marked (`data-story`), taken out for that comparison, and held to the words visitors see anyway.
 // That a price and a Join are on the screen and pressable is measured in the browser: this file cannot lay out a page.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { closingWords, comicSay, comicWords } from './websiteStory';
 
@@ -238,17 +238,22 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
     for (const frame of frames) expect(frame.closest('[style*="--own"]').style.getPropertyValue('--own')).toBe('300px');
   });
 
-  it('the keyboard on a button of the first picture, part way through: back to where that button can be seen', async () => {
+  /** The comic scrolled part way through its held screen; `to` is where. */
+  const partWay = async () => {
     await draw({ ...WHOLE, look: 'comic' });
+    const at = { to: 1750 };
     const tall = document.querySelector('.pg-tall');
     const pin = document.querySelector('.pg-pin');
-    let scrolled = 1750;
     Object.defineProperty(tall, 'offsetHeight', { value: 4200 });
     Object.defineProperty(pin, 'offsetHeight', { value: 700 });
-    tall.getBoundingClientRect = () => ({ top: 67 - scrolled });
+    tall.getBoundingClientRect = () => ({ top: 67 - at.to });
     pin.getBoundingClientRect = () => ({ top: 67 });
     tall.scrollIntoView = vi.fn();
-    const button = within(pin).getByRole('link', { name: 'See memberships' });
+    return { at, tall, button: within(pin).getByRole('link', { name: 'See memberships' }) };
+  };
+
+  it('the keyboard on a button of the first picture, part way through: back to where that button can be seen', async () => {
+    const { at, tall, button } = await partWay();
     // A mouse or a finger on it: it is in sight already, and the page must not move from under the press.
     const seen = vi.spyOn(button, 'matches').mockReturnValue(false);
     fireEvent.focus(button);
@@ -258,9 +263,27 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
     expect(tall.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
     // At the start already: nothing to do.
     tall.scrollIntoView.mockClear();
-    scrolled = 0;
+    at.to = 0;
     fireEvent.focus(button);
     expect(tall.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  // The review of Q13-a: a browser tells the button again that it has the focus when its window or tab is come back to.
+  it('gone to another tab and come back, the page stays where it was; the keyboard arriving afresh still goes to the button', async () => {
+    const { tall, button } = await partWay();
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    act(() => button.focus({ preventScroll: true }));
+    tall.scrollIntoView.mockClear();
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.blur(button);
+      fireEvent.blur(window);
+      fireEvent.focus(window);
+      fireEvent.focus(button);
+      expect(tall.scrollIntoView).not.toHaveBeenCalled();
+    }
+    act(() => button.blur());
+    act(() => button.focus({ preventScroll: true }));
+    expect(tall.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it('the first screen has the way to join, and its button goes to the memberships', async () => {
