@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, FlatList, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   gymChallengeBoardResponseSchema,
@@ -13,17 +13,21 @@ import {
 } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Card, Pill } from "../../look/Card";
-import { colours, sizes } from "../../look/colours";
+import { boardLook, colours, medal as medalColours, medalShades, sizes } from "../../look/colours";
 import { Icon, type IconName } from "../../look/Icon";
+import { medalPicture } from "../../look/medals";
 import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
-import { Steps } from "../../look/Progress";
 import { Sheet } from "../../look/Sheet";
-import { pictureTopHeight } from "../../look/sizing";
+import { MOST_TEXT_GROWTH, pictureTopHeight } from "../../look/sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
+import { useWatched } from "../../look/watched";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
+import { Lane, LaneInList, OnceScrolled, OneFlame, Podium as PodiumOf, Reached, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
+import { laneLength, splitBoard } from "./boardRules";
+import { ChallengeMedal, HangingMedal } from "./ChallengeMedal";
 import { ordinal } from "./classesView";
 import {
   BOARD_NOT_READ,
@@ -32,8 +36,10 @@ import {
   aboutLine,
   boardNote,
   boardPath,
+  carvedParts,
   challengeChip,
   challengeDates,
+  challengeGroups,
   challengesNotShown,
   challengesPath,
   countText,
@@ -44,6 +50,7 @@ import {
   joinedPath,
   leaveBox,
   markLabel,
+  medalOf,
   myTeam,
   myTeamNote,
   noChallenges,
@@ -59,15 +66,18 @@ import {
   teamRuleNote,
   teamsLine,
   whoLine,
+  winnerOf,
+  type DayState,
   type TeamLine,
 } from "./challengesView";
 import { LeaderboardPage, NameBox } from "./Leaderboard";
-import { NOT_RANKED, hiddenText, updatedText } from "./leaderboardView";
+import { NOT_RANKED, footPlace, hiddenText, updatedText } from "./leaderboardView";
+import { PersonCircle } from "./PersonCircle";
 import { PersonProfile, type ProfilePerson } from "./PersonProfile";
 import { usePageSize } from "../../look/Sides";
 
 // A place's challenges for its member (spec Part 3 §15.6; ROADMAP Stage 5 item 17d): a short list, and each challenge on
-// a page of its own, its whole board one press on. The server works every number and place out and leaves hidden people
+// a page of its own as a medal to win (44c, Kd's drawing), its whole board one press on. The server works every number and place out and leaves hidden people
 // out; "You're in" is only ever what its last answer said. Read on opening and when the app comes back.
 
 export interface ChallengesPlace {
@@ -191,14 +201,16 @@ function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) 
     setHeld({ kind: "loading" });
     void load(false);
   };
+  // Each heading and each challenge is a row of the one list.
+  const rows = challengeGroups(list === null || paused ? [] : list.challenges).flatMap((group) => [{ heading: group.title }, ...group.challenges.map((challenge) => ({ challenge }))]);
   const empty =
     held.kind === "loading" ? (
       <Txt kind="small">Loading…</Txt>
     ) : held.kind === "failed" ? (
-      <Card style={styles.box}>
+      <View style={styles.lines}>
         <Txt colour="badText">{held.status === 404 ? notShown : CHALLENGES_NOT_READ}</Txt>
-        <Button label="Try again" kind="soft" small onPress={again} />
-      </Card>
+        <Button label="Try again" kind="plain" small onPress={again} />
+      </View>
     ) : (
       <Txt colour="text">{paused ? notShown : noChallenges(place.name)}</Txt>
     );
@@ -209,25 +221,29 @@ function Body({ place, firstOpen, onClose, onChanged, top, bottom }: BodyProps) 
         testID="challenges-list"
         style={styles.grow}
         contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
-        data={list === null || paused ? [] : list.challenges}
-        keyExtractor={(c) => c.id}
+        data={rows}
+        keyExtractor={(one) => ("heading" in one ? one.heading : one.challenge.id)}
         scrollEventThrottle={STRIP_THROTTLE}
         onScroll={clockStrip.onScroll}
         ListHeaderComponent={
           <StripPicture strip={clockStrip}>
-            <PictureTop picture="weeklychallenges" tall={LIST_PICTURE_TALL} eyebrow={place.name} title="Challenges" />
+            <PictureTop picture="weeklychallenges" tall={LIST_PICTURE_TALL} eyebrow={place.name} title="Challenges" big />
           </StripPicture>
         }
         ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
         renderItem={({ item }) =>
-          list === null ? null : (
+          list === null ? null : "heading" in item ? (
+            <Txt kind="eyebrow" style={styles.heading}>
+              {item.heading}
+            </Txt>
+          ) : (
             <ChallengeRow
-              challenge={item}
+              challenge={item.challenge}
               today={list.today}
               gymName={place.name}
               checkingIn={list.checkingIn}
               onOpen={() => {
-                setOpenId(item.id);
+                setOpenId(item.challenge.id);
               }}
             />
           )
@@ -278,27 +294,27 @@ function BackButton({ top, onPress }: { top: number; onPress: () => void }) {
 function ChallengeRow({ challenge, today, gymName, checkingIn, onOpen }: { challenge: MemberGymChallenge; today: string; gymName: string; checkingIn: boolean; onOpen: () => void }) {
   const chip = challengeChip(challenge, today);
   const line = rowLine(challenge, today, gymName, checkingIn);
-  const mine = challenge.state === "running" && !challenge.cancelled ? progress(challenge) : null;
+  const medal = medalOf(challenge);
   const win = howToWin(challenge);
   return (
-    <Pressable testID={`challenge-${challenge.id}`} accessibilityRole="button" accessibilityLabel={`${challenge.name}. ${chip.text}. ${win}.${line === null ? "" : ` ${line}`}`} onPress={onOpen}>
-      <Card style={[styles.rowBox, challenge.cancelled ? styles.faded : null]}>
-        <View style={styles.between}>
-          <Txt kind="h3" style={[styles.grow, challenge.cancelled ? styles.struck : null]}>
+    <Pressable testID={`challenge-${challenge.id}`} accessibilityRole="button" accessibilityLabel={`${challenge.name}. ${chip.text}. ${win}.${line === null ? "" : ` ${line}`}`} onPress={onOpen} style={({ pressed }) => [styles.rowBox, medal.won ? styles.rowWon : null, challenge.cancelled ? styles.faded : null, pressed ? styles.pressed : null]}>
+      <ChallengeMedal medal={medal} size={62} />
+      <View style={styles.rowWords}>
+        <View style={styles.rowTop}>
+          <Txt kind="h3" style={[styles.rowName, challenge.cancelled ? styles.struck : null]}>
             {challenge.name}
           </Txt>
           <Pill label={chip.text} tone={chip.tone} />
         </View>
-        <Txt kind="small" colour="orange">
+        <Txt kind="small" colour="orange" style={styles.semibold}>
           {win}
         </Txt>
-        {mine === null || mine.share === null ? null : <Steps share={mine.share} />}
         {line === null ? null : (
           <Txt kind="small" colour="text">
             {line}
           </Txt>
         )}
-      </Card>
+      </View>
     </Pressable>
   );
 }
@@ -344,7 +360,7 @@ function OneChallenge({ place, held, id, busy, said, top, bottom, onPress, onAga
             ) : held.kind === "failed" ? (
               <>
                 <Txt colour="badText">{held.status === 404 ? challengesNotShown(place.name) : CHALLENGES_NOT_READ}</Txt>
-                <Button label="Try again" kind="soft" small onPress={onAgain} />
+                <Button label="Try again" kind="plain" small onPress={onAgain} />
               </>
             ) : (
               <Txt colour="text">{CHALLENGE_GONE}</Txt>
@@ -379,10 +395,11 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   // The page's own picture has gone under the Back button: it gets a bar, so it never sits on the words.
   const [scrolled, setScrolled] = useState(false);
-  const { width, height } = usePageSize();
+  const { width, height, fontScale } = usePageSize();
   const gym = place.name;
   const chip = challengeChip(challenge, list.today);
   const result = resultOf(challenge, list.today, gym);
+  const winner = winnerOf(challenge);
   const teamed = inTeams(challenge);
   const teamsSaid = teamsLine(challenge, gym);
   const teamNote = myTeamNote(challenge, gym);
@@ -394,6 +411,11 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
   const pressing = busy !== null;
   const pick = picking === null || !challenge.can.pick ? null : pickBox(challenge, picking.name);
   const leave = leaveBox(challenge);
+  const medal = medalOf(challenge);
+  const lit = medal.metal !== null || (medal.leaves ?? 0) > 0;
+  // The ribbon hangs between the chip and What counts; where larger words need the whole row, it hangs under them.
+  const beside = width / Math.min(MOST_TEXT_GROWTH, Math.max(1, fontScale)) >= RIBBON_BESIDE;
+  const firstCoin = medalPicture("place_1");
   return (
     <>
       <ScrollView
@@ -407,25 +429,43 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
       >
         <PictureTop picture="weeklychallenges" tall={PAGE_PICTURE_TALL} eyebrow={gym} title={challenge.name} />
         <View style={[styles.edge, styles.lines]}>
-          <View style={styles.between}>
-            <Pill label={chip.text} tone={chip.tone} />
-            <Button
-              label="What counts"
-              kind="quiet"
-              say={`What ${challenge.name} counts`}
-              onPress={() => {
-                setBox("counts");
-              }}
-            />
+          <View testID="challenge-scene" style={[styles.scene, medal.metal === "gold" ? styles.sceneGold : lit ? styles.sceneLit : styles.sceneGrey]}>
+            <View style={[styles.sceneTop, beside ? styles.sceneTopOver : null]}>
+              <View>
+                <Pill label={chip.text} tone={chip.tone} />
+              </View>
+              <Button
+                label="What counts"
+                kind="quiet"
+                say={`What ${challenge.name} counts`}
+                onPress={() => {
+                  setBox("counts");
+                }}
+              />
+            </View>
+            <HangingMedal medal={medal} />
+            <Txt kind="ticket" colour="orange" style={styles.win}>
+              {howToWin(challenge)}
+            </Txt>
+            {challenge.cancelled ? null : <Mine challenge={challenge} today={list.today} place={place} onReadAgain={onReadAgain} />}
           </View>
-          <Txt kind="h3" colour="orange">
-            {howToWin(challenge)}
-          </Txt>
-          <Fact icon="calendar">{challengeDates(challenge, list.today)}</Fact>
-          <Fact icon="zap">{aboutLine(challenge)}</Fact>
-          <Fact icon="users">{whoLine(challenge, gym)}</Fact>
-          {teamsSaid === null ? null : <Fact icon="flag">{teamsSaid}</Fact>}
-          {challenge.prize === "" ? null : <Fact icon="star">{`Prize: ${challenge.prize}`}</Fact>}
+          <View style={styles.facts}>
+            <Fact icon="calendar">{challengeDates(challenge, list.today)}</Fact>
+            <Fact icon="zap">{aboutLine(challenge)}</Fact>
+            <Fact icon="users">{whoLine(challenge, gym)}</Fact>
+            {teamsSaid === null ? null : <Fact icon="flag">{teamsSaid}</Fact>}
+          </View>
+          {challenge.prize === "" ? null : (
+            <View accessible accessibilityLabel={`Prize: ${challenge.prize}`} style={styles.prize}>
+              {firstCoin === null ? null : <Image source={firstCoin} accessible={false} style={styles.prizeCoin} />}
+              <View style={styles.grow}>
+                <Txt kind="eyebrow" style={styles.prizeWord}>
+                  Prize
+                </Txt>
+                <Txt kind="strong">{challenge.prize}</Txt>
+              </View>
+            </View>
+          )}
           {challenge.details === "" ? null : <Txt kind="small">{challenge.details}</Txt>}
 
           {challenge.cancelled ? (
@@ -433,15 +473,19 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
           ) : (
             <>
               {result === null ? null : (
-                <Card testID="challenge-result" style={styles.winner}>
-                  <Icon name="trophy" size={20} colour="gold" />
+                <View testID="challenge-result" style={styles.winner}>
+                  {winner !== null ? (
+                    <View style={styles.winnerCircle}>
+                      <PersonCircle person={winner} size={52} tone={winner.isMe ? "mine" : "gold"} wreath />
+                    </View>
+                  ) : firstCoin === null ? null : (
+                    <Image source={firstCoin} accessible={false} style={styles.winnerCoin} />
+                  )}
                   <View style={styles.grow}>
-                    <Txt colour="text" style={styles.bold}>
-                      {result.headline}
-                    </Txt>
+                    <Txt kind="strong">{result.headline}</Txt>
                     {result.mine === null ? null : <Txt kind="small">{result.mine}</Txt>}
                   </View>
-                </Card>
+                </View>
               )}
               {waiting ? <Txt colour="goodText" style={styles.bold}>You’re in.</Txt> : null}
               {quiet === null ? null : (
@@ -449,7 +493,6 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
                   {quiet}
                 </Txt>
               )}
-              <Mine challenge={challenge} today={list.today} place={place} onReadAgain={onReadAgain} />
               {teamed ? (
                 <Teams
                   challenge={challenge}
@@ -615,42 +658,49 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
   );
 }
 
-/** The member's number: how far, what is left, their place, and each counted day as a flame. */
+/** The member's number, under the medal: how far, what is left, their place, and each counted day as a flame. */
 function Mine({ challenge, today, place, onReadAgain }: { challenge: MemberGymChallenge; today: string; place: ChallengesPlace; onReadAgain: () => Promise<GymChallengesResponse | null> }) {
   const [box, setBox] = useState<"board" | "name" | null>(null);
   const mine = progress(challenge);
   if (mine === null || challenge.me === null || challenge.state === "coming") return null;
   const where = placeLine(challenge);
   const { hidden } = challenge.me;
+  const { number, unit } = carvedParts(printed(mine.big, challenge.words));
+  const after = mine.of === null ? (mine.unit === "" ? unit : mine.unit) : `${unit === "" ? "" : `${unit} `}of ${printed(mine.of, challenge.words)}${mine.unit === "" ? "" : ` ${mine.unit}`}`;
   return (
-    <Card testID="challenge-mine" style={[styles.mine, mine.done ? styles.mineDone : null]}>
-      <View style={styles.between}>
-        <Txt style={styles.grow}>
-          <Txt kind="h1">{printed(mine.big, challenge.words)}</Txt>
-          <Txt kind="small" colour="text">
-            {mine.of === null ? (mine.unit === "" ? "" : ` ${mine.unit}`) : ` of ${printed(mine.of, challenge.words)}${mine.unit === "" ? "" : ` ${mine.unit}`}`}
-          </Txt>
+    <View testID="challenge-mine" style={styles.mine}>
+      <View style={styles.numberRow}>
+        <Txt numberOfLines={1} fit style={[number.length > LONG_NUMBER ? styles.longNumber : styles.number, mine.done ? styles.numberDone : null]}>
+          {number}
         </Txt>
-        {mine.done ? <Pill label="Done" tone="orange" icon="check" /> : null}
+        {after === "" ? null : <Txt kind="strong">{after}</Txt>}
       </View>
-      {mine.share === null ? null : <Steps share={mine.share} />}
+      {mine.done ? (
+        <View>
+          <Pill label="Done" tone="gold" icon="check" />
+        </View>
+      ) : null}
       {mine.note === null ? null : (
-        <Txt kind="small" colour={mine.done ? "orange" : "text"}>
+        <Txt kind="small" colour={mine.done ? "orange" : "text"} style={styles.centre}>
           {mine.note}
         </Txt>
       )}
       {where === null ? null : (
-        <Txt kind="small" colour="text">
+        <Txt kind="small" colour="text" style={styles.centre}>
           {where}
         </Txt>
       )}
-      {hidden === null ? null : <Txt kind="small">{hiddenText(hidden, place.name)}</Txt>}
+      {hidden === null ? null : (
+        <Txt kind="small" style={styles.centre}>
+          {hiddenText(hidden, place.name)}
+        </Txt>
+      )}
       {hidden === "hide_me" || hidden === "under_18" ? (
         <Button
           label="Change Hide me"
           kind="link"
           say="Change Hide me on the Leaderboard"
-          style={styles.start}
+          style={styles.middle}
           onPress={() => {
             setBox("board");
           }}
@@ -660,7 +710,7 @@ function Mine({ challenge, today, place, onReadAgain }: { challenge: MemberGymCh
         <Button
           label="Add your name"
           kind="link"
-          style={styles.start}
+          style={styles.middle}
           onPress={() => {
             setBox("name");
           }}
@@ -693,9 +743,11 @@ function Mine({ challenge, today, place, onReadAgain }: { challenge: MemberGymCh
           />
         ) : null}
       </Sheet>
-    </Card>
+    </View>
   );
 }
+
+const FLAME_OF: Readonly<Record<DayState, "yes" | "no" | "open">> = { yes: "yes", no: "no", open: "open", ahead: "no" };
 
 function Flames({ challenge, today }: { challenge: MemberGymChallenge; today: string }) {
   const marks = dayMarks(challenge, today);
@@ -705,7 +757,9 @@ function Flames({ challenge, today }: { challenge: MemberGymChallenge; today: st
       <View style={styles.week}>
         {WEEKDAYS.map((letter, i) => (
           <View key={`${letter}${String(i)}`} style={styles.flameCell}>
-            <Txt kind="tiny">{letter}</Txt>
+            <Txt kind="tiny" colour="textSoft">
+              {letter}
+            </Txt>
           </View>
         ))}
       </View>
@@ -715,83 +769,65 @@ function Flames({ challenge, today }: { challenge: MemberGymChallenge; today: st
             cell === null ? (
               <View key={`out-${String(i)}`} style={styles.flameCell} />
             ) : (
-              <View key={cell.day} accessible accessibilityRole="image" accessibilityLabel={markLabel(cell, challenge.words)} style={[styles.flameCell, cell.state === "yes" ? styles.lit : null, cell.state === "open" ? styles.open : null]}>
-                <Icon name="flame" size={18} colour={cell.state === "yes" || cell.state === "open" ? "orange" : "textFaint"} filled={cell.state === "yes"} />
+              <View key={cell.day} accessible accessibilityRole="image" accessibilityLabel={markLabel(cell, challenge.words)} style={styles.flameCell}>
+                <View style={[styles.flameRound, cell.state === "yes" ? styles.flameYes : null, cell.state === "open" ? styles.flameOpen : null]}>
+                  <OneFlame c={FLAME_OF[cell.state]} tall={20} />
+                </View>
               </View>
             ),
           )}
         </View>
       ))}
       <View style={styles.legend}>
-        <Icon name="flame" size={12} colour="orange" filled />
-        <Txt kind="tiny">{`a ${challenge.words.one}`}</Txt>
+        <OneFlame c="yes" tall={13} />
+        <Txt kind="tiny" colour="textSoft">{`a ${challenge.words.one}`}</Txt>
       </View>
-      {marks.whole ? null : <Txt kind="tiny">This week. Your number counts every day of the challenge.</Txt>}
+      {marks.whole ? null : (
+        <Txt kind="tiny" colour="textSoft" style={styles.centre}>
+          This week. Your number counts every day of the challenge.
+        </Txt>
+      )}
     </View>
   );
 }
 
-function Initials({ text }: { text: string }) {
-  return (
-    <View style={styles.initials}>
-      <Txt kind="small" colour="orange" numberOfLines={1}>
-        {text}
-      </Txt>
-    </View>
-  );
+/** A board's row as the podium and the lanes draw it. The person's own opens nothing here. */
+function personOf(row: GymChallengeRow, challenge: MemberGymChallenge, onPerson: (person: ProfilePerson) => void): BoardPerson {
+  const { words } = challenge;
+  const said = `${ordinal(row.place)}: ${row.isMe ? "you" : row.name}, ${countText(row.value, words)}${row.reached ? ", reached the target" : ""}`;
+  return {
+    userId: row.userId,
+    name: row.isMe ? "You" : row.name,
+    initials: row.initials,
+    place: row.place,
+    isMe: row.isMe,
+    number: printed(row.value, words),
+    unit: words.print === "whole" ? (row.value === 1 ? words.one : words.many) : "",
+    mark: row.reached ? <Reached /> : undefined,
+    say: row.isMe ? said : `${said}, see their profile`,
+    onPress: row.isMe
+      ? null
+      : () => {
+          onPerson({ userId: row.userId, name: row.name, initials: row.initials });
+        },
+  };
 }
-
-const MEDAL: Record<number, "gold" | "text" | "orangeLight"> = { 1: "gold", 2: "text", 3: "orangeLight" };
 
 function Podium({ challenge, onPerson }: { challenge: MemberGymChallenge; onPerson: (person: ProfilePerson) => void }) {
   const { top } = challenge.board;
   if (top.length === 0) return null;
+  return <PodiumOf people={top.map((row) => personOf(row, challenge, onPerson))} />;
+}
+
+/** A team's place: its coin for the first three, a stone for the rest, and an empty one with no place. */
+function TeamPlace({ place }: { place: number | null }) {
+  const coin = place === null ? null : medalPicture(`place_${String(place)}`);
+  if (coin !== null) return <Image source={coin} accessible={false} style={styles.teamCoin} />;
   return (
-    <View style={styles.podium}>
-      {top.map((row) => {
-        const number = countText(row.value, challenge.words);
-        const inside = (
-          <>
-            <Txt kind="small" colour={MEDAL[row.place] ?? "textSoft"} style={styles.bold}>
-              {ordinal(row.place)}
-            </Txt>
-            <Initials text={row.isMe ? "You" : row.initials} />
-            <Txt kind="small" colour="text" numberOfLines={1}>
-              {row.isMe ? "You" : row.name}
-            </Txt>
-            <Txt kind="h3" style={styles.centre}>
-              {printed(row.value, challenge.words)}
-            </Txt>
-            {row.reached ? (
-              <Txt kind="tiny" colour="orange">
-                Reached
-              </Txt>
-            ) : null}
-          </>
-        );
-        const said = `${ordinal(row.place)}: ${row.isMe ? "you" : row.name}, ${number}${row.reached ? ", reached the target" : ""}`;
-        const look = [styles.step, row.place === 1 ? styles.stepFirst : null, row.isMe ? styles.stepMine : null];
-        if (row.isMe) {
-          return (
-            <View key={row.userId} accessible accessibilityLabel={said} style={look}>
-              {inside}
-            </View>
-          );
-        }
-        return (
-          <Pressable
-            key={row.userId}
-            accessibilityRole="button"
-            accessibilityLabel={`${said}, see their profile`}
-            style={look}
-            onPress={() => {
-              onPerson({ userId: row.userId, name: row.name, initials: row.initials });
-            }}
-          >
-            {inside}
-          </Pressable>
-        );
-      })}
+    <View style={styles.teamStone}>
+      <Txt kind="small" style={styles.teamStoneWords} numberOfLines={1} fit>
+        {place === null ? "–" : String(place)}
+      </Txt>
     </View>
   );
 }
@@ -799,35 +835,28 @@ function Podium({ challenge, onPerson }: { challenge: MemberGymChallenge; onPers
 function Teams({ challenge, pressing, onPick }: { challenge: MemberGymChallenge; pressing: boolean; onPick: (team: TeamLine) => void }) {
   const rows = teamRows(challenge);
   const mine = myTeam(challenge);
+  const myself = useMyself();
   // Said only while the board is shown: "yet" while the challenge runs, never once it has ended.
   const unranked = challenge.teamBoard?.status !== "shown" ? null : challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED;
+  // A place is drawn only where there are places: before that a team is its name and its people.
+  const places = challenge.teamBoard?.status === "shown";
   if (rows.length === 0) return null;
   return (
     <View style={styles.lines}>
       {rows.map((team) => (
-        <Card key={team.id} testID={`team-${team.id}`} style={[styles.team, team.isMine ? styles.mineDone : null]}>
-          <View style={styles.between} accessible accessibilityLabel={team.label}>
-            {team.place === null ? null : (
-              <Txt kind="small" colour={MEDAL[team.place] ?? "textSoft"} style={styles.teamPlace}>
-                {ordinal(team.place)}
-              </Txt>
-            )}
-            <View style={styles.grow}>
+        <Card key={team.id} testID={`team-${team.id}`} style={[styles.team, team.isMine ? styles.teamMine : null]}>
+          <View style={styles.teamRow} accessible accessibilityLabel={team.label}>
+            {places ? <TeamPlace place={team.place} /> : null}
+            <View style={styles.teamWords}>
               <Txt kind="h3">{team.name}</Txt>
               <Txt kind="small">{team.place === null && unranked !== null ? `${team.people} · ${unranked}` : team.people}</Txt>
+              {team.reached ? <Reached /> : null}
             </View>
-            {team.isMine ? <Pill label="Your team" tone="orange" /> : null}
-            {team.number === null ? null : (
-              <Txt kind="small" colour="text" style={styles.bold}>
-                {team.number}
-              </Txt>
-            )}
+            <View style={styles.teamRight}>
+              {team.isMine ? <Pill label="Your team" tone="orange" /> : null}
+              {team.number === null ? null : <Txt kind="strong">{team.number}</Txt>}
+            </View>
           </View>
-          {team.reached ? (
-            <Txt kind="tiny" colour="orange">
-              Reached
-            </Txt>
-          ) : null}
           {challenge.can.pick && !team.isMine ? (
             <Button
               label={challenge.teamBoard?.mine === null ? "Join team" : "Move here"}
@@ -835,7 +864,7 @@ function Teams({ challenge, pressing, onPick }: { challenge: MemberGymChallenge;
               small
               disabled={pressing}
               say={`${challenge.teamBoard?.mine === null ? "Join" : "Move to"} ${team.name}`}
-              style={styles.start}
+              style={places ? styles.teamButton : styles.start}
               onPress={() => {
                 onPick(team);
               }}
@@ -845,14 +874,14 @@ function Teams({ challenge, pressing, onPick }: { challenge: MemberGymChallenge;
       ))}
       {mine === null ? null : (
         <Card style={styles.team}>
-          <Txt kind="small" colour="text" style={styles.bold}>{`Your team: ${mine.name}`}</Txt>
+          <Txt kind="h3">{`Your team: ${mine.name}`}</Txt>
           {mine.people.map((p) => (
             <View key={p.userId} style={styles.person}>
-              <Initials text={p.initials} />
-              <Txt colour="text" numberOfLines={1} style={styles.grow}>
+              <PersonCircle person={p.isMe && myself !== null ? myself : p} size={36} tone={p.isMe ? "mine" : "plain"} />
+              <Txt kind="strong" numberOfLines={1} style={styles.grow}>
                 {p.name}
               </Txt>
-              {p.number === null ? null : <Txt kind="small" colour="text">{p.number}</Txt>}
+              {p.number === null ? null : <Txt kind="small">{p.number}</Txt>}
             </View>
           ))}
           {mine.more === null ? null : <Txt kind="small">{mine.more}</Txt>}
@@ -876,14 +905,15 @@ interface WholeBoardProps {
   onChanged?: () => void;
 }
 
-/** The first hundred, with the member's own line under them; a name opens that person's profile. */
+/** The first hundred, on the Leaderboard's podium and lanes, with the member's own line under them; a name opens that person's
+ *  profile. */
 function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, onChanged }: WholeBoardProps) {
   const { session } = useSession();
   const [held, setHeld] = useState<BoardHeld>({ kind: "loading" });
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   const [round, setRound] = useState(0);
   const { width, height } = usePageSize();
-  const [scrolled, setScrolled] = useState(false);
+  const { watched: scrolled, change: setScrolled } = useWatched(false);
   const { id } = challenge;
 
   useEffect(() => {
@@ -913,6 +943,10 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
   const board = held.kind === "ok" ? held.board : null;
   const me = board?.me ?? null;
   const meInRows = board?.rows.some((r) => r.isMe) ?? false;
+  const myself = useMyself();
+  const { podium, lanes } = splitBoard(board?.rows ?? []);
+  const leader = podium[0]?.value ?? 0;
+  const draw = (row: GymChallengeRow) => personOf(row, challenge, setPerson);
   const empty =
     held.kind === "loading" ? (
       <Txt kind="small">Loading…</Txt>
@@ -928,7 +962,7 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
           }}
         />
       </View>
-    ) : (
+    ) : podium.length > 0 ? null : (
       <Txt colour="text">The places show once 3 people have a number in this challenge.</Txt>
     );
   return (
@@ -941,54 +975,39 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
           onScroll={(event) => {
             setScrolled(event.nativeEvent.contentOffset.y > pictureTopHeight(width, height, PAGE_PICTURE_TALL) - top - BACK_BAR);
           }}
-          data={board?.rows ?? []}
+          data={lanes}
           keyExtractor={(r) => r.userId}
           ListHeaderComponent={
             <View>
-              <PictureTop picture="weeklychallenges" tall={PAGE_PICTURE_TALL} eyebrow={challenge.name} title="The board" />
-              <View style={styles.edge}>
-                <Txt kind="tiny">
+              <PictureTop picture="weeklychallenges" tall={PAGE_PICTURE_TALL} eyebrow={challenge.name} title="The board" big />
+              <View style={styles.boardHead}>
+                {podium.length === 0 ? null : <PodiumOf people={podium.map(draw)} />}
+                <Txt kind="small" style={podium.length === 0 ? null : styles.caption}>
                   {`${howToWin(challenge)}${board === null ? "" : ` · ${board.ranked.toLocaleString("en")} on the board · ${updatedText(board.asOf, timezone, place.clockFormat)}`}`}
                 </Txt>
               </View>
             </View>
           }
           ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
-          renderItem={({ item }) => (
-            <BoardRow
-              row={item}
-              challenge={challenge}
-              onPerson={() => {
-                setPerson({ userId: item.userId, name: item.name, initials: item.initials });
-              }}
-            />
+          renderItem={({ item, index }) => (
+            <LaneInList first={index === 0} last={index === lanes.length - 1}>
+              <Lane person={draw(item)} length={laneLength(item.value, leader, challenge.lowestWins)} />
+            </LaneInList>
           )}
         />
-        {scrolled ? (
+        <OnceScrolled scrolled={scrolled}>
           <View style={[styles.bar, { minHeight: top + BACK_BAR }]}>
             <Txt kind="h3" numberOfLines={1}>
               The board
             </Txt>
           </View>
-        ) : null}
+        </OnceScrolled>
         <BackButton top={top} onPress={onClose} />
         {me === null || meInRows ? null : (
-          <View testID="board-me" style={[styles.meBar, { paddingBottom: bottom + 10 }]}>
-            <View style={[styles.meRow, me.hidden === null ? null : styles.faded]}>
-              {me.place === null ? null : (
-                <Txt kind="h3" colour="textSoft" style={styles.place}>
-                  {ordinal(me.place)}
-                </Txt>
-              )}
-              <Txt kind="h3" style={styles.grow}>
-                You
-                {me.place === null && me.hidden === null && challenge.board.status === "shown" ? <Txt kind="small">{` · ${challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED}`}</Txt> : null}
-              </Txt>
-              <Txt kind="h3">{printed(me.value, challenge.words)}</Txt>
-            </View>
+          <YouFoot testID="board-me" person={myself} place={footPlace(me, challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED)} number={printed(me.value, challenge.words)} bottom={bottom}>
             {me.hidden === null ? null : <Txt kind="small">{hiddenText(me.hidden, place.name)}</Txt>}
             {me.hidden === null && me.place !== null ? <Txt kind="small">Members see the first 100. Your place is here.</Txt> : null}
-          </View>
+          </YouFoot>
         )}
         <PersonProfile
           place={place}
@@ -1004,52 +1023,27 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
   );
 }
 
-function BoardRow({ row, challenge, onPerson }: { row: GymChallengeRow; challenge: MemberGymChallenge; onPerson: () => void }) {
-  const said = `${ordinal(row.place)}: ${row.isMe ? "you" : row.name}, ${countText(row.value, challenge.words)}${row.reached ? ", reached the target" : ""}`;
-  const inside = (
-    <>
-      <Txt kind="h3" colour={row.place <= 3 ? "orange" : "textSoft"} style={styles.place}>
-        {ordinal(row.place)}
-      </Txt>
-      <Initials text={row.isMe ? "You" : row.initials} />
-      <Txt kind="h3" numberOfLines={1} style={styles.grow}>
-        {row.isMe ? "You" : row.name}
-      </Txt>
-      {row.reached ? <Icon name="check" size={16} colour="orange" /> : null}
-      <Txt kind="h3">{printed(row.value, challenge.words)}</Txt>
-    </>
-  );
-  if (row.isMe) {
-    return (
-      <View accessible accessibilityLabel={said} style={[styles.boardRow, styles.boardMine]}>
-        {inside}
-      </View>
-    );
-  }
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${said}, see their profile`} onPress={onPerson} style={styles.boardRow}>
-      {inside}
-    </Pressable>
-  );
-}
-
 /** The Back button's place under the phone's clock, and the bar that holds it once the page has scrolled. */
 const BACK_TOP = 12;
 const BACK_BAR = BACK_TOP + sizes.press + 8;
+/** The narrowest page, in the usual text's points, where the ribbon hangs between the chip and What counts. */
+const RIBBON_BESIDE = 340;
+/** A number this long is a time ("4 min 10 s"), carved smaller. */
+const LONG_NUMBER = 6;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
-  list: { gap: sizes.gap },
+  list: { gap: 10 },
   edge: { paddingHorizontal: sizes.edge, paddingTop: 8 },
-  lines: { gap: 10 },
-  box: { padding: 16, gap: 10 },
+  lines: { gap: 12 },
+  heading: { marginHorizontal: sizes.edge, marginTop: 10 },
   back: {
     position: "absolute",
     left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
-    borderRadius: 12,
+    borderRadius: sizes.press / 2,
     borderWidth: 1,
     borderColor: colours.lineStrong,
     backgroundColor: colours.box,
@@ -1069,46 +1063,60 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colours.lineStrong,
   },
-  rowBox: { marginHorizontal: sizes.edge, padding: 14, gap: 6 },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 8 },
-  faded: { opacity: 0.6 },
+  rowBox: { flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: sizes.edge, paddingVertical: 13, paddingLeft: 12, paddingRight: 16, borderRadius: 22, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box },
+  rowWon: { borderColor: boardLook.goldEdge, experimental_backgroundImage: boardLook.goldBox },
+  rowWords: { flex: 1, minWidth: 0, gap: 3 },
+  // A long name keeps its room: the chip goes under it.
+  rowTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", columnGap: 10, rowGap: 4 },
+  rowName: { flexGrow: 1, flexShrink: 1, flexBasis: 110 },
+  pressed: { opacity: 0.85 },
+  semibold: { fontFamily: fonts.semibold },
+  facts: { gap: 8, paddingVertical: 2 },
+  fact: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  faded: { opacity: 0.55 },
   struck: { textDecorationLine: "line-through" },
   bold: { fontFamily: fonts.bold },
   centre: { textAlign: "center" },
   start: { alignSelf: "flex-start" },
   middle: { alignSelf: "center" },
-  winner: { flexDirection: "row", gap: 10, padding: 12, backgroundColor: colours.goldFill, borderColor: colours.goldLine },
-  mine: { padding: 14, gap: 8 },
-  mineDone: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  flames: { gap: 4, marginTop: 4 },
+  scene: { borderRadius: 26, borderWidth: 1, paddingHorizontal: 14, paddingBottom: 18, overflow: "hidden", backgroundColor: colours.box },
+  sceneLit: { borderColor: boardLook.sceneLitEdge, experimental_backgroundImage: boardLook.sceneLit },
+  sceneGold: { borderColor: boardLook.sceneGoldEdge, experimental_backgroundImage: boardLook.sceneGold },
+  sceneGrey: { borderColor: colours.lineStrong, experimental_backgroundImage: boardLook.sceneGrey },
+  sceneTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  sceneTopOver: { position: "absolute", top: 0, left: 14, right: 14, zIndex: 1 },
+  win: { textAlign: "center", marginTop: 10 },
+  prize: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: boardLook.goldEdge, experimental_backgroundImage: boardLook.prize },
+  prizeCoin: { width: 34, height: 34 },
+  prizeWord: { color: medalColours.gold },
+  winner: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: boardLook.goldEdge, backgroundColor: colours.box, experimental_backgroundImage: boardLook.goldBox },
+  // Room for the wreath's leaves, which reach past the circle.
+  winnerCircle: { margin: 12 },
+  winnerCoin: { width: 46, height: 46 },
+  mine: { alignItems: "center", gap: 6, marginTop: 4 },
+  numberRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "center", columnGap: 8, maxWidth: "100%" },
+  number: { fontFamily: fonts.carved, fontSize: 46, ...WHOLE_LETTERS, color: colours.orange },
+  longNumber: { fontFamily: fonts.carved, fontSize: 28, ...WHOLE_LETTERS, color: colours.orange },
+  numberDone: { color: medalColours.gold },
+  flames: { alignSelf: "stretch", gap: 6, marginTop: 10, paddingTop: 12, borderTopWidth: 1, borderTopColor: colours.line },
   week: { flexDirection: "row" },
-  legend: { flexDirection: "row", alignItems: "center", gap: 4 },
-  flameCell: { flex: 1, alignItems: "center", minHeight: 20 },
-  lit: { filter: [{ dropShadow: { offsetX: 0, offsetY: 0, standardDeviation: 3, color: colours.orange } }] },
-  open: { opacity: 0.55 },
-  initials: {
-    minWidth: 36,
-    minHeight: 36,
-    borderRadius: 18,
-    paddingHorizontal: 4,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.orangeFill,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-  },
-  podium: { flexDirection: "row", gap: 8 },
-  step: { flex: 1, alignItems: "center", gap: 4, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.fill },
-  stepFirst: { backgroundColor: colours.goldFill, borderColor: colours.goldLine },
-  stepMine: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  team: { padding: 12, gap: 8 },
-  teamPlace: { minWidth: 30, fontFamily: fonts.bold },
-  person: { flexDirection: "row", alignItems: "center", gap: 10 },
-  boardList: { gap: 6, paddingBottom: 16 },
-  boardRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: sizes.press, marginHorizontal: sizes.edge - 8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14 },
-  boardMine: { backgroundColor: colours.orangeFill },
-  place: { minWidth: 40, textAlign: "right" },
-  meBar: { borderTopWidth: 1, borderTopColor: colours.lineStrong, backgroundColor: colours.box, paddingHorizontal: sizes.edge, paddingTop: 10, gap: 4 },
-  meRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: sizes.press },
+  legend: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 6, marginTop: 4 },
+  flameCell: { flex: 1, alignItems: "center" },
+  flameRound: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "transparent" },
+  flameYes: { backgroundColor: colours.orangeFill },
+  flameOpen: { borderColor: colours.orange },
+  team: { padding: 12, gap: 8, borderRadius: 20 },
+  teamMine: { borderColor: boardLook.footEdge, experimental_backgroundImage: medalShades.mine },
+  teamRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  teamWords: { flex: 1, minWidth: 0 },
+  teamRight: { alignItems: "flex-end", gap: 4, flexShrink: 0, maxWidth: "50%" },
+  teamCoin: { width: 34, height: 34 },
+  teamStone: { width: 30, height: 30, margin: 2, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: medalColours.stone, experimental_backgroundImage: medalShades.stone },
+  teamStoneWords: { color: medalColours.stoneText, fontFamily: fonts.bold },
+  // In line with the team's name, past its coin.
+  teamButton: { alignSelf: "flex-start", marginLeft: 44 },
+  person: { flexDirection: "row", alignItems: "center", gap: 12 },
+  boardList: { paddingBottom: 20 },
+  boardHead: { paddingHorizontal: sizes.edge, paddingBottom: 14 },
+  caption: { textAlign: "center", marginTop: 12 },
 });

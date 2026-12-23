@@ -1,14 +1,15 @@
-import { useState, type ReactNode } from "react";
-import { Image, Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useRef, useState, type ReactNode } from "react";
+import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "./Button";
 import { colours, objects, shadows, sizes } from "./colours";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { pictures, stickerStands, type PictureName } from "./pictures";
 import { StandLight } from "./Shelves";
 import { BACK_TOP, SHELF, TOP_ROW, stickerOnShelf, stickerTopHeight } from "./sizing";
 import { FadesAtTop } from "./TopStrip";
 import { Txt } from "./Txt";
+import { useNow, useWatched, type Watched } from "./watched";
 
 // The pages inside the Gym tab (43f-ii, Kd 2026-12-21; one line on its shelf since 44a): a black band from the top of the
 // phone, and in one line the Back button, the place's name over the page's title, and the page's sticker standing on the
@@ -16,6 +17,11 @@ import { Txt } from "./Txt";
 
 /** The bar that holds the Back button once the page has scrolled. */
 const BACK_BAR = BACK_TOP + sizes.press + 8;
+/** Under the page's row in the bar, and the bar's own line. */
+const BAR_ROW_FOOT = 8;
+const BAR_LINE = 1;
+/** How far a page scrolls before its band's line begins to slide under the Back button. */
+const BAND_PAST = stickerTopHeight(0) - BACK_BAR;
 
 /** A picture with no empty edge of its own. */
 const WHOLE = { width: 1, height: 1, right: 0, foot: 0 };
@@ -52,12 +58,10 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
 /** Whether the page has scrolled its band under the Back button, which then gets a bar so it never sits on the rows. */
 export function useBandScrolled(): { scrolled: boolean; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void } {
   const [scrolled, setScrolled] = useState(false);
-  // Once the line has begun to slide under the Back button.
-  const past = stickerTopHeight(0) - BACK_BAR;
   return {
     scrolled,
     onScroll: (event) => {
-      setScrolled(event.nativeEvent.contentOffset.y > past);
+      setScrolled(event.nativeEvent.contentOffset.y > BAND_PAST);
     },
   };
 }
@@ -68,17 +72,61 @@ export function useBackBarHeight(): number {
   return useSafeAreaInsets().top + BACK_BAR;
 }
 
-/** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away. Drawn before the
- *  list, so a screen reader reaches Back first, and held over it. */
-export function BackOver({ title, scrolled, onClose }: { title: string; scrolled: boolean; onClose: () => void }) {
+interface Scrolled {
+  /** The band has gone under the Back button. */
+  band: boolean;
+  /** The page's own row has gone under the bar, which then holds it. */
+  row: boolean;
+}
+
+/** A page whose list scrolls under Back and, where it has one, under a row that stays at the top (the seven days, 44c). What
+ *  has scrolled away is told to `PinnedBack` alone, never drawing the list again. `onRow`: the row's own layout, measured from
+ *  the list's top. `covered`: how much of the screen's top the bar takes with that row in it, so that a place scrolled to for
+ *  the person shows under it. */
+export function usePinnedRow(): { scrolled: Watched<Scrolled>; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; onRow: (event: LayoutChangeEvent) => void; covered: () => number } {
+  const bar = useBackBarHeight();
+  const rowAt = useRef<number | null>(null);
+  const rowTall = useRef<number | null>(null);
+  const { watched, change } = useWatched<Scrolled>({ band: false, row: false }, (x, y) => x.band === y.band && x.row === y.row);
+  return {
+    scrolled: watched,
+    onScroll: (event) => {
+      const { y } = event.nativeEvent.contentOffset;
+      change({ band: y > BAND_PAST, row: rowAt.current !== null && y > rowAt.current - bar });
+    },
+    onRow: (event) => {
+      rowAt.current = event.nativeEvent.layout.y;
+      rowTall.current = event.nativeEvent.layout.height;
+    },
+    covered: () => bar + (rowTall.current === null ? 0 : rowTall.current + BAR_ROW_FOOT + BAR_LINE),
+  };
+}
+
+/** Back over such a page, its bar, and the page's row in the bar once it has scrolled away. */
+export function PinnedBack({ title, scrolled, onClose, children }: { title: string; scrolled: Watched<Scrolled>; onClose: () => void; children?: ReactNode }) {
+  const now = useNow(scrolled);
+  return (
+    <BackOver title={title} scrolled={now.band} onClose={onClose}>
+      {now.row ? children : null}
+    </BackOver>
+  );
+}
+
+/** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away, with the page's
+ *  own row under it (`children`) where it has one. Drawn before the list, so a screen reader reaches Back first, and held
+ *  over it. */
+export function BackOver({ title, scrolled, onClose, children }: { title: string; scrolled: boolean; onClose: () => void; children?: ReactNode }) {
   const top = useSafeAreaInsets().top;
   return (
     <>
       {scrolled ? (
-        <View testID="back-bar" style={[styles.bar, { minHeight: top + BACK_BAR }]}>
-          <Txt kind="h3" numberOfLines={1}>
-            {title}
-          </Txt>
+        <View testID="back-bar" style={styles.bar}>
+          <View style={[styles.barTitle, { minHeight: top + BACK_BAR }]}>
+            <Txt kind="h3" numberOfLines={1}>
+              {title}
+            </Txt>
+          </View>
+          {children === undefined || children === null ? null : <View style={styles.barRow}>{children}</View>}
         </View>
       ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={[styles.back, { top: top + BACK_TOP }]}>
@@ -117,21 +165,6 @@ export function Row({ left, right, testID, children }: { left: ReactNode; right?
       </View>
       {children}
     </View>
-  );
-}
-
-/** A box that opens something: its icon, its words and an arrow (Inbox's "Choose what … can send you"). */
-export function LinkRow({ icon, label, say, onPress }: { icon: IconName; label: string; say?: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={say ?? label} onPress={onPress} style={({ pressed }) => [styles.box, styles.split, pressed ? styles.pressed : null]}>
-      <View style={styles.badge}>
-        <Icon name={icon} size={16} colour="orange" />
-      </View>
-      <Txt kind="strong" style={styles.grow}>
-        {label}
-      </Txt>
-      <Icon name="go" size={16} colour="textSoft" />
-    </Pressable>
   );
 }
 
@@ -185,14 +218,12 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    justifyContent: "flex-end",
-    paddingLeft: sizes.edge + sizes.press + 12,
-    paddingRight: sizes.edge,
-    paddingBottom: 8 + (sizes.press - 20) / 2,
     backgroundColor: colours.page,
-    borderBottomWidth: 1,
+    borderBottomWidth: BAR_LINE,
     borderBottomColor: colours.lineStrong,
   },
+  barTitle: { justifyContent: "flex-end", paddingLeft: sizes.edge + sizes.press + 12, paddingRight: sizes.edge, paddingBottom: 8 + (sizes.press - 20) / 2 },
+  barRow: { paddingHorizontal: sizes.edge, paddingBottom: BAR_ROW_FOOT },
   empty: { backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, borderRadius: 18, paddingVertical: 26, paddingHorizontal: 22, gap: 6, alignItems: "center" },
   centre: { textAlign: "center" },
   emptyButton: { marginTop: 10 },
@@ -200,7 +231,5 @@ const styles = StyleSheet.create({
   split: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "50%" },
-  pressed: { opacity: 0.85 },
-  badge: { width: 32, height: 32, borderRadius: 16, backgroundColor: colours.orangeFill, alignItems: "center", justifyContent: "center" },
   zone: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
 });

@@ -3,6 +3,7 @@ import { LEADERBOARD_BOARDS, leaderboardResponseSchema, type LeaderboardBoard, t
 import {
   boardInstead,
   dayCountText,
+  footPlace,
   hiddenText,
   rankWords,
   statusText,
@@ -141,5 +142,17 @@ describe("Your Rank's words", () => {
     ["nobody checked in", { status: "no_checkins" }, { big: null, of: null, line: "Not showing" }],
   ])("%s", (_name, over, words) => {
     expect(rankWords(leaderboardResponseSchema.parse(board(over)))).toEqual(words);
+  });
+});
+
+describe("the person's own place at the foot", () => {
+  it("is their place, or the one they would have while hidden; nobody unranked is given one", () => {
+    expect(footPlace({ place: 5, hidden: null })).toBe("5th");
+    expect(footPlace({ place: null, hidden: null })).toBe("Not ranked yet");
+    expect(footPlace({ place: null, hidden: null }, "Not ranked")).toBe("Not ranked");
+    for (const hidden of ["hide_me", "under_18", "taken_off"] as const) expect(footPlace({ place: 5, hidden })).toBe("5th");
+    // Staff and somebody with no full name are not ranked, whatever place their number would have.
+    for (const hidden of ["staff", "no_name"] as const) expect(footPlace({ place: 5, hidden })).toBe("—");
+    expect(footPlace({ place: null, hidden: "hide_me" })).toBe("—");
   });
 });

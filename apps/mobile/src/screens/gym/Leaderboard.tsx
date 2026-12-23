@@ -14,8 +14,6 @@ import {
   type LeaderboardRow,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card } from "../../look/Card";
-import { Chip } from "../../look/Chip";
 import { Options } from "../../look/Choice";
 import { colours, sizes } from "../../look/colours";
 import { Field } from "../../look/Field";
@@ -24,10 +22,14 @@ import { Modal } from "../../look/Modal";
 import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
-import { Txt } from "../../look/Txt";
+import { fonts, Txt } from "../../look/Txt";
+import { useWatched } from "../../look/watched";
 import { useSession } from "../../session/SessionProvider";
-import { PersonProfile, type ProfilePerson } from "./PersonProfile";
+import { laneUnit } from "../achievements/achievementsRules";
 import { NO_ANSWER } from "../SignIn";
+import { Lane, LaneInList, OnceScrolled, OneFlame, Podium, RowFlames, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
+import { laneLength, splitBoard } from "./boardRules";
+import { PersonProfile, type ProfilePerson } from "./PersonProfile";
 import { HideMe, useHideMe } from "./hideMe";
 import { shortDay } from "./classesView";
 import { visitTime } from "./visitsView";
@@ -39,8 +41,8 @@ import {
   dayCountText,
   flameLabel,
   flamesLine,
+  footPlace,
   hiddenText,
-  NOT_RANKED,
   nextPlaceText,
   notCountedText,
   ordinal,
@@ -58,7 +60,8 @@ import {
 import { usePageSize } from "../../look/Sides";
 
 // A place's leaderboard for its member (spec Part 3 §15.5; ROADMAP Stage 5 item 17c-ii-a): three boards, each ranking one
-// fact the desk, staff or the app recorded. The server takes hidden people out before it gives places, and says what
+// fact the desk, staff or the app recorded: the first three on a podium and the rest in lanes, with the member's own place at
+// the foot of the screen (44c, Kd's drawing). The server takes hidden people out before it gives places, and says what
 // Hide me is: the switch only ever shows its last answer. Read on opening and when the app comes back, with no timer,
 // as a full gym on one wi-fi would use up the read limit.
 
@@ -71,7 +74,9 @@ export interface LeaderboardPlace {
 const boardBase = (gymId: string) => `/v1/orgs/${encodeURIComponent(gymId)}/leaderboard`;
 export const leaderboardPath = (gymId: string, board: LeaderboardBoard, period: LeaderboardPeriod) => `${boardBase(gymId)}?board=${board}&period=${period}`;
 const countedPath = (gymId: string, board: LeaderboardBoard, period: LeaderboardPeriod) => `${boardBase(gymId)}/mine?board=${board}&period=${period}`;
-const PICTURE_TALL = 0.6;
+const PICTURE_TALL = 0.5;
+/** The climber's face and her hands on the rope. */
+const PICTURE_LOOK = 0.18;
 
 /** The page over the Gym tab or the Dashboard; closed while `place` is null. */
 export function LeaderboardPage({ place, onClose }: { place: LeaderboardPlace | null; onClose: () => void }) {
@@ -89,6 +94,7 @@ type Held = { kind: "loading" } | { kind: "failed"; status: number | null } | { 
 
 function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClose: () => void; top: number; bottom: number }) {
   const { session } = useSession();
+  const myself = useMyself();
   const { width, height } = usePageSize();
   const [boardId, setBoardId] = useState<LeaderboardBoard>("gym_days");
   const [period, setPeriod] = useState<LeaderboardPeriod>("this_week");
@@ -97,7 +103,7 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
   // The boards the gym switched off, as last read: a tab pressed does not bring one back while the next board loads.
   const [boardsOff, setBoardsOff] = useState<readonly LeaderboardBoard[]>([]);
   // The page's own picture has gone under the Back button: it gets a bar, so it never sits on the rows.
-  const [scrolled, setScrolled] = useState(false);
+  const { watched: scrolled, change: setScrolled } = useWatched(false);
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   // The person has picked a tab: a gym that checks nobody in no longer moves them off Visits.
   const picked = useRef(false);
@@ -161,37 +167,78 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
     setBox(null);
   };
 
+  const counted = () => {
+    setBox("counted");
+  };
+  const personOf = (row: LeaderboardRow): BoardPerson => ({
+    userId: row.userId,
+    name: row.isMe ? "You" : row.name,
+    initials: row.initials,
+    place: row.place,
+    isMe: row.isMe,
+    number: String(row.value),
+    unit: laneUnit(row.value, boardId),
+    mark: row.circles === null ? undefined : <RowFlames circles={row.circles} />,
+    say: row.isMe ? `${ordinal(row.place)}, you. See what counted.` : `${ordinal(row.place)}, ${row.name}, see their profile`,
+    onPress: row.isMe
+      ? counted
+      : () => {
+          setPerson({ userId: row.userId, name: row.name, initials: row.initials });
+        },
+  });
+  const { podium, lanes } = splitBoard(board === null || noBoard !== null ? [] : board.rows);
+  const leader = podium[0]?.value ?? 0;
+  const onBoard = board?.rows.some((r) => r.isMe) ?? false;
+  const tabRow = (
+    <View style={styles.tabs} accessibilityRole="tablist">
+      {tabs.map((t) => (
+        <Pressable
+          key={t.id}
+          accessibilityRole="tab"
+          accessibilityLabel={t.label}
+          accessibilityState={{ selected: boardId === t.id }}
+          onPress={() => {
+            picked.current = true;
+            setBoardId(t.id);
+          }}
+          style={styles.tab}
+        >
+          <Txt colour={boardId === t.id ? "text" : "textSoft"} style={styles.tabWords}>
+            {t.label}
+          </Txt>
+          <View style={[styles.tabLine, boardId === t.id ? styles.tabLineOn : null]} />
+        </Pressable>
+      ))}
+    </View>
+  );
+
   const header = (
     <View>
-      <PictureTop picture="rank" tall={PICTURE_TALL} eyebrow={place.name} title="Leaderboard" />
+      <PictureTop picture="rank" tall={PICTURE_TALL} look={PICTURE_LOOK} eyebrow={place.name} title="Leaderboard" big />
       <View style={styles.controls}>
-        <View style={styles.tabs}>
-          {tabs.map((t) => (
-            <Chip
-              key={t.id}
-              label={t.label}
-              on={boardId === t.id}
-              onPress={() => {
-                picked.current = true;
-                setBoardId(t.id);
-              }}
-            />
-          ))}
-        </View>
+        {tabRow}
         {tabs.length === 0 || board?.status === "paused" ? null : (
           <View style={styles.between}>
-            {boardId === "streak" || (board !== null && !showMe) ? (
+            {boardId === "streak" ? (
+              <Txt kind="small" colour="text" style={styles.semibold}>
+                Weeks in a row
+              </Txt>
+            ) : board !== null && !showMe ? (
               <View />
             ) : (
-              <Button
-                label={periodLabel}
-                kind="link"
-                icon="calendar"
-                say={`Period: ${periodLabel}. Change`}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Period: ${periodLabel}. Change`}
                 onPress={() => {
                   setBox("period");
                 }}
-              />
+                style={styles.period}
+              >
+                <Txt colour="orange" style={styles.semibold}>
+                  {periodLabel}
+                </Txt>
+                <Icon name="down" size={16} colour="orange" />
+              </Pressable>
             )}
             <Button
               label="What counts"
@@ -203,15 +250,17 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
             />
           </View>
         )}
-        <HideMe
-          hide={hide}
-          busy={hideBusy}
-          said={hideSaid}
-          onChange={(hidden) => void setHidden(hidden)}
-          onAgain={() => void loadHide()}
-        />
-        {!showMe ? null : <Txt kind="tiny">{`${datesLine(board)} · ${updatedText(board.asOf, board.timezone, place.clockFormat)}`}</Txt>}
-        {flames === null || noBoard !== null ? null : <Txt kind="tiny">{flames}</Txt>}
+        <View style={styles.hide}>
+          <HideMe
+            hide={hide}
+            busy={hideBusy}
+            said={hideSaid}
+            onChange={(hidden) => void setHidden(hidden)}
+            onAgain={() => void loadHide()}
+          />
+        </View>
+        {podium.length === 0 && board?.status !== "too_few" ? null : <Podium people={podium.map(personOf)} />}
+        {!showMe ? null : <Txt kind="small" style={styles.caption}>{`${datesLine(board)} · ${updatedText(board.asOf, board.timezone, place.clockFormat)}${flames === null || noBoard !== null ? "" : `\n${flames}`}`}</Txt>}
       </View>
     </View>
   );
@@ -220,19 +269,19 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
     held.kind === "loading" ? (
       <Txt kind="small">Loading…</Txt>
     ) : held.kind === "failed" ? (
-      <Card style={styles.box}>
+      <View style={styles.failed}>
         <Txt colour="badText">{held.status === 404 ? "This leaderboard isn’t available." : "Couldn’t load the leaderboard."}</Txt>
         <Button
           label="Try again"
-          kind="soft"
+          kind="plain"
           small
           onPress={() => {
             setHeld({ kind: "loading" });
             void load(false);
           }}
         />
-      </Card>
-    ) : (
+      </View>
+    ) : noBoard === null ? null : (
       <Txt colour="text">{noBoard}</Txt>
     );
 
@@ -246,31 +295,26 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
         onScroll={(event) => {
           setScrolled(event.nativeEvent.contentOffset.y > pictureTopHeight(width, height, PICTURE_TALL) - top - BACK_BAR);
         }}
-        data={board === null || noBoard !== null ? [] : board.rows}
+        data={lanes}
         keyExtractor={(r) => r.userId}
         ListHeaderComponent={header}
         ListEmptyComponent={<View style={styles.edge}>{empty}</View>}
-        renderItem={({ item }) => (
-          <Row
-            row={item}
-            days={board?.circleDays ?? null}
-            boardId={boardId}
-            onMine={() => {
-              setBox("counted");
-            }}
-            onPerson={() => {
-              setPerson({ userId: item.userId, name: item.name, initials: item.initials });
-            }}
-          />
+        renderItem={({ item, index }) => (
+          <LaneInList first={index === 0} last={index === lanes.length - 1}>
+            <Lane person={personOf(item)} length={laneLength(item.value, leader, false)} />
+          </LaneInList>
         )}
       />
-      {scrolled ? (
-        <View testID="leaderboard-bar" style={[styles.bar, { minHeight: top + BACK_BAR }]}>
-          <Txt kind="h3" numberOfLines={1}>
-            Leaderboard
-          </Txt>
+      <OnceScrolled scrolled={scrolled}>
+        <View testID="leaderboard-bar" style={styles.bar}>
+          <View style={[styles.barTitle, { minHeight: top + BACK_BAR }]}>
+            <Txt kind="h3" numberOfLines={1}>
+              {`Leaderboard · ${place.name}`}
+            </Txt>
+          </View>
+          <View style={styles.barTabs}>{tabRow}</View>
         </View>
-      ) : null}
+      </OnceScrolled>
       <PersonProfile
         place={place}
         person={person}
@@ -283,56 +327,46 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
         <Icon name="back" size={18} />
       </Pressable>
       {!showMe ? null : (
-        <View style={[styles.mine, { paddingBottom: bottom + 10 }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`You: ${valueText(board.me.value, board.board)}. See what counted.`}
-            onPress={() => {
-              setBox("counted");
-            }}
-            style={[styles.mineRow, board.me.hidden === null ? null : styles.faded]}
-          >
-            {board.me.place === null ? null : (
-              <Txt kind="h3" colour="textSoft" style={styles.place}>
-                {ordinal(board.me.place)}
-              </Txt>
-            )}
-            <View style={styles.grow}>
-              <Txt kind="h3">
-                You{" "}
-                <Txt kind="small" colour="orange">
-                  What counted
-                </Txt>
-              </Txt>
-              {board.me.place === null && board.me.hidden === null ? <Txt kind="small">{NOT_RANKED}</Txt> : null}
-              {board.circleDays === null ? null : <Flames circles={board.me.circles} days={board.circleDays} boardId={board.board} />}
-            </View>
-            <Txt kind="h3" style={styles.value}>
-              {String(board.me.value)}
-            </Txt>
-          </Pressable>
+        <YouFoot
+          testID="leaderboard-me"
+          person={myself}
+          place={footPlace(board.me)}
+          middle={board.circleDays === null || board.me.circles === null ? null : <Flames circles={board.me.circles} days={board.circleDays} boardId={board.board} />}
+          number={valueText(board.me.value, board.board)}
+          bottom={bottom}
+          onPress={counted}
+        >
           {board.me.hidden !== null ? <Txt kind="small">{hiddenText(board.me.hidden, board.gymName)}</Txt> : null}
           {board.me.hidden === "no_name" ? (
             <Button
               label="Add your name"
-              kind="link"
-              style={styles.start}
+              kind="plain"
+              small
               onPress={() => {
                 setBox("name");
               }}
             />
           ) : null}
           {board.me.hidden === null && nextPlaceText(board.me, board.board) !== null ? <Txt kind="small">{nextPlaceText(board.me, board.board)}</Txt> : null}
-          {board.me.hidden === null && board.me.place !== null && !board.rows.some((r) => r.isMe) ? <Txt kind="small">Members see the top 100. Your place is here.</Txt> : null}
-        </View>
+          {board.me.hidden === null && board.me.place !== null && !onBoard ? <Txt kind="small">Members see the top 100. Your place is here.</Txt> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={`You: ${valueText(board.me.value, board.board)}. See what counted.`} onPress={counted} style={styles.counted}>
+            <Txt colour="orange" style={styles.semibold}>
+              See what counted
+            </Txt>
+            <Icon name="go" size={14} colour="orange" />
+          </Pressable>
+        </YouFoot>
       )}
 
       <Sheet open={box === "info"} title="What this board counts" onClose={closeBox}>
         <View style={styles.lines}>
           {whatCounts(boardId, place.name).map((line) => (
-            <Txt key={line} colour="text">
-              {line}
-            </Txt>
+            <View key={line} style={styles.point}>
+              <View style={styles.pointMark} />
+              <Txt colour="text" style={styles.grow}>
+                {line}
+              </Txt>
+            </View>
           ))}
         </View>
       </Sheet>
@@ -367,66 +401,22 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
   );
 }
 
-function Flames({ circles, days, boardId }: { circles: readonly LeaderboardCircle[] | null; days: readonly string[]; boardId: LeaderboardBoard }) {
-  if (circles === null) return null;
+/** The person's own seven flames, each read out, with its day's letter under it; a streak's weeks are numbered. */
+function Flames({ circles, days, boardId }: { circles: readonly LeaderboardCircle[]; days: readonly string[]; boardId: LeaderboardBoard }) {
   return (
     <View style={styles.flames}>
       {circles.map((c, i) => {
         const day = days[i] ?? String(i);
         return (
-          <View
-            key={day}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel={flameLabel(c, day, boardId)}
-            style={[styles.flame, c === "yes" ? styles.lit : null, c === "open" ? styles.open : null, c === "skipped" ? styles.skipped : null]}
-          >
-            <Icon name="flame" size={14} colour={c === "yes" || c === "open" ? "orange" : "textFaint"} filled={c === "yes"} />
-            {boardId === "streak" ? null : (
-              <Txt kind="tiny">
-                {weekdayInitial(day)}
-              </Txt>
-            )}
+          <View key={day} accessible accessibilityRole="image" accessibilityLabel={flameLabel(c, day, boardId)} style={styles.flame}>
+            <OneFlame c={c} />
+            <Txt kind="tiny" colour="textSoft">
+              {boardId === "streak" ? String(i + 1) : weekdayInitial(day)}
+            </Txt>
           </View>
         );
       })}
     </View>
-  );
-}
-
-function Row({ row, days, boardId, onMine, onPerson }: { row: LeaderboardRow; days: readonly string[] | null; boardId: LeaderboardBoard; onMine: () => void; onPerson: () => void }) {
-  const inside = (
-    <>
-      <Txt kind="h3" colour={row.place <= 3 ? "orange" : "textSoft"} style={styles.place}>
-        {ordinal(row.place)}
-      </Txt>
-      <View style={styles.initials}>
-        <Txt kind="small" colour="orange" numberOfLines={1}>
-          {row.initials}
-        </Txt>
-      </View>
-      <View style={styles.grow}>
-        <Txt kind="h3" numberOfLines={1}>
-          {row.name}
-        </Txt>
-        {days === null ? null : <Flames circles={row.circles} days={days} boardId={boardId} />}
-      </View>
-      <Txt kind="h3" style={styles.value}>
-        {String(row.value)}
-      </Txt>
-    </>
-  );
-  if (!row.isMe) {
-    return (
-      <Pressable testID={`row-${row.userId}`} accessibilityRole="button" accessibilityLabel={`${ordinal(row.place)}, ${row.name}, see their profile`} onPress={onPerson} style={styles.rowBox}>
-        {inside}
-      </Pressable>
-    );
-  }
-  return (
-    <Pressable testID={`row-${row.userId}`} accessibilityRole="button" accessibilityLabel={`${ordinal(row.place)}, you. See what counted.`} onPress={onMine} style={[styles.rowBox, styles.rowMine]}>
-      {inside}
-    </Pressable>
   );
 }
 
@@ -465,19 +455,21 @@ function Counted({ place, boardId, period }: { place: LeaderboardPlace; boardId:
   const clock = place.clockFormat;
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.lines}>
-      <Txt kind="h3">{valueText(data.value, boardId)}</Txt>
+      <Txt kind="big" colour="orange">
+        {valueText(data.value, boardId)}
+      </Txt>
       {boardId === "gym_days" ? (
         <>
           {data.days.length === 0 ? <Txt kind="small">No visits in this period yet.</Txt> : null}
-          {data.days.map((d) => (
-            <Card key={d.day} style={styles.dayBox}>
-              <Txt colour="text">{`${shortDay(d.day)} · ${dayCountText(d.visits.length)}`}</Txt>
+          {data.days.map((d, n) => (
+            <View key={d.day} style={[styles.dayBox, n === 0 ? null : styles.dayLine]}>
+              <Txt kind="h3">{`${shortDay(d.day)} · ${dayCountText(d.visits.length)}`}</Txt>
               {d.visits.map((v) => (
                 <Txt key={`${v.at}${v.how}`} kind="small">
                   {visitText(v, data.timezone, clock)}
                 </Txt>
               ))}
-            </Card>
+            </View>
           ))}
           {data.notCounted.length === 0 ? null : <Txt kind="eyebrow">Didn’t count</Txt>}
           {data.notCounted.map((n) => (
@@ -489,15 +481,15 @@ function Counted({ place, boardId, period }: { place: LeaderboardPlace; boardId:
       ) : boardId === "workout_days" ? (
         <>
           {data.workoutDays.length === 0 ? <Txt kind="small">No workout days in this period yet.</Txt> : null}
-          {data.workoutDays.map((d) => (
-            <Card key={d.day} style={styles.dayBox}>
-              <Txt colour="text">{`${shortDay(d.day)} · ${workoutCountText(d.workouts.length)}`}</Txt>
+          {data.workoutDays.map((d, n) => (
+            <View key={d.day} style={[styles.dayBox, n === 0 ? null : styles.dayLine]}>
+              <Txt kind="h3">{`${shortDay(d.day)} · ${workoutCountText(d.workouts.length)}`}</Txt>
               {d.workouts.map((w, i) => (
                 <Txt key={`${w.at}${String(i)}`} kind="small">
                   {workoutText(w, data.timezone, clock)}
                 </Txt>
               ))}
-            </Card>
+            </View>
           ))}
           {data.workoutsNotCounted.length === 0 ? null : <Txt kind="eyebrow">Didn’t count</Txt>}
           {data.workoutsNotCounted.map((n, i) => (
@@ -507,11 +499,11 @@ function Counted({ place, boardId, period }: { place: LeaderboardPlace; boardId:
           ))}
         </>
       ) : (
-        data.weeks.map((w) => {
+        data.weeks.map((w, n) => {
           const line = weekLine(w, data.gymName);
           return (
-            <View key={w.weekStart}>
-              <Txt colour="text">{line.label}</Txt>
+            <View key={w.weekStart} style={[styles.dayBox, n === 0 ? null : styles.dayLine]}>
+              <Txt kind="h3">{line.label}</Txt>
               <Txt kind="small" colour={w.state === "counted" ? "orange" : "textSoft"}>
                 {line.text}
               </Txt>
@@ -562,72 +554,42 @@ const BACK_BAR = BACK_TOP + sizes.press + 8;
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
-  list: { gap: 6, paddingBottom: 16 },
+  list: { paddingBottom: 20 },
   edge: { paddingHorizontal: sizes.edge, paddingTop: 8 },
+  failed: { gap: 12 },
   back: {
     position: "absolute",
     left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
-    borderRadius: 12,
+    borderRadius: sizes.press / 2,
     borderWidth: 1,
     borderColor: colours.lineStrong,
     backgroundColor: colours.box,
     alignItems: "center",
     justifyContent: "center",
   },
-  bar: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    justifyContent: "flex-end",
-    paddingLeft: sizes.edge + sizes.press + 12,
-    paddingRight: sizes.edge,
-    paddingBottom: 8 + (sizes.press - 20) / 2,
-    backgroundColor: colours.page,
-    borderBottomWidth: 1,
-    borderBottomColor: colours.lineStrong,
-  },
-  controls: { paddingHorizontal: sizes.edge, paddingTop: 12, paddingBottom: 8, gap: 10 },
-  tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  start: { alignSelf: "flex-start" },
-  hide: { gap: 6 },
-  box: { padding: 16, gap: 10 },
-  rowBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: sizes.press,
-    marginHorizontal: sizes.edge - 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  rowMine: { backgroundColor: colours.orangeFill },
-  place: { minWidth: 40, textAlign: "right" },
-  value: { minWidth: 28, textAlign: "right" },
-  initials: {
-    minWidth: 36,
-    minHeight: 36,
-    borderRadius: 18,
-    paddingHorizontal: 4,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.orangeFill,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-  },
-  flames: { flexDirection: "row", flexWrap: "wrap", gap: 3, marginTop: 2 },
-  flame: { alignItems: "center", width: 16 },
-  lit: { filter: [{ dropShadow: { offsetX: 0, offsetY: 0, standardDeviation: 3, color: colours.orange } }] },
-  open: { opacity: 0.45 },
-  skipped: { opacity: 0.4 },
-  mine: { borderTopWidth: 1, borderTopColor: colours.lineStrong, backgroundColor: colours.box, paddingHorizontal: sizes.edge, paddingTop: 10, gap: 4 },
-  mineRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: sizes.press },
-  faded: { opacity: 0.6 },
+  bar: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colours.page, borderBottomWidth: 1, borderBottomColor: colours.lineStrong },
+  barTitle: { justifyContent: "flex-end", paddingLeft: sizes.edge + sizes.press + 12, paddingRight: sizes.edge, paddingBottom: 8 + (sizes.press - 20) / 2 },
+  barTabs: { paddingHorizontal: sizes.edge },
+  controls: { paddingHorizontal: sizes.edge, paddingTop: 4, paddingBottom: 14 },
+  tabs: { flexDirection: "row", flexWrap: "wrap", columnGap: 22 },
+  tab: { minHeight: sizes.press, justifyContent: "center" },
+  tabWords: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
+  tabLine: { height: 2, marginTop: 6, borderRadius: 1 },
+  tabLineOn: { backgroundColor: colours.orange },
+  between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: sizes.press },
+  period: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: sizes.press, paddingRight: 8 },
+  semibold: { fontFamily: fonts.semibold },
+  hide: { borderTopWidth: 1, borderTopColor: colours.line, paddingTop: 12 },
+  caption: { textAlign: "center", marginTop: 12, marginHorizontal: 8 },
+  flames: { flexDirection: "row", gap: 6 },
+  flame: { alignItems: "center", gap: 2, minWidth: 14 },
+  counted: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, minHeight: sizes.press },
   lines: { gap: 10 },
+  point: { flexDirection: "row", gap: 12 },
+  pointMark: { width: 7, height: 7, borderRadius: 4, marginTop: 7, backgroundColor: colours.textFaint },
   scroll: { flexShrink: 1 },
-  dayBox: { padding: 12, gap: 4 },
+  dayBox: { paddingVertical: 4, gap: 2 },
+  dayLine: { borderTopWidth: 1, borderTopColor: colours.line, paddingTop: 12 },
 });

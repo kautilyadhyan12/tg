@@ -134,6 +134,31 @@ describe("the worst thing: somebody shown who is hidden, or a win or a join the 
     expect(screen.queryByText("Asha K.")).toBeNull();
   });
 
+  it.each([
+    ["Hide me", "hide_me", "Hide me is on. Only you see this row."],
+    ["under 18", "under_18", "You’re hidden because you’re under 18. Only you see this row."],
+  ])("%s: the podium is the people sent and no other, the member's coin stays grey, and on the whole board they are only at the foot", async (_name, hidden, words) => {
+    const LENA = "99999999-9999-4999-8999-999999999999";
+    const hiddenMe = me({ hidden, place: 1, value: 12 });
+    const server = fakeServer({
+      ...routes(IRON, listOf(IRON, [challenge(C1, "October Six", { me: hiddenMe })])),
+      [boardOf(IRON, C1)]: ok(boardReply(C1, { rows: [...board().top, row(LENA, "Lena K.", 4, 2)], ranked: 4, me: hiddenMe })),
+    });
+    await openChallenges(server.ask, IRON);
+    await openOne("October Six");
+    await onePage().findByText(words);
+    const said = (box: ReturnType<typeof within>) => box.getAllByTestId(/^row-/).map((one) => String(one.props.accessibilityLabel));
+    const TOP = ["2nd: Asha K., 7 visits, see their profile", "1st: Priya S., 9 visits, see their profile", "3rd: Ravi M., 5 visits, see their profile"];
+    expect(said(onePage())).toEqual(TOP);
+    expect(onePage().getByTestId("medal-flame-grey-none", { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(onePage().getByLabelText("See the whole board of October Six"));
+    const whole = within(await screen.findByTestId("challenge-board"));
+    await whole.findByText("Lena K.");
+    expect(said(whole)).toEqual([...TOP, "4th: Lena K., 2 visits, see their profile"]);
+    expect(within(whole.getByTestId("board-me")).getByText(words)).toBeTruthy();
+    expect(whole.getAllByText("You")).toHaveLength(1);
+  });
+
   it("a hidden member's own place is not said on the challenge, and no one else's place depends on it", async () => {
     const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six", { me: me({ hidden: "hide_me", place: 2 }) })])));
     await openChallenges(server.ask, IRON);
@@ -303,6 +328,20 @@ describe("the worst thing: somebody shown who is hidden, or a win or a join the 
 });
 
 describe("the list", () => {
+  it("stands under On now, Coming up and Finished, a cancelled one struck through under Finished, and each opens its own page", async () => {
+    const over = { state: "ended", startsOn: "2099-10-01", endsOn: "2099-10-31" };
+    const coming = { state: "coming", startsOn: "2099-12-01", endsOn: "2099-12-20", me: null, board: board({ status: "not_started", ranked: 0, top: [], leaders: 0 }) };
+    const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six", over), challenge(C2, "December Dash", coming), challenge(T1, "November Ten"), challenge(T2, "Rainy Row", { cancelled: true })])));
+    await openChallenges(server.ask, IRON);
+    await screen.findByText("October Six");
+    const order = within(screen.getByTestId("challenges-list"))
+      .getAllByText(/^(On now|Coming up|Finished|October Six|December Dash|November Ten|Rainy Row)$/)
+      .map((one) => String(one.props.children));
+    expect(order).toEqual(["On now", "November Ten", "Coming up", "December Dash", "Finished", "October Six", "Rainy Row"]);
+    await openOne("December Dash");
+    expect(await onePage().findByText("Starts in 21 days")).toBeTruthy();
+  });
+
   it("each challenge is one short row, in the server's order, and a place on no plan shows none", async () => {
     const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six"), challenge(C2, "Coming Up", joinable({ state: "coming", startsOn: "2099-11-12", endsOn: "2099-11-30", board: board({ status: "not_started", ranked: 0, top: [], leaders: 0 }) }))])));
     await openChallenges(server.ask, IRON);
@@ -436,6 +475,10 @@ describe("one challenge", () => {
     await openOne("Done One");
     expect(await onePage().findByText("Done. You reached 12 visits.")).toBeTruthy();
     expect(onePage().getByText("Done")).toBeTruthy();
+    // The wreath is whole and the coin gold only here: the first, at its number but not said to have reached it, is neither.
+    expect(onePage().getByTestId("medal-flame-gold-16", { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(onePage().getByLabelText("Back"));
+    expect(within(await screen.findByTestId(`challenge-${C1}`)).getByTestId("medal-flame-grey-15", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("scrolled past its picture, the page's name sits in a bar, so nothing lies under Back", async () => {
@@ -462,6 +505,29 @@ describe("one challenge", () => {
     await openChallenges(server.ask, IRON);
     await openOne("October Six");
     expect(await screen.findByText(/hasn’t checked anyone in at the front desk/)).toBeTruthy();
+  });
+
+  it("an ended challenge says who won beside that person's circle; joint winners have the first coin in its place", async () => {
+    const ended = { state: "ended", startsOn: "2099-11-01", endsOn: "2099-11-09" };
+    const joint = board({ top: [row(PRIYA, "Priya S.", 1, 9), row(ASHA, "Asha K.", 1, 9), row(RAVI, "Ravi M.", 3, 5)], leaders: 2 });
+    const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six", ended), challenge(C2, "Joint One", { ...ended, board: joint })])));
+    await openChallenges(server.ask, IRON);
+    await openOne("October Six");
+    const result = within(await onePage().findByTestId("challenge-result"));
+    expect(result.getByText("Winner: Priya S., with 9 visits.")).toBeTruthy();
+    expect(result.getByTestId(`person-${PRIYA}`)).toBeTruthy();
+    await fireEvent.press(onePage().getByLabelText("Back"));
+    await openOne("Joint One");
+    const both = within(await onePage().findByTestId("challenge-result"));
+    expect(both.getByText("Joint winners: Priya S. and Asha K., with 9 visits each.")).toBeTruthy();
+    expect(both.queryByTestId(/^person-/)).toBeNull();
+  });
+
+  it("a prize is said whole to a screen reader", async () => {
+    const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six", { prize: "A free month" })])));
+    await openChallenges(server.ask, IRON);
+    await openOne("October Six");
+    expect(await onePage().findByLabelText("Prize: A free month")).toBeTruthy();
   });
 
   it("the flames say what one flame is", async () => {
@@ -548,6 +614,22 @@ describe("the whole board", () => {
     await waitFor(() => {
       expect(server.asked.some((a) => a.path.includes(`/leaderboard/people/${PRIYA}`))).toBe(true);
     });
+  });
+
+  it("where the fastest wins, the leader's torch is the furthest along and a slower one is behind it", async () => {
+    const fast = { lowestWins: true, countedBy: "staff", unit: "seconds", words: { ...WORDS, one: "second", many: "seconds", how: "staff", perDay: false } };
+    const slow = (n: number, place: number, value: number) => row(`${String(n).repeat(8)}-1212-4212-8212-121212121212`, `Slow ${String(n)}.`, place, value);
+    const server = fakeServer({
+      ...routes(IRON, listOf(IRON, [challenge(C1, "Fast Row", fast)])),
+      [boardOf(IRON, C1)]: ok(boardReply(C1, { ranked: 5, rows: [row(PRIYA, "Priya S.", 1, 100), row(ASHA, "Asha K.", 2, 110), row(RAVI, "Ravi M.", 3, 120), slow(4, 4, 125), slow(5, 5, 200)] })),
+    });
+    await openChallenges(server.ask, IRON);
+    await openOne("Fast Row");
+    await fireEvent.press(await screen.findByLabelText("See the whole board of Fast Row"));
+    const whole = within(await screen.findByTestId("challenge-board"));
+    await whole.findByText("Slow 5.");
+    const along = whole.getAllByTestId("lane-run").map((one) => StyleSheet.flatten(one.props.style as StyleProp<ViewStyle>).flex);
+    expect(along).toEqual([0.8, 0.5]);
   });
 
   it("the member past the first hundred reads their own place under the list", async () => {

@@ -416,3 +416,83 @@ export function resultPost(result: GymPostChallengeResult | null, gymName: strin
     canOpen: result.canOpen,
   };
 }
+
+// A challenge as a medal to win (44c, Kd's drawing).
+
+export type MedalCoin = "flame" | "dumbbell" | "stopwatch" | "figure";
+export type MedalMetal = "gold" | "silver" | "bronze";
+
+/** The coin, by what the challenge counts: a time the stopwatch, visits the flame, an exercise the figure, workouts and
+ *  anything a business names itself the dumbbell. A subject this app has never heard of goes by how it is counted. */
+export function coinOf(c: Pick<Challenge, "subject" | "lowestWins" | "words">): MedalCoin {
+  if (c.lowestWins || c.words.print === "time") return "stopwatch";
+  if (c.subject === "gym_visits" || c.words.how === "desk") return "flame";
+  if (c.subject === "exercise" || c.words.how === "camera") return "figure";
+  return "dumbbell";
+}
+
+/** The wreath's leaves. */
+export const MEDAL_LEAVES = 16;
+const METAL_OF: Readonly<Record<number, MedalMetal>> = { 1: "gold", 2: "silver", 3: "bronze" };
+
+export interface Medal {
+  coin: MedalCoin;
+  /** Null: grey, not won. */
+  metal: MedalMetal | null;
+  /** How many of the wreath's leaves are gold; null where there is no number to reach, so no wreath. */
+  leaves: number | null;
+  /** Won: the number reached, or first place in a challenge that has ended. */
+  won: boolean;
+}
+
+/** The medal as it stands for this member, or for their team where the challenge is in teams. It says no more than the page's
+ *  own sentences: a hidden member's place is not said, so their coin stays grey; a board not shown gives no number; and the
+ *  wreath is whole, and the coin gold, only where the server says the number is reached. */
+export function medalOf(c: Challenge): Medal {
+  const coin = coinOf(c);
+  const none: Medal = { coin, metal: null, leaves: c.target === null ? null : 0, won: false };
+  if (c.cancelled || c.state === "coming") return none;
+  let value: number;
+  let place: number | null;
+  let reached: boolean;
+  if (inTeams(c)) {
+    const mine = c.teamBoard?.status === "shown" ? c.teamBoard.rows.find((r) => r.isMine) : undefined;
+    if (mine === undefined) return none;
+    ({ value, place, reached } = mine);
+  } else {
+    if (c.me === null) return none;
+    ({ value, reached } = c.me);
+    place = c.me.hidden === null ? c.me.place : null;
+  }
+  if (c.target !== null) {
+    if (reached) return { coin, metal: "gold", leaves: MEDAL_LEAVES, won: true };
+    const lit = Math.floor((value / c.target) * MEDAL_LEAVES);
+    return { ...none, leaves: value <= 0 ? 0 : Math.min(MEDAL_LEAVES - 1, Math.max(1, lit)) };
+  }
+  const metal = place === null ? null : (METAL_OF[place] ?? null);
+  return { coin, metal, leaves: null, won: c.state === "ended" && place === 1 };
+}
+
+export interface ChallengeGroup {
+  title: "On now" | "Coming up" | "Finished";
+  challenges: Challenge[];
+}
+
+/** The list under its three headings, each in the server's own order. A cancelled challenge is under Finished. */
+export function challengeGroups(challenges: readonly Challenge[]): ChallengeGroup[] {
+  const at = (c: Challenge): ChallengeGroup["title"] => (c.cancelled || c.state === "ended" ? "Finished" : c.state === "coming" ? "Coming up" : "On now");
+  return (["On now", "Coming up", "Finished"] as const).map((title) => ({ title, challenges: challenges.filter((c) => at(c) === title) })).filter((group) => group.challenges.length > 0);
+}
+
+/** A printed number as it is carved large, and its unit beside it: "6.4" and "km"; a time of several parts stays whole. */
+export function carvedParts(text: string): { number: string; unit: string } {
+  const [, number, unit] = /^([\d.,]+) (\S+)$/.exec(text) ?? [];
+  return number === undefined || unit === undefined ? { number: text, unit: "" } : { number, unit };
+}
+
+/** The one person who won an ended challenge, for the wreath beside the result; null for joint winners, teams, a number to
+ *  reach, or no places. */
+export function winnerOf(c: Challenge): Challenge["board"]["top"][number] | null {
+  if (c.state !== "ended" || c.cancelled || inTeams(c) || c.target !== null || c.board.status !== "shown" || c.board.leaders !== 1) return null;
+  return c.board.top.find((r) => r.place === 1) ?? null;
+}

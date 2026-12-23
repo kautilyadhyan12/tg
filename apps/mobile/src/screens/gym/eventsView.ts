@@ -134,3 +134,41 @@ export function givingUpLine(event: MemberGymEvent): string {
     ? "This event is full, so your place may go to someone else."
     : "People are waiting for a place, so yours may go to someone else.";
 }
+
+// The redrawn list (44c, Kd's drawing).
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
+
+/** The month's name over the first event of each month, by event; empty where every event listed is in one month. */
+export function monthHeadings(events: readonly Pick<MemberGymEvent, "id" | "startsOn">[]): ReadonlyMap<string, string> {
+  const monthOf = (e: Pick<MemberGymEvent, "startsOn">) => e.startsOn.slice(0, 7);
+  const found = new Map<string, string>();
+  if (new Set(events.map(monthOf)).size < 2) return found;
+  let last = "";
+  for (const e of events) {
+    const month = monthOf(e);
+    if (month === last) continue;
+    last = month;
+    const name = MONTH_NAMES[Number(month.slice(5)) - 1];
+    if (name !== undefined) found.set(e.id, `${name} ${month.slice(0, 4)}`);
+  }
+  return found;
+}
+
+/** The softer line under what is said first in an event's row: a waiting person's place in the line, then how full it is. */
+export function eventRowFacts(event: MemberGymEvent): { first: { text: string; tone: "good" | "gold" | "plain" } | null; under: string | null } {
+  const places = event.cancelled ? null : eventPlacesLeft(event);
+  const mine = event.cancelled ? null : eventMine(event);
+  if (mine === null) return { first: places === null ? null : { text: places, tone: "plain" }, under: null };
+  const line = event.going.mine?.waitlistPlace ?? null;
+  const parts = [line === null || event.going.can.claim ? null : `${ordinal(line)} in line`, places].filter((part): part is string => part !== null);
+  return { first: { text: mine.pill, tone: mine.good ? "good" : "gold" }, under: parts.length === 0 ? null : parts.join(" · ") };
+}
+
+/** What waiting means, under the row: a place to claim, or not booked yet and what to do. Null where they are not waiting. */
+export function eventWaitingLine(event: MemberGymEvent): string | null {
+  if (event.cancelled || event.going.mine?.status !== "waitlisted") return null;
+  if (event.going.can.claim) return eventMine(event)?.line ?? null;
+  const note = waitlistNote(event);
+  return note === null ? "Not booked yet" : `Not booked yet. ${note}`;
+}
