@@ -244,9 +244,9 @@ export interface MatchFrame {
    *  in this frame, their drive having gone from it to a whole rep's depth: it may have been a rep of the movement, which nothing
    *  judged (53n's review, H1). False in every other frame. */
   readonly unjudged: boolean;
-  /** Not yet read standing still, the person is back in the start position in this frame, their drive having gone from it at least as
-   *  far as a rep begins: whatever they did was not counted because the camera has not read them standing, and it cannot count the next
-   *  either until they hold still (53o). As `unjudged`, but for a rep of any depth. False in every other frame. */
+  /** Not yet read standing still, the person begins another rep in this frame: their drive goes from the start position as far as a rep
+   *  begins, having gone so and come back once already (53o). Neither counts, and none will until they hold still. Never as the first one
+   *  ends: most people pause there for a moment, and the camera reads them by itself. False in every other frame. */
   readonly early: boolean;
 }
 
@@ -885,8 +885,9 @@ export class MovementMatcher {
   /** When the person was last in the start position with the drive read (`MatchFrame.poised`), ms; null before. */
   private poisedAt: number | null = null;
   /** With no standing known: where the drive was in the start position, and how far it has gone from there since (0 while less than
-   *  begins a rep), `gone` while they are out there; and this frame's `MatchFrame.unjudged`. */
-  private loose: { top: number; far: number; gone: boolean } | null = null;
+   *  begins a rep), `gone` while they are out there, `came` once they have come back from there; and this frame's
+   *  `MatchFrame.unjudged`. */
+  private loose: { top: number; far: number; gone: boolean; came: boolean } | null = null;
   private unjudgedNow = false;
   /** This frame's `MatchFrame.early`. */
   private earlyNow = false;
@@ -1343,7 +1344,8 @@ export class MovementMatcher {
   }
 
   /** With no standing known, whether the person is back in the start position in this frame, by a rep's own shares, their drive having
-   *  gone from it as far as a rep begins (`early`), or to a whole rep's depth (`unjudged`). A dip that ends elsewhere is neither. */
+   *  gone from it to a whole rep's depth (`unjudged`); and whether, back from one such going out of whatever depth, they go out again
+   *  (`early`). A dip that ends elsewhere is neither. */
   private looseRep(drive: number | null): void {
     this.unjudgedNow = false;
     this.earlyNow = false;
@@ -1352,7 +1354,7 @@ export class MovementMatcher {
       return;
     }
     if (drive === null || (this.loose === null && !this.poisedNow)) return;
-    const was = this.loose ?? { top: drive, far: 0, gone: false };
+    const was = this.loose ?? { top: drive, far: 0, gone: false, came: false };
     // Where the start position's drive is: the last seen in it before going out (a movement whose start position holds all through
     // its rep: the highest).
     const top = this.poisedNow && was.far === 0 && !this.drivesAlone ? drive : Math.max(was.top, drive);
@@ -1361,9 +1363,9 @@ export class MovementMatcher {
     const far = Math.max(was.far, begun ? out : 0);
     const gone = was.gone || begun;
     const back = this.poisedNow && gone && out <= this.limits.endShare * far;
-    this.earlyNow = back;
+    this.earlyNow = begun && !was.gone && was.came;
     this.unjudgedNow = back && far >= this.depth;
-    this.loose = { top, far: this.unjudgedNow ? 0 : far, gone: gone && !back };
+    this.loose = { top, far: this.unjudgedNow ? 0 : far, gone: gone && !back, came: was.came || back };
   }
 
   /** A frame that decides nothing. */

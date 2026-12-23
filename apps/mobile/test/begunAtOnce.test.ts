@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { proofVideos, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
-import { EARLY_AGAIN_MS, EARLY_MOST_MS, EARLY_SHOWN_MS, LiveSet, SETTLE_WORDS, type LiveView } from "../src/camera/liveSet";
-import type { PoseEvent } from "../src/camera/poseFrame";
+import { EARLY_AGAIN_MS, EARLY_MOST_MS, LiveSet, SETTLE_WORDS, type LiveView } from "../src/camera/liveSet";
+import { CameraSet } from "@app/movement";
+import { frameOf, type PoseEvent } from "../src/camera/poseFrame";
 import { HOW_TO_MS } from "../src/camera/setUpGuide";
 
 // Somebody who walks back from the phone and begins at once, before the camera has read them standing still (ROADMAP 53o; Kd,
@@ -44,6 +45,18 @@ const one = (label: string): { e: CameraExercise; frames: MovementFrame[]; v: Pr
   return { e: found[1], v: found[2], frames: found[2].video.frames.filter((_, i) => i % 2 === 0) };
 };
 
+/** This many pictures a second of a kept set, about what a phone reads. */
+const at = (v: ProofVideo, rate: number): MovementFrame[] => {
+  let next = Number.NEGATIVE_INFINITY;
+  return v.video.frames.filter((f) => {
+    if (f.t < next - 1) return false;
+    next = Math.max(next === Number.NEGATIVE_INFINITY ? f.t + 1000 / rate : next + 1000 / rate, f.t);
+    return true;
+  });
+};
+/** The coach's line takes 2.21 s to say (`heard.json`). */
+const SPOKEN = 2_210;
+
 interface Seen {
   t: number;
   w: LiveView;
@@ -77,28 +90,59 @@ const held = (f: MovementFrame, ms: number): MovementFrame[] => Array.from({ len
 const stopped = (frames: readonly MovementFrame[]): MovementFrame[] => joined(frames, held(frames[frames.length - 1] ?? { t: 0, aspect: 1, down: null, people: [] }, 1_000));
 
 describe("the worst thing: nobody whose reps count is told to hold still", () => {
-  it("every kept proper set, of every movement, standing still first: never, on the screen or aloud, but two", () => {
+  it("every kept proper set, of every movement, standing still first: never, on the screen or aloud, but one", () => {
     expect(PROPER.length).toBeGreaterThan(170);
     const told = PROPER.flatMap(([label, e, v]) => {
       const views = play(e, withLeadIn(v.video).frames);
       return asked(views).length > 0 || views.some(({ w }) => shows(w)) ? [`${label}: ${String(last(views))}`] : [];
     });
-    // A man in his start position for a whole second before he is still enough to be read (54a's own wait, as before this job); and a man
-    // lying down, of whose reps the camera counts none however he begins.
-    expect(told).toEqual(["curl_incline_dumbbell_6: 1", "triceps_extension_lying_ez: 0"]);
+    // A man in his start position for a whole second before he is still enough to be read (54a's own wait, as before this job).
+    expect(told).toEqual(["curl_incline_dumbbell_6: 1"]);
   }, 180_000);
 
-  it("begun at once: never once a rep has counted, nor while one is under way", () => {
-    const told = PROPER.flatMap(([label, e]) => (play(e, one(label).frames).some(({ w }) => w.reps > 0 && (shows(w) || w.say?.kind === "hold still")) ? [label] : []));
-    expect(told).toEqual([]);
-  }, 180_000);
+  // Round one, H1: most people pause for a moment after their first rep, and the camera finds them there by itself.
+  it.each([8, 15])("begun at once, %i pictures a second, with no pause added: whoever is told as a rep begins is not found by the camera within a second, the words go as it finds them, and \"go\" is never under them", (rate) => {
+    const wrong: string[] = [];
+    let told = 0;
+    for (const [label, e, v] of PROPER) {
+      let until = Number.NEGATIVE_INFINITY;
+      const live = new LiveSet(e.counts, e.camera, 2, false, undefined, { needs: e.needs, spot: e.spot, ...(e.side === undefined ? {} : { side: e.side }), sayPlace: false });
+      const frames = stopped(at(v, rate));
+      // Told for a rep begun unread, and not for 54a's own wait: a whole second in the start position, not yet still.
+      const engine = new CameraSet(e.counts);
+      let begun: number | null = null;
+      let holding = false;
+      const views = frames.map((f): Seen => {
+        // The voice as the phone has it: busy until the clip ends, or is stopped.
+        const w = live.next(eventOf(f), { byHand: 0, target: null, speaking: f.t < until });
+        if (w.hush) until = f.t;
+        if (w.back && holding && f.t < until) wrong.push(`${label}: go under the words`);
+        if (w.say !== null) {
+          holding = w.say.kind === "hold still";
+          until = f.t + SPOKEN;
+        }
+        const frame = frameOf(eventOf(f), f.t);
+        if (frame !== null && engine.next(frame).match?.early === true && w.settling) begun ??= f.t;
+        return { t: f.t, w };
+      });
+      if (begun === null) continue;
+      told += 1;
+      const from = begun;
+      const found = views.find(({ t, w }) => t >= from && w.stage === "counting");
+      if (found !== undefined && found.t - from < 1_000) wrong.push(`${label}: found ${String(Math.round(found.t - from))} ms after it`);
+      if (found !== undefined && shows(found.w)) wrong.push(`${label}: still shown`);
+    }
+    expect(told).toBeGreaterThan(12);
+    // One of them all, at eight a second: a curler whose arm is read hanging still half a second after his next curl seemed to begin.
+    expect(wrong).toEqual(rate === 8 ? ["curl_incline_dumbbell_2: found 500 ms after it"] : []);
+  }, 240_000);
 });
 
 describe("begun at once, never standing still first", () => {
-  it("every kept proper set of two reps or more that counts, standing still first, and begun at once counts none: told to hold still, but two", () => {
+  it("every kept proper set of two reps or more that counts, standing still first, and begun at once is never read standing: told to hold still, but two", () => {
     const untold = PROPER.filter(([, , v]) => (v.entry.reps ?? 0) >= 2).flatMap(([label, e, v]) => {
       const views = play(e, stopped(one(label).frames));
-      return last(views) === 0 && asked(views).length === 0 && last(play(e, withLeadIn(v.video).frames)) > 0 ? [label] : [];
+      return !views.some(({ w }) => w.stage === "counting") && asked(views).length === 0 && last(play(e, withLeadIn(v.video).frames)) > 0 ? [label] : [];
     });
     // A jerk already under way as the camera first sees her; and a man in his split stance, whom it never sees stand: he is told how to
     // do it instead (53n).
@@ -110,32 +154,41 @@ describe("begun at once, never standing still first", () => {
   const first = frames[0];
   if (first === undefined) throw new Error("no picture");
 
-  it("five squats, none counted: the screen and the coach say to hold still as the first ends, in the same words, once", () => {
+  it("five squats, none counted: the screen and the coach say to hold still as the second begins, in the same words, once", () => {
     const views = play(e, frames);
     expect(last(views)).toBe(0);
     const [said, ...more] = asked(views);
     expect(more).toEqual([]);
     expect(said?.w.say?.words).toBe(SETTLE_WORDS);
     expect(said?.t).toBeGreaterThan(1_500);
-    expect(said?.t).toBeLessThan(4_000);
+    expect(said?.t).toBeLessThan(5_000);
     expect(said?.w.settling).toBe(true);
     expect(views.filter(({ t }) => t < (said?.t ?? 0)).some(({ w }) => w.settling)).toBe(false);
   });
 
-  it("told, he holds still: \"go\" once, as the words end, and every squat from there counts one by one", () => {
+  it("one squat and a moment's pause: the camera finds him by itself, nothing is said, \"go\" once, and the next squats count", () => {
+    const n = frames.findIndex((f) => f.t - first.t >= 3_550);
+    const views = play(e, joined(frames.slice(0, n), held(first, 600), stopped(frames)));
+    expect(asked(views)).toEqual([]);
+    expect(views.some(({ w }) => shows(w))).toBe(false);
+    expect(views.filter(({ w }) => w.back)).toHaveLength(1);
+    expect(last(views)).toBe(5);
+  });
+
+  it("told, he finishes that squat and holds still: \"go\" once, the words gone with it, and every squat from there counts one by one", () => {
     const n = frames.findIndex((_, i) => asked(play(e, frames.slice(0, i + 1))).length > 0);
     const at = frames[n];
     if (at === undefined) throw new Error("never told");
+    // He is on his way down as he hears it: up again, then still.
+    const top = frames.findIndex((f, i) => i > n && f.t - at.t >= 1_900);
     const pause = held(first, 3_500);
-    const views = play(e, joined(frames.slice(0, n + 1), pause, stopped(frames)));
+    const views = play(e, joined(frames.slice(0, top), pause, stopped(frames)));
     const said = asked(views);
     expect(said).toHaveLength(1);
     const go = views.filter(({ w }) => w.back);
     expect(go).toHaveLength(1);
-    const wait = (go[0]?.t ?? 0) - (said[0]?.t ?? 0);
-    // Never under the words, and not long after them.
-    expect(wait).toBeGreaterThanOrEqual(EARLY_SHOWN_MS);
-    expect(wait).toBeLessThan(EARLY_SHOWN_MS + 200);
+    // As soon as he is read standing: never held back for the words.
+    expect((go[0]?.t ?? 0) - (said[0]?.t ?? 0)).toBeLessThan(1_900 + 800);
     const shown = views.filter(({ w }) => shows(w));
     expect(shown[0]?.t).toBe(said[0]?.t);
     expect((shown[shown.length - 1]?.t ?? 0) < (go[0]?.t ?? 0)).toBe(true);
@@ -149,13 +202,51 @@ describe("begun at once, never standing still first", () => {
     const views = play(e, frames, (t) => t < quietAt);
     const shown = views.find(({ w }) => w.settling);
     const said = asked(views);
-    expect(shown?.t).toBeLessThan(4_000);
+    expect(shown?.t).toBeLessThan(5_000);
     expect(said).toHaveLength(1);
     expect(said[0]?.t).toBeGreaterThanOrEqual(quietAt);
     expect(said[0]?.t).toBeLessThan(quietAt + 100);
   });
 
-  it("they never hold still and squat on: said again at the end of a rep, not sooner than ten seconds after", () => {
+  // Round one, H2: the line waited for the voice, and was said to somebody the camera had by then.
+  it("the voice busy until after he has held still and been found: never said at all", () => {
+    const n = frames.findIndex((_, i) => play(e, frames.slice(0, i + 1), () => true).some(({ w }) => w.settling));
+    const top = frames.findIndex((f, i) => i > n && f.t - (frames[n]?.t ?? 0) >= 1_900);
+    const all = joined(frames.slice(0, top), held(first, 6_000));
+    const goAt = play(e, all, () => true).find(({ w }) => w.back)?.t ?? 0;
+    expect(goAt).toBeGreaterThan(0);
+    const views = play(e, all, (t) => t < goAt + 300);
+    expect(views.some(({ w }) => w.settling)).toBe(true);
+    expect(asked(views)).toEqual([]);
+  });
+
+  // Round one, H3: with the phone in somebody's hand, holding still does nothing.
+  it("the phone moved while the words are up: gone from the first moving picture, and not back when it stands", () => {
+    const n = frames.findIndex((_, i) => asked(play(e, frames.slice(0, i + 1))).length > 0);
+    const from = (frames[n]?.t ?? 0) - first.t + 66;
+    const all = joined(frames.slice(0, n + 1), held(first, 6_000));
+    const views = play(e, all, undefined, (t) => (t > from && t < from + 3_000 ? [0.4, 0.4, 0.4] : [0, 0, 0]));
+    expect(views.some(({ w }) => w.settling)).toBe(true);
+    const moving = views.filter(({ t }) => t > from + 200);
+    expect(moving.length).toBeGreaterThan(50);
+    expect(moving.some(({ w }) => w.settling)).toBe(false);
+  });
+
+  // Round one, L1.
+  it("an exercise's first set: the coach never starts how to do it while the screen says to hold still", () => {
+    const both = PROPER.flatMap(([label, ex, v]) => {
+      const live = new LiveSet(ex.counts, ex.camera, 1, true, undefined, { needs: ex.needs, spot: ex.spot, ...(ex.side === undefined ? {} : { side: ex.side }), sayPlace: true });
+      let until = Number.NEGATIVE_INFINITY;
+      return stopped(at(v, 15)).some((f) => {
+        const w = live.next(eventOf(f), { byHand: 0, target: null, speaking: f.t < until });
+        if (w.say !== null) until = f.t + (w.say.kind === "how to" ? 6_500 : w.say.kind === "place" ? 3_800 : SPOKEN);
+        return w.say?.kind === "how to" && shows(w);
+      }) ? [label] : [];
+    });
+    expect(both).toEqual([]);
+  }, 180_000);
+
+  it("they never hold still and squat on: said again as a rep begins, not sooner than ten seconds after", () => {
     const views = play(e, joined(frames, frames, frames));
     const said = asked(views).map(({ t }) => t);
     expect(said.length).toBeGreaterThan(1);

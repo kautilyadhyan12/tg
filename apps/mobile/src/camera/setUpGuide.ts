@@ -83,6 +83,9 @@ export interface GuideSeen {
   /** Another line says what to do (hold still, turn, the person lost), or is about to: it, and not the start position, is what is
    *  wanted of them. How to do the exercise is said all the same. */
   readonly waits: boolean;
+  /** The screen says to hold still, since they began before the camera had read them standing (53o): how to do the exercise is not begun
+   *  over it, and the start position, which they pass through in each rep, is not what is wanted of them. */
+  readonly unread: boolean;
   /** Three movements in a row that are not the exercise: when the first of them began (`CameraFrame.others`); null otherwise. */
   readonly others: number | null;
   /** Nothing is being said, and nothing else is to be. */
@@ -170,7 +173,7 @@ export class SetUpGuide {
     const seen = s.view === "all" || s.inPosition;
     // Not while somebody else's body is in the picture before theirs, which says nothing of where they stand (the review's H2).
     const missing = this.missing.next(t, s.standing && !this.found && !seen && !s.waits);
-    const out = this.out.next(t, s.standing && !this.found && s.view === "all" && !s.inPosition && !s.waits);
+    const out = this.out.next(t, s.standing && !this.found && s.view === "all" && !s.inPosition && !s.waits && !s.unread);
     this.stillSince = s.still ? (this.stillSince ?? t) : null;
     if (s.told || s.count > 0) this.trying = 0;
     else if (s.standing && seen && !s.waits && t >= this.againUntil && (this.stillSince === null || t - this.stillSince <= REST_MS)) this.trying += passed;
@@ -199,7 +202,7 @@ export class SetUpGuide {
   private due(s: GuideSeen, seen: boolean, stepBack: boolean, position: boolean, noReps: boolean): GuideLine | null {
     const before = !s.inRep && !s.begun;
     if (before && this.owes("place")) return "place";
-    if (before && s.standing && seen && this.owes("how to")) return "how to";
+    if (before && s.standing && seen && !s.unread && this.owes("how to")) return "how to";
     if (stepBack && !this.said.has("step back")) return "step back";
     if (position && !this.said.has("start position")) return "start position";
     // Only movements begun since they heard how to do it: those made while it was said are nobody's who has been told.

@@ -59,14 +59,12 @@ export const WAIT_WORDS = COACH_WORDS.waiting;
  *  videos, 2026-12-01): read again 0.1 to 0.3 s after he stood still, so a wait shorter than a second says nothing. */
 export const SETTLE_MS = 1_000;
 export const SETTLE_WORDS = COACH_WORDS.holdStill;
-/** Somebody who began before the camera had read them standing still (`MatchFrame.early`, 53o; Kd, 2026-12-22): the rep that has just
- *  ended did not count, and the next will not until they hold still. The screen and the coach say so there and then, in the same words,
- *  and keep saying it at least this long, the time it takes to hear (2.21 s the longest, `heard.json`), even where the camera reads
- *  them meanwhile: "go" comes after the words, never under them. */
-export const EARLY_SHOWN_MS = 2_500;
-/** ... and at most this long after the last such rep, where they neither hold still nor go on. */
+/** Somebody who began before the camera had read them standing still (`MatchFrame.early`, 53o; Kd, 2026-12-22): their first rep did not
+ *  count, and they begin the next with no pause, so nor will that one. The screen and the coach say to hold still there and then, in the
+ *  same words, until the camera has read them: then the words go, the clip stops, and "go" sounds. At most this long after the last such
+ *  rep began, where they neither hold still nor go on. */
 export const EARLY_MOST_MS = 8_000;
-/** Reps still going on unread this long after it was said: said again, at the end of one. */
+/** Reps still going on unread this long after it was said: said again, as one begins. */
 export const EARLY_AGAIN_MS = COACH_LIMITS.lostAgain;
 /** The camera sees the person in their start position, side on to a movement it counts only facing the phone (the squat
  *  jack: side on its feet jumping out point at the phone), and waits for them to turn (`MatchFrame.sideOn`), this long:
@@ -154,6 +152,8 @@ export interface LiveView {
    *  `TURN_BACK_WORDS`, `SETTLE_WORDS`, `FACE_WORDS`, `ASIDE_WORDS`), or after the phone moved: true in that one answer only, once for each wait, for the
    *  "go" sound. */
   readonly back: boolean;
+  /** With `back`: the voice is still asking them to hold still, which is done. It stops, so that "go" is not under it. */
+  readonly hush: boolean;
 }
 
 /** The set as the screen shows it, apart from the camera: the person's own changes to the count, and its target (reps,
@@ -176,7 +176,7 @@ const STANDING_FREE: SetUp = { needs: "whole", spot: "free", sayPlace: false };
 
 const NO_SET: SetNow = { byHand: 0, target: null };
 
-export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, settling: false, facing: false, aside: false, advice: null, back: false };
+export const NO_VIEW: LiveView = { stage: "setUp", reps: 0, heldMs: 0, flash: false, line: null, say: null, body: null, aspect: 3 / 4, still: false, settling: false, facing: false, aside: false, advice: null, back: false, hush: false };
 
 /** The lines that say the camera does not have the person, or waits for them: none goes by the clock, each stays until
  *  the camera can count again. */
@@ -211,9 +211,11 @@ export class LiveSet {
   private waitingAt: number | null = null;
   /** Since when the camera has seen the person and waited for them to hold still (`SETTLE_MS`), in a row; null otherwise. */
   private settlingSince: number | null = null;
-  /** A rep ended before the camera had read the person standing (`EARLY_SHOWN_MS`): since when the screen has said to hold still, when
-   *  the last such rep ended, and when the coach said it (null: not yet); null with no such wait. */
-  private early: { readonly since: number; readonly last: number; readonly said: number | null } | null = null;
+  /** The person repeats reps the camera has not read them standing before (`EARLY_MOST_MS`): when the last such rep began, and when the
+   *  coach said to hold still (null: not yet); null with no such wait. */
+  private early: { readonly last: number; readonly said: number | null } | null = null;
+  /** The coach's last line was to hold still, said with nothing before it: the voice is saying that, if anything. */
+  private saysHold = false;
   /** Until when it is left unsaid: the guide has just said something else of the same reps (`setUpGuide.ts`). */
   private earlyAfter = Number.NEGATIVE_INFINITY;
   /** Since when the camera has seen the person side on and waited for them to turn (`FACE_MS`), in a row; null otherwise. */
@@ -253,7 +255,7 @@ export class LiveSet {
   next(answer: unknown, now: SetNow = NO_SET): LiveView {
     // After the end nothing more is said: pictures the phone had already sent still arrive (round one, H1). Nor is anything
     // said again for an answer that changes nothing (the "go" sound included).
-    const same = { ...this.view, say: null, back: false };
+    const same = { ...this.view, say: null, back: false, hush: false };
     if (this.ended !== null) return same;
     const e = answerOf(answer);
     if (e === null) return same;
@@ -291,11 +293,10 @@ export class LiveSet {
     let say: Say | null = null;
     if (line !== null && !NOT_SEEN.has(line.words) && line.words !== STILL_WORDS && t >= this.lineUntil) line = null;
     const match = seen.match;
+    this.early = this.earlyNext(t, match, gap || moving);
     if (match !== null) {
       if (this.record instanceof SetRecord) this.record.add(match);
-      this.early = this.earlyNext(t, match, gap || moving);
-      // Read standing while the words are still being said: the set begins as they end, with "go".
-      if (match.state !== "waiting" && this.early === null) stage = "counting";
+      if (match.state !== "waiting") stage = "counting";
       reps = match.count;
       const rep = match.rep;
       if (rep !== null) say = this.coach.rep(rep, match.count + now.byHand, now.target);
@@ -370,10 +371,10 @@ export class LiveSet {
     // The coach is told what the screen shows, so that a line held on the screen is not said a second time.
     const lostSay = this.coach.seen(t, lostShown, this.setUp.spot === "fixed");
     const waitSay = this.coach.waiting(t, waitShown);
-    // As a rep ends unread, once the voice is quiet: behind a long line it would be dropped, or come too late to be true.
+    // As a rep begins unread, once the voice is quiet: behind a long line it would be dropped, or come too late to be true.
     const waits = this.early?.said === null && now.speaking === true;
     const settleSay = this.coach.settling(t, settleShown && !still && !waits && !this.sayAgain(match, t));
-    if (settleSay !== null && this.early !== null) this.early = { ...this.early, since: t, said: t };
+    if (settleSay !== null && this.early !== null) this.early = { ...this.early, said: t };
     const faceSay = this.coach.facing(t, faceShown && !still);
     say = movedSay ?? lostSay ?? waitSay ?? faceSay ?? settleSay ?? say;
     // Where the phone goes, then the exercise's how-to (54a) once the person is seen, and what else the set-up needs (53l), each
@@ -393,6 +394,7 @@ export class LiveSet {
       begun: reps > 0 || held,
       told: (match?.rep?.reason ?? null) !== null,
       waits: moving || waiting || turnBack || lost || refused || this.settlingSince !== null || this.facingSince !== null || this.asideSince !== null,
+      unread: this.early !== null,
       others: seen.others,
       quiet: say === null && now.speaking !== true,
     });
@@ -429,23 +431,22 @@ export class LiveSet {
     if ((line !== null && NOT_SEEN.has(line.words)) || still || (stage === "setUp" && (settling || facing || aside))) this.owed = true;
     const back = body !== null && (first || (this.owed && hadLong));
     if (back) this.owed = false;
-    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling: settling && again === null, facing, aside, advice, back };
+    const hush = back && this.saysHold && now.speaking === true;
+    if (say !== null) this.saysHold = say.kind === "hold still" && now.speaking !== true;
+    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling: settling && again === null, facing, aside, advice, back, hush };
     return this.view;
   }
 
-  /** The wait of somebody who began before the camera had read them standing, after this answer. Over once they are read and the words
-   *  have had their time, or a rep the camera follows begins; and where it no longer says what is so: the phone moving, a gap, the
-   *  person lost, or no such rep for a while. */
-  private earlyNext(t: number, match: MatchFrame, stopped: boolean): LiveSet["early"] {
-    if (stopped || match.state === "rep" || (this.seenAt !== null && t - this.seenAt >= LOST_MS)) return null;
+  /** The wait of somebody who began before the camera had read them standing, after this answer. Over as soon as they are read, and
+   *  where it no longer says what is so: the phone moving, a gap, the person lost, or no such rep for a while. */
+  private earlyNext(t: number, match: MatchFrame | null, stopped: boolean): LiveSet["early"] {
+    if (stopped || match === null || match.state !== "waiting" || (this.seenAt !== null && t - this.seenAt >= LOST_MS)) return null;
     const was = this.early;
-    if (match.early && t >= this.earlyAfter) return was === null ? { since: t, last: t, said: null } : { ...was, last: t };
-    if (was === null) return null;
-    const over = match.state !== "waiting" ? t - was.since >= EARLY_SHOWN_MS : t - was.last >= EARLY_MOST_MS;
-    return over ? null : was;
+    if (match.early && t >= this.earlyAfter) return { last: t, said: was?.said ?? null };
+    return was === null || t - was.last >= EARLY_MOST_MS ? null : was;
   }
 
-  /** Whether, in this answer, another rep has ended unread long enough after the coach said to hold still for it to be said again: the
+  /** Whether, in this answer, another rep has begun unread long enough after the coach said to hold still for it to be said again: the
    *  coach says a wait once, so for this one answer it is told there is none. */
   private sayAgain(match: MatchFrame | null, t: number): boolean {
     const said = this.early?.said ?? null;

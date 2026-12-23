@@ -392,7 +392,7 @@ describe("three movements in a row that are not the exercise: how to do it, once
 });
 
 describe("the guide's own clock, answer by answer", () => {
-  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, others: null, quiet: true, ...over });
+  const seen = (t: number, over: Partial<GuideSeen> = {}): GuideSeen => ({ t, gap: false, standing: true, view: "all", inPosition: false, ready: false, still: false, inRep: false, count: 0, begun: false, told: false, waits: false, unread: false, others: null, quiet: true, ...over });
   const run = (ms: number, at: (t: number) => Partial<GuideSeen>, owed = { place: false, howTo: false }, timed = false): [string, number][] => {
     const guide = new SetUpGuide(owed, timed);
     const out: [string, number][] = [];

@@ -49,6 +49,36 @@ const styles = files(SRC).flatMap((file): Style[] =>
   }),
 );
 
+/** Large styles that write no line at all. On `Txt`'s own small kinds they would take a line of 20 points, far under their letters (round
+ *  one, L4). */
+const noLine = files(SRC).flatMap((file): string[] =>
+  [...readFileSync(file, "utf8").matchAll(/(\w+): \{([^{}]*)\}/g)].flatMap(([, key, body]) => {
+    const size = Number(/fontSize: ([\d.]+)\b/.exec(body ?? "")?.[1] ?? 0);
+    return size < 17 || /lineHeight: [\d.]|WHOLE_LETTERS/.test(body ?? "") ? [] : [`${relative(SRC, file).replace(/\\/g, "/")} ${key ?? ""}`];
+  }),
+);
+const NO_LINE_NEEDED = [
+  // On a large kind of `Txt`'s, which has whole letters.
+  "look/StatTile.tsx value",
+  "screens/Dashboard.tsx figureNumber",
+  "screens/progress/Overview.tsx miniValue",
+  // Typed into: a phone's own field, which has the line of its letters.
+  "look/Field.tsx spaced",
+  "screens/library/MyWorkoutPart.tsx name",
+  "screens/progress/BodyTab.tsx weightInput",
+  "screens/running/IndoorParts.tsx input",
+  "screens/running/RunLayer.tsx nameInput",
+  "screens/running/RunPage.tsx nameInput",
+  // Digits, capitals, "km", "mi", "m", "ft" or "Zone 3".
+  "heart/HeartZones.tsx figure",
+  "screens/dashboard/Clock.tsx half",
+  "screens/running/PaceChart.tsx figure",
+  "screens/running/RunLayer.tsx unit",
+  "screens/running/RunLayer.tsx kmUnit",
+  "screens/running/RunParts.tsx kmUnit",
+  "screens/running/RunningTab.tsx goWord",
+];
+
 /** Digits or capitals alone, whatever is in them: nothing hangs below the line. */
 const NOTHING_BELOW = [
   "look/Card.tsx initial",
@@ -76,6 +106,11 @@ describe("no letter's foot is cut off", () => {
     // Half a point is under two of the phone's own dots, and no g was seen cut by it.
     const short = styles.filter((s) => cut(s.size, s.line) > 0.5).map((s) => s.name);
     expect(short.filter((name) => !NOTHING_BELOW.includes(name))).toEqual([]);
+  });
+
+  it("every large style with no line of its own: one of the look's large kinds, a field typed into, or nothing that hangs", () => {
+    expect(noLine.filter((name) => !NO_LINE_NEEDED.includes(name))).toEqual([]);
+    expect(NO_LINE_NEEDED.filter((name) => !noLine.includes(name))).toEqual([]);
   });
 
   it("the sum finds the headings as they were, which Kd's phone cut", () => {

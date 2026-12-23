@@ -137,6 +137,8 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
       if (gone.current || resting.current) return;
       const next = live.next(e.nativeEvent, { ...set.current, speaking: soundNative?.speaking() ?? false });
       const last = shown.current;
+      // The coach was still asking them to hold still, and they are found: silent before "go", or anything new, is heard.
+      if (next.hush) soundNative?.hush();
       // The coach speaks what the camera has just seen (53b-i), whether or not the screen changes with it.
       if (next.say !== null && sound) {
         say(next.say);
