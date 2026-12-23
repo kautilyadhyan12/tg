@@ -233,7 +233,10 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     for (let i = 0; i < 4; i += 1) {
       comesBack();
       expect([i, motion(), top('.pg-tall')]).toEqual([i, 'off', -933]);
-      expect(window.history.state.usr).toBe('theirs');
+      // Kept on, for a return where the page's code is there before the browser has put them back.
+      expect(window.history.state).toEqual({ usr: 'theirs', kwazoPast: -933 });
+      // Still, it is as tall as it arrives: next time the browser puts them back by itself, before any of the page's code.
+      expect(window.history.scrollRestoration).toBe('auto');
     }
     // And from a new place they have read on to since.
     scrollTo(device.scrolled + 400);
