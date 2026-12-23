@@ -109,22 +109,31 @@ export function whenParts(when: string | null): { big: string; small: string | n
 /** A message of more lines than this is cut to three; a fourth line alone is shown, since More would show only it. */
 export const LINES_WHOLE = 4;
 export const LINES_SHOWN = 3;
-/** Room at the end of the third line for "… More". */
-const ROOM_FOR_MORE = 9;
+/** How wide "… More" is at the end of the third line, at the usual text. */
+export const MORE_WIDE = 54;
 
-const letters = (text: string) => Array.from(text.trimEnd());
+/** A line of words as the phone laid it out, and how wide it came out. */
+export interface LaidLine {
+  text: string;
+  width: number;
+}
 
-/** A long message's first three lines, as the phone laid them out, ending at a whole word with room for More; null for one
- *  that is shown whole. The widest line says how much a line holds: a short third line ("24 Dec") has the room already and
- *  loses nothing. */
-export function cutToLines(lines: readonly string[]): string | null {
+/** A long message's first three lines, as the phone laid them out in a box `box` wide, ending at a whole word where More needs
+ *  the room; null for one that is shown whole. A short third line ("25 Dec") has the room already and loses nothing. */
+export function cutToLines(lines: readonly LaidLine[], box: number, more: number): string | null {
   if (lines.length <= LINES_WHOLE) return null;
   const kept = lines.slice(0, LINES_SHOWN);
-  const before = kept.slice(0, -1).join("");
-  const last = letters(kept.at(-1) ?? "");
-  const holds = Math.max(...lines.map((line) => letters(line).length)) - ROOM_FOR_MORE;
-  const room = last.slice(0, Math.max(0, holds)).join("");
-  // Cut at a word, but a last line that is one long word (a web address) is cut inside it.
-  const at = last.length > holds ? room.lastIndexOf(" ") : -1;
-  return `${before}${at > 0 ? room.slice(0, at) : room}`.replace(/[\s,.;:–-]+$/u, "");
+  const before = kept.slice(0, -1).map((line) => line.text).join("");
+  const third = kept.at(-1);
+  const words = (third?.text ?? "").trimEnd();
+  const room = box - more;
+  let last = words;
+  if (third !== undefined && third.width > room) {
+    const letters = Array.from(words);
+    const fits = letters.slice(0, Math.max(0, Math.floor((letters.length * room) / third.width))).join("");
+    // Cut at a word, but a last line that is one long word (a web address) is cut inside it.
+    const at = fits.lastIndexOf(" ");
+    last = at > 0 ? fits.slice(0, at) : fits;
+  }
+  return `${before}${last}`.replace(/[\s,.;:–-]+$/u, "");
 }

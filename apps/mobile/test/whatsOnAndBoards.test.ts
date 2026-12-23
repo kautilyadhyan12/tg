@@ -346,22 +346,34 @@ describe("Inbox: what a message is about, when it came, and a long one", () => {
     expect(whenParts(null)).toBeNull();
   });
 
+  // As the phone gives them: each line's words, and how wide they came out (7 points a letter here), in a box 240 wide, where
+  // "… More" takes 54.
+  const laid = (lines: readonly string[], letter = 7) => lines.map((text) => ({ text, width: Array.from(text.trimEnd()).length * letter }));
+  const cut = (lines: readonly string[], letter?: number) => cutToLines(laid(lines, letter), 240, 54);
   const lines = ["Over the holidays the studio keeps ", "shorter hours. From Thursday 24 ", "December to Friday 1 January we ", "open at 08:00 and close at 14:00, ", "and there are no evening classes."];
+
   it("five lines or more are cut to three, at a word, with room for More; four are whole", () => {
-    expect(cutToLines(lines)).toBe("Over the holidays the studio keeps shorter hours. From Thursday 24 December to Friday 1");
-    expect(cutToLines(lines.slice(0, LINES_WHOLE))).toBeNull();
-    expect(cutToLines([])).toBeNull();
+    expect(cut(lines)).toBe("Over the holidays the studio keeps shorter hours. From Thursday 24 December to Friday 1");
+    expect(cut(lines.slice(0, LINES_WHOLE))).toBeNull();
+    expect(cut([])).toBeNull();
   });
-  it("a third line with room for More keeps all its words: a greeting, a blank line, a list of days", () => {
-    expect(cutToLines(["Hi everyone,\n", "\n", "Good news!\n", "\n", "We are open on Friday from eight."])).toBe("Hi everyone,\n\nGood news!");
-    expect(cutToLines(["Closed on:\n", "24 Dec\n", "25 Dec\n", "26 Dec\n", "and every Sunday after the new year."])).toBe("Closed on:\n24 Dec\n25 Dec");
-    // Nearly as long as the longest: only what More needs is taken, at a word.
-    expect(cutToLines(["one\n", "two\n", "We are open again on Monday\n", "four\n", "The desk is open from eight until"])).toBe("one\ntwo\nWe are open again on");
+
+  // The review's own three, as they stand: every line is short, so More has its room and no word is lost.
+  it.each([
+    ["days it is closed", ["Closed on:\n", "24 Dec\n", "25 Dec\n", "26 Dec\n", "1 Jan"], "Closed on:\n24 Dec\n25 Dec"],
+    ["opening hours", ["Mon 7:00 – 21:00\n", "Tue 7:00 – 21:00\n", "Wed 7:00 – 21:00\n", "Thu 7:00 – 21:00\n", "Fri 7:00 – 21:00"], "Mon 7:00 – 21:00\nTue 7:00 – 21:00\nWed 7:00 – 21:00"],
+    ["a greeting and blank lines", ["Hi everyone,\n", "\n", "Good news!\n", "\n", "The pool is open.\n", "See you soon!"], "Hi everyone,\n\nGood news!"],
+  ])("a message of short lines keeps its third line whole: %s", (_name, short, shown) => {
+    expect(cut(short)).toBe(shown);
+  });
+
+  it("only what More needs is taken off a third line that nearly fills the box", () => {
+    expect(cut(["one\n", "two\n", "We are open again on Monday\n", "four\n", "five"])).toBe("one\ntwo\nWe are open again on");
+    expect(cut(["one\n", "two\n", "We are open again on Mon\n", "four\n", "five"])).toBe("one\ntwo\nWe are open again on Mon");
   });
   it("a last line that is one long word is cut inside it, never lost, and an emoji is never cut in half", () => {
-    expect(cutToLines(["a ", "b ", "https://ironhouse.example/holidays", "x", "y"])).toBe("a b https://ironhouse.example");
-    const cut = cutToLines(["a ", "b ", "💪".repeat(12), "x", "y"]);
-    expect(cut).toBe(`a b ${"💪".repeat(3)}`);
+    expect(cut(["a ", "b ", "https://ironhouse.example/holidays", "x", "y"])).toBe("a b https://ironhouse.example/");
+    expect(cut(["a ", "b ", "💪".repeat(12), "x", "y"], 18)).toBe(`a b ${"💪".repeat(10)}`);
   });
 });
 

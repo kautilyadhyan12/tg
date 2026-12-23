@@ -258,9 +258,12 @@ describe("the messages", () => {
     const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { messages: [message(M1, long), message(M2, "Closed Friday.")] })) }));
     await openInbox(server.ask);
     const words = await page().findByText(long);
-    const lines = ["Over the holidays we keep ", "shorter hours. From Thursday ", "we open at 8 and close at 2, ", "and there are no evening ", "classes. Normal hours are ", "back on Saturday."].map((text) => ({ text }));
+    const lines = ["Over the holidays we keep ", "shorter hours. From Thursday ", "we open at 8 and close at 2, ", "and there are no evening ", "classes. Normal hours are ", "back on Saturday."].map((text) => ({ text, width: text.trimEnd().length * 8 }));
     await fireEvent(words, "textLayout", { nativeEvent: { lines } });
-    await fireEvent(page().getByText("Closed Friday."), "textLayout", { nativeEvent: { lines: [{ text: "Closed Friday." }] } });
+    // Nothing is cut before the box they stand in is measured too.
+    expect(within(page().getByTestId(`message-${M1}`)).queryByText(/More$/)).toBeNull();
+    await fireEvent(words, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 240, height: 120 } } });
+    await fireEvent(page().getByText("Closed Friday."), "textLayout", { nativeEvent: { lines: [{ text: "Closed Friday.", width: 112 }] } });
     const box = () => within(page().getByTestId(`message-${M1}`));
     expect(box().queryByText(/back on Saturday/)).toBeNull();
     expect(box().getByText("Over the holidays we keep shorter hours. From Thursday we open at 8 and… More")).toBeTruthy();
