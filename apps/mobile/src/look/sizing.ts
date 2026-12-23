@@ -225,3 +225,24 @@ export function carvedSize(text: string, tall: number, room: number): number {
  *  never more of its height than on his. */
 export const FOLLOW_DIGITS = 72;
 export const followDigits = (screenHeight: number): number => Math.round(Math.min(FOLLOW_DIGITS, screenHeight * (FOLLOW_DIGITS / 960)));
+
+/** How wide a thing for sale stands on its shelf (44b, as drawn on Kd's phone), less on a narrower phone so the words beside
+ *  it keep their room; and how wide it stands alone on its own page. */
+export const SHOP_THING = { shelf: 168, alone: 290, tall: 152 / 200 } as const;
+export function shopThingWide(pageWidth: number, alone = false): number {
+  const inside = Math.min(pageWidth, PAGE_MOST) - sizes.edge * 2;
+  return Math.round(alone ? Math.min(SHOP_THING.alone, inside * 0.74) : Math.min(SHOP_THING.shelf, inside * 0.42));
+}
+
+/** The size a price is printed in on a thing for sale: the carved font's own widths (read from its file; a letter as its
+ *  widest, so never too wide), as large as `most`, less where a long price would run off the thing. */
+export function printedSize(text: string, most: number, room: number): number {
+  const across = Array.from(text).reduce((sum, ch) => sum + (/[0-9]/.test(ch) ? CARVED.digit : /[.,'’\s]/.test(ch) ? 0.26 : /[A-Z]/.test(ch) ? 0.96 : 0.75), 0);
+  return across > 0 ? Math.min(most, room / across) : most;
+}
+
+/** A name printed on a thing for sale, cut with "…" past what fits there. */
+export const printedName = (name: string, most: number): string => {
+  const letters = Array.from(name.trim());
+  return letters.length <= most ? letters.join("") : `${letters.slice(0, most - 1).join("").trimEnd()}…`;
+};

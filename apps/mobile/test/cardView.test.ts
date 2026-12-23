@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MEMBER_CARD_WORDS, cardAgreementWords, myCardViewSchema, type MyCardView } from "@app/shared";
-import { askedCardStep, cardBox, cardExpiryLine, cardsNotSavedLine, cardReadyToSave, cardRefusalLine, cardRemovedLine, cardSavedLine, removeCardLine, removeCardTitle, removeRefusalLine } from "../src/screens/gym/cardView";
+import { askedCardStep, cardBox, cardExpiryLine, cardFact, cardsNotSavedLine, cardReadyToSave, cardRefusalLine, cardRemovedLine, cardSavedLine, removeCardLine, removeCardTitle, removeRefusalLine } from "../src/screens/gym/cardView";
 
 // Card on file on My membership (20d): what the box shows for every answer the server can send. Each answer is read
 // through the server's own shape.
@@ -41,51 +41,51 @@ const view = (over: Record<string, unknown> = {}): MyCardView =>
 describe("what the box shows", () => {
   it.each<[string, Record<string, unknown>, ReturnType<typeof cardBox>]>([
     ["no card, Square ready: Add card", {}, { kind: "none", line: null, button: "Add card" }],
-    ["a card the server gives no word on: Update card, and ask the desk", { card: CARD }, { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "To remove this card, ask the front desk." }],
+    ["a card the server gives no word on: Update card, and ask the desk", { card: CARD }, { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "To remove this card, ask the front desk." }],
     [
       "a card nothing is charged to: Update card and Remove card",
       { card: CARD, canRemove: true },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: true, line: null },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: true, line: null },
     ],
     [
       "a membership renews on it: why it stays, no Remove card",
       { card: CARD, stays: "renews" },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "Your membership renews on this card, so it stays on file. Use Update card to change it, or ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "Your membership renews on this card, so it stays on file. Use Update card to change it, or ask the front desk." },
     ],
     [
       "a payment still to make: why it stays",
       { card: CARD, stays: "owed" },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "You have a payment still to make, so this card stays on file. Use Update card to change it, or ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "You have a payment still to make, so this card stays on file. Use Update card to change it, or ask the front desk." },
     ],
     [
       "it pays for one other person: named",
       { card: CARD, stays: "pays_for", paysFor: { names: ["Aarav Sharma"], more: 0 } },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "This card also pays for Aarav Sharma, so it stays on file. Use Update card to change it, or ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "This card also pays for Aarav Sharma, so it stays on file. Use Update card to change it, or ask the front desk." },
     ],
     [
       "it pays for two: both named",
       { card: CARD, stays: "pays_for", paysFor: { names: ["Aarav Sharma", "Meera Sharma"], more: 0 } },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "This card also pays for Aarav Sharma and Meera Sharma, so it stays on file. Use Update card to change it, or ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "This card also pays for Aarav Sharma and Meera Sharma, so it stays on file. Use Update card to change it, or ask the front desk." },
     ],
     [
       "it pays for five: two named, and how many more",
       { card: CARD, stays: "pays_for", paysFor: { names: ["Aarav Sharma", "Meera Sharma"], more: 3 } },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "This card also pays for Aarav Sharma, Meera Sharma and 3 more, so it stays on file. Use Update card to change it, or ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "This card also pays for Aarav Sharma, Meera Sharma and 3 more, so it stays on file. Use Update card to change it, or ask the front desk." },
     ],
     [
       "a card that stays where it cannot be updated in the app: the desk alone",
       { card: CARD, stays: "renews", canSave: false, form: null },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: null, remove: false, line: "Your membership renews on this card, so it stays on file. Ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: null, remove: false, line: "Your membership renews on this card, so it stays on file. Ask the front desk." },
     ],
     [
       "can remove, though a reason came with it: the reason wins",
       { card: CARD, canRemove: true, stays: "owed" },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "You have a payment still to make, so this card stays on file. Use Update card to change it, or ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: "Update card", remove: false, line: "You have a payment still to make, so this card stays on file. Use Update card to change it, or ask the front desk." },
     ],
     [
       "an expired card: Expired, and Update card",
       { card: { ...CARD, expYear: 2025, expired: true } },
-      { kind: "card", name: "Visa ending 1111", expiry: "Expired 12/2025", expired: true, button: "Update card", remove: false, line: "To remove this card, ask the front desk." },
+      { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expired 12/2025", expired: true, button: "Update card", remove: false, line: "To remove this card, ask the front desk." },
     ],
     [
       "a card saved on the gym's earlier Square account: add it again",
@@ -93,7 +93,7 @@ describe("what the box shows", () => {
       { kind: "none", line: "Mastercard ending 4444 was saved with the Square account Iron House used before. Add the card again.", button: "Add card" },
     ],
     ["somebody else pays: their card, no button", { paidBy: "Priya Sharma", canSave: false, form: null }, { kind: "paid_by", line: "Priya Sharma pays for you, so Priya Sharma’s card is used." }],
-    ["a card, the gym no longer taking cards in the app: the card, no button", { card: CARD, canSave: false, form: null }, { kind: "card", name: "Visa ending 1111", expiry: "Expires 12/2028", expired: false, button: null, remove: false, line: "To remove this card, ask the front desk." }],
+    ["a card, the gym no longer taking cards in the app: the card, no button", { card: CARD, canSave: false, form: null }, { kind: "card", name: "Visa ending 1111", brand: "Visa", last4: "1111", expiry: "Expires 12/2028", expired: false, button: null, remove: false, line: "To remove this card, ask the front desk." }],
     ["Square not connected yet: no box", { state: "connect", canSave: false, form: null }, null],
     ["the owner still choosing a location: no box", { state: "choose_location", canSave: false, form: null }, null],
     ["the gym not on a paid plan: no box", { canSave: false, form: null }, null],
@@ -202,5 +202,19 @@ describe("a card request's Add card (20l): what My membership does once the card
   it("the line where none can be added", () => {
     expect(cardsNotSavedLine("Iron House")).toBe("Iron House can’t save cards in the app right now. Ask at the front desk.");
     expect(cardRefusalLine("card_not_ready", "Square isn't ready", "Iron House")).toBe(cardsNotSavedLine("Iron House"));
+  });
+});
+
+describe("the Card line's one fact on My membership (44b)", () => {
+  it.each<[string, Record<string, unknown>, ReturnType<typeof cardFact>]>([
+    ["a card on file", { card: CARD }, { text: "Visa ending 1111", waits: false }],
+    ["an expired one waits for the person", { card: { ...CARD, expired: true } }, { text: "Visa ending 1111 · expired", waits: true }],
+    ["none yet", {}, { text: "None", waits: false }],
+    ["one saved in the business's earlier Square account is to add again", { earlierCard: { brand: "VISA", last4: "4242" } }, { text: "None", waits: true }],
+    ["somebody else's card is used: Payments says who pays, so no line", { paidBy: "Priya Sharma" }, null],
+    ["the business takes no cards here: no line", { state: "not_offered", canSave: false, form: null }, null],
+    ["a record that is not theirs alone: no line", { record: "shared" }, null],
+  ])("%s", (_name, over, fact) => {
+    expect(cardFact(view(over))).toEqual(fact);
   });
 });

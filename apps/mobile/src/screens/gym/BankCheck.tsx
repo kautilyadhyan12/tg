@@ -117,7 +117,7 @@ export function useBankCheck(): { run: (ask: BankCheckAsk) => Promise<BankCheckO
           {/* The box covers the screen as soon as the check starts (round one, L2): while Square works it says so, with Cancel;
               where the bank asks, it rises with the bank's page. Square's page stays the same one throughout. */}
           <View testID="bank-check" style={tall ? styles.scrim : styles.waitScrim}>
-            <View style={tall ? [styles.sheet, { marginTop: insets.top + 8, paddingBottom: insets.bottom + 12 }] : styles.wait}>
+            <View style={tall ? [styles.sheet, { marginTop: insets.top + 16, marginBottom: insets.bottom + 16 }] : styles.wait}>
               {tall ? (
                 <View key="head" testID="bank-check-box" style={styles.head}>
                   <Txt kind="h2" style={styles.title}>
@@ -185,6 +185,8 @@ export function useBankCheck(): { run: (ask: BankCheckAsk) => Promise<BankCheckO
                   if (cardWhereTo(event.nativeEvent.targetUrl, true, asked.address) === "outside") void Linking.openURL(event.nativeEvent.targetUrl);
                 }}
               />
+              {/* The page over it never moves in the box's own order, so it is the same page throughout. */}
+              {tall ? <Button key="foot" label={CANCEL} kind="quiet" style={styles.cancel} onPress={close} /> : null}
             </View>
           </View>
         </Sides>
@@ -211,21 +213,21 @@ const styles = StyleSheet.create({
   waitBody: { alignItems: "center", gap: 12 },
   centre: { textAlign: "center" },
   cancel: { alignSelf: "center" },
-  scrim: { flex: 1, justifyContent: "flex-end" },
+  scrim: { flex: 1, paddingHorizontal: sizes.edge },
+  // A box in the middle, as tall as the screen lets it be: a bank's page is a long one.
   sheet: {
     flex: 1,
     gap: 10,
-    paddingTop: 14,
-    paddingHorizontal: sizes.edge,
-    backgroundColor: colours.box,
+    paddingTop: 12,
+    paddingBottom: 8,
+    paddingHorizontal: 14,
+    backgroundColor: colours.resultBox,
     borderWidth: 1,
-    borderBottomWidth: 0,
     borderColor: colours.lineStrong,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderRadius: 26,
   },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  title: { flex: 1 },
+  title: { flex: 1, textAlign: "center", paddingLeft: 56 },
   close: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  web: { flex: 1, backgroundColor: colours.box },
+  web: { flex: 1, borderRadius: 18, overflow: "hidden", backgroundColor: colours.box },
 });

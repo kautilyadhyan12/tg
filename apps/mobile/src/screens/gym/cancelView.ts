@@ -26,7 +26,7 @@ export const CHANGED_LINE = "This changed since you opened it. Check it again be
 /** The server has nothing to show: it was cancelled or changed elsewhere, and the page behind reads it again on close. */
 export const NOTHING_HERE = "This membership has changed. Close this to see it as it is now.";
 
-/** "Why are you leaving?": the server's own fixed list, in its order. */
+/** "Reason for cancelling": the server's own fixed list, in its order. */
 export const REASON_OPTIONS: readonly { value: MyCancelReason; label: string }[] = MY_CANCEL_REASONS.map((value) => ({ value, label: MY_CANCEL_REASON_WORDS[value] }));
 
 /** What a refusal shows in the box. `final`: only Close is left. `reread`: the box reads what to show again, as what

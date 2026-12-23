@@ -3,6 +3,7 @@ import { myCancelAskSchema, myKeepAskSchema, myMembershipResponseSchema } from "
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Asked, type Reply } from "../kit";
+import { backFrom, bringForward, openFees, openPerson } from "./membershipPage";
 
 // Cancel and Keep a membership on the phone (ROADMAP Stage 5 item 20k; the server is 18l's and 18l-ii-a's,
 // `myCancel.routes.test.ts`, `myKeep.routes.test.ts`). The server works out every sentence; the phone shows the box it
@@ -96,13 +97,14 @@ async function openMembership(ask: Ask) {
 const card = (id: string) => within(screen.getByTestId(`membership-${id}`));
 const box = () => within(screen.getByTestId("cancel-box"));
 const keepBox = () => within(screen.getByTestId("keep-box"));
-/** Opens the Cancel box of one membership. */
+const NAMES: Readonly<Record<string, string>> = { [GOLD]: "Gold Monthly", [OFFPEAK]: "Off-peak Monthly" };
+/** Opens the Cancel box of one membership, brought to the front first where another is there. */
 const openCancel = async (id: string) => {
-  await waitFor(() => {
-    expect(screen.getByTestId(`membership-${id}`)).toBeTruthy();
-  });
+  await bringForward(id, NAMES[id] ?? "");
   await fireEvent.press(card(id).getByText("Cancel membership"));
 };
+/** The line of Keep my membership, or of Cancel, once its membership is in front. */
+const offpeak = () => bringForward(OFFPEAK, "Off-peak Monthly");
 
 /** A server with Gold and Off-peak, both cancellable, and the cancel route handed in. My membership reads cancelled once
  *  `state.cancelled` says so. */
@@ -142,7 +144,7 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
     expect(await box().findByText("Off-peak Monthly ends on 11 Dec 2026, the last day you've paid for.")).toBeTruthy();
     expect(box().getByText("Visa ending 1111 won't be charged again.")).toBeTruthy();
     expect(posts(s.asked, "/cancel")).toHaveLength(0);
-    expect(screen.queryByText(/^Cancelled\./)).toBeNull();
+    expect(screen.queryByLabelText(/^Cancelled\./)).toBeNull();
 
     await fireEvent.press(box().getByText("Cancel membership"));
     await waitFor(() => {
@@ -152,9 +154,10 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
     expect(sent).toHaveLength(1);
     expect(sent[0]?.path).toBe(cancelPath(OFFPEAK));
     expect(sent[0]?.body).toEqual({ requestKey: expect.stringMatching(UUID) as unknown, when: "period_end", key: KEY_A });
-    expect(within(screen.getByTestId("cancel-done")).getByText("Cancelled. Off-peak Monthly ends on 11 Dec 2026.")).toBeTruthy();
+    expect(within(screen.getByTestId("cancel-done")).getByLabelText("Cancelled. Off-peak Monthly ends on 11 Dec 2026.")).toBeTruthy();
+    expect(within(screen.getByTestId("cancel-done")).getByText("Off-peak Monthly ends on 11 Dec 2026.")).toBeTruthy();
     expect(screen.getByText("A confirmation was emailed to you.")).toBeTruthy();
-    expect(screen.getByText("Why are you leaving?")).toBeTruthy();
+    expect(screen.getByText("Reason for cancelling · optional")).toBeTruthy();
 
     // Skip: no reason is sent, and the place says it under Off-peak alone.
     await fireEvent.press(box().getByText("Skip"));
@@ -162,11 +165,14 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
       expect(screen.queryByTestId("cancel-box")).toBeNull();
     });
     await waitFor(() => {
-      expect(card(OFFPEAK).getByText("Cancelled. Off-peak Monthly ends on 11 Dec 2026.")).toBeTruthy();
+      expect(card(OFFPEAK).getByLabelText("Cancelled. Off-peak Monthly ends on 11 Dec 2026.")).toBeTruthy();
     });
     expect(card(OFFPEAK).getByText("Keep my membership")).toBeTruthy();
-    expect(card(GOLD).queryByText(/Cancelled/)).toBeNull();
-    expect(card(GOLD).getByText("Cancel membership")).toBeTruthy();
+    // Nothing of Gold's changed: brought forward, it is still to cancel, and nothing is said under it.
+    const gold = await bringForward(GOLD, "Gold Monthly");
+    expect(gold.queryByLabelText(/^Cancelled\./)).toBeNull();
+    expect(gold.queryByText(/Cancelled/)).toBeNull();
+    expect(gold.getByText("Cancel membership")).toBeTruthy();
     expect(posts(s.asked, "/reason")).toHaveLength(0);
   });
 
@@ -184,7 +190,7 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
     await fireEvent.press(await box().findByText("Cancel membership"));
     expect(await within(screen.getByTestId("cancel-problem")).findByText(line)).toBeTruthy();
     expect(screen.queryByTestId("cancel-done")).toBeNull();
-    expect(screen.queryByText(/^Cancelled\./)).toBeNull();
+    expect(screen.queryByLabelText(/^Cancelled\./)).toBeNull();
     expect(s.state.cancelled).toBe(false);
     // A refusal that stands leaves nothing to press but Close; one that may pass later keeps the button.
     if (again) expect(box().getByText("Cancel membership")).toBeTruthy();
@@ -260,7 +266,7 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
     await fireEvent.press(await box().findByText("Cancel membership"));
     expect(await box().findByText("Couldn’t connect, so we don’t know if it went through. Check your internet and press it again.")).toBeTruthy();
     expect(screen.queryByTestId("cancel-done")).toBeNull();
-    expect(screen.queryByText(/Cancelled\./)).toBeNull();
+    expect(screen.queryByLabelText(/Cancelled\./)).toBeNull();
 
     await fireEvent.press(box().getByText("Cancel membership"));
     await waitFor(() => {
@@ -269,6 +275,33 @@ describe("the worst thing: Cancelled is said only for the membership pressed, an
     const sent = posts(s.asked, "/cancel");
     expect(sent).toHaveLength(2);
     expect(sent[1]?.body).toEqual(sent[0]?.body);
+  });
+
+  it("a lost Cancel is still the same press after another page was opened in between: one cancel, never two", async () => {
+    let calls = 0;
+    const s = server(() => {
+      calls += 1;
+      return calls === 1 ? lost() : { status: 200, body: done("Cancelled. Off-peak Monthly ends on 11 Dec 2026.") };
+    });
+    await openMembership(s.ask);
+    await openCancel(OFFPEAK);
+    await fireEvent.press(await box().findByText("Cancel membership"));
+    await box().findByText("Couldn’t connect, so we don’t know if it went through. Check your internet and press it again.");
+    await fireEvent.press(box().getByText("Go back"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("cancel-box")).toBeNull();
+    });
+    // A page of My membership opened and left: the box is drawn from another page meanwhile.
+    await openFees();
+    await backFrom("Fees");
+    await openCancel(OFFPEAK);
+    await fireEvent.press(await box().findByText("Cancel membership"));
+    await waitFor(() => {
+      expect(screen.getByTestId("cancel-done")).toBeTruthy();
+    });
+    const sent = posts(s.asked, "/cancel").map((a) => a.body as { requestKey: string });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
   });
 
   it("a press after a refusal is a new press with a new request key", async () => {
@@ -399,7 +432,7 @@ describe("the box says what the server says", () => {
   });
 });
 
-describe("why are you leaving", () => {
+describe("the reason, never a must", () => {
   it("a reason picked is sent for that cancel, and the box closes", async () => {
     const s = server(() => ({ status: 200, body: done("Cancelled. Off-peak Monthly ends on 11 Dec 2026.", { emailed: false }) }), undefined, { [reasonPath]: () => ({ status: 200, body: { reason: "cost" } }) });
     await openMembership(s.ask);
@@ -479,16 +512,21 @@ describe("who can cancel", () => {
           : { status: 200, body: done("Cancelled. Dev Rao's Teen Monthly ends on 11 Dec 2026.") },
     });
     await openMembership(s.ask);
-    await waitFor(() => {
-      expect(screen.getByTestId(`membership-${DEV}`)).toBeTruthy();
-    });
-    expect(card(GOLD).queryByText("Cancel membership")).toBeNull();
+    expect((await bringForward(GOLD, "Gold Monthly")).queryByText("Cancel membership")).toBeNull();
+    await openPerson("Dev Rao");
     await fireEvent.press(card(DEV).getByText("Cancel membership"));
     await fireEvent.press(await box().findByText("Cancel membership"));
     await waitFor(() => {
       expect(screen.getByTestId("cancel-done")).toBeTruthy();
     });
     expect(posts(s.asked, "/cancel").map((a) => a.path)).toEqual([cancelPath(DEV)]);
+    // Said under Dev's own, on Dev's own page.
+    await fireEvent.press(box().getByText("Skip"));
+    await waitFor(() => {
+      expect(card(DEV).getByLabelText("Cancelled. Dev Rao's Teen Monthly ends on 11 Dec 2026.")).toBeTruthy();
+    });
+    await backFrom("Dev Rao");
+    expect(card(GOLD).queryByLabelText(/^Cancelled\./)).toBeNull();
   });
 
   it("a member somebody else pays for reads who can cancel it, with no button", async () => {
@@ -527,7 +565,7 @@ describe("keep my membership", () => {
   it("the cancelled line with Keep my membership; its box names the next payment, and pressing it keeps Off-peak alone with the box's key", async () => {
     const s = keepServer(() => ({ status: 200, body: { line: "Cancellation removed. Off-peak Monthly will keep renewing until you cancel.", emailed: true } }));
     await openMembership(s.ask);
-    expect(await screen.findByText("You cancelled it in the app on 13 Nov 2026.")).toBeTruthy();
+    expect((await offpeak()).getByText("You cancelled it in the app on 13 Nov 2026.")).toBeTruthy();
     await fireEvent.press(card(OFFPEAK).getByText("Keep my membership"));
     expect(await screen.findByText("Keep Off-peak Monthly?")).toBeTruthy();
     expect(await keepBox().findByText("Your next payment of $25.00 will be charged to Visa ending 1111 on 12 Dec 2026.")).toBeTruthy();
@@ -542,7 +580,7 @@ describe("keep my membership", () => {
     expect(sent[0]?.body).toEqual({ requestKey: expect.stringMatching(UUID) as unknown, key: KEY_C });
     await fireEvent.press(keepBox().getByText("Done"));
     await waitFor(() => {
-      expect(card(OFFPEAK).getByText("Cancellation removed. Off-peak Monthly will keep renewing until you cancel.")).toBeTruthy();
+      expect(card(OFFPEAK).getByLabelText("Cancellation removed. Off-peak Monthly will keep renewing until you cancel.")).toBeTruthy();
     });
     await waitFor(() => {
       expect(card(OFFPEAK).getByText("Cancel membership")).toBeTruthy();
@@ -556,11 +594,11 @@ describe("keep my membership", () => {
       return calls === 1 ? lost() : { status: 200, body: { line: "Cancellation removed. Off-peak Monthly will keep renewing until you cancel.", emailed: false } };
     });
     await openMembership(s.ask);
-    await fireEvent.press(await card(OFFPEAK).findByText("Keep my membership"));
+    await fireEvent.press((await offpeak()).getByText("Keep my membership"));
     await fireEvent.press(await keepBox().findByText("Keep my membership"));
     expect(await keepBox().findByText("Couldn’t connect, so we don’t know if it went through. Check your internet and press it again.")).toBeTruthy();
     expect(screen.queryByTestId("keep-done")).toBeNull();
-    expect(screen.queryByText(/Cancellation removed/)).toBeNull();
+    expect(screen.queryByLabelText(/Cancellation removed/)).toBeNull();
     await fireEvent.press(keepBox().getByText("Keep my membership"));
     await waitFor(() => {
       expect(screen.getByTestId("keep-done")).toBeTruthy();
@@ -576,7 +614,7 @@ describe("keep my membership", () => {
       ok(myKeepAskSchema.parse({ membership: { id: OFFPEAK, name: "Off-peak Monthly" }, currency: "USD", choice: null, notes: ["You've paid the early cancellation fee. Ask the front desk to refund it, then you can keep your membership here."] })),
     );
     await openMembership(s.ask);
-    await fireEvent.press(await card(OFFPEAK).findByText("Keep my membership"));
+    await fireEvent.press((await offpeak()).getByText("Keep my membership"));
     expect(await keepBox().findByText("You've paid the early cancellation fee. Ask the front desk to refund it, then you can keep your membership here.")).toBeTruthy();
     expect(keepBox().queryByText("Keep my membership")).toBeNull();
     expect(keepBox().getByText("Close")).toBeTruthy();
@@ -592,7 +630,7 @@ describe("keep my membership", () => {
       },
     );
     await openMembership(s.ask);
-    await fireEvent.press(await card(OFFPEAK).findByText("Keep my membership"));
+    await fireEvent.press((await offpeak()).getByText("Keep my membership"));
     await fireEvent.press(await keepBox().findByText("Keep my membership"));
     expect(await keepBox().findByText("This changed since you opened it. Check it again below.")).toBeTruthy();
     expect(await keepBox().findByText("Your next payment is $30.00 on 12 Dec 2026.")).toBeTruthy();
@@ -606,7 +644,7 @@ describe("keep my membership", () => {
   it("refused as the early cancellation fee is paid: the line stands, and only Close is left", async () => {
     const s = keepServer(() => refusal(409, "leave_fee_paid", "You've paid the early cancellation fee. Ask the front desk to refund it, then you can keep your membership here."));
     await openMembership(s.ask);
-    await fireEvent.press(await card(OFFPEAK).findByText("Keep my membership"));
+    await fireEvent.press((await offpeak()).getByText("Keep my membership"));
     await fireEvent.press(await keepBox().findByText("Keep my membership"));
     expect(await keepBox().findByText("You've paid the early cancellation fee. Ask the front desk to refund it, then you can keep your membership here.")).toBeTruthy();
     expect(keepBox().queryByText("Keep my membership")).toBeNull();

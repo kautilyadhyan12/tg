@@ -143,7 +143,7 @@ export function cardPage(form: CardForm, check: CardCheck | null = null): string
 <meta http-equiv="Content-Security-Policy" content="${CARD_PAGE_POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="icon" href="data:,">
-<style>html,body{margin:0;padding:0;background:${colours.box}}#card{padding:2px 1px 0}</style>
+<style>html,body{margin:0;padding:0;background:${check === null ? colours.page : colours.box}}#card{padding:2px 1px 0}</style>
 </head><body>
 <div id="card"></div>
 <script type="application/json" id="form">${inert(data)}</script>

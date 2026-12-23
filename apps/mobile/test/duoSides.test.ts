@@ -58,10 +58,10 @@ describe("every page lies inside the phone's sides", () => {
       if (/Dimensions\.get\("window"\)\.width/.test(file.text)) readers.push(file.name);
     }
     expect(readers).toEqual([]);
-    // And the page's width is what they read: the 22 that size themselves from it (the camera question's page, 53m-i, the 18th;
+    // And the page's width is what they read: the 24 that size themselves from it (the camera question's page, 53m-i, the 18th;
     // the pass's badge beside its code, 44a, the 19th; the camera screen's count beside its clip, 53p, the 20th; how many
-    // training times stand in a row, and a lane's flames on a small phone, 44c, the 21st and 22nd; the top of the pages inside
-    // the Gym tab is one line and reads none).
-    expect(all.reduce((count, file) => count + (file.text.match(/= usePageSize\(\)/g) ?? []).length, 0)).toBe(22);
+    // training times stand in a row, and a lane's flames on a small phone, 44c, the 21st and 22nd; a thing for sale on its
+    // shelf and alone in its light, 44b, the 23rd and 24th; the top of the pages inside the Gym tab is one line and reads none).
+    expect(all.reduce((count, file) => count + (file.text.match(/= usePageSize\(\)/g) ?? []).length, 0)).toBe(24);
   });
 });

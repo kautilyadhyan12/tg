@@ -6,6 +6,7 @@ import { NO_ANSWER } from "../../src/screens/SignIn";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
+import { openCard } from "./membershipPage";
 
 // Add card on the phone (ROADMAP Stage 5 item 20d). Square's page is a plain box in a test (`setup.js`): a test says
 // back what Square's page would, and reads what the app asked the page to run.
@@ -137,6 +138,7 @@ const page = () => within(screen.getByTestId("membership-page"));
 
 /** Add card pressed, Square's boxes drawn and the agreement ticked. */
 async function readyToSave(): Promise<Box> {
+  await openCard();
   await fireEvent.press(await page().findByText("Add card"));
   await screen.findByTestId("add-card");
   await waitFor(() => {
@@ -175,8 +177,8 @@ describe("the worst thing: a card added for one gym is saved at that gym alone",
     await waitFor(() => {
       expect(page().getByTestId("card-said")).toBeTruthy();
     });
-    expect(page().getByText("Card saved: Visa ending 1111.")).toBeTruthy();
-    expect(page().getByText("Visa ending 1111")).toBeTruthy();
+    expect(page().getByLabelText("Card saved: Visa ending 1111.")).toBeTruthy();
+    expect(page().getByTestId("card-face").props.accessibilityLabel).toMatch(/^Visa ending 1111\. /);
     // No card on file's dashed picture becomes the card's solid one: Android keeps dashed unless told.
     expect(StyleSheet.flatten(page().getByTestId("card-face").props.style)).toMatchObject({ borderStyle: "solid" });
     const posts = server.asked.filter((a) => a.method === "POST" && a.path.endsWith("/my-card"));
@@ -223,7 +225,7 @@ describe("the worst thing: a card added for one gym is saved at that gym alone",
     // The page stays as it was, ticked, to try another card.
     expect(screen.getByTestId("add-card")).toBeTruthy();
     expect(screen.getByLabelText("Save this card for Iron House")).toBeEnabled();
-    expect(screen.queryByText(/Card saved/)).toBeNull();
+    expect(screen.queryByLabelText(/Card saved/)).toBeNull();
   });
 
   it("a lost answer says Card saved only when the card read again is newer than the one the page found", async () => {
@@ -239,6 +241,7 @@ describe("the worst thing: a card added for one gym is saved at that gym alone",
       },
     });
     await openMembership(server.ask, IRON);
+    await openCard();
     await fireEvent.press(await page().findByText("Update card"));
     await screen.findByTestId("add-card");
     await waitFor(() => {
@@ -251,7 +254,7 @@ describe("the worst thing: a card added for one gym is saved at that gym alone",
     await fireEvent.press(screen.getByLabelText("Save this card for Iron House"));
     await say(box, { kind: "token", token: "cnon:lost-1" });
     expect(await screen.findByText(NO_ANSWER)).toBeTruthy();
-    expect(screen.queryByText(/Card saved/)).toBeNull();
+    expect(screen.queryByLabelText(/Card saved/)).toBeNull();
     expect(screen.getByTestId("add-card")).toBeTruthy();
 
     // The next save went through before its answer was lost: the newer card is said.
@@ -259,7 +262,7 @@ describe("the worst thing: a card added for one gym is saved at that gym alone",
     box = openBox();
     await fireEvent.press(screen.getByLabelText("Save this card for Iron House"));
     await say(box, { kind: "token", token: "cnon:lost-2" });
-    expect(await page().findByText("Card saved: Visa ending 4242.")).toBeTruthy();
+    expect(await page().findByLabelText("Card saved: Visa ending 4242.")).toBeTruthy();
   });
 
   it("words changed meanwhile: the tick comes off and the new words are shown, never sent unread", async () => {
@@ -330,7 +333,9 @@ describe("the box on My membership", () => {
       [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01", { card: VISA })),
     });
     await openMembership(server.ask, IRON);
-    expect(await page().findByText("Visa ending 1111")).toBeTruthy();
+    expect(within(await page().findByTestId("card-line")).getByText("Visa ending 1111")).toBeTruthy();
+    const card = await openCard();
+    expect(card.getByTestId("card-face").props.accessibilityLabel).toBe("Visa ending 1111. Expires 12/2028");
     expect(page().getByText("Expires 12/2028")).toBeTruthy();
     expect(page().getByText("To remove this card, ask the front desk.")).toBeTruthy();
     await fireEvent.press(page().getByText("Update card"));
@@ -350,6 +355,7 @@ describe("the card numbers never show in a screenshot or a screen recording", ()
   it("the page opens only once screenshots are blanked, and they come back when it is closed", async () => {
     await openMembership(irons().ask, IRON);
     phoneScreen.hold = true;
+    await openCard();
     await fireEvent.press(await page().findByText("Add card"));
     // Android copies the mark into the page's own window only as it opens: the page waits for it.
     expect(phoneScreen.marks).toEqual(["on"]);
@@ -369,6 +375,7 @@ describe("the card numbers never show in a screenshot or a screen recording", ()
 
   it("they come back after the phone's back key and after a save, never left blanked", async () => {
     await openMembership(irons().ask, IRON);
+    await openCard();
     await fireEvent.press(await page().findByText("Add card"));
     await screen.findByTestId("add-card");
     await backKey();
@@ -388,6 +395,7 @@ describe("the card numbers never show in a screenshot or a screen recording", ()
   it("a copy of the app built before the block still opens the page", async () => {
     phoneScreen.missing = true;
     await openMembership(irons().ask, IRON);
+    await openCard();
     await fireEvent.press(await page().findByText("Add card"));
     expect(await screen.findByTestId("add-card")).toBeTruthy();
     expect(phoneScreen.marks).toEqual([]);
@@ -405,7 +413,7 @@ describe("the page while Square's boxes work", () => {
     await openMembership(server.ask, IRON);
     // Who keeps the card is said on Add card and under a saved card (43f-ii, Kd: for trust); with no card saved, Card on file
     // says nothing of card details that are not there (round one, L2).
-    expect(within(await page().findByTestId("card-on-file")).queryByText("Your card details are securely stored by Square.")).toBeNull();
+    expect((await openCard()).queryByText("Your card details are securely stored by Square.")).toBeNull();
     await fireEvent.press(await page().findByText("Add card"));
     await waitFor(() => {
       expect(cardBoxes()).toHaveLength(1);
@@ -429,6 +437,7 @@ describe("the page while Square's boxes work", () => {
       [cardPath(IRON)]: ok(cardOf("Iron House", "LOCATIONIRON01")),
     });
     await openMembership(server.ask, IRON);
+    await openCard();
     await fireEvent.press(await page().findByText("Add card"));
     await waitFor(() => {
       expect(cardBoxes()).toHaveLength(1);
@@ -455,7 +464,10 @@ describe("the page while Square's boxes work", () => {
     expect([openBox().props.scrollEnabled, openBox().props.nestedScrollEnabled]).toEqual([false, false]);
     // A small phone (measured on one: 569 points show between the bar and Save card, the boxes 105 points down): the
     // check fits what shows, so the bank's whole form is on the screen and scrolls inside itself.
-    await fireEvent(screen.getByTestId("cover-body"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 569 } } });
+    // Add card's own page, over Card on file's.
+    const over = screen.getAllByTestId("cover-body").at(-1);
+    if (over === undefined) throw new Error("no page");
+    await fireEvent(over, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 569 } } });
     const card = screen.getByTestId("add-card").parent;
     if (card === null) throw new Error("no card");
     await fireEvent(card, "layout", { nativeEvent: { layout: { x: 16, y: 8, width: 328, height: 400 } } });

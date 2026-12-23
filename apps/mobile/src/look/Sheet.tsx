@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Image, KeyboardAvoidingView, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { AccessibilityInfo, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, shadows, sheetBandShade, sizes } from "./colours";
 import { Icon } from "./Icon";
+import { Rise } from "./Motion";
 import { pictures, type PictureName } from "./pictures";
 import { MIDDLE_INSET, READABLE } from "./sizing";
-import { Txt } from "./Txt";
+import { Txt, WHOLE_LETTERS } from "./Txt";
 
 /** A step back inside a box: true where it went back a step, false where it had none to go. */
 type Step = () => boolean;
@@ -31,6 +32,8 @@ interface SheetProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Said small after the title: "· optional" (44b). */
+  titleNote?: string;
   /** "middle": a box in the middle of the screen, for a thing to be shown rather than answered (a receipt). */
   place?: "bottom" | "middle";
   /** The box's own step back, after any deeper one (`useSheetBack`): true where it went back a step. */
@@ -44,7 +47,7 @@ interface SheetProps {
 
 /** The box from the bottom, or in the middle (`place`): a question, or a short task, over the page it
  *  was opened from. */
-export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb }: SheetProps) {
+export function Sheet({ open, title, onClose, children, place = "bottom", onBack, picture, thumb, titleNote }: SheetProps) {
   const middle = place === "middle";
   const [sheetWidth, setSheetWidth] = useState(0);
   const bandTall = picture !== undefined && "source" in picture && picture.whole === true ? wholeTall(picture.source, sheetWidth) : BAND_TALL;
@@ -100,6 +103,11 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
             )}
             <Txt kind="h2" style={[styles.title, picture === undefined ? null : styles.titleOnPicture]}>
               {title}
+              {titleNote === undefined ? null : (
+                <Txt kind="small" style={WHOLE_LETTERS}>
+                  {` ${titleNote}`}
+                </Txt>
+              )}
             </Txt>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[styles.close, picture === undefined ? null : styles.closeOnPicture]}>
               <Icon name="x" size={18} />
@@ -111,6 +119,36 @@ export function Sheet({ open, title, onClose, children, place = "bottom", onBack
     </Modal>
   );
 }
+
+/** A box in the middle of the page, drawn on the page itself and not in a window of its own: an iPhone asked for a window
+ *  while another is closing (Square's page, the bank's) never shows it, and how a payment ended must never be missed (44b's
+ *  round one, H5). It says itself, large, so it has no title and no ✕; `title` is what a screen reader calls it. Drawn last in
+ *  its page, whose other parts are given `underBox`; the phone's back button is the page's to hand to `onClose`. What a window
+ *  gets from the phone it does itself: the keyboard is put away, and a screen reader is told that it is there. */
+export function PageBox({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    Keyboard.dismiss();
+  }, []);
+  useEffect(() => {
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(title);
+  }, [title]);
+  return (
+    <View testID="page-box" accessibilityViewIsModal style={styles.overPage}>
+      <Pressable accessible={false} onPress={onClose} style={styles.scrim} />
+      <View pointerEvents="box-none" style={[styles.lift, styles.liftMiddle, { paddingTop: insets.top + SHEET_TOP_GAP }]}>
+        <Rise style={styles.rises}>
+          <View testID="sheet-box" aria-label={title} accessibilityLiveRegion="polite" style={[styles.sheet, styles.sheetMiddle, styles.pageBox]}>
+            {children}
+          </View>
+        </Rise>
+      </View>
+    </View>
+  );
+}
+
+/** For what a page draws under its `PageBox`: a screen reader leaves it alone while the box is up. */
+export const underBox = (up: boolean) => (up ? ({ accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const) : {});
 
 /** The drawing across a box's top: as wide as the box, its height from the drawing's own shape, moved
  *  up by `focus` of what overhangs the band. */
@@ -168,6 +206,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     boxShadow: shadows.sheet,
   },
+  overPage: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colours.scrim },
+  rises: { width: "100%", flexShrink: 1 },
+  pageBox: { backgroundColor: colours.resultBox, overflow: "hidden" },
   liftMiddle: { justifyContent: "center", paddingHorizontal: sizes.edge },
   sheetMiddle: { paddingTop: 16, paddingBottom: 20, paddingHorizontal: MIDDLE_INSET - sizes.edge, borderBottomWidth: 1, borderRadius: 24 },
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 999, backgroundColor: colours.grab },

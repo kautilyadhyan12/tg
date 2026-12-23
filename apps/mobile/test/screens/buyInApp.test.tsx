@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState, type AppStateStatus } from "react-native";
+import { AccessibilityInfo, AppState, Keyboard, type AppStateStatus } from "react-native";
 import { APP_PURCHASE_WORDS, AGREEMENT_AGREE_LABEL, myMembershipResponseSchema, type ForSaleLine } from "@app/shared";
 import { App } from "../../src/App";
-import { BUY_A_MEMBERSHIP, CANCELLED_TITLE, MY_PURCHASES, NOT_COMPLETED_TITLE, NOT_READY, NOT_READY_WHO, PAID_TITLE, SHOW_PASS, TO_MEMBERSHIP, VIEW_MEMBERSHIP, WHAT_YOU_GET, nothingForSale } from "../../src/screens/gym/buyView";
-import { PAY_CHECK, PAY_NO_ANSWER, PAY_WAITING } from "../../src/screens/gym/payView";
+import { BUY_A_MEMBERSHIP, CANCELLED_TITLE, MY_PURCHASES, NOT_COMPLETED_TITLE, NOT_READY, NOT_READY_WHO, PAID_TITLE, PENDING_TITLE, SHOW_PASS, TO_MEMBERSHIP, VIEW_MEMBERSHIP, WHAT_YOU_GET, nothingForSale } from "../../src/screens/gym/buyView";
+import { PAY_NO_ANSWER, PAY_WAITING } from "../../src/screens/gym/payView";
 
 const NOT_CHARGED = "You weren’t charged.";
 import { PAY_AWAY } from "../../src/screens/gym/usePayInApp";
@@ -11,6 +11,7 @@ import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
 import { AGREEMENT_ID, ANY_CLASS, DAY_TYPE, PACK_ID, PACK_TYPE, SUMMER_ID, SUMMER_TYPE, lineOf } from "../forSaleLines";
+import { phoneBack, windowsOf } from "./windows";
 
 // Buy in the app, on the phone (ROADMAP Stage 5 item 20g). The server works out each line and refuses anything but what it
 // showed (`appPurchases.routes.test.ts`); the phone shows Buy only where the place sells something, sends exactly the line
@@ -190,7 +191,9 @@ describe("the worst thing: never bought unless the server says so, and Pay buys 
       expect(tab.opened).toHaveLength(1);
     });
     await backFromTab();
-    expect(await screen.findByText(PAY_CHECK)).toBeTruthy();
+    const pending = within(await screen.findByTestId("buy-ended"));
+    expect(pending.getByText(PENDING_TITLE)).toBeTruthy();
+    expect(pending.getByText("The front desk will confirm it.")).toBeTruthy();
     expect(screen.queryByTestId("buy-paid")).toBeNull();
   });
 
@@ -363,10 +366,125 @@ describe("Kd's click-through: details, the pass, the purchases, and a result nob
     await backFromTab();
     expect(await screen.findByTestId("buy-paid")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(`${SHOW_PASS} at Iron House`));
-    await waitFor(() => {
-      expect(screen.queryByTestId("buy-page")).toBeNull();
+    expect(await screen.findByText("Your pass", {}, { timeout: 3_000 })).toBeTruthy();
+    expect(screen.queryByTestId("buy-page")).toBeNull();
+  });
+});
+
+// Round one, H5: an iPhone never shows a window it is asked for while another is closing, and asked to close two at once it
+// leaves the lower one on the screen. So how a payment ended is drawn on the page that is open, and one window closes at a time.
+describe("how a payment ended is never lost, and never leaves a page behind", () => {
+  const shop = (close: (body?: unknown) => Reply | Promise<Reply>) =>
+    fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [forSalePath(IRON)]: forSale([lineOf(PACK_TYPE), lineOf(DAY_TYPE, { agreement: false })]),
+      [buyPath(IRON)]: ok({ purchase: purchase() }),
+      [closePath(IRON)]: close,
+      [membershipPath(IRON)]: noMembership,
     });
-    expect(await screen.findByText("Your pass")).toBeTruthy();
+  async function payAndComeBack(close: (body?: unknown) => Reply | Promise<Reply>) {
+    const server = shop(close);
+    await openBuy(server.ask);
+    await readAndSign(lineOf(PACK_TYPE));
+    const page = windowsOf("buy-line")[0];
+    await fireEvent.press(payButton("$90.00", "10-class pack"));
+    await waitFor(() => {
+      expect(tab.opened).toHaveLength(1);
+    });
+    await backFromTab();
+    return page;
+  }
+
+  it("Payment successful is on the line's own page, in no window of its own; what is under it is not read out; Done closes both", async () => {
+    const page = await payAndComeBack(paidAnswer);
+    await screen.findByTestId("buy-paid");
+    expect(windowsOf("buy-paid")[0]).toBe(page);
+    expect(windowsOf("buy-line")[0]).toBe(page);
+    // Pay is still under the box, where nothing finds it, and nothing presses it.
+    expect(screen.queryByLabelText("Pay $90.00 for 10-class pack")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Done"));
+    expect(screen.queryByTestId("buy-paid")).toBeNull();
+    expect(screen.queryByTestId("buy-line")).toBeNull();
+    // Buy itself, ready again.
+    expect(onBuy().getByLabelText("Buy 10-class pack, $90.00")).toBeTruthy();
+  });
+
+  it("as it arrives the keyboard is put away, so no button is under it, and an iPhone's screen reader is told; not before", async () => {
+    const away = jest.spyOn(Keyboard, "dismiss").mockImplementation(() => undefined);
+    const told = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => undefined);
+    try {
+      away.mockClear();
+      told.mockClear();
+      const server = shop(paidAnswer);
+      await openBuy(server.ask);
+      await readAndSign(lineOf(PACK_TYPE));
+      await fireEvent.press(payButton("$90.00", "10-class pack"));
+      await waitFor(() => {
+        expect(tab.opened).toHaveLength(1);
+      });
+      expect(away).not.toHaveBeenCalled();
+      expect(told).not.toHaveBeenCalled();
+      await backFromTab();
+      await screen.findByTestId("buy-paid");
+      expect(away).toHaveBeenCalled();
+      expect(told.mock.calls).toEqual([[PAID_TITLE]]);
+      // Android's is told by the box itself.
+      expect(screen.getByTestId("sheet-box").props["accessibilityLiveRegion"]).toBe("polite");
+    } finally {
+      away.mockRestore();
+      told.mockRestore();
+    }
+  });
+
+  it("another line opened while the first page is still leaving: that line opens, and Buy is not stuck", async () => {
+    await payAndComeBack(paidAnswer);
+    await screen.findByTestId("buy-paid");
+    await fireEvent.press(screen.getByLabelText(`${SHOW_PASS} at Iron House`));
+    await fireEvent.press(onBuy().getByLabelText("Buy Day pass, $15.00"));
+    expect(await screen.findByLabelText("Pay $15.00 for Day pass")).toBeEnabled();
+    expect(screen.queryByTestId("buy-paid")).toBeNull();
+    // Longer than a page takes to leave: the pass does not open over it.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 900)));
+    expect(screen.queryByText("Your pass")).toBeNull();
+    await phoneBack();
+    expect(screen.queryByTestId("buy-line")).toBeNull();
+    await fireEvent.press(onBuy().getByLabelText("Buy Day pass, $15.00"));
+    expect(await screen.findByTestId("buy-line")).toBeTruthy();
+  });
+
+  it("the phone's back button closes a bought line's box and its page, and never Buy with them", async () => {
+    await payAndComeBack(paidAnswer);
+    await screen.findByTestId("buy-paid");
+    await phoneBack();
+    expect(screen.queryByTestId("buy-paid")).toBeNull();
+    expect(screen.queryByTestId("buy-line")).toBeNull();
+    expect(screen.getByTestId("buy-page")).toBeTruthy();
+  });
+
+  it("cancelled is said on that page too; the phone's back button closes the box alone, and Pay is there to press again", async () => {
+    const page = await payAndComeBack(ended("closed"));
+    await screen.findByTestId("buy-ended");
+    expect(windowsOf("buy-ended")[0]).toBe(page);
+    await phoneBack();
+    expect(screen.queryByTestId("buy-ended")).toBeNull();
+    expect(payButton("$90.00", "10-class pack")).toBeEnabled();
+  });
+
+  it.each([
+    ["Show my pass", () => fireEvent.press(screen.getByLabelText(`${SHOW_PASS} at Iron House`)), () => screen.findByText("Your pass", {}, { timeout: 3_000 })],
+    ["My membership", () => fireEvent.press(screen.getByText(VIEW_MEMBERSHIP)), () => screen.findByTestId("membership-page", {}, { timeout: 3_000 })],
+  ] as const)("%s: the line's page leaves first, then Buy, then it opens", async (_name, press, opened) => {
+    await payAndComeBack(paidAnswer);
+    await screen.findByTestId("buy-paid");
+    await press();
+    // The line's page is leaving, and Buy waits for it.
+    expect(screen.queryByTestId("buy-line")).toBeNull();
+    expect(screen.getByTestId("buy-page")).toBeTruthy();
+    expect(screen.queryByText("Your pass")).toBeNull();
+    expect(screen.queryByTestId("membership-page")).toBeNull();
+    expect(await opened()).toBeTruthy();
+    expect(screen.queryByTestId("buy-page")).toBeNull();
   });
 });
 
@@ -599,6 +717,8 @@ describe("Android closes the app behind Square's page", () => {
     expect(screen.getByText(PAID_TITLE)).toBeTruthy();
     expect(posts(server.asked, closePath(IRON))).toHaveLength(1);
     expect(store.has("pay-away")).toBe(false);
+    // Over the list, with no line's page open: on Buy's own page, in no window of its own.
+    expect(windowsOf("buy-paid")).toHaveLength(1);
     await fireEvent.press(screen.getByText(VIEW_MEMBERSHIP));
     expect(await screen.findByTestId("membership-page")).toBeTruthy();
   });
@@ -623,5 +743,11 @@ describe("Android closes the app behind Square's page", () => {
     await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
     expect(await within(await screen.findByTestId("buy-ended")).findByText(NOT_CHARGED)).toBeTruthy();
     expect(screen.queryByText(/is yours/)).toBeNull();
+    // The phone's back button closes the box over the list, and Buy only when pressed again.
+    await phoneBack();
+    expect(screen.queryByTestId("buy-ended")).toBeNull();
+    expect(screen.getByTestId("buy-page")).toBeTruthy();
+    await phoneBack();
+    expect(screen.queryByTestId("buy-page")).toBeNull();
   });
 });

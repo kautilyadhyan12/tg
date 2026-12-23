@@ -12,20 +12,24 @@ import {
   type MySignedAgreement,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Avatar, Card, Pill } from "../../look/Card";
+import { Pill } from "../../look/Card";
 import { colours } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Field } from "../../look/Field";
-import { Icon } from "../../look/Icon";
 import { PaperSlip } from "../../look/Paper";
+import { ResultBand } from "../../look/ResultBand";
 import { Tick } from "../../look/Tick";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
+import { PageHeading } from "./BuyLook";
 import {
   AGREEMENT_PAGE_TITLE,
+  THE_DETAILS,
   SIGN_AGREEMENT_BUTTON,
+  YOUR_FULL_NAME,
   UNSIGNED_SIGN_HERE,
+  agreementAskLine,
   agreementDoneTitle,
   agreementNotRead,
   agreementPath,
@@ -138,46 +142,15 @@ function Body({ place, onClose, onSigned }: { place: AgreementPlace; onClose: ()
     }
   };
 
-  const head = (
-    <View style={styles.head}>
-      <Avatar name={place.name} size={52} />
-      <View style={styles.grow}>
-        <Txt kind="h3" numberOfLines={1}>
-          {place.name}
-        </Txt>
-        <Txt kind="small" numberOfLines={2}>
-          {view?.membershipName ?? place.membershipName}
-        </Txt>
-      </View>
-      {view?.state === "signed" && done === null ? <Pill label="Signed" tone="good" icon="check" /> : null}
-    </View>
-  );
-
-  if (done !== null) {
-    return (
-      <CoverPage open title={AGREEMENT_PAGE_TITLE} onClose={onClose} foot={<Button label="Done" wide onPress={onClose} />}>
-        <View testID="agreement-done" style={styles.done}>
-          <View style={styles.doneMark}>
-            <Icon name="check" size={32} colour="goodText" />
-          </View>
-          <Txt kind="h2" style={styles.centre}>
-            {agreementDoneTitle(place.name)}
-          </Txt>
-          <Txt style={styles.centre}>
-            {agreementSignedLine(done.signed, view?.timezone)} {copyLine(done.emailed, place.name)}
-          </Txt>
-        </View>
-      </CoverPage>
-    );
-  }
-
   const foot =
-    toSign === null ? undefined : (
+    done !== null || view?.state === "signed" ? (
+      <Button label="Done" kind="plain" wide onPress={onClose} />
+    ) : toSign === null ? undefined : (
       <>
         {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
-        <Button label="Sign" wide busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s membership agreement`} onPress={() => void sign()} />
+        <Button label="Sign" wide greyOff busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s membership agreement`} onPress={() => void sign()} />
         {ready ? null : (
-          <Txt kind="tiny" style={styles.centre}>
+          <Txt kind="small" style={styles.centre}>
             {WAIVER_NOT_READY}
           </Txt>
         )}
@@ -190,16 +163,16 @@ function Body({ place, onClose, onSigned }: { place: AgreementPlace; onClose: ()
   const wordsName = view === null ? null : view.state === "signed" ? (view.signed?.agreementName ?? null) : (view.agreement?.name ?? null);
 
   return (
-    <CoverPage open title={AGREEMENT_PAGE_TITLE} onClose={onClose} foot={foot}>
+    <CoverPage open under={place.name} title={AGREEMENT_PAGE_TITLE} onClose={onClose} foot={foot}>
       {held.kind === "loading" ? (
         <Txt kind="small">Loading…</Txt>
       ) : held.kind === "failed" ? (
-        <Card testID="agreement-failed" style={styles.paper}>
+        <View testID="agreement-failed" style={styles.failed}>
           <Txt colour="badText">{agreementNotRead(held.status)}</Txt>
           {held.status === 404 ? null : (
             <Button
               label="Try again"
-              kind="soft"
+              kind="plain"
               small
               onPress={() => {
                 setHeld({ kind: "loading" });
@@ -207,52 +180,51 @@ function Body({ place, onClose, onSigned }: { place: AgreementPlace; onClose: ()
               }}
             />
           )}
-        </Card>
+        </View>
       ) : facts === null || words === null ? (
-        <Card testID="agreement-none" style={styles.paper}>
-          {head}
-          <View style={styles.line} />
+        <View testID="agreement-none" style={styles.section}>
+          {done === null ? null : <Signed place={place} done={done} timeZone={view?.timezone} />}
           {problem === "" || problem === notInAppLine(held.view) ? null : <Txt colour="badText">{problem}</Txt>}
-          <Txt colour="text">{notInAppLine(held.view)}</Txt>
-        </Card>
+          {done === null ? <Txt colour="text">{notInAppLine(held.view)}</Txt> : null}
+        </View>
       ) : (
-        <Card testID="agreement-paper" style={styles.paper}>
-          {head}
-          {held.view.state === "signed" && held.view.signed !== null ? (
-            <View style={styles.signed}>
-              <Icon name="pen" size={14} colour="textSoft" />
-              <Txt kind="small" style={styles.grow}>
+        <View testID="agreement-paper" style={styles.page}>
+          {done !== null ? null : held.view.state === "signed" && held.view.signed !== null ? (
+            <View style={styles.section}>
+              <Pill label="Signed" tone="good" icon="check" />
+              <Txt kind="small" colour="text">
                 {agreementSignedLine(held.view.signed, held.view.timezone)}
               </Txt>
             </View>
-          ) : null}
-          <View style={styles.line} />
-          <Txt kind="eyebrow" colour="textFaint">
-            The membership
-          </Txt>
-          <View testID="agreement-facts" style={styles.facts}>
-            {facts.map((fact) => (
-              <View key={fact.label} style={styles.fact}>
-                <Txt kind="small" style={styles.factLabel}>
-                  {fact.label}
-                </Txt>
-                <Txt colour="text" style={styles.factValue}>
-                  {fact.value}
-                </Txt>
-              </View>
-            ))}
+          ) : (
+            <Txt colour="text">{agreementAskLine(place.name, held.view.membershipName)}</Txt>
+          )}
+          <View style={styles.section}>
+            <PageHeading>{THE_DETAILS}</PageHeading>
+            <View testID="agreement-facts">
+              {facts.map((fact, i) => (
+                <View key={fact.label} style={[styles.fact, i === 0 ? null : styles.rule]}>
+                  <Txt kind="small" style={styles.factLabel}>
+                    {fact.label}
+                  </Txt>
+                  <Txt kind="strong" style={styles.factValue}>
+                    {fact.value}
+                  </Txt>
+                </View>
+              ))}
+            </View>
           </View>
-          <View style={styles.line} />
-          <Txt kind="eyebrow" colour="textFaint">
-            {termsHeading(place.name, wordsName)}
-          </Txt>
-          <Txt colour="text" style={styles.words}>
-            {words}
-          </Txt>
-          {toSign === null ? null : (
-            <>
-              <View style={styles.line} />
-              <Field label="Full name" value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy} />
+          <View style={styles.section}>
+            <PageHeading>{termsHeading(place.name, wordsName)}</PageHeading>
+            <Txt colour="text" style={styles.words}>
+              {words}
+            </Txt>
+          </View>
+          {/* Signed on this page: said where the name and the tick were, which is where the person is. */}
+          {done !== null ? <Signed place={place} done={done} timeZone={view?.timezone} /> : null}
+          {toSign === null || done !== null ? null : (
+            <View style={styles.section}>
+              <Field label="Full name" placeholder={YOUR_FULL_NAME} value={name} onChange={setName} fills="name" name maxLength={WAIVER_NAME_MAX_CHARS} disabled={busy} />
               <Tick
                 label={AGREEMENT_AGREE_LABEL}
                 ticked={agreed}
@@ -261,37 +233,36 @@ function Body({ place, onClose, onSigned }: { place: AgreementPlace; onClose: ()
                   setAgreed((now) => !now);
                 }}
               />
-            </>
+            </View>
           )}
-        </Card>
+        </View>
       )}
     </CoverPage>
   );
 }
 
+/** Signed, said large, with the day, the name, and where the copy went. */
+function Signed({ place, done, timeZone }: { place: AgreementPlace; done: { signed: MySignedAgreement; emailed: AgreementEmailed }; timeZone: string | undefined }) {
+  return (
+    <View testID="agreement-done" style={styles.section}>
+      <ResultBand title={agreementDoneTitle(place.name).replace(/\.$/, "")} line={agreementSignedLine(done.signed, timeZone)} />
+      <Txt kind="small" colour="text">
+        {copyLine(done.emailed, place.name)}
+      </Txt>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
-  paper: { padding: 16, gap: 14 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  signed: { flexDirection: "row", alignItems: "center", gap: 8 },
-  line: { height: 1, backgroundColor: colours.line },
+  page: { gap: 22 },
+  section: { gap: 10 },
+  failed: { gap: 12, alignItems: "flex-start" },
   stop: { gap: 4, alignItems: "flex-start" },
-  facts: { gap: 8 },
-  fact: { flexDirection: "row", gap: 14 },
-  // The label and its value side by side, as the website lists them; each grows with the largest text.
+  fact: { flexDirection: "row", gap: 14, paddingVertical: 10 },
+  rule: { borderTopWidth: 1, borderTopColor: colours.line },
+  // The label and its value at the two ends of a line; each grows with the largest text.
   factLabel: { flex: 2 },
-  factValue: { flex: 3 },
+  factValue: { flex: 3, textAlign: "right" },
   words: { lineHeight: 21 },
   centre: { textAlign: "center" },
-  done: { alignItems: "center", gap: 10, paddingTop: 48 },
-  doneMark: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.goodFill,
-    borderWidth: 1,
-    borderColor: colours.goodLine,
-  },
 });
