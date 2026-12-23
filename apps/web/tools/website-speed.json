@@ -50,6 +50,25 @@
       "still": false,
       "foot": 0,
       "kb": 771
+    },
+    "real": {
+      "on": "2026-12-23",
+      "fps": 51,
+      "late": 3,
+      "held": {
+        "fps": 54,
+        "late": 1
+      },
+      "under": {
+        "fps": 50,
+        "late": 4
+      },
+      "began": "on",
+      "still": false,
+      "foot": 2,
+      "kb": 415,
+      "gb": 4,
+      "screen": "432 by 837"
     }
   }
 }

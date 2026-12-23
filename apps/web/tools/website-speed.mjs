@@ -289,6 +289,7 @@ async function main() {
       adb('forward', 'tcp:9378', 'localabstract:chrome_devtools_remote');
       for (const look of looks) {
         const url = `http://localhost:${site.port}/${look}`;
+        adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
         adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url, 'com.android.chrome');
         await answering(9378);
         await sleep(1500);
@@ -297,6 +298,8 @@ async function main() {
         const got = await visit(tab, url, { real: true });
         say(look, 'real', got);
         results[look] = { ...results[look], real: { on: new Date().toISOString().slice(0, 10), ...got } };
+        // Its own tab alone: the phone is somebody's, and so are its other tabs.
+        await tab.send('Page.close');
         tab.close();
       }
       adb('reverse', '--remove', `tcp:${site.port}`);
