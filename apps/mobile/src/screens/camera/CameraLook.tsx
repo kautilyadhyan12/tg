@@ -143,7 +143,7 @@ export const OutlinedWords = memo(function OutlinedWords({ words, style }: { wor
  *  a set alone has none. */
 export function SetTitle({ title, sets }: { title: string; sets: { at: number; of: number } }) {
   return (
-    <View style={styles.title}>
+    <View {...KEPT} style={styles.title}>
       <Txt kind="strong" style={styles.titleWords}>
         {title}
       </Txt>
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   copy: { position: "absolute" },
   edge: { color: colours.cameraWordEdge, textAlign: "center" },
   centre: { textAlign: "center" },
-  title: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 10, rowGap: 4 },
+  title: { padding: 8, margin: -8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 10, rowGap: 4 },
   titleWords: { flexShrink: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   dots: { flexDirection: "row", alignItems: "center", gap: 5 },
   dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: colours.setDotLine },

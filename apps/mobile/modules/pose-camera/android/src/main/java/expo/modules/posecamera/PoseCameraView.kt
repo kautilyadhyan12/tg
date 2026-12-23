@@ -11,6 +11,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.hardware.Sensor
 import android.hardware.camera2.CameraCharacteristics
@@ -239,7 +240,7 @@ private class BodyOverlay(context: Context) : View(context) {
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
   private val words = Paint(Paint.ANTI_ALIAS_FLAG)
   private val bones = Path()
-  private val corners = Path()
+  private val box = RectF()
   /** The tag's size, worked out once with its words. */
   private var tagWide = 0f
   private var tagTall = 0f
@@ -267,6 +268,29 @@ private class BodyOverlay(context: Context) : View(context) {
     points = next
     aspect = pictureAspect
     invalidate()
+  }
+
+  /** The four corners of `box`'s round-cornered frame, `wide` thick and turning over `turn`, each `arm` long, with a round end
+   *  to each arm where `ends`. */
+  private fun corners(canvas: Canvas, colour: Int, wide: Float, arm: Float, turn: Float, ends: Boolean) {
+    val half = wide / 2f
+    stroke.color = colour
+    stroke.strokeWidth = wide
+    fill.color = colour
+    for (k in 0 until 4) {
+      val x = if (k % 2 == 0) box.left else box.right
+      val y = if (k < 2) box.top else box.bottom
+      val endX = if (k % 2 == 0) x + arm else x - arm
+      val endY = if (k < 2) y + arm else y - arm
+      canvas.save()
+      canvas.clipRect(if (k % 2 == 0) x - half else endX, if (k < 2) y - half else endY, if (k % 2 == 0) endX else x + half, if (k < 2) endY else y + half)
+      canvas.drawRoundRect(box, turn, turn, stroke)
+      canvas.restore()
+      if (ends) {
+        canvas.drawCircle(endX, y, half, fill)
+        canvas.drawCircle(x, endY, half, fill)
+      }
+    }
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -334,21 +358,12 @@ private class BodyOverlay(context: Context) : View(context) {
       // Never past a quarter of the box either way: somebody lying down has a low one. Each turns round, not sharp.
       val arm = minOf(CORNER_ARM_DP * density, (right - boxLeft) / 4f, (bottom - boxTop) / 4f)
       val turn = minOf(CORNER_TURN_DP * density, arm / 2f)
-      corners.rewind()
-      corners.moveTo(boxLeft, boxTop + arm); corners.lineTo(boxLeft, boxTop + turn)
-      corners.quadTo(boxLeft, boxTop, boxLeft + turn, boxTop); corners.lineTo(boxLeft + arm, boxTop)
-      corners.moveTo(right - arm, boxTop); corners.lineTo(right - turn, boxTop)
-      corners.quadTo(right, boxTop, right, boxTop + turn); corners.lineTo(right, boxTop + arm)
-      corners.moveTo(right, bottom - arm); corners.lineTo(right, bottom - turn)
-      corners.quadTo(right, bottom, right - turn, bottom); corners.lineTo(right - arm, bottom)
-      corners.moveTo(boxLeft + arm, bottom); corners.lineTo(boxLeft + turn, bottom)
-      corners.quadTo(boxLeft, bottom, boxLeft, bottom - turn); corners.lineTo(boxLeft, bottom - arm)
-      stroke.color = d.boxEdge
-      stroke.strokeWidth = CORNER_EDGE_DP * density
-      canvas.drawPath(corners, stroke)
-      stroke.color = d.box
-      stroke.strokeWidth = CORNER_DP * density
-      canvas.drawPath(corners, stroke)
+      // Drawn as four parts of one round-cornered frame, each cut to its corner, with a round end to each arm: shapes the
+      // phone's graphics chip draws by itself. A path of the four is worked out by the main chip afresh under every picture,
+      // and the model needs that chip (53p).
+      box.set(boxLeft, boxTop, right, bottom)
+      corners(canvas, d.boxEdge, CORNER_EDGE_DP * density, arm + CORNER_EDGE_DP / 2f * density, turn, false)
+      corners(canvas, d.box, CORNER_DP * density, arm, turn, true)
     }
 
     stroke.color = d.halo
