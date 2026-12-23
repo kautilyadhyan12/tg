@@ -1289,7 +1289,7 @@ describe('the look and colour (Q3)', () => {
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     drawPage({ orgType: 'yoga_studio' });
     await screen.findByRole('radiogroup', { name: 'Look' });
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']);
     expect(within(frame()).queryAllByTestId('comic-panel')).toEqual([]);
     fireEvent.click(look('Comic'));
     expect(frame().querySelector('.pg-in').className).toContain('pg-comic');
@@ -1301,6 +1301,26 @@ describe('the look and colour (Q3)', () => {
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
     expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: 'comic' });
+  });
+
+  it.each([
+    ['X-ray', 'xray', 'xray/studio/1-wide.webp'],
+    ['Paper cutouts', 'cutouts', 'cutouts/studio/1.webp'],
+    ['Pull-back', 'pull', 'pull/studio/1-wide.webp'],
+    ['Liquid', 'liquid', null],
+  ])('%s (Q13-b): drawn at once with the pictures for the business’s own kind, and kept by Save', async (name, key, picture) => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage({ orgType: 'studio' });
+    await screen.findByRole('radiogroup', { name: 'Look' });
+    fireEvent.click(look(name));
+    expect(frame().querySelector('.pg-in').className).toContain(`pg-${key}`);
+    const stage = within(frame()).getByTestId('stage');
+    if (picture !== null) expect([...stage.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toContainEqual(expect.stringContaining(`/${picture}`));
+    else expect(stage.querySelector('.pg-flow').getAttribute('style')).toContain('/liquid/studio/wide-shape.webp');
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: key });
   });
 
   // Q14-b, and its review: with the line or its wiring gone, every test here stayed green.

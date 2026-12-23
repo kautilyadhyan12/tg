@@ -1,0 +1,47 @@
+/* X-RAY (Q13-b). The plan is seen through a window behind the line of light: the window goes with the line and the plan is moved back
+   in it by as much, so it stands still (`paintScan`). `--x0` is where the line starts and `--x1` how far it goes, in hundredths of
+   the picture (`SCANS`); `--k` how far along a still page has it. */
+.pg-xray { --pg-r: 4px; --pg-glow-line: 0 0 18px 4px color-mix(in srgb, var(--pg-beam) 62%, transparent); }
+.pg-scan { --x0: 8; --x1: 84; --k: 0; --x: calc(var(--x0) + var(--x1) * var(--k)); position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.pg-scan-window { position: absolute; top: 0; bottom: 0; left: 0; width: 46%; overflow: hidden; transform: translateX(calc((var(--x) - 45) / 46 * 100%));
+  -webkit-mask-image: linear-gradient(90deg, transparent 10%, black 40%, black 96%, transparent); mask-image: linear-gradient(90deg, transparent 10%, black 40%, black 96%, transparent); }
+.pg-scan-plan { position: absolute; top: 0; bottom: 0; left: 0; width: 100cqw; transform: translateX(calc((45 - var(--x)) * 1%)); }
+.pg-scan-line { position: absolute; inset: 0; transform: translateX(calc(var(--x) * 1%)); }
+.pg-scan-line::before { content: ''; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--pg-glow); box-shadow: var(--pg-glow-line); }
+[data-motion='on'] :is(.pg-scan-window, .pg-scan-plan, .pg-scan-line, .pg-lens, .pg-lens-plan) { will-change: transform; }
+.pg-band .pg-scan { --x0: 4; --x1: 92; --k: 0.5; }
+.pg-close .pg-scan { --x0: -15; --x1: 130; --k: 0.5; }
+
+/* The lens: a round window onto the plan, on a page that moves. */
+.pg-lens { position: absolute; left: -170px; top: -170px; width: 340px; height: 340px; border: 2px solid color-mix(in srgb, var(--pg-plate) 60%, transparent); border-radius: 50%; overflow: hidden;
+  opacity: 0; transition: opacity 0.2s ease-out; }
+.pg-lens[data-open='yes'] { opacity: 1; }
+.pg-lens-plan { position: absolute; left: 168px; top: 168px; width: 100cqw; height: 100cqh; }
+
+/* The page is squared paper, its boxes marked at their corners as a plan's are. */
+.pg-xray.pg-in { --grid: color-mix(in srgb, var(--pg-beam) 7%, transparent); background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px, var(--pg-bg); }
+.pg-xray :is(.pg-plan, .pg-coach, .pg-highlight, .pg-box, .pg-close, .pg-facilities li) { --c: var(--pg-beam); background:
+  linear-gradient(var(--c), var(--c)) 0 0 / 14px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 14px, linear-gradient(var(--c), var(--c)) 100% 0 / 14px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 14px,
+  linear-gradient(var(--c), var(--c)) 0 100% / 14px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 14px, linear-gradient(var(--c), var(--c)) 100% 100% / 14px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 14px,
+  var(--pg-surface); background-repeat: no-repeat; background-origin: border-box; }
+.pg-xray .pg-stop-chips li { border-radius: 4px; }
+
+/* A piece is wiped in from left to right behind a line of light, which its cover carries on its own edge and which thins out as it
+   gets there; a photo comes out of its blue plan the same way. */
+.pg-xray [data-rise] { transition: none; }
+.pg-xray [data-rise='wait'] { opacity: 1; translate: none; }
+.pg-xray [data-rise]:not(.pg-frames)::after { scale: 0 1; transform-origin: 100% 50%; border-left: 3px solid var(--pg-glow); background: linear-gradient(90deg, color-mix(in srgb, var(--pg-beam) 46%, var(--pg-bg)), var(--pg-bg) 30px); transition: scale 0.9s cubic-bezier(0.45, 0, 0.2, 1); transition-delay: calc(var(--i, 0) * 90ms); }
+.pg-xray [data-rise='wait']:not(.pg-frames)::after { scale: 1; }
+.pg-xray .pg-frames .pg-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; scale: 0 1; transform-origin: 100% 50%; border-left: 2px solid var(--pg-glow);
+  background: linear-gradient(var(--grid-on) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--grid-on) 1px, transparent 1px) 0 0 / 24px 24px, color-mix(in srgb, var(--pg-beam) 34%, color-mix(in srgb, var(--pg-bg) 92%, transparent)); --grid-on: color-mix(in srgb, var(--pg-glow) 26%, transparent); }
+.pg-xray .pg-frames[data-rise] .pg-frame::after { transition: scale 1.2s cubic-bezier(0.45, 0, 0.2, 1); }
+.pg-xray .pg-frames[data-rise='wait'] .pg-frame::after { scale: 1; }
+
+@media (min-width: 900px), (orientation: landscape) {
+  @container (min-width: 760px) {
+    .pg-scan { --x0: 42; --x1: 52; }
+  }
+}
+@media print {
+  .pg-xray .pg-frames .pg-frame::after { display: none; }
+}

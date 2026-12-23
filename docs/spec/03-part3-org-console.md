@@ -7530,6 +7530,29 @@ whole page, and the website goes on. A finger drives it as a wheel does.
 - What the next designs share (the held screen, the coming in, the layout under it) is apart from Comic's own paint.
 - *The worst thing:* it shows what the business hid, or hides a price or Join. Reviewed, at Kd's ask.
 
+**Q13-b, X-ray, Paper cutouts, Liquid and Pull-back.** Four more looks that move, as Kd approved them in the demo of 2026-12-18, each
+with KWAZO's own pictures for the business's kind (a clinic gets the personal trainer's). They share one first screen
+(`websiteStage.jsx`): the picture, and beside it the business's name, headline, town and today's hours with the buttons; on a phone,
+and on a tablet held upright, the words are under the picture.
+- *X-ray:* a drawn room, and a line of light that crosses it as the visitor scrolls and shows its plan in white lines; a mouse
+  over the picture looks through it. *Paper cutouts:* drawings taped to a board one after another, things cut out of paper drifting
+  among them. *Liquid:* the business's colour flowing in dots that gather into a figure of its kind. *Pull-back:* close up on
+  one thing, drawing back to the whole room.
+- *As the visitor scrolls* the name gives way to stops, one at a time: About us (its first sentence), Memberships (three with their
+  prices, and See all with how many there are), Facilities (six, fewer of long names, and how many more), Visit us (the address and today's hours) or
+  Get in touch. All but Facilities have a button to that part of the page. They say only what is on the page below, never a part the business
+  hides, and are not there on the still page, which has the parts themselves right under its first screen.
+- *Every stop is whole in the window* at every size, from 280 wide, with the longest words a business may write: a low window
+  shows fewer memberships of long words there, never a price cut off.
+- *Under it* the parts each design's own way, one strip of its pictures going past, and a last picture with the way to begin. The
+  business's own photos are whole, in frames of their own shape, as in Comic.
+- *Liquid's flow* has shades of its own (`FLOW_COLOURS`), 4 to 1 or more on its dark page: no words are ever in them. Where a
+  browser has no graphics the still dots stay.
+- *In Your website* the look question shows each with a small picture of the business's kind and a line on what it does.
+- *Limits, tested:* Comic's. The four add 3.7 KB to every website as it is sent, whatever its look.
+- *The worst thing:* a style hides a price or a Join, or shows what the business hid. Every style, moving and still, is held to
+  exactly what the same website gives in Clean, whole and with each part hidden in turn. Reviewed.
+
 **Q14-b, the rule every moving design follows.** A website arrives as a still picture, whole and one screen tall, with the
 business's parts right under it; the movement comes after, for whoever can have it.
 - *It moves* once the page's code is there, for a visitor still at the top. One who has scrolled on, or was sent to a part of the

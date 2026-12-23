@@ -23,9 +23,9 @@ import { errorCode, errorStatus, errorText } from '../api/apiErrors';
 import { websiteApi } from '../api/publicPageApi';
 import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
 import { lookOf, menuPlan, movingLook, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
-import { comicPanels } from './websiteArt';
-import { ComicBand, ComicClose, ComicFirst } from './websiteComic';
+import { DESIGNS } from './websiteDesigns';
 import { MotionProvider, lessMotion, useComingIn, useMotion } from './websiteMotion';
+import { stageStops } from './websiteStops';
 import Jump from './websiteJump';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
@@ -40,6 +40,11 @@ import { keepVisit, visitOf, withFrom, withoutFrom } from './websiteVisit';
 import { joinPlace, onceLoaded, placeOf, readerOf, typedEarly, useLive } from './websiteDrawn';
 import './gymPage.css';
 import './websiteMoving.css';
+import './websiteStage.css';
+import './websitePull.css';
+import './websiteXray.css';
+import './websiteCutouts.css';
+import './websiteLiquid.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
 // headline, name, town and today's hours, its big photo, "About us", the memberships it shows with Join (Q1, §16.11),
@@ -348,7 +353,7 @@ function useShapes() {
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
  *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. */
-function Memberships({ page, send, preview, pictures = null, join = null, pressed = null, moving = false }) {
+function Memberships({ page, send, preview, pictures = null, join = null, pressed = null, moving = false, star = false }) {
   /** The line whose form is open; until one is opened or closed here, the one whose Join was pressed before the page's code
    *  came (`pressed`, Q14-a). */
   const [chosen, setOpen] = useState(undefined);
@@ -380,7 +385,7 @@ function Memberships({ page, send, preview, pictures = null, join = null, presse
           const online = takesOnline && !atDesk;
           return (
             <li key={m.typeId} id={joinPlace(m.typeId)} className={opened ? 'pg-plan pg-plan-open' : 'pg-plan'} data-testid="page-membership">
-              {moving && m.free ? (
+              {star && m.free ? (
                 <span className="pg-burst" data-story aria-hidden="true">
                   Free!
                 </span>
@@ -845,6 +850,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const moving = movingLook(look);
+  const design = moving ? DESIGNS[look] : null;
+  const art = useMemo(() => design?.art(page.orgType), [design, page.orgType]);
   const root = useRef(null);
   const { state: motion, moves } = useMotion(root, { moving, preview, anyway: moveAnyway });
   useComingIn(root, moves.on ? PIECES : null);
@@ -911,7 +918,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
     );
   };
   const drawn = shows.filter((part) => has[part] || editor !== null);
-  const panels = look === 'comic' ? comicPanels(page.orgType) : null;
   // The photos the full-size view steps through: only those drawn, in the order they are drawn, the big one first (Q3).
   const viewable = [
     ...(main === undefined ? [] : [main]),
@@ -962,7 +968,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         </ul>
       </section>
     ) : null,
-    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} join={preview ? null : join} pressed={pressed} moving={moving} />,
+    memberships: <Memberships page={{ ...page, memberships: lines }} send={send} preview={preview} pictures={pictures('memberships')} join={preview ? null : join} pressed={pressed} moving={moving} star={look === 'comic'} />,
     classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} reader={reader} moving={moving} /> : null,
     coaches: has.coaches ? <Team title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} /> : null,
     faq: has.faq ? (
@@ -1137,15 +1143,28 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
     </header>
   );
 
+  /** What is said over a moving design's pictures: only what the page itself shows. */
+  const shownFacilities = shows.includes('facilities') ? facilities : [];
+  const stops = moving
+    ? stageStops({
+        name: page.name,
+        about: shows.includes('about') ? (page.about ?? '') : '',
+        memberships: lines,
+        facilities: shownFacilities,
+        address: page.reach?.address || null,
+        today: shows.includes('hours') ? (hours?.headline ?? null) : null,
+      })
+    : [];
   const topMoving = moving ? (
     <header id="pg-top" className="pg-top">
-      <ComicFirst
+      <design.First
         page={page}
-        panels={panels}
+        art={art}
         today={hours?.headline ?? null}
         open={shows.includes('hours') && (hours?.headline ?? '').startsWith('Open')}
         highlights={highlights}
-        facilities={shows.includes('facilities') ? facilities : []}
+        facilities={shownFacilities}
+        stops={stops}
         buttons={topButtons}
       />
       {main !== undefined ? (
@@ -1177,7 +1196,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
           <Fragment key={name}>{part(name)}</Fragment>
         ),
       );
-      if (name === bandAfter) out.push(<ComicBand key="band" panels={panels} />);
+      if (name === bandAfter) out.push(<design.Band key="band" art={art} page={page} />);
+      else if (design.Between !== null) out.push(<design.Between key={`after ${name}`} />);
     }
     return out;
   };
@@ -1192,7 +1212,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
 
   return (
     <div className="pg" style={pageColours(look, colour)}>
-      <div ref={root} data-motion={motion} className={`pg-in pg-${look}${moving ? ' pg-moving' : ''}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
+      <div ref={root} data-motion={motion} style={design?.rootStyle?.(art)} className={`pg-in pg-${look}${moving ? ' pg-moving' : ''}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
         {offerBand}
 
         <nav className="pg-nav" aria-label={`${page.name} menu`}>
@@ -1220,7 +1240,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
           <main className="pg-wrap">
             {moving ? movingParts() : drawn.map((name) => <Fragment key={name}>{part(name)}</Fragment>)}
             {contact}
-            {moving ? <ComicClose page={page} memberships={lines} panels={panels} /> : null}
+            {moving ? <design.Close page={page} memberships={lines} art={art} /> : null}
           </main>
         </MotionProvider>
 

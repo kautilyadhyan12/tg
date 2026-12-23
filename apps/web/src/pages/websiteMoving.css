@@ -98,7 +98,7 @@ button.pg-coach-face { cursor: zoom-in; }
 .pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 96px; background: linear-gradient(180deg, transparent, var(--pg-surface)); pointer-events: none; }
 
 /* The first screen, still or held (Q14-b). Still, as the page arrives and wherever it does not move, it is one screen tall with
-   the page's parts right under it; while it moves (`data-motion='on'`, `useMotion`) it is held for six. Every style of a
+   the page's parts right under it; while it moves (`data-motion='on'`, `useMotion`) it is held for six, or for as many as the design has to say (`--pg-screens`). Every style of a
    design that hides, moves or waits stands behind `data-motion='on'`, so nothing of the still page is missing with no code at
    all. On a computer it arrives close up on its first picture, where the movement starts.
    `--pg-vh` is the window's height, the bar's taken off; never so low that words have no room (`--pg-least`). In a very low
@@ -108,7 +108,7 @@ button.pg-coach-face { cursor: zoom-in; }
 /* In Your website, the room its box has: under the console's bar, and on a phone over the bar at the foot too. */
 .pg-editing.pg-moving { --pg-bar: 0px; --pg-vh: calc(100vh - 170px); }
 .pg-moving .pg-tall { height: var(--pg-pin); scroll-margin-top: var(--pg-bar); }
-[data-motion='on'] .pg-tall { height: calc(var(--pg-pin) * 6); }
+[data-motion='on'] .pg-tall { height: calc(var(--pg-pin) * var(--pg-screens, 6)); }
 .pg-pin { position: sticky; top: var(--pg-bar); height: var(--pg-pin); overflow: hidden; }
 
 /* What comes in as it is reached. Only what the browser moves without drawing the piece again (opacity, translate, scale, rotate):

@@ -4,16 +4,18 @@
 // them as WebP at the widths the website asks for, under `apps/web/src/assets/website/{style}/{kind}/`. Needs ffmpeg and
 // ffprobe on the laptop.
 //
-//   node apps/web/tools/website-art.mjs <folder of Kd's pictures>       every style below
-//   node apps/web/tools/website-art.mjs <folder of Kd's pictures> comic one style
+//   node apps/web/tools/website-art.mjs <folder of Kd's pictures>            every style below
+//   node apps/web/tools/website-art.mjs <folder of Kd's pictures> comic      one style
+//   node apps/web/tools/website-art.mjs <folder of Kd's pictures> comic gym  one style for one kind of business
 //
-// It prints each picture's size before and after. The website's own test (`websiteArt.test.js`) holds every kind of
-// business to the size limit per visit.
+// It prints each style's size. The website's own test (`websiteArt.test.js`) holds every kind of business to the size limit
+// per visit.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { cutOut, dotGrid, onBlack, thingOf, writeCutOut, writeDots, writeGrid, writeSoftEdged } from './website-art-shapes.mjs';
 
 /** Kd's folder for each kind of business the app knows (`orgTypeSchema`). A clinic has none of its own. */
 const FOLDERS = {
@@ -25,46 +27,122 @@ const FOLDERS = {
   personal_trainer: 'personal training',
 };
 
-/** Each style's pictures: which of a kind's pictures are its own (by their size in pixels, in the order Kd made them), how
- *  many, the widths written, and a small one of the first for the place a business picks its style. */
+/** Which of a kind's pictures each style is drawn with, as Kd approved them in the demo of 2026-12-18. `cuts`: Paper cutouts'
+ *  things round the board, by their place among the cut-outs. `figure`: who stands in the middle of Liquid (`black`: the last figure
+ *  drawn on black, in the folder of the kind `from` names, else its own; or a cut-out); `low`: they lie, so they are drawn wider; `beside`: the two things at their feet; `row`:
+ *  the things in Liquid's band. */
+const PICKS = {
+  gym: { cuts: [1, 7, 2, 5, 8, 3], figure: 'black', from: 'crossfit_box', beside: [1, 2], row: [7, 1, 8, 5] },
+  studio: { cuts: [1, 8, 3, 7, 2, 6], figure: 8, beside: [3, 2], row: [8, 3, 7, 2] },
+  crossfit_box: { cuts: [2, 8, 3, 7, 1, 6], figure: 8, beside: [2, 6], row: [8, 2, 4, 6] },
+  yoga_studio: { cuts: [3, 2, 1], figure: 'black', beside: [1, 2], row: [2, 1, 2, 1] },
+  pilates_studio: { cuts: [1, 8, 2, 7, 3, 6], figure: 1, low: true, beside: [2, 3], row: [8, 2, 5, 3] },
+  personal_trainer: { cuts: [1, 7, 2, 5, 3, 6], figure: 'black', beside: [2, 1], row: [7, 5, 1, 3] },
+};
+
+const size = (file) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
+const kb = (bytes) => `${(bytes / 1000).toFixed(0)} KB`;
+/** One picture as WebP, `filter` first (a crop), then its width; no metadata is carried into the file. */
+const webp = (from, to, width, quality, filter = '') => {
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', from, '-vf', `${filter}scale=${width}:-2`, '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', String(quality), to]);
+  return statSync(to).size;
+};
+/** A phone's window is tall: it is sent the middle of a wide picture, all it could show of it, at the size a phone needs. */
+const MIDDLE = 'crop=1080:900,';
+const wideAndPhone = (from, to, n, quality, write = webp) => {
+  write(from, join(to, `${n}-wide.webp`), 1500, quality);
+  write(from, join(to, `${n}-phone.webp`), 900, quality, MIDDLE);
+};
+
+/** Each style's pictures, written into `to` from a kind's own: `wide` (1600 by 900: the place from above, then Pull-back's, then
+ *  X-ray's two), `drawn` (1536 by 1024: the comic's six), `cuts` (1254 by 1254: the cut-outs, then the figures on black). */
 const STYLES = {
-  comic: { width: 1536, height: 1024, count: 6, widths: [720, 1100], thumb: 240, quality: 56 },
+  comic(to, { drawn }) {
+    drawn.forEach((file, i) => {
+      for (const w of [720, 1100]) webp(file, join(to, `${i + 1}-${w}.webp`), w, 56);
+    });
+    webp(drawn[0], join(to, 'thumb.webp'), 240, 56);
+  },
+  pull(to, { wide }, kind) {
+    // From one thing in the place to the whole of it. A studio has one of these pictures, and its room as it is drawn for X-ray.
+    const steps = kind === 'studio' ? [wide[1], wide.at(-2)] : wide.slice(1, -2);
+    // Each fades out at its sides, so that it melts into the next, wider one as the view pulls back; the last is all there is.
+    steps.forEach((file, i) => wideAndPhone(file, to, i + 1, 60, i < steps.length - 1 ? writeSoftEdged : webp));
+    webp(steps[1], join(to, 'thumb.webp'), 240, 50, 'crop=1350:900,');
+  },
+  xray(to, { wide }) {
+    const [room, plan] = wide.slice(-2);
+    wideAndPhone(room, to, 1, 52);
+    wideAndPhone(plan, to, 2, 46);
+    // Beside the style's name: the plan on the left of the line, the room on the right of it.
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', plan, '-i', room, '-filter_complex', '[0]crop=600:900:0:0[a];[1]crop=750:900:600:0[b];[a][b]hstack,drawbox=x=596:w=8:color=0xCFE9FF:t=fill,scale=240:-2', '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', '50', join(to, 'thumb.webp')]);
+  },
+  cutouts(to, { drawn, cuts }, kind) {
+    drawn.forEach((file, i) => webp(file, join(to, `${i + 1}.webp`), 640, 46));
+    webp(drawn[0], join(to, 'thumb.webp'), 240, 50);
+    PICKS[kind].cuts.forEach((n, i) => writeCutOut(cutOut(cuts[n - 1]), join(to, `cut${i + 1}.webp`), 240, 60));
+  },
+  liquid(to, { cuts }, kind) {
+    const { figure, from = kind, low = false, beside, row } = PICKS[kind];
+    const thing = (n) => thingOf(cutOut(cuts[n - 1]));
+    const person = figure === 'black' ? thingOf(onBlack(picturesOf(from).cuts.at(-1)), true) : thing(figure);
+    const [near, far] = beside.map(thing);
+    // The poster: a sun behind the figure, the figure on a line, the two things either side of its feet. `r`: its size in dots.
+    const poster = ({ w, h, r, foot, far: hasFar }) =>
+      dotGrid({
+        w,
+        h,
+        foot,
+        sun: low ? { x: w / 2, y: foot - 0.16 * r, r: 0.36 * r } : { x: w / 2, y: foot - 0.3 * r, r: 0.4 * r },
+        floor: [w / 2 - (hasFar ? 0.66 : 0.49) * r, w / 2 + (hasFar ? 0.66 : 0.49) * r],
+        things: [
+          { thing: person, x: w / 2, size: (low ? 0.95 : 0.72) * r },
+          ...[-1, 1].map((side) => ({ thing: near, x: w / 2 + side * 0.33 * r, size: 0.25 * r, flip: side > 0 })),
+          ...(hasFar ? [-1, 1].map((side) => ({ thing: far, x: w / 2 + side * 0.5 * r, size: 0.17 * r, flip: side > 0 })) : []),
+        ],
+      });
+    /** The band: the things in a row, the figure in the middle. */
+    const band = ({ w, h, each, order }) =>
+      dotGrid({ w, h, foot: Math.round(h * 0.86), floor: [w * 0.04, w * 0.96], things: order.map((one, i) => ({ thing: one, x: ((i + 0.5) / order.length) * w, size: one === person ? each : each * 0.78, flip: order.indexOf(one) < i })) });
+    const [a, b, c, d] = row.map((n, i) => (row.indexOf(n) < i ? null : thing(n)));
+    const things = [a, b, c ?? a, d ?? b];
+    const grids = {
+      wide: poster({ w: 70, h: 50, r: 50, foot: 43, far: true }),
+      phone: poster({ w: 39, h: 40, r: 39, foot: 36, far: false }),
+      row: band({ w: 120, h: 30, each: 24, order: [things[0], things[1], person, things[2], things[3]] }),
+      rowphone: band({ w: 42, h: 24, each: 18, order: [things[0], person, things[1]] }),
+    };
+    for (const [name, grid] of Object.entries(grids)) {
+      writeGrid(grid, join(to, `${name}-grid.webp`));
+      for (const which of ['shape', 'flow']) writeDots(grid, which, join(to, `${name}-${which}.webp`), name === 'wide' ? 14 : name === 'phone' ? 18 : 12);
+    }
+  },
 };
 
 const out = fileURLToPath(new URL('../src/assets/website/', import.meta.url));
-const [source, only] = process.argv.slice(2);
+const [source, only, onlyKind] = process.argv.slice(2);
 if (source === undefined) {
   console.error('Give the folder that holds one folder for each kind of business.');
   process.exit(1);
 }
 
-const size = (file) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
-const kb = (bytes) => `${(bytes / 1000).toFixed(0)} KB`;
-const webp = (from, to, width, quality) => {
-  // Scaled to the width, the height kept to the picture's shape; no metadata is carried into the file.
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', from, '-vf', `scale=${width}:-2`, '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', String(quality), to]);
-  return statSync(to).size;
-};
+/** A kind's pictures out of Kd's folder, by what each is for, told by their size. */
+function picturesOf(kind) {
+  const dir = join(source, FOLDERS[kind]);
+  const bySize = {};
+  for (const name of readdirSync(dir).filter((one) => /\.(jpe?g|png|webp)$/i.test(one)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) (bySize[size(join(dir, name))] ??= []).push(join(dir, name));
+  const pictures = { wide: bySize['1600,900'] ?? [], drawn: bySize['1536,1024'] ?? [], cuts: bySize['1254,1254'] ?? [] };
+  if (pictures.wide.length < 4 || pictures.drawn.length !== 6 || pictures.cuts.length < 4) throw new Error(`${kind}: ${Object.entries(pictures).map(([name, list]) => `${list.length} ${name}`).join(', ')}`);
+  return pictures;
+}
 
-for (const [style, s] of Object.entries(STYLES)) {
-  if (only !== undefined && only !== style) continue;
-  for (const [kind, folder] of Object.entries(FOLDERS)) {
-    const dir = join(source, folder);
-    const pictures = readdirSync(dir)
-      .filter((name) => /\.(jpe?g|png|webp)$/i.test(name))
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-      .map((name) => join(dir, name))
-      .filter((file) => size(file) === `${s.width},${s.height}`);
-    if (pictures.length !== s.count) throw new Error(`${kind}: ${pictures.length} pictures of ${s.width} × ${s.height} for ${style}, ${s.count} wanted`);
+for (const kind of Object.keys(FOLDERS)) {
+  if (onlyKind !== undefined && onlyKind !== kind) continue;
+  for (const [style, make] of Object.entries(STYLES)) {
+    if (only !== undefined && only !== style) continue;
     const to = join(out, style, kind);
     mkdirSync(to, { recursive: true });
-    let before = 0;
-    const after = Object.fromEntries(s.widths.map((w) => [w, 0]));
-    pictures.forEach((file, i) => {
-      before += statSync(file).size;
-      for (const w of s.widths) after[w] += webp(file, join(to, `${i + 1}-${w}.webp`), w, s.quality);
-    });
-    const thumb = webp(pictures[0], join(to, 'thumb.webp'), s.thumb, s.quality);
-    console.log(`${style} ${kind}: ${pictures.length} pictures, ${kb(before)} as made; ${s.widths.map((w) => `${kb(after[w])} at ${w} wide`).join(', ')}; the small one ${kb(thumb)}`);
+    make(to, picturesOf(kind), kind);
+    console.log(`${style} ${kind}: ${readdirSync(to).map((name) => `${name} ${kb(statSync(join(to, name)).size)}`).join(', ')}`);
   }
 }

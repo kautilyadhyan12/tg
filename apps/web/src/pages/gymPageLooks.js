@@ -11,7 +11,7 @@ import {
   GYM_PAGE_PARTS,
 } from '@app/shared';
 
-/** Each colour in two shades: `light` for the three light looks, `dark` for Bold. `fill` is a button's colour and `on` its
+/** Each colour in two shades: `light` for the light looks, `dark` for the dark ones (`shade`). `fill` is a button's colour and `on` its
  *  words; `ink` is the colour used for words and icons on the page itself. */
 export const PAGE_COLOURS = {
   orange: { light: { fill: '#F97316', on: '#000000', ink: '#8A3306' }, dark: { fill: '#FB923C', on: '#0E0E10', ink: '#FB923C' } },
@@ -116,10 +116,83 @@ export const PAGE_LOOKS = {
     plate: '#FFFFFF',
     shadow: 'rgba(60, 40, 10, 0.06)',
   },
+  // The next four (Q13-b), in the same demo's colours. `own`: colours only that design has.
+  xray: {
+    shade: 'dark',
+    line: 'A line of light shows the plan under a drawn room. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#161514',
+    plan: '#161514',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#324456',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+    // The line of light, and the corners of a box under it.
+    own: { '--pg-glow': '#CFE9FF', '--pg-beam': '#82C8FF' },
+  },
+  cutouts: {
+    shade: 'light',
+    line: 'Drawings and cut-outs taped onto paper. It moves as visitors scroll.',
+    bg: '#F5EEE7',
+    surface: '#FFFFFF',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#F5EEE7',
+    edge: '#D6D1C6',
+    fieldLine: '#8C877D',
+    ink: '#1A1916',
+    muted: '#3E3A33',
+    bad: '#8E1A12',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(50, 35, 10, 0.18)',
+    // The sticky tape.
+    own: { '--pg-tape': 'rgba(240, 220, 160, 0.86)' },
+  },
+  liquid: {
+    shade: 'dark',
+    line: 'Flowing dots of colour that gather into a figure. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#161514',
+    plan: '#161514',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#33312F',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+  },
+  pull: {
+    shade: 'dark',
+    line: 'Starts close up, then pulls back to the whole room. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#161514',
+    plan: '#161514',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#33312F',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+  },
 };
 
 /** The looks that move (Q13): their own first screen, and the layout under it they share (`websiteMoving.css`). */
-export const MOVING_LOOKS = ['comic'];
+export const MOVING_LOOKS = ['comic', 'xray', 'cutouts', 'liquid', 'pull'];
 export const movingLook = (look) => MOVING_LOOKS.includes(look);
 
 /** The looks and colours in the order the business picks from, with their names. */
@@ -162,6 +235,20 @@ export function menuPlan(names, last = []) {
   });
 }
 
+/** Liquid's flowing colour, for no words: bright enough to be seen flowing on the dark page, 4 to 1 or more, and deeper than the
+ *  figure that gathers in it. */
+export const FLOW_COLOURS = {
+  orange: '#F97316',
+  red: '#E5484D',
+  pink: '#E0458B',
+  purple: '#9F62E3',
+  blue: '#4F7FF0',
+  teal: '#14A08D',
+  green: '#2FA35A',
+  yellow: '#D9A908',
+  black: '#85827B',
+};
+
 /** The page root's colours, as CSS variables. */
 export function pageColours(look, colour) {
   const l = PAGE_LOOKS[look] ?? PAGE_LOOKS[GYM_PAGE_DEFAULT_LOOK];
@@ -183,10 +270,12 @@ export function pageColours(look, colour) {
     '--pg-plate': l.plate,
     '--pg-shadow': l.shadow,
     ...(l.note === undefined ? {} : { '--pg-note': l.note }),
+    ...(l.own ?? {}),
+    ...(look === 'liquid' ? { '--pg-deep': FLOW_COLOURS[colour] ?? FLOW_COLOURS[GYM_PAGE_DEFAULT_COLOUR] } : {}),
   };
 }
 
-/** Cloudflare's robot check, drawn to match: dark on Bold, light on the rest. */
+/** Cloudflare's robot check, drawn to match the look: dark or light. */
 export const robotCheckTheme = (look) => ((PAGE_LOOKS[look] ?? PAGE_LOOKS[GYM_PAGE_DEFAULT_LOOK]).shade === 'dark' ? 'dark' : 'light');
 
 const channel = (c) => {

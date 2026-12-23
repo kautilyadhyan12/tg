@@ -7,16 +7,27 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { orgTypeSchema } from '@app/shared';
 import { MOVING_LOOKS } from './gymPageLooks';
-import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, comicThumb } from './websiteArt';
+import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, dotPictures, paperPieces, pullSteps, styleThumb, xrayRoom } from './websiteArt';
+import { GRIDS } from './websiteFlow';
 
 const ART = fileURLToPath(new URL('../assets/website/', import.meta.url));
-const FONTS = fileURLToPath(new URL('../assets/fonts/website/', import.meta.url));
+const FONTS = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
 
 /** A moving design's limit per visit, in bytes: what a visitor's browser fetches for the design alone, scrolled to the end. On a
  *  phone, every drawing at the width a phone is sent; on a computer, every drawing at the larger width, the most it may
  *  pick; and the design's own lettering (the Latin letters a page in English needs), named here for each. */
 const LIMITS = { phone: 450_000, computer: 900_000 };
-const LETTERING = { comic: ['patrick-hand-400-latin.woff2', 'plus-jakarta-sans-400-800-latin.woff2'] };
+const INTER = ['inter/inter-latin.woff2'];
+const LETTERING = { comic: ['website/patrick-hand-400-latin.woff2', 'website/plus-jakarta-sans-400-800-latin.woff2'], xray: INTER, cutouts: INTER, liquid: INTER, pull: INTER };
+/** The files of a design that only a computer, or only a phone, is sent; a file that neither names is sent to both. The small one
+ *  beside the look's name is the console's. Liquid's last picture is the computer's grid on a phone too. */
+const SENT = {
+  comic: { phone: /-720\.webp$/, computer: /-1100\.webp$/ },
+  xray: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
+  pull: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
+  cutouts: { phone: /^$/, computer: /^$/ },
+  liquid: { phone: /^(phone|rowphone)-/, computer: /^row-/ },
+};
 
 /** A WebP picture's width and height, from its header: the plain lossy kind (`VP8 `), lossless (`VP8L`) or extended (`VP8X`). */
 function webpSize(file) {
@@ -41,15 +52,16 @@ describe('what a visit to a moving design weighs', () => {
 
   it.each(MOVING_LOOKS)('%s: within the limit for every kind, 450 KB on a phone and 900 KB on a computer, its lettering included', (look) => {
     const font = LETTERING[look].reduce((sum, name) => sum + bytes(`${FONTS}${name}`), 0);
-    const [small, large] = ART_WIDTHS.map((w) => `-${w}.webp`);
     const over = [];
     const kinds = existsSync(`${ART}${look}`) ? readdirSync(`${ART}${look}`) : [];
+    expect(kinds.sort()).toEqual([...ART_KINDS].sort());
     for (const kind of kinds) {
       const files = readdirSync(`${ART}${look}/${kind}`);
       // The other screen's copies are not fetched, nor the small one beside the look's name; any other file is.
-      const weighs = (other) => files.filter((f) => !f.endsWith(other) && f !== 'thumb.webp').reduce((sum, f) => sum + bytes(`${ART}${look}/${kind}/${f}`), font);
-      if (weighs(large) > LIMITS.phone) over.push(`${kind} on a phone: ${weighs(large)} bytes`);
-      if (weighs(small) > LIMITS.computer) over.push(`${kind} on a computer: ${weighs(small)} bytes`);
+      const weighs = (other) => files.filter((f) => !other.test(f) && f !== 'thumb.webp').reduce((sum, f) => sum + bytes(`${ART}${look}/${kind}/${f}`), font);
+      const [phone, computer] = [weighs(SENT[look].computer), weighs(SENT[look].phone)];
+      if (phone > LIMITS.phone) over.push(`${kind} on a phone: ${phone} bytes`);
+      if (computer > LIMITS.computer) over.push(`${kind} on a computer: ${computer} bytes`);
       if (files.includes('thumb.webp') && bytes(`${ART}${look}/${kind}/thumb.webp`) > 15_000) over.push(`${kind}'s small one`);
     }
     expect(over).toEqual([]);
@@ -84,7 +96,71 @@ describe('the comic’s drawings (Q13-a)', () => {
         expect(p.phone, `${kind} ${i + 1}`).toMatch(new RegExp(`/comic/${kind}/${i + 1}-720\\.webp$`));
         expect(p.src, `${kind} ${i + 1}`).toMatch(new RegExp(`/comic/${kind}/${i + 1}-1100\\.webp$`));
       });
-      expect(comicThumb(kind)).toMatch(new RegExp(`/comic/${kind}/thumb\\.webp$`));
+      expect(styleThumb('comic', kind)).toMatch(new RegExp(`/comic/${kind}/thumb\\.webp$`));
+    }
+  });
+});
+
+describe('the pictures of X-ray, Paper cutouts, Liquid and Pull-back (Q13-b)', () => {
+  const files = (look, kind) => readdirSync(`${ART}${look}/${kind}`).sort();
+  const size = (look, kind, name) => {
+    const { width, height } = webpSize(`${ART}${look}/${kind}/${name}.webp`);
+    return [width, height];
+  };
+  /** The file a page is given, as its folder names it. */
+  const named = (src) => decodeURIComponent(src).split('/').slice(-3).join('/');
+
+  it.each(ART_KINDS)('Pull-back, %s: two or three steps, close up first, each at a phone’s size and a computer’s', (kind) => {
+    const steps = pullSteps(kind);
+    expect(steps.length).toBe(['studio', 'yoga_studio'].includes(kind) ? 2 : 3);
+    expect(steps.map((s) => [named(s.phone), named(s.src)])).toEqual(steps.map((_, i) => [`pull/${kind}/${i + 1}-phone.webp`, `pull/${kind}/${i + 1}-wide.webp`]));
+    expect(files('pull', kind)).toEqual([...steps.flatMap((_, i) => [`${i + 1}-phone.webp`, `${i + 1}-wide.webp`]), 'thumb.webp'].sort());
+    steps.forEach((_, i) => {
+      const [[w, h], [W, H]] = [size('pull', kind, `${i + 1}-phone`), size('pull', kind, `${i + 1}-wide`)];
+      expect(w / h).toBeCloseTo(6 / 5, 1);
+      expect(W / H).toBeCloseTo(16 / 9, 1);
+    });
+  });
+
+  it.each(ART_KINDS)('X-ray, %s: a room and its plan, the two the very same shape, or the plan would not lie on the room', (kind) => {
+    const { room, plan } = xrayRoom(kind);
+    expect([room.phone, room.src, plan.phone, plan.src].map(named)).toEqual(['1-phone', '1-wide', '2-phone', '2-wide'].map((name) => `xray/${kind}/${name}.webp`));
+    expect(files('xray', kind)).toEqual(['1-phone.webp', '1-wide.webp', '2-phone.webp', '2-wide.webp', 'thumb.webp']);
+    for (const at of ['phone', 'wide']) expect(size('xray', kind, `1-${at}`)).toEqual(size('xray', kind, `2-${at}`));
+  });
+
+  it.each(ART_KINDS)('Paper cutouts, %s: six drawings and six things cut out of paper, some twice where a kind has fewer', (kind) => {
+    const { drawn, cuts } = paperPieces(kind);
+    expect(drawn.map(named)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `cutouts/${kind}/${n}.webp`));
+    expect(cuts).toHaveLength(6);
+    const own = files('cutouts', kind).filter((name) => name.startsWith('cut'));
+    expect(own.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(cuts.map(named))).toEqual(new Set(own.map((name) => `cutouts/${kind}/${name}`)));
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(size('cutouts', kind, String(n)), String(n)).toEqual([640, 426]);
+  });
+
+  it.each(ART_KINDS)('Liquid, %s: each grid is a point a dot, as many as the flow counts on, with its two still pictures', (kind) => {
+    const art = dotPictures(kind);
+    expect(Object.keys(art).sort()).toEqual(['phone', 'row', 'rowphone', 'wide']);
+    for (const [name, pictures] of Object.entries(art)) {
+      expect(size('liquid', kind, `${name}-grid`), name).toEqual([GRIDS[name].w, GRIDS[name].h]);
+      for (const layer of ['grid', 'shape', 'flow']) expect(named(pictures[layer])).toBe(`liquid/${kind}/${name}-${layer}.webp`);
+      const [w, h] = size('liquid', kind, `${name}-shape`);
+      expect(size('liquid', kind, `${name}-flow`), name).toEqual([w, h]);
+      expect(Math.abs(w / h - GRIDS[name].w / GRIDS[name].h), name).toBeLessThan(0.02);
+    }
+    expect(files('liquid', kind)).toHaveLength(12);
+    // The last picture is the computer's grid, in the middle of its box.
+    expect([GRIDS.close.w, GRIDS.close.h, GRIDS.close.foot]).toEqual([GRIDS.wide.w, GRIDS.wide.h, GRIDS.wide.foot]);
+  });
+
+  it('the small one beside a look’s name is 240 wide, and Liquid has none: the console draws its dots', () => {
+    for (const kind of ART_KINDS) {
+      for (const look of ['xray', 'cutouts', 'pull']) {
+        expect(named(styleThumb(look, kind))).toBe(`${look}/${kind}/thumb.webp`);
+        expect(size(look, kind, 'thumb')[0]).toBe(240);
+      }
+      expect(styleThumb('liquid', kind)).toBeUndefined();
     }
   });
 });

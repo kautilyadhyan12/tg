@@ -152,6 +152,10 @@ describe('the page as it arrives', () => {
     ['photo', ['archivo', 'manrope-400-800']],
     ['calm', ['fraunces-600-italic', 'lora-400-700']],
     ['comic', ['patrick-hand-400', 'plus-jakarta-sans-400-800']],
+    ['xray', ['inter']],
+    ['cutouts', ['inter']],
+    ['liquid', ['inter']],
+    ['pull', ['inter']],
   ])('asks at once for the lettering of its own look, and no other’s: %s', (look, fonts) => {
     const drawn = opened(drawWebsite({ slug: 'iron-house', page: { ...page, look }, drawn: DRAWN })).document;
     const asked = [...drawn.querySelectorAll('link[rel="preload"][as="font"]')].map((link) => link.getAttribute('href').replace(/^.*\//, '').replace(/(-latin)?\.woff2$/, ''));

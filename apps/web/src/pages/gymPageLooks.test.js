@@ -8,14 +8,17 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
 import { GYM_PAGE_PART_WORDS, JOIN_WORDS } from '@app/shared';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, contrast, fieldEdges, lookOf, menuPlan, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
+import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, contrast, fieldEdges, lookOf, menuPlan, pageColours, pageParts, robotCheckTheme, wordPairs } from './gymPageLooks';
+
+/** The looks on a dark page. */
+const DARK = ['bold', 'xray', 'liquid', 'pull'];
 
 describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
     const pairs = wordPairs();
-    // Five looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs; and in
+    // Nine looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs; and in
     // Comic the strip over each drawing: words, grey words and each of the nine colours.
-    expect(pairs).toHaveLength(5 * (10 + 3 + 9 * 4) + 2 + 9);
+    expect(pairs).toHaveLength(9 * (10 + 3 + 9 * 4) + 2 + 9);
     const low = pairs.filter(([, words, behind]) => contrast(words, behind) < 7).map(([what, words, behind]) => `${what}: ${contrast(words, behind).toFixed(2)}`);
     expect(low).toEqual([]);
   });
@@ -33,7 +36,8 @@ describe('the worst thing: words a visitor cannot read', () => {
 
   it('the page draws its colours only from the measured lists: each variable is one of them', () => {
     const measured = new Set([
-      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow, ...(l.note === undefined ? [] : [l.note])]),
+      ...Object.values(PAGE_LOOKS).flatMap((l) => [l.bg, l.surface, l.plan, l.field, l.footer, l.edge, l.fieldLine, l.ink, l.muted, l.bad, l.plate, l.shadow, ...(l.note === undefined ? [] : [l.note]), ...Object.values(l.own ?? {})]),
+      ...Object.values(FLOW_COLOURS),
       ...Object.values(PAGE_COLOURS).flatMap((c) => [c.light.fill, c.light.on, c.light.ink, c.dark.fill, c.dark.on, c.dark.ink]),
     ]);
     for (const look of GYM_PAGE_LOOKS) {
@@ -48,22 +52,34 @@ describe('the lists', () => {
   it("has a look and a colour for every one the server keeps, and none it does not", () => {
     expect(Object.keys(PAGE_LOOKS).sort()).toEqual([...GYM_PAGE_LOOKS].sort());
     expect(Object.keys(PAGE_COLOURS).sort()).toEqual([...GYM_PAGE_COLOURS].sort());
-    expect(LOOK_CHOICES.map((c) => c.name)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
+    expect(LOOK_CHOICES.map((c) => c.name)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']);
     expect(COLOUR_CHOICES.map((c) => c.name)).toEqual(['Orange', 'Red', 'Pink', 'Purple', 'Blue', 'Teal', 'Green', 'Yellow', 'Black']);
   });
 
   it('Black is called White on a dark look, which draws it white; every other name is the same on every look (Kd, 2026-12-23)', () => {
     for (const look of GYM_PAGE_LOOKS) {
       const names = COLOUR_CHOICES.map((c) => colourName(c.key, look));
-      expect(names, look).toEqual(COLOUR_CHOICES.map((c) => (c.key === 'black' && look === 'bold' ? 'White' : c.name)));
+      expect(names, look).toEqual(COLOUR_CHOICES.map((c) => (c.key === 'black' && DARK.includes(look) ? 'White' : c.name)));
     }
   });
 
-  it('Bold draws the dark shade of a colour, the light looks the light shade', () => {
-    expect(pageColours('bold', 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.dark.fill);
-    for (const look of ['clean', 'photo', 'calm', 'comic']) expect(pageColours(look, 'blue')['--pg-fill']).toBe(PAGE_COLOURS.blue.light.fill);
-    expect(robotCheckTheme('bold')).toBe('dark');
-    for (const look of ['clean', 'photo', 'calm', 'comic']) expect(robotCheckTheme(look)).toBe('light');
+  it('a dark look draws the dark shade of a colour, a light one the light shade', () => {
+    for (const look of GYM_PAGE_LOOKS) {
+      const shade = DARK.includes(look) ? 'dark' : 'light';
+      expect(pageColours(look, 'blue')['--pg-fill'], look).toBe(PAGE_COLOURS.blue[shade].fill);
+      expect(robotCheckTheme(look), look).toBe(shade);
+    }
+  });
+
+  it('Liquid flows in every colour, seen on its dark page and never as bright as the figure in it', () => {
+    expect(Object.keys(FLOW_COLOURS).sort()).toEqual([...GYM_PAGE_COLOURS].sort());
+    for (const { key } of COLOUR_CHOICES) {
+      const page = pageColours('liquid', key);
+      expect(page['--pg-deep'], key).toMatch(/^#[0-9A-F]{6}$/);
+      expect(contrast(page['--pg-deep'], page['--pg-bg']), key).toBeGreaterThanOrEqual(4);
+      // The figure is three parts white to one of the colour's words.
+      expect(contrast(page['--pg-deep'], '#FFFFFF'), key).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('a page with no look, or one this web does not know yet, is drawn as every page was before: Clean, orange', () => {

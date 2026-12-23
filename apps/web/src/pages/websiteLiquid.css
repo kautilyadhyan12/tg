@@ -1,0 +1,54 @@
+/* LIQUID (Q13-b). The page arrives with its dots as a still picture, the business's colour laid through two pictures of dots; the
+   canvas draws the same dots flowing over them (`websiteFlow.js`). `--cell` is a dot's place; where the dots stand is `GRIDS`' sums,
+   which a test holds these to. */
+.pg-liquid { --pg-r: 24px; }
+.pg-flow { position: absolute; inset: 0; container-type: size; }
+.pg-dots { --cell: min(calc(100cqw / 39), calc(100cqh / 40)); position: absolute; left: calc(50cqw - 19.5 * var(--cell)); top: calc(90cqh - 36 * var(--cell)); width: calc(39 * var(--cell)); height: calc(40 * var(--cell)); }
+.pg-dots-flow { background: var(--pg-deep); -webkit-mask: var(--phone-flow) center / 100% 100% no-repeat; mask: var(--phone-flow) center / 100% 100% no-repeat; }
+.pg-dots-shape { background: color-mix(in srgb, var(--pg-fill) 25%, white); -webkit-mask: var(--phone-shape) center / 100% 100% no-repeat; mask: var(--phone-shape) center / 100% 100% no-repeat; }
+.pg-flow-row .pg-dots { --cell: min(calc(100cqw / 42), calc(100cqh / 24)); left: calc(50cqw - 21 * var(--cell)); top: calc(86cqh - 21 * var(--cell)); width: calc(42 * var(--cell)); height: calc(24 * var(--cell)); }
+.pg-flow-close .pg-dots { --cell: min(calc(100cqw / 70), calc(100cqh / 50)); left: calc(50cqw - 35 * var(--cell)); top: calc(88cqh - 43 * var(--cell)); width: calc(70 * var(--cell)); height: calc(50 * var(--cell)); }
+/* The same dots are flowing on the canvas over them. */
+.pg-flow[data-flows='yes'] .pg-dots { visibility: hidden; }
+
+/* Where the opening words start higher (a special offer), the figure stands higher too: its top is empty. */
+.pg-liquid.pg-in:has(.pg-offer) .pg-stage-art { top: -9%; bottom: 49%; }
+
+/* Two waves between the parts, in the middle of the space there. */
+.pg-waves { position: relative; height: 32px; margin-block: calc(-0.5 * (var(--pg-gap) + 32px)); overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 32px; pointer-events: none; }
+.pg-waves i { position: absolute; top: 0; left: 0; width: calc(100% + 320px); height: 24px; background: var(--pg-accent); opacity: 0.7;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cpath d='M0 12C53 0 107 0 160 12S267 24 320 12' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / 320px 24px repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cpath d='M0 12C53 0 107 0 160 12S267 24 320 12' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / 320px 24px repeat-x; }
+.pg-waves i + i { top: 8px; width: calc(100% + 440px); opacity: 0.35; -webkit-mask-size: 440px 24px; mask-size: 440px 24px; }
+[data-motion='on'] .pg-waves i { animation: pg-wave 7s linear infinite; }
+[data-motion='on'] .pg-waves i + i { animation: pg-wave-back 11s linear infinite; }
+@keyframes pg-wave { to { transform: translateX(-320px); } }
+@keyframes pg-wave-back { from { transform: translateX(-440px); } to { transform: none; } }
+
+/* The last picture is in the business's colour, the dots on the page's own dark beside the words. */
+.pg-liquid .pg-close { border: 0; background: var(--pg-bg); }
+.pg-liquid .pg-close-words { background: var(--pg-fill); }
+.pg-liquid .pg-close-words, .pg-liquid .pg-close-words .pg-text { color: var(--pg-on-fill); }
+.pg-liquid .pg-close-words::before { background: linear-gradient(180deg, transparent, var(--pg-fill)); }
+.pg-liquid .pg-close-words .pg-btn { background: var(--pg-bg); border-color: var(--pg-bg); color: var(--pg-ink); }
+
+/* A piece comes up out of the page as liquid does. */
+.pg-liquid [data-rise] { transition: translate 0.9s cubic-bezier(0.3, 0.7, 0.3, 1); transition-delay: calc(var(--i, 0) * 80ms); }
+.pg-liquid [data-rise='wait'] { opacity: 1; translate: 0 30px; }
+.pg-liquid [data-rise]:not(.pg-frames)::after { scale: 1 0; transform-origin: 50% 0; background: linear-gradient(0deg, transparent, var(--pg-bg) 28%); transition: scale 0.9s cubic-bezier(0.3, 0.7, 0.3, 1); transition-delay: calc(var(--i, 0) * 80ms); }
+.pg-liquid [data-rise='wait']:not(.pg-frames)::after { scale: 1 1.4; }
+
+@container (min-width: 760px) {
+  .pg-flow-row .pg-dots { --cell: min(calc(100cqw / 120), calc(100cqh / 30)); left: calc(50cqw - 60 * var(--cell)); top: calc(86cqh - 26 * var(--cell)); width: calc(120 * var(--cell)); height: calc(30 * var(--cell)); }
+  :is(.pg-flow-row, .pg-flow-close) .pg-dots-flow { -webkit-mask-image: var(--wide-flow); mask-image: var(--wide-flow); }
+  :is(.pg-flow-row, .pg-flow-close) .pg-dots-shape { -webkit-mask-image: var(--wide-shape); mask-image: var(--wide-shape); }
+  .pg-liquid .pg-close-words::before { background: linear-gradient(90deg, transparent, var(--pg-fill)); }
+}
+@media (min-width: 900px), (orientation: landscape) {
+  @container (min-width: 760px) {
+    .pg-liquid.pg-in:has(.pg-offer) .pg-stage-art { inset: 0; }
+    .pg-dots { --cell: min(calc(1.03 * 1cqw), calc(100cqh / 50)); left: calc(68cqw - 35 * var(--cell)); top: calc(86cqh - 43 * var(--cell)); width: calc(70 * var(--cell)); height: calc(50 * var(--cell)); }
+    .pg-dots-flow { -webkit-mask-image: var(--wide-flow); mask-image: var(--wide-flow); }
+    .pg-dots-shape { -webkit-mask-image: var(--wide-shape); mask-image: var(--wide-shape); }
+  }
+}

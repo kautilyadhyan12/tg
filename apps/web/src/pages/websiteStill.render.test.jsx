@@ -38,7 +38,7 @@ beforeEach(() => {
     const top = 67 - device.scrolled;
     const at = (y, height) => ({ top: y, bottom: y + height, left: 0, right: 390, width: 390, height });
     if (this.className === 'pg-tall') return at(top, this.offsetHeight);
-    if (this.className === 'pg-pin') return at(Math.max(top, Math.min(67, top + (moves(this) ? 3500 : 0))), 700);
+    if (this.classList.contains('pg-pin')) return at(Math.max(top, Math.min(67, top + (moves(this) ? 3500 : 0))), 700);
     // The parts under the first screen, one after the other: 600 high each, and 400 in a phone on its side.
     const parts = [...document.querySelectorAll('.pg-main, .pg-wrap > *, .pg-footer')];
     const n = parts.indexOf(this);
@@ -49,7 +49,7 @@ beforeEach(() => {
   Object.defineProperty(document, 'scrollingElement', { configurable: true, value: { get scrollTop() { return device.scrolled; }, scrollBy: ({ top }) => (device.scrolled += top) } });
   window.history.replaceState(null, '', '/iron-house');
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   delete document.scrollingElement;
   delete navigator.deviceMemory;
@@ -59,6 +59,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // The tests run one straight after another: without a pause for the test runner it takes a long file for one that has hung.
+  await new Promise((done) => setTimeout(done));
 });
 
 const memory = (gb) => Object.defineProperty(navigator, 'deviceMemory', { configurable: true, value: gb });
@@ -391,7 +393,7 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(part(3).top).toBe(84);
   });
 
-  it('turned in the middle of the comic: they are at the comic still, not thrown past it', () => {
+  it('turned in the middle of the first screen: they are at it still, not thrown past it', () => {
     draw(page);
     scrollTo(1750);
     rests();
