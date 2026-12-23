@@ -216,6 +216,10 @@ export class LiveSet {
   private early: { readonly last: number; readonly said: number | null } | null = null;
   /** The coach's last line was to hold still, said with nothing before it: the voice is saying that, if anything. */
   private saysHold = false;
+  /** Asked to hold still for reps begun unread, and not read standing since: there is no "go" until they are. */
+  private unread = false;
+  /** The screen says how to count by hand, having asked them to hold still in vain: not asked again. */
+  private searched = false;
   /** Until when it is left unsaid: the guide has just said something else of the same reps (`setUpGuide.ts`). */
   private earlyAfter = Number.NEGATIVE_INFINITY;
   /** Since when the camera has seen the person side on and waited for them to turn (`FACE_MS`), in a row; null otherwise. */
@@ -294,6 +298,7 @@ export class LiveSet {
     if (line !== null && !NOT_SEEN.has(line.words) && line.words !== STILL_WORDS && t >= this.lineUntil) line = null;
     const match = seen.match;
     this.early = this.earlyNext(t, match, gap || moving);
+    this.unread = (match === null || match.state === "waiting") && (this.unread || this.early !== null);
     if (match !== null) {
       if (this.record instanceof SetRecord) this.record.add(match);
       if (match.state !== "waiting") stage = "counting";
@@ -350,7 +355,7 @@ export class LiveSet {
     else if (aside && stage === "counting") line = { words: ASIDE_WORDS, tone: "coach" };
     else if (settling && stage === "counting") line = { words: SETTLE_WORDS, tone: "coach" };
     else if (line !== null && NOT_SEEN.has(line.words)) line = null;
-    const had = body !== null && !moving && stage === "counting" && this.early === null && this.settlingSince === null && this.facingSince === null && this.asideSince === null && !waiting && !turnBack && !lost;
+    const had = body !== null && !moving && stage === "counting" && !this.unread && this.settlingSince === null && this.facingSince === null && this.asideSince === null && !waiting && !turnBack && !lost;
     this.hadSince = had ? (this.hadSince ?? t) : null;
     const hadLong = this.hadSince !== null && t - this.hadSince >= HAD_MS;
     // A line that says the camera does not have the person stays until it has had them HAD_MS in a row.
@@ -358,7 +363,7 @@ export class LiveSet {
     if (shownBefore !== null && NOT_SEEN.has(shownBefore.words) && (line === null || !NOT_SEEN.has(line.words)) && !hadLong) line = shownBefore;
     const lostShown = line?.words === LOST_WORDS;
     const waitShown = line?.words === WAIT_WORDS;
-    const settleShown = line?.words === SETTLE_WORDS || (stage === "setUp" && settling);
+    const settleShown = line?.words === SETTLE_WORDS || (stage === "setUp" && settling && !this.searched);
     const faceShown = line?.words === FACE_WORDS || (stage === "setUp" && facing);
     // The phone moving: said until it stands again, at the foot once the set has seen the person ready. While the person
     // sets up, only once it has moved `SET_UP_STILL_MS` in a row: a phone being put in its place is no fault, and one held in
@@ -395,10 +400,15 @@ export class LiveSet {
       told: (match?.rep?.reason ?? null) !== null,
       waits: moving || waiting || turnBack || lost || refused || this.settlingSince !== null || this.facingSince !== null || this.asideSince !== null,
       unread: this.early !== null,
+      asked: settling && !still,
       others: seen.others,
       quiet: say === null && now.speaking !== true,
     });
     const picture = now.picture !== false;
+    // Asked long enough (`ASKED_MS`): the angle, then the way to go on by hand, in place of asking again.
+    const over = guided.advice === "no reps" || guided.advice === "by hand";
+    if (over) this.early = null;
+    this.searched = guided.advice === "by hand";
     // The guide says another thing of the same reps (how to do it, the phone's angle): the screen shows that, and not to hold still.
     if (guided.say !== null && guided.say !== "place" && guided.say !== "how to") {
       this.early = null;
@@ -419,7 +429,7 @@ export class LiveSet {
     const again = stage === "setUp" && this.howTo !== null && t < this.howTo.until ? this.howTo.words : null;
     const advice = again ?? (guided.advice === null ? null : adviceWords(guided.advice, this.setUp, picture));
     // At the foot once the set counts, under any line that says what the camera has just seen.
-    if (advice !== null && stage === "counting" && line === null) {
+    if (advice !== null && stage === "counting" && (line === null || (over && line.words === SETTLE_WORDS))) {
       line = { words: advice, tone: "coach" };
       // Kept by the guide, answer by answer, not by the clock.
       this.lineUntil = t;
@@ -433,14 +443,14 @@ export class LiveSet {
     if (back) this.owed = false;
     const hush = back && this.saysHold && now.speaking === true;
     if (say !== null) this.saysHold = say.kind === "hold still" && now.speaking !== true;
-    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling: settling && again === null, facing, aside, advice, back, hush };
+    this.view = { stage, reps, heldMs, flash: t < this.flashUntil, line, say, body, aspect: frame.aspect, still, settling: settling && again === null && !over, facing, aside, advice, back, hush };
     return this.view;
   }
 
   /** The wait of somebody who began before the camera had read them standing, after this answer. Over as soon as they are read, and
    *  where it no longer says what is so: the phone moving, a gap, the person lost, or no such rep for a while. */
   private earlyNext(t: number, match: MatchFrame | null, stopped: boolean): LiveSet["early"] {
-    if (stopped || match === null || match.state !== "waiting" || (this.seenAt !== null && t - this.seenAt >= LOST_MS)) return null;
+    if (stopped || this.searched || match === null || match.state !== "waiting" || (this.seenAt !== null && t - this.seenAt >= LOST_MS)) return null;
     const was = this.early;
     if (match.early && t >= this.earlyAfter) return { last: t, said: was?.said ?? null };
     return was === null || t - was.last >= EARLY_MOST_MS ? null : was;

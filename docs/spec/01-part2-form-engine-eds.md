@@ -4711,6 +4711,14 @@ nothing of its own to set:
   the voice is quiet, and not at all where the person has been read by then; again no sooner than 10 s after, as a rep begins. Meanwhile the
   first how-to is not begun and nobody is asked to copy the starting position, which they pass through in each rep; where the coach then says
   how to do the exercise again, or that no reps are counted, the screen shows that instead.
+- **Never searching for ever** (Kd, 2026-12-23: *"it needs to be accurate though otherwise users will be waiting forever and camera will be
+  searching forever"*). Until 53o nothing followed "Hold still" for somebody the camera could not read. Now, asked for 8 s in all and still not
+  read, they hear "No reps counted yet. Make sure the camera sees you from the same angle ..." at once and not at 20 s, and 8 s later the screen
+  says "Still not counting? Tap the screen to count this set yourself.", until the camera has them or a rep counts; they are asked nothing more.
+  The same line follows "No reps counted yet." wherever nothing counts after it. In a set that had counted, the phone knocked in the middle, it
+  follows "Hold still" by itself, after 16 s. **Measured:** begun at once and then holding still between reps, 211 of the 220 sets that could be
+  played so are found, half at once, 99 in 100 within 0.8 s, all within 0.9 (8 and 15 pictures a second, a point's shake added); the other 9
+  stand out of the start position, or in and out of it, and are told so. `begunAtOnce.test.ts` holds it on every kept set.
 - **The reps before it are never added back** (Kd: a count that goes from 0 to 3 looks like a fault). Tried on the laptop and left out for a
   second reason: read again against the standing found later, a hang clean, two squat jumps, two clean and jerks and a thruster each counted
   a rep of another exercise. Reading where they stand on the move instead, with no stillness asked, let 52 pairs of a set and another movement count where 21
