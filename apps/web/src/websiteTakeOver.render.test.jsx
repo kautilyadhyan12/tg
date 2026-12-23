@@ -105,7 +105,7 @@ afterEach(() => {
 });
 
 describe('the page’s code takes over what is on the screen', () => {
-  it.each(['clean', 'bold', 'photo', 'calm'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
+  it.each(['clean', 'bold', 'photo', 'calm', 'comic'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
     arrive({ page: { ...PAGE, look } });
     const prices = () => [...document.querySelectorAll('.pg-price')].map((el) => el.textContent);
     const before = { prices: prices(), heading: screen.getByRole('heading', { level: 1 }), card: card('Gold'), field: document.getElementById('enq-email') };
@@ -119,6 +119,24 @@ describe('the page’s code takes over what is on the screen', () => {
     expect(document.getElementById('enq-email')).toBe(before.field);
     // And nothing of the page asked for a second time.
     expect(globalThis.fetch.mock.calls.map(([url]) => String(url)).filter((url) => !url.endsWith('/visits'))).toEqual([]);
+  });
+
+  // The review of Q13-a: with more than four, the rest had no price and no Join until the code came, and a press was lost.
+  it('Comic’s See all works with no code, and one pressed before the code came is kept: every price and Join is there', async () => {
+    const memberships = Array.from({ length: 7 }, (_, i) => line(i + 1, `Plan ${String(i + 1)}`, `$${String(i + 1)}0.00`, 'every month'));
+    arrive({ page: { ...PAGE, look: 'comic', memberships } });
+    // In the page as it is sent: all seven, and a tick box the styles read (`websiteMovingStyles.test.js`), named as the button.
+    expect(document.querySelectorAll('.pg-price')).toHaveLength(7);
+    const all = screen.getByRole('checkbox', { name: 'See all 7 memberships' });
+    expect([all.disabled, all.checked, all.closest('label').parentElement.id]).toEqual([false, false, 'pg-memberships']);
+    fireEvent.click(all.closest('label'));
+    expect(all.checked).toBe(true);
+    await codeComes();
+    expect(said).toEqual([]);
+    expect(document.querySelector('.pg-plans').dataset.all).toBe('yes');
+    expect(screen.queryByText(/See all/)).toBeNull();
+    fireEvent.click(within(card('Plan 7')).getByRole('button', { name: 'Join' }));
+    expect(within(card('Plan 7')).getByTestId('join-box')).toBeTruthy();
   });
 
   it('what was typed before the code came is still there, and is what is sent', async () => {

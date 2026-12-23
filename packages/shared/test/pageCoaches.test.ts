@@ -83,7 +83,7 @@ describe("coaches", () => {
     expect(gymPagePhotoSpotSchema.safeParse(`coach:${ID.toUpperCase()}`).success).toBe(false);
     expect(photoPlaceFullWords(spot, "Sam")).toBe("Sam already has a photo. Remove it to add another.");
     // Every place and section full, and one photo for each coach.
-    expect(GYM_PAGE_MAX_PHOTOS).toBe(10 + 6 * 3 + GYM_PAGE_MAX_COACHES);
+    expect(GYM_PAGE_MAX_PHOTOS).toBe(13 + 6 * 3 + GYM_PAGE_MAX_COACHES);
   });
 
   it("Classes and the coaches are parts of the page like the others, never taken for a section", () => {

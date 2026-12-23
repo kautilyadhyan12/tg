@@ -585,7 +585,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q11. [x] **Coaches, and classes with this week's timetable, on the page** (Q12 joined in) · merged 2026-12-11 · PR #799
    - Q12. Joined into Q11 on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
    - Q13. **The website's styles**, the ten of Kd's video (Kd, 2026-12-10, `rulings/2026-12-09-q3.md`), in four jobs, not ten (Kd, 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`), the two 3D worlds last; each kind of business with its own pictures. Each style within a size limit per visit, tested, and no videos (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`). After Q3. Screen or wording, each; Opus high.
-     - Q13-a. [ ] **The first style, with what every style shares**: the scroll-driven comic, the business choosing its style, and each kind of business's own pictures.
+     - Q13-a. [x] **The first style, Comic, with what every style shares** · merged 2026-12-23 · PR #853
      - Q13-b. [ ] **Four more styles**: x-ray cursor, paper cutout collage, liquid gradient, pull-back reveal. After Q13-a and Q14-b (Kd, 2026-12-22, `rulings/2026-12-22-q14-advice.md`): as drawn, X-ray, Paper cutouts and Liquid stutter on a cheap phone, and Pull-back's, X-ray's and Paper cutouts' pictures are two to four times over the phone's limit.
      - Q13-c. [ ] **Three styles with depth**: isometric flyover, draggable 3D gallery, point cloud portrait. After Q13-b.
      - Q13-d. [ ] **The two 3D worlds**: drivable world, walk-in showroom. After Q13-c.
@@ -1064,10 +1064,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 53m-ii. [x] **A limit on exercise downloads** — merged 2026-12-19 (PR #857).
     - 53m-iii. [x] **The Library kept on the phone is read once** — merged 2026-12-19 (PR #859).
     - 53n. [x] **How to do the exercise, after three movements in a row that are not it** — merged 2026-12-22 (PR #878).
-    - 53o. [ ] **Begun straight away, and the big headings' letters** (one job, Kd 2026-12-22, `rulings/2026-12-22-53n.md`; before 54t-iii): somebody who starts without standing
+    - 53o. [x] **Begun straight away: asked to hold still, and the big headings' letters** — merged 2026-12-23 (PR #879).
     - 53p. [ ] **The camera screen's new look, while it tracks a set** (exercise folder 1; Kd, 2026-12-24, `rulings/2026-12-24-44-places-redesign-plan.md`; the brief is feature folder 2's `reviews/44-briefs/53p-camera-look.md`, the pictures its `reviews/2026-12-24-camera-drawing/`): the look only; nothing counted or said changes, and the camera loses no speed. Ordinary.
-      still first has their reps counted as nothing and hears no reason for 20 s: count them, or tell them at once to hold still; and `Txt`'s h1, h2, big and hero have lines
-      lower than their letters, so the last line's g, y or p is cut on Android: every page looked at in the four shapes.
 54. [ ] **Exercises, movement by movement** (§12.4), towards about 200, with no fixed first list: Kd names one and gives its videos and research file; an exercise that does not pass the proof is published as "count by hand". Since 52b-ii-a: the squat's stance width with its twins, and its hips rising first and knees far forward once more bodies are filmed from the floor (`exercises/squat.json`). Since 52c-i: the squat jack (Kd's two videos jump up out of each wide squat, which the squat jump counts) and the Smith machine split squat, a twin of the lunge that stays split between reps (4 of 10 counted). Since 52c-ii: more hip-thrust and L-sit videos (two people each pass with both, neither with the other left out), the tuck L-sit (a seated body's shape), a long sit on the floor (it reads as an L-sit) and the decline crunch. Since 52d-i (Kd's choice): his sit-and-stand on a chair (`usual_v08`) counts its chair squat under the squat and says "Go lower to count." at 8 pictures a second and on the phone's reading of his first sit.
     - 54a. [x] **The squat's family, and every wait told** — merged 2026-12-01 (PR #700).
     - 54b. [x] **The squat jack** — merged 2026-12-02 (PR #715).

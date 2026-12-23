@@ -1,13 +1,22 @@
 import { Check, Monitor, Smartphone } from 'lucide-react';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS } from '../gymPageLooks';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName } from '../gymPageLooks';
+import { comicThumb } from '../websiteArt';
 
-// The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): four
-// looks, nine colours, and the width the page is drawn at.
+// The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the
+// four still looks and the styles of Kd's video (Q13; Comic first, Q13-a), nine colours, and the width the page is drawn at.
 
-/** A small drawing of a look, in the colour picked: its background, its name, a line and a button. */
-function LookSample({ look, colour }) {
+/** A small drawing of a look, in the colour picked: its background, its name, a line and a button. A style is shown by its
+ *  own first drawing for the business's kind. */
+function LookSample({ look, colour, orgType }) {
   const l = PAGE_LOOKS[look];
   const c = PAGE_COLOURS[colour][l.shade];
+  if (look === 'comic') {
+    return (
+      <span aria-hidden="true" className="flex flex-none items-center justify-center overflow-hidden rounded-md" style={{ width: 72, height: 54, background: l.bg, border: '1px solid var(--line)' }}>
+        <img src={comicThumb(orgType)} alt="" width={66} height={44} style={{ display: 'block', border: `2px solid ${l.ink}`, borderRadius: 2 }} />
+      </span>
+    );
+  }
   const round = look === 'photo' || look === 'calm' ? 99 : 2;
   return (
     <span
@@ -25,8 +34,9 @@ function LookSample({ look, colour }) {
   );
 }
 
-/** The four looks as boxes to pick, each with its drawing and a line saying what it is. */
-export function LookPicker({ value, colour, disabled, onChange }) {
+/** The looks as boxes to pick, each with its drawing and a line saying what it is. `orgType`: the business's kind, whose
+ *  drawings a style is shown with. */
+export function LookPicker({ value, colour, orgType, disabled, onChange }) {
   return (
     <div role="radiogroup" aria-label="Look" className="c-choices">
       {LOOK_CHOICES.map((choice) => {
@@ -42,7 +52,7 @@ export function LookPicker({ value, colour, disabled, onChange }) {
             className={`c-choice${on ? ' c-choice-on' : ''}`}
             style={{ alignItems: 'center', textAlign: 'left', font: 'inherit' }}
           >
-            <LookSample look={choice.key} colour={colour} />
+            <LookSample look={choice.key} colour={colour} orgType={orgType} />
             <span className="flex flex-col gap-0.5 min-w-0">
               <span className={`c-s15 c-w6 ${on ? 'c-ui' : 'c-t1'}`}>{choice.name}</span>
               <span className="c-s14 c-t2">{choice.line}</span>
@@ -69,8 +79,8 @@ export function ColourPicker({ value, look, disabled, onChange }) {
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={choice.name}
-              title={choice.name}
+              aria-label={colourName(choice.key, look)}
+              title={colourName(choice.key, look)}
               disabled={disabled}
               onClick={() => onChange(choice.key)}
               className="flex items-center justify-center rounded-full flex-none"
@@ -89,15 +99,15 @@ export function ColourPicker({ value, look, disabled, onChange }) {
           );
         })}
       </div>
-      <span className="c-s14 c-t2">Colour: {COLOUR_CHOICES.find((c) => c.key === value)?.name}</span>
+      <span className="c-s14 c-t2">Colour: {colourName(value, look)}</span>
     </div>
   );
 }
 
-/** The four looks in one row, for the preview's bar. */
+/** The looks by name, three to a row, for the panel beside the whole website: the website changes as one is pressed. */
 export function LookSwitch({ value, disabled = false, onChange }) {
   return (
-    <div role="radiogroup" aria-label="Look" className="c-seg2" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', width: 'min(400px, 100%)' }}>
+    <div role="radiogroup" aria-label="Look" className="c-seg2" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', width: 'min(400px, 100%)' }}>
       {LOOK_CHOICES.map((choice) => (
         <button key={choice.key} type="button" role="radio" aria-checked={value === choice.key} disabled={disabled} onClick={() => onChange(choice.key)} style={{ padding: '0 10px' }}>
           {choice.name}

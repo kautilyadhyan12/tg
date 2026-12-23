@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { PixelRatio, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { colours } from "./colours";
-import { fonts, Txt } from "./Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "./Txt";
 
 // Wheels of choices to spin, as a phone's own alarm clock has (a reminder's time, 19e; a date of birth, 14e-i):
 // the middle row of each is the pick, on an orange band across them all. A row grows with the phone's text size,
@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   },
   bandWide: { left: 0, right: 0 },
   wheelRow: { alignItems: "center", justifyContent: "center" },
-  wheelWords: { fontFamily: fonts.regular, fontSize: 20, lineHeight: 26 },
-  wheelPick: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 30 },
+  wheelWords: { fontFamily: fonts.regular, fontSize: 20, ...WHOLE_LETTERS },
+  wheelPick: { fontFamily: fonts.bold, fontSize: 24, ...WHOLE_LETTERS },
 });

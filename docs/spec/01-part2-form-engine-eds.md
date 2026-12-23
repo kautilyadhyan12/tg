@@ -4696,6 +4696,47 @@ own to set: one that has no how-to recorded fails a test.
   than this) and is told, fairly, to press both.
 - **A hold** has no reps: it keeps the lines it has.
 
+**As built, begun before standing still (53o, 2026-12-22; `rulings/2026-12-22-53o.md`).** Every rep is measured from where the person
+stood still, 0.2 s of it. Somebody who walks back from the phone and begins at once has given the camera no such moment: their reps count
+nothing, and until 53o they heard no reason before "No reps counted yet." at 20 s. For every exercise the camera counts by reps, with
+nothing of its own to set:
+- **As they begin a second rep with no pause before it**, the screen and the coach say "Hold still so the camera can find you."
+  (`MatchFrame.early`: not yet read standing, going out from the start position as far as a rep begins, having done so and come back once
+  already; `LiveSet`). Neither rep counts. They hold still, "go" sounds, and every rep from there counts one by one. The same after the phone
+  is knocked in the middle of a set, at the foot.
+- **Never as the first rep ends** (round one, H1). Most people pause there for a moment, and the camera reads them by itself: told then, they
+  were asked to stop in the middle of a rep that counted. They lose that first rep, hear "go", and are told nothing.
+- **Only while it is true:** the words go in the picture in which the camera reads the person, and where the coach is still saying them he is
+  stopped before "go" (`LiveView.hush`). Gone too as the phone moves, when the person is lost, and 8 s after the last such rep began. Said once
+  the voice is quiet, and not at all where the person has been read by then; again no sooner than 10 s after, as a rep begins. Meanwhile the
+  first how-to is not begun and nobody is asked to copy the starting position, which they pass through in each rep; where the coach then says
+  how to do the exercise again, or that no reps are counted, the screen shows that instead.
+- **Never searching for ever** (Kd, 2026-12-23: *"it needs to be accurate though otherwise users will be waiting forever and camera will be
+  searching forever"*). Until 53o nothing followed "Hold still" for somebody the camera could not read. Now, asked for 8 s in all and still not
+  read, they hear "No reps counted yet. Make sure the camera sees you from the same angle ..." at once and not at 20 s, and 8 s later the screen
+  says "Still not counting? Tap the screen to count this set yourself.", until the camera has them; meanwhile they are asked nothing more. In a
+  set that had counted, the phone knocked in the middle, it follows "Hold still" by itself, after 16 s. Somebody the camera has, or never asked,
+  sees it only after 20 s more of trying since they were told of the angle, for 8 s at a time: they may be at rest, or about to do their first
+  good rep (the re-check, N1). It goes in the very answer in which the camera reads them or a rep counts, and once the phone has been moving for a
+  second, which starts every one of these waits afresh; a knock does not. **Measured:** begun at once and then holding still between reps, 211 of the 220 sets that could be
+  played so are found, half at once, 99 in 100 within 0.8 s, all within 0.9 (8 and 15 pictures a second, a point's shake added); the other 9
+  stand out of the start position, or in and out of it, and are told so. `begunAtOnce.test.ts` holds it on every kept set.
+- **Found once, then turned to the side** (Kd's question, 2026-12-23): nobody is asked again for having turned; the moment's stillness (0.2 s)
+  most people have before their first rep is enough (§12.5, "a turn or a step"). Measured on the standing exercises, each person redrawn a
+  quarter turn away and read standing there, then turned into place over 0.7 s: beginning at once, 113 of 125 sets count all their reps, after
+  half a second 120, after a second 123. **Known open:** the other 12 lose a rep or more, most only the first, with no word.
+- **The reps before it are never added back** (Kd: a count that goes from 0 to 3 looks like a fault). Tried on the laptop and left out for a
+  second reason: read again against the standing found later, a hang clean, two squat jumps, two clean and jerks and a thruster each counted
+  a rep of another exercise. Reading where they stand on the move instead, with no stillness asked, let 52 pairs of a set and another movement count where 21
+  did. The stillness is what keeps other movements out.
+- **Measured** on the 234 kept sets counted by eye, 15 pictures a second, the camera kept from reading them standing until their first rep was
+  under way: 213 lose reps. 183 are read by themselves after that rep (182 lose it alone), 27 are told, 3 neither (one rep, or a split stance).
+  Played from their first picture, at 8 and 15 a second, the camera had one of those told within a second. Never read standing at all: every
+  set of two reps or more that count told within a second of the second beginning, but two (one at the third; the split stance never). Standing still first: nobody told. Another movement than the exercise, begun at
+  once: told in 5 of 100 pairs; it is true of them too, and they count nothing, as before.
+- **Known open:** a rep begun in the camera's first half second, while it learns the body, is seen by nobody and lost with no word. Played
+  from their very first picture, 116 sets lose reps and 52 of them are not told, this among the reasons.
+
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
   thing the engine detects and plays only when that has just happened; nothing plays on a

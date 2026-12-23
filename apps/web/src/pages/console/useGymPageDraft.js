@@ -28,6 +28,9 @@ import {
 // Your website's draft (ROADMAP 20c-iv-a, Q1 to Q3): the website as the server has it, what the owner changed, and the one
 // Save (or Publish) that sends all of it. Everything waits for it; nothing a visitor sees changes before it.
 
+/** A saved photo's size, or nothing for one not saved yet. */
+const sizeOf = (saved) => (saved === undefined ? {} : { width: saved.width, height: saved.height });
+
 /** What Save says once it is done: whether the website went live, went offline, or stayed as it was. Taken down by KWAZO
  *  (Q6), it is never said to be live: what is saved waits for it to be back. */
 export function doneLine(was, now, takenDown = false) {
@@ -100,6 +103,8 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
       key: photo.key,
       place: photo.place,
       src: photo.id === null ? photo.preview : gymPhotoUrl({ gymId, photoId: photo.id }),
+      // A saved one's size, so its frame has its shape before it loads; a new one's is read as it loads.
+      ...sizeOf(page?.photos.find((p) => p.id === photo.id)),
       alt: coach !== null ? coach : photo.place === 'main' ? where : `${where}, photo ${same.indexOf(photo) + 1} of ${same.length}`,
     };
   });

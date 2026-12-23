@@ -592,6 +592,41 @@ describe("I picked the squat and curl instead: after three of them the coach say
   });
 });
 
+// 53o, and its round one H1: he squats with no pause, is asked to hold still, does, and the voice must not go on asking under "go".
+describe("squats begun before standing still", () => {
+  const file = join(__dirname, "..", "..", "..", "..", "packages", "movement", "test", "movement-points", "prisoner_squat_3.bodypoints");
+  const whole = decodeBodyPoints(new Uint8Array(readFileSync(file))).frames.filter((_, i) => i % 2 === 0);
+  const [first] = whole;
+  if (first === undefined) throw new Error("no video");
+  const t0 = first.t;
+  const upTo = whole.filter((f) => f.t - t0 < 5_500);
+  const end = (upTo[upTo.length - 1]?.t ?? 0) + 66;
+  const AT_ONCE = [...upTo, ...Array.from({ length: 30 }, (_, k) => ({ ...first, t: end + k * 66 }))].map(eventOf);
+
+  it("asked on the screen and aloud; found, the voice is stopped before \"go\", and the words are gone", async () => {
+    const { soundNative } = jest.requireMock<{ soundNative: { hush: () => void; play: (name: string) => void } }>("../../src/sound/soundNative");
+    const order: string[] = [];
+    await openTry();
+    await turnOn();
+    jest.spyOn(soundNative, "hush").mockImplementation(() => order.push("hush"));
+    jest.spyOn(soundNative, "play").mockImplementation((name) => order.push(name));
+    let asked = false;
+    for (const e of AT_ONCE) {
+      await play([e]);
+      if (!asked && sounds.spoken.some((c) => c.id === "hold_still")) {
+        asked = true;
+        expect(screen.getByText("Hold still so the camera can find you.")).toBeTruthy();
+        // The clip is being said from here on.
+        sounds.speaking = true;
+      }
+    }
+    expect(asked).toBe(true);
+    expect(order).toEqual(["hush", "go"]);
+    expect(screen.queryByText("Hold still so the camera can find you.")).toBeNull();
+    expect(countSays()).toBe("00 / 10");
+  });
+});
+
 describe("when the camera cannot count the set", () => {
   it("the camera stops: said in one line, the set goes on by hand with what it had counted", async () => {
     await openTry();

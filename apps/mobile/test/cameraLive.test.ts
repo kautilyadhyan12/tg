@@ -792,7 +792,7 @@ describe("the set's end", () => {
 // think it is a fault". A wait the camera makes before it can count is said on the screen and aloud, and the short "go" sound
 // says when it can count.
 describe("the camera waiting for the person to hold still (54a)", () => {
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, sideOn: false, heelsHidden: false, unjudged: false, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "ready", count: 0, progress: null, seen: true, rep: null, turned: null, poised: true, sideOn: false, heelsHidden: false, unjudged: false, early: false, ...over });
   it.each([
     ["setting up, in the start position, not yet ready: waits", "setUp", frame({ state: "waiting" }), true, false, true],
     ["setting up, out of the start position (bent over, crouched): no, the set-up's words stay (round one, H2)", "setUp", frame({ state: "waiting", poised: false }), true, false, false],
@@ -905,7 +905,7 @@ describe("a squat jack set up side on: told to turn to face the phone (the revie
     }));
     return { side, step, frames: [...side, ...real.map((f) => ({ ...f, t: f.t + side.length * step }))] };
   };
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: true, rep: null, turned: null, poised: false, sideOn: true, heelsHidden: false, unjudged: false, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: true, rep: null, turned: null, poised: false, sideOn: true, heelsHidden: false, unjudged: false, early: false, ...over });
   it.each([
     ["in the start position, side on, the phone standing: waits for them to turn", frame({}), true, false, true],
     ["facing the phone: no", frame({ sideOn: false, poised: true }), true, false, false],
@@ -959,7 +959,7 @@ describe("a squat jack set up side on: told to turn to face the phone (the revie
 });
 
 describe("a calf raise faced straight on: told on the screen to turn a little to one side (54h's review, H3)", () => {
-  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: false, rep: null, turned: null, poised: false, sideOn: false, heelsHidden: true, unjudged: false, ...over });
+  const frame = (over: Partial<MatchFrame>): MatchFrame => ({ t: 0, state: "waiting", count: 0, progress: null, seen: false, rep: null, turned: null, poised: false, sideOn: false, heelsHidden: true, unjudged: false, early: false, ...over });
   it.each([
     ["in the start position, facing the phone squarely, the phone standing: waits for them to turn a little", frame({}), true, false, true],
     ["turned a little, the heels read: no", frame({ heelsHidden: false, poised: true, seen: true }), true, false, false],

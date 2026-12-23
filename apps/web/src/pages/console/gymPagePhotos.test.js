@@ -20,7 +20,7 @@ const at = (draft) => draft.photos.map((p) => [p.key, p.place]);
 
 describe('the draft', () => {
   it('the top holds one, and each part three (Kd, 2026-12-09: "2 3 photo for each section")', () => {
-    expect(GYM_PAGE_PHOTOS_PER_PLACE).toEqual({ main: 1, about: 3, memberships: 3, facilities: 3 });
+    expect(GYM_PAGE_PHOTOS_PER_PLACE).toEqual({ main: 1, about: 3, memberships: 3, facilities: 3, faq: 3 });
   });
 
   it('adds new photos to their own part, up to its own count, and says how many did not fit', () => {
