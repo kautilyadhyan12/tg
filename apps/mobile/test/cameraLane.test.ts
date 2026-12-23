@@ -30,7 +30,7 @@ describe("the torch's lane", () => {
 });
 
 describe("the count in carved numerals", () => {
-  const across = (text: string, size: number) => [...text].reduce((w, ch) => w + (ch === ":" ? CARVED.colon : CARVED.digit), 0) * size;
+  const across = (text: string, size: number) => Array.from(text).reduce((w, ch) => w + (ch === ":" ? CARVED.colon : CARVED.digit), 0) * size;
 
   it("is as tall as the lit digits were where there is room, and keeps its size as it goes up", () => {
     const size = carvedSize("07", CAMERA_DIGITS, 400);

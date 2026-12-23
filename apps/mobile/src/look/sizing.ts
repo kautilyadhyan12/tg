@@ -187,7 +187,7 @@ export const CARVED = { tall: 0.714, ascent: 0.976, descent: 0.372, digit: 0.672
 /** The size that draws `text` in carved numerals `tall` points high, or as high as `room` points across let them be. Every digit
  *  is given the widest one's room, so the numerals keep their size as the count goes up. */
 export function carvedSize(text: string, tall: number, room: number): number {
-  const across = [...text].reduce((sum, ch) => sum + (ch === ":" ? CARVED.colon : CARVED.digit), 0);
+  const across = Array.from(text).reduce((sum, ch) => sum + (ch === ":" ? CARVED.colon : CARVED.digit), 0);
   return Math.max(1, Math.floor(Math.min(tall / CARVED.tall, across > 0 ? room / across : Infinity)));
 }
 

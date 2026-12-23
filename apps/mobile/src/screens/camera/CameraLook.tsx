@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import { laneOf } from "../../camera/lane";
 import { colours, medal } from "../../look/colours";
 import { TORCH, TORCH_BOX, WREATH_BOX, WREATH_LEAVES } from "../../look/laurel";
@@ -36,6 +36,15 @@ const MID = WREATH / 2;
 const LANE_LEAST = 120;
 const TORCH_TALL = 46;
 
+/** An upright bar `wide` across the lane's middle from `top` to `foot`, round at both ends. */
+function bar(wide: number, top: number, foot: number): string {
+  const r = Math.min(wide, foot - top) / 2;
+  const n = (v: number) => v.toFixed(1);
+  const [left, right] = [n(MID - wide / 2), n(MID + wide / 2)];
+  const round = `${n(wide / 2)} ${n(r)} 0 0 1`;
+  return `M${left} ${n(top + r)}A${round} ${right} ${n(top + r)}V${n(foot - r)}A${round} ${left} ${n(foot - r)}Z`;
+}
+
 /** The torch's lane: `done` of `target`, reps or a hold's whole seconds, `tall` points from the wreath's top to the lane's
  *  foot. The words say the same count, so a screen reader is not told it twice. */
 export const TorchLane = memo(function TorchLane({ done, target, timed, tall }: { done: number; target: number; timed: boolean; tall: number }) {
@@ -44,7 +53,7 @@ export const TorchLane = memo(function TorchLane({ done, target, timed, tall }: 
   const { share, notches, reached } = laneOf(done, target, timed);
   const foot = tall - 1;
   const y = (at: number) => foot - at * (foot - LANE_TOP);
-  const filled = share > 0 ? { y: y(share), height: foot - y(share) } : null;
+  const filled = share > 0 ? y(share) : null;
   const flame = TORCH_TALL / TORCH_BOX.height;
   return (
     <View testID="camera-lane" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -75,19 +84,19 @@ export const TorchLane = memo(function TorchLane({ done, target, timed, tall }: 
             />
           ))}
         </G>
-        <Rect x={MID - 4} y={LANE_TOP} width={8} height={foot - LANE_TOP} rx={4} fill={colours.laneTrack} stroke={colours.laneEdge} strokeWidth={1} />
+        <Path d={bar(8, LANE_TOP, foot)} fill={colours.laneTrack} stroke={colours.laneEdge} strokeWidth={1} />
         {filled === null ? null : (
           <>
-            <Rect x={MID - 9} y={filled.y} width={18} height={filled.height} rx={9} fill={colours.orange} opacity={0.14} />
-            <Rect x={MID - 6.5} y={filled.y} width={13} height={filled.height} rx={6.5} fill={colours.orange} opacity={0.24} />
-            <Rect x={MID - 4} y={filled.y} width={8} height={filled.height} rx={4} fill="url(#laneFire)" />
+            <Path d={bar(18, filled, foot)} fill={colours.orange} opacity={0.14} />
+            <Path d={bar(13, filled, foot)} fill={colours.orange} opacity={0.24} />
+            <Path d={bar(8, filled, foot)} fill="url(#laneFire)" />
           </>
         )}
         {notches.map((n) => (
           <Line key={String(n.at)} x1={MID - 10} x2={MID + 10} y1={y(n.at)} y2={y(n.at)} stroke={n.lit ? colours.laneNotchLit : colours.laneNotch} strokeWidth={2} />
         ))}
         {filled === null || reached ? null : (
-          <G testID="camera-torch" transform={`translate(${String(MID - (TORCH_BOX.width * flame) / 2)} ${String(filled.y + 6 - TORCH_TALL)}) scale(${String(flame)})`}>
+          <G testID="camera-torch" transform={`translate(${String(MID - (TORCH_BOX.width * flame) / 2)} ${String(filled + 6 - TORCH_TALL)}) scale(${String(flame)})`}>
             <Path d={TORCH.light} fill={colours.orange} opacity={0.35} />
             <Path d={TORCH.flame} fill={colours.orange} />
             <Path d={TORCH.heart} fill={colours.flamePale} />
