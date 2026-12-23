@@ -585,7 +585,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q11. [x] **Coaches, and classes with this week's timetable, on the page** (Q12 joined in) · merged 2026-12-11 · PR #799
    - Q12. Joined into Q11 on 2026-12-11 (`rulings/2026-12-11-web-jobs-joined.md`). Nothing dropped.
    - Q13. **The website's styles**, the ten of Kd's video (Kd, 2026-12-10, `rulings/2026-12-09-q3.md`), in four jobs, not ten (Kd, 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`), the two 3D worlds last; each kind of business with its own pictures. Each style within a size limit per visit, tested, and no videos (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`). After Q3. Screen or wording, each; Opus high.
-     - Q13-a. [ ] **The first style, with what every style shares**: the scroll-driven comic, the business choosing its style, and each kind of business's own pictures.
+     - Q13-a. [x] **The first style, Comic, with what every style shares** · merged 2026-12-23 · PR #853
      - Q13-b. [ ] **Four more styles**: x-ray cursor, paper cutout collage, liquid gradient, pull-back reveal. After Q13-a and Q14-b (Kd, 2026-12-22, `rulings/2026-12-22-q14-advice.md`): as drawn, X-ray, Paper cutouts and Liquid stutter on a cheap phone, and Pull-back's, X-ray's and Paper cutouts' pictures are two to four times over the phone's limit.
      - Q13-c. [ ] **Three styles with depth**: isometric flyover, draggable 3D gallery, point cloud portrait. After Q13-b.
      - Q13-d. [ ] **The two 3D worlds**: drivable world, walk-in showroom. After Q13-c.
