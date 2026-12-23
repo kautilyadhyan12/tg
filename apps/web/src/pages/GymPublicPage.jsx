@@ -25,7 +25,7 @@ import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facil
 import { lookOf, menuPlan, movingLook, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { comicPanels } from './websiteArt';
 import { ComicBand, ComicClose, ComicFirst } from './websiteComic';
-import { useComingIn } from './websiteMotion';
+import { MotionProvider, lessMotion, useComingIn, useMotion } from './websiteMotion';
 import Jump from './websiteJump';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
@@ -551,7 +551,7 @@ function Coaches({ title, coaches, photos, onOpen }) {
 function CoachRow({ title, coaches, photos, onOpen }) {
   const row = useRef(null);
   const { shape, learn } = useShapes();
-  const slide = (way) => row.current?.scrollBy?.({ left: way * row.current.clientWidth, behavior: 'smooth' });
+  const slide = (way) => row.current?.scrollBy?.({ left: way * row.current.clientWidth, behavior: lessMotion() ? 'instant' : 'smooth' });
   return (
     <section id="pg-coaches" className="pg-sec">
       <div className="pg-row-head">
@@ -841,12 +841,13 @@ const SHARED_SIZES = '(min-width: 760px) 560px, 70vw';
 const PIECES =
   '.pg-sec > .pg-h2, .pg-row-head, .pg-words, .pg-frames, .pg-main > .pg-frame, .pg-highlight, .pg-plan, .pg-coach, .pg-facilities li, .pg-qa, .pg-box, .pg-close';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, moveAnyway = false, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const moving = movingLook(look);
   const root = useRef(null);
-  useComingIn(root, moving ? PIECES : null);
+  const { state: motion, moves } = useMotion(root, { moving, preview, anyway: moveAnyway });
+  useComingIn(root, moves.on ? PIECES : null);
   const live = useLive();
   /** The clock the page's days are read against: the server's until the page's code has taken over its drawing (Q14-a), then
    *  the visitor's own. */
@@ -1191,7 +1192,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
 
   return (
     <div className="pg" style={pageColours(look, colour)}>
-      <div ref={root} className={`pg-in pg-${look}${moving ? ' pg-moving' : ''}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
+      <div ref={root} data-motion={motion} className={`pg-in pg-${look}${moving ? ' pg-moving' : ''}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
         {offerBand}
 
         <nav className="pg-nav" aria-label={`${page.name} menu`}>
@@ -1213,13 +1214,15 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
           </div>
         </nav>
 
-        {editor === null ? (topMoving ?? top) : editor.top(topMoving ?? top)}
+        <MotionProvider value={moves}>
+          {editor === null ? (topMoving ?? top) : editor.top(topMoving ?? top)}
 
-        <main className="pg-wrap">
-          {moving ? movingParts() : drawn.map((name) => <Fragment key={name}>{part(name)}</Fragment>)}
-          {contact}
-          {moving ? <ComicClose page={page} memberships={lines} panels={panels} /> : null}
-        </main>
+          <main className="pg-wrap">
+            {moving ? movingParts() : drawn.map((name) => <Fragment key={name}>{part(name)}</Fragment>)}
+            {contact}
+            {moving ? <ComicClose page={page} memberships={lines} panels={panels} /> : null}
+          </main>
+        </MotionProvider>
 
         {/* The foot of the page, as a business's own website has it (Kd, 2026-12-11, at Q10's click-through: "not looking
             good not professional footer"): the business, the parts, how to reach it and where it is online, each a column

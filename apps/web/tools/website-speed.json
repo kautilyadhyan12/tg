@@ -1,0 +1,88 @@
+{
+  "comic": {
+    "phone": {
+      "on": "2026-12-23",
+      "fps": 54,
+      "late": 2,
+      "held": {
+        "fps": 57,
+        "late": 0
+      },
+      "under": {
+        "fps": 53,
+        "late": 2
+      },
+      "began": "on",
+      "still": false,
+      "foot": 0,
+      "kb": 415
+    },
+    "weak": {
+      "on": "2026-12-23",
+      "fps": 45,
+      "late": 3,
+      "held": {
+        "fps": 47,
+        "late": 1
+      },
+      "under": {
+        "fps": 44,
+        "late": 5
+      },
+      "began": "on",
+      "still": false,
+      "foot": 0,
+      "kb": 415
+    },
+    "computer": {
+      "on": "2026-12-23",
+      "fps": 59,
+      "late": 0,
+      "held": {
+        "fps": 59,
+        "late": 0
+      },
+      "under": {
+        "fps": 59,
+        "late": 0
+      },
+      "began": "on",
+      "still": false,
+      "foot": 0,
+      "kb": 771
+    },
+    "real": {
+      "on": "2026-12-23",
+      "mark": "84fb83f3b4c0",
+      "fps": 51,
+      "late": 3,
+      "held": {
+        "fps": 54,
+        "late": 1
+      },
+      "under": {
+        "fps": 50,
+        "late": 4
+      },
+      "began": "on",
+      "still": false,
+      "foot": 2,
+      "kb": 415,
+      "gb": 4,
+      "screen": "432 by 837"
+    },
+    "stillPage": {
+      "phone": {
+        "seen": 15,
+        "of": 15,
+        "lost": []
+      },
+      "computer": {
+        "seen": 15,
+        "of": 15,
+        "lost": []
+      }
+    },
+    "mark": "6e11ddb1c3cf"
+  }
+}

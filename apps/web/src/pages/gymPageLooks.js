@@ -119,7 +119,7 @@ export const PAGE_LOOKS = {
 };
 
 /** The looks that move (Q13): their own first screen, and the layout under it they share (`websiteMoving.css`). */
-const MOVING_LOOKS = ['comic'];
+export const MOVING_LOOKS = ['comic'];
 export const movingLook = (look) => MOVING_LOOKS.includes(look);
 
 /** The looks and colours in the order the business picks from, with their names. */

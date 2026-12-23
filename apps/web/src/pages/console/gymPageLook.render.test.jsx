@@ -2,7 +2,7 @@
 // colour picked, and each style shown by its own first drawing for the business's kind.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { ColourPicker, LookPicker } from './GymPageLook';
+import { ColourPicker, LookPicker, StillHere } from './GymPageLook';
 
 afterEach(cleanup);
 
@@ -46,5 +46,33 @@ describe('the looks to pick from', () => {
     const onChange = pick();
     fireEvent.click(choice('Comic'));
     expect(onChange).toHaveBeenCalledWith('comic');
+  });
+});
+
+// Q14-b: an owner whose computer has its animations off picks Comic, "It moves as visitors scroll", and sees nothing move.
+describe('on a device set to less motion', () => {
+  const less = (on) => vi.stubGlobal('matchMedia', () => ({ matches: on, addEventListener: () => {}, removeEventListener: () => {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a design that moves says why it stands still here, with a button to see it move, and one to keep it still again', () => {
+    less(true);
+    const onMoves = vi.fn();
+    const { rerender } = render(<StillHere look="comic" moves={false} onMoves={onMoves} />);
+    expect(screen.getByRole('status').textContent).toContain('This device is set to less motion, so Comic stays still here. Most visitors see it move.');
+    fireEvent.click(screen.getByRole('button', { name: 'Show it moving' }));
+    expect(onMoves).toHaveBeenCalledWith(true);
+    rerender(<StillHere look="comic" moves onMoves={onMoves} />);
+    expect(screen.getByRole('status').textContent).toContain('Comic moves as you scroll your website here.');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep it still' }));
+    expect(onMoves).toHaveBeenLastCalledWith(false);
+  });
+
+  it('nothing is said of a still look, nor on any other device', () => {
+    less(true);
+    const { rerender } = render(<StillHere look="clean" moves={false} onMoves={() => {}} />);
+    expect(screen.queryByTestId('still-here')).toBeNull();
+    less(false);
+    rerender(<StillHere look="comic" moves={false} onMoves={() => {}} />);
+    expect(screen.queryByTestId('still-here')).toBeNull();
   });
 });

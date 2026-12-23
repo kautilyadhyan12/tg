@@ -4,8 +4,6 @@
    bottom edges. The second half is the comic's own. Colours are named, never written, as in gymPage.css. A business's photo
    is whole at its own shape, its frame the photo itself (`websiteFrames.js`); a press opens it full size. */
 
-@property --rise { syntax: '<number>'; inherits: true; initial-value: 1; }
-
 /* ── shared: the grid ──────────────────────────────────────────────────── */
 .pg-moving { --pg-pad: 18px; --pg-gap: 64px; --pg-bar: 67px; --pg-wide: 1180px; overflow-x: clip; }
 .pg-moving figure { margin: 0; }
@@ -90,27 +88,33 @@ button.pg-coach-face { cursor: zoom-in; }
 .pg-moving .pg-now { margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--pg-fill); color: var(--pg-on-fill); font-size: 14px; font-weight: 700; }
 
 /* The band between two parts, the width of the window. */
-.pg-band { position: relative; height: 230px; width: 100cqw; margin-inline: calc(50% - 50cqw); overflow: hidden; }
-.pg-track { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 18px; will-change: transform; }
+.pg-band { position: relative; contain: strict; height: 230px; width: 100cqw; margin-inline: calc(50% - 50cqw); overflow: hidden; }
+.pg-track { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 18px; }
+[data-motion='on'] .pg-track { will-change: transform; }
 /* The last picture, fading into the words beside it. */
 .pg-close { position: relative; display: grid; border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); overflow: hidden; }
 .pg-close-pic { min-height: 240px; }
 .pg-close-words { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 24px 22px 28px; min-width: 0; }
 .pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 96px; background: linear-gradient(180deg, transparent, var(--pg-surface)); pointer-events: none; }
 
-/* A held first screen: `--pg-vh` is the window's height, the bar's taken off; never so low that words have no room
-   (`--pg-least`). In a very low window (a phone on its side) nothing is held: the whole page is drawn as it ends. */
+/* The first screen, still or held (Q14-b). Still, as the page arrives and wherever it does not move, it is one screen tall with
+   the page's parts right under it; while it moves (`data-motion='on'`, `useMotion`) it is held for six. Every style of a
+   design that hides, moves or waits stands behind `data-motion='on'`, so nothing of the still page is missing with no code at
+   all. On a computer it arrives close up on its first picture, where the movement starts.
+   `--pg-vh` is the window's height, the bar's taken off; never so low that words have no room (`--pg-least`). In a very low
+   window (a phone on its side) nothing is held: the whole page is drawn as it ends. */
 .pg-moving { --pg-least: 560px; --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100vh) - var(--pg-bar))); }
 @supports (height: 100svh) { .pg-moving { --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100svh) - var(--pg-bar))); } }
 /* In Your website, the room its box has: under the console's bar, and on a phone over the bar at the foot too. */
 .pg-editing.pg-moving { --pg-bar: 0px; --pg-vh: calc(100vh - 170px); }
-.pg-tall { height: calc(var(--pg-pin) * 6); scroll-margin-top: var(--pg-bar); }
+.pg-moving .pg-tall { height: var(--pg-pin); scroll-margin-top: var(--pg-bar); }
+[data-motion='on'] .pg-tall { height: calc(var(--pg-pin) * 6); }
 .pg-pin { position: sticky; top: var(--pg-bar); height: var(--pg-pin); overflow: hidden; }
 
-/* What comes in as it is reached. */
-[data-rise] { transition: --rise 0.6s ease-out calc(var(--i, 0) * 80ms); opacity: var(--rise); translate: 0 calc((1 - var(--rise)) * 28px); }
-[data-rise='wait'] { --rise: 0; }
-[data-rise='in'] { --rise: 1; }
+/* What comes in as it is reached. Only what the browser moves without drawing the piece again (opacity, translate, scale, rotate):
+   a number of the page's own, worked out in every element inside each piece at each frame, halved the frames on a weak phone. */
+[data-rise] { transition: opacity 0.6s ease-out, translate 0.6s ease-out; transition-delay: calc(var(--i, 0) * 80ms); }
+[data-rise='wait'] { opacity: 0; translate: 0 28px; }
 
 @container (min-width: 760px) {
   .pg-moving { --pg-pad: 24px; --pg-gap: 104px; --pg-least: 400px; }
@@ -223,7 +227,7 @@ button.pg-coach-face { cursor: zoom-in; }
 .pg-panel-c { grid-area: c; }
 .pg-panel-d { grid-area: d; }
 .pg-panel-e { grid-area: e; }
-.pg-comic .pg-panel:is(.pg-panel-b, .pg-panel-c, .pg-panel-d, .pg-panel-e) { --ink: 0; }
+.pg-comic[data-motion='on'] .pg-panel:is(.pg-panel-b, .pg-panel-c, .pg-panel-d, .pg-panel-e) { --ink: 0; }
 .pg-panel-a img { object-position: 50% 60%; }
 .pg-panel-b img { object-position: 60% 40%; }
 .pg-panel-e img { object-position: 50% 55%; }
@@ -264,10 +268,10 @@ button.pg-coach-face { cursor: zoom-in; }
 .pg-comic .pg-day { border-color: var(--pg-ink); }
 .pg-comic .pg-reach-line { border: 2px solid var(--pg-ink); border-radius: 4px; }
 .pg-comic .pg-facilities .pg-ic, .pg-comic .pg-ticks .pg-ic { color: var(--pg-accent); }
-/* The business's photos are printed: the dots of a printed page over them, in ink before they are in colour. */
-.pg-comic .pg-frames .pg-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+/* The business's photos are printed: the dots of a printed page over them. On a computer they are in ink before they are in
+   colour; on a phone that alone cost a frame in seven (Q14-b), and a photo lands in colour. */
+.pg-comic .pg-frames .pg-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(circle, color-mix(in srgb, var(--pg-ink) 20%, transparent) 1.1px, transparent 1.7px) 0 0 / 6px 6px; }
-.pg-comic .pg-frames .pg-frame img { filter: grayscale(calc(1 - var(--rise))) contrast(calc(1.5 - 0.5 * var(--rise))); }
 /* The star on a free membership. */
 .pg-comic .pg-plan:has(> .pg-burst) .pg-plan-head { padding-right: 58px; }
 .pg-burst { position: absolute; top: -12px; right: -8px; z-index: 2; width: 84px; height: 84px; display: grid; place-items: center; font-size: 22px; line-height: 1; rotate: 12deg;
@@ -284,21 +288,26 @@ button.pg-coach-face { cursor: zoom-in; }
   background: var(--pg-note); color: var(--pg-ink); }
 .pg-comic .pg-qa > .pg-text::after { right: 30px; top: -10px; transform: skewX(25deg) rotate(225deg); }
 
-/* The strip and the last picture. */
+/* The strip and the last picture. Still, the strip shows its middle, every drawing inked in. */
 .pg-comic .pg-band { background: var(--pg-bg) var(--pg-dots); border-block: var(--pg-frame-line); }
-.pg-comic .pg-track { padding: 0 24px; transform: translateX(calc(8cqw - var(--sp, 0) * (100% - 84cqw))); }
-.pg-comic .pg-panel.pg-cell { flex: 0 0 auto; height: calc(100% - 48px); aspect-ratio: 3 / 2; --ink: clamp(0, calc(var(--sp, 0) * 7.5 - var(--k) * 0.9 - 0.4), 1); }
+.pg-comic .pg-track { padding: 0 24px; transform: translateX(calc(8cqw - var(--sp, 0.5) * (100% - 84cqw))); }
+.pg-comic .pg-panel.pg-cell { flex: 0 0 auto; height: calc(100% - 48px); aspect-ratio: 3 / 2; }
+.pg-comic[data-motion='on'] .pg-panel.pg-cell { --ink: clamp(0, calc(var(--sp, 0) * 7.5 - var(--k) * 0.9 - 0.4), 1); }
 .pg-comic .pg-cell:nth-child(odd) { rotate: -1deg; }
 .pg-comic .pg-cell:nth-child(even) { rotate: 0.8deg; }
 .pg-comic .pg-close { border: var(--pg-frame-line); box-shadow: 6px 6px 0 var(--pg-ink); }
-.pg-comic .pg-panel.pg-close-pic { border: 0; box-shadow: none; --ink: var(--rise); }
+.pg-comic .pg-panel.pg-close-pic { border: 0; box-shadow: none; }
+.pg-close[data-rise] .pg-inked { transition: clip-path 0.55s ease-out; }
+.pg-close[data-rise='wait'] .pg-inked { clip-path: inset(0 0 100% 0); }
 .pg-comic .pg-close .pg-h2 { font-size: 32px; line-height: 1.1; }
 
 /* A piece lands on the page, a little bigger and turned, then lies flat. */
-.pg-comic [data-rise] { transition: --rise 0.55s cubic-bezier(0.34, 1.7, 0.6, 1) calc(var(--i, 0) * 70ms); opacity: clamp(0, calc(var(--rise) * 3), 1); translate: none;
-  scale: calc(1.16 - 0.16 * var(--rise)); rotate: calc((1 - var(--rise)) * -2.5deg); }
+.pg-comic [data-rise] { transition: opacity 0.12s linear, scale 0.55s cubic-bezier(0.34, 1.7, 0.6, 1), rotate 0.55s cubic-bezier(0.34, 1.7, 0.6, 1); transition-delay: calc(var(--i, 0) * 70ms); }
+.pg-comic [data-rise='wait'] { translate: none; scale: 1.16; rotate: -2.5deg; }
 
 @container (min-width: 760px) {
+  .pg-comic .pg-frames[data-rise] .pg-frame img { transition: filter 0.55s ease-out; }
+  .pg-comic .pg-frames[data-rise='wait'] .pg-frame img { filter: grayscale(1) contrast(1.5); }
   .pg-comic .pg-strip { padding: 8px 12px; gap: 6px 12px; }
   .pg-comic .pg-say { font-size: 19px; padding: 4px 12px; -webkit-line-clamp: 2; }
   .pg-comic .pg-say ~ .pg-note span { display: inline; }
@@ -310,13 +319,18 @@ button.pg-coach-face { cursor: zoom-in; }
   .pg-comic .pg-title .pg-kicker { font-size: 17px; }
   .pg-comic .pg-title .pg-name { font-size: 26px; }
 
-  /* On a computer the view starts close on the first panel. Its place is worked out here, by the sums the page's code does
+  /* On a computer the view starts close on the first panel, unless the page is to stand still: then the whole comic page is
+     there, as it is at the end of the movement. The place is worked out here, by the sums the page's code does
      (`paintBook`), so the page the server drew starts where the code will have it. `tan(atan2(a, b))` is a over b. */
   .pg-book { --cw: min(1180px, 100cqw - 48px); --aw: calc((var(--cw) - 28px) * 0.70149 + 14px); --ah: calc((var(--pg-pin) - 54px) * 0.53488);
     --s: min(2.2, tan(atan2(94cqw, var(--aw))), tan(atan2(calc(var(--pg-pin) * 0.92), var(--ah))));
     top: 18px; bottom: 22px; width: var(--cw); gap: 14px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
     grid-template-areas: 'a a b' 'c d e';
     transform: translate(calc(var(--cw) / 2 - var(--aw) / 2 * var(--s)), calc(var(--pg-pin) / 2 - 18px - var(--ah) / 2 * var(--s))) scale(var(--s)); }
+}
+[data-motion='off'] .pg-book { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pg-moving:not([data-motion='on']) .pg-book { transform: none; }
 }
 @container (min-width: 1000px) {
   .pg-comic .pg-panel-a .pg-strip { flex-wrap: nowrap; }
@@ -328,16 +342,18 @@ button.pg-coach-face { cursor: zoom-in; }
 /* Printed: nothing waits, nothing is held, every membership is there. */
 @media print {
   .pg-in [data-rise] { opacity: 1; translate: none; scale: none; rotate: none; }
+  .pg-moving .pg-inked { clip-path: none !important; transition: none !important; }
+  .pg-moving .pg-frame img { filter: none !important; transition: none !important; }
   .pg-moving .pg-more { display: none; }
   .pg-moving .pg-plans, .pg-moving .pg-team { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
   .pg-moving .pg-plan, .pg-moving .pg-coach { flex: 0 1 calc(50% - 7px); break-inside: avoid; }
-  .pg-tall { height: auto; }
+  .pg-moving .pg-tall { height: auto; }
   .pg-pin { position: relative; top: 0; height: 620px; }
   .pg-moving .pg-book { transform: none !important; }
   .pg-moving .pg-book .pg-panel { --ink: 1 !important; }
 }
 @media (max-height: 479px) {
-  .pg-tall { height: auto; }
+  .pg-moving .pg-tall { height: auto; }
   .pg-pin { position: relative; top: 0; height: 620px; }
   .pg-moving .pg-book { transform: none !important; }
   .pg-moving .pg-book .pg-panel { --ink: 1 !important; }

@@ -1,10 +1,15 @@
 // The styles of a moving design (ROADMAP Stage 2 item 29, Q13), read as text: no other test can see a price that the styles
 // hide, a part that never comes in, or a first picture that jumps when the page's code arrives.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { paintBook } from './websiteComicBook';
 
-const css = readFileSync(new URL('./websiteMoving.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const HERE = new URL('.', import.meta.url);
+const textOf = (name) => readFileSync(new URL(name, HERE), 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+/** The moving designs' own files, by their name (`website…`): a new design's are among them the day they are made. */
+const OWN = readdirSync(HERE).filter((name) => /^website.*\.(css|jsx?)$/.test(name) && !/\.test\.|TestPage/.test(name));
+const SHEETS = OWN.filter((name) => name.endsWith('.css'));
+const css = SHEETS.map(textOf).join('\n');
 /** Every rule: what it is on, what it says, and the @media, @container or @supports it is in ('' for none). */
 const rules = [];
 for (let at = 0, inside = '', start = 0; at < css.length; at += 1) {
@@ -44,43 +49,115 @@ describe('nothing a visitor needs is taken off the screen', () => {
       // On a phone, where a finger slides the coaches; a tick beside a box of its own; a reason's line, said on the page below.
       '.pg-moving .pg-arrows',
       '.pg-moving .pg-highlight > .pg-ic',
+      // A piece still under the window, on a page that moves: the page's code says which (`useComingIn`).
+      "[data-rise='wait']",
       '.pg-comic .pg-say ~ .pg-note span',
       '@container (max-width: 359px) .pg-comic .pg-say ~ .pg-note',
       '@media print .pg-moving .pg-more',
     ]);
   });
 
-  it('a part that has been reached is there: whole once it is in, and whole where nothing waits', () => {
-    expect(rules.filter((r) => /--rise:/.test(r.what) && !r.on.startsWith('@property')).map((r) => [r.on, r.what])).toEqual([
-      ["[data-rise='wait']", '--rise: 0;'],
-      ["[data-rise='in']", '--rise: 1;'],
+  it('a part that has been reached is there: only one that waits is unseen, turned or in ink, and what moves it costs a weak phone little', () => {
+    const waits = rules.filter((r) => r.on.includes("[data-rise='wait']"));
+    expect(waits.map((r) => [r.on, r.what, r.inside])).toEqual([
+      ["[data-rise='wait']", 'opacity: 0; translate: 0 28px;', ''],
+      [".pg-close[data-rise='wait'] .pg-inked", 'clip-path: inset(0 0 100% 0);', ''],
+      [".pg-comic [data-rise='wait']", 'translate: none; scale: 1.16; rotate: -2.5deg;', ''],
+      // On a computer alone: on a phone it cost a frame in seven.
+      [".pg-comic .pg-frames[data-rise='wait'] .pg-frame img", 'filter: grayscale(1) contrast(1.5);', WIDE],
     ]);
-    expect(css).toMatch(/@property --rise \{[^}]*initial-value: 1;/);
-    expect(said('[data-rise]', 'opacity')).toBe('var(--rise)');
-    expect(said('.pg-comic [data-rise]', 'opacity')).toBe('clamp(0, calc(var(--rise) * 3), 1)');
+    // Come in, a piece is drawn as if it had never waited: its other rules say how it gets there, and nothing else.
+    const comes = rules.filter((r) => r.on.includes('[data-rise]') && r.inside === '');
+    expect(comes.length).toBeGreaterThan(2);
+    for (const r of comes) for (const d of r.what.split(';').map((one) => one.trim()).filter(Boolean)) expect(d, r.on).toMatch(/^transition(-delay)?:/);
+    // Q14-b: a number of the page's own in a transition is worked out in everything inside the piece, at every frame: it halved
+    // the frames under the first screen.
+    for (const r of rules) for (const [, what] of r.what.matchAll(/(?:^|; ?)transition: ([^;]+)/g)) expect(what, r.on).not.toMatch(/--/);
+    expect(css).not.toMatch(/@property|mix-blend-mode/);
   });
 
-  it('the first screen is held: a tall box, and in it a screen that stays under the bar', () => {
+  // Q14-b. The visitor with a weak phone, or with no code yet, has the prices one screen down and every drawing's words.
+  it('still, unless the page moves: the first screen is one screen tall, and nothing waits, hides or stands half drawn', () => {
+    expect(said('.pg-moving .pg-tall', 'height')).toBe('var(--pg-pin)');
+    const MOVES = /\[data-motion='on'\]/;
+    // Whatever inks a drawing in, or paints a photo by how far it has come in, is behind the page moving; `--ink: 1` is whole.
+    // A piece that waits does so only on a page that moves (`useComingIn`).
+    const half = rules.filter((r) => /--ink:|will-change/.test(r.what) && !/--ink: 1(?![.\d])/.test(r.what));
+    expect(half.filter((r) => !MOVES.test(r.on)).map((r) => [r.on, r.what])).toEqual([]);
+    expect(half.length).toBeGreaterThan(2);
+    // On a computer the comic page is whole too, from the first moment where the device asks for less motion.
+    expect(said("[data-motion='off'] .pg-book", 'transform')).toBe('none');
+    expect(said(".pg-moving:not([data-motion='on']) .pg-book", 'transform', '@media (prefers-reduced-motion: reduce)')).toBe('none');
+    // Written after the close first view, or that would win.
+    const at = (on) => rules.findIndex((r) => r.on === on && r.what.includes('transform'));
+    expect(at("[data-motion='off'] .pg-book")).toBeGreaterThan(rules.findIndex((r) => r.on === '.pg-book' && r.inside === WIDE));
+  });
+
+  it('while it moves the first screen is held: a tall box, and in it a screen that stays under the bar', () => {
     expect(said('.pg-pin', 'position')).toBe('sticky');
     expect(said('.pg-pin', 'top')).toBe('var(--pg-bar)');
-    expect(said('.pg-tall', 'height')).toBe('calc(var(--pg-pin) * 6)');
+    expect(said("[data-motion='on'] .pg-tall", 'height')).toBe('calc(var(--pg-pin) * 6)');
     // The keyboard sent back to its start stops with the bar over it, as a wheel does.
-    expect(said('.pg-tall', 'scroll-margin-top')).toBe('var(--pg-bar)');
+    expect(said('.pg-moving .pg-tall', 'scroll-margin-top')).toBe('var(--pg-bar)');
+  });
+
+  it('a link pressed before the page’s code comes glides, but not for somebody who asked for less motion', () => {
+    const website = readFileSync(new URL('../website.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(website).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*html \{\s*scroll-behavior: auto;/);
+    expect(website.indexOf('scroll-behavior: auto')).toBeGreaterThan(website.indexOf('scroll-behavior: smooth'));
   });
 
   it('printed, or in a very low window, nothing is held: the whole page of pictures is there, inked in', () => {
     for (const inside of ['@media print', '@media (max-height: 479px)']) {
-      expect(said('.pg-tall', 'height', inside), inside).toBe('auto');
+      expect(said('.pg-moving .pg-tall', 'height', inside), inside).toBe('auto');
       expect(said('.pg-pin', 'position', inside), inside).toBe('relative');
       expect(said('.pg-moving .pg-book', 'transform', inside), inside).toBe('none !important');
       expect(said('.pg-moving .pg-book .pg-panel', '--ink', inside), inside).toBe('1 !important');
     }
     expect(said('.pg-in [data-rise]', 'opacity', '@media print')).toBe('1');
+    // Printed while it moves: no drawing cut to its pencil, no photo left in ink.
+    expect(said('.pg-moving .pg-inked', 'clip-path', '@media print')).toBe('none !important');
+    expect(said('.pg-moving .pg-frame img', 'filter', '@media print')).toBe('none !important');
     // A sheet of paper is as narrow as a small tablet, where these slide sideways: nobody can slide paper.
     for (const row of ['.pg-moving .pg-plans', '.pg-moving .pg-team']) {
       expect(said(row, 'overflow', '@media print'), row).toBe('visible');
       expect(said(row, 'flex-wrap', '@media print'), row).toBe('wrap');
     }
+  });
+});
+
+// Q14-b, the review: where a new design could move, or stand half drawn, without the tests above seeing it.
+describe('a new design keeps the rule too', () => {
+  const code = OWN.filter((name) => !name.endsWith('.css')).map((name) => [name, textOf(name)]);
+
+  it('every stylesheet a moving design has is read here, and every one there is is used', () => {
+    expect(SHEETS).toContain('websiteMoving.css');
+    const page = readFileSync(new URL('GymPublicPage.jsx', HERE), 'utf8') + code.map(([, text]) => text).join('\n');
+    const imported = [...page.matchAll(/import '\.\/([\w-]+\.css)'/g)].map(([, name]) => name);
+    // `gymPage.css` is every look's, moving or not.
+    expect(imported.filter((name) => name !== 'gymPage.css').sort()).toEqual([...SHEETS].sort());
+  });
+
+  it('a number the code moves is used only while the page moves, or where the still page has it whole', () => {
+    const moved = new Set(code.flatMap(([, text]) => [...text.matchAll(/setProperty\('(--[\w-]+)'/g)].map(([, name]) => name)));
+    expect(moved).toEqual(new Set(['--ink', '--sp', '--i']));
+    const uses = rules.filter((r) => !r.on.includes("[data-motion='on']") && [...moved].some((name) => r.what.includes(`var(${name}`)));
+    expect(uses.map((r) => `${r.on} · ${r.what.split(';').map((d) => d.trim()).filter((d) => [...moved].some((name) => d.includes(`var(${name}`))).join('; ')}`)).toEqual([
+      // Which of its line a piece is, for its delay: it moves nothing by itself.
+      '[data-rise] · transition-delay: calc(var(--i, 0) * 80ms)',
+      // Whole: a panel's `--ink` is 1 but where the page moves.
+      '.pg-inked · clip-path: inset(0 0 calc((1 - var(--ink)) * 100%) 0)',
+      // The strip's middle.
+      '.pg-comic .pg-track · transform: translateX(calc(8cqw - var(--sp, 0.5) * (100% - 84cqw)))',
+      '.pg-comic [data-rise] · transition-delay: calc(var(--i, 0) * 70ms)',
+    ]);
+    expect(said('.pg-comic .pg-panel', '--ink')).toBe('1');
+  });
+
+  it('nothing moves by the styles alone, and what draws or runs by itself asks first whether the page moves (`useMoves`)', () => {
+    expect(rules.filter((r) => /(?:^|[;\s])animation(-[a-z]+)?:/.test(r.what) && !r.on.includes("[data-motion='on']")).map((r) => r.on)).toEqual([]);
+    const byItself = /<(canvas|video)\b|requestAnimationFrame|setInterval|setTimeout|\.animate\(|new Animation\(/;
+    expect(code.filter(([name, text]) => byItself.test(text) && !text.includes('useMoves(') && name !== 'websiteDrawn.js').map(([name]) => name)).toEqual([]);
   });
 });
 
