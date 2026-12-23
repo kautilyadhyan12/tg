@@ -44,15 +44,18 @@ describe("the camera's own drawing, on a still picture", () => {
     expect(bodyShapes(nosey, BODY_RULES, same).box?.right).toBe(50 + room);
   });
 
-  it("each corner's arm is the camera's, never past a quarter of the box's width", () => {
-    expect(cornersPath({ left: 0, top: 0, right: 200, bottom: 300 }, BODY_SIZES.arm)).toBe("M0 26L0 0L26 0M174 0L200 0L200 26M200 274L200 300L174 300M26 300L0 300L0 274");
-    expect(cornersPath({ left: 0, top: 0, right: 40, bottom: 300 }, BODY_SIZES.arm)).toBe("M0 10L0 0L10 0M30 0L40 0L40 10M40 290L40 300L30 300M10 300L0 300L0 290");
+  it("each corner's arm is the camera's, never past a quarter of the box either way, and turns round", () => {
+    const corners = (right: number, bottom: number) => cornersPath({ left: 0, top: 0, right, bottom }, BODY_SIZES.arm, BODY_SIZES.turn);
+    expect(corners(200, 300)).toBe("M0 46L0 14Q0 0 14 0L46 0M154 0L186 0Q200 0 200 14L200 46M200 254L200 286Q200 300 186 300L154 300M46 300L14 300Q0 300 0 286L0 254");
+    expect(corners(40, 300)).toBe("M0 10L0 5Q0 0 5 0L10 0M30 0L35 0Q40 0 40 5L40 10M40 290L40 295Q40 300 35 300L30 300M10 300L5 300Q0 300 0 295L0 290");
+    // Somebody lying down: a low box, its corners still four and never one line down its side.
+    expect(corners(300, 40)).toBe("M0 10L0 5Q0 0 5 0L10 0M290 0L295 0Q300 0 300 5L300 10M300 30L300 35Q300 40 295 40L290 40M10 40L5 40Q0 40 0 35L0 30");
   });
 
   it("its sizes are the camera's own: the camera screen and the question draw one body", () => {
     const kotlin = readFileSync(`${__dirname}/../modules/pose-camera/android/src/main/java/expo/modules/posecamera/PoseCameraView.kt`, "utf8");
     const dp = (name: string) => Number(new RegExp(`private const val ${name} = ([0-9.]+)f`).exec(kotlin)?.[1]);
-    expect(BODY_SIZES).toEqual({ halo: dp("HALO_DP"), glow: dp("GLOW_DP"), line: dp("LINE_DP"), ring: dp("RING_DP"), ringLine: dp("RING_LINE_DP"), dot: dp("DOT_DP"), corner: dp("CORNER_DP"), arm: dp("CORNER_ARM_DP") });
+    expect(BODY_SIZES).toEqual({ halo: dp("HALO_DP"), glow: dp("GLOW_DP"), line: dp("LINE_DP"), ring: dp("RING_DP"), ringLine: dp("RING_LINE_DP"), dot: dp("DOT_DP"), corner: dp("CORNER_DP"), edge: dp("CORNER_EDGE_DP"), arm: dp("CORNER_ARM_DP"), turn: dp("CORNER_TURN_DP") });
   });
 });
 

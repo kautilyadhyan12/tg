@@ -39,13 +39,17 @@ struct BodyDrawing: Record {
   @Field var halo: Int = 0
   @Field var joint: Int = 0
   @Field var gold: Int = 0
-  @Field var shadow: Int = 0
+  @Field var box: Int = 0
+  @Field var boxEdge: Int = 0
+  @Field var onBox: Int = 0
+  @Field var tagTop: Double = 0
+  @Field var tagLeft: Double = 0
 
   var plain: Drawing {
     Drawing(
       lines: lines, joints: joints, nose: nose, sure: sure, room: room, words: words, font: font, wordsSize: wordsSize,
       wordsLine: wordsLine, wordsSpacing: wordsSpacing, wordsGrowth: wordsGrowth, line: line, glow: glow, halo: halo,
-      joint: joint, gold: gold, shadow: shadow)
+      joint: joint, gold: gold, box: box, boxEdge: boxEdge, onBox: onBox, tagTop: tagTop, tagLeft: tagLeft)
   }
 }
 

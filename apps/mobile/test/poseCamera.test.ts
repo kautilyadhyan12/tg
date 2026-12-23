@@ -26,6 +26,14 @@ const code = sources.map(text).join("\n");
 const view = text(join(MODULE, "src", "main", "java", "expo", "modules", "posecamera", "PoseCameraView.kt"));
 const gradle = text(join(MODULE, "build.gradle"));
 
+// 53p, measured on Kd's phone: a path is worked out by the main chip, the model's own, afresh under every picture.
+describe("what the phone draws under every picture stays light", () => {
+  it("of its drawing only the body's lines are a path, three strokes of one; no word or line has a soft shadow", () => {
+    expect([...view.matchAll(/drawPath\((\w+)/g)].map((m) => m[1])).toEqual(["bones", "bones", "bones"]);
+    expect(view).not.toMatch(/setShadowLayer|BlurMaskFilter|setMaskFilter/);
+  });
+});
+
 describe("the worst thing first: the camera keeps and sends nothing of a person (53a)", () => {
   it("its code is these files, and only these", () => {
     expect(sources.map((p) => relative(MODULE, p).replace(/\\/g, "/")).sort()).toEqual([

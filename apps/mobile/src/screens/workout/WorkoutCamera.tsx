@@ -469,8 +469,11 @@ function TrackHost({ run, units, sound, press, keep, onEnd, camera, of }: HostPr
     <CameraSet
       live={live}
       title={`${exercise.name} · Set ${String(run.set + 1)} of ${String(exercise.sets.length)}`}
+      sets={{ at: run.set + 1, of: exercise.sets.length }}
       digits={digits}
       of={timed ? `/ ${holdWords(target)}` : `/ ${String(target)}`}
+      done={timed ? Math.floor(heldMs / 1000) : run.count}
+      timed={timed}
       paused={run.paused}
       sound={sound.on}
       say={say}

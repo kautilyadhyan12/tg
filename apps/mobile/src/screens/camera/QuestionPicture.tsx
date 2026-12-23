@@ -14,7 +14,7 @@ const SOFT_LEAST = 18;
 
 /** The camera question's picture (53m-i; Kd's drawing `docs/design/phone/pages/camera-question.webp`): the exercise's own frame
  *  edge to edge from the top of the phone, the body whole in the room between the phone's clock and the question's words, dimmed
- *  a little; the camera's own lines, rings and gold corners drawn on it by the phone, as the camera draws them; darkening into
+ *  a little; the camera's own lines, rings and green corners drawn on it by the phone, as the camera draws them; darkening into
  *  the page under the words. A picture sent with no points (its lines read wrong on the laptop) is shown with none. */
 export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFoot }: { uri: string; tracked: Tracked; width: number; height: number; clearTop: number; clearFoot: number }) {
   const points = tracked.points;
@@ -42,7 +42,12 @@ export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFo
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
       {body === null ? null : (
         <Svg testID="camera-ask-body" width={width} height={height} style={StyleSheet.absoluteFill}>
-          {body.box === null ? null : <Path d={cornersPath(body.box, BODY_SIZES.arm)} stroke={colours.gold} strokeWidth={BODY_SIZES.corner} strokeLinecap="round" strokeLinejoin="round" fill="none" />}
+          {body.box === null ? null : (
+            <G testID="camera-ask-corners" strokeLinecap="round" strokeLinejoin="round" fill="none">
+              <Path d={cornersPath(body.box, BODY_SIZES.arm, BODY_SIZES.turn)} stroke={colours.trackBoxEdge} strokeWidth={BODY_SIZES.edge} />
+              <Path d={cornersPath(body.box, BODY_SIZES.arm, BODY_SIZES.turn)} stroke={colours.trackBox} strokeWidth={BODY_SIZES.corner} />
+            </G>
+          )}
           {(
             [
               [colours.bodyHalo, BODY_SIZES.halo],

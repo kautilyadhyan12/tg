@@ -11,6 +11,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.hardware.Sensor
 import android.hardware.camera2.CameraCharacteristics
@@ -177,22 +178,27 @@ private object PoseModels {
   }
 }
 
-// The body's drawing, as Kd's drawing of 2026-11-26 has it, in the screen's points: a gold halo and glow round each white
-// line, a dark ring on each joint with a gold dot, gold corners round the person, the words 22 above them.
+// The body's drawing, as Kd's drawings of 2026-11-26 and 2026-12-24 have it, in the screen's points: a gold halo and glow
+// round each white line, a dark ring on each joint with a gold dot; bright green corners round the person on a wider dark
+// line, so they show on any wall, and the words on a green tag over their middle.
 private const val HALO_DP = 16f
 private const val GLOW_DP = 7f
 private const val LINE_DP = 2.5f
 private const val RING_DP = 7f
 private const val RING_LINE_DP = 2f
 private const val DOT_DP = 2.5f
-private const val CORNER_DP = 3f
-private const val CORNER_ARM_DP = 26f
-private const val WORDS_ABOVE_DP = 22f
-private const val WORDS_SHADOW_DP = 6f
+private const val CORNER_DP = 5.5f
+private const val CORNER_EDGE_DP = 9f
+private const val CORNER_ARM_DP = 46f
+private const val CORNER_TURN_DP = 14f
+private const val TAG_ABOVE_DP = 10f
+private const val TAG_SIDE_DP = 16f
+private const val TAG_EDGE_DP = 1.5f
+private const val TAG_RIGHT_DP = 16f
 
 /** How the screen draws the body, handed over once by the app (src/camera/skeleton.ts `bodyDrawing`): which points are
  *  joined and which ringed, how sure the model must be of a point to draw it, how far the corners stand out, the words over
- *  them in the look's eyebrow, and the look's colours by name. */
+ *  them, how tall their tag is and where on the screen it stays, and the look's colours by name. */
 class BodyDrawing : Record {
   @Field val lines: List<Int> = emptyList()
   @Field val joints: List<Int> = emptyList()
@@ -210,7 +216,11 @@ class BodyDrawing : Record {
   @Field val halo: Int = 0
   @Field val joint: Int = 0
   @Field val gold: Int = 0
-  @Field val shadow: Int = 0
+  @Field val box: Int = 0
+  @Field val boxEdge: Int = 0
+  @Field val onBox: Int = 0
+  @Field val tagTop: Double = 0.0
+  @Field val tagLeft: Double = 0.0
 }
 
 /**
@@ -233,7 +243,10 @@ private class BodyOverlay(context: Context) : View(context) {
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
   private val words = Paint(Paint.ANTI_ALIAS_FLAG)
   private val bones = Path()
-  private val corners = Path()
+  private val box = RectF()
+  /** The tag's size, worked out once with its words. */
+  private var tagWide = 0f
+  private var tagTall = 0f
   private val xs = FloatArray(POINTS)
   private val ys = FloatArray(POINTS)
   private val seen = BooleanArray(POINTS)
@@ -248,8 +261,9 @@ private class BodyOverlay(context: Context) : View(context) {
     }
     words.textSize = d.wordsSize.toFloat() * density * growth
     words.letterSpacing = if (d.wordsSize > 0) (d.wordsSpacing / d.wordsSize).toFloat() else 0f
-    words.color = d.gold
-    words.setShadowLayer(WORDS_SHADOW_DP * density, 0f, density, d.shadow)
+    words.color = d.onBox
+    tagWide = words.measureText(d.words) + TAG_SIDE_DP * 2f * density
+    tagTall = d.wordsLine.toFloat() * density * growth
     invalidate()
   }
 
@@ -257,6 +271,35 @@ private class BodyOverlay(context: Context) : View(context) {
     points = next
     aspect = pictureAspect
     invalidate()
+  }
+
+  /** The round end of an arm that points across (`acrossTo` its way, or 0) or down (`downTo`): the half past the arm alone, so
+   *  a colour the picture shows through is never laid twice. */
+  private fun end(canvas: Canvas, x: Float, y: Float, half: Float, acrossTo: Float, downTo: Float) {
+    canvas.save()
+    canvas.clipRect(if (acrossTo > 0f) x else x - half, if (downTo > 0f) y else y - half, if (acrossTo < 0f) x else x + half, if (downTo < 0f) y else y + half)
+    canvas.drawCircle(x, y, half, fill)
+    canvas.restore()
+  }
+
+  /** The four corners of `box`'s round-cornered frame, `wide` thick and turning over `turn`, each `arm` long with a round end. */
+  private fun corners(canvas: Canvas, colour: Int, wide: Float, arm: Float, turn: Float) {
+    val half = wide / 2f
+    stroke.color = colour
+    stroke.strokeWidth = wide
+    fill.color = colour
+    for (k in 0 until 4) {
+      val x = if (k % 2 == 0) box.left else box.right
+      val y = if (k < 2) box.top else box.bottom
+      val endX = if (k % 2 == 0) x + arm else x - arm
+      val endY = if (k < 2) y + arm else y - arm
+      canvas.save()
+      canvas.clipRect(if (k % 2 == 0) x - half else endX, if (k < 2) y - half else endY, if (k % 2 == 0) endX else x + half, if (k < 2) endY else y + half)
+      canvas.drawRoundRect(box, turn, turn, stroke)
+      canvas.restore()
+      end(canvas, endX, y, half, endX - x, 0f)
+      end(canvas, x, endY, half, 0f, endY - y)
+    }
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -308,7 +351,7 @@ private class BodyOverlay(context: Context) : View(context) {
 
     // The corners round the body, with the head, once enough of it is seen.
     val boxed = joints >= 4
-    var boxLeft = 0f
+    var middle = 0f
     var boxTop = 0f
     if (boxed) {
       if (ok(d.nose)) {
@@ -316,19 +359,20 @@ private class BodyOverlay(context: Context) : View(context) {
         maxY = maxOf(maxY, ys[d.nose])
       }
       val room = (maxY - minY) * d.room.toFloat()
-      boxLeft = minX - room
+      val boxLeft = minX - room
       boxTop = minY - room * 2f
       val right = maxX + room
       val bottom = maxY + room
-      val arm = minOf(CORNER_ARM_DP * density, (right - boxLeft) / 4f)
-      corners.rewind()
-      corners.moveTo(boxLeft, boxTop + arm); corners.lineTo(boxLeft, boxTop); corners.lineTo(boxLeft + arm, boxTop)
-      corners.moveTo(right - arm, boxTop); corners.lineTo(right, boxTop); corners.lineTo(right, boxTop + arm)
-      corners.moveTo(right, bottom - arm); corners.lineTo(right, bottom); corners.lineTo(right - arm, bottom)
-      corners.moveTo(boxLeft + arm, bottom); corners.lineTo(boxLeft, bottom); corners.lineTo(boxLeft, bottom - arm)
-      stroke.color = d.gold
-      stroke.strokeWidth = CORNER_DP * density
-      canvas.drawPath(corners, stroke)
+      middle = (boxLeft + right) / 2f
+      // Never past a quarter of the box either way: somebody lying down has a low one. Each turns round, not sharp.
+      val arm = minOf(CORNER_ARM_DP * density, (right - boxLeft) / 4f, (bottom - boxTop) / 4f)
+      val turn = minOf(CORNER_TURN_DP * density, arm / 2f)
+      // Drawn as four parts of one round-cornered frame, each cut to its corner, with a round end to each arm: shapes the
+      // phone's graphics chip draws by itself. A path of the four is worked out by the main chip afresh under every picture,
+      // and the model needs that chip (53p).
+      box.set(boxLeft, boxTop, right, bottom)
+      corners(canvas, d.boxEdge, CORNER_EDGE_DP * density, arm, turn)
+      corners(canvas, d.box, CORNER_DP * density, arm, turn)
     }
 
     stroke.color = d.halo
@@ -352,11 +396,19 @@ private class BodyOverlay(context: Context) : View(context) {
     }
 
     if (boxed && d.words.isNotEmpty()) {
-      // The words' line box starts 22 above the corners, the words centred in it, as the look's eyebrow sets them.
-      val lineBox = d.wordsLine.toFloat() * density * minOf(resources.configuration.fontScale, d.wordsGrowth.toFloat())
+      // The tag stands a little over the box, in its middle, round at its ends, the words in the middle of it; never off the
+      // screen, and under the count and past the torch's lane, which are drawn over it (`tagTop`, `tagLeft`).
+      val head = maxOf(d.tagTop.toFloat() * density, boxTop - TAG_ABOVE_DP * density - tagTall)
+      val foot = head + tagTall
+      val from = maxOf(d.tagLeft.toFloat() * density, minOf(middle - tagWide / 2f, w - TAG_RIGHT_DP * density - tagWide))
+      val round = tagTall / 2f
+      val edge = TAG_EDGE_DP * density
+      fill.color = d.boxEdge
+      canvas.drawRoundRect(from - edge, head - edge, from + tagWide + edge, foot + edge, round + edge, round + edge, fill)
+      fill.color = d.box
+      canvas.drawRoundRect(from, head, from + tagWide, foot, round, round, fill)
       val m = words.fontMetrics
-      val baseline = boxTop - WORDS_ABOVE_DP * density + (lineBox - (m.descent - m.ascent)) / 2f - m.ascent
-      canvas.drawText(d.words, boxLeft, baseline, words)
+      canvas.drawText(d.words, from + TAG_SIDE_DP * density, head + (tagTall - (m.descent - m.ascent)) / 2f - m.ascent, words)
     }
   }
 }

@@ -279,8 +279,11 @@ function TrySetScreen({ exercise, onClose }: { exercise: CameraExercise; onClose
     <CameraSet
       live={live}
       title={`${exercise.name} · Set 1 of 1`}
+      sets={{ at: 1, of: 1 }}
       digits={digits}
       of={timed ? `/ ${holdWords(set.target)}` : `/ ${String(set.target)}`}
+      done={timed ? Math.floor(set.heldMs / 1000) : shownReps(set)}
+      timed={timed}
       paused={set.paused || result !== null}
       sound={soundOn}
       say={sayHere}
