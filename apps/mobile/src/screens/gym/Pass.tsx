@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
   stripeThin: { right: 4, width: 9, opacity: 0.55 },
   slot: { position: "absolute", top: 9, left: "50%", marginLeft: -22, width: 44, height: 9, borderRadius: 5, backgroundColor: colours.page },
   face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 2.5, borderColor: colours.goldFoil, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center" },
-  letters: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24 },
+  letters: { width: FACE, textAlign: "center", fontFamily: fonts.bold, fontSize: 19, lineHeight: 24 },
   grow: { flex: 1, gap: 2 },
   // The badge's stripes run at the head's right: a long name lies over them, on a shade.
   name: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 21, textShadowColor: colours.wordShadow, textShadowRadius: 6 },

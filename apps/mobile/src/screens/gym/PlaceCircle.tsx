@@ -48,7 +48,8 @@ export function PlaceCircle({ gymId, name, logoId, size, ring = false }: { gymId
           style={whole ? { width: size * 0.8, height: size * 0.8 } : { width: size, height: size }}
         />
       ) : (
-        <Txt colour="onOrange" numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.46) }}>
+        // The circle's whole width: measured to its own letters, a rounded width cut "LP" to "L.." on an opened fold.
+        <Txt colour="onOrange" numberOfLines={1} style={{ width: size, textAlign: "center", fontFamily: fonts.bold, fontSize: Math.round(size * 0.36), lineHeight: Math.round(size * 0.46) }}>
           {lettersOf(name)}
         </Txt>
       )}
