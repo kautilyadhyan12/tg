@@ -3,6 +3,7 @@ import { AppState, Linking } from "react-native";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { buttonNames, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -225,7 +226,8 @@ describe("the messages", () => {
     );
     await openGym(server.ask);
     expect(await screen.findByLabelText("Inbox at Iron House, 2 new messages")).toBeTruthy();
-    expect(screen.getByText("2 new")).toBeTruthy();
+    // The count is on the Inbox sticker (44a).
+    expect(within(screen.getByLabelText("Inbox at Iron House, 2 new messages")).getByText("2")).toBeTruthy();
     expect(screen.getByTestId("dot-Gym")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Inbox at Iron House, 2 new messages"));
     const first = within(await page().findByTestId(`message-${M1}`));
@@ -270,7 +272,7 @@ describe("the messages", () => {
     expect(page().queryByText("No messages yet")).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
     // One place at a time on the Gym tab (43e).
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    await showPlace("Lotus Yoga");
     await fireEvent.press(await screen.findByLabelText("Inbox at Lotus Yoga"));
     expect(await page().findByText("When Lotus Yoga sends you one, it shows up here. Messages stay for 30 days.")).toBeTruthy();
     expect(page().queryByTestId("inbox-pinned")).toBeNull();

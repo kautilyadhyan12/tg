@@ -9,6 +9,7 @@ const NOT_CHARGED = "You weren’t charged.";
 import { PAY_AWAY } from "../../src/screens/gym/usePayInApp";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 import { AGREEMENT_ID, ANY_CLASS, DAY_TYPE, PACK_ID, PACK_TYPE, SUMMER_ID, SUMMER_TYPE, lineOf } from "../forSaleLines";
 
 // Buy in the app, on the phone (ROADMAP Stage 5 item 20g). The server works out each line and refuses anything but what it
@@ -233,7 +234,7 @@ describe("where Buy is, and what a line's page asks", () => {
     await openGym(server.ask);
     expect(await screen.findByLabelText("Buy a membership or pack at Iron House")).toBeTruthy();
     // One place at a time on the Gym tab (43e).
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    await showPlace("Lotus Yoga");
     expect(await screen.findByLabelText(`My membership at ${LOTUS.name}`)).toBeTruthy();
     expect(screen.queryByLabelText("Buy a membership or pack at Lotus Yoga")).toBeNull();
 
@@ -242,7 +243,7 @@ describe("where Buy is, and what a line's page asks", () => {
     expect(within(screen.getByTestId("membership-page")).queryByText(BUY_A_MEMBERSHIP)).toBeNull();
     await fireEvent.press(within(screen.getByTestId("membership-page")).getByLabelText("Back"));
 
-    await fireEvent.press(await screen.findByRole("radio", { name: "Iron House" }));
+    await showPlace("Iron House");
     await fireEvent.press(await screen.findByLabelText(`My membership at ${IRON.name}`));
     await fireEvent.press(await within(screen.getByTestId("membership-page")).findByText(BUY_A_MEMBERSHIP));
     expect(await onBuy().findByText("10-class pack")).toBeTruthy();

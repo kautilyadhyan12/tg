@@ -385,6 +385,8 @@ export const GYM_PAGE_LOGO_WORDS = {
   damaged: "We couldn't read this logo. Choose another file, or save it again and choose it.",
   too_many_pixels: "This logo is too large. Choose a smaller file.",
   not_found: "This logo has been changed or removed. Press Cancel changes and make your change again.",
+  /** What the phone is told; it shows the business's letters instead, never these words. */
+  gone: "This logo isn't here any more.",
 } as const;
 
 // ── MEMBERSHIPS ON THE PAGE, AND JOIN (ROADMAP Stage 2 item 29, Q1; spec Part 3 §16.11) ──

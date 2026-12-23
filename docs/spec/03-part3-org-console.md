@@ -6019,20 +6019,21 @@ where it came from ("Referred by"). Migration `0117`.
   £5.50 is plain WELCOME. The offer and the code
   are written in one transaction under the gym's row lock. A code archived under Discounts is
   promised to nobody until the box is saved again.
-- **A gift in words** (`referralGiftWords`) is said from the discount as it is: "10% off the
-  first payment of a membership, until 31 December 2026". A gift whose code cannot be used
+- **A gift in words** (`referralGiftWords`) is said from the discount as it is: "10% off their
+  first membership payment, until 31 December 2026" ("your" where the friend reads it). A gift whose code cannot be used
   today (ended, used up, archived, not started, no code) is promised to nobody.
 - **The member's link** (`GET /v1/orgs/{gym}/referral`, a live member only; 404 for anybody
   else): a random code of 16 of `a-z2-7` (80 bits), one per member per business
   (`gym_referral_links`), made the first time and the same after. The reply carries the
-  link's path and the offer's lines, among them "Your link shows your first name, Maya, to
-  whoever opens it." and, last, "This offer is set by {business} and may change." The phone's
+  link's path and the offer's lines, among them "Your friend will see your first name,
+  Maya." and, last, "Offer provided by {business}. Subject to change." (the words referral programmes
+  use, Kd 2026-12-24). The phone's
   Invite a friend (Stage 5 item 20) reads this route.
 - **The invite page** (`/invite/{code}`, public; `GET /v1/public/invites/{code}`): every
   business has it, with or without a page of its own. A welcome, not a form (Kd: "the form
   looks really generic"): a warm header, "**Maya** invited you to join {business}." (the
   member's **first name only**, Kd "B yes": never their surname, email or id), the friend's gift
-  as a ticket with no code to remember ("{business} adds it for you when you join."; Kd: the
+  as a ticket with no code to remember ("Applied when you join"; Kd: the
   friend should not have to tell staff anything), three steps, then the form, and a button to the
   business's own page where it has one. Its form is the page's form with **Email *** required
   (Kd) and without "How did you hear about us?"
@@ -6080,11 +6081,11 @@ given, and Add member finds the person in Leads.** Migration `0119`. The member'
   record's lock, and refuses anybody else (`friend_gift_not_theirs`, "Refer a friend's gift
   is only for a friend a member invited, and only once."); a walk-in never has it.
 - **The lead says what became of it**, on its own page, once joined: "Friend's gift given on
-  Gold Monthly, 15 October 2026." · "Tara has not had the friend's gift yet (20% off the first
-  payment of a membership). It was not used when Priya Desk added Tara's Gold Monthly on 15
+  Gold Monthly, 15 October 2026." · "Tara has not had the friend's gift yet (20% off their first
+  membership payment). It was not used when Priya Desk added Tara's Gold Monthly on 15
   October 2026. It will be filled in again when Tara's next membership is added." (who, from the
-  gym's own record of the membership being given; nobody is sent a message, Kd) · "Friend's gift (20% off the first
-  payment of a membership): filled in when Tara's membership is added." · "No friend's gift: Tara had a membership here before they
+  gym's own record of the membership being given; nobody is sent a message, Kd) · "Friend's gift (20% off their first
+  membership payment): filled in when Tara's membership is added." · "No friend's gift: Tara had a membership here before they
   were invited." · "No friend's gift: Refer a friend has no friend's gift that can be used
   today." (`friendGiftState`, `friendGiftLine`).
 - **A voided payment** leaves the membership's discount as it was: the gift was given on the
@@ -6103,7 +6104,7 @@ gift, money off.** Migration `0121`. Free days, the owner's second choice, is 20
   offer was then.
 - **Told** in the member's inbox, once a friend (kind `referral_gift`, never one of the day's
   automatic messages, never switched off): "A friend you invited has joined Iron Gym and made
-  their first payment. You get £10.00 off your next payment: it comes off by itself." The
+  their first payment. You get £10.00 off your next payment, applied automatically." The
   friend is not named. A member in the app with no record on Members is told "…your next
   payment at Iron Gym." instead, and the lead says the gift waits until staff add them to the
   list, with **Find Ned Fox in the app** (Members, In the app).
@@ -6150,7 +6151,7 @@ gift as free days, and what money off comes off.** Migration `0123`.
   is never filled in at Add membership, nor one off a membership at Sell, and the server refuses
   either (`member_gift_not_theirs`). The member's words say which: "£10.00 off your next
   membership payment" · "…off your next purchase at the desk" · "14 free days on your
-  membership", and then "If you have no membership then, you get £10.00 off your next
+  membership", and then "No membership at that time? You get £10.00 off your next
   membership payment instead."
 - **Where the days go** (`addGiftDays`, `giftDaysTarget`, pure, in `heldMemberships.ts`): on the
   record the inviting member's own account holds at this business, the paid membership in use
@@ -7385,8 +7386,10 @@ business uses Pay at the front desk.
 **Q2, the business's logo.** One picture, uploaded in Your website through the photos' own checks (the first
 bytes, the size cap, the file rebuilt from what draws the picture, a key the server makes; 20c-iv-b), kept as
 `gyms.logo_key`, which exists and nothing writes yet. The page and the card show it; a business with none has
-its name in the logo's place. Risky (an upload). Where else the logo shows (the member's app, emails) is a
-later job's.
+its name in the logo's place. Risky (an upload). Since 44a (Stage 5) it also shows in the
+phone app, in the business's circle on the Gym tab, its invitation and its waiver: `GET /v1/orgs/{gym}/logo/{id}`
+(the small copy where there is one) answers a member, somebody removed in the last 14 days and somebody whose
+proved address it has invited; anybody else gets the same 404. Emails are a later job's.
 
 **Q3, four looks and a colour.** The business picks one of four looks for its page and one colour from a fixed
 list, and sees its own page in that look before Save. Every colour in the list reads at 7 to 1 or more in

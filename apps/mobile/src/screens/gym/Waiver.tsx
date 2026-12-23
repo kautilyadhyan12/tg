@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import {
   WAIVER_AGREE_LABEL,
   WAIVER_GUARDIAN_AGREE_LABEL,
@@ -16,21 +16,25 @@ import {
   type WaiverSigned,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Avatar, Badge, Card, Pill } from "../../look/Card";
-import { colours } from "../../look/colours";
+import { objects, sizes } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
-import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
+import { Clipboard, PaperRule, PaperSlip, SignLine, SignedLine } from "../../look/Paper";
+import { pictures } from "../../look/pictures";
+import { ResultBand } from "../../look/ResultBand";
+import { StandLight } from "../../look/Shelves";
 import { Tick } from "../../look/Tick";
 import { StickerTop } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { placeLine } from "../Invitation";
+import { PlaceCircle } from "./PlaceCircle";
 import { NO_ANSWER } from "../SignIn";
 import {
   WAIVER_ASK_TITLE,
   WAIVER_NOT_READY,
   WAIVER_NOT_READY_GUARDIAN,
+  signedDay,
   signedLine,
   signedTitle,
   waiverAskLine,
@@ -41,8 +45,8 @@ import {
 
 // A business's waiver for somebody already its member (ROADMAP Stage 5 item 20b; Kd's drawing of
 // 2026-11-07; spec Part 3 §10.10): the line on its card on the Gym tab while they have not signed its
-// words as they are today, and the page it opens — the words in full as one paper, their full name,
-// the tick and Sign held at the foot. Join's own waiver is the Invitation page's. Under 18 their
+// words as they are today, and the page it opens: a sheet of paper on a clipboard (44a, Kd's drawing), the
+// business at its head, the words in full, the line their name is written on, the tick, and Sign held at the foot. Join's own waiver is the Invitation page's. Under 18 their
 // parent or guardian signs, typing their own name (14e-ii-b).
 //
 // A page belongs to ONE business: an answer is shown only when it names the business it asked about,
@@ -54,26 +58,12 @@ export interface WaiverPlace {
   name: string;
   orgType: string;
   city: string | null;
+  logoId: string | null;
 }
 
 /** The ask on the card, above Show my pass. */
 export function WaiverAsk({ gymId, gymName, onOpen }: { gymId: string; gymName: string; onOpen: () => void }) {
-  return (
-    <Pressable
-      testID={`waiver-ask-${gymId}`}
-      accessibilityRole="button"
-      accessibilityLabel={`${WAIVER_ASK_TITLE}. ${waiverAskLine(gymName)}`}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.ask, pressed ? styles.askPressed : null]}
-    >
-      <Badge icon="pen" />
-      <View style={styles.grow}>
-        <Txt kind="h3">{WAIVER_ASK_TITLE}</Txt>
-        <Txt kind="small">{waiverAskLine(gymName)}</Txt>
-      </View>
-      <Icon name="go" size={18} colour="orange" />
-    </Pressable>
-  );
+  return <PaperSlip testID={`waiver-ask-${gymId}`} picture="topwaiver" title={WAIVER_ASK_TITLE} line={waiverAskLine(gymName)} onPress={onOpen} />;
 }
 
 type Held = { kind: "loading" } | { kind: "failed"; status: number | "other" | null } | { kind: "ok"; view: MyWaiverResponse };
@@ -150,44 +140,31 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
   const person = orgWords(place.orgType).person;
   // The black band of the pages inside the Gym tab, with Kd's sticker (43f-ii).
   const top = <StickerTop sticker="topwaiver" eyebrow={place.name} title="Waiver" />;
-  const head = (
-    <View style={styles.head}>
-      <Avatar name={place.name} size={52} />
-      <View style={styles.grow}>
-        <Txt kind="h3" numberOfLines={1}>
-          {place.name}
-        </Txt>
-        <Txt kind="small" numberOfLines={1}>
-          {placeLine(place.orgType, place.city)}
-        </Txt>
-      </View>
-      {view?.signed !== null && view?.signed !== undefined && done === null ? <Pill label="Signed" tone="good" icon="check" /> : null}
-    </View>
-  );
+  const nameLabel = (signer: "guardian" | undefined) => (signer === "guardian" ? WAIVER_GUARDIAN_NAME_LABEL : "Full name");
 
   if (done !== null) {
     return (
-      <CoverPage open title="Waiver" onClose={onClose} hero={top} foot={<Button label="Done" wide onPress={onClose} />}>
+      <CoverPage open title="Waiver" onClose={onClose} hero={top} back foot={<Button label="Done" wide onPress={onClose} />}>
         <View testID="waiver-done" style={styles.done}>
-          <View style={styles.doneMark}>
-            <Icon name="check" size={32} colour="goodText" />
+          <View style={styles.doneSticker}>
+            <Image source={pictures.topwaiver} resizeMode="contain" style={styles.donePicture} accessible={false} />
+            <StandLight round />
           </View>
-          <Txt kind="h2" style={styles.centre}>
-            {signedTitle(place.name, done.signer)}
-          </Txt>
-          <Txt style={styles.centre}>{signedLine(done, view?.timezone)}</Txt>
+          <ResultBand title={signedTitle(place.name, done.signer)} line={signedLine(done, view?.timezone)} />
         </View>
       </CoverPage>
     );
   }
 
   const foot =
-    toSign === null ? undefined : (
+    toSign === null ? (
+      held.kind === "ok" ? <Button label="Done" wide onPress={onClose} /> : undefined
+    ) : (
       <>
         {said === "" ? null : <Txt colour="badText">{said}</Txt>}
-        <Button label="Sign" wide busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s waiver`} onPress={() => void sign()} />
+        <Button label="Sign" wide greyOff busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s waiver`} onPress={() => void sign()} />
         {ready ? null : (
-          <Txt kind="tiny" style={styles.centre}>
+          <Txt kind="small" style={styles.centre}>
             {minor ? WAIVER_NOT_READY_GUARDIAN : WAIVER_NOT_READY}
           </Txt>
         )}
@@ -195,11 +172,11 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
     );
 
   return (
-    <CoverPage open title="Waiver" onClose={onClose} hero={top} foot={foot}>
+    <CoverPage open title="Waiver" onClose={onClose} hero={top} back foot={foot}>
       {held.kind === "loading" ? (
         <Txt kind="small">Loading…</Txt>
       ) : held.kind === "failed" ? (
-        <Card testID="waiver-paper-failed" style={styles.paper}>
+        <View testID="waiver-paper-failed" style={styles.plain}>
           <Txt colour="badText">{waiverNotRead(held.status, place.name, person)}</Txt>
           {held.status === 404 ? null : (
             <Button
@@ -212,43 +189,55 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
               }}
             />
           )}
-        </Card>
+        </View>
       ) : held.view.waiver === null ? (
-        <Card style={styles.paper}>
-          {head}
-          <View style={styles.line} />
-          <Txt colour="text">{WAIVER_WORDS.waiver_not_in_use(place.name)}</Txt>
-        </Card>
+        <Txt colour="text" style={styles.stopped}>
+          {WAIVER_WORDS.waiver_not_in_use(place.name)}
+        </Txt>
       ) : (
-        <Card testID="waiver-paper" style={styles.paper}>
-          {head}
-          {held.view.signed === null ? null : (
-            <View style={styles.signed}>
-              <Icon name="pen" size={14} colour="textSoft" />
-              <Txt kind="small" style={styles.grow}>
-                {signedLine(held.view.signed, held.view.timezone)}
-              </Txt>
+        <Clipboard testID="waiver-paper">
+          <View style={styles.head}>
+            <PlaceCircle gymId={place.id} name={place.name} logoId={place.logoId} size={48} />
+            <View style={styles.grow}>
+              <Txt kind="paperStrong">{place.name}</Txt>
+              <Txt kind="paperSmall">{placeLine(place.orgType, place.city)}</Txt>
             </View>
-          )}
-          <View style={styles.line} />
-          <Txt colour="text" style={styles.words}>
-            {held.view.waiver.text}
+          </View>
+          <PaperRule />
+          <Txt kind="printed" colour="ink">
+            Waiver
           </Txt>
+          <Txt kind="paper">{held.view.waiver.text}</Txt>
+          <PaperRule thin />
+          {held.view.signed === null ? null : (
+            <>
+              <SignedLine label={nameLabel(held.view.signed.signer)} name={held.view.signed.name} day={signedDay(held.view.signed.at, held.view.timezone)} />
+              <View style={styles.signed}>
+                <Icon name="check" size={16} colour="inkGood" />
+                <Txt kind="paperSmall" colour="inkGood" style={styles.grow}>
+                  {signedLine(held.view.signed, held.view.timezone)}
+                </Txt>
+              </View>
+            </>
+          )}
           {toSign === null ? null : (
             <>
-              <View style={styles.line} />
-              {minor ? <Txt colour="orange">{WAIVER_GUARDIAN_LINE}</Txt> : null}
+              {minor ? (
+                <Txt kind="paperSmall" colour="inkOrange">
+                  {WAIVER_GUARDIAN_LINE}
+                </Txt>
+              ) : null}
               {/* The phone's own saved name is the member's, never the parent's: it is not offered for the parent's. */}
-              <Field
-                label={minor ? WAIVER_GUARDIAN_NAME_LABEL : "Full name"}
+              <SignLine
+                label={nameLabel(minor ? "guardian" : undefined)}
                 value={name}
                 onChange={setName}
                 fills={minor ? "off" : "name"}
-                name
                 maxLength={WAIVER_NAME_MAX_CHARS}
                 disabled={busy}
               />
               <Tick
+                onPaper
                 label={minor ? WAIVER_GUARDIAN_AGREE_LABEL : WAIVER_AGREE_LABEL}
                 ticked={agreed}
                 disabled={busy}
@@ -258,7 +247,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
               />
             </>
           )}
-        </Card>
+        </Clipboard>
       )}
     </CoverPage>
   );
@@ -266,34 +255,13 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  ask: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 56,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-    backgroundColor: colours.orangeFill,
-  },
-  askPressed: { backgroundColor: colours.orangeLine },
-  paper: { padding: 16, gap: 14 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  signed: { flexDirection: "row", alignItems: "center", gap: 8 },
-  line: { height: 1, backgroundColor: colours.line },
-  words: { lineHeight: 21 },
+  signed: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   centre: { textAlign: "center" },
-  done: { alignItems: "center", gap: 10, paddingTop: 48 },
-  doneMark: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.goodFill,
-    borderWidth: 1,
-    borderColor: colours.goodLine,
-  },
+  plain: { gap: 12, paddingTop: 8 },
+  stopped: { fontSize: 15, lineHeight: 22, paddingTop: 8 },
+  done: { marginTop: -16 },
+  // His sticker on black that runs to the phone's sides, so its square never shows.
+  doneSticker: { marginHorizontal: -sizes.edge, height: 292, alignItems: "center", justifyContent: "center", experimental_backgroundImage: objects.wallBoth },
+  donePicture: { width: 210, height: 210 },
 });

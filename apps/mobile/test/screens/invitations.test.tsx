@@ -14,6 +14,7 @@ import { App } from "../../src/App";
 import { NOTE_CHECK_WAIT_MS } from "../../src/screens/BeforeYouStart";
 import { GYM_READ_AGAIN_MS } from "../../src/screens/GymTab";
 import { RAVI, fakeServer, kept, lost, memoryStore, never, refusal, tokens, type Route } from "../kit";
+import { openPlaces } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
 const noWait = () => Promise.resolve();
@@ -471,8 +472,11 @@ describe("the Gym tab", () => {
     // The tab under its icon is a studio's, never "Gym".
     expect(await screen.findByRole("tab", { name: "Studio" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Gym" })).toBeNull();
-    expect(await screen.findByText("Declined")).toBeTruthy();
-    await review("Iron House");
+    // With a place of theirs on the page, it is in the list of places (44a).
+    expect(screen.queryByText("Declined")).toBeNull();
+    const list = await openPlaces();
+    expect(list.getByText("Declined")).toBeTruthy();
+    await fireEvent.press(list.getByRole("button", { name: "View invitation from Iron House" }));
     expect(await screen.findByText("You declined this invitation. You can still join.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
     await press("Join Iron House");

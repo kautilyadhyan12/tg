@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   AGREEMENT_AGREE_LABEL,
   WAIVER_NAME_MAX_CHARS,
@@ -12,11 +12,12 @@ import {
   type MySignedAgreement,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Avatar, Badge, Card, Pill } from "../../look/Card";
+import { Avatar, Card, Pill } from "../../look/Card";
 import { colours } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
+import { PaperSlip } from "../../look/Paper";
 import { Tick } from "../../look/Tick";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
@@ -55,22 +56,7 @@ export interface AgreementPlace {
 
 /** The ask on the card, above Show my pass: one membership's, or one for several (`testId` names which). */
 export function AgreementAsk({ testId, title, line, onOpen }: { testId: string; title: string; line: string; onOpen: () => void }) {
-  return (
-    <Pressable
-      testID={testId}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${line}`}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.ask, pressed ? styles.askPressed : null]}
-    >
-      <Badge icon="pen" />
-      <View style={styles.grow}>
-        <Txt kind="h3">{title}</Txt>
-        <Txt kind="small">{line}</Txt>
-      </View>
-      <Icon name="go" size={18} colour="orange" />
-    </Pressable>
-  );
+  return <PaperSlip testID={testId} picture="topmembership" title={title} line={line} onPress={onOpen} />;
 }
 
 /** Where the business stops new bookings until the agreement is signed and the member can sign it here: the line,
@@ -285,19 +271,6 @@ function Body({ place, onClose, onSigned }: { place: AgreementPlace; onClose: ()
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  ask: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 56,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-    backgroundColor: colours.orangeFill,
-  },
-  askPressed: { backgroundColor: colours.orangeLine },
   paper: { padding: 16, gap: 14 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   signed: { flexDirection: "row", alignItems: "center", gap: 8 },

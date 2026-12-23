@@ -58,20 +58,24 @@ function amountOff(d: ReferralGiftTerms): string {
   return `${formatMinor(d.amountMinor ?? 0, d.currency ?? "USD")} off`;
 }
 
-/** What it comes off, as the discount is set: "the first payment of a membership",
+/** Who reads the friend's gift: the friend themselves ("your"), or the member and the business's staff ("their"). */
+export type GiftReader = "their" | "your";
+
+/** What it comes off, as the discount is set: "their first membership payment",
  *  "some products", "memberships and products". */
-function offWhat(d: ReferralGiftTerms): string {
+function offWhat(d: ReferralGiftTerms, whose: GiftReader): string {
   const products = d.allProducts ? "products" : "some products";
-  const memberships = d.allMembershipTypes ? "a membership" : "some memberships";
   if (d.forMemberships && d.forProducts) return `${d.allMembershipTypes ? "memberships" : "some memberships"} and ${products}`;
   if (d.forProducts) return products;
-  return d.membershipPayments === "first" ? `the first payment of ${memberships}` : `every payment of ${memberships}`;
+  const first = d.membershipPayments === "first";
+  if (d.allMembershipTypes) return first ? `${whose} first membership payment` : "every membership payment";
+  return first ? `${whose} first payment on some memberships` : "every payment on some memberships";
 }
 
-/** A gift in one phrase: "10% off the first payment of a membership, until 31 December 2026". */
-export function referralGiftWords(d: ReferralGiftTerms): string {
+/** A gift in one phrase: "10% off their first membership payment, until 31 December 2026"; "your" where the friend reads it. */
+export function referralGiftWords(d: ReferralGiftTerms, whose: GiftReader = "their"): string {
   const until = d.endsOn === null ? "" : `, until ${fullDay(d.endsOn)}`;
-  return `${amountOff(d)} ${offWhat(d)}${until}`;
+  return `${amountOff(d)} ${offWhat(d, whose)}${until}`;
 }
 
 /** Whether a gift can be promised today: its code is there and can be used today. A code
@@ -96,7 +100,7 @@ export function referralGiftProblem(d: ReferralGiftTerms, today: string): string
  *  (20e-ii-b fills it in). */
 export const referralGiftSchema = z
   .object({
-    /** "10% off the first payment of a membership". */
+    /** "10% off your first membership payment". */
     words: z.string(),
   })
   .strict();
@@ -123,15 +127,15 @@ export function referralMemberGiftWords(g: {
 
 type MemberGiftWords = { gift: string; instead: string | null };
 
-// The offer's sentences, in pieces: the lines below and the phone's tickets say the same thing.
-const whenTheyPay = (gym: string) => `When a friend you invite joins ${gym} and makes their first payment`;
-const byItself = (gift: MemberGiftWords) =>
-  gift.instead === null ? "It comes off by itself, and we'll tell you in your inbox." : "They are added by themselves, and we'll tell you in your inbox.";
-const insteadLine = (instead: string) => `If you have no membership then, you get ${instead} instead.`;
-const noGiftLine = (gym: string) => `Send your link to a friend who'd like to join ${gym}.`;
-const nameLine = (firstName: string | null) =>
-  firstName === null ? "Your link shows your first name to whoever opens it." : `Your link shows your first name, ${firstName}, to whoever opens it.`;
-const setByLine = (gym: string) => `This offer is set by ${gym} and may change.`;
+// The offer's sentences, in pieces: the lines below and the phone's vouchers say the same thing, in the words referral
+// programmes use (Kd, 2026-12-24).
+const whenTheyPay = "your friend joins and makes their first payment";
+const byItself = (gift: MemberGiftWords) => `${gift.instead === null ? "Applied" : "Added"} automatically. We'll let you know.`;
+const insteadLine = (instead: string) => `No membership at that time? You get ${instead} instead.`;
+const whenTheyJoin = "Applied when they join";
+const noGiftLine = (gym: string) => `Share your link with a friend who'd like to join ${gym}.`;
+const nameLine = (firstName: string | null) => (firstName === null ? "Your friend will see your first name." : `Your friend will see your first name, ${firstName}.`);
+const setByLine = (gym: string) => `Offer provided by ${gym}. Subject to change.`;
 
 /** The offer in the member's words. No code: the member's gift comes off, or its days are
  *  added, by itself. `firstName`: the name their link shows; null in the owner's preview. */
@@ -139,23 +143,23 @@ export function referralOfferLines(gymName: string, memberGift: MemberGiftWords 
   const gym = gymName.trim();
   const lines: string[] = [];
   if (memberGift !== null) {
-    lines.push(`${whenTheyPay(gym)}, you get ${memberGift.gift}. ${byItself(memberGift)}`);
+    lines.push(`You get ${memberGift.gift} when ${whenTheyPay}. ${byItself(memberGift)}`);
     if (memberGift.instead !== null) lines.push(insteadLine(memberGift.instead));
   }
-  if (friendGift !== null) lines.push(`Your friend gets ${friendGift} when they join.`);
+  if (friendGift !== null) lines.push(`Your friend gets ${friendGift}. ${whenTheyJoin}.`);
   if (memberGift === null && friendGift === null) lines.push(noGiftLine(gym));
   lines.push(nameLine(firstName));
   lines.push(setByLine(gym));
   return lines;
 }
 
-/** The same offer as the phone's Invite a friend shows it: each gift on a ticket of its own,
- *  its words first and what it needs under them; the rest small, under the link. */
+/** The same offer as the phone's Invite a friend shows it: each gift on a voucher of its own,
+ *  its words first and what it needs under them, a line each; the rest small, under the link. */
 export const referralTicketsSchema = z
   .object({
     /** "£10.00 off your next membership payment", and when it comes. Null where the member gets none. */
     you: z.object({ gift: z.string().min(1), notes: z.array(z.string().min(1)).min(1) }).strict().nullable(),
-    /** "10% off the first payment of a membership", and who adds it. Null where the friend gets none. */
+    /** "10% off their first membership payment", and when it comes. Null where the friend gets none. */
     friend: z.object({ gift: z.string().min(1), note: z.string().min(1) }).strict().nullable(),
     /** Where neither gets a gift: why send it anyway. */
     plain: z.string().min(1).nullable(),
@@ -166,7 +170,6 @@ export const referralTicketsSchema = z
 export type ReferralTickets = z.infer<typeof referralTicketsSchema>;
 
 const firstUpper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
-const firstLower = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 export function referralTickets(gymName: string, memberGift: MemberGiftWords | null, friendGift: string | null, firstName: string | null): ReferralTickets {
   const gym = gymName.trim();
@@ -176,18 +179,16 @@ export function referralTickets(gymName: string, memberGift: MemberGiftWords | n
         ? null
         : {
             gift: firstUpper(memberGift.gift),
-            // One whole sentence: the offer line's two, with its gift on the ticket above.
-            notes: [`${whenTheyPay(gym)}, ${firstLower(byItself(memberGift))}`, ...(memberGift.instead === null ? [] : [insteadLine(memberGift.instead)])],
+            notes: [`When ${whenTheyPay}`, byItself(memberGift), ...(memberGift.instead === null ? [] : [insteadLine(memberGift.instead)])],
           },
-    friend: friendGift === null ? null : { gift: firstUpper(friendGift), note: `${gym} adds it for them when they join.` },
+    friend: friendGift === null ? null : { gift: firstUpper(friendGift), note: whenTheyJoin },
     plain: memberGift === null && friendGift === null ? noGiftLine(gym) : null,
     small: [nameLine(firstName), setByLine(gym)],
   };
 }
 
-/** The Gym tab's line under Invite a friend: the member's own gift and when it comes, where there is one. */
-export const referralLineWords = (memberGift: string | null): string | null =>
-  memberGift === null ? null : `You get ${memberGift} when a friend you invite joins and pays`;
+/** The Gym tab's line under Invite a friend: the member's own gift, where there is one. */
+export const referralLineWords = (memberGift: string | null): string | null => (memberGift === null ? null : `Get ${memberGift} when a friend joins`);
 
 /** What goes with the link when the member shares it. No gift: the page the link opens says the offer as it is that day. */
 export const referralShareMessage = (gymName: string, link: string): string => `Join me at ${gymName.trim()}: ${link}`;
@@ -254,13 +255,16 @@ export const inviteEnquiryRequestSchema = z
   .strict();
 export type InviteEnquiryRequest = z.infer<typeof inviteEnquiryRequestSchema>;
 
+/** When the friend's gift comes, as they read it. */
+export const INVITE_GIFT_WHEN = "Applied when you join";
+
 /** The friend's words on the invite page. */
 export function inviteLines(gymName: string, friendGift: ReferralGift | null, inviterFirstName: string | null = null): string[] {
   const gym = gymName.trim();
   const lines = [inviterFirstName === null ? `A member of ${gym} has invited you.` : `${inviterFirstName} invited you to join ${gym}.`];
-  if (friendGift !== null) lines.push(`Your welcome offer: ${friendGift.words}. ${gym} adds it for you when you join.`);
+  if (friendGift !== null) lines.push(`Your welcome offer: ${friendGift.words}. ${INVITE_GIFT_WHEN}.`);
   lines.push(`Leave your details and ${gym} will be in touch.`);
-  if (friendGift !== null) lines.push(`This offer is set by ${gym} and may change.`);
+  if (friendGift !== null) lines.push(setByLine(gym));
   return lines;
 }
 
@@ -365,25 +369,28 @@ export const setReferralSettingsRequestSchema = z
   .refine((v) => !v.on || v.member !== null || v.friend !== null, { message: "no_gift", path: ["on"] });
 export type SetReferralSettingsRequest = z.infer<typeof setReferralSettingsRequestSchema>;
 
-/** A gift as typed, in the words a member or friend will read, before it is saved. */
-export function referralGiftInputWords(g: ReferralGiftInput, currency: string | null): string {
-  return referralGiftWords({
-    kind: g.kind,
-    percentBp: g.percentBp,
-    amountMinor: g.amountMinor,
-    currency,
-    forProducts: g.on === "products",
-    allProducts: true,
-    forMemberships: g.on !== "products",
-    allMembershipTypes: true,
-    membershipPayments: g.on === "products" ? null : g.on,
-    startsOn: null,
-    endsOn: null,
-    maxUses: null,
-    uses: 0,
-    archived: false,
-    code: null,
-  });
+/** A gift as typed, in the words a member (`their`) or the friend (`your`) will read, before it is saved. */
+export function referralGiftInputWords(g: ReferralGiftInput, currency: string | null, whose: GiftReader = "their"): string {
+  return referralGiftWords(
+    {
+      kind: g.kind,
+      percentBp: g.percentBp,
+      amountMinor: g.amountMinor,
+      currency,
+      forProducts: g.on === "products",
+      allProducts: true,
+      forMemberships: g.on !== "products",
+      allMembershipTypes: true,
+      membershipPayments: g.on === "products" ? null : g.on,
+      startsOn: null,
+      endsOn: null,
+      maxUses: null,
+      uses: 0,
+      archived: false,
+      code: null,
+    },
+    whose,
+  );
 }
 
 export const REFERRAL_WORDS = {

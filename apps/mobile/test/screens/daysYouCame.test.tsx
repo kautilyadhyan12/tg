@@ -281,7 +281,7 @@ describe("Attendance on the gym's clock, page by page", () => {
     expect(await screen.findByRole("button", { name: "November, choose a month" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
     expect(screen.getByLabelText("1 November, today")).toBeTruthy();
-    expect(StyleSheet.flatten(screen.getByLabelText("2 November").props.style as StyleProp<ViewStyle>).opacity).toBe(0.35);
+    expect(StyleSheet.flatten(screen.getByLabelText("2 November").props.style as StyleProp<ViewStyle>).opacity).toBe(0.5);
     expect(StyleSheet.flatten(screen.getByLabelText("1 November, today").props.style as StyleProp<ViewStyle>).opacity).toBeUndefined();
     expect(asked.at(-1)?.from).toBe("2026-11-01");
   });

@@ -330,7 +330,7 @@ describe("the page is scrolled to Card on file", () => {
     jest.spyOn(ScrollView.prototype as unknown as { scrollTo: (o: unknown) => void }, "scrollTo").mockImplementation(spy);
     return spy;
   };
-  // The box drawn at 1400 is scrolled to 1328: 8 above it, and the Back bar's 64 (12 + 44 + 8, no clock strip in the test),
+  // The box drawn at 1400 is scrolled to 1324: 8 above it, and the Back bar's 68 (16 + 44 + 8, no clock strip in the test),
   // so the box shows under the bar, never behind it (43f-ii's round one, H1).
   const drawAt = async (y: number) => {
     await fireEvent(await membership().findByTestId("card-place"), "layout", { nativeEvent: { layout: { x: 0, y, width: 390, height: 200 } } });
@@ -344,7 +344,7 @@ describe("the page is scrolled to Card on file", () => {
     await screen.findByTestId("add-card");
     await drawAt(1400);
     await drawAt(1500);
-    expect(spy.mock.calls).toEqual([[{ y: 1328, animated: false }]]);
+    expect(spy.mock.calls).toEqual([[{ y: 1324, animated: false }]]);
   });
 
   it("drawn before the page knew its height: scrolled again as it grows, until the box can be reached or the person scrolls", async () => {
@@ -362,7 +362,7 @@ describe("the page is scrolled to Card on file", () => {
     await fireEvent(page, "contentSizeChange", 390, 2400);
     // Reached: nothing more.
     await fireEvent(page, "contentSizeChange", 390, 2600);
-    expect(spy.mock.calls).toEqual([[{ y: 1328, animated: false }], [{ y: 1328, animated: false }], [{ y: 1328, animated: false }]]);
+    expect(spy.mock.calls).toEqual([[{ y: 1324, animated: false }], [{ y: 1324, animated: false }], [{ y: 1324, animated: false }]]);
   });
 
   it("the person scrolls by hand before the page is tall enough: never scrolled for them after that", async () => {
@@ -390,7 +390,7 @@ describe("the page is scrolled to Card on file", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("add-card")).toBeNull();
     });
-    expect(spy.mock.calls).toEqual([[{ y: 1328, animated: false }], [{ y: 1328, animated: false }]]);
+    expect(spy.mock.calls).toEqual([[{ y: 1324, animated: false }], [{ y: 1324, animated: false }]]);
     // Add card pressed again from the box, and closed: the box is already in view, and nothing scrolls.
     await fireEvent.press(membership().getByText("Add card"));
     await screen.findByTestId("add-card");

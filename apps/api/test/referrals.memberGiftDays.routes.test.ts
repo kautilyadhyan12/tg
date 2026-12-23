@@ -460,7 +460,7 @@ d("Refer a friend: the member's gift as free days (real Postgres)", () => {
           expect((await daysGifts(gymA.org.id)).filter((g) => g.friend_entry_id === friend.entryId)).toMatchObject([{ days: null, used_membership_id: null, taken_back_why: null }]);
           expect((await memberships(gymA.org.id, entryId, owner.cookies)).memberGift).toMatchObject({ words: "£10.00 off", on: "membership", friendName });
           expect((await messagesOf(person.id)).map((m) => m.body)).toEqual([
-            "A friend you invited has joined Northside Free Days A and made their first payment. You get £10.00 off your next membership payment: it comes off by itself.",
+            "A friend you invited has joined Northside Free Days A and made their first payment. You get £10.00 off your next membership payment, applied automatically.",
           ]);
           expect((await withDays(gymA.org.id)).filter((m) => m.entry_id === entryId)).toEqual([]);
         }
@@ -585,8 +585,8 @@ d("Refer a friend: the member's gift as free days (real Postgres)", () => {
         const saved = (await setDays(gymA, owner.cookies, 14)).settings;
         expect(saved.member).toMatchObject({ kind: "amount", amountMinor: 1000, on: "membership", days: 14, words: "14 free days on your membership" });
         expect(saved.memberLines.slice(0, 2)).toEqual([
-          "When a friend you invite joins Northside Free Days A and makes their first payment, you get 14 free days on your membership. They are added by themselves, and we'll tell you in your inbox.",
-          "If you have no membership then, you get £10.00 off your next membership payment instead.",
+          "You get 14 free days on your membership when your friend joins and makes their first payment. Added automatically. We'll let you know.",
+          "No membership at that time? You get £10.00 off your next membership payment instead.",
         ]);
         const zed = await memberWithBill("zed", "Zed Park", true);
         const own = JSON.parse((await get(`/v1/orgs/${gymA.org.id}/referral`, zed.person.cookies)).body) as MemberReferralResponse;
