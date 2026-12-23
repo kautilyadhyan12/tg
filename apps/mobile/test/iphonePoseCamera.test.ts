@@ -6,7 +6,7 @@ import { SHOWN_LEAST, STILL_MOST, brightness, outsideConnections } from "../scri
 import { colours } from "../src/look/colours";
 import { MOST_TEXT_GROWTH } from "../src/look/sizing";
 import { MODELS } from "../../../packages/movement/scripts/phoneRun";
-import { BODY_RULES, BODY_SIZES, TAG_WORDS } from "../src/camera/skeleton";
+import { BODY_RULES, BODY_SIZES, TAG_LEFT, TAG_WORDS } from "../src/camera/skeleton";
 import { ANSWERS, ANSWER_LIMIT, CLIP, MIDDLE_LIMIT, judgeCameraTrial } from "./cameraTrial";
 import { insideTheIphoneCheck, setting } from "./iphoneSetting";
 import { IPHONE_LIBRARY, type LaptopReading } from "./poseTrial";
@@ -215,8 +215,8 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(screen).toContain("ys[k] = top + CGFloat(y) * tall");
     expect(screen).toContain("seen[k] = x.isFinite && y.isFinite && p[k * 4 + 2] >= sure && p[k * 4 + 3] >= sure");
     // The words over the corners stay on the screen and clear of the clock, wherever the person stands.
-    expect(screen).toContain("let x = max(inside.left + wordsEdge, min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))");
-    expect(screen).toContain("let y = max(inside.top + wordsEdge / 4, boxTop - tagAbove - tagTall)");
+    expect(screen).toContain("let x = max(inside.left + wordsEdge, CGFloat(d.tagLeft), min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))");
+    expect(screen).toContain("let y = max(inside.top + wordsEdge / 4, CGFloat(d.tagTop), boxTop - tagAbove - tagTall)");
   });
 
   it("one stream, the model's, at a steady speed no faster than it reads, in the picture 51b-ii ran", () => {
@@ -336,6 +336,10 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     for (const [swift, android] of [["tagAbove", "TAG_ABOVE_DP"], ["tagSide", "TAG_SIDE_DP"], ["tagEdge", "TAG_EDGE_DP"]] as const) {
       expect(kotlin).toContain(`private const val ${android} = ${String(size(swift))}f`);
     }
+    expect(trial).toContain(`tagTop: 0,\n    tagLeft: ${String(TAG_LEFT)})`);
+    expect(kotlin).toContain("val head = maxOf(d.tagTop.toFloat() * density, boxTop - TAG_ABOVE_DP * density - tagTall)");
+    expect(kotlin).toContain("val from = maxOf(d.tagLeft.toFloat() * density, minOf(middle - tagWide / 2f, w - TAG_RIGHT_DP * density - tagWide))");
+    expect(kotlin).toContain(`private const val TAG_RIGHT_DP = ${String(size("wordsEdge"))}f`);
     // Each colour as React Native's processColor hands it over (alpha, red, green, blue; alpha rounded from its share).
     const argb = (css: string): string => {
       const hex = /^#([0-9a-f]{6})$/i.exec(css);

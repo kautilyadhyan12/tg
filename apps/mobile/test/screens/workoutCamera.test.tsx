@@ -609,6 +609,27 @@ describe("leaving the camera in a set", () => {
     expect(sounds.spoken.map((c) => c.id)).toContain("how_squat");
   });
 
+  it("the torch, the dots and the count agree: after the camera's reps, after + in the box, and in the next set (53p)", async () => {
+    keptWorkout([{ id: "squat", sets: 3, reps: 5, rest: 15 }]);
+    await start(server().ask);
+    await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
+    const hidden = { includeHiddenElements: true };
+    const lit = () => screen.queryAllByTestId("notch-lit", hidden).length;
+    const dots = () => screen.queryAllByTestId(/^set-(done|now|to-come)$/, hidden).map((d) => d.props.testID as string);
+    await play(SQUATS);
+    expect([screen.queryByLabelText("03 / 5") !== null, lit()]).toEqual([true, 3]);
+    expect(dots()).toEqual(["set-now", "set-to-come", "set-to-come"]);
+    await openBox();
+    await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "One rep more" }));
+    expect([screen.queryByLabelText("04 / 5") !== null, lit()]).toEqual([true, 4]);
+    await fireEvent.press(within(screen.getByTestId("camera-box")).getByRole("button", { name: "Set done · 4 reps" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Skip rest" }));
+    await screen.findByTestId("pose-camera");
+    await play(SQUATS.slice(0, 40));
+    expect([screen.queryByLabelText("00 / 5") !== null, lit()]).toEqual([true, 0]);
+    expect(dots()).toEqual(["set-done", "set-now", "set-to-come"]);
+  });
+
   it("Follow along: the camera off, the clip's timer runs the set, and it is kept as the person's own count", async () => {
     keptWorkout([{ id: "squat", sets: 1, reps: 3, rest: null }]);
     const s = server();

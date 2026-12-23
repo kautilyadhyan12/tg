@@ -114,6 +114,8 @@ enum CameraTrial {
     gold: 0xFFFF_D66B,
     box: 0xFF3D_F58C,
     boxEdge: 0x9900_0000,
-    onBox: 0xFF06_250F)
+    onBox: 0xFF06_250F,
+    tagTop: 0,
+    tagLeft: 66)
 }
 #endif

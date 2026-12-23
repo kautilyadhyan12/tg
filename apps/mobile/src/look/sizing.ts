@@ -200,11 +200,21 @@ export function cameraSizes(screenHeight: number): { digits: number; tile: { wid
   return { digits, tile: { width: Math.round((tall * CAMERA_TILE.width) / CAMERA_TILE.height), height: tall }, laneFoot: Math.round(Math.min(CAMERA_LANE_FOOT, screenHeight * (CAMERA_LANE_FOOT / 960))) };
 }
 
+/** How wide the camera clip's tab is ("Follow along" under it): the clip's own width, or as much wider as keeps its words from
+ *  being drawn smaller than 12 points, and larger than that at the phone's larger text sizes. The words are 6.16 of their
+ *  size wide (Inter Bold, read from the font's file); the arrow and the room beside them take 26. */
+export const FOLLOW_TAB = { words: 6.17, least: 12, beside: 26 } as const;
+export function followTabWide(clip: number, fontScale: number): number {
+  const growth = Math.max(1, Math.min(fontScale, MOST_TEXT_GROWTH) / 1.15);
+  return Math.max(clip, Math.ceil(FOLLOW_TAB.words * FOLLOW_TAB.least * growth) + FOLLOW_TAB.beside);
+}
+
 /** The carved numerals' own measures (Cinzel ExtraBold, read from the font's file), shares of the size they are set in: how
  *  tall a digit stands, the room over and under the line it stands on, and how wide the widest digit and a ":" are. */
 export const CARVED = { tall: 0.714, ascent: 0.976, descent: 0.372, digit: 0.672, colon: 0.236 } as const;
 /** The size that draws `text` in carved numerals `tall` points high, or as high as `room` points across let them be. Every digit
- *  is given the widest one's room, so the numerals keep their size as the count goes up. */
+ *  is given the widest one's room, so the numerals keep their size while the count has as many places (59 seconds to 1:00 has
+ *  one more, and a colon). */
 export function carvedSize(text: string, tall: number, room: number): number {
   const across = Array.from(text).reduce((sum, ch) => sum + (ch === ":" ? CARVED.colon : CARVED.digit), 0);
   return Math.max(1, Math.floor(Math.min(tall / CARVED.tall, across > 0 ? room / across : Infinity)));

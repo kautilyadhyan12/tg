@@ -4744,24 +4744,28 @@ are as they were (`test/screens/cameraLook.test.tsx` reads every line in its ord
 test). What is drawn: the count in the carved numerals of Achievements (Cinzel), white, as tall as the lit digits were or as
 tall as its room lets it be, green for the 0.6 s of a counted rep; the clip in the corner itself, 5 points from the side and
 4 under the status bar, whole in its own shape, with "Follow along" as a tab joined to its foot, ringed in orange while
-setting up; the box round the person in bright green on a wider dark line, its words on a green tag over its middle, drawn by
+setting up, the tab wider to the left where its words would else be under 12 points (`followTabWide`); the box round the person in bright green on a wider dark line, its words on a green tag over its middle, drawn by
 the phone's own code on Android and iPhone alike (`BODY_SIZES`, `TAG_WORDS`; each corner's arm never past a quarter of the box
-either way, so somebody lying down keeps four corners); the coach's words, the set-up's, "Paused" and the camera's own end
+either way, so somebody lying down keeps four corners; the tag never off the screen, under the count and past the torch's lane,
+`tagTop` and `tagLeft`, where it would lie behind them); the coach's words, the set-up's, "Paused" and the camera's own end
 in white with a dark outline straight on the picture, never on a dark box (Kd, `rulings/2026-12-23-53p.md`); a rep that did not
 count amber and out of view red, as before, each with a mark; and the box's button with End in one bar the picture shows through. The question before the camera (53m-i) draws the
 same green box. Two things are new, both in the drawing Kd passed: **the torch's lane** up the left edge (`lane.ts`: a notch
 for each rep of a target of 20 or fewer, for a hold every 5 s or as far apart as keeps them to 20; the torch at the reps or
-whole seconds done; the wreath over it lit at the target), and **a dot for each set** beside the title. Neither decides
+whole seconds done; the wreath over it lit at the target; its foot always in one place, but over the words where more is said there than one line), and **a dot for each set** beside the title. Neither decides
 anything, and neither moves with a picture of the camera: the screen is drawn again only when what it says changes, which is
 the job's first test. A light round the phone's edge and a "+1" were drawn and refused. **What it costs the phone** (Kd's moto g35, 3.4 GB of memory,
 2026-12-23; a recorded woman's squat fed to the camera in its pictures' place, the old and the new look in turn every 10 s for
 four minutes, the camera and the model left running between them): in the first hundred seconds, the phone quiet, 18.4, 19.5,
-12.4, 18.9 and 18.2 pictures a second with the old look and 18.6, 19.2, 16.1, 19.9 and 13.2 with the new; over the whole run the
-new was as fast or faster in 13 of 17 neighbouring turns, and took the drawing thread 14.9 ms a picture against 17.5. As first
+12.4, 18.9 and 18.2 pictures a second with the old look and 18.6, 19.2, 16.1, 19.9 and 13.2 with the new: level, 17.5
+against 17.4, and level in the drawing thread's time, 13.1 against 13.3 ms a picture. Over the whole run the new was as fast or
+faster in 13 of 17 neighbouring turns, but the phone had slowed by then, so no more is claimed than no slower. As first
 built it took up to 21 against 14: Android lays every picture of the camera under the words afresh and draws large letters, soft
 edges and a path's round corners again each time. So the count, the title and the outlined words are kept drawn (`KEPT`, made
 again only when they change), and the box's corners are shapes the graphics chip draws by itself, never a path (`corners` in
-`PoseCameraView.kt`). After about two minutes the test copy slowed with either look, the phone short of memory.
+`PoseCameraView.kt`). After about two minutes the test copy slowed with either look, the phone short of memory; with his real camera and
+the new look alone it fell from 20 pictures a second to 5 or 6 within 12 seconds, its fast cores held at 1.23 of 2.21 GHz by its
+heat and two other apps at work. The old look was not run beside that one, so it says nothing of either.
 
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one

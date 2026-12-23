@@ -99,7 +99,7 @@ export const TorchLane = memo(function TorchLane({ done, target, timed, tall }: 
           </>
         )}
         {notches.map((n) => (
-          <Line key={String(n.at)} x1={MID - 10} x2={MID + 10} y1={y(n.at)} y2={y(n.at)} stroke={n.lit ? colours.laneNotchLit : colours.laneNotch} strokeWidth={2} />
+          <Line key={String(n.at)} testID={n.lit ? "notch-lit" : "notch"} x1={MID - 10} x2={MID + 10} y1={y(n.at)} y2={y(n.at)} stroke={n.lit ? colours.laneNotchLit : colours.laneNotch} strokeWidth={2} />
         ))}
         {filled === null || reached ? null : (
           <G testID="camera-torch" transform={`translate(${String(MID - (TORCH_BOX.width * flame) / 2)} ${String(filled + 6 - TORCH_TALL)}) scale(${String(flame)})`}>
@@ -123,7 +123,7 @@ export const OutlinedWords = memo(function OutlinedWords({ words, style, kind = 
   // Room for the outline inside what is kept drawn.
   const room = edge + 1;
   return (
-    <View {...KEPT} style={[styles.outlined, { padding: room, margin: -room }]}>
+    <View testID="outlined-words" {...KEPT} style={[styles.outlined, { padding: room, margin: -room }]}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {AROUND.map(({ x, y }) => (
           <View key={`${x.toFixed(1)} ${y.toFixed(1)}`} style={[styles.copy, { left: room + x * edge, right: room - x * edge, top: room + y * edge }]}>
@@ -144,7 +144,7 @@ export const OutlinedWords = memo(function OutlinedWords({ words, style, kind = 
  *  a set alone has none. */
 export function SetTitle({ title, sets }: { title: string; sets: { at: number; of: number } }) {
   return (
-    <View {...KEPT} style={styles.title}>
+    <View testID="camera-title" {...KEPT} style={styles.title}>
       <Txt kind="strong" style={styles.titleWords}>
         {title}
       </Txt>

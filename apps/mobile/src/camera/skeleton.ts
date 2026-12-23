@@ -64,3 +64,5 @@ export const BODY_SIZES = { halo: 16, glow: 7, line: 2.5, ring: 7, ringLine: 2, 
 
 /** The words over the corners, on a tag (53p): how large, how far apart their letters, and how tall the tag is. */
 export const TAG_WORDS = { size: 12, line: 24, spacing: 1.4 } as const;
+/** How far from the screen's left the tag stays: past the torch's lane (8 from the side, 50 wide). */
+export const TAG_LEFT = 66;

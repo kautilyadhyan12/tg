@@ -264,8 +264,12 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByTestId("camera-tap"));
     const box = screen.getByTestId("camera-box");
     for (const name of ["Pause", "Sound on", "End", "Reset set", "Count this set myself", "Skip exercise"]) expect(within(box).getByRole("button", { name })).toBeTruthy();
+    const lit = () => screen.queryAllByTestId("notch-lit", { includeHiddenElements: true }).length;
+    expect(lit()).toBe(3);
     await fireEvent.press(within(box).getByRole("button", { name: "One rep more" }));
     expect(countSays()).toBe("04 / 10");
+    // The torch's lane says the same count (53p).
+    expect(lit()).toBe(4);
     await fireEvent.press(within(box).getByRole("button", { name: "Lower the target" }));
     expect(countSays()).toBe("04 / 9");
     expect(within(box).getByText("None")).toBeTruthy();

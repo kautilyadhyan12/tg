@@ -10,7 +10,8 @@ import type { BodyRules } from "./skeleton";
 
 /** How the phone draws the body it finds over the picture it read it from: the rules (`BODY_RULES`), the words on the
  *  tag over the corners, and the look's colours, each made the phone's own number: `gold` a joint's dot, `box` the corners and
- *  the tag, `boxEdge` the dark line under both, `onBox` the tag's words. */
+ *  the tag, `boxEdge` the dark line under both, `onBox` the tag's words. `tagTop` and `tagLeft`: how far down and across the screen the tag may not pass, for
+ *  the count and the torch's lane drawn over it. */
 export interface BodyDrawing extends BodyRules {
   readonly words: string;
   readonly font: string;
@@ -26,6 +27,8 @@ export interface BodyDrawing extends BodyRules {
   readonly box: number;
   readonly boxEdge: number;
   readonly onBox: number;
+  readonly tagTop: number;
+  readonly tagLeft: number;
 }
 
 export interface PoseCameraProps {

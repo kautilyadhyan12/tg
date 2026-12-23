@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react-n
 import { Profiler, type ComponentProps } from "react";
 import { StyleSheet, Text, type TextStyle, type ViewStyle } from "react-native";
 import { ASIDE_WORDS, FACE_WORDS, NO_VIEW, SETTLE_WORDS, STILL_WORDS, type LiveSet, type LiveView } from "../../src/camera/liveSet";
+import type { BodyDrawing } from "../../src/camera/poseCameraNative";
 import type { PoseEvent } from "../../src/camera/poseFrame";
 import { BY_HAND_WORDS } from "../../src/camera/setUpGuide";
 import { colours } from "../../src/look/colours";
@@ -14,7 +15,7 @@ import { CameraSet, FOLLOW_LINE, REPS_BOX_WORDS, SET_UP_LINE, SET_UP_WORDS, SET_
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: their good reps not counted, because the new look took the phone's chip
 // from the camera. So that comes first: the screen is drawn again only when what it says changes, never with a picture.
 
-const poseCamera = jest.requireMock<{ poseCamera: { answer: (e: PoseEvent) => void; reset: () => void } }>("../../src/camera/poseCameraNative").poseCamera;
+const poseCamera = jest.requireMock<{ poseCamera: { props: { drawing: BodyDrawing } | null; answer: (e: PoseEvent) => void; reset: () => void } }>("../../src/camera/poseCameraNative").poseCamera;
 const EVENT: PoseEvent = { t: 0, width: 480, height: 640, gravity: [0, 9.81, 0], turn: 0, people: [] };
 const COUNTING: LiveView = { ...NO_VIEW, stage: "counting", reps: 7 };
 
@@ -102,6 +103,18 @@ describe("the worst thing first: the look takes nothing from the counting", () =
   });
 });
 
+describe("what the phone keeps drawn, so that a picture of the camera does not make it draw it again", () => {
+  it("the count's row, the title and every outlined line are kept as one picture each", async () => {
+    await open();
+    await see({ ...COUNTING, line: { words: "Keep your chest up.", tone: "coach" } });
+    for (const id of ["camera-count-row", "camera-title", "outlined-words"]) expect(screen.getByTestId(id).props.renderToHardwareTextureAndroid).toBe(true);
+    await see(NO_VIEW);
+    const lines = screen.getAllByTestId("outlined-words");
+    expect(lines).toHaveLength(3);
+    for (const said of lines) expect(said.props.renderToHardwareTextureAndroid).toBe(true);
+  });
+});
+
 describe("every word is where it was, as it was", () => {
   const FOOT = ["Squat · Set 2 of 3", "Reps, weight, pause", "End"];
   it.each<[string, Partial<Props>, LiveView, string[]]>([
@@ -147,8 +160,12 @@ describe("every word is where it was, as it was", () => {
     expect(screen.getByLabelText("07 / 10")).toBeTruthy();
     expect(screen.getAllByText("Keep your chest up.")).toHaveLength(1);
     expect(screen.getAllByText("Keep your chest up.", { includeHiddenElements: true })).toHaveLength(9);
-    expect(screen.queryByTestId("camera-lane")).toBeNull();
-    expect(screen.queryByTestId("camera-set-dots")).toBeNull();
+    // Hidden from both phones' readers, each by its own word for it: the eight copies, the lane, the dots.
+    const copies = screen.getByTestId("outlined-words").children[0];
+    if (copies === undefined || typeof copies === "string") throw new Error("no outline");
+    for (const node of [copies, screen.getByTestId("camera-lane", { includeHiddenElements: true }), screen.getByTestId("camera-set-dots", { includeHiddenElements: true })]) {
+      expect([node.props.accessibilityElementsHidden, node.props.importantForAccessibility]).toEqual([true, "no-hide-descendants"]);
+    }
   });
 });
 
@@ -187,13 +204,52 @@ describe("the look", () => {
     expect(await at(10)).toEqual([false, true]);
   });
 
-  it("a dot for each set: done, being done, to come; a set alone has none", async () => {
+  it("the torch climbs: higher at nine than at one, a notch lit for each rep done", async () => {
+    await open();
+    const at = async (done: number) => {
+      await screen.rerender(page({ done }));
+      const down = /translate\(\S+ (\S+)\)/.exec(String(screen.getByTestId("camera-torch", { includeHiddenElements: true }).props.transform))?.[1];
+      const torch = screen.getByTestId("camera-torch", { includeHiddenElements: true });
+      return { down: Number(down ?? (torch.props.matrix as number[] | undefined)?.[5]), lit: screen.queryAllByTestId("notch-lit", { includeHiddenElements: true }).length };
+    };
+    const [one, nine] = [await at(1), await at(9)];
+    expect([one.lit, nine.lit]).toEqual([1, 9]);
+    // Down the screen, so less is higher.
+    expect(nine.down).toBeLessThan(one.down - 100);
+  });
+
+  it("a dot for each set, in their order: done, being done, to come; a set alone has none", async () => {
+    await open({ sets: { at: 3, of: 4 }, title: "Squat · Set 3 of 4" });
+    await see(COUNTING);
+    const dots = () => screen.queryAllByTestId(/^set-/, { includeHiddenElements: true }).map((d) => d.props.testID as string);
+    expect(dots()).toEqual(["set-done", "set-done", "set-now", "set-to-come"]);
+    await screen.rerender(page({ sets: { at: 1, of: 1 } }));
+    expect(dots()).toEqual([]);
+  });
+
+  it("the lane ends over what is said at the foot when that is taller than usual, and is not drawn again when it is not", async () => {
     await open();
     await see(COUNTING);
-    const dots = () => ["set-done", "set-now", "set-to-come"].map((id) => screen.queryAllByTestId(id, { includeHiddenElements: true }).length);
-    expect(dots()).toEqual([1, 1, 1]);
-    await screen.rerender(page({ sets: { at: 1, of: 1 } }));
-    expect(dots()).toEqual([0, 0, 0]);
+    const tall = () => Number((screen.getByTestId("camera-lane", { includeHiddenElements: true }).children[0] as { props: { bbHeight?: number; height?: number } }).props.bbHeight ?? 0);
+    const foot = async (height: number) => {
+      await fireEvent(screen.getByTestId("camera-foot"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } });
+    };
+    const usual = tall();
+    expect(usual).toBeGreaterThan(300);
+    drawn = 0;
+    await foot(120);
+    expect([tall(), drawn]).toEqual([usual, 0]);
+    await foot(400);
+    expect(tall()).toBeLessThan(usual);
+    await foot(120);
+    expect(tall()).toBe(usual);
+  });
+
+  it("the box's tag is told to stay under the count and past the lane", async () => {
+    await open();
+    const drawing = poseCamera.props?.drawing;
+    expect(drawing?.tagTop).toBeGreaterThan(CAMERA_DIGITS);
+    expect(drawing?.tagLeft).toBeGreaterThanOrEqual(58);
   });
 
   it("the coach's words lie on the picture with no box; amber and red keep theirs, each with its mark", async () => {

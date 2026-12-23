@@ -194,10 +194,11 @@ private const val CORNER_TURN_DP = 14f
 private const val TAG_ABOVE_DP = 10f
 private const val TAG_SIDE_DP = 16f
 private const val TAG_EDGE_DP = 1.5f
+private const val TAG_RIGHT_DP = 16f
 
 /** How the screen draws the body, handed over once by the app (src/camera/skeleton.ts `bodyDrawing`): which points are
  *  joined and which ringed, how sure the model must be of a point to draw it, how far the corners stand out, the words over
- *  them and how tall their tag is, and the look's colours by name. */
+ *  them, how tall their tag is and where on the screen it stays, and the look's colours by name. */
 class BodyDrawing : Record {
   @Field val lines: List<Int> = emptyList()
   @Field val joints: List<Int> = emptyList()
@@ -218,6 +219,8 @@ class BodyDrawing : Record {
   @Field val box: Int = 0
   @Field val boxEdge: Int = 0
   @Field val onBox: Int = 0
+  @Field val tagTop: Double = 0.0
+  @Field val tagLeft: Double = 0.0
 }
 
 /**
@@ -270,9 +273,17 @@ private class BodyOverlay(context: Context) : View(context) {
     invalidate()
   }
 
-  /** The four corners of `box`'s round-cornered frame, `wide` thick and turning over `turn`, each `arm` long, with a round end
-   *  to each arm where `ends`. */
-  private fun corners(canvas: Canvas, colour: Int, wide: Float, arm: Float, turn: Float, ends: Boolean) {
+  /** The round end of an arm that points across (`acrossTo` its way, or 0) or down (`downTo`): the half past the arm alone, so
+   *  a colour the picture shows through is never laid twice. */
+  private fun end(canvas: Canvas, x: Float, y: Float, half: Float, acrossTo: Float, downTo: Float) {
+    canvas.save()
+    canvas.clipRect(if (acrossTo > 0f) x else x - half, if (downTo > 0f) y else y - half, if (acrossTo < 0f) x else x + half, if (downTo < 0f) y else y + half)
+    canvas.drawCircle(x, y, half, fill)
+    canvas.restore()
+  }
+
+  /** The four corners of `box`'s round-cornered frame, `wide` thick and turning over `turn`, each `arm` long with a round end. */
+  private fun corners(canvas: Canvas, colour: Int, wide: Float, arm: Float, turn: Float) {
     val half = wide / 2f
     stroke.color = colour
     stroke.strokeWidth = wide
@@ -286,10 +297,8 @@ private class BodyOverlay(context: Context) : View(context) {
       canvas.clipRect(if (k % 2 == 0) x - half else endX, if (k < 2) y - half else endY, if (k % 2 == 0) endX else x + half, if (k < 2) endY else y + half)
       canvas.drawRoundRect(box, turn, turn, stroke)
       canvas.restore()
-      if (ends) {
-        canvas.drawCircle(endX, y, half, fill)
-        canvas.drawCircle(x, endY, half, fill)
-      }
+      end(canvas, endX, y, half, endX - x, 0f)
+      end(canvas, x, endY, half, 0f, endY - y)
     }
   }
 
@@ -362,8 +371,8 @@ private class BodyOverlay(context: Context) : View(context) {
       // phone's graphics chip draws by itself. A path of the four is worked out by the main chip afresh under every picture,
       // and the model needs that chip (53p).
       box.set(boxLeft, boxTop, right, bottom)
-      corners(canvas, d.boxEdge, CORNER_EDGE_DP * density, arm + CORNER_EDGE_DP / 2f * density, turn, false)
-      corners(canvas, d.box, CORNER_DP * density, arm, turn, true)
+      corners(canvas, d.boxEdge, CORNER_EDGE_DP * density, arm, turn)
+      corners(canvas, d.box, CORNER_DP * density, arm, turn)
     }
 
     stroke.color = d.halo
@@ -387,10 +396,11 @@ private class BodyOverlay(context: Context) : View(context) {
     }
 
     if (boxed && d.words.isNotEmpty()) {
-      // The tag stands a little over the box, in its middle, round at its ends, the words in the middle of it.
-      val foot = boxTop - TAG_ABOVE_DP * density
-      val head = foot - tagTall
-      val from = middle - tagWide / 2f
+      // The tag stands a little over the box, in its middle, round at its ends, the words in the middle of it; never off the
+      // screen, and under the count and past the torch's lane, which are drawn over it (`tagTop`, `tagLeft`).
+      val head = maxOf(d.tagTop.toFloat() * density, boxTop - TAG_ABOVE_DP * density - tagTall)
+      val foot = head + tagTall
+      val from = maxOf(d.tagLeft.toFloat() * density, minOf(middle - tagWide / 2f, w - TAG_RIGHT_DP * density - tagWide))
       val round = tagTall / 2f
       val edge = TAG_EDGE_DP * density
       fill.color = d.boxEdge

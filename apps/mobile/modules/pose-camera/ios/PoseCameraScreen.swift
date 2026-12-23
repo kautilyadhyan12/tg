@@ -31,6 +31,8 @@ struct Drawing {
   var box = 0
   var boxEdge = 0
   var onBox = 0
+  var tagTop = 0.0
+  var tagLeft = 0.0
 }
 
 final class PoseCameraScreen: UIView {
@@ -271,11 +273,11 @@ final class BodyOverlay: UIView {
         attributes: [.font: font, .foregroundColor: colour(d.onBox), .kern: CGFloat(d.wordsSpacing) * growth])
       let tagTall = CGFloat(d.wordsLine) * growth
       // Over the corners, but never off the screen's edge or under the clock, where a person filling the picture would put
-      // them.
+      // them, and under the count and past the torch's lane, which are drawn over it (`tagTop`, `tagLeft`).
       let inside = safeAreaInsets
       let tagWide = words.size().width + tagSide * 2
-      let x = max(inside.left + wordsEdge, min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))
-      let y = max(inside.top + wordsEdge / 4, boxTop - tagAbove - tagTall)
+      let x = max(inside.left + wordsEdge, CGFloat(d.tagLeft), min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))
+      let y = max(inside.top + wordsEdge / 4, CGFloat(d.tagTop), boxTop - tagAbove - tagTall)
       let tag = CGRect(x: x, y: y, width: tagWide, height: tagTall)
       colour(d.boxEdge).setFill()
       UIBezierPath(roundedRect: tag.insetBy(dx: -tagEdge, dy: -tagEdge), cornerRadius: tagTall / 2 + tagEdge).fill()
