@@ -4719,6 +4719,10 @@ nothing of its own to set:
   follows "Hold still" by itself, after 16 s. **Measured:** begun at once and then holding still between reps, 211 of the 220 sets that could be
   played so are found, half at once, 99 in 100 within 0.8 s, all within 0.9 (8 and 15 pictures a second, a point's shake added); the other 9
   stand out of the start position, or in and out of it, and are told so. `begunAtOnce.test.ts` holds it on every kept set.
+- **Found once, then turned to the side** (Kd's question, 2026-12-23): nobody is asked again for having turned; the moment's stillness (0.2 s)
+  most people have before their first rep is enough (§12.5, "a turn or a step"). Measured on the standing exercises, each person redrawn a
+  quarter turn away and read standing there, then turned into place over 0.7 s: beginning at once, 113 of 125 sets count all their reps, after
+  half a second 120, after a second 123. **Known open:** the other 12 lose a rep or more, most only the first, with no word.
 - **The reps before it are never added back** (Kd: a count that goes from 0 to 3 looks like a fault). Tried on the laptop and left out for a
   second reason: read again against the standing found later, a hang clean, two squat jumps, two clean and jerks and a thruster each counted
   a rep of another exercise. Reading where they stand on the move instead, with no stillness asked, let 52 pairs of a set and another movement count where 21
