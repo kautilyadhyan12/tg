@@ -6,7 +6,7 @@
 // the gym's name, town, opening hours, its own "About us" and the facilities it ticked,
 // and a form. A person who sends the form becomes one of the gym's leads, or, when a
 // lead already has their email or phone, a message on that lead. Off until the gym
-// switches it on. Up to ten photos of the gym (20c-iv-b).
+// switches it on. Its photos, up to 43, each in its own part (20c-iv-b; Q3).
 import { z } from "zod";
 import { pageMembershipSchema } from "./forSale.js";
 import { leadSourceSchema, pageAskSchema, type LeadSource, type PageAsk } from "./leads.js";

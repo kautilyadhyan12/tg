@@ -7,6 +7,9 @@ export const SHAPE_UNKNOWN = 4 / 3;
 /** A photo's shape, its width over its height, or null when its size is not known. */
 export const shapeOf = (photo) => (photo.width > 0 && photo.height > 0 ? photo.width / photo.height : null);
 
+/** How wide a photo is itself, for the styles (`--own`): it is never drawn larger, where it would be a blur. */
+export const ownWidth = (photo) => (photo.width > 0 ? { '--own': `${String(photo.width)}px` } : {});
+
 /** The widest a line of photos may be, in photo heights, before each is too low to see on a phone: two tall ones and a square
  *  fit; two wide ones do not. */
 const LINE_MOST = 2.4;

@@ -1502,6 +1502,17 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
   });
 
   // Kd, at Q13-a's click-through: "no pic can be added in faq?", and of a photo there, "it should adjust it self to sizes".
+  it('an empty FAQ says what puts it on the website, and with a photo and no question it is on it', async () => {
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main')], { look: 'comic', questions: [] }) } });
+    drawPage();
+    const box = await open('faq');
+    const line = 'No questions yet. Visitors don’t see this part until you add one or add a photo.';
+    expect(within(frame()).getByText(line)).toBeTruthy();
+    pick(box, 'Choose photos for FAQ', 'car-park.jpg');
+    expect(await within(frame()).findByRole('img', { name: 'FAQ, photo 1 of 1' })).toBeTruthy();
+    expect(within(frame()).queryByText(line)).toBeNull();
+  });
+
   it('FAQ takes photos: drawn whole at their own shape before Save, then sent to FAQ', async () => {
     const questions = [{ question: 'Is there parking?', answer: 'Yes, behind the gym.' }];
     api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main')], { look: 'comic', questions }) } });

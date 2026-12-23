@@ -100,7 +100,7 @@ export const PAGE_LOOKS = {
   // the drawings; `note` the strip over each. The colour the business picks is its buttons, its headings and its offer.
   comic: {
     shade: 'light',
-    line: 'A hand-drawn comic of a first visit, drawn for your kind of business. It moves as visitors scroll.',
+    line: 'A hand-drawn comic of a first visit. It moves as visitors scroll.',
     bg: '#F6EEDF',
     surface: '#FFFBF4',
     plan: '#FFFBF4',

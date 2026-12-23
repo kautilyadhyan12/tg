@@ -18,14 +18,15 @@ export function heldAt(tall, pin) {
   return Number.isFinite(p) ? p : 0;
 }
 
-/** Holds the first screen while `paint(p, moving)` moves it on, 0 to 1, a little behind the scroll so it glides. It runs only
- *  while something moves: standing still, the page asks nothing of the visitor's device. */
+/** Holds the first screen while `paint(p, moving)` moves it on, 0 to 1, a little behind the scroll so it glides. It starts at 0,
+ *  as the page arrived, and glides from there for a visitor who scrolled before its code came. It runs only while something
+ *  moves: standing still, the page asks nothing of the visitor's device. */
 export function useHeldScreen(ref, paint) {
   useEffect(() => {
     const tall = ref.current;
     const pin = tall?.firstElementChild ?? null;
     if (pin === null || typeof requestAnimationFrame === 'undefined') return undefined;
-    let p = heldAt(tall, pin);
+    let p = 0;
     let turn = 0;
     let last = 0;
     const step = (now) => {
@@ -43,9 +44,16 @@ export function useHeldScreen(ref, paint) {
       if (turn === 0) turn = requestAnimationFrame(step);
     };
     paint(p, false);
+    wake();
     document.addEventListener('scroll', wake, { capture: true, passive: true });
-    // A window or a frame of another size: drawn again where it stands.
-    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => paint(p, turn !== 0));
+    // A window or a frame of another size: drawn again where it stands, and its place, which the new size moved, worked out again.
+    const sized =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            paint(p, turn !== 0);
+            wake();
+          });
     sized?.observe(pin);
     return () => {
       document.removeEventListener('scroll', wake, { capture: true });

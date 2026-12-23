@@ -3,7 +3,8 @@ import { Clock, MapPin } from 'lucide-react';
 import Jump from './websiteJump';
 import { PHONE_MEDIA } from './websiteArt';
 import { useLive } from './websiteDrawn';
-import { ease, useGoingPast, useHeldScreen } from './websiteMotion';
+import { WIDE, paintBook } from './websiteComicBook';
+import { heldAt, useGoingPast, useHeldScreen } from './websiteMotion';
 import { SEE_YOU, closingWords, comicWords, withStop } from './websiteStory';
 
 // THE COMIC (ROADMAP Stage 2 item 29, Q13-a; spec Part 3 §16.11), the first moving design of Kd's video, as he approved it in
@@ -54,44 +55,6 @@ function Panel({ art, at, words }) {
   );
 }
 
-const between = (a, b, k) => a + (b - a) * k;
-/** The panels in the order the view reads them; null is the whole page. A phone shows the whole page first. */
-const WIDE = ['a', 'b', 'c', 'd', 'e', null];
-const NARROW = [null, 'b', 'c', 'd', 'e', null];
-
-/** The held page at `p`, 0 to 1. At 0 the styles have it where it stands (`.pg-book` in websiteMoving.css), so the page the
- *  server drew does not move when its code comes. */
-function paintBook(book, p, moving) {
-  const pin = book.parentElement;
-  const W = pin.clientWidth;
-  const H = pin.clientHeight;
-  book.style.willChange = moving ? 'transform' : '';
-  const panels = [...book.querySelectorAll('[data-panel]')];
-  if (p === 0 || W === 0 || H === 0) {
-    book.style.transform = '';
-    for (const el of panels) el.style.removeProperty('--ink');
-    return;
-  }
-  const order = W < 760 ? NARROW : WIDE;
-  const view = (key) => {
-    const el = key === null ? null : book.querySelector(`[data-panel="${key}"]`);
-    if (el === null) return { s: 1, x: 0, y: 0 };
-    const s = Math.min(W < 760 ? 1.6 : 2.2, (W * 0.94) / el.offsetWidth, (H * 0.92) / el.offsetHeight);
-    return {
-      s,
-      x: W / 2 - book.offsetLeft - (el.offsetLeft + el.offsetWidth / 2) * s,
-      y: H / 2 - book.offsetTop - (el.offsetTop + el.offsetHeight / 2) * s,
-    };
-  };
-  const at = p * (order.length - 1);
-  const i = Math.min(order.length - 2, Math.floor(at));
-  const k = ease((at - i - 0.18) / 0.64);
-  const from = view(order[i]);
-  const to = view(order[i + 1]);
-  book.style.transform = `translate(${between(from.x, to.x, k).toFixed(2)}px, ${between(from.y, to.y, k).toFixed(2)}px) scale(${between(from.s, to.s, k).toFixed(4)})`;
-  panels.forEach((el, j) => el.style.setProperty('--ink', j === 0 ? '1' : ease((at - j + 0.55) / 0.5).toFixed(3)));
-}
-
 /** The first screen: the business's name, headline, town and today's hours, and its buttons, over the first panel; then the
  *  story. `facts` is what visitors may see and nothing else. */
 export function ComicFirst({ page, today, open, highlights, facilities, buttons, panels }) {
@@ -101,13 +64,19 @@ export function ComicFirst({ page, today, open, highlights, facilities, buttons,
     if (book !== null) paintBook(book, p, moving);
   }, []);
   useHeldScreen(tall, paint);
+  /** The keyboard on one of the first picture's buttons while the view is on another picture: back to the start, where the
+   *  button can be seen. A press by a mouse or a finger lands on one in sight, and nothing moves from under it. */
+  const toStart = (e) => {
+    if (!e.target.matches(':focus-visible') || heldAt(tall.current, tall.current.firstElementChild) === 0) return;
+    tall.current.scrollIntoView?.({ behavior: 'instant', block: 'start' });
+  };
   const words = comicWords({ orgType: page.orgType, highlights, offer: page.offer ?? null, facilities, today: open ? today : null });
   const headline = page.headline ?? '';
   return (
     <div className="pg-tall" ref={tall}>
       <div className="pg-pin">
         <div className="pg-book">
-          <div className="pg-panel pg-panel-a" data-panel="a" data-testid="comic-panel">
+          <div className="pg-panel pg-panel-a" data-panel="a" data-testid="comic-panel" onFocus={toStart}>
             <div className="pg-strip">
               <div className="pg-title">
                 {headline !== '' ? (

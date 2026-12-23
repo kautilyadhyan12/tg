@@ -73,6 +73,11 @@ describe('the styles never give a photo’s frame a shape of its own', () => {
     const wrong = rules.filter((r) => photoBox.test(r.on) && !r.on.includes(':not(:has(button') && /aspect-ratio:(?!\s*var\(--r)/.test(r.what));
     expect(wrong).toEqual([]);
   });
+  it('and is never wider than the photo is', () => {
+    const widths = rules.filter((r) => /\.pg-frame$/.test(r.on)).flatMap((r) => r.what.match(/(?:^|[\s;])width:[^;]*/g) ?? []);
+    expect(widths.length).toBeGreaterThan(0);
+    for (const width of widths) expect(width).toContain('var(--own, 100%)');
+  });
   it('and never a height of its own', () => {
     const wrong = rules.filter((r) => /\.pg-frames?\b(?! img)|\.pg-coach-face\b(?! )/.test(r.on.split(' ').slice(-2).join(' ')) && /(?:^|[\s;])(?:height|max-height|grid-template-rows):(?!\s*(?:auto|100%))/.test(r.what));
     expect(wrong).toEqual([]);

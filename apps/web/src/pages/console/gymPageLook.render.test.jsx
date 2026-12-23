@@ -17,7 +17,7 @@ describe('the looks to pick from', () => {
   it('the four still looks, then Comic with the line that says what it is', () => {
     pick();
     expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
-    expect(choice('Comic').textContent).toContain('A hand-drawn comic of a first visit, drawn for your kind of business. It moves as visitors scroll.');
+    expect(choice('Comic').textContent).toContain('A hand-drawn comic of a first visit. It moves as visitors scroll.');
   });
 
   it.each([

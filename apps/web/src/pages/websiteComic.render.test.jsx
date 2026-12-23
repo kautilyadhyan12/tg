@@ -168,6 +168,17 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
     for (const words of ONLY_IN[part]) expect(html, words).not.toContain(words);
   });
 
+  // The top says today's hours in every look; the drawings may say them only while Opening hours is on the page.
+  it('with Opening hours hidden: the same as Clean, and no drawing says the hours', async () => {
+    const strips = () => [...document.querySelectorAll('figure[data-story] .pg-strip, .pg-close .pg-strip')].map((el) => el.textContent).join(' | ');
+    await draw({ ...WHOLE, look: 'comic' });
+    expect(strips()).toContain('06:00');
+    cleanup();
+    const { clean, comic } = await both(without('hours'));
+    expect(comic).toEqual(clean);
+    expect(strips()).not.toMatch(/06:00|22:00|Open today/);
+  });
+
   it('with every part hidden, and a coach’s photo sent for a coach who is not shown: the name, the offer and the form alone', async () => {
     const { clean, comic } = await both({ ...WHOLE, coaches: [], parts: [] });
     expect(comic).toEqual(clean);
@@ -219,6 +230,39 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
     expect(row.map((li) => Number(li.style.getPropertyValue('--line')))).toEqual([1414 / 2000 + 1, 1414 / 2000 + 1]);
   });
 
+  it('a photo is never drawn larger than it is: each frame is told its photo’s own width', async () => {
+    const small = WHOLE.photos.map((p) => ({ ...p, width: 300, height: 200 }));
+    await draw({ ...WHOLE, look: 'comic', photos: small });
+    const frames = [...document.querySelectorAll('.pg-frame')];
+    expect(frames).toHaveLength(6);
+    for (const frame of frames) expect(frame.closest('[style*="--own"]').style.getPropertyValue('--own')).toBe('300px');
+  });
+
+  it('the keyboard on a button of the first picture, part way through: back to where that button can be seen', async () => {
+    await draw({ ...WHOLE, look: 'comic' });
+    const tall = document.querySelector('.pg-tall');
+    const pin = document.querySelector('.pg-pin');
+    let scrolled = 1750;
+    Object.defineProperty(tall, 'offsetHeight', { value: 4200 });
+    Object.defineProperty(pin, 'offsetHeight', { value: 700 });
+    tall.getBoundingClientRect = () => ({ top: 67 - scrolled });
+    pin.getBoundingClientRect = () => ({ top: 67 });
+    tall.scrollIntoView = vi.fn();
+    const button = within(pin).getByRole('link', { name: 'See memberships' });
+    // A mouse or a finger on it: it is in sight already, and the page must not move from under the press.
+    const seen = vi.spyOn(button, 'matches').mockReturnValue(false);
+    fireEvent.focus(button);
+    expect(tall.scrollIntoView).not.toHaveBeenCalled();
+    seen.mockReturnValue(true);
+    fireEvent.focus(button);
+    expect(tall.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
+    // At the start already: nothing to do.
+    tall.scrollIntoView.mockClear();
+    scrolled = 0;
+    fireEvent.focus(button);
+    expect(tall.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('the first screen has the way to join, and its button goes to the memberships', async () => {
     await draw({ ...WHOLE, look: 'comic' });
     const first = document.querySelector('.pg-panel-a');
@@ -243,13 +287,18 @@ describe('memberships in the comic', () => {
     await draw({ ...WHOLE, look: 'comic', memberships: many });
     const list = document.querySelector('.pg-plans');
     expect(list.dataset.all).toBe('no');
-    fireEvent.click(screen.getByRole('button', { name: 'See all 7 memberships' }));
+    fireEvent.click(screen.getByText('See all 7 memberships'));
     expect(list.dataset.all).toBe('yes');
-    expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
+    expect(screen.queryByText(/See all/)).toBeNull();
+    cleanup();
+    // By the keyboard, as a button is pressed: Enter too, not only the space bar a tick box takes.
+    await draw({ ...WHOLE, look: 'comic', memberships: many });
+    fireEvent.keyDown(screen.getByRole('checkbox', { name: 'See all 7 memberships' }), { key: 'Enter' });
+    expect(document.querySelector('.pg-plans').dataset.all).toBe('yes');
     cleanup();
     await draw({ ...WHOLE, look: 'comic', memberships: many.slice(0, 4) });
     expect(document.querySelector('.pg-plans').dataset.all).toBe('yes');
-    expect(screen.queryByRole('button', { name: /See all/ })).toBeNull();
+    expect(screen.queryByText(/See all/)).toBeNull();
   });
 
   it('only a free one has the star, and no other look has one', async () => {

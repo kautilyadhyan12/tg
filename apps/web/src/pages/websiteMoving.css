@@ -20,11 +20,11 @@
 
 /* The business's own photos, each whole: `--r` is a photo's width over its height, `--line` its line's together, `--gaps` the
    gaps in that line. Photos on one line share its width by their shapes, so they are of one height. None is taller than the
-   window (`--pg-photo`). */
+   window (`--pg-photo`), or drawn larger than the photo is (`--own`). */
 .pg-moving { --pg-photo: min(600px, calc(var(--pg-pin) - 60px)); }
 .pg-moving .pg-frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; min-width: 0; }
 .pg-moving .pg-frames li { flex: 0 0 calc((100% - var(--gaps) * 16px) * var(--r) / var(--line) - 0.02px); min-width: 0; }
-.pg-moving .pg-frame { position: relative; display: block; width: min(100%, calc(var(--r) * var(--pg-photo))); aspect-ratio: var(--r); margin-inline: auto; padding: 0; border: 0; border-radius: var(--pg-r); overflow: hidden;
+.pg-moving .pg-frame { position: relative; display: block; width: min(100%, calc(var(--r) * var(--pg-photo)), var(--own, 100%)); aspect-ratio: var(--r); margin-inline: auto; padding: 0; border: 0; border-radius: var(--pg-r); overflow: hidden;
   background: var(--pg-surface); cursor: zoom-in; }
 .pg-moving .pg-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 /* The main photo, under the first screen. */
@@ -43,8 +43,14 @@
 .pg-moving .pg-plans > li:only-child { flex-basis: 100%; }
 .pg-moving .pg-plans:has(> .pg-plan-open) { align-items: flex-start; }
 .pg-moving .pg-plans > .pg-plan-open { flex-basis: 100%; }
-.pg-moving .pg-plans[data-all='no'] > li:nth-child(n + 5) { display: none; }
-.pg-moving .pg-more { align-self: center; }
+@media screen {
+  .pg-moving .pg-open:not(:has(> .pg-more :checked)) > .pg-plans[data-all='no'] > li:nth-child(n + 5) { display: none; }
+}
+/* See all: a tick box with the button round it, so it works before the page's code has come, and with none. */
+.pg-moving .pg-more { position: relative; align-self: center; cursor: pointer; }
+.pg-moving .pg-more:has(:checked) { display: none; }
+.pg-moving .pg-more > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pg-moving .pg-more:has(:focus-visible) { outline: 3px solid var(--pg-accent); outline-offset: 2px; }
 
 /* The coaches: one row that slides. */
 .pg-moving .pg-row-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
@@ -98,7 +104,7 @@ button.pg-coach-face { cursor: zoom-in; }
 @supports (height: 100svh) { .pg-moving { --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100svh) - var(--pg-bar))); } }
 /* In Your website, the room its box has: under the console's bar, and on a phone over the bar at the foot too. */
 .pg-editing.pg-moving { --pg-bar: 0px; --pg-vh: calc(100vh - 170px); }
-.pg-tall { height: calc(var(--pg-pin) * 6); }
+.pg-tall { height: calc(var(--pg-pin) * 6); scroll-margin-top: var(--pg-bar); }
 .pg-pin { position: sticky; top: var(--pg-bar); height: var(--pg-pin); overflow: hidden; }
 
 /* What comes in as it is reached. */
@@ -319,8 +325,16 @@ button.pg-coach-face { cursor: zoom-in; }
 @media (max-height: 620px) {
   .pg-comic .pg-book .pg-note { -webkit-line-clamp: 1; }
 }
+/* Printed: nothing waits, nothing is held, every membership is there. */
 @media print {
   .pg-in [data-rise] { opacity: 1; translate: none; scale: none; rotate: none; }
+  .pg-moving .pg-more { display: none; }
+  .pg-moving .pg-plans, .pg-moving .pg-team { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
+  .pg-moving .pg-plan, .pg-moving .pg-coach { flex: 0 1 calc(50% - 7px); break-inside: avoid; }
+  .pg-tall { height: auto; }
+  .pg-pin { position: relative; top: 0; height: 620px; }
+  .pg-moving .pg-book { transform: none !important; }
+  .pg-moving .pg-book .pg-panel { --ink: 1 !important; }
 }
 @media (max-height: 479px) {
   .pg-tall { height: auto; }

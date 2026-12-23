@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
-import { ease, heldAt, useComingIn } from './websiteMotion';
+import { ease, heldAt, useComingIn, useHeldScreen } from './websiteMotion';
 
 afterEach(() => {
   cleanup();
@@ -28,6 +28,67 @@ describe('how far through a held first screen a visitor is', () => {
 
   it('moves in and out gently, and never past either end', () => {
     expect([-1, 0, 0.5, 1, 2].map(ease)).toEqual([0, 0, 0.5, 1, 1]);
+  });
+});
+
+describe('the held first screen follows the visitor', () => {
+  /** A held screen of 700 in a tall box of 4,200, `scrolled` into it; frames are run by hand. */
+  const held = () => {
+    const at = { scrolled: 0, tall: 4200, painted: [], sized: null, frames: [] };
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
+      return this.dataset.box === 'tall' ? at.tall : 700;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+      return { top: this.dataset.box === 'tall' ? 67 - at.scrolled : 67 };
+    });
+    vi.stubGlobal('requestAnimationFrame', (go) => at.frames.push(go));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(tell) {
+          at.sized = tell;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    at.settle = () => {
+      let now = 0;
+      while (at.frames.length > 0 && now < 20000) at.frames.shift()((now += 16.7));
+    };
+    return at;
+  };
+  function Screen({ paint }) {
+    const tall = useRef(null);
+    useHeldScreen(tall, paint);
+    return (
+      <div ref={tall} data-box="tall">
+        <div data-box="pin" />
+      </div>
+    );
+  }
+
+  it('scrolled before the page’s code came: it starts from the first picture, the one on the screen, and glides on', () => {
+    const at = held();
+    at.scrolled = 1750;
+    render(<Screen paint={(p) => at.painted.push(p)} />);
+    expect(at.painted).toEqual([0]);
+    at.settle();
+    expect(at.painted.at(-1)).toBeCloseTo(0.5, 6);
+    // Never a cut: each step on is a small one.
+    expect(Math.max(...at.painted.map((p, i) => (i === 0 ? 0 : p - at.painted[i - 1])))).toBeLessThan(0.06);
+  });
+
+  it('a window made smaller half way down: its place is worked out again at once, not at the next scroll', () => {
+    const at = held();
+    at.scrolled = 1750;
+    render(<Screen paint={(p) => at.painted.push(p)} />);
+    at.settle();
+    at.tall = 3200;
+    at.sized();
+    at.settle();
+    expect(at.painted.at(-1)).toBeCloseTo(0.7, 6);
   });
 });
 
