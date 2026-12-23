@@ -110,7 +110,7 @@ describe("the worst thing: nobody whose reps count is told to hold still", () =>
       const frames = stopped(at(v, rate));
       // Told for a rep begun unread, and not for 54a's own wait: a whole second in the start position, not yet still.
       const engine = new CameraSet(e.counts);
-      let begun: number | null = null;
+      const begun: number[] = [];
       let holding = false;
       const views = frames.map((f): Seen => {
         // The voice as the phone has it: busy until the clip ends, or is stopped.
@@ -122,12 +122,12 @@ describe("the worst thing: nobody whose reps count is told to hold still", () =>
           until = f.t + SPOKEN;
         }
         const frame = frameOf(eventOf(f), f.t);
-        if (frame !== null && engine.next(frame).match?.early === true && w.settling) begun ??= f.t;
+        if (frame !== null && engine.next(frame).match?.early === true && w.settling) begun.push(f.t);
         return { t: f.t, w };
       });
-      if (begun === null) continue;
+      const [from] = begun;
+      if (from === undefined) continue;
       told += 1;
-      const from = begun;
       const found = views.find(({ t, w }) => t >= from && w.stage === "counting");
       if (found !== undefined && found.t - from < 1_000) wrong.push(`${label}: found ${String(Math.round(found.t - from))} ms after it`);
       if (found !== undefined && shows(found.w)) wrong.push(`${label}: still shown`);
