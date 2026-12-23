@@ -129,6 +129,57 @@ function later() {
 }
 const isSave = (body: unknown) => body !== undefined && body !== null;
 
+describe("the worst thing: nobody the server left out is on the podium or in a lane, and a hidden person is only at the foot", () => {
+  const people = [row(PRIYA, "Priya S.", 1, 9), ...["Omar H.", "Lena K.", "Jo T.", "Noor B."].map((name, i) => row(`4444444${String(i)}-4444-4444-8444-444444444444`, name, i + 2, 8 - i))];
+  const named = () => page().queryAllByTestId(/^row-/).map((one) => String(one.props.accessibilityLabel));
+  const WHO = ["1st, Priya S.", "2nd, Omar H.", "3rd, Lena K.", "4th, Jo T.", "5th, Noor B."].map((one) => `${one}, see their profile`);
+
+  it.each([
+    ["Hide me", "hide_me", "Hide me is on. Only you see this row."],
+    ["under 18", "under_18", "You’re hidden because you’re under 18. Only you see this row."],
+    ["taken off by the gym", "taken_off", "Iron House took you off the board. Only you see this row."],
+  ])("%s: the podium and the lanes are the rows sent and no other; You stands at the foot, with why", async (_name, hidden, words) => {
+    const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { rows: people, ranked: 5, me: me({ hidden, place: 2 }) })) }));
+    await openBoard(server.ask, IRON);
+    await page().findByText("Priya S.");
+    expect([...named()].sort()).toEqual([...WHO].sort());
+    expect(page().queryByTestId(`row-${ME}`)).toBeNull();
+    const foot = within(page().getByTestId("leaderboard-me"));
+    expect(foot.getByText(words)).toBeTruthy();
+    expect(foot.getByText("You")).toBeTruthy();
+    // Nowhere else is there a You.
+    expect(page().getAllByText("You")).toHaveLength(1);
+  });
+
+  it("the first three rows sent stand on the podium, the first in the middle, and the rest are lanes in their order", async () => {
+    const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { rows: people, ranked: 5, me: me({ place: null, value: 0 }) })) }));
+    await openBoard(server.ask, IRON);
+    await page().findByText("Priya S.");
+    const podium = within(page().getByTestId("podium"));
+    expect(podium.getAllByTestId(/^row-/).map((one) => String(one.props.accessibilityLabel))).toEqual([WHO[1], WHO[0], WHO[2]]);
+    expect(podium.queryByText("Jo T.")).toBeNull();
+    expect(named().slice(3)).toEqual([WHO[3], WHO[4]]);
+  });
+
+  it("two who share first place both wear the wreath, and nobody under them does", async () => {
+    const tied = [row(PRIYA, "Priya S.", 1, 9), row(ME, "Ravi K.", 1, 9, { isMe: true }), row("44444444-4444-4444-8444-444444444444", "Jo T.", 3, 5)];
+    const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { rows: tied })) }));
+    await openBoard(server.ask, IRON);
+    await page().findByText("Priya S.");
+    expect(page().getAllByTestId("wreath")).toHaveLength(2);
+    expect(within(page().getByTestId("row-44444444-4444-4444-8444-444444444444")).queryByTestId("wreath")).toBeNull();
+  });
+
+  it("too few people: the podium stands empty, with nobody's name or number on it", async () => {
+    const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { status: "too_few", rows: [], ranked: 1, me: me({ place: null, value: 1 }) })) }));
+    await openBoard(server.ask, IRON);
+    await page().findByText("The board shows once 3 people have a visit in this period.");
+    expect(within(page().getByTestId("podium")).getAllByTestId("empty-seat")).toHaveLength(3);
+    expect(named()).toEqual([]);
+    expect(within(page().getByTestId("leaderboard-me")).getByText("1 visit")).toBeTruthy();
+  });
+});
+
 describe("the worst thing: Hide me says only what the server holds", () => {
   it("a press with no answer leaves the switch off and says so; the server's next answer is what it shows", async () => {
     const server = fakeServer(
@@ -218,11 +269,11 @@ describe("the worst thing: Hide me says only what the server holds", () => {
       }),
     );
     await openBoard(server.ask, IRON);
-    expect(await page().findByText("Ravi K.")).toBeTruthy();
+    expect(await page().findByTestId(`row-${ME}`)).toBeTruthy();
     await hideSwitch();
     await pressSwitch(true);
     expect(await page().findByText("Hide me is on. Only you see this row.")).toBeTruthy();
-    expect(page().queryByText("Ravi K.")).toBeNull();
+    expect(page().queryByTestId(`row-${ME}`)).toBeNull();
     expect(isOn(await hideSwitch())).toBe(true);
   });
 
@@ -350,7 +401,10 @@ describe("one gym's board is its own, and the answer on screen is the tab on scr
     const scrollTo = (y: number) =>
       fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 400, height: 3000 }, layoutMeasurement: { width: 400, height: 800 } } });
     await scrollTo(2000);
-    expect(page().getByTestId("leaderboard-bar")).toBeTruthy();
+    // The three boards stay at the top with it, so another is one press away from the end of a long list.
+    const bar = within(page().getByTestId("leaderboard-bar"));
+    expect(bar.getByText("Leaderboard · Iron House")).toBeTruthy();
+    expect(bar.getAllByRole("tab").map((one) => String(one.props.accessibilityLabel))).toEqual(["Visits", "Workout days", "Streak"]);
     await scrollTo(0);
     expect(page().queryByTestId("leaderboard-bar")).toBeNull();
   });
@@ -476,7 +530,10 @@ describe("the person's own row", () => {
     const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { rows: [row(PRIYA, "Priya S.", 1, 5)], me: me({ hidden: "hide_me" }) })) }));
     await openBoard(server.ask, IRON);
     expect(await page().findByText("Hide me is on. Only you see this row.")).toBeTruthy();
-    expect(page().getAllByRole("image", { name: /26 Oct/ })).toHaveLength(2);
+    const foot = within(page().getByTestId("leaderboard-me"));
+    expect(foot.getAllByRole("image")).toHaveLength(7);
+    expect(foot.getByRole("image", { name: "Mon 26 Oct: visit" })).toBeTruthy();
+    expect(foot.getByRole("image", { name: "Sun 1 Nov: this week, still open" })).toBeTruthy();
   });
 
   it("What counted says the count beside each day, and a workout that did not count keeps its time", async () => {
@@ -572,7 +629,7 @@ describe("the person's own row", () => {
     await fireEvent.press(page().getByLabelText("Add your name"));
     await fireEvent.changeText(await screen.findByLabelText("Your full name"), "  Ravi Kumar ");
     await fireEvent.press(screen.getByLabelText("Save"));
-    expect(await page().findByText("Ravi K.")).toBeTruthy();
+    expect(await page().findByTestId(`row-${ME}`)).toBeTruthy();
     expect(sent).toEqual([{ displayName: "Ravi Kumar" }]);
   });
 });

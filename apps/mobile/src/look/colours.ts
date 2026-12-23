@@ -573,6 +573,45 @@ export const medalShades = {
   mineEdge: "inset 3px 0 0 #FF8A1F",
 } as const;
 
+/** The boards of the Places tab (44c, Kd's drawings of 2026-12-23): the podium's stone steps in each place's metal and the
+ *  light behind it, the foot that keeps the member's own place, and the light a challenge's medal hangs in. */
+export const boardLook = {
+  stepBase: "#171411",
+  stepGold: "linear-gradient(180deg, rgba(242,193,78,0.42) 0%, rgba(242,193,78,0.06) 100%)",
+  stepSilver: "linear-gradient(180deg, rgba(223,228,234,0.30) 0%, rgba(223,228,234,0.04) 100%)",
+  stepBronze: "linear-gradient(180deg, rgba(224,160,112,0.34) 0%, rgba(224,160,112,0.05) 100%)",
+  stepMine: "linear-gradient(180deg, rgba(255,138,31,0.55) 0%, rgba(255,138,31,0.08) 100%)",
+  stepEmpty: "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 100%)",
+  stepLip: "inset 0 1px 0 rgba(255,255,255,0.35)",
+  light: "radial-gradient(closest-side, rgba(255,138,31,0.26), rgba(255,138,31,0))",
+  floor: "linear-gradient(90deg, rgba(255,220,170,0), rgba(255,220,170,0.45) 20%, rgba(255,220,170,0.45) 80%, rgba(255,220,170,0))",
+  emptySeat: "rgba(255,255,255,0.28)",
+  goldGlow: "0 0 22px rgba(242,193,78,0.45)",
+  mineGlow: "0 0 18px rgba(255,138,31,0.55)",
+  bronzeNumber: "#E0A070",
+  foot: "#1B1814",
+  footEdge: "rgba(255,138,31,0.45)",
+  /** A day's flame: one that counted is orange; none, and a week nobody was checked in. */
+  flameNone: "rgba(255,255,255,0.18)",
+  flameSkipped: "rgba(255,255,255,0.10)",
+  sceneLit: "radial-gradient(circle at 50% 128px, rgba(255,138,31,0.30) 0px, rgba(255,138,31,0) 210px)",
+  sceneGold: "radial-gradient(circle at 50% 128px, rgba(242,193,78,0.38) 0px, rgba(242,193,78,0) 220px)",
+  sceneGrey: "radial-gradient(circle at 50% 128px, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0) 210px)",
+  sceneLitEdge: "rgba(255,138,31,0.32)",
+  sceneGoldEdge: "rgba(242,193,78,0.6)",
+  goldEdge: "rgba(242,193,78,0.45)",
+  goldBox: "linear-gradient(180deg, rgba(242,193,78,0.14), rgba(242,193,78,0.02))",
+  prize: "linear-gradient(90deg, rgba(242,193,78,0.16), rgba(242,193,78,0.03))",
+  ribbon: `linear-gradient(90deg, ${colours.strapDeep} 0%, ${colours.orange} 28%, ${colours.strapLight} 50%, ${colours.orange} 72%, ${colours.strapDeep} 100%)`,
+  ribbonGrey: `linear-gradient(90deg, ${colours.strapGreyDeep} 0%, ${colours.strapGrey} 28%, ${colours.strapGreyLight} 50%, ${colours.strapGrey} 72%, ${colours.strapGreyDeep} 100%)`,
+  leafEmpty: "rgba(255,255,255,0.05)",
+  leafEmptyLine: "rgba(255,255,255,0.30)",
+  /** The date on an event's poster, dark enough to read over any picture. */
+  posterDate: "rgba(10,9,8,0.84)",
+  posterDateLine: "rgba(255,255,255,0.14)",
+  timeLine: "rgba(255,138,31,0.55)",
+} as const;
+
 /** The map under a run (37b-i, Kd's drawings of 2026-11-06): a light full map from sunrise to sunset
  *  (drawing C, as OpenStreetMap's own daytime maps colour land, parks, water and streets), a mid grey
  *  after it (drawing B). Each names the map's own parts; the run's trail has its own colours below. */

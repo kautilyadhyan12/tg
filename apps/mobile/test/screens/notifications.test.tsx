@@ -459,10 +459,13 @@ describe("a tapped notification about a place", () => {
     const page = within(await screen.findByTestId("classes-page"));
     await page.findByText("Morning Flow");
     // Its day drawn 500 down the list, the class first in it: the day's heading is scrolled to, less the bar's 68 (16 + 44 + 8,
-    // no clock strip in the test).
+    // no clock strip in the test) and the 70 of the row of days the bar then holds (44c).
+    const [firstDay] = page.getAllByRole("radio");
+    if (firstDay === undefined) throw new Error("no days");
+    await fireEvent(firstDay, "layout", { nativeEvent: { layout: { x: 0, y: 97, width: 390, height: 70 } } });
     await fireEvent(page.getByTestId("day-2099-11-16"), "layout", { nativeEvent: { layout: { x: 0, y: 500, width: 390, height: 200 } } });
     await fireEvent(page.getByTestId("classes-asked"), "layout", { nativeEvent: { layout: { x: 0, y: 30, width: 390, height: 120 } } });
-    expect(scrolled.mock.calls).toEqual([[{ y: 432, animated: true }]]);
+    expect(scrolled.mock.calls).toEqual([[{ y: 362, animated: true }]]);
   });
 
   it("a second tap while that gym's Classes is open moves it to the second class's week", async () => {

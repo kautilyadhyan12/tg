@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { Image, Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { useRef, useState, type ReactNode } from "react";
+import { Image, Pressable, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "./Button";
 import { colours, objects, shadows, sizes } from "./colours";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { pictures, stickerStands, type PictureName } from "./pictures";
 import { StandLight } from "./Shelves";
 import { BACK_TOP, SHELF, TOP_ROW, stickerOnShelf, stickerTopHeight } from "./sizing";
@@ -68,17 +68,41 @@ export function useBackBarHeight(): number {
   return useSafeAreaInsets().top + BACK_BAR;
 }
 
-/** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away. Drawn before the
- *  list, so a screen reader reaches Back first, and held over it. */
-export function BackOver({ title, scrolled, onClose }: { title: string; scrolled: boolean; onClose: () => void }) {
+/** A row that stays at the top (the seven days, 44c): `rowGone` once it has slid under the Back bar, which then holds it.
+ *  `onRow` is the row's own layout, measured from the list's top. */
+export function usePinnedRow(): { scrolled: boolean; rowGone: boolean; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; onRow: (event: LayoutChangeEvent) => void } {
+  const band = useBandScrolled();
+  const bar = useBackBarHeight();
+  const rowAt = useRef<number | null>(null);
+  const [rowGone, setRowGone] = useState(false);
+  return {
+    scrolled: band.scrolled,
+    rowGone,
+    onScroll: (event) => {
+      band.onScroll(event);
+      setRowGone(rowAt.current !== null && event.nativeEvent.contentOffset.y > rowAt.current - bar);
+    },
+    onRow: (event) => {
+      rowAt.current = event.nativeEvent.layout.y;
+    },
+  };
+}
+
+/** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away, with the page's
+ *  own row under it (`children`) where it has one. Drawn before the list, so a screen reader reaches Back first, and held
+ *  over it. */
+export function BackOver({ title, scrolled, onClose, children }: { title: string; scrolled: boolean; onClose: () => void; children?: ReactNode }) {
   const top = useSafeAreaInsets().top;
   return (
     <>
       {scrolled ? (
-        <View testID="back-bar" style={[styles.bar, { minHeight: top + BACK_BAR }]}>
-          <Txt kind="h3" numberOfLines={1}>
-            {title}
-          </Txt>
+        <View testID="back-bar" style={styles.bar}>
+          <View style={[styles.barTitle, { minHeight: top + BACK_BAR }]}>
+            <Txt kind="h3" numberOfLines={1}>
+              {title}
+            </Txt>
+          </View>
+          {children === undefined || children === null ? null : <View style={styles.barRow}>{children}</View>}
         </View>
       ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={[styles.back, { top: top + BACK_TOP }]}>
@@ -117,21 +141,6 @@ export function Row({ left, right, testID, children }: { left: ReactNode; right?
       </View>
       {children}
     </View>
-  );
-}
-
-/** A box that opens something: its icon, its words and an arrow (Inbox's "Choose what … can send you"). */
-export function LinkRow({ icon, label, say, onPress }: { icon: IconName; label: string; say?: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={say ?? label} onPress={onPress} style={({ pressed }) => [styles.box, styles.split, pressed ? styles.pressed : null]}>
-      <View style={styles.badge}>
-        <Icon name={icon} size={16} colour="orange" />
-      </View>
-      <Txt kind="strong" style={styles.grow}>
-        {label}
-      </Txt>
-      <Icon name="go" size={16} colour="textSoft" />
-    </Pressable>
   );
 }
 
@@ -185,14 +194,12 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    justifyContent: "flex-end",
-    paddingLeft: sizes.edge + sizes.press + 12,
-    paddingRight: sizes.edge,
-    paddingBottom: 8 + (sizes.press - 20) / 2,
     backgroundColor: colours.page,
     borderBottomWidth: 1,
     borderBottomColor: colours.lineStrong,
   },
+  barTitle: { justifyContent: "flex-end", paddingLeft: sizes.edge + sizes.press + 12, paddingRight: sizes.edge, paddingBottom: 8 + (sizes.press - 20) / 2 },
+  barRow: { paddingHorizontal: sizes.edge, paddingBottom: 8 },
   empty: { backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, borderRadius: 18, paddingVertical: 26, paddingHorizontal: 22, gap: 6, alignItems: "center" },
   centre: { textAlign: "center" },
   emptyButton: { marginTop: 10 },
@@ -200,7 +207,5 @@ const styles = StyleSheet.create({
   split: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   right: { alignItems: "flex-end", flexShrink: 0, maxWidth: "50%" },
-  pressed: { opacity: 0.85 },
-  badge: { width: 32, height: 32, borderRadius: 16, backgroundColor: colours.orangeFill, alignItems: "center", justifyContent: "center" },
   zone: { flexDirection: "row", alignItems: "flex-start", gap: 6 },
 });

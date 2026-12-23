@@ -4,12 +4,12 @@ import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gymEventsResponseSchema, memberGymEventResponseSchema, type GymClockFormat, type GymEventsResponse, type MemberGymEvent } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card, Pill } from "../../look/Card";
-import { colours, sizes } from "../../look/colours";
-import { PAGE_FILL } from "../../look/sizing";
-import { posterHeight } from "../../look/sizing";
+import { Pill } from "../../look/Card";
+import { boardLook, colours, sizes } from "../../look/colours";
+import { Icon } from "../../look/Icon";
+import { PAGE_FILL, posterHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
+import { BackOver, EmptyBox, StickerTop, ZoneLine, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -23,16 +23,16 @@ import {
   eventDateTile,
   eventActions,
   eventIsOn,
-  eventMine,
-  eventPlacesLeft,
+  eventRowFacts,
+  eventWaitingLine,
   eventWhen,
   eventWhyNot,
   eventsZoneNote,
   givingUpAsks,
   givingUpLine,
+  monthHeadings,
   nextEventChangeAt,
   nextEventTimer,
-  waitlistNote,
   type EventAct,
 } from "./eventsView";
 import { photoFiles, type PhotoFiles } from "./photoFiles";
@@ -223,6 +223,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
   }, [askedIndex, barHeight]);
   const note = list === null ? null : eventsZoneNote(list.events, place.name, list.timezone, phoneZone());
   const band = useBandScrolled();
+  const months = monthHeadings(list?.events ?? []);
   const onWaitlist = list?.events.some((e) => e.going.mine?.status === "waitlisted" && !e.cancelled) ?? false;
 
   // Told to check back, they need not leave and return: read on while waiting on a place.
@@ -259,18 +260,18 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
     held.kind === "loading" ? (
       <Txt kind="small">Loading…</Txt>
     ) : held.kind === "failed" ? (
-      <Card style={styles.box}>
+      <View style={styles.failed}>
         <Txt colour="badText">{held.status === 404 ? EVENTS_NOT_SHOWN : EVENTS_NOT_READ}</Txt>
         <Button
           label="Try again"
-          kind="soft"
+          kind="plain"
           small
           onPress={() => {
             setHeld({ kind: "loading" });
             void load(false);
           }}
         />
-      </Card>
+      </View>
     ) : list?.status === "paused" ? (
       <EmptyBox bold={EVENTS_NOT_SHOWN} />
     ) : (
@@ -279,7 +280,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
 
   return (
     <>
-      <BackOver title="Events" scrolled={band.scrolled} onClose={onClose} />
+      <BackOver title={`Events · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
       <FlatList
         ref={lister}
         onScrollToIndexFailed={(info) => {
@@ -290,7 +291,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
           requestAnimationFrame(() => lister.current?.scrollToIndex({ index: info.index, animated: true, viewOffset: barHeight }));
         }}
         style={styles.grow}
-        contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
+        contentContainerStyle={{ paddingBottom: bottom + 24 }}
         scrollEventThrottle={32}
         onScroll={band.onScroll}
         data={list === null || list.status === "paused" ? [] : list.events}
@@ -309,10 +310,16 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
             )}
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <View style={styles.edge}>
+          {months.has(item.id) ? (
+            <Txt kind="eyebrow" style={styles.month}>
+              {months.get(item.id)}
+            </Txt>
+          ) : null}
           <EventBox
             event={item}
+            first={index === 0 || months.has(item.id)}
             today={list?.today ?? ""}
             readAt={held.kind === "ok" ? held.readAt : 0}
             clock={place.clockFormat}
@@ -332,7 +339,6 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
       />
       <Sheet
         open={asking !== null}
-        place="middle"
         title="Cancel your booking?"
         onClose={() => {
           setAsking(null);
@@ -360,6 +366,8 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
 
 interface EventBoxProps {
   event: MemberGymEvent;
+  /** The first of the list, or under a month's name: no line over it. */
+  first: boolean;
   today: string;
   readAt: number;
   clock: GymClockFormat;
@@ -374,81 +382,101 @@ interface EventBoxProps {
   onPress: (kind: EventAct) => void;
 }
 
-function EventBox({ event, today, readAt, clock, posterUrl, files, photoRound, busyKind, blocked, said, onPress }: EventBoxProps) {
+/** An event (44c, Kd's drawing): its poster whole with its day on it, or its day beside its name; when and where; then one row
+ *  with what they hold or how full it is, and its button. */
+function EventBox({ event, first, today, readAt, clock, posterUrl, files, photoRound, busyKind, blocked, said, onPress }: EventBoxProps) {
   const { height } = useWindowDimensions();
-  const places = eventPlacesLeft(event);
   const on = !event.cancelled && eventIsOn(event, readAt);
-  const mine = eventMine(event);
+  const facts = eventRowFacts(event);
   const whyNot = eventWhyNot(event);
-  const waitNote = waitlistNote(event);
+  const waiting = eventWaitingLine(event);
+  const actions = eventActions(event);
   const { poster } = event;
   const tile = eventDateTile(event.startsOn);
-  // The card's own width: a poster fills it, and a tall one sits in the middle of its box.
-  const [cardWidth, setCardWidth] = useState<number | null>(null);
+  // The poster's own width: a wide one fills it, and a tall one sits in the middle of its box.
+  const [posterWidth, setPosterWidth] = useState<number | null>(null);
+  // The date line already says the day: a screen reader skips the mark.
+  const date =
+    tile === null ? null : (
+      <View testID={`date-${event.id}`} accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.tile, poster === null ? null : styles.tileOver]}>
+        <Txt kind="eyebrow">{tile.month}</Txt>
+        <Txt kind="big">{tile.day}</Txt>
+      </View>
+    );
   return (
-    <Card testID={`event-${event.id}`} style={[gymPage.box, styles.card]}>
+    <View testID={`event-${event.id}`} style={[styles.event, first ? null : styles.line]}>
       {poster === null ? null : (
-        <View
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`Poster for ${event.name}`}
-          onLayout={(layout) => {
-            setCardWidth(layout.nativeEvent.layout.width);
-          }}
-          style={[styles.poster, { height: posterHeight(cardWidth, poster, height) }, event.cancelled ? styles.faded : null]}
-        >
-          <SignedPhoto uri={posterUrl(poster.id)} photoId={poster.id} files={files} round={photoRound} fit="contain" testID={`poster-${poster.id}`} />
+        <View>
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`Poster for ${event.name}`}
+            onLayout={(layout) => {
+              setPosterWidth(layout.nativeEvent.layout.width);
+            }}
+            style={[styles.poster, { height: posterHeight(posterWidth, poster, height) }, event.cancelled ? styles.faded : null]}
+          >
+            <SignedPhoto uri={posterUrl(poster.id)} photoId={poster.id} files={files} round={photoRound} fit="contain" testID={`poster-${poster.id}`} />
+          </View>
+          {date}
         </View>
       )}
-      <View style={styles.box}>
-        <View style={styles.row}>
-          <View style={styles.grow}>
-            <View style={styles.nameRow}>
-              <Txt kind="h3" style={event.cancelled ? styles.struck : null}>
-                {event.name}
-              </Txt>
-              {event.cancelled ? <Pill label="Cancelled" tone="bad" /> : on ? <Pill label="On now" tone="good" /> : null}
-            </View>
-            <Txt kind="small">{event.place === "" ? eventWhen(event, today, clock) : `${eventWhen(event, today, clock)} · ${event.place}`}</Txt>
-            {places === null || event.cancelled ? null : <Txt kind="small">{places}</Txt>}
+      <View style={styles.top}>
+        {poster === null ? date : null}
+        <View style={styles.grow}>
+          <View style={styles.nameRow}>
+            <Txt kind="ticket" style={event.cancelled ? styles.struck : null}>
+              {event.name}
+            </Txt>
+            {event.cancelled ? <Pill label="Cancelled" tone="bad" /> : on ? <Pill label="On now" tone="good" /> : null}
           </View>
-          {poster !== null || tile === null ? null : (
-            // The date line above already says it: a screen reader skips the mark.
-            <View testID={`date-${event.id}`} accessible={false} importantForAccessibility="no-hide-descendants" style={styles.tile}>
-              <Txt kind="eyebrow">{tile.month}</Txt>
-              <Txt kind="big">{tile.day}</Txt>
+          <Txt kind="small">{eventWhen(event, today, clock)}</Txt>
+          {event.place === "" ? null : <Txt kind="small">{event.place}</Txt>}
+        </View>
+      </View>
+      {facts.first === null && actions.length === 0 ? null : (
+        <View style={styles.actRow}>
+          <View style={styles.facts}>
+            {facts.first === null ? null : (
+              <View style={styles.fact}>
+                {facts.first.tone === "good" ? <Icon name="check" size={14} colour="goodText" /> : null}
+                <Txt kind="h3" colour={facts.first.tone === "good" ? "goodText" : facts.first.tone === "gold" ? "gold" : "text"}>
+                  {facts.first.text}
+                </Txt>
+              </View>
+            )}
+            {facts.under === null ? null : <Txt kind="small">{facts.under}</Txt>}
+          </View>
+          {actions.length === 0 ? null : (
+            <View style={styles.acts}>
+              {/* Giving a place up is quiet words; the main button is the last in the row, at the thumb. */}
+              {[...actions].reverse().map((action) => (
+                <Button
+                  key={action.label}
+                  label={action.label}
+                  kind={action.main ? "main" : "quiet"}
+                  small
+                  busy={busyKind === action.kind}
+                  disabled={blocked || busyKind !== null}
+                  say={`${action.label}: ${event.name}`}
+                  onPress={() => {
+                    onPress(action.kind);
+                  }}
+                />
+              ))}
             </View>
           )}
         </View>
-        {event.details === "" ? null : <Txt kind="small">{event.details}</Txt>}
-        {mine === null || event.cancelled ? null : (
-          <View style={styles.mine}>{mine.good ? <Pill label={mine.pill} tone="good" icon="check" /> : <Pill label={mine.pill} tone="gold" />}</View>
-        )}
-        {mine?.line == null || event.cancelled ? null : <Txt kind="small">{mine.line}</Txt>}
-        {waitNote === null ? null : <Txt kind="small">{waitNote}</Txt>}
-        {whyNot === null ? null : <Txt kind="small">{whyNot}</Txt>}
-        {said === undefined ? null : (
-          <Txt kind="small" colour="badText">
-            {said}
-          </Txt>
-        )}
-        {eventActions(event).map((action) => (
-          <Button
-            key={action.label}
-            label={action.label}
-            kind={action.main ? "main" : "plain"}
-            small
-            wide
-            busy={busyKind === action.kind}
-            disabled={blocked || busyKind !== null}
-            say={`${action.label}: ${event.name}`}
-            onPress={() => {
-              onPress(action.kind);
-            }}
-          />
-        ))}
-      </View>
-    </Card>
+      )}
+      {waiting === null ? null : <Txt kind="small">{waiting}</Txt>}
+      {whyNot === null ? null : <Txt kind="small">{whyNot}</Txt>}
+      {said === undefined ? null : (
+        <Txt kind="small" colour="badText">
+          {said}
+        </Txt>
+      )}
+      {event.details === "" ? null : <Txt kind="small">{event.details}</Txt>}
+    </View>
   );
 }
 
@@ -456,24 +484,21 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   head: { gap: 10 },
   edge: { paddingHorizontal: sizes.edge },
-  list: { gap: sizes.gap },
-  card: { padding: 0, gap: 0 },
-  poster: { width: "100%", backgroundColor: colours.fill },
-  faded: { opacity: 0.5 },
-  box: { padding: 14, gap: 10 },
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  failed: { gap: 12 },
+  month: { marginTop: 14 },
+  event: { paddingVertical: 18, gap: 10 },
+  line: { borderTopWidth: 1, borderTopColor: colours.line },
+  poster: { width: "100%", backgroundColor: colours.pictureBlack, borderRadius: 18, overflow: "hidden" },
+  faded: { opacity: 0.35 },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 14 },
   nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 2 },
-  tile: {
-    minWidth: 52,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.orangeLine,
-    backgroundColor: colours.orangeFill,
-    alignItems: "center",
-  },
-  mine: { flexDirection: "row" },
+  tile: { minWidth: 52, paddingTop: 7, paddingBottom: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.track, alignItems: "center" },
+  tileOver: { position: "absolute", left: 12, top: 12, backgroundColor: boardLook.posterDate, borderWidth: 1, borderColor: boardLook.posterDateLine },
+  // The button goes under the words where both do not fit in one line.
+  actRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8 },
+  facts: { flexGrow: 1, flexShrink: 1, flexBasis: 130, gap: 1 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 5 },
+  acts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 12, marginLeft: "auto" },
   grow: { flex: 1 },
   struck: { textDecorationLine: "line-through", opacity: 0.6 },
   ask: { gap: 12 },

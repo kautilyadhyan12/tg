@@ -5,6 +5,7 @@ import {
   CLASS_BOOKING_WORDS,
   CLASS_ONLINE_LINK_REFUSED,
   CLASS_ONLINE_WORDS,
+  addDays,
   formatMinor,
   lateCancelRefusalSchema,
   pressableOnlineLink,
@@ -51,28 +52,6 @@ export function instantText(at: string, zone: string, clock: GymClockFormat): st
   const day = dayIn(zone, new Date(at));
   const time = visitTime(at, zone, clock);
   return day === null || time === "" ? "" : `${shortDay(day)}, ${time}`;
-}
-
-/** "13 Oct – 19 Oct" */
-export function weekText(list: Pick<MemberClassesResponse, "from" | "to">): string {
-  const part = (day: string) => shortDay(day).split(" ").slice(1).join(" ");
-  return `${part(list.from)} – ${part(list.to)}`;
-}
-
-export interface ClassDay {
-  day: string;
-  classes: ClassBookingView[];
-}
-
-/** The classes under their days, in the order they arrived. */
-export function byDay(classes: readonly ClassBookingView[]): ClassDay[] {
-  const days: ClassDay[] = [];
-  for (const c of classes) {
-    const last = days.at(-1);
-    if (last?.day === c.localDate) last.classes.push(c);
-    else days.push({ day: c.localDate, classes: [c] });
-  }
-  return days;
 }
 
 const clockIn = (at: string, timeZone: string) =>
@@ -373,3 +352,76 @@ export const MORE_CLASSES = "These 7 days have more classes than this page shows
 
 /** Book answered with the booking an earlier press made, cancelled since. */
 export const EARLIER_CANCELLED = "Your earlier booking was cancelled. Press Book to book again.";
+
+// One day at a time (44c, Kd's drawing): a row of seven days, and the picked day's classes.
+
+/** The seven days of a week, from its first. */
+export const weekDays = (from: string): string[] => [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(from, n));
+
+/** A day as the row of days draws it: "Tue" over "22". */
+export function dayInRow(day: string): { weekday: string; number: string } {
+  const [weekday = "", number = ""] = shortDay(day).split(" ");
+  return { weekday, number };
+}
+
+/** The day the page opens on: the asked class's own, else the first with a class, else the week's first. */
+export function openingDay(list: Pick<MemberClassesResponse, "from" | "classes">, sessionId: string | undefined): string {
+  const asked = sessionId === undefined ? undefined : list.classes.find((c) => c.sessionId === sessionId);
+  return asked?.localDate ?? list.classes[0]?.localDate ?? list.from;
+}
+
+/** Whether the person has a place on a day: the green dot under it. Waiting is not a place. */
+export function hasPlaceOn(classes: readonly ClassBookingView[], day: string): boolean {
+  return classes.some((c) => c.localDate === day && !c.cancelled && (c.mine?.status === "booked" || c.mine?.status === "attended"));
+}
+
+/** A day this full is split under Morning, Afternoon and Evening, with its number of classes beside the day. */
+export const BUSY_DAY = 6;
+const NOON = 12 * 60;
+const EVENING = 17 * 60;
+export const DAY_PARTS = ["Morning", "Afternoon", "Evening"] as const;
+export type DayPart = (typeof DAY_PARTS)[number];
+export const dayPartOf = (startMinute: number): DayPart => (startMinute < NOON ? "Morning" : startMinute < EVENING ? "Afternoon" : "Evening");
+
+/** The picked day's classes under their parts of the day; one group with no name where the day is not busy. */
+export function dayGroups(classes: readonly ClassBookingView[]): { part: DayPart | null; classes: ClassBookingView[] }[] {
+  if (classes.length === 0) return [];
+  if (classes.length < BUSY_DAY) return [{ part: null, classes: [...classes] }];
+  return DAY_PARTS.map((part) => ({ part, classes: classes.filter((c) => dayPartOf(c.localStartMinute) === part) })).filter((group) => group.classes.length > 0);
+}
+
+export const NO_CLASSES_THAT_DAY = "No classes on this day.";
+
+/** The line under a day's classes. A list the server cut short says so on its last listed day and on every later one,
+ *  which may have classes this page was not sent: "No classes on this day." is never said of those. */
+export function dayLine(list: Pick<MemberClassesResponse, "classes" | "more">, day: string): string | null {
+  const last = list.classes.at(-1)?.localDate;
+  if (list.more && last !== undefined && day >= last) return MORE_CLASSES;
+  return list.classes.some((c) => c.localDate === day) ? null : NO_CLASSES_THAT_DAY;
+}
+
+export interface ClassFact {
+  text: string;
+  tone: "good" | "gold" | "plain";
+  /** After it, softer: the person's place in the line. */
+  after: string | null;
+}
+
+/** The one fact under a class's name: what the person holds, else how full it is. Null where there is neither. */
+export function classFact(c: ClassBookingView, now: number): ClassFact | null {
+  const mine = mineText(c, now);
+  if (mine !== null) return { text: mine.pill, tone: mine.tone, after: c.mine?.status === "waitlisted" && c.mine.waitlistPlace !== null ? `${ordinal(c.mine.waitlistPlace)} in line` : null };
+  const places = placesText(c);
+  return places === null ? null : { text: places, tone: "plain", after: null };
+}
+
+/** The line under what they hold, where the fact above does not say it: a place in line is said there. */
+export function mineLine(c: ClassBookingView, now: number): string | null {
+  return c.mine?.status === "waitlisted" && !c.cancelled ? "Not booked yet" : (mineText(c, now)?.line ?? null);
+}
+
+/** "6:30 PM" as its hour and its half of the day, "18:30" whole. */
+export function clockParts(startMinute: number, clock: GymClockFormat): { time: string; half: string | null } {
+  const [time = "", half] = (reminderClock(startMinute, clock) ?? "").split(" ");
+  return { time, half: half ?? null };
+}

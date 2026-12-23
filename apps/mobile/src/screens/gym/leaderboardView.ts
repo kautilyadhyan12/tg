@@ -231,3 +231,11 @@ export function rankWords(board: LeaderboardResponse): { big: string | null; of:
   if (me.place === null) return { big: null, of: null, line: NOT_RANKED };
   return { big: ordinal(me.place), of: `of ${String(board.ranked)}`, line: what };
 }
+
+/** The person's own place at the foot of a board (44c): the place they have, or would have while hidden. Somebody with no full
+ *  name, and staff, are not ranked at all: a dash, over the sentence that says why. */
+export function footPlace(me: Pick<LeaderboardMe, "place" | "hidden">, unranked: string = NOT_RANKED): string {
+  if (me.hidden === "no_name" || me.hidden === "staff") return "—";
+  if (me.place !== null) return ordinal(me.place);
+  return me.hidden === null ? unranked : "—";
+}

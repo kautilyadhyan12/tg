@@ -14,7 +14,6 @@ import {
   ordinal,
   placesText,
   shortDay,
-  weekText,
   whenText,
   whyText,
   zoneNote,
@@ -267,7 +266,6 @@ describe("days and times are the gym's", () => {
     expect(dayHeading("2026-11-03", "2026-11-01")).toBe("Tue 3 Nov");
     expect(dayHeading("2027-01-01", "2026-12-31")).toBe("Tomorrow · Fri 1 Jan");
     expect(dayHeading("2026-11-01", null)).toBe("Sun 1 Nov");
-    expect(weekText({ from: "2026-12-29", to: "2027-01-04" })).toBe("29 Dec – 4 Jan");
     expect(shortDay("2026-02-30")).toBe("2026-02-30");
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st"]);
   });

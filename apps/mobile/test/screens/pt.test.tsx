@@ -467,6 +467,37 @@ describe("the page", () => {
     expect(await page().findByText("Iron House has no trainers taking personal training sessions yet.")).toBeTruthy();
   });
 
+  it("a refused time is said over the times, where another is picked, and goes when another day is; a booking is said over their sessions", async () => {
+    const NEXT = new Date(Date.parse(`${DAY}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    let refuse = true;
+    const twoDays = ptWeek(DAY, { to: NEXT, lastDay: NEXT, days: [day(DAY), day(NEXT)], sessions: [pt(480, DAY)] });
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [ptOf(IRON)]: ok(twoDays),
+      [`${ptOf(IRON)}/sessions`]: () => (refuse ? refusal(409, "taken", "That time has just been booked. Pick another time.") : { status: 200, body: { session: pt(600, DAY) } }),
+    });
+    await openPt(server.ask, IRON);
+    const order = () => page().getAllByText(/^(Your sessions|Book a session|That time has just been booked\. Pick another time\.|Booked: .*|Priya Coach)$/).map((one) => String(one.props.children).slice(0, 14));
+    await fireEvent.press(await screen.findByLabelText(/^Book 10:00 AM – 11:00 AM with Sam Trainer, /));
+    await fireEvent.press(await screen.findByLabelText("Book session"));
+    await page().findByText("That time has just been booked. Pick another time.");
+    expect(order()).toEqual(["Your sessions", "Book a session", "That time has ", "Priya Coach"]);
+    // The next day has no times, and nothing said about yesterday's.
+    await fireEvent.press(page().getByTestId(`day-pick-${NEXT}`));
+    expect(page().queryByText("That time has just been booked. Pick another time.")).toBeNull();
+    expect(page().getAllByText("No available times on this day.")).toHaveLength(2);
+    await fireEvent.press(page().getByTestId(`day-pick-${DAY}`));
+    refuse = false;
+    await fireEvent.press(await screen.findByLabelText(/^Book 10:00 AM – 11:00 AM with Sam Trainer, /));
+    await fireEvent.press(await screen.findByLabelText("Book session"));
+    await page().findByText(/^Booked: /);
+    expect(order().slice(0, 3)).toEqual(["Your sessions", "Booked: ".padEnd(8) + String(page().getByText(/^Booked: /).props.children).slice(8, 14), "Book a session"]);
+    // The day they have a session on has its dot.
+    expect(page().getByTestId(`day-mine-${DAY}`)).toBeTruthy();
+    expect(page().queryByTestId(`day-mine-${NEXT}`)).toBeNull();
+  });
+
   it("Back closes the page", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [ptOf(IRON)]: ok(ptWeek(DAY)) });
     await openPt(server.ask, IRON);

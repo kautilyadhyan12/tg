@@ -400,11 +400,6 @@ export function couldNotRead(status: number | null, name: string): string {
   return status === 404 ? `${name}’s personal training isn’t available right now.` : "Couldn’t load personal training.";
 }
 
-/** A session's two lines on its box (43f-ii): its day and time, and who it is with. */
-export function sessionLines(s: MemberPtSession, clock: GymClockFormat): { when: string; with: string } {
-  return { when: `${shortDay(s.localDate)} · ${sessionSpan(s.localStartMinute, s.minutes, clock)}`, with: `with ${trainerText(s.trainerName)}` };
-}
-
 /** A trainer's initials, for the round mark at a session's right: "Priya Shah" is "PS". */
 export function initialsOf(name: string): string {
   return name
@@ -413,4 +408,23 @@ export function initialsOf(name: string): string {
     .slice(0, 2)
     .map((word) => word.charAt(0).toUpperCase())
     .join("");
+}
+
+/** A session as its row draws it (44c): "10:00" over "Wed 23 Dec", beside its trainer and its whole time. The month is said:
+ *  a session may be weeks away. */
+export function sessionRow(s: MemberPtSession, clock: GymClockFormat): { day: string; trainer: string; span: string } {
+  const who = trainerText(s.trainerName);
+  return { day: shortDay(s.localDate), trainer: `${who.charAt(0).toUpperCase()}${who.slice(1)}`, span: sessionSpan(s.localStartMinute, s.minutes, clock) };
+}
+
+/** Whether the person has a session coming on a day: the green dot under it. */
+export function hasSessionOn(sessions: readonly Pick<MemberPtSession, "localDate" | "status">[], day: string): boolean {
+  return sessions.some((s) => s.localDate === day && s.status === "booked");
+}
+
+/** How many times stand in a row: three as drawn, fewer where the clock's words or the phone's text are wider, more on a wide
+ *  screen. `room`: the row's width; `longest`: the longest time's letters. */
+export function timesAcross(room: number, longest: number, textScale: number): number {
+  const wide = longest * 7.1 * Math.max(1, textScale) + 24;
+  return Math.max(1, Math.min(room > 560 ? 5 : 3, Math.floor((room + 8) / (wide + 8))));
 }

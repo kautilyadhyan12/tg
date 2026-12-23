@@ -233,10 +233,14 @@ describe("the messages", () => {
     const first = within(await page().findByTestId(`message-${M1}`));
     expect(first.getByText("Closed on Friday for Diwali.")).toBeTruthy();
     expect(first.getByText("New")).toBeTruthy();
-    expect(first.getByText("3 hours ago")).toBeTruthy();
+    expect(first.getByText("News")).toBeTruthy();
+    expect(first.getByText("3")).toBeTruthy();
+    expect(first.getByText("hours ago")).toBeTruthy();
     const second = within(page().getByTestId(`message-${M2}`));
     expect(second.queryByText("New")).toBeNull();
-    expect(second.getByText("2 days ago")).toBeTruthy();
+    expect(second.getByText("Happy birthday")).toBeTruthy();
+    expect(second.getByText("2")).toBeTruthy();
+    expect(second.getByText("days ago")).toBeTruthy();
     expect(page().getByText("Messages stay here for 30 days. You can't reply to them here.")).toBeTruthy();
     await settle();
     const seen = server.asked.filter((one) => one.method === "POST" && one.path === `${inboxPath(IRON)}/read`);
@@ -247,6 +251,24 @@ describe("the messages", () => {
     expect(screen.queryByTestId("dot-Gym")).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
     expect(await screen.findByLabelText("Inbox at Iron House")).toBeTruthy();
+  });
+
+  it("a long message shows three lines and More; pressed, the whole of it and Less; a short one has neither", async () => {
+    const long = "Over the holidays we keep shorter hours. From Thursday we open at 8 and close at 2, and there are no evening classes. Normal hours are back on Saturday.";
+    const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { messages: [message(M1, long), message(M2, "Closed Friday.")] })) }));
+    await openInbox(server.ask);
+    const words = await page().findByText(long);
+    const lines = ["Over the holidays we keep ", "shorter hours. From Thursday ", "we open at 8 and close at 2, ", "and there are no evening ", "classes. Normal hours are ", "back on Saturday."].map((text) => ({ text }));
+    await fireEvent(words, "textLayout", { nativeEvent: { lines } });
+    await fireEvent(page().getByText("Closed Friday."), "textLayout", { nativeEvent: { lines: [{ text: "Closed Friday." }] } });
+    const box = () => within(page().getByTestId(`message-${M1}`));
+    expect(box().queryByText(/back on Saturday/)).toBeNull();
+    expect(box().getByText("Over the holidays we keep shorter hours. From Thursday we open at 8 and… More")).toBeTruthy();
+    await fireEvent.press(box().getByText(/^Over the holidays/));
+    expect(box().getByText(`${long} Less`)).toBeTruthy();
+    await fireEvent.press(box().getByText(/^Over the holidays/));
+    expect(box().queryByText(/back on Saturday/)).toBeNull();
+    expect(within(page().getByTestId(`message-${M2}`)).queryByText(/More|Less/)).toBeNull();
   });
 
   it("an inbox with nothing in it says so; one with nothing new marks nothing", async () => {
@@ -418,7 +440,13 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { messages, unread: 1, contact: { phone: "+91 20 1234 5678", email: null } })) }));
     await openInbox(server.ask);
     await page().findByText("How was your month?");
-    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Leave a review", "Add card at Iron House", "Contact the gym", "Choose what Iron House can send you"]);
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Contact the gym", "Choose what Iron House can send you", "Leave a review", "Add card at Iron House"]);
+  });
+  it("empty, at a gym that can be called: Contact the gym is still there", async () => {
+    const server = fakeServer(routes({ [inboxPath(IRON)]: ok(inboxOf(IRON, { contact: { phone: "+91 20 1234 5678", email: null } })) }));
+    await openInbox(server.ask);
+    await page().findByText("No messages yet");
+    expect(buttonNames(page().getAllByRole("button"))).toEqual(["Back", "Contact the gym", "Choose what Iron House can send you"]);
   });
   it("empty: Back and the switches", async () => {
     const server = fakeServer(routes());
