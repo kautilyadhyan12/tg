@@ -12,7 +12,7 @@
 .pg-flow[data-flows='yes'] .pg-dots { visibility: hidden; }
 
 /* Where the opening words start higher (a special offer), the figure stands higher too: its top is empty. */
-.pg-liquid.pg-in:has(.pg-offer) .pg-stage-art { top: -9%; bottom: 49%; }
+.pg-liquid.pg-in:has(.pg-offer) .pg-stage { --art: 0.6; --up: -0.09; }
 
 /* Two waves between the parts, in the middle of the space there. */
 .pg-waves { position: relative; height: 32px; margin-block: calc(-0.5 * (var(--pg-gap) + 32px)); overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 32px; pointer-events: none; }
@@ -46,7 +46,6 @@
 }
 @media (min-width: 900px), (orientation: landscape) {
   @container (min-width: 760px) {
-    .pg-liquid.pg-in:has(.pg-offer) .pg-stage-art { inset: 0; }
     .pg-dots { --cell: min(calc(1.03 * 1cqw), calc(100cqh / 50)); left: calc(68cqw - 35 * var(--cell)); top: calc(86cqh - 43 * var(--cell)); width: calc(70 * var(--cell)); height: calc(50 * var(--cell)); }
     .pg-dots-flow { -webkit-mask-image: var(--wide-flow); mask-image: var(--wide-flow); }
     .pg-dots-shape { -webkit-mask-image: var(--wide-shape); mask-image: var(--wide-shape); }

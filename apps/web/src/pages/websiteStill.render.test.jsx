@@ -476,7 +476,8 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
 
 // A link glides to its part, but not for somebody who asked for less motion: in every look, and in the row of coaches too.
 describe('a press that takes the visitor somewhere', () => {
-  const COACHES = [1, 2, 3, 4].map((n) => ({ ...WHOLE.coaches[0], id: `22222222-bbbb-4bbb-8bbb-bbbbbbbbbbb${String(n)}`, name: `Coach ${String(n)}` }));
+  // Past four the row of coaches slides, and has its arrows.
+  const COACHES = [1, 2, 3, 4, 5].map((n) => ({ ...WHOLE.coaches[0], id: `22222222-bbbb-4bbb-8bbb-bbbbbbbbbbb${String(n)}`, name: `Coach ${String(n)}` }));
   it.each([
     [false, 'smooth'],
     [true, 'instant'],

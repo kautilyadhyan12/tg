@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { paintBook } from './websiteComicBook';
 import { GRIDS, gridAt } from './websiteFlow';
 import { SCANS, UPRIGHT, besidePicture } from './websiteStagePaint';
+import { styleRules, styleSaid, styleSum } from './websiteTestPage';
 
 const HERE = new URL('.', import.meta.url);
 const textOf = (name) => readFileSync(new URL(name, HERE), 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -12,35 +13,12 @@ const textOf = (name) => readFileSync(new URL(name, HERE), 'utf8').replace(/\r/g
 const OWN = readdirSync(HERE).filter((name) => /^website.*\.(css|jsx?)$/.test(name) && !/\.test\.|TestPage/.test(name));
 const SHEETS = OWN.filter((name) => name.endsWith('.css'));
 const css = SHEETS.map(textOf).join('\n');
-/** Every rule: what it is on, what it says, and the @media, @container or @supports it is in ('' for none). */
-const rules = [];
-for (let at = 0, inside = [], start = 0; at < css.length; at += 1) {
-  if (css[at] === '}') {
-    inside = inside.slice(0, -1);
-    start = at + 1;
-  } else if (css[at] === '{') {
-    const on = css.slice(start, at).trim().replace(/\s+/g, ' ');
-    if (/^@(media|container|supports)/.test(on)) inside = [...inside, on];
-    else {
-      const end = css.indexOf('}', at);
-      rules.push({ inside: inside.join(' '), on, what: css.slice(at + 1, end).trim().replace(/\s+/g, ' ') });
-      at = end;
-    }
-    start = at + 1;
-  }
-}
+const rules = styleRules(css);
+const said = styleSaid(rules);
 const WIDE = '@container (min-width: 760px)';
+const PHONE = '@container (max-width: 759.98px)';
 /** Where the first screen of the designs of Q13-b has its words beside its picture. */
 const BESIDE = `@media (min-width: 900px), (orientation: landscape) ${WIDE}`;
-/** What the styles say of `name` on `on`, the last word of it. */
-const said = (on, name, inside = '') =>
-  rules
-    .filter((r) => r.inside === inside && r.on.split(',').some((one) => one.trim() === on))
-    .flatMap((r) => r.what.split(';').map((d) => d.trim()))
-    .filter((d) => d.startsWith(`${name}:`))
-    .map((d) => d.slice(name.length + 1).trim())
-    .at(-1);
-
 describe('nothing a visitor needs is taken off the screen', () => {
   it('what the styles hide is this list and nothing else', () => {
     const hides = /(?:^|;)\s*(?:display: none|visibility: hidden|opacity: 0(?![.\d]))/;
@@ -48,19 +26,22 @@ describe('nothing a visitor needs is taken off the screen', () => {
       // Paper cutouts: the four drawings that drop onto the board as a visitor scrolls (a page still for good has all six); the fade
       // over its last picture, which is a paper beside the words.
       ".pg-cutouts:not([data-motion='off']) .pg-laid-late",
+      // And on a computer the tape on every membership but the first: a price list is held by one piece.
+      "@container (min-width: 760px) .pg-cutouts .pg-plans[data-as='rows'] > .pg-plan:not(:first-child)::before",
       '.pg-cutouts .pg-close-words::before',
+      // The arrows over the coaches, where a finger slides them, and where all of them are in sight.
+      '.pg-arrows',
+      "@container (min-width: 1000px) .pg-arrows[data-slides='narrow']",
       // Liquid's still dots, once the same dots flow over them.
       ".pg-flow[data-flows='yes'] .pg-dots",
       // The fifth membership and those after it, until See all is ticked: with no code, on a screen, and never printed.
-      "@media screen .pg-moving .pg-open:not(:has(> .pg-more :checked)) > .pg-plans[data-all='no'] > li:nth-child(n + 5)",
+      "@media screen .pg-moving :is(.pg-open, .pg-col):not(:has(> .pg-more :checked)) > .pg-plans[data-all='no'] > li:nth-child(n + 5)",
       '.pg-moving .pg-more:has(:checked)',
       // The box behind See all, which is the button round it.
       '.pg-moving .pg-more > input',
-      // On a phone, where a finger slides the coaches; a tick beside a box of its own; a reason's line, said on the page below.
-      '.pg-moving .pg-arrows',
-      '.pg-moving .pg-highlight > .pg-ic',
       // A piece still under the window, on a page that moves: the page's code says which (`useComingIn`).
       "[data-rise='wait']",
+      // A reason's line over a drawing, said on the page below.
       '.pg-comic .pg-say ~ .pg-note span',
       '@container (max-width: 359px) .pg-comic .pg-say ~ .pg-note',
       '@media print .pg-moving .pg-more',
@@ -154,6 +135,13 @@ describe('nothing a visitor needs is taken off the screen', () => {
   // Q14-b. The visitor with a weak phone, or with no code yet, has the prices one screen down and every drawing's words.
   it('still, unless the page moves: the first screen is one screen tall, and nothing waits, hides or stands half drawn', () => {
     expect(said('.pg-moving .pg-tall', 'height')).toBe('var(--pg-pin)');
+    // On a phone a design of Q13-b ends it under its last button, with no empty screen before the next part (Kd, 2026-12-24).
+    const ends = rules.filter((r) => r.on.includes(".pg-in:not([data-motion='on']) "));
+    expect(ends.map((r) => [r.inside, r.on])).toEqual([
+      [`@media screen ${PHONE}`, ".pg-in:not([data-motion='on']) :is(.pg-tall:has(> .pg-stage), .pg-stage)"],
+      [`@media screen ${PHONE}`, ".pg-in:not([data-motion='on']) .pg-side"],
+    ]);
+    expect(ends[0].what).toBe('height: auto;');
     const MOVES = /\[data-motion='on'\]/;
     // Whatever inks a drawing in, or paints a photo by how far it has come in, is behind the page moving; `--ink: 1` is whole.
     // A piece that waits does so only on a page that moves (`useComingIn`).
@@ -186,6 +174,8 @@ describe('nothing a visitor needs is taken off the screen', () => {
     for (const inside of ['@media print', '@media (max-height: 479px)']) {
       expect(said('.pg-moving .pg-tall', 'height', inside), inside).toBe('auto');
       expect(said('.pg-pin', 'position', inside), inside).toBe('relative');
+      // The picture and the words of a design are shares of the same number (`--pg-pin`).
+      expect(said('.pg-pin', '--pg-pin', inside), inside).toBe(said('.pg-pin', 'height', inside));
       expect(said('.pg-moving .pg-book', 'transform', inside), inside).toBe('none !important');
       expect(said('.pg-moving .pg-book .pg-panel', '--ink', inside), inside).toBe('1 !important');
     }
@@ -194,7 +184,7 @@ describe('nothing a visitor needs is taken off the screen', () => {
     expect(said('.pg-moving .pg-inked', 'clip-path', '@media print')).toBe('none !important');
     expect(said('.pg-moving .pg-frame img', 'filter', '@media print')).toBe('none !important');
     // A sheet of paper is as narrow as a small tablet, where these slide sideways: nobody can slide paper.
-    for (const row of ['.pg-moving .pg-plans', '.pg-moving .pg-team']) {
+    for (const row of ['.pg-moving .pg-plans', '.pg-in .pg-team', '.pg-in .pg-frames']) {
       expect(said(row, 'overflow', '@media print'), row).toBe('visible');
       expect(said(row, 'flex-wrap', '@media print'), row).toBe('wrap');
     }
@@ -216,8 +206,9 @@ describe('a new design keeps the rule too', () => {
   it('a number the code moves is used only while the page moves, or where the still page has it whole', () => {
     const moved = new Set(code.flatMap(([, text]) => [...text.matchAll(/setProperty\('(--[\w-]+)'/g)].map(([, name]) => name)));
     expect(moved).toEqual(new Set(['--ink', '--sp', '--i']));
-    const uses = rules.filter((r) => !r.on.includes("[data-motion='on']") && [...moved].some((name) => r.what.includes(`var(${name}`)));
-    expect(uses.map((r) => `${r.on} · ${r.what.split(';').map((d) => d.trim()).filter((d) => [...moved].some((name) => d.includes(`var(${name}`))).join('; ')}`)).toEqual([
+    const uses = (words) => [...moved].some((name) => words.includes(`var(${name})`) || words.includes(`var(${name},`));
+    const still = rules.filter((r) => !r.on.includes("[data-motion='on']") && uses(r.what));
+    expect(still.map((r) => `${r.on} · ${r.what.split(';').map((d) => d.trim()).filter(uses).join('; ')}`)).toEqual([
       // Which of its line a piece is, for its delay: it moves nothing by itself.
       '.pg-cutouts [data-rise] · transition-delay: calc(var(--i, 0) * 90ms)',
       '.pg-liquid [data-rise] · transition-delay: calc(var(--i, 0) * 80ms)',
@@ -248,40 +239,7 @@ describe('a new design keeps the rule too', () => {
 // ── The first view, worked out twice: by the styles before the page's code has come, and by the code. ──
 
 /** A length or a number of the styles, for a window `w` wide whose held screen is `pin` tall. */
-function measure(words, names, w, pin) {
-  let text = words;
-  while (/var\(/.test(text)) text = text.replace(/var\((--[a-z-]+)\)/g, (_, name) => `(${name === '--pg-pin' ? String(pin) : names[name]})`);
-  const bits = text.match(/[\d.]+(?:px|cqw|cqh)?|[a-z]+[\d]*|[-+*/(),]/g);
-  let i = 0;
-  const FNS = { calc: (a) => a, min: Math.min, max: Math.max, tan: Math.tan, atan2: Math.atan2 };
-  const one = () => {
-    const bit = bits[i++];
-    if (bit === '-') return -one();
-    if (bit === '(' || bit in FNS) {
-      if (bit !== '(') i += 1;
-      const list = [sum()];
-      while (bits[i] === ',') {
-        i += 1;
-        list.push(sum());
-      }
-      i += 1;
-      return bit === '(' ? list[0] : FNS[bit](...list);
-    }
-    if (bit.endsWith('cqh')) return (parseFloat(bit) * pin) / 100;
-    return bit.endsWith('cqw') ? (parseFloat(bit) * w) / 100 : parseFloat(bit);
-  };
-  const product = () => {
-    let all = one();
-    while (bits[i] === '*' || bits[i] === '/') all = bits[i++] === '*' ? all * one() : all / one();
-    return all;
-  };
-  function sum() {
-    let all = product();
-    while (bits[i] === '+' || bits[i] === '-') all = bits[i++] === '+' ? all + product() : all - product();
-    return all;
-  }
-  return sum();
-}
+const measure = (words, names, w, pin) => styleSum(words, { ...names, '--pg-pin': `${String(pin)}px` }, { w, h: pin });
 
 /** The comic page as the styles lay it out: its place in the held screen, and each picture's in it. */
 function laidOut(w, pin) {

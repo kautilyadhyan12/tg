@@ -3,7 +3,7 @@
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a business picks a look and a colour, and its visitors cannot read
 // the price, the Join button or the form's words. So the first test measures every pair of words and background the page
 // draws, in every look and every colour, at 7 to 1 or more (Kd, 2026-11-19: never needing a magnifying glass).
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { GYM_PAGE_COLOURS, GYM_PAGE_LOOKS } from '@app/shared';
@@ -93,14 +93,16 @@ describe('the lists', () => {
 
 describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
   const read = (file) => readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  // The still looks' styles, and the moving designs' (Q13-a).
-  const css = read('./gymPage.css') + read('./websiteMoving.css');
-  const markup = read('./GymPublicPage.jsx') + read('./websiteComic.jsx');
+  // Every look's styles, where things sit, and the moving designs' own (Q13): a new design's are among them the day they are made.
+  const own = readdirSync(new URL('.', import.meta.url)).filter((name) => /^website.*\.(css|jsx)$/.test(name) && !/\.test\./.test(name));
+  const css = ['gymPage.css', ...own.filter((name) => name.endsWith('.css'))].map((name) => read(`./${name}`)).join('\n');
+  const markup = ['GymPublicPage.jsx', ...own.filter((name) => name.endsWith('.jsx'))].map((name) => read(`./${name}`)).join('\n');
 
-  it('no words under 14 px (Kd, 2026-11-19): every size in pixels, 14 or more, and none set in the page\'s own markup', () => {
+  it('no words under 14 px (Kd, 2026-11-19): every size in pixels, or never under so many, 14 or more, and none set in the page\'s own markup', () => {
     const sizes = [...css.matchAll(/font-size:\s*([^;}]+)/g)].map((m) => m[1].trim());
-    expect(sizes.length).toBeGreaterThan(20);
-    expect(sizes.filter((size) => !/^\d+px$/.test(size) || Number.parseInt(size, 10) < 14)).toEqual([]);
+    expect(own.length).toBeGreaterThan(10);
+    expect(sizes.length).toBeGreaterThan(60);
+    expect(sizes.filter((size) => !/^(\d+px|clamp\(\d+px, .+\))$/.test(size) || Number.parseInt(size.replace('clamp(', ''), 10) < 14)).toEqual([]);
     expect(markup.match(/fontSize|\btext-(xs|sm)\b|\bc-s1[23]\b/g) ?? []).toEqual([]);
   });
 
@@ -109,20 +111,21 @@ describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
   });
 });
 
+// The top's photo in a look that stands still; the photos on rows are in `websiteFrames.test.js`.
 describe('no photo is cut or boxed (Kd, 2026-12-10, at the click-through: "it should adjust to pic ... not leave boxes like that")', () => {
   const css = readFileSync(fileURLToPath(new URL('./gymPage.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
 
   it('each photo keeps its own shape: sized by itself, never stretched, trimmed or set in a shape of the page\'s', () => {
-    expect(rules.find(([at]) => at === '.pg-photo-main img, .pg-pics img')?.[1]).toMatch(/width: auto; height: auto; max-width: 100%; max-height: var\(--pg-pic-h\)/);
-    const shaped = rules.filter(([at, body]) => /pg-photo-main|pg-pics/.test(at) && /aspect-ratio|object-fit|(?<![-\w])(width|height):\s*\d/.test(body));
+    expect(rules.find(([at]) => at === '.pg-photo-main img')?.[1]).toMatch(/width: auto; height: auto; max-width: 100%; max-height: var\(--pg-pic-h\)/);
+    const shaped = rules.filter(([at, body]) => /pg-photo-main/.test(at) && /aspect-ratio|object-fit|(?<![-\w])(width|height):\s*\d/.test(body));
     expect(shaped.map(([at]) => at)).toEqual([]);
     expect(css).not.toMatch(/object-fit/);
   });
 
   it('its frame is the photo itself, and nothing lies over it: no fill behind it, no band pulled up over its foot', () => {
-    for (const at of ['.pg-photo-main', '.pg-pics button']) expect(rules.find(([one]) => one === at)?.[1], at).toMatch(/width: fit-content|max-width: 100%/);
-    expect(rules.filter(([at, body]) => /pg-photo-main|pg-pics/.test(at) && /background:(?!\s*none)/.test(body)).map(([at]) => at)).toEqual([]);
+    expect(rules.find(([at]) => at === '.pg-photo-main')?.[1]).toMatch(/width: fit-content; max-width: 100%/);
+    expect(rules.filter(([at, body]) => /pg-photo-main/.test(at) && /background:(?!\s*none)/.test(body)).map(([at]) => at)).toEqual([]);
     expect(rules.filter(([at, body]) => /pg-hero-text/.test(at) && /margin:\s*-/.test(body)).map(([at]) => at)).toEqual([]);
   });
 });
@@ -134,40 +137,43 @@ describe('the menu’s room for its names (Q10, Q11)', () => {
   const TOUCH = ['Get in touch'];
   const room = (names) => names.reduce((sum, name) => sum + name.length + 3, 0);
 
-  it('every set of the named parts: as many as fit, in the page’s order, from 1,000 px, more from 1,240 px, Get in touch always', () => {
+  /** The page width each name is in the bar from: the first of four with the room for it and those before it. */
+  const from = (used) => [[38, 760], [55, 880], [74, 1000], [91, 1240]].find(([most]) => used <= most)?.[1] ?? null;
+
+  it('every set of the named parts: as many as fit, in the page’s order, from 760 px, more on a wider page, Get in touch always', () => {
     expect(NAMED).toHaveLength(8);
     for (let mask = 0; mask < 1 << NAMED.length; mask++) {
       const names = NAMED.filter((_, i) => mask & (1 << i));
       const marks = menuPlan(names, TOUCH);
       const said = names.join(', ');
       names.forEach((_, i) => {
-        const used = room([...TOUCH, ...names.slice(0, i + 1)]);
-        expect(marks[i], said).toBe(used <= 74 ? 'wide' : used <= 91 ? 'wider' : null);
+        expect(marks[i], said).toBe(from(room([...TOUCH, ...names.slice(0, i + 1)])));
       });
       // Never a part left out with a later one named: the names stay in the page's order.
-      expect(marks.join(), said).toMatch(/^(wide,?)*(wider,?)*(,?)*$/);
+      const widths = marks.map((m) => m ?? 9999);
+      expect([...widths].sort((a, b) => a - b), said).toEqual(widths);
       // The sets Q10 named whole still are: five from 1,000 px, seven from 1,240 px.
-      if (names.length + 1 <= 5 && !names.includes('Classes') && !names.includes('Instructors')) expect(marks.every((m) => m === 'wide'), said).toBe(true);
+      if (names.length + 1 <= 5 && !names.includes('Classes') && !names.includes('Instructors')) expect(marks.every((m) => m !== null && m <= 1000), said).toBe(true);
     }
   });
 
-  it('a whole website: four names from 1,000 px, six from 1,240 px, the last two in the foot of the page', () => {
+  it('a whole website: one name from 760 px, two from 880, four from 1,000, six from 1,240, the last two in the foot of the page', () => {
     const full = ['About us', 'Why choose us', 'Memberships', 'Classes', 'Facilities', 'Trainers', 'FAQ', 'Opening hours'];
-    expect(menuPlan(full, TOUCH)).toEqual(['wide', 'wide', 'wide', 'wide', 'wider', 'wider', null, null]);
+    expect(menuPlan(full, TOUCH)).toEqual([760, 880, 1000, 1000, 1240, 1240, null, null]);
     // Before Q11, this page named all seven of its parts from 1,240 px; it still does.
     const before = ['About us', 'Why choose us', 'Memberships', 'Facilities', 'FAQ', 'Opening hours'];
     expect(menuPlan(before, TOUCH).every((m) => m !== null)).toBe(true);
   });
 
   it('a section’s own title counts by its length: a short one like a named part, a long one leaves the names after it out', () => {
-    expect(menuPlan(['About us', 'Kids classes', 'Facilities'], TOUCH)).toEqual(['wide', 'wide', 'wide']);
-    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'], TOUCH)).toEqual(['wide', 'wide', 'wider']);
-    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning'], TOUCH)).toEqual(['wide', 'wide', null]);
+    expect(menuPlan(['About us', 'Kids classes', 'Facilities'], TOUCH)).toEqual([760, 880, 880]);
+    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'], TOUCH)).toEqual([760, 1000, 1240]);
+    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning'], TOUCH)).toEqual([760, 1000, null]);
     // Six sections of the most a title holds: one fits, then none.
-    expect(menuPlan(Array.from({ length: 6 }, () => 'x'.repeat(40)), TOUCH)).toEqual(['wide', null, null, null, null, null]);
+    expect(menuPlan(Array.from({ length: 6 }, () => 'x'.repeat(40)), TOUCH)).toEqual([1000, null, null, null, null, null]);
     expect(menuPlan([], TOUCH)).toEqual([]);
     // With no Get in touch in the bar (no membership: the bar's own button is Get in touch), the room is the parts'.
-    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'])).toEqual(['wide', 'wide', 'wide']);
+    expect(menuPlan(['About us', 'Saturday morning gymnastics for children', 'Facilities'])).toEqual([760, 880, 1000]);
   });
 
   it('the parts are the named ones and the business’s own sections the page has, each once', () => {

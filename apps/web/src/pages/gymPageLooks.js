@@ -220,18 +220,24 @@ export function pageParts(page) {
   return stored.filter((part, i) => known(part) && stored.indexOf(part) === i);
 }
 
-/** Where the menu bar names each of the page's parts beside the logo and Join, from how long the names are: as many as fit
- *  in the page's order, after the names that are always there (`last`: Get in touch). Each name counts its letters and three
- *  for the space around it; the bar has room for 74 from 1,000 px and 91 from 1,240 px (Q9-b's walk). Each part's mark:
- *  `wide` (named from 1,000 px), `wider` (from 1,240 px) or null (not in the bar: the page scrolls to it, and the foot of the
- *  page links it). Narrower than 1,000 px the bar is the logo and Join, as on a phone. A section's own title counts the
- *  same way (Q10). Before Q11 the bar named all the parts or none; with Classes and the coaches a full page would have named
- *  none. */
+/** The widths of page the menu bar names more parts from, and the room its names have there beside the widest logo and the longest
+ *  button, in letters. */
+const MENU_ROOM = [
+  [760, 38],
+  [880, 55],
+  [1000, 74],
+  [1240, 91],
+];
+/** From how wide a page the menu bar names each of its parts, from how long the names are: as many as fit in the page's order, after
+ *  the names that are always there (`last`: Get in touch); null: not in the bar at any width (the page scrolls to it, and the foot of the
+ *  page links it). Each name counts its letters and three for the space around it (Q9-b's walk). Narrower than 760 px the bar is
+ *  the logo and Join, as on a phone. A section's own title counts the same way (Q10). Before Q11 the bar named all the parts or none;
+ *  with Classes and the coaches a full page would have named none. */
 export function menuPlan(names, last = []) {
   let used = last.reduce((sum, name) => sum + name.length + 3, 0);
   return names.map((name) => {
     used += name.length + 3;
-    return used <= 74 ? 'wide' : used <= 91 ? 'wider' : null;
+    return MENU_ROOM.find(([, room]) => used <= room)?.[0] ?? null;
   });
 }
 

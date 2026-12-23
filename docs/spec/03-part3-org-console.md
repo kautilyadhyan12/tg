@@ -7427,17 +7427,34 @@ later as data, never as a new page. Ordinary (it saves on the server).
 - **Photos in their own part** (Kd, 2026-12-09: *"photos for a relevent section ... 2 3 photo for each section"*, each
   skippable). Each photo has its place (`gym_page_photos.place`: the big one at the top, About us, Memberships or
   Facilities, with a CHECK): one at the top, three in each part, counted under the business's lock and refused past
-  that in the part's own words. A part's photos sit under its words, one to three across; a part with photos and no
+  that in the part's own words. Where they stand: "Where things sit", below; a part with photos and no
   words still shows. Photos saved before had no place: the oldest became the big one, the next three Facilities',
   then About us's, then Memberships'. A hidden part's photos are never sent nor served; the big one always is. The
   old Photos part is gone.
 - *Photos on the public page* are shown at their own shape, whole, their frame the photo itself (Kd, 2026-12-10: *"it
   should adjust to pic ... not leave boxes like that"*, replacing 2026-12-09's trim to fit): a tall photo stands tall and a
   wide one lies wide, no higher than its place allows, with nothing around it or over it; a part's photos sit side by side
-  at one height and wrap; a tap opens one full size. The logo is never trimmed, and Your website's own boxes show each photo
+  at one height; a tap opens one full size. The logo is never trimmed, and Your website's own boxes show each photo
   the same way.
-  A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names its
-  parts only where they fit beside the logo and Join (from 1,000 px wide); narrower, the logo and Join.
+  A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names as
+  many parts as fit beside the logo and Join, from 760 px wide; narrower, the logo and Join.
+- **Where things sit, in every look** (Kd, 2026-12-24, at Q13-b's click-through; `websiteLayout.js` works it out, `websiteLayout.css`
+  draws it; a look has colours, letters and corners of its own, never a place). One grid: every part starts and ends on the same two
+  lines, boxes on one row are of one size, photos on one row of one height, and nothing stands alone beside an empty half.
+  - *Photos and words:* a part's photos stand beside its words, on the right, the next part's on the left, and so on down the page.
+    Photos together 2.1 times as wide as tall or more lie in one row across the page instead. Words with no photo have their heading on
+    the left and the words on the right.
+  - *Memberships:* two to four are cards side by side, their buttons on one line. One alone, more than four, or any beside a photo are a
+    price list: a row each, the price and its button on the right. *Why choose us:* equal boxes. *Facilities:* one panel, in columns.
+  - *Coaches:* one is laid out as a part is, the photo beside the words; two to four are cards on one row, all their photos of one
+    height; past four the row slides.
+  - *The week's hours:* seven days across the page; in a design that moves, where they come last, beside the form. *Get in touch:* its
+    heading, the hours and how to reach the business on the left, the form on the right, both ending on one line. *The foot:* its links in
+    columns.
+  - *In a design that moves*, whose first screen is KWAZO's picture, the business's main photo stands beside About us, and About us's own
+    beside Why choose us where that follows it, else under About us or in one row with the main one.
+  - *On a phone* one thing under another; photos, coaches and a moving design's memberships too wide for it slide sideways, of one height.
+    In Your website each photo is in the frame of the part it is changed in, wherever it stands.
 
 **Q4, the card** (built 2026-12-19, `rulings/2026-12-18-q4.md`; Kd approved each design as pictures first).
 - **Your card**, the first box in Your website's side panel, with a small picture of the business's own card and
@@ -7518,10 +7535,10 @@ whole page, and the website goes on. A finger drives it as a wheel does.
 - *What it says* is what visitors may see, and two short greetings from the people drawn: the name, the headline, the town and
   today's hours in the first picture, with See memberships; the business's reasons to choose it, its facilities and its hours in
   the next; the offer in the fifth. A part the business hides is hidden here too.
-- *Photos* are whole, in every design: a frame is its photo's own shape, a line's photos share one height, and none is taller than
-  the window or drawn wider than the photo is. FAQ takes up to three, as the other parts do, in every look.
-- *Under it* every part of the website, each coming in once: words beside photos, the coaches in a row, the questions as speech,
-  the hours beside Get in touch, a strip of the drawings going past, and a last picture with the button to the memberships.
+- *Photos* are whole, in every design: a frame is its photo's own shape, a row's photos share one height, and none is taller than
+  the window or drawn more than half as big again as the photo is. FAQ takes up to three, as the other parts do, in every look.
+- *Under it* every part of the website, each coming in once, where every look has it ("Where things sit"), the questions as speech, a
+  strip of the drawings going past, and a last picture with the button to the memberships.
 - *Memberships:* four, then the rest at See all, which works before the page's code has come and with none; printed, all of them.
 - *Before the code comes* the first picture, the prices and Join are already there (Q14-a).
 - *Limits, tested:* a visit's drawings and lettering are 450 KB or less on a phone and 900 KB or less on a computer, for every
@@ -7654,7 +7671,7 @@ menu bar gains a link to it.
   end of that day where the business is, and then it comes off by itself; Your website says "Your offer ended on …"
   and the box asks for a new last day or Remove the offer. Why choose us shows its highlights as ticked lines; each
   question opens to its answer. The menu bar names a part only once it has something in it, and shows its names only
-  where they fit on one line (five from 1,000 px, six or seven from 1,240). Get in touch is said once at the top: the
+  where they fit on one line (two from 760 px, five from 1,000, six or seven from 1,240). Get in touch is said once at the top: the
   menu's link where it names its parts, else the top's own button (Kd: *"there are way too many get in touch multiple
   time"*). Each look has fonts of its own, kept in the
   app so a visitor's browser asks nobody else for them (Kd, 2026-12-10: *"the txt fonts needs to be attractive not

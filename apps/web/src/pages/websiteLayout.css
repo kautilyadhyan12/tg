@@ -1,0 +1,204 @@
+/* WHERE THINGS SIT ON A BUSINESS'S WEBSITE (ROADMAP Stage 2 item 29; spec Part 3 §16.11), the same in every look: one grid, whose rows
+   all start and end on the same two lines; boxes on one row of one size; photos on one row of one height, each whole. What goes
+   where is worked out in websiteLayout.js. A look's colours, letters and corners are in gymPage.css and the designs' own files, which
+   come after this one.
+   `--pg-wide` is the grid's width, `--pg-gut` the space between a part's two sides, `--pg-card` between two boxes, `--pg-part` between a
+   part's heading, what is in it and its photos; `--pg-bleed` how far a row that slides on a phone reaches past its part, to the edge
+   it slides under; `--pg-tallest` the tallest a photo beside words is, so that it is whole in a laptop's window; `--pg-edge` the two
+   sides of a photo's own frame, where a design gives it one. */
+.pg-in { --pg-wide: 1180px; --pg-gut: 32px; --pg-card: 12px; --pg-part: 16px; --pg-bleed: 22px; --pg-tallest: min(440px, max(300px, calc(100vh - 170px))); --pg-edge: 0px; }
+.pg-photo, .pg-open { --pg-bleed: var(--pg-pad); }
+:is(.pg-top, .pg-wrap, .pg-nav-in, .pg-offer-in, .pg-footer-in) { max-width: calc(var(--pg-wide) + 2 * var(--pg-pad)); margin-inline: auto; }
+
+/* ── a part: its heading, what is in it, and its photos ─────────────────── */
+.pg-sec, .pg-col, .pg-split, .pg-stack { display: flex; flex-direction: column; gap: var(--pg-part); min-width: 0; }
+.pg-split > *, .pg-stack > * { min-width: 0; }
+.pg-words { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* Photos, each whole at its own shape (`--r`, its width over its height): those on a row share all of it by their shapes (a hundred times
+   over, as shares of less than one in all would leave some of it empty), so all are of one height. `--line` is the row's shapes together, `--most` the widest, `--gaps` the spaces in it, `--tall` the tallest it may be. */
+.pg-in .pg-frames { display: flex; gap: var(--pg-card); width: 100%; min-width: 0; margin-inline: auto;
+  max-width: calc(var(--tall) * var(--line) + var(--gaps) * var(--pg-card) + (var(--gaps) + 1) * var(--pg-edge)); }
+.pg-frames > * { flex: calc(var(--r) * 100) 1 var(--pg-edge); min-width: 0; }
+.pg-in .pg-frames[data-count='1'] { max-width: calc(min(720px, var(--tall)) * var(--line) + var(--pg-edge)); }
+.pg-frame { position: relative; display: block; width: 100%; aspect-ratio: var(--r); margin: 0; padding: 0; border: 0; border-radius: calc(var(--pg-r) * 0.75); overflow: hidden;
+  background: var(--pg-surface); cursor: zoom-in; }
+.pg-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+
+/* ── the memberships ────────────────────────────────────────────────────── */
+.pg-plans { display: grid; gap: var(--pg-card); }
+
+/* ── the reasons, the facilities ────────────────────────────────────────── */
+.pg-highlights { display: grid; gap: var(--pg-card); grid-template-columns: minmax(0, 1fr); }
+.pg-highlight { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.pg-facilities { display: grid; gap: 14px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pg-facilities li { display: flex; gap: 10px; align-items: flex-start; min-width: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* ── the coaches ────────────────────────────────────────────────────────── */
+/* Cards on one row, each as wide as its photo is at the row's one height, so all are whole; more than fit slide. `--most` and `--least`
+   are the widest and the narrowest of their shapes: on a phone the widest fits the page, and the narrowest has room for a name. */
+.pg-row-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.pg-arrows { display: none; gap: 8px; }
+.pg-arrows button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--pg-line);
+  background: var(--pg-surface); color: var(--pg-ink); cursor: pointer; }
+.pg-in .pg-team { display: flex; gap: var(--pg-card); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin-inline: calc(-1 * var(--pg-bleed)); padding-inline: var(--pg-bleed); scroll-padding-inline: var(--pg-bleed); }
+.pg-coach { flex: calc(var(--r) * 100) 0 min(100%, var(--r) * min(330px, max(140px / var(--least), (100% - var(--pg-edge)) / var(--most))) + var(--pg-edge)); display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-bottom: 20px; overflow: hidden; scroll-snap-align: start; }
+.pg-coach-face { position: relative; flex: none; display: block; width: 100%; aspect-ratio: var(--r); padding: 0; border: 0; overflow: hidden; background: var(--pg-surface); }
+button.pg-coach-face { cursor: zoom-in; }
+.pg-coach-face img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; }
+.pg-coach-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pg-coach > .pg-coach-text { padding-inline: 18px; }
+.pg-coach-initials { display: grid; place-items: center; background: var(--pg-fill); color: var(--pg-on-fill); font-family: var(--pg-head); font-weight: 800; }
+.pg-coach-face .pg-coach-initials { position: absolute; inset: 0; font-size: 64px; }
+/* Nobody has a photo: their initials are a round beside the name. */
+.pg-coach.pg-coach-plain { flex: 0 0 86%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-content: start; align-items: center; padding: 20px; }
+.pg-coach-plain .pg-coach-initials { width: 64px; height: 64px; border-radius: 999px; font-size: 22px; }
+.pg-coach-plain > .pg-coach-text { padding: 0; }
+.pg-coach-plain > .pg-text { grid-column: 1 / -1; margin-top: 12px; }
+.pg-team > .pg-coach:only-child { flex-basis: 100%; }
+/* One, laid out as a part of its own. */
+.pg-coach-one { border-radius: calc(var(--pg-r) * 0.75); overflow: hidden; }
+.pg-col > .pg-coach-text .pg-h3 { font-size: 24px; }
+
+/* ── the week's hours ───────────────────────────────────────────────────── */
+.pg-hours { display: flex; flex-direction: column; font-size: 16px; }
+.pg-hours > div { flex: 1 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 42px; border-bottom: 1px solid var(--pg-line); }
+.pg-hours > div:last-child { border-bottom: 0; }
+.pg-hours dd { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── get in touch: how to reach the business, and its week, beside the form ─ */
+.pg-box, .pg-visit-side { display: flex; flex-direction: column; min-width: 0; }
+.pg-box { gap: 14px; }
+.pg-visit-side { gap: 20px; }
+.pg-visit { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.pg-visit > * { min-width: 0; }
+.pg-visit-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+/* The form fills its box, its message the taller for it. */
+.pg-visit .pg-box > .pg-form, .pg-visit .pg-form > :has(> textarea), .pg-visit .pg-form textarea { flex: 1 1 auto; }
+/* A form's short fields stand two to a row where the form itself has the room, whatever the window is: in Your website a phone is
+   shown in a computer's window. */
+.pg-in .pg-form { container-type: inline-size; }
+.pg-in .pg-form-two { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 440px) {
+  .pg-form .pg-form-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── the foot of the page: its links side by side, never one long list ──── */
+.pg-footer-cols { display: grid; gap: 32px var(--pg-gut); }
+.pg-footer-col { min-width: 0; }
+.pg-footer-list { display: flex; flex-direction: column; }
+.pg-footer-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+
+/* ── a phone: what is wider than the window slides sideways, of one height ─ */
+@container (max-width: 759.98px) {
+  .pg-in .pg-frames[data-slides='yes'] { width: auto; max-width: none; margin-inline: calc(-1 * var(--pg-bleed)); padding-inline: var(--pg-bleed); scroll-padding-inline: var(--pg-bleed);
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .pg-frames[data-slides='yes'] > * { flex: calc(var(--r) * 100) 0 calc(var(--r) * min(250px, var(--tall), 84% / var(--most)) + var(--pg-edge)); scroll-snap-align: center; }
+}
+
+/* The outside screen of a folding phone: nothing beside anything in too narrow a strip. */
+@container (max-width: 339.98px) {
+  .pg-facilities { grid-template-columns: minmax(0, 1fr); }
+  .pg-coach.pg-coach-plain { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pg-coach-plain > .pg-text { margin-top: 0; }
+  .pg-reach-line { flex-wrap: wrap; gap: 4px 12px; }
+  .pg-reach-text { flex: 1 1 110px; }
+  .pg-reach-act { margin-left: 30px; }
+}
+
+/* ── a computer ─────────────────────────────────────────────────────────── */
+@container (min-width: 760px) {
+  .pg-in { --pg-gut: 48px; --pg-card: 16px; --pg-part: 24px; --pg-bleed: 0px; }
+  /* Words beside photos, each in the middle of the other: the photos half the page at the most, and less for one held upright. */
+  .pg-split { display: grid; align-items: center; gap: var(--pg-gut);
+    --pics: min(50% - var(--pg-gut) / 2, min(var(--pg-tallest), var(--tall)) * var(--line) + var(--gaps) * var(--pg-card) + (var(--gaps) + 1) * var(--pg-edge));
+    grid-template-columns: minmax(0, 1fr) var(--pics); }
+  .pg-split[data-flip='yes'] { grid-template-columns: var(--pics) minmax(0, 1fr); }
+  .pg-split[data-flip='yes'] > :last-child { order: -1; }
+  /* Words taller than the photo: both start on one line, and the photo stays in sight while they are read. */
+  .pg-split[data-long='yes'], .pg-split:has(.pg-more :checked) { align-items: start; }
+  .pg-split[data-long='yes'] > :last-child, .pg-split:has(.pg-more :checked) > :last-child { position: sticky; top: 92px; }
+  /* A heading on the left and what is said on the right, where no photo stands beside it. */
+  .pg-lead { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--pg-part) var(--pg-gut); align-items: start; }
+  .pg-lead > .pg-frames { grid-column: 1 / -1; }
+
+  /* Memberships: cards that share the row; or a price list, the name and what it holds on the left, the price and its button on the
+     right, however many there are. */
+  .pg-plans[data-as='cards'] { grid-template-columns: repeat(var(--two), minmax(0, 1fr)); }
+  .pg-plans[data-as='rows'] > .pg-plan { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name price go' 'ticks price go' 'words price go'; gap: 8px 32px; align-items: center; padding: 22px 24px; }
+  .pg-plans[data-as='rows'] .pg-plan-head { display: contents; }
+  .pg-plans[data-as='rows'] .pg-plan-head > .pg-h3 { grid-area: name; }
+  .pg-plans[data-as='rows'] .pg-price { grid-area: price; justify-content: flex-end; }
+  .pg-plans[data-as='rows'] .pg-ticks { grid-area: ticks; flex-flow: row wrap; gap: 4px 16px; }
+  .pg-plans[data-as='rows'] > .pg-plan > .pg-text { grid-area: words; }
+  .pg-plans[data-as='rows'] > .pg-plan > .pg-btn { grid-area: go; width: auto; min-width: 180px; margin: 0; }
+  .pg-plans[data-as='rows'] > .pg-plan > .pg-join { grid-column: 1 / -1; }
+
+  .pg-highlights { grid-auto-rows: 1fr; }
+  .pg-highlights[data-as='cards'], .pg-facilities { grid-template-columns: repeat(var(--two), minmax(0, 1fr)); }
+
+  .pg-arrows { display: flex; }
+  .pg-in .pg-team { margin-inline: auto; width: 100%; }
+  .pg-coach { flex: 0 0 calc((100% - (var(--in-three) - 1) * var(--pg-card) - var(--in-three) * var(--pg-edge)) * var(--r) / var(--three) + var(--pg-edge)); }
+  .pg-in .pg-team-plain:not([data-slides]) { display: grid; grid-template-columns: repeat(var(--two), minmax(0, 1fr)); }
+  .pg-coach.pg-coach-plain { flex: 0 0 calc((100% - (var(--two) - 1) * var(--pg-card)) / var(--two)); }
+  /* Two people: each photo beside its words. */
+  .pg-coach.pg-coach-wide { flex: 1 1 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0; padding: 0; }
+  .pg-coach-wide .pg-coach-face { width: calc(var(--r) * min(300px, 22cqw / var(--most))); }
+  .pg-coach-wide > .pg-coach-text { padding: 20px 22px; }
+
+  .pg-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; padding-bottom: 0; }
+  .pg-kinds-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px var(--pg-gut); }
+
+  .pg-visit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pg-gut); align-items: stretch; }
+  .pg-visit[data-side='no'] { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  /* The week's hours fill the column down to the form's foot, their rows sharing it. */
+  .pg-visit-side #pg-hours { flex: 1 1 auto; }
+  .pg-visit-side .pg-hours { flex: 1 1 auto; }
+
+  .pg-footer-cols[data-cols='2'] { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
+  .pg-footer-cols[data-cols='3'] { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr); }
+  .pg-footer-cols[data-cols='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-footer-cols[data-cols='2'] .pg-footer-two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Half of a smaller page is too narrow for a price list, or for four reasons: each has the whole page there, its photos in a row
+   under it. */
+@container (min-width: 760px) and (max-width: 1179.98px) {
+  .pg-split:has(.pg-plans, .pg-highlight:nth-child(4)) { display: flex; align-items: stretch; gap: var(--pg-part); }
+  .pg-split:has(.pg-plans, .pg-highlight:nth-child(4)) > :last-child { order: 0; position: static; }
+  .pg-highlights:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 1180px) {
+  .pg-highlights[data-as='cards'] { grid-template-columns: repeat(var(--four), minmax(0, 1fr)); }
+  /* Memberships beside a photo: the name and the price on one line where both fit, the button under them. */
+  .pg-split .pg-plans[data-as='rows'] > .pg-plan { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'head head' 'ticks go' 'words go'; column-gap: 24px; }
+  .pg-split .pg-plans[data-as='rows'] .pg-plan-head { grid-area: head; display: flex; flex-flow: row wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; }
+  .pg-split .pg-plans[data-as='rows'] > .pg-plan > .pg-btn { align-self: end; min-width: 128px; }
+}
+@container (min-width: 1000px) {
+  .pg-plans[data-as='cards'], .pg-highlights[data-as='cards']:not(:has(> :nth-child(4))), .pg-facilities { grid-template-columns: repeat(var(--four), minmax(0, 1fr)); }
+
+  .pg-arrows[data-slides='narrow'] { display: none; }
+  .pg-coach { flex-basis: calc((100% - (var(--in-four) - 1) * var(--pg-card) - var(--in-four) * var(--pg-edge)) * var(--r) / var(--four) + var(--pg-edge)); }
+  .pg-team:not([data-slides='yes'], .pg-team-plain, .pg-team-wide) { max-width: calc(var(--four) * 520px + (var(--in-four) - 1) * var(--pg-card)); }
+  .pg-in .pg-team-plain:not([data-slides]) { grid-template-columns: repeat(var(--four), minmax(0, 1fr)); }
+  .pg-coach.pg-coach-plain { flex: 0 0 calc((100% - (var(--four) - 1) * var(--pg-card)) / var(--four)); }
+
+  /* The week on its own: a day beside a day, across the page. */
+  .pg-week { display: flex; align-items: stretch; }
+  .pg-week .pg-hours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+  .pg-week .pg-hours > div, .pg-week .pg-hours > div:last-child { position: relative; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--pg-line); border-radius: calc(var(--pg-r) * 0.6); }
+  .pg-week .pg-hours > .pg-today { border-color: var(--pg-accent); }
+  .pg-week .pg-now { position: absolute; top: -13px; right: 10px; margin: 0; }
+  .pg-week .pg-hours dd { text-align: left; }
+
+  .pg-footer-cols[data-cols='3'] .pg-footer-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-footer-cols[data-cols='4'] { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr); }
+  .pg-footer-cols[data-cols='2'] .pg-footer-two { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* In Your website each part is in a frame of its own, which stretches as the part in it does. */
+.pg-editing .pg-visit > .c-wb-part, .pg-editing .pg-visit-side > .c-wb-part { display: grid; }
+@container (min-width: 760px) {
+  .pg-editing .pg-visit-side > .c-wb-part:has(> #pg-hours) { flex: 1 1 auto; }
+}

@@ -7,32 +7,16 @@ export const SHAPE_UNKNOWN = 4 / 3;
 /** A photo's shape, its width over its height, or null when its size is not known. */
 export const shapeOf = (photo) => (photo.width > 0 && photo.height > 0 ? photo.width / photo.height : null);
 
-/** How wide a photo is itself, for the styles (`--own`): it is never drawn larger, where it would be a blur. */
-export const ownWidth = (photo) => (photo.width > 0 ? { '--own': `${String(photo.width)}px` } : {});
-
-/** The widest a line of photos may be, in photo heights, before each is too low to see on a phone: two tall ones and a square
- *  fit; two wide ones do not. */
-const LINE_MOST = 2.4;
-const sum = (list) => list.reduce((all, one) => all + one, 0);
-/** How tall these lines are together, across a column one wide: a photo on its own is never taller than the column is wide. */
-const tallness = (lines) => sum(lines.map((line) => Math.min(1, 1 / sum(line))));
-
-/** One to three photos' shapes, in the business's order, as the lines they are drawn in on a phone or beside words: on one line
- *  while they fit, else one on its own and two together, whichever way is lower. */
-export function photoLines(shapes) {
-  if (shapes.length < 2 || sum(shapes) <= LINE_MOST) return [shapes];
-  if (shapes.length === 2) return [[shapes[0]], [shapes[1]]];
-  const [a, b, c] = shapes;
-  const first = [[a], [b, c]];
-  const last = [[a, b], [c]];
-  return tallness(last) < tallness(first) ? last : first;
-}
-
-/** What each photo's place is told, for the styles: its shape (`--r`), its line's shapes together (`--line`) and the gaps in that
- *  line (`--gaps`). */
-export const photoPlaces = (shapes) => photoLines(shapes).flatMap((line) => line.map((r) => ({ '--r': r, '--line': sum(line), '--gaps': line.length - 1 })));
-/** The same for the whole row, which a wide page draws on one line. */
-export const photoRow = (shapes) => ({ '--line': sum(shapes), '--gaps': shapes.length - 1 });
+/** A photo is drawn up to this many times its own size: past it, it is a blur. */
+const LARGEST = 1.5;
+/** One row of photos, for the styles (websiteLayout.css): their shapes together (`--line`), the widest of them (`--most`), the gaps between
+ *  them (`--gaps`) and the tallest the row may be, for the smallest of them (`--tall`). `photos` have their own sizes, where known. */
+export const photoRow = (photos, shapes) => ({
+  '--line': shapes.reduce((all, one) => all + one, 0),
+  '--most': Math.max(...shapes),
+  '--gaps': shapes.length - 1,
+  '--tall': `${String(Math.min(9999, ...photos.filter((photo) => photo.height > 0).map((photo) => Math.round(photo.height * LARGEST))))}px`,
+});
 
 /** A coach's photo: its own shape, but never a card too narrow for a name or wider than a phone. Past these the photo is still
  *  whole, with the card's colour beside it. */

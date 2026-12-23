@@ -227,7 +227,7 @@ describe('the page’s code takes over what is on the screen', () => {
 
   it('the photos come with the code, each into the place kept for it', async () => {
     arrive();
-    const photos = () => [...document.querySelectorAll('.pg-photo-main img, .pg-pics img')];
+    const photos = () => [...document.querySelectorAll('.pg-photo-main img, .pg-frames img')];
     const before = photos();
     expect(before.map((img) => img.getAttribute('src').slice(0, 19))).toEqual(['data:image/svg+xml,', 'data:image/svg+xml,']);
     expect(before.every((img) => img.className === 'pg-wait')).toBe(true);

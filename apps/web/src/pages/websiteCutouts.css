@@ -23,36 +23,34 @@
 
 .pg-cutouts .pg-stop-card { padding: 16px 18px 18px; border-radius: 16px; background: var(--pg-surface); box-shadow: 0 16px 40px var(--pg-shadow); }
 
-.pg-cutouts :is(.pg-plan, .pg-coach, .pg-highlight, .pg-box, .pg-facilities li, .pg-close) { border: 0; box-shadow: var(--lift); }
-.pg-cutouts :is(.pg-sec, .pg-row-head) > .pg-h2 { position: relative; align-self: flex-start; padding: 8px 74px 8px 16px; background: var(--pg-surface); box-shadow: 0 6px 14px var(--pg-shadow); rotate: -1.2deg; }
-.pg-cutouts :is(.pg-sec, .pg-row-head) > .pg-h2::after { content: ''; position: absolute; right: 6px; top: 50%; width: 62px; height: 62px; margin-top: -38px; background: var(--cut1) center / contain no-repeat; rotate: 8deg; }
+.pg-cutouts :is(.pg-plan, .pg-coach, .pg-highlight, .pg-box, .pg-facilities, .pg-close) { border: 0; box-shadow: var(--lift); }
+.pg-cutouts :is(.pg-sec, .pg-col, .pg-row-head, .pg-visit-head) > .pg-h2 { position: relative; align-self: flex-start; padding: 8px 74px 8px 16px; background: var(--pg-surface); box-shadow: 0 6px 14px var(--pg-shadow); rotate: -1.2deg; }
+.pg-cutouts :is(.pg-sec, .pg-col, .pg-row-head, .pg-visit-head) > .pg-h2::after { content: ''; position: absolute; right: 6px; top: 50%; width: 62px; height: 62px; margin-top: -38px; background: var(--cut1) center / contain no-repeat; rotate: 8deg; }
 .pg-cutouts .pg-wrap > :nth-child(6n + 2) .pg-h2::after { background-image: var(--cut2); }
 .pg-cutouts .pg-wrap > :nth-child(6n + 3) .pg-h2::after { background-image: var(--cut3); }
 .pg-cutouts .pg-wrap > :nth-child(6n + 4) .pg-h2::after { background-image: var(--cut4); }
 .pg-cutouts .pg-wrap > :nth-child(6n + 5) .pg-h2::after { background-image: var(--cut5); }
 .pg-cutouts .pg-wrap > :nth-child(6n) .pg-h2::after { background-image: var(--cut6); }
-/* Why choose us under About us, in one place with it. */
-.pg-cutouts .pg-wrap > .pg-duo #pg-highlights > .pg-h2::after { background-image: var(--cut6); }
 .pg-cutouts .pg-wrap > :nth-child(n) .pg-box > .pg-h2 { padding: 0; background: none; box-shadow: none; rotate: none; }
 
-.pg-cutouts .pg-plan { rotate: var(--turn); }
-.pg-cutouts .pg-plan:nth-child(4n + 1) { --turn: -1deg; }
-.pg-cutouts .pg-plan:nth-child(4n + 2) { --turn: 0.7deg; }
-.pg-cutouts .pg-plan:nth-child(4n + 3) { --turn: -0.5deg; }
-.pg-cutouts .pg-plan:nth-child(4n) { --turn: 0.9deg; }
-/* A form is filled in on a straight page. */
-.pg-cutouts .pg-plan-open { --turn: 0deg; }
-.pg-cutouts :is(.pg-coach, .pg-highlight, .pg-facilities li) { rotate: var(--turn); }
-.pg-cutouts :is(.pg-coach, .pg-highlight, .pg-facilities li):nth-child(odd) { --turn: -0.7deg; }
-.pg-cutouts :is(.pg-coach, .pg-highlight, .pg-facilities li):nth-child(even) { --turn: 0.6deg; }
-.pg-cutouts .pg-plans, .pg-cutouts .pg-team { padding-top: 18px; padding-bottom: 26px; }
 .pg-cutouts .pg-coach { overflow: visible; }
-.pg-cutouts .pg-coach .pg-coach-face { width: calc(100% - 20px); margin: 10px 10px 0; }
+.pg-cutouts .pg-coach:not(.pg-coach-plain) > .pg-coach-face { width: calc(100% - 20px); margin: 10px 10px 0; }
+@container (min-width: 760px) {
+  /* A price list is held by one piece of tape, at its top. */
+  .pg-cutouts .pg-plans[data-as='rows'] > .pg-plan:not(:first-child)::before { display: none; }
+}
+/* Room for the tape and the shadows where a row that slides would cut them. */
+.pg-cutouts .pg-team { padding-top: 14px; padding-bottom: 30px; }
+@container (max-width: 759.98px) {
+  .pg-cutouts .pg-plans { padding-top: 18px; padding-bottom: 30px; }
+}
 
-/* A photo is printed whole on white paper, wider at its foot. */
-.pg-cutouts .pg-frames { padding: 14px 6px 10px; }
-.pg-cutouts .pg-frames .pg-frame { box-sizing: content-box; width: calc(min(100%, var(--r) * var(--pg-photo), var(--own, 100%)) - 20px); border: solid var(--pg-surface); border-width: 10px 10px 34px; border-radius: 2px; box-shadow: 0 14px 30px var(--pg-shadow); overflow: visible; rotate: -1.4deg; }
-.pg-cutouts .pg-frames li:nth-child(even) .pg-frame { rotate: 1.3deg; }
+/* A photo is printed whole on white paper, wider at its foot, and a little turned. */
+.pg-cutouts { --pg-edge: 20px; }
+.pg-cutouts .pg-frames { padding-top: 14px; padding-bottom: 16px; }
+.pg-cutouts .pg-frames .pg-frame { box-sizing: content-box; width: calc(100% - 20px); border: solid var(--pg-surface); border-width: 10px 10px 34px; border-radius: 2px; box-shadow: 0 14px 30px var(--pg-shadow); overflow: visible; rotate: -1deg; }
+.pg-cutouts .pg-frames li:nth-child(even) .pg-frame { rotate: 0.9deg; }
+.pg-cutouts .pg-coach-one { border: solid var(--pg-surface); border-width: 10px 10px 34px; border-radius: 2px; box-shadow: 0 14px 30px var(--pg-shadow); }
 .pg-cutouts .pg-frames .pg-frame::before { top: -21px; }
 
 .pg-cutouts .pg-band { background: var(--pg-bg); overflow: hidden; }
@@ -73,8 +71,6 @@
   .pg-paper { padding: 9px 9px 28px; }
   .pg-paper::before { width: 84px; height: 24px; margin-left: -42px; top: -11px; }
   .pg-float { width: calc(var(--w) * 1px); }
-  .pg-cutouts .pg-frames .pg-frame { rotate: -2.4deg; }
-  .pg-cutouts .pg-frames li:nth-child(even) .pg-frame { rotate: 2deg; }
   .pg-taped { height: calc(100% - 76px); }
   .pg-close-paper { width: min(78cqw, 116cqh); }
   .pg-cutouts .pg-track { padding: 0 40px; }
