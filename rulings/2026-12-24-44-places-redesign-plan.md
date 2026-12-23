@@ -56,6 +56,9 @@ brief is in its `reviews/44-briefs/`.
   showed "+1"; Kd: *"why the whole box becoming green in middle ? also what is plus 1 , men this one is not like other
   ordinary work it is very crutical and you need to be very careful"*. Both are out. A counted rep is the number turning
   green for a moment, as today.
+- 2026-12-24 · **The exercise's clip sits in the extreme top right corner of the camera screen**, against the edge and
+  straight under the phone's status bar. Kd: *"the reference clip in corner need to be in extreme corner seem like it is
+  in middel"*.
 - 2026-12-24 · **Every word and every piece of information on the camera screen stays exactly as it is; only its look
   changes.** Kd: *"there were some words and information in camera screen those should stay excaly same ebetything just
   the redisgn"*. The drawing had written a hold's count as "00:18 / 00:30" where the app writes "18" beside "/ 30 s",
