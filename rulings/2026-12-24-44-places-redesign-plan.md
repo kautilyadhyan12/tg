@@ -56,6 +56,11 @@ brief is in its `reviews/44-briefs/`.
   showed "+1"; Kd: *"why the whole box becoming green in middle ? also what is plus 1 , men this one is not like other
   ordinary work it is very crutical and you need to be very careful"*. Both are out. A counted rep is the number turning
   green for a moment, as today.
+- 2026-12-24 · **Every word and every piece of information on the camera screen stays exactly as it is; only its look
+  changes.** Kd: *"there were some words and information in camera screen those should stay excaly same ebetything just
+  the redisgn"*. The drawing had written a hold's count as "00:18 / 00:30" where the app writes "18" beside "/ 30 s",
+  and "Paused" in capitals away from its place: both put back. 53p's brief lists every string, and a screen test reads
+  each.
 - 2026-12-24 · The terminal's own, his to overrule: the torch's lane up the edge and the three dots for sets are in the
   pictures he passed; asked whether they stay he said only *"passed"*, read as yes. 53p's plan says so in its first line.
 
