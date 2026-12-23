@@ -16,7 +16,7 @@ import {
   type WaiverSigned,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { colours, sizes } from "../../look/colours";
+import { objects, sizes } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Icon } from "../../look/Icon";
 import { Clipboard, PaperRule, PaperSlip, SignLine, SignedLine } from "../../look/Paper";
@@ -148,7 +148,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
         <View testID="waiver-done" style={styles.done}>
           <View style={styles.doneSticker}>
             <Image source={pictures.topwaiver} resizeMode="contain" style={styles.donePicture} accessible={false} />
-            <StandLight />
+            <StandLight round />
           </View>
           <ResultBand title={signedTitle(place.name, done.signer)} line={signedLine(done, view?.timezone)} />
         </View>
@@ -162,7 +162,7 @@ function Body({ place, onClose, onSigned }: { place: WaiverPlace; onClose: () =>
     ) : (
       <>
         {said === "" ? null : <Txt colour="badText">{said}</Txt>}
-        <Button label="Sign" wide busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s waiver`} onPress={() => void sign()} />
+        <Button label="Sign" wide greyOff busy={busy} disabled={busy || !ready} say={`Sign ${place.name}'s waiver`} onPress={() => void sign()} />
         {ready ? null : (
           <Txt kind="small" style={styles.centre}>
             {minor ? WAIVER_NOT_READY_GUARDIAN : WAIVER_NOT_READY}
@@ -260,8 +260,8 @@ const styles = StyleSheet.create({
   centre: { textAlign: "center" },
   plain: { gap: 12, paddingTop: 8 },
   stopped: { fontSize: 15, lineHeight: 22, paddingTop: 8 },
-  done: { gap: 6 },
+  done: { marginTop: -16 },
   // His sticker on black that runs to the phone's sides, so its square never shows.
-  doneSticker: { marginHorizontal: -sizes.edge, height: 224, alignItems: "center", justifyContent: "flex-end", backgroundColor: colours.pictureBlack },
+  doneSticker: { marginHorizontal: -sizes.edge, height: 292, alignItems: "center", justifyContent: "center", experimental_backgroundImage: objects.wallBoth },
   donePicture: { width: 210, height: 210 },
 });

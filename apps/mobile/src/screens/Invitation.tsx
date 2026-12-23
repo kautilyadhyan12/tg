@@ -95,7 +95,9 @@ export function InvitationList({
     <>
       <View style={styles.cards}>
         {label === undefined || invitations.length === 0 ? null : (
-          <Txt kind="eyebrow">{label}</Txt>
+          <Txt kind="eyebrow" style={styles.label}>
+            {label}
+          </Txt>
         )}
         {invitations.map((invitation) => (
           <View key={invitation.id} style={styles.invite}>
@@ -118,6 +120,7 @@ export function InvitationList({
                 say={`View invitation from ${invitation.gym.name}`}
                 kind="plain"
                 wide
+                style={styles.view}
                 onPress={() => {
                   setOpen(invitation);
                 }}
@@ -258,6 +261,7 @@ function InvitationReview({
           <Button
             label={`Join ${gym.name}`}
             wide
+            greyOff
             busy={busy === "join"}
             disabled={busy !== null || !waiverReady}
             onPress={() => void join()}
@@ -482,7 +486,9 @@ const styles = StyleSheet.create({
   group: { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: colours.line },
   tile: { width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   cards: { gap: 14 },
+  label: { marginTop: 8 },
   invite: { gap: 12 },
+  view: { alignSelf: "center", width: "100%" },
   card: { flexDirection: "row", gap: 12 },
   name: { fontSize: 17, lineHeight: 22, marginTop: 2 },
   tag: { alignSelf: "flex-start", marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 11 },

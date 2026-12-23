@@ -406,7 +406,7 @@ const FLAME_SHAPE =
   "M12 1.5c.6 3.2 2.6 5.3 4.4 7.3 1.8 2 3.1 3.9 3.1 6.7a7.5 7.5 0 0 1-15 0c0-2.6 1.2-4.6 2.6-6.1.2 1.4.7 2.3 1.5 2.8C8.8 8.6 10.4 4.6 12 1.5z";
 
 const styles = StyleSheet.create({
-  box: { gap: 18 },
+  box: { gap: 18, marginTop: 4 },
   heading: { fontSize: 18, lineHeight: 24, letterSpacing: 0 },
   calendar: { borderRadius: 14, paddingBottom: 16, backgroundColor: colours.paperMiddle, experimental_backgroundImage: objects.paper, boxShadow: shadows.object },
   strip: {

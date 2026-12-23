@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   time: { alignSelf: "stretch", marginTop: 4, marginHorizontal: BADGE_SIDE + 16, height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: colours.barEmpty },
   timeLeft: { width: "100%", height: 6, borderRadius: 3, backgroundColor: colours.orange, transformOrigin: "left", experimental_backgroundImage: objects.strip },
   noTime: { height: 10 },
-  words: { alignSelf: "stretch", gap: 4, paddingTop: 12, paddingHorizontal: 22, paddingBottom: 20 },
+  words: { alignSelf: "stretch", gap: 4, paddingTop: 12, paddingHorizontal: 34, paddingBottom: 20 },
   offline: { fontFamily: fonts.bold },
   centre: { textAlign: "center" },
 });

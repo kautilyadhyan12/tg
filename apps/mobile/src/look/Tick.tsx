@@ -30,7 +30,7 @@ export function Tick({ label, ticked, onPress, disabled = false, busy = false, o
         <View testID={testID} style={[styles.box, onPaper ? styles.paperBox : null, ticked ? styles.on : null]}>
           {ticked ? <Icon name="check" size={13} colour="onOrange" /> : null}
         </View>
-        <Txt colour={onPaper ? "ink" : ticked ? "text" : "textSoft"} style={styles.label}>
+        <Txt colour={onPaper ? "ink" : ticked ? "text" : "textSoft"} style={[styles.label, onPaper ? styles.paperLabel : null]}>
           {label}
         </Txt>
       </View>
@@ -50,6 +50,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  paperLabel: { fontSize: 14, lineHeight: 20 },
   paperBox: { borderColor: colours.ink },
   on: { borderColor: colours.orange, backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
   // The first line's middle (10 + 1) meets the box's (11).

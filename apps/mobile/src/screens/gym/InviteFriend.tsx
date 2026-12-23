@@ -172,7 +172,8 @@ function Body({ place, top, bottom, onClose }: { place: InvitePlace; top: number
           setScrolled(event.nativeEvent.contentOffset.y > pictureTopHeight(width, height, PICTURE_TALL) - top - BACK_BAR - TOP_WORDS);
         }}
       >
-        <PictureTop picture="highfive" tall={PICTURE_TALL} eyebrow={place.name} title="Invite a friend" big />
+        {/* Its words go as the bar comes with the page's name, so it is never said twice. */}
+        <PictureTop picture="highfive" tall={PICTURE_TALL} big {...(scrolled ? {} : { eyebrow: place.name, title: "Invite a friend" })} />
         <View style={styles.body}>
           {held.kind === "loading" ? (
             <Txt kind="small">Loading…</Txt>
@@ -320,7 +321,7 @@ const styles = StyleSheet.create({
     left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
-    borderRadius: 12,
+    borderRadius: sizes.press / 2,
     borderWidth: 1,
     borderColor: colours.lineStrong,
     backgroundColor: colours.box,

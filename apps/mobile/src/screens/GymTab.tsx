@@ -402,10 +402,10 @@ export function GymScreen() {
       ) : null}
 
       {mine === null ? (
-        <>
+        <View style={styles.place}>
           <WaitingCard />
           <WaitingShelves />
-        </>
+        </View>
       ) : null}
 
       {/* Every other place's asks, above the cards: an ask to sign is never hidden behind one (43e's review, H1). */}

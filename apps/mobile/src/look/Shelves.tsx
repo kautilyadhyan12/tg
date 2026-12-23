@@ -71,8 +71,9 @@ function Thing({ thing }: { thing: ShelfThing }) {
   );
 }
 
-/** The soft light a sticker stands in, over its foot: over it, never behind, as its picture stands on black. */
-export function StandLight() {
+/** The soft light a sticker stands in, over its foot: over it, never behind, as its picture stands on black. `round`: a
+ *  whole pool of it, for a sticker on no shelf. */
+export function StandLight({ round = false }: { round?: boolean }) {
   return (
     <View style={styles.light} pointerEvents="none">
       <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -82,7 +83,7 @@ export function StandLight() {
             <Stop offset="1" stopColor={colours.shelfLight} stopOpacity={0} />
           </RadialGradient>
         </Defs>
-        <Ellipse cx="50" cy="96" rx="50" ry="60" fill="url(#stand)" />
+        <Ellipse cx="50" cy={round ? 50 : 96} rx="50" ry={round ? 50 : 60} fill="url(#stand)" />
       </Svg>
     </View>
   );
@@ -150,7 +151,7 @@ const LEDGE = 9;
 
 const styles = StyleSheet.create({
   shelves: { gap: 20 },
-  wall: { position: "absolute", left: -sizes.edge, right: -sizes.edge, top: -14, height: STAND + 14, experimental_backgroundImage: objects.wall },
+  wall: { position: "absolute", left: -sizes.edge, right: -sizes.edge, top: -20, height: STAND + 20, experimental_backgroundImage: objects.wall },
   ledge: { position: "absolute", left: -4, right: -4, top: STAND, height: LEDGE, borderRadius: 3, experimental_backgroundImage: objects.shelf, boxShadow: shadows.shelf },
   row: { flexDirection: "row", justifyContent: "space-around" },
   thing: { flex: 1, maxWidth: 132, alignItems: "center" },

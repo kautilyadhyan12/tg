@@ -47,7 +47,7 @@ export function PlaceCard({ place, onPass, children }: { place: MyOrg; onPass: (
         <Txt kind="small" style={styles.say}>
           {place.orgType === "personal_trainer" ? "Show your pass to your trainer when you arrive." : "Show your pass at the front desk when you arrive."}
         </Txt>
-        <Button label="Show my pass" onPress={onPass} />
+        <Button label="Show my pass" style={styles.pass} onPress={onPass} />
       </View>
     </View>
   );
@@ -62,7 +62,7 @@ export function PlacesBehind({ places, shownId, onPick }: { places: readonly MyO
   const at = places.findIndex((place) => place.id === shownId);
   const next = [...places.slice(at + 1), ...places.slice(0, Math.max(0, at))].slice(0, BEHIND);
   return (
-    <View style={styles.behind}>
+    <View>
       {next.map((place, i) => (
         <Pressable
           key={place.id}
@@ -182,8 +182,9 @@ const styles = StyleSheet.create({
   kind: { flexShrink: 1 },
   // The words beside the button; under it where the two do not fit side by side.
   foot: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 6 },
-  say: { flexGrow: 1, flexShrink: 1, flexBasis: 120 },
-  behind: { marginBottom: -BACK_UNDER },
+  say: { flexGrow: 100, flexShrink: 1, flexBasis: 160 },
+  // As wide as its words beside the sentence; the whole row where it stands under it.
+  pass: { flexGrow: 1 },
   // Each looks out by its name's height and runs on under the next.
   back: {
     flexDirection: "row",

@@ -414,8 +414,11 @@ export const objects = {
   strip: `linear-gradient(90deg, ${colours.orange}, ${colours.orangeLight})`,
   ring: "linear-gradient(90deg, #6B6B6B, #F2F2F2 45%, #8A8A8A 60%, #3A3A3A)",
   shelf: "linear-gradient(to bottom, #3A3129 0%, #1A1511 70%, #0E0B09 100%)",
-  /** Behind the stickers on a shelf: the black their pictures stand on, coming in from the page's own. */
-  wall: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 100%)`,
+  /** Behind the stickers on a shelf: the black their pictures stand on, coming in from the page's own before the tallest
+   *  sticker's top, so no picture shows its square. */
+  wall: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 20%, ${colours.pictureBlack} 100%)`,
+  /** The same behind one sticker on the page, going back to the page's own colour under it too. */
+  wallBoth: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 14%, ${colours.pictureBlack} 86%, ${colours.page} 100%)`,
   place: "linear-gradient(135deg, #24201B 0%, #131110 55%, #0D0C0B 100%)",
   placeBehind: "linear-gradient(135deg, #1B1815, #100F0D)",
   letters: `linear-gradient(135deg, ${colours.orangeLight}, ${colours.orangeDeep})`,

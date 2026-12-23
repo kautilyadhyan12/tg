@@ -8,6 +8,7 @@ import { pictures, stickerStands, type PictureName } from "./pictures";
 import { usePageSize } from "./Sides";
 import { StandLight } from "./Shelves";
 import { SHELF, stickerOnShelf, stickerTopHeight } from "./sizing";
+import { FadesAtTop } from "./TopStrip";
 import { Txt } from "./Txt";
 
 // The pages inside the Gym tab (43f-ii, Kd 2026-12-21; on its shelf since 44a): a black band from the top of the phone, and
@@ -31,12 +32,15 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
   const at = stickerOnShelf(band, stickerStands[sticker] ?? WHOLE);
   return (
     <View testID="sticker-top" style={[styles.band, bleed ? styles.bleed : null, { minHeight: band, paddingTop: top + BACK_BAR }]}>
-      <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: at.side, height: at.side, right: at.right, bottom: at.bottom }]} accessible={false} />
+      {/* Kept to the band: the picture's own black runs on below the sticker's foot. */}
+      <View style={styles.stands} pointerEvents="none">
+        <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: at.side, height: at.side, right: at.right, bottom: at.bottom }]} accessible={false} />
+      </View>
       <View style={[styles.light, { height: band * 0.7 }]} pointerEvents="none">
         <StandLight />
       </View>
       <View style={styles.shelf} pointerEvents="none" />
-      <View testID="picture-title" style={styles.words}>
+      <FadesAtTop testID="picture-title" style={styles.words}>
         {/* A shade behind the words: on a narrow phone the title runs over the sticker's foot. */}
         <Txt kind="eyebrow" numberOfLines={1} style={styles.shade}>
           {eyebrow}
@@ -44,7 +48,7 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
         <Txt kind="h1" style={styles.shade}>
           {title}
         </Txt>
-      </View>
+      </FadesAtTop>
     </View>
   );
 }
@@ -155,8 +159,9 @@ export const gymPage = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  band: { backgroundColor: colours.pictureBlack, justifyContent: "flex-end", paddingHorizontal: sizes.edge, paddingBottom: SHELF + 14, marginBottom: 6 },
+  band: { backgroundColor: colours.pictureBlack, justifyContent: "flex-end", paddingHorizontal: sizes.edge, paddingBottom: SHELF + 14, marginBottom: 12 },
   bleed: { marginHorizontal: -sizes.edge },
+  stands: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
   sticker: { position: "absolute" },
   light: { position: "absolute", right: -14, bottom: SHELF, width: 230 },
   shelf: { position: "absolute", left: -4, right: -4, bottom: 0, height: SHELF, borderRadius: 3, experimental_backgroundImage: objects.shelf, boxShadow: shadows.shelf },
@@ -171,7 +176,7 @@ const styles = StyleSheet.create({
     left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
-    borderRadius: 14,
+    borderRadius: sizes.press / 2,
     borderWidth: 1,
     borderColor: colours.lineStrong,
     backgroundColor: colours.fill,
