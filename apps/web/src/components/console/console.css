@@ -4045,6 +4045,8 @@ button.c-ov-money-who {
   z-index: 30;
 }
 .c-wb-view { padding: 16px 12px 32px; }
+/* Your website is one long page beside its settings: a standard scrollbar on each, wide enough to see and to drag. */
+.c-wb-body, .c-wb-scroll, .c-wb-view { scrollbar-width: auto; scrollbar-color: var(--t3) var(--raise); }
 @media (min-width: 900px) {
   .c-wb-body { display: grid; grid-template-columns: 440px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
   .c-wb-panel { grid-column: 1; grid-row: 1; min-height: 0; border-bottom: 0; border-right: 1px solid var(--line); }
