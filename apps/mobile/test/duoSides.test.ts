@@ -58,8 +58,8 @@ describe("every page lies inside the phone's sides", () => {
       if (/Dimensions\.get\("window"\)\.width/.test(file.text)) readers.push(file.name);
     }
     expect(readers).toEqual([]);
-    // And the page's width is what they read: the 20 that size themselves from it (the camera question's page, 53m-i, the 18th;
-    // the black band of the pages inside the Gym tab and its Back bar, 43f-ii, the 19th and 20th).
-    expect(all.reduce((count, file) => count + (file.text.match(/= usePageSize\(\)/g) ?? []).length, 0)).toBe(20);
+    // And the page's width is what they read: the 19 that size themselves from it (the camera question's page, 53m-i, the 18th;
+    // the pass's badge beside its code, 44a, the 19th; the top of the pages inside the Gym tab is one line and reads none).
+    expect(all.reduce((count, file) => count + (file.text.match(/= usePageSize\(\)/g) ?? []).length, 0)).toBe(19);
   });
 });
