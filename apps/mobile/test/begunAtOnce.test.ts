@@ -363,6 +363,61 @@ describe("never searching for ever", () => {
   });
 });
 
+// The re-check's N1: the line that offers to count by hand stayed up over somebody who had done just what the coach asked.
+describe("how to count by hand is never offered to somebody the camera has, whose reps are about to count", () => {
+  const offers = (w: LiveView): boolean => w.advice === BY_HAND_WORDS || w.line?.words === BY_HAND_WORDS;
+  /** Half a minute and more of a movement that is not the exercise. */
+  const OTHER = { squat: "fresh_curl_barbell", rest: "prisoner_squat_1" } as const;
+  const wrongFor = (e: CameraExercise): MovementFrame[] => {
+    const { frames } = one(e.camera?.movement === "squat" || e.camera?.movement === "lunge" || e.camera?.movement === "thruster" || e.camera?.movement === "clean-and-jerk" ? OTHER.squat : OTHER.rest);
+    const [a] = frames;
+    const long = (frames[frames.length - 1]?.t ?? 0) - (a?.t ?? 0);
+    return joined(...Array.from({ length: Math.ceil(34_000 / long) }, () => frames));
+  };
+
+  it("told of the phone's angle, they move the phone, come back, stand and do proper reps: never up from there on, on every kept set tried", () => {
+    let tried = 0;
+    const wrong: string[] = [];
+    for (const [label, e, v] of PROPER) {
+      if ((v.entry.reps ?? 0) < 2 || !["squat", "lunge", "curl", "overhead-press", "front-raise", "deadlift", "push-press", "swing", "thruster", "calf-raise"].includes(v.entry.movement ?? "")) continue;
+      const { frames } = one(label);
+      const [first] = frames;
+      if (first === undefined) continue;
+      const before = wrongFor(e);
+      const moves = (before[before.length - 1]?.t ?? 0) + 66;
+      const views = play(e, joined(before, held(first, 3_000), held(first, 3_000), stopped(frames)), undefined, (t) => (t > moves && t < moves + 3_000 ? [0.4, 0.4, 0.4] : [0, 0, 0]));
+      const told = views.find(({ w }) => w.say?.kind === "no reps");
+      if (told === undefined || told.t > moves || last(views) === 0) continue;
+      tried += 1;
+      if (views.some(({ t, w }) => t > moves + 1_000 && offers(w))) wrong.push(label);
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(wrong).toEqual([]);
+  }, 300_000);
+
+  it("somebody standing about between sets, read ready: not for longer than the angle's own words", () => {
+    const rest = proofVideos(MOVEMENT_VIDEOS.filter((x) => /usual_v(02|03|05|09|14)$/.test(x.file)));
+    expect(rest).toHaveLength(5);
+    const up = rest.flatMap((v) =>
+      ["squat", "barbell-curl", "smith-calf-raise"].flatMap((key) => {
+        const e = CAMERA_EXERCISES.find((x) => x.key === key);
+        if (e === undefined) throw new Error(key);
+        const frames = v.video.frames.filter((_, i) => i % 2 === 0);
+        const whole = (frames[frames.length - 1]?.t ?? 0) - (frames[0]?.t ?? 0);
+        const views = play(e, joined(...Array.from({ length: Math.ceil(60_000 / whole) }, () => frames)));
+        let run = 0;
+        let most = 0;
+        views.forEach(({ t, w }, k) => {
+          run = offers(w) && w.stage === "counting" ? run + t - (views[k - 1]?.t ?? t) : 0;
+          most = Math.max(most, run);
+        });
+        return most > NO_REPS_SHOWN_MS + 600 ? [`${v.video.label} as ${key}: ${(most / 1000).toFixed(1)} s`] : [];
+      }),
+    );
+    expect(up).toEqual([]);
+  }, 300_000);
+});
+
 describe("the phone knocked in the middle of a set that counted", () => {
   it("the reps go on with no pause: told at the foot to hold still, the count as it was, and never how to do it", () => {
     const { e, frames, v } = one("prisoner_squat_3");

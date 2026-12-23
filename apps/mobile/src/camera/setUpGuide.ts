@@ -140,8 +140,12 @@ export class SetUpGuide {
   /** Time in view, trying, with no rep counted. */
   private trying = 0;
   private noRepsUntil = -1;
-  /** How long in all they have been asked to hold still, not yet read standing. */
+  /** How long in all they have been asked to hold still, not yet read standing, since the phone last stood. */
   private askedFor = 0;
+  /** Until when the screen says how to count by hand, for somebody it did not ask in vain: they went on, told of the angle, and nothing
+   *  counted. */
+  private handUntil = Number.NEGATIVE_INFINITY;
+  private wasReady = false;
   /** Until when the person hears, or reads, how to do the exercise; and the same of the time they were told it again. */
   private toldUntil = Number.NEGATIVE_INFINITY;
   private againUntil = Number.NEGATIVE_INFINITY;
@@ -188,17 +192,30 @@ export class SetUpGuide {
     if (s.told || s.count > 0) this.trying = 0;
     else if (s.standing && seen && !s.waits && t >= this.againUntil && (this.stillSince === null || t - this.stillSince <= REST_MS)) this.trying += passed;
 
-    if (s.ready) this.askedFor = 0;
+    const angleTold = this.said.has("no reps");
+    if (s.ready || !s.standing) this.askedFor = 0;
     else if (s.asked) this.askedFor += passed;
+    // The phone put elsewhere, as they were told: what they did before says nothing of where it stands now.
+    if (angleTold && !s.standing) this.trying = 0;
+    // The camera has them, or a rep counts: nothing of what went before is so.
+    const theirs = s.ready && !this.wasReady;
+    this.wasReady = s.ready;
+    if (theirs || !s.standing || s.count > 0) this.handUntil = Number.NEGATIVE_INFINITY;
     const stepBack = missing >= PART_MS && t - this.standsAt >= STEP_BACK_MS;
     const never = this.trying >= NO_REPS_MS || (this.askedFor >= ASKED_MS && s.count <= 0);
     const noReps = !this.timed && never && !s.inRep && !this.said.has("no reps");
-    // Told of the angle too, and still nothing counts: how to go on without the camera, until it has them or a rep counts. In a set
-    // that has counted (the phone knocked in the middle of it), "no reps counted yet" is not true: straight to this, after as long.
-    const angleTold = this.said.has("no reps") && t >= this.noRepsUntil && s.count <= 0 && (!s.ready || this.trying >= NO_REPS_MS);
-    const byHand = angleTold || (s.count > 0 && this.askedFor >= ASKED_MS + NO_REPS_SHOWN_MS);
+    // Told of the angle too, and still nothing counts: how to go on without the camera. Asked to hold still in vain, until it has them. Read
+    // standing, or never asked, only after going on as long again since they were told, and no longer than the angle's own words: they may
+    // be at rest, or about to do their first good rep (the re-check's N1). In a set that has counted (the phone knocked in the middle of
+    // it), "no reps counted yet" is not true: straight to this, after as long.
+    if (angleTold && t >= this.noRepsUntil && this.trying >= NO_REPS_MS) {
+      this.handUntil = t + NO_REPS_SHOWN_MS;
+      this.trying = 0;
+    }
+    const inVain = s.count > 0 ? this.askedFor >= ASKED_MS + NO_REPS_SHOWN_MS : angleTold && t >= this.noRepsUntil && this.askedFor >= ASKED_MS;
+    const byHand = inVain || t < this.handUntil;
     // Told of the angle, they are not asked for the start position too.
-    const position = out >= START_MS && !this.said.has("no reps");
+    const position = out >= START_MS && !angleTold;
     const say = s.quiet ? this.due(s, seen, stepBack, position, noReps) : null;
     if (say !== null) this.said.add(say);
     if (say === "place") {
@@ -211,9 +228,12 @@ export class SetUpGuide {
       // It is no longer owed for the first time either.
       this.said.add("how to");
     }
-    if (say === "no reps") this.noRepsUntil = t + NO_REPS_SHOWN_MS;
+    if (say === "no reps") {
+      this.noRepsUntil = t + NO_REPS_SHOWN_MS;
+      this.trying = 0;
+    }
     const advice = t < this.noRepsUntil && s.count <= 0 ? "no reps" : byHand ? "by hand" : stepBack ? "step back" : position ? "start position" : null;
-    return { say, advice: this.show(t, advice) };
+    return { say, advice: this.show(t, advice, theirs || s.count > 0) };
   }
 
   /** The line this answer calls for, where the phone goes before any other. */
@@ -229,10 +249,11 @@ export class SetUpGuide {
     return noReps ? "no reps" : null;
   }
 
-  private show(t: number, advice: Advice | null): Advice | null {
+  /** `now`: what it said is over in this very answer, and is not kept for `OVER_MS`. */
+  private show(t: number, advice: Advice | null, now: boolean): Advice | null {
     const was = this.shown;
     if (advice !== null) this.shown = { advice, over: null };
-    else if (was !== null) this.shown = was.over !== null && t - was.over >= OVER_MS ? null : { ...was, over: was.over ?? t };
+    else if (was !== null) this.shown = now || (was.over !== null && t - was.over >= OVER_MS) ? null : { ...was, over: was.over ?? t };
     return this.shown?.advice ?? null;
   }
 }

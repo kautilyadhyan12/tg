@@ -6,7 +6,7 @@ import { readFiles } from "../../../packages/movement/scripts/voiceLines";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
 import { LiveSet, STILL_WORDS, type LiveView } from "../src/camera/liveSet";
 import type { PoseEvent } from "../src/camera/poseFrame";
-import { HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
+import { ASKED_MS, HOW_TO_MS, NO_REPS_MS, NO_REPS_SHOWN_MS, NO_REPS_WORDS, OVER_MS, PART_MS, REST_MS, START_MS, STEP_BACK_MS, SetUpGuide, adviceWords, guideWhen, type GuideSeen } from "../src/camera/setUpGuide";
 import { VOICE, clipOf, wordsFor } from "../src/camera/voice";
 
 // Where the phone goes, and the person (ROADMAP Stage 5 53l; Kd, rulings/2026-12-17-53l-plan.md), on real people's kept videos
@@ -403,6 +403,43 @@ describe("the guide's own clock, answer by answer", () => {
     return out;
   };
   const trying = { inPosition: true, ready: true };
+  /** From when to when the screen says how to count by hand. */
+  const byHand = (ms: number, at: (t: number) => Partial<GuideSeen>): [number, number][] => {
+    const guide = new SetUpGuide({ place: false, howTo: false }, false);
+    const out: [number, number][] = [];
+    let from: number | null = null;
+    for (let t = 0; t <= ms; t += 100) {
+      const on = guide.next(seen(t, at(t))).advice === "by hand";
+      if (on) from ??= t;
+      else if (from !== null) {
+        out.push([from, t]);
+        from = null;
+      }
+    }
+    return from === null ? out : [...out, [from, Number.POSITIVE_INFINITY]];
+  };
+  /** The angle is told once 20 s have been tried; after 20 more, how to count by hand (53o's re-check, N1). */
+  const HAND = 2 * NO_REPS_MS;
+  it.each<[string, (t: number) => Partial<GuideSeen>, [number, number][]]>([
+    ["the camera has them, nothing counts and they go on: for as long as the angle's own words, after as long again as the angle took, and again after that", () => trying, [[HAND, HAND + NO_REPS_SHOWN_MS + OVER_MS], [HAND + NO_REPS_MS, HAND + NO_REPS_MS + NO_REPS_SHOWN_MS + OVER_MS]]],
+    ["... a rep counts with it up: gone in that very answer", (t) => ({ ...trying, count: t >= HAND + 2_000 ? 1 : 0 }), [[HAND, HAND + 2_000]]],
+    ["... they rest once told of the angle: never", (t) => ({ ...trying, still: t > NO_REPS_MS }), []],
+    ["... they move the phone once told, and try again: 20 s from when it stands", (t) => ({ ...trying, standing: t < 25_000 || t >= 28_000 }), [[27_900 + NO_REPS_MS, 27_900 + NO_REPS_MS + NO_REPS_SHOWN_MS + OVER_MS]]],
+    ["asked to hold still in vain: 8 s, the angle, 8 s more, and until the camera has them", (t) => (t < 30_000 ? { asked: true, waits: true } : trying), [[ASKED_MS + NO_REPS_SHOWN_MS, 30_000]]],
+    ["... the phone moved with it up: gone, and only after they are asked in vain again", (t) => ({ asked: true, waits: true, standing: t < 20_000 || t >= 23_000 }), [[ASKED_MS + NO_REPS_SHOWN_MS, 20_000 + OVER_MS], [22_900 + ASKED_MS, Number.POSITIVE_INFINITY]]],
+    ["a set that had counted, the phone knocked, asked in vain: after 16 s, until the camera has them", (t) => ({ asked: true, count: 4, ready: t >= 25_000 }), [[ASKED_MS + NO_REPS_SHOWN_MS, 25_000]]],
+    ["reps counting: never", () => ({ ...trying, count: 2 }), []],
+  ])("how to count by hand: %s", (_name, at, expected) => {
+    // The first showings, or none in all that time.
+    const all = byHand(70_000, at);
+    const got = expected.length === 0 ? all : all.slice(0, expected.length);
+    expect(got).toHaveLength(expected.length);
+    got.forEach(([from, to], k) => {
+      const [a = 0, b = 0] = expected[k] ?? [];
+      expect(Math.abs(from - a)).toBeLessThanOrEqual(200);
+      expect(to === b || Math.abs(to - b) <= 200).toBe(true);
+    });
+  });
   it.each<[string, (t: number) => Partial<GuideSeen>, [string, number][]]>([
     ["whole in view, never in position: the start position, then that no rep counts", () => ({}), [["start position", START_MS], ["no reps", NO_REPS_MS]]],
     ["in position from the first: nothing until 20 s of trying", () => trying, [["no reps", NO_REPS_MS]]],

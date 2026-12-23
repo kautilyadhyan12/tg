@@ -4714,9 +4714,11 @@ nothing of its own to set:
 - **Never searching for ever** (Kd, 2026-12-23: *"it needs to be accurate though otherwise users will be waiting forever and camera will be
   searching forever"*). Until 53o nothing followed "Hold still" for somebody the camera could not read. Now, asked for 8 s in all and still not
   read, they hear "No reps counted yet. Make sure the camera sees you from the same angle ..." at once and not at 20 s, and 8 s later the screen
-  says "Still not counting? Tap the screen to count this set yourself.", until the camera has them or a rep counts; they are asked nothing more.
-  The same line follows "No reps counted yet." wherever nothing counts after it. In a set that had counted, the phone knocked in the middle, it
-  follows "Hold still" by itself, after 16 s. **Measured:** begun at once and then holding still between reps, 211 of the 220 sets that could be
+  says "Still not counting? Tap the screen to count this set yourself.", until the camera has them; meanwhile they are asked nothing more. In a
+  set that had counted, the phone knocked in the middle, it follows "Hold still" by itself, after 16 s. Somebody the camera has, or never asked,
+  sees it only after 20 s more of trying since they were told of the angle, for 8 s at a time: they may be at rest, or about to do their first
+  good rep (the re-check, N1). It goes in the very answer in which the camera reads them or a rep counts, and as the phone moves, which starts
+  every one of these waits afresh. **Measured:** begun at once and then holding still between reps, 211 of the 220 sets that could be
   played so are found, half at once, 99 in 100 within 0.8 s, all within 0.9 (8 and 15 pictures a second, a point's shake added); the other 9
   stand out of the start position, or in and out of it, and are told so. `begunAtOnce.test.ts` holds it on every kept set.
 - **Found once, then turned to the side** (Kd's question, 2026-12-23): nobody is asked again for having turned; the moment's stillness (0.2 s)

@@ -218,8 +218,8 @@ export class LiveSet {
   private saysHold = false;
   /** Asked to hold still for reps begun unread, and not read standing since: there is no "go" until they are. */
   private unread = false;
-  /** The screen says how to count by hand, having asked them to hold still in vain: not asked again. */
-  private searched = false;
+  /** The screen says that no reps are counted yet, or how to count by hand: they are not asked to hold still over it. */
+  private over = false;
   /** Until when it is left unsaid: the guide has just said something else of the same reps (`setUpGuide.ts`). */
   private earlyAfter = Number.NEGATIVE_INFINITY;
   /** Since when the camera has seen the person side on and waited for them to turn (`FACE_MS`), in a row; null otherwise. */
@@ -363,7 +363,7 @@ export class LiveSet {
     if (shownBefore !== null && NOT_SEEN.has(shownBefore.words) && (line === null || !NOT_SEEN.has(line.words)) && !hadLong) line = shownBefore;
     const lostShown = line?.words === LOST_WORDS;
     const waitShown = line?.words === WAIT_WORDS;
-    const settleShown = line?.words === SETTLE_WORDS || (stage === "setUp" && settling && !this.searched);
+    const settleShown = line?.words === SETTLE_WORDS || (stage === "setUp" && settling && !this.over);
     const faceShown = line?.words === FACE_WORDS || (stage === "setUp" && facing);
     // The phone moving: said until it stands again, at the foot once the set has seen the person ready. While the person
     // sets up, only once it has moved `SET_UP_STILL_MS` in a row: a phone being put in its place is no fault, and one held in
@@ -408,7 +408,7 @@ export class LiveSet {
     // Asked long enough (`ASKED_MS`): the angle, then the way to go on by hand, in place of asking again.
     const over = guided.advice === "no reps" || guided.advice === "by hand";
     if (over) this.early = null;
-    this.searched = guided.advice === "by hand";
+    this.over = over;
     // The guide says another thing of the same reps (how to do it, the phone's angle): the screen shows that, and not to hold still.
     if (guided.say !== null && guided.say !== "place" && guided.say !== "how to") {
       this.early = null;
@@ -450,7 +450,7 @@ export class LiveSet {
   /** The wait of somebody who began before the camera had read them standing, after this answer. Over as soon as they are read, and
    *  where it no longer says what is so: the phone moving, a gap, the person lost, or no such rep for a while. */
   private earlyNext(t: number, match: MatchFrame | null, stopped: boolean): LiveSet["early"] {
-    if (stopped || this.searched || match === null || match.state !== "waiting" || (this.seenAt !== null && t - this.seenAt >= LOST_MS)) return null;
+    if (stopped || this.over || match === null || match.state !== "waiting" || (this.seenAt !== null && t - this.seenAt >= LOST_MS)) return null;
     const was = this.early;
     if (match.early && t >= this.earlyAfter) return { last: t, said: was?.said ?? null };
     return was === null || t - was.last >= EARLY_MOST_MS ? null : was;
