@@ -1,11 +1,11 @@
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import { laneOf } from "../../camera/lane";
 import { colours, medal } from "../../look/colours";
 import { TORCH, TORCH_BOX, WREATH_BOX, WREATH_LEAVES } from "../../look/laurel";
 import { CARVED, carvedSize } from "../../look/sizing";
-import { Txt, WHOLE_LETTERS, fonts } from "../../look/Txt";
+import { Txt, WHOLE_LETTERS, fonts, type TxtKind } from "../../look/Txt";
 
 // The camera screen's own pieces since its new look (ROADMAP Stage 5 53p; Kd's drawing of 2026-12-24): the count in carved
 // numerals, the torch climbing the lane up the left edge, the coach's words straight on the picture, the dots beside the set's
@@ -114,25 +114,26 @@ export const TorchLane = memo(function TorchLane({ done, target, timed, tall }: 
 });
 
 /** Eight dark copies of the words, each a little way off, are their outline: the phone has no outline of its own for words. */
-const EDGE = 3;
-const AROUND = Array.from({ length: 8 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 4) * EDGE * 10) / 10, y: Math.round(Math.sin((i * Math.PI) / 4) * EDGE * 10) / 10 }));
+const AROUND = Array.from({ length: 8 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 4), y: Math.sin((i * Math.PI) / 4) }));
 
 /** Words said straight on the camera's picture, white with a dark outline and no box (Kd, 2026-12-24: "it should be not ;ike
  *  with background black instead transparent"). The copies fill the same width as the words, so they turn to a new line where
- *  the words do; a screen reader finds the words once. */
-export const OutlinedWords = memo(function OutlinedWords({ words, style }: { words: string; style: StyleProp<TextStyle> }) {
+ *  the words do; a screen reader finds the words once. `edge`: how thick the outline is, less for small words. */
+export const OutlinedWords = memo(function OutlinedWords({ words, style, kind = "big", edge = 3 }: { words: string; style: StyleProp<TextStyle>; kind?: TxtKind; edge?: number }) {
+  // Room for the outline inside what is kept drawn.
+  const room = edge + 1;
   return (
-    <View {...KEPT} style={styles.outlined}>
+    <View {...KEPT} style={[styles.outlined, { padding: room, margin: -room }]}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {AROUND.map(({ x, y }) => (
-          <View key={`${String(x)} ${String(y)}`} style={[styles.copy, { left: EDGE + 1 + x, right: EDGE + 1 - x, top: EDGE + 1 + y }]}>
-            <Txt kind="big" style={[style, styles.edge]}>
+          <View key={`${x.toFixed(1)} ${y.toFixed(1)}`} style={[styles.copy, { left: room + x * edge, right: room - x * edge, top: room + y * edge }]}>
+            <Txt kind={kind} style={[style, styles.edge]}>
               {words}
             </Txt>
           </View>
         ))}
       </View>
-      <Txt kind="big" style={[style, styles.centre]}>
+      <Txt kind={kind} style={style}>
         {words}
       </Txt>
     </View>
@@ -175,19 +176,12 @@ export function Mark({ amber }: { amber: boolean }) {
   );
 }
 
-/** The set-up's words on one dark panel, edged in the orange the clip is ringed in. */
-export function SetUpPanel({ children }: { children: ReactNode }) {
-  return <View style={styles.panel}>{children}</View>;
-}
-
 const styles = StyleSheet.create({
   carved: { fontFamily: fonts.carved, includeFontPadding: false, color: colours.text, textShadowColor: colours.wordShadow, textShadowRadius: 8, textShadowOffset: { width: 0, height: 3 } },
   counted: { color: colours.ledGreen },
-  // Room for the outline inside what is kept drawn.
-  outlined: { alignSelf: "stretch", padding: EDGE + 1, margin: -(EDGE + 1) },
+  outlined: { alignSelf: "stretch" },
   copy: { position: "absolute" },
-  edge: { color: colours.cameraWordEdge, textAlign: "center" },
-  centre: { textAlign: "center" },
+  edge: { color: colours.cameraWordEdge },
   title: { padding: 8, margin: -8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 10, rowGap: 4 },
   titleWords: { flexShrink: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   dots: { flexDirection: "row", alignItems: "center", gap: 5 },
@@ -200,5 +194,4 @@ const styles = StyleSheet.create({
   markAmber: { backgroundColor: colours.onFootAmber },
   markRed: { backgroundColor: colours.text },
   markWord: { fontFamily: fonts.bold, fontSize: 24, ...WHOLE_LETTERS },
-  panel: { borderRadius: 24, borderWidth: 1.5, borderColor: colours.cameraPanelLine, backgroundColor: colours.cameraPanel, paddingHorizontal: 20, paddingVertical: 18, gap: 8, marginBottom: 8 },
 });

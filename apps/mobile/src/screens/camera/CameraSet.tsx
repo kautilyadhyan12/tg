@@ -14,7 +14,7 @@ import { MOST_TEXT_GROWTH, cameraSizes } from "../../look/sizing";
 import { Txt, WHOLE_LETTERS, fonts } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
 import { BoxBar } from "./CameraBox";
-import { CarvedCount, KEPT, Mark, OutlinedWords, SetTitle, SetUpPanel, TorchLane } from "./CameraLook";
+import { CarvedCount, KEPT, Mark, OutlinedWords, SetTitle, TorchLane } from "./CameraLook";
 
 // The camera screen (ROADMAP Stage 5 53a; its look 53p, Kd's drawing of 2026-12-24): the selfie camera's picture across the
 // whole phone, seen by somebody 2 to 3 metres from it who can press nothing. Over it only what they can read from there: the
@@ -195,7 +195,7 @@ export function CameraSet({ live, title, sets, digits, of, done, timed, paused, 
       {pausedNow ? <View testID="camera-paused-scrim" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} /> : null}
       <Pressable testID="camera-tap" style={StyleSheet.absoluteFill} onPress={onTap} accessibilityRole="button" accessibilityLabel={TAP_WORDS}>
         <View pointerEvents="none" style={[styles.top, styles.topShade]} />
-        <View pointerEvents="none" style={[styles.foot, styles.footShade]} />
+        <View pointerEvents="none" style={[styles.foot, setUp ? styles.footSetUp : null, styles.footShade]} />
         <View style={[styles.lane, { top: laneTop }]} pointerEvents="none">
           <TorchLane done={done} target={now.target ?? 0} timed={timed} tall={laneTall} />
         </View>
@@ -225,23 +225,23 @@ export function CameraSet({ live, title, sets, digits, of, done, timed, paused, 
         <View style={[styles.bottom, { paddingBottom: insets.bottom + FOOT_EDGE }]} pointerEvents="box-none">
           {setUp ? (
             <>
-              <SetUpPanel>
+              <View testID="camera-set-up" style={styles.setUp}>
                 {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
-                <Txt kind="h2" style={styles.setUpWords}>
-                  {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
-                </Txt>
-                <Txt kind="body" colour="text" style={styles.setUpLine}>
-                  {SET_UP_LINE}
-                </Txt>
+                <OutlinedWords
+                  kind="h2"
+                  style={styles.setUpWords}
+                  words={view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
+                />
+                <OutlinedWords kind="strong" style={styles.setUpLine} edge={2} words={SET_UP_LINE} />
                 {follow === undefined ? null : (
                   <View style={styles.busy}>
                     <Icon name="users" size={18} colour="orangeLight" />
-                    <Txt kind="strong" style={styles.grow}>
-                      {FOLLOW_LINE}
-                    </Txt>
+                    <View style={styles.grow}>
+                      <OutlinedWords kind="strong" style={styles.setUpLine} edge={2} words={FOLLOW_LINE} />
+                    </View>
                   </View>
                 )}
-              </SetUpPanel>
+              </View>
               {/* The target can be set before the first rep. */}
               {children === undefined ? <BoxBar words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
             </>
@@ -339,22 +339,25 @@ const styles = StyleSheet.create({
   // Joined to the clip's foot, as wide as it: its words stay on one line, a little smaller at the phone's larger text.
   follow: { minHeight: 40, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderTopWidth: 1, borderTopColor: colours.laneEdge, backgroundColor: colours.cameraTab, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 4, paddingVertical: 4 },
   followWords: { flexShrink: 1, fontFamily: fonts.bold, textAlign: "center" },
-  busy: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colours.cameraBarLine },
+  setUp: { gap: 10, paddingHorizontal: 8, marginBottom: 12 },
+  busy: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1 },
   top: { position: "absolute", left: 0, right: 0, top: 0, height: "24%" },
   topShade: { experimental_backgroundImage: `linear-gradient(to bottom, ${colours.cameraTopShade}, ${colours.cameraShadeClear})` },
   foot: { position: "absolute", left: 0, right: 0, bottom: 0, height: "34%" },
+  // The set-up's words reach higher than the title does.
+  footSetUp: { height: "50%" },
   footShade: { experimental_backgroundImage: `linear-gradient(to bottom, ${colours.cameraShadeClear} 0%, ${colours.cameraFootShade} 70%, ${colours.cameraFootDeep} 100%)` },
   bottom: { position: "absolute", left: 14, right: 14, bottom: 0, gap: 8 },
   setUpWords: { fontSize: 25, ...WHOLE_LETTERS, letterSpacing: -0.3 },
-  setUpLine: { fontSize: 15, lineHeight: 21 },
+  setUpLine: { color: colours.text },
   line: { minHeight: 76, borderRadius: 22, paddingHorizontal: 20, paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 6 },
   lineAmber: { backgroundColor: colours.footAmber },
   lineRed: { backgroundColor: colours.footRed },
   told: { fontSize: 30, ...WHOLE_LETTERS, letterSpacing: -0.4 },
   said: { paddingHorizontal: 6, marginBottom: 10 },
-  coach: { ...saidWords, fontSize: 34, ...WHOLE_LETTERS, letterSpacing: -0.4 },
-  longWords: { ...saidWords, fontSize: 28, ...WHOLE_LETTERS, letterSpacing: -0.4 },
+  coach: { ...saidWords, textAlign: "center", fontSize: 34, ...WHOLE_LETTERS, letterSpacing: -0.4 },
+  longWords: { ...saidWords, textAlign: "center", fontSize: 28, ...WHOLE_LETTERS, letterSpacing: -0.4 },
   scrim: { backgroundColor: colours.scrim },
   resume: { marginBottom: 8 },
 });

@@ -214,12 +214,9 @@ export const colours = {
   cameraFootDeep: "rgba(10,9,8,0.92)",
   /** The dark outline round words said straight on the camera's picture, laid eight times round each letter (53p). */
   cameraWordEdge: "rgba(0,0,0,0.6)",
-  /** The camera screen's bar, its set-up panel and the clip's tab, dark enough to read on over any room (53p). */
-  cameraBar: "rgba(16,14,12,0.78)",
+  /** The camera screen's bar, its picture showing through, and the clip's tab, dark enough to read on over any room (53p). */
   cameraBarLine: "rgba(255,255,255,0.16)",
   cameraBarButton: "rgba(255,255,255,0.10)",
-  cameraPanel: "rgba(16,14,12,0.84)",
-  cameraPanelLine: "rgba(255,138,31,0.6)",
   cameraTab: "rgba(16,14,12,0.88)",
   /** The torch's lane (53p): its empty part and that part's edge, a notch not reached and one passed, the light round what is
    *  filled, and the wreath's leaves before they are lit. */

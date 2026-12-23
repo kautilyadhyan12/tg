@@ -126,7 +126,7 @@ export function BoxFoot({ words, onPress, onEnd }: { words: string; onPress: () 
 }
 
 /** The camera screen's bar (53p, Kd's drawing of 2026-12-24): the same button and the same End, as `BoxFoot` has them on Follow
- *  along and over a rest, in one dark bar across the foot. */
+ *  along and over a rest, in one bar across the foot, the picture showing through it (Kd, 2026-12-23). */
 export function BoxBar({ words, onPress, onEnd }: { words: string; onPress: () => void; onEnd?: (() => void) | undefined }) {
   return (
     <View testID="camera-bar" style={styles.bar}>
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   // Side by side, centred; on a narrow phone at its largest text End goes under the box's button.
   footRow: { flexDirection: "row", flexWrap: "wrap", alignSelf: "center", alignItems: "center", justifyContent: "center", gap: 10 },
   end: { minHeight: sizes.button, paddingHorizontal: 24, alignItems: "center", justifyContent: "center", borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised },
-  bar: { minHeight: 60, borderRadius: 30, borderWidth: 1, borderColor: colours.cameraBarLine, backgroundColor: colours.cameraBar, flexDirection: "row", alignItems: "center", padding: 7 },
+  bar: { minHeight: 60, borderRadius: 30, borderWidth: 1, borderColor: colours.cameraBarLine, flexDirection: "row", alignItems: "center", padding: 7 },
   barButton: { flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: colours.cameraBarButton, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, paddingHorizontal: 12, paddingVertical: 6 },
   // On a narrow phone at its largest text the button's words take a second line, and End keeps its place.
   barWords: { flexShrink: 1, textAlign: "center" },

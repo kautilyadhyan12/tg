@@ -207,6 +207,15 @@ describe("the look", () => {
     expect(await line("unseen")).toEqual([colours.footRed, true]);
   });
 
+  it("the set-up's words lie on the picture too, with no box and no fill behind them or the bar (Kd, 2026-12-23: \"it should be transparent\")", async () => {
+    await open();
+    for (const id of ["camera-set-up", "camera-bar"]) expect(styleOf(id).backgroundColor).toBeUndefined();
+    for (const said of [SET_UP_WORDS, SET_UP_LINE, FOLLOW_LINE]) {
+      expect(screen.getAllByText(said)).toHaveLength(1);
+      expect(screen.getAllByText(said, { includeHiddenElements: true })).toHaveLength(9);
+    }
+  });
+
   it("the clip is ringed in orange while setting up alone, and opens Follow along by a press on it or on its tab", async () => {
     const followed = jest.fn();
     await open({ onFollow: followed });
