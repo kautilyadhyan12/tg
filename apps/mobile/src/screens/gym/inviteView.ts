@@ -20,9 +20,9 @@ export const inviteLink = (webUrl: string, path: string) => `${webUrl}${path}`;
 export const INVITE_NOT_READ = "Couldn’t load your invite link.";
 export const SHARE_NOT_OPENED = "Couldn’t open sharing. Try again.";
 
-export function inviteNotRead(status: number | null, gymName: string): string {
-  return status === 404 ? `${gymName} isn’t showing your invite link right now.` : INVITE_NOT_READ;
+export function inviteNotRead(status: number | null): string {
+  return status === 404 ? "Your invite link isn’t available right now." : INVITE_NOT_READ;
 }
 
 /** Off for any reason: switched off, the business closed, or its plan ended. The phone is not told which. */
-export const inviteOff = (gymName: string) => `${gymName} isn’t offering Invite a friend right now.`;
+export const inviteOff = (gymName: string) => `Invite a friend isn’t available at ${gymName} right now.`;

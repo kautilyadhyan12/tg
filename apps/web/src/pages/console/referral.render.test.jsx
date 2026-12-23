@@ -18,7 +18,7 @@ const { SettingsSectionContext } = await import('../../components/console/settin
 
 const ORG = { id: 'g1', slug: 'iron-house', name: 'Iron House', orgType: 'gym', staffRole: 'owner', privileges: ['org.manage', 'memberships.manage'] };
 const OFF = { on: false, member: null, friend: null, currency: 'INR', memberLines: [], version: 'v1' };
-const FRIEND_SAVED = { kind: 'amount', percentBp: null, amountMinor: 50000, currency: 'INR', on: 'first', code: 'WELCOME500', words: '₹500.00 off the first payment of a membership', problem: null, archived: false };
+const FRIEND_SAVED = { kind: 'amount', percentBp: null, amountMinor: 50000, currency: 'INR', on: 'first', code: 'WELCOME500', words: '₹500.00 off their first membership payment', problem: null, archived: false };
 const MEMBER_SAVED = { kind: 'percent', percentBp: 1000, amountMinor: null, currency: null, on: 'membership', days: null, words: '10% off your next membership payment' };
 
 const draw = (org = ORG) =>
@@ -91,12 +91,12 @@ describe('Refer a friend', () => {
     expect(box(MEMBER).getByLabelText(`${MEMBER}: off`).value).toBe('membership');
     choose(FRIEND, 'amount', '500', 'first');
     expect(
-      screen.getByText("When a friend you invite joins Iron House and makes their first payment, you get 10% off your next membership payment. It comes off by itself, and we'll tell you in your inbox."),
+      screen.getByText("You get 10% off your next membership payment when your friend joins and makes their first payment. Applied automatically. We'll let you know."),
     ).toBeTruthy();
-    expect(screen.getByText('Your friend gets ₹500.00 off the first payment of a membership when they join.')).toBeTruthy();
+    expect(screen.getByText('Your friend gets ₹500.00 off their first membership payment. Applied when they join.')).toBeTruthy();
     expect(screen.getByText("[member's first name] invited you to join Iron House.")).toBeTruthy();
     // No code for the friend to remember: the business adds the offer.
-    expect(screen.getByText('Your welcome offer: ₹500.00 off the first payment of a membership. Iron House adds it for you when you join.')).toBeTruthy();
+    expect(screen.getByText('Your welcome offer: ₹500.00 off your first membership payment. Applied when you join.')).toBeTruthy();
     expect(bar().getByText("You have changes that aren't saved.")).toBeTruthy();
 
     saveReferralSettings.mockResolvedValue({ data: { settings: { ...OFF, on: true, member: MEMBER_SAVED, friend: FRIEND_SAVED } } });
@@ -111,7 +111,7 @@ describe('Refer a friend', () => {
     });
     expect(box(FRIEND).getByText('Its promo code: WELCOME500.')).toBeTruthy();
     expect(box(MEMBER).queryByText(/promo code/)).toBeNull();
-    expect(screen.getByText('Your welcome offer: ₹500.00 off the first payment of a membership. Iron House adds it for you when you join.')).toBeTruthy();
+    expect(screen.getByText('Your welcome offer: ₹500.00 off your first membership payment. Applied when you join.')).toBeTruthy();
     expect(box(FRIEND).getByRole('link', { name: 'View it in Discounts' }).getAttribute('href')).toBe('/console/iron-house/memberships#discounts');
   });
 
@@ -132,9 +132,9 @@ describe('Refer a friend', () => {
     fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: with no membership, what they get`), { target: { value: 'amount' } });
     fireEvent.change(box(MEMBER).getByLabelText(`${MEMBER}: with no membership, amount`), { target: { value: '500' } });
     expect(
-      screen.getByText("When a friend you invite joins Iron House and makes their first payment, you get 14 free days on your membership. They are added by themselves, and we'll tell you in your inbox."),
+      screen.getByText("You get 14 free days on your membership when your friend joins and makes their first payment. Added automatically. We'll let you know."),
     ).toBeTruthy();
-    expect(screen.getByText('If you have no membership then, you get ₹500.00 off your next membership payment instead.')).toBeTruthy();
+    expect(screen.getByText('No membership at that time? You get ₹500.00 off your next membership payment instead.')).toBeTruthy();
     const saved = { kind: 'amount', percentBp: null, amountMinor: 50000, currency: 'INR', on: 'membership', days: 14, words: '14 free days on your membership' };
     saveReferralSettings.mockResolvedValue({ data: { settings: { ...OFF, on: true, member: saved } } });
     fireEvent.click(save());
@@ -157,7 +157,7 @@ describe('Refer a friend', () => {
     await screen.findByRole('group', { name: MEMBER });
     fireEvent.click(screen.getByLabelText('Turn on Refer a friend'));
     choose(MEMBER, 'amount', '200', 'products');
-    expect(screen.getByText(/you get ₹200\.00 off your next purchase at the desk\. It comes off by itself/)).toBeTruthy();
+    expect(screen.getByText(/You get ₹200\.00 off your next purchase at the desk when your friend joins and makes their first payment\. Applied automatically\./)).toBeTruthy();
     saveReferralSettings.mockResolvedValue({ data: { settings: { ...OFF, on: true, member: { ...MEMBER_SAVED, on: 'products' } } } });
     fireEvent.click(save());
     await screen.findByText('Saved. Refer a friend is on.');
@@ -183,9 +183,9 @@ describe('Refer a friend', () => {
     choose(MEMBER, 'percent', '100');
     expect(box(MEMBER).getByText('Type a percentage above 0 and under 100, like 10.')).toBeTruthy();
     expect(save().disabled).toBe(true);
-    expect(screen.queryByText(/you get 100%/)).toBeNull();
+    expect(screen.queryByText(/You get 100%/)).toBeNull();
     choose(MEMBER, 'percent', '12.5');
-    expect(screen.getByText(/you get 12\.5% off your next membership payment\./)).toBeTruthy();
+    expect(screen.getByText(/You get 12\.5% off your next membership payment when/)).toBeTruthy();
     expect(save().disabled).toBe(false);
   });
 
@@ -219,7 +219,7 @@ describe('Refer a friend', () => {
     fireEvent.click(save());
     expect(await screen.findByText(changed)).toBeTruthy();
     // Read again: the other tab's offer, with no change waiting to be saved.
-    await screen.findByText(/you get 10% off your next membership payment/);
+    await screen.findByText(/You get 10% off your next membership payment/);
     expect(getReferralSettings).toHaveBeenCalledTimes(2);
     expect(bar().queryByText("You have changes that aren't saved.")).toBeNull();
     expect(screen.queryByText(/^Saved\./)).toBeNull();

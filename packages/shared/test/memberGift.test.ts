@@ -63,10 +63,10 @@ describe("the words", () => {
 
   it("tells the member without naming the friend", () => {
     expect(memberGiftMessage(gbp(1000), " Iron Gym ")).toBe(
-      "A friend you invited has joined Iron Gym and made their first payment. You get £10.00 off your next membership payment: it comes off by itself.",
+      "A friend you invited has joined Iron Gym and made their first payment. You get £10.00 off your next membership payment, applied automatically.",
     );
     expect(memberGiftMessage(gbp(1000), "Iron Gym", true, "products")).toBe(
-      "A friend you invited has joined Iron Gym and made their first payment. You get £10.00 off your next purchase at the desk: it comes off by itself.",
+      "A friend you invited has joined Iron Gym and made their first payment. You get £10.00 off your next purchase at the desk, applied automatically.",
     );
   });
 

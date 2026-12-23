@@ -35,8 +35,11 @@ export function Page({
   onCovered,
   barUp,
   room = 0,
+  over = 0,
 }: {
   top?: ReactNode;
+  /** How far the page's boxes come up over the foot of its picture (the Gym tab's card, 44a). */
+  over?: number;
   bar?: (shown: boolean) => ReactNode;
   children: ReactNode;
   scroller?: RefObject<ScrollView | null>;
@@ -106,7 +109,7 @@ export function Page({
       onMomentumScrollEnd={bar === undefined ? undefined : settled}
     >
       {hasTop ? (
-        <StripPicture strip={strip} testID="page-top">
+        <StripPicture strip={strip} covered={over} testID="page-top">
           {top}
         </StripPicture>
       ) : null}
@@ -129,6 +132,7 @@ export function Page({
         style={[
           styles.boxes,
           { paddingTop: bar !== undefined ? sizes.gap - BAR_FOOT : hasTop ? sizes.gap : insets.top + sizes.edge, paddingBottom: 24 + below },
+          over > 0 ? { marginTop: -over } : null,
           // Room to scroll the bar past the line whatever the list holds, so a search typed there never drops it back.
           bar !== undefined && viewHeight > 0 ? { minHeight: viewHeight - (keptTop - flowTop) - barHeight + LINE_SLACK } : null,
         ]}

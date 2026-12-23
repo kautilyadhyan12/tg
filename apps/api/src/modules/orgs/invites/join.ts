@@ -28,6 +28,7 @@ import { claimSeatByInvitation, gymHasLivePlan, insertAudit, lockOrg, type OrgRo
 import { inJoinTurn } from "../joinTurns.js";
 import { OrgsError } from "../service.js";
 import { lockLiveAccount } from "../staffInvites/repo.js";
+import { placeLogosOf } from "../placeLogo/repo.js";
 import * as waiverRepo from "../waiver/repo.js";
 import { toRead } from "../waiver/service.js";
 import { emailHmac } from "./address.js";
@@ -58,7 +59,7 @@ interface Address {
   hmac: string | null;
 }
 
-async function callerAddress(deps: JoinDeps, caller: Caller): Promise<Address> {
+export async function callerAddress(deps: Pick<JoinDeps, "sql" | "invites">, caller: Caller): Promise<Address> {
   const account = await accountAddress(deps.sql, caller.id, caller.familyId);
   if (account === null) return { email: "", proved: true, hmac: null };
   if (!account.provedForSession) return { email: account.email, proved: false, hmac: null };
@@ -95,6 +96,7 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
   );
   // The waiver each gym asks for is read and agreed to before Join (3e-i).
   const waivers = await waiverRepo.waiversInUse(deps.sql, [...new Set(rows.map((row) => row.gymId))]);
+  const logos = await placeLogosOf(deps.sql, rows.map((row) => row.gymId));
   const now = deps.now();
   const person = rows.length > 0 ? await personAge(deps.sql, caller.id, now) : null;
   const minors = await Promise.all(
@@ -106,7 +108,7 @@ export async function myInvitations(deps: JoinDeps, caller: Caller): Promise<MyI
     invitations: rows.map((row, at) => ({
       id: row.id,
       state: row.state,
-      gym: { id: row.gymId, name: row.gymName, city: row.gymCity, orgType: orgTypeSchema.parse(row.orgType) },
+      gym: { id: row.gymId, name: row.gymName, city: row.gymCity, orgType: orgTypeSchema.parse(row.orgType), logoId: logos.get(row.gymId) ?? null },
       canTakeMembers: row.onPlan,
       notMe: row.notMe,
       yourPlan: plans.get(row.gymId) ?? null,

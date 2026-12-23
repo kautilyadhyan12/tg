@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Loader2, MapPin, Sparkles } from 'lucide-react';
-import { REFERRAL_WORDS } from '@app/shared';
+import { INVITE_GIFT_WHEN, REFERRAL_WORDS } from '@app/shared';
 import { orgService, errorStatus, errorText } from '../api/orgsApi';
 import { ACCENT, EnquiryForm, INK, LINE, MUTED } from './GymPublicPage';
 import { inviteView } from './inviteView';
@@ -16,7 +16,7 @@ import { inviteView } from './inviteView';
 const AMBER = '#FFB347';
 const WARM = '#FFF4EA';
 
-/** The welcome offer as a ticket: the gift in the server's words and who adds it. No code:
+/** The welcome offer as a ticket: the gift in the server's words and when it comes. No code:
  *  the friend has nothing to remember or say (Kd, 2026-10-15). */
 function GiftTicket({ words, note }) {
   return (
@@ -128,7 +128,7 @@ export default function InvitePage() {
         ) : null}
       </header>
 
-      {gift !== null ? <GiftTicket words={gift.words} note={`${invite.gymName} adds it for you when you join.`} /> : null}
+      {gift !== null ? <GiftTicket words={gift.words} note={INVITE_GIFT_WHEN} /> : null}
 
       <Steps gymName={invite.gymName} hasGift={gift !== null} />
 

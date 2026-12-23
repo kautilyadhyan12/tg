@@ -9,7 +9,7 @@ appId: ${APP_ID}
 - tapOn:
     id: ${'tab-' + TAB}
 - runFlow: loaded.yaml
-# Brought on the screen first where the tab's own picture leaves it lower down (the Gym tab's boxes, 43e).
+# Brought on the screen first where the tab's own picture leaves it lower down (the Gym tab's shelves, 44a).
 - scrollUntilVisible:
     element:
       text: ${OPEN}

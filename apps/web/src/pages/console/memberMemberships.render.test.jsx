@@ -635,7 +635,7 @@ describe('adding a membership', () => {
       forProducts: false, allProducts: true, productIds: [], forMemberships: true, allMembershipTypes: true, membershipTypeIds: [],
       id: '88888888-8888-4888-8888-888888888888', name: "Refer a friend: friend's gift, WELCOME20", code: 'WELCOME20', membershipPayments: 'first', referralGift: true,
     };
-    const friendGift = { discount: gift, words: '20% off the first payment of a membership', invitedBy: 'Maya Patel' };
+    const friendGift = { discount: gift, words: '20% off their first membership payment', invitedBy: 'Maya Patel' };
     orgService.getHeldMemberships.mockResolvedValue(answer([], false, { friendGift }));
     orgService.giveHeldMembership.mockResolvedValue(answer([held(1, GOLD, TODAY, false)]));
     render(draw(ADA, 'Ada Lovelace'));
@@ -644,7 +644,7 @@ describe('adding a membership', () => {
     fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: GOLD.id } });
     const note = within(form.getByTestId('friend-gift'));
     expect(note.getByText("Friend's gift filled in")).toBeTruthy();
-    expect(note.getByText('20% off the first payment of a membership. Refer a friend: Maya Patel invited them.')).toBeTruthy();
+    expect(note.getByText('20% off their first membership payment. Refer a friend: Maya Patel invited them.')).toBeTruthy();
     const amounts = () => [...form.getByTestId('sale-summary').querySelectorAll('dd')].map((x) => x.textContent);
     expect(amounts()).toEqual(['£49.99', '-£10.00', '£39.99']);
 
@@ -1244,7 +1244,7 @@ describe('Add member, then their membership on their page', () => {
           fullName: 'Bea Hart',
           sameName: true,
           invitedBy: { name: 'Maya Patel', member: true },
-          friendGift: { discount: gift, words: '20% off the first payment of a membership', invitedBy: 'Maya Patel' },
+          friendGift: { discount: gift, words: '20% off their first membership payment', invitedBy: 'Maya Patel' },
           ...over,
         },
       },

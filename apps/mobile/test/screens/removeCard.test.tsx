@@ -4,6 +4,7 @@ import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 // Remove card on the phone (ROADMAP Stage 5 item 20e): the member's own card, while nothing can be charged to it. The
 // server decides when (`myCardRemove.routes.test.ts`); the phone offers Remove card only where it says so, asks first,
@@ -68,10 +69,7 @@ async function openMembership(ask: Ask, place: Place) {
   const tab = (await screen.findAllByRole("tab"))[3];
   if (tab === undefined) throw new Error("no fourth tab");
   await fireEvent.press(tab);
-  // One place at a time on the Gym tab (43e): the place is picked on the switch where there are two.
-  await screen.findAllByLabelText(/^My membership at /);
-  const other = screen.queryByRole("radio", { name: place.name });
-  if (other !== null) await fireEvent.press(other);
+  await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("membership-page"));

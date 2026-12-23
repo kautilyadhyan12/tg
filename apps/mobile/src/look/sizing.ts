@@ -73,13 +73,24 @@ export function pictureTopSplit(width: number, screenHeight: number, tall: numbe
   return Math.round(Math.min(width, bandHeight / tall));
 }
 
-/** The black band at the top of a page inside the Gym tab (43f-ii, drawn 230 tall on a 432 phone): its share of the width,
- *  never more than its share of the screen's height (an opened folding phone), and how tall its sticker stands in it. */
-export const STICKER_TOP_TALL = 0.53;
-export const STICKER_TOP_MOST = 0.34;
-export const STICKER_SHARE = 0.83;
-export function stickerTopHeight(width: number, screenHeight: number): number {
-  return Math.round(Math.min(width * STICKER_TOP_TALL, screenHeight * STICKER_TOP_MOST));
+/** The top of a page inside the Gym tab is one line (Kd at 44a's click-through, 2026-12-23: "that symbol then the texts and
+ *  the logo on right all need to be in single line"): the Back button, the place's name over the page's title, and the page's
+ *  sticker on its shelf. `BACK_TOP`: Back's gap under the phone's clock; `TOP_ROW`: the line's height, more with the largest
+ *  text; `SHELF`: the shelf under it. */
+export const BACK_TOP = 16;
+export const TOP_ROW = 76;
+export const SHELF = 9;
+/** How tall that top is under a clock strip `clock` tall. */
+export const stickerTopHeight = (clock: number): number => Math.round(clock + TOP_ROW + SHELF);
+
+/** The widest a page's sticker is drawn in the line, so the title keeps its room. */
+export const STICKER_WIDEST = 132;
+
+/** How a page's sticker stands on its shelf: its picture's side, and how far the picture's right and foot lie from the
+ *  top's, so that the sticker itself stands on the shelf 12 from the side, whatever empty room its picture has. */
+export function stickerOnShelf(stands: { width: number; height: number; right: number; foot: number }): { side: number; right: number; bottom: number; wide: number } {
+  const side = Math.round(Math.min((TOP_ROW - 2) / stands.height, STICKER_WIDEST / stands.width));
+  return { side, right: Math.round(12 - stands.right * side), bottom: Math.round(SHELF - 2 - stands.foot * side), wide: Math.round(stands.width * side) };
 }
 
 /** How tall a page's own picture is drawn: its shape for the phone's width, but never more than its
@@ -158,6 +169,14 @@ export const PASS_MOST = 0.5;
  *  screen's height (an opened Fold, a phone on its side). */
 export function passSide(width: number, screenHeight: number, edge: number): number {
   return Math.round(Math.max(0, Math.min(width - edge * 2, screenHeight * PASS_MOST)));
+}
+
+/** The pass's badge (44a, as drawn on Kd's phone, 432 × 960): how far down the screen it hangs on its strap, less on a
+ *  short phone so its words stay on screen, and the white it keeps each side of the code. */
+export const BADGE_HANGS = 168;
+export const BADGE_SIDE = 16;
+export function badgeHangs(screenHeight: number): number {
+  return Math.round(Math.max(110, Math.min(BADGE_HANGS, screenHeight * (BADGE_HANGS / 960))));
 }
 
 /** The most of the screen's height a receipt in the middle box takes before it scrolls, so its title and Done stay

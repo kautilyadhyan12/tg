@@ -9,24 +9,25 @@ import {
   gymAttendanceHistoryResponseSchema,
   myInvitationsResponseSchema,
   myOrgsResponseSchema,
-  orgWords,
+  unreadBadge,
+  type MyInvitation,
   type MyInvitationsResponse,
   type MyOrgsResponse,
 } from "@app/shared";
 import { Across } from "../look/Across";
 import { Button } from "../look/Button";
-import { Badge, Card, Pill } from "../look/Card";
-import { ChoiceSwitch } from "../look/ChoiceSwitch";
-import { colours } from "../look/colours";
-import { Icon } from "../look/Icon";
+import { Card } from "../look/Card";
+import { colours, shadows, sizes } from "../look/colours";
 import { Page } from "../look/Page";
 import { PictureTop } from "../look/PictureTop";
-import { PictureBox } from "../look/StatTile";
-import { Txt } from "../look/Txt";
+import { Shelves, WaitingShelves, type ShelfThing } from "../look/Shelves";
+import { typedName } from "./greeting";
+import { PlaceCard, PlaceLeft, PlacesLine, WaitingCard } from "./gym/PlaceCards";
+import { Txt, WHOLE_LETTERS } from "../look/Txt";
 import { useTapAsked } from "../notifications/Notifications";
 import { weekOfDay } from "../notifications/phone";
 import { useSession } from "../session/SessionProvider";
-import { InvitationList, PlaceHead, invitationsPath } from "./Invitation";
+import { InvitationList, invitationsPath, useInvitationAnswers } from "./Invitation";
 import { usePlaces } from "./places";
 import { placesHeading } from "./placesHeading";
 import { ClassesPage, type ClassesPlace } from "./gym/Classes";
@@ -35,7 +36,7 @@ import { ChallengesPage, type ChallengesPlace } from "./gym/Challenges";
 import { EventsPage, type EventsPlace } from "./gym/Events";
 import { InboxPage, type InboxPlace } from "./gym/Inbox";
 import { InviteFriendPage, InviteLine, type InvitePlace } from "./gym/InviteFriend";
-import { inboxBoxLine, inboxButtonSay } from "./gym/inboxView";
+import { inboxButtonSay } from "./gym/inboxView";
 import { LeaderboardPage, type LeaderboardPlace } from "./gym/Leaderboard";
 import { MembershipPage, type MembershipPlace } from "./gym/Membership";
 import { BuyPage, useSellsInApp, type BuyPlace } from "./gym/Buy";
@@ -49,9 +50,8 @@ import { makePhonePass, phoneDay } from "./gym/phonePass";
 import { NO_ANSWER } from "./SignIn";
 import { useProState } from "./pro/ProState";
 
-// The Gym tab (docs/design/phone/pages/Gym and GymNone; as drawn in 43e: a picture on top, one place at a time on a switch,
-// its things as boxes with pictures): the places the person joined, each with
-// Show my pass, its waiver to sign where it asks for one, its Inbox, its Updates, its Classes, its Events, its Personal training, My membership, Buy where it sells
+// The Gym tab (drawn again in 44a, Kd's drawings of 2026-12-22: his picture on top, one place at a time as a card, its things as his stickers on shelves, its days on a wall calendar): the places the person joined, each
+// with Show my pass, its waiver to sign where it asks for one, its Inbox, its Updates, its Classes, its Events, its Personal training, My membership, Buy where it sells
 // something in the app (20g), Invite a friend where it
 // has switched Refer a friend on, and the days they came there, a place that removed them, and every invitation still open for their address. It reads again when the
 // tab is opened or the app comes back, at most every 30 seconds. With the internet it also asks for
@@ -63,14 +63,17 @@ import { useProState } from "./pro/ProState";
 
 export const GYM_READ_AGAIN_MS = 30_000;
 export const PHONE_KEY_PATH = `${PASS_PATH}/phone-key`;
-/** The page's picture's height for the phone's width, as Leaderboard's. */
-const PICTURE_TALL = 0.6;
+/** The page's picture's height for the phone's width, and how much of its foot the first card lies over: with a place
+ *  shown, and before there is one, when the picture is the page. */
+const TOP_WITH_PLACE = { tall: 0.694, over: 128 };
+const TOP_ALONE = { tall: 0.926, over: 150 };
 
 type Read<T> = { kind: "ok"; data: T } | { kind: "failed" };
 
 export function GymScreen() {
   const { session, state } = useSession();
   const userId = state.kind === "in" ? state.user.id : null;
+  const ownName = state.kind === "in" ? typedName(state.user) : null;
   const [ownKeys, setOwnKeys] = useState(() => session.passKeys());
   // One ask at a time; a refusal that this is not a phone's sign-in ends the asking.
   const keyAsking = useRef(false);
@@ -85,6 +88,7 @@ export function GymScreen() {
    *  until a read that started after it has come back. */
   const [invitesRead, setInvitesRead] = useState(0);
   const invitesStarted = useRef(0);
+  const answers = useInvitationAnswers(invitesRead, () => invitesStarted.current);
   const [checking, setChecking] = useState(false);
   // "Check for an invitation" was pressed and found none: the sentence says what to do.
   const [checked, setChecked] = useState(false);
@@ -121,8 +125,10 @@ export function GymScreen() {
   const [agreementAt, setAgreementAt] = useState<AgreementPlace | null>(null);
   // Counts the agreement page's closings: Classes and Personal training read again each time (20c).
   const [agreementClosed, setAgreementClosed] = useState(0);
-  // The place picked on the switch (43e), or null until one is: then the first that asks for a signature, else the first.
+  // The place brought to the front (43e), or null until one is: then the first that asks for a signature, else the first.
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // The invitation opened from the list of places, a new object each time.
+  const [invitationAsked, setInvitationAsked] = useState<{ invitation: MyInvitation } | null>(null);
 
   const fetchPass = useCallback(() => session.signedIn({ method: "GET", path: PASS_PATH }, checkinPassResponseSchema), [session]);
   const makeOwnPass = useMemo(
@@ -271,7 +277,7 @@ export function GymScreen() {
     tapOpened();
   }, [asked, tapAsked, tapOpened]);
 
-  // A place's asks to sign (its waiver, its agreements), each naming the place and opening its own page.
+  // A place's asks to sign (its waiver, its agreements), each a slip of paper naming the place and opening its own page.
   const asksAt = (org: (typeof joined)[number]) => (
     <>
       {org.waiver === "to_sign" ? (
@@ -279,7 +285,7 @@ export function GymScreen() {
           gymId={org.id}
           gymName={org.name}
           onOpen={() => {
-            setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city });
+            setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city, logoId: org.logoId });
           }}
         />
       ) : null}
@@ -310,9 +316,37 @@ export function GymScreen() {
   );
   const asks = (org: (typeof joined)[number]) => org.waiver === "to_sign" || org.agreementsToSign.length > 0;
 
+  // A place's things on their shelves, what goes together on one. Buy stands there only where the place sells something in
+  // the app, Waiver only once it is signed.
+  const shelvesAt = (org: (typeof joined)[number]): ShelfThing[][] => {
+    const here = { id: org.id, name: org.name, clockFormat: org.clockFormat };
+    const thing = (picture: ShelfThing["picture"], label: string, onPress: () => void, say = `${label} at ${org.name}`): ShelfThing => ({ picture, label, say, onPress });
+    return [
+      [
+        {
+          ...thing("gyminbox", "Inbox", () => { setInboxAt({ id: org.id, name: org.name, orgType: org.orgType, latestCheer: org.latestCheer, latestNudge: org.latestNudge }); }, inboxButtonSay(org.name, unreadOf(org))),
+          count: unreadBadge(unreadOf(org)),
+        },
+        thing("gymupdates", "Updates", () => { setUpdatesAt(here); }),
+        thing("gymclasses", "Classes", () => { setClassesAt(here); }),
+        thing("gymevents", "Events", () => { setEventsAt(here); }),
+      ],
+      [
+        thing("gympt", "Personal training", () => { setPtAt({ ...here, orgType: org.orgType }); }),
+        thing("gymchallenges", "Challenges", () => { setChallengesAt(here); }),
+        thing("gymleaderboard", "Leaderboard", () => { setBoardAt(here); }),
+      ],
+      [
+        thing("gymmembership", "My membership", () => { setMembershipAt({ id: org.id, name: org.name }); }),
+        ...(sellsInApp.has(org.id) ? [thing("gymbuy", "Buy", () => { setBuyAt({ id: org.id, name: org.name }); }, `Buy a membership or pack at ${org.name}`)] : []),
+        ...(org.waiver === "signed" ? [thing("gymwaiver", "Waiver", () => { setWaiverAt({ id: org.id, name: org.name, orgType: org.orgType, city: org.city, logoId: org.logoId }); })] : []),
+      ],
+    ];
+  };
+
   const heading = placesHeading(joined.map((org) => org.orgType));
-  // One place at a time (43e): the one picked on the switch; until then the first that asks for a signature, so no ask is
-  // hidden behind the switch, else the first. A place no longer theirs falls back the same way.
+  // One place at a time (43e): the one chosen; until then the first that asks for a signature, else the first. What another
+  // place asks is on its own page, and said in the list of places (Kd, 2026-12-23). A place no longer theirs falls back the same way.
   const place = joined.find((org) => org.id === pickedId) ?? joined.find(asks) ?? joined[0];
   // The place shown is kept: signing there never moves the tab to another place under the person.
   const shownId = place?.id ?? null;
@@ -320,10 +354,32 @@ export function GymScreen() {
     if (shownId !== null && shownId !== pickedId) setPickedId(shownId);
   }, [shownId, pickedId]);
 
+  // Show my pass alone, where the places could not be read, or are taking long: the pass works anywhere they belong.
+  const passAlone =
+    makeOwnPass !== null && ownKeys.some((held) => held.day === phoneDay(Date.now())) && session.belongs() !== false && (mine?.kind === "failed" || (mine === null && placesSlow));
+  const at = mine?.kind === "ok" && place === undefined ? TOP_ALONE : TOP_WITH_PLACE;
+
   return (
-    <Page top={<PictureTop picture="highfive" tall={PICTURE_TALL} {...(joined.length > 0 ? { eyebrow: "Member" } : {})} title={heading} />}>
+    <Page
+      over={at.over}
+      top={
+        <PictureTop
+          picture="highfive"
+          tall={at.tall}
+          fade="card"
+          above={
+            <View style={styles.heading}>
+              {joined.length > 0 ? <Txt kind="eyebrow">Member</Txt> : null}
+              <Txt kind="h1" style={styles.headingWords}>
+                {heading}
+              </Txt>
+            </View>
+          }
+        />
+      }
+    >
       {/* First, so it stays where it was when the failure comes in under it. */}
-      {makeOwnPass !== null && ownKeys.some((held) => held.day === phoneDay(Date.now())) && session.belongs() !== false && (mine?.kind === "failed" || (mine === null && placesSlow)) ? (
+      {passAlone ? (
         <Button label="Show my pass" icon="qr" wide onPress={() => { setPassOrgType("unknown"); }} />
       ) : null}
 
@@ -335,41 +391,19 @@ export function GymScreen() {
       ) : null}
 
       {mine?.kind === "failed" && invites?.kind === "ok" ? (
-        <View style={styles.row}>
-          <Txt kind="small" style={styles.grow}>
+        <Card style={[styles.box, styles.row]}>
+          <Txt kind="small" colour="text" style={styles.grow}>
             Couldn’t load your places.
           </Txt>
           <Button label="Try again" kind="link" busy={checking} onPress={() => void checkAgain()} />
-        </View>
+        </Card>
       ) : null}
 
-      {/* Every other place's asks, above the switch: an ask to sign is never hidden behind it (43e's review, H1). */}
-      {place === undefined
-        ? null
-        : joined
-            .filter((org) => org.id !== place.id && asks(org))
-            .map((org) => (
-              <View key={`asks-${org.id}`} style={styles.place}>
-                {asksAt(org)}
-              </View>
-            ))}
-
-      {joined.length > 1 && place !== undefined ? (
-        <ChoiceSwitch
-          said={heading}
-          trouble={null}
-          even
-          choices={joined.map((org) => ({
-            key: org.id,
-            label: org.name,
-            on: org.id === place.id,
-            // Three or more are one name with an arrow, which opens a box to pick from.
-            ...(joined.length > 2 ? { place: true } : {}),
-            onPress: () => {
-              setPickedId(org.id);
-            },
-          }))}
-        />
+      {mine === null ? (
+        <View style={styles.place}>
+          <WaitingCard />
+          <WaitingShelves />
+        </View>
       ) : null}
 
       {place === undefined ? null : (
@@ -377,110 +411,22 @@ export function GymScreen() {
         // one place is ever drawn under another's name after the switch.
         <Across key={place.id} least={440} most={2}>
           <View style={styles.place}>
-            <PlaceHead name={place.name} orgType={place.orgType} city={place.city}>
-              <Pill label="Member" tone="good" icon="check" />
-            </PlaceHead>
-            {asksAt(place)}
-            <Txt kind="small">
-              {place.orgType === "personal_trainer" ? "Show your pass to your trainer when you arrive." : "Show your pass at the front desk when you arrive."}
-            </Txt>
-            <Button label="Show my pass" wide onPress={() => { setPassOrgType(place.orgType); }} />
-            <View style={styles.boxes}>
-              <PictureBox
-                picture="gyminbox"
-                label="Inbox"
-                {...inboxBoxLine(unreadOf(place))}
-                say={inboxButtonSay(place.name, unreadOf(place))}
-                onPress={() => {
-                  setInboxAt({ id: place.id, name: place.name, orgType: place.orgType, latestCheer: place.latestCheer, latestNudge: place.latestNudge });
-                }}
-              />
-              <PictureBox
-                picture="gymupdates"
-                label="Updates"
-                line={`From your ${orgWords(place.orgType).itToMembers}`}
-                say={`Updates at ${place.name}`}
-                onPress={() => {
-                  setUpdatesAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
-                }}
-              />
-              <PictureBox
-                picture="gymclasses"
-                label="Classes"
-                line="Book a class"
-                say={`Classes at ${place.name}`}
-                onPress={() => {
-                  setClassesAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
-                }}
-              />
-              <PictureBox
-                picture="gymevents"
-                label="Events"
-                line="What’s on"
-                say={`Events at ${place.name}`}
-                onPress={() => {
-                  setEventsAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
-                }}
-              />
-              <PictureBox
-                picture="gymleaderboard"
-                label="Leaderboard"
-                line="Your rank"
-                say={`Leaderboard at ${place.name}`}
-                onPress={() => {
-                  setBoardAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
-                }}
-              />
-              <PictureBox
-                picture="gymchallenges"
-                label="Challenges"
-                line="This month"
-                say={`Challenges at ${place.name}`}
-                onPress={() => {
-                  setChallengesAt({ id: place.id, name: place.name, clockFormat: place.clockFormat });
-                }}
-              />
-              <PictureBox
-                picture="gympt"
-                label="Personal training"
-                line="Your sessions"
-                say={`Personal training at ${place.name}`}
-                onPress={() => {
-                  setPtAt({ id: place.id, name: place.name, orgType: place.orgType, clockFormat: place.clockFormat });
-                }}
-              />
-              <PictureBox
-                picture="gymmembership"
-                label="My membership"
-                line="Plan and payments"
-                say={`My membership at ${place.name}`}
-                onPress={() => {
-                  setMembershipAt({ id: place.id, name: place.name });
-                }}
-              />
-              {sellsInApp.has(place.id) ? (
-                <PictureBox
-                  picture="gymbuy"
-                  label="Buy"
-                  line="Memberships and packs"
-                  say={`Buy a membership or pack at ${place.name}`}
-                  onPress={() => {
-                    setBuyAt({ id: place.id, name: place.name });
-                  }}
-                />
-              ) : null}
-              {place.waiver === "signed" ? (
-                <PictureBox
-                  picture="gymwaiver"
-                  label="Waiver"
-                  line="What you signed"
-                  say={`Waiver at ${place.name}`}
-                  onPress={() => {
-                    setWaiverAt({ id: place.id, name: place.name, orgType: place.orgType, city: place.city });
-                  }}
-                />
-              ) : null}
-            </View>
+            <PlaceCard place={place} onPass={() => { setPassOrgType(place.orgType); }}>
+              {asks(place) ? <View style={styles.asks}>{asksAt(place)}</View> : null}
+            </PlaceCard>
+            <PlacesLine
+              places={joined}
+              shownId={place.id}
+              heading={heading}
+              // As the person has answered them on this phone: one joined is a place, one declined says so.
+              invitations={open.filter((one) => answers.of(one.id) !== "joined").map((one) => (answers.of(one.id) === undefined ? one : { ...one, state: "declined" as const }))}
+              left={removed}
+              onPick={setPickedId}
+              onInvitation={(invitation) => {
+                setInvitationAsked({ invitation });
+              }}
+            />
+            <Shelves rows={shelvesAt(place)} />
             <InviteLine
               gymId={place.id}
               gymName={place.name}
@@ -495,6 +441,7 @@ export function GymScreen() {
       )}
       <PassSheet
         open={passOrgType !== null}
+        name={ownName}
         trainer={passOrgType === "personal_trainer"}
         onClose={() => {
           setPassOrgType(null);
@@ -636,44 +583,15 @@ export function GymScreen() {
         }}
       />
 
-      {removed.map((org) => (
-        <Card key={org.id} style={styles.box}>
-          <View style={styles.row}>
-            <Badge icon="building" tone="plain" />
-            <View style={styles.grow}>
-              <Txt kind="h3" numberOfLines={1}>
-                {org.name}
-              </Txt>
-              <Txt kind="small">
-                You’re no longer a {orgWords(org.orgType).person} of {org.name}
-              </Txt>
-            </View>
-          </View>
-        </Card>
-      ))}
-
-      {invites?.kind === "ok" && !invites.data.addressProved ? (
-        <Card style={styles.box}>
-          <Txt colour="text">{INVITATION_WORDS.address_not_proved(invites.data.address)}</Txt>
-          <Button label="Sign in again" wide onPress={() => void session.signOut()} />
-        </Card>
-      ) : null}
-
-      {mine?.kind === "ok" && invites?.kind === "failed" ? (
-        <View style={styles.row}>
-          <Txt kind="small" style={styles.grow}>
-            Couldn’t load your invitations.
-          </Txt>
-          <Button label="Try again" kind="link" busy={checking} onPress={() => void checkAgain()} />
-        </View>
-      ) : null}
-
       {/* Kept even when the list empties, so a page opened from it stays open with what happened. */}
       <InvitationList
         label="Invitations"
+        // On the page only for somebody with no place yet; a place's own page is that place's alone.
+        // Not while the places are still being read, when nobody knows yet whether there is one.
+        listed={mine !== null && joined.length === 0}
+        asked={invitationAsked}
         invitations={open}
-        read={invitesRead}
-        started={() => invitesStarted.current}
+        answers={answers}
         onAnswered={(_, kind) => {
           // The page says what happened; the places above read again under it.
           if (kind === "joined") {
@@ -683,47 +601,75 @@ export function GymScreen() {
         }}
       />
 
+      {invites?.kind === "ok" && !invites.data.addressProved ? (
+        <View style={styles.none}>
+          <Txt kind="strong">{INVITATION_WORDS.address_not_proved(invites.data.address)}</Txt>
+          <Button label="Sign in again" wide onPress={() => void session.signOut()} />
+        </View>
+      ) : null}
+
       {nothing ? (
-        <Card style={styles.none}>
-          <Badge icon="building" />
-          <Txt kind="h3">You haven’t joined a {ORG_TYPES_PHRASE} yet.</Txt>
-          <Txt>A {ORG_TYPES_PHRASE} invites the email address it has for you, and the invitation shows up here.</Txt>
+        <View style={styles.none}>
+          <Txt kind="h2" style={styles.noneTitle}>
+            You haven’t joined a {ORG_TYPES_PHRASE} yet.
+          </Txt>
+          <Txt kind="small">A {ORG_TYPES_PHRASE} invites the email address it has for you, and the invitation shows up here.</Txt>
           <View style={styles.address}>
-            <Icon name="mail" size={16} colour="textSoft" />
-            <Txt colour="text" style={styles.grow} numberOfLines={1}>
+            <Txt kind="strong" style={styles.grow} numberOfLines={1}>
               {invites.data.address}
             </Txt>
-            <Txt kind="tiny">your address</Txt>
+            <Txt kind="small">your address</Txt>
           </View>
-          <Button label="Check for an invitation" kind="plain" wide busy={checking} onPress={() => void checkAgain()} />
+          <Button label="Check for an invitation" wide busy={checking} onPress={() => void checkAgain()} />
           {checking || !checked ? null : (
             <Txt kind="small">{INVITATION_WORDS.no_invitation(invites.data.address)}</Txt>
           )}
-        </Card>
+        </View>
+      ) : null}
+
+      {joined.length > 0 ? null : removed.map((org) => <PlaceLeft key={org.id} org={org} />)}
+
+      {mine?.kind === "ok" && invites?.kind === "failed" ? (
+        <View style={styles.row}>
+          <Txt kind="small" style={styles.grow}>
+            Couldn’t load your invitations.
+          </Txt>
+          <Button label="Try again" kind="link" busy={checking} onPress={() => void checkAgain()} />
+        </View>
       ) : null}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  heading: { gap: 2 },
+  headingWords: { textShadowColor: colours.wordShadow, textShadowRadius: 10 },
   box: { padding: 16, gap: 12 },
-  none: { padding: 18, gap: 10 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
-  place: { gap: 12 },
-  // The eight things and Buy and Waiver, two to a row, as the Dashboard's boxes (43e).
-  // Clear of the main button's glow, as drawn.
-  boxes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
+  place: { gap: 22 },
+  asks: { gap: 14 },
+  // Where a place's card will be: the same card, its edge dashed.
+  none: {
+    gap: 10,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colours.placeEdgeDashed,
+    backgroundColor: colours.placeNone,
+    boxShadow: shadows.slip,
+  },
+  noneTitle: { fontSize: 20, ...WHOLE_LETTERS },
   address: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 4,
+    marginVertical: 4,
     paddingHorizontal: 14,
-    minHeight: 48,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colours.fieldLine,
-    backgroundColor: colours.field,
+    minHeight: sizes.button,
+    borderRadius: 14,
+    backgroundColor: colours.fill,
   },
 });

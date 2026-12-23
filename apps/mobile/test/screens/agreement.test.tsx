@@ -7,6 +7,7 @@ import { AGREEMENT_AGREE_LABEL, AGREEMENT_WORDS, MY_AGREEMENT_WORDS, UNSIGNED_BO
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { openPlaces, placeInFront, showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000", webUrl: "http://localhost:5173" };
 const noWait = () => Promise.resolve();
@@ -97,9 +98,10 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
     await openGym(server.ask);
     expect(await screen.findByTestId(`agreement-ask-${M_IRON}`)).toBeTruthy();
     expect(screen.getByText("Iron House asks you to sign the agreement for Gold Monthly.")).toBeTruthy();
-    // One place at a time on the Gym tab (43e), and every other place's ask above the switch, never hidden (its review, H1).
-    expect(screen.getByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Iron House" }).props.accessibilityState).toEqual({ selected: true });
+    // A place's page is that place's alone (Kd, 2026-12-23): Lotus Yoga's ask is not on it, and the line says one waits.
+    expect(screen.queryByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeNull();
+    expect(screen.getByLabelText("2 places · choose another, 1 waiting for you")).toBeTruthy();
+    expect(placeInFront()).toBe("Iron House");
 
     await fireEvent.press(screen.getByTestId(`agreement-ask-${M_IRON}`));
     const paper = within(await screen.findByTestId("agreement-paper"));
@@ -122,10 +124,13 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
     await waitFor(() => {
       expect(screen.queryByTestId(`agreement-ask-${M_IRON}`)).toBeNull();
     });
-    // The tab stays on Iron House, and Lotus Yoga's ask is still on the screen, without the switch.
+    // The tab stays on Iron House, and the list still says what Lotus Yoga asks.
     expect(screen.getByLabelText("Inbox at Iron House")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Iron House" }).props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeTruthy();
+    expect(placeInFront()).toBe("Iron House");
+    const list = await openPlaces();
+    expect(list.getByRole("radio", { name: /^Lotus Yoga, .*, Agreement to sign$/ })).toBeTruthy();
+    await fireEvent.press(list.getByRole("radio", { name: /^Lotus Yoga, / }));
+    expect(await screen.findByText("Lotus Yoga asks you to sign the agreement for 10-class pass.")).toBeTruthy();
 
     // Lotus Yoga's own page: its own details, words and the agreement's own name.
     await fireEvent.press(screen.getByTestId(`agreement-ask-${M_LOTUS}`));
@@ -144,7 +149,12 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
       [readPath(LOTUS, M_PACK)]: ok(toSign(IRON, M_PACK, IRON_TERMS, "£90.00", KEY_B)),
     });
     await openGym(server.ask);
-    for (const id of [M_IRON, M_PACK]) {
+    for (const [id, place] of [
+      [M_IRON, "Iron House"],
+      [M_PACK, "Lotus Yoga"],
+    ] as const) {
+      // Each place's ask is on its own page (44a).
+      await showPlace(place);
       await fireEvent.press(await screen.findByTestId(`agreement-ask-${id}`));
       expect(await screen.findByText("We couldn't load the agreement. Please try again.")).toBeTruthy();
       expect(screen.queryByText("£90.00")).toBeNull();
@@ -342,7 +352,7 @@ describe("My membership, Classes and the desk", () => {
     await openGym(server.ask);
     // Lotus Yoga: nothing to sign in the app, so its own words, and no button.
     // One place at a time on the Gym tab (43e).
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    await showPlace("Lotus Yoga");
     await fireEvent.press(await screen.findByLabelText("Classes at Lotus Yoga"));
     const lotusBox = within(await screen.findByTestId(`class-${klass.sessionId}`));
     expect(lotusBox.getByText(UNSIGNED_BOOKING_WORDS)).toBeTruthy();
@@ -350,7 +360,7 @@ describe("My membership, Classes and the desk", () => {
     await fireEvent.press(screen.getByLabelText("Back"));
 
     // Iron House: the line and its button, which opens the agreement over Classes.
-    await fireEvent.press(await screen.findByRole("radio", { name: "Iron House" }));
+    await showPlace("Iron House");
     await fireEvent.press(await screen.findByLabelText("Classes at Iron House"));
     const box = within(await screen.findByTestId(`class-${klass.sessionId}`));
     expect(box.getByText("Your membership agreement isn't signed yet. Sign it to book.")).toBeTruthy();

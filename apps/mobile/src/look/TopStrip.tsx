@@ -96,7 +96,7 @@ interface TopStrip {
   onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** The `onLayout` of the page's own picture at the top of the scroller: how far down it reaches. {@link StripPicture}
    *  is the picture's frame that tells it. */
-  measure: (e: LayoutChangeEvent) => void;
+  measure: (e: LayoutChangeEvent, covered?: number) => void;
   /** Drawn after the scroller, under anything held at the page's top (its ✕, its back, its bar). */
   strip: ReactNode;
   scroll: StripScroll;
@@ -147,9 +147,9 @@ export function useTopStrip(bar?: StripBar): TopStrip {
     [scrolled],
   );
   const measure = useCallback(
-    (e: LayoutChangeEvent) => {
+    (e: LayoutChangeEvent, covered = 0) => {
       at.current.top = e.nativeEvent.layout.y;
-      at.current.foot = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+      at.current.foot = e.nativeEvent.layout.y + Math.max(0, e.nativeEvent.layout.height - covered);
       tellAll();
     },
     [tellAll],
@@ -189,11 +189,19 @@ export function useTopStrip(bar?: StripBar): TopStrip {
 }
 
 /** The frame round a page's own picture at the top of its scroller: it tells the strip how far down the picture reaches,
- *  and what lies on the picture ({@link FadesAtTop}) how far the page is scrolled. */
-export function StripPicture({ strip, style, testID, children }: { strip: TopStrip; style?: StyleProp<ViewStyle>; testID?: string; children: ReactNode }) {
+ *  and what lies on the picture ({@link FadesAtTop}) how far the page is scrolled. `covered`: how much of the picture's foot
+ *  the page's own boxes lie over (the Gym tab's card, 44a): the strip counts the picture's foot from there, so a box never
+ *  slides under the phone's clock bare. */
+export function StripPicture({ strip, covered = 0, style, testID, children }: { strip: TopStrip; covered?: number; style?: StyleProp<ViewStyle>; testID?: string; children: ReactNode }) {
   return (
     <Scroll.Provider value={strip.scroll}>
-      <View testID={testID} style={style} onLayout={strip.measure}>
+      <View
+        testID={testID}
+        style={style}
+        onLayout={(e) => {
+          strip.measure(e, covered);
+        }}
+      >
         {children}
       </View>
     </Scroll.Provider>

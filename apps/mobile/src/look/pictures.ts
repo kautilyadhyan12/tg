@@ -227,3 +227,17 @@ export const wholeTops = {
 } as const;
 
 export type WholeTopName = keyof typeof wholeTops;
+
+/** Where a page's own sticker (the Gym tab's inside pages, 43f-ii) stands in its square picture, measured on the files (44a):
+ *  its width, its height and how far its right side and its foot are from the picture's, each a share of the picture's side.
+ *  A sticker is stood on the shelf by its own foot, never by its picture's empty edge. */
+export const stickerStands: Partial<Record<PictureName, { width: number; height: number; right: number; foot: number }>> = {
+  topbuy: { width: 406 / 480, height: 409 / 480, right: 37 / 480, foot: 34 / 480 },
+  topclasses: { width: 474 / 480, height: 266 / 480, right: 3 / 480, foot: 96 / 480 },
+  topevents: { width: 335 / 480, height: 315 / 480, right: 18 / 480, foot: 84 / 480 },
+  topinbox: { width: 289 / 480, height: 275 / 480, right: 22 / 480, foot: 110 / 480 },
+  topmembership: { width: 353 / 480, height: 376 / 480, right: 67 / 480, foot: 55 / 480 },
+  toppt: { width: 410 / 480, height: 430 / 480, right: 38 / 480, foot: 19 / 480 },
+  topupdates: { width: 301 / 480, height: 271 / 480, right: 18 / 480, foot: 104 / 480 },
+  topwaiver: { width: 376 / 480, height: 414 / 480, right: 54 / 480, foot: 44 / 480 },
+};
