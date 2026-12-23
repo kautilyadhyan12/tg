@@ -12,6 +12,8 @@ const svc = { list: vi.fn(), replies: vi.fn(), add: vi.fn(), remove: vi.fn(), re
 const orgApi = { getMine: vi.fn() };
 vi.mock('../../api/postsApi', () => ({
   staffPostsService: posts,
+  staffPicturesService: { reported: () => Promise.resolve({ items: [], total: 0 }), person: () => Promise.resolve({ pictureId: null }) },
+  personPhotoUrl: () => '',
   staffCommentsService: svc,
   postPhotoUrl: () => 'http://api.test/photo',
 }));

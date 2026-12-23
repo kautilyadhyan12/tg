@@ -13,38 +13,35 @@ import {
   type GymPostsResponse,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card, Pill } from "../../look/Card";
-import { Options } from "../../look/Choice";
-import { colours, sizes } from "../../look/colours";
-import { Field } from "../../look/Field";
+import { Pill } from "../../look/Card";
+import { colours, resultGold, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import { LongWords } from "../../look/LongWords";
 import { Sheet } from "../../look/Sheet";
 import { ASK_MOST } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { ByLine, OptionRow, WriterCircle, type WritingPlace } from "./ByLine";
 import { resultPost } from "./challengesView";
 import { commentButton, offersComments } from "./commentsView";
 import { PhotoPages } from "./PhotoPages";
 import type { PhotoFiles } from "./photoFiles";
-import { Reactions } from "./Reactions";
+import { Reactions, writingAction } from "./Reactions";
+import { ReportFields } from "./ReportFields";
 import {
   REMOVED_OWN,
   REPORT_REASONS,
-  authorInitials,
   authorName,
-  authorTag,
   blockBox,
   blockPath,
   blockedMore,
   blockedPath,
   canBlock,
-  canOpenPerson,
   couldNotRead,
   hiddenOwnNote,
   memberPostAction,
   missingThing,
   ownRemoveBox,
-  personLink,
   pressFailed,
   removeOwnPath,
   reportBox,
@@ -70,6 +67,7 @@ export const phoneZone = () => {
 
 interface PostCardProps {
   post: GymPost;
+  place: WritingPlace;
   gymName: string;
   posted: string;
   photoUrl: (photoId: string) => string;
@@ -87,134 +85,87 @@ interface PostCardProps {
   onPerson?: () => void;
   /** See the challenge, on the post that says how a challenge finished. */
   onChallenge?: (challengeId: string) => void;
-  /** On a person's own profile: one line of a feed, with no name or box, and its presses behind Post options. */
-  inFeed?: boolean;
 }
 
-export function PostCard({ post, gymName, posted, photoUrl, files, photoRound, busy, reactError, onReact, commenting, keptComment, onComments, onAsk, onPhoto, onPerson, onChallenge, inFeed = false }: PostCardProps) {
-  const tag = authorTag(post);
+/** One post (44d): its writer's circle at the left, then on one line who and when with the pin and the dots, the words, the
+ *  photos, and one row to comment and react. What can be done to it is behind the dots. */
+export function PostCard({ post, place, gymName, posted, photoUrl, files, photoRound, busy, reactError, onReact, commenting, keptComment, onComments, onAsk, onPhoto, onPerson, onChallenge }: PostCardProps) {
   const hidden = hiddenOwnNote(post, gymName);
   const action = memberPostAction(post);
   const [picking, setPicking] = useState(false);
   const [options, setOptions] = useState(false);
   const comments = commentButton(post.commentCount, keptComment);
-  const who = (
-    <>
-      <View style={styles.initials}>
-        <Txt kind="small" colour="orange" style={styles.bold} numberOfLines={1}>
-          {authorInitials(post, gymName)}
-        </Txt>
-      </View>
-      <View style={styles.grow}>
-        <Txt kind="h3" numberOfLines={1}>
-          {authorName(post, gymName)}
-          {tag === null ? null : <Txt kind="small">{` · ${tag}`}</Txt>}
-        </Txt>
-      </View>
-    </>
-  );
   const ask = (kind: Asking["kind"]) => {
     setOptions(false);
     onAsk(kind);
   };
-  const presses = (
-    <>
-      {action === "remove" ? <Button label="Remove" kind="quiet" icon="trash" say="Remove your post" onPress={() => { ask("remove"); }} /> : null}
-      {action === "report" ? <Button label="Report" kind="quiet" icon="flag" say={`Report this post by ${authorName(post, gymName)}`} onPress={() => { ask("report"); }} /> : null}
-      {action === "reported" ? (
-        <View style={styles.reported}>
-          <Icon name="flag" size={14} colour="textFaint" />
-          <Txt kind="small" colour="textFaint">
-            Reported
-          </Txt>
-        </View>
-      ) : null}
-      {canBlock(post) ? <Button label="Block" kind="quiet" icon="ban" say={`Block ${authorName(post, gymName)}`} onPress={() => { ask("block"); }} /> : null}
-    </>
-  );
   const hasPresses = action !== null || canBlock(post);
-  const inside = (
-    <>
-      {hidden === null ? null : (
-        <View style={styles.note}>
-          <Icon name="eyeoff" size={14} colour="orange" />
-          <Txt kind="small" colour="orange" style={styles.grow}>
+  return (
+    <View testID={`post-${post.id}`} style={styles.post}>
+      <WriterCircle writing={post} place={place} gymName={gymName} size={44} onPerson={onPerson} />
+      <View style={styles.beside}>
+        <ByLine
+          writing={post}
+          gymName={gymName}
+          posted={posted}
+          testID={`person-open-${post.id}`}
+          pinned={post.pinned}
+          onPerson={onPerson}
+          menuSay="Post options"
+          {...(hasPresses
+            ? {
+                onMenu: () => {
+                  setOptions(true);
+                },
+              }
+            : {})}
+        />
+        {post.body === "" ? null : <LongWords body={post.body} rule={POST_LINES} colour="text" style={styles.words} />}
+        {hidden === null ? null : (
+          <Txt kind="small" colour="orange" style={[styles.semibold, styles.under]}>
             {hidden}
           </Txt>
-        </View>
-      )}
-      {post.body === "" ? null : <Txt colour="text">{post.body}</Txt>}
-      <ChallengeResult post={post} gymName={gymName} {...(onChallenge === undefined ? {} : { onChallenge })} />
-      {post.photos.length === 0 ? null : <PostPhotos post={post} photoUrl={photoUrl} files={files} photoRound={photoRound} onPhoto={onPhoto} />}
-      <View style={styles.reactions}>
-        <Reactions item={post} what="post" busy={busy} onReact={onReact} onPicking={setPicking} />
-        {picking || !offersComments(commenting, post.commentCount, keptComment) ? null : (
-          <Pressable testID="comments-open" accessibilityRole="button" accessibilityLabel={comments.say} onPress={onComments} style={[styles.reaction, keptComment ? styles.reactionMine : null]}>
-            <Icon name="message" size={16} colour={keptComment ? "orange" : "textSoft"} />
-            <Txt kind="small" colour={keptComment ? "orange" : "textSoft"} style={styles.bold}>
-              {comments.label}
-            </Txt>
-          </Pressable>
         )}
-        {inFeed || !hasPresses ? null : <View style={styles.actions}>{presses}</View>}
-      </View>
-      {reactError === null ? null : <Txt colour="badText">{reactError}</Txt>}
-    </>
-  );
-  if (inFeed) {
-    return (
-      <View testID={`post-${post.id}`} style={styles.feedLine}>
-        <View style={styles.row}>
-          <Txt kind="small" style={styles.grow}>
-            {posted}
-          </Txt>
-          {post.pinned ? <Pill label="Pinned" tone="orange" icon="pin" /> : null}
-          {hasPresses ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Post options"
-              hitSlop={4}
-              onPress={() => {
-                setOptions(true);
-              }}
-              style={styles.options}
-            >
-              <Icon name="more" size={18} colour="textSoft" />
+        <ChallengeResult post={post} gymName={gymName} {...(onChallenge === undefined ? {} : { onChallenge })} />
+        {post.photos.length === 0 ? null : <PostPhotos post={post} photoUrl={photoUrl} files={files} photoRound={photoRound} onPhoto={onPhoto} />}
+        <View style={styles.presses}>
+          {picking || !offersComments(commenting, post.commentCount, keptComment) ? null : (
+            <Pressable testID="comments-open" accessibilityRole="button" accessibilityLabel={comments.say} onPress={onComments} style={writingAction.row}>
+              <Icon name="message" size={16} colour={keptComment ? "orange" : "textSoft"} />
+              <Txt kind="small" colour={keptComment ? "orange" : "textSoft"} style={styles.semibold}>
+                {comments.label}
+              </Txt>
             </Pressable>
-          ) : null}
+          )}
+          <Reactions item={post} what="post" busy={busy} onReact={onReact} onPicking={setPicking} />
         </View>
-        {inside}
-        <Sheet
-          open={options}
-          title="Post options"
-          place="middle"
-          onClose={() => {
-            setOptions(false);
-          }}
-        >
-          <View style={styles.ask}>{presses}</View>
-        </Sheet>
-      </View>
-    );
-  }
-  return (
-    <Card testID={`post-${post.id}`} style={styles.box}>
-      <View style={styles.row}>
-        {onPerson !== undefined && canOpenPerson(post) ? (
-          <Pressable testID={`person-open-${post.id}`} accessibilityRole="button" accessibilityLabel={personLink(post)} onPress={onPerson} style={[styles.row, styles.grow]}>
-            {who}
-          </Pressable>
-        ) : (
-          who
+        {reactError === null ? null : (
+          <Txt kind="small" colour="badText" style={styles.semibold}>
+            {reactError}
+          </Txt>
         )}
-        {/* Who wrote it at the left, when at the right (43f-ii). */}
-        <Txt kind="small">{posted}</Txt>
-        {post.pinned ? <Pill label="Pinned" tone="orange" icon="pin" /> : null}
       </View>
-      {inside}
-    </Card>
+      <Sheet
+        open={options}
+        title="Post options"
+        place="middle"
+        onClose={() => {
+          setOptions(false);
+        }}
+      >
+        <View>
+          {action === "remove" ? <OptionRow first icon="trash" label="Remove" say="Remove your post" onPress={() => { ask("remove"); }} /> : null}
+          {action === "report" ? <OptionRow first icon="flag" label="Report" say={`Report this post by ${authorName(post, gymName)}`} onPress={() => { ask("report"); }} /> : null}
+          {action === "reported" ? <OptionRow first icon="flag" label="Reported" colour="textFaint" onPress={null} /> : null}
+          {canBlock(post) ? <OptionRow first={action === null} icon="ban" label="Block" say={`Block ${authorName(post, gymName)}`} onPress={() => { ask("block"); }} /> : null}
+        </View>
+      </Sheet>
+    </View>
   );
 }
+
+/** A post longer than five lines shows four and More: a fifth line alone is shown, since More would open only it. */
+const POST_LINES = { whole: 5, shown: 4 } as const;
 
 /** Who won, under the post that says a challenge has ended: the same sentences as its page, read with the post each time. */
 function ChallengeResult({ post, gymName, onChallenge }: { post: GymPost; gymName: string; onChallenge?: (challengeId: string) => void }) {
@@ -260,7 +211,8 @@ function ChallengeResult({ post, gymName, onChallenge }: { post: GymPost; gymNam
       {result.canOpen && onChallenge !== undefined ? (
         <Button
           label="See the challenge"
-          kind="link"
+          kind="plain"
+          small
           style={styles.resultOpen}
           onPress={() => {
             onChallenge(result.challengeId);
@@ -406,7 +358,6 @@ interface AskSheetProps {
 /** Remove, Report and Block, each asked in the middle box, which then says what happened. */
 export function AskSheet({ asking, gymId, gymName, onClose, onRemoved, onReported, onBlocked, onGone, onPlaceGone }: AskSheetProps) {
   const { session } = useSession();
-  const { height } = useWindowDimensions();
   const [step, setStep] = useState<Step>({ kind: "ask" });
   const [reason, setReason] = useState<GymPostReportReason | null>(null);
   const [note, setNote] = useState("");
@@ -460,34 +411,36 @@ export function AskSheet({ asking, gymId, gymName, onClose, onRemoved, onReporte
     <Sheet open title={title} place="middle" onClose={onClose}>
       {step.kind === "done" ? (
         <View testID="ask-done" style={styles.ask}>
-          <Txt colour="goodText">{step.text}</Txt>
+          <Txt colour="text" style={styles.semibold}>
+            {step.text}
+          </Txt>
           <Button label="Done" kind="quiet" style={styles.middle} onPress={onClose} />
         </View>
       ) : (
         <View testID="ask-box" style={styles.ask}>
           {box !== null ? (
-            <Txt>{box.line}</Txt>
+            <View style={styles.lines}>
+              {box.lines.map((line) => (
+                <Txt key={line} colour="text">
+                  {line}
+                </Txt>
+              ))}
+            </View>
           ) : (
-            <ScrollView style={{ maxHeight: height * ASK_MOST }} contentContainerStyle={styles.ask} keyboardShouldPersistTaps="handled">
-              <Txt>{report.line}</Txt>
-              <Options options={REPORT_REASONS.map((r) => ({ value: r.id, label: r.word }))} selected={reason} onPick={setReason} solid disabled={working} />
-              <Field label={report.noteLabel} value={note} onChange={setNote} placeholder={report.notePlaceholder} lines={3} />
-              <Txt kind="small" colour={room.over ? "badText" : "textSoft"}>
-                {room.text}
-              </Txt>
-            </ScrollView>
+            <ReportFields line={report.line} noteLabel={report.noteLabel} notePlaceholder={report.notePlaceholder} reasons={REPORT_REASONS} reason={reason} onReason={setReason} note={note} onNote={setNote} disabled={working} />
           )}
           {step.kind === "failed" ? <Txt colour="badText">{step.text}</Txt> : null}
           <View style={styles.buttons}>
             <Button
               label={box?.confirm ?? report.confirm}
               kind={asking.kind === "remove" ? "danger" : "main"}
-              small
+              wide
+              greyOff
               busy={working}
               disabled={asking.kind === "report" && (reason === null || room.over)}
               onPress={() => void send()}
             />
-            <Button label={box?.cancel ?? report.cancel} kind="quiet" disabled={working} onPress={onClose} />
+            <Button label={box?.cancel ?? report.cancel} kind="quiet" style={styles.middle} disabled={working} onPress={onClose} />
           </View>
         </View>
       )}
@@ -547,25 +500,27 @@ export function BlockedSheet({ open, gymId, gymName, feed, onClose, onUnblocked 
         {list.kind === "failed" ? (
           <>
             <Txt colour="badText">{list.text}</Txt>
-            <Button label="Try again" kind="soft" small onPress={() => void read()} />
+            <Button label="Try again" kind="plain" small onPress={() => void read()} />
           </>
         ) : null}
         {list.kind === "ok" && people.length === 0 ? <Txt kind="small">You haven't blocked anyone here.</Txt> : null}
         {shownMore === null ? null : <Txt kind="small">{shownMore}</Txt>}
-        <ScrollView style={{ maxHeight: height * ASK_MOST }} contentContainerStyle={styles.people}>
-          {people.map((person) =>
+        <ScrollView style={{ maxHeight: height * ASK_MOST }}>
+          {people.map((person, i) =>
             done[person.id] === true ? (
-              <Txt key={person.id} colour="goodText">
-                {unblockedNote(person.name)}
-              </Txt>
+              <View key={person.id} style={[styles.blocked, i === 0 ? null : styles.rule]}>
+                <Txt colour="goodText" style={styles.semibold}>
+                  {unblockedNote(person.name)}
+                </Txt>
+              </View>
             ) : (
-              <View key={person.id} style={styles.row}>
-                <Txt colour="text" numberOfLines={1} style={styles.grow}>
+              <View key={person.id} style={[styles.blocked, i === 0 ? null : styles.rule]}>
+                <Txt kind="strong" numberOfLines={1} style={styles.grow}>
                   {person.name ?? "A member"}
                 </Txt>
                 <Button
                   label="Unblock"
-                  kind="soft"
+                  kind="plain"
                   small
                   say={`Unblock ${person.name ?? "this member"}`}
                   busy={unblocking === person.id}
@@ -605,56 +560,32 @@ export function PhotoViewer({ viewing, url, files, photoRound, onIndex, onClose 
 }
 
 const styles = StyleSheet.create({
-  result: { gap: 8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colours.goldLine, backgroundColor: colours.goldFill },
+  // One post of the feed: a thin line under it.
+  post: { flexDirection: "row", gap: 12, paddingTop: 16, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colours.line },
+  beside: { flex: 1 },
+  words: { fontSize: 15, lineHeight: 21 },
+  under: { marginTop: 8 },
+  result: { gap: 8, marginTop: 10, padding: 14, borderRadius: 16, experimental_backgroundImage: resultGold },
   resultHead: { flexDirection: "row", gap: 10 },
   resultRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   resultPlace: { minWidth: 30 },
   resultOpen: { alignSelf: "flex-start" },
-  box: { padding: 16, gap: 10 },
-  // One line of a person's feed: edge to edge, a thin line under it.
-  feedLine: { paddingHorizontal: sizes.edge, paddingVertical: 14, gap: 10, borderBottomWidth: 1, borderBottomColor: colours.line },
-  options: { minWidth: sizes.press, minHeight: sizes.press, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   bold: { fontFamily: fonts.bold },
-  initials: {
-    minWidth: 36,
-    minHeight: 36,
-    paddingHorizontal: 4,
-    borderRadius: sizes.round,
-    backgroundColor: colours.orangeFill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  note: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  photosBox: { gap: 8 },
-  slides: { width: "100%", borderRadius: 12, overflow: "hidden", backgroundColor: colours.fill },
+  semibold: { fontFamily: fonts.semibold },
+  photosBox: { gap: 8, marginTop: 10 },
+  slides: { width: "100%", borderRadius: 16, overflow: "hidden", backgroundColor: colours.fill },
   fill: { width: "100%", height: "100%" },
   noPhoto: { alignItems: "center", justifyContent: "center", padding: 8 },
-  reactions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  reaction: {
-    minHeight: sizes.press,
-    minWidth: sizes.press,
-    paddingHorizontal: 12,
-    borderRadius: sizes.round,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: colours.fill,
-    borderWidth: 1,
-    borderColor: colours.line,
-  },
-  reactionMine: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  // Beside the reactions, at the card's right; on a narrow phone, on the next line, still at the right.
-  actions: { flexDirection: "row", marginLeft: "auto", columnGap: 12 },
-  reported: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: sizes.press },
+  presses: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 22 },
   middle: { alignSelf: "center", alignItems: "center", gap: 8 },
   help: { textAlign: "center" },
   ask: { gap: 12 },
-  people: { gap: 10 },
-  buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 20, rowGap: 8 },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: sizes.round, backgroundColor: colours.textFaint },
+  lines: { gap: 8 },
+  blocked: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 6 },
+  rule: { borderTopWidth: 1, borderTopColor: colours.line },
+  buttons: { gap: 6 },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: sizes.round, backgroundColor: colours.dotOff },
   dotOn: { backgroundColor: colours.orange },
 });

@@ -13,7 +13,7 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { fitWithin } from "../food/photo";
 import { newRequestKey } from "./classesView";
-import { POST_PHOTO_QUALITIES, draftFileText, hasWork, photoTrouble, postHint, postPhotoToSend, differsFromKept, FIRST_POST_UP, POST_MAY_BE_UP, POST_UP, readDraftFile, removedAndKept, type DraftPost, type PostPhotoReading } from "./postDraft";
+import { POST_PHOTO_QUALITIES, draftFileText, hasWork, photoTrouble, photosLine, postHint, postPhotoToSend, differsFromKept, FIRST_POST_UP, POST_MAY_BE_UP, POST_UP, readDraftFile, removedAndKept, type DraftPost, type PostPhotoReading } from "./postDraft";
 import { PhotoPages } from "./PhotoPages";
 import { draftFolder, removeSourcePhoto } from "./postDraftFiles";
 import { PostCamera } from "./PostCamera";
@@ -324,7 +324,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
 
   return (
     <Sheet open={open} title={mayPost ? "Write a post" : draft?.sent === true ? "Your post" : "Your unsent post"} onClose={close}>
-      <ScrollView testID="post-box" style={{ maxHeight: height * ASK_MOST }} contentContainerStyle={styles.box} keyboardShouldPersistTaps="handled">
+      {discarding ? null : <ScrollView testID="post-box" style={{ maxHeight: height * ASK_MOST }} contentContainerStyle={styles.box} keyboardShouldPersistTaps="handled">
         <View pointerEvents={sending ? "none" : "auto"} style={styles.box}>
           <Field
             label="Your post"
@@ -338,7 +338,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
             lines={4}
             maxLength={GYM_POST_DRAFT_MOST}
           />
-          <Txt kind="small" colour={chars.over ? "badText" : "textSoft"}>
+          <Txt kind="small" colour={chars.over ? "badText" : "textSoft"} style={styles.right}>
             {chars.text}
           </Txt>
           {photos.length === 0 ? null : (
@@ -358,7 +358,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Take photo ${String(i + 1)} off this post`}
-                    hitSlop={6}
+                    hitSlop={9}
                     onPress={() => {
                       setTrouble(null);
                       setRefused(null);
@@ -379,13 +379,18 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
             </View>
           ) : null}
           {mayPost && minor !== true ? (
-            <View style={styles.adds}>
-              <Button label={adding ? "Adding…" : "Add photos"} kind="quiet" icon="image" disabled={adding || sending || room <= 0} onPress={() => void fromGallery()} />
-              <Button label="Take a photo" kind="quiet" icon="camera" disabled={adding || sending || room <= 0} onPress={() => {
-                  setTrouble(null);
-                  setRefused(null);
-                  setCamera(true);
-                }} />
+            <View style={styles.photoPart}>
+              <View style={styles.adds}>
+                <Button label={adding ? "Adding…" : "Add photos"} kind="plain" small icon="image" style={styles.add} disabled={adding || sending || room <= 0} onPress={() => void fromGallery()} />
+                <Button label="Take a photo" kind="plain" small icon="camera" style={styles.add} disabled={adding || sending || room <= 0} onPress={() => {
+                    setTrouble(null);
+                    setRefused(null);
+                    setCamera(true);
+                  }} />
+              </View>
+              <Txt kind="small" style={styles.right}>
+                {photosLine(photos.length)}
+              </Txt>
             </View>
           ) : null}
           {trouble === null ? null : <Txt colour="text">{trouble}</Txt>}
@@ -393,15 +398,15 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
           {refused === null && !mayPost && draft?.sent === true ? <Txt>{POST_MAY_BE_UP}</Txt> : null}
           {mayPost ? <Txt kind="small">{postHint(gymName)}</Txt> : null}
         </View>
-      </ScrollView>
+      </ScrollView>}
       {discarding ? (
         <View style={styles.box}>
-          <Txt>Discard this post? It can't be brought back.</Txt>
-          <View style={styles.buttons}>
+          <Txt colour="text">Discard this post? It can't be brought back.</Txt>
+          <View style={styles.answers}>
             <Button
               label="Discard post"
               kind="danger"
-              small
+              wide
               onPress={() => {
                 kept.clear();
                 onClose();
@@ -410,6 +415,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
             <Button
               label="Keep it"
               kind="quiet"
+              style={styles.middle}
               onPress={() => {
                 setDiscarding(false);
               }}
@@ -418,7 +424,6 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
         </View>
       ) : (
         <View style={styles.buttons}>
-          {mayPost ? <Button label="Post" busy={sending} disabled={adding || !canPost(body, photos)} onPress={() => void send()} /> : null}
           {draft !== null && hasWork(draft) ? (
             <Button
               label="Discard"
@@ -429,6 +434,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
               }}
             />
           ) : null}
+          {mayPost ? <Button label="Post" greyOff style={styles.post} busy={sending} disabled={adding || !canPost(body, photos)} onPress={() => void send()} /> : null}
         </View>
       )}
       <PhotoPages
@@ -440,6 +446,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
         }}
       />
       <PostCamera
+        forPost
         open={camera}
         onPhoto={(uri) => {
           setCamera(false);
@@ -455,22 +462,31 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
 
 const styles = StyleSheet.create({
   box: { gap: 12 },
-  photos: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  photo: { width: "23.5%", aspectRatio: 1, borderRadius: 12, overflow: "hidden", backgroundColor: colours.fill },
-  fill: { width: "100%", height: "100%" },
+  photos: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 12, paddingTop: 8, paddingRight: 8 },
+  photo: { width: "22.5%", aspectRatio: 1 },
+  fill: { width: "100%", height: "100%", borderRadius: 14, overflow: "hidden", backgroundColor: colours.fill },
+  // Over the photo's corner.
   off: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    width: 28,
-    height: 28,
+    top: -8,
+    right: -8,
+    width: 26,
+    height: 26,
     borderRadius: sizes.round,
-    backgroundColor: colours.scrim,
+    borderWidth: 1,
+    borderColor: colours.lineStrong,
+    backgroundColor: colours.raised,
     alignItems: "center",
     justifyContent: "center",
   },
-  adds: { flexDirection: "row", flexWrap: "wrap", columnGap: 16 },
+  photoPart: { gap: 8 },
+  adds: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  add: { flexGrow: 1, alignSelf: "auto" },
+  right: { textAlign: "right" },
   lockRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: sizes.press },
   noPhotos: { flex: 1 },
-  buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 20, rowGap: 8 },
+  buttons: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 20, rowGap: 8 },
+  post: { marginLeft: "auto" },
+  answers: { gap: 6 },
+  middle: { alignSelf: "center" },
 });

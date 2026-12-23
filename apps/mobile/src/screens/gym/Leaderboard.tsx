@@ -30,6 +30,7 @@ import { NO_ANSWER } from "../SignIn";
 import { Lane, LaneInList, OnceScrolled, OneFlame, Podium, RowFlames, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
 import { laneLength, splitBoard } from "./boardRules";
 import { PersonProfile, type ProfilePerson } from "./PersonProfile";
+import { PicturesAt } from "./usePersonPicture";
 import { HideMe, useHideMe } from "./hideMe";
 import { shortDay } from "./classesView";
 import { visitTime } from "./visitsView";
@@ -84,7 +85,7 @@ export function LeaderboardPage({ place, onClose }: { place: LeaderboardPlace | 
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="leaderboard-page" accessibilityViewIsModal style={styles.page}>
-        {place === null ? null : <Body key={place.id} place={place} onClose={onClose} top={insets.top} bottom={insets.bottom} />}
+        <PicturesAt.Provider value={place?.id ?? null}>{place === null ? null : <Body key={place.id} place={place} onClose={onClose} top={insets.top} bottom={insets.bottom} />}</PicturesAt.Provider>
       </View>
     </Modal>
   );

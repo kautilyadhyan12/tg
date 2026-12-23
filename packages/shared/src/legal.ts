@@ -471,7 +471,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("When a business's run plan is first shown to you, KWAZO keeps that date, because your first week of the plan begins on the following Monday. The date is kept until a different run plan from that business is shown to you, the business deletes the plan, or you delete your account. The business does not see this date."),
           h3("3.14. Business Page and Community Information"),
           p("When you take part in the pages of participating businesses, we collect:"),
-          list("Posts and photographs you publish.", "Comments and reactions.", "Reports you submit.", "Users you block."),
+          list("Your own photo, if you add one.", "Posts and photographs you publish.", "Comments and reactions.", "Reports you submit.", "Users you block."),
+          p("You can add one photo of yourself. The Application cuts it to a small square on your device, without the place and time it was taken, before it is sent. It is shown beside your name to the members and staff of each participating business you belong to, and to nobody else. You can change or remove it at any time, and a business's staff can remove it. Members can report it, and a photo that several members have reported is hidden from that business's members until its staff decide. It stops being shown at a business when you leave that business, and it is deleted when you change it, when you or a business's staff remove it, or with your account."),
           h3("3.15. Notification Information"),
           p("To deliver notifications, we collect:"),
           list(
@@ -586,7 +587,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("7.3. Information Available to the Business"),
           p("The business can see:"),
           list(
-            "Your name and email address.",
+            "Your name and email address, and your own photo, if you add one.",
             "Workout information, including workout dates, exercises, sets, repetitions, hold times, and exercise duration.",
             "Exercise form scores and identified form faults.",
             "Training streaks and participation in challenges.",
@@ -611,7 +612,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("7.7. Leaving a Business or Deleting Your Account"),
           p("If you leave a participating business or delete your KWAZO account, the business retains its own records relating to the period during which you were associated with it, subject to the retention terms in Section 10."),
           h3("7.8. Information Visible to Other Members"),
-          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, and the posts and comments you publish on its page."),
+          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page."),
           p("You can hide yourself from the business's leaderboards at any time through:"),
           strong("Me → Settings → Hide me"),
         ],
@@ -760,7 +761,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p("12.1. KWAZO is intended for individuals aged 16 or older. In India, and in any other country whose law requires a person to be older to use KWAZO without a parent's verified consent, or whose law KWAZO has not yet reviewed, you must be 18 or older. KWAZO is never offered to anyone under 13."),
           p("12.2. When you first open the Application, KWAZO asks for your date of birth, and it checks the date again whenever you change it in Settings. If you are under the age that applies where you are, your account is deleted at once and KWAZO keeps none of your information. If KWAZO otherwise learns that an account belongs to someone under that age, the account and its information are deleted."),
-          p("12.3. If you are 16 or 17, a parent or guardian must agree to these Terms of Use and this Privacy Policy, and you should check with them, and with a doctor, before you start. While you are under 18: KWAZO never sets a calorie deficit or a weight-loss target for you; you are not shown on a business's leaderboards unless you choose to be; you cannot add photos to the posts on a business's page; KWAZO does not send you marketing messages, and does not sell your information or use it for advertising; and, in the Application, a parent or guardian signs a business's waiver and membership agreement for you. You are treated as under 18 if your date of birth, or the date of birth on the member list of a business you belong to, says so."),
+          p("12.3. If you are 16 or 17, a parent or guardian must agree to these Terms of Use and this Privacy Policy, and you should check with them, and with a doctor, before you start. While you are under 18: KWAZO never sets a calorie deficit or a weight-loss target for you; you are not shown on a business's leaderboards unless you choose to be; you cannot add a photo of yourself, or photos to the posts on a business's page; KWAZO does not send you marketing messages, and does not sell your information or use it for advertising; and, in the Application, a parent or guardian signs a business's waiver and membership agreement for you. You are treated as under 18 if your date of birth, or the date of birth on the member list of a business you belong to, says so."),
           p(
             facts.supportEmail === null
               ? "12.4. A parent or guardian who believes that a child under the age that applies has a KWAZO account, or who wants their child's account deleted, can write to KWAZO, and KWAZO will delete the account."

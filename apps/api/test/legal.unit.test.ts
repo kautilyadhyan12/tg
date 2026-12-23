@@ -327,7 +327,7 @@ describe("the privacy policy against the code", () => {
     const members = JSON.stringify(privacyPolicy().sections.find((s) => s.id === "members"));
     // Each line of the Join screen, and the policy's own words for it (Kd's text).
     const SAID_AS: Record<string, string> = {
-      "Your name and email address": "Your name and email address.",
+      "Your name and email address, and your photo if you add one": "Your name and email address, and your own photo, if you add one.",
       "Your workouts: dates, exercises, sets, reps, hold times and duration":
         "Workout information, including workout dates, exercises, sets, repetitions, hold times, and exercise duration.",
       "Your form scores and form faults": "Exercise form scores and identified form faults.",
@@ -342,10 +342,21 @@ describe("the privacy policy against the code", () => {
     expect(Object.values(SAID_AS).filter((line) => !members.includes(line))).toEqual([]);
   });
 
+  it("says who sees a person's own photo, that nobody under 18 adds one, and when it goes (44d)", () => {
+    const policy = JSON.stringify(privacyPolicy());
+    for (const line of [
+      "Your own photo, if you add one.",
+      "to the members and staff of each participating business you belong to, and to nobody else.",
+      "It stops being shown at a business when you leave that business",
+      "you cannot add a photo of yourself, or photos to the posts on a business's page;",
+    ])
+      expect(policy).toContain(line);
+  });
+
   it("Washington's page names every line of the Join screen that is consumer health data, as shared or shared with permission", () => {
     // Null: the name and email address are not consumer health data.
     const WASHINGTON_SAYS: Record<string, readonly string[] | null> = {
-      "Your name and email address": null,
+      "Your name and email address, and your photo if you add one": null,
       "Your workouts: dates, exercises, sets, reps, hold times and duration": ["Workout information."],
       "Your form scores and form faults": ["Exercise form scores."],
       "Your streaks and challenges": ["Training streaks and participation in challenges."],
@@ -692,7 +703,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(repoText("apps/api/src/modules/orgs/posts/service.ts")).toMatch(/shape\.photos > 0 && \(await personAge\(deps\.sql, userId\)\)\.under18\) throw/);
     expect(repoText("apps/api/src/modules/plan/maths.ts")).toMatch(/input\.age < ADULT_AGE \|\| input\.under18 === true\) reasons\.push\("under_18"\)/);
     expect(clauseText(privacyPolicy(), "12.2")).toContain("your account is deleted at once and KWAZO keeps none of your information");
-    expect(clauseText(privacyPolicy(), "12.3")).toContain("you cannot add photos to the posts on a business's page");
+    expect(clauseText(privacyPolicy(), "12.3")).toContain("you cannot add a photo of yourself, or photos to the posts on a business's page");
   });
 
   it("a yes to the health question plans no calorie deficit, and until a professional's clearance run plans, goals and challenges wait, as 3.4 says", () => {

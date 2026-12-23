@@ -773,6 +773,16 @@ describe("the badge (44a)", () => {
     await nameless.unmount();
   });
 
+  it("carries the member's own photo in place of their letters once they have one, their name with it (44d)", async () => {
+    const view = await render(<PassSheet open name="Ravi Kumar" picture="file:///cache/person-pictures/x" trainer={false} onClose={() => undefined} fetchPass={() => new Promise<never>(() => undefined)} makeOwnPass={null} />);
+    await later(0);
+    const badge = within(screen.getByTestId("pass-badge"));
+    expect(badge.getByTestId("pass-picture", { includeHiddenElements: true }).props.source).toEqual({ uri: "file:///cache/person-pictures/x" });
+    expect(badge.queryByText("RK")).toBeNull();
+    expect(badge.getByText("Ravi Kumar")).toBeTruthy();
+    await view.unmount();
+  });
+
   it("with no pass, the badge says why and Try again is on it; there is no code and no bar to hold up", async () => {
     setMotionAllowed(true);
     const view = await show("Ravi Kumar", () => Promise.resolve({ kind: "no_answer" }));

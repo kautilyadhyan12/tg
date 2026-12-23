@@ -324,7 +324,7 @@ jest.mock("expo-media-library", () => {
 });
 jest.mock("expo-image-manipulator", () => {
   // `base64`: what the drawing gives back (`queue`, where set, first); `sizes`: each size it was asked to draw; `saves`: how it was asked to save.
-  const drawing = { base64: "", queue: [], sizes: [], saves: [], fails: false };
+  const drawing = { base64: "", queue: [], sizes: [], crops: [], saves: [], fails: false };
   const image = (size) => ({
     width: size.width,
     height: size.height,
@@ -338,6 +338,12 @@ jest.mock("expo-image-manipulator", () => {
   const manipulate = (source) => {
     let size = typeof source === "string" ? { width: 3000, height: 4000 } : { width: source.width, height: source.height };
     const context = {
+      // The part of it kept (a person's own photo, 44d): `drawing.crops`.
+      crop: (to) => {
+        size = { width: to.width, height: to.height };
+        drawing.crops.push(to);
+        return context;
+      },
       resize: (to) => {
         size = { width: to.width ?? size.width, height: to.height ?? size.height };
         drawing.sizes.push(size);

@@ -20,10 +20,14 @@ const svc = {
   setStopped: vi.fn(),
   person: vi.fn(),
 };
+/** People's own photos (44d). */
+const pics = { reported: vi.fn(), person: vi.fn(), keep: vi.fn(), remove: vi.fn() };
 const orgApi = { getMine: vi.fn() };
 const prepare = vi.fn();
 vi.mock('../../api/postsApi', () => ({
   staffPostsService: svc,
+  staffPicturesService: pics,
+  personPhotoUrl: ({ gymId, pictureId }) => `http://api.test/v1/orgs/${gymId}/pictures/${pictureId}`,
   staffCommentsService: { reported: () => Promise.resolve({ items: [], total: 0 }) },
   postPhotoUrl: ({ gymId, postId, photoId }) => `http://api.test/v1/orgs/${gymId}/posts/${postId}/photos/${photoId}`,
 }));
@@ -87,7 +91,9 @@ const refusal = (status, message) => Object.assign(new Error(message), { respons
 
 beforeEach(() => {
   resetConsoleOrgs();
-  for (const fn of [...Object.values(svc), prepare]) fn.mockReset();
+  for (const fn of [...Object.values(svc), ...Object.values(pics), prepare]) fn.mockReset();
+  pics.reported.mockResolvedValue({ items: [], total: 0 });
+  pics.person.mockResolvedValue({ pictureId: null });
   svc.list.mockResolvedValue(feed());
   svc.reported.mockResolvedValue(reportedList());
   svc.stopped.mockResolvedValue({ people: [] });
@@ -455,7 +461,7 @@ describe('members’ posts', () => {
     const box = within(within(cards()[2]).getByRole('group', { name: 'Stop Wendy Writer posting and commenting?' }));
     expect(
       box.getByText(
-        "Wendy Writer won't be able to post or comment on Updates until you let them again. They can still read and react. Their posts and comments stay until you remove them. They aren't emailed, and nobody else changes.",
+        "Wendy Writer won't be able to post or comment on Updates until you let them again. They can still read and react. Their posts and comments stay until you remove them, and their own photo, if they have one, stops showing. They aren't emailed, and nobody else changes.",
       ),
     ).toBeTruthy();
     fireEvent.click(box.getByRole('button', { name: 'Cancel' }));
@@ -894,5 +900,81 @@ describe('V9a, a busy day never stretches the page', () => {
     expect(screen.getByText('Showing the 50 that have waited longest. 25 more will show as you answer these.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'View all 50 reported posts' }));
     expect(screen.getAllByTestId('reported-post')).toHaveLength(50);
+  });
+});
+
+// The worst thing here: the wrong person's photo taken away, or one taken away without the box that says it goes everywhere.
+describe("people's own photos (44d)", () => {
+  const reportedPhoto = (id, name, over = {}) => ({
+    pictureId: id,
+    person: { userId: `u-${id}`, name, initials: 'XX' },
+    hidden: false,
+    stopped: false,
+    reports: 2,
+    reasons: { ...NO_REASONS, nudity: 2 },
+    notes: [],
+    reportsMark: 'd'.repeat(32),
+    firstReportedAt: '2026-12-24T07:00:00.000Z',
+    lastReportedAt: '2026-12-24T08:00:00.000Z',
+    ...over,
+  });
+  const photos = () => screen.getAllByTestId('reported-photo');
+
+  it('Remove asks first, says it goes everywhere, and takes away that person\'s photo alone', async () => {
+    pics.reported.mockResolvedValueOnce({ items: [reportedPhoto('p1', 'Maya Patel', { hidden: true, notes: ['Not OK'] }), reportedPhoto('p2', 'Omar Haddad')], total: 2 });
+    pics.reported.mockResolvedValue({ items: [reportedPhoto('p2', 'Omar Haddad')], total: 1 });
+    pics.remove.mockResolvedValue({ removed: true });
+    open();
+    expect(await screen.findByText('2 reported photos to look at')).toBeTruthy();
+    const [maya, omar] = photos();
+    expect(within(maya).getByRole('img', { name: "Maya Patel's photo" }).getAttribute('src')).toBe('http://api.test/v1/orgs/g1/pictures/p1');
+    expect(within(maya).getByText('Reported by 2 people: Nudity or sexual (2)')).toBeTruthy();
+    expect(within(maya).getByText('“Not OK”')).toBeTruthy();
+    expect(within(maya).getByTestId('photo-hidden-note').textContent).toContain('Hidden from your members: 5 or more people reported it.');
+    expect(within(omar).queryByTestId('photo-hidden-note')).toBeNull();
+    fireEvent.click(within(maya).getByRole('button', { name: 'Remove photo' }));
+    const box = within(within(maya).getByRole('group', { name: "Remove Maya Patel's photo?" }));
+    expect(box.getByText(/It disappears everywhere in the app, at any other place they belong to as well/)).toBeTruthy();
+    expect(pics.remove).not.toHaveBeenCalled();
+    fireEvent.click(box.getByRole('button', { name: 'Remove photo' }));
+    expect(await screen.findByText('Photo removed. Their initials show instead.')).toBeTruthy();
+    expect(pics.remove.mock.calls).toEqual([['g1', 'p1']]);
+    await waitFor(() => expect(photos()).toHaveLength(1));
+  });
+
+  it('Keep answers only the reports that were shown; a report since is said and the list read again', async () => {
+    pics.reported.mockResolvedValue({ items: [reportedPhoto('p1', 'Maya Patel')], total: 1 });
+    pics.keep.mockRejectedValueOnce({ response: { status: 409, data: { error: 'reports_changed', message: 'The reports on this photo have changed. Read them again, then choose.' } } });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep photo' }));
+    expect(await screen.findByText('The reports on this photo have changed. Read them again, then choose.')).toBeTruthy();
+    expect(pics.keep.mock.calls).toEqual([['g1', 'p1', 'd'.repeat(32)]]);
+    await waitFor(() => expect(pics.reported).toHaveBeenCalledTimes(2));
+    pics.keep.mockResolvedValue({ kept: true });
+    pics.reported.mockResolvedValue({ items: [], total: 0 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep photo' }));
+    expect(await screen.findByText('Kept. The photo goes on showing and has left this list.')).toBeTruthy();
+  });
+
+  it("a person's photo stands over their posts with Remove, and a photo that will not load is their initials", async () => {
+    svc.list.mockResolvedValue(feed({ posts: [post('a', 'Hello', { fromMember: true, authorId: 'u-w', author: { name: 'Wendy Writer', initials: 'WW' } })] }));
+    svc.person.mockResolvedValue({ posts: [], next: null, total: 0 });
+    pics.person.mockResolvedValue({ pictureId: 'p9' });
+    pics.remove.mockResolvedValue({ removed: true });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /Wendy Writer/ }));
+    const row = within(await screen.findByTestId('person-photo-row'));
+    expect(pics.person).toHaveBeenCalledWith('g1', 'u-w');
+    fireEvent.click(row.getByRole('button', { name: 'Remove photo' }));
+    fireEvent.click(within(row.getByRole('group', { name: "Remove Wendy Writer's photo?" })).getByRole('button', { name: 'Remove photo' }));
+    expect(await row.findByText('Photo removed. Their initials show instead.')).toBeTruthy();
+    expect(pics.remove.mock.calls).toEqual([['g1', 'p9']]);
+    expect(row.queryByTestId('person-photo')).toBeNull();
+    cleanup();
+    pics.reported.mockResolvedValue({ items: [reportedPhoto('p1', 'Maya Patel')], total: 1 });
+    resetConsoleOrgs();
+    open();
+    fireEvent.error(await screen.findByRole('img', { name: "Maya Patel's photo" }));
+    expect(within(photos()[0]).getByText('XX')).toBeTruthy();
   });
 });

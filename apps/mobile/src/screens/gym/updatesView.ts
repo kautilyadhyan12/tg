@@ -172,7 +172,8 @@ export function hiddenOwnNote(post: Pick<GymPost, "hidden">, gymName: string): s
 
 export interface AskBox {
   title: string;
-  line: string;
+  /** Each thing it does, on a line of its own. */
+  lines: readonly string[];
   confirm: string;
   cancel: string;
 }
@@ -211,7 +212,7 @@ export function ownRemoveBox(post: GymPost, gymName: string): AskBox {
   const photos = post.photos.length === 0 ? "" : post.photos.length === 1 ? " and its photo" : ` and its ${String(post.photos.length)} photos`;
   return {
     title: "Remove your post?",
-    line: `Your post${photos} will disappear for everyone at ${gymName}. This can't be undone.`,
+    lines: [`Your post${photos} will disappear for everyone at ${gymName}. This can't be undone.`],
     confirm: "Remove post",
     cancel: "Keep post",
   };
@@ -250,7 +251,13 @@ export function blockBox(post: Pick<GymPost, "author">, gymName: string) {
   return {
     title: `Block ${who}?`,
     // Posts the same person writes for the gym as staff are the gym's and still show: said here.
-    line: `You won't see the posts and comments ${who} writes as a member, or their reactions, at ${gymName} any more. Any reaction you gave them is taken off. Posts they write for ${gymName} as staff still show. They aren't told, and nothing changes for anyone else. You can unblock them at the bottom of Updates.`,
+    lines: [
+      `You won't see the posts and comments ${who} writes as a member, or their reactions, at ${gymName} any more.`,
+      "Any reaction you gave them is taken off.",
+      `Posts they write for ${gymName} as staff still show.`,
+      "They aren't told, and nothing changes for anyone else.",
+      "You can unblock them at the bottom of Updates.",
+    ],
     confirm: `Block ${who}`,
     cancel: "Cancel",
     done: `Blocked. You won't see the posts and comments ${who} writes as a member, or their reactions, any more.`,

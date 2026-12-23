@@ -47,6 +47,7 @@ import { GymScreen } from "./screens/GymTab";
 import { NotificationsProvider } from "./notifications/Notifications";
 import { forgetNotifications, type GymTapped, type Tapped } from "./notifications/phone";
 import { emptyPhotoFolder } from "./screens/gym/photoFiles";
+import { forgetPersonPictures } from "./screens/gym/personPictures";
 import { forgetPlaceLogos } from "./screens/gym/placeLogos";
 import { forgetExports, rememberPerson } from "./session/personFiles";
 import { PlacesProvider, usePlaces } from "./screens/places";
@@ -152,6 +153,7 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
     if (state.kind !== "out") return;
     emptyPhotoFolder();
     forgetPlaceLogos();
+    forgetPersonPictures();
     forgetExports();
     // Nobody's notifications stay on the phone, and none on its way reaches it; asked again on each return.
     void forgetNotifications();

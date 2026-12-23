@@ -164,7 +164,7 @@ d("people's own pictures (real Postgres, real disk)", () => {
     folder = await mkdtemp(join(tmpdir(), "aihg-pictures-"));
     const overrides = () => ({
       emailSender: { sendVerificationEmail: () => Promise.resolve(), sendPasswordResetEmail: () => Promise.resolve(), sendSignInCodeEmail: () => Promise.resolve() },
-      oldPasswordSignIn: true,
+      oldPasswordSignIn: true as const,
       photoStore: createDiskPhotoStore(folder),
       redis: createMemoryRedis(),
       orgs: { now: () => NOON },

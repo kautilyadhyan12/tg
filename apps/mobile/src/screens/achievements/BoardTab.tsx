@@ -12,6 +12,7 @@ import { laneLength } from "../gym/boardRules";
 import { LeaderboardPage, type LeaderboardPlace } from "../gym/Leaderboard";
 import { BOARD_TABS, NOT_RANKED, hiddenText, nextPlaceText, ordinal, rankWords, statusText, valueText } from "../gym/leaderboardView";
 import { PersonProfile, type ProfilePerson } from "../gym/PersonProfile";
+import { PicturesAt } from "../gym/usePersonPicture";
 import { useGymRank } from "../gym/useGymRank";
 import { COMING_SOON } from "../Soon";
 import { WORLDWIDE_SHOWN, laneUnit } from "./achievementsRules";
@@ -49,7 +50,11 @@ export const BoardTab = memo(function BoardTab({ places, again }: { places: Read
           <Button label="Try again" kind="link" onPress={again} />
         </View>
       ) : null}
-      {place === null ? null : <GymBoard key={place.id} place={place} />}
+      {place === null ? null : (
+        <PicturesAt.Provider value={place.id}>
+          <GymBoard key={place.id} place={place} />
+        </PicturesAt.Provider>
+      )}
     </View>
   );
 });

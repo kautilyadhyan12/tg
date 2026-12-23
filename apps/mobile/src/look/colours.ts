@@ -20,6 +20,10 @@ export const colours = {
   tabBar: "#0D0C0B",
   glass: "rgba(255,255,255,0.035)",
   fill: "rgba(255,255,255,0.05)",
+  /** A dot of a row of dots that is not the one shown. */
+  dotOff: "rgba(255,255,255,0.25)",
+  /** The line round what a post's photo will hold, over the camera. */
+  cameraFrame: "rgba(255,255,255,0.55)",
   /** A box to type in, as the browser draws it; the `On` pair while it is being typed in. */
   field: "rgba(255,255,255,0.04)",
   fieldLine: "rgba(255,255,255,0.08)",
@@ -483,6 +487,8 @@ export const objects = {
 
 /** The things for sale (44b, Kd's drawing of 2026-12-23): each membership's card has a foil of its own, by its place in the
  *  list; the dark of the card, its gold, a punch card's paper, a day pass's gold, and what is printed on them. */
+/** How a finished challenge's result lies on its post (44d). */
+export const resultGold = "linear-gradient(135deg, rgba(255,214,107,0.12), rgba(255,214,107,0.03))";
 export const foils = [
   { deep: "#FF8A1F", light: "#FFD08A" },
   { deep: "#2FB3C4", light: "#B8F0FF" },

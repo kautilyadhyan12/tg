@@ -55,7 +55,7 @@ const BUSY = {
   appCancels: { count: 0 },
   newLeads: { count: 5 },
   atRisk: { count: 2 },
-  reported: { posts: 1, comments: 0 },
+  reported: { posts: 1, comments: 0, pictures: 0 },
 };
 
 function Where() {
@@ -152,7 +152,7 @@ describe('the counts and the bell', () => {
   });
 
   it('with nothing waiting the bell has no count and says so in green', async () => {
-    attentionService.get.mockResolvedValue({ ...BUSY, failedPayments: { count: 0, totals: [] }, paymentDue: null, newLeads: { count: 0 }, atRisk: { count: 0 }, reported: { posts: 0, comments: 0 } });
+    attentionService.get.mockResolvedValue({ ...BUSY, failedPayments: { count: 0, totals: [] }, paymentDue: null, newLeads: { count: 0 }, atRisk: { count: 0 }, reported: { posts: 0, comments: 0, pictures: 0 } });
     await open(`${BASE}/members`);
     await waitFor(() => expect(bar().getByTestId('console-bell').getAttribute('aria-label')).toBe('Needs attention: nothing needs attention'));
     expect(screen.queryAllByTestId('menu-count')).toHaveLength(0);

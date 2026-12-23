@@ -184,7 +184,7 @@ export const INVITATION_WORDS = {
  *  is never dropped because its feature is not built yet: the promise is about what a gym
  *  may ever see. */
 export const GYM_CAN_SEE = [
-  "Your name and email address",
+  "Your name and email address, and your photo if you add one",
   "Your workouts: dates, exercises, sets, reps, hold times and duration",
   "Your form scores and form faults",
   "Your streaks and challenges",

@@ -177,6 +177,14 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     // A report of a post and a gym's stop on their posting (19b-ii-a): about the person.
     await sql`INSERT INTO gym_post_reports (gym_id, post_id, user_id, reason) VALUES (${postGymId}, ${postId}, ${userId}, 'spam')`;
     await sql`INSERT INTO gym_post_stops (gym_id, user_id) VALUES (${postGymId}, ${userId})`;
+    // Their own photo, and their report of the owner's (44d).
+    for (const who of [postOwnerId, userId])
+      await sql`
+        INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height)
+        VALUES (gen_random_uuid(), ${who}, gen_random_uuid(), ${"person-picture/" + who + "/" + who + ".webp"}, 'image/webp', 10, 1, 1) ON CONFLICT (user_id) DO NOTHING`;
+    await sql`
+      INSERT INTO user_picture_reports (gym_id, picture_id, user_id, reason)
+      VALUES (${postGymId}, (SELECT id FROM user_pictures WHERE user_id = ${postOwnerId}), ${userId}, 'spam')`;
     const onComment = await sql<{ id: string }[]>`
       INSERT INTO gym_post_comments (gym_id, post_id, author_user_id, by_member, comment_key, body)
       VALUES (${postGymId}, ${postId}, ${postOwnerId}, false, gen_random_uuid(), 'fixture comment') RETURNING id`;
@@ -827,8 +835,10 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     expect(photos.map((r) => r.post_id)).toEqual([asStaff.id, theirs.id].sort());
     const reactions = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_post_reactions WHERE post_id = ${mine.id}`;
     expect(reactions[0]?.n).toBe(0);
-    // The purged person's own files, and nobody else's.
-    expect(removed).toEqual([mine.key]);
+    // The purged person's own files, their photo's with them (44d), and nobody else's.
+    expect(removed.filter((key) => key.startsWith("gym-post/"))).toEqual([mine.key]);
+    expect(removed.filter((key) => key.includes(u.userId))).toEqual([`person-picture/${u.userId}/${u.userId}.webp`]);
+    expect(removed.some((key) => key.includes(bystander.userId))).toBe(false);
   });
 
   it("deletes the comments a person wrote as a MEMBER with the replies under them, and keeps the gym's own", { timeout: 60_000 }, async () => {
@@ -913,6 +923,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     try {
       const seed = async (label: string): Promise<{ userId: string; key: string }> => {
         const u = await makeUser(uniqEmail(label), 20);
+        // The one file here is their post's.
+        await sql`DELETE FROM user_pictures WHERE user_id = ${u.userId}`;
         const rows = await sql<{ id: string }[]>`
           INSERT INTO gym_posts (gym_id, author_user_id, post_key, body, by_member)
           VALUES (${postGymId}, ${u.userId}, gen_random_uuid(), 'a member fixture post', true) RETURNING id`;
@@ -974,7 +986,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     expect(await listed([key])).toEqual([key]);
     expect(result.photoFilesLeft).toBeGreaterThanOrEqual(1);
     expect(purgeShortfall(result)).toBe(true);
-    await sql`DELETE FROM photo_files_to_remove WHERE storage_key = ${key}`;
+    await sql`DELETE FROM photo_files_to_remove WHERE storage_key = ${key} OR storage_key LIKE ${`person-picture/${u.userId}/%`}`;
   });
 
   it("one failing user does not stop the others", { timeout: 60_000 }, async () => {

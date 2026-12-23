@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "../look/Button";
-import { Avatar, Badge, Card, PictureCard } from "../look/Card";
+import { Badge, Card, PictureCard } from "../look/Card";
 import { sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Page } from "../look/Page";
@@ -18,6 +18,7 @@ import { TryCameraLink } from "./camera/TryCamera";
 import { ThisCopy } from "./ThisCopy";
 import { LibraryPart } from "./library/LibraryPart";
 import { MyWorkoutPart } from "./library/MyWorkoutPart";
+import { MyAvatar } from "./gym/MyPictureCircle";
 import { useMyWorkout } from "./library/useLibrary";
 import { useIsFocused } from "@react-navigation/native";
 import { AnswersLine, useAskFirstContext } from "./askFirst";
@@ -135,7 +136,7 @@ function Account() {
   const { displayName, email } = state.user;
   return (
     <Card style={styles.row}>
-      <Avatar name={displayName} />
+      <MyAvatar name={displayName} size={48} />
       <View style={styles.grow}>
         <Txt kind="strong" numberOfLines={1}>
           {displayName}

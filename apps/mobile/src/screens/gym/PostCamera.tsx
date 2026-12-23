@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Image, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { Modal } from "../../look/Modal";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { CAMERA_OFF } from "../../look/cameraWords";
@@ -7,21 +7,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../look/Button";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
+import { pictures } from "../../look/pictures";
 import { Txt } from "../../look/Txt";
 
 // A photo for a post, taken in the app (ROADMAP Stage 5 17b). The phone's own camera app is not used: on Kd's phone
 // Android closed this app to make room while it was open, and the photo was lost (seen 2026-10-30, the low memory killer).
 
-/** A post's photo; also a run's share card's (39a): `why` is the line under "Allow camera access". */
-export function PostCamera({ open, onPhoto, onClose, why = "Take a photo to share in your gym’s Updates." }: { open: boolean; onPhoto: (uri: string) => void; onClose: () => void; why?: string }) {
+/** A post's photo; also a run's share card's (39a) and the person's own (44d): `why` is the line under "Allow camera access".
+ *  `forPost`: asked with Updates' own sticker, and the photo framed (Kd's drawing, 44d). */
+export function PostCamera({ open, onPhoto, onClose, why = "Take a photo to share in your gym’s Updates.", forPost = false }: { open: boolean; onPhoto: (uri: string) => void; onClose: () => void; why?: string; forPost?: boolean }) {
   return (
     <Modal visible={open} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      {open ? <Lens onPhoto={onPhoto} onClose={onClose} why={why} /> : null}
+      {open ? <Lens onPhoto={onPhoto} onClose={onClose} why={why} forPost={forPost} /> : null}
     </Modal>
   );
 }
 
-function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClose: () => void; why: string }) {
+function Lens({ onPhoto, onClose, why, forPost }: { onPhoto: (uri: string) => void; onClose: () => void; why: string; forPost: boolean }) {
   const insets = useSafeAreaInsets();
   const [permission, ask] = useCameraPermissions();
   const lens = useRef<CameraView | null>(null);
@@ -69,8 +71,8 @@ function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClo
           }}
         />
       ) : (
-        <View style={[styles.allow, { paddingTop: insets.top + 80 }]}>
-          <Icon name="camera" size={34} colour="orange" />
+        <View style={[styles.allow, forPost ? styles.allowMiddle : { paddingTop: insets.top + 80 }]}>
+          {forPost ? <Image source={pictures.topupdates} resizeMode="contain" accessible={false} style={styles.sticker} /> : <Icon name="camera" size={34} colour="orange" />}
           <Txt kind="h2" style={styles.centre}>
             {permission?.canAskAgain === false ? CAMERA_OFF.title : "Allow camera access"}
           </Txt>
@@ -84,11 +86,12 @@ function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClo
                 if (permission.canAskAgain) void ask();
                 else void Linking.openSettings();
               }}
-              style={styles.centreSelf}
+              {...(forPost ? { wide: true, middle: true } : { style: styles.centreSelf })}
             />
           )}
         </View>
       )}
+      {forPost && allowed ? <View testID="post-camera-frame" pointerEvents="none" style={[styles.frame, { top: insets.top + sizes.press + 40 }]} /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Close camera" onPress={onClose} style={[styles.close, { top: insets.top + 12 }]}>
         <Icon name="x" size={20} />
       </Pressable>
@@ -138,6 +141,10 @@ function Lens({ onPhoto, onClose, why }: { onPhoto: (uri: string) => void; onClo
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   allow: { alignItems: "center", gap: 12, paddingHorizontal: sizes.edge },
+  // Over the shutter's own row, in the middle of what is left.
+  allowMiddle: { flex: 1, justifyContent: "center", paddingBottom: 140, backgroundColor: colours.pictureBlack },
+  sticker: { width: 150, height: 150 },
+  frame: { position: "absolute", left: 22, right: 22, bottom: 190, borderRadius: 24, borderWidth: 2, borderColor: colours.cameraFrame },
   centre: { textAlign: "center" },
   centreSelf: { alignSelf: "center" },
   close: {

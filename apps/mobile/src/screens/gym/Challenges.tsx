@@ -74,6 +74,7 @@ import { LeaderboardPage, NameBox } from "./Leaderboard";
 import { NOT_RANKED, footPlace, hiddenText, updatedText } from "./leaderboardView";
 import { PersonCircle } from "./PersonCircle";
 import { PersonProfile, type ProfilePerson } from "./PersonProfile";
+import { PicturesAt } from "./usePersonPicture";
 import { usePageSize } from "../../look/Sides";
 
 // A place's challenges for its member (spec Part 3 §15.6; ROADMAP Stage 5 item 17d): a short list, and each challenge on
@@ -106,7 +107,7 @@ export function ChallengesPage({ place, openId = null, onClose, onChanged }: Cha
   return (
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="challenges-page" accessibilityViewIsModal style={styles.page}>
-        {place === null ? null : <Body key={place.id} place={place} firstOpen={openId} onClose={onClose} top={insets.top} bottom={insets.bottom} {...(onChanged === undefined ? {} : { onChanged })} />}
+        <PicturesAt.Provider value={place?.id ?? null}>{place === null ? null : <Body key={place.id} place={place} firstOpen={openId} onClose={onClose} top={insets.top} bottom={insets.bottom} {...(onChanged === undefined ? {} : { onChanged })} />}</PicturesAt.Provider>
       </View>
     </Modal>
   );

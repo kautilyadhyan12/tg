@@ -70,7 +70,7 @@ function attention(ticks, parts = {}) {
     appCancels: m ? { count: 0 } : null,
     newLeads: m ? { count: 4 } : null,
     atRisk: has(ticks, 'members.read') ? { count: 2 } : null,
-    reported: has(ticks, 'posts.manage') ? { posts: 1, comments: 0 } : null,
+    reported: has(ticks, 'posts.manage') ? { posts: 1, comments: 0, pictures: 0 } : null,
   };
 }
 
