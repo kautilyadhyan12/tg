@@ -6,7 +6,7 @@ import { Button } from "../../look/Button";
 import { colours, objects, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import type { Answer } from "../../session/calls";
 import {
   ADDED_LATER,
@@ -407,7 +407,7 @@ const FLAME_SHAPE =
 
 const styles = StyleSheet.create({
   box: { gap: 18, marginTop: 4 },
-  heading: { fontSize: 18, lineHeight: 24, letterSpacing: 0 },
+  heading: { fontSize: 18, ...WHOLE_LETTERS, letterSpacing: 0 },
   calendar: { borderRadius: 14, paddingBottom: 16, backgroundColor: colours.paperMiddle, experimental_backgroundImage: objects.paper, boxShadow: shadows.object },
   strip: {
     flexDirection: "row",
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
   note: { paddingTop: 8, paddingLeft: 16, paddingRight: 32 },
   grow: { flex: 1 },
   monthButton: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: sizes.press, paddingHorizontal: 4 },
-  month: { flexShrink: 1, fontSize: 18, lineHeight: 24, letterSpacing: 1.5 },
+  month: { flexShrink: 1, fontSize: 18, ...WHOLE_LETTERS, letterSpacing: 1.5 },
   arrow: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.fieldLine },
   arrowOnPaper: { backgroundColor: colours.stripRound },
   off: { opacity: 0.35 },
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
   visitLine: { borderBottomWidth: 1, borderBottomColor: colours.line },
   time: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
   yearRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  year: { fontSize: 20, lineHeight: 26, letterSpacing: 1 },
+  year: { fontSize: 20, ...WHOLE_LETTERS, letterSpacing: 1 },
   monthGrid: { gap: 8 },
   monthRow: { flexDirection: "row", gap: 8 },
   // One edge whichever is picked: Android closed the app where a gradient came as a border went (15b).

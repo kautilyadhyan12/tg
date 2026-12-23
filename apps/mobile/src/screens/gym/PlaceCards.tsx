@@ -7,7 +7,7 @@ import { Pill } from "../../look/Card";
 import { colours, objects, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import { SoftBar } from "../../look/Waiting";
 import { placeLine } from "../Invitation";
 import { PlaceCircle } from "./PlaceCircle";
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   arcs: { position: "absolute", right: -40, top: -50 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1, minWidth: 0 },
-  name: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
+  name: { fontSize: 20, ...WHOLE_LETTERS, letterSpacing: -0.3 },
   sub: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4, marginTop: 3 },
   kind: { flexShrink: 1 },
   // The words beside the button; under it where the two do not fit side by side.

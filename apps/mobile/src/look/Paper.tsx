@@ -5,7 +5,7 @@ import { colours, objects, shadows, sizes, type ColourName } from "./colours";
 import { Icon } from "./Icon";
 import { pictures, type PictureName } from "./pictures";
 import { MOST_TEXT_GROWTH } from "./sizing";
-import { fonts, Txt } from "./Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "./Txt";
 
 // Paper (44a, Kd's drawings of 2026-12-22): a sheet with its corner turned, the clipboard it lies on, the line it is
 // signed on, the stamp it carries once signed, and the slip clipped to a place's card that asks for a signature.
@@ -177,8 +177,8 @@ const styles = StyleSheet.create({
   cross: { paddingBottom: 6 },
   input: { flex: 1, minHeight: sizes.press, padding: 0, paddingBottom: 2, textAlignVertical: "bottom" },
   waiting: { fontFamily: fonts.regular, fontSize: 15, color: colours.ink },
-  hand: { fontFamily: fonts.hand, fontSize: 32, color: colours.inkPen },
-  signedName: { flex: 1, lineHeight: 40 },
+  hand: { fontFamily: fonts.hand, fontSize: 32, ...WHOLE_LETTERS, color: colours.inkPen },
+  signedName: { flex: 1 },
   under: { marginTop: 4 },
   stamp: {
     position: "absolute",

@@ -11,7 +11,7 @@ import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { useMotion } from "../../look/Motion";
 import { BADGE_HANGS, BADGE_SIDE, MIDDLE_INSET, badgeHangs, passSide } from "../../look/sizing";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import type { Answer } from "../../session/calls";
 import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passLeft, passPath } from "./passView";
 import { untilNextWindowMs } from "./phonePass";
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: "center" },
   // Held over the badge, so Close is there however far a small phone has scrolled.
   bar: { position: "absolute", left: sizes.edge, right: sizes.edge, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 18, lineHeight: 24, letterSpacing: 0 },
+  title: { fontSize: 18, ...WHOLE_LETTERS, letterSpacing: 0 },
   close: { width: sizes.press, height: sizes.press, borderRadius: sizes.press / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   strap: { position: "absolute", alignSelf: "center", width: 150, height: BADGE_HANGS + 12, zIndex: 2 },
   clip: { position: "absolute", top: 132, alignSelf: "center", width: 70, height: 34, borderRadius: 9, backgroundColor: colours.goldFoil, experimental_backgroundImage: objects.gold, boxShadow: shadows.metal },
@@ -503,10 +503,10 @@ const styles = StyleSheet.create({
   stripeThin: { right: 4, width: 9, opacity: 0.55 },
   slot: { position: "absolute", top: 9, left: "50%", marginLeft: -22, width: 44, height: 9, borderRadius: 5, backgroundColor: colours.page },
   face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 2.5, borderColor: colours.goldFoil, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center" },
-  letters: { width: FACE, textAlign: "center", fontFamily: fonts.bold, fontSize: 19, lineHeight: 24 },
+  letters: { width: FACE, textAlign: "center", fontFamily: fonts.bold, fontSize: 19, ...WHOLE_LETTERS },
   grow: { flex: 1, gap: 2 },
   // The badge's stripes run at the head's right: a long name lies over them, on a shade.
-  name: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 21, textShadowColor: colours.wordShadow, textShadowRadius: 6 },
+  name: { fontFamily: fonts.bold, fontSize: 17, ...WHOLE_LETTERS, textShadowColor: colours.wordShadow, textShadowRadius: 6 },
   middle: { alignItems: "center", gap: 18, paddingTop: 16, paddingBottom: 24 },
   square: { borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center", paddingHorizontal: 26, paddingVertical: 20 },
   squareWaiting: { backgroundColor: colours.stripeLight },

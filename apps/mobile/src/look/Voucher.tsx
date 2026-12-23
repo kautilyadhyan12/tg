@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Polygon, Stop } from "react-native-svg";
 import { colours, medal, objects, shadows } from "./colours";
 import { Icon } from "./Icon";
-import { fonts, Txt } from "./Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "./Txt";
 
 // A gift as a voucher (44a, Kd's drawing of Invite a friend): the member's own dark with gold thread, their friend's on
 // cream paper, leaning towards each other, each with its gold rosette.
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   notchRight: { right: -NOTCH / 2 },
   rosette: { position: "absolute", right: 16, top: 12 },
   beside: { marginRight: 56 },
-  gift: { marginTop: 6, fontFamily: fonts.bold, fontSize: 20 },
+  gift: { marginTop: 6, fontFamily: fonts.bold, fontSize: 20, ...WHOLE_LETTERS },
   note: { flexDirection: "row", gap: 9, marginTop: 9 },
   tick: { paddingTop: 2 },
   grow: { flex: 1 },

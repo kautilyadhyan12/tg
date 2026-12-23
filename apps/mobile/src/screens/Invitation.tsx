@@ -31,7 +31,7 @@ import { Clipboard, Paper, PaperRule, SignLine } from "../look/Paper";
 import { pictures } from "../look/pictures";
 import { ResultBand } from "../look/ResultBand";
 import { Tick } from "../look/Tick";
-import { fonts, Txt } from "../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { PlaceCircle } from "./gym/PlaceCircle";
 import { NO_ANSWER } from "./SignIn";
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   invite: { gap: 12 },
   view: { alignSelf: "center", width: "100%" },
   card: { flexDirection: "row", gap: 12 },
-  name: { fontSize: 17, lineHeight: 22, marginTop: 2 },
+  name: { fontSize: 17, ...WHOLE_LETTERS, marginTop: 2 },
   tag: { alignSelf: "flex-start", marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 11 },
   tagWord: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 15 },
   invited: { backgroundColor: colours.orange },
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   line: { flexDirection: "row", alignItems: "center", gap: 12 },
   letter: { alignItems: "center", marginHorizontal: -2, marginTop: 6, paddingTop: 22, transform: [{ rotate: "-0.6deg" }] },
-  letterName: { fontSize: 20, lineHeight: 26, marginTop: 10, textAlign: "center" },
+  letterName: { fontSize: 20, ...WHOLE_LETTERS, marginTop: 10, textAlign: "center" },
   letterRule: { alignSelf: "stretch", marginVertical: 14 },
   part: { gap: 8 },
   seen: { gap: 8, marginTop: 6 },

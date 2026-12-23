@@ -23,7 +23,7 @@ import { PictureTop } from "../look/PictureTop";
 import { Shelves, WaitingShelves, type ShelfThing } from "../look/Shelves";
 import { typedName } from "./greeting";
 import { PlaceCard, PlaceLeft, PlacesLine, WaitingCard } from "./gym/PlaceCards";
-import { Txt } from "../look/Txt";
+import { Txt, WHOLE_LETTERS } from "../look/Txt";
 import { useTapAsked } from "../notifications/Notifications";
 import { weekOfDay } from "../notifications/phone";
 import { useSession } from "../session/SessionProvider";
@@ -660,7 +660,7 @@ const styles = StyleSheet.create({
     backgroundColor: colours.placeNone,
     boxShadow: shadows.slip,
   },
-  noneTitle: { fontSize: 20, lineHeight: 26 },
+  noneTitle: { fontSize: 20, ...WHOLE_LETTERS },
   address: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { colours } from "./colours";
 import { Icon } from "./Icon";
-import { fonts, Txt } from "./Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "./Txt";
 
 /** How something ended, said large in a green band with its mark (Kd, 2026-12-23): "You signed …", "You’re a member of …". */
 export function ResultBand({ title, line, testID }: { title: string; line: string; testID?: string }) {
@@ -24,5 +24,5 @@ const styles = StyleSheet.create({
   band: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: colours.goodBandLine, backgroundColor: colours.goodBand },
   mark: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colours.goodText },
   grow: { flex: 1, gap: 2 },
-  title: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, letterSpacing: 0 },
+  title: { fontFamily: fonts.bold, fontSize: 17, ...WHOLE_LETTERS, letterSpacing: 0 },
 });
