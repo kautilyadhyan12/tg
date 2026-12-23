@@ -7516,15 +7516,16 @@ whole page, and the website goes on. A finger drives it as a wheel does.
   today's hours in the first picture, with See memberships; the business's reasons to choose it, its facilities and its hours in
   the next; the offer in the fifth. A part the business hides is hidden here too.
 - *Photos* are whole, in every design: a frame is its photo's own shape, a line's photos share one height, and none is taller than
-  the window. FAQ takes up to three, as the other parts do, in every look.
+  the window or drawn wider than the photo is. FAQ takes up to three, as the other parts do, in every look.
 - *Under it* every part of the website, each coming in once: words beside photos, the coaches in a row, the questions as speech,
   the hours beside Get in touch, a strip of the drawings going past, and a last picture with the button to the memberships.
+- *Memberships:* four, then the rest at See all, which works before the page's code has come and with none; printed, all of them.
 - *Before the code comes* the first picture, the prices and Join are already there (Q14-a).
 - *Limits, tested:* a visit's drawings and lettering are 450 KB or less on a phone and 900 KB or less on a computer, for every
   kind; no videos; every word at 7 to 1 or more in every colour.
 - *A colour's name* is what is drawn: Black is called White on Bold, which draws it white.
 - What the next designs share (the held screen, the coming in, the layout under it) is apart from Comic's own paint.
-- *The worst thing:* it shows what the business hid, or hides a price or Join. Screen or wording.
+- *The worst thing:* it shows what the business hid, or hides a price or Join. Reviewed, at Kd's ask.
 
 **Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
 online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.
