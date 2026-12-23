@@ -187,15 +187,37 @@ export const RECEIPT_MOST = 0.6;
  *  note), so its title and buttons stay on screen. */
 export const ASK_MOST = 0.6;
 
-/** The camera screen (53a, Kd's drawing of 2026-11-26), read from 2 to 3 metres: the count's digits and the reference clip's
- *  tile in the top corners, as drawn on Kd's phone (432 × 960), never taking more of a short or opened phone's height than
- *  they took there, so the person below them stays in view. */
+/** The camera screen (53a; its look 53p, Kd's drawing of 2026-12-24), read from 2 to 3 metres: the count's numerals and the
+ *  reference clip in the top corners, as drawn on Kd's phone (432 × 960), never taking more of a short or opened phone's
+ *  height than they took there, so the person below them stays in view. The clip keeps its own shape (9 by 16), so none of it
+ *  is cut. `laneFoot`: how far over the bar at the foot the torch's lane ends, clear of the one line that is said there. */
 export const CAMERA_DIGITS = 112;
-export const CAMERA_TILE = { width: 132, height: 235 } as const;
-export function cameraSizes(screenHeight: number): { digits: number; tile: { width: number; height: number } } {
+export const CAMERA_TILE = { width: 108, height: 192 } as const;
+export const CAMERA_LANE_FOOT = 236;
+export function cameraSizes(screenHeight: number): { digits: number; tile: { width: number; height: number }; laneFoot: number } {
   const digits = Math.round(Math.min(CAMERA_DIGITS, screenHeight * (CAMERA_DIGITS / 960)));
   const tall = Math.round(Math.min(CAMERA_TILE.height, screenHeight * (CAMERA_TILE.height / 960)));
-  return { digits, tile: { width: Math.round((tall * CAMERA_TILE.width) / CAMERA_TILE.height), height: tall } };
+  return { digits, tile: { width: Math.round((tall * CAMERA_TILE.width) / CAMERA_TILE.height), height: tall }, laneFoot: Math.round(Math.min(CAMERA_LANE_FOOT, screenHeight * (CAMERA_LANE_FOOT / 960))) };
+}
+
+/** How wide the camera clip's tab is ("Follow along" under it): the clip's own width, or as much wider as keeps its words from
+ *  being drawn smaller than 12 points, and larger than that at the phone's larger text sizes. The words are 6.16 of their
+ *  size wide (Inter Bold, read from the font's file); the arrow and the room beside them take 26. */
+export const FOLLOW_TAB = { words: 6.17, least: 12, beside: 26 } as const;
+export function followTabWide(clip: number, fontScale: number): number {
+  const growth = Math.max(1, Math.min(fontScale, MOST_TEXT_GROWTH) / 1.15);
+  return Math.max(clip, Math.ceil(FOLLOW_TAB.words * FOLLOW_TAB.least * growth) + FOLLOW_TAB.beside);
+}
+
+/** The carved numerals' own measures (Cinzel ExtraBold, read from the font's file), shares of the size they are set in: how
+ *  tall a digit stands, the room over and under the line it stands on, and how wide the widest digit and a ":" are. */
+export const CARVED = { tall: 0.714, ascent: 0.976, descent: 0.372, digit: 0.672, colon: 0.236 } as const;
+/** The size that draws `text` in carved numerals `tall` points high, or as high as `room` points across let them be. Every digit
+ *  is given the widest one's room, so the numerals keep their size while the count has as many places (59 seconds to 1:00 has
+ *  one more, and a colon). */
+export function carvedSize(text: string, tall: number, room: number): number {
+  const across = Array.from(text).reduce((sum, ch) => sum + (ch === ":" ? CARVED.colon : CARVED.digit), 0);
+  return Math.max(1, Math.floor(Math.min(tall / CARVED.tall, across > 0 ? room / across : Infinity)));
 }
 
 /** Follow along's timer (53b-ii, Kd's drawing of 2026-11-27): "00:30" takes five places where the camera's count takes two,

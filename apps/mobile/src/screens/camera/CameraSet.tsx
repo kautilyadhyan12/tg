@@ -1,26 +1,28 @@
 import type { Say } from "@app/movement";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View, processColor, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, View, processColor, type NativeSyntheticEvent, type TextStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ASIDE_WORDS, FACE_WORDS, NO_VIEW, SETTLE_WORDS, STILL_WORDS, type LineTone, type LiveSet, type LiveView, type SetNow } from "../../camera/liveSet";
 import { PoseCameraView, type BodyDrawing } from "../../camera/poseCameraNative";
 import type { PoseEvent } from "../../camera/poseFrame";
-import { BODY_RULES } from "../../camera/skeleton";
+import { BODY_RULES, TAG_LEFT, TAG_WORDS } from "../../camera/skeleton";
 import { clipOf } from "../../camera/voice";
 import { Button } from "../../look/Button";
 import { colours, shadows } from "../../look/colours";
 import { Icon } from "../../look/Icon";
-import { MOST_TEXT_GROWTH, cameraSizes } from "../../look/sizing";
-import { EYEBROW, Txt, fonts } from "../../look/Txt";
+import { usePageSize } from "../../look/Sides";
+import { MOST_TEXT_GROWTH, cameraSizes, followTabWide } from "../../look/sizing";
+import { Txt, WHOLE_LETTERS, fonts } from "../../look/Txt";
 import { soundNative } from "../../sound/soundNative";
-import { Led } from "../library/Records";
-import { BoxFoot } from "./CameraBox";
+import { BoxBar } from "./CameraBox";
+import { CarvedCount, KEPT, Mark, OutlinedWords, SetTitle, TorchLane } from "./CameraLook";
 
-// The camera screen (ROADMAP Stage 5 53a; Kd's drawing of 2026-11-26, "The camera screen", boards 2 to 5): the selfie
-// camera's picture across the whole phone, seen by somebody 2 to 3 metres from it who can press nothing. Over it only
-// what they can read from there: the count in the top left in big lit digits, the exercise's reference clip in the top
-// right, the person's own body lines and the corners round whom the camera follows, and one line at the foot, only
-// while there is something to say. A tap anywhere opens the box of everything else (`children`, the host's own).
+// The camera screen (ROADMAP Stage 5 53a; its look 53p, Kd's drawing of 2026-12-24): the selfie camera's picture across the
+// whole phone, seen by somebody 2 to 3 metres from it who can press nothing. Over it only what they can read from there: the
+// count in the top left in carved numerals, the torch climbing the lane under it to the wreath at the target, the
+// exercise's reference clip in the corner at the top right, the person's own body lines and the corners round whom the camera
+// follows, and one line at the foot, only while there is something to say. A tap anywhere opens the box of everything else
+// (`children`, the host's own).
 
 export const STOPPED_WORDS = "The camera stopped. Count this set yourself.";
 /** The set-up's words until the camera sees something to say more of (`LiveView.advice`, 53l); an exercise whose phone has a
@@ -48,22 +50,27 @@ const argb = (colour: string): number => {
   return typeof n === "number" ? n : 0;
 };
 
-/** The person the camera follows, as the phone draws them on their own picture (Kd's drawing): white lines with a gold
- *  glow, a dark ring with a gold dot on each joint, gold corners round them, "Tracking you" over the corners. */
+/** The person the camera follows, as the phone draws them on their own picture (Kd's drawings): white lines with a gold
+ *  glow, a dark ring with a gold dot on each joint, green corners round them on a dark line, "Tracking you" on a green tag
+ *  over the corners. */
 export const BODY_DRAWING: BodyDrawing = {
   ...BODY_RULES,
   words: TRACKING_WORDS.toUpperCase(),
   font: fonts.bold,
-  wordsSize: EYEBROW.size,
-  wordsLine: EYEBROW.line,
-  wordsSpacing: EYEBROW.spacing,
+  wordsSize: TAG_WORDS.size,
+  wordsLine: TAG_WORDS.line,
+  wordsSpacing: TAG_WORDS.spacing,
   wordsGrowth: MOST_TEXT_GROWTH,
   line: argb(colours.bodyLine),
   glow: argb(colours.bodyGlow),
   halo: argb(colours.bodyHalo),
   joint: argb(colours.bodyJoint),
   gold: argb(colours.gold),
-  shadow: argb(colours.wordShadow),
+  box: argb(colours.trackBox),
+  boxEdge: argb(colours.trackBoxEdge),
+  onBox: argb(colours.onTrackBox),
+  tagTop: 0,
+  tagLeft: TAG_LEFT,
 };
 
 const inOrder = (say: Say): void => {
@@ -74,11 +81,16 @@ const inOrder = (say: Say): void => {
 export interface CameraSetProps {
   /** The host's own set, which it asks for the set's end. */
   live: LiveSet;
-  /** "Squat · Set 2 of 3". */
+  /** "Squat · Set 2 of 3", and which set of how many, for the dots beside it. */
   title: string;
-  /** The count as the wall timer lights it ("07", "00:12"), and its target ("/ 10"). */
+  sets: { at: number; of: number };
+  /** The count as it is shown ("07"; a hold's seconds, "18", "1:05"), and its target ("/ 10", "/ 30 s"). */
   digits: string;
   of: string;
+  /** The same count as a number, for the torch's lane: the reps shown, or a hold's whole seconds (`timed`). Its target is
+   *  `now.target`. */
+  done: number;
+  timed: boolean;
   paused: boolean;
   /** A short sound for each counted rep, and the coach's voice. */
   sound: boolean;
@@ -106,9 +118,9 @@ export interface CameraSetProps {
   children?: ReactNode;
 }
 
-export function CameraSet({ live, title, digits, of, paused, sound, say = inOrder, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
+export function CameraSet({ live, title, sets, digits, of, done, timed, paused, sound, say = inOrder, now, stopped, reference, onCamera, onProblem, onTap, boxWords, onFollow, onEnd, onResume, children }: CameraSetProps) {
   const insets = useSafeAreaInsets();
-  const screen = useWindowDimensions();
+  const screen = usePageSize();
   const sizes = cameraSizes(screen.height);
   const [view, setView] = useState<LiveView>(NO_VIEW);
   const shown = useRef<LiveView>(NO_VIEW);
@@ -165,12 +177,25 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
   const setUp = on && view.stage === "setUp" && !pausedNow;
   // Follow along follows the reference: no tile, nothing to follow.
   const follow = reference === null ? undefined : onFollow;
+  // The count has the room the clip's corner leaves it, less its target's own words.
+  const ofWide = of.length * OF_LETTER * Math.min(screen.fontScale, MOST_TEXT_GROWTH);
+  const countRoom = screen.width - COUNT_LEFT - OF_GAP - ofWide - (reference === null ? COUNT_LEFT : sizes.tile.width + TILE_EDGE + OF_GAP);
+  const laneTop = insets.top + COUNT_TOP + sizes.digits + LANE_UNDER_COUNT;
+  // The lane ends clear of the line at the foot, always in the same place; where more is said there than that (the set-up's
+  // words, how to do the exercise at the largest text on a small phone), it ends over them, never behind their letters.
+  const footUsual = insets.bottom + FOOT_EDGE + sizes.laneFoot;
+  const [footTall, setFootTall] = useState(footUsual);
+  const laneTall = screen.height - laneTop - Math.max(footUsual, footTall);
+  // The box's tag stays under the count, whose target's words were hard to read over it.
+  const tagTop = insets.top + COUNT_TOP + sizes.digits + OF_GAP;
+  const drawing = useMemo(() => ({ ...BODY_DRAWING, tagTop }), [tagTop]);
+  const tabWide = followTabWide(sizes.tile.width, screen.fontScale);
   return (
     <View testID="camera-screen" style={styles.page}>
       {on ? (
         <Camera
           active={!paused}
-          drawing={BODY_DRAWING}
+          drawing={drawing}
           onPose={pose}
           onProblem={() => {
             onProblem();
@@ -180,70 +205,80 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
       ) : null}
       {pausedNow ? <View testID="camera-paused-scrim" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim]} /> : null}
       <Pressable testID="camera-tap" style={StyleSheet.absoluteFill} onPress={onTap} accessibilityRole="button" accessibilityLabel={TAP_WORDS}>
-        <View pointerEvents="none" style={[styles.foot, styles.shade]} />
-        <View style={[styles.corners, { top: insets.top + 10 }]} pointerEvents="box-none">
-          <View style={styles.count} accessible accessibilityLabel={`${digits} ${of}`} pointerEvents="none">
-            <Led text={digits} colour={view.flash && !paused ? "ledGreen" : "ledRed"} height={sizes.digits} bare />
-            <Txt kind="h1" style={styles.of}>
-              {of}
-            </Txt>
-          </View>
-          {reference === null ? null : (
-            <View style={styles.side} pointerEvents="box-none">
-              {/* A press on the clip itself is the same as its button: the button is the one a screen reader finds. */}
-              <Pressable testID="camera-tile" accessible={false} disabled={follow === undefined} onPress={follow} style={[styles.tile, { width: sizes.tile.width, height: sizes.tile.height }, setUp ? styles.tileSetUp : null]}>
-                {reference}
-              </Pressable>
-              {follow === undefined ? null : (
-                <Pressable accessibilityRole="button" accessibilityLabel={FOLLOW_WORDS} onPress={follow} style={[styles.follow, { minWidth: sizes.tile.width }]}>
-                  <Icon name="expand" size={15} colour="orangeLight" />
-                  <Txt kind="small" colour="text" style={styles.followWords}>
-                    {FOLLOW_WORDS}
-                  </Txt>
-                </Pressable>
-              )}
-            </View>
-          )}
+        <View pointerEvents="none" style={[styles.top, styles.topShade]} />
+        <View pointerEvents="none" style={[styles.foot, setUp ? styles.footSetUp : null, styles.footShade]} />
+        <View style={[styles.lane, { top: laneTop }]} pointerEvents="none">
+          <TorchLane done={done} target={now.target ?? 0} timed={timed} tall={laneTall} />
         </View>
-        <View style={[styles.bottom, { paddingBottom: insets.bottom + 20 }]} pointerEvents="box-none">
+        <View testID="camera-count-row" {...KEPT} style={[styles.count, { top: insets.top + COUNT_TOP - COUNT_ROOM.top }]} accessible accessibilityLabel={`${digits} ${of}`} pointerEvents="none">
+          <CarvedCount text={digits} counted={view.flash && !paused} tall={sizes.digits} room={countRoom} />
+          <Txt kind="h1" style={styles.of}>
+            {of}
+          </Txt>
+        </View>
+        {reference === null ? null : (
+          <View style={[styles.side, { top: insets.top + TILE_TOP, width: tabWide }]} pointerEvents="box-none">
+            {/* A press on the clip itself is the same as its button: the button is the one a screen reader finds. */}
+            <Pressable testID="camera-tile" accessible={false} disabled={follow === undefined} onPress={follow} style={[styles.tile, sizes.tile, follow === undefined ? styles.tileAlone : null]}>
+              {reference}
+            </Pressable>
+            {follow === undefined ? null : (
+              <Pressable accessibilityRole="button" accessibilityLabel={FOLLOW_WORDS} onPress={follow} hitSlop={{ bottom: 8 }} style={[styles.follow, tabWide > sizes.tile.width ? styles.followWider : null]}>
+                <Icon name="expand" size={13} colour="text" />
+                <Txt kind="small" colour="text" numberOfLines={1} fit style={styles.followWords}>
+                  {FOLLOW_WORDS}
+                </Txt>
+              </Pressable>
+            )}
+            {setUp ? <View testID="camera-tile-ring" pointerEvents="none" style={[styles.ring, { width: sizes.tile.width + RING * 2, height: sizes.tile.height + RING * 2 }, follow === undefined ? styles.ringAlone : null]} /> : null}
+          </View>
+        )}
+        <View
+          testID="camera-foot"
+          style={[styles.bottom, { paddingBottom: insets.bottom + FOOT_EDGE }]}
+          pointerEvents="box-none"
+          onLayout={(e) => {
+            const tall = Math.max(footUsual, Math.ceil(e.nativeEvent.layout.height) + LANE_CLEAR);
+            // Nothing is drawn again for what is no taller than usual.
+            if (tall !== footTall) setFootTall(tall);
+          }}
+        >
           {setUp ? (
-            <View style={styles.setUp}>
-              {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
-              <Txt kind="h2" style={styles.shadow}>
-                {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
-              </Txt>
-              <Txt kind="body" colour="text" style={styles.shadow}>
-                {SET_UP_LINE}
-              </Txt>
-              {follow === undefined ? null : (
-                <View style={styles.busy}>
-                  <Icon name="users" size={18} colour="orangeLight" />
-                  <Txt kind="strong" style={[styles.grow, styles.shadow]}>
-                    {FOLLOW_LINE}
-                  </Txt>
-                </View>
-              )}
+            <>
+              <View testID="camera-set-up" style={styles.setUp}>
+                {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
+                <OutlinedWords
+                  kind="h2"
+                  style={styles.setUpWords}
+                  words={view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
+                />
+                <OutlinedWords kind="strong" style={styles.setUpLine} edge={2} words={SET_UP_LINE} />
+                {follow === undefined ? null : (
+                  <View style={styles.busy}>
+                    <Icon name="users" size={18} colour="orangeLight" />
+                    <View style={styles.grow}>
+                      <OutlinedWords kind="strong" style={styles.setUpLine} edge={2} words={FOLLOW_LINE} />
+                    </View>
+                  </View>
+                )}
+              </View>
               {/* The target can be set before the first rep. */}
-              {children === undefined ? <BoxFoot words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
-            </View>
+              {children === undefined ? <BoxBar words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
+            </>
           ) : (
             <>
               {pausedNow ? (
                 <>
-                  <View testID="camera-paused" style={[styles.line, styles.lineDark]} accessibilityLiveRegion="polite">
-                    <Txt kind="big" colour="text" style={styles.centre}>
-                      {PAUSED_WORDS}
-                    </Txt>
+                  <View testID="camera-paused" style={styles.said} accessibilityLiveRegion="polite">
+                    <OutlinedWords words={PAUSED_WORDS} style={styles.coach} />
                   </View>
                   {onResume === undefined ? null : <Button label="Resume" raised wide onPress={onResume} style={styles.resume} />}
                 </>
               ) : line === null ? null : (
                 <Foot line={line} />
               )}
-              <Txt kind="strong" style={[styles.centre, styles.shadow]}>
-                {title}
-              </Txt>
-              {children === undefined ? <BoxFoot words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
+              <SetTitle title={title} sets={sets} />
+              {children === undefined ? <BoxBar words={boxWords} onPress={onTap} onEnd={onEnd} /> : null}
             </>
           )}
         </View>
@@ -253,19 +288,28 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
   );
 }
 
-/** The line at the foot, or the camera's own end: "stopped", in the page's own dark. */
+/** The line at the foot, or the camera's own end: "stopped". */
 interface FootLine {
   readonly words: string;
   readonly tone: LineTone | "stopped";
 }
 
-/** The one line at the foot: amber for a rep that did not count, red for what the camera cannot see, dark for the coach's
- *  correction or praise and once the camera has stopped. */
+/** The one line at the foot: amber for a rep that did not count, red for what the camera cannot see, each with its mark; the
+ *  coach's correction or praise, and the camera's own end, in white words with a dark outline straight on the picture. */
 function Foot({ line }: { line: FootLine }) {
+  const long = line.words.length > LONG_LINE;
+  if (line.tone === "coach" || line.tone === "stopped") {
+    return (
+      <View testID="camera-line" style={styles.said} accessibilityLiveRegion="polite">
+        <OutlinedWords words={line.words} style={long ? styles.longWords : styles.coach} />
+      </View>
+    );
+  }
   const amber = line.tone === "short";
   return (
-    <View testID="camera-line" style={[styles.line, line.tone === "unseen" ? styles.lineRed : amber ? styles.lineAmber : styles.lineDark]} accessibilityLiveRegion="polite">
-      <Txt kind={line.tone === "stopped" ? "big" : "h1"} colour={amber ? "onFootAmber" : "text"} style={styles.centre}>
+    <View testID="camera-line" style={[styles.line, amber ? styles.lineAmber : styles.lineRed]} accessibilityLiveRegion="polite">
+      <Mark amber={amber} />
+      <Txt kind="h1" colour={amber ? "onFootAmber" : "text"} style={[styles.grow, long ? null : styles.told]}>
         {line.words}
       </Txt>
     </View>
@@ -279,29 +323,64 @@ function saysOtherwise(a: LiveView, b: LiveView): boolean {
   return a.stage !== b.stage || a.reps !== b.reps || second(a.heldMs) !== second(b.heldMs) || a.flash !== b.flash || a.line?.words !== b.line?.words || a.line?.tone !== b.line?.tone || a.still !== b.still || a.settling !== b.settling || a.facing !== b.facing || a.aside !== b.aside || a.advice !== b.advice;
 }
 
+/** How far the count stands from the phone's side and from under its status bar, and the room between it and its target. */
+const COUNT_LEFT = 16;
+const COUNT_TOP = 12;
+/** Room round the count inside what is kept drawn: its soft edge, and a carved 3, 5 or 9, whose foot hangs under the line. */
+const COUNT_ROOM = { left: 10, top: 12, right: 10, bottom: 24 } as const;
+const OF_GAP = 8;
+/** About how wide a letter of the target's words is, at the phone's own text size. */
+const OF_LETTER = 15;
+/** The clip sits in the corner itself: against the side and straight under the status bar (Kd, 2026-12-24). */
+const TILE_EDGE = 5;
+const TILE_TOP = 4;
+const RING = 3;
+/** The torch's lane starts this far under the count, its middle in line with the count's first numeral. */
+const LANE_UNDER_COUNT = 28;
+/** How far over the words at the foot the lane ends. */
+const LANE_CLEAR = 10;
+/** The bar's own distance from the phone's foot. */
+const FOOT_EDGE = 12;
+/** A line longer than this (how to do the exercise, 53n) keeps the size it had, so it takes no more of the picture. */
+const LONG_LINE = 45;
+
+const saidWords: TextStyle = { fontFamily: fonts.bold, color: colours.text };
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page, overflow: "hidden" },
-  corners: { position: "absolute", left: 16, right: 8, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  count: { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingTop: 6 },
-  of: { color: colours.text, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
-  tile: { borderRadius: 18, overflow: "hidden", borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.raised, boxShadow: shadows.cameraTile },
-  tileSetUp: { borderWidth: 2, borderColor: colours.orange },
-  // The button lines up with the clip on the right and grows to its left with its words, kept on one line.
-  side: { alignItems: "flex-end", gap: 8 },
-  follow: { minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: colours.orange, backgroundColor: colours.raised, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 8, paddingVertical: 6 },
-  followWords: { fontFamily: fonts.semibold, textAlign: "center" },
-  busy: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.lineStrong },
+  count: { position: "absolute", left: COUNT_LEFT - COUNT_ROOM.left, paddingLeft: COUNT_ROOM.left, paddingTop: COUNT_ROOM.top, paddingRight: COUNT_ROOM.right, paddingBottom: COUNT_ROOM.bottom, flexDirection: "row", alignItems: "flex-end", gap: OF_GAP },
+  // Its letters stand on the line the numerals stand on: Inter's own room under a line is about 7 points here.
+  of: { marginBottom: -6, color: colours.text, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  lane: { position: "absolute", left: 8 },
+  side: { position: "absolute", right: TILE_EDGE, alignItems: "flex-end" },
+  tile: { borderTopLeftRadius: 14, borderTopRightRadius: 14, overflow: "hidden", backgroundColor: colours.raised, boxShadow: shadows.cameraTile },
+  tileAlone: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  // Drawn over the clip's edge, so the clip keeps its size as the set starts.
+  ring: { position: "absolute", right: -RING, top: -RING, borderWidth: RING, borderColor: colours.orange, borderTopLeftRadius: 14 + RING, borderTopRightRadius: 14 + RING },
+  ringAlone: { borderBottomLeftRadius: 14 + RING, borderBottomRightRadius: 14 + RING },
+  // Joined to the clip's foot, as wide as it, or wider to the left where the words need it (`followTabWide`); on one line.
+  follow: { alignSelf: "stretch", minHeight: 40, borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderTopWidth: 1, borderTopColor: colours.laneEdge, backgroundColor: colours.cameraTab, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 4, paddingVertical: 4 },
+  followWider: { borderTopLeftRadius: 16 },
+  followWords: { flexShrink: 1, fontFamily: fonts.bold, textAlign: "center" },
+  setUp: { gap: 10, paddingHorizontal: 8, marginBottom: 12 },
+  busy: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1 },
-  foot: { position: "absolute", left: 0, right: 0, bottom: 0, height: "22%" },
-  shade: { experimental_backgroundImage: `linear-gradient(to bottom, ${colours.cameraShadeClear}, ${colours.cameraShade})` },
-  bottom: { position: "absolute", left: 16, right: 16, bottom: 0, gap: 6 },
-  setUp: { gap: 8, paddingBottom: 14 },
-  line: { minHeight: 68, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 14, alignItems: "center", justifyContent: "center", marginBottom: 8 },
+  top: { position: "absolute", left: 0, right: 0, top: 0, height: "24%" },
+  topShade: { experimental_backgroundImage: `linear-gradient(to bottom, ${colours.cameraTopShade}, ${colours.cameraShadeClear})` },
+  foot: { position: "absolute", left: 0, right: 0, bottom: 0, height: "34%" },
+  // The set-up's words reach higher than the title does.
+  footSetUp: { height: "50%" },
+  footShade: { experimental_backgroundImage: `linear-gradient(to bottom, ${colours.cameraShadeClear} 0%, ${colours.cameraFootShade} 70%, ${colours.cameraFootDeep} 100%)` },
+  bottom: { position: "absolute", left: 14, right: 14, bottom: 0, gap: 8 },
+  setUpWords: { fontSize: 25, ...WHOLE_LETTERS, letterSpacing: -0.3 },
+  setUpLine: { color: colours.text },
+  line: { minHeight: 76, borderRadius: 22, paddingHorizontal: 20, paddingVertical: 14, flexDirection: "row", alignItems: "center", gap: 14, marginBottom: 6 },
   lineAmber: { backgroundColor: colours.footAmber },
   lineRed: { backgroundColor: colours.footRed },
-  lineDark: { backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
-  centre: { textAlign: "center" },
+  told: { fontSize: 30, ...WHOLE_LETTERS, letterSpacing: -0.4 },
+  said: { paddingHorizontal: 6, marginBottom: 10 },
+  coach: { ...saidWords, textAlign: "center", fontSize: 34, ...WHOLE_LETTERS, letterSpacing: -0.4 },
+  longWords: { ...saidWords, textAlign: "center", fontSize: 28, ...WHOLE_LETTERS, letterSpacing: -0.4 },
   scrim: { backgroundColor: colours.scrim },
   resume: { marginBottom: 8 },
-  shadow: { textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
 });

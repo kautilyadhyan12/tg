@@ -249,6 +249,8 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     expect(drawing?.line).toBe(processColor(colours.bodyLine));
     expect(drawing?.glow).toBe(processColor(colours.bodyGlow));
     expect(drawing?.gold).toBe(processColor(colours.gold));
+    // The box round me and its tag, bright green on a dark line (53p).
+    expect([drawing?.box, drawing?.boxEdge, drawing?.onBox]).toEqual([colours.trackBox, colours.trackBoxEdge, colours.onTrackBox].map((c) => processColor(c)));
     await play(SQUATS.slice(0, 40));
     // Drawn by the app's script, the lines reached the screen after the picture (Kd at 53a's run).
     expect(screen.queryByTestId("camera-body")).toBeNull();
@@ -262,8 +264,12 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     await fireEvent.press(screen.getByTestId("camera-tap"));
     const box = screen.getByTestId("camera-box");
     for (const name of ["Pause", "Sound on", "End", "Reset set", "Count this set myself", "Skip exercise"]) expect(within(box).getByRole("button", { name })).toBeTruthy();
+    const lit = () => screen.queryAllByTestId("notch-lit", { includeHiddenElements: true }).length;
+    expect(lit()).toBe(3);
     await fireEvent.press(within(box).getByRole("button", { name: "One rep more" }));
     expect(countSays()).toBe("04 / 10");
+    // The torch's lane says the same count (53p).
+    expect(lit()).toBe(4);
     await fireEvent.press(within(box).getByRole("button", { name: "Lower the target" }));
     expect(countSays()).toBe("04 / 9");
     expect(within(box).getByText("None")).toBeTruthy();

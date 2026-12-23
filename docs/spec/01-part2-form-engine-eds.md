@@ -2720,8 +2720,9 @@ than 2 m/s² from Earth's, or with a turn that is not a quarter turn), and the
 set is the engine's own `CameraSet` (`LiveSet`), which also keeps its summary where the exercise has a camera file. Every
 exercise gets this one screen; only what it counts is the exercise's own. **What it shows** (Kd's drawing of 2026-11-26):
 until the person first stands ready, where the phone goes ("Place your phone like the picture, then get into position." since 53l) and where it may stand;
-then the count in the top left in lit digits with no unlit ones behind them, green for 0.6 s with the workout's rep sound at
-each counted rep; the exercise's reference clip in the top right; the person's own lines, joints and gold corners while the
+then the count in the top left in lit digits with no unlit ones behind them (carved numerals since 53p, "As built, the camera
+screen's look" in §12.6), green for 0.6 s with the workout's rep sound at
+each counted rep; the exercise's reference clip in the top right; the person's own lines, joints and corners while the
 lock follows them; and one line at the foot, only while there is something to say: a rep's reason in its movement's own words
 for 4 s (amber for a rep that fell short, red for what the camera could not see), or "The camera can't see you." once the
 person has been unseen 2 s. A tap opens a box from the bottom with the count by hand, the target and the weight, Set done,
@@ -4737,6 +4738,35 @@ nothing of its own to set:
 - **Known open:** a rep begun in the camera's first half second, while it learns the body, is seen by nobody and lost with no word. Played
   from their very first picture, 116 sets lose reps and 52 of them are not told, this among the reasons.
 
+**As built, the camera screen's look (53p, 2026-12-23; Kd's drawing of 2026-12-24,
+`rulings/2026-12-24-44-places-redesign-plan.md`).** What the screen says, when it says it, what it counts and what is heard
+are as they were (`test/screens/cameraLook.test.tsx` reads every line in its order, and the screen before it passes the same
+test). What is drawn: the count in the carved numerals of Achievements (Cinzel), white, as tall as the lit digits were or as
+tall as its room lets it be, green for the 0.6 s of a counted rep; the clip in the corner itself, 5 points from the side and
+4 under the status bar, whole in its own shape, with "Follow along" as a tab joined to its foot, ringed in orange while
+setting up, the tab wider to the left where its words would else be under 12 points (`followTabWide`); the box round the person in bright green on a wider dark line, its words on a green tag over its middle, drawn by
+the phone's own code on Android and iPhone alike (`BODY_SIZES`, `TAG_WORDS`; each corner's arm never past a quarter of the box
+either way, so somebody lying down keeps four corners; the tag never off the screen, under the count and past the torch's lane,
+`tagTop` and `tagLeft`, where it would lie behind them); the coach's words, the set-up's, "Paused" and the camera's own end
+in white with a dark outline straight on the picture, never on a dark box (Kd, `rulings/2026-12-23-53p.md`); a rep that did not
+count amber and out of view red, as before, each with a mark; and the box's button with End in one bar the picture shows through. The question before the camera (53m-i) draws the
+same green box. Two things are new, both in the drawing Kd passed: **the torch's lane** up the left edge (`lane.ts`: a notch
+for each rep of a target of 20 or fewer, for a hold every 5 s or as far apart as keeps them to 20; the torch at the reps or
+whole seconds done; the wreath over it lit at the target; its foot always in one place, but over the words where more is said there than one line), and **a dot for each set** beside the title. Neither decides
+anything, and neither moves with a picture of the camera: the screen is drawn again only when what it says changes, which is
+the job's first test. A light round the phone's edge and a "+1" were drawn and refused. **What it costs the phone** (Kd's moto g35, 3.4 GB of memory,
+2026-12-23; a recorded woman's squat fed to the camera in its pictures' place, the old and the new look in turn every 10 s for
+four minutes, the camera and the model left running between them): in the first hundred seconds, the phone quiet, 18.4, 19.5,
+12.4, 18.9 and 18.2 pictures a second with the old look and 18.6, 19.2, 16.1, 19.9 and 13.2 with the new: level, 17.5
+against 17.4, and level in the drawing thread's time, 13.1 against 13.3 ms a picture. Over the whole run the new was as fast or
+faster in 13 of 17 neighbouring turns, but the phone had slowed by then, so no more is claimed than no slower. As first
+built it took up to 21 against 14: Android lays every picture of the camera under the words afresh and draws large letters, soft
+edges and a path's round corners again each time. So the count, the title and the outlined words are kept drawn (`KEPT`, made
+again only when they change), and the box's corners are shapes the graphics chip draws by itself, never a path (`corners` in
+`PoseCameraView.kt`). After about two minutes the test copy slowed with either look, the phone short of memory; with his real camera and
+the new look alone it fell from 20 pictures a second to 5 or 6 within 12 seconds, its fast cores held at 1.23 of 2.21 GHz by its
+heat and two other apps at work. The old look was not run beside that one, so it says nothing of either.
+
 - **Only what is happening in front of the camera** (Kd: *"it should not be static like say
   this line after this line … it should be relevent to the scene"*). A line belongs to one
   thing the engine detects and plays only when that has just happened; nothing plays on a
@@ -5209,7 +5239,7 @@ exercises).** Two more files of each exercise, made in the clip's own step so th
   the small picture from the published picture's own bytes (`--from` another exercise folder's media, checked by its sha256).
 - **The question** is Kd's drawing (`docs/design/phone/pages/camera-question.webp`) where the exercise's question picture is on
   the phone as the question opens: a page of its own, the picture from the top of the phone, dimmed a little, its body whole and
-  as large as the room between the phone's clock and the words lets it be, the camera's own lines, rings and gold corners drawn
+  as large as the room between the phone's clock and the words lets it be, the camera's own lines, rings and corners drawn
   on it by the phone (`BODY_RULES`, `BODY_SIZES`, the camera's own numbers), darkening into the page; then the exercise's name
   alone, the same words and buttons as the box, the drawing's small white lock (every other camera screen keeps 53l's orange
   one). The body always lies in the room between the clock and the darkened foot (`stillPlace`): a body standing at full height

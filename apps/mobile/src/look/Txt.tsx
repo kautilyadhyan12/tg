@@ -3,8 +3,8 @@ import { StyleSheet, Text, type StyleProp, type TextProps, type TextStyle } from
 import { colours, type ColourName } from "./colours";
 import { MOST_TEXT_GROWTH } from "./sizing";
 
-/** The eyebrow's measures: small gold capitals over a thing. The camera screen's phone draws its own (CameraSet). */
-export const EYEBROW = { size: 11, line: 14, spacing: 1.54 } as const;
+/** The eyebrow's measures: small gold capitals over a thing. */
+const EYEBROW = { size: 11, line: 14, spacing: 1.54 } as const;
 
 /** Inter, one file a weight: Android picks a weight by the font's name. */
 export const fonts = {
