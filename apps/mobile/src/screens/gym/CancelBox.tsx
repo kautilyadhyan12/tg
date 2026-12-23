@@ -16,6 +16,7 @@ import {
 } from "@app/shared";
 import { Button } from "../../look/Button";
 import { Options } from "../../look/Choice";
+import { colours } from "../../look/colours";
 import { Sheet } from "../../look/Sheet";
 import { RECEIPT_MOST } from "../../look/sizing";
 import { Txt } from "../../look/Txt";
@@ -41,6 +42,7 @@ import {
   refusedLine,
 } from "./cancelView";
 import { newRequestKey } from "./classesView";
+import { SaidBand } from "./PayPart";
 
 // The boxes from the bottom under Cancel membership and Keep my membership (ROADMAP Stage 5 item 20k). Nothing changes
 // until the member presses a button the box shows; that button sends back the box's own key, so the server refuses a
@@ -59,7 +61,13 @@ type Step<A, D> = { kind: "loading" } | { kind: "failed"; line: string } | { kin
 /** A press whose answer was lost: pressed again, it is sent with the same request key. */
 type Lost = { membershipId: string; what: string; key: string; requestKey: string };
 
-function useLostPress() {
+export interface LostPress {
+  keyFor: (membershipId: string, what: string, key: string) => string;
+  keep: (lost: Lost) => void;
+}
+
+/** Held by the page the box opens from, so a press whose answer was lost stays the same press however often the box closes. */
+export function useLostPress(): LostPress {
   const lost = useRef<Lost | null>(null);
   return {
     /** The request key for this press: the lost one's where it is the same press of the same box. */
@@ -75,15 +83,14 @@ function useLostPress() {
 }
 
 /** The box under Cancel membership: when it ends and what is still to pay, one button a way; once cancelled, said in
- *  the box, then "Why are you leaving?" (never a must). `onDone` gives the place what to say under the membership. */
-export function CancelBox({ gymId, open, onDone, onClose }: { gymId: string; open: BoxFor | null; onDone: (membershipId: string, line: string) => void; onClose: () => void }) {
+ *  the box, then the reason (never a must). `onDone` gives the place what to say under the membership. */
+export function CancelBox({ gymId, open, lost, onDone, onClose }: { gymId: string; open: BoxFor | null; lost: LostPress; onDone: (membershipId: string, line: string) => void; onClose: () => void }) {
   const { session } = useSession();
   const { height } = useWindowDimensions();
   const [step, setStep] = useState<Step<MyCancelAsk, MyCancelDone>>({ kind: "loading" });
   const [busy, setBusy] = useState<MyCancelWhen | null>(null);
-  const [problem, setProblem] = useState<{ line: string; final: boolean } | null>(null);
+  const [problem, setProblem] = useState<{ line: string; final: boolean; above?: boolean } | null>(null);
   const [reason, setReason] = useState<{ picked: MyCancelReason | null; busy: boolean; failed: string | null; sent: boolean }>({ picked: null, busy: false, failed: null, sent: false });
-  const lost = useLostPress();
   // Reads are numbered as they start: an answer stands only if no later read has started. A press always stands: the box
   // cannot be closed, so no read starts, while a press is on its way.
   const asked = useRef(0);
@@ -140,7 +147,7 @@ export function CancelBox({ gymId, open, onDone, onClose }: { gymId: string; ope
         return;
       }
       const refused = refusedLine(answer.status, answer.error, answer.message);
-      setProblem({ line: refused.line, final: refused.final });
+      setProblem({ line: refused.line, final: refused.final, above: refused.reread });
       if (refused.reread) await read(target);
     },
     [busy, session, gymId, lost, onDone, read],
@@ -168,22 +175,24 @@ export function CancelBox({ gymId, open, onDone, onClose }: { gymId: string; ope
   const close = () => {
     if (busy === null && !reason.busy) onClose();
   };
+  const [question, note] = MY_CANCEL_REASON_QUESTION.split(" · ");
+  // One way: everything there is to know is over its button. Two: each has its own points over its own button.
+  const oneWay = step.kind === "ask" && step.ask.choices.length <= 1;
+  const said = problem === null ? null : <Problem testID="cancel-problem" line={problem.line} />;
   return (
-    <Sheet open={open !== null} title={step.kind === "done" ? MY_CANCEL_REASON_QUESTION : title} onClose={close}>
+    <Sheet open={open !== null} title={step.kind === "done" ? (question ?? "") : title} {...(step.kind === "done" && note !== undefined ? { titleNote: `· ${note}` } : {})} onClose={close}>
       {open === null ? null : (
         <ScrollView testID="cancel-box" style={[styles.scroll, { maxHeight: height * RECEIPT_MOST }]} contentContainerStyle={styles.body}>
           {step.kind === "loading" && problem === null ? <Txt kind="small">Loading…</Txt> : null}
-          {problem === null ? null : (
-            <View testID="cancel-problem">
-              <Txt colour="badText">{problem.line}</Txt>
-            </View>
-          )}
+          {/* What changed is read before what is asked now; anything else is said over the button it is about. */}
+          {step.kind === "ask" && oneWay && problem?.above !== true ? null : said}
           {step.kind === "failed" ? (
             <>
               <Txt colour="badText">{step.line}</Txt>
               <Button
                 label="Try again"
-                kind="soft"
+                kind="plain"
+                small
                 onPress={() => {
                   setStep({ kind: "loading" });
                   void read(open);
@@ -196,27 +205,24 @@ export function CancelBox({ gymId, open, onDone, onClose }: { gymId: string; ope
               {step.ask.choices.map((c) => (
                 <View key={c.when} testID={`cancel-way-${c.when}`} style={styles.way}>
                   {c.lines.map((line) => (
-                    <Txt key={line} colour="text">
-                      {line}
-                    </Txt>
+                    <Point key={line} line={line} />
                   ))}
+                  {oneWay ? step.ask.notes.map((one) => <Point key={one} line={one} />) : null}
+                  {oneWay && problem?.above !== true ? said : null}
                   {problem?.final === true ? null : (
                     <Button label={c.button} kind="danger" wide busy={busy === c.when} disabled={busy !== null && busy !== c.when} onPress={() => void press(open, c.when, c.key)} />
                   )}
                 </View>
               ))}
-              {step.ask.notes.map((note) => (
-                <Txt key={note} colour="textSoft">
-                  {note}
-                </Txt>
-              ))}
-              {step.ask.choices.length === 0 && step.ask.notes.length === 0 ? <Txt colour="textSoft">{NOTHING_HERE}</Txt> : null}
+              {oneWay && step.ask.choices.length > 0 ? null : step.ask.notes.map((one) => <Point key={one} line={one} />)}
+              {oneWay && step.ask.choices.length === 0 && problem?.above !== true ? said : null}
+              {step.ask.choices.length === 0 && step.ask.notes.length === 0 ? <Txt colour="text">{NOTHING_HERE}</Txt> : null}
             </>
           ) : null}
           {step.kind === "done" ? (
             <>
               <View testID="cancel-done" style={styles.way}>
-                <Txt colour="goodText">{step.done.line}</Txt>
+                <SaidBand tone="good" line={step.done.line} />
                 {step.done.emailed ? <Txt kind="small">{EMAILED}</Txt> : null}
               </View>
               {reason.sent ? (
@@ -226,28 +232,47 @@ export function CancelBox({ gymId, open, onDone, onClose }: { gymId: string; ope
                 </View>
               ) : (
                 <>
-                  <Options options={REASON_OPTIONS} selected={reason.picked} disabled={reason.busy} onPick={(r) => void sendReason(step.done.cancelId, r)} />
+                  <Options markFirst options={REASON_OPTIONS} selected={reason.picked} disabled={reason.busy} onPick={(r) => void sendReason(step.done.cancelId, r)} />
                   {reason.failed === null ? null : <Txt colour="badText">{reason.failed}</Txt>}
-                  <Button label={SKIP} kind="plain" wide disabled={reason.busy} onPress={close} />
+                  <Button label={SKIP} kind="quiet" style={styles.middle} disabled={reason.busy} onPress={close} />
                 </>
               )}
             </>
           ) : null}
-          {step.kind === "done" ? null : <Button label={step.kind === "ask" && step.ask.choices.length > 0 && problem?.final !== true ? GO_BACK : CLOSE} kind="plain" wide disabled={busy !== null} onPress={close} />}
+          {step.kind === "done" ? null : <Button label={step.kind === "ask" && step.ask.choices.length > 0 && problem?.final !== true ? GO_BACK : CLOSE} kind="quiet" style={styles.middle} disabled={busy !== null} onPress={close} />}
         </ScrollView>
       )}
     </Sheet>
   );
 }
 
+/** One thing to know before pressing, on a line of its own (Kd, 2026-12-23). */
+function Point({ line }: { line: string }) {
+  return (
+    <View style={styles.point}>
+      <View style={styles.dot} />
+      <Txt colour="text" style={styles.grow}>
+        {line}
+      </Txt>
+    </View>
+  );
+}
+
+function Problem({ testID, line }: { testID: string; line: string }) {
+  return (
+    <View testID={testID}>
+      <Txt colour="badText">{line}</Txt>
+    </View>
+  );
+}
+
 /** The box under Keep my membership: the next payment and the card, and one button; once kept, said in the box. */
-export function KeepBox({ gymId, open, onDone, onClose }: { gymId: string; open: BoxFor | null; onDone: (membershipId: string, line: string) => void; onClose: () => void }) {
+export function KeepBox({ gymId, open, lost, onDone, onClose }: { gymId: string; open: BoxFor | null; lost: LostPress; onDone: (membershipId: string, line: string) => void; onClose: () => void }) {
   const { session } = useSession();
   const { height } = useWindowDimensions();
   const [step, setStep] = useState<Step<MyKeepAsk, MyKeepDone>>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<{ line: string; final: boolean } | null>(null);
-  const lost = useLostPress();
+  const [problem, setProblem] = useState<{ line: string; final: boolean; above?: boolean } | null>(null);
   const asked = useRef(0);
   const live = useRef(true);
   useEffect(() => {
@@ -299,7 +324,7 @@ export function KeepBox({ gymId, open, onDone, onClose }: { gymId: string; open:
         return;
       }
       const refused = refusedLine(answer.status, answer.error, answer.message);
-      setProblem({ line: refused.line, final: refused.final });
+      setProblem({ line: refused.line, final: refused.final, above: refused.reread });
       if (refused.reread) await read(target);
     },
     [busy, session, gymId, lost, onDone, read],
@@ -311,22 +336,20 @@ export function KeepBox({ gymId, open, onDone, onClose }: { gymId: string; open:
   const close = () => {
     if (!busy) onClose();
   };
+  const said = problem === null ? null : <Problem testID="keep-problem" line={problem.line} />;
   return (
     <Sheet open={open !== null} title={title} onClose={close}>
       {open === null ? null : (
         <ScrollView testID="keep-box" style={[styles.scroll, { maxHeight: height * RECEIPT_MOST }]} contentContainerStyle={styles.body}>
           {step.kind === "loading" && problem === null ? <Txt kind="small">Loading…</Txt> : null}
-          {problem === null ? null : (
-            <View testID="keep-problem">
-              <Txt colour="badText">{problem.line}</Txt>
-            </View>
-          )}
+          {step.kind === "ask" && problem?.above !== true ? null : said}
           {step.kind === "failed" ? (
             <>
               <Txt colour="badText">{step.line}</Txt>
               <Button
                 label="Try again"
-                kind="soft"
+                kind="plain"
+                small
                 onPress={() => {
                   setStep({ kind: "loading" });
                   void read(open);
@@ -336,29 +359,22 @@ export function KeepBox({ gymId, open, onDone, onClose }: { gymId: string; open:
           ) : null}
           {step.kind === "ask" ? (
             <>
-              {choice === null
-                ? null
-                : choice.lines.map((line) => (
-                    <Txt key={line} colour="text">
-                      {line}
-                    </Txt>
-                  ))}
+              {choice === null ? null : choice.lines.map((line) => <Point key={line} line={line} />)}
               {step.ask.notes.map((note) => (
-                <Txt key={note} colour="textSoft">
-                  {note}
-                </Txt>
+                <Point key={note} line={note} />
               ))}
-              {choice === null && step.ask.notes.length === 0 ? <Txt colour="textSoft">{NOTHING_HERE}</Txt> : null}
+              {choice === null && step.ask.notes.length === 0 ? <Txt colour="text">{NOTHING_HERE}</Txt> : null}
+              {problem?.above === true ? null : said}
               {choice === null || problem?.final === true ? null : <Button label={choice.button} wide busy={busy} onPress={() => void press(open, choice.key)} />}
             </>
           ) : null}
           {step.kind === "done" ? (
             <View testID="keep-done" style={styles.way}>
-              <Txt colour="goodText">{step.done.line}</Txt>
+              <SaidBand tone="good" line={step.done.line} />
               {step.done.emailed ? <Txt kind="small">{EMAILED}</Txt> : null}
             </View>
           ) : null}
-          <Button label={step.kind === "done" ? DONE : choice !== null && problem?.final !== true ? GO_BACK : CLOSE} kind="plain" wide disabled={busy} onPress={close} />
+          {step.kind === "done" ? <Button label={DONE} kind="plain" wide disabled={busy} onPress={close} /> : <Button label={choice !== null && problem?.final !== true ? GO_BACK : CLOSE} kind="quiet" style={styles.middle} disabled={busy} onPress={close} />}
         </ScrollView>
       )}
     </Sheet>
@@ -369,5 +385,10 @@ const styles = StyleSheet.create({
   // Room round the buttons, so the main one's glow is not cut off by the scroll's edge.
   scroll: { marginHorizontal: -14 },
   body: { gap: 14, paddingHorizontal: 14, paddingBottom: 18 },
-  way: { gap: 10 },
+  way: { gap: 12 },
+  point: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  // Level with the first line's letters.
+  dot: { width: 7, height: 7, borderRadius: 4, marginTop: 7, backgroundColor: colours.textSoft },
+  grow: { flex: 1 },
+  middle: { alignSelf: "center" },
 });

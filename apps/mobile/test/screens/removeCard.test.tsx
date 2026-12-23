@@ -5,6 +5,7 @@ import { NO_ANSWER } from "../../src/screens/SignIn";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { showPlace } from "./places";
+import { openCard } from "./membershipPage";
 
 // Remove card on the phone (ROADMAP Stage 5 item 20e): the member's own card, while nothing can be charged to it. The
 // server decides when (`myCardRemove.routes.test.ts`); the phone offers Remove card only where it says so, asks first,
@@ -71,6 +72,8 @@ async function openMembership(ask: Ask, place: Place) {
   await fireEvent.press(tab);
   await showPlace(place.name);
   await fireEvent.press(await screen.findByLabelText(`My membership at ${place.name}`));
+  // Card on file is a page of its own, from the Card line (44b).
+  await openCard();
 }
 const page = () => within(screen.getByTestId("membership-page"));
 const removePosts = (asked: { method: string; path: string; search?: string; body: unknown }[]) => asked.filter((a) => a.method === "POST" && a.path.endsWith("/my-card/remove"));
@@ -105,7 +108,7 @@ describe("the worst thing: a card removed at one gym is that gym's card alone", 
 
     await confirmRemove();
     await waitFor(() => {
-      expect(page().getByText("Card removed: Visa ending 1111.")).toBeTruthy();
+      expect(page().getByLabelText("Card removed: Visa ending 1111.")).toBeTruthy();
     });
     expect(page().getByText("No card on file")).toBeTruthy();
     expect(page().getByText("Add card")).toBeTruthy();
@@ -167,7 +170,7 @@ describe("pressing it", () => {
     await fireEvent.press(await page().findByText("Remove card"));
     await confirmRemove();
     await waitFor(() => {
-      expect(page().getByText("Card removed: Visa ending 4242.")).toBeTruthy();
+      expect(page().getByLabelText("Card removed: Visa ending 4242.")).toBeTruthy();
     });
     expect(page().getByText("No card on file")).toBeTruthy();
     expect(page().queryByText("Add card")).toBeNull();
@@ -181,7 +184,7 @@ describe("pressing it", () => {
     await waitFor(() => {
       expect(screen.queryByText("Remove Visa ending 4242?")).toBeNull();
     });
-    expect(page().queryByText(/Card removed/)).toBeNull();
+    expect(page().queryByLabelText(/Card removed/)).toBeNull();
   });
 
   it("Cancel sends nothing and keeps the card", async () => {
@@ -193,7 +196,7 @@ describe("pressing it", () => {
       expect(screen.queryByText("Remove Visa ending 4242?")).toBeNull();
     });
     expect(removePosts(server.asked)).toHaveLength(0);
-    expect(page().getByText("Visa ending 4242")).toBeTruthy();
+    expect(page().getByTestId("card-face").props.accessibilityLabel).toMatch(/^Visa ending 4242\. Expires /);
     // A saved card says who keeps it (43f-ii, Kd: for trust).
     expect(page().getByText("Your card details are securely stored by Square.")).toBeTruthy();
   });
@@ -216,7 +219,7 @@ describe("pressing it", () => {
     await fireEvent.press(screen.getAllByText("Close").at(-1) ?? screen.getByText("Close"));
     expect(await page().findByText(line)).toBeTruthy();
     expect(page().queryByText("Remove card")).toBeNull();
-    expect(page().queryByText(/Card removed/)).toBeNull();
+    expect(page().queryByLabelText(/Card removed/)).toBeNull();
   });
 
   it("the card replaced on another screen meanwhile: said, and nothing is removed", async () => {
@@ -225,7 +228,7 @@ describe("pressing it", () => {
     await fireEvent.press(await page().findByText("Remove card"));
     await confirmRemove();
     expect(await screen.findByText(MEMBER_CARD_WORDS.card_changed)).toBeTruthy();
-    expect(page().queryByText(/Card removed/)).toBeNull();
+    expect(page().queryByLabelText(/Card removed/)).toBeNull();
   });
 
   it("no answer, and the card is gone when read again: it went, and is said so", async () => {
@@ -241,7 +244,7 @@ describe("pressing it", () => {
     await fireEvent.press(await page().findByText("Remove card"));
     await confirmRemove();
     await waitFor(() => {
-      expect(page().getByText("Card removed: Visa ending 4242.")).toBeTruthy();
+      expect(page().getByLabelText("Card removed: Visa ending 4242.")).toBeTruthy();
     });
   });
 
@@ -252,6 +255,6 @@ describe("pressing it", () => {
     await confirmRemove();
     expect(await screen.findByText(NO_ANSWER)).toBeTruthy();
     expect(screen.getByText("Cancel")).toBeTruthy();
-    expect(page().queryByText(/Card removed/)).toBeNull();
+    expect(page().queryByLabelText(/Card removed/)).toBeNull();
   });
 });

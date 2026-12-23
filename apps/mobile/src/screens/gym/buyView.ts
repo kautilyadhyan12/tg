@@ -1,5 +1,6 @@
 import { APP_PURCHASE_WORDS, PROMO_CODE_WORDS, cardName, coversWords, formatMinor, type AppPurchase, type AppPurchaseRequest, type DeskSigner, type ForSaleLine, type ForSaleResponse, type ForSaleSigner } from "@app/shared";
 import { termsHeading } from "./agreementView";
+import type { Thing } from "../../look/ForSale";
 import { NOT_PAID, PAY_CHECK, PAY_NOT_OPENED, PAY_WAITING, type PaySaid } from "./payView";
 
 // Buy in the app (ROADMAP Stage 5 item 20g; the server's `/for-sale` and `/for-sale/purchases`, built in 18k-iii). The
@@ -22,7 +23,9 @@ export const purchasePostPath = (gymId: string, iphone: boolean): string => `${p
 export const purchaseClosePath = (gymId: string, purchaseId: string): string => `${purchasesPath(gymId)}/${encodeURIComponent(purchaseId)}/close`;
 
 export const BUY = "Buy";
-export const BUY_HEADING = "Memberships and packs";
+/** The shop's two headings (44b): its memberships, then its packs and day passes. */
+export const MEMBERSHIPS_HEADING = "Memberships";
+export const PACKS_HEADING = "Packs and passes";
 export const BUY_SECURE = "Paid securely through Square.";
 export const PAY_SECURE = "Secure checkout by Square";
 export const TODAY_TITLE = "You pay today";
@@ -123,6 +126,34 @@ export function lineSummary(line: Pick<ForSaleLine, "facts" | "priceMinor" | "cu
   const useBy = factOf(line, "Use by");
   const ends = factOf(line, "Ends");
   return { price, until: useBy !== null ? `Use by ${useBy}` : ends !== null ? `Ends ${ends}` : null };
+}
+
+/** THE THING A LINE IS, ON ITS SHELF (44b, Kd's drawing): a day pass is a gold ticket, a pack a punch card with a hole for each
+ *  class, anything else a member's card. What is printed on it is read from the agreement's own Price line, which the server
+ *  words ("$49.99 every month", "$90.00 for 10 classes", "$120.00, paid once"): where that says none of these, nothing is
+ *  printed, never a guess. `foil`: its place among the memberships of the list. */
+export function thingOf(line: Pick<ForSaleLine, "kind" | "dayPass" | "facts">, foil: number): Thing {
+  if (line.dayPass) return { kind: "ticket" };
+  const price = factOf(line, "Price") ?? "";
+  if (line.kind === "pack") {
+    const classes = Number(/ for (\d+) class(?:es)?\b/.exec(price)?.[1] ?? 0);
+    return { kind: "punch", holes: classes > MOST_HOLES ? 0 : classes, label: classes === 0 ? "" : `${String(classes)} ${classes === 1 ? "CLASS" : "CLASSES"}` };
+  }
+  const every = / every (?:(\d+) )?(day|week|month|year)s?\b/.exec(price);
+  const per = every !== null ? (every[1] === undefined || every[1] === "1" ? `A ${every[2] ?? ""}` : `EVERY ${every[1]} ${every[2] ?? ""}S`).toUpperCase() : /, paid once\b/.test(price) ? "PAID ONCE" : null;
+  return { kind: "card", foil, per };
+}
+/** The most holes a punch card has room for; one of more classes says how many and has none. */
+const MOST_HOLES = 20;
+
+/** The shop's shelves: its memberships, then its packs and passes, each in the list's own order, with the thing each is. */
+export function shelvesOf<L extends Pick<ForSaleLine, "kind" | "dayPass" | "facts">>(items: readonly L[]): { heading: string; lines: { line: L; thing: Thing }[] }[] {
+  const memberships = items.filter((line) => line.kind !== "pack");
+  const packs = items.filter((line) => line.kind === "pack");
+  return [
+    { heading: MEMBERSHIPS_HEADING, lines: memberships.map((line, i) => ({ line, thing: thingOf(line, i) })) },
+    { heading: PACKS_HEADING, lines: packs.map((line) => ({ line, thing: thingOf(line, 0) })) },
+  ].filter((shelf) => shelf.lines.length > 0);
 }
 
 const andList = (items: readonly string[]): string => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`);

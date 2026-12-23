@@ -7,6 +7,7 @@ import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, tokens, type Reply } from "../kit";
 import { GOLD_ID, GOLD_TYPE, lineOf } from "../forSaleLines";
 import { CARD_ID, PASS, bankPage, bankPages, bankSays, everyBankPage, forgetBankPages, listCard, passTheBank } from "../bankCheck";
+import { windowsOf } from "./windows";
 
 // The bank's check before a repeating membership is charged (ROADMAP Stage 5 item 20i-ii; the server refuses a pass for
 // another card, none, or one used before: `appCardPurchases.routes.test.ts`). THE WORST THING here is a card charged that
@@ -87,6 +88,9 @@ describe("the worst thing: only the card the tick names, for the amount Pay char
     await openGoldPage(server.ask, gold);
     await pay();
     const page = await bankPage();
+    // From inside the line's page: an iPhone opens a window only from the one on top (round one).
+    expect(windowsOf("buy-line")[0]).toBeDefined();
+    expect(windowsOf("bank-check")[1]).toBe(windowsOf("buy-line")[0]);
     expect(checked(page.props.source.html)).toEqual({ cardId: CARD_ID, amount: "49.99", currencyCode: "USD" });
     expect(page.props.source.baseUrl).toBe("http://localhost:3000/");
     // While Square works the screen says so, in a box with Cancel (round one, L2).
@@ -98,6 +102,7 @@ describe("the worst thing: only the card the tick names, for the amount Pay char
     expect(presses(server.asked)).toEqual([]);
     await bankSays({ kind: "pass", token: PASS });
     await screen.findByTestId("buy-paid");
+    expect(windowsOf("buy-paid")[0]).toBe(windowsOf("buy-line")[0]);
     expect(screen.getByText(PAID_TITLE)).toBeTruthy();
     expect(presses(server.asked).map((p) => (p.body as { charge: unknown }).charge)).toEqual([{ words: gold.charge, verificationToken: PASS }]);
     expect(bankPages()).toEqual([]);

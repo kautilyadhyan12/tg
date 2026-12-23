@@ -58,6 +58,8 @@ export const colours = {
   /** A box whose picture stands on black, the black of the picture itself (the Gym tab's boxes, 43e). */
   pictureBlack: "#000000",
   lineStrong: "rgba(255,255,255,0.10)",
+  /** An off switch's track, seen on the page's black (44c). */
+  switchOff: "rgba(255,255,255,0.28)",
   /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */
   switchOn: "rgba(255,255,255,0.13)",
   text: "rgba(255,255,255,0.95)",
@@ -307,6 +309,27 @@ export const colours = {
   strapGrey: "#5B5650",
   strapGreyDeep: "#3A3632",
   strapGreyLight: "#8A847C",
+  /** How a payment ended, in a band with its mark (44b): cancelled grey, pending orange, failed red (`goodBand` the green). */
+  plainBand: "rgba(255,255,255,0.07)",
+  plainBandLine: "rgba(255,255,255,0.22)",
+  plainMark: "rgba(255,255,255,0.85)",
+  onPlainMark: "#111111",
+  warnBand: "rgba(255,138,31,0.14)",
+  warnBandLine: "rgba(255,138,31,0.55)",
+  onWarnMark: "#1A0F00",
+  badBand: "rgba(239,68,68,0.13)",
+  badBandLine: "rgba(248,113,113,0.55)",
+  onBadMark: "#2A0707",
+  /** A membership's card: its edge, and the edge once a payment is due, overdue, or the membership is over. */
+  memberEdge: "rgba(255,214,170,0.30)",
+  memberDueEdge: "rgba(255,138,31,0.75)",
+  memberOverdueEdge: "rgba(248,113,113,0.70)",
+  memberOverEdge: "rgba(255,255,255,0.14)",
+  memberSlotEdge: "rgba(255,255,255,0.14)",
+  /** A box in the middle that says how a payment ended. */
+  resultBox: "#1A1815",
+  spotEdge: "rgba(255,138,31,0.30)",
+  todayEdge: "rgba(255,138,31,0.40)",
 } as const;
 
 export type ColourName = keyof typeof colours;
@@ -443,6 +466,54 @@ export const objects = {
   wallBoth: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 14%, ${colours.pictureBlack} 86%, ${colours.page} 100%)`,
   place: "linear-gradient(135deg, #24201B 0%, #131110 55%, #0D0C0B 100%)",
   letters: `linear-gradient(135deg, ${colours.orangeLight}, ${colours.orangeDeep})`,
+  /** A membership's card (44b): well, due, overdue, over. */
+  member: "linear-gradient(135deg, #2B241C 0%, #15120F 55%, #0D0C0B 100%)",
+  memberDue: "linear-gradient(135deg, #3A2410 0%, #17110C 55%, #0D0C0B 100%)",
+  memberOverdue: "linear-gradient(135deg, #3A1616 0%, #170F0F 55%, #0D0C0B 100%)",
+  memberOver: "linear-gradient(135deg, #1C1B1A 0%, #111110 100%)",
+  /** The saved card drawn as a bank card, and its chip. */
+  bank: "linear-gradient(135deg, #3A3129 0%, #1A1613 60%, #0F0D0C 100%)",
+  chip: "linear-gradient(135deg, #E9D29A, #A98A3F)",
+  /** The light a thing for sale stands in on its own page. */
+  spot: `radial-gradient(circle at 50% 42%, rgba(255,138,31,0.34) 0%, rgba(255,138,31,0) 62%)`,
+  /** Behind the bag of a payment that went through: the black its picture stands on, into the box only past the picture's
+   *  foot, so its square never shows. */
+  bagWall: `linear-gradient(to bottom, ${colours.pictureBlack} 0%, ${colours.pictureBlack} 84%, ${colours.resultBox} 100%)`,
+} as const;
+
+/** The things for sale (44b, Kd's drawing of 2026-12-23): each membership's card has a foil of its own, by its place in the
+ *  list; the dark of the card, its gold, a punch card's paper, a day pass's gold, and what is printed on them. */
+export const foils = [
+  { deep: "#FF8A1F", light: "#FFD08A" },
+  { deep: "#2FB3C4", light: "#B8F0FF" },
+  { deep: "#8E4FD0", light: "#E0C6FF" },
+  { deep: "#F2C14E", light: "#FFF3C4" },
+  { deep: "#E2483B", light: "#FFB9A6" },
+] as const;
+export const shopObject = {
+  cardTop: "#3A2C20",
+  cardMiddle: "#17120E",
+  cardFoot: "#0B0A09",
+  goldLight: "#FFF3C4",
+  gold: "#F2C14E",
+  goldDeep: "#A8741A",
+  clipEdge: "rgba(0,0,0,0.4)",
+  clipShade: "rgba(0,0,0,0.22)",
+  hole: "#0A0908",
+  priceEdge: "rgba(0,0,0,0.5)",
+  price: "#FFFFFF",
+  name: "rgba(255,255,255,0.88)",
+  punchTop: "#FFF8E6",
+  punchMiddle: "#F1E0B8",
+  punchFoot: "#D9C08C",
+  punchRule: "rgba(90,50,5,0.35)",
+  punchHole: "rgba(90,60,20,0.10)",
+  punchHoleEdge: "#A8741A",
+  punchInk: "#2A1608",
+  ticketStops: ["#FFF7CF", "#F4CC58", "#B8821C", "#FFE28A", "#A26D14"],
+  ticketEdge: "rgba(60,35,5,0.55)",
+  ticketDashes: "rgba(70,40,5,0.6)",
+  ticketInk: "#3A1F05",
 } as const;
 
 /** Over a page's picture whose words lie at its top and whose foot a card covers (the Gym tab, 44a, as drawn). */
@@ -571,6 +642,45 @@ export const medalShades = {
   paint: "linear-gradient(90deg, rgba(14,12,10,0.92) 0%, rgba(14,12,10,0.6) 48%, rgba(14,12,10,0.05) 100%)",
   shelfShadow: "0 10px 18px rgba(0,0,0,0.7)",
   mineEdge: "inset 3px 0 0 #FF8A1F",
+} as const;
+
+/** The boards of the Places tab (44c, Kd's drawings of 2026-12-23): the podium's stone steps in each place's metal and the
+ *  light behind it, the foot that keeps the member's own place, and the light a challenge's medal hangs in. */
+export const boardLook = {
+  stepBase: "#171411",
+  stepGold: "linear-gradient(180deg, rgba(242,193,78,0.42) 0%, rgba(242,193,78,0.06) 100%)",
+  stepSilver: "linear-gradient(180deg, rgba(223,228,234,0.30) 0%, rgba(223,228,234,0.04) 100%)",
+  stepBronze: "linear-gradient(180deg, rgba(224,160,112,0.34) 0%, rgba(224,160,112,0.05) 100%)",
+  stepMine: "linear-gradient(180deg, rgba(255,138,31,0.55) 0%, rgba(255,138,31,0.08) 100%)",
+  stepEmpty: "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.02) 100%)",
+  stepLip: "inset 0 1px 0 rgba(255,255,255,0.35)",
+  light: "radial-gradient(closest-side, rgba(255,138,31,0.26), rgba(255,138,31,0))",
+  floor: "linear-gradient(90deg, rgba(255,220,170,0), rgba(255,220,170,0.45) 20%, rgba(255,220,170,0.45) 80%, rgba(255,220,170,0))",
+  emptySeat: "rgba(255,255,255,0.28)",
+  goldGlow: "0 0 22px rgba(242,193,78,0.45)",
+  mineGlow: "0 0 18px rgba(255,138,31,0.55)",
+  bronzeNumber: "#E0A070",
+  foot: "#1B1814",
+  footEdge: "rgba(255,138,31,0.45)",
+  /** A day's flame: one that counted is orange; none, and a week nobody was checked in. */
+  flameNone: "rgba(255,255,255,0.18)",
+  flameSkipped: "rgba(255,255,255,0.10)",
+  sceneLit: "radial-gradient(circle at 50% 128px, rgba(255,138,31,0.30) 0px, rgba(255,138,31,0) 210px)",
+  sceneGold: "radial-gradient(circle at 50% 128px, rgba(242,193,78,0.38) 0px, rgba(242,193,78,0) 220px)",
+  sceneGrey: "radial-gradient(circle at 50% 128px, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0) 210px)",
+  sceneLitEdge: "rgba(255,138,31,0.32)",
+  sceneGoldEdge: "rgba(242,193,78,0.6)",
+  goldEdge: "rgba(242,193,78,0.45)",
+  goldBox: "linear-gradient(180deg, rgba(242,193,78,0.14), rgba(242,193,78,0.02))",
+  prize: "linear-gradient(90deg, rgba(242,193,78,0.16), rgba(242,193,78,0.03))",
+  ribbon: `linear-gradient(90deg, ${colours.strapDeep} 0%, ${colours.orange} 28%, ${colours.strapLight} 50%, ${colours.orange} 72%, ${colours.strapDeep} 100%)`,
+  ribbonGrey: `linear-gradient(90deg, ${colours.strapGreyDeep} 0%, ${colours.strapGrey} 28%, ${colours.strapGreyLight} 50%, ${colours.strapGrey} 72%, ${colours.strapGreyDeep} 100%)`,
+  leafEmpty: "rgba(255,255,255,0.05)",
+  leafEmptyLine: "rgba(255,255,255,0.30)",
+  /** The date on an event's poster, dark enough to read over any picture. */
+  posterDate: "rgba(10,9,8,0.84)",
+  posterDateLine: "rgba(255,255,255,0.14)",
+  timeLine: "rgba(255,138,31,0.55)",
 } as const;
 
 /** The map under a run (37b-i, Kd's drawings of 2026-11-06): a light full map from sunrise to sunset

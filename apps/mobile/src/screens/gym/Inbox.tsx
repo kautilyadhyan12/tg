@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { AppState, Linking, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   INBOX_NOTE,
@@ -18,22 +18,23 @@ import {
   type GymNudge,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card, Pill } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
-import { PAGE_FILL } from "../../look/sizing";
+import { MOST_TEXT_GROWTH, PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, LinkRow, StickerTop, gymPage, useBandScrolled } from "../../look/StickerTop";
-import { Txt } from "../../look/Txt";
+import { EmptyBox, PinnedBack, StickerTop, usePinnedRow } from "../../look/StickerTop";
+import { fonts, Txt } from "../../look/Txt";
 import { clearGym, setInboxOpen } from "../../notifications/phone";
 import { useSession } from "../../session/SessionProvider";
 import { ADD_CARD } from "./cardView";
 import { NO_ANSWER } from "../SignIn";
-import { CHOOSE_WHAT, INBOX_NOT_READ, LINK_NOT_OPENED, NO_MESSAGES, SWITCH_NOT_SAVED, emptyInboxSoft, inboxPath, inboxReadPath, inboxRow, inboxSwitchPath, whenLine } from "./inboxView";
+import { CHOOSE_WHAT, INBOX_NOT_READ, LINK_NOT_OPENED, NO_MESSAGES, MORE_WIDE, SWITCH_NOT_SAVED, cutToLines, emptyInboxSoft, inboxPath, inboxReadPath, inboxRow, inboxSwitchPath, whenParts, type LaidLine } from "./inboxView";
+import { TimeRow } from "./TimeRow";
 
 // A place's messages to its member (spec Part 3 §16.1; ROADMAP Stage 5 item 18a): the place's pinned note, then its
-// messages, newest first, Contact the gym, and the member's two switches. A page over the Gym tab, read when it opens
+// messages, newest first, each when it came, what it is about and its words (44c, Kd's drawing), Contact the gym, and the
+// member's two switches. A page over the Gym tab, read when it opens
 // and when the app comes back. Opening it tells the server the messages shown were seen; the New marks stay until it
 // is read again. A switch shows only what the server's last answer said. A place's ask for a card has Add card under it,
 // which opens My membership at that same place, on Add card (20l).
@@ -183,7 +184,7 @@ function InboxBody({
   const rows = inbox === null || paused ? [] : inbox.messages.map((m) => inboxRow(m, held.kind === "ok" ? held.readAt : 0));
   const contact = gymContactWays(inbox?.contact, place.name);
   const switchRows = switches === null ? [] : memberMessageSwitches(place.name, place.orgType, switches.off, switches.groupMessages);
-  const band = useBandScrolled();
+  const band = usePinnedRow();
 
   const empty = rows.length === 0 && pinned === null;
   const openSwitches = () => {
@@ -192,101 +193,110 @@ function InboxBody({
 
   return (
     <>
-      <BackOver title="Inbox" scrolled={band.scrolled} onClose={onClose} />
+      <PinnedBack title={`Inbox · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
       <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="topinbox" eyebrow={place.name} title="Inbox" />
-        <View style={gymPage.list}>
+        <View style={styles.list}>
           {held.kind === "loading" ? <Txt kind="small">Loading…</Txt> : null}
           {held.kind === "failed" ? (
-            <Card style={styles.box}>
+            <View style={styles.failed}>
               <Txt colour="badText">{INBOX_NOT_READ}</Txt>
               <Button
                 label="Try again"
-                kind="soft"
+                kind="plain"
                 small
                 onPress={() => {
                   setHeld({ kind: "loading" });
                   void load(false);
                 }}
               />
-            </Card>
+            </View>
           ) : null}
           {paused ? <Txt>{pausedInboxLine(place.name)}</Txt> : null}
           {inbox === null || paused ? null : (
             <>
-              {pinned === null ? null : (
-                <Card testID="inbox-pinned" style={[styles.box, styles.pinned]}>
-                  <View style={styles.row}>
-                    <Icon name="pin" size={16} colour="orange" />
-                    <Txt colour="text" style={styles.grow}>
-                      {pinned.text}
-                    </Txt>
-                  </View>
-                  <Txt kind="tiny">{pinned.when === null ? "Pinned" : `Pinned · ${pinned.when}`}</Txt>
-                </Card>
-              )}
-              {empty ? <EmptyBox bold={NO_MESSAGES} soft={emptyInboxSoft(place.name)} button={{ label: CHOOSE_WHAT, say: memberSwitchesHeading(place.name), onPress: openSwitches }} /> : null}
-              {rows.map((row) => (
-                <View key={row.id} testID={`message-${row.id}`} style={gymPage.box}>
-                  <View style={styles.row}>
-                    <Txt colour="text" style={styles.grow}>
-                      {row.body}
-                    </Txt>
-                    {row.isNew ? <Pill label="New" tone="orange" /> : null}
-                  </View>
-                  {row.link === null ? null : (
+              {/* What can be done here, in one row under the page's name; an empty inbox has the switches in its own box. */}
+              {contact.none !== null && empty ? null : (
+                <View style={styles.pair}>
+                  {contact.none === null ? (
                     <Button
-                      label="Leave a review"
-                      kind="soft"
+                      label={contactGymLabel(place.orgType)}
+                      kind="plain"
                       small
-                      style={styles.under}
+                      style={styles.pairButton}
                       onPress={() => {
-                        if (row.link !== null) open(row.link, row.id);
-                      }}
-                    />
-                  )}
-                  {row.addCard ? (
-                    <Button
-                      label={ADD_CARD}
-                      icon="card"
-                      kind="soft"
-                      small
-                      say={`${ADD_CARD} at ${place.name}`}
-                      style={styles.under}
-                      onPress={() => {
-                        // The place whose inbox this is: the message was read from its own inbox alone.
-                        onAddCard(place);
+                        setContactOpen(true);
                       }}
                     />
                   ) : null}
-                  {notOpened === row.id ? (
-                    <Txt kind="small" colour="badText">
-                      {LINK_NOT_OPENED}
-                    </Txt>
-                  ) : null}
-                  {row.when === null ? null : <Txt kind="tiny">{whenLine(row.when)}</Txt>}
+                  {empty ? null : <Button label={CHOOSE_WHAT} kind="plain" small say={memberSwitchesHeading(place.name)} style={styles.pairButton} onPress={openSwitches} />}
                 </View>
-              ))}
-              {empty ? null : <Txt kind="small">{INBOX_NOTE}</Txt>}
-              {contact.none === null ? (
-                <Button
-                  label={contactGymLabel(place.orgType)}
-                  kind="plain"
-                  icon="phone"
-                  wide
-                  onPress={() => {
-                    setContactOpen(true);
-                  }}
-                />
-              ) : (
-                <Txt kind="small">{contact.none}</Txt>
               )}
+              {contact.none === null ? null : <Txt kind="small">{contact.none}</Txt>}
               {notOpened === "contact" ? (
                 <Txt kind="small" colour="badText">
                   {LINK_NOT_OPENED}
                 </Txt>
               ) : null}
-              {empty ? null : <LinkRow icon="settings" label={memberSwitchesHeading(place.name)} onPress={openSwitches} />}
+              {pinned === null ? null : (
+                <TimeRow testID="inbox-pinned" when="" mark={<Icon name="pushpin" size={20} colour="orange" filled />} wide={WHEN_WIDE} bar="gold" first long>
+                  <Txt kind="h3">{pinned.text}</Txt>
+                  <Txt kind="body">{pinned.when === null ? "Pinned" : `Pinned · ${pinned.when}`}</Txt>
+                </TimeRow>
+              )}
+              {empty ? <EmptyBox bold={NO_MESSAGES} soft={emptyInboxSoft(place.name)} button={{ label: CHOOSE_WHAT, say: memberSwitchesHeading(place.name), onPress: openSwitches }} /> : null}
+              {rows.map((row, n) => {
+                const when = whenParts(row.when);
+                return (
+                  <TimeRow key={row.id} testID={`message-${row.id}`} when={when?.big ?? ""} under={when?.small ?? null} wide={WHEN_WIDE} bar={row.isNew ? "orange" : "grey"} first={n === 0 && pinned === null} quiet={!row.isNew} long>
+                    <View style={styles.about}>
+                      <Txt kind="h3" colour={row.isNew ? "text" : "textSoft"}>
+                        {row.about}
+                      </Txt>
+                      {row.isNew ? (
+                        <Txt colour="orange" style={styles.new}>
+                          New
+                        </Txt>
+                      ) : null}
+                    </View>
+                    <MessageWords body={row.body} />
+                    {row.link === null ? null : (
+                      <Button
+                        label="Leave a review"
+                        kind="plain"
+                        small
+                        style={styles.under}
+                        onPress={() => {
+                          if (row.link !== null) open(row.link, row.id);
+                        }}
+                      />
+                    )}
+                    {row.addCard ? (
+                      <Button
+                        label={ADD_CARD}
+                        kind="plain"
+                        small
+                        say={`${ADD_CARD} at ${place.name}`}
+                        style={styles.under}
+                        onPress={() => {
+                          // The place whose inbox this is: the message was read from its own inbox alone.
+                          onAddCard(place);
+                        }}
+                      />
+                    ) : null}
+                    {notOpened === row.id ? (
+                      <Txt kind="small" colour="badText">
+                        {LINK_NOT_OPENED}
+                      </Txt>
+                    ) : null}
+                  </TimeRow>
+                );
+              })}
+              {empty ? null : (
+                <Txt kind="small" style={styles.note}>
+                  {INBOX_NOTE}
+                </Txt>
+              )}
             </>
           )}
         </View>
@@ -334,7 +344,7 @@ function InboxBody({
                 value={row.on}
                 disabled={busyGroup !== null}
                 onValueChange={(on) => void change(row.group, on)}
-                trackColor={{ false: colours.lineStrong, true: colours.orange }}
+                trackColor={{ false: colours.switchOff, true: colours.orange }}
                 thumbColor={colours.text}
               />
             </View>
@@ -350,13 +360,62 @@ function InboxBody({
   );
 }
 
+/** The time column: "3" over "hours ago". */
+const WHEN_WIDE = 66;
+
+/** A message's words: a long one's first three lines with More, the whole of it with Less, opened in its place. The phone
+ *  lays the words out once whole to learn where its lines end and how wide each is, at this width and this text size. */
+function MessageWords({ body }: { body: string }) {
+  const [lines, setLines] = useState<readonly LaidLine[] | null>(null);
+  const [box, setBox] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const textScale = Math.min(MOST_TEXT_GROWTH, Math.max(1, useWindowDimensions().fontScale));
+  const cut = lines === null || box === null ? null : cutToLines(lines, box, MORE_WIDE * textScale);
+  const short = cut !== null && !open;
+  return (
+    <View
+      onLayout={(event) => {
+        setBox(event.nativeEvent.layout.width);
+      }}
+    >
+      <Txt
+        kind="body"
+        {...(cut === null
+          ? {
+              onTextLayout: (event) => {
+                setLines(event.nativeEvent.lines.map(({ text, width }) => ({ text, width })));
+              },
+            }
+          : {
+              // Anywhere on the words, not only the small word at their end.
+              onPress: () => {
+                setOpen((was) => !was);
+              },
+            })}
+      >
+        {short ? `${cut}… ` : cut === null ? body : `${body} `}
+        {cut === null ? null : (
+          <Txt colour="orange" style={styles.more}>
+            {short ? "More" : "Less"}
+          </Txt>
+        )}
+      </Txt>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  box: { padding: 16, gap: 8 },
-  pinned: { backgroundColor: colours.orangeFill, borderColor: colours.orangeLine },
-  row: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  list: { paddingHorizontal: sizes.edge },
+  failed: { gap: 12 },
+  pair: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 6 },
+  pairButton: { paddingHorizontal: 14 },
+  about: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 },
+  new: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 0.6, textTransform: "uppercase" },
+  more: { fontFamily: fonts.semibold },
   grow: { flex: 1 },
-  under: { alignSelf: "flex-start" },
+  under: { alignSelf: "flex-start", marginTop: 8 },
+  note: { borderTopWidth: 1, borderTopColor: colours.line, paddingTop: 14 },
   sheet: { gap: 12 },
   switchRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press },
 });

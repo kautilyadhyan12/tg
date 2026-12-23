@@ -1,4 +1,4 @@
-import { MEMBER_CARD_WORDS, cardEarlierLine, cardName, myCardStaysLine, type MyCardView } from "@app/shared";
+import { MEMBER_CARD_WORDS, cardBrandWords, cardEarlierLine, cardName, myCardStaysLine, type MyCardView } from "@app/shared";
 
 // Card on file on My membership (ROADMAP Stage 5 item 20d; the server's `/my-card`, built in 18d-ii). The member adds or
 // updates their own card on Square's own boxes, and removes it while nothing can be charged to it (20e).
@@ -6,6 +6,7 @@ import { MEMBER_CARD_WORDS, cardEarlierLine, cardName, myCardStaysLine, type MyC
 export const CARD_TITLE = MEMBER_CARD_WORDS.title;
 /** Who keeps the card (Kd, 2026-12-21, 43f-ii: for trust), on Card on file and on Add card: the privacy policy says the same. */
 export const CARD_BY_SQUARE = "Your card details are securely stored by Square.";
+export const NO_CARD = "No card on file";
 export const ADD_CARD = "Add card";
 export const UPDATE_CARD = "Update card";
 export const SAVE_CARD = "Save card";
@@ -89,10 +90,19 @@ export const cardPaidByYouLine = (payer: string): string => `${payer} pays for y
 
 export type CardBox =
   /** `remove`: Remove card is offered; otherwise `line` says why the card stays and who can remove it. */
-  | { kind: "card"; name: string; expiry: string; expired: boolean; button: string | null; remove: boolean; line: string | null }
+  | { kind: "card"; name: string; brand: string; last4: string; expiry: string; expired: boolean; button: string | null; remove: boolean; line: string | null }
   /** `button` null: No card on file kept on screen only to say what was just done there (a card removed). */
   | { kind: "none"; line: string | null; button: string | null }
   | { kind: "paid_by"; line: string };
+
+/** The Card line's fact on My membership (44b): the card's name, that it has expired, or none; null for no line: no box, or
+ *  somebody else's card, which Payments says. */
+export function cardFact(view: MyCardView): { text: string; waits: boolean } | null {
+  const box = cardBox(view);
+  if (box === null || box.kind === "paid_by") return null;
+  if (box.kind === "none") return { text: "None", waits: box.line !== null };
+  return { text: box.expired ? `${box.name} · expired` : box.name, waits: box.expired };
+}
 
 /** What the box shows, or null for no box: Square not here, the gym not taking cards in the app, or a record that is not
  *  the member's alone (My membership already says so). Add or Update only where the server says a card can be saved. */
@@ -103,7 +113,7 @@ export function cardBox(view: MyCardView, said = false): CardBox | null {
   if (view.card !== null) {
     const remove = view.canRemove && view.stays === null;
     const line = remove ? null : view.stays === null ? CARD_REMOVE_AT_DESK : myCardStaysLine(view.stays, view.paysFor, canAdd);
-    return { kind: "card", name: cardName(view.card), expiry: cardExpiryLine(view.card), expired: view.card.expired, button: canAdd ? UPDATE_CARD : null, remove, line };
+    return { kind: "card", name: cardName(view.card), brand: cardBrandWords(view.card.brand), last4: view.card.last4, expiry: cardExpiryLine(view.card), expired: view.card.expired, button: canAdd ? UPDATE_CARD : null, remove, line };
   }
   if (!canAdd) return said ? { kind: "none", line: null, button: null } : null;
   return { kind: "none", line: view.earlierCard === null ? null : cardEarlierLine(view.earlierCard, view.gymName), button: ADD_CARD };

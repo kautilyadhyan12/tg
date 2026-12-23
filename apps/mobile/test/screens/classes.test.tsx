@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { lateCancelFeeWords } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
@@ -66,6 +66,9 @@ async function openClasses(ask: Ask, place: Place) {
 }
 const classBox = (sessionId: string) => within(screen.getByTestId(`class-${sessionId}`));
 const page = () => within(screen.getByTestId("classes-page"));
+/** The row of seven days, as a screen reader hears it. */
+const dayNames = () => page().getAllByRole("radio").map((one) => String(one.props.accessibilityLabel));
+const pickedDay = () => page().getAllByRole("radio", { selected: true }).map((one) => String(one.props.accessibilityLabel));
 
 /** The place's week as the server holds it: a booking's answer is kept, so the page's next read shows it. */
 function held(classes: Klass[]) {
@@ -327,7 +330,7 @@ describe("the worst thing: nothing is booked twice, no fee is taken that was not
     });
     expect(await screen.findByText("Pilates")).toBeTruthy();
     expect(screen.queryByText("Spin")).toBeNull();
-    expect(screen.getByText("8 Nov – 14 Nov")).toBeTruthy();
+    expect(dayNames()).toEqual(["Sun 8 Nov", "Mon 9 Nov", "Tue 10 Nov", "Wed 11 Nov", "Thu 12 Nov", "Fri 13 Nov", "Sat 14 Nov"]);
   });
 
   it("a free cancel answered after the free time ran out is asked again as a late cancel, with the server's fee", async () => {
@@ -364,7 +367,9 @@ describe("the worst thing: nothing is booked twice, no fee is taken that was not
     expect(screen.queryByText("Iron Spin")).toBeNull();
     expect(server.paths().filter((path) => path.endsWith("/member-classes"))).toEqual([classesOf(LOTUS)]);
     // The gym's own 24-hour clock.
-    expect(classBox(S2).getByText("18:30 · 45 min · 4 of 12 places left")).toBeTruthy();
+    expect(classBox(S2).getByText("18:30")).toBeTruthy();
+    expect(classBox(S2).getByText("45 min")).toBeTruthy();
+    expect(classBox(S2).getByText("4 of 12 places left")).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText("Back"));
     await showPlace(IRON.name);
@@ -410,10 +415,10 @@ describe("the Classes page", () => {
         gym.keep({ ...claimable, booked: 12, waitlisted: 0, mine: { status: "booked", waitlistPlace: null, packCharged: false }, can: can({ cancel: "free" }) }),
     });
     await openClasses(server.ask, IRON);
-    expect(await classBox(S1).findByText("On the waitlist")).toBeTruthy();
-    expect(classBox(S1).getByText("Not booked yet · 2nd in line")).toBeTruthy();
+    expect(await classBox(S1).findByText("On the waitlist · 2nd in line")).toBeTruthy();
+    expect(classBox(S1).getByText("Not booked yet")).toBeTruthy();
     expect(classBox(S1).queryByText("You’re booked")).toBeNull();
-    expect(classBox(S1).getByText("6:30 PM · 45 min · Full · 2 on the waitlist")).toBeTruthy();
+    expect(classBox(S1).getByText("6:30 PM")).toBeTruthy();
     expect(classBox(S1).getByLabelText("Leave waitlist: HIIT, 6:30 PM · 45 min")).toBeTruthy();
 
     expect(classBox(S2).getByText("A place is free. The first person on the waitlist to claim it gets it.")).toBeTruthy();
@@ -466,11 +471,12 @@ describe("the Classes page", () => {
       return { ok: true, status: 200, json: () => Promise.resolve(body) };
     };
     await openClasses(ask, IRON);
-    expect(await screen.findByText("Next 7 days · 1 Nov – 7 Nov")).toBeTruthy();
+    expect(await screen.findByText("Spin")).toBeTruthy();
+    expect(dayNames()).toEqual(["Today · Sun 1 Nov", "Tomorrow · Mon 2 Nov", "Tue 3 Nov", "Wed 4 Nov", "Thu 5 Nov", "Fri 6 Nov", "Sat 7 Nov"]);
     expect(screen.getByLabelText("Earlier").props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(screen.getByLabelText("Later"));
     expect(await screen.findByText("Iron House has no classes in these 7 days.")).toBeTruthy();
-    expect(screen.getByText("8 Nov – 14 Nov")).toBeTruthy();
+    expect(dayNames()[0]).toBe("Sun 8 Nov");
     await fireEvent.press(screen.getByLabelText("Earlier"));
     expect(await screen.findByText("Spin")).toBeTruthy();
     expect(weeks).toEqual(["0", "1", "0"]);
@@ -500,6 +506,106 @@ describe("the Classes page", () => {
     expect(await page().findByText("Iron House’s classes aren’t available right now.")).toBeTruthy();
     expect(page().queryByText("Spin")).toBeNull();
     expect(page().queryByText("Join class")).toBeNull();
+  });
+});
+
+describe("a day at a time (44c)", () => {
+  const booked = { mine: { status: "booked", waitlistPlace: null, packCharged: false }, can: can({ cancel: "free" }) };
+  const show = async (body: unknown) => {
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), "/v1/orgs/mine": mine(IRON), [classesOf(IRON)]: ok(body) });
+    await openClasses(server.ask, IRON);
+    return server;
+  };
+
+  it("opens on the first day with a class and shows that day's alone; another day is one press, with no new read", async () => {
+    const server = await show(week([klass(S1, "Spin"), klass(S2, "Yoga", { localDate: "2026-11-04", ...booked })]));
+    expect(await page().findByText("Spin")).toBeTruthy();
+    expect(pickedDay()).toEqual(["Tomorrow · Mon 2 Nov"]);
+    expect(page().queryByText("Yoga")).toBeNull();
+    // The day they have a place on says so in the row, to a screen reader too.
+    expect(page().getByTestId("day-mine-2026-11-04")).toBeTruthy();
+    expect(page().queryByTestId("day-mine-2026-11-02")).toBeNull();
+    const reads = server.asked.length;
+    await fireEvent.press(page().getByLabelText("Wed 4 Nov, you’re booked"));
+    expect(await page().findByText("Yoga")).toBeTruthy();
+    expect(page().queryByText("Spin")).toBeNull();
+    await fireEvent.press(page().getByLabelText("Tue 3 Nov"));
+    expect(await page().findByText("No classes on this day.")).toBeTruthy();
+    expect(server.asked.length).toBe(reads);
+  });
+
+  it("a booking made on a day leaves the page on that day", async () => {
+    const gym = held([klass(S1, "Spin"), klass(S2, "Yoga", { localDate: "2026-11-04" })]);
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      "/v1/orgs/mine": mine(IRON),
+      [classesOf(IRON)]: gym.read,
+      [bookingOf(IRON, S2)]: () => gym.keep(klass(S2, "Yoga", { localDate: "2026-11-04", booked: 9, ...booked })),
+    });
+    await openClasses(server.ask, IRON);
+    await page().findByText("Spin");
+    await fireEvent.press(page().getByLabelText("Wed 4 Nov"));
+    await fireEvent.press(await page().findByLabelText("Book: Yoga, 6:30 PM · 45 min"));
+    expect(await classBox(S2).findByText("You’re booked")).toBeTruthy();
+    await waitFor(() => {
+      expect(server.paths().filter((path) => path === classesOf(IRON))).toHaveLength(2);
+    });
+    expect(pickedDay()).toEqual(["Wed 4 Nov, you’re booked"]);
+  });
+
+  it("a week the server cut short never says a day it did not send has no classes", async () => {
+    await show(week([klass(S1, "Spin")], { more: true }));
+    await page().findByText("Spin");
+    const cut = "These 7 days have more classes than this page shows. The later ones are not listed.";
+    expect(page().getByText(cut)).toBeTruthy();
+    await fireEvent.press(page().getByLabelText("Fri 6 Nov"));
+    expect(page().getByText(cut)).toBeTruthy();
+    expect(page().queryByText("No classes on this day.")).toBeNull();
+    // The day before the last one sent was sent whole.
+    await fireEvent.press(page().getByLabelText("Today · Sun 1 Nov"));
+    expect(page().getByText("No classes on this day.")).toBeTruthy();
+  });
+
+  it("a busy day says how many and is split into the parts of the day; its classes are all there", async () => {
+    const at = [360, 420, 720, 800, 1080, 1140, 1200];
+    await show(week(at.map((minute, i) => klass(`${String(i + 1).repeat(8)}-1111-4111-8111-111111111111`, `Class ${String(i + 1)}`, { localStartMinute: minute }))));
+    expect(await page().findByText("Tomorrow · Mon 2 Nov · 7 classes")).toBeTruthy();
+    const order = page().getAllByText(/^(Morning|Afternoon|Evening|Class \d)$/).map((one) => String(one.props.children));
+    expect(order).toEqual(["Morning", "Class 1", "Class 2", "Afternoon", "Class 3", "Class 4", "Evening", "Class 5", "Class 6", "Class 7"]);
+  });
+
+  it("on a narrow phone the button goes under the class's words, never beside a name broken in the middle; on a wide one it is beside them", async () => {
+    await show(week([klass(S1, "Pilates Mat", booked)]));
+    const name = await page().findByText("Pilates Mat");
+    const layout = (width: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } });
+    const button = () => page().getByLabelText("Cancel booking: Pilates Mat, 6:30 PM · 45 min");
+    // Whether the words and the button stand one under the other: the box round them runs down, not across.
+    const under = () => {
+      let at = page().getByText("Pilates Mat").parent;
+      const runs = () => StyleSheet.flatten([at?.props.style as StyleProp<ViewStyle>]).flexDirection;
+      while (at !== null && runs() === undefined) at = at.parent;
+      return runs() === "column";
+    };
+    // Beside a button 158 wide, a small phone's row of 230 leaves 62 for the words, and a wide one's of 340 leaves 172; at the
+    // largest text, which the test's phone has, they need 151.
+    await fireEvent(button(), "layout", layout(158));
+    await fireEvent(name, "layout", layout(230));
+    expect(under()).toBe(true);
+    await fireEvent(name, "layout", layout(340));
+    expect(under()).toBe(false);
+  });
+
+  it("scrolled past, the row of days stays at the top under the page's name", async () => {
+    await show(week([klass(S1, "Spin")]));
+    await page().findByText("Spin");
+    const row = page().getAllByRole("radio")[0];
+    if (row === undefined) throw new Error("no days");
+    await fireEvent(row, "layout", { nativeEvent: { layout: { x: 0, y: 97, width: 390, height: 70 } } });
+    expect(page().queryByTestId("back-bar")).toBeNull();
+    await fireEvent.scroll(page().getByText("Spin"), { nativeEvent: { contentOffset: { x: 0, y: 600 }, contentSize: { width: 390, height: 3000 }, layoutMeasurement: { width: 390, height: 800 } } });
+    const bar = within(page().getByTestId("back-bar"));
+    expect(bar.getByText("Classes · Iron House")).toBeTruthy();
+    expect(bar.getAllByRole("radio")).toHaveLength(7);
   });
 });
 

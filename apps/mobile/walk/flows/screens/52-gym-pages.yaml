@@ -11,3 +11,44 @@ appId: ${APP_ID}
 - runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Challenges.*", NAME: 56-gym-challenges, HIDES: "Show my pass" } }
 - runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Personal training.*", NAME: 57-gym-personal-training, HIDES: "Show my pass" } }
 - runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "My membership.*", NAME: 58-gym-my-membership, HIDES: "Show my pass" } }
+# The pages My membership's own lines open (44b), each over it and left by its own Back.
+- runFlow: ../start.yaml
+- tapOn:
+    id: tab-Gym
+- runFlow: ../loaded.yaml
+- scrollUntilVisible:
+    element:
+      text: "My membership.*"
+    visibilityPercentage: 100
+    timeout: 10000
+- tapOn: "My membership.*"
+- runFlow: ../loaded.yaml
+- scrollUntilVisible:
+    element:
+      id: fees-line
+    timeout: 10000
+- tapOn:
+    id: fees-line
+- extendedWaitUntil:
+    visible:
+      id: page-fees
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 58-gym-my-membership-fees
+- tapOn:
+    id: close-Fees
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: purchases-line
+    timeout: 10000
+- tapOn:
+    id: purchases-line
+- extendedWaitUntil:
+    visible:
+      id: page-purchases
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 58-gym-my-membership-purchases
+- tapOn:
+    id: close-Purchases

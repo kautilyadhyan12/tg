@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { AppState, Linking, Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Modal } from "../../look/Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   CLASS_LATE_CANCEL_ERROR,
   MEMBER_CLASSES_WEEKS,
+  addDays,
   classBookingResponseSchema,
   memberClassesResponseSchema,
   type ClassBookingView,
@@ -12,37 +13,43 @@ import {
   type MemberClassesResponse,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card, Pill } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, ZoneLine, gymPage, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
-import { Txt } from "../../look/Txt";
+import { EmptyBox, PinnedBack, StickerTop, ZoneLine, usePinnedRow } from "../../look/StickerTop";
+import { fonts, Txt } from "../../look/Txt";
+import { SoftBar } from "../../look/Waiting";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
 import { SignToBook } from "./Agreement";
+import { DayRow } from "./DayRow";
+import { TimeRow } from "./TimeRow";
 import {
+  BUSY_DAY,
   EARLIER_CANCELLED,
-  MORE_CLASSES,
   actionsOf,
   askedLate,
-  byDay,
   cancelAsk,
   cancelledText,
+  classFact,
+  clockParts,
   couldNotRead,
+  dayGroups,
   dayHeading,
+  dayLine,
   emptyWeek,
+  hasPlaceOn,
+  mineLine,
   noClassesTitle,
   bookAsk,
   feeLines,
   lateFee,
-  mineText,
   newRequestKey,
   nextReadAt,
   onlineText,
-  placesText,
-  weekText,
+  openingDay,
+  weekDays,
   whenText,
   whyText,
   zoneNote,
@@ -50,7 +57,7 @@ import {
 } from "./classesView";
 
 // A place's classes for its member (spec Part 3 §13.4 and §13.6; ROADMAP Stage 5 item 16a): the coming
-// classes a week at a time, under their days, with Book, Join waitlist, Claim place and Cancel. The
+// classes a day at a time (44c, Kd's drawing), the week's seven days in a row to pick from, with Book, Join waitlist, Claim place and Cancel. The
 // old website's screen (its Classes.jsx, deleted 2026-12-07), as a page over the Gym tab; what a late
 // cancel and a no-show cost is said before Book, and Book asks first where a late cancel fee would be due. The server
 // decides every one; a class shows what the server last said about it. Read when it opens, on a new
@@ -97,21 +104,29 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
   const { session } = useSession();
   const [week, setWeek] = useState(place.week ?? 0);
   const [held, setHeld] = useState<Held>({ kind: "loading" });
+  // The day on screen; null until the week is read, and then the asked class's, or the first with a class.
+  const [picked, setPicked] = useState<string | null>(null);
+  // The first day of the week this phone last read, and which week it was: the days beside it are known from it.
+  const lastRead = useRef<{ week: number; from: string } | null>(null);
   // The class a notification opened the page on: scrolled to once its day and its box are laid out.
   const scroller = useRef<ScrollView>(null);
-  const dayAt = useRef(new Map<string, number>());
-  const boxAt = useRef<{ day: string; y: number; first: boolean } | null>(null);
+  const dayAt = useRef<number | null>(null);
+  // Each measured from the one round it: the class from its part of the day, that part from the day, the day from the list.
+  const partAt = useRef<number | null>(null);
+  const boxAt = useRef<{ y: number; first: boolean } | null>(null);
   const scrolledTo = useRef(false);
-  // Scrolled to under the Back bar, never behind it.
-  const barHeight = useRef(0);
-  barHeight.current = useBackBarHeight();
+  const top = usePinnedRow();
+  // Scrolled to under the Back bar and the row of days it holds, never behind them.
+  const covered = useRef(top.covered);
+  covered.current = top.covered;
   const toAsked = useCallback(() => {
     const box = boxAt.current;
-    const day = box === null ? undefined : dayAt.current.get(box.day);
-    if (scrolledTo.current || box === null || day === undefined) return;
+    const day = dayAt.current;
+    // The first class of its day keeps the day's heading above it on the screen, so its part of the day is not asked for.
+    const down = box?.first === true ? 0 : box === null || partAt.current === null ? null : partAt.current + box.y - 8;
+    if (scrolledTo.current || day === null || down === null) return;
     scrolledTo.current = true;
-    // The first class of its day keeps the day's heading above it on the screen.
-    scroller.current?.scrollTo({ y: Math.max(0, (box.first ? day : day + box.y - 8) - barHeight.current), animated: true });
+    scroller.current?.scrollTo({ y: Math.max(0, day + down - covered.current()), animated: true });
   }, []);
   const [busyId, setBusyId] = useState<string | null>(null);
   // What the server last said about a class, by its id, over the list as it was read.
@@ -139,6 +154,9 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
         // has plainly been answered, and a booking cancelled since must not be answered to the next press.
         for (const c of answer.data.classes) if (c.mine !== null) keys.current.delete(c.sessionId);
         setMissedAt(null);
+        lastRead.current = { week, from: answer.data.from };
+        // The day stays the one on screen when the list is read again: only a day no longer in the week gives way.
+        setPicked((was) => (was !== null && weekDays(answer.data.from).includes(was) ? was : openingDay(answer.data, place.sessionId)));
         setHeld({ kind: "ok", list: answer.data });
       } else if (quiet && !(answer.kind === "refused" && answer.status === 404)) {
         // A read made by itself never takes the classes away over a lost connection; it is tried again. A place
@@ -148,7 +166,7 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
         setHeld({ kind: "failed", status: answer.kind === "refused" ? answer.status : null });
       }
     },
-    [session, place.id, week],
+    [session, place.id, place.sessionId, week],
   );
 
   // The read for the week on screen now: a press answered after Earlier or Later reads that week, not its own.
@@ -254,66 +272,70 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
   const go = (to: number) => {
     setHeld({ kind: "loading" });
     setSaid({});
+    setPicked(null);
     setWeek(to);
   };
 
-  const days = list === null ? [] : byDay(list.classes);
   const note = list === null ? null : zoneNote(list.classes, place.name, phoneZone());
   const ask = asking === null ? null : cancelAsk(asking, place.clockFormat, place.name);
   const bookBox = confirming === null ? null : bookAsk(confirming.c, confirming.action, place.clockFormat, Date.now(), place.name);
   const last = week === MEMBER_CLASSES_WEEKS - 1;
-  const band = useBandScrolled();
+  // The week on its way is seven days on from the one last read.
+  const from = list?.from ?? (lastRead.current === null ? null : addDays(lastRead.current.from, (week - lastRead.current.week) * 7));
+  const today = week === 0 ? from : null;
+  const classes = list?.classes ?? [];
+  const onDay = picked === null ? [] : classes.filter((c) => c.localDate === picked);
+  const under = list === null || picked === null ? null : dayLine(list, picked);
+  const week7 = (
+    <DayRow
+      days={from === null ? null : weekDays(from).map((day) => ({ day, say: dayHeading(day, today), mine: hasPlaceOn(classes, day) }))}
+      picked={picked}
+      onPick={setPicked}
+      onEarlier={
+        week === 0
+          ? null
+          : () => {
+              go(week - 1);
+            }
+      }
+      onLater={
+        last
+          ? null
+          : () => {
+              go(week + 1);
+            }
+      }
+    />
+  );
 
   return (
     <>
-      <BackOver title="Classes" scrolled={band.scrolled} onClose={onClose} />
-      <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={[gymPage.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={band.onScroll}>
+      <PinnedBack title={`Classes · ${place.name}`} scrolled={top.scrolled} onClose={onClose}>
+        {week7}
+      </PinnedBack>
+      <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={top.onScroll}>
         <StickerTop sticker="topclasses" eyebrow={place.name} title="Classes" bleed />
-        <View style={[gymPage.box, styles.weekRow]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Earlier"
-              accessibilityState={{ disabled: week === 0 }}
-              disabled={week === 0}
-              onPress={() => {
-                go(week - 1);
-              }}
-              style={[styles.arrow, week === 0 ? styles.off : null]}
-            >
-              <Icon name="back" size={16} />
-            </Pressable>
-            <Txt kind="strong" style={styles.weekWords}>
-              {list === null ? " " : week === 0 ? `Next 7 days · ${weekText(list)}` : weekText(list)}
-            </Txt>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Later"
-              accessibilityState={{ disabled: last }}
-              disabled={last}
-              onPress={() => {
-                go(week + 1);
-              }}
-              style={[styles.arrow, last ? styles.off : null]}
-            >
-              <Icon name="go" size={16} />
-            </Pressable>
-        </View>
+        <View onLayout={top.onRow}>{week7}</View>
         {held.kind === "loading" ? (
-          <Txt kind="small">Loading…</Txt>
+          <View style={styles.waiting}>
+            <SoftBar width="62%" />
+            <SoftBar width="80%" />
+            <SoftBar width="48%" />
+          </View>
         ) : held.kind === "failed" ? (
-          <Card style={styles.box}>
+          <View style={styles.failed}>
             <Txt colour="badText">{couldNotRead(held.status, place.name)}</Txt>
             <Button
               label="Try again"
-              kind="soft"
+              kind="plain"
               small
               onPress={() => {
                 setHeld({ kind: "loading" });
                 void load(false);
               }}
             />
-          </Card>
-        ) : days.length === 0 ? (
+          </View>
+        ) : classes.length === 0 ? (
           <EmptyBox
             bold={noClassesTitle(week)}
             soft={emptyWeek(week, place.name)}
@@ -328,62 +350,82 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
                   }
             }
           />
-        ) : (
+        ) : picked === null ? null : (
           <>
             {note === null ? null : <ZoneLine words={note} />}
-            {days.map((d) => (
-              <View
-                key={d.day}
-                testID={`day-${d.day}`}
-                style={styles.day}
-                onLayout={(e) => {
-                  dayAt.current.set(d.day, e.nativeEvent.layout.y);
-                  toAsked();
-                }}
-              >
-                <Txt kind="eyebrow">
-                  {dayHeading(d.day, week === 0 ? held.list.from : null)}
+            <View
+              key={picked}
+              testID={`day-${picked}`}
+              onLayout={(e) => {
+                dayAt.current = e.nativeEvent.layout.y;
+                toAsked();
+              }}
+            >
+              <Txt kind="eyebrow" style={styles.heading}>
+                {`${dayHeading(picked, today)}${onDay.length < BUSY_DAY ? "" : ` · ${String(onDay.length)} classes`}`}
+              </Txt>
+              {dayGroups(onDay).map((group) => (
+                <View
+                  key={group.part ?? "day"}
+                  {...(group.classes.some((c) => c.sessionId === place.sessionId)
+                    ? {
+                        onLayout: (e: LayoutChangeEvent) => {
+                          partAt.current = e.nativeEvent.layout.y;
+                          toAsked();
+                        },
+                      }
+                    : {})}
+                >
+                  {group.part === null ? null : (
+                    <Txt kind="strong" colour="textSoft" style={styles.part}>
+                      {group.part}
+                    </Txt>
+                  )}
+                  {group.classes.map((c, n) => (
+                    <View
+                      key={c.sessionId}
+                      {...(c.sessionId === place.sessionId
+                        ? {
+                            testID: "classes-asked",
+                            onLayout: (e: LayoutChangeEvent) => {
+                              boxAt.current = { y: e.nativeEvent.layout.y, first: c === onDay[0] };
+                              toAsked();
+                            },
+                          }
+                        : {})}
+                    >
+                      <ClassBox
+                        c={c}
+                        first={n === 0}
+                        clock={place.clockFormat}
+                        gym={place.name}
+                        busy={busyId === c.sessionId}
+                        blocked={busyId !== null && busyId !== c.sessionId}
+                        said={said[c.sessionId]}
+                        onSignAgreement={onSignAgreement}
+                        onTake={(action) => {
+                          if (bookAsk(c, action, place.clockFormat, Date.now(), place.name) === null) void take(c, action);
+                          else setConfirming({ c, action });
+                        }}
+                        onGive={() => {
+                          setAsking(c);
+                        }}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ))}
+              {under === null ? null : (
+                <Txt kind="body" style={styles.under}>
+                  {under}
                 </Txt>
-                {d.classes.map((c, n) => (
-                  <View
-                    key={c.sessionId}
-                    {...(c.sessionId === place.sessionId
-                      ? {
-                          testID: "classes-asked",
-                          onLayout: (e: LayoutChangeEvent) => {
-                            boxAt.current = { day: d.day, y: e.nativeEvent.layout.y, first: n === 0 };
-                            toAsked();
-                          },
-                        }
-                      : {})}
-                  >
-                  <ClassBox
-                    c={c}
-                    clock={place.clockFormat}
-                    gym={place.name}
-                    busy={busyId === c.sessionId}
-                    blocked={busyId !== null && busyId !== c.sessionId}
-                    said={said[c.sessionId]}
-                    onSignAgreement={onSignAgreement}
-                    onTake={(action) => {
-                      if (bookAsk(c, action, place.clockFormat, Date.now(), place.name) === null) void take(c, action);
-                      else setConfirming({ c, action });
-                    }}
-                    onGive={() => {
-                      setAsking(c);
-                    }}
-                  />
-                  </View>
-                ))}
-              </View>
-            ))}
-            {held.list.more ? <Txt kind="small">{MORE_CLASSES}</Txt> : null}
+              )}
+            </View>
           </>
         )}
       </ScrollView>
       <Sheet
         open={bookBox !== null}
-        place="middle"
         title={bookBox?.title ?? ""}
         onClose={() => {
           setConfirming(null);
@@ -418,7 +460,6 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
       </Sheet>
       <Sheet
         open={ask !== null}
-        place="middle"
         title={ask?.title ?? ""}
         onClose={() => {
           if (busyId === null) setAsking(null);
@@ -450,6 +491,8 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
 
 interface ClassBoxProps {
   c: ClassBookingView;
+  /** The first of its list: no line over it. */
+  first: boolean;
   clock: GymClockFormat;
   gym: string;
   busy: boolean;
@@ -462,38 +505,54 @@ interface ClassBoxProps {
   onGive: () => void;
 }
 
-function ClassBox({ c, clock, gym, busy, blocked, said, onSignAgreement, onTake, onGive }: ClassBoxProps) {
+/** The time column: "6:30 PM" is wider than "18:30". */
+const TIME_WIDE = { "12h": 78, "24h": 58 } as const;
+
+function ClassBox({ c, first, clock, gym, busy, blocked, said, onSignAgreement, onTake, onGive }: ClassBoxProps) {
   const { take, give } = actionsOf(c);
-  const mine = mineText(c, Date.now());
-  const places = placesText(c);
+  const now = Date.now();
+  const fact = classFact(c, now);
+  const held = mineLine(c, now);
   const why = whyText(c, clock, Platform.OS === "ios");
-  const fees = feeLines(c, clock, Date.now(), gym);
-  const online = onlineText(c, Date.now());
+  const fees = feeLines(c, clock, now, gym);
+  const online = onlineText(c, now);
+  const link = online?.link ?? null;
   const when = whenText(c, clock);
-  // A class with no place left says so beside its name; a waitlist or a place going to the first in line stays in its line.
-  const full = places === "Full";
+  const { time, half } = clockParts(c.localStartMinute, clock);
   // The business stops bookings until the agreement is signed, and it can be signed here: one line and its button.
   const signHere = onSignAgreement !== null && (c.can.why === "agreement_not_signed" || said?.sign === true) ? onSignAgreement : null;
+  const reason = signHere !== null && c.can.why === "agreement_not_signed" ? null : why;
+  const answer = said === undefined || (signHere !== null && said.sign === true) ? null : said;
+  // The class's one main button; giving the place up is quiet words under it, or a button of its own where it is alone.
+  const main = link !== null || take !== null;
   return (
-    <View testID={`class-${c.sessionId}`} style={gymPage.box}>
-      <View style={styles.row}>
-        <View style={[styles.stripe, c.cancelled ? styles.stripeOff : null]} />
-        <View style={styles.grow}>
-          <View style={styles.nameRow}>
-            <Txt kind="h3" style={c.cancelled ? styles.struck : null}>
-              {c.className}
-            </Txt>
-            {full ? <Pill label="Full" /> : null}
-            {mine === null ? null : mine.tone === "good" ? <Pill label={mine.pill} tone="good" icon="check" /> : <Pill label={mine.pill} tone={mine.tone} />}
-          </View>
-          <Txt kind="small">{places === null || full ? when : `${when} · ${places}`}</Txt>
-        </View>
-        {take === null && give === null ? null : (
-          <View style={styles.acts}>
+    <TimeRow
+      testID={`class-${c.sessionId}`}
+      when={time}
+      half={half}
+      under={`${String(c.minutes)} min`}
+      wide={TIME_WIDE[clock]}
+      bar={c.cancelled ? "grey" : "orange"}
+      first={first}
+      quiet={c.cancelled}
+      acts={
+        !main && give === null ? null : (
+          <>
+            {link === null ? null : (
+              <Button
+                label="Join class"
+                icon="play"
+                small
+                say={`Join class: ${c.className}, ${when}`}
+                onPress={() => {
+                  void Linking.openURL(link);
+                }}
+              />
+            )}
             {take === null ? null : (
               <Button
                 label={take.label}
-                kind={take.kind === "waitlist" ? "soft" : "main"}
+                kind={take.kind === "waitlist" ? "plain" : "main"}
                 small
                 busy={busy}
                 disabled={blocked}
@@ -503,69 +562,63 @@ function ClassBox({ c, clock, gym, busy, blocked, said, onSignAgreement, onTake,
                 }}
               />
             )}
-            {give === null ? null : (
-              <Button label={give.label} kind="plain" small disabled={busy || blocked} say={`${give.label}: ${c.className}, ${when}`} onPress={onGive} />
+            {give === null ? null : <Button label={give.label} kind={main ? "quiet" : "plain"} small disabled={busy || blocked} say={`${give.label}: ${c.className}, ${when}`} onPress={onGive} />}
+          </>
+        )
+      }
+      below={
+        held === null && online === null && reason === null && signHere === null && answer === null && fees.length === 0 ? null : (
+          <>
+            {held === null ? null : <Txt kind="small">{held}</Txt>}
+            {online === null ? null : (
+              <Txt kind="small" colour={link === null ? "textSoft" : "goodText"}>
+                {online.line}
+              </Txt>
             )}
-          </View>
-        )}
-      </View>
-      {mine?.line == null ? null : <Txt kind="small">{mine.line}</Txt>}
-      {online === null ? null : (
-        <Txt kind="small" colour={online.link === null ? "textSoft" : "goodText"}>
-          {online.line}
-        </Txt>
+            {reason === null ? null : <Txt kind="small">{reason}</Txt>}
+            {signHere === null ? null : <SignToBook onSign={signHere} />}
+            {answer === null ? null : (
+              <Txt kind="small" colour={answer.bad ? "badText" : "goodText"}>
+                {answer.text}
+              </Txt>
+            )}
+            {fees.map((line) => (
+              <Txt key={line} kind="small">
+                {line}
+              </Txt>
+            ))}
+          </>
+        )
+      }
+    >
+      <Txt kind="h3" style={c.cancelled ? styles.struck : null}>
+        {c.className}
+      </Txt>
+      {fact === null ? null : (
+        <View style={styles.fact}>
+          {fact.tone === "good" ? <Icon name="check" size={13} colour="goodText" /> : null}
+          <Txt kind="small" colour={fact.tone === "good" ? "goodText" : fact.tone === "gold" ? "gold" : "textSoft"} style={[styles.factWords, fact.tone === "plain" ? null : styles.held]}>
+            {fact.text}
+            {fact.after === null ? null : <Txt kind="small">{` · ${fact.after}`}</Txt>}
+          </Txt>
+        </View>
       )}
-      {online?.link == null ? null : (
-        <Button
-          label="Join class"
-          icon="play"
-          small
-          wide
-          say={`Join class: ${c.className}, ${when}`}
-          onPress={() => {
-            if (online.link !== null) void Linking.openURL(online.link);
-          }}
-        />
-      )}
-      {why === null || (signHere !== null && c.can.why === "agreement_not_signed") ? null : <Txt kind="small">{why}</Txt>}
-      {signHere === null ? null : <SignToBook onSign={signHere} />}
-      {said === undefined || (signHere !== null && said.sign === true) ? null : (
-        <Txt kind="small" colour={said.bad ? "badText" : "goodText"}>
-          {said.text}
-        </Txt>
-      )}
-      {fees.map((line) => (
-        <Txt key={line} kind="small">
-          {line}
-        </Txt>
-      ))}
-    </View>
+    </TimeRow>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  weekRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 8 },
-  arrow: {
-    width: sizes.press,
-    height: sizes.press,
-    borderRadius: sizes.round,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  off: { opacity: 0.35 },
-  weekWords: { flex: 1, textAlign: "center" },
-  day: { gap: 10 },
-  box: { padding: 16, gap: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  acts: { alignItems: "flex-end", gap: 8, flexShrink: 0, maxWidth: "50%" },
   grow: { flex: 1 },
-  stripe: { width: 4, alignSelf: "stretch", borderRadius: 999, backgroundColor: colours.orange },
-  stripeOff: { backgroundColor: colours.textFaint },
+  list: { paddingHorizontal: sizes.edge, gap: 10 },
+  waiting: { gap: 12, paddingTop: 10 },
+  failed: { gap: 12, paddingTop: 8 },
+  heading: { marginTop: 8 },
+  part: { marginTop: 16 },
+  under: { paddingVertical: 16 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 4 },
+  factWords: { flexShrink: 1 },
+  held: { fontFamily: fonts.semibold },
   struck: { textDecorationLine: "line-through", opacity: 0.6 },
   ask: { gap: 12 },
   middle: { alignSelf: "center" },

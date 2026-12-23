@@ -8,6 +8,9 @@ export const agreementPath = (gymId: string, membershipId: string): string =>
 export const agreementSignPath = (gymId: string, membershipId: string): string => `${agreementPath(gymId, membershipId)}/sign`;
 
 export const AGREEMENT_PAGE_TITLE = "Membership agreement";
+/** Over the membership's own lines on its page, and waiting in the box for the name (44b, as drawn). */
+export const THE_DETAILS = "The details";
+export const YOUR_FULL_NAME = "Your full name";
 export const AGREEMENT_ASK_TITLE = "Sign your membership agreement";
 export const agreementAskLine = (business: string, membership: string): string => `${business} asks you to sign the agreement for ${membership}.`;
 /** More than one to sign: one ask, which opens My membership, where each has its own Sign. */
@@ -49,20 +52,16 @@ export function agreementNotRead(status: number | "other" | null): string {
   return "We couldn't load the agreement. Check your connection and try again.";
 }
 
-/** "7 November 2026" from a day the server sends as 2026-11-07. */
-export function dayLong(day: string): string {
-  const [y, m, d] = day.split("-").map(Number);
-  if (y === undefined || m === undefined || d === undefined || !Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return day;
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-}
-
-/** A membership's agreement line on My membership, and its button: Sign, View, or none. */
-export function membershipAgreementRow(a: MyMembershipAgreement, business: string): { title: string; line: string; tone: "warn" | "plain"; button: "Sign" | "View" | null } {
+/** The Agreement line's fact on My membership (44b): the day it was signed, or that it waits for the person. Its page, where
+ *  it opens one, says who signed it, and what was signed; where it opens none (somebody else pays: what was signed holds the
+ *  price), who signed is said here. */
+export function agreementFact(a: MyMembershipAgreement, shortDay: (day: string) => string): { text: string; waits: boolean; opens: "Sign" | "View" | null } {
+  if (a.state === "to_sign") return { text: "To sign", waits: true, opens: "Sign" };
   if (a.state === "signed") {
-    return { title: "Agreement signed", line: a.signedOn === null ? "" : `${dayLong(a.signedOn)}${a.signedName === null ? "" : `, as ${a.signedName}`}`, tone: "plain", button: a.view ? "View" : null };
+    const day = a.signedOn === null ? "Signed" : `Signed ${shortDay(a.signedOn)}`;
+    return a.view ? { text: day, waits: false, opens: "View" } : { text: a.signedName === null ? day : `${day} as ${a.signedName}`, waits: false, opens: null };
   }
-  if (a.state === "to_sign") return { title: "Agreement not signed", line: `${business} asks you to sign it.`, tone: "warn", button: "Sign" };
-  return { title: "Agreement not signed", line: a.why === null ? "Sign it at the front desk." : MY_AGREEMENT_WORDS[a.why], tone: "warn", button: null };
+  return { text: a.why === null ? "Sign it at the front desk." : MY_AGREEMENT_WORDS[a.why], waits: true, opens: null };
 }
 
 /** The booking stop's words, where the member can sign in the app: the button beside them opens it. */

@@ -134,7 +134,8 @@ export const myCancelRequestSchema = z
   .strict();
 export type MyCancelRequest = z.infer<typeof myCancelRequestSchema>;
 
-export const MY_CANCEL_REASON_QUESTION = "Why are you leaving?";
+/** Over the reasons once it is cancelled, never a must (Kd, 2026-12-23: the words other apps use). */
+export const MY_CANCEL_REASON_QUESTION = "Reason for cancelling · optional";
 
 export const myCancelReasonRequestSchema = z.object({ reason: myCancelReasonSchema }).strict();
 export type MyCancelReasonRequest = z.infer<typeof myCancelReasonRequestSchema>;

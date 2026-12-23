@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { APP_PAYMENT_WORDS, appPaymentSchema, appPaymentRequestSchema, myMembershipSchema, type MyFee } from "@app/shared";
 import { feesOf } from "../src/screens/gym/membershipView";
-import { NOT_PAID, PAY_CHANGED, PAY_CHECK, billKey, billTarget, endedSaid, feeKey, feeTarget, keyOfPayment, payBody, payRefusalSaid, paySay } from "../src/screens/gym/payView";
+import { NOT_PAID, PAY_CHANGED, PAY_CHECK, billKey, billTarget, endedSaid, feeKey, feeTarget, keyOfPayment, payBody, payRefusalSaid, paySay, splitSaid } from "../src/screens/gym/payView";
 
 // Pay what I owe (ROADMAP Stage 5 item 20f): which bill or fee has Pay, what Pay sends, and how the end is said. The
 // server decides all of it (`appPayments.routes.test.ts`); the phone offers Pay only where the server would take it, sends
@@ -116,5 +116,35 @@ describe("the worst thing: Pay only where the server would take it, for exactly 
     expect(payRefusalSaid("app_payment_check", APP_PAYMENT_WORDS.check_first)).toEqual({ tone: "warn", line: PAY_CHECK });
     expect(payRefusalSaid("app_payment_at_desk", APP_PAYMENT_WORDS.at_desk)).toEqual({ tone: "bad", line: APP_PAYMENT_WORDS.at_desk });
     expect(payRefusalSaid("app_payment_not_offered", APP_PAYMENT_WORDS.not_offered).line).toBe("You can't pay in the app here yet. Pay at the front desk.");
+  });
+});
+
+describe("a sentence said in a band: its first part large, the rest under it (44b)", () => {
+  it.each<[string, string, string | null]>([
+    ["Payment successful. $49.00 paid.", "Payment successful", "$49.00 paid."],
+    ["Payment cancelled. You weren’t charged.", "Payment cancelled", "You weren’t charged."],
+    ["Payment pending. The front desk will confirm it.", "Payment pending", "The front desk will confirm it."],
+    ["Your payment is still being confirmed. Check again in a minute.", "Your payment is still being confirmed", "Check again in a minute."],
+    ["Checkout couldn’t open. Try again.", "Checkout couldn’t open", "Try again."],
+    ["Couldn’t connect. Check your internet and try again.", "Couldn’t connect", "Check your internet and try again."],
+    ["Card saved: Visa ending 1111.", "Card saved: Visa ending 1111", null],
+    ["Cancelled. St. Mary's Monthly ends on 11 Dec 2026.", "Cancelled", "St. Mary's Monthly ends on 11 Dec 2026."],
+    // A name's own full stop ends no sentence, and an amount's point is not one.
+    ["St. Mary's Gym isn’t taking payments. Pay at the front desk.", "St. Mary's Gym isn’t taking payments", "Pay at the front desk."],
+    ["You owe $129.00 at Mt. Eden Yoga. Pay it first.", "You owe $129.00 at Mt. Eden Yoga", "Pay it first."],
+    ["No full stop at all", "No full stop at all", null],
+    ["", "", null],
+  ])("%s", (words, title, line) => {
+    expect(splitSaid(words)).toEqual({ title, line });
+  });
+
+  it("no word of what the app or the server says is lost in the cut", () => {
+    const words = (one: unknown): string[] => (typeof one === "string" ? [one] : []);
+    const all = [...Object.values(APP_PAYMENT_WORDS).flatMap(words), NOT_PAID, PAY_CHECK, PAY_CHANGED];
+    expect(all.length).toBeGreaterThan(5);
+    for (const one of all) {
+      const { title, line } = splitSaid(one);
+      expect(line === null ? `${title}.` : `${title}. ${line}`).toBe(one);
+    }
   });
 });

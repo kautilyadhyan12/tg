@@ -176,7 +176,8 @@ describe("the worst thing: what Pay charges is what the screen showed, with the 
     // Applied and on its way: still waiting.
     await fireEvent.press(screen.getByLabelText("Apply the promo code"));
     expect(disabled(screen.getByLabelText("Pay $90.00 for 10-class pack"))).toBe(true);
-    expect(screen.getByText(PROMO_CHECKING)).toBeTruthy();
+    // Under the box and under Pay.
+    expect(screen.getAllByText(PROMO_CHECKING)).toHaveLength(2);
     await fireEvent.press(screen.getByLabelText("Pay $90.00 for 10-class pack"));
     expect(presses(server.asked)).toEqual([]);
 
@@ -360,7 +361,8 @@ describe("a code that takes nothing off says why, in the server's words, and is 
     await openBuy(server.ask);
     await openPack();
     await applyCode("SPRING20");
-    expect(screen.getByText(PROMO_CHECKING)).toBeTruthy();
+    // Under the box and under Pay.
+    expect(screen.getAllByText(PROMO_CHECKING)).toHaveLength(2);
     await appIs("active");
     expect(await within(screen.getByTestId("promo-box")).findByText(PROMO_NOT_CHECKED)).toBeTruthy();
     expect(screen.queryByText(PROMO_CHECKING)).toBeNull();

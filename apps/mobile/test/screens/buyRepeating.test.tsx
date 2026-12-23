@@ -9,6 +9,7 @@ import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply } from "../kit";
 import { GOLD_ID, GOLD_TYPE, PACK_TYPE, lineOf } from "../forSaleLines";
 import { PASS, everyBankPage, forgetBankPages, listCard, passTheBank } from "../bankCheck";
+import { windowsOf } from "./windows";
 
 // A repeating membership bought on the phone (ROADMAP Stage 5 item 20i-i; the server's 18k-iv, whose own tests prove it
 // charges only the buyer's own card once a press: `appCardPurchases.routes.test.ts`). The phone asks for the repeating
@@ -116,8 +117,12 @@ async function boxCheck() {
 }
 /** Presses `button` and expects Add card / Update card's page to open over the line's page, then closes it. */
 async function cardPageOpensFrom(button: ReturnType<typeof screen.getByText>) {
+  const page = windowsOf("buy-line")[0];
   await fireEvent.press(button);
   expect(await screen.findByTestId("add-card")).toBeTruthy();
+  // From inside the line's page: an iPhone opens a window only from the one on top (round one).
+  expect(page).toBeDefined();
+  expect(windowsOf("add-card")[1]).toBe(page);
   const close = screen.getAllByLabelText("Close").at(-1);
   if (close === undefined) throw new Error("no Close");
   await fireEvent.press(close);

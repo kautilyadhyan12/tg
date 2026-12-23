@@ -3,7 +3,6 @@ import { Linking, Platform, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { MEMBER_CARD_WORDS, cardFormMessageSchema, myCardResponseSchema, type MyCardView } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Avatar, Card } from "../../look/Card";
 import { colours } from "../../look/colours";
 import { CoverPage } from "../../look/CoverPage";
 import { Tick } from "../../look/Tick";
@@ -184,28 +183,19 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
   const foot = !canSave ? undefined : (
     <>
       {problem === "" ? null : <Txt colour="badText">{problem}</Txt>}
-      <Button label={SAVE_CARD} wide busy={busy} disabled={!ready} say={`Save this card for ${place.name}`} onPress={save} />
       {drawn && agreed ? null : (
-        <Txt kind="tiny" style={styles.centre}>
+        <Txt kind="small" colour="text">
           {CARD_NOT_READY}
         </Txt>
       )}
+      <Button label={SAVE_CARD} wide greyOff busy={busy} disabled={!ready} say={`Save this card for ${place.name}`} onPress={save} />
     </>
   );
 
   return (
-    <CoverPage open title={title} onClose={onClose} foot={foot} onSeenHeight={setSeen}>
+    <CoverPage open under={place.name} title={title} onClose={onClose} foot={foot} onSeenHeight={setSeen}>
       <View onLayout={(e) => { setCardTop(e.nativeEvent.layout.y); }}>
-        <Card testID="add-card" style={styles.paper}>
-          <View style={styles.head}>
-            <Avatar name={place.name} size={52} />
-            <View style={styles.grow}>
-              <Txt kind="h3" numberOfLines={1}>
-                {place.name}
-              </Txt>
-            </View>
-          </View>
-          <View style={styles.line} />
+        <View testID="add-card" style={styles.inside}>
           {held.kind === "loading" ? (
             <Txt kind="small">Loading…</Txt>
           ) : held.kind === "failed" ? (
@@ -213,7 +203,7 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
               <Txt colour="badText">{held.message}</Txt>
               <Button
                 label="Try again"
-                kind="soft"
+                kind="plain"
                 small
                 onPress={() => {
                   setHeld({ kind: "loading" });
@@ -304,19 +294,15 @@ function Body({ place, onClose, onSaved }: { place: CardPlace; onClose: () => vo
               />
             </>
           )}
-        </Card>
+        </View>
       </View>
     </CoverPage>
   );
 }
 
-
 const styles = StyleSheet.create({
-  grow: { flex: 1 },
-  paper: { padding: 16, gap: 14 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
-  line: { height: 1, backgroundColor: colours.line },
-  web: { flex: 1, backgroundColor: colours.box },
+  inside: { gap: 14 },
+  // The page's own colour, as Square's page inside it is drawn on (`cardPage`).
+  web: { flex: 1, backgroundColor: colours.page },
   trouble: { gap: 8, alignItems: "flex-start" },
-  centre: { textAlign: "center" },
 });

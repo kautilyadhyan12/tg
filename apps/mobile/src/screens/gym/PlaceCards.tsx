@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
 import { orgWords, type FormerOrg, type MyInvitation, type MyOrg } from "@app/shared";
+import { Arcs } from "../../look/Arcs";
 import { Button } from "../../look/Button";
 import { Pill } from "../../look/Card";
 import { colours, objects, shadows, sizes } from "../../look/colours";
@@ -21,14 +21,7 @@ import { PlaceCircle } from "./PlaceCircle";
 export function PlaceCard({ place, onPass, children }: { place: MyOrg; onPass: () => void; children: ReactNode }) {
   return (
     <View testID={`place-card-${place.id}`} style={styles.card}>
-      <View style={styles.arcs} pointerEvents="none">
-        <Svg width={260} height={260} viewBox="0 0 260 260" fill="none" stroke={colours.placeArcs} strokeWidth={1}>
-          <Circle cx="130" cy="130" r="128" />
-          <Circle cx="150" cy="120" r="84" />
-          <Circle cx="172" cy="106" r="46" />
-          <Path d="M130 0v260M0 130h260" />
-        </Svg>
-      </View>
+      <Arcs past={40} />
       <View style={styles.head}>
         <PlaceCircle gymId={place.id} name={place.name} logoId={place.logoId} size={50} ring />
         <View style={styles.grow}>
@@ -242,7 +235,6 @@ const styles = StyleSheet.create({
     experimental_backgroundImage: objects.place,
     boxShadow: shadows.object,
   },
-  arcs: { position: "absolute", right: -40, top: -50 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1, minWidth: 0 },
   name: { fontSize: 20, ...WHOLE_LETTERS, letterSpacing: -0.3 },

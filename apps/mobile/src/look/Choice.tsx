@@ -28,6 +28,7 @@ export function Options<V extends string | number>({
   onPick,
   solid = false,
   disabled = false,
+  markFirst = false,
 }: {
   options: readonly Option<V>[];
   selected: V | null | undefined;
@@ -35,11 +36,14 @@ export function Options<V extends string | number>({
   solid?: boolean;
   /** Held while an answer is on its way: dimmed, and a tap does nothing. */
   disabled?: boolean;
+  /** The round mark before the words, as a list of reasons is drawn (44b). */
+  markFirst?: boolean;
 }) {
   return (
     <View style={styles.cards}>
       {options.map((o) => {
         const on = o.value === selected;
+        const mark = <View style={[styles.mark, on ? styles.markOn : null]}>{on ? <Icon name="check" size={12} colour="onOrange" /> : null}</View>;
         return (
           <Pressable
             key={String(o.value)}
@@ -59,15 +63,14 @@ export function Options<V extends string | number>({
               disabled ? styles.off : null,
             ]}
           >
+            {markFirst ? mark : null}
             {o.icon === undefined ? null : <Badge icon={o.icon.name} tone={o.icon.tone} />}
             <View style={styles.grow}>
               <Txt style={[styles.cardLabel, on ? styles.labelOn : null]}>{o.label}</Txt>
               {o.desc === undefined ? null : <Txt style={styles.desc}>{o.desc}</Txt>}
               {o.note === undefined || o.note === null ? null : <Txt style={styles.note}>{o.note}</Txt>}
             </View>
-            <View style={[styles.mark, on ? styles.markOn : null]}>
-              {on ? <Icon name="check" size={12} colour="onOrange" /> : null}
-            </View>
+            {markFirst ? null : mark}
           </Pressable>
         );
       })}

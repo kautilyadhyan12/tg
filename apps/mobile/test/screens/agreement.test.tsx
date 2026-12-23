@@ -7,6 +7,7 @@ import { AGREEMENT_AGREE_LABEL, AGREEMENT_WORDS, MY_AGREEMENT_WORDS, UNSIGNED_BO
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { bringForward } from "./membershipPage";
 import { openPlaces, placeInFront, showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000", webUrl: "http://localhost:5173" };
@@ -115,8 +116,13 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
     expect(screen.getByLabelText("Sign Iron House's membership agreement")).toBeDisabled();
     await signIt("  Maya   Patel ");
     await fireEvent.press(screen.getByLabelText("Sign Iron House's membership agreement"));
-    expect(await screen.findByText("You signed Iron House’s membership agreement.")).toBeTruthy();
-    expect(screen.getByText("Signed on 7 November 2026 as Maya Patel. A copy was emailed to you.")).toBeTruthy();
+    expect(await screen.findByText("You signed Iron House’s membership agreement")).toBeTruthy();
+    expect(screen.getByText("Signed on 7 November 2026 as Maya Patel.")).toBeTruthy();
+    expect(screen.getByText("A copy was emailed to you.")).toBeTruthy();
+    // What was signed is still there to read, with nothing left to sign.
+    expect(within(screen.getByTestId("agreement-paper")).getByText(IRON_TERMS.text)).toBeTruthy();
+    expect(screen.queryByLabelText("Full name")).toBeNull();
+    expect(screen.queryByLabelText("Sign Iron House's membership agreement")).toBeNull();
     expect(posts(server.asked)).toEqual([expect.objectContaining({ path: signPath(IRON, M_IRON), body: { agreementId: IRON_TERMS.id, factsKey: KEY_A, name: "Maya Patel" } })]);
 
     // Done reads the places again: Iron's ask has gone, Lotus Yoga's stays.
@@ -203,7 +209,7 @@ describe("the worst thing: terms or a price signed that were never shown, or sai
     expect(screen.queryByText(/You signed/)).toBeNull();
     await fireEvent.press(screen.getByLabelText(AGREEMENT_AGREE_LABEL));
     await fireEvent.press(sign());
-    expect(await screen.findByText("You signed Iron House’s membership agreement.")).toBeTruthy();
+    expect(await screen.findByText("You signed Iron House’s membership agreement")).toBeTruthy();
     const sent = posts(server.asked).map((one) => one.body as { agreementId: string; factsKey: string });
     expect(sent).toEqual([
       { agreementId: IRON_TERMS.id, factsKey: KEY_A, name: "Maya Patel" },
@@ -254,15 +260,17 @@ describe("My membership, Classes and the desk", () => {
     });
     await openGym(server.ask);
     await fireEvent.press(await screen.findByLabelText("My membership at Iron House"));
-    const gold = within(await screen.findByTestId(`agreement-row-${M_IRON}`));
-    expect(gold.getByText("Agreement signed")).toBeTruthy();
-    expect(gold.getByText("7 November 2026, as Maya Patel")).toBeTruthy();
-    const pack = within(screen.getByTestId(`agreement-row-${M_PACK}`));
-    expect(pack.getByText("Agreement not signed")).toBeTruthy();
-    expect(pack.getByText("Iron House asks you to sign it.")).toBeTruthy();
+    // The one to sign is in front, whatever the list's order.
+    const pack = within(await screen.findByTestId(`agreement-row-${M_PACK}`));
+    expect(pack.getByText("To sign")).toBeTruthy();
+    await bringForward(M_LOTUS, "Family plan");
     const family = within(screen.getByTestId(`agreement-row-${M_LOTUS}`));
     expect(family.getByText("Sign it at the front desk.")).toBeTruthy();
-    expect(family.queryByText("Sign")).toBeNull();
+    // The desk's opens nothing here.
+    expect(screen.queryByLabelText(/the agreement for Family plan/)).toBeNull();
+    await bringForward(M_IRON, "Gold Monthly");
+    const gold = within(screen.getByTestId(`agreement-row-${M_IRON}`));
+    expect(gold.getByText("Signed 7 Nov 2026")).toBeTruthy();
 
     // View: what was signed, when and as whom, and nothing to sign.
     await fireEvent.press(screen.getByLabelText("View the agreement for Gold Monthly"));
@@ -273,6 +281,7 @@ describe("My membership, Classes and the desk", () => {
     await fireEvent.press(screen.getByLabelText("Close"));
 
     // Sign: the pack's own page.
+    await bringForward(M_PACK, "10-class pack");
     await fireEvent.press(screen.getByLabelText("Sign the agreement for 10-class pack"));
     expect(await screen.findByText("£90.00")).toBeTruthy();
     expect(screen.getByLabelText("Sign Iron House's membership agreement")).toBeTruthy();
@@ -295,6 +304,9 @@ describe("My membership, Classes and the desk", () => {
     expect(screen.queryByTestId(`agreement-ask-${M_IRON}`)).toBeNull();
     await fireEvent.press(screen.getByTestId(`agreements-ask-${IRON.id}`));
     expect(await screen.findByLabelText("Sign the agreement for Gold Monthly")).toBeTruthy();
+    // The other looks out behind it, and says it is to sign.
+    expect(screen.getByLabelText("Show 10-class pack, Agreement to sign")).toBeTruthy();
+    await bringForward(M_PACK, "10-class pack");
     expect(screen.getByLabelText("Sign the agreement for 10-class pack")).toBeTruthy();
   });
 
@@ -309,7 +321,7 @@ describe("My membership, Classes and the desk", () => {
     await openGym(server.ask);
     await fireEvent.press(await screen.findByLabelText("My membership at Iron House"));
     const gold = within(await screen.findByTestId(`agreement-row-${M_IRON}`));
-    expect(gold.getByText("Agreement signed")).toBeTruthy();
+    expect(gold.getByText("Signed 7 Nov 2026 as Maya Patel")).toBeTruthy();
     // Somebody else pays: what was signed holds the price, so it is not opened here.
     expect(screen.queryByLabelText("View the agreement for Gold Monthly")).toBeNull();
     expect(MY_AGREEMENT_WORDS.paid_by_other).toContain("front desk");
@@ -468,6 +480,9 @@ describe("the round-one cases", () => {
     await fireEvent.press(await screen.findByLabelText("Classes at Iron House"));
     await fireEvent.press(within(await screen.findByTestId(`class-${klass.sessionId}`)).getByText("Sign agreement"));
     expect(await screen.findByLabelText("Sign the agreement for Gold Monthly")).toBeTruthy();
+    // The other looks out behind it, and says it is to sign.
+    expect(screen.getByLabelText("Show 10-class pack, Agreement to sign")).toBeTruthy();
+    await bringForward(M_PACK, "10-class pack");
     expect(screen.getByLabelText("Sign the agreement for 10-class pack")).toBeTruthy();
     expect(server.asked.some((one) => one.path.endsWith("/agreement/mine"))).toBe(false);
 

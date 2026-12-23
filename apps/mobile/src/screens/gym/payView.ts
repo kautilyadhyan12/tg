@@ -74,6 +74,18 @@ export const PAY_NO_ANSWER_PRESS = PAY_NO_ANSWER;
 export const PAY_CHANGED = "The amount due has changed. Review it and try again.";
 export const CHECK_AGAIN = "Check status";
 
+/** A sentence said in a band (44b, as drawn): its first part large and the rest under it. The last full stop of what is large
+ *  is left off, as a heading's is. A short word with a capital before the stop ("St. Mary's") ends no sentence. */
+export function splitSaid(words: string): { title: string; line: string | null } {
+  const whole = words.trim();
+  for (let at = whole.indexOf(". "); at !== -1; at = whole.indexOf(". ", at + 1)) {
+    const before = whole.slice(0, at);
+    if (/(^|\s)[A-Z][a-z]?$/.test(before)) continue;
+    return { title: before, line: whole.slice(at + 2).trim() };
+  }
+  return { title: whole.replace(/\.$/, ""), line: null };
+}
+
 /** How a page ended, in the place Pay was; null while it is still open. Only the server's `paid` ever reads Paid. */
 export function endedSaid(p: AppPayment): PaySaid | null {
   switch (p.state) {
