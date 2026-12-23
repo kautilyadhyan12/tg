@@ -17,7 +17,7 @@ import { colours, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
+import { EmptyBox, PinnedBack, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
 import { fonts, Txt } from "../../look/Txt";
 import { SoftBar } from "../../look/Waiting";
 import { useSession } from "../../session/SessionProvider";
@@ -308,9 +308,9 @@ function ClassesBody({ place, onClose, bottom, onSignAgreement, readAgain }: { p
 
   return (
     <>
-      <BackOver title={`Classes · ${place.name}`} scrolled={top.scrolled} onClose={onClose}>
-        {top.rowGone ? week7 : null}
-      </BackOver>
+      <PinnedBack title={`Classes · ${place.name}`} scrolled={top.scrolled} onClose={onClose}>
+        {week7}
+      </PinnedBack>
       <ScrollView ref={scroller} style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={top.onScroll}>
         <StickerTop sticker="topclasses" eyebrow={place.name} title="Classes" bleed />
         <View
@@ -592,10 +592,10 @@ function ClassBox({ c, first, clock, gym, busy, blocked, said, onSignAgreement, 
       {fact === null ? null : (
         <View style={styles.fact}>
           {fact.tone === "good" ? <Icon name="check" size={13} colour="goodText" /> : null}
-          <Txt kind="small" colour={fact.tone === "good" ? "goodText" : fact.tone === "gold" ? "gold" : "textSoft"} style={fact.tone === "plain" ? null : styles.held}>
+          <Txt kind="small" colour={fact.tone === "good" ? "goodText" : fact.tone === "gold" ? "gold" : "textSoft"} style={[styles.factWords, fact.tone === "plain" ? null : styles.held]}>
             {fact.text}
+            {fact.after === null ? null : <Txt kind="small">{` · ${fact.after}`}</Txt>}
           </Txt>
-          {fact.after === null ? null : <Txt kind="small">{`· ${fact.after}`}</Txt>}
         </View>
       )}
     </TimeRow>
@@ -611,7 +611,8 @@ const styles = StyleSheet.create({
   heading: { marginTop: 8 },
   part: { marginTop: 16 },
   under: { paddingVertical: 16 },
-  fact: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 4 },
+  factWords: { flexShrink: 1 },
   held: { fontFamily: fonts.semibold },
   struck: { textDecorationLine: "line-through", opacity: 0.6 },
   ask: { gap: 12 },

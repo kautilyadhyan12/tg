@@ -35,22 +35,29 @@ interface PictureTopProps extends TopWords {
   /** A band shorter than the picture, for the width, that keeps the picture's top: the page's words come
    *  up under a figure at the top of the picture (Running, Kd 2026-11-11). Without it the foot is kept. */
   band?: number;
+  /** A picture much taller than its band: how far down it the band looks, 0 its top and 1 its foot. Without it the middle is
+   *  kept (the Leaderboard's climber was her legs alone; as drawn, 44c, her face and her hands on the rope). */
+  look?: number;
 }
 
 /** A page's own picture: edge to edge from the top of the phone, running into the page under it.
  *  Never a box of its own. The page's first words lie over it. On a wide screen it takes part of the
  *  screen's height and keeps its foot, where its figures and words are. */
-export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words", big = false, column }: PictureTopProps) {
+export function PictureTop({ picture, tall, band, look, above, eyebrow, title, foot, footLines = false, fade = "words", big = false, column }: PictureTopProps) {
   const { width, height } = usePageSize();
   const bandHeight = pictureTopHeight(width, height, band ?? tall);
   // On a wide screen where the band would show too little of it, the picture stands whole at the band's right (21h-iii-a).
   const split = pictureTopSplit(width, height, tall, band ?? tall);
+  // Drawn at its whole height for the width and slid up behind the band.
+  const own = look === undefined ? null : Image.resolveAssetSource(pictures[picture]);
+  const whole = own === null || own.width <= 0 ? 0 : Math.round((width * own.height) / own.width);
+  const at = look === undefined || whole <= bandHeight ? null : { top: -Math.round((whole - bandHeight) * look), height: whole };
   return (
     <View style={[{ height: bandHeight }, split === null ? null : styles.splitGround]}>
       {/* The picture alone is cut to the band; the words and the button on it never are. */}
       <View style={[StyleSheet.absoluteFill, styles.clip]}>
         {split === null ? (
-          <Image testID="picture-top-photo" source={pictures[picture]} resizeMode="cover" style={[styles.photo, band === undefined ? styles.keepFoot : styles.keepTop, { height: Math.round(width * tall), left: 0, width }]} accessible={false} />
+          <Image testID="picture-top-photo" source={pictures[picture]} resizeMode="cover" style={[styles.photo, at ?? [band === undefined ? styles.keepFoot : styles.keepTop, { height: Math.round(width * tall) }], { left: 0, width }]} accessible={false} />
         ) : (
           <WholeAtRight source={pictures[picture]} width={split} height={bandHeight} ground={colours.page} />
         )}

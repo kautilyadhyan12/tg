@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { colours, sizes } from "../../look/colours";
 import { MOST_TEXT_GROWTH } from "../../look/sizing";
 import { usePageSize } from "../../look/Sides";
@@ -35,9 +35,25 @@ interface TimeRowProps {
 
 const BAR = 3;
 const GAP = 14;
+const BESIDE_GAP = 10;
+/** The least room the words keep beside a button, at the usual text; with less, the button goes under them. */
+export const WORDS_LEAST = 116;
+
+/** Whether a row's button stands under its words: measured, since "Cancel booking" beside "You're booked" on a small phone
+ *  broke the words in the middle (44c). Nothing measured yet: beside them, as drawn. */
+export function actsUnder(row: number | null, acts: number | null, textScale: number): boolean {
+  return row !== null && acts !== null && row - acts - BESIDE_GAP < WORDS_LEAST * textScale;
+}
 
 export function TimeRow({ when, half = null, under = null, mark, wide, bar, first, quiet = false, long = false, children, acts, below, testID }: TimeRowProps) {
-  const column = Math.round(wide * Math.min(MOST_TEXT_GROWTH, Math.max(1, usePageSize().fontScale)));
+  const textScale = Math.min(MOST_TEXT_GROWTH, Math.max(1, usePageSize().fontScale));
+  const column = Math.round(wide * textScale);
+  const [rowWide, setRowWide] = useState<number | null>(null);
+  const [actsWide, setActsWide] = useState<number | null>(null);
+  const measure = (set: (width: number) => void) => (event: LayoutChangeEvent) => {
+    set(Math.round(event.nativeEvent.layout.width));
+  };
+  const stacked = actsUnder(rowWide, actsWide, textScale);
   return (
     <View testID={testID} style={[styles.row, first ? null : styles.line]}>
       <View style={[styles.main, long ? styles.top : null]}>
@@ -55,9 +71,13 @@ export function TimeRow({ when, half = null, under = null, mark, wide, bar, firs
           )}
         </View>
         <View style={[styles.bar, styles[bar]]} />
-        <View style={styles.body}>
-          <View style={styles.words}>{children}</View>
-          {acts === undefined || acts === null ? null : <View style={styles.acts}>{acts}</View>}
+        <View style={[styles.body, stacked ? styles.bodyStacked : null]} onLayout={measure(setRowWide)}>
+          <View style={stacked ? null : styles.words}>{children}</View>
+          {acts === undefined || acts === null ? null : (
+            <View style={[styles.acts, stacked ? styles.actsStacked : null]} onLayout={measure(setActsWide)}>
+              {acts}
+            </View>
+          )}
         </View>
       </View>
       {below === undefined || below === null ? null : <View style={[styles.below, { paddingLeft: column + BAR + GAP * 2 }]}>{below}</View>}
@@ -76,9 +96,11 @@ const styles = StyleSheet.create({
   orange: { backgroundColor: colours.orange },
   grey: { backgroundColor: colours.grab },
   gold: { backgroundColor: colours.gold },
-  // The words keep room for themselves; the button goes under them where both do not fit in one line.
-  body: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 8 },
-  words: { flexGrow: 1, flexShrink: 1, flexBasis: 104, gap: 2 },
-  acts: { flexShrink: 0, maxWidth: "100%", alignItems: "flex-end", gap: 2, marginLeft: "auto" },
+  body: { flex: 1, flexDirection: "row", alignItems: "center", gap: BESIDE_GAP },
+  bodyStacked: { flexDirection: "column", alignItems: "stretch" },
+  words: { flex: 1, gap: 2 },
+  acts: { flexShrink: 0, alignItems: "flex-end", gap: 2 },
+  // As wide as its button still, so that what was measured beside the words is what is measured under them.
+  actsStacked: { alignSelf: "flex-start", alignItems: "flex-start" },
   below: { gap: 6, paddingRight: sizes.edge / 2 },
 });

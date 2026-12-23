@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AppState, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { lateCancelFeeWords } from "@app/shared";
 import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
@@ -415,8 +415,7 @@ describe("the Classes page", () => {
         gym.keep({ ...claimable, booked: 12, waitlisted: 0, mine: { status: "booked", waitlistPlace: null, packCharged: false }, can: can({ cancel: "free" }) }),
     });
     await openClasses(server.ask, IRON);
-    expect(await classBox(S1).findByText("On the waitlist")).toBeTruthy();
-    expect(classBox(S1).getByText("· 2nd in line")).toBeTruthy();
+    expect(await classBox(S1).findByText("On the waitlist · 2nd in line")).toBeTruthy();
     expect(classBox(S1).getByText("Not booked yet")).toBeTruthy();
     expect(classBox(S1).queryByText("You’re booked")).toBeNull();
     expect(classBox(S1).getByText("6:30 PM")).toBeTruthy();
@@ -573,6 +572,27 @@ describe("a day at a time (44c)", () => {
     expect(await page().findByText("Tomorrow · Mon 2 Nov · 7 classes")).toBeTruthy();
     const order = page().getAllByText(/^(Morning|Afternoon|Evening|Class \d)$/).map((one) => String(one.props.children));
     expect(order).toEqual(["Morning", "Class 1", "Class 2", "Afternoon", "Class 3", "Class 4", "Evening", "Class 5", "Class 6", "Class 7"]);
+  });
+
+  it("on a narrow phone the button goes under the class's words, never beside a name broken in the middle; on a wide one it is beside them", async () => {
+    await show(week([klass(S1, "Pilates Mat", booked)]));
+    const name = await page().findByText("Pilates Mat");
+    const layout = (width: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } });
+    const button = () => page().getByLabelText("Cancel booking: Pilates Mat, 6:30 PM · 45 min");
+    // Whether the words and the button stand one under the other: the box round them runs down, not across.
+    const under = () => {
+      let at = page().getByText("Pilates Mat").parent;
+      const runs = () => StyleSheet.flatten([at?.props.style as StyleProp<ViewStyle>]).flexDirection;
+      while (at !== null && runs() === undefined) at = at.parent;
+      return runs() === "column";
+    };
+    // Beside a button 158 wide, a small phone's row of 230 leaves 62 for the words, and a wide one's of 340 leaves 172; at the
+    // largest text, which the test's phone has, they need 151.
+    await fireEvent(button(), "layout", layout(158));
+    await fireEvent(name, "layout", layout(230));
+    expect(under()).toBe(true);
+    await fireEvent(name, "layout", layout(340));
+    expect(under()).toBe(false);
   });
 
   it("scrolled past, the row of days stays at the top under the page's name", async () => {

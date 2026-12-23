@@ -7,9 +7,9 @@ import { Button } from "../../look/Button";
 import { Pill } from "../../look/Card";
 import { boardLook, colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
-import { PAGE_FILL, posterHeight } from "../../look/sizing";
+import { MOST_TEXT_GROWTH, PAGE_FILL, posterHeight } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, ZoneLine, useBackBarHeight, useBandScrolled } from "../../look/StickerTop";
+import { EmptyBox, PinnedBack, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
 import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -37,6 +37,7 @@ import {
 } from "./eventsView";
 import { photoFiles, type PhotoFiles } from "./photoFiles";
 import { SignedPhoto } from "./PostCard";
+import { actsUnder } from "./TimeRow";
 
 // A place's events for its member (spec Part 3 §15.4; ROADMAP Stage 5 item 17c-i): every event that has not ended,
 // soonest first, with its poster, booking and the waitlist. A page over the Gym tab, read when it opens and when the
@@ -222,7 +223,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
     lister.current?.scrollToIndex({ index: askedIndex, animated: true, viewOffset: barHeight });
   }, [askedIndex, barHeight]);
   const note = list === null ? null : eventsZoneNote(list.events, place.name, list.timezone, phoneZone());
-  const band = useBandScrolled();
+  const band = usePinnedRow();
   const months = monthHeadings(list?.events ?? []);
   const onWaitlist = list?.events.some((e) => e.going.mine?.status === "waitlisted" && !e.cancelled) ?? false;
 
@@ -280,7 +281,7 @@ function EventsBody({ place, onClose, bottom }: { place: EventsPlace; onClose: (
 
   return (
     <>
-      <BackOver title={`Events · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
+      <PinnedBack title={`Events · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
       <FlatList
         ref={lister}
         onScrollToIndexFailed={(info) => {
@@ -385,7 +386,7 @@ interface EventBoxProps {
 /** An event (44c, Kd's drawing): its poster whole with its day on it, or its day beside its name; when and where; then one row
  *  with what they hold or how full it is, and its button. */
 function EventBox({ event, first, today, readAt, clock, posterUrl, files, photoRound, busyKind, blocked, said, onPress }: EventBoxProps) {
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const on = !event.cancelled && eventIsOn(event, readAt);
   const facts = eventRowFacts(event);
   const whyNot = eventWhyNot(event);
@@ -395,6 +396,9 @@ function EventBox({ event, first, today, readAt, clock, posterUrl, files, photoR
   const tile = eventDateTile(event.startsOn);
   // The poster's own width: a wide one fills it, and a tall one sits in the middle of its box.
   const [posterWidth, setPosterWidth] = useState<number | null>(null);
+  const [rowWide, setRowWide] = useState<number | null>(null);
+  const [actsWide, setActsWide] = useState<number | null>(null);
+  const stacked = actsUnder(rowWide, actsWide, Math.min(MOST_TEXT_GROWTH, Math.max(1, fontScale)));
   // The date line already says the day: a screen reader skips the mark.
   const date =
     tile === null ? null : (
@@ -435,8 +439,13 @@ function EventBox({ event, first, today, readAt, clock, posterUrl, files, photoR
         </View>
       </View>
       {facts.first === null && actions.length === 0 ? null : (
-        <View style={styles.actRow}>
-          <View style={styles.facts}>
+        <View
+          style={[styles.actRow, stacked ? styles.actRowStacked : null]}
+          onLayout={(layout) => {
+            setRowWide(Math.round(layout.nativeEvent.layout.width));
+          }}
+        >
+          <View style={stacked ? null : styles.facts}>
             {facts.first === null ? null : (
               <View style={styles.fact}>
                 {facts.first.tone === "good" ? <Icon name="check" size={14} colour="goodText" /> : null}
@@ -448,7 +457,12 @@ function EventBox({ event, first, today, readAt, clock, posterUrl, files, photoR
             {facts.under === null ? null : <Txt kind="small">{facts.under}</Txt>}
           </View>
           {actions.length === 0 ? null : (
-            <View style={styles.acts}>
+            <View
+              style={[styles.acts, stacked ? styles.actsStacked : null]}
+              onLayout={(layout) => {
+                setActsWide(Math.round(layout.nativeEvent.layout.width));
+              }}
+            >
               {/* Giving a place up is quiet words; the main button is the last in the row, at the thumb. */}
               {[...actions].reverse().map((action) => (
                 <Button
@@ -494,11 +508,12 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 2 },
   tile: { minWidth: 52, paddingTop: 7, paddingBottom: 6, paddingHorizontal: 8, borderRadius: 14, backgroundColor: colours.track, alignItems: "center" },
   tileOver: { position: "absolute", left: 12, top: 12, backgroundColor: boardLook.posterDate, borderWidth: 1, borderColor: boardLook.posterDateLine },
-  // The button goes under the words where both do not fit in one line.
-  actRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8 },
-  facts: { flexGrow: 1, flexShrink: 1, flexBasis: 130, gap: 1 },
+  actRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  actRowStacked: { flexDirection: "column", alignItems: "stretch" },
+  facts: { flex: 1, gap: 1 },
   fact: { flexDirection: "row", alignItems: "center", gap: 5 },
-  acts: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 12, marginLeft: "auto" },
+  acts: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 0 },
+  actsStacked: { alignSelf: "flex-start" },
   grow: { flex: 1 },
   struck: { textDecorationLine: "line-through", opacity: 0.6 },
   ask: { gap: 12 },

@@ -17,7 +17,7 @@ import { boardLook, colours, sizes } from "../../look/colours";
 import { MOST_TEXT_GROWTH, PAGE_FILL, PAGE_MOST } from "../../look/sizing";
 import { Sheet } from "../../look/Sheet";
 import { usePageSize } from "../../look/Sides";
-import { BackOver, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
+import { PinnedBack, StickerTop, ZoneLine, useBackBarHeight, usePinnedRow } from "../../look/StickerTop";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
@@ -300,9 +300,9 @@ function PtBody({ place, onClose, bottom, onSignAgreement, readAgain }: { place:
 
   return (
     <>
-      <BackOver title={`Personal training · ${place.name}`} scrolled={top.scrolled} onClose={onClose}>
-        {top.rowGone && view !== null ? week7 : null}
-      </BackOver>
+      <PinnedBack title={`Personal training · ${place.name}`} scrolled={top.scrolled} onClose={onClose}>
+        {view === null ? null : week7}
+      </PinnedBack>
       <ScrollView ref={scroll} style={styles.grow} contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]} scrollEventThrottle={32} onScroll={top.onScroll}>
         <StickerTop sticker="toppt" eyebrow={place.name} title="Personal training" bleed />
         {held.kind === "loading" ? (

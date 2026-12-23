@@ -5,7 +5,9 @@ import type { LeaderboardCircle } from "@app/shared";
 import { boardLook, colours, medal, medalShades, sizes } from "../../look/colours";
 import { TORCH, TORCH_BOX } from "../../look/laurel";
 import { medalPicture } from "../../look/medals";
+import { usePageSize } from "../../look/Sides";
 import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
+import { useNow, type Watched } from "../../look/watched";
 import { useSession } from "../../session/SessionProvider";
 import { Torch } from "../achievements/parts";
 import { STEP_TALL, seatsOf, stepOf } from "./boardRules";
@@ -176,6 +178,11 @@ export function LaneInList({ first, last, children }: { first: boolean; last: bo
   return <View style={[styles.laneFrame, first ? styles.laneFirst : null, last ? styles.laneLast : null]}>{children}</View>;
 }
 
+/** The bar over a board, once its picture has scrolled under Back: told by itself, so the board's rows are not drawn again. */
+export function OnceScrolled({ scrolled, children }: { scrolled: Watched<boolean>; children: ReactNode }) {
+  return useNow(scrolled) ? children : null;
+}
+
 /** Small capitals under a number on the podium, or beside a name: they reached the number. */
 export function Reached() {
   return (
@@ -198,13 +205,18 @@ function Flame({ c }: { c: LeaderboardCircle }) {
   );
 }
 
+/** The narrowest page, in the usual text's points, with room for a name beside flames at their full size. */
+const ROOMY = 340;
 const STEP_ACROSS = TORCH_BOX.width + 6;
 const ACROSS = 7 * TORCH_BOX.width + 6 * 6;
 
 /** A person's seven flames in a row of the board, one small picture: up to a hundred rows draw one each. */
 export function RowFlames({ circles }: { circles: readonly LeaderboardCircle[] }) {
+  const { width, fontScale } = usePageSize();
+  // On a small phone they stand a little smaller, so that the name beside them is read whole.
+  const tall = width / Math.max(1, fontScale) < ROOMY ? 9 : 11;
   return (
-    <Svg width={Math.round((ACROSS / TORCH_BOX.height) * 11)} height={11} viewBox={`0 0 ${String(ACROSS)} ${String(TORCH_BOX.height)}`}>
+    <Svg width={Math.round((ACROSS / TORCH_BOX.height) * tall)} height={tall} viewBox={`0 0 ${String(ACROSS)} ${String(TORCH_BOX.height)}`}>
       {circles.map((c, i) => (
         <G key={i} transform={`translate(${String(i * STEP_ACROSS)} 0)`}>
           <Flame c={c} />
@@ -232,15 +244,21 @@ export function useMyself(): { userId: string; initials: string } | null {
 /** The person's own place, kept at the foot of the screen: their circle, their place, what stands beside it, their number,
  *  and what the page has to say about it under that. */
 export function YouFoot({ person, place, middle, number, bottom, onPress, children, testID }: { person: { userId: string; initials: string } | null; place: string; middle?: ReactNode; number: string; bottom: number; onPress?: () => void; children?: ReactNode; testID?: string }) {
+  // A long place ("Not ranked yet") takes the row, and what stands beside it goes under them.
+  const under = place.length > LONG_NUMBER;
   const row = (
     <View style={styles.footRow}>
       {person === null ? null : <PersonCircle person={person} size={44} tone="mine" glow />}
       <View style={styles.footPlace}>
         <Txt kind="eyebrow">You</Txt>
-        <Txt style={styles.footBig}>{place}</Txt>
+        <Txt colour="text" style={styles.footBig}>
+          {place}
+        </Txt>
       </View>
-      {middle}
-      <Txt style={styles.footNumber}>{number}</Txt>
+      {under ? null : middle}
+      <Txt colour="text" style={styles.footNumber}>
+        {number}
+      </Txt>
     </View>
   );
   return (
@@ -253,6 +271,7 @@ export function YouFoot({ person, place, middle, number, bottom, onPress, childr
           {row}
         </Pressable>
       )}
+      {under ? middle : null}
       {children}
     </View>
   );

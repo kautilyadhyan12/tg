@@ -23,7 +23,7 @@ import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
-import { BackOver, EmptyBox, StickerTop, useBandScrolled } from "../../look/StickerTop";
+import { EmptyBox, PinnedBack, StickerTop, usePinnedRow } from "../../look/StickerTop";
 import { fonts, Txt } from "../../look/Txt";
 import { clearGym, setInboxOpen } from "../../notifications/phone";
 import { useSession } from "../../session/SessionProvider";
@@ -184,7 +184,7 @@ function InboxBody({
   const rows = inbox === null || paused ? [] : inbox.messages.map((m) => inboxRow(m, held.kind === "ok" ? held.readAt : 0));
   const contact = gymContactWays(inbox?.contact, place.name);
   const switchRows = switches === null ? [] : memberMessageSwitches(place.name, place.orgType, switches.off, switches.groupMessages);
-  const band = useBandScrolled();
+  const band = usePinnedRow();
 
   const empty = rows.length === 0 && pinned === null;
   const openSwitches = () => {
@@ -193,7 +193,7 @@ function InboxBody({
 
   return (
     <>
-      <BackOver title={`Inbox · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
+      <PinnedBack title={`Inbox · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
       <ScrollView style={styles.grow} contentContainerStyle={{ paddingBottom: bottom + 24 }} scrollEventThrottle={32} onScroll={band.onScroll}>
         <StickerTop sticker="topinbox" eyebrow={place.name} title="Inbox" />
         <View style={styles.list}>
@@ -239,7 +239,7 @@ function InboxBody({
                 </Txt>
               ) : null}
               {pinned === null ? null : (
-                <TimeRow testID="inbox-pinned" when="" mark={<Icon name="pin" size={18} colour="orange" />} wide={WHEN_WIDE} bar="gold" first long>
+                <TimeRow testID="inbox-pinned" when="" mark={<Icon name="pushpin" size={20} colour="orange" filled />} wide={WHEN_WIDE} bar="gold" first long>
                   <Txt kind="h3">{pinned.text}</Txt>
                   <Txt kind="body">{pinned.when === null ? "Pinned" : `Pinned · ${pinned.when}`}</Txt>
                 </TimeRow>
@@ -344,7 +344,7 @@ function InboxBody({
                 value={row.on}
                 disabled={busyGroup !== null}
                 onValueChange={(on) => void change(row.group, on)}
-                trackColor={{ false: colours.lineStrong, true: colours.orange }}
+                trackColor={{ false: colours.switchOff, true: colours.orange }}
                 thumbColor={colours.text}
               />
             </View>

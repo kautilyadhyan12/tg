@@ -58,6 +58,8 @@ export const colours = {
   /** A box whose picture stands on black, the black of the picture itself (the Gym tab's boxes, 43e). */
   pictureBlack: "#000000",
   lineStrong: "rgba(255,255,255,0.10)",
+  /** An off switch's track, seen on the page's black (44c). */
+  switchOff: "rgba(255,255,255,0.28)",
   /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */
   switchOn: "rgba(255,255,255,0.13)",
   text: "rgba(255,255,255,0.95)",

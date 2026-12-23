@@ -23,10 +23,11 @@ import { PictureTop } from "../../look/PictureTop";
 import { Sheet } from "../../look/Sheet";
 import { pictureTopHeight } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
+import { useWatched } from "../../look/watched";
 import { useSession } from "../../session/SessionProvider";
 import { laneUnit } from "../achievements/achievementsRules";
 import { NO_ANSWER } from "../SignIn";
-import { Lane, LaneInList, OneFlame, Podium, RowFlames, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
+import { Lane, LaneInList, OnceScrolled, OneFlame, Podium, RowFlames, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
 import { laneLength, splitBoard } from "./boardRules";
 import { PersonProfile, type ProfilePerson } from "./PersonProfile";
 import { HideMe, useHideMe } from "./hideMe";
@@ -73,7 +74,9 @@ export interface LeaderboardPlace {
 const boardBase = (gymId: string) => `/v1/orgs/${encodeURIComponent(gymId)}/leaderboard`;
 export const leaderboardPath = (gymId: string, board: LeaderboardBoard, period: LeaderboardPeriod) => `${boardBase(gymId)}?board=${board}&period=${period}`;
 const countedPath = (gymId: string, board: LeaderboardBoard, period: LeaderboardPeriod) => `${boardBase(gymId)}/mine?board=${board}&period=${period}`;
-const PICTURE_TALL = 0.6;
+const PICTURE_TALL = 0.5;
+/** The climber's face and her hands on the rope. */
+const PICTURE_LOOK = 0.18;
 
 /** The page over the Gym tab or the Dashboard; closed while `place` is null. */
 export function LeaderboardPage({ place, onClose }: { place: LeaderboardPlace | null; onClose: () => void }) {
@@ -100,7 +103,7 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
   // The boards the gym switched off, as last read: a tab pressed does not bring one back while the next board loads.
   const [boardsOff, setBoardsOff] = useState<readonly LeaderboardBoard[]>([]);
   // The page's own picture has gone under the Back button: it gets a bar, so it never sits on the rows.
-  const [scrolled, setScrolled] = useState(false);
+  const { watched: scrolled, change: setScrolled } = useWatched(false);
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   // The person has picked a tab: a gym that checks nobody in no longer moves them off Visits.
   const picked = useRef(false);
@@ -211,7 +214,7 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
 
   const header = (
     <View>
-      <PictureTop picture="rank" tall={PICTURE_TALL} eyebrow={place.name} title="Leaderboard" big />
+      <PictureTop picture="rank" tall={PICTURE_TALL} look={PICTURE_LOOK} eyebrow={place.name} title="Leaderboard" big />
       <View style={styles.controls}>
         {tabRow}
         {tabs.length === 0 || board?.status === "paused" ? null : (
@@ -302,7 +305,7 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
           </LaneInList>
         )}
       />
-      {scrolled ? (
+      <OnceScrolled scrolled={scrolled}>
         <View testID="leaderboard-bar" style={styles.bar}>
           <View style={[styles.barTitle, { minHeight: top + BACK_BAR }]}>
             <Txt kind="h3" numberOfLines={1}>
@@ -311,7 +314,7 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
           </View>
           <View style={styles.barTabs}>{tabRow}</View>
         </View>
-      ) : null}
+      </OnceScrolled>
       <PersonProfile
         place={place}
         person={person}

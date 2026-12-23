@@ -170,6 +170,18 @@ describe("the worst thing: nobody the server left out is on the podium or in a l
     expect(within(page().getByTestId("row-44444444-4444-4444-8444-444444444444")).queryByTestId("wreath")).toBeNull();
   });
 
+  it("the bar coming as the page scrolls draws none of the board's lanes again", async () => {
+    const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { rows: people, ranked: 5 })) }));
+    await openBoard(server.ask, IRON);
+    const list = await page().findByTestId("leaderboard-list");
+    await page().findByText("Jo T.");
+    const drawnBy = list.props.renderItem as unknown;
+    await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 2000 }, contentSize: { width: 400, height: 3000 }, layoutMeasurement: { width: 400, height: 800 } } });
+    expect(page().getByTestId("leaderboard-bar")).toBeTruthy();
+    // The page itself was not drawn again: the list still has the very function it was given.
+    expect(page().getByTestId("leaderboard-list").props.renderItem).toBe(drawnBy);
+  });
+
   it("too few people: the podium stands empty, with nobody's name or number on it", async () => {
     const server = fakeServer(routes({ [boardPath(IRON, "gym_days")]: ok(boardOf(IRON, "gym_days", { status: "too_few", rows: [], ranked: 1, me: me({ place: null, value: 1 }) })) }));
     await openBoard(server.ask, IRON);

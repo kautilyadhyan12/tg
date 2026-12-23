@@ -22,9 +22,10 @@ import { Sheet } from "../../look/Sheet";
 import { MOST_TEXT_GROWTH, pictureTopHeight } from "../../look/sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
 import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
+import { useWatched } from "../../look/watched";
 import { useSession } from "../../session/SessionProvider";
 import { NO_ANSWER } from "../SignIn";
-import { Lane, LaneInList, OneFlame, Podium as PodiumOf, Reached, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
+import { Lane, LaneInList, OnceScrolled, OneFlame, Podium as PodiumOf, Reached, YouFoot, useMyself, type BoardPerson } from "./BoardPieces";
 import { laneLength, splitBoard } from "./boardRules";
 import { ChallengeMedal, HangingMedal } from "./ChallengeMedal";
 import { ordinal } from "./classesView";
@@ -430,7 +431,9 @@ function Loaded({ place, list, challenge, busy, said, top, bottom, onPress, onRe
         <View style={[styles.edge, styles.lines]}>
           <View testID="challenge-scene" style={[styles.scene, medal.metal === "gold" ? styles.sceneGold : lit ? styles.sceneLit : styles.sceneGrey]}>
             <View style={[styles.sceneTop, beside ? styles.sceneTopOver : null]}>
-              <Pill label={chip.text} tone={chip.tone} />
+              <View>
+                <Pill label={chip.text} tone={chip.tone} />
+              </View>
               <Button
                 label="What counts"
                 kind="quiet"
@@ -672,7 +675,11 @@ function Mine({ challenge, today, place, onReadAgain }: { challenge: MemberGymCh
         </Txt>
         {after === "" ? null : <Txt kind="strong">{after}</Txt>}
       </View>
-      {mine.done ? <Pill label="Done" tone="gold" icon="check" /> : null}
+      {mine.done ? (
+        <View>
+          <Pill label="Done" tone="gold" icon="check" />
+        </View>
+      ) : null}
       {mine.note === null ? null : (
         <Txt kind="small" colour={mine.done ? "orange" : "text"} style={styles.centre}>
           {mine.note}
@@ -828,6 +835,7 @@ function TeamPlace({ place }: { place: number | null }) {
 function Teams({ challenge, pressing, onPick }: { challenge: MemberGymChallenge; pressing: boolean; onPick: (team: TeamLine) => void }) {
   const rows = teamRows(challenge);
   const mine = myTeam(challenge);
+  const myself = useMyself();
   // Said only while the board is shown: "yet" while the challenge runs, never once it has ended.
   const unranked = challenge.teamBoard?.status !== "shown" ? null : challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED;
   // A place is drawn only where there are places: before that a team is its name and its people.
@@ -869,7 +877,7 @@ function Teams({ challenge, pressing, onPick }: { challenge: MemberGymChallenge;
           <Txt kind="h3">{`Your team: ${mine.name}`}</Txt>
           {mine.people.map((p) => (
             <View key={p.userId} style={styles.person}>
-              <PersonCircle person={p} size={36} tone={p.isMe ? "mine" : "plain"} />
+              <PersonCircle person={p.isMe && myself !== null ? myself : p} size={36} tone={p.isMe ? "mine" : "plain"} />
               <Txt kind="strong" numberOfLines={1} style={styles.grow}>
                 {p.name}
               </Txt>
@@ -905,7 +913,7 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
   const [person, setPerson] = useState<ProfilePerson | null>(null);
   const [round, setRound] = useState(0);
   const { width, height } = usePageSize();
-  const [scrolled, setScrolled] = useState(false);
+  const { watched: scrolled, change: setScrolled } = useWatched(false);
   const { id } = challenge;
 
   useEffect(() => {
@@ -987,13 +995,13 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
             </LaneInList>
           )}
         />
-        {scrolled ? (
+        <OnceScrolled scrolled={scrolled}>
           <View style={[styles.bar, { minHeight: top + BACK_BAR }]}>
             <Txt kind="h3" numberOfLines={1}>
               The board
             </Txt>
           </View>
-        ) : null}
+        </OnceScrolled>
         <BackButton top={top} onPress={onClose} />
         {me === null || meInRows ? null : (
           <YouFoot testID="board-me" person={myself} place={footPlace(me, challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED)} number={printed(me.value, challenge.words)} bottom={bottom}>

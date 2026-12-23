@@ -9,6 +9,7 @@ import { StandLight } from "./Shelves";
 import { BACK_TOP, SHELF, TOP_ROW, stickerOnShelf, stickerTopHeight } from "./sizing";
 import { FadesAtTop } from "./TopStrip";
 import { Txt } from "./Txt";
+import { useNow, useWatched, type Watched } from "./watched";
 
 // The pages inside the Gym tab (43f-ii, Kd 2026-12-21; one line on its shelf since 44a): a black band from the top of the
 // phone, and in one line the Back button, the place's name over the page's title, and the page's sticker standing on the
@@ -16,6 +17,8 @@ import { Txt } from "./Txt";
 
 /** The bar that holds the Back button once the page has scrolled. */
 const BACK_BAR = BACK_TOP + sizes.press + 8;
+/** How far a page scrolls before its band's line begins to slide under the Back button. */
+const BAND_PAST = stickerTopHeight(0) - BACK_BAR;
 
 /** A picture with no empty edge of its own. */
 const WHOLE = { width: 1, height: 1, right: 0, foot: 0 };
@@ -52,12 +55,10 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
 /** Whether the page has scrolled its band under the Back button, which then gets a bar so it never sits on the rows. */
 export function useBandScrolled(): { scrolled: boolean; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void } {
   const [scrolled, setScrolled] = useState(false);
-  // Once the line has begun to slide under the Back button.
-  const past = stickerTopHeight(0) - BACK_BAR;
   return {
     scrolled,
     onScroll: (event) => {
-      setScrolled(event.nativeEvent.contentOffset.y > past);
+      setScrolled(event.nativeEvent.contentOffset.y > BAND_PAST);
     },
   };
 }
@@ -68,24 +69,40 @@ export function useBackBarHeight(): number {
   return useSafeAreaInsets().top + BACK_BAR;
 }
 
-/** A row that stays at the top (the seven days, 44c): `rowGone` once it has slid under the Back bar, which then holds it.
- *  `onRow` is the row's own layout, measured from the list's top. */
-export function usePinnedRow(): { scrolled: boolean; rowGone: boolean; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; onRow: (event: LayoutChangeEvent) => void } {
-  const band = useBandScrolled();
+interface Scrolled {
+  /** The band has gone under the Back button. */
+  band: boolean;
+  /** The page's own row has gone under the bar, which then holds it. */
+  row: boolean;
+}
+
+/** A page whose list scrolls under Back and, where it has one, under a row that stays at the top (the seven days, 44c). What
+ *  has scrolled away is told to `PinnedBack` alone, never drawing the list again. `onRow`: the row's own layout, measured from
+ *  the list's top. */
+export function usePinnedRow(): { scrolled: Watched<Scrolled>; onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; onRow: (event: LayoutChangeEvent) => void } {
   const bar = useBackBarHeight();
   const rowAt = useRef<number | null>(null);
-  const [rowGone, setRowGone] = useState(false);
+  const { watched, change } = useWatched<Scrolled>({ band: false, row: false }, (x, y) => x.band === y.band && x.row === y.row);
   return {
-    scrolled: band.scrolled,
-    rowGone,
+    scrolled: watched,
     onScroll: (event) => {
-      band.onScroll(event);
-      setRowGone(rowAt.current !== null && event.nativeEvent.contentOffset.y > rowAt.current - bar);
+      const { y } = event.nativeEvent.contentOffset;
+      change({ band: y > BAND_PAST, row: rowAt.current !== null && y > rowAt.current - bar });
     },
     onRow: (event) => {
       rowAt.current = event.nativeEvent.layout.y;
     },
   };
+}
+
+/** Back over such a page, its bar, and the page's row in the bar once it has scrolled away. */
+export function PinnedBack({ title, scrolled, onClose, children }: { title: string; scrolled: Watched<Scrolled>; onClose: () => void; children?: ReactNode }) {
+  const now = useNow(scrolled);
+  return (
+    <BackOver title={title} scrolled={now.band} onClose={onClose}>
+      {now.row ? children : null}
+    </BackOver>
+  );
 }
 
 /** The Back button over the band, and the page's title in a bar behind it once the band has scrolled away, with the page's

@@ -106,7 +106,7 @@ export function HideMe({ hide, busy, said, onChange, onAgain }: HideMeProps) {
           value={now.hidden}
           disabled={busy}
           onValueChange={onChange}
-          trackColor={{ false: colours.lineStrong, true: colours.orange }}
+          trackColor={{ false: colours.switchOff, true: colours.orange }}
           thumbColor={colours.text}
         />
       </View>

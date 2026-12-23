@@ -425,6 +425,7 @@ export function hasSessionOn(sessions: readonly Pick<MemberPtSession, "localDate
 /** How many times stand in a row: three as drawn, fewer where the clock's words or the phone's text are wider, more on a wide
  *  screen. `room`: the row's width; `longest`: the longest time's letters. */
 export function timesAcross(room: number, longest: number, textScale: number): number {
-  const wide = longest * 7.1 * Math.max(1, textScale) + 24;
+  // A letter of the times is about 6 points wide at the usual text (measured on Kd's phone), with room at the round ends.
+  const wide = longest * 6.2 * Math.max(1, textScale) + 20;
   return Math.max(1, Math.min(room > 560 ? 5 : 3, Math.floor((room + 8) / (wide + 8))));
 }
