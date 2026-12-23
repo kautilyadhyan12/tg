@@ -29,6 +29,7 @@ import { useComingIn } from './websiteMotion';
 import Jump from './websiteJump';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
+import { SHAPE_UNKNOWN, coachShape, photoPlaces, photoRow, shapeOf } from './websiteFrames';
 import PageLinkIcon from './PageLinkIcon';
 import WebsiteReport from './WebsiteReport';
 import { Field } from './pageForm';
@@ -296,7 +297,7 @@ const NEAR = '150px 0px';
  *  on slow data a photo would take the line from that code, and Join's form would open later. Then the top's is fetched, and a
  *  `loading="lazy"` one as the visitor nears it (the browser's own waiting ends once a place has been filled, and all of them
  *  would come together, before the top's); each goes into its place whole, once it is here, so nothing moves. */
-function PagePhoto({ photo, sizes, loading = undefined }) {
+function PagePhoto({ photo, sizes, loading = undefined, onLoad = undefined }) {
   const live = useLive();
   const [came, setCame] = useState(live);
   const [near, setNear] = useState(loading !== 'lazy' || typeof IntersectionObserver === 'undefined');
@@ -325,7 +326,22 @@ function PagePhoto({ photo, sizes, loading = undefined }) {
     };
   }, [came, near, sizes, full, copies]);
   const { src, srcSet } = came ? photo : placeOf(photo);
-  return <img ref={imgRef} src={src} srcSet={srcSet} sizes={sizes} alt={photo.alt} loading={loading} className={came ? undefined : 'pg-wait'} />;
+  return <img ref={imgRef} src={src} srcSet={srcSet} sizes={sizes} alt={photo.alt} loading={loading} onLoad={onLoad} className={came ? undefined : 'pg-wait'} />;
+}
+
+/** Each photo's shape, for a moving design's frames: from its size, or, for one picked in Your website and not saved yet, read
+ *  off the picture as it loads. */
+function useShapes() {
+  const [seen, setSeen] = useState({});
+  const shape = (photo) => shapeOf(photo) ?? seen[photo.key] ?? SHAPE_UNKNOWN;
+  const learn = (photo) =>
+    shapeOf(photo) !== null
+      ? undefined
+      : (e) => {
+          const read = shapeOf({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight });
+          if (read !== null) setSeen((was) => ({ ...was, [photo.key]: read }));
+        };
+  return { shape, learn };
 }
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
@@ -514,10 +530,11 @@ function Coaches({ title, coaches, photos, onOpen }) {
   );
 }
 
-/** The coaches in a moving design (Q13): one row that slides, each with their photo filling the top of their card, or their
+/** The coaches in a moving design (Q13): one row that slides, each with their photo, whole, across the top of their card, or their
  *  initials there. */
 function CoachRow({ title, coaches, photos, onOpen }) {
   const row = useRef(null);
+  const { shape, learn } = useShapes();
   const slide = (way) => row.current?.scrollBy?.({ left: way * row.current.clientWidth, behavior: 'smooth' });
   return (
     <section id="pg-coaches" className="pg-sec">
@@ -538,10 +555,10 @@ function CoachRow({ title, coaches, photos, onOpen }) {
         {coaches.map((c) => {
           const photo = photos.find((one) => one.place === coachSpot(c.id));
           return (
-            <li key={c.id} className="pg-coach">
+            <li key={c.id} className="pg-coach" style={{ '--r': photo === undefined ? 0.8 : coachShape(shape(photo)) }}>
               {photo !== undefined ? (
                 <button type="button" className="pg-coach-face" onClick={() => onOpen(photo)} aria-label={`Open the photo of ${c.name} full size`}>
-                  <PagePhoto photo={{ ...photo, alt: c.name }} sizes="(min-width: 760px) 400px, 72vw" loading="lazy" />
+                  <PagePhoto photo={{ ...photo, alt: c.name }} sizes="(min-width: 760px) 560px, 100vw" loading="lazy" onLoad={learn(photo)} />
                 </button>
               ) : (
                 <span className="pg-coach-face" aria-hidden="true">
@@ -703,7 +720,7 @@ function OfferBand({ offer, go, reader }) {
 }
 
 /** The page in its look. `photos` are `{ key, src, alt, place }`: the big one at the top, or one of About us's,
- *  Memberships' or Facilities' own (Q3); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
+ *  Memberships', Facilities' or FAQ's own (Q3, Q13-a); `logoSrc` the logo or null; `send(body)` posts the form. `preview`: Your
  *  website's drawing of what is not saved yet, where nothing is sent. `editor`: in the website builder,
  *  `{ part(name, node, empty), top(node), contact(node) }`, which put each part in its own frame to press; a part with
  *  nothing in it is drawn there with a line saying so, never on the page visitors see. The parts come in the business's
@@ -801,6 +818,9 @@ const PART_SIZES = '(min-width: 1000px) 380px, (min-width: 640px) 50vw, 100vw';
 const MAIN_SIZES = '(min-width: 1000px) 560px, 100vw';
 /** The main photo across a moving design's page, up to its whole width. */
 const WIDE_SIZES = '(min-width: 1230px) 1180px, 100vw';
+/** A part's photos in a moving design: one of a line alone, or sharing it. */
+const FRAME_SIZES = '(min-width: 760px) 840px, 100vw';
+const SHARED_SIZES = '(min-width: 760px) 560px, 70vw';
 /** What of a moving design comes in as it is reached (`useComingIn`). */
 const PIECES =
   '.pg-sec > .pg-h2, .pg-row-head, .pg-words, .pg-frames, .pg-main > .pg-frame, .pg-highlight, .pg-plan, .pg-coach, .pg-facilities li, .pg-qa, .pg-box, .pg-close';
@@ -823,6 +843,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
   const hasAbout = (page.about ?? '').trim() !== '';
   const hasWeek = hours !== null && hours.week.length > 0;
   const main = photos.find((photo) => photo.place === 'main');
+  const { shape, learn } = useShapes();
   const placed = (place) => photos.filter((photo) => photo.place === place);
   const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
   const questions = shows.includes('faq') ? (page.questions ?? []) : [];
@@ -842,23 +863,30 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     highlights: highlights.length > 0,
     memberships: lines.length > 0,
     facilities: facilities.length > 0 || placed('facilities').length > 0,
-    faq: questions.length > 0,
+    faq: questions.length > 0 || placed('faq').length > 0,
     hours: hasWeek,
     classes: timetable !== null && timetable.classes.length > 0,
     coaches: team.length > 0,
     ...Object.fromEntries([...own.values()].map((one) => [one.id, one.words !== '' || placed(one.id).length > 0])),
   };
   const Team = moving ? CoachRow : Coaches;
-  /** A part's own photos, one to three across; in a moving design each fills a frame, and a press opens it whole. */
+  /** A part's own photos, one to three, each whole at its own shape; in a moving design a line's share one height. */
   const pictures = (place) => {
     const list = placed(place);
     if (list.length === 0) return null;
+    const shapes = moving ? list.map(shape) : [];
+    const places = photoPlaces(shapes);
     return (
-      <ul className={moving ? 'pg-frames' : 'pg-pics'} data-count={list.length} aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? titleOf(place)} photos`}>
-        {list.map((photo) => (
-          <li key={photo.key}>
+      <ul
+        className={moving ? 'pg-frames' : 'pg-pics'}
+        data-count={list.length}
+        style={moving ? photoRow(shapes) : undefined}
+        aria-label={`${GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? titleOf(place)} photos`}
+      >
+        {list.map((photo, i) => (
+          <li key={photo.key} style={places[i]}>
             <button type="button" className={moving ? 'pg-frame' : undefined} onClick={() => setViewing(viewable.indexOf(photo))} aria-label={`Open ${photo.alt} full size`}>
-              <PagePhoto photo={photo} sizes={PART_SIZES} loading="lazy" />
+              <PagePhoto photo={photo} sizes={!moving ? PART_SIZES : places[i]['--gaps'] === 0 ? FRAME_SIZES : SHARED_SIZES} loading="lazy" onLoad={moving ? learn(photo) : undefined} />
             </button>
           </li>
         ))}
@@ -921,19 +949,22 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
     classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} reader={reader} moving={moving} /> : null,
     coaches: has.coaches ? <Team title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} /> : null,
     faq: has.faq ? (
-      <section id="pg-faq" className="pg-sec">
+      <section id="pg-faq" className={moving ? 'pg-sec pg-split' : 'pg-sec'}>
         <h2 className="pg-h2">{PART_TITLES.faq}</h2>
-        <div className="pg-faq">
-          {questions.map((q, i) => (
-            <details key={`${String(i)}:${q.question}`} className="pg-qa">
-              <summary>
-                <span>{q.question}</span>
-                <ChevronDown aria-hidden="true" className="pg-ic pg-qa-ic" />
-              </summary>
-              <p className="pg-text">{q.answer}</p>
-            </details>
-          ))}
-        </div>
+        {questions.length > 0 ? (
+          <div className="pg-faq">
+            {questions.map((q, i) => (
+              <details key={`${String(i)}:${q.question}`} className="pg-qa">
+                <summary>
+                  <span>{q.question}</span>
+                  <ChevronDown aria-hidden="true" className="pg-ic pg-qa-ic" />
+                </summary>
+                <p className="pg-text">{q.answer}</p>
+              </details>
+            ))}
+          </div>
+        ) : null}
+        {pictures('faq')}
       </section>
     ) : null,
     facilities: has.facilities ? (
@@ -1102,8 +1133,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, edit
       />
       {main !== undefined ? (
         <div className="pg-main">
-          <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-frame" aria-label={`Open ${main.alt} full size`}>
-            <PagePhoto photo={main} sizes={WIDE_SIZES} />
+          <button type="button" onClick={() => setViewing(viewable.indexOf(main))} className="pg-frame" style={{ '--r': shape(main) }} aria-label={`Open ${main.alt} full size`}>
+            <PagePhoto photo={main} sizes={WIDE_SIZES} onLoad={learn(main)} />
           </button>
         </div>
       ) : null}

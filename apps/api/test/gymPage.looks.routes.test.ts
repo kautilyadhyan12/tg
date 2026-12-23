@@ -190,12 +190,13 @@ d("a business's page in a look and a colour (real Postgres)", () => {
         ["about", "samsung-a56-meta.jpg"],
         ["memberships", "iphone16.jpg"],
         ["facilities", "samsung-a56-meta.jpg"],
+        ["faq", "iphone16.jpg"],
       ] as const) {
         const res = await post(`${pageUrl(gym.org.id)}/photos`, { contentBase64: photo(name), uploadKey: randomUUID(), place }, owner.cookies);
         expect(res.statusCode, res.body).toBe(201);
         ids[place] = (JSON.parse(res.body) as { photo: { id: string } }).photo.id;
       }
-      const { main = "", about = "", memberships = "", facilities = "" } = ids;
+      const { main = "", about = "", memberships = "", facilities = "", faq = "" } = ids;
       const full = { ...PAGE, ownFacilities: ["Boxing ring"], shownMemberships: [gold] };
       expect((await put(pageUrl(gym.org.id), full, owner.cookies)).statusCode).toBe(200);
       const joinAsk = () =>
@@ -216,8 +217,9 @@ d("a business's page in a look and a colour (real Postgres)", () => {
         [about, "about"],
         [memberships, "memberships"],
         [facilities, "facilities"],
+        [faq, "faq"],
       ]);
-      for (const id of [main, about, memberships, facilities]) expect(await served(id)).toBe(200);
+      for (const id of [main, about, memberships, facilities, faq]) expect(await served(id)).toBe(200);
 
       // Hidden, each part is gone from what a visitor's browser receives, with its photos, not only from what it draws.
       const hidden = await put(pageUrl(gym.org.id), { ...PAGE, ownFacilities: ["Boxing ring"], parts: ["hours"] }, owner.cookies);
@@ -226,7 +228,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect(after.body).not.toContain(PAGE.about);
       expect(after.body).not.toContain("Boxing ring");
       expect(after.body).not.toContain("Gold Monthly");
-      for (const id of [about, memberships, facilities]) expect(after.body).not.toContain(id);
+      for (const id of [about, memberships, facilities, faq]) expect(after.body).not.toContain(id);
       expect(after.page.parts).toEqual(["hours"]);
       expect({ about: after.page.about, facilities: after.page.facilities, ownFacilities: after.page.ownFacilities, memberships: after.page.memberships }).toEqual({
         about: "",
@@ -237,7 +239,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       // The top's photo stays; a hidden part's are not served at all, asked for by their own address.
       expect(after.page.photos.map((p) => p.id)).toEqual([main]);
       expect(await served(main)).toBe(200);
-      for (const id of [about, memberships, facilities]) expect(await served(id)).toBe(404);
+      for (const id of [about, memberships, facilities, faq]) expect(await served(id)).toBe(404);
       // A Join from a page opened before the business hid its memberships is refused, and makes nobody a lead.
       const refused = await joinAsk();
       expect(refused.statusCode, refused.body).toBe(409);
@@ -245,19 +247,20 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect((await sql`SELECT 1 FROM gym_leads WHERE gym_id = ${gym.org.id}`).length).toBe(0);
       // Staff still see all of it, to show it again.
       const staff = gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page;
-      expect({ parts: staff.parts, about: staff.about, photos: staff.photos.length }).toEqual({ parts: ["hours"], about: PAGE.about, photos: 4 });
+      expect({ parts: staff.parts, about: staff.about, photos: staff.photos.length }).toEqual({ parts: ["hours"], about: PAGE.about, photos: 5 });
 
       // About us alone shown: its photo is back, and the others' still are not.
       expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: ["about"] }, owner.cookies)).statusCode).toBe(200);
       expect((await read()).page.photos.map((p) => p.id)).toEqual([main, about]);
       expect(await served(about)).toBe(200);
-      for (const id of [memberships, facilities]) expect(await served(id)).toBe(404);
+      for (const id of [memberships, facilities, faq]) expect(await served(id)).toBe(404);
       // The top's photo moved into a hidden part goes with it; the one moved up takes the top.
       const order = [
         { id: about, place: "main" },
         { id: main, place: "facilities" },
         { id: memberships, place: "memberships" },
         { id: facilities, place: "facilities" },
+        { id: faq, place: "faq" },
       ];
       expect((await put(`${pageUrl(gym.org.id)}/photos/order`, { photos: order }, owner.cookies)).statusCode).toBe(200);
       expect((await read()).page.photos.map((p) => [p.id, p.place])).toEqual([[about, "main"]]);

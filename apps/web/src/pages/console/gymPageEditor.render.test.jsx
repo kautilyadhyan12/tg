@@ -1501,6 +1501,26 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(screen.queryByText('Not saved')).toBeNull();
   });
 
+  // Kd, at Q13-a's click-through: "no pic can be added in faq?", and of a photo there, "it should adjust it self to sizes".
+  it('FAQ takes photos: drawn whole at their own shape before Save, then sent to FAQ', async () => {
+    const questions = [{ question: 'Is there parking?', answer: 'Yes, behind the gym.' }];
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main')], { look: 'comic', questions }) } });
+    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { id: NEW, width: 1000, height: 2000, place: 'faq', uploadKey: 'key-car-park.jpg' } } });
+    drawPage();
+    const box = await open('faq');
+    expect(within(box).getByText('Optional. Up to 3 photos of what people ask about. No photos? Leave this empty.')).toBeTruthy();
+    pick(box, 'Choose photos for FAQ', 'car-park.jpg');
+    const drawnPic = await within(frame()).findByRole('img', { name: 'FAQ, photo 1 of 1' });
+    Object.defineProperties(drawnPic, { naturalWidth: { value: 1000 }, naturalHeight: { value: 2000 } });
+    fireEvent.load(drawnPic);
+    expect(drawnPic.closest('li').style.getPropertyValue('--r')).toBe('0.5');
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'faq')], { look: 'comic', questions }) } });
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-car-park.jpg', 'key-car-park.jpg', 'faq', null);
+  });
+
   it('a part holds three: Add photos cannot be pressed then, and photos picked past three are said and left out', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'about'), photo(B, 'about')]) } });
     drawPage();

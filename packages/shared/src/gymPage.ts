@@ -97,11 +97,11 @@ export const GYM_ENQUIRIES_KEPT_PER_LEAD = 20;
 
 /** Where a photo sits on the page (Q3; Kd, 2026-12-09: "photos for a relevant section not like photos stack together
  *  somewhere ... like 2 3 photo for each section"): the big one at the top, or one of a part's own. */
-export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities"] as const;
+export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities", "faq"] as const;
 export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
 export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
 /** How many photos each place shows: one at the top, three in a part. */
-export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3 };
+export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3, faq: 3 };
 
 // ── SECTIONS OF THE BUSINESS'S OWN (ROADMAP Stage 2 item 29, Q10; spec Part 3 §16.11) ──
 //
@@ -245,6 +245,7 @@ export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   about: "About us",
   memberships: "Memberships",
   facilities: "Facilities",
+  faq: "FAQ",
 };
 
 /** The most photos one page shows (every place and every section full), and how big each may be once the browser has shrunk

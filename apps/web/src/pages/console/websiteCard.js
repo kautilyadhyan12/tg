@@ -108,7 +108,7 @@ export function cardChoices(page, now = new Date()) {
 export const CARD_MOST_HIGHLIGHTS = 3;
 
 // The website's own photo places, the top photo first; a business's own sections after them, a coach's never.
-const CARD_PHOTO_PLACES = ['main', 'about', 'memberships', 'facilities'];
+const CARD_PHOTO_PLACES = ['main', 'about', 'memberships', 'facilities', 'faq'];
 const placeRank = (place) => {
   const at = CARD_PHOTO_PLACES.indexOf(place);
   return at === -1 ? CARD_PHOTO_PLACES.length : at;

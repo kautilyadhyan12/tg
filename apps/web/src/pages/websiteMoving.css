@@ -2,7 +2,7 @@
    of 2026-12-18. The first half is what every one of them shares (`pg-moving`): one grid under the first screen, every part
    starting with its heading in the same place, the same space between the parts, boxes side by side sharing their top and
    bottom edges. The second half is the comic's own. Colours are named, never written, as in gymPage.css. A business's photo
-   fills its frame here, and a press opens it whole. */
+   is whole at its own shape, its frame the photo itself (`websiteFrames.js`); a press opens it full size. */
 
 @property --rise { syntax: '<number>'; inherits: true; initial-value: 1; }
 
@@ -18,19 +18,18 @@
 .pg-moving .pg-words .pg-text { max-width: 68ch; }
 .pg-moving .pg-words .pg-text:first-child { font-size: 19px; line-height: 1.45; color: var(--pg-ink); }
 
-/* The business's own photos: one, two or three in frames of one height. */
-.pg-moving .pg-frames { display: grid; gap: 16px; min-width: 0; }
-.pg-moving .pg-frames li { min-width: 0; min-height: 0; aspect-ratio: 4 / 3; }
-.pg-moving .pg-frames[data-count='2'], .pg-moving .pg-frames[data-count='3'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pg-moving .pg-frames[data-count='2'] li { aspect-ratio: 4 / 5; }
-.pg-moving .pg-frames[data-count='3'] li { aspect-ratio: 1; }
-.pg-moving .pg-frames[data-count='3'] li:first-child { grid-column: span 2; aspect-ratio: 16 / 10; }
-.pg-moving .pg-frame { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: var(--pg-r); overflow: hidden;
+/* The business's own photos, each whole: `--r` is a photo's width over its height, `--line` its line's together, `--gaps` the
+   gaps in that line. Photos on one line share its width by their shapes, so they are of one height. None is taller than the
+   window (`--pg-photo`). */
+.pg-moving { --pg-photo: min(600px, calc(var(--pg-pin) - 60px)); }
+.pg-moving .pg-frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; min-width: 0; }
+.pg-moving .pg-frames li { flex: 0 0 calc((100% - var(--gaps) * 16px) * var(--r) / var(--line) - 0.02px); min-width: 0; }
+.pg-moving .pg-frame { position: relative; display: block; width: min(100%, calc(var(--r) * var(--pg-photo))); aspect-ratio: var(--r); margin-inline: auto; padding: 0; border: 0; border-radius: var(--pg-r); overflow: hidden;
   background: var(--pg-surface); cursor: zoom-in; }
-.pg-moving .pg-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 30%; }
-/* The main photo, across the page under the first screen. */
+.pg-moving .pg-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* The main photo, under the first screen. */
 .pg-moving .pg-main { max-width: calc(var(--pg-wide) + 2 * var(--pg-pad)); margin: 0 auto; padding: var(--pg-gap) var(--pg-pad) 0; }
-.pg-moving .pg-main .pg-frame { height: clamp(240px, 46cqw, 540px); }
+.pg-moving .pg-main { --pg-photo: min(680px, calc(var(--pg-pin) - 40px)); }
 
 /* About us with Why choose us under its words. */
 .pg-moving .pg-duo { display: flex; flex-direction: column; gap: 28px; }
@@ -54,14 +53,15 @@
   background: var(--pg-surface); color: var(--pg-ink); cursor: pointer; }
 .pg-moving .pg-team { display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
   margin: 0 calc(-1 * var(--pg-pad)); padding: 6px var(--pg-pad) 8px; scroll-padding: 0 var(--pg-pad); }
-.pg-moving .pg-coach { flex: 0 0 72%; scroll-snap-align: start; padding: 0 0 18px; gap: 14px; overflow: hidden; }
-.pg-moving .pg-team > li:only-child { flex-basis: 100%; }
-.pg-moving .pg-coach-face { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; border: 0; overflow: hidden; background: var(--pg-surface); }
+/* A card is as wide as its photo is at the row's height, so each photo is whole. */
+.pg-moving .pg-coach { flex: 0 0 min(100%, max(240px, calc(var(--r) * 330px))); scroll-snap-align: start; padding: 0 0 18px; gap: 14px; overflow: hidden; }
+.pg-moving .pg-coach-face { position: relative; display: block; width: 100%; aspect-ratio: var(--r); padding: 0; border: 0; overflow: hidden; background: var(--pg-surface); }
 button.pg-coach-face { cursor: zoom-in; }
 /* Nobody has a photo: their initials take less of the page. */
 .pg-moving .pg-team:not(:has(button.pg-coach-face)) .pg-coach-face { aspect-ratio: 2; }
-/* A face is near the top of most photos of a person. */
-.pg-moving .pg-coach-face img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 22%; }
+.pg-moving .pg-team:not(:has(button.pg-coach-face)) .pg-coach { flex-basis: 72%; }
+.pg-moving .pg-team:not(:has(button.pg-coach-face)) > li:only-child { flex-basis: 100%; }
+.pg-moving .pg-coach-face img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
 .pg-moving .pg-coach-face .pg-coach-initials { position: absolute; inset: 0; width: auto; height: auto; border-radius: 0; font-size: 72px; }
 .pg-moving .pg-coach-text { padding: 0 16px; }
 
@@ -113,39 +113,33 @@ button.pg-coach-face { cursor: zoom-in; }
   .pg-moving .pg-words .pg-text:first-child { font-size: 21px; }
   .pg-moving .pg-words .pg-text { font-size: 17px; }
   /* Words beside photos, starting and ending on the same lines; every other section of the business's own the other way round. */
-  .pg-moving .pg-split:has(> .pg-words):has(> .pg-frames) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; align-items: start; }
-  .pg-moving .pg-split:has(> .pg-words):has(> .pg-frames) > .pg-h2 { grid-column: 1 / -1; justify-self: start; }
+  .pg-moving .pg-split:has(> .pg-words, > .pg-faq):has(> .pg-frames) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; align-items: start; }
+  .pg-moving .pg-split:has(> .pg-words, > .pg-faq):has(> .pg-frames) > .pg-h2 { grid-column: 1 / -1; justify-self: start; }
   .pg-moving .pg-split[data-flip='yes'] > .pg-words { order: 2; }
-  .pg-moving .pg-split > .pg-frames[data-count='3'], .pg-moving .pg-duo > * > .pg-frames[data-count='3'], .pg-moving .pg-duo > .pg-frames[data-count='3'] {
-    grid-template-columns: 1.5fr 1fr; grid-template-rows: 1fr 1fr; }
-  .pg-moving .pg-split > .pg-frames[data-count='3'] { aspect-ratio: 4 / 3; }
-  .pg-moving .pg-split > .pg-frames[data-count='3'] li { aspect-ratio: auto; }
-  .pg-moving .pg-split > .pg-frames[data-count='3'] li:first-child { grid-column: 1; grid-row: span 2; }
-  /* A part's photos on their own, or under a list: side by side across the page. */
-  .pg-moving .pg-sec:not(.pg-split) > .pg-frames, .pg-moving .pg-split:not(:has(> .pg-words)) > .pg-frames { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-template-rows: 340px; aspect-ratio: auto; }
-  .pg-moving .pg-sec:not(.pg-split) > .pg-frames li, .pg-moving .pg-split:not(:has(> .pg-words)) > .pg-frames li { aspect-ratio: auto; grid-column: auto; grid-row: auto; }
-  /* About us with Why choose us under its words: the photos beside both, level with the words at the top and the last box at
-     the foot. */
+  /* The shorter side stays in sight beside the longer one. */
+  .pg-moving .pg-split:has(> .pg-frames) > :is(.pg-words, .pg-faq, .pg-frames) { position: sticky; top: calc(var(--pg-bar) + 28px); }
+  /* A part's photos on their own, or under a list: all on one line across the page, in its middle where they are narrower. */
+  .pg-moving .pg-sec:not(.pg-split) > .pg-frames, .pg-moving .pg-split:not(:has(> .pg-words, > .pg-faq)) > .pg-frames { flex-wrap: nowrap; width: 100%;
+    max-width: calc(var(--line) * var(--pg-photo) + var(--gaps) * 16px); margin-inline: auto; }
+  .pg-moving .pg-sec:not(.pg-split) > .pg-frames li, .pg-moving .pg-split:not(:has(> .pg-words, > .pg-faq)) > .pg-frames li { flex: var(--r) 1 0; }
+  /* About us with Why choose us under its words: the photos beside both, level with the words at the top. */
   .pg-moving .pg-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
-  .pg-moving .pg-duo-side { justify-content: space-between; gap: 28px; }
-  .pg-moving .pg-duo-pics { display: flex; flex-direction: column; padding-top: var(--pg-head-h, 74px); }
-  /* Beside long words the photos stay in sight as they are read. */
-  .pg-moving .pg-duo-pics .pg-frames { flex: 1 1 auto; min-height: 320px; max-height: 560px; position: sticky; top: calc(var(--pg-bar) + 28px); }
-  .pg-moving .pg-duo-pics .pg-frames li { aspect-ratio: auto; }
-  .pg-moving .pg-duo-pics .pg-frames[data-count='3'] li:first-child { grid-column: 1; grid-row: span 2; }
+  .pg-moving .pg-duo { align-items: start; }
+  .pg-moving .pg-duo-side { gap: 28px; }
+  .pg-moving .pg-duo-pics { padding-top: var(--pg-head-h, 74px); }
+  .pg-moving .pg-duo-side, .pg-moving .pg-duo-pics { position: sticky; top: calc(var(--pg-bar) + 28px); }
   .pg-moving .pg-duo .pg-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pg-moving .pg-duo .pg-highlights[data-count='1'] { grid-template-columns: 1fr; }
   .pg-moving .pg-duo .pg-highlight:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .pg-moving .pg-sec:not(.pg-split) > .pg-frames[data-count='1'], .pg-moving .pg-split:not(:has(> .pg-words)) > .pg-frames[data-count='1'] { grid-template-rows: clamp(340px, 46cqw, 540px); }
 
   .pg-moving .pg-plans { display: grid; overflow: visible; margin: 0; padding: 0; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; align-items: stretch; }
   .pg-moving .pg-plans:has(> li:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pg-moving .pg-plans:has(> li:only-child) { max-width: 420px; }
   .pg-moving .pg-plans:has(> .pg-plan-open:only-child) { max-width: none; }
   .pg-moving .pg-team { margin: 0; padding: 0 6px 8px 0; scroll-padding: 0; }
-  .pg-moving .pg-coach { flex-basis: calc((100% - 28px) / 3); }
-  .pg-moving .pg-team > li:only-child { flex-basis: min(100%, 420px); }
-  .pg-moving .pg-coach-face { aspect-ratio: 1; }
+  .pg-moving .pg-coach { flex: var(--r) 0 calc(var(--r) * 320px); max-width: calc(var(--r) * 440px); }
+  .pg-moving .pg-team:not(:has(button.pg-coach-face)) .pg-coach { flex: 0 0 calc((100% - 28px) / 3); max-width: none; }
+  .pg-moving .pg-team:not(:has(button.pg-coach-face)) > li:only-child { flex-basis: min(100%, 420px); }
   .pg-moving .pg-arrows { display: flex; }
   .pg-moving .pg-facilities { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .pg-moving .pg-facilities li { min-height: 64px; padding: 16px; }

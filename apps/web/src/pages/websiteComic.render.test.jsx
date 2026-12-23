@@ -33,6 +33,7 @@ const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const F = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const G = '99999999-9999-4999-8999-999999999999';
 const KIDS = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SAM = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
@@ -82,6 +83,7 @@ const WHOLE = {
     [D, 'facilities'],
     [E, KIDS],
     [F, `coach:${SAM}`],
+    [G, 'faq'],
   ]),
   hours: WEEK,
   robotCheckKey: 'site-key',
@@ -145,7 +147,7 @@ const ONLY_IN = {
   facilities: ['Boxing ring', D],
   coaches: ['Sam O.', 'Head coach', F],
   [KIDS]: ['Saturday mornings.', E],
-  faq: ['Can I visit first?', 'Yes, ask at the desk.'],
+  faq: ['Can I visit first?', 'Yes, ask at the desk.', G],
 };
 
 describe('the worst thing: a Comic website gives a visitor exactly what the same website gives in Clean', () => {
@@ -177,6 +179,7 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
   it.each([
     ['a new business with its name and nothing more', { headline: null, about: '', city: null, facilities: [], ownFacilities: [], memberships: [], highlights: [], questions: [], offer: null, sections: [], coaches: [], timetable: null, photos: [], hours: null, reach: null, links: {} }],
     ['no memberships', { memberships: [] }],
+    ['FAQ with a photo and no question', { questions: [] }],
     ['About us with no photo', { photos: WHOLE.photos.filter((p) => p.place !== 'about') }],
     ['About us a photo and no words', { about: '' }],
     ['the hours not last', { parts: ['hours', ...WHOLE.parts.filter((p) => p !== 'hours')] }],
@@ -200,6 +203,20 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
     expect([...document.querySelectorAll('.pg-say')].map((p) => p.textContent)).toEqual([...comicSay('gym'), 'See you tomorrow!']);
     // The panels are for the eye: read aloud, the page says each thing once.
     for (const figure of document.querySelectorAll('figure[data-story]')) expect(figure.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  // Kd, at the click-through: "when uploading a photo it gets cuted in the website ... it should adjust it self to sizes".
+  it('every photo’s frame has that photo’s own shape: the big one’s, a part’s and a coach’s', async () => {
+    const sizes = { [A]: [1400, 1050], [B]: [1080, 1920], [C]: [1414, 2000], [D]: [1600, 680], [E]: [1000, 1000], [F]: [900, 1200], [G]: [1920, 1080] };
+    const photos = WHOLE.photos.map((p) => ({ ...p, width: sizes[p.id][0], height: sizes[p.id][1] }));
+    await draw({ ...WHOLE, look: 'comic', photos: [...photos, { id: '88888888-8888-4888-8888-888888888888', width: 1000, height: 1000, place: 'memberships' }] });
+    for (const [id, [width, height]] of Object.entries(sizes)) {
+      const framed = document.querySelector(`img[src*="${id}"]`).closest('[style*="--r"]');
+      expect(Number(framed.style.getPropertyValue('--r')), id).toBeCloseTo(width / height, 6);
+    }
+    // The two of Memberships share a line: each is told the line's shapes together, so their heights are one.
+    const row = [...document.querySelectorAll('#pg-memberships .pg-frames li')];
+    expect(row.map((li) => Number(li.style.getPropertyValue('--line')))).toEqual([1414 / 2000 + 1, 1414 / 2000 + 1]);
   });
 
   it('the first screen has the way to join, and its button goes to the memberships', async () => {

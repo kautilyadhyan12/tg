@@ -82,8 +82,8 @@ const QUESTIONS = [
     key: 'questions',
     part: 'faq',
     title: 'FAQ',
-    line: 'Answer what people ask before they join. Press a question to add it, then fill in its answer.',
-    fields: ['questions'],
+    line: 'Answer what people ask before they join. Press a question to add it, then fill in its answer. Add up to 3 photos too.',
+    fields: ['questions', 'photos'],
   },
   {
     key: 'sections',
@@ -342,7 +342,12 @@ function Website({ org }) {
     reach: <ReachControls g={g} off={off} gym={org} />,
     highlights: <HighlightControls g={g} off={off} ideas={ideas.highlights} />,
     offer: <OfferControls g={g} off={off} />,
-    questions: <QuestionControls g={g} off={off} ideas={ideas.questions} />,
+    questions: (
+      <>
+        <QuestionControls g={g} off={off} ideas={ideas.questions} />
+        <PhotoControls g={g} off={off} mayChange={mayChange} place="faq" />
+      </>
+    ),
     sections: <SectionsControls g={g} off={off} mayChange={mayChange} ideas={ideas.sections} />,
     classes: <ClassesControls g={g} gym={org} off={off} guard={g.changed} asked />,
     coaches: <CoachesControls g={g} gym={org} off={off} mayChange={mayChange} />,

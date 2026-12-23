@@ -7515,6 +7515,8 @@ whole page, and the website goes on. A finger drives it as a wheel does.
 - *What it says* is what visitors may see, and two short greetings from the people drawn: the name, the headline, the town and
   today's hours in the first picture, with See memberships; the business's reasons to choose it, its facilities and its hours in
   the next; the offer in the fifth. A part the business hides is hidden here too.
+- *Photos* are whole, in every design: a frame is its photo's own shape, a line's photos share one height, and none is taller than
+  the window. FAQ takes up to three, as the other parts do, in every look.
 - *Under it* every part of the website, each coming in once: words beside photos, the coaches in a row, the questions as speech,
   the hours beside Get in touch, a strip of the drawings going past, and a last picture with the button to the memberships.
 - *Before the code comes* the first picture, the prices and Join are already there (Q14-a).
