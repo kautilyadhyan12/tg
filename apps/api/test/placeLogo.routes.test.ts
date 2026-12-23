@@ -290,4 +290,58 @@ d("a business's logo, for the people the app names it to (real Postgres, real di
     },
     TIMEOUT_MS,
   );
+
+  it(
+    "somebody removed long ago and invited again reads it with the new invitation",
+    async () => {
+      const gym = await makeGym("again-owner", "Again Gym");
+      const logo = await setLogo(gym, { contentBase64: IPHONE });
+      const mia = await byCode("again-mia");
+      await join1(gym, mia);
+      await sql`UPDATE gym_members SET joined_at = now() - interval '60 days', removed_at = now() - interval '20 days' WHERE gym_id = ${gym.id} AND user_id = ${mia.userId}`;
+      expect((await read(gym, logo.id, mia)).statusCode).toBe(404);
+      await invite(gym, mia.email);
+      expect((await invitationsOf(mia)).invitations.map((one) => one.gym.logoId)).toEqual([logo.id]);
+      expect((await read(gym, logo.id, mia)).statusCode).toBe(200);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "a business that has closed: whoever it had only invited is told it is not there; its member, whose list still names it, reads it",
+    async () => {
+      const gym = await makeGym("closed-owner", "Closed Gym");
+      const logo = await setLogo(gym, { contentBase64: IPHONE });
+      const member = await byCode("closed-member");
+      const invited = await byCode("closed-invited");
+      await join1(gym, member);
+      await invite(gym, invited.email);
+      expect((await read(gym, logo.id, invited)).statusCode).toBe(200);
+      await sql`UPDATE gyms SET status = 'archived' WHERE id = ${gym.id}`;
+      expect((await invitationsOf(invited)).invitations).toEqual([]);
+      expect((await read(gym, logo.id, invited)).statusCode).toBe(404);
+      expect((await placesOf(member)).orgs.map((org) => org.logoId)).toEqual([logo.id]);
+      expect((await read(gym, logo.id, member)).statusCode).toBe(200);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "one person reads 300 an hour and no more, and another member of the same place still reads theirs",
+    async () => {
+      const gym = await makeGym("limit-owner", "Limit Gym");
+      const logo = await setLogo(gym, { contentBase64: IPHONE });
+      const greedy = await byCode("limit-greedy");
+      const other = await byCode("limit-other");
+      await join1(gym, greedy);
+      await join1(gym, other);
+      // Each from an address of its own, so it is the person who is counted.
+      const answers: number[] = [];
+      for (let asked = 0; asked < 301; asked += 1) answers.push((await read(gym, logo.id, greedy)).statusCode);
+      expect(answers.slice(0, 300).every((status) => status === 200)).toBe(true);
+      expect(answers[300]).toBe(429);
+      expect((await read(gym, logo.id, other)).statusCode).toBe(200);
+    },
+    TIMEOUT_MS,
+  );
 });
