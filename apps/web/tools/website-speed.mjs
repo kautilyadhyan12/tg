@@ -326,7 +326,7 @@ async function main() {
         const tab = await talk(page.webSocketDebuggerUrl);
         const got = await visit(tab, url, { real: true });
         say(look, 'real', got);
-        results[look] = { ...results[look], real: { on: new Date().toISOString().slice(0, 10), ...got } };
+        results[look] = { ...results[look], real: { on: new Date().toISOString().slice(0, 10), mark: designMark(look), ...got } };
         // Its own tab alone: the phone is somebody's, and so are its other tabs.
         await tab.send('Page.close');
         tab.close();

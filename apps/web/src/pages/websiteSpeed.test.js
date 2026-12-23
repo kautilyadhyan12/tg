@@ -13,7 +13,13 @@ describe('every design that moves has been measured', () => {
   it.each(MOVING_LOOKS)('%s: smooth on an ordinary phone and on a computer, smooth or still on a weak phone, and light enough', (look) => {
     expect(kept, `run: node apps/web/tools/website-speed.mjs ${look} --write`).toHaveProperty(look);
     for (const where of ['phone', 'weak', 'computer']) expect([where, kept[look][where] !== undefined && passes(where, kept[look][where])]).toEqual([where, true]);
-    if (kept[look].real !== undefined) expect(passes('real', kept[look].real)).toBe(true);
+  });
+
+  it.each(MOVING_LOOKS)('%s on a real phone: it passed, and says which design it was, since the phone is not measured at every change', (look) => {
+    const { real } = kept[look];
+    if (real === undefined) return;
+    expect(passes('real', real)).toBe(true);
+    expect(real.mark).toMatch(/^[0-9a-f]{12}$/);
   });
 
   it.each(MOVING_LOOKS)('%s: on its still page every price and Join can be seen and pressed, on a phone and on a computer', (look) => {

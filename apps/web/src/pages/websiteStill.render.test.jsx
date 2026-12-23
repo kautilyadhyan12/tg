@@ -39,6 +39,11 @@ beforeEach(() => {
     const at = (y, height) => ({ top: y, bottom: y + height, left: 0, right: 390, width: 390, height });
     if (this.className === 'pg-tall') return at(top, this.offsetHeight);
     if (this.className === 'pg-pin') return at(Math.max(top, Math.min(67, top + (moves(this) ? 3500 : 0))), 700);
+    // The parts under the first screen, one after the other: 600 high each, and 400 in a phone on its side.
+    const parts = [...document.querySelectorAll('.pg-main, .pg-wrap > *, .pg-footer')];
+    const n = parts.indexOf(this);
+    const each = device.low ? 400 : 600;
+    if (n >= 0) return at(top + document.querySelector('.pg-tall').offsetHeight + n * each, each);
     return at(5000 - device.scrolled, 100);
   });
   Object.defineProperty(document, 'scrollingElement', { configurable: true, value: { get scrollTop() { return device.scrolled; }, scrollBy: ({ top }) => (device.scrolled += top) } });
@@ -305,6 +310,58 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     window.history.replaceState(null, '', `/iron-house${hash}`);
     draw(page);
     expect(motion() === 'on').toBe(moves);
+  });
+
+  /** The phone turned on its side, or back. */
+  const turned = (low) => {
+    device.low = low;
+    act(() => window.dispatchEvent(new Event('resize')));
+  };
+  const part = (n) => [...document.querySelectorAll('.pg-main, .pg-wrap > *, .pg-footer')][n].getBoundingClientRect();
+
+  // The review's R1: turned on its side the page holds nothing, and is five screens shorter above them.
+  it.each([
+    ['its top just under the bar', 84],
+    ['its top a little down the window', 30],
+  ])('a phone turned on its side while it moves, the visitor at a part, %s: they are at that part still, and when it is turned back', (_, at) => {
+    draw(page);
+    scrollTo(67 + 4200 + 3 * 600 - at);
+    rests();
+    expect(part(3).top).toBe(at);
+    turned(true);
+    expect(part(3).top).toBe(at);
+    rests();
+    turned(false);
+    expect(part(3).top).toBe(at);
+  });
+
+  it('turned while they read the middle of a part: they are in the middle of it still, both ways, and that place is the one kept', () => {
+    draw(page);
+    // A line just under the bar is half way down the sixth part.
+    scrollTo(67 + 4200 + 5 * 600 + 300 - 100);
+    rests();
+    turned(true);
+    expect(part(5).top + part(5).height / 2).toBeCloseTo(100, 0);
+    rests();
+    expect(window.history.state.kwazoPast).toBe(Math.round(top('.pg-pin')));
+    turned(false);
+    expect(part(5).top + part(5).height / 2).toBeCloseTo(100, 0);
+  });
+
+  it('turned in the middle of the comic: they are at the comic still, not thrown past it', () => {
+    draw(page);
+    scrollTo(1750);
+    rests();
+    turned(true);
+    expect(top('.pg-tall')).toBe(67);
+    cleanup();
+    device.low = false;
+    device.scrolled = 0;
+    window.history.replaceState(null, '');
+    draw(page);
+    turned(true);
+    // At the very top, nothing to put back.
+    expect(device.scrolled).toBe(0);
   });
 
   it('a weak computer: the first picture stays as it arrived while it is in sight, and is the whole page once it is not', () => {

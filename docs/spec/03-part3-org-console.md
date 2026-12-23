@@ -7535,6 +7535,7 @@ business's parts right under it; the movement comes after, for whoever can have 
 - *It moves* once the page's code is there, for a visitor still at the top. One who has scrolled on, or was sent to a part of the
   page by a link or an early press, keeps the still picture for the visit: nothing moves under them. Back and Reload bring them to
   where they were, every time, unless they have begun to do something on the page since.
+  A phone turned on its side, or a window of another shape, leaves them at the part they were reading.
 - *It stays a still picture* where the device asks for less motion, from the first moment; on a phone with 2 GB of memory or
   less, where its browser says so; and once the first second of movement stutters (fewer than 48 frames), when the page next
   rests with no finger on it. The page stays where it is; in the comic itself the view goes back to the whole comic page there,

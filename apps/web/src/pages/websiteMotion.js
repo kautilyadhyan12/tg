@@ -134,6 +134,32 @@ const heldIn = (page) => page?.querySelector('.pg-tall') ?? null;
 const topOf = (el) => el?.getBoundingClientRect().top ?? null;
 const inSight = (el) => el !== null && el.getBoundingClientRect().bottom > 0;
 
+/** The page's parts under its first screen. */
+const PARTS = '.pg-main, .pg-wrap > *, .pg-footer';
+/** A line just under the bar: the part it crosses is the one being read. */
+const READING_PX = 100;
+
+/** What the visitor is looking at, by the page itself and not by how far down it is: how far through the first screen, or which
+ *  part and how far into it. Returns how far to scroll to be there again once the window has changed its shape: a phone turned on
+ *  its side holds nothing, and the page is five screens shorter above whoever has read past them. */
+function lookingAt(page, tall, pin) {
+  const through = heldAt(tall, pin);
+  const { top: pinTop, bottom: pinBottom } = pin.getBoundingClientRect();
+  if (pinBottom > READING_PX) {
+    return () => (through === 0 ? 0 : topOf(tall) - pinTop + through * (tall.offsetHeight - pin.offsetHeight));
+  }
+  const part = [...page.querySelectorAll(PARTS)].filter((el) => topOf(el) <= READING_PX).at(-1);
+  // Between the first screen and the first part.
+  if (part === undefined) return () => tall.getBoundingClientRect().bottom - pinBottom;
+  const { top, height } = part.getBoundingClientRect();
+  if (top >= 0) return () => topOf(part) - top;
+  const into = (READING_PX - top) / Math.max(1, height);
+  return () => {
+    const now = part.getBoundingClientRect();
+    return now.top + into * now.height - READING_PX;
+  };
+}
+
 /** The rule at the top of this file, for one page. `state()` is undefined until it is known, then:
  *  `on`: it moves;
  *  `off`: the still picture, whole;
@@ -205,8 +231,14 @@ function motionRule() {
     },
     /** While the page is open: where the visitor is, kept for Back and Reload each time they stop, and whether the browser may put
      *  them back by itself. It may while the page is as tall as it arrives: still, or in a window where nothing is held, or in a
-     *  design that holds nothing. Returns what ends it. */
+     *  design that holds nothing. While it moves, a window of another shape leaves them at what they were looking at. Returns what
+     *  ends it. */
     watch() {
+      let toThere = null;
+      const sized = () => {
+        const by = toThere?.() ?? 0;
+        if (Math.abs(by) >= 1) scrollerOf(page).scrollBy({ top: by, behavior: 'instant' });
+      };
       const note = () => {
         const tall = heldIn(page);
         const pin = tall?.firstElementChild ?? null;
@@ -214,6 +246,7 @@ function motionRule() {
         window.history.scrollRestoration = taller ? 'manual' : 'auto';
         const past = taller ? heldAt(tall, pin) === 1 : pin !== null && scrollerOf(page).scrollTop > TOP_PX;
         keepPlace(past ? Math.round(topOf(pin)) : null);
+        toThere = state === 'on' && pin !== null ? lookingAt(page, tall, pin) : null;
         if (state === 'arrived' && !inSight(tall)) set('off');
       };
       const touched = (e) => {
@@ -222,9 +255,11 @@ function motionRule() {
       const TOUCHES = ['touchstart', 'touchend', 'touchcancel'];
       for (const type of TOUCHES) document.addEventListener(type, touched, { capture: true, passive: true });
       note();
+      window.addEventListener('resize', sized);
       const off = atRest(note);
       return () => {
         off();
+        window.removeEventListener('resize', sized);
         for (const type of TOUCHES) document.removeEventListener(type, touched, { capture: true });
         window.history.scrollRestoration = 'auto';
       };

@@ -5,12 +5,12 @@
       "fps": 55,
       "late": 1,
       "held": {
-        "fps": 55,
+        "fps": 57,
         "late": 1
       },
       "under": {
         "fps": 55,
-        "late": 2
+        "late": 1
       },
       "began": "on",
       "still": false,
@@ -19,14 +19,14 @@
     },
     "weak": {
       "on": "2026-12-23",
-      "fps": 47,
-      "late": 2,
+      "fps": 46,
+      "late": 1,
       "held": {
-        "fps": 46,
-        "late": 2
+        "fps": 48,
+        "late": 0
       },
       "under": {
-        "fps": 48,
+        "fps": 45,
         "late": 2
       },
       "began": "on",
@@ -37,14 +37,14 @@
     "computer": {
       "on": "2026-12-23",
       "fps": 58,
-      "late": 0,
+      "late": 1,
       "held": {
-        "fps": 57,
+        "fps": 58,
         "late": 0
       },
       "under": {
-        "fps": 59,
-        "late": 0
+        "fps": 58,
+        "late": 1
       },
       "began": "on",
       "still": false,
@@ -53,6 +53,7 @@
     },
     "real": {
       "on": "2026-12-23",
+      "mark": "84fb83f3b4c0",
       "fps": 51,
       "late": 3,
       "held": {
@@ -82,6 +83,6 @@
         "lost": []
       }
     },
-    "mark": "e85ce6a9369f"
+    "mark": "5f0bd6157e45"
   }
 }
