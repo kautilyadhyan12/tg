@@ -108,9 +108,10 @@ describe("THE WORST THING (44a): on its badge the pass is still the code a desk'
     // White under all of it, its clear border too, then the dark cells alone, in black.
     const white = screen.getByTestId("pass-white");
     expect([white.props.width, white.props.height]).toEqual([across, across]);
-    expect(white.props.fill).toBe("#FFFFFF");
+    // As the drawing library keeps a colour: solid white, and solid black.
+    expect(white.props.fill).toEqual({ type: 0, payload: 0xffffffff });
     const code = screen.getByTestId("pass-code");
-    expect(code.props.fill).toBe("#000000");
+    expect(code.props.fill).toEqual({ type: 0, payload: 0xff000000 });
     expect(code.props.d).toBe(passPath(cells));
 
     // The badge's white goes round it, and nothing of the badge lies over it: the code's box holds the drawing alone.
