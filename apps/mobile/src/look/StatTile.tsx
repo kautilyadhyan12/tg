@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   art: { position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", opacity: 0.95 },
   artFill: { width: "100%", height: "100%" },
   shade: { experimental_backgroundImage: boxShade },
-  value: { fontSize: 20, lineHeight: 24 },
+  value: { fontSize: 20 },
   label: { fontSize: 12, lineHeight: 16 },
   box: {
     width: "47%",

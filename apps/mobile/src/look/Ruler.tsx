@@ -9,7 +9,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { colours } from "./colours";
-import { fonts, Txt } from "./Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "./Txt";
 
 // A scale to slide, as a bathroom scale or a tape measure reads: ticks running sideways under a
 // fixed orange marker, the number above it changing as the scale moves (Kd, 2026-10-27: "the
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   right: { flexDirection: "row", alignItems: "center", gap: 10 },
   // The question in white, as drawn (43b).
   label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colours.text },
-  value: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24 },
+  value: { fontFamily: fonts.bold, fontSize: 20, ...WHOLE_LETTERS },
   valueOn: { color: colours.orangeLight },
   // Read without leaning in (Kd, 14f's click-through: "scales are too light"): every mark and word at 7 to 1 or more on
   // the page, set or not; "Not set" and the grey marker say it is not set, never a faded scale.

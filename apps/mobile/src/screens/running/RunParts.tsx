@@ -11,7 +11,7 @@ import { useDoneBar } from "../../look/DoneBar";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { useMapSource } from "./mapSource";
 import { climbWords, type ClimbShown } from "./runClimb";
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
   kmUnit: { fontFamily: fonts.semibold, fontSize: 26, color: colours.textSoft, letterSpacing: 0 },
   three: { flexDirection: "row", gap: 10 },
   tile: { flex: 1, borderRadius: 16, backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, padding: 12, gap: 2, minHeight: 72 },
-  tileValue: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: colours.text },
+  tileValue: { fontFamily: fonts.bold, fontSize: 22, ...WHOLE_LETTERS, color: colours.text },
   leftOut: { flexDirection: "row", gap: 10, alignItems: "flex-start", borderRadius: 16, padding: 13, backgroundColor: colours.goldFill, borderWidth: 1, borderColor: colours.goldLine },
   card: { borderRadius: sizes.boxRadius, backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, padding: 16, gap: 12 },
   paceHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },

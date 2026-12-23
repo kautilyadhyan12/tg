@@ -19,6 +19,11 @@ export const fonts = {
   carved: "Cinzel_800ExtraBold",
 } as const;
 
+/** For large words: lines as tall as their letters, whatever the phone's text size. At a height of their own the last line's g, y or p
+ *  was cut off on Android (53n, 53o), and none beside a large size is safe: Android grows a large number less than a small one, so the
+ *  line falls behind its letters. Inter's own line is 1.21 of the size; without the font's padding, so words stand where they stood. */
+export const WHOLE_LETTERS = { lineHeight: undefined, includeFontPadding: false } as const;
+
 export type TxtKind = keyof typeof kinds;
 
 interface TxtProps {
@@ -55,11 +60,11 @@ export function Txt({ kind = "body", colour, style, numberOfLines, onPress, fit 
 
 const kinds = StyleSheet.create({
   /** A first screen's own heading. */
-  hero: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 40, letterSpacing: -1.2, color: colours.text },
-  h1: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, letterSpacing: -0.56, color: colours.text },
-  h2: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, letterSpacing: -0.44, color: colours.text },
+  hero: { fontFamily: fonts.bold, fontSize: 36, ...WHOLE_LETTERS, letterSpacing: -1.2, color: colours.text },
+  h1: { fontFamily: fonts.bold, fontSize: 28, ...WHOLE_LETTERS, letterSpacing: -0.56, color: colours.text },
+  h2: { fontFamily: fonts.bold, fontSize: 22, ...WHOLE_LETTERS, letterSpacing: -0.44, color: colours.text },
   h3: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colours.text },
-  big: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 26, color: colours.text },
+  big: { fontFamily: fonts.bold, fontSize: 22, ...WHOLE_LETTERS, color: colours.text },
   /** A gift's words on a ticket (Invite a friend, 20a, as Kd's drawing of 2026-11-06). */
   ticket: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, letterSpacing: -0.3, color: colours.text },
   eyebrow: {

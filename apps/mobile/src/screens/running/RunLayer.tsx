@@ -30,7 +30,7 @@ import { useAcross } from "../../look/Across";
 import { useColumnSide, useFreedSides } from "../../look/Sides";
 import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "../../look/sizing";
 import { STRIP_THROTTLE, StripPicture, useTopStrip } from "../../look/TopStrip";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { useHeartMax } from "../../heart/heartMax";
 import { HeartMonitorSheet } from "../../heart/HeartMonitor";
@@ -1241,7 +1241,7 @@ const styles = StyleSheet.create({
   kmUnit: { fontFamily: fonts.semibold, fontSize: 26, color: colours.textSoft, letterSpacing: 0 },
   three: { flexDirection: "row", gap: 10 },
   tile: { flex: 1, borderRadius: 16, backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, padding: 12, gap: 2, minHeight: 72 },
-  tileValue: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: colours.text },
+  tileValue: { fontFamily: fonts.bold, fontSize: 22, ...WHOLE_LETTERS, color: colours.text },
   leftOut: { flexDirection: "row", gap: 10, alignItems: "flex-start", borderRadius: 16, padding: 13, backgroundColor: colours.goldFill, borderWidth: 1, borderColor: colours.goldLine },
   card: { borderRadius: sizes.boxRadius, backgroundColor: colours.box, borderWidth: 1, borderColor: colours.line, padding: 16, gap: 12 },
   feel: { flexDirection: "row", gap: 5 },

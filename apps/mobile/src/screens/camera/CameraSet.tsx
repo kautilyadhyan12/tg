@@ -137,6 +137,8 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
       if (gone.current || resting.current) return;
       const next = live.next(e.nativeEvent, { ...set.current, speaking: soundNative?.speaking() ?? false });
       const last = shown.current;
+      // The coach was still asking them to hold still, and they are found: silent before "go", or anything new, is heard.
+      if (next.hush) soundNative?.hush();
       // The coach speaks what the camera has just seen (53b-i), whether or not the screen changes with it.
       if (next.say !== null && sound) {
         say(next.say);
@@ -207,7 +209,7 @@ export function CameraSet({ live, title, digits, of, paused, sound, say = inOrde
           {setUp ? (
             <View style={styles.setUp}>
               {/* A phone held in a hand never counts: the set-up says so, above the line that says where the phone stands. */}
-              <Txt kind="h2" style={[styles.shadow, styles.whole]}>
+              <Txt kind="h2" style={styles.shadow}>
                 {view.still ? STILL_WORDS : view.facing ? FACE_WORDS : view.aside ? ASIDE_WORDS : view.settling ? SETTLE_WORDS : (view.advice ?? live.placeWords(reference !== null) ?? (reference === null ? SET_UP_WORDS_ALONE : SET_UP_WORDS))}
               </Txt>
               <Txt kind="body" colour="text" style={styles.shadow}>
@@ -263,7 +265,7 @@ function Foot({ line }: { line: FootLine }) {
   const amber = line.tone === "short";
   return (
     <View testID="camera-line" style={[styles.line, line.tone === "unseen" ? styles.lineRed : amber ? styles.lineAmber : styles.lineDark]} accessibilityLiveRegion="polite">
-      <Txt kind={line.tone === "stopped" ? "big" : "h1"} colour={amber ? "onFootAmber" : "text"} style={[styles.centre, styles.whole]}>
+      <Txt kind={line.tone === "stopped" ? "big" : "h1"} colour={amber ? "onFootAmber" : "text"} style={styles.centre}>
         {line.words}
       </Txt>
     </View>
@@ -299,9 +301,6 @@ const styles = StyleSheet.create({
   lineRed: { backgroundColor: colours.footRed },
   lineDark: { backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
   centre: { textAlign: "center" },
-  // Lines as tall as their letters, whatever the phone's text size: at a height of their own the last line's "g" was cut, how to do an
-  // exercise running to several lines (53n). Android grows a large number less than a small one, so no fixed height keeps up.
-  whole: { lineHeight: undefined },
   scrim: { backgroundColor: colours.scrim },
   resume: { marginBottom: 8 },
   shadow: { textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },

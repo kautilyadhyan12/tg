@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
   // Experience Points, as short as This Week beside it (43a).
   innerShort: { paddingHorizontal: 14, paddingVertical: 10, gap: 7 },
   xpLine: { gap: 4 },
-  figureNumber: { fontSize: 20, lineHeight: 22 },
+  figureNumber: { fontSize: 20 },
   semibold: { fontFamily: fonts.semibold },
   hello: { alignItems: "flex-start" },
   name: { alignSelf: "stretch" },

@@ -9,7 +9,7 @@ import { Txt, type TxtKind } from "./Txt";
 // failed is not coming: its bar stands still, dimmer, and is read out as "Couldn't load".
 
 /** How tall each kind of words stands, so the bar takes the place the words will take. */
-const HEIGHT: Partial<Record<TxtKind, number>> = { hero: 40, h1: 32, h2: 26, h3: 20, big: 26, small: 18, tiny: 16 };
+const HEIGHT: Partial<Record<TxtKind, number>> = { hero: 44, h1: 34, h2: 27, h3: 20, big: 27, small: 18, tiny: 16 };
 
 /** A soft bar the size of what is coming, breathing slowly; still where the phone's animations are off,
  *  and still and dim where the read failed. */

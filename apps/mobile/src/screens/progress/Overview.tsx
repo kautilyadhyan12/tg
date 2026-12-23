@@ -4,7 +4,7 @@ import { personalRecordsSchema, progressPredictionsSchema, type PersonalRecords,
 import { bestRecordGradient, chalk, chalkShadows, colours, sizes } from "../../look/colours";
 import { Icon, type IconName } from "../../look/Icon";
 import { Rise } from "../../look/Motion";
-import { fonts, Txt } from "../../look/Txt";
+import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useRead } from "../dashboard/useRead";
 import { EXAMPLE_PREDICTIONS } from "../pro/proExamples";
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   mini: { width: "47%", flexGrow: 1, minHeight: 128, padding: 12, gap: 4, borderRadius: 16, backgroundColor: colours.fill, borderWidth: 1, borderColor: colours.line },
   miniTitle: { fontFamily: fonts.bold, textTransform: "uppercase", letterSpacing: 0.9 },
   valueRow: { flexDirection: "row", alignItems: "baseline", gap: 6, flexWrap: "wrap", marginTop: 2 },
-  miniValue: { fontSize: 19, lineHeight: 24 },
+  miniValue: { fontSize: 19 },
   steps: { flexDirection: "row", gap: 6, marginVertical: 4 },
   step: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track },
   stepOn: { backgroundColor: colours.orange },
@@ -192,8 +192,8 @@ const styles = StyleSheet.create({
   record: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 84, padding: 12, borderRadius: 16, backgroundColor: chalk.glass, borderWidth: 1, borderColor: chalk.glassLine },
   recordWide: { experimental_backgroundImage: bestRecordGradient, borderColor: chalk.bestLine, boxShadow: chalkShadows.best },
   recordHalf: { width: "47%", flexGrow: 1 },
-  recordValue: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 25 },
-  bestValue: { fontFamily: fonts.bold, fontSize: 29, lineHeight: 34 },
+  recordValue: { fontFamily: fonts.bold, fontSize: 20, ...WHOLE_LETTERS },
+  bestValue: { fontFamily: fonts.bold, fontSize: 29, ...WHOLE_LETTERS },
   dayPill: { alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 3, borderRadius: sizes.round, backgroundColor: colours.orangeFill, borderWidth: 1, borderColor: colours.fieldOnLine },
   bold: { fontFamily: fonts.bold },
   grow: { flex: 1 },
