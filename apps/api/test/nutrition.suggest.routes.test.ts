@@ -350,19 +350,20 @@ await giveProByEmail(sql, email);
     await eater("afterindia", "non_vegetarian", 3);
     await sql`UPDATE users SET timezone = 'Asia/Kolkata' WHERE email = 'ideas-afterindia@example.com'`;
     const id = await idOf("afterindia");
-    // A workout of an earlier day: its meal is sized to a usual meal, with nothing eaten.
-    const workout = { id: "11111111-2222-4333-8444-555555555555", startedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), kcalBurned: 450 };
-    const got = await getAfterWorkoutIdeas({ sql }, id, workout);
     const targets = JSON.parse((await inject({ method: "GET", url: "/v1/nutrition/targets", cookies: await login("afterindia") })).body) as { targets: { kcal: number } };
-    const want = suggestAfterWorkout({
-      seed: `${id}|${workout.id}`, diet: "non_vegetarian", kcalBurned: 450, weightKg: 70, region: "india",
-      day: { mealsPerDay: 3, kcalTarget: targets.targets.kcal, kcalEaten: 0, mealsLogged: 0 },
-    });
-    expect(got.ideas).toEqual(want);
-    expect(got.ideas).not.toEqual(suggestAfterWorkout({
-      seed: `${id}|${workout.id}`, diet: "non_vegetarian", kcalBurned: 450, weightKg: null,
-      day: { mealsPerDay: 3, kcalTarget: targets.targets.kcal, kcalEaten: 0, mealsLogged: 0 },
-    }));
+    const day = { mealsPerDay: 3, kcalTarget: targets.targets.kcal, kcalEaten: 0, mealsLogged: 0 };
+    // Four workouts, not one: for one person in 1,132 a single workout's ideas come out the same with and without the weight and
+    // the region, and the person here is a new one each run.
+    let differ = 0;
+    for (const n of [1, 2, 3, 4]) {
+      // A workout of an earlier day: its meal is sized to a usual meal, with nothing eaten.
+      const workout = { id: `${String(n).repeat(8)}-2222-4333-8444-555555555555`, startedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), kcalBurned: 450 };
+      const got = await getAfterWorkoutIdeas({ sql }, id, workout);
+      const asked = { seed: `${id}|${workout.id}`, diet: "non_vegetarian", kcalBurned: 450, day } as const;
+      expect(got.ideas).toEqual(suggestAfterWorkout({ ...asked, weightKg: 70, region: "india" }));
+      if (JSON.stringify(got.ideas) !== JSON.stringify(suggestAfterWorkout({ ...asked, weightKg: null }))) differ += 1;
+    }
+    expect(differ).toBeGreaterThan(0);
   });
 
   it("without a sign-in: 401", async () => {
