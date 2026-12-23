@@ -4045,6 +4045,8 @@ button.c-ov-money-who {
   z-index: 30;
 }
 .c-wb-view { padding: 16px 12px 32px; }
+/* Your website is one long page beside its settings: a standard scrollbar on each, wide enough to see and to drag. */
+.c-wb-body, .c-wb-scroll, .c-wb-view { scrollbar-width: auto; scrollbar-color: var(--t3) var(--raise); }
 @media (min-width: 900px) {
   .c-wb-body { display: grid; grid-template-columns: 440px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
   .c-wb-panel { grid-column: 1; grid-row: 1; min-height: 0; border-bottom: 0; border-right: 1px solid var(--line); }
@@ -4087,13 +4089,15 @@ button.c-ov-money-who {
 .c-wb-tick:disabled .c-check { opacity: 0.5; }
 .c-wb-tick:disabled .c-t1,
 .c-wb-tick:disabled .c-hint { color: var(--dis-t); }
-/* Each part of the website in its frame: lit while asked about or open; on the whole website, pressed to change it. */
+/* Each part of the website in its frame: lit while asked about or open; on the whole website, pressed to change it. Its
+   corners clip the website without making it a scrolling box of its own, so the comic's drawings (Q13-a) stay in sight and
+   are inked in as the website beside the panel is scrolled, as visitors will see them. */
 .c-pged-frame {
   width: 100%;
   margin: 0 auto;
   border: 1px solid var(--line);
   border-radius: 16px;
-  overflow: hidden;
+  overflow: clip;
   background: var(--sheet);
 }
 .c-pged-frame[data-size='phone'] { max-width: 390px; }

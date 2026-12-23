@@ -353,7 +353,7 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
           ? 'Optional. The first thing people see, under your headline. No photo? Leave this empty.'
           : coach
             ? 'Optional. A clear photo of their face, which they agreed to. With no photo, their initials are shown.'
-            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : 'your facilities'}. No photos? Leave this empty.`}
+            : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
       {mine.length > 0 ? (
         <ul className="flex flex-col gap-3 pt-1" aria-label={top ? 'The big photo' : `Photos for ${where}`}>
