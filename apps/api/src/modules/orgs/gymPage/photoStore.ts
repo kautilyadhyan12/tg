@@ -19,8 +19,9 @@ export interface PhotoStore {
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 /** `gym-page/…` is a gym page's photo, `gym-post/…` a photo on one of its posts (19b-i),
- *  `gym-event/…` an event's poster (19c-i), `gym-logo/…` the business's logo (Q2). */
-const KEY = new RegExp(`^gym-(page|post|event|logo)/${UUID}/${UUID}(-small)?\\.(jpg|png|webp)$`);
+ *  `gym-event/…` an event's poster (19c-i), `gym-logo/…` the business's logo (Q2),
+ *  `person-picture/…` a person's own picture, under the person (44d). */
+const KEY = new RegExp(`^(gym-(page|post|event|logo)|person-picture)/${UUID}/${UUID}(-small)?\\.(jpg|png|webp)$`);
 
 const EXTENSION = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
 
@@ -39,6 +40,12 @@ export function postPhotoKey(gymId: string, photoId: string, type: keyof typeof 
 
 export function eventPosterKey(gymId: string, posterId: string, type: keyof typeof EXTENSION): string {
   const key = `gym-event/${gymId.toLowerCase()}/${posterId.toLowerCase()}.${EXTENSION[type]}`;
+  if (!KEY.test(key)) throw new Error("photo key out of shape");
+  return key;
+}
+
+export function personPictureKey(userId: string, pictureId: string, type: keyof typeof EXTENSION): string {
+  const key = `person-picture/${userId.toLowerCase()}/${pictureId.toLowerCase()}.${EXTENSION[type]}`;
   if (!KEY.test(key)) throw new Error("photo key out of shape");
   return key;
 }

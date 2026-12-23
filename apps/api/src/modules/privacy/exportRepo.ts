@@ -172,6 +172,13 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
   gym_post_reports: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_post_reports WHERE user_id = ${u} ORDER BY created_at, id`,
 
+  // Where its file is kept is the server's own.
+  user_pictures: (sql, u) =>
+    sql<Row[]>`SELECT id, content_type, byte_size, width, height, created_at FROM user_pictures WHERE user_id = ${u}`,
+
+  user_picture_reports: (sql, u) =>
+    sql<Row[]>`SELECT * FROM user_picture_reports WHERE user_id = ${u} ORDER BY created_at, id`,
+
   gym_post_comment_reactions: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_post_comment_reactions WHERE user_id = ${u} ORDER BY created_at, comment_id`,
 

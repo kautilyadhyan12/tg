@@ -114,6 +114,7 @@ export * from "./appPaymentChecks.js";
 export * from "./appPurchaseStaff.js";
 export * from "./leaderboard.js";
 export * from "./posts.js";
+export * from "./personPictures.js";
 export * from "./postComments.js";
 export * from "./gymEvents.js";
 export * from "./challengeSubjects.js";

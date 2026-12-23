@@ -163,6 +163,15 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
         SELECT 1 FROM gym_post_reports r
         WHERE r.gym_id = p.gym_id AND r.post_id = p.id AND r.closed_at IS NULL AND r.user_id <> ${userId})`;
   await tx`DELETE FROM gym_post_stops WHERE user_id = ${userId}`;
+  // Their own picture (tables.ts, 0291), with every report of it by cascade, and their reports of others', as above.
+  await tx`DELETE FROM user_pictures WHERE user_id = ${userId}`;
+  await tx`
+    WITH gone AS (DELETE FROM user_picture_reports WHERE user_id = ${userId} RETURNING gym_id, picture_id)
+    DELETE FROM user_picture_holds h USING gone
+    WHERE h.gym_id = gone.gym_id AND h.picture_id = gone.picture_id
+      AND NOT EXISTS (
+        SELECT 1 FROM user_picture_reports r
+        WHERE r.gym_id = h.gym_id AND r.picture_id = h.picture_id AND r.closed_at IS NULL AND r.user_id <> ${userId})`;
   // Their reactions to comments and reports of them (tables.ts, 0179), the reports as above.
   await tx`DELETE FROM gym_post_comment_reactions WHERE user_id = ${userId}`;
   // The comments they were owed or sent as phone notifications (tables.ts, 0196).
@@ -197,13 +206,15 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM gym_posts WHERE author_user_id = ${userId} AND by_member`;
 }
 
-/** The store keys of the photos on the posts this person made as a member: the files the
- *  purge removes once their rows are gone. */
+/** The store keys of the photos on the posts this person made as a member, and of their own
+ *  picture (44d): the files the purge removes once their rows are gone. */
 export async function selectMemberPostPhotoKeys(sql: SqlOrTx, userId: string): Promise<string[]> {
   const rows = await sql<{ storage_key: string }[]>`
     SELECT ph.storage_key FROM gym_post_photos ph
     JOIN gym_posts p ON p.gym_id = ph.gym_id AND p.id = ph.post_id
-    WHERE p.author_user_id = ${userId} AND p.by_member`;
+    WHERE p.author_user_id = ${userId} AND p.by_member
+    UNION ALL
+    SELECT storage_key FROM user_pictures WHERE user_id = ${userId}`;
   return rows.map((row) => row.storage_key);
 }
 
@@ -215,6 +226,8 @@ export async function queueMemberPostPhotoFiles(tx: TransactionSql, userId: stri
     SELECT ph.storage_key FROM gym_post_photos ph
     JOIN gym_posts p ON p.gym_id = ph.gym_id AND p.id = ph.post_id
     WHERE p.author_user_id = ${userId} AND p.by_member
+    UNION ALL
+    SELECT storage_key FROM user_pictures WHERE user_id = ${userId}
     ON CONFLICT (storage_key) DO NOTHING`;
 }
 
