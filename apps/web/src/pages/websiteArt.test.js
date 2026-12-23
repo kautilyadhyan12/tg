@@ -2,19 +2,21 @@
 // set within its size limit per visit (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`: each style "under a size limit per
 // visit, tested, and no videos"; "these images and assets etc need to be compacted optimized"). The drawings are made by
 // `apps/web/tools/website-art.mjs`; this reads the files the website is built with.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { orgTypeSchema } from '@app/shared';
+import { MOVING_LOOKS } from './gymPageLooks';
 import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, comicThumb } from './websiteArt';
 
 const ART = fileURLToPath(new URL('../assets/website/', import.meta.url));
 const FONTS = fileURLToPath(new URL('../assets/fonts/website/', import.meta.url));
 
-/** Each style's limit per visit, in bytes: what a visitor's browser fetches for the style alone, scrolled to the end. On a
+/** A moving design's limit per visit, in bytes: what a visitor's browser fetches for the design alone, scrolled to the end. On a
  *  phone, every drawing at the width a phone is sent; on a computer, every drawing at the larger width, the most it may
- *  pick; and the style's own lettering (the Latin letters a page in English needs). */
-const LIMITS = { comic: { phone: 450_000, computer: 900_000, font: ['patrick-hand-400-latin.woff2', 'plus-jakarta-sans-400-800-latin.woff2'] } };
+ *  pick; and the design's own lettering (the Latin letters a page in English needs), named here for each. */
+const LIMITS = { phone: 450_000, computer: 900_000 };
+const LETTERING = { comic: ['patrick-hand-400-latin.woff2', 'plus-jakarta-sans-400-800-latin.woff2'] };
 
 /** A WebP picture's width and height, from its header: the plain lossy kind (`VP8 `), lossless (`VP8L`) or extended (`VP8X`). */
 function webpSize(file) {
@@ -29,6 +31,30 @@ function webpSize(file) {
   return { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 };
 }
 const bytes = (file) => statSync(file).size;
+
+// Q14-b: a design is held to this the day it is in MOVING_LOOKS.
+describe('what a visit to a moving design weighs', () => {
+  it('every design that moves names its lettering here, and every folder of drawings is a design’s that moves', () => {
+    expect(Object.keys(LETTERING).sort()).toEqual([...MOVING_LOOKS].sort());
+    for (const folder of readdirSync(ART)) expect(MOVING_LOOKS, folder).toContain(folder);
+  });
+
+  it.each(MOVING_LOOKS)('%s: within the limit for every kind, 450 KB on a phone and 900 KB on a computer, its lettering included', (look) => {
+    const font = LETTERING[look].reduce((sum, name) => sum + bytes(`${FONTS}${name}`), 0);
+    const [small, large] = ART_WIDTHS.map((w) => `-${w}.webp`);
+    const over = [];
+    const kinds = existsSync(`${ART}${look}`) ? readdirSync(`${ART}${look}`) : [];
+    for (const kind of kinds) {
+      const files = readdirSync(`${ART}${look}/${kind}`);
+      // The other screen's copies are not fetched, nor the small one beside the look's name; any other file is.
+      const weighs = (other) => files.filter((f) => !f.endsWith(other) && f !== 'thumb.webp').reduce((sum, f) => sum + bytes(`${ART}${look}/${kind}/${f}`), font);
+      if (weighs(large) > LIMITS.phone) over.push(`${kind} on a phone: ${weighs(large)} bytes`);
+      if (weighs(small) > LIMITS.computer) over.push(`${kind} on a computer: ${weighs(small)} bytes`);
+      if (files.includes('thumb.webp') && bytes(`${ART}${look}/${kind}/thumb.webp`) > 15_000) over.push(`${kind}'s small one`);
+    }
+    expect(over).toEqual([]);
+  });
+});
 
 describe('the comic’s drawings (Q13-a)', () => {
   it('every kind of business has its six, at both widths, and a small one: nothing missing and nothing else', () => {
@@ -48,23 +74,6 @@ describe('the comic’s drawings (Q13-a)', () => {
       }
       expect(webpSize(`${ART}comic/${kind}/thumb.webp`).width, kind).toBe(240);
     }
-  });
-
-  it('a visit stays within the limit for every kind: 450 KB on a phone, 900 KB on a computer, its lettering included', () => {
-    const font = LIMITS.comic.font.reduce((sum, name) => sum + bytes(`${FONTS}${name}`), 0);
-    const over = [];
-    for (const kind of ART_KINDS) {
-      for (const [where, w] of [
-        ['phone', ART_WIDTHS[0]],
-        ['computer', ART_WIDTHS[1]],
-      ]) {
-        let total = font;
-        for (let n = 1; n <= COMIC_PANELS; n++) total += bytes(`${ART}comic/${kind}/${n}-${w}.webp`);
-        if (total > LIMITS.comic[where]) over.push(`${kind} on a ${where}: ${total} bytes`);
-      }
-      if (bytes(`${ART}comic/${kind}/thumb.webp`) > 15_000) over.push(`${kind}'s small one`);
-    }
-    expect(over).toEqual([]);
   });
 
   it('the website finds each kind’s drawings, every panel at both widths, and its small one', () => {

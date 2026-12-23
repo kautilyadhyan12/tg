@@ -1,6 +1,7 @@
 import { Check, Monitor, Smartphone } from 'lucide-react';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName } from '../gymPageLooks';
+import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook } from '../gymPageLooks';
 import { comicThumb } from '../websiteArt';
+import { useLessMotion } from '../websiteMotion';
 
 // The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the
 // four still looks and the styles of Kd's video (Q13; Comic first, Q13-a), nine colours, and the width the page is drawn at.
@@ -60,6 +61,24 @@ export function LookPicker({ value, colour, orgType, disabled, onChange }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Under the looks, on a device set to less motion (Q14-b): why a design that moves stands still here, and a button to see it
+ *  as most visitors do. `moves`: whether it was pressed. */
+export function StillHere({ look, moves, onMoves }) {
+  const less = useLessMotion();
+  if (!less || !movingLook(look)) return null;
+  const { name } = LOOK_CHOICES.find((choice) => choice.key === look);
+  return (
+    <div role="status" data-testid="still-here" className="flex flex-col items-start gap-1">
+      <span className="c-s14 c-t2">
+        {moves ? `${name} moves as you scroll your website here.` : `This device is set to less motion, so ${name} stays still here. Most visitors see it move.`}
+      </span>
+      <button type="button" className="c-btn c-btn-link" onClick={() => onMoves(!moves)}>
+        {moves ? 'Keep it still' : 'Show it moving'}
+      </button>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import Jump from './websiteJump';
 import { PHONE_MEDIA } from './websiteArt';
 import { useLive } from './websiteDrawn';
 import { WIDE, paintBook } from './websiteComicBook';
-import { heldAt, useGoingPast, useHeldScreen } from './websiteMotion';
+import { heldAt, useGoingPast, useHeldScreen, useMoves } from './websiteMotion';
 import { SEE_YOU, closingWords, comicWords, withStop } from './websiteStory';
 
 // THE COMIC (ROADMAP Stage 2 item 29, Q13-a; spec Part 3 §16.11), the first moving design of Kd's video, as he approved it in
@@ -15,13 +15,15 @@ import { SEE_YOU, closingWords, comicWords, withStop } from './websiteStory';
 
 /** A drawing, its pencil under its ink: `--ink` on its panel, 0 to 1, is how much of it is inked. The first is in the page as
  *  it arrives; the others wait for the page's code, as the business's photos do (Q14-a), and then give way to them, so the
- *  prices and the form are never later for them. None waits to be near: the strip's would come after its empty boxes had. */
+ *  prices and the form are never later for them. None waits to be near: the strip's would come after its empty boxes had. Where
+ *  nothing is inked in as it is reached, the first drawing's place and a still page (Q14-b), there is no pencil to draw. */
 function Drawing({ art, first = false }) {
   const live = useLive();
+  const { on } = useMoves();
   if (!first && !live) return <div className="pg-art" />;
   return (
     <div className="pg-art" style={art.at === undefined ? undefined : { '--pg-at': art.at }}>
-      {['pg-pencil', 'pg-inked'].map((layer) => (
+      {(on && !first ? ['pg-pencil', 'pg-inked'] : ['pg-inked']).map((layer) => (
         <picture key={layer}>
           <source media={PHONE_MEDIA} srcSet={art.phone} />
           <img className={layer} src={art.src} alt="" width={720} height={480} fetchPriority={first ? undefined : 'low'} decoding="async" draggable={false} />

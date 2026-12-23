@@ -7512,8 +7512,8 @@ begins to arrive. When the page's code comes it takes over what is on the screen
 - *The worst thing:* a wrong price shown, or a business's typed words running. Risky.
 
 **Q13-a, Comic, the first moving design.** A fifth look, chosen, saved and published as the others are. The top of the website is
-a comic page of a first visit, in five drawings made for the business's kind (a clinic gets the personal trainer's). The page is
-held while the visitor scrolls: the view goes from picture to picture, each inked in as it is reached, then draws back to the
+a comic page of a first visit, in five drawings made for the business's kind (a clinic gets the personal trainer's). Where it
+moves (Q14-b) the page is held while the visitor scrolls: the view goes from picture to picture, each inked in as it is reached, then draws back to the
 whole page, and the website goes on. A finger drives it as a wheel does.
 - *What it says* is what visitors may see, and two short greetings from the people drawn: the name, the headline, the town and
   today's hours in the first picture, with See memberships; the business's reasons to choose it, its facilities and its hours in
@@ -7529,6 +7529,32 @@ whole page, and the website goes on. A finger drives it as a wheel does.
 - *A colour's name* is what is drawn: Black is called White on Bold, which draws it white.
 - What the next designs share (the held screen, the coming in, the layout under it) is apart from Comic's own paint.
 - *The worst thing:* it shows what the business hid, or hides a price or Join. Reviewed, at Kd's ask.
+
+**Q14-b, the rule every moving design follows.** A website arrives as a still picture, whole and one screen tall, with the
+business's parts right under it; the movement comes after, for whoever can have it.
+- *It moves* once the page's code is there, for a visitor still at the top. One who has scrolled on, or was sent to a part of the
+  page by a link or an early press, keeps the still picture for the visit: nothing moves under them. Back and Reload bring them to
+  where they were, every time, unless they have begun to do something on the page since.
+  A phone turned on its side, or a window of another shape, leaves them at the part they were reading.
+- *It stays a still picture* where the device asks for less motion, from the first moment; on a phone with 2 GB of memory or
+  less, where its browser says so; and once the first second of movement stutters (fewer than 48 frames), when the page next
+  rests with no finger on it. The page stays where it is; in the comic itself the view goes back to the whole comic page there,
+  rather than stutter on through it. The same words, prices, Join and links are on both.
+- *On a computer* the page arrives close up on the first picture, where the movement starts. Where it then stays still, that
+  view stays while it is in sight, and is the whole comic page once it is not; a device set to less motion has the whole page from
+  the first moment.
+- *In Your website* the owner sees it move, as most visitors do. On a device set to less motion it stands still, and under Look:
+  "This device is set to less motion, so Comic stays still here. Most visitors see it move." with **Show it moving**; then "Comic
+  moves as you scroll your website here." with **Keep it still**.
+- *What a new design must pass* (`apps/web/tools/website-speed.mjs`, run on the laptop, its result kept beside it and read by GitHub's
+  tests, which refuse a moving design without one): scrolled from top to foot, 45 frames a second or more on an ordinary phone
+  and 50 on a computer; on a weak phone the same 45, or it has turned itself still; 450 KB of drawings and lettering at most on
+  a phone, 900 on a computer; and on its still page every price and Join can be seen and pressed. A design that has changed since it
+  was measured is measured again. A design built of the shared pieces (`websiteMotion.js`) keeps the rule by itself, and its styles
+  stand behind `data-motion='on'`.
+- *What it taught Comic:* parts come in by what the browser can move without drawing them again, and on a phone a photo lands
+  already in colour, not in ink first.
+- *The worst thing:* the still picture leaves out a price or a Join. Tested in every moving design, on every road to it.
 
 **Q7, pay online when joining.** For a membership or pack the business shows on its page and has switched on for
 online payment there (Q4; until then, the lines sold in the app), Join offers **Pay online**.

@@ -21,6 +21,12 @@
     text-rendering: optimizeLegibility;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
     background-color: #0A0908;
     color: rgba(255, 255, 255, 0.90);
