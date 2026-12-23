@@ -24,6 +24,8 @@ import {
 } from "@app/shared";
 import { loadConfig } from "../src/config.js";
 import { signAccessToken } from "../src/modules/auth/tokens.js";
+import { appMemberValues, linkAppMember, placeOnList } from "../src/modules/orgs/memberList/placeOnList.js";
+import { lockGym, memberContact } from "../src/modules/orgs/memberList/repo.js";
 
 const config = loadConfig(process.env);
 const host = new URL(config.DATABASE_URL).hostname.toLowerCase();
@@ -118,8 +120,20 @@ async function start(token: string): Promise<void> {
   await call(token, "POST", "/v1/users/me/start", body);
 }
 
-/** A business the walker trains at, with the walker on its member list (without a record there, My membership has no lines to
- *  open: 44b), and a workout of yesterday's. */
+/** The walker on the business's member list, as its staff put an app member there: without a record there, My membership has no
+ *  lines to open (44b). By the server's own code and not its route, which asks for a paid plan: on one, the walker would have
+ *  the paid features on every other page pictured. */
+async function onItsList(gymId: string, userId: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await lockGym(tx, gymId);
+    const contact = await memberContact(tx, gymId, userId);
+    if (contact === null) throw new Error("The walker is not a member of the business just made.");
+    const placed = await placeOnList(tx, { gymId, userId, at: new Date(), values: appMemberValues(contact), source: "member", revive: (stored) => stored.values });
+    if (!(await linkAppMember(tx, gymId, userId, placed.entryId))) throw new Error("The walker's record was not linked to them.");
+  });
+}
+
+/** A business the walker trains at, with the walker on its member list, and a workout of yesterday's. */
 async function gym({ id, token }: { id: string; token: string }): Promise<void> {
   const org = createOrgRequestSchema.parse({
     agreed: businessAgreedNow(),
@@ -130,7 +144,7 @@ async function gym({ id, token }: { id: string; token: string }): Promise<void> 
     timezone: "America/Chicago",
   });
   const made = createOrgResponseSchema.parse(await call(token, "POST", "/v1/orgs", org));
-  await call(token, "POST", `/v1/orgs/${made.org.id}/member-list/entries/from-member/${id}`);
+  await onItsList(made.org.id, id);
   const started = Date.now() - 26 * 3_600_000;
   const sets: WorkoutSave["sets"] = [];
   let at = 0;
