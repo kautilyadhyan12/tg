@@ -29,6 +29,7 @@ import {
   type MemberReferralResponse,
   type PublicInvite,
   type ReferralGiftInput,
+  type GiftReader,
   type ReferralGiftOn,
   type ReferralGiftTerms,
   type ReferralGiftView,
@@ -82,11 +83,11 @@ export function freshCode(): string {
 const terms = (d: DiscountRow): ReferralGiftTerms => ({ ...d, archived: d.archivedAt !== null });
 
 /** A picked gift's words, while its code can be used today; null otherwise. */
-function liveGift(discounts: readonly DiscountRow[], id: string | null, today: string): { code: string; words: string } | null {
+function liveGift(discounts: readonly DiscountRow[], id: string | null, today: string, whose: GiftReader = "their"): { code: string; words: string } | null {
   if (id === null) return null;
   const d = discounts.find((x) => x.id === id);
   if (d === undefined || !referralGiftLive(terms(d), today) || d.code === null) return null;
-  return { code: d.code, words: referralGiftWords(terms(d)) };
+  return { code: d.code, words: referralGiftWords(terms(d), whose) };
 }
 
 /** What a gift's discount comes off, in the box's three choices. */
@@ -354,7 +355,7 @@ export async function publicInvite(deps: ReferralDeps & { robotCheckKey: string;
   const today = dayInTz(deps.now(), invite.timezone);
   const discounts = await referralDiscounts(deps.sql, invite.gymId, settings.friendDiscountId === null ? [] : [settings.friendDiscountId]);
   // The gift's words alone: its code stays with the business, which adds it for them.
-  const gift = liveGift(discounts, settings.friendDiscountId, today);
+  const gift = liveGift(discounts, settings.friendDiscountId, today, "your");
   return {
     gymName: invite.name,
     // The first name alone (Kd, 2026-10-15): never the rest of it, their email or their id.

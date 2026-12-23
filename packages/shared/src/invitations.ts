@@ -95,6 +95,8 @@ export const myInvitationSchema = z
       name: z.string(),
       city: z.string().nullable(),
       orgType: orgTypeSchema,
+      /** Its logo, read at `placeLogoPath` (44a); null where it has added none, and from an api too old to send it. */
+      logoId: z.uuid().nullable().default(null),
     }),
     /** False while the gym has no live plan: Join would be refused, so the screen says
      *  so before the tap. */

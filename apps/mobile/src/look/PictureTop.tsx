@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colours, pictureFadeLight, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
+import { colours, pictureFadeLight, pictureFadeUnderCard, pictureFadeUnderWords, pictureShadeUnderWords, sizes } from "./colours";
 import { pictures, wholeTops, type PictureName, type WholeTopName } from "./pictures";
 import { columnSide, PICTURE_TOP_MOST, pictureTopHeight, pictureTopSplit, underClock, wholeTopFit } from "./sizing";
 import { FadesAtTop, OnPicture } from "./TopStrip";
@@ -19,8 +19,11 @@ interface TopWords {
    *  (My Workout's name, its summary and Add your weight; 21j's round one, L1). Without it the foot fades as one. */
   footLines?: boolean;
   /** "light": darkened only at its very foot and top, for a picture whose own light is the point; "lightWords": the same,
-   *  with a shade behind the words at its foot on the left only, so the rest of its foot shows (31j). */
-  fade?: "words" | "light" | "lightWords" | undefined;
+   *  with a shade behind the words at its foot on the left only, so the rest of its foot shows (31j). "card": its words lie at
+   *  its top and a card over its foot (the Gym tab, 44a). */
+  fade?: "words" | "light" | "lightWords" | "card" | undefined;
+  /** The title in the size a page inside the Gym tab has (44a). */
+  big?: boolean;
 }
 
 interface PictureTopProps extends TopWords {
@@ -37,7 +40,7 @@ interface PictureTopProps extends TopWords {
 /** A page's own picture: edge to edge from the top of the phone, running into the page under it.
  *  Never a box of its own. The page's first words lie over it. On a wide screen it takes part of the
  *  screen's height and keeps its foot, where its figures and words are. */
-export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words", column }: PictureTopProps) {
+export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, footLines = false, fade = "words", big = false, column }: PictureTopProps) {
   const { width, height } = usePageSize();
   const bandHeight = pictureTopHeight(width, height, band ?? tall);
   // On a wide screen where the band would show too little of it, the picture stands whole at the band's right (21h-iii-a).
@@ -52,7 +55,7 @@ export function PictureTop({ picture, tall, band, above, eyebrow, title, foot, f
           <WholeAtRight source={pictures[picture]} width={split} height={bandHeight} ground={colours.page} />
         )}
       </View>
-      <Over above={above} eyebrow={eyebrow} title={title} foot={foot} footLines={footLines} fade={fade} {...(column === undefined ? {} : { column })} />
+      <Over above={above} eyebrow={eyebrow} title={title} foot={foot} footLines={footLines} fade={fade} big={big} {...(column === undefined ? {} : { column })} />
     </View>
   );
 }
@@ -114,12 +117,12 @@ const BLEND_MOST = 220;
 
 /** The fade over a top picture, and the words and the button that lie on it: on a page that scrolls, they fade as they
  *  near the phone's clock (`FadesAtTop`, 21j). */
-function Over({ above, eyebrow, title, foot, footLines, fade, column }: TopWords & { column?: number }) {
+function Over({ above, eyebrow, title, foot, footLines, fade, big = false, column }: TopWords & { column?: number }) {
   const insets = useSafeAreaInsets();
   const side = columnSide(usePageSize().width, column);
   return (
     <>
-      <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : styles.fadeLight]} />
+      <View style={[StyleSheet.absoluteFill, fade === "words" || fade === undefined ? styles.fade : fade === "card" ? styles.fadeCard : styles.fadeLight]} />
       {fade === "lightWords" ? <View style={[StyleSheet.absoluteFill, styles.shadeWords]} /> : null}
       {above === undefined ? null : (
         <FadesAtTop testID="picture-above" style={[styles.above, { top: insets.top + 12, left: side, right: side }]}>
@@ -132,7 +135,7 @@ function Over({ above, eyebrow, title, foot, footLines, fade, column }: TopWords
           {eyebrow === undefined && title === undefined ? null : (
             <FadesAtTop testID="picture-title" style={styles.titleLines}>
               {eyebrow === undefined ? null : <Txt kind="eyebrow">{eyebrow}</Txt>}
-              {title === undefined ? null : <Txt kind="h2">{title}</Txt>}
+              {title === undefined ? null : <Txt kind={big ? "h1" : "h2"}>{title}</Txt>}
             </FadesAtTop>
           )}
           {foot === undefined ? null : footLines ? foot : <FadesAtTop testID="picture-foot">{foot}</FadesAtTop>}
@@ -156,6 +159,7 @@ const styles = StyleSheet.create({
   side: { position: "absolute", top: 0, bottom: 0, width: SOFT_SIDE },
   fade: { experimental_backgroundImage: pictureFadeUnderWords },
   fadeLight: { experimental_backgroundImage: pictureFadeLight },
+  fadeCard: { experimental_backgroundImage: pictureFadeUnderCard },
   shadeWords: { experimental_backgroundImage: pictureShadeUnderWords },
   above: { position: "absolute", left: sizes.edge, right: sizes.edge },
   words: { position: "absolute", left: sizes.edge, right: sizes.edge, bottom: 6, gap: 8 },

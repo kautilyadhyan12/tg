@@ -9,12 +9,14 @@ interface TickProps {
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+  /** Printed on a sheet of paper (44a): dark ink, in place of the page's light words. */
+  onPaper?: boolean;
   testID?: string;
 }
 
 /** A box to tick, with its words beside it; the whole row takes the press. The box stands beside the words' first line,
  *  as standard forms place it, so a long sentence reads from the box down (Kd, 43g); one line sits in the row's middle. */
-export function Tick({ label, ticked, onPress, disabled = false, busy = false, testID }: TickProps) {
+export function Tick({ label, ticked, onPress, disabled = false, busy = false, onPaper = false, testID }: TickProps) {
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -25,10 +27,10 @@ export function Tick({ label, ticked, onPress, disabled = false, busy = false, t
       style={styles.row}
     >
       <View style={styles.inner}>
-        <View testID={testID} style={[styles.box, ticked ? styles.on : null]}>
+        <View testID={testID} style={[styles.box, onPaper ? styles.paperBox : null, ticked ? styles.on : null]}>
           {ticked ? <Icon name="check" size={13} colour="onOrange" /> : null}
         </View>
-        <Txt colour={ticked ? "text" : "textSoft"} style={styles.label}>
+        <Txt colour={onPaper ? "ink" : ticked ? "text" : "textSoft"} style={styles.label}>
           {label}
         </Txt>
       </View>
@@ -48,6 +50,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  paperBox: { borderColor: colours.ink },
   on: { borderColor: colours.orange, backgroundColor: colours.orange, experimental_backgroundImage: orangeGradient },
   // The first line's middle (10 + 1) meets the box's (11).
   label: { flex: 1, marginTop: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20 },

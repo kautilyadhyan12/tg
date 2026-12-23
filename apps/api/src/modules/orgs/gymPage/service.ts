@@ -1000,7 +1000,7 @@ export async function removeLogo(deps: GymPageDeps, userId: string, gymId: strin
 }
 
 /** The logo's file while it is this gym's logo under that id; null otherwise. */
-async function logoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, logoId: string): Promise<PhotoFile | null> {
+export async function logoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, logoId: string): Promise<PhotoFile | null> {
   const read = key === null ? null : readLogoKey(key);
   if (key === null || read === null || read.id !== logoId.toLowerCase()) return null;
   const bytes = await deps.photos.get(key);
@@ -1008,7 +1008,7 @@ async function logoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, l
 }
 
 /** The logo's small copy (Q6) while it is this gym's logo under that id; the logo itself where it has none. */
-async function smallLogoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, smallType: GymPagePhotoType | null, logoId: string): Promise<PhotoFile | null> {
+export async function smallLogoFile(deps: Pick<GymPageDeps, "photos">, key: string | null, smallType: GymPagePhotoType | null, logoId: string): Promise<PhotoFile | null> {
   const whole = await logoFile(deps, key, logoId);
   if (whole === null || key === null || smallType === null) return whole;
   const bytes = await deps.photos.get(smallKeyOf(key, smallType));

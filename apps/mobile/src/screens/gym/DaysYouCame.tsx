@@ -3,8 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import type { GymAttendanceHistoryResponse, GymAttendanceVisit } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card } from "../../look/Card";
-import { colours, sizes } from "../../look/colours";
+import { colours, objects, shadows, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { fonts, Txt } from "../../look/Txt";
@@ -26,8 +25,8 @@ import {
   type DayCell,
 } from "./visitsView";
 
-// Attendance (docs/design/phone/pages/Gym): one place's month of visits, under that place's pass
-// box, on the place's own clock. A day they came is tapped for its times; the month's name opens every month.
+// Attendance: one place's month of visits, under that place's shelves, on the place's own clock: a wall calendar (44a,
+// Kd's drawing), the month on an orange strip on steel rings, and a flame on each day they came. A day they came is tapped for its times; the month's name opens every month.
 //
 // MOUNTED ONCE PER PLACE, KEYED BY ITS ID, so nothing here can carry one place's visits to another.
 // It reads the month on screen when it is shown, when a month is stepped to, and each time `read`
@@ -147,77 +146,96 @@ export function DaysYouCame({ gymId, read, fetchVisits }: DaysYouCameProps) {
   const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 
   return (
-    <Card style={styles.box} testID={`days-${gymId}`}>
-      <View style={styles.head}>
-        <Txt kind="h3" style={styles.heading}>
-          Attendance
-        </Txt>
-        {/* On its own line under the heading when the two do not fit side by side. */}
-        <View style={styles.months}>
-          <MonthArrow icon="back" say="Previous month" disabled={atFirst} onPress={() => { move(-1); }} />
+    <View testID={`days-${gymId}`} style={styles.box}>
+      <Txt kind="h2" style={styles.heading}>
+        Attendance
+      </Txt>
+      <View style={styles.calendar}>
+        <View style={styles.strip}>
+          <MonthArrow icon="back" say="Previous month" onPaper disabled={atFirst} onPress={() => { move(-1); }} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${monthName(month, thisMonth)}, choose a month`}
             onPress={() => { setPicking(true); }}
             style={({ pressed }) => [styles.monthButton, pressed ? styles.pressed : null]}
           >
-            <Txt colour="text" style={styles.month}>
+            <Txt kind="printed" colour="onStrip" fit numberOfLines={1} style={styles.month}>
               {monthName(month, thisMonth)}
             </Txt>
-            <Icon name="down" size={14} colour="textSoft" />
+            <Icon name="down" size={14} colour="onStrip" />
           </Pressable>
-          <MonthArrow icon="go" say="Next month" disabled={atNow} onPress={() => { move(1); }} />
+          <MonthArrow icon="go" say="Next month" onPaper disabled={atNow} onPress={() => { move(1); }} />
         </View>
-      </View>
 
-      {fresh && held.status === "failed" ? (
-        <View style={styles.row}>
-          <Txt kind="small" colour="badText" style={styles.grow}>
-            {DAYS_COULD_NOT}
-          </Txt>
-          <Button
-            label="Try again"
-            kind="link"
-            busy={trying}
-            onPress={() => {
-              setTrying(true);
-              setAttempt((n) => n + 1);
-            }}
-          />
-        </View>
-      ) : (
-        <>
-          <View style={[styles.weeks, ready === null ? styles.waiting : null]} accessibilityState={{ busy: ready === null }}>
-            <View style={styles.week}>
-              {WEEK_HEADS.map((head) => (
-                <Txt key={head} kind="tiny" style={styles.weekHead}>
-                  {head}
-                </Txt>
+        {fresh && held.status === "failed" ? (
+          <View style={styles.failed}>
+            <Txt kind="paperSmall" colour="inkBad">
+              {DAYS_COULD_NOT}
+            </Txt>
+            <Button
+              label="Try again"
+              kind="dark"
+              small
+              busy={trying}
+              onPress={() => {
+                setTrying(true);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          </View>
+        ) : (
+          <>
+            <View style={[styles.weeks, ready === null ? styles.waiting : null]} accessibilityState={{ busy: ready === null }}>
+              <View style={styles.week}>
+                {WEEK_HEADS.map((head) => (
+                  <Txt key={head} kind="tiny" colour="inkFaint" style={styles.weekHead}>
+                    {head}
+                  </Txt>
+                ))}
+              </View>
+              {weeks.map((week) => (
+                <View key={week.find((cell) => cell !== null)?.date ?? "none"} style={styles.week}>
+                  {week.map((cell, i) =>
+                    cell === null ? (
+                      <View key={`blank-${String(i)}`} style={styles.cell} />
+                    ) : (
+                      <Day key={cell.date} cell={cell} monthName={monthName(month, null)} onPress={() => { setOpenDay(cell.date); }} />
+                    ),
+                  )}
+                </View>
               ))}
             </View>
-            {weeks.map((week) => (
-              <View key={week.find((cell) => cell !== null)?.date ?? "none"} style={styles.week}>
-                {week.map((cell, i) =>
-                  cell === null ? (
-                    <View key={`blank-${String(i)}`} style={styles.cell} />
-                  ) : (
-                    <Day key={cell.date} cell={cell} monthName={monthName(month, null)} onPress={() => { setOpenDay(cell.date); }} />
-                  ),
-                )}
-              </View>
-            ))}
-          </View>
-          {ready !== null && grid.cells.every((cell) => !cell.came) ? <Txt kind="small">{emptyMonthNote(month, thisMonth)}</Txt> : null}
-          {ready?.more === true ? <Txt kind="tiny">{DAYS_MORE}</Txt> : null}
-        </>
-      )}
+            {ready !== null && grid.cells.every((cell) => !cell.came) ? (
+              <Txt kind="paperSmall" style={styles.note}>
+                {emptyMonthNote(month, thisMonth)}
+              </Txt>
+            ) : null}
+            {ready?.more === true ? (
+              <Txt kind="paperSmall" style={styles.note}>
+                {DAYS_MORE}
+              </Txt>
+            ) : null}
+          </>
+        )}
+        <View style={styles.rings} pointerEvents="none">
+          {RINGS.map((ring) => (
+            <View key={ring} style={styles.ring} />
+          ))}
+        </View>
+        <View style={styles.curl} pointerEvents="none">
+          <Svg width={CURL} height={CURL} viewBox="0 0 24 24">
+            <Path d="M24 0V24H0Z" fill={colours.page} />
+            <Path d="M24 0H0V24Z" fill={colours.paperFold} />
+          </Svg>
+        </View>
+      </View>
 
       <Sheet open={opened !== null} title={opened === null ? "" : dayLabel(opened.date)} onClose={() => { setOpenDay(null); }}>
         {opened === null ? null : (
           <View style={styles.visits}>
             {(opened.times.length > 0 ? opened.times : [""]).map((time, i, all) => (
               <View key={`${String(i)}-${time}`} style={[styles.visit, i < all.length - 1 ? styles.visitLine : null]}>
-                <Icon name={time === ADDED_LATER ? "user" : "check"} size={18} colour="orange" />
+                <Flame size={22} />
                 <Txt colour="text" style={styles.grow}>
                   {time === ADDED_LATER ? ADDED_LATER : "Checked in"}
                 </Txt>
@@ -239,7 +257,7 @@ export function DaysYouCame({ gymId, read, fetchVisits }: DaysYouCameProps) {
           setStep(picked);
         }}
       />
-    </Card>
+    </View>
   );
 }
 
@@ -264,12 +282,12 @@ function MonthPicker({
   }, [open, month]);
   const lastYear = thisMonth === null ? Infinity : Number(thisMonth.slice(0, 4));
   const firstYear = Number(FIRST_MONTH.slice(0, 4));
-  const rows = [0, 1, 2, 3].map((r) => [0, 1, 2].map((c) => r * 3 + c));
+  const rows = [0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => r * 4 + c));
   return (
     <Sheet open={open} title="Choose a month" onClose={onClose}>
       <View style={styles.yearRow}>
         <MonthArrow icon="back" say="Previous year" disabled={year <= firstYear} onPress={() => { setYear((y) => y - 1); }} />
-        <Txt colour="text" style={styles.year}>
+        <Txt kind="printed" colour="text" style={styles.year}>
           {String(year)}
         </Txt>
         <MonthArrow icon="go" say="Next year" disabled={year >= lastYear} onPress={() => { setYear((y) => y + 1); }} />
@@ -290,9 +308,9 @@ function MonthPicker({
                   accessibilityState={{ disabled: later, selected: on }}
                   disabled={later}
                   onPress={() => { onPick(key); }}
-                  style={({ pressed }) => [styles.monthCell, on ? styles.monthOn : null, later ? styles.arrowOff : null, pressed ? styles.pressed : null]}
+                  style={({ pressed }) => [styles.monthCell, on ? styles.monthOn : null, later ? styles.off : null, pressed ? styles.pressed : null]}
                 >
-                  <Txt colour={on ? "orange" : "text"} style={styles.monthWord}>
+                  <Txt colour={on ? "onStrip" : "ink"} style={styles.monthWord}>
                     {name}
                   </Txt>
                 </Pressable>
@@ -319,7 +337,8 @@ function useNow(key: number): Date {
   return now;
 }
 
-function MonthArrow({ icon, say, disabled = false, onPress }: { icon: "back" | "go"; say: string; disabled?: boolean; onPress: () => void }) {
+/** `onPaper`: on the calendar's orange strip, its arrow in ink. */
+function MonthArrow({ icon, say, disabled = false, onPaper = false, onPress }: { icon: "back" | "go"; say: string; disabled?: boolean; onPaper?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -328,9 +347,9 @@ function MonthArrow({ icon, say, disabled = false, onPress }: { icon: "back" | "
       disabled={disabled}
       onPress={onPress}
       hitSlop={ARROW_SLOP}
-      style={({ pressed }) => [styles.arrow, disabled ? styles.arrowOff : null, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.arrow, onPaper ? styles.arrowOnPaper : null, disabled ? styles.off : null, pressed ? styles.pressed : null]}
     >
-      <Icon name={icon} size={16} colour="textSoft" />
+      <Icon name={icon} size={17} colour={onPaper ? "onStrip" : "text"} />
     </Pressable>
   );
 }
@@ -350,18 +369,10 @@ function Day({ cell, monthName: name, onPress }: { cell: DayCell; monthName: str
       <View style={styles.mark}>
         {cell.came ? (
           <View style={styles.flame} pointerEvents="none">
-            <Svg width={FLAME} height={FLAME} viewBox="0 0 24 24">
-              <Defs>
-                <LinearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={colours.orangeLight} />
-                  <Stop offset="1" stopColor={colours.orange} />
-                </LinearGradient>
-              </Defs>
-              <Path d={FLAME_SHAPE} fill="url(#flame)" />
-            </Svg>
+            <Flame size={FLAME} />
           </View>
         ) : null}
-        <Txt colour={cell.came ? "onOrange" : cell.today ? "orange" : "textSoft"} style={cell.came ? styles.cameNumber : cell.today ? styles.todayNumber : styles.number}>
+        <Txt colour={cell.came ? "onOrange" : cell.today ? "inkOrange" : "ink"} style={cell.came ? styles.cameNumber : cell.today ? styles.todayNumber : styles.number}>
           {cell.day}
         </Txt>
         {cell.today && !cell.came ? <View style={styles.todayLine} /> : null}
@@ -370,63 +381,82 @@ function Day({ cell, monthName: name, onPress }: { cell: DayCell; monthName: str
   );
 }
 
+/** The flame of a day they came. */
+function Flame({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Defs>
+        <LinearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={colours.orangeLight} />
+          <Stop offset="1" stopColor={colours.orange} />
+        </LinearGradient>
+      </Defs>
+      <Path d={FLAME_SHAPE} fill="url(#flame)" />
+    </Svg>
+  );
+}
+
 const ARROW_SLOP = { top: 4, bottom: 4, left: 4, right: 4 };
 // A solid flame that fills its day; its date sits in the round lower part, centred at 15.5 of 24.
-const FLAME = 44;
+const FLAME = 46;
+/** The calendar's steel rings, and its turned corner. */
+const RINGS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
+const CURL = 24;
 const FLAME_SHAPE =
   "M12 1.5c.6 3.2 2.6 5.3 4.4 7.3 1.8 2 3.1 3.9 3.1 6.7a7.5 7.5 0 0 1-15 0c0-2.6 1.2-4.6 2.6-6.1.2 1.4.7 2.3 1.5 2.8C8.8 8.6 10.4 4.6 12 1.5z";
 
 const styles = StyleSheet.create({
-  box: { padding: 16, gap: 12 },
-  head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", rowGap: 8, columnGap: 12 },
-  heading: { flexGrow: 1 },
-  months: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  grow: { flex: 1 },
-  month: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, textAlign: "center", paddingHorizontal: 2 },
-  arrow: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
+  box: { gap: 18 },
+  heading: { fontSize: 18, lineHeight: 24, letterSpacing: 0 },
+  calendar: { borderRadius: 14, paddingBottom: 16, backgroundColor: colours.paperMiddle, experimental_backgroundImage: objects.paper, boxShadow: shadows.object },
+  strip: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingTop: 18,
+    paddingBottom: 8,
+    paddingHorizontal: 12,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    backgroundColor: colours.orange,
+    experimental_backgroundImage: objects.strip,
   },
-  arrowOff: { opacity: 0.35 },
+  rings: { position: "absolute", top: -13, left: 26, right: 26, flexDirection: "row", justifyContent: "space-between" },
+  ring: { width: 10, height: 26, borderRadius: 5, backgroundColor: colours.barSteel, experimental_backgroundImage: objects.ring, boxShadow: shadows.wax },
+  curl: { position: "absolute", right: 0, bottom: 0, width: CURL, height: CURL },
+  failed: { gap: 10, alignItems: "flex-start", paddingTop: 14, paddingHorizontal: 16 },
+  note: { paddingTop: 8, paddingLeft: 16, paddingRight: 32 },
+  grow: { flex: 1 },
+  monthButton: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: sizes.press, paddingHorizontal: 4 },
+  month: { flexShrink: 1, fontSize: 18, lineHeight: 24, letterSpacing: 1.5 },
+  arrow: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.fieldLine },
+  arrowOnPaper: { backgroundColor: colours.stripRound },
+  off: { opacity: 0.35 },
   pressed: { opacity: 0.8 },
-  weeks: { gap: 2 },
+  weeks: { paddingTop: 10, paddingHorizontal: 8 },
   waiting: { opacity: 0.4 },
   week: { flexDirection: "row" },
-  weekHead: { flex: 1, textAlign: "center", fontFamily: fonts.bold, letterSpacing: 0.66, textTransform: "uppercase" },
-  cell: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: sizes.press - 4, paddingVertical: 2 },
-  future: { opacity: 0.35 },
+  weekHead: { flex: 1, textAlign: "center", fontFamily: fonts.bold, letterSpacing: 0.5, textTransform: "uppercase" },
+  cell: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 50 },
+  // The days still to come: there, and quiet.
+  future: { opacity: 0.5 },
   mark: { minWidth: FLAME, minHeight: FLAME, alignItems: "center", justifyContent: "center" },
   flame: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
-  number: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
-  todayNumber: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18 },
-  todayLine: { width: 12, height: 2, borderRadius: sizes.round, marginTop: 2, backgroundColor: colours.orange },
-  cameNumber: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16, paddingTop: 13 },
-  monthButton: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: sizes.press, paddingHorizontal: 4 },
+  number: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
+  todayNumber: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20 },
+  todayLine: { width: 20, height: 2.5, borderRadius: sizes.round, marginTop: 1, backgroundColor: colours.orange },
+  cameNumber: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 18, paddingTop: 12 },
   visits: { gap: 4 },
   visit: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press },
   visitLine: { borderBottomWidth: 1, borderBottomColor: colours.line },
   time: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
   yearRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  year: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
+  year: { fontSize: 20, lineHeight: 26, letterSpacing: 1 },
   monthGrid: { gap: 8 },
   monthRow: { flexDirection: "row", gap: 8 },
-  monthCell: {
-    flex: 1,
-    minHeight: sizes.press,
-    borderRadius: sizes.round,
-    borderWidth: 1,
-    borderColor: colours.line,
-    backgroundColor: colours.fill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  monthOn: { borderColor: colours.orangeLine, backgroundColor: colours.orangeFill },
-  monthWord: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20 },
+  // One edge whichever is picked: Android closed the app where a gradient came as a border went (15b).
+  monthCell: { flex: 1, minHeight: sizes.press, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colours.paperMiddle, experimental_backgroundImage: objects.paper },
+  monthOn: { experimental_backgroundImage: objects.strip },
+  monthWord: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20 },
 });

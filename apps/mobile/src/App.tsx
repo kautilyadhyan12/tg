@@ -10,6 +10,7 @@ import {
 // Two weights only, each from its own file, so the other four are never in the app.
 import { Oswald_400Regular } from "@expo-google-fonts/oswald/400Regular";
 import { Oswald_600SemiBold } from "@expo-google-fonts/oswald/600SemiBold";
+import Caveat_400Regular from "../assets/fonts/Caveat_400Regular.ttf";
 import Cinzel_800ExtraBold from "../assets/fonts/Cinzel_800ExtraBold.ttf";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { DarkTheme, NavigationContainer, createNavigationContainerRef, type Theme } from "@react-navigation/native";
@@ -46,6 +47,7 @@ import { GymScreen } from "./screens/GymTab";
 import { NotificationsProvider } from "./notifications/Notifications";
 import { forgetNotifications, type GymTapped, type Tapped } from "./notifications/phone";
 import { emptyPhotoFolder } from "./screens/gym/photoFiles";
+import { forgetPlaceLogos } from "./screens/gym/placeLogos";
 import { forgetExports, rememberPerson } from "./session/personFiles";
 import { PlacesProvider, usePlaces } from "./screens/places";
 import { ProStateProvider } from "./screens/pro/ProState";
@@ -149,6 +151,7 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
   useEffect(() => {
     if (state.kind !== "out") return;
     emptyPhotoFolder();
+    forgetPlaceLogos();
     forgetExports();
     // Nobody's notifications stay on the phone, and none on its way reaches it; asked again on each return.
     void forgetNotifications();
@@ -289,6 +292,7 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
     Oswald_400Regular,
     Oswald_600SemiBold,
     Cinzel_800ExtraBold,
+    Caveat_400Regular,
   });
   const copy = useMemo(() => ({ extra: extra === undefined ? readAppExtra() : extra, ask }), [extra, ask]);
   const apiUrl = copy.extra?.apiUrl;

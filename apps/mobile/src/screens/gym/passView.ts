@@ -39,6 +39,13 @@ export function passPath(cells: readonly (readonly boolean[])[]): string {
  *  clock is not trusted to say more. */
 export const PASS_GOOD_MS = 30_000;
 
+/** How much of a pass's 30 seconds is left, from 1 to 0, for the bar that runs down under it: `changesAt` is when this phone
+ *  takes the next, by its own clock, worked out from the answer that brought the pass (its `refreshAt`). */
+export function passLeft(changesAt: number, nowMs: number): number {
+  const left = (changesAt - nowMs) / PASS_GOOD_MS;
+  return Number.isFinite(left) ? Math.max(0, Math.min(1, left)) : 0;
+}
+
 const SOONEST_MS = 7_000;
 const LATEST_MS = 25_000;
 

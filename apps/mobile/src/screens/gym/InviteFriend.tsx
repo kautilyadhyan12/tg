@@ -3,22 +3,23 @@ import { AppState, Pressable, ScrollView, Share, StyleSheet, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { memberReferralResponseSchema, referralLineWords, referralShareMessage, type ReferralTickets } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Badge, Card } from "../../look/Card";
-import { colours, sizes } from "../../look/colours";
+import { colours, objects, shadows, sizes } from "../../look/colours";
+import { Envelope } from "../../look/Envelope";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Rise } from "../../look/Motion";
 import { PictureTop } from "../../look/PictureTop";
-import { MOST_TEXT_GROWTH, pictureTopHeight } from "../../look/sizing";
-import { Txt } from "../../look/Txt";
+import { MOST_TEXT_GROWTH, READABLE, READABLE_MOST, pictureTopHeight } from "../../look/sizing";
+import { fonts, Txt } from "../../look/Txt";
+import { Rosette, Voucher } from "../../look/Voucher";
 import { useSession } from "../../session/SessionProvider";
 import { CopyContext } from "../ThisCopy";
 import { SHARE_NOT_OPENED, inviteLink, inviteNotRead, inviteOff, invitePath, type InviteHeld } from "./inviteView";
 import { usePageSize } from "../../look/Sides";
 
-// Invite a friend (ROADMAP Stage 5 item 20a; Kd's drawing of 2026-11-06): the line at the foot of a
-// business's card on the Gym tab, where it has switched Refer a friend on, and the page it opens:
-// what the member gets and what their friend gets, each on a ticket, one Share my link and the link.
+// Invite a friend (ROADMAP Stage 5 item 20a; drawn again in 44a): a small voucher under a business's shelves on the Gym
+// tab, where it has switched Refer a friend on, and the page it opens: what the member gets and what their friend gets,
+// each on a voucher, the link on a card in its envelope, and Share link held at the foot.
 //
 // Each line and each page belongs to ONE business, and shows an answer only when that answer names
 // the business it asked about: one member's link is never shown, or shared, under another business.
@@ -58,7 +59,7 @@ interface InviteLineProps {
   onOpen: (first: InviteHeld) => void;
 }
 
-/** The line at the foot of a business's card: shown only while its offer is on. */
+/** The voucher under a business's shelves: shown only while its offer is on. */
 export function InviteLine({ gymId, gymName, read, onOpen }: InviteLineProps) {
   const readInvite = useInviteRead();
   const [held, setHeld] = useState<InviteHeld>({ kind: "loading" });
@@ -90,12 +91,16 @@ export function InviteLine({ gymId, gymName, read, onOpen }: InviteLineProps) {
       }}
       style={({ pressed }) => [styles.line, pressed ? styles.pressed : null]}
     >
-      <Badge icon="gift" />
+      <View style={styles.lineFrame} pointerEvents="none" />
       <View style={styles.grow}>
         <Txt kind="h3">Invite a friend</Txt>
-        {gift === null ? null : <Txt kind="small">{gift}</Txt>}
+        {gift === null ? null : (
+          <Txt kind="small" colour="text">
+            {gift}
+          </Txt>
+        )}
       </View>
-      <Icon name="go" size={18} colour="orange" />
+      <Rosette />
     </Pressable>
   );
 }
@@ -161,19 +166,19 @@ function Body({ place, top, bottom, onClose }: { place: InvitePlace; top: number
       <ScrollView
         testID="invite-scroll"
         style={styles.grow}
-        contentContainerStyle={{ paddingBottom: bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: held.kind === "on" ? 24 : bottom + 24 }}
         scrollEventThrottle={32}
         onScroll={(event) => {
           setScrolled(event.nativeEvent.contentOffset.y > pictureTopHeight(width, height, PICTURE_TALL) - top - BACK_BAR - TOP_WORDS);
         }}
       >
-        <PictureTop picture="highfive" tall={PICTURE_TALL} eyebrow={place.name} title="Invite a friend" />
+        <PictureTop picture="highfive" tall={PICTURE_TALL} eyebrow={place.name} title="Invite a friend" big />
         <View style={styles.body}>
           {held.kind === "loading" ? (
             <Txt kind="small">Loading…</Txt>
           ) : held.kind === "failed" ? (
-            <Card style={styles.box}>
-              <Txt colour="badText">{inviteNotRead(held.status, place.name)}</Txt>
+            <View style={styles.plain}>
+              <Txt colour="badText">{inviteNotRead(held.status)}</Txt>
               <Button
                 label="Try again"
                 kind="soft"
@@ -183,24 +188,26 @@ function Body({ place, top, bottom, onClose }: { place: InvitePlace; top: number
                   void load(false);
                 }}
               />
-            </Card>
+            </View>
           ) : held.kind === "off" ? (
-            <Txt colour="text">{inviteOff(place.name)}</Txt>
+            <Txt colour="text" style={styles.off}>
+              {inviteOff(place.name)}
+            </Txt>
           ) : (
             <>
-              <Tickets tickets={held.invite.tickets} />
-              <Button label="Share my link" icon="share" wide say={`Share my invite link for ${place.name}`} onPress={() => void share(referralShareMessage(place.name, held.link))} />
-              {shareFailed ? <Txt colour="badText">{SHARE_NOT_OPENED}</Txt> : null}
-              <View style={styles.link}>
-                <Icon name="users" size={16} colour="textSoft" />
-                <Txt colour="text" style={styles.grow} numberOfLines={2}>
+              <Vouchers tickets={held.invite.tickets} />
+              <Envelope testID="invite-envelope">
+                <Txt kind="printed">Your invite link</Txt>
+                <Txt kind="paperSmall" style={styles.joinMe}>
+                  Join me at {place.name}
+                </Txt>
+                <Txt kind="paperStrong" colour="inkPen" style={styles.link}>
                   {held.link}
                 </Txt>
-                <Txt kind="tiny">your link</Txt>
-              </View>
+              </Envelope>
               <View style={styles.small}>
                 {held.invite.tickets.small.map((line) => (
-                  <Txt key={line} kind="tiny">
+                  <Txt key={line} kind="small" style={styles.centre}>
                     {line}
                   </Txt>
                 ))}
@@ -209,6 +216,18 @@ function Body({ place, top, bottom, onClose }: { place: InvitePlace; top: number
           )}
         </View>
       </ScrollView>
+      {held.kind === "on" ? (
+        <View style={[styles.foot, { paddingBottom: bottom + 12 }]}>
+          <View style={styles.footLines}>
+            <Button label="Share link" icon="share" wide say={`Share my invite link for ${place.name}`} onPress={() => void share(referralShareMessage(place.name, held.link))} />
+            {shareFailed ? (
+              <Txt colour="badText" style={styles.centre}>
+                {SHARE_NOT_OPENED}
+              </Txt>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {scrolled ? (
         <View testID="invite-bar" style={[styles.bar, { minHeight: top + BACK_BAR }]}>
           <Txt kind="h3" numberOfLines={1}>
@@ -223,48 +242,26 @@ function Body({ place, top, bottom, onClose }: { place: InvitePlace; top: number
   );
 }
 
-/** Each gift on a ticket: its words large, and what it needs under them. */
-function Tickets({ tickets }: { tickets: ReferralTickets }) {
+/** Each gift on a voucher; where nobody gets one, a slip of paper says why to send the link anyway. */
+function Vouchers({ tickets }: { tickets: ReferralTickets }) {
   return (
     <>
       {tickets.you === null ? null : (
         <Rise>
-          <Ticket label="You get" gift={tickets.you.gift} notes={tickets.you.notes} />
+          <Voucher whose="you" label="You get" gift={tickets.you.gift} notes={tickets.you.notes} />
         </Rise>
       )}
       {tickets.friend === null ? null : (
         <Rise delay={90}>
-          <Ticket label="Your friend gets" gift={tickets.friend.gift} notes={[tickets.friend.note]} />
+          <Voucher whose="friend" label="Your friend gets" gift={tickets.friend.gift} notes={[tickets.friend.note]} />
         </Rise>
       )}
       {tickets.plain === null ? null : (
-        <Card style={styles.box}>
-          <Txt colour="text">{tickets.plain}</Txt>
-        </Card>
+        <View style={styles.letter}>
+          <Txt kind="paperStrong">{tickets.plain}</Txt>
+        </View>
       )}
     </>
-  );
-}
-
-function Ticket({ label, gift, notes }: { label: string; gift: string; notes: string[] }) {
-  return (
-    <View style={styles.ticket} accessible accessibilityLabel={`${label}: ${gift}. ${notes.join(" ")}`}>
-      <Txt kind="eyebrow">{label}</Txt>
-      <Txt kind="ticket">{gift}</Txt>
-      {notes.map((note) => (
-        <View key={note} style={styles.note}>
-          <View style={styles.tick}>
-            <Icon name="check" size={14} colour="textSoft" />
-          </View>
-          <Txt kind="small" style={styles.grow}>
-            {note}
-          </Txt>
-        </View>
-      ))}
-      {/* The ticket's two notches. */}
-      <View style={[styles.notch, styles.notchLeft]} />
-      <View style={[styles.notch, styles.notchRight]} />
-    </View>
   );
 }
 
@@ -275,55 +272,36 @@ const BACK_TOP = 12;
 const BACK_BAR = BACK_TOP + sizes.press + 8;
 /** The page's first words at the picture's foot (its name and the title, at the largest text Txt allows):
  *  the bar comes as they reach the Back button, not once the whole picture has gone. */
-const TOP_WORDS = (14 + 26) * MOST_TEXT_GROWTH + 8 + 6;
-const NOTCH = 22;
+const TOP_WORDS = (14 + 32) * MOST_TEXT_GROWTH + 8 + 6;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
-  body: { paddingHorizontal: sizes.edge, paddingTop: 8, gap: sizes.gap },
-  box: { padding: 16, gap: 10 },
+  body: { paddingHorizontal: sizes.edge, paddingTop: 14, gap: 20 },
+  plain: { gap: 12, alignItems: "flex-start" },
+  off: { fontSize: 15, lineHeight: 22 },
   line: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginHorizontal: -16,
-    marginBottom: -16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: sizes.press + 12,
-    borderTopWidth: 1,
-    borderTopColor: colours.line,
+    paddingLeft: 20,
+    paddingRight: 14,
+    paddingVertical: 14,
+    minHeight: sizes.press + 20,
+    borderRadius: 12,
+    backgroundColor: colours.board,
+    experimental_backgroundImage: objects.dark,
+    boxShadow: shadows.slip,
   },
-  pressed: { backgroundColor: colours.fill },
-  ticket: {
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    borderColor: colours.ticketEdge,
-    backgroundColor: colours.box,
-  },
-  note: { flexDirection: "row", gap: 8 },
-  tick: { paddingTop: 2 },
-  notch: { position: "absolute", top: "50%", width: NOTCH, height: NOTCH, marginTop: -NOTCH / 2, borderRadius: NOTCH / 2, backgroundColor: colours.page },
-  notchLeft: { left: -NOTCH / 2 - 1 },
-  notchRight: { right: -NOTCH / 2 - 1 },
-  link: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: sizes.press,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colours.fieldLine,
-    backgroundColor: colours.field,
-  },
-  small: { gap: 4, paddingHorizontal: 2 },
+  lineFrame: { position: "absolute", top: 6, left: 6, right: 6, bottom: 6, borderRadius: 8, borderWidth: 1.5, borderStyle: "dashed", borderColor: colours.goldThread },
+  pressed: { opacity: 0.9 },
+  letter: { paddingVertical: 18, paddingHorizontal: 20, borderRadius: 12, backgroundColor: colours.paperMiddle, experimental_backgroundImage: objects.paper, boxShadow: shadows.object, transform: [{ rotate: "-1deg" }] },
+  joinMe: { marginTop: 3 },
+  link: { marginTop: 2, fontFamily: fonts.bold },
+  small: { gap: 2 },
+  centre: { textAlign: "center" },
+  foot: { paddingTop: 12, paddingHorizontal: sizes.edge, borderTopWidth: 1, borderTopColor: colours.lineStrong, backgroundColor: colours.footBar },
+  footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 8 },
   bar: {
     position: "absolute",
     top: 0,

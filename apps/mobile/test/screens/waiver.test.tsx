@@ -3,6 +3,7 @@
 // words they were never shown — one business's words under another's name, or older words. Every
 // answer is read through the server's own shape.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet, type TextStyle } from "react-native";
 import {
   WAIVER_AGREE_LABEL,
   WAIVER_GUARDIAN_AGREE_LABEL,
@@ -15,6 +16,7 @@ import { App } from "../../src/App";
 import type { Ask } from "../../src/session/calls";
 import { NO_ANSWER } from "../../src/screens/SignIn";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Reply } from "../kit";
+import { showPlace } from "./places";
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000", webUrl: "http://localhost:5173" };
 const noWait = () => Promise.resolve();
@@ -84,6 +86,8 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     const sign = screen.getByLabelText("Sign Iron House's waiver");
     expect(sign).toBeDisabled();
     await signIt("  Maya   Patel ");
+    // Written by hand on the line; what is sent is the name as typed, its spaces tidied (below).
+    expect(StyleSheet.flatten(screen.getByLabelText("Full name").props.style as TextStyle).fontFamily).toBe("Caveat_400Regular");
     await fireEvent.press(screen.getByLabelText("Sign Iron House's waiver"));
     expect(await screen.findByText("You signed Iron House’s waiver.")).toBeTruthy();
     expect(screen.getByText("Signed on 7 November 2026 as Maya Patel.")).toBeTruthy();
@@ -98,12 +102,16 @@ describe("the worst thing: a waiver said to be signed that was not, or words sig
     expect(screen.getByLabelText("Waiver at Iron House")).toBeTruthy();
 
     // Lotus Yoga's link opens its own words, with the day and name it was signed under, and no Sign.
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    await showPlace("Lotus Yoga");
     expect(screen.queryByLabelText("Waiver at Iron House")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Waiver at Lotus Yoga"));
     const paper = within(await screen.findByTestId("waiver-paper"));
     expect(paper.getByText(LOTUS_V1.text)).toBeTruthy();
     expect(paper.getByText("Signed on 7 November 2026 as Maya Patel.")).toBeTruthy();
+    // The name on its line and the day on the stamp, and nothing to fill in.
+    expect(paper.getByText("Maya Patel")).toBeTruthy();
+    expect(paper.getByText("7 November 2026", { includeHiddenElements: true })).toBeTruthy();
+    expect(paper.queryByLabelText("Full name")).toBeNull();
     expect(paper.queryByText(IRON_V1.text)).toBeNull();
     expect(screen.queryByLabelText("Sign Lotus Yoga's waiver")).toBeNull();
   });
@@ -301,7 +309,7 @@ describe("the rest", () => {
     expect(await screen.findByText("You're no longer a member of Iron House.")).toBeTruthy();
     expect(within(screen.getByTestId("waiver-paper-failed")).queryByText("Try again")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Close"));
-    // Lotus Yoga's ask is above the switch, never hidden behind it (43e's review, H1).
+    // Lotus Yoga's ask is above the cards, never hidden behind it (43e's review, H1).
     await fireEvent.press(await screen.findByTestId(`waiver-ask-${LOTUS.id}`));
     expect(await screen.findByText("We couldn't load Lotus Yoga's waiver. Check your connection and try again.")).toBeTruthy();
     // The page's own, over the tab.
@@ -384,7 +392,7 @@ describe("the rest", () => {
     expect(screen.queryByText("Read and sign the waiver")).toBeNull();
     expect(screen.queryByLabelText(/^Waiver at/)).toBeNull();
     // One place at a time on the Gym tab (43e): Lotus Yoga's the same.
-    await fireEvent.press(await screen.findByRole("radio", { name: "Lotus Yoga" }));
+    await showPlace("Lotus Yoga");
     expect(await screen.findByLabelText("Inbox at Lotus Yoga")).toBeTruthy();
     expect(screen.queryByText("Read and sign the waiver")).toBeNull();
     expect(screen.queryByLabelText(/^Waiver at/)).toBeNull();

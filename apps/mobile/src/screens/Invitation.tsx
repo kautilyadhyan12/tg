@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import {
   GYM_CAN_SEE,
   GYM_NEVER_SEES,
@@ -22,18 +22,23 @@ import {
   type WaiverToRead,
 } from "@app/shared";
 import { Button } from "../look/Button";
-import { Avatar, Badge, Card, Pill } from "../look/Card";
+import { Badge, Card, Pill } from "../look/Card";
 import { colours } from "../look/colours";
 import { CoverPage } from "../look/CoverPage";
-import { Field } from "../look/Field";
+import { Envelope } from "../look/Envelope";
 import { Icon, type IconName } from "../look/Icon";
+import { Clipboard, Paper, PaperRule, SignLine } from "../look/Paper";
+import { pictures } from "../look/pictures";
+import { ResultBand } from "../look/ResultBand";
 import { Tick } from "../look/Tick";
-import { Txt } from "../look/Txt";
+import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
+import { PlaceCircle } from "./gym/PlaceCircle";
 import { NO_ANSWER } from "./SignIn";
 
-// Invitations (spec Part 3 §10.2): one box each, and a page over the tab to review one —
-// who invited the person, what the place can see, its waiver — with Join held at the bottom.
+// Invitations (spec Part 3 §10.2): each an envelope from its business with a card standing out of it (44a, Kd's drawing),
+// and a page over the tab to review one, the letter out of its envelope: who invited the person, what the place can see,
+// its waiver on a clipboard, with Join held at the bottom.
 // Nothing is sent until the person presses; Join waits for the waiver's name and tick, and the
 // server checks everything again. Under 18 the person's parent or guardian signs the waiver,
 // typing their own name (14e-ii-b).
@@ -52,7 +57,7 @@ export const joinNotReady = (minor: boolean): string =>
 export const placeLine = (orgType: unknown, city: string | null) =>
   city === null ? orgWords(orgType).itToMembersCap : `${orgWords(orgType).itToMembersCap} · ${city}`;
 
-/** Each invitation in its own box; View invitation opens it to review. `onAnswered` once the server has answered.
+/** Each invitation in its own envelope; View invitation opens it to review. `onAnswered` once the server has answered.
  *  `read` is the newest finished read of these invitations, numbered as reads start, and `started` how
  *  many have started: an answer stands until a read that started after it has come back, which says
  *  what is true now (the gym may have invited the person again since). A read already on its way
@@ -90,28 +95,35 @@ export function InvitationList({
     <>
       <View style={styles.cards}>
         {label === undefined || invitations.length === 0 ? null : (
-          <Txt kind="tiny" style={styles.caps}>
-            {label}
-          </Txt>
+          <Txt kind="eyebrow">{label}</Txt>
         )}
         {invitations.map((invitation) => (
-          <Card key={invitation.id} style={styles.invite}>
-            <PlaceHead name={invitation.gym.name} orgType={invitation.gym.orgType} city={invitation.gym.city}>
-              <StatePill invitation={invitation} answered={answered(invitation.id)} />
-            </PlaceHead>
+          <View key={invitation.id} style={styles.invite}>
+            <Envelope testID={`invitation-${invitation.id}`}>
+              <View style={styles.card}>
+                <View style={styles.grow}>
+                  <Txt kind="printed">Invitation</Txt>
+                  <Txt kind="paperStrong" style={styles.name}>
+                    {invitation.gym.name}
+                  </Txt>
+                  <Txt kind="paperSmall">{placeLine(invitation.gym.orgType, invitation.gym.city)}</Txt>
+                  <StateTag invitation={invitation} answered={answered(invitation.id)} />
+                </View>
+                <PlaceCircle gymId={invitation.gym.id} name={invitation.gym.name} logoId={invitation.gym.logoId} size={50} />
+              </View>
+            </Envelope>
             {answered(invitation.id) === "joined" ? null : (
               <Button
                 label="View invitation"
                 say={`View invitation from ${invitation.gym.name}`}
-                kind="soft"
-                small
+                kind="plain"
                 wide
                 onPress={() => {
                   setOpen(invitation);
                 }}
               />
             )}
-          </Card>
+          </View>
         ))}
       </View>
       {shown === null ? null : (
@@ -131,28 +143,17 @@ export function InvitationList({
   );
 }
 
-/** A place's initial, its name and what kind of place it is, with a word about it at the end. */
-export function PlaceHead({ name, orgType, city, children }: { name: string; orgType: unknown; city: string | null; children?: ReactNode }) {
+/** Where the invitation stands, printed on its card. */
+function StateTag({ invitation, answered }: { invitation: MyInvitation; answered: Answered | undefined }) {
+  const [word, look] =
+    answered === "joined" ? (["Joined", "joined"] as const) : answered !== undefined || invitation.state === "declined" ? (["Declined", "declined"] as const) : (["Invited", "invited"] as const);
   return (
-    <View style={styles.row}>
-      <Avatar name={name} size={52} />
-      <View style={styles.grow}>
-        <Txt kind="h3" numberOfLines={1}>
-          {name}
-        </Txt>
-        <Txt kind="small" numberOfLines={1}>
-          {placeLine(orgType, city)}
-        </Txt>
-      </View>
-      {children === undefined ? null : <View>{children}</View>}
+    <View style={[styles.tag, styles[look]]}>
+      <Txt colour={look === "declined" ? "inkSoft" : look === "joined" ? "text" : "onStrip"} style={styles.tagWord}>
+        {word}
+      </Txt>
     </View>
   );
-}
-
-function StatePill({ invitation, answered }: { invitation: MyInvitation; answered: Answered | undefined }) {
-  if (answered === "joined") return <Pill label="Joined" tone="good" icon="check" />;
-  if (answered !== undefined || invitation.state === "declined") return <Pill label="Declined" />;
-  return <Pill label="Invited" tone="orange" />;
 }
 
 function InvitationReview({
@@ -235,19 +236,15 @@ function InvitationReview({
 
   if (joined !== null) {
     return (
-      <CoverPage open title="Invitation" onClose={onClose} foot={<Button label="Done" wide onPress={onClose} />}>
+      <CoverPage open titleAtStart title="Invitation" onClose={onClose} foot={<Button label="Done" wide onPress={onClose} />}>
         <View style={styles.done}>
-          <View style={styles.doneMark}>
-            <Icon name="check" size={32} colour="goodText" />
+          <View style={styles.donePicture}>
+            <Image source={pictures.highfive} resizeMode="cover" style={styles.doneWhole} accessible={false} />
           </View>
-          <Txt kind="h2" style={styles.centre}>
-            You’re a {words.person} of {joined.name}.
-          </Txt>
-          <Txt style={styles.centre}>
-            {joined.featuresOn
-              ? `Your ${words.itToMembers}'s features are on.`
-              : `Your ${words.itToMembers}'s features aren't on right now.`}
-          </Txt>
+          <ResultBand
+            title={`You’re a ${words.person} of ${joined.name}.`}
+            line={joined.featuresOn ? `Your ${words.itToMembers}'s features are on.` : `Your ${words.itToMembers}'s features aren't on right now.`}
+          />
         </View>
       </CoverPage>
     );
@@ -266,7 +263,7 @@ function InvitationReview({
             onPress={() => void join()}
           />
           {waiverReady ? null : (
-            <Txt kind="tiny" style={styles.centre}>
+            <Txt kind="small" style={styles.centre}>
               {joinNotReady(minor)}
             </Txt>
           )}
@@ -286,17 +283,19 @@ function InvitationReview({
   );
 
   return (
-    <CoverPage open title="Invitation" onClose={onClose} foot={foot}>
-      <Card style={styles.hero}>
-        <Avatar name={gym.name} size={64} />
-        <Txt kind="h2" style={styles.centre}>
+    <CoverPage open titleAtStart title="Invitation" onClose={onClose} foot={foot}>
+      <Paper testID="invitation-letter" style={styles.letter}>
+        <PlaceCircle gymId={gym.id} name={gym.name} logoId={gym.logoId} size={64} />
+        <Txt kind="paperStrong" style={styles.letterName}>
           {gym.name}
         </Txt>
-        <Txt kind="small" style={styles.centre}>
+        <Txt kind="paperSmall" style={styles.centre}>
           {placeLine(gym.orgType, gym.city)}
         </Txt>
-        <View style={styles.heroLine} />
-        <Txt colour="text" style={styles.centre}>
+        <View style={styles.letterRule}>
+          <PaperRule thin />
+        </View>
+        <Txt kind="paperStrong" style={styles.centre}>
           {state === "declined" && notMe
             ? INVITATION_WORDS.said_not_me(gym.name)
             : state === "declined"
@@ -305,7 +304,7 @@ function InvitationReview({
                 : "You declined this invitation."
               : `${gym.name} invited you to join as a ${words.person}.`}
         </Txt>
-      </Card>
+      </Paper>
 
       {collapsed ? (
         invitation.canTakeMembers ? (
@@ -329,49 +328,50 @@ function InvitationReview({
             </View>
           )}
 
-          <CanSee gymName={gym.name} person={words.person} />
-
           {plan === null ? null : (
-            <View testID="your-plan" style={styles.note}>
-              <Icon name="star" size={18} colour="textSoft" />
-              <View style={styles.grow}>
-                <Txt colour="text">{plan.lead}</Txt>
-                <Txt kind="small">{plan.cancel}</Txt>
-              </View>
+            <View testID="your-plan" style={styles.part}>
+              <Txt kind="eyebrow">Your plan</Txt>
+              <Txt colour="text">{plan.lead}</Txt>
+              <Txt kind="small">{plan.cancel}</Txt>
             </View>
           )}
 
+          <WhatTheySee gymName={gym.name} person={words.person} />
+
           {invitation.canTakeMembers && waiver !== null ? (
-            <Card style={styles.panel}>
-              <View style={styles.row}>
-                <Badge icon="book" />
-                <View style={styles.grow}>
-                  <Txt kind="h3">Waiver</Txt>
-                  <Txt kind="small">Written by {gym.name}</Txt>
-                </View>
-              </View>
-              <ScrollView nestedScrollEnabled style={styles.waiver} contentContainerStyle={styles.waiverWords}>
-                <Txt colour="text">{waiver.text}</Txt>
-              </ScrollView>
-              {minor ? <Txt colour="orange">{WAIVER_GUARDIAN_LINE}</Txt> : null}
-              {/* The phone's own saved name is the member's, never the parent's: it is not offered for the parent's. */}
-              <Field
-                label={minor ? WAIVER_GUARDIAN_NAME_LABEL : "Full name"}
-                value={signedName}
-                onChange={setSignedName}
-                fills={minor ? "off" : "name"}
-                name
-                maxLength={WAIVER_NAME_MAX_CHARS}
-              />
-              <Tick
-                label={minor ? WAIVER_GUARDIAN_AGREE_LABEL : WAIVER_AGREE_LABEL}
-                ticked={agreed}
-                disabled={busy !== null}
-                onPress={() => {
-                  setAgreed((now) => !now);
-                }}
-              />
-            </Card>
+            <View style={styles.part}>
+              <Txt kind="eyebrow">Waiver</Txt>
+              <Clipboard testID="invitation-waiver">
+                <Txt kind="printed" colour="ink">
+                  Waiver
+                </Txt>
+                <Txt kind="paperSmall">Written by {gym.name}</Txt>
+                <Txt kind="paper">{waiver.text}</Txt>
+                <PaperRule thin />
+                {minor ? (
+                  <Txt kind="paperSmall" colour="inkOrange">
+                    {WAIVER_GUARDIAN_LINE}
+                  </Txt>
+                ) : null}
+                {/* The phone's own saved name is the member's, never the parent's: it is not offered for the parent's. */}
+                <SignLine
+                  label={minor ? WAIVER_GUARDIAN_NAME_LABEL : "Full name"}
+                  value={signedName}
+                  onChange={setSignedName}
+                  fills={minor ? "off" : "name"}
+                  maxLength={WAIVER_NAME_MAX_CHARS}
+                />
+                <Tick
+                  onPaper
+                  label={minor ? WAIVER_GUARDIAN_AGREE_LABEL : WAIVER_AGREE_LABEL}
+                  ticked={agreed}
+                  disabled={busy !== null}
+                  onPress={() => {
+                    setAgreed((now) => !now);
+                  }}
+                />
+              </Clipboard>
+            </View>
           ) : null}
         </>
       )}
@@ -386,7 +386,7 @@ function InvitationReview({
           onPress={() => void decline("not_me")}
           style={styles.small}
         >
-          <Txt kind="small" colour="textFaint" style={styles.underline}>
+          <Txt kind="small" style={styles.underline}>
             This invitation isn’t for me
           </Txt>
         </Pressable>
@@ -395,7 +395,45 @@ function InvitationReview({
   );
 }
 
-/** "What {gym} can see": the browser's own three lists, from @app/shared, each under its own label. */
+const seen = [
+  { title: "Can see", icon: "check", ink: "goodText", lines: GYM_CAN_SEE },
+  { title: "Only if you allow it", icon: null, ink: "gold", lines: GYM_SEES_IF_YOU_ALLOW },
+  { title: "Never", icon: "x", ink: "textSoft", lines: GYM_NEVER_SEES },
+] as const;
+
+/** A round half filled: seen only where the person allows it. */
+const HalfRound = () => (
+  <View style={styles.half}>
+    <View style={styles.halfFilled} />
+  </View>
+);
+
+/** What the business can see, under the letter (44a, as drawn): the three lists on the page, with no box round them. */
+function WhatTheySee({ gymName, person }: { gymName: string; person: string }) {
+  return (
+    <View style={styles.part}>
+      <Txt kind="eyebrow">What {gymName} can see</Txt>
+      <Txt kind="small">While you’re a {person}.</Txt>
+      {seen.map(({ title, icon, ink, lines }) => (
+        <View key={title} style={styles.seen}>
+          <Txt colour={ink} style={styles.seenTitle}>
+            {title}
+          </Txt>
+          {lines.map((line) => (
+            <View key={line} style={styles.seenLine}>
+              <View style={styles.seenMark}>{icon === null ? <HalfRound /> : <Icon name={icon} size={14} colour={ink} />}</View>
+              <Txt colour="text" style={styles.grow}>
+                {line}
+              </Txt>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** "What {gym} can see" in a box, on Settings: the browser's own three lists, from @app/shared, each under its own label. */
 export function CanSee({ gymName, person }: { gymName: string; person: string }) {
   return (
     <Card style={styles.panel}>
@@ -412,6 +450,9 @@ export function CanSee({ gymName, person }: { gymName: string; person: string })
     </Card>
   );
 }
+
+/** The high-five picture's own shape, so it is shown whole. */
+const HIGHFIVE = { width: 900, height: 418 } as const;
 
 const groupTones = {
   good: { ink: "goodText", fill: "goodFill" },
@@ -437,21 +478,35 @@ function Group({ tone, title, icon, lines }: { tone: keyof typeof groupTones; ti
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: "center", gap: 6, paddingVertical: 22, paddingHorizontal: 18 },
-  heroLine: { alignSelf: "stretch", height: 1, backgroundColor: colours.line, marginVertical: 8 },
   panel: { padding: 16, gap: 16 },
   group: { gap: 10, paddingTop: 14, borderTopWidth: 1, borderTopColor: colours.line },
   tile: { width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  cards: { gap: 12 },
-  invite: { padding: 16, gap: 14 },
+  cards: { gap: 14 },
+  invite: { gap: 12 },
+  card: { flexDirection: "row", gap: 12 },
+  name: { fontSize: 17, lineHeight: 22, marginTop: 2 },
+  tag: { alignSelf: "flex-start", marginTop: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 11 },
+  tagWord: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 15 },
+  invited: { backgroundColor: colours.orange },
+  declined: { backgroundColor: colours.inkRuleThin },
+  joined: { backgroundColor: colours.inkGood },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   small: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
   underline: { textDecorationLine: "underline" },
   centre: { textAlign: "center" },
   middle: { alignSelf: "center" },
   grow: { flex: 1 },
-  caps: { textTransform: "uppercase", letterSpacing: 0.9, marginTop: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 12 },
+  letter: { alignItems: "center", marginHorizontal: -2, marginTop: 6, paddingTop: 22, transform: [{ rotate: "-0.6deg" }] },
+  letterName: { fontSize: 20, lineHeight: 26, marginTop: 10, textAlign: "center" },
+  letterRule: { alignSelf: "stretch", marginVertical: 14 },
+  part: { gap: 8 },
+  seen: { gap: 8, marginTop: 6 },
+  seenTitle: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 18 },
+  seenLine: { flexDirection: "row", gap: 11 },
+  seenMark: { width: 16, paddingTop: 3, alignItems: "center" },
+  half: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: colours.gold, overflow: "hidden" },
+  halfFilled: { width: "50%", height: "100%", backgroundColor: colours.gold },
   note: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -459,21 +514,10 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: colours.line,
-    backgroundColor: colours.box,
+    borderColor: colours.goldLine,
+    backgroundColor: colours.goldFill,
   },
-  waiver: { maxHeight: 220, borderRadius: 14, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.fill },
-  waiverWords: { padding: 14 },
-  done: { alignItems: "center", gap: 10, paddingTop: 48 },
-  doneMark: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colours.goodFill,
-    borderWidth: 1,
-    borderColor: colours.goodLine,
-  },
+  done: { gap: 14 },
+  donePicture: { width: "100%", aspectRatio: HIGHFIVE.width / HIGHFIVE.height, borderRadius: 18, overflow: "hidden" },
+  doneWhole: { width: "100%", height: "100%" },
 });
-

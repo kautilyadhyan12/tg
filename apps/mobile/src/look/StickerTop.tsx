@@ -2,19 +2,24 @@ import { useState, type ReactNode } from "react";
 import { Image, Pressable, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "./Button";
-import { colours, sizes } from "./colours";
+import { colours, objects, shadows, sizes } from "./colours";
 import { Icon, type IconName } from "./Icon";
-import { pictures, type PictureName } from "./pictures";
+import { pictures, stickerStands, type PictureName } from "./pictures";
 import { usePageSize } from "./Sides";
-import { STICKER_SHARE, stickerTopHeight } from "./sizing";
+import { StandLight } from "./Shelves";
+import { SHELF, stickerOnShelf, stickerTopHeight } from "./sizing";
 import { Txt } from "./Txt";
 
-// The pages inside the Gym tab (43f-ii, Kd 2026-12-21): a black band from the top of the phone, the place's name and the
-// page's title at its foot on the left, the page's own sticker standing on its right, the band running into the page.
+// The pages inside the Gym tab (43f-ii, Kd 2026-12-21; on its shelf since 44a): a black band from the top of the phone, and
+// at its foot the app's own shelf: the page's sticker stands on it at the right in a soft light, the place's name and the
+// page's title at the left.
 
 /** The Back button's place under the phone's clock, and the bar that holds it once the page has scrolled. */
 const BACK_TOP = 12;
 const BACK_BAR = BACK_TOP + sizes.press + 8;
+
+/** A picture with no empty edge of its own. */
+const WHOLE = { width: 1, height: 1, right: 0, foot: 0 };
 
 /** The band. It grows with its words (the largest text), never cuts them. */
 /** `bleed`: it sits in a list that keeps the page's edge, and runs past that edge to the phone's (a place measured in the
@@ -23,11 +28,14 @@ export function StickerTop({ sticker, eyebrow, title, bleed = false }: { sticker
   const { width, height } = usePageSize();
   const top = useSafeAreaInsets().top;
   const band = stickerTopHeight(width, height);
-  const side = Math.round(band * STICKER_SHARE);
+  const at = stickerOnShelf(band, stickerStands[sticker] ?? WHOLE);
   return (
     <View testID="sticker-top" style={[styles.band, bleed ? styles.bleed : null, { minHeight: band, paddingTop: top + BACK_BAR }]}>
-      <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: side, height: side }]} accessible={false} />
-      <View style={styles.fade} />
+      <Image testID="sticker-top-picture" source={pictures[sticker]} resizeMode="contain" style={[styles.sticker, { width: at.side, height: at.side, right: at.right, bottom: at.bottom }]} accessible={false} />
+      <View style={[styles.light, { height: band * 0.7 }]} pointerEvents="none">
+        <StandLight />
+      </View>
+      <View style={styles.shelf} pointerEvents="none" />
       <View testID="picture-title" style={styles.words}>
         {/* A shade behind the words: on a narrow phone the title runs over the sticker's foot. */}
         <Txt kind="eyebrow" numberOfLines={1} style={styles.shade}>
@@ -147,10 +155,11 @@ export const gymPage = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  band: { backgroundColor: colours.pictureBlack, justifyContent: "flex-end", paddingHorizontal: sizes.edge, paddingBottom: 10, overflow: "hidden" },
+  band: { backgroundColor: colours.pictureBlack, justifyContent: "flex-end", paddingHorizontal: sizes.edge, paddingBottom: SHELF + 14, marginBottom: 6 },
   bleed: { marginHorizontal: -sizes.edge },
-  sticker: { position: "absolute", right: 0, bottom: 6 },
-  fade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 50, experimental_backgroundImage: `linear-gradient(180deg, ${colours.page}00, ${colours.page})` },
+  sticker: { position: "absolute" },
+  light: { position: "absolute", right: -14, bottom: SHELF, width: 230 },
+  shelf: { position: "absolute", left: -4, right: -4, bottom: 0, height: SHELF, borderRadius: 3, experimental_backgroundImage: objects.shelf, boxShadow: shadows.shelf },
   words: { gap: 4 },
   shade: { textShadowColor: colours.wordShadow, textShadowRadius: 8 },
   back: {

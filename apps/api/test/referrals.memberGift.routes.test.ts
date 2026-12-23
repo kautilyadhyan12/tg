@@ -641,7 +641,7 @@ d("Refer a friend: the member's gift (real Postgres)", () => {
         const entryId = await added(gymA.org.id, owner.cookies, { fullName: "Rae Friend", email: "rae.friend@example.com", leadId });
         expect((await deleteLead(gymA.org.id, leadId)).statusCode).toBe(204);
         expect(await sql`SELECT 1 FROM gym_leads WHERE id = ${leadId}`).toHaveLength(0);
-        expect(await friendGift(entryId)).toMatchObject({ words: "20% off the first payment of a membership", invitedBy: "Lia Moss" });
+        expect(await friendGift(entryId)).toMatchObject({ words: "20% off their first membership payment", invitedBy: "Lia Moss" });
         expect((await give(gymA.org.id, entryId, owner.cookies, goldA, true)).statusCode).toBe(201);
         expect((await giftsOf(gymA.org.id)).filter((g) => g.member_user_id === lia.person.id)).toMatchObject([{ friend_entry_id: entryId, taken_back_why: null }]);
         expect(await messagesOf(lia.person.id)).toHaveLength(1);

@@ -82,7 +82,7 @@ describe("the worst thing: somebody else's link shared, under their name", () =>
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
       "/v1/orgs/mine": mine(IRON, LOTUS),
-      [pathOf(IRON)]: ok(on(IRON, IRON_CODE, TEN_POUNDS, "10% off the first payment of a membership")),
+      [pathOf(IRON)]: ok(on(IRON, IRON_CODE, TEN_POUNDS, "10% off their first membership payment")),
       [pathOf(LOTUS)]: ok(on(LOTUS, LOTUS_CODE, null, "A free class")),
     });
     await openGym(server.ask);
@@ -98,7 +98,7 @@ describe("the worst thing: somebody else's link shared, under their name", () =>
 
     await fireEvent.press(page().getByLabelText("Back"));
     await showPlace(IRON.name);
-    await fireEvent.press(await screen.findByLabelText("Invite a friend to Iron House. You get £10.00 off your next membership payment when a friend you invite joins and pays"));
+    await fireEvent.press(await screen.findByLabelText("Invite a friend to Iron House. Get £10.00 off your next membership payment when a friend joins"));
     expect(await page().findByText(`${WEB}/invite/${IRON_CODE}`)).toBeTruthy();
     expect(page().queryByText(new RegExp(LOTUS_CODE))).toBeNull();
     await fireEvent.press(page().getByLabelText("Share my invite link for Iron House"));
@@ -181,7 +181,7 @@ describe("the line on a place's card", () => {
     await showPlace(LOTUS.name);
     const line = await screen.findByTestId(`invite-line-${LOTUS.id}`);
     expect(within(line).getByText("Invite a friend")).toBeTruthy();
-    expect(within(line).queryByText(/^You get/)).toBeNull();
+    expect(within(line).queryByText(/^Get /)).toBeNull();
     expect(screen.queryByTestId(`invite-line-${IRON.id}`)).toBeNull();
   });
 
@@ -217,25 +217,30 @@ describe("the line on a place's card", () => {
 });
 
 describe("the page", () => {
-  it("both gifts on their tickets, what each needs, the link, the first name it shows and who set the offer", async () => {
+  it("both gifts on their vouchers, what each needs, the link, the first name it shows and who set the offer", async () => {
     const server = fakeServer({
       "/v1/auth/refresh": ok({ tokens: tokens(2) }),
       "/v1/orgs/mine": mine(IRON),
-      [pathOf(IRON)]: ok(on(IRON, IRON_CODE, TEN_POUNDS, "10% off the first payment of a membership")),
+      [pathOf(IRON)]: ok(on(IRON, IRON_CODE, TEN_POUNDS, "10% off their first membership payment")),
     });
     await openGym(server.ask);
     await fireEvent.press(await screen.findByTestId(`invite-line-${IRON.id}`));
     expect(await page().findByText("Invite a friend")).toBeTruthy();
     expect(page().getByText("You get")).toBeTruthy();
     expect(page().getByText("£10.00 off your next membership payment")).toBeTruthy();
-    expect(page().getByText("When a friend you invite joins Iron House and makes their first payment, it comes off by itself, and we'll tell you in your inbox.")).toBeTruthy();
+    expect(page().getByText("When your friend joins and makes their first payment")).toBeTruthy();
+    expect(page().getByText("Applied automatically. We'll let you know.")).toBeTruthy();
     expect(page().getByText("Your friend gets")).toBeTruthy();
-    expect(page().getByText("10% off the first payment of a membership")).toBeTruthy();
-    expect(page().getByText("Iron House adds it for them when they join.")).toBeTruthy();
+    expect(page().getByText("10% off their first membership payment")).toBeTruthy();
+    expect(page().getByText("Applied when they join")).toBeTruthy();
     expect(page().getByText(`${WEB}/invite/${IRON_CODE}`)).toBeTruthy();
-    expect(page().getByText("Your link shows your first name, Maya, to whoever opens it.")).toBeTruthy();
-    expect(page().getByText("This offer is set by Iron House and may change.")).toBeTruthy();
-    // The server's sentences are shown once, as tickets, never also as lines.
+    expect(page().getByText("Your friend will see your first name, Maya.")).toBeTruthy();
+    expect(page().getByText("Offer provided by Iron House. Subject to change.")).toBeTruthy();
+    expect(page().getByText("Join me at Iron House")).toBeTruthy();
+    // A voucher is read whole, its lines as sentences.
+    expect(page().getByLabelText("You get: £10.00 off your next membership payment. When your friend joins and makes their first payment. Applied automatically. We'll let you know.")).toBeTruthy();
+    expect(page().getByLabelText("Your friend gets: 10% off their first membership payment. Applied when they join.")).toBeTruthy();
+    // The server's sentences are shown once, as vouchers, never also as lines.
     expect(page().queryByText("The offer's lines, which the phone does not show.")).toBeNull();
   });
 
@@ -249,14 +254,14 @@ describe("the page", () => {
     await openGym(server.ask);
     await fireEvent.press(await screen.findByTestId(`invite-line-${IRON.id}`));
     expect(await page().findByText("14 free days on your membership")).toBeTruthy();
-    expect(page().getByText("If you have no membership then, you get £10.00 off your next membership payment instead.")).toBeTruthy();
+    expect(page().getByText("No membership at that time? You get £10.00 off your next membership payment instead.")).toBeTruthy();
     expect(page().queryByText("Your friend gets")).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
 
     // The page reads again each time it opens.
     answer = on(IRON, IRON_CODE, null, null);
     await fireEvent.press(await screen.findByTestId(`invite-line-${IRON.id}`));
-    expect(await page().findByText("Send your link to a friend who'd like to join Iron House.")).toBeTruthy();
+    expect(await page().findByText("Share your link with a friend who'd like to join Iron House.")).toBeTruthy();
     expect(page().queryByText("You get")).toBeNull();
     expect(page().getByLabelText("Share my invite link for Iron House")).toBeTruthy();
   });
@@ -273,7 +278,7 @@ describe("the page", () => {
     answer = { status: 200, body: off(IRON) };
     await fireEvent.press(line);
     // Off for any reason (switched off, closed, its plan ended): the page does not say who did it.
-    expect(await page().findByText("Iron House isn’t offering Invite a friend right now.")).toBeTruthy();
+    expect(await page().findByText("Invite a friend isn’t available at Iron House right now.")).toBeTruthy();
     expect(page().queryByLabelText("Share my invite link for Iron House")).toBeNull();
     await fireEvent.press(page().getByLabelText("Back"));
     // The card reads again as the page closes, so it no longer offers what the page just said is off.
@@ -315,7 +320,7 @@ describe("the page", () => {
     await waitFor(() => {
       expect(reads).toBeGreaterThan(before);
     });
-    expect(await page().findByText("Iron House isn’t showing your invite link right now.")).toBeTruthy();
+    expect(await page().findByText("Your invite link isn’t available right now.")).toBeTruthy();
     expect(page().queryByText(new RegExp(IRON_CODE))).toBeNull();
 
     // Try again, refused: said; Try again, answered: the link.

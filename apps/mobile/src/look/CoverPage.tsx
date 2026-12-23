@@ -25,6 +25,10 @@ interface CoverPageProps {
   picture?: PictureName;
   /** The picture's height for the phone's width: a band, unless its figures need more. */
   tall?: number;
+  /** An arrow back in place of the ✕ on the page's own top, as every page inside the Gym tab has (44a). */
+  back?: boolean;
+  /** The title beside the ✕ in place of the middle (the invitation's page, 44a, as drawn). */
+  titleAtStart?: boolean;
   /** In place of `picture`, a picture shown whole on every phone (31j), the title over its foot and the ✕ on it. */
   whole?: WholeTopName;
   /** The most of the screen `whole` takes: less than a page picture's share, for a page that must fit one screen (21e-ii). */
@@ -54,7 +58,7 @@ const NEAR_END = 600;
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
  *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii), at the
  *  picture's foot, after the picture's own title has faded (21j). */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, titleAtStart = false, back = false, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   // On a wide screen the ✕ and the button across from it stay clear of a camera's hole at the screen's edge (round one, L1).
   const freed = useFreedSides();
@@ -74,7 +78,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
                 <Icon name="x" size={20} />
               </Pressable>
             </View>
-            <Txt kind="h3" numberOfLines={1} style={styles.title}>
+            <Txt kind="h3" numberOfLines={1} style={[styles.title, titleAtStart ? styles.titleStart : null]}>
               {title}
             </Txt>
             {action === undefined ? <View style={styles.close} /> : <View style={[styles.side, styles.sideEnd]}>{action}</View>}
@@ -116,7 +120,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
             onPress={onClose}
             style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP, left: 8 + freed.left }]}
           >
-            <Icon name="x" size={20} />
+            <Icon name={back ? "back" : "x"} size={20} />
           </Pressable>
         )}
         {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP, right: sizes.edge + freed.right }]}>{pictureAction}</View>}
@@ -137,6 +141,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingBottom: 8 },
   close: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center", borderRadius: sizes.round },
   title: { flex: 1, textAlign: "center" },
+  titleStart: { textAlign: "left" },
   // With words across from the ✕, both sides are one width, so the title stays in the middle.
   side: { width: 92 },
   sideEnd: { alignItems: "flex-end" },

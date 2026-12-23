@@ -17,6 +17,9 @@ export const fonts = {
   displayLight: "Oswald_400Regular",
   /** Cinzel, carved Roman capitals: Achievements' title and level (Kd, 2026-11-05). */
   carved: "Cinzel_800ExtraBold",
+  /** Caveat, a hand's writing: a name signed on its line (44a). A letter it has none of (a name in Hindi, Arabic or
+   *  Chinese) is the phone's own. */
+  hand: "Caveat_400Regular",
 } as const;
 
 export type TxtKind = keyof typeof kinds;
@@ -74,4 +77,10 @@ const kinds = StyleSheet.create({
   strong: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21, color: colours.text },
   small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: colours.textSoft },
   tiny: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 14, color: colours.textFaint },
+  /** What is printed on an object (44a): small carved capitals. */
+  printed: { fontFamily: fonts.carved, fontSize: 12, lineHeight: 16, letterSpacing: 1.8, textTransform: "uppercase", color: colours.inkHead },
+  /** A sentence written on paper, and what it says under it. */
+  paper: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colours.ink },
+  paperStrong: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, color: colours.ink },
+  paperSmall: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colours.inkSoft },
 });

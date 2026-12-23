@@ -140,7 +140,7 @@ const WEBSITE_PICTURE_KEPT = "public, max-age=31536000, s-maxage=300, immutable"
 
 /** A photo is served as a picture and nothing else: its checked type, never sniffed,
  *  and no script or style can run from it. */
-function sendPhoto(reply: FastifyReply, file: service.PhotoFile, cache: string): FastifyReply {
+export function sendPhoto(reply: FastifyReply, file: service.PhotoFile, cache: string): FastifyReply {
   return reply
     .status(200)
     .header("content-type", file.contentType)

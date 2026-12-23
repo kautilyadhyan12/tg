@@ -49,7 +49,7 @@ import { copiedLink, ownLink } from './websiteCard';
 
 const QUESTIONS = [
   { key: 'headline', part: 'top', title: 'Your headline', line: 'The big words at the top of your website. Pick an idea and change it as you like.', fields: ['headline'] },
-  { key: 'logo', part: 'top', title: 'Your logo', line: 'It goes in the bar at the top of your website. No logo? Skip this, and your name is shown there.', fields: ['logo'] },
+  { key: 'logo', part: 'top', title: 'Your logo', line: 'It goes in the bar at the top of your website, and beside your name in the app. No logo? Skip this, and your name is shown there.', fields: ['logo'] },
   { key: 'main', part: 'top', title: 'The big photo at the top', line: 'The first photo people see. No photo? Skip this.', fields: ['photos'] },
   { key: 'about', part: 'about', title: 'About us', line: 'A few lines about your business, and up to 3 photos. Pick an idea and change it as you like.', fields: ['about', 'photos'] },
   {

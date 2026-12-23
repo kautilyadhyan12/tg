@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, Platform } from "react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { AppState, Dimensions, Platform, StyleSheet } from "react-native";
 import * as Brightness from "expo-brightness";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import type { CheckinPassResponse } from "@app/shared";
@@ -16,7 +16,9 @@ import {
   type FetchPass,
   type MakeOwnPass,
 } from "../../src/screens/gym/Pass";
-import { passCells, passPath } from "../../src/screens/gym/passView";
+import { MIDDLE_INSET, passSide } from "../../src/look/sizing";
+import { setMotionAllowed } from "../../src/look/Motion";
+import { PASS_QUIET_CELLS, passCells, passPath } from "../../src/screens/gym/passView";
 import { makePhonePass, phoneDay } from "../../src/screens/gym/phonePass";
 import type { Answer, Ask } from "../../src/session/calls";
 import { RAVI, fakeServer, kept, lost as lostRoute, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
@@ -76,6 +78,46 @@ const press = (name: string) => fireEvent.press(screen.getByRole("button", { nam
 
 beforeEach(() => {
   jest.clearAllMocks();
+});
+
+describe("THE WORST THING (44a): on its badge the pass is still the code a desk's scanner reads", () => {
+  const numberOf = (style: unknown, key: "width" | "height" | "padding"): number => {
+    const flat: unknown = StyleSheet.flatten(style as object);
+    const value: unknown = typeof flat === "object" && flat !== null && key in flat ? (flat as Record<string, unknown>)[key] : undefined;
+    return typeof value === "number" ? value : 0;
+  };
+
+  it("its cells, its four clear cells all round, its black on white and its size are what they were before the badge", async () => {
+    const fetchPass: FetchPass = () => Promise.resolve({ kind: "ok", data: passOf(RAVI_PASS) });
+    const view = await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await waitFor(() => {
+      expect(drawn()).toBe(RAVI_PASS);
+    });
+    const cells = passCells(RAVI_PASS) ?? [];
+    const across = cells.length + PASS_QUIET_CELLS * 2;
+    expect(across).toBe(41);
+
+    const box = screen.getByRole("image", { name: "Your check-in pass" });
+    const side = numberOf(box.props.style, "width");
+    expect(numberOf(box.props.style, "height")).toBe(side);
+    // A whole number of points a cell, and as many as before the badge: the code is no smaller for the desk.
+    expect(side % across).toBe(0);
+    const { width, height } = Dimensions.get("window");
+    expect(side).toBe(Math.floor(passSide(width, height, MIDDLE_INSET) / across) * across);
+
+    // White under all of it, its clear border too, then the dark cells alone, in black.
+    const white = screen.getByTestId("pass-white");
+    expect([white.props.width, white.props.height]).toEqual([across, across]);
+    expect(white.props.fill).toBe("#FFFFFF");
+    const code = screen.getByTestId("pass-code");
+    expect(code.props.fill).toBe("#000000");
+    expect(code.props.d).toBe(passPath(cells));
+
+    // The badge's white goes round it, and nothing of the badge lies over it: the code's box holds the drawing alone.
+    expect(numberOf(screen.getByTestId("pass-badge").props.style, "width")).toBeGreaterThanOrEqual(side + 16);
+    expect(box.children).toHaveLength(1);
+    await view.unmount();
+  });
 });
 
 describe("the worst thing: nobody else's pass is ever shown on this phone", () => {
@@ -252,7 +294,7 @@ describe("the pass while it is open", () => {
     // The second is asked for 20 s on, when the first's window ends (its own 20 s from then).
     const queue = [good(RAVI_PASS, 20_000), good(NEXT_PASS, 30_000)];
     const fetchPass: FetchPass = jest.fn(() => Promise.resolve(queue.shift() ?? good(NEXT_PASS, 30_000)));
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     expect(drawn()).toBe(RAVI_PASS);
     await later(19_999);
@@ -264,7 +306,7 @@ describe("the pass while it is open", () => {
 
   it("a pass whose renewal has not come is taken off 30 seconds after it was asked for", async () => {
     const { fetchPass, asked } = answers(good(RAVI_PASS, 20_000), null);
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     await later(29_999);
     expect(drawn()).toBe(RAVI_PASS);
@@ -276,7 +318,7 @@ describe("the pass while it is open", () => {
 
   it("no answer takes the pass off and says so; nothing asks again until Try again", async () => {
     const { fetchPass, asked } = answers(good(RAVI_PASS, 20_000), { kind: "no_answer" }, good(NEXT_PASS, 20_000));
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     await later(20_000);
     expect(drawn()).toBeNull();
@@ -299,7 +341,7 @@ describe("the pass while it is open", () => {
       robotCheckKey: null,
       body: {},
     });
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     expect(screen.getByText("Too many passes. Try again in a minute.")).toBeTruthy();
     expect(drawn()).toBeNull();
@@ -307,7 +349,7 @@ describe("the pass while it is open", () => {
 
   it("in the background it asks nothing; back in front, a pass past its 30 seconds comes off and the next is asked for", async () => {
     const { fetchPass, asked } = answers(good(RAVI_PASS, 20_000), null);
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     await appMoves("background");
     await later(25_000);
@@ -331,9 +373,9 @@ describe("the pass while it is open", () => {
   it("after Close nothing more is asked, even when an answer was still away", async () => {
     const held = heldAnswer();
     const fetchPass: FetchPass = jest.fn(() => held.answer);
-    const view = await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    const view = await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
-    await view.rerender(<PassSheet open={false} trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await view.rerender(<PassSheet open={false} name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     held.go(good(RAVI_PASS, 20_000));
     // The answer lands first; only then does the clock move on.
     await later(0);
@@ -351,7 +393,7 @@ describe("the pass while it is open", () => {
       // The server answers 8 seconds later, with its window ending 20 seconds after that.
       return new Promise((resolve) => setTimeout(() => { resolve(good(RAVI_PASS, 20_000)); }, 8_000));
     });
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(8_000);
     expect(drawn()).toBe(RAVI_PASS);
     await later(21_999);
@@ -365,7 +407,7 @@ describe("the pass while it is open", () => {
   it("an answer that lands while the app is in the background asks nothing more", async () => {
     const held = heldAnswer();
     const fetchPass: FetchPass = jest.fn(() => held.answer);
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     const was = AppState.currentState;
     Object.defineProperty(AppState, "currentState", { value: "background", configurable: true });
@@ -383,7 +425,7 @@ describe("the pass while it is open", () => {
 
   it("where brightness is the whole phone's, the app in the background gives it back, and in front takes it again", async () => {
     const { fetchPass } = answers(good(RAVI_PASS, 20_000), null);
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     expect(Brightness.setBrightnessAsync).toHaveBeenLastCalledWith(1);
     await appMoves("background");
@@ -396,12 +438,12 @@ describe("the pass while it is open", () => {
 
   it("the screen is kept awake and at full brightness while it is open, and both go back when it closes", async () => {
     const { fetchPass } = answers(good(RAVI_PASS, 20_000));
-    const view = await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    const view = await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     expect(activateKeepAwakeAsync).toHaveBeenCalledTimes(1);
     expect(Brightness.setBrightnessAsync).toHaveBeenCalledWith(1);
     expect(deactivateKeepAwake).not.toHaveBeenCalled();
-    await view.rerender(<PassSheet open={false} trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+    await view.rerender(<PassSheet open={false} name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
     await later(0);
     expect(deactivateKeepAwake).toHaveBeenCalledTimes(1);
     // The same hold it took, or the screen would never sleep again while the app is open.
@@ -416,10 +458,10 @@ describe("the pass while it is open", () => {
     Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
     try {
       const { fetchPass } = answers(good(RAVI_PASS, 20_000));
-      const view = await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+      const view = await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
       await later(0);
       expect(Brightness.getBrightnessAsync).not.toHaveBeenCalled();
-      await view.rerender(<PassSheet open={false} trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+      await view.rerender(<PassSheet open={false} name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
       await later(0);
       expect(Brightness.restoreSystemBrightnessAsync).toHaveBeenCalledTimes(1);
       expect(Brightness.setBrightnessAsync).toHaveBeenCalledTimes(1);
@@ -588,7 +630,7 @@ describe("a pass with no signal, while it is open", () => {
 
   it("the server's pass, when it comes at once, is the one drawn", async () => {
     const fetchPass: FetchPass = jest.fn(() => Promise.resolve(good(RAVI_PASS)));
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
     await later(0);
     await later(OWN_PASS_AFTER_MS);
     expect(drawn(ownAt(0))).toBe(RAVI_PASS);
@@ -597,7 +639,7 @@ describe("a pass with no signal, while it is open", () => {
   it("while the server is slow the phone's own is drawn after two seconds, with no word of being offline; the server's replaces it", async () => {
     let answer: (reply: Answer<CheckinPassResponse>) => void = () => undefined;
     const fetchPass: FetchPass = jest.fn(() => new Promise<Answer<CheckinPassResponse>>((resolve) => (answer = resolve)));
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
     await later(OWN_PASS_AFTER_MS - 1);
     expect(drawn()).toBeNull();
     await later(1);
@@ -616,7 +658,7 @@ describe("a pass with no signal, while it is open", () => {
       answers += 1;
       return Promise.resolve<Answer<CheckinPassResponse>>(answers < 3 ? { kind: "no_answer" } : good(RAVI_PASS));
     });
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
     await later(0);
     expect(screen.getByText(PASS_OFFLINE)).toBeTruthy();
     await later(OFFLINE_ASK_AGAIN_MS);
@@ -631,7 +673,7 @@ describe("a pass with no signal, while it is open", () => {
 
   it("with no answer it says it is offline and makes a new pass as each window begins", async () => {
     const fetchPass: FetchPass = jest.fn(() => Promise.resolve<Answer<CheckinPassResponse>>({ kind: "no_answer" }));
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
     await later(0);
     expect(screen.getByText(PASS_OFFLINE)).toBeTruthy();
     expect(drawn(ownAt(0))).toBe(ownAt(0));
@@ -657,10 +699,70 @@ describe("a pass with no signal, while it is open", () => {
         body: {},
       }),
     );
-    await render(<PassSheet open trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
+    await render(<PassSheet open name="Ravi Kumar" trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={own} />);
     await later(0);
     await later(OWN_PASS_AFTER_MS);
     expect(screen.getByText(words)).toBeTruthy();
     expect(drawn(ownAt(0))).toBeNull();
+  });
+});
+
+describe("the badge (44a)", () => {
+  const start = Date.parse("2026-10-28T10:00:05.000Z");
+  beforeEach(() => {
+    jest.useFakeTimers({ now: start });
+  });
+  afterEach(() => {
+    setMotionAllowed(false);
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+  const later = async (ms: number) => {
+    await act(async () => {
+      jest.advanceTimersByTime(ms);
+      await Promise.resolve();
+    });
+  };
+  const show = (name: string | null, fetchPass: FetchPass) => render(<PassSheet open name={name} trainer={false} onClose={() => undefined} fetchPass={fetchPass} makeOwnPass={null} />);
+  const good = (pass: string, endsInMs: number): Answer<CheckinPassResponse> => ({ kind: "ok", data: { pass, refreshAt: new Date(Date.now() + endsInMs).toISOString() } });
+
+  it("carries the member's own name and letters, before the code has come too; no name typed, no name made up", async () => {
+    const view = await show("Zoë van der Berg", () => new Promise<never>(() => undefined));
+    await later(0);
+    const badge = within(screen.getByTestId("pass-badge"));
+    expect(badge.getByText("Zoë van der Berg")).toBeTruthy();
+    expect(badge.getByText("ZV")).toBeTruthy();
+    expect(badge.getByText("Member")).toBeTruthy();
+    expect(badge.getByText(PASS_GETTING)).toBeTruthy();
+    await view.unmount();
+    const nameless = await show(null, () => new Promise<never>(() => undefined));
+    await later(0);
+    expect(within(screen.getByTestId("pass-badge")).getAllByText(/./).map((one) => String(one.props.children))).toEqual(["Member", PASS_GETTING]);
+    await nameless.unmount();
+  });
+
+  it("with no pass, the badge says why and Try again is on it; there is no code and no bar to hold up", async () => {
+    setMotionAllowed(true);
+    const view = await show("Ravi Kumar", () => Promise.resolve({ kind: "no_answer" }));
+    await later(0);
+    const badge = within(screen.getByTestId("pass-badge"));
+    expect(badge.getByText(PASS_COULD_NOT)).toBeTruthy();
+    expect(badge.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(drawn()).toBeNull();
+    expect(screen.queryByTestId("pass-time", { includeHiddenElements: true })).toBeNull();
+    await view.unmount();
+  });
+
+  it("the bar is there with the code, and starts again with the next one", async () => {
+    setMotionAllowed(true);
+    const queue = [good(RAVI_PASS, 20_000)];
+    const view = await show("Ravi Kumar", jest.fn(() => Promise.resolve(queue.shift() ?? good(NEXT_PASS, 30_000))));
+    await later(0);
+    expect(drawn()).toBe(RAVI_PASS);
+    expect(screen.getByTestId("pass-time", { includeHiddenElements: true })).toBeTruthy();
+    await later(20_000);
+    expect(drawn()).toBe(NEXT_PASS);
+    expect(screen.getByTestId("pass-time", { includeHiddenElements: true })).toBeTruthy();
+    await view.unmount();
   });
 });

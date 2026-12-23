@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Platform, StyleSheet, View } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Animated, AppState, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import * as Brightness from "expo-brightness";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import type { CheckinPassResponse } from "@app/shared";
 import { Button } from "../../look/Button";
-import { colours } from "../../look/colours";
-import { Sheet } from "../../look/Sheet";
-import { MIDDLE_INSET, passSide } from "../../look/sizing";
-import { Txt } from "../../look/Txt";
+import { colours, objects, shadows, sizes } from "../../look/colours";
+import { Icon } from "../../look/Icon";
+import { Modal } from "../../look/Modal";
+import { useMotion } from "../../look/Motion";
+import { BADGE_HANGS, BADGE_SIDE, MIDDLE_INSET, badgeHangs, passSide } from "../../look/sizing";
+import { fonts, Txt } from "../../look/Txt";
 import type { Answer } from "../../session/calls";
-import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passPath } from "./passView";
+import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passLeft, passPath } from "./passView";
 import { untilNextWindowMs } from "./phonePass";
+import { lettersOf } from "./PlaceCircle";
 import { usePageSize } from "../../look/Sides";
 
 // The member's pass (spec Part 3 §12.2): the code the front desk reads. One pass a person, good at
@@ -27,6 +31,10 @@ import { usePageSize } from "../../look/Sides";
 // than two seconds away (a phone opened with no signal tries for a while before it says so). With
 // it on screen the server is asked again every 25 seconds and when the app comes back to the front,
 // and the server's pass, once it comes, is shown instead.
+//
+// It is a member's badge on a lanyard over the whole screen (44a, Kd's drawing): the strap and its gold clip, the member's
+// letters and name, the code on plain white, and a bar that runs down to when the code changes. The code itself is drawn
+// as it was before the badge, cell for cell and as large: a desk's scanner reads that alone.
 
 export const PASS_PATH = "/v1/users/me/checkin-pass";
 export const PASS_COULD_NOT = "We couldn’t get your pass just now. Please try again.";
@@ -43,11 +51,13 @@ export type FetchPass = () => Promise<Answer<CheckinPassResponse>>;
 /** This window's pass made by the phone itself, or null when it cannot make one. */
 export type MakeOwnPass = (nowMs: number) => string | null;
 /** `offline`: the server could not be reached, rather than refused. */
-type Shown = { status: "loading" } | { status: "ready"; pass: string } | { status: "failed"; message: string; offline: boolean };
+type Shown = { status: "loading" } | { status: "ready"; pass: string; changesAt: number } | { status: "failed"; message: string; offline: boolean };
 const LOADING: Shown = { status: "loading" };
 
 interface PassSheetProps {
   open: boolean;
+  /** The member's own name, on the badge; null while they have typed none. */
+  name: string | null;
   /** A personal trainer scans it themselves; anywhere else it is the scanner at the desk. */
   trainer: boolean;
   onClose: () => void;
@@ -56,15 +66,15 @@ interface PassSheetProps {
   makeOwnPass: MakeOwnPass | null;
 }
 
-export function PassSheet({ open, trainer, onClose, fetchPass, makeOwnPass }: PassSheetProps) {
+export function PassSheet({ open, name, trainer, onClose, fetchPass, makeOwnPass }: PassSheetProps) {
   return (
-    <Sheet open={open} title="Your pass" onClose={onClose} place="middle">
-      {open ? <PassBody trainer={trainer} fetchPass={fetchPass} makeOwnPass={makeOwnPass} /> : null}
-    </Sheet>
+    <Modal visible={open} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      {open ? <PassBody name={name} trainer={trainer} onClose={onClose} fetchPass={fetchPass} makeOwnPass={makeOwnPass} /> : null}
+    </Modal>
   );
 }
 
-function PassBody({ trainer, fetchPass, makeOwnPass }: { trainer: boolean; fetchPass: FetchPass; makeOwnPass: MakeOwnPass | null }) {
+function PassBody({ name, trainer, onClose, fetchPass, makeOwnPass }: Omit<PassSheetProps, "open">) {
   const [shown, setShown] = useState<Shown>(LOADING);
   // Bumped by Try again, which starts the asking over.
   const [attempt, setAttempt] = useState(0);
@@ -133,12 +143,13 @@ function PassBody({ trainer, fetchPass, makeOwnPass }: { trainer: boolean; fetch
       }
       const age = Date.now() - askedAt;
       shownAt = askedAt;
-      setShown({ status: "ready", pass: answer.data.pass });
+      // A slow answer has used up part of the wait already.
+      const wait = Math.max(1_000, nextPassDelayMs(answer.data.refreshAt, Date.now()) - age);
+      setShown({ status: "ready", pass: answer.data.pass, changesAt: Date.now() + wait });
       stale = setTimeout(takeOff, Math.max(0, PASS_GOOD_MS - age));
       // Not "active": the state the app starts in may not be known yet, and a pass on screen is in front.
       if (AppState.currentState !== "background") {
-        // A slow answer has used up part of the wait already.
-        next = setTimeout(() => void ask(), Math.max(1_000, nextPassDelayMs(answer.data.refreshAt, Date.now()) - age));
+        next = setTimeout(() => void ask(), wait);
       }
     };
 
@@ -168,54 +179,220 @@ function PassBody({ trainer, fetchPass, makeOwnPass }: { trainer: boolean; fetch
   }, [attempt, fetchPass]);
 
   // The phone's own pass, while the server's is slow or out of reach; never over a refusal.
-  if (own !== null && (shown.status === "loading" ? slow : shown.status === "failed" && shown.offline)) {
-    return <ReadyPass pass={own} trainer={trainer} offline={shown.status === "failed"} />;
-  }
-  if (shown.status === "loading") {
-    return (
-      <View style={styles.waiting}>
-        <ActivityIndicator color={colours.textSoft} />
-        <Txt kind="small">{PASS_GETTING}</Txt>
-      </View>
-    );
-  }
-  if (shown.status === "failed") {
-    return (
-      <View style={styles.failed}>
-        <Txt colour="badText">{shown.message}</Txt>
-        <Button
-          label="Try again"
-          kind="soft"
-          small
-          onPress={() => {
-            setShown(LOADING);
-            setAttempt((n) => n + 1);
-          }}
-        />
-      </View>
-    );
-  }
-  return <ReadyPass pass={shown.pass} trainer={trainer} offline={false} />;
+  const usesOwn = own !== null && (shown.status === "loading" ? slow : shown.status === "failed" && shown.offline);
+  const ready = usesOwn ? { ...own, offline: shown.status === "failed" } : shown.status === "ready" ? { ...shown, offline: false } : null;
+  const failed = ready === null && shown.status === "failed" ? shown.message : null;
+  return (
+    <Badge name={name} cold={failed !== null} onClose={onClose}>
+      {ready !== null ? (
+        <ReadyPass pass={ready.pass} changesAt={ready.changesAt} trainer={trainer} offline={ready.offline} />
+      ) : failed !== null ? (
+        <View style={styles.middle}>
+          <Square dashed>
+            <Txt colour="inkBad" style={styles.said}>
+              {failed}
+            </Txt>
+          </Square>
+          <Button
+            label="Try again"
+            small
+            style={styles.again}
+            onPress={() => {
+              setShown(LOADING);
+              setAttempt((n) => n + 1);
+            }}
+          />
+        </View>
+      ) : (
+        <View style={styles.middle}>
+          <Square>
+            <Txt colour="inkFaint" style={styles.said}>
+              {PASS_GETTING}
+            </Txt>
+          </Square>
+        </View>
+      )}
+    </Badge>
+  );
 }
 
-function ReadyPass({ pass, trainer, offline }: { pass: string; trainer: boolean; offline: boolean }) {
+/** How wide the code is drawn, and so its badge: a whole number of points a cell, so no cell's edge is blurred into the
+ *  next, and as large as the screen gave it before the badge. */
+function useCodeSide(cellsAcross: number): number {
+  const { width, height } = usePageSize();
+  return Math.max(1, Math.floor(passSide(width, height, MIDDLE_INSET) / cellsAcross)) * cellsAcross;
+}
+/** A pass's code, its clear border included: 33 cells and 4 each side. The badge is as wide before the code has come. */
+const CELLS_ACROSS = 41;
+
+/** The badge over the whole screen: its strap from the top of the phone to a gold clip, the member's letters and name, and
+ *  under them what the pass is now. `cold`: there is no pass, so the strap and the light are grey and nobody holds it up. */
+function Badge({ name, cold, onClose, children }: { name: string | null; cold: boolean; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { height } = usePageSize();
+  const hangs = badgeHangs(height);
+  const wide = useCodeSide(CELLS_ACROSS) + BADGE_SIDE * 2;
   return (
-    <View style={styles.ready}>
-      <PassCode pass={pass} />
-      <Txt colour="text" style={styles.centre}>
-        {trainer ? "Hold this up for your trainer to scan." : "Hold this up to the scanner to check in."}
-      </Txt>
-      <Txt kind="small" style={styles.centre}>
-        {offline ? PASS_OFFLINE : "It changes every 30 seconds."}
-      </Txt>
+    <View testID="pass-page" accessibilityViewIsModal style={styles.page}>
+      <Glow cold={cold} />
+      <ScrollView testID="pass-scroll" contentContainerStyle={[styles.scroll, { paddingTop: hangs, paddingBottom: insets.bottom + 24 }]} bounces={false}>
+        <Strap cold={cold} top={hangs - BADGE_HANGS} />
+        <View testID="pass-badge" style={[styles.badge, { width: wide }]}>
+          <View style={styles.head}>
+            <View style={styles.stripes} pointerEvents="none">
+              <View style={[styles.stripe, styles.stripeWide]} />
+              <View style={[styles.stripe, styles.stripeThin]} />
+            </View>
+            <View style={styles.slot} />
+            <View style={styles.face}>
+              {name === null ? (
+                <Icon name="user" size={24} colour="goldFoil" />
+              ) : (
+                <Txt colour="goldFoil" style={styles.letters}>
+                  {lettersOf(name)}
+                </Txt>
+              )}
+            </View>
+            <View style={styles.grow}>
+              {name === null ? null : (
+                <Txt colour="text" numberOfLines={2} style={styles.name}>
+                  {name}
+                </Txt>
+              )}
+              <Txt kind="printed" colour="goldFoil">
+                Member
+              </Txt>
+            </View>
+          </View>
+          {children}
+        </View>
+      </ScrollView>
+      <View style={[styles.bar, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <Txt kind="h2" style={styles.title}>
+          Your pass
+        </Txt>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
+          <Icon name="x" size={18} />
+        </Pressable>
+      </View>
     </View>
   );
 }
 
+/** The warm light behind the badge; grey with no pass. */
+function Glow({ cold }: { cold: boolean }) {
+  const colour = cold ? colours.text : colours.orange;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id="passGlow" cx="50%" cy="46%" rx="70%" ry="36%">
+            <Stop offset="0" stopColor={colour} stopOpacity={cold ? 0.08 : 0.26} />
+            <Stop offset="1" stopColor={colour} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#passGlow)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** The two ends of the strap, from the top of the phone to the gold clip the badge hangs on. */
+function Strap({ cold, top }: { cold: boolean; top: number }) {
+  const [edge, body, light] = cold ? [colours.strapGreyDeep, colours.strapGrey, colours.strapGreyLight] : [colours.strapDeep, colours.orange, colours.strapLight];
+  return (
+    <View style={[styles.strap, { top }]} pointerEvents="none">
+      <Svg width={150} height={150} viewBox="0 0 150 150">
+        <Defs>
+          <LinearGradient id="strap" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={edge} />
+            <Stop offset="0.26" stopColor={body} />
+            <Stop offset="0.5" stopColor={light} />
+            <Stop offset="0.74" stopColor={body} />
+            <Stop offset="1" stopColor={edge} />
+          </LinearGradient>
+        </Defs>
+        <G transform="rotate(-15 35 -20)">
+          <Path d="M22 -20h26v200h-26z" fill="url(#strap)" />
+        </G>
+        <G transform="rotate(15 115 -20)">
+          <Path d="M102 -20h26v200h-26z" fill="url(#strap)" />
+        </G>
+      </Svg>
+      <View style={styles.clip} />
+      <View style={styles.tongue} />
+    </View>
+  );
+}
+
+/** Where the code will be, or would have been: a soft striped square, or a dashed one. It is the code's own size, and grows
+ *  with its words. */
+function Square({ dashed = false, children }: { dashed?: boolean; children: ReactNode }) {
+  const side = useCodeSide(CELLS_ACROSS) - BADGE_SIDE * 2;
+  return (
+    <View style={[styles.square, { width: side, minHeight: side }, dashed ? styles.squareDashed : styles.squareWaiting]}>
+      {dashed ? null : (
+        <Svg width={side} height={side} style={styles.squareStripes}>
+          {Array.from({ length: Math.ceil((side * 2) / 40) }, (_, at) => (
+            <Path key={at} d={`M${String(at * 40 - side)} ${String(side)}L${String(at * 40)} 0`} stroke={colours.stripeDark} strokeWidth={14} />
+          ))}
+        </Svg>
+      )}
+      {children}
+    </View>
+  );
+}
+
+function ReadyPass({ pass, changesAt, trainer, offline }: { pass: string; changesAt: number; trainer: boolean; offline: boolean }) {
+  return (
+    <View style={styles.ready}>
+      <PassCode pass={pass} />
+      <TimeLeft changesAt={changesAt} />
+      <View style={styles.words}>
+        <Txt kind="paperStrong" style={styles.centre}>
+          {trainer ? "Hold this up for your trainer to scan." : "Hold this up to the scanner to check in."}
+        </Txt>
+        <Txt kind="paperSmall" colour={offline ? "inkOrange" : "inkSoft"} style={[styles.centre, offline ? styles.offline : null]}>
+          {offline ? PASS_OFFLINE : "It changes every 30 seconds."}
+        </Txt>
+      </View>
+    </View>
+  );
+}
+
+/** The bar that runs down to when the code changes. Not drawn where the phone's animations are off: the words under it say
+ *  the same. */
+function TimeLeft({ changesAt }: { changesAt: number }) {
+  const moves = useMotion();
+  const left = useRef(new Animated.Value(passLeft(changesAt, Date.now()))).current;
+  useEffect(() => {
+    if (!moves) return undefined;
+    const now = passLeft(changesAt, Date.now());
+    left.setValue(now);
+    const run = Animated.timing(left, { toValue: 0, duration: now * PASS_GOOD_MS, easing: Easing.linear, useNativeDriver: true });
+    run.start();
+    return () => {
+      run.stop();
+    };
+  }, [changesAt, left, moves]);
+  if (!moves) return <View style={styles.noTime} />;
+  return (
+    <View testID="pass-time" style={styles.time} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={[styles.timeLeft, { transform: [{ scaleX: left }] }]} />
+    </View>
+  );
+}
+
+interface OwnPass {
+  pass: string;
+  /** When this window ends, and the next pass is made. */
+  changesAt: number;
+}
+
 /** The phone's own pass for this window, made again as each window begins and when the app comes
  *  back to the front (a phone in the background may not have woken for it), or null. */
-function useOwnPass(makeOwnPass: MakeOwnPass | null): string | null {
-  const [own, setOwn] = useState<string | null>(() => makeOwnPass?.(Date.now()) ?? null);
+function useOwnPass(makeOwnPass: MakeOwnPass | null): OwnPass | null {
+  const [own, setOwn] = useState<OwnPass | null>(() => ownPassAt(makeOwnPass, Date.now()));
   useEffect(() => {
     if (makeOwnPass === null) {
       setOwn(null);
@@ -224,8 +401,9 @@ function useOwnPass(makeOwnPass: MakeOwnPass | null): string | null {
     let next: ReturnType<typeof setTimeout> | null = null;
     const make = () => {
       if (next !== null) clearTimeout(next);
-      setOwn(makeOwnPass(Date.now()));
-      next = setTimeout(make, untilNextWindowMs(Date.now()));
+      const now = Date.now();
+      setOwn(ownPassAt(makeOwnPass, now));
+      next = setTimeout(make, untilNextWindowMs(now));
     };
     make();
     const moved = AppState.addEventListener("change", (state) => {
@@ -239,18 +417,27 @@ function useOwnPass(makeOwnPass: MakeOwnPass | null): string | null {
   return own;
 }
 
+function ownPassAt(makeOwnPass: MakeOwnPass | null, nowMs: number): OwnPass | null {
+  const pass = makeOwnPass?.(nowMs) ?? null;
+  return pass === null ? null : { pass, changesAt: nowMs + untilNextWindowMs(nowMs) };
+}
+
 function PassCode({ pass }: { pass: string }) {
-  const { width, height } = usePageSize();
   const cells = passCells(pass);
-  if (cells === null) return <Txt colour="badText">{PASS_COULD_NOT}</Txt>;
-  const across = cells.length + PASS_QUIET_CELLS * 2;
-  // A whole number of points a cell, so no cell's edge is blurred into the next.
-  const side = Math.max(1, Math.floor(passSide(width, height, MIDDLE_INSET) / across)) * across;
+  const across = (cells?.length ?? 0) + PASS_QUIET_CELLS * 2;
+  const side = useCodeSide(across);
+  if (cells === null) {
+    return (
+      <Txt colour="inkBad" style={styles.said}>
+        {PASS_COULD_NOT}
+      </Txt>
+    );
+  }
   return (
     // Black on white whatever the app's colours: that is what a scanner reads.
     <View accessible accessibilityRole="image" accessibilityLabel="Your check-in pass" style={[styles.code, { width: side, height: side }]}>
       <Svg width={side} height={side} viewBox={`0 0 ${String(across)} ${String(across)}`}>
-        <Rect width={across} height={across} fill={colours.passLight} />
+        <Rect testID="pass-white" width={across} height={across} fill={colours.passLight} />
         <Path testID="pass-code" d={passPath(cells)} fill={colours.passDark} />
       </Svg>
     </View>
@@ -296,10 +483,43 @@ function useBrightAndAwake() {
   }, []);
 }
 
+const FACE = 58;
+
 const styles = StyleSheet.create({
-  waiting: { alignItems: "center", gap: 10, paddingVertical: 48 },
-  failed: { gap: 12, alignItems: "flex-start", paddingBottom: 8 },
-  ready: { alignItems: "center", gap: 8 },
-  code: { alignSelf: "center", borderRadius: 16, overflow: "hidden", backgroundColor: colours.passLight },
+  page: { flex: 1, backgroundColor: colours.page },
+  scroll: { flexGrow: 1, alignItems: "center" },
+  // Held over the badge, so Close is there however far a small phone has scrolled.
+  bar: { position: "absolute", left: sizes.edge, right: sizes.edge, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { fontSize: 18, lineHeight: 24, letterSpacing: 0 },
+  close: { width: sizes.press, height: sizes.press, borderRadius: sizes.press / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.raised, borderWidth: 1, borderColor: colours.lineStrong },
+  strap: { position: "absolute", alignSelf: "center", width: 150, height: BADGE_HANGS + 12, zIndex: 2 },
+  clip: { position: "absolute", top: 132, alignSelf: "center", width: 70, height: 34, borderRadius: 9, backgroundColor: colours.goldFoil, experimental_backgroundImage: objects.gold, boxShadow: shadows.metal },
+  tongue: { position: "absolute", top: 160, alignSelf: "center", width: 16, height: 18, borderBottomLeftRadius: 6, borderBottomRightRadius: 6, backgroundColor: colours.goldFoil, experimental_backgroundImage: objects.goldTongue },
+  badge: { borderRadius: 24, overflow: "hidden", backgroundColor: colours.passLight, boxShadow: shadows.badge },
+  head: { flexDirection: "row", alignItems: "center", gap: 13, minHeight: 98, paddingTop: 26, paddingHorizontal: 18, paddingBottom: 14, overflow: "hidden", backgroundColor: colours.board, experimental_backgroundImage: objects.dark },
+  stripes: { position: "absolute", top: 0, right: 0, bottom: 0, width: 120, overflow: "hidden" },
+  stripe: { position: "absolute", top: -60, height: 260, transform: [{ rotate: "31deg" }], experimental_backgroundImage: objects.stripe },
+  stripeWide: { right: 30, width: 46, opacity: 0.9 },
+  stripeThin: { right: 4, width: 9, opacity: 0.55 },
+  slot: { position: "absolute", top: 9, left: "50%", marginLeft: -22, width: 44, height: 9, borderRadius: 5, backgroundColor: colours.page },
+  face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 2.5, borderColor: colours.goldFoil, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center" },
+  letters: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24 },
+  grow: { flex: 1, gap: 2 },
+  // The badge's stripes run at the head's right: a long name lies over them, on a shade.
+  name: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 21, textShadowColor: colours.wordShadow, textShadowRadius: 6 },
+  middle: { alignItems: "center", gap: 18, paddingTop: 16, paddingBottom: 24 },
+  square: { borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center", paddingHorizontal: 26, paddingVertical: 20 },
+  squareWaiting: { backgroundColor: colours.stripeLight },
+  squareStripes: { position: "absolute", top: 0, left: 0 },
+  squareDashed: { borderWidth: 2, borderStyle: "dashed", borderColor: colours.dashOnPaper },
+  said: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  again: { alignSelf: "center" },
+  ready: { alignItems: "center", paddingTop: 6 },
+  code: { alignSelf: "center", backgroundColor: colours.passLight },
+  time: { alignSelf: "stretch", marginTop: 4, marginHorizontal: BADGE_SIDE + 16, height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: colours.barEmpty },
+  timeLeft: { width: "100%", height: 6, borderRadius: 3, backgroundColor: colours.orange, transformOrigin: "left", experimental_backgroundImage: objects.strip },
+  noTime: { height: 10 },
+  words: { alignSelf: "stretch", gap: 4, paddingTop: 12, paddingHorizontal: 22, paddingBottom: 20 },
+  offline: { fontFamily: fonts.bold },
   centre: { textAlign: "center" },
 });

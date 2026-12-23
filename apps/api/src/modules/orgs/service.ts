@@ -50,6 +50,7 @@ import { roleById } from "./staffInvites/repo.js";
 import { isThrowawayEmail } from "./throwaway.js";
 import { myWaiverStates } from "./waiver/repo.js";
 import { agreementsToSign } from "./agreement/toSign.js";
+import { placeLogosOf } from "./placeLogo/repo.js";
 import {
   ORG_PRIVILEGES,
   OWNER_ONLY_PRIVILEGES,
@@ -600,6 +601,8 @@ export async function listMyOrgs(
   const waivers = await myWaiverStates(deps.sql, userId, memberOf);
   // Their own memberships' agreements to sign in the app (20c): the card asks with them too.
   const toSign = await agreementsToSign({ sql: deps.sql, now: () => deps.now?.() ?? new Date() }, userId, memberOf);
+  // Each place's own logo, for its circle on the phone (44a): the places they belong to, and those that lately removed them.
+  const logos = await placeLogosOf(deps.sql, [...memberOf, ...former.map((f) => f.org.id)]);
   return myOrgsResponseSchema.parse({
     orgs: rows.map((r) => {
       // COMPUTED ONCE PER ROW because two fields below now need it, and calling
@@ -728,11 +731,13 @@ export async function listMyOrgs(
       newMessages: r.isMember ? (newMessages.get(r.id) ?? 0) : 0,
       waiver: r.isMember ? (waivers.get(r.id) ?? null) : null,
       agreementsToSign: r.isMember ? (toSign.get(r.id) ?? []) : [],
+      logoId: r.isMember ? (logos.get(r.id) ?? null) : null,
       };
     }),
     formerOrgs: former.map((f) => ({
       ...toOrgSummary(f.org),
       removedAt: f.removedAt.toISOString(),
+      logoId: logos.get(f.org.id) ?? null,
     })),
   });
 }

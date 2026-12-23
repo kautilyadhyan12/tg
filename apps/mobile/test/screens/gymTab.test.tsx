@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { File } from "expo-file-system";
 import { memberReferralResponseSchema, referralMemberGiftWords, referralTickets } from "@app/shared";
 import { App } from "../../src/App";
 import { fakeServer, kept, memoryStore, refusal, tokens, type Route } from "../kit";
+import { placeInFront } from "./places";
 
-// The Gym tab as drawn (43e): a picture on top, one place at a time on a switch, its things as boxes.
+// The Gym tab as drawn (44a): a picture on top, one place at a time as a card with the others behind it, its things as
+// stickers on shelves.
 
 const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000", webUrl: "http://localhost:5173" };
 const noWait = () => Promise.resolve();
@@ -32,8 +35,7 @@ async function openGym(routes: Record<string, Route>) {
   await fireEvent.press(tab);
   return server;
 }
-const pick = (name: string) => fireEvent.press(screen.getByRole("radio", { name }));
-const picked = (name: string): unknown => screen.getByRole("radio", { name }).props.accessibilityState;
+const pick = (name: string) => fireEvent.press(screen.getByRole("button", { name: `Show ${name}` }));
 
 const { notifications } = jest.requireMock<{ notifications: { taps: ((response: unknown) => void)[] } }>("expo-notifications");
 const tapInbox = (gymId: string) => ({ notification: { request: { identifier: `n-${gymId}`, content: { data: { kind: "gym_inbox", gymId } } } } });
@@ -65,18 +67,19 @@ const broken: Route = () => refusal(500, "internal", "Something went wrong.");
 describe("the worst thing: one place's pass, membership or messages never shown under another place's name after the switch", () => {
   it("switched to Lotus Yoga, every box, the pass's words and the calendar are Lotus's, and a box opens Lotus's page alone", async () => {
     const server = await openGym({ "/v1/orgs/mine": mine(org(IRON, { newMessages: 2 }), org(LOTUS)) });
-    // The first is picked: Iron House's boxes, its two new messages.
+    // The first is in front: Iron House's things, its two new messages on the Inbox.
     expect(await screen.findByLabelText("Inbox at Iron House, 2 new messages")).toBeTruthy();
-    expect(screen.getByText("2 new")).toBeTruthy();
+    expect(screen.getByText("2")).toBeTruthy();
     expect(screen.queryByLabelText(/at Lotus Yoga/)).toBeNull();
 
     await pick("Lotus Yoga");
     expect(await screen.findByLabelText("Inbox at Lotus Yoga")).toBeTruthy();
-    // Nothing of Iron House is left on the page but its name on the switch.
+    // Nothing of Iron House is left on the page but its name on the card behind.
     expect(screen.queryByLabelText(/at Iron House/)).toBeNull();
-    expect(screen.queryByText("2 new")).toBeNull();
+    expect(screen.queryByText("2")).toBeNull();
     expect(screen.getAllByText("Iron House")).toHaveLength(1);
-    expect(screen.getByText("From your yoga studio")).toBeTruthy();
+    expect(within(screen.getByTestId(`place-behind-${IRON.id}`)).getByText("Iron House")).toBeTruthy();
+    expect(within(screen.getByTestId(`place-card-${LOTUS.id}`)).getByText("Yoga studio · London")).toBeTruthy();
     // The days they came are read for Lotus Yoga.
     await waitFor(() => {
       expect(server.paths().some((path) => path.includes(LOTUS.id) && path.includes("attendance"))).toBe(true);
@@ -102,7 +105,7 @@ describe("the worst thing, where the second place's reads fail", () => {
     });
     // Iron House's own, first.
     const line = await screen.findByTestId(`invite-line-${IRON.id}`);
-    expect(within(line).getByText(/^You get/)).toBeTruthy();
+    expect(within(line).getByText(/^Get £10.00 off/)).toBeTruthy();
     await waitFor(() => {
       expect(within(screen.getByTestId(`days-${IRON.id}`)).queryAllByLabelText(/, checked in$/)).toHaveLength(1);
     });
@@ -113,20 +116,20 @@ describe("the worst thing, where the second place's reads fail", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(screen.queryByTestId(`invite-line-${IRON.id}`)).toBeNull();
-    expect(screen.queryByText(/^You get/)).toBeNull();
+    expect(screen.queryByText(/^Get £10.00 off/)).toBeNull();
     expect(screen.queryByTestId(`days-${IRON.id}`)).toBeNull();
     expect(screen.queryAllByLabelText(/, checked in$/)).toHaveLength(0);
   });
 });
 
-describe("no ask to sign is hidden behind the switch (43e's review, H1)", () => {
-  it("another place's waiver ask is above the switch and names its place; the tab does not move", async () => {
+describe("no ask to sign is hidden behind another place (43e's review, H1)", () => {
+  it("another place's waiver ask is above the cards and names its place; the tab does not move", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON, { waiver: "to_sign" }), org(LOTUS, { waiver: "to_sign" })) });
     // Both ask: the first is shown, and Lotus Yoga's ask is on the screen too.
     expect(await screen.findByTestId(`waiver-ask-${IRON.id}`)).toBeTruthy();
     expect(screen.getByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
     expect(String(screen.getByTestId(`waiver-ask-${LOTUS.id}`).props.accessibilityLabel)).toContain("Lotus Yoga");
-    expect(picked("Iron House")).toEqual({ selected: true });
+    expect(placeInFront()).toBe("Iron House");
   });
 
   it("an ask that arrives later at the place not shown is on the screen at the next read", async () => {
@@ -139,7 +142,7 @@ describe("no ask to sign is hidden behind the switch (43e's review, H1)", () => 
     await fireEvent.press(screen.getByLabelText("My membership at Iron House"));
     await fireEvent.press(within(await screen.findByTestId("membership-page")).getByLabelText("Back"));
     expect(await screen.findByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
-    expect(picked("Iron House")).toEqual({ selected: true });
+    expect(placeInFront()).toBe("Iron House");
   });
 });
 
@@ -154,7 +157,7 @@ describe("a tapped notification", () => {
     const page = within(await screen.findByTestId("inbox-page"));
     await fireEvent.press(page.getByLabelText("Back"));
     await waitFor(() => {
-      expect(picked("Lotus Yoga")).toEqual({ selected: true });
+      expect(placeInFront()).toBe("Lotus Yoga");
     });
     expect(screen.getByLabelText("Inbox at Lotus Yoga")).toBeTruthy();
     expect(screen.queryByLabelText("Inbox at Iron House")).toBeNull();
@@ -162,43 +165,145 @@ describe("a tapped notification", () => {
 });
 
 describe("one place at a time", () => {
-  it("with one place there is no switch, and the eight boxes show with the picture's heading", async () => {
+  it("with one place there is no other card, and its eight things show with the picture's heading", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON)) });
     expect(await screen.findByRole("header", { name: "My gyms" })).toBeTruthy();
     // "Member" over the heading, and the place's green pill.
     expect(screen.getAllByText("Member")).toHaveLength(2);
-    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Show (?!my pass)/ })).toBeNull();
+    expect(screen.queryByText(/choose another/)).toBeNull();
     for (const thing of ["Inbox", "Updates", "Classes", "Events", "Leaderboard", "Challenges", "Personal training", "My membership"]) {
       expect(screen.getByLabelText(thing === "Inbox" ? "Inbox at Iron House" : `${thing} at Iron House`)).toBeTruthy();
     }
-    // No new messages: the Inbox box has no line.
-    expect(screen.queryByText(/ new$/)).toBeNull();
+    // A name under each and nothing else; no new messages, no count.
+    for (const line of ["Book a class", "What’s on", "Your rank", "This month", "Your sessions", "Plan and payments"]) expect(screen.queryByText(line)).toBeNull();
+    expect(within(screen.getByLabelText("Inbox at Iron House")).queryByText(/\d/)).toBeNull();
   });
 
-  it("with two places both names are on the switch, the first picked; pressing the second shows its boxes", async () => {
+  it("with two places the other's card looks out behind; pressing it brings that place to the front, and the first goes behind", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON), org(LOTUS)) });
     expect(await screen.findByLabelText("Classes at Iron House")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Iron House" }).props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByRole("radio", { name: "Lotus Yoga" }).props.accessibilityState).toEqual({ selected: false });
+    expect(screen.getByTestId(`place-card-${IRON.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`place-behind-${LOTUS.id}`)).toBeTruthy();
+    expect(screen.queryByText(/choose another/)).toBeNull();
     await pick("Lotus Yoga");
     expect(await screen.findByLabelText("Classes at Lotus Yoga")).toBeTruthy();
     expect(screen.queryByLabelText("Classes at Iron House")).toBeNull();
-    expect(screen.getByRole("radio", { name: "Lotus Yoga" }).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId(`place-card-${LOTUS.id}`)).toBeTruthy();
+    expect(screen.getByTestId(`place-behind-${IRON.id}`)).toBeTruthy();
+  });
+
+  it("with four, two look out behind and one line opens them all; a place that looks out of nowhere is picked there", async () => {
+    const more = [
+      { ...IRON, id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f60", name: "Harbour Boxing" },
+      { ...IRON, id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a71", name: "Coach Maya", orgType: "personal_trainer" },
+    ];
+    await openGym({ "/v1/orgs/mine": mine(org(IRON), org(LOTUS), ...more.map((one) => org(one))) });
+    expect(await screen.findByLabelText("Classes at Iron House")).toBeTruthy();
+    expect(screen.getAllByTestId(/^place-behind-/)).toHaveLength(2);
+    expect(screen.queryByText("Coach Maya")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "4 places · choose another" }));
+    const list = within(await screen.findByTestId("places-list"));
+    expect(list.getAllByRole("radio")).toHaveLength(4);
+    expect(list.getByRole("radio", { name: "Iron House, Gym · Pune" }).props.accessibilityState).toEqual({ selected: true });
+    await fireEvent.press(list.getByRole("radio", { name: "Coach Maya, Trainer · Pune" }));
+    await waitFor(() => {
+      expect(placeInFront()).toBe("Coach Maya");
+    });
+    expect(screen.queryByTestId("places-list")).toBeNull();
+    // Every thing the tab has shown every business stays, a trainer's too.
+    for (const thing of ["Classes", "Events", "Leaderboard", "Challenges"]) expect(screen.getByLabelText(`${thing} at Coach Maya`)).toBeTruthy();
   });
 
   it("a place asking for a signature is shown first, and the tab stays on it", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON), org(LOTUS, { waiver: "to_sign" })) });
     expect(await screen.findByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Lotus Yoga" }).props.accessibilityState).toEqual({ selected: true });
+    expect(placeInFront()).toBe("Lotus Yoga");
+    // The ask is inside its place's own card.
+    expect(within(screen.getByTestId(`place-card-${LOTUS.id}`)).getByTestId(`waiver-ask-${LOTUS.id}`)).toBeTruthy();
     expect(screen.queryByLabelText("Inbox at Iron House")).toBeNull();
   });
 
-  it("a thing a place does not offer has no box: Waiver only once signed, at that place alone", async () => {
+  it("a thing a place does not offer is not on its shelves: Waiver only once signed, at that place alone", async () => {
     await openGym({ "/v1/orgs/mine": mine(org(IRON), org(LOTUS, { waiver: "signed" })) });
     expect(await screen.findByLabelText("Inbox at Iron House")).toBeTruthy();
     expect(screen.queryByText("Waiver")).toBeNull();
     expect(screen.queryByText("Buy")).toBeNull();
     await pick("Lotus Yoga");
     expect(await screen.findByLabelText("Waiver at Lotus Yoga")).toBeTruthy();
+  });
+});
+
+const IRON_LOGO = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c81";
+const LOTUS_LOGO = "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d92";
+const download = jest.mocked(File.downloadFileAsync);
+
+describe("a business's own logo in its circle (44a)", () => {
+  beforeEach(() => {
+    download.mockClear();
+  });
+
+  it("each place's is read from its own address with this person's sign-in, and drawn in its own circle alone; one with none has its letters", async () => {
+    await openGym({ "/v1/orgs/mine": mine(org(IRON, { logoId: IRON_LOGO }), org(LOTUS)) });
+    const iron = within(await screen.findByTestId(`place-card-${IRON.id}`));
+    const picture = await iron.findByTestId(`place-logo-${IRON.id}`, { includeHiddenElements: true });
+    expect(JSON.stringify(picture.props.source)).toContain(IRON_LOGO);
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(download.mock.calls[0]?.[0]).toBe(`http://localhost:3000/v1/orgs/${IRON.id}/logo/${IRON_LOGO}`);
+    expect(download.mock.calls[0]?.[2]).toMatchObject({ headers: { authorization: "Bearer access-2" } });
+
+    await pick("Lotus Yoga");
+    const lotus = within(await screen.findByTestId(`place-card-${LOTUS.id}`));
+    expect(within(lotus.getByTestId(`place-circle-${LOTUS.id}`)).getByText("LY")).toBeTruthy();
+    expect(screen.queryByTestId(/^place-logo-/, { includeHiddenElements: true })).toBeNull();
+
+    // Kept on the phone under its id: shown again with nothing read.
+    await pick("Iron House");
+    expect(await screen.findByTestId(`place-logo-${IRON.id}`, { includeHiddenElements: true })).toBeTruthy();
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("one that does not come leaves the letters, and the place works as before", async () => {
+    download.mockRejectedValueOnce(new Error("response has status: 404"));
+    await openGym({ "/v1/orgs/mine": mine(org(LOTUS, { logoId: LOTUS_LOGO })) });
+    const card = within(await screen.findByTestId(`place-card-${LOTUS.id}`));
+    await waitFor(() => {
+      expect(download).toHaveBeenCalledTimes(1);
+    });
+    expect(card.getByText("LY")).toBeTruthy();
+    expect(card.getByRole("button", { name: "Show my pass" })).toBeTruthy();
+  });
+
+  it("a place that removed them keeps its name, its letters or logo, and has no pass or thing to open", async () => {
+    await openGym({ "/v1/orgs/mine": () => ({ status: 200, body: { orgs: [], formerOrgs: [{ ...org(IRON), removedAt: "2026-12-20T10:00:00.000Z", logoId: null }] } }) });
+    const left = within(await screen.findByTestId(`place-left-${IRON.id}`));
+    expect(left.getByText("You’re no longer a member of Iron House")).toBeTruthy();
+    expect(left.getByText("IH")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show my pass" })).toBeNull();
+  });
+});
+
+describe("while the places are read (44a)", () => {
+  it("the page keeps its shape in soft grey, and nothing of it can be pressed", async () => {
+    let answer: (reply: { status: number; body: unknown }) => void = () => undefined;
+    let reads = 0;
+    await openGym({
+      "/v1/orgs/mine": () => {
+        reads += 1;
+        // The tabs' own read, for the word under the icon, answers; the page's own is the one waited for.
+        if (reads === 1) return { status: 200, body: { orgs: [org(IRON)], formerOrgs: [] } };
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    expect(await screen.findByTestId("place-waiting")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /at / })).toBeNull();
+    await act(async () => {
+      answer({ status: 200, body: { orgs: [org(IRON)], formerOrgs: [] } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(await screen.findByTestId(`place-card-${IRON.id}`)).toBeTruthy();
+    expect(screen.queryByTestId("place-waiting")).toBeNull();
   });
 });
