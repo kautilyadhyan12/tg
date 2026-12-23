@@ -5,7 +5,7 @@
 // cheap phone cannot join. So, first, every road to the still picture is walked in every moving design, and a visitor must be
 // given exactly what the same website gives in Clean. A new design is in this list the day it is in MOVING_LOOKS.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { GymPageView } from './GymPublicPage';
 import { MOVING_LOOKS } from './gymPageLooks';
 import { GOLD, TRIAL, WHOLE, given } from './websiteTestPage';
@@ -13,7 +13,7 @@ import { GOLD, TRIAL, WHOLE, given } from './websiteTestPage';
 /** What the browser says of the device, and the frames of the page run by hand, `ms` apart. */
 let device;
 beforeEach(() => {
-  device = { less: false, tell: new Set(), frames: [], now: 0, scrolled: 0 };
+  device = { less: false, tell: new Set(), frames: [], now: 0, scrolled: 0, low: false };
   vi.stubGlobal('matchMedia', (query) => ({
     get matches() {
       return query.includes('prefers-reduced-motion') && device.less;
@@ -28,8 +28,9 @@ beforeEach(() => {
     unobserve() {}
     disconnect() {}
   });
-  // A window 768 high; the held screen 700 of it, in a box one screen tall while still and six while moving.
-  const moves = (el) => el.closest('.pg-in')?.dataset.motion === 'on';
+  // A window 768 high; the held screen 700 of it, in a box one screen tall while still and six while moving. `low`: a phone on its
+  // side, where the styles hold nothing.
+  const moves = (el) => !device.low && el.closest('.pg-in')?.dataset.motion === 'on';
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function height() {
     return this.className === 'pg-tall' && moves(this) ? 4200 : 700;
   });
@@ -47,6 +48,8 @@ afterEach(() => {
   cleanup();
   delete document.scrollingElement;
   delete navigator.deviceMemory;
+  delete navigator.userActivation;
+  delete document.readyState;
   window.history.scrollRestoration = 'auto';
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -60,6 +63,8 @@ const draw = (page, more = {}) => {
 };
 const root = () => document.querySelector('.pg-in');
 const motion = () => root().dataset.motion;
+/** Still: as it arrived while its first screen is in sight, or the whole picture (`off`). */
+const still = () => ['arrived', 'off'].includes(motion());
 const scrollTo = (y) => {
   device.scrolled = y;
   document.dispatchEvent(new Event('scroll'));
@@ -109,7 +114,7 @@ describe.each(MOVING_LOOKS)('the worst thing, in %s: the still picture leaves ou
     const clean = given();
     cleanup();
     ROADS[road]({ ...WHOLE, look });
-    expect(motion()).toBe('off');
+    expect(still()).toBe(true);
     expect(given()).toEqual(clean);
     expect(given().words).toEqual(expect.arrayContaining(['£45.00', 'Free']));
     expect(given().buttons).toEqual(expect.arrayContaining(['Send']));
@@ -149,7 +154,7 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     if (gb !== undefined) memory(gb);
     device.scrolled = scrolled;
     draw(page);
-    expect(motion()).toBe(want);
+    expect(still() ? 'off' : motion()).toBe(want);
     // Whichever it is, nothing moves under the visitor.
     expect(device.scrolled).toBe(scrolled);
   });
@@ -202,7 +207,21 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(top('.pg-tall')).toBe(stood);
   });
 
-  it('gone to another page and back, or reloaded: the visitor is where they were, not five screens further down', () => {
+  /** The page comes back as it first arrives, at its top and one screen tall there, with what the browser kept of it: its place in
+   *  the history, and whether the browser puts the visitor back by itself, which it then does. Nothing of the page that was left
+   *  is tidied by a browser that leaves it. */
+  const comesBack = () => {
+    const { state, scrollRestoration } = window.history;
+    const y = device.scrolled;
+    cleanup();
+    window.history.replaceState(state, '');
+    window.history.scrollRestoration = scrollRestoration;
+    device.scrolled = scrollRestoration === 'auto' ? y : 0;
+    draw(page);
+    rests();
+  };
+
+  it('gone to another page and back, or reloaded, as often as they like: the visitor is where they were every time', () => {
     draw(page);
     // Something else keeps its own word there: it is left alone.
     window.history.replaceState({ usr: 'theirs' }, '');
@@ -211,29 +230,125 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     rests();
     expect(window.history.scrollRestoration).toBe('manual');
     expect(window.history.state).toEqual({ usr: 'theirs', kwazoPast: -933 });
-    // The page comes back as it first arrives: at its top, one screen tall there.
-    const { state } = window.history;
-    cleanup();
-    device.scrolled = 0;
-    window.history.replaceState(state, '');
-    draw(page);
-    expect(motion()).toBe('off');
-    expect(top('.pg-tall')).toBe(-933);
-    expect(window.history.state).toEqual({ usr: 'theirs' });
-    expect(window.history.scrollRestoration).toBe('auto');
+    for (let i = 0; i < 4; i += 1) {
+      comesBack();
+      expect([i, motion(), top('.pg-tall')]).toEqual([i, 'off', -933]);
+      expect(window.history.state.usr).toBe('theirs');
+    }
+    // And from a new place they have read on to since.
+    scrollTo(device.scrolled + 400);
+    rests();
+    comesBack();
+    comesBack();
+    expect(top('.pg-tall')).toBe(-1333);
   });
 
-  it('back at a page left on its first screen: it starts again from its first picture; one scrolled before its code came is left there', () => {
+  it('back before the browser has put the visitor back by itself: the page does, and does not begin to move', () => {
+    window.history.replaceState({ kwazoPast: -500 }, '');
+    draw(page);
+    expect([motion(), top('.pg-tall')]).toEqual(['off', -500]);
+  });
+
+  it('a phone on its side, where nothing is held: back and reloaded, the visitor is where they were', () => {
+    device.low = true;
+    draw(page);
+    scrollTo(1500);
+    rests();
+    expect(window.history.scrollRestoration).toBe('auto');
+    comesBack();
+    comesBack();
+    expect(top('.pg-tall')).toBe(67 - 1500);
+    // Turned upright on the first screen, it holds again and so keeps the place itself.
+    cleanup();
+    window.history.replaceState(null, '');
+    device.scrolled = 0;
+    draw(page);
+    expect(window.history.scrollRestoration).toBe('auto');
+    device.low = false;
+    window.dispatchEvent(new Event('resize'));
+    rests();
+    expect(window.history.scrollRestoration).toBe('manual');
+  });
+
+  it('back at a page left on its first screen: it starts again from its first picture', () => {
     draw(page);
     scrolling(17, 60);
     scrollTo(1200);
     rests();
     expect(window.history.state?.kwazoPast).toBeUndefined();
-    cleanup();
+    comesBack();
+    expect([motion(), device.scrolled]).toEqual(['on', 0]);
+  });
+
+  it.each([
+    ['scrolled', () => (device.scrolled = 40), 40],
+    ['pressed or typed', () => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive: true } }), 0],
+    ['pressed a link to a part', () => window.history.replaceState({ kwazoPast: -900 }, '', '/iron-house#pg-memberships'), 0],
+  ])('back, and the visitor has %s before the code came: they are left where they are', (_, does, y) => {
     window.history.replaceState({ kwazoPast: -900 }, '');
-    device.scrolled = 300;
+    does();
     draw(page);
-    expect([motion(), device.scrolled]).toEqual(['off', 300]);
+    expect([still(), device.scrolled]).toEqual([true, y]);
+  });
+
+  it.each([
+    ['#pg-memberships', false],
+    [`#pg-join-${GOLD.typeId}`, false],
+    ['#pg-contact', false],
+    ['#pg-top', true],
+    ['#pg-nothing', true],
+    ['', true],
+  ])('opened at %s, the browser still on its way there: moves is %s, so the part does not go from under them', (hash, moves) => {
+    window.history.replaceState(null, '', `/iron-house${hash}`);
+    draw(page);
+    expect(motion() === 'on').toBe(moves);
+  });
+
+  it('a weak computer: the first picture stays as it arrived while it is in sight, and is the whole page once it is not', () => {
+    memory(2);
+    draw(page);
+    expect(motion()).toBe('arrived');
+    scrollTo(300);
+    rests();
+    expect(motion()).toBe('arrived');
+    scrollTo(900);
+    rests();
+    expect(motion()).toBe('off');
+    // Up again, it stays the whole page.
+    scrollTo(0);
+    rests();
+    expect(motion()).toBe('off');
+  });
+
+  it('a finger that rests on the glass is still a finger: it stands still only once that is lifted', () => {
+    draw(page);
+    const finger = (type, touches) => document.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches }));
+    finger('touchstart', [{}]);
+    scrolling(40);
+    rests();
+    rests();
+    expect(motion()).toBe('on');
+    finger('touchend', []);
+    rests();
+    expect(motion()).toBe('off');
+  });
+
+  it('a stutter while the page itself is still loading is forgiven once, and not once it has loaded', () => {
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'interactive' });
+    draw(page);
+    scrolling(50, 26);
+    scrolling(17, 60);
+    rests();
+    expect(motion()).toBe('on');
+    cleanup();
+    device.scrolled = 0;
+    window.history.replaceState(null, '');
+    Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'complete' });
+    draw(page);
+    scrolling(50, 26);
+    scrolling(17, 60);
+    rests();
+    expect(motion()).toBe('off');
   });
 
   it('Your website shows the owner what most visitors see: only a device set to less motion stands still, until they press to see it move', () => {
@@ -251,6 +366,29 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(motion()).toBe('on');
     // The website's own address in the browser's history is no business of the console's.
     expect(window.history.scrollRestoration).toBe('auto');
+  });
+});
+
+// A link glides to its part, but not for somebody who asked for less motion: in every look, and in the row of coaches too.
+describe('a press that takes the visitor somewhere', () => {
+  const COACHES = [1, 2, 3, 4].map((n) => ({ ...WHOLE.coaches[0], id: `22222222-bbbb-4bbb-8bbb-bbbbbbbbbbb${String(n)}`, name: `Coach ${String(n)}` }));
+  it.each([
+    [false, 'smooth'],
+    [true, 'instant'],
+  ])('less motion asked for: %s; it goes there: %s', (less, behavior) => {
+    device.less = less;
+    const went = [];
+    Element.prototype.scrollIntoView = (how) => went.push(how.behavior);
+    Element.prototype.scrollBy = (how) => went.push(how.behavior);
+    try {
+      draw({ ...WHOLE, look: MOVING_LOOKS[0], coaches: COACHES });
+      fireEvent.click(document.querySelector('.pg-nav a[href="#pg-memberships"]'));
+      fireEvent.click(document.querySelector('.pg-arrows button'));
+      expect(went).toEqual([behavior, behavior]);
+    } finally {
+      delete Element.prototype.scrollIntoView;
+      delete Element.prototype.scrollBy;
+    }
   });
 });
 

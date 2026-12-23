@@ -88,9 +88,9 @@ function scrollerOf(el) {
  *  at the foot of the window and would be pushed out again. */
 const TOP_PX = 48;
 
-/** Where a visitor who had read past the first screen was, kept with the page's own place in the browser's history: Back and
- *  Reload bring the page as it arrives, one screen tall there and not six, and the browser's own place would be five screens
- *  too far down. */
+/** Where a visitor who had read past the first screen was, kept with the page's own place in the browser's history, and kept up as
+ *  long as the page is open. Back and Reload bring the page as it arrives, one screen tall there: left while it moved, six
+ *  screens tall, the browser's own place would be five screens too far down. */
 const PLACE = 'kwazoPast';
 const placeKept = () => {
   const at = window.history.state?.[PLACE];
@@ -103,26 +103,42 @@ function keepPlace(at) {
   window.history.replaceState(at === null ? others : { ...others, [PLACE]: at }, '');
 }
 
-/** Runs `then` each time the page has rested a moment after being scrolled, and, with `now`, a moment from now if it is at rest
- *  already. Returns what ends it. One listener for good, since it runs at every scroll of a page that is moving. */
-function atRest(then, now = false) {
+/** Whether the address sends the visitor to a part of the page, where the browser may still be gliding: a press before the page's
+ *  code came, or a link opened at that part. */
+const sentToAPart = () => /^#pg-/.test(window.location.hash) && window.location.hash !== '#pg-top' && document.getElementById(window.location.hash.slice(1)) !== null;
+
+/** Runs `then` each time the page has rested a moment after being scrolled or its window changed size, and, with `now`, a moment
+ *  from now if it is at rest already; never while `held()`. Returns what ends it. One listener for good, since it runs at every
+ *  scroll of a page that is moving. */
+function atRest(then, { now = false, held = () => false } = {}) {
   let timer;
-  const scrolled = () => {
-    clearTimeout(timer);
-    timer = setTimeout(then, 160);
+  const rested = () => {
+    if (held()) timer = setTimeout(rested, 160);
+    else then();
   };
-  document.addEventListener('scroll', scrolled, { capture: true, passive: true });
-  if (now) scrolled();
+  const again = () => {
+    clearTimeout(timer);
+    timer = setTimeout(rested, 160);
+  };
+  document.addEventListener('scroll', again, { capture: true, passive: true });
+  window.addEventListener('resize', again);
+  if (now) again();
   return () => {
     clearTimeout(timer);
-    document.removeEventListener('scroll', scrolled, { capture: true });
+    document.removeEventListener('scroll', again, { capture: true });
+    window.removeEventListener('resize', again);
   };
 }
 
 const heldIn = (page) => page?.querySelector('.pg-tall') ?? null;
 const topOf = (el) => el?.getBoundingClientRect().top ?? null;
+const inSight = (el) => el !== null && el.getBoundingClientRect().bottom > 0;
 
-/** The rule at the top of this file, for one page: `state()` is `on`, `off`, or undefined until it is known. */
+/** The rule at the top of this file, for one page. `state()` is undefined until it is known, then:
+ *  `on`: it moves;
+ *  `off`: the still picture, whole;
+ *  `arrived`: still, and its first screen as it arrived while that is in sight. On a computer the page arrives close up on its first
+ *  picture, and the whole of it takes that place only once nobody is looking at it. */
 function motionRule() {
   let state;
   let page = null;
@@ -130,6 +146,7 @@ function motionRule() {
   /** Where the held screen stood in the window before the page became one screen tall: it is put back there. */
   let stood = null;
   let waiting = () => {};
+  let fingers = 0;
   const told = new Set();
   const set = (next) => {
     if (next === state) return;
@@ -146,50 +163,69 @@ function motionRule() {
       page = root;
       judge = null;
       if (!moving) return set(undefined);
+      const tall = heldIn(root);
+      const less = lessMotion();
       const place = preview ? null : placeKept();
-      const atTop = scrollerOf(root).scrollTop <= TOP_PX;
-      if (anyway || (!lessMotion() && (preview || (!weakDevice() && place === null && atTop)))) {
+      const down = scrollerOf(root).scrollTop;
+      if (anyway || (!less && (preview || (!weakDevice() && place === null && !sentToAPart() && down <= TOP_PX)))) {
         if (!preview) judge = frameJudge(() => document.readyState === 'complete');
         return set('on');
       }
-      if (state === 'on') stood = topOf(heldIn(root)?.firstElementChild);
-      else if (atTop) stood = place;
-      return set('off');
+      if (state === 'on') stood = topOf(tall?.firstElementChild);
+      // Back at a page they had read down: put where they were, unless they have begun to do something here since.
+      else if (down < 1 && !sentToAPart() && navigator.userActivation?.hasBeenActive !== true) stood = place;
+      const asItCame = (state === undefined || state === 'arrived') && !less && stood === null && inSight(tall);
+      return set(asItCame ? 'arrived' : 'off');
     },
     /** The page has just become a still one, one screen tall: what the visitor was looking at stays where it was. */
-    putBack(preview) {
+    putBack() {
       const tall = heldIn(page);
       if (tall !== null && stood !== null) {
         const by = topOf(tall) - stood;
         if (Math.abs(by) >= 1) scrollerOf(tall).scrollBy({ top: by, behavior: 'instant' });
       }
       stood = null;
-      if (!preview) keepPlace(null);
     },
     frame(ms) {
       const said = judge?.(ms) ?? null;
       if (said === null) return;
       judge = null;
       if (said === 'smooth') return;
-      // Never under a moving finger: once the page rests.
+      // Never under a finger, moving or resting on the glass: once it is lifted and the page rests.
       waiting();
-      waiting = atRest(() => {
-        waiting();
-        if (state !== 'on') return;
-        stood = topOf(heldIn(page)?.firstElementChild);
-        set('off');
-      }, true);
+      waiting = atRest(
+        () => {
+          waiting();
+          if (state !== 'on') return;
+          stood = topOf(heldIn(page)?.firstElementChild);
+          set('off');
+        },
+        { now: true, held: () => fingers > 0 },
+      );
     },
-    /** While it moves, where the visitor is is kept for Back and Reload, each time they stop. Returns what ends it. */
-    keepingPlace() {
-      window.history.scrollRestoration = 'manual';
-      const off = atRest(() => {
+    /** While the page is open: where the visitor is, kept for Back and Reload each time they stop, and whether the browser may put
+     *  them back by itself. It may while the page is as tall as it arrives: still, or in a window where nothing is held, or in a
+     *  design that holds nothing. Returns what ends it. */
+    watch() {
+      const note = () => {
         const tall = heldIn(page);
         const pin = tall?.firstElementChild ?? null;
-        if (pin !== null) keepPlace(heldAt(tall, pin) === 1 ? Math.round(topOf(pin)) : null);
-      });
+        const taller = state === 'on' && pin !== null && tall.offsetHeight - pin.offsetHeight > 1;
+        window.history.scrollRestoration = taller ? 'manual' : 'auto';
+        const past = taller ? heldAt(tall, pin) === 1 : pin !== null && scrollerOf(page).scrollTop > TOP_PX;
+        keepPlace(past ? Math.round(topOf(pin)) : null);
+        if (state === 'arrived' && !inSight(tall)) set('off');
+      };
+      const touched = (e) => {
+        fingers = e.touches.length;
+      };
+      const TOUCHES = ['touchstart', 'touchend', 'touchcancel'];
+      for (const type of TOUCHES) document.addEventListener(type, touched, { capture: true, passive: true });
+      note();
+      const off = atRest(note);
       return () => {
         off();
+        for (const type of TOUCHES) document.removeEventListener(type, touched, { capture: true });
         window.history.scrollRestoration = 'auto';
       };
     },
@@ -207,9 +243,9 @@ export function useMotion(root, { moving, preview = false, anyway = false }) {
   const less = useLessMotion();
   useLayoutEffect(() => rule.decide(root.current, { moving, preview, anyway }), [rule, root, moving, preview, anyway, less]);
   useLayoutEffect(() => {
-    if (state === 'off') rule.putBack(preview);
-  }, [rule, state, preview]);
-  useEffect(() => (state === 'on' && !preview ? rule.keepingPlace() : undefined), [rule, state, preview]);
+    if (state === 'off') rule.putBack();
+  }, [rule, state]);
+  useEffect(() => (state !== undefined && !preview ? rule.watch() : undefined), [rule, state, preview]);
   useEffect(() => rule.stop, [rule]);
   return { state, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame }), [state, rule]) };
 }

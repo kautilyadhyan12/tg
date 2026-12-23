@@ -1303,6 +1303,35 @@ describe('the look and colour (Q3)', () => {
     expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: 'comic' });
   });
 
+  // Q14-b, and its review: with the line or its wiring gone, every test here stayed green.
+  it.each([
+    ['in the panel beside the website', { ...PAGE, look: 'comic' }, () => screen.findByRole('radiogroup', { name: 'Look' })],
+    [
+      'at the look question of a first website',
+      { ...PAGE, look: 'comic', setUp: false },
+      async () => {
+        await screen.findByTestId('page-frame');
+        for (let i = 0; i < 20 && screen.queryByText('Pick a look') === null; i += 1) press(screen.queryByRole('button', { name: 'Skip' }) === null ? 'Start' : 'Skip');
+      },
+    ],
+  ])('on a device set to less motion, %s: a line says why Comic stands still, and Show it moving moves the website there', async (_, page, reach) => {
+    vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('prefers-reduced-motion'), addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      api.getGymPage.mockResolvedValue({ data: { page } });
+      drawPage();
+      await reach();
+      const motion = () => frame().querySelector('.pg-in').dataset.motion;
+      expect(within(screen.getByTestId('still-here')).getByText(/^This device is set to less motion, so Comic stays still here\./)).toBeTruthy();
+      expect(motion()).toBe('off');
+      press('Show it moving');
+      expect(motion()).toBe('on');
+      press('Keep it still');
+      expect(motion()).toBe('off');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('Cancel changes puts back the saved look and colour', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
     drawPage();

@@ -4,7 +4,7 @@
 // the laptop and only read here; what a design weighs is read from its files on every push (`websiteArt.test.js`).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SPEED_LIMITS, passes } from '../../tools/website-speed-limits.mjs';
+import { SPEED_LIMITS, designFiles, designMark, passes, stillPasses } from '../../tools/website-speed-limits.mjs';
 import { MOVING_LOOKS } from './gymPageLooks';
 
 const kept = JSON.parse(readFileSync(new URL('../../tools/website-speed.json', import.meta.url), 'utf8'));
@@ -14,6 +14,21 @@ describe('every design that moves has been measured', () => {
     expect(kept, `run: node apps/web/tools/website-speed.mjs ${look} --write`).toHaveProperty(look);
     for (const where of ['phone', 'weak', 'computer']) expect([where, kept[look][where] !== undefined && passes(where, kept[look][where])]).toEqual([where, true]);
     if (kept[look].real !== undefined) expect(passes('real', kept[look].real)).toBe(true);
+  });
+
+  it.each(MOVING_LOOKS)('%s: on its still page every price and Join can be seen and pressed, on a phone and on a computer', (look) => {
+    expect(stillPasses(kept[look].stillPage)).toBe(true);
+  });
+
+  it.each(MOVING_LOOKS)('%s has not changed since it was measured; if it has, it is measured again (a minute): website-speed.mjs --write', (look) => {
+    expect(kept[look].mark).toBe(designMark(look));
+  });
+
+  it('what counts as a change: how the designs move and are painted, in every file that does', () => {
+    expect(designFiles()).toEqual(expect.arrayContaining(['websiteComic.jsx', 'websiteComicBook.js', 'websiteMotion.js', 'websiteMoving.css']));
+    // Words and photos are not: a business's page is worded without measuring anything.
+    expect(designFiles()).not.toContain('websiteStory.js');
+    expect(designMark('comic')).not.toBe(designMark('another'));
   });
 
   it('nothing is kept of a design there is no more', () => {
@@ -38,6 +53,14 @@ describe('what passes', () => {
   ])('%s', (_, change, want) => {
     expect(['phone', 'weak', 'computer'].map((where) => passes(where, { ...GOOD, ...change }))).toEqual(want);
   });
+
+  it.each([
+    ['all there on both', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 } }, true],
+    ['one under a picture on a phone', { phone: { seen: 14, of: 15 }, computer: { seen: 15, of: 15 } }, false],
+    ['none found at all', { phone: { seen: 0, of: 0 }, computer: { seen: 0, of: 0 } }, false],
+    ['a phone alone', { phone: { seen: 15, of: 15 } }, false],
+    ['never looked at', undefined, false],
+  ])('the still page, %s', (_, got, want) => expect(stillPasses(got)).toBe(want));
 
   it('a real phone is held to an ordinary one’s line', () => {
     expect([SPEED_LIMITS.real.fps, SPEED_LIMITS.real.late, SPEED_LIMITS.real.kb]).toEqual([SPEED_LIMITS.phone.fps, SPEED_LIMITS.phone.late, SPEED_LIMITS.phone.kb]);

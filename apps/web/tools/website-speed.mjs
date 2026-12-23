@@ -16,6 +16,7 @@
 //   an ordinary phone   a phone's screen, the processor slowed 4 times
 //   a weak phone        slowed 6 times: smooth, or the page has turned itself into its still picture
 //   a computer          a laptop's screen, not slowed
+//   the still page      on both screens, every price and Join is there to be seen and pressed: nothing lies over one
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -25,7 +26,7 @@ import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { SPEED_LIMITS, passes } from './website-speed-limits.mjs';
+import { SPEED_LIMITS, designMark, passes, stillPasses } from './website-speed-limits.mjs';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RESULTS = join(WEB, 'tools', 'website-speed.json');
@@ -254,6 +255,34 @@ async function quiet() {
   return false;
 }
 
+/** The still page, as a device that asks for less motion has it: how many of its prices and Joins are `seen`, of how many. Each is
+ *  brought into the window, and what the browser finds at its middle must be itself. */
+export async function stillPage(tab, url, { wide = false } = {}) {
+  await Promise.all([tab.send('Page.enable'), tab.send('Runtime.enable')]);
+  await screenOf(tab, { wide });
+  await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await tab.send('Page.navigate', { url });
+  for (let i = 0; i < 200; i += 1) {
+    if (await tab.run("document.readyState === 'complete' && document.querySelector('.pg-in')?.dataset.motion === 'off'").catch(() => false)) break;
+    await sleep(100);
+  }
+  await tab.run("document.querySelector('.pg-more input')?.click()");
+  await sleep(400);
+  return tab.run(`(() => {
+    const lost = [];
+    const all = [...document.querySelectorAll('.pg-price, .pg-plan .pg-btn, .pg-nav .pg-btn')];
+    for (const el of all) {
+      if (!el.closest('.pg-nav')) el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      let whole = r.width > 0 && r.height > 0;
+      for (let up = el; up !== null; up = up.parentElement) if (Number(getComputedStyle(up).opacity) < 1) whole = false;
+      if (!whole || hit === null || !el.contains(hit)) lost.push(el.textContent.trim());
+    }
+    return { seen: all.length - lost.length, of: all.length, lost };
+  })()`);
+}
+
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
 
 async function main() {
@@ -319,6 +348,17 @@ async function main() {
           await tab.send('Page.close');
           tab.close();
         }
+        const stillThere = {};
+        for (const [where, wide] of [['phone', false], ['computer', true]]) {
+          const tab = await browser.tab();
+          stillThere[where] = await stillPage(tab, `http://localhost:${site.port}/${look}`, { wide });
+          await tab.send('Page.close');
+          tab.close();
+        }
+        if (!stillPasses(stillThere)) failed += 1;
+        const { phone, computer } = stillThere;
+        console.log(`${stillPasses(stillThere) ? 'pass' : 'FAIL'}  ${look}, the still page: ${phone.seen} of ${phone.of} prices and Joins to be seen and pressed on a phone, ${computer.seen} of ${computer.of} on a computer${[...phone.lost, ...computer.lost].map((words) => `; lost: ${words}`).join('')}`);
+        results[look] = { ...results[look], stillPage: stillThere, mark: some.length > 0 ? results[look].mark : designMark(look) };
       }
     }
     if (flags.includes('--write')) {

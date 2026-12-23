@@ -1,10 +1,15 @@
 // The styles of a moving design (ROADMAP Stage 2 item 29, Q13), read as text: no other test can see a price that the styles
 // hide, a part that never comes in, or a first picture that jumps when the page's code arrives.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { paintBook } from './websiteComicBook';
 
-const css = readFileSync(new URL('./websiteMoving.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const HERE = new URL('.', import.meta.url);
+const textOf = (name) => readFileSync(new URL(name, HERE), 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+/** The moving designs' own files, by their name (`website…`): a new design's are among them the day they are made. */
+const OWN = readdirSync(HERE).filter((name) => /^website.*\.(css|jsx?)$/.test(name) && !/\.test\.|TestPage/.test(name));
+const SHEETS = OWN.filter((name) => name.endsWith('.css'));
+const css = SHEETS.map(textOf).join('\n');
 /** Every rule: what it is on, what it says, and the @media, @container or @supports it is in ('' for none). */
 const rules = [];
 for (let at = 0, inside = '', start = 0; at < css.length; at += 1) {
@@ -96,6 +101,12 @@ describe('nothing a visitor needs is taken off the screen', () => {
     expect(said('.pg-moving .pg-tall', 'scroll-margin-top')).toBe('var(--pg-bar)');
   });
 
+  it('a link pressed before the page’s code comes glides, but not for somebody who asked for less motion', () => {
+    const website = readFileSync(new URL('../website.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(website).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*html \{\s*scroll-behavior: auto;/);
+    expect(website.indexOf('scroll-behavior: auto')).toBeGreaterThan(website.indexOf('scroll-behavior: smooth'));
+  });
+
   it('printed, or in a very low window, nothing is held: the whole page of pictures is there, inked in', () => {
     for (const inside of ['@media print', '@media (max-height: 479px)']) {
       expect(said('.pg-moving .pg-tall', 'height', inside), inside).toBe('auto');
@@ -104,11 +115,49 @@ describe('nothing a visitor needs is taken off the screen', () => {
       expect(said('.pg-moving .pg-book .pg-panel', '--ink', inside), inside).toBe('1 !important');
     }
     expect(said('.pg-in [data-rise]', 'opacity', '@media print')).toBe('1');
+    // Printed while it moves: no drawing cut to its pencil, no photo left in ink.
+    expect(said('.pg-moving .pg-inked', 'clip-path', '@media print')).toBe('none !important');
+    expect(said('.pg-moving .pg-frame img', 'filter', '@media print')).toBe('none !important');
     // A sheet of paper is as narrow as a small tablet, where these slide sideways: nobody can slide paper.
     for (const row of ['.pg-moving .pg-plans', '.pg-moving .pg-team']) {
       expect(said(row, 'overflow', '@media print'), row).toBe('visible');
       expect(said(row, 'flex-wrap', '@media print'), row).toBe('wrap');
     }
+  });
+});
+
+// Q14-b, the review: where a new design could move, or stand half drawn, without the tests above seeing it.
+describe('a new design keeps the rule too', () => {
+  const code = OWN.filter((name) => !name.endsWith('.css')).map((name) => [name, textOf(name)]);
+
+  it('every stylesheet a moving design has is read here, and every one there is is used', () => {
+    expect(SHEETS).toContain('websiteMoving.css');
+    const page = readFileSync(new URL('GymPublicPage.jsx', HERE), 'utf8') + code.map(([, text]) => text).join('\n');
+    const imported = [...page.matchAll(/import '\.\/([\w-]+\.css)'/g)].map(([, name]) => name);
+    // `gymPage.css` is every look's, moving or not.
+    expect(imported.filter((name) => name !== 'gymPage.css').sort()).toEqual([...SHEETS].sort());
+  });
+
+  it('a number the code moves is used only while the page moves, or where the still page has it whole', () => {
+    const moved = new Set(code.flatMap(([, text]) => [...text.matchAll(/setProperty\('(--[\w-]+)'/g)].map(([, name]) => name)));
+    expect(moved).toEqual(new Set(['--ink', '--sp', '--i']));
+    const uses = rules.filter((r) => !r.on.includes("[data-motion='on']") && [...moved].some((name) => r.what.includes(`var(${name}`)));
+    expect(uses.map((r) => `${r.on} · ${r.what.split(';').map((d) => d.trim()).filter((d) => [...moved].some((name) => d.includes(`var(${name}`))).join('; ')}`)).toEqual([
+      // Which of its line a piece is, for its delay: it moves nothing by itself.
+      '[data-rise] · transition-delay: calc(var(--i, 0) * 80ms)',
+      // Whole: a panel's `--ink` is 1 but where the page moves.
+      '.pg-inked · clip-path: inset(0 0 calc((1 - var(--ink)) * 100%) 0)',
+      // The strip's middle.
+      '.pg-comic .pg-track · transform: translateX(calc(8cqw - var(--sp, 0.5) * (100% - 84cqw)))',
+      '.pg-comic [data-rise] · transition-delay: calc(var(--i, 0) * 70ms)',
+    ]);
+    expect(said('.pg-comic .pg-panel', '--ink')).toBe('1');
+  });
+
+  it('nothing moves by the styles alone, and what draws or runs by itself asks first whether the page moves (`useMoves`)', () => {
+    expect(rules.filter((r) => /(?:^|[;\s])animation(-[a-z]+)?:/.test(r.what) && !r.on.includes("[data-motion='on']")).map((r) => r.on)).toEqual([]);
+    const byItself = /<(canvas|video)\b|requestAnimationFrame|setInterval|setTimeout|\.animate\(|new Animation\(/;
+    expect(code.filter(([name, text]) => byItself.test(text) && !text.includes('useMoves(') && name !== 'websiteDrawn.js').map(([name]) => name)).toEqual([]);
   });
 });
 

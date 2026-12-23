@@ -99,7 +99,8 @@ button.pg-coach-face { cursor: zoom-in; }
 
 /* The first screen, still or held (Q14-b). Still, as the page arrives and wherever it does not move, it is one screen tall with
    the page's parts right under it; while it moves (`data-motion='on'`, `useMotion`) it is held for six. Every style of a
-   design that hides, moves or waits stands behind `data-motion='on'`, so the still picture is whole with no code at all.
+   design that hides, moves or waits stands behind `data-motion='on'`, so nothing of the still page is missing with no code at
+   all. On a computer it arrives close up on its first picture, where the movement starts.
    `--pg-vh` is the window's height, the bar's taken off; never so low that words have no room (`--pg-least`). In a very low
    window (a phone on its side) nothing is held: the whole page is drawn as it ends. */
 .pg-moving { --pg-least: 560px; --pg-pin: max(var(--pg-least), calc(var(--pg-vh, 100vh) - var(--pg-bar))); }
@@ -341,6 +342,8 @@ button.pg-coach-face { cursor: zoom-in; }
 /* Printed: nothing waits, nothing is held, every membership is there. */
 @media print {
   .pg-in [data-rise] { opacity: 1; translate: none; scale: none; rotate: none; }
+  .pg-moving .pg-inked { clip-path: none !important; transition: none !important; }
+  .pg-moving .pg-frame img { filter: none !important; transition: none !important; }
   .pg-moving .pg-more { display: none; }
   .pg-moving .pg-plans, .pg-moving .pg-team { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
   .pg-moving .pg-plan, .pg-moving .pg-coach { flex: 0 1 calc(50% - 7px); break-inside: avoid; }

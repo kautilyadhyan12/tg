@@ -2,15 +2,15 @@
   "comic": {
     "phone": {
       "on": "2026-12-23",
-      "fps": 51,
-      "late": 2,
+      "fps": 55,
+      "late": 1,
       "held": {
-        "fps": 54,
-        "late": 2
+        "fps": 55,
+        "late": 1
       },
       "under": {
-        "fps": 49,
-        "late": 3
+        "fps": 55,
+        "late": 2
       },
       "began": "on",
       "still": false,
@@ -19,31 +19,31 @@
     },
     "weak": {
       "on": "2026-12-23",
-      "fps": 43,
-      "late": 6,
+      "fps": 47,
+      "late": 2,
       "held": {
-        "fps": 45,
-        "late": 5
+        "fps": 46,
+        "late": 2
       },
       "under": {
-        "fps": 41,
-        "late": 6
+        "fps": 48,
+        "late": 2
       },
       "began": "on",
-      "still": true,
+      "still": false,
       "foot": 0,
       "kb": 415
     },
     "computer": {
       "on": "2026-12-23",
-      "fps": 59,
+      "fps": 58,
       "late": 0,
       "held": {
-        "fps": 59,
+        "fps": 57,
         "late": 0
       },
       "under": {
-        "fps": 58,
+        "fps": 59,
         "late": 0
       },
       "began": "on",
@@ -69,6 +69,19 @@
       "kb": 415,
       "gb": 4,
       "screen": "432 by 837"
-    }
+    },
+    "stillPage": {
+      "phone": {
+        "seen": 15,
+        "of": 15,
+        "lost": []
+      },
+      "computer": {
+        "seen": 15,
+        "of": 15,
+        "lost": []
+      }
+    },
+    "mark": "e85ce6a9369f"
   }
 }
