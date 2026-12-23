@@ -2,7 +2,7 @@
 // the desk's reader (apps/web/src/pages/checkin/phonePass.test.js).
 import { describe, expect, it } from "vitest";
 import { MIDDLE_INSET, passSide } from "../src/look/sizing";
-import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passPath } from "../src/screens/gym/passView";
+import { PASS_GOOD_MS, PASS_QUIET_CELLS, nextPassDelayMs, passCells, passChangesInMs, passPath } from "../src/screens/gym/passView";
 
 // Passes made by the server's own `makePass` (apps/api, 2026-10-03), the desk test's own.
 const REAL_PASSES = [
@@ -45,6 +45,17 @@ describe("when the next pass is asked for", () => {
     ["25 s when the time cannot be read", "soon", 25_000],
   ])("%s", (_name, refreshAt, wait) => {
     expect(nextPassDelayMs(refreshAt, now)).toBe(wait);
+  });
+
+  it.each([
+    ["its window ends as the next is asked for", "2026-10-28T10:00:30.000Z", 20_000, 20_000],
+    ["its window ends 4 s after that: the same code again, and the new one 7 s on", "2026-10-28T10:00:39.000Z", 25_000, 32_000],
+    ["a slow answer had it asked for 10 s early: the new one as the window ends", "2026-10-28T10:00:30.000Z", 10_000, 20_000],
+    ["its window has ended by then", "2026-10-28T10:00:11.000Z", 7_000, 7_000],
+    ["a window longer than a pass lasts (a clock behind): only the ask is known", "2026-10-28T10:05:00.000Z", 25_000, 25_000],
+    ["a time that cannot be read", "soon", 25_000, 25_000],
+  ])("the code changes, for the bar: %s", (_name, refreshAt, asked, changes) => {
+    expect(passChangesInMs(refreshAt, now, asked)).toBe(changes);
   });
 
   it("a pass stays up 30 seconds at most, and the next is asked for 5 seconds before", () => {

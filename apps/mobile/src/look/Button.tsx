@@ -25,6 +25,8 @@ interface ButtonProps {
   raised?: boolean;
   /** Drawn faint, and a press does nothing. */
   disabled?: boolean;
+  /** Grey rather than faint while it waits for something the page asks (Sign, before the name and the tick; 44a, as drawn). */
+  greyOff?: boolean;
   /** Its own work is away: it turns, and a press does nothing. */
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -57,6 +59,7 @@ export function Button({
   wide = false,
   raised = false,
   disabled = false,
+  greyOff = false,
   busy = false,
   style,
   say,
@@ -79,7 +82,7 @@ export function Button({
         wide ? styles.wide : null,
         raised ? (kind === "main" ? styles.raisedMain : kind === "dark" ? styles.raisedDark : styles.raised) : null,
         pressed ? styles.pressed : null,
-        disabled ? styles.disabled : null,
+        disabled ? (greyOff && !busy ? styles.grey : styles.disabled) : null,
         style,
       ]}
     >
@@ -88,7 +91,7 @@ export function Button({
       ) : (
         <>
           {lead ?? (icon === undefined ? null : <Icon name={icon} size={compact ? 14 : small ? 16 : 18} colour={ink[kind]} />)}
-          <Txt colour={ink[kind]} style={compact ? styles.compactLabel : small || words ? styles.smallLabel : styles.label}>
+          <Txt colour={disabled && greyOff ? "textSoft" : ink[kind]} style={compact ? styles.compactLabel : small || words ? styles.smallLabel : styles.label}>
             {label}
           </Txt>
         </>
@@ -132,6 +135,8 @@ const styles = StyleSheet.create({
   wide: { alignSelf: "stretch", maxWidth: READABLE_MOST },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   disabled: { opacity: 0.45 },
+  // The same edge as lit: Android closed the app where a gradient came as a border went (15b).
+  grey: { backgroundColor: colours.grab, experimental_backgroundImage: [], boxShadow: [] },
   label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
   smallLabel: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20 },
   compactLabel: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },

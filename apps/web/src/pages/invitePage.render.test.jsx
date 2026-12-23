@@ -57,10 +57,10 @@ describe('the invite page', () => {
     await screen.findByRole('heading', { name: 'Maya invited you to join Iron House.' });
     const ticket = within(screen.getByRole('region', { name: 'Your welcome offer' }));
     expect(ticket.getByText('20% off a membership')).toBeTruthy();
-    expect(ticket.getByText('Iron House adds it for you when you join.')).toBeTruthy();
+    expect(ticket.getByText('Applied when you join')).toBeTruthy();
     expect(screen.queryByText(/code/i)).toBeNull();
     expect(screen.getByText('Join, and your offer comes off')).toBeTruthy();
-    expect(screen.getByText('This offer is set by Iron House and may change.')).toBeTruthy();
+    expect(screen.getByText('Offer provided by Iron House. Subject to change.')).toBeTruthy();
     expect(screen.queryByLabelText('How did you hear about us?')).toBeNull();
     expect(screen.getByLabelText('Phone (optional)')).toBeTruthy();
     // No page of its own: no link to one.

@@ -458,11 +458,11 @@ describe("a tapped notification about a place", () => {
     });
     const page = within(await screen.findByTestId("classes-page"));
     await page.findByText("Morning Flow");
-    // Its day drawn 500 down the list, the class first in it: the day's heading is scrolled to, less the bar's 64 (12 + 44 + 8,
+    // Its day drawn 500 down the list, the class first in it: the day's heading is scrolled to, less the bar's 68 (16 + 44 + 8,
     // no clock strip in the test).
     await fireEvent(page.getByTestId("day-2099-11-16"), "layout", { nativeEvent: { layout: { x: 0, y: 500, width: 390, height: 200 } } });
     await fireEvent(page.getByTestId("classes-asked"), "layout", { nativeEvent: { layout: { x: 0, y: 30, width: 390, height: 120 } } });
-    expect(scrolled.mock.calls).toEqual([[{ y: 436, animated: true }]]);
+    expect(scrolled.mock.calls).toEqual([[{ y: 432, animated: true }]]);
   });
 
   it("a second tap while that gym's Classes is open moves it to the second class's week", async () => {
@@ -506,7 +506,7 @@ describe("a tapped notification about a place", () => {
       await Promise.resolve();
     });
     await within(await screen.findByTestId("events-page")).findByText("Saturday Open Day");
-    expect(toIndex).toHaveBeenCalledWith(expect.objectContaining({ viewOffset: 64 }));
+    expect(toIndex).toHaveBeenCalledWith(expect.objectContaining({ viewOffset: 68 }));
   });
 
   it("the one that opened the app opens its class too", async () => {

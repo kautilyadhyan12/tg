@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View, type Lay
 import { Modal } from "./Modal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colours, sizes } from "./colours";
-import { PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./sizing";
+import { BACK_TOP, PAGE_COLUMN, PAGE_MOST, READABLE, READABLE_MOST } from "./sizing";
 import { Icon } from "./Icon";
 import type { PictureName, WholeTopName } from "./pictures";
 import { PictureTop, WholePictureTop } from "./PictureTop";
@@ -25,6 +25,10 @@ interface CoverPageProps {
   picture?: PictureName;
   /** The picture's height for the phone's width: a band, unless its figures need more. */
   tall?: number;
+  /** An arrow back in place of the ✕ on the page's own top, as every page inside the Gym tab has (44a). */
+  back?: boolean;
+  /** The title beside the ✕ in place of the middle (the invitation's page, 44a, as drawn). */
+  titleAtStart?: boolean;
   /** In place of `picture`, a picture shown whole on every phone (31j), the title over its foot and the ✕ on it. */
   whole?: WholeTopName;
   /** The most of the screen `whole` takes: less than a page picture's share, for a page that must fit one screen (21e-ii). */
@@ -54,7 +58,7 @@ const NEAR_END = 600;
 /** A page that opens over the tab for one task, closed by its ✕, its action held at the bottom. A page with its own picture
  *  runs under the phone's clock: scrolled, the page's own colour comes in behind the clock (`TopStrip`, 41b-ii), at the
  *  picture's foot, after the picture's own title has faded (21j). */
-export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
+export function CoverPage({ open, title, onClose, children, foot, action, picture, tall = 0.62, whole, wholeMost, titleOnPicture = true, titleAtStart = false, back = false, fade, hero, pictureAction, onNearEnd, onSeenHeight }: CoverPageProps) {
   const insets = useSafeAreaInsets();
   // On a wide screen the ✕ and the button across from it stay clear of a camera's hole at the screen's edge (round one, L1).
   const freed = useFreedSides();
@@ -62,7 +66,8 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
   // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
   // Its title in the middle, as this page's own bar has it where there is no picture (41b-ii's round one, L4).
   const side = Math.max(CLOSE_GAP + sizes.press + 12, pictureAction === undefined ? 0 : ACTION_ROOM);
-  const strip = useTopStrip({ above: CLOSE_GAP, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
+  const gap = back ? BACK_TOP : CLOSE_GAP;
+  const strip = useTopStrip({ above: gap, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView accessibilityViewIsModal behavior="padding" style={styles.page}>
@@ -74,7 +79,7 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
                 <Icon name="x" size={20} />
               </Pressable>
             </View>
-            <Txt kind="h3" numberOfLines={1} style={styles.title}>
+            <Txt kind="h3" numberOfLines={1} style={[styles.title, titleAtStart ? styles.titleStart : null]}>
               {title}
             </Txt>
             {action === undefined ? <View style={styles.close} /> : <View style={[styles.side, styles.sideEnd]}>{action}</View>}
@@ -114,9 +119,9 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
             accessibilityLabel="Close"
             testID={`close-${title}`}
             onPress={onClose}
-            style={[styles.close, styles.onPicture, { top: insets.top + CLOSE_GAP, left: 8 + freed.left }]}
+            style={[styles.close, back ? styles.back : styles.onPicture, { top: insets.top + gap, left: (back ? sizes.edge : 8) + freed.left }]}
           >
-            <Icon name="x" size={20} />
+            <Icon name={back ? "back" : "x"} size={back ? 18 : 20} />
           </Pressable>
         )}
         {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP, right: sizes.edge + freed.right }]}>{pictureAction}</View>}
@@ -137,6 +142,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingBottom: 8 },
   close: { width: sizes.press, height: sizes.press, alignItems: "center", justifyContent: "center", borderRadius: sizes.round },
   title: { flex: 1, textAlign: "center" },
+  titleStart: { textAlign: "left" },
   // With words across from the ✕, both sides are one width, so the title stays in the middle.
   side: { width: 92 },
   sideEnd: { alignItems: "flex-end" },
@@ -147,6 +153,8 @@ const styles = StyleSheet.create({
   columnUnderPicture: { gap: 16 },
   bleed: { marginHorizontal: -sizes.edge },
   onPicture: { position: "absolute", left: 8, backgroundColor: colours.veil },
+  // As the Back button of every page inside the Gym tab (StickerTop).
+  back: { position: "absolute", borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.fill },
   onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
   // Its one action stays a button's width, never a bar across a tablet.
   footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 6 },

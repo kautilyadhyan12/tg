@@ -705,7 +705,7 @@ d("join by invitation (real Postgres)", () => {
         {
           id: await inviteIdOf(gym, addr("jack")),
           state: "pending",
-          gym: { id: gym.id, name: "Join Gym", city: "Leeds", orgType: "gym" },
+          gym: { id: gym.id, name: "Join Gym", city: "Leeds", orgType: "gym", logoId: null },
           canTakeMembers: true,
           notMe: false,
           yourPlan: null,

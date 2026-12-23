@@ -6,7 +6,7 @@ import { myInvitationsResponseSchema } from "../src/index.js";
 const invitation = {
   id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
   state: "pending",
-  gym: { id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron House", city: "Pune", orgType: "gym" },
+  gym: { id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron House", city: "Pune", orgType: "gym", logoId: null },
   canTakeMembers: true,
   notMe: false,
   yourPlan: null,

@@ -1374,8 +1374,15 @@ export const myOrgSchema = orgSummarySchema.extend({
   /** The caller's own memberships here whose agreement they may sign in the app now (20c); empty for
    *  somebody who is not a member, and from an api too old to send it. */
   agreementsToSign: z.array(myAgreementToSignSchema).max(MY_AGREEMENTS_TO_SIGN_MAX).default([]),
+  /** The business's own logo, for its circle on the phone (44a), read at `placeLogoPath`; null where it has added none,
+   *  for somebody who is not a member, and from an api too old to send it. */
+  logoId: z.uuid().nullable().default(null),
 });
 export type MyOrg = z.infer<typeof myOrgSchema>;
+
+/** Where a member, somebody a business invited, or somebody it lately removed reads its logo (44a); anybody else is
+ *  answered 404. A new logo has a new id, so its address always holds the same picture. */
+export const placeLogoPath = (gymId: string, logoId: string): string => `/v1/orgs/${encodeURIComponent(gymId)}/logo/${encodeURIComponent(logoId)}`;
 
 /** A gym the caller USED to belong to and was REMOVED from.
  *
@@ -1395,6 +1402,8 @@ export const formerOrgSchema = orgSummarySchema.extend({
    *  why, because the server does not know a reason and inventing one would be
    *  the same class of defect this whole entry exists to fix. */
   removedAt: z.string(),
+  /** Its logo, as on a place they belong to (44a). */
+  logoId: z.uuid().nullable().default(null),
 });
 export type FormerOrg = z.infer<typeof formerOrgSchema>;
 

@@ -20,7 +20,7 @@ export interface FriendGiftFacts {
    *  the staff who added it (null where unknown); null for none. */
   skipped: { on: string; day: string; by: string | null } | null;
   /** The business's friend's gift as it is today, where it can be used today, with its words
-   *  ("20% off the first payment of a membership"). */
+   *  ("20% off their first membership payment"). */
   gift: { forMemberships: boolean; forProducts: boolean; words: string } | null;
 }
 

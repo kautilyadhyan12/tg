@@ -276,7 +276,7 @@ d("Refer a friend (real Postgres)", () => {
         const [kept] = await sql<{ percent_bp: number; membership_payments: string }[]>`SELECT percent_bp, membership_payments FROM gym_discounts WHERE id = ${id}`;
         expect(kept).toEqual({ percent_bp: 2000, membership_payments: "first" });
         const invite = (JSON.parse((await get(inviteUrl(await linkOf(gymA, maya)))).body) as { invite: PublicInvite }).invite;
-        expect(invite.friendGift).toEqual({ words: "20% off the first payment of a membership" });
+        expect(invite.friendGift).toEqual({ words: "20% off your first membership payment" });
         // Any other discount the manager may change, as before.
         const own = await discount(gymA, ownerA.cookies, "Manager's own", null, 5);
         const ownRow = (JSON.parse((await get(`/v1/orgs/${gymA.org.id}/register`, manager.cookies)).body) as { discounts: typeof page.discounts }).discounts.find((d) => d.id === own);
@@ -295,8 +295,8 @@ d("Refer a friend (real Postgres)", () => {
         const raviRes = JSON.parse((await get(memberUrl(gymA.org.id), ravi.cookies)).body) as MemberReferralResponse;
         if (mayaRes.status !== "on" || raviRes.status !== "on") throw new Error("the offer is off");
         expect(mayaRes.path).not.toBe(raviRes.path);
-        expect(mayaRes.tickets.small[0]).toBe("Your link shows your first name, Maya, to whoever opens it.");
-        expect(raviRes.tickets.small[0]).toBe("Your link shows your first name, Ravi, to whoever opens it.");
+        expect(mayaRes.tickets.small[0]).toBe("Your friend will see your first name, Maya.");
+        expect(raviRes.tickets.small[0]).toBe("Your friend will see your first name, Ravi.");
         const rows = await sql<{ user_id: string; code: string }[]>`SELECT user_id::text AS user_id, code FROM gym_referral_links WHERE gym_id = ${gymA.org.id} AND user_id IN (${maya.id}, ${ravi.id})`;
         expect(new Map(rows.map((r) => [r.user_id, `/invite/${r.code}`]))).toEqual(
           new Map([
@@ -353,7 +353,7 @@ d("Refer a friend (real Postgres)", () => {
         const invite = (JSON.parse(res.body) as { invite: PublicInvite }).invite;
         expect(invite.gymName).toBe("Northside Refer A");
         // The gift's words, never its code: the business adds it when they join.
-        expect(invite.friendGift).toEqual({ words: "20% off the first payment of a membership" });
+        expect(invite.friendGift).toEqual({ words: "20% off your first membership payment" });
         expect(res.body).not.toContain("WELCOME20");
         // Her first name (Kd, 2026-10-15), and nothing more: not her surname, email or id.
         expect(invite.inviterFirstName).toBe("Maya");
@@ -456,7 +456,7 @@ d("Refer a friend (real Postgres)", () => {
         await sql`UPDATE gym_members SET entry_id = ${entry?.id ?? null} WHERE gym_id = ${gymA.org.id} AND user_id IN (${rajesh.id}, ${priya.id}) AND removed_at IS NULL`;
 
         const own = JSON.parse((await get(memberUrl(gymA.org.id), priya.cookies)).body) as MemberReferralResponse;
-        expect(own.status === "on" && own.lines.includes("Your link shows your first name, Priya, to whoever opens it.")).toBe(true);
+        expect(own.status === "on" && own.lines.includes("Your friend will see your first name, Priya.")).toBe(true);
         const code = await linkOf(gymA, priya);
         const invite = (JSON.parse((await get(inviteUrl(code))).body) as { invite: PublicInvite }).invite;
         expect(invite.inviterFirstName).toBe("Priya");
@@ -646,7 +646,7 @@ d("Refer a friend (real Postgres)", () => {
       async () => {
         const [first] = await sql<{ friend_discount_id: string }[]>`SELECT friend_discount_id FROM gym_referral_settings WHERE gym_id = ${gymA.org.id}`;
         const changed = await switchOn(gymA, ownerA.cookies, mine(10), pct(25, "every"));
-        expect(changed.friend).toMatchObject({ code: "WELCOME25", words: "25% off every payment of a membership" });
+        expect(changed.friend).toMatchObject({ code: "WELCOME25", words: "25% off every membership payment" });
         const [same] = await sql<{ friend_discount_id: string }[]>`SELECT friend_discount_id FROM gym_referral_settings WHERE gym_id = ${gymA.org.id}`;
         expect(same?.friend_discount_id).toBe(first?.friend_discount_id);
         expect(await sql`SELECT 1 FROM gym_discounts WHERE gym_id = ${gymA.org.id} AND code = 'WELCOME20'`).toHaveLength(0);
@@ -702,7 +702,7 @@ d("Refer a friend (real Postgres)", () => {
         expect(pounds.friend).toMatchObject({ code: "WELCOME5", words: "£5.00 off products" });
         // 12.5% and £5.50 are not whole: the code says no number rather than a wrong one (L2).
         const half = await switchOn(gymA, ownerA.cookies, mine(10), pct(12.5));
-        expect(half.friend).toMatchObject({ code: "WELCOME", words: "12.5% off the first payment of a membership" });
+        expect(half.friend).toMatchObject({ code: "WELCOME", words: "12.5% off their first membership payment" });
         const pence = await switchOn(gymA, ownerA.cookies, mine(10), { kind: "amount", percentBp: null, amountMinor: 550, on: "products" });
         expect(pence.friend).toMatchObject({ code: "WELCOME", words: "£5.50 off products" });
         await switchOn(gymA, ownerA.cookies, mine(10), pct(20));
@@ -803,22 +803,22 @@ d("Refer a friend (real Postgres)", () => {
           gymId: gymA.org.id,
           gymName: "Northside Refer A",
           memberGift: "10% off your next membership payment",
-          friendGift: "20% off the first payment of a membership",
+          friendGift: "20% off their first membership payment",
           lines: [
-            "When a friend you invite joins Northside Refer A and makes their first payment, you get 10% off your next membership payment. It comes off by itself, and we'll tell you in your inbox.",
-            "Your friend gets 20% off the first payment of a membership when they join.",
-            "Your link shows your first name, Maya, to whoever opens it.",
-            "This offer is set by Northside Refer A and may change.",
+            "You get 10% off your next membership payment when your friend joins and makes their first payment. Applied automatically. We'll let you know.",
+            "Your friend gets 20% off their first membership payment. Applied when they join.",
+            "Your friend will see your first name, Maya.",
+            "Offer provided by Northside Refer A. Subject to change.",
           ],
           // The phone's tickets (Stage 5 item 20a): the same offer, each gift on its own.
           tickets: {
             you: {
               gift: "10% off your next membership payment",
-              notes: ["When a friend you invite joins Northside Refer A and makes their first payment, it comes off by itself, and we'll tell you in your inbox."],
+              notes: ["When your friend joins and makes their first payment", "Applied automatically. We'll let you know."],
             },
-            friend: { gift: "20% off the first payment of a membership", note: "Northside Refer A adds it for them when they join." },
+            friend: { gift: "20% off their first membership payment", note: "Applied when they join" },
             plain: null,
-            small: ["Your link shows your first name, Maya, to whoever opens it.", "This offer is set by Northside Refer A and may change."],
+            small: ["Your friend will see your first name, Maya.", "Offer provided by Northside Refer A. Subject to change."],
           },
         });
       },

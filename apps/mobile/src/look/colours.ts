@@ -60,8 +60,6 @@ export const colours = {
   lineStrong: "rgba(255,255,255,0.10)",
   /** The picked half of a grey switch (Food's 7 days or 30 days, 21e-iv-a): white words on it, no orange. */
   switchOn: "rgba(255,255,255,0.13)",
-  /** A ticket's dashed edge (Invite a friend, 20a, as Kd's drawing of 2026-11-06). */
-  ticketEdge: "rgba(255,255,255,0.16)",
   text: "rgba(255,255,255,0.95)",
   textSoft: "rgba(255,255,255,0.62)",
   textFaint: "rgba(255,255,255,0.42)",
@@ -227,6 +225,65 @@ export const colours = {
   cardFigureAlso: "#FFC27A",
   clearDark: "#5B5B5B",
   clearLight: "#6D6D6D",
+  /** The Places tab's objects (44a, Kd's drawings of 2026-12-22). Ink on cream paper: every shade a sentence is written in
+   *  is 7 to 1 or more on the paper's darkest, its foot (`paperFoot`); a stamp and a ribbon keep the drawing's own. */
+  paperTop: "#FFFBF1",
+  paperMiddle: "#F7ECD2",
+  paperFoot: "#EFDFBC",
+  paperFold: "#D9C69B",
+  paperWhite: "#FFFDF7",
+  ink: "#2C1E10",
+  inkSoft: "#4A3722",
+  inkFaint: "#503C28",
+  inkHead: "#5C3606",
+  inkPen: "#1D3A93",
+  inkOrange: "#763300",
+  inkGood: "#0B5129",
+  inkBad: "#821B1B",
+  inkHint: "rgba(44,30,16,0.85)",
+  inkRule: "rgba(44,30,16,0.55)",
+  inkRuleThin: "rgba(44,30,16,0.22)",
+  stampGreen: "#1B8048",
+  stampFill: "rgba(27,128,72,0.06)",
+  /** A gold clip's dark slot and the board behind the paper. */
+  boardDark: "#1A110A",
+  board: "#2A1C11",
+  goldFoil: "#F2C14E",
+  goldLip: "rgba(90,50,5,0.45)",
+  goldThread: "rgba(242,193,78,0.6)",
+  browns: "rgba(120,80,20,0.55)",
+  envelopeCrease: "rgba(120,80,20,0.35)",
+  /** The app's mark pressed into an envelope's wax. */
+  waxMark: "#6A2C02",
+  waxLight: "#FFC078",
+  waxDeep: "#B5520A",
+  ribbonShade: "#E06E0E",
+  /** Words on the orange strip of the wall calendar, and its arrows' rounds. */
+  onStrip: "#2A1608",
+  stripRound: "rgba(42,22,8,0.16)",
+  /** A bar that runs down on white, and its empty part. */
+  barEmpty: "#E9DFCA",
+  stripeLight: "#F7F2E8",
+  stripeDark: "#EFE9DC",
+  dashOnPaper: "#C9B99A",
+  /** A place's card and what lies on a picture beside it: its warm edge, its faint circles. */
+  placeEdge: "rgba(255,214,170,0.26)",
+  placeEdgeDashed: "rgba(255,214,170,0.32)",
+  placeArcs: "rgba(255,255,255,0.07)",
+  placeNone: "rgba(16,14,12,0.86)",
+  placeRing: "rgba(255,214,170,0.45)",
+  /** The light a sticker stands in on its shelf. */
+  shelfLight: "#FFD6AA",
+  /** The foot of a page over the tab that holds its one button. */
+  footBar: "#14110E",
+  goodBand: "rgba(74,222,128,0.14)",
+  goodBandLine: "rgba(74,222,128,0.45)",
+  onGoodMark: "#06250F",
+  strapDeep: "#C75F0A",
+  strapLight: "#FFC078",
+  strapGrey: "#5B5650",
+  strapGreyDeep: "#3A3632",
+  strapGreyLight: "#8A847C",
 } as const;
 
 export type ColourName = keyof typeof colours;
@@ -343,6 +400,32 @@ export const pictureFadeLight =
  *  picture's foot, where its figures and things are, stays clear. */
 export const pictureShadeUnderWords = "radial-gradient(circle at 0% 100%, rgba(10,9,8,0.92) 0%, rgba(10,9,8,0.7) 28%, rgba(10,9,8,0) 62%)";
 
+/** The Places tab's objects (44a, Kd's drawings): cream paper, the clipboard's board, gold metal, an envelope's front, the
+ *  dark of a voucher and of the pass's head, the orange strip of the calendar, steel rings, a shelf. */
+export const objects = {
+  paper: `linear-gradient(170deg, ${colours.paperTop} 0%, ${colours.paperMiddle} 70%, ${colours.paperFoot} 100%)`,
+  board: `linear-gradient(160deg, #4A3523 0%, ${colours.board} 55%, ${colours.boardDark} 100%)`,
+  gold: `linear-gradient(135deg, #FFF3C4 0%, ${colours.goldFoil} 35%, #A8741A 60%, #F4CC58 100%)`,
+  goldTongue: `linear-gradient(180deg, #A8741A, ${colours.goldFoil})`,
+  envelope: "linear-gradient(180deg, #F3E3BD 0%, #E2CC9C 100%)",
+  dark: "linear-gradient(135deg, #3A2C20 0%, #17120E 60%, #0B0A09 100%)",
+  stripe: "linear-gradient(90deg, #FFD08A, #FF8A1F, #FFD08A)",
+  strip: `linear-gradient(90deg, ${colours.orange}, ${colours.orangeLight})`,
+  ring: "linear-gradient(90deg, #6B6B6B, #F2F2F2 45%, #8A8A8A 60%, #3A3A3A)",
+  shelf: "linear-gradient(to bottom, #3A3129 0%, #1A1511 70%, #0E0B09 100%)",
+  /** Behind the stickers on a shelf: the black their pictures stand on, coming in from the page's own before the tallest
+   *  sticker's top, so no picture shows its square. */
+  wall: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 20%, ${colours.pictureBlack} 100%)`,
+  /** The same behind one sticker on the page, going back to the page's own colour under it too. */
+  wallBoth: `linear-gradient(to bottom, ${colours.page} 0%, ${colours.pictureBlack} 14%, ${colours.pictureBlack} 86%, ${colours.page} 100%)`,
+  place: "linear-gradient(135deg, #24201B 0%, #131110 55%, #0D0C0B 100%)",
+  letters: `linear-gradient(135deg, ${colours.orangeLight}, ${colours.orangeDeep})`,
+} as const;
+
+/** Over a page's picture whose words lie at its top and whose foot a card covers (the Gym tab, 44a, as drawn). */
+export const pictureFadeUnderCard =
+  "linear-gradient(to bottom, rgba(10,9,8,0.5) 0%, rgba(10,9,8,0) 34%, rgba(10,9,8,0.25) 55%, rgba(10,9,8,1) 100%)";
+
 /** The glow of what is pressed, the ring round a box being typed in, and the lift of a box from the bottom. */
 export const shadows = {
   /** A strip lifted off the picture under it (an exercise's facts, 63a). */
@@ -369,6 +452,13 @@ export const shadows = {
   sheet: "0 -12px 48px rgba(0,0,0,0.6)",
   /** The camera screen's reference clip, lifted off the camera's picture (53a). */
   cameraTile: "0 12px 30px rgba(0,0,0,0.45)",
+  /** The Places tab's objects (44a): lying on the page, hanging off it, and a shelf's shade under it. */
+  object: "0 14px 24px rgba(0,0,0,0.65)",
+  slip: "0 8px 14px rgba(0,0,0,0.5)",
+  badge: "0 24px 44px rgba(0,0,0,0.75)",
+  shelf: "0 10px 18px rgba(0,0,0,0.7)",
+  metal: "0 6px 10px rgba(0,0,0,0.6)",
+  wax: "0 3px 6px rgba(0,0,0,0.5)",
   /** A run's round Start, Pause and Resume (37a): a halo, then the glow under it. */
   roundButton: "0 0 0 10px rgba(255,138,31,0.12), 0 0 0 22px rgba(255,138,31,0.05), 0 10px 38px rgba(255,138,31,0.55)",
 } as const;

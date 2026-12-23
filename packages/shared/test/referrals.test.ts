@@ -42,20 +42,23 @@ const base: ReferralGiftTerms = {
 
 describe("a gift in words, for every shape a discount can have", () => {
   const cases: [string, Partial<ReferralGiftTerms>, string][] = [
-    ["a percentage off a membership's first payment", {}, "10% off the first payment of a membership"],
-    ["a percentage off every payment", { membershipPayments: "every" }, "10% off every payment of a membership"],
-    ["12.5%", { percentBp: 1250 }, "12.5% off the first payment of a membership"],
-    ["a fixed amount in rupees", { kind: "amount", percentBp: null, amountMinor: 50000, currency: "INR" }, "₹500.00 off the first payment of a membership"],
-    ["a fixed amount in pounds", { kind: "amount", percentBp: null, amountMinor: 500, currency: "GBP" }, "£5.00 off the first payment of a membership"],
-    ["some memberships only", { allMembershipTypes: false }, "10% off the first payment of some memberships"],
+    ["a percentage off a membership's first payment", {}, "10% off their first membership payment"],
+    ["a percentage off every payment", { membershipPayments: "every" }, "10% off every membership payment"],
+    ["12.5%", { percentBp: 1250 }, "12.5% off their first membership payment"],
+    ["a fixed amount in rupees", { kind: "amount", percentBp: null, amountMinor: 50000, currency: "INR" }, "₹500.00 off their first membership payment"],
+    ["a fixed amount in pounds", { kind: "amount", percentBp: null, amountMinor: 500, currency: "GBP" }, "£5.00 off their first membership payment"],
+    ["some memberships only", { allMembershipTypes: false }, "10% off their first payment on some memberships"],
+    ["every payment on some memberships", { allMembershipTypes: false, membershipPayments: "every" }, "10% off every payment on some memberships"],
     ["products only", { forMemberships: false, membershipPayments: null, forProducts: true }, "10% off products"],
     ["some products only", { forMemberships: false, membershipPayments: null, forProducts: true, allProducts: false }, "10% off some products"],
     ["both", { forProducts: true }, "10% off memberships and products"],
     ["both, some of each", { forProducts: true, allProducts: false, allMembershipTypes: false }, "10% off some memberships and some products"],
-    ["with an end day", { endsOn: "2026-12-31" }, "10% off the first payment of a membership, until 31 December 2026"],
+    ["with an end day", { endsOn: "2026-12-31" }, "10% off their first membership payment, until 31 December 2026"],
   ];
   it.each(cases)("%s", (_name, over, words) => {
     expect(referralGiftWords({ ...base, ...over })).toBe(words);
+    // The friend reads the same gift as theirs: "your", never "their".
+    expect(referralGiftWords({ ...base, ...over }, "your")).toBe(words.replace("their", "your"));
   });
 });
 
@@ -94,60 +97,61 @@ describe("what the member reads", () => {
     const days = referralMemberGiftWords({ ...gbp, on: "membership", days: 14 });
     expect(days).toEqual({ gift: "14 free days on your membership", instead: "£5.00 off your next membership payment" });
     expect(referralOfferLines("Iron Gym", days, null)).toEqual([
-      "When a friend you invite joins Iron Gym and makes their first payment, you get 14 free days on your membership. They are added by themselves, and we'll tell you in your inbox.",
-      "If you have no membership then, you get £5.00 off your next membership payment instead.",
-      "Your link shows your first name to whoever opens it.",
-      "This offer is set by Iron Gym and may change.",
+      "You get 14 free days on your membership when your friend joins and makes their first payment. Added automatically. We'll let you know.",
+      "No membership at that time? You get £5.00 off your next membership payment instead.",
+      "Your friend will see your first name.",
+      "Offer provided by Iron Gym. Subject to change.",
     ]);
   });
   it("both gifts, that it comes off by itself, the name their link shows, and who set the offer", () => {
     const pct = referralMemberGiftWords({ kind: "percent", percentBp: 1000, amountMinor: null, currency: null });
-    expect(referralOfferLines("Northside Gym", pct, "₹500.00 off the first payment of a membership", "Maya")).toEqual([
-      "When a friend you invite joins Northside Gym and makes their first payment, you get 10% off your next membership payment. It comes off by itself, and we'll tell you in your inbox.",
-      "Your friend gets ₹500.00 off the first payment of a membership when they join.",
-      "Your link shows your first name, Maya, to whoever opens it.",
-      "This offer is set by Northside Gym and may change.",
+    expect(referralOfferLines("Northside Gym", pct, "₹500.00 off their first membership payment", "Maya")).toEqual([
+      "You get 10% off your next membership payment when your friend joins and makes their first payment. Applied automatically. We'll let you know.",
+      "Your friend gets ₹500.00 off their first membership payment. Applied when they join.",
+      "Your friend will see your first name, Maya.",
+      "Offer provided by Northside Gym. Subject to change.",
     ]);
   });
   it("the member's gift alone, in the owner's preview where no member is named", () => {
     expect(referralOfferLines("Ann's Yoga ", { gift: "£5.00 off your next payment", instead: null }, null)).toEqual([
-      "When a friend you invite joins Ann's Yoga and makes their first payment, you get £5.00 off your next payment. It comes off by itself, and we'll tell you in your inbox.",
-      "Your link shows your first name to whoever opens it.",
-      "This offer is set by Ann's Yoga and may change.",
+      "You get £5.00 off your next payment when your friend joins and makes their first payment. Applied automatically. We'll let you know.",
+      "Your friend will see your first name.",
+      "Offer provided by Ann's Yoga. Subject to change.",
     ]);
   });
   it("the friend's gift alone", () => {
     expect(referralOfferLines("Northside Gym", null, "20% off a membership", "Maya")).toEqual([
-      "Your friend gets 20% off a membership when they join.",
-      "Your link shows your first name, Maya, to whoever opens it.",
-      "This offer is set by Northside Gym and may change.",
+      "Your friend gets 20% off a membership. Applied when they join.",
+      "Your friend will see your first name, Maya.",
+      "Offer provided by Northside Gym. Subject to change.",
     ]);
   });
   it("no gift that can be used today promises nothing", () => {
     expect(referralOfferLines("Northside Gym", null, null, "Maya")).toEqual([
-      "Send your link to a friend who'd like to join Northside Gym.",
-      "Your link shows your first name, Maya, to whoever opens it.",
-      "This offer is set by Northside Gym and may change.",
+      "Share your link with a friend who'd like to join Northside Gym.",
+      "Your friend will see your first name, Maya.",
+      "Offer provided by Northside Gym. Subject to change.",
     ]);
   });
 });
 
 // The phone's Invite a friend (Stage 5 item 20a): the same offer as the lines above, each gift
-// on a ticket of its own. Written by hand from what each gift does, as the lines were.
+// on a voucher of its own. Written by hand from what each gift does, as the lines were.
 describe("what the member reads on the phone", () => {
   const gbp = { kind: "amount" as const, percentBp: null, amountMinor: 1000, currency: "GBP" };
   const money = referralMemberGiftWords({ ...gbp, on: "membership" });
   const days = referralMemberGiftWords({ ...gbp, on: "membership", days: 14 });
   const desk = referralMemberGiftWords({ ...gbp, on: "products" });
-  const small = ["Your link shows your first name, Maya, to whoever opens it.", "This offer is set by Iron House Gym and may change."];
+  const small = ["Your friend will see your first name, Maya.", "Offer provided by Iron House Gym. Subject to change."];
+  const applied = ["When your friend joins and makes their first payment", "Applied automatically. We'll let you know."];
   it.each([
     [
       "both gifts, money off for the member",
       money,
-      "10% off the first payment of a membership",
+      "10% off their first membership payment",
       {
-        you: { gift: "£10.00 off your next membership payment", notes: ["When a friend you invite joins Iron House Gym and makes their first payment, it comes off by itself, and we'll tell you in your inbox."] },
-        friend: { gift: "10% off the first payment of a membership", note: "Iron House Gym adds it for them when they join." },
+        you: { gift: "£10.00 off your next membership payment", notes: applied },
+        friend: { gift: "10% off their first membership payment", note: "Applied when they join" },
         plain: null,
       },
     ],
@@ -159,8 +163,9 @@ describe("what the member reads on the phone", () => {
         you: {
           gift: "14 free days on your membership",
           notes: [
-            "When a friend you invite joins Iron House Gym and makes their first payment, they are added by themselves, and we'll tell you in your inbox.",
-            "If you have no membership then, you get £10.00 off your next membership payment instead.",
+            "When your friend joins and makes their first payment",
+            "Added automatically. We'll let you know.",
+            "No membership at that time? You get £10.00 off your next membership payment instead.",
           ],
         },
         friend: null,
@@ -172,39 +177,35 @@ describe("what the member reads on the phone", () => {
       desk,
       null,
       {
-        you: { gift: "£10.00 off your next purchase at the desk", notes: ["When a friend you invite joins Iron House Gym and makes their first payment, it comes off by itself, and we'll tell you in your inbox."] },
+        you: { gift: "£10.00 off your next purchase at the desk", notes: applied },
         friend: null,
         plain: null,
       },
     ],
-    ["the friend's gift alone", null, "₹500.00 off products", { you: null, friend: { gift: "₹500.00 off products", note: "Iron House Gym adds it for them when they join." }, plain: null }],
-    ["no gift that can be used today promises nothing", null, null, { you: null, friend: null, plain: "Send your link to a friend who'd like to join Iron House Gym." }],
+    ["the friend's gift alone", null, "₹500.00 off products", { you: null, friend: { gift: "₹500.00 off products", note: "Applied when they join" }, plain: null }],
+    ["no gift that can be used today promises nothing", null, null, { you: null, friend: null, plain: "Share your link with a friend who'd like to join Iron House Gym." }],
   ])("%s", (_name, member, friend, tickets) => {
     expect(referralTickets("Iron House Gym ", member, friend, "Maya")).toEqual({ ...tickets, small });
   });
-  it("each ticket says what the lines say: the same gift and the same sentences, the gift lifted out", () => {
+  it("each voucher says what the lines say: the same gift and the same sentences, the gift lifted out", () => {
     for (const member of [money, days, desk, null]) {
-      for (const friend of ["10% off the first payment of a membership", null]) {
+      for (const friend of ["10% off their first membership payment", null]) {
         const lines = referralOfferLines("Iron House Gym", member, friend, "Maya").join(" ");
         const t = referralTickets("Iron House Gym", member, friend, "Maya");
-        if (member !== null) expect(lines).toContain(`you get ${member.gift}.`);
-        for (const note of t.you?.notes.slice(1) ?? []) expect(lines).toContain(note);
-        // The note's second half is the lines' own sentence, its first letter made small.
-        if (t.you !== null && member !== null) {
-          const second = lines.split("you get ")[1]?.split(". ")[1] ?? "none";
-          expect(t.you.notes[0]?.toLowerCase()).toContain(second.toLowerCase());
-        }
+        if (member !== null) expect(lines).toContain(`You get ${member.gift} when your friend joins`);
+        // The first note is the second half of the lines' first sentence; the rest are the lines' own.
+        for (const note of t.you?.notes ?? []) expect(lines).toContain(note.replace(/^When/, "when"));
         for (const words of [...t.small, t.plain ?? ""]) expect(lines).toContain(words);
-        if (friend !== null) expect(lines).toContain(`Your friend gets ${friend} when they join.`);
+        if (friend !== null) expect(lines).toContain(`Your friend gets ${friend}. ${t.friend?.note ?? "none"}.`);
       }
     }
   });
   it("a first letter is made a capital, and nothing else changes", () => {
     expect(referralTickets("Gym", { gift: "free month", instead: null }, "a free class", null)).toMatchObject({ you: { gift: "Free month" }, friend: { gift: "A free class" } });
-    expect(referralTickets("Gym", null, null, null).small[0]).toBe("Your link shows your first name to whoever opens it.");
+    expect(referralTickets("Gym", null, null, null).small[0]).toBe("Your friend will see your first name.");
   });
   it("the Gym tab's line names the member's own gift, and nothing where there is none", () => {
-    expect(referralLineWords("£10.00 off your next membership payment")).toBe("You get £10.00 off your next membership payment when a friend you invite joins and pays");
+    expect(referralLineWords("£10.00 off your next membership payment")).toBe("Get £10.00 off your next membership payment when a friend joins");
     expect(referralLineWords(null)).toBeNull();
   });
   it("what goes with a shared link: the business and the link, and no gift that may change", () => {
@@ -234,9 +235,9 @@ describe("what the friend reads: the member's first name, and no more of them", 
   it("with a gift and a name", () => {
     expect(inviteLines("Northside Gym", { words: "20% off a membership" }, "Maya")).toEqual([
       "Maya invited you to join Northside Gym.",
-      "Your welcome offer: 20% off a membership. Northside Gym adds it for you when you join.",
+      "Your welcome offer: 20% off a membership. Applied when you join.",
       "Leave your details and Northside Gym will be in touch.",
-      "This offer is set by Northside Gym and may change.",
+      "Offer provided by Northside Gym. Subject to change.",
     ]);
   });
   it("without a name that can be said, and without a gift", () => {
@@ -322,7 +323,8 @@ describe("the parsers", () => {
     expect(inviteEnquiryRequestSchema.safeParse(body).success).toBe(ok);
   });
   it("a gift as typed reads as the saved one will", () => {
-    expect(referralGiftInputWords({ kind: "amount", percentBp: null, amountMinor: 50000, on: "first" }, "INR")).toBe("₹500.00 off the first payment of a membership");
+    expect(referralGiftInputWords({ kind: "amount", percentBp: null, amountMinor: 50000, on: "first" }, "INR")).toBe("₹500.00 off their first membership payment");
+    expect(referralGiftInputWords({ kind: "amount", percentBp: null, amountMinor: 50000, on: "first" }, "INR", "your")).toBe("₹500.00 off your first membership payment");
     expect(referralGiftInputWords({ kind: "percent", percentBp: 1500, amountMinor: null, on: "products" }, null)).toBe("15% off products");
   });
 });
