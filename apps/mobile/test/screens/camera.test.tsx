@@ -249,6 +249,8 @@ describe("I stand my phone up, step back, do my squats, and the phone counts the
     expect(drawing?.line).toBe(processColor(colours.bodyLine));
     expect(drawing?.glow).toBe(processColor(colours.bodyGlow));
     expect(drawing?.gold).toBe(processColor(colours.gold));
+    // The box round me and its tag, bright green on a dark line (53p).
+    expect([drawing?.box, drawing?.boxEdge, drawing?.onBox]).toEqual([colours.trackBox, colours.trackBoxEdge, colours.onTrackBox].map((c) => processColor(c)));
     await play(SQUATS.slice(0, 40));
     // Drawn by the app's script, the lines reached the screen after the picture (Kd at 53a's run).
     expect(screen.queryByTestId("camera-body")).toBeNull();

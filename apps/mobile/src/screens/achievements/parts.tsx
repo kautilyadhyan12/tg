@@ -3,6 +3,7 @@ import { Animated, Image, Pressable, StyleSheet, View, type StyleProp, type View
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from "react-native-svg";
 import type { XpView } from "@app/shared";
 import { colours, medal, medalShades, orangeGradient, pictureFadeUnderWords, shadows, sizes } from "../../look/colours";
+import { TORCH, WREATH_LEAVES } from "../../look/laurel";
 import { useLoop } from "../../look/Motion";
 import { pictures, type PictureName } from "../../look/pictures";
 import { pictureTopHeight } from "../../look/sizing";
@@ -106,13 +107,6 @@ const WREATH = 84;
 
 /** The level as a gold laurel wreath round its number, in carved capitals (Kd, 2026-11-05). */
 function LevelWreath({ level, failed }: { level: number | null; failed: boolean }) {
-  const leaves: { x: number; y: number; turn: number }[] = [];
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 8; i += 1) {
-      const a = ((105 + i * 19) * Math.PI) / 180;
-      leaves.push({ x: 39 - side * 33 * Math.cos(a), y: 39 + 33 * Math.sin(a), turn: side * (i * 19 + 15) });
-    }
-  }
   return (
     <View style={styles.wreath} accessible accessibilityLabel={level !== null ? `Level ${String(level)}` : failed ? "Level couldn’t load" : "Level loading"}>
       <Svg width={WREATH} height={WREATH} viewBox="0 0 78 78" style={StyleSheet.absoluteFill}>
@@ -124,7 +118,7 @@ function LevelWreath({ level, failed }: { level: number | null; failed: boolean 
           </LinearGradient>
         </Defs>
         <Circle cx={39} cy={39} r={27} fill={medal.wreathInside} stroke={medal.wreathRing} strokeWidth={1.5} />
-        {leaves.map((l) => (
+        {WREATH_LEAVES.map((l) => (
           <Ellipse
             key={`${l.x.toFixed(1)}-${l.y.toFixed(1)}`}
             cx={l.x}
@@ -253,9 +247,9 @@ export function Laurel({ lit, all, done, say }: { lit: number; all: number; done
 export function Torch({ colour }: { colour: string }) {
   return (
     <Svg width={18} height={24} viewBox="0 0 18 24">
-      <Path d="M9 0 C11.5 5 17 7.5 17 14 C17 19.5 13.5 24 9 24 C4.5 24 1 19.5 1 14 C1 10 4 7.5 5 4.5 C6 7.5 7.5 8.5 8 9.5 C9.5 6.5 8.8 3.5 9 0Z" fill={colour} opacity={0.3} />
-      <Path d="M9 1 C11 6 16 8 16 14 C16 19 13 23 9 23 C5 23 2 19 2 14 C2 10 5 8 6 5 C7 8 8 9 8.5 10 C10 7 9 4 9 1Z" fill={colour} />
-      <Path d="M9 11 C10 13 12 14 12 17 C12 19 10.5 21 9 21 C7.5 21 6 19 6 17 C6 15 8 14 9 11Z" fill={colours.flamePale} />
+      <Path d={TORCH.light} fill={colour} opacity={0.3} />
+      <Path d={TORCH.flame} fill={colour} />
+      <Path d={TORCH.heart} fill={colours.flamePale} />
     </Svg>
   );
 }

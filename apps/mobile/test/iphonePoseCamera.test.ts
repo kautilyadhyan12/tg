@@ -6,7 +6,7 @@ import { SHOWN_LEAST, STILL_MOST, brightness, outsideConnections } from "../scri
 import { colours } from "../src/look/colours";
 import { MOST_TEXT_GROWTH } from "../src/look/sizing";
 import { MODELS } from "../../../packages/movement/scripts/phoneRun";
-import { BODY_RULES } from "../src/camera/skeleton";
+import { BODY_RULES, BODY_SIZES, TAG_WORDS } from "../src/camera/skeleton";
 import { ANSWERS, ANSWER_LIMIT, CLIP, MIDDLE_LIMIT, judgeCameraTrial } from "./cameraTrial";
 import { insideTheIphoneCheck, setting } from "./iphoneSetting";
 import { IPHONE_LIBRARY, type LaptopReading } from "./poseTrial";
@@ -215,8 +215,8 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(screen).toContain("ys[k] = top + CGFloat(y) * tall");
     expect(screen).toContain("seen[k] = x.isFinite && y.isFinite && p[k * 4 + 2] >= sure && p[k * 4 + 3] >= sure");
     // The words over the corners stay on the screen and clear of the clock, wherever the person stands.
-    expect(screen).toContain("let x = max(inside.left + wordsEdge, min(boxLeft, w - inside.right - wordsEdge - wide))");
-    expect(screen).toContain("let y = max(inside.top + wordsEdge / 4, boxTop - wordsAbove + (lineBox - (font.ascender - font.descender)) / 2)");
+    expect(screen).toContain("let x = max(inside.left + wordsEdge, min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))");
+    expect(screen).toContain("let y = max(inside.top + wordsEdge / 4, boxTop - tagAbove - tagTall)");
   });
 
   it("one stream, the model's, at a steady speed no faster than it reads, in the picture 51b-ii ran", () => {
@@ -325,9 +325,17 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
     expect(cameraSet).toContain("font: fonts.bold,");
     const look = text(join(mobile, "src", "look", "Txt.tsx"));
     expect(trial).toContain(`font: "${/\n\s+bold: "([^"]+)"/.exec(look)?.[1] ?? ""}",`);
-    const eyebrow = /export const EYEBROW = \{ size: ([\d.]+), line: ([\d.]+), spacing: ([\d.]+) \}/.exec(look);
-    expect(trial).toContain(`wordsSize: ${eyebrow?.[1] ?? ""},\n    wordsLine: ${eyebrow?.[2] ?? ""},\n    wordsSpacing: ${eyebrow?.[3] ?? ""},`);
+    expect(cameraSet).toContain("wordsSize: TAG_WORDS.size,");
+    expect(trial).toContain(`wordsSize: ${String(TAG_WORDS.size)},\n    wordsLine: ${String(TAG_WORDS.line)},\n    wordsSpacing: ${String(TAG_WORDS.spacing)},`);
     expect(trial).toContain(`wordsGrowth: ${String(MOST_TEXT_GROWTH)},`);
+    // The body's own sizes, the same as Android's (questionPicture.test.ts holds those to `BODY_SIZES`), the tag's with them.
+    const screenFile = file("PoseCameraScreen.swift");
+    const size = (name: string): number => Number(new RegExp(`private let ${name}: CGFloat = ([\\d.]+)`).exec(screenFile)?.[1]);
+    expect({ halo: size("haloWidth"), glow: size("glowWidth"), line: size("lineWidth"), ring: size("ringRadius"), ringLine: size("ringWidth"), dot: size("dotRadius"), corner: size("cornerWidth"), edge: size("cornerEdge"), arm: size("cornerArm"), turn: size("cornerTurn") }).toEqual(BODY_SIZES);
+    const kotlin = text(join(mobile, "modules", "pose-camera", "android", "src", "main", "java", "expo", "modules", "posecamera", "PoseCameraView.kt"));
+    for (const [swift, android] of [["tagAbove", "TAG_ABOVE_DP"], ["tagSide", "TAG_SIDE_DP"], ["tagEdge", "TAG_EDGE_DP"]] as const) {
+      expect(kotlin).toContain(`private const val ${android} = ${String(size(swift))}f`);
+    }
     // Each colour as React Native's processColor hands it over (alpha, red, green, blue; alpha rounded from its share).
     const argb = (css: string): string => {
       const hex = /^#([0-9a-f]{6})$/i.exec(css);
@@ -336,8 +344,8 @@ describe("the same camera as Android's (51b-ii, 53a to 53i)", () => {
       const n = [a, r, g, b].map((v) => (v ?? 0).toString(16).toUpperCase().padStart(2, "0")).join("");
       return `0x${n.slice(0, 4)}_${n.slice(4)}`;
     };
-    for (const [key, colour] of [["line", colours.bodyLine], ["glow", colours.bodyGlow], ["halo", colours.bodyHalo], ["joint", colours.bodyJoint], ["gold", colours.gold], ["shadow", colours.wordShadow]] as const) {
-      expect(cameraSet).toContain(`${key}: argb(colours.${{ line: "bodyLine", glow: "bodyGlow", halo: "bodyHalo", joint: "bodyJoint", gold: "gold", shadow: "wordShadow" }[key]}),`);
+    for (const [key, colour] of [["line", colours.bodyLine], ["glow", colours.bodyGlow], ["halo", colours.bodyHalo], ["joint", colours.bodyJoint], ["gold", colours.gold], ["box", colours.trackBox], ["boxEdge", colours.trackBoxEdge], ["onBox", colours.onTrackBox]] as const) {
+      expect(cameraSet).toContain(`${key}: argb(colours.${{ line: "bodyLine", glow: "bodyGlow", halo: "bodyHalo", joint: "bodyJoint", gold: "gold", box: "trackBox", boxEdge: "trackBoxEdge", onBox: "onTrackBox" }[key]}),`);
       expect(trial).toMatch(new RegExp(`\\b${key}: ${argb(colour)}[,)]`));
     }
   });

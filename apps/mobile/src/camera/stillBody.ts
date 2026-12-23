@@ -1,6 +1,6 @@
 // The camera question's picture (ROADMAP Stage 5 53m-i; Kd's drawing docs/design/phone/pages/camera-question.webp): one frame
 // of the exercise's own clip, with the body's points the phone's own model read in it (made on the laptop, sent with the
-// Library). The phone draws the camera's lines, rings and gold corners over it by the camera's own rules (`BODY_RULES`,
+// Library). The phone draws the camera's lines, rings and corners over it by the camera's own rules (`BODY_RULES`,
 // `BODY_SIZES`), as modules/pose-camera's BodyOverlay draws the live camera, so the two look one; and sets the picture in its
 // band so the body is seen whole above the question's words. Pure.
 import type { BodyRules } from "./skeleton";
@@ -54,16 +54,18 @@ export function bodyShapes(points: readonly StillPoint[], rules: BodyRules, plac
   return { lines, joints, box: { left: minX - room, top: minY - room * 2, right: maxX + room, bottom: maxY + room } };
 }
 
-/** The four gold corners of a box as one drawing's path, each arm `arm` long but never past a quarter of the box's width. */
-export function cornersPath(box: BodyBox, arm: number): string {
-  const a = Math.min(arm, (box.right - box.left) / 4);
+/** The four corners of a box as one drawing's path, each arm `arm` long but never past a quarter of the box's width or height
+ *  (somebody lying down has a low box), turning round over `turn`, never past half its arm: BodyOverlay's own. */
+export function cornersPath(box: BodyBox, arm: number, turn: number): string {
+  const a = Math.min(arm, (box.right - box.left) / 4, (box.bottom - box.top) / 4);
+  const c = Math.min(turn, a / 2);
   const { left: l, top: t, right: r, bottom: b } = box;
   const n = (v: number) => String(Math.round(v * 10) / 10);
   return [
-    `M${n(l)} ${n(t + a)}L${n(l)} ${n(t)}L${n(l + a)} ${n(t)}`,
-    `M${n(r - a)} ${n(t)}L${n(r)} ${n(t)}L${n(r)} ${n(t + a)}`,
-    `M${n(r)} ${n(b - a)}L${n(r)} ${n(b)}L${n(r - a)} ${n(b)}`,
-    `M${n(l + a)} ${n(b)}L${n(l)} ${n(b)}L${n(l)} ${n(b - a)}`,
+    `M${n(l)} ${n(t + a)}L${n(l)} ${n(t + c)}Q${n(l)} ${n(t)} ${n(l + c)} ${n(t)}L${n(l + a)} ${n(t)}`,
+    `M${n(r - a)} ${n(t)}L${n(r - c)} ${n(t)}Q${n(r)} ${n(t)} ${n(r)} ${n(t + c)}L${n(r)} ${n(t + a)}`,
+    `M${n(r)} ${n(b - a)}L${n(r)} ${n(b - c)}Q${n(r)} ${n(b)} ${n(r - c)} ${n(b)}L${n(r - a)} ${n(b)}`,
+    `M${n(l + a)} ${n(b)}L${n(l + c)} ${n(b)}Q${n(l)} ${n(b)} ${n(l)} ${n(b - c)}L${n(l)} ${n(b - a)}`,
   ].join("");
 }
 

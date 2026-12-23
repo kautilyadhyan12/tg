@@ -218,7 +218,9 @@ describe("the set's own steps (Try the camera)", () => {
 
 describe("the camera screen's corners fit every phone", () => {
   it("as drawn on Kd's phone, and never more of a short screen's height", () => {
-    expect(cameraSizes(960)).toEqual({ digits: CAMERA_DIGITS, tile: { width: CAMERA_TILE.width, height: CAMERA_TILE.height } });
+    expect(cameraSizes(960)).toMatchObject({ digits: CAMERA_DIGITS, tile: { width: CAMERA_TILE.width, height: CAMERA_TILE.height } });
+    // The clip's own shape, so none of it is cut.
+    expect(CAMERA_TILE.width / CAMERA_TILE.height).toBe(9 / 16);
     expect(cameraSizes(2000)).toEqual(cameraSizes(960));
     const short = cameraSizes(480);
     expect(short.digits).toBe(56);

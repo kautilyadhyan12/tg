@@ -195,17 +195,43 @@ export const colours = {
   barSleeve: "#C9C6C1",
   barCollar: "#B4B1AC",
   /** The camera screen (53a, Kd's drawing of 2026-11-26): the body's lines, white-gold with a gold glow round them, and
-   *  the gold corners round the person followed; the line at the foot, amber for a rep that did not count and red for
-   *  what the camera cannot see, each with its words dark or white enough to read from across a room. */
+   *  the corners round the person followed (bright green since 53p, Kd: "tracking box … is not visible to user eye"), a dark
+   *  line under them so they show on any wall, and the words on their tag; the line at the foot, amber for a rep that did not
+   *  count and red for what the camera cannot see, each with its words dark or white enough to read from across a room. */
   bodyLine: "#FFFDF5",
   bodyGlow: "rgba(255,214,107,0.45)",
   bodyHalo: "rgba(255,179,71,0.16)",
   bodyJoint: "rgba(10,9,8,0.55)",
+  trackBox: "#3DF58C",
+  trackBoxEdge: "rgba(0,0,0,0.6)",
+  onTrackBox: "#06250F",
   footAmber: "#FFB020",
   onFootAmber: "#1A0F04",
   footRed: "#B91C1C",
-  /** The camera's picture under the words at its foot and top, so they read over any room. */
-  cameraShade: "rgba(10,9,8,0.75)",
+  /** The camera's picture darkened under the count at its top and the words at its foot, so they read over any room (53p). */
+  cameraTopShade: "rgba(10,9,8,0.62)",
+  cameraFootShade: "rgba(10,9,8,0.8)",
+  cameraFootDeep: "rgba(10,9,8,0.92)",
+  /** The dark outline round words said straight on the camera's picture, laid eight times round each letter (53p). */
+  cameraWordEdge: "rgba(0,0,0,0.6)",
+  /** The camera screen's bar, its set-up panel and the clip's tab, dark enough to read on over any room (53p). */
+  cameraBar: "rgba(16,14,12,0.78)",
+  cameraBarLine: "rgba(255,255,255,0.16)",
+  cameraBarButton: "rgba(255,255,255,0.10)",
+  cameraPanel: "rgba(16,14,12,0.84)",
+  cameraPanelLine: "rgba(255,138,31,0.6)",
+  cameraTab: "rgba(16,14,12,0.88)",
+  /** The torch's lane (53p): its empty part and that part's edge, a notch not reached and one passed, the light round what is
+   *  filled, and the wreath's leaves before they are lit. */
+  laneTrack: "rgba(10,9,8,0.55)",
+  laneEdge: "rgba(255,255,255,0.22)",
+  laneNotch: "rgba(255,255,255,0.55)",
+  laneNotchLit: "#FFE9A8",
+  laneLeafLine: "rgba(255,255,255,0.75)",
+  /** The dots beside a set's title (53p): one to come, and the light round the one being done. */
+  setDotLine: "rgba(255,255,255,0.75)",
+  setDotNow: "rgba(255,138,31,0.45)",
+  setDotGlow: "rgba(255,138,31,0.28)",
   cameraShadeClear: "rgba(10,9,8,0)",
   /** Over the camera question's picture (53m-i, Kd's drawing): the frame dimmed, so the camera's white lines read on its light
    *  wall as they do on a room. */

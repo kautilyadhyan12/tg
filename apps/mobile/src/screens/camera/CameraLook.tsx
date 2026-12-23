@@ -1,0 +1,188 @@
+import { memo, type ReactNode } from "react";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { laneOf } from "../../camera/lane";
+import { colours, medal } from "../../look/colours";
+import { TORCH, TORCH_BOX, WREATH_BOX, WREATH_LEAVES } from "../../look/laurel";
+import { CARVED, carvedSize } from "../../look/sizing";
+import { Txt, WHOLE_LETTERS, fonts } from "../../look/Txt";
+
+// The camera screen's own pieces since its new look (ROADMAP Stage 5 53p; Kd's drawing of 2026-12-24): the count in carved
+// numerals, the torch climbing the lane up the left edge, the coach's words straight on the picture, the dots beside the set's
+// title. Each is drawn again only when what it shows changes, never with a picture of the camera, and none is blurred or
+// lit by a shadow the phone would work out afresh under every picture.
+
+/** The count, `tall` points high as the lit digits were, or as high as `room` across lets it be. It does not grow with the
+ *  phone's text size: it is as large as the screen lets it be already. */
+export function CarvedCount({ text, counted, tall, room }: { text: string; counted: boolean; tall: number; room: number }) {
+  const size = carvedSize(text, tall, room);
+  return (
+    <Text
+      testID="camera-count"
+      allowFontScaling={false}
+      numberOfLines={1}
+      style={[styles.carved, { fontSize: size, marginTop: -Math.round((CARVED.ascent - CARVED.tall) * size), marginBottom: -Math.round(CARVED.descent * size) }, counted ? styles.counted : null]}
+    >
+      {text}
+    </Text>
+  );
+}
+
+const WREATH = 50;
+/** Where the lane starts under the wreath's top, so its first line meets the wreath's foot. */
+const LANE_TOP = 46;
+const MID = WREATH / 2;
+/** Under this there is no room for a lane that says anything: a window of split screen. */
+const LANE_LEAST = 120;
+const TORCH_TALL = 46;
+
+/** The torch's lane: `done` of `target`, reps or a hold's whole seconds, `tall` points from the wreath's top to the lane's
+ *  foot. The words say the same count, so a screen reader is not told it twice. */
+export const TorchLane = memo(function TorchLane({ done, target, timed, tall }: { done: number; target: number; timed: boolean; tall: number }) {
+  const long = tall - LANE_TOP;
+  if (long < LANE_LEAST) return null;
+  const { share, notches, reached } = laneOf(done, target, timed);
+  const foot = tall - 1;
+  const y = (at: number) => foot - at * (foot - LANE_TOP);
+  const filled = share > 0 ? { y: y(share), height: foot - y(share) } : null;
+  const flame = TORCH_TALL / TORCH_BOX.height;
+  return (
+    <View testID="camera-lane" pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={WREATH} height={tall} viewBox={`0 0 ${String(WREATH)} ${String(tall)}`}>
+        <Defs>
+          <LinearGradient id="laneFire" x1="0" y1="1" x2="0" y2="0">
+            <Stop offset="0" stopColor={colours.orange} />
+            <Stop offset="1" stopColor={medal.gold} />
+          </LinearGradient>
+          <RadialGradient id="wreathLight" cx="50%" cy="50%" r="50%">
+            <Stop offset="0.4" stopColor={medal.gold} stopOpacity={0.5} />
+            <Stop offset="1" stopColor={medal.gold} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        {reached ? <Circle testID="camera-wreath-lit" cx={MID} cy={MID} r={MID} fill="url(#wreathLight)" /> : null}
+        <G transform={`scale(${String(WREATH / WREATH_BOX)})`}>
+          {WREATH_LEAVES.map((l) => (
+            <Ellipse
+              key={`${l.x.toFixed(1)}-${l.y.toFixed(1)}`}
+              cx={l.x}
+              cy={l.y}
+              rx={3}
+              ry={7}
+              transform={`rotate(${l.turn.toFixed(1)} ${l.x.toFixed(1)} ${l.y.toFixed(1)})`}
+              fill={reached ? medal.gold : colours.laneTrack}
+              stroke={reached ? medal.leafEdge : colours.laneLeafLine}
+              strokeWidth={reached ? 0.6 : 1}
+            />
+          ))}
+        </G>
+        <Rect x={MID - 4} y={LANE_TOP} width={8} height={foot - LANE_TOP} rx={4} fill={colours.laneTrack} stroke={colours.laneEdge} strokeWidth={1} />
+        {filled === null ? null : (
+          <>
+            <Rect x={MID - 9} y={filled.y} width={18} height={filled.height} rx={9} fill={colours.orange} opacity={0.14} />
+            <Rect x={MID - 6.5} y={filled.y} width={13} height={filled.height} rx={6.5} fill={colours.orange} opacity={0.24} />
+            <Rect x={MID - 4} y={filled.y} width={8} height={filled.height} rx={4} fill="url(#laneFire)" />
+          </>
+        )}
+        {notches.map((n) => (
+          <Line key={String(n.at)} x1={MID - 10} x2={MID + 10} y1={y(n.at)} y2={y(n.at)} stroke={n.lit ? colours.laneNotchLit : colours.laneNotch} strokeWidth={2} />
+        ))}
+        {filled === null || reached ? null : (
+          <G testID="camera-torch" transform={`translate(${String(MID - (TORCH_BOX.width * flame) / 2)} ${String(filled.y + 6 - TORCH_TALL)}) scale(${String(flame)})`}>
+            <Path d={TORCH.light} fill={colours.orange} opacity={0.35} />
+            <Path d={TORCH.flame} fill={colours.orange} />
+            <Path d={TORCH.heart} fill={colours.flamePale} />
+          </G>
+        )}
+      </Svg>
+    </View>
+  );
+});
+
+/** Eight dark copies of the words, each a little way off, are their outline: the phone has no outline of its own for words. */
+const EDGE = 3;
+const AROUND = Array.from({ length: 8 }, (_, i) => ({ x: Math.round(Math.cos((i * Math.PI) / 4) * EDGE * 10) / 10, y: Math.round(Math.sin((i * Math.PI) / 4) * EDGE * 10) / 10 }));
+
+/** Words said straight on the camera's picture, white with a dark outline and no box (Kd, 2026-12-24: "it should be not ;ike
+ *  with background black instead transparent"). The copies fill the same width as the words, so they turn to a new line where
+ *  the words do; a screen reader finds the words once. */
+export const OutlinedWords = memo(function OutlinedWords({ words, style }: { words: string; style: StyleProp<TextStyle> }) {
+  return (
+    <View style={styles.outlined}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {AROUND.map(({ x, y }) => (
+          <View key={`${String(x)} ${String(y)}`} style={[styles.copy, { left: x, right: -x, top: y }]}>
+            <Txt kind="big" style={[style, styles.edge]}>
+              {words}
+            </Txt>
+          </View>
+        ))}
+      </View>
+      <Txt kind="big" style={[style, styles.centre]}>
+        {words}
+      </Txt>
+    </View>
+  );
+});
+
+/** The set's title with a dot for each of its sets beside it: done, being done, to come. The title says the same in words, so
+ *  a set alone has none. */
+export function SetTitle({ title, sets }: { title: string; sets: { at: number; of: number } }) {
+  return (
+    <View style={styles.title}>
+      <Txt kind="strong" style={styles.titleWords}>
+        {title}
+      </Txt>
+      {sets.of < 2 ? null : (
+        <View testID="camera-set-dots" style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {Array.from({ length: sets.of }, (_, k) =>
+            k + 1 === sets.at ? (
+              <View key={k} testID="set-now" style={styles.glow}>
+                <View style={[styles.dot, styles.now]} />
+              </View>
+            ) : (
+              <View key={k} testID={k + 1 < sets.at ? "set-done" : "set-to-come"} style={[styles.dot, k + 1 < sets.at ? styles.done : null]} />
+            ),
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The mark before a line that tells the person something is wrong. */
+export function Mark({ amber }: { amber: boolean }) {
+  return (
+    <View testID="camera-line-mark" style={[styles.mark, amber ? styles.markAmber : styles.markRed]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Text allowFontScaling={false} style={[styles.markWord, { color: amber ? colours.footAmber : colours.footRed }]}>
+        !
+      </Text>
+    </View>
+  );
+}
+
+/** The set-up's words on one dark panel, edged in the orange the clip is ringed in. */
+export function SetUpPanel({ children }: { children: ReactNode }) {
+  return <View style={styles.panel}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  carved: { fontFamily: fonts.carved, includeFontPadding: false, color: colours.text, textShadowColor: colours.wordShadow, textShadowRadius: 8, textShadowOffset: { width: 0, height: 3 } },
+  counted: { color: colours.ledGreen },
+  outlined: { alignSelf: "stretch" },
+  copy: { position: "absolute" },
+  edge: { color: colours.cameraWordEdge, textAlign: "center" },
+  centre: { textAlign: "center" },
+  title: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 10, rowGap: 4 },
+  titleWords: { flexShrink: 1, textAlign: "center", fontFamily: fonts.bold, fontSize: 16, lineHeight: 22, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  dots: { flexDirection: "row", alignItems: "center", gap: 5 },
+  dot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: colours.setDotLine },
+  done: { backgroundColor: medal.gold, borderColor: medal.gold },
+  now: { backgroundColor: colours.setDotNow, borderColor: colours.orange },
+  // The light round the dot being done, inside the space its neighbours keep.
+  glow: { margin: -3, padding: 3, borderRadius: 9, backgroundColor: colours.setDotGlow },
+  mark: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  markAmber: { backgroundColor: colours.onFootAmber },
+  markRed: { backgroundColor: colours.text },
+  markWord: { fontFamily: fonts.bold, fontSize: 24, ...WHOLE_LETTERS },
+  panel: { borderRadius: 24, borderWidth: 1.5, borderColor: colours.cameraPanelLine, backgroundColor: colours.cameraPanel, paddingHorizontal: 20, paddingVertical: 18, gap: 8, marginBottom: 8 },
+});

@@ -93,7 +93,7 @@ enum CameraTrial {
     return ["file": (path as NSString).lastPathComponent, "bytes": data.count, "sha256": sha256]
   }
 
-  /// The app's own drawing (CameraSet.tsx's BODY_DRAWING: skeleton.ts's rules, the look's eyebrow and colours, each colour
+  /// The app's own drawing (CameraSet.tsx's BODY_DRAWING: skeleton.ts's rules and its tag, the look's colours, each colour
   /// as React Native hands it over), for the check's picture. Held to the app's by iphonePoseCamera.test.ts.
   static let drawing = Drawing(
     lines: [15, 13, 13, 11, 11, 12, 12, 14, 14, 16, 11, 23, 12, 24, 23, 24, 23, 25, 25, 27, 24, 26, 26, 28],
@@ -103,15 +103,17 @@ enum CameraTrial {
     room: 0.06,
     words: "TRACKING YOU",
     font: "Inter_700Bold",
-    wordsSize: 11,
-    wordsLine: 14,
-    wordsSpacing: 1.54,
+    wordsSize: 12,
+    wordsLine: 24,
+    wordsSpacing: 1.4,
     wordsGrowth: 1.3,
     line: 0xFFFF_FDF5,
     glow: 0x73FF_D66B,
     halo: 0x29FF_B347,
     joint: 0x8C0A_0908,
     gold: 0xFFFF_D66B,
-    shadow: 0xCC00_0000)
+    box: 0xFF3D_F58C,
+    boxEdge: 0x9900_0000,
+    onBox: 0xFF06_250F)
 }
 #endif

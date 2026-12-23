@@ -8,8 +8,9 @@ import type { NativeSyntheticEvent, StyleProp, ViewStyle } from "react-native";
 import type { PoseEvent } from "./poseFrame";
 import type { BodyRules } from "./skeleton";
 
-/** How the phone draws the body it finds over the picture it read it from: the rules (`BODY_RULES`), the words over the
- *  corners in the look's eyebrow, and the look's colours, each made the phone's own number. */
+/** How the phone draws the body it finds over the picture it read it from: the rules (`BODY_RULES`), the words on the
+ *  tag over the corners, and the look's colours, each made the phone's own number: `gold` a joint's dot, `box` the corners and
+ *  the tag, `boxEdge` the dark line under both, `onBox` the tag's words. */
 export interface BodyDrawing extends BodyRules {
   readonly words: string;
   readonly font: string;
@@ -22,7 +23,9 @@ export interface BodyDrawing extends BodyRules {
   readonly halo: number;
   readonly joint: number;
   readonly gold: number;
-  readonly shadow: number;
+  readonly box: number;
+  readonly boxEdge: number;
+  readonly onBox: number;
 }
 
 export interface PoseCameraProps {

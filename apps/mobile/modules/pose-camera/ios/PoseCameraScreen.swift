@@ -28,7 +28,9 @@ struct Drawing {
   var halo = 0
   var joint = 0
   var gold = 0
-  var shadow = 0
+  var box = 0
+  var boxEdge = 0
+  var onBox = 0
 }
 
 final class PoseCameraScreen: UIView {
@@ -107,19 +109,23 @@ final class PoseCameraScreen: UIView {
   }
 }
 
-// The body's drawing, as Kd's drawing of 2026-11-26 has it, in the screen's points: a gold halo and glow round each white
-// line, a dark ring on each joint with a gold dot, gold corners round the person, the words 22 above them.
+// The body's drawing, as Kd's drawings of 2026-11-26 and 2026-12-24 have it, in the screen's points: a gold halo and glow
+// round each white line, a dark ring on each joint with a gold dot; bright green corners round the person on a wider dark
+// line, so they show on any wall, and the words on a green tag over their middle. Android's own sizes (PoseCameraView.kt).
 private let haloWidth: CGFloat = 16
 private let glowWidth: CGFloat = 7
 private let lineWidth: CGFloat = 2.5
 private let ringRadius: CGFloat = 7
 private let ringWidth: CGFloat = 2
 private let dotRadius: CGFloat = 2.5
-private let cornerWidth: CGFloat = 3
-private let cornerArm: CGFloat = 26
-private let wordsAbove: CGFloat = 22
-private let wordsShadow: CGFloat = 6
-/// How far the words stay from the screen's edge: the camera screen's own corners' (CameraSet.tsx, 16).
+private let cornerWidth: CGFloat = 5.5
+private let cornerEdge: CGFloat = 9
+private let cornerArm: CGFloat = 46
+private let cornerTurn: CGFloat = 14
+private let tagAbove: CGFloat = 10
+private let tagSide: CGFloat = 16
+private let tagEdge: CGFloat = 1.5
+/// How far the tag stays from the screen's edge: the camera screen's own count's (CameraSet.tsx, 16).
 private let wordsEdge: CGFloat = 16
 
 /// The person the model found, drawn over the very picture it was read from. The picture fills the view, cut at its sides or
@@ -204,7 +210,7 @@ final class BodyOverlay: UIView {
 
     // The corners round the body, with the head, once enough of it is seen.
     let boxed = joints >= 4
-    var boxLeft: CGFloat = 0
+    var middle: CGFloat = 0
     var boxTop: CGFloat = 0
     if boxed {
       if ok(d.nose) {
@@ -212,25 +218,33 @@ final class BodyOverlay: UIView {
         maxY = max(maxY, ys[d.nose])
       }
       let room = (maxY - minY) * CGFloat(d.room)
-      boxLeft = minX - room
+      let boxLeft = minX - room
       boxTop = minY - room * 2
       let right = maxX + room
       let bottom = maxY + room
-      let arm = min(cornerArm, (right - boxLeft) / 4)
+      middle = (boxLeft + right) / 2
+      // Never past a quarter of the box either way: somebody lying down has a low one. Each turns round, not sharp.
+      let arm = min(cornerArm, (right - boxLeft) / 4, (bottom - boxTop) / 4)
+      let turn = min(cornerTurn, arm / 2)
       let corners = UIBezierPath()
       corners.move(to: CGPoint(x: boxLeft, y: boxTop + arm))
-      corners.addLine(to: CGPoint(x: boxLeft, y: boxTop))
+      corners.addLine(to: CGPoint(x: boxLeft, y: boxTop + turn))
+      corners.addQuadCurve(to: CGPoint(x: boxLeft + turn, y: boxTop), controlPoint: CGPoint(x: boxLeft, y: boxTop))
       corners.addLine(to: CGPoint(x: boxLeft + arm, y: boxTop))
       corners.move(to: CGPoint(x: right - arm, y: boxTop))
-      corners.addLine(to: CGPoint(x: right, y: boxTop))
+      corners.addLine(to: CGPoint(x: right - turn, y: boxTop))
+      corners.addQuadCurve(to: CGPoint(x: right, y: boxTop + turn), controlPoint: CGPoint(x: right, y: boxTop))
       corners.addLine(to: CGPoint(x: right, y: boxTop + arm))
       corners.move(to: CGPoint(x: right, y: bottom - arm))
-      corners.addLine(to: CGPoint(x: right, y: bottom))
+      corners.addLine(to: CGPoint(x: right, y: bottom - turn))
+      corners.addQuadCurve(to: CGPoint(x: right - turn, y: bottom), controlPoint: CGPoint(x: right, y: bottom))
       corners.addLine(to: CGPoint(x: right - arm, y: bottom))
       corners.move(to: CGPoint(x: boxLeft + arm, y: bottom))
-      corners.addLine(to: CGPoint(x: boxLeft, y: bottom))
+      corners.addLine(to: CGPoint(x: boxLeft + turn, y: bottom))
+      corners.addQuadCurve(to: CGPoint(x: boxLeft, y: bottom - turn), controlPoint: CGPoint(x: boxLeft, y: bottom))
       corners.addLine(to: CGPoint(x: boxLeft, y: bottom - arm))
-      stroke(corners, colour(d.gold), cornerWidth)
+      stroke(corners, colour(d.boxEdge), cornerEdge)
+      stroke(corners, colour(d.box), cornerWidth)
     }
 
     stroke(bones, colour(d.halo), haloWidth)
@@ -248,25 +262,26 @@ final class BodyOverlay: UIView {
     }
 
     if boxed && !d.words.isEmpty {
-      // The words' line box starts 22 above the corners, the words centred in it, as the look's eyebrow sets them; they grow
-      // with the iPhone's text size as the app's own words do, up to the look's most.
+      // The tag stands a little over the box, in its middle, round at its ends, the words in the middle of it; it grows with
+      // the iPhone's text size as the app's own words do, up to the look's most.
       let growth = CGFloat(min(BodyOverlay.textGrowth(traitCollection.preferredContentSizeCategory), d.wordsGrowth))
       let font = BodyOverlay.font(named: d.font, size: CGFloat(d.wordsSize) * growth)
-      let shade = NSShadow()
-      shade.shadowBlurRadius = wordsShadow
-      shade.shadowOffset = CGSize(width: 0, height: 1)
-      shade.shadowColor = colour(d.shadow)
       let words = NSAttributedString(
         string: d.words,
-        attributes: [.font: font, .foregroundColor: colour(d.gold), .kern: CGFloat(d.wordsSpacing) * growth, .shadow: shade])
-      let lineBox = CGFloat(d.wordsLine) * growth
+        attributes: [.font: font, .foregroundColor: colour(d.onBox), .kern: CGFloat(d.wordsSpacing) * growth])
+      let tagTall = CGFloat(d.wordsLine) * growth
       // Over the corners, but never off the screen's edge or under the clock, where a person filling the picture would put
       // them.
       let inside = safeAreaInsets
-      let wide = words.size().width
-      let x = max(inside.left + wordsEdge, min(boxLeft, w - inside.right - wordsEdge - wide))
-      let y = max(inside.top + wordsEdge / 4, boxTop - wordsAbove + (lineBox - (font.ascender - font.descender)) / 2)
-      words.draw(at: CGPoint(x: x, y: y))
+      let tagWide = words.size().width + tagSide * 2
+      let x = max(inside.left + wordsEdge, min(middle - tagWide / 2, w - inside.right - wordsEdge - tagWide))
+      let y = max(inside.top + wordsEdge / 4, boxTop - tagAbove - tagTall)
+      let tag = CGRect(x: x, y: y, width: tagWide, height: tagTall)
+      colour(d.boxEdge).setFill()
+      UIBezierPath(roundedRect: tag.insetBy(dx: -tagEdge, dy: -tagEdge), cornerRadius: tagTall / 2 + tagEdge).fill()
+      colour(d.box).setFill()
+      UIBezierPath(roundedRect: tag, cornerRadius: tagTall / 2).fill()
+      words.draw(at: CGPoint(x: x + tagSide, y: y + (tagTall - (font.ascender - font.descender)) / 2))
     }
   }
 
