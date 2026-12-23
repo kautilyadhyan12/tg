@@ -4746,9 +4746,9 @@ tall as its room lets it be, green for the 0.6 s of a counted rep; the clip in t
 4 under the status bar, whole in its own shape, with "Follow along" as a tab joined to its foot, ringed in orange while
 setting up; the box round the person in bright green on a wider dark line, its words on a green tag over its middle, drawn by
 the phone's own code on Android and iPhone alike (`BODY_SIZES`, `TAG_WORDS`; each corner's arm never past a quarter of the box
-either way, so somebody lying down keeps four corners); the coach's words, "Paused" and the camera's own end in white with a
-dark outline straight on the picture; a rep that did not count amber and out of view red, as before, each with a mark; the
-set-up's words on one dark panel; and the box's button with End in one bar. The question before the camera (53m-i) draws the
+either way, so somebody lying down keeps four corners); the coach's words, the set-up's, "Paused" and the camera's own end
+in white with a dark outline straight on the picture, never on a dark box (Kd, `rulings/2026-12-23-53p.md`); a rep that did not
+count amber and out of view red, as before, each with a mark; and the box's button with End in one bar the picture shows through. The question before the camera (53m-i) draws the
 same green box. Two things are new, both in the drawing Kd passed: **the torch's lane** up the left edge (`lane.ts`: a notch
 for each rep of a target of 20 or fewer, for a hold every 5 s or as far apart as keeps them to 20; the torch at the reps or
 whole seconds done; the wreath over it lit at the target), and **a dot for each set** beside the title. Neither decides
