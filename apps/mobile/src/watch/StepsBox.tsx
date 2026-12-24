@@ -14,6 +14,7 @@ import { pictures } from "../look/pictures";
 import { Sheet } from "../look/Sheet";
 import { fonts, Txt } from "../look/Txt";
 import { Shown } from "../look/Waiting";
+import { useDayTurned } from "../screens/dashboard/useToday";
 import { count } from "../screens/dashboard/words";
 import { othersWatchedHere, stepsFile } from "../screens/food/fileStore";
 import type { TextStore } from "../screens/food/outbox";
@@ -97,9 +98,11 @@ export function StepsBox({ focused }: { focused: boolean }) {
   /** The sheet, and the step it opens on: the days, Set up (one box for runs and steps), or Disconnect. */
   const [open, setOpen] = useState<SheetStart | null>(null);
 
+  // Left open past midnight, the new day's steps are read.
+  const dayTurned = useDayTurned(focused);
   useEffect(() => {
     if (focused) void steps?.read(false);
-  }, [focused, steps]);
+  }, [focused, steps, dayTurned]);
 
   const sheet = (
     <StepsSheet

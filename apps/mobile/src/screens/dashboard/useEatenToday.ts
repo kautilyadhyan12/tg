@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { startOfDay, wholeDaySums, type DayShort, type Sums } from "../food/day";
+import { inDay, startOfDay, wholeDaySums, type DayShort, type Sums } from "../food/day";
 import { dayRows, useDayMeals, type DayMeals } from "../food/dayRows";
 import { useMealOutbox } from "../food/MealOutbox";
 
@@ -17,6 +17,6 @@ export function useEatenToday(now: Date): { eaten: EatenToday; meals: DayMeals }
   const { read } = meals;
   const rows = dayRows(read, view, day);
   if (read.kind !== "ok" || rows === null) return { eaten: { kind: read.kind === "failed" ? "failed" : "loading" }, meals };
-  const whole = wholeDaySums(read, { unseen: view.since(read.upTo).unseen, refused: view.refused.length }, rows);
+  const whole = wholeDaySums(read, { unseen: view.since(read.upTo).unseen, refused: view.refused.filter((r) => r.takenAt === undefined || inDay(r.takenAt, day)).length }, rows);
   return { eaten: "sums" in whole ? { kind: "ok", sums: whole.sums } : { kind: "short", why: whole.short }, meals };
 }

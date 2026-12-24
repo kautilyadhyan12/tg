@@ -384,6 +384,19 @@ describe("the worst thing (43h): never less than was eaten, and never yesterday'
     expect(await screen.findByText("Today’s Macros")).toBeTruthy();
   });
 
+  // The re-check's N3: only a refusal of today's holds today's number back; one kept with no time of its own still does.
+  it.each([
+    ["last week's meal", atHour(7, 12), "540 kcal eaten of 2,100"],
+    ["a meal of today", atHour(0, 0, 1), "Calories eaten, not known. Something wasn’t saved"],
+    ["a meal whose day was not kept", null, "Calories eaten, not known. Something wasn’t saved"],
+  ])("a refused change to %s", async (_, takenAt, says) => {
+    const text = JSON.stringify({ version: 1, entries: [], refused: [{ id: "9b8a7f6e-5d4c-4b3a-8f1e-0d9c8b7a6f5e", name: "Your change to Oats", message: "Open the meal and make the change again.", ...(takenAt === null ? {} : { takenAt }) }] });
+    const mealStore = () => ({ read: () => Promise.resolve(text), write: () => Promise.resolve() });
+    const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...trained, "/v1/nutrition/targets": daily, "/v1/nutrition/meals": ok(list([ONE])) });
+    await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={mealStore} />);
+    expect(await screen.findByLabelText(says)).toBeTruthy();
+  });
+
   // Round one, L2: a meal the server would not save left the number, which then read as all that was eaten.
   it("a meal the server would not save: no number and the words, until the person has read so on Food", async () => {
     const id = "9b8a7f6e-5d4c-4b3a-8f1e-0d9c8b7a6f5e";

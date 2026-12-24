@@ -464,19 +464,23 @@ describe("I open the app and see today's steps on the Dashboard, or what to pres
   });
 
   // Round one, T6 and L1: left open past midnight, the new day's steps are read; until then never a 0.
-  it("at midnight with the Dashboard open, the new day's own steps are read", async () => {
+  // The Running page too (the re-check's N1).
+  it.each(["Dashboard", "Running"] as const)("at midnight with the %s page open, the new day's own steps are read", async (page) => {
     const was = AppState.currentState;
     AppState.currentState = "active";
     // Only the date is faked, as the Dashboard's own midnight test does; its timer is fired by hand.
-    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask"] });
+    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 31, 500), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask"] });
     const set = jest.spyOn(global, "setTimeout");
     try {
       await setUpFile(RAVI.id);
       health.granted = [READ_STEPS];
       health.stepDays = [["2026-12-20", 6240]];
-      const today = await openDashboard(stepsServer());
-      expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
-      const midnight = set.mock.calls.find(([, delay]) => typeof delay === "number" && delay > 25_000 && delay <= 30_000);
+      const said = (steps: string) => (page === "Dashboard" ? `${steps} steps` : `Steps. ${steps} steps today.`);
+      if (page === "Dashboard") await openDashboard(stepsServer());
+      else await openRunning(stepsServer());
+      expect(await screen.findByLabelText(said("6,240"))).toBeTruthy();
+      // The page in front set the last one; a page behind it waits for nothing.
+      const midnight = set.mock.calls.filter(([, delay]) => delay === 28_500).at(-1);
       if (midnight === undefined) throw new Error("no timer to midnight");
       health.stepDays = [["2026-12-20", 6240], ["2026-12-21", 12]];
       jest.setSystemTime(new Date(2026, 11, 21, 0, 0, 1));
@@ -484,7 +488,7 @@ describe("I open the app and see today's steps on the Dashboard, or what to pres
         midnight[0]();
         await Promise.resolve();
       });
-      expect(await today.findByLabelText("12 steps")).toBeTruthy();
+      expect(await screen.findByLabelText(said("12"))).toBeTruthy();
     } finally {
       set.mockRestore();
       jest.useRealTimers();

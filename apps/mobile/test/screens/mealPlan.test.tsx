@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { ScrollView } from "react-native";
 import { DIET_LABEL_CAUTION, FOOD_ALLERGY_CAUTION, IDEA_WHY_WORDS, type DietPlanResponse } from "@app/shared";
 import { App } from "../../src/App";
 import type { TextStore } from "../../src/screens/food/outbox";
@@ -388,6 +389,31 @@ describe("one box, one answer", () => {
     expect(card.getByText(FOOD_ALLERGY_CAUTION)).toBeTruthy();
     await fireEvent.press(card.getByRole("button", { name: "More ideas" }));
     expect(await within(await screen.findByTestId("meal-plan-box")).findByRole("button", { name: "Log Paneer + Rice" })).toBeTruthy();
+  });
+
+  // 43h, the re-check's N2: Log meal keeps its box in view until the person drags the page, and the plate's press after it was
+  // scrolled down again as the boxes were laid out.
+  it("the Dashboard's plate opens Food at its top, even after its Log meal", async () => {
+    const world = serverOf(() => ok(week([RICE, SALMON])));
+    const box = await open(world, files(), "Dashboard");
+    const scrolled = jest.spyOn(ScrollView.prototype, "scrollTo");
+    const laidOut = async () => {
+      // The page's top: every piece round its title that is laid out hears it, the page's own among them.
+      for (let at: ReturnType<typeof screen.getByText> | null = screen.getByText("Fuel Your Training"); at !== null; at = at.parent)
+        if (at.props["onLayout"] !== undefined) await fireEvent(at, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 432, height: 300 } } });
+      await fireEvent(screen.getByRole("tab", { name: "Meals" }), "layout", { nativeEvent: { layout: { y: 700 } } });
+    };
+    await fireEvent.press(await within(await box.findByTestId("recommended-box")).findByRole("button", { name: "Log Rice + Dal" }));
+    expect(await screen.findByTestId("meal-plan-box")).toBeTruthy();
+    scrolled.mockClear();
+    await laidOut();
+    expect(scrolled.mock.calls.length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    scrolled.mockClear();
+    await fireEvent.press(await screen.findByRole("button", { name: /kcal eaten of/ }));
+    await laidOut();
+    expect(scrolled.mock.calls.map(([to]) => (typeof to === "object" ? to.y : to))).toEqual([0]);
+    expect(screen.getByRole("tab", { name: "Meals", selected: true })).toBeTruthy();
   });
 
   it("the Dashboard's See meal plan opens the week itself (round one, L4)", async () => {

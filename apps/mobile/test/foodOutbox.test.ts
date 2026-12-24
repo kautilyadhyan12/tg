@@ -197,7 +197,7 @@ describe("33e: a fault steps over its own meal only", () => {
     await second.start();
     await second.send();
     expect(second.view().waiting).toEqual([]);
-    expect(second.view().refused).toEqual([{ id: A, name: "Coconut oil", message: REFUSED_WORDS }]);
+    expect(second.view().refused).toEqual([{ id: A, name: "Coconut oil", message: REFUSED_WORDS, takenAt: expect.any(String) as string }]);
   });
 
   it("a change a day old is said with its own words; a removal is tried for ever", async () => {
@@ -536,7 +536,7 @@ describe("a meal logged on the phone", () => {
     await box.send();
     await box.send();
     expect(api.calls).toEqual([`save ${A}`]);
-    expect(box.view().refused).toEqual([{ id: A, name: "Banana", message: "That food could not be logged." }]);
+    expect(box.view().refused).toEqual([{ id: A, name: "Banana", message: "That food could not be logged.", takenAt: expect.any(String) as string }]);
     box.forget(A);
     expect(box.view().refused).toEqual([]);
   });

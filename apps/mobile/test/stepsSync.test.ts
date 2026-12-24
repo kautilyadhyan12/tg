@@ -341,6 +341,20 @@ describe("the days shown and the days sent", () => {
     expect(p.state.reads).toBe(3);
   });
 
+  // 43h, the re-check's N1: read just before midnight, the app opened again just after waited out the minute on yesterday's.
+  it("a reading of yesterday is read again at once, however new", async () => {
+    const p = phone([["2026-12-03", 1000]]);
+    p.state.granted = [READ_STEPS];
+    const clock = { at: new Date(2026, 11, 3, 23, 59, 50).getTime() };
+    const steps = stepsFor(p, setUpOn(p), server(), clock);
+    await steps.start();
+    p.state.days = [["2026-12-03", 1000], ["2026-12-04", 7]];
+    clock.at += 30_000;
+    expect(stepsToday(steps.view(), new Date(clock.at), false)).toEqual({ kind: "loading" });
+    await steps.read(false);
+    expect(stepsToday(steps.view(), new Date(clock.at), false)).toEqual({ kind: "count", steps: 7 });
+  });
+
   it("nothing could go (no connection, the server busy): the days are sent again with the next read, never lost", async () => {
     const p = phone([["2026-12-03", 2500]]);
     p.state.granted = [READ_STEPS];

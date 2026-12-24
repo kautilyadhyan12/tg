@@ -246,14 +246,6 @@ export function FoodScreen() {
     setTab("eat");
   }, [toToday]);
   const scroller = useRef<ScrollView | null>(null);
-  // The Dashboard's plate opens today's own meals, from the page's top (43h).
-  const askedMeals = typeof asked === "object" && "meals" in asked && typeof asked.meals === "number" ? asked.meals : null;
-  useEffect(() => {
-    if (askedMeals === null) return;
-    setDay(startOfDay(new Date()));
-    setTab("meals");
-    scroller.current?.scrollTo({ y: 0, animated: false });
-  }, [askedMeals]);
   // The Dashboard's Log meal opens this page at What to eat, where the meal is logged (Kd,
   // 2026-11-02). The page keeps the box in view as the boxes above it load, until the person scrolls.
   const askedNext = typeof asked === "object" && "next" in asked && typeof asked.next === "number" ? asked.next : null;
@@ -266,6 +258,15 @@ export function FoodScreen() {
     setTab("eat");
     setToNext(true);
   }, [askedNext]);
+  // The Dashboard's plate opens today's own meals, from the page's top (43h), and ends Log meal's keeping of its box in view.
+  const askedMeals = typeof asked === "object" && "meals" in asked && typeof asked.meals === "number" ? asked.meals : null;
+  useEffect(() => {
+    if (askedMeals === null) return;
+    setDay(startOfDay(new Date()));
+    setTab("meals");
+    setToNext(false);
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [askedMeals]);
   // Where the box sits: under the page's picture and the gap below it, at its own place among the boxes.
   // It stops below the phone's clock bar, which the page runs under.
   const topHeight = useRef<number | null>(null);
@@ -979,7 +980,7 @@ function MealSheet({
   const keep = async (change: Omit<WaitingChange, "id" | "name" | "tried">, section: MealType, words: string): Promise<boolean> => {
     if (outbox === null || keeping.current) return false;
     keeping.current = true;
-    const kept = await outbox.change({ id: row.id, name: row.name, tried: false, ...change }).finally(() => {
+    const kept = await outbox.change({ id: row.id, name: row.name, takenAt: row.takenAt, tried: false, ...change }).finally(() => {
       keeping.current = false;
     });
     if (kept) onChanged(section, words);

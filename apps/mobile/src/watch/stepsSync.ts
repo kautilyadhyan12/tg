@@ -198,7 +198,8 @@ export function createSteps(opts: {
 
   const read = async (force: boolean): Promise<void> => {
     if (stopped || native === null || reading) return;
-    if (!force && now() - lastRead < READ_AGAIN_MS) return;
+    // A reading of yesterday is read again at once, however new.
+    if (!force && view.readOn === phoneDay(new Date(now())) && now() - lastRead < READ_AGAIN_MS) return;
     reading = true;
     try {
       const phase = await phaseNow().catch((): StepsPhase => "none");

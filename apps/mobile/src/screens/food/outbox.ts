@@ -270,11 +270,12 @@ export function createOutbox(store: TextStore, sender: Sender, now: () => number
       const removed = entries.some((e) => e.kind === "remove" && e.id === mealOf(head));
       if (removed && result.kind === "refused") result = { kind: "done" };
       if (result.kind === "refused" && head.kind === "save") {
-        refused = [...refused, { id: head.meal.id, name: head.meal.body.mealName.slice(0, 200), message: result.message.slice(0, 500) }];
+        refused = [...refused, { id: head.meal.id, name: head.meal.body.mealName.slice(0, 200), message: result.message.slice(0, 500), takenAt: head.meal.body.takenAt }];
       }
       if (result.kind === "refused" && head.kind === "change") {
         // Said as "Your change to Oats wasn't saved." on the Food screen.
-        refused = [...refused, { id: head.change.body.changeId, name: `Your change to ${head.change.name}`.slice(0, 200), message: result.message.slice(0, 500) }];
+        const takenAt = head.change.body.takenAt ?? head.change.takenAt;
+        refused = [...refused, { id: head.change.body.changeId, name: `Your change to ${head.change.name}`.slice(0, 200), message: result.message.slice(0, 500), ...(takenAt === undefined ? {} : { takenAt }) }];
       }
       if (result.kind === "done") {
         sent += 1;
