@@ -2,9 +2,9 @@
 // The first block is the job's worst thing: another exercise's picture or clip sent under a name, so somebody copies
 // the wrong movement. The bytes sent are only ever the ones the name names, and only for a file an exercise names.
 //
-// The squat's, the plank's and the curl's published rows are given test pictures while the publish lock is held on one
-// connection of this file's own, and put back before it is let go: every other test file's seed publishes the real
-// folder, and waits for the lock meanwhile, so it never sees, or undoes, the test's rows.
+// The squat's, the plank's and the curl's published rows are given test pictures, and the calf raise's voice taken out,
+// while the publish lock is held on one connection of this file's own, and put back before it is let go: every other test
+// file's seed publishes the real folder, and waits for the lock meanwhile, so it never sees, or undoes, the test's rows.
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -137,7 +137,7 @@ d("an exercise's picture and clip (real Postgres)", () => {
     const rows = await own<{ slug: string; exercise_id: string; entry: string; status: string }[]>`
       SELECT e.slug, l.exercise_id, l.entry::text AS entry, l.status
       FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id
-      WHERE e.slug IN ('squat', 'plank', 'barbell_curl')`;
+      WHERE e.slug IN ('squat', 'plank', 'barbell_curl', 'calf_raise')`;
     const set = async (slug: string, change: Record<string, unknown>, status?: string) => {
       const row = rows.find((r) => r.slug === slug);
       if (row === undefined) throw new Error(`the seed published no ${slug}`);
@@ -150,6 +150,9 @@ d("an exercise's picture and clip (real Postgres)", () => {
     await set("plank", { picture: picture(PLANK_PICTURE_FILE), clip: clip(PLANK_CLIP_FILE) });
     // A removed exercise's picture is no longer sent: the curl stands in for one.
     await set("barbell_curl", { picture: withSmall(REMOVED_PICTURE_FILE, REMOVED_SMALL_FILE), clip: clip(REMOVED_CLIP_FILE), tracked: tracked(REMOVED_TRACKED_FILE) }, "removed");
+    // The calf raise's voice named by nothing published, as an exercise's is before its page is written: every exercise recorded
+    // may have its page one day (65c wrote the one this test used to name).
+    await set("calf_raise", { voice: null });
   }, 120_000);
 
   afterAll(async () => {
@@ -259,8 +262,8 @@ d("an exercise's picture and clip (real Postgres)", () => {
       expect((await media(squat?.howTo ?? "", {}, {})).statusCode).toBe(401);
     });
 
-    it("the voice of an exercise not in the Library, and of a removed one, is 404 though the server holds it", async () => {
-      const unpublished = voiceOf("barbell_back_squat")?.howTo ?? "";
+    it("a voice no published exercise names, and a removed one's, is 404 though the server holds it", async () => {
+      const unpublished = voiceOf("calf_raise")?.howTo ?? "";
       expect(await withVoices(store).read(named(unpublished))).not.toBeNull();
       expect((await media(unpublished)).statusCode).toBe(404);
       expect((await media(voiceOf("barbell_curl")?.howTo ?? "")).statusCode).toBe(404);
