@@ -327,9 +327,10 @@ describe('3D gallery under a hand', () => {
     vi.stubGlobal('requestAnimationFrame', (one) => frames.push(one));
     vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
   });
+  // As a browser tells it: held down while it is moved, unless `more` says otherwise, `at` the time in milliseconds.
   const press = (el, type, clientX, more = {}) => {
-    const e = new MouseEvent(type, { bubbles: true, clientX, clientY: 40, button: 0, ...more });
-    Object.defineProperty(e, 'pointerType', { value: more.pointerType ?? 'mouse' });
+    const e = new MouseEvent(type, { bubbles: true, clientX, clientY: 40, button: 0, buttons: ['pointerdown', 'pointermove'].includes(type) ? 1 : 0, ...more });
+    for (const [name, value] of Object.entries({ pointerType: more.pointerType ?? 'mouse', isPrimary: more.isPrimary ?? true, timeStamp: more.at ?? 0 })) Object.defineProperty(e, name, { value });
     fireEvent(el, e);
   };
   const turned = () => Number(/rotateY\((-?[\d.]+)deg\)/.exec(document.querySelector('.pg-ring').style.transform)?.[1] ?? 0);
@@ -350,6 +351,87 @@ describe('3D gallery under a hand', () => {
     const rests = turned();
     press(art, 'pointermove', 700);
     expect(turned()).toBe(rests);
+  });
+
+  it.each([
+    ['over the menu bar', () => press(document.querySelector('.pg-nav'), 'pointerup', 320)],
+    ['outside the window, and the mouse comes back with no button down', () => press(document.querySelector('.pg-stage-art'), 'pointermove', 330, { buttons: 0 })],
+    ['because the browser took the finger to scroll with', () => press(document.querySelector('.pg-stage-art'), 'pointercancel', 320)],
+  ])('let go %s, it is let go: it follows nothing after', (_, letGo) => {
+    draw(WHOLE, 'gallery');
+    run();
+    const art = document.querySelector('.pg-stage-art');
+    press(art, 'pointerdown', 300);
+    press(art, 'pointermove', 304);
+    letGo();
+    run();
+    expect(art.dataset.held).toBeUndefined();
+    const rests = turned();
+    expect(rests % 36).toBeCloseTo(0, 5);
+    press(art, 'pointermove', 700, { buttons: 0 });
+    press(art, 'pointermove', 900);
+    run();
+    expect(turned()).toBe(rests);
+    expect(frames).toEqual([]);
+  });
+
+  it('thrown it goes on; held still first, it stays with the nearest card in front', () => {
+    const letGoAfter = (ms) => {
+      draw(WHOLE, 'gallery');
+      run();
+      const art = document.querySelector('.pg-stage-art');
+      press(art, 'pointerdown', 300, { at: 0 });
+      press(art, 'pointermove', 380, { at: 20 });
+      press(art, 'pointermove', 460, { at: 40 });
+      press(art, 'pointerup', 460, { at: 40 + ms });
+      run();
+      const rests = turned();
+      cleanup();
+      return rests;
+    };
+    expect(letGoAfter(5)).toBeGreaterThan(72);
+    expect(letGoAfter(1200)).toBeCloseTo(36, 5);
+  });
+
+  it('a second finger is a zoom, the browser’s own: the wheel is let go and turns no more', () => {
+    draw(WHOLE, 'gallery');
+    run();
+    const art = document.querySelector('.pg-stage-art');
+    press(art, 'pointerdown', 300, { pointerType: 'touch' });
+    press(art, 'pointermove', 310, { pointerType: 'touch' });
+    press(art, 'pointerdown', 100, { pointerType: 'touch', isPrimary: false });
+    run();
+    const rests = turned();
+    press(art, 'pointermove', 20, { pointerType: 'touch', isPrimary: false });
+    press(art, 'pointermove', 390, { pointerType: 'touch' });
+    run();
+    expect(turned()).toBe(rests);
+    expect(rests).toBeCloseTo(0, 5);
+  });
+
+  it('dragged past a press, the pointer is the wheel’s until it is let go; a press alone never is', () => {
+    draw(WHOLE, 'gallery');
+    run();
+    const art = document.querySelector('.pg-stage-art');
+    art.setPointerCapture = vi.fn();
+    press(art, 'pointerdown', 300);
+    press(art, 'pointermove', 305);
+    expect(art.setPointerCapture).not.toHaveBeenCalled();
+    press(art, 'pointermove', 320);
+    expect(art.setPointerCapture).toHaveBeenCalled();
+  });
+
+  it('a card scrolled from under the mouse lies flat', () => {
+    draw(WHOLE, 'gallery');
+    run();
+    const card = screen.getAllByText('Gold Monthly').map((el) => el.closest('.pg-plan')).find((el) => el !== null);
+    delete card.dataset.rise;
+    press(card, 'pointermove', 30, { buttons: 0 });
+    run();
+    expect(card.style.transform).toMatch(/^perspective/);
+    fireEvent.scroll(document);
+    run();
+    expect(card.style.transform).toBe('');
   });
 
   it('still, a hand turns nothing', () => {

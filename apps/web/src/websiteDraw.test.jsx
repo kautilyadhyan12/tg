@@ -76,6 +76,24 @@ const ATTACKS = [
   "$& $' $` $1 $$",
 ];
 
+// Q13-c: a photo waits for the page's code (Q14-a), and on 3D gallery's wheel an empty card was a black hole.
+describe('3D gallery’s wheel before the page’s code has come', () => {
+  it.each([[3], [7]])('with %i photos of the business, each has a card of its own shape with its place on it, and none is fetched yet', (n) => {
+    const photos = Array.from({ length: n }, (_, i) => ({ id: id(i), width: 1600, height: 900, place: 'wheel', small: { width: 640, height: 360 } }));
+    const { document } = opened(drawWebsite({ slug: 'iron-house', page: { ...everyBox('Iron House'), look: 'gallery', colour: 'orange', photos }, drawn: DRAWN }));
+    const cards = [...document.querySelectorAll('.pg-ring .pg-card')];
+    expect(cards).toHaveLength(10);
+    const own = cards.filter((card) => card.dataset.photo !== undefined);
+    expect(own).toHaveLength(n >= 5 ? 10 : n);
+    for (const card of own) {
+      expect(card.querySelector('.pg-fill')).not.toBeNull();
+      expect(card.querySelector('img')).toBeNull();
+    }
+    for (const card of cards.filter((one) => !own.includes(one))) expect(card.querySelector('img.pg-fill')).not.toBeNull();
+    expect(document.querySelector('.pg-ring').innerHTML).not.toContain('/photos/');
+  });
+});
+
 describe('the worst thing', () => {
   it('a price: every membership is drawn with its own price and period, as the business’s data gives them, and no other price is on the page', () => {
     // Amounts and periods as `pageMembership` words them: whole, with cents, thousands, another currency's sign after it, a

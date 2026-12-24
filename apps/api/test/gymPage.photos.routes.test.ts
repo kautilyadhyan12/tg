@@ -18,6 +18,7 @@ import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js"
 import { createMemoryRedis } from "../src/redis.js";
 import type { RobotCheck } from "../src/modules/orgs/gymPage/robotCheck.js";
 import {
+  GYM_PAGE_MAX_PHOTOS,
   GYM_PAGE_MAX_PLACE_PHOTOS,
   GYM_PAGE_PHOTO_PLACES,
   GYM_PAGE_PHOTOS_PER_PLACE,
@@ -532,18 +533,21 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
   );
 
   it(
-    "photo adds are limited to 300 an hour each, spent once, and the last one past it is refused before the photo is read",
+    "photo changes are limited to three swaps of the fullest page an hour each, spent once, and the last one past it is refused before the photo is read",
     async () => {
       const owner = await makeUser("limit-owner");
       const gym = await makeOrg(owner.cookies, "Limit Photo Gym");
       const id = (await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${owner.email}`)[0]?.id ?? "";
       expect(id).not.toBe("");
-      // 298 already spent this hour; a real photo is the 299th (spent twice, it would be the 300th).
-      for (let i = 0; i < 298; i++) await redis.incrWithTtl(`rl:gym_page_photo_write:id:${id}`, 3600);
+      // Three times, every photo of the fullest page removed, as many added, and their order: all but two spent. A real photo is the last
+      // but one (spent twice, it would be the last).
+      const threeSwaps = 3 * (2 * GYM_PAGE_MAX_PHOTOS + 1);
+      expect(threeSwaps).toBe(321);
+      for (let i = 0; i < threeSwaps - 2; i++) await redis.incrWithTtl(`rl:gym_page_photo_write:id:${id}`, 3600);
       await add(gym, owner.cookies);
       const notJson = () =>
         api().inject({ method: "POST", url: photosUrl(gym.org.id), remoteAddress: nextIp(), cookies: owner.cookies, headers: { "content-type": "application/json" }, payload: '{"contentBase64": ' });
-      // The 300th is read (and is not JSON); the 301st is refused unread.
+      // The last is read (and is not JSON); the one after is refused unread.
       expect((await notJson()).statusCode).toBe(400);
       expect((await notJson()).statusCode).toBe(429);
       expect((await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place: "facilities" }, owner.cookies)).statusCode).toBe(429);

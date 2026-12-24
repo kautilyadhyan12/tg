@@ -9,13 +9,13 @@
 .pg-ring .pg-fill { opacity: var(--lit); }
 /* One of the business's own photos: whole, on a card of its own shape, and pressed to see it full size. */
 .pg-card[data-photo] { cursor: pointer; }
-.pg-card[data-photo] .pg-fill { object-fit: contain; }
+.pg-card[data-photo] .pg-fill { object-fit: contain; background: var(--pg-line); }
 [data-motion='on'] :is(.pg-ring, .pg-wall, .pg-hung) { will-change: transform; }
 [data-motion='on'] .pg-ring .pg-fill { will-change: opacity; }
-/* Dragged sideways it turns; up and down, the page scrolls as ever. */
-.pg-gallery[data-motion='on'] .pg-stage-art { touch-action: pan-y; cursor: grab; user-select: none; }
+/* Dragged sideways it turns; up and down the page scrolls, and two fingers zoom it, as ever. */
+.pg-gallery[data-motion='on'] .pg-stage-art { touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; }
 .pg-gallery .pg-stage-art[data-held], .pg-gallery .pg-stage-art[data-held] .pg-card { cursor: grabbing; }
-.pg-gallery[data-motion='on'] [data-part='top'][data-covered] > button { touch-action: pan-y; }
+.pg-gallery[data-motion='on'] [data-part='top'][data-covered] > button { touch-action: pan-y pinch-zoom; }
 /* Faint dots of the business's colour behind it, out of a corner. */
 .pg-gallery .pg-stage-art::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, color-mix(in srgb, var(--pg-fill) 58%, transparent) 1.5px, transparent 2.1px) 0 0 / 17px 17px;
   -webkit-mask-image: radial-gradient(circle at 100% 0, black, transparent 62%); mask-image: radial-gradient(circle at 100% 0, black, transparent 62%); }

@@ -43,6 +43,11 @@ async function pointsOf(src, { w, h }) {
   }
 }
 
+/** A browser paints a canvas whose graphics are gone white, over the still picture. */
+const hide = (canvas) => {
+  canvas.style.visibility = 'hidden';
+};
+
 /** While nobody scrolls or points, the dots are drawn again this often, in milliseconds: they move slowly, and a phone's battery
  *  has no more to give for it. */
 const REST_MS = 30;
@@ -59,7 +64,10 @@ const REST_MS = 30;
 export function runDots(box, canvas, pick, { vertex, fragment, numbers, parts, grids, lay, frame }) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
   const program = gl ? programOf(gl, vertex, fragment) : null;
-  if (program === null) return null;
+  if (program === null) {
+    hide(canvas);
+    return null;
+  }
   gl.useProgram(program);
   const tell = Object.fromEntries(
     numbers.map((name) => {
@@ -145,7 +153,11 @@ export function runDots(box, canvas, pick, { vertex, fragment, numbers, parts, g
     delete box.dataset.flows;
   };
   // The phone took its graphics back: the still picture is there.
-  canvas.addEventListener('webglcontextlost', stop, { once: true });
+  const lost = () => {
+    stop();
+    hide(canvas);
+  };
+  canvas.addEventListener('webglcontextlost', lost, { once: true });
   return {
     wake,
     stop() {

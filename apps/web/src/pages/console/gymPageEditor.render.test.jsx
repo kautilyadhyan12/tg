@@ -1664,8 +1664,9 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     fireEvent.click(within(await screen.findByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) }));
     const over = within(frame()).getByRole('button', { name: 'Change the top of your website' });
     const mouse = (type, clientX) => {
-      const e = new MouseEvent(type, { bubbles: true, clientX, clientY: 0, button: 0 });
+      const e = new MouseEvent(type, { bubbles: true, clientX, clientY: 0, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
       Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+      Object.defineProperty(e, 'isPrimary', { value: true });
       fireEvent(over, e);
     };
     expect(follows()).toBe(false);

@@ -14,6 +14,8 @@ import { paintHung, paintRing, paintWall } from './websiteStagePaint';
 const DRAGGED = 0.22;
 /** A press that moves no further than this, in points, is a press, not a drag. */
 const A_PRESS = 6;
+/** Held still this long before it is let go, in milliseconds, the ring is not thrown. */
+const HELD_MS = 80;
 
 /** The ring turned by hand: `paint`, which has it as far round as the scroll and the hand have turned it together. */
 function useTurnedByHand(at) {
@@ -38,6 +40,7 @@ function useTurnedByHand(at) {
     const heard = hearsMouse(box);
     let began = 0;
     let from = null;
+    let movedAt = 0;
     let turn = 0;
     const roll = () => {
       Object.assign(state, glide(state));
@@ -47,19 +50,36 @@ function useTurnedByHand(at) {
       // Whole turns by hand are none.
       if (home) state.spin %= 360;
     };
+    /** `thrown`: it goes on the way it was going. */
+    const letGo = (thrown) => {
+      if (from === null) return;
+      from = null;
+      if (!thrown) state.speed = 0;
+      delete box.dataset.held;
+      if (turn === 0) turn = requestAnimationFrame(roll);
+    };
     const down = (e) => {
-      if (e.button !== 0) return;
+      // A second finger: two of them zoom the page.
+      if (!e.isPrimary) letGo(false);
+      if (!e.isPrimary || e.button !== 0) return;
       const { top, bottom } = box.getBoundingClientRect();
       if (heard !== box && (e.clientY < top || e.clientY > bottom)) return;
       cancelAnimationFrame(turn);
       turn = 0;
       from = e.clientX;
       began = from;
+      movedAt = e.timeStamp;
       state.speed = 0;
       box.dataset.held = '';
     };
     const moved = (e) => {
-      if (from === null) return;
+      if (from === null || !e.isPrimary) return;
+      // Let go outside the window, where the page is not told.
+      if (e.buttons === 0) {
+        letGo(false);
+        return;
+      }
+      movedAt = e.timeStamp;
       // Dragged, the pointer is the ring's until it is let go, so nothing under it is pressed.
       if (Math.abs(e.clientX - began) > A_PRESS) box.setPointerCapture?.(e.pointerId);
       state.speed = (e.clientX - from) * DRAGGED;
@@ -67,21 +87,18 @@ function useTurnedByHand(at) {
       from = e.clientX;
       again();
     };
-    const letGo = () => {
-      if (from === null) return;
-      from = null;
-      delete box.dataset.held;
-      if (turn === 0) turn = requestAnimationFrame(roll);
-    };
+    const up = (e) => letGo(e.timeStamp - movedAt < HELD_MS);
+    const cancelled = () => letGo(false);
     heard.addEventListener('pointerdown', down);
     heard.addEventListener('pointermove', moved);
-    heard.addEventListener('pointerup', letGo);
-    heard.addEventListener('pointercancel', letGo);
+    // Wherever on the page it is let go.
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancelled);
     return () => {
       heard.removeEventListener('pointerdown', down);
       heard.removeEventListener('pointermove', moved);
-      heard.removeEventListener('pointerup', letGo);
-      heard.removeEventListener('pointercancel', letGo);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancelled);
       cancelAnimationFrame(turn);
       delete box.dataset.held;
       Object.assign(state, { spin: 0, speed: 0 });
@@ -132,9 +149,12 @@ function useLeaning(at) {
     };
     page.addEventListener('pointermove', moved);
     page.addEventListener('pointerleave', gone);
+    // Scrolled from under the mouse, which has not moved.
+    document.addEventListener('scroll', gone, { capture: true, passive: true });
     return () => {
       page.removeEventListener('pointermove', moved);
       page.removeEventListener('pointerleave', gone);
+      document.removeEventListener('scroll', gone, { capture: true });
       cancelAnimationFrame(turn);
       gone();
     };
@@ -150,11 +170,12 @@ const sides = (card, shape) => {
 /** The widest of `cards`, never less than KWAZO's: how far apart they all stand. */
 const widest = (cards, shape) => ({ '--wide': Math.max(1, ...cards.map((card) => (card.photo === undefined ? 1 : cardFor(shape(card.photo)).w))).toFixed(4) });
 
-/** What a card shows. A photo comes after the page's code, which it would hold up (Q14-a); on a card it is drawn from its small copy. */
+/** What a card shows. A photo comes after the page's code, which it would hold up (Q14-a); on a card it is drawn from its small copy.
+ *  Until then its place is there, in the line colour. */
 function OnCard({ card, first = false, learn }) {
   const live = useLive();
   if (card.photo === undefined) return <Pic art={card.art} className="pg-fill" first={first} />;
-  if (!live) return null;
+  if (!live) return <span className="pg-fill" />;
   const { photo } = card;
   return <img className="pg-fill" src={photo.src} alt="" decoding="async" fetchPriority={first ? undefined : 'low'} draggable={false} onLoad={shapeOf(photo) === null ? learn(photo) : undefined} />;
 }

@@ -519,6 +519,11 @@ describe('the still page stands where the moving one starts', () => {
     vi.unstubAllGlobals();
   });
 
+  it('3D gallery: a finger up or down scrolls the page and two zoom it, in Your website too; a photo still to come has its place, in the line colour', () => {
+    for (const on of [".pg-gallery[data-motion='on'] .pg-stage-art", ".pg-gallery[data-motion='on'] [data-part='top'][data-covered] > button"]) expect(said(on, 'touch-action'), on).toBe('pan-y pinch-zoom');
+    expect(said('.pg-card[data-photo] .pg-fill', 'background')).toBe('var(--pg-line)');
+  });
+
   it('3D gallery’s ring starts as the styles have it, every card as bright as the page came with', () => {
     const fills = Array.from({ length: 10 }, () => ({ style: {} }));
     // The third card's photo has not come yet: the card has nothing on it, and the others keep their own places' light.
