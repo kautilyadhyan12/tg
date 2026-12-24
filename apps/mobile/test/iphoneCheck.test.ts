@@ -155,9 +155,15 @@ describe("an app already built from the same files is lent, never another", () =
 
 describe("what the iPhone check runs", () => {
   it("runs at every change to the phone app and what it is built from", () => {
-    for (const path of ["apps/mobile/**", "apps/api/tools/iphone-walk.ts", "packages/shared/**", "packages/movement/**", "patches/**", "pnpm-lock.yaml", ".github/workflows/iphone.yml"]) {
+    for (const path of ["apps/mobile/**", "apps/api/tools/iphone-walk.ts", "packages/movement/**", "patches/**", "pnpm-lock.yaml", ".github/workflows/iphone.yml"]) {
       expect(workflow.match(new RegExp(`- "${path.replace(/[.*]/g, (c) => `\\${c}`)}"`, "g"))).toHaveLength(2);
     }
+  });
+
+  it("leaves a change to the shared package alone, a website's or the server's, to the phone's own tests", () => {
+    const starts = workflow.slice(workflow.indexOf("\non:\n"), workflow.indexOf("workflow_dispatch:"));
+    expect(starts).toContain('- "apps/mobile/**"');
+    expect(starts).not.toContain('- "packages/shared');
   });
 
   it("hands the built app and the iPhone's reading to the very tests that judge them", () => {
