@@ -5013,7 +5013,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5293,6 +5293,23 @@ two sit-ups.
   Deadlift and the Decline Sit-Up on some, by their hair alone. No other exercise moves.
 - **The muscle's tag ends inside its box** (`MuscleLeader`, `reach`): "Lower back", the first main muscle of the Hip Extension and the Rack Pull,
   was drawn past it. It is not seen until its width is known.
+
+**As built in 65e (2026-12-24; `rulings/2026-12-24-65e.md`).** The shoulder presses, the front raise, the bench and floor presses and the
+chest flies.
+- **Fourteen pages** (Barbell, Kettlebell and Plate Overhead Press; Dumbbell Shoulder Press; Plate Front Raise; Flat Bench Press in three grips;
+  Incline Barbell, Decline Barbell and Decline Dumbbell Bench Press; Close-Grip Kettlebell Floor Press; Decline and Incline Dumbbell Chest
+  Fly), from Kd's research files, checked against the pages of ExRx, CrossFit, NASM, PureGym and Muscle & Strength named in each file, and for the
+  grip's width a study of the bench press's shoulder loads (Frontiers in Physiology, 2024). Each is joined to its camera file, its
+  mistakes the camera file's in its order. The shoulder press, the plate raise, the medium-grip bench press and the incline fly are their
+  movements' starters.
+- **Every clip as Kd made it** (his words, the ruling), its fault told to him once; the pages' words are the research's.
+- **The three flat bench presses' camera question has no lines** (`--no-lines`): filmed from the head of the bench, the pose model puts his legs on his
+  head at every moment tried (0.05, 0.9, 1.6 and 2.0 s of each clip), and finds nobody in the close grip's at two of them.
+- **A picture whose top or foot is cut off** (`--cut-off-picture`): the rack's posts run off the top of the Incline Barbell Bench Press's picture and
+  his shins off its foot; `--cut-off` melts the clip's alone.
+- **A picture whose person nearly touches its top** is made from a working copy in `media/staging/` with its plain wall carried up (the Dumbbell
+  Shoulder Press: 72 of 1152 rows; its dumbbells stood 5 rows from the top, and its wall is 8 shades darker at its corners). The Decline
+  Dumbbell Bench Press has no `final` folder: its square picture's plain wall is carried out at both sides to its clip's shape.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.

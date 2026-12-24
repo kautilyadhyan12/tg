@@ -1,0 +1,296 @@
+{
+  "id": "close_grip_kettlebell_floor_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "lower_chest",
+      "upper_chest",
+      "front_delts"
+    ],
+    "steady": [
+      "serratus",
+      "abs",
+      "obliques",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Close-Grip Kettlebell Floor Press",
+      "otherNames": [
+        "Kettlebell floor press",
+        "Close-grip floor press"
+      ],
+      "about": "You lie on the floor and press one kettlebell up with both hands close together. It works the triceps most, and the floor stops your arms from going too low, which is kinder to your shoulders.",
+      "steps": [
+        "Start light, about 8 to 12 kg. Sit on the floor and hold the kettlebell against your chest with both hands.",
+        "Hold it round the ball with the handle up, as shown, or by the two sides of the handle.",
+        "Roll back slowly until you are lying down, with your knees bent and your feet flat.",
+        "Rest your upper arms on the floor, elbows about 30 to 45 degrees from your sides and wrists straight.",
+        "Pull your shoulder blades back and down, tighten your abs and squeeze your glutes.",
+        "Breathe out and press the kettlebell straight up over your chest, until your arms are straight.",
+        "Lower it slowly, for 2 to 3 seconds, until your upper arms touch the floor lightly.",
+        "Pause for a moment without relaxing, then press again."
+      ],
+      "mistakes": [
+        {
+          "id": "flared_elbows",
+          "says": "Elbows drift out to the sides, which strains your shoulders. Keep them close to your body."
+        },
+        {
+          "id": "bounce",
+          "says": "Dropping your arms and bouncing off the floor. Lower slowly and pause."
+        },
+        {
+          "id": "back_or_hips_lift",
+          "says": "Lower back arches or hips lift. Keep both on the floor."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bend back, so the kettlebell tips. Keep them straight and firm."
+        },
+        {
+          "id": "bell_to_face",
+          "says": "Kettlebell drifts toward your face. Press it straight up over your chest."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Kettlebell too heavy. It is close to your face and neck, so start light."
+        }
+      ],
+      "cautions": [
+        "The kettlebell is heavy and close to your face. Lie down and sit up slowly, holding it against your chest with both hands.",
+        "Stop if you feel sharp pain in your shoulders, elbows or wrists, and check with a physiotherapist or a qualified trainer."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "Muscle & Strength, Exercises: Kettlebell Floor Press (one kettlebell in each hand)",
+      "url": "https://www.muscleandstrength.com/exercises/kettlebell-floor-press"
+    }
+  ],
+  "clip": {
+    "file": "16239f5a0d392586ea100875f5f95f09a98ef2a5885fd25ddea17ba16bff4eaa.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 130980,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C4C4C6",
+        "#BBBBBD",
+        "#BCBCBE",
+        "#BCBCBE",
+        "#BCBCBE",
+        "#BBBBBD",
+        "#B8B8BA",
+        "#B4B4B6",
+        "#B1B1B3"
+      ],
+      "right": [
+        "#C4C4C6",
+        "#C2C2C4",
+        "#C5C5C7",
+        "#C6C6C8",
+        "#C6C6C8",
+        "#C3C3C5",
+        "#C2C2C4",
+        "#BCBCBE",
+        "#B9BABB"
+      ]
+    },
+    "floor": {
+      "at": 576,
+      "colour": "#A5A6A1"
+    }
+  },
+  "picture": {
+    "file": "36ad44a112611fccf661e08e9f0e60b6a94bd7e38ea90b3dbe1ebf36e695330b.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 40910,
+    "ground": "#C4C4C6",
+    "wall": {
+      "left": [
+        "#C4C4C6",
+        "#C2C1C3",
+        "#C4C3C6",
+        "#C5C4C6",
+        "#C3C2C4",
+        "#C2C1C3",
+        "#BFBDBF",
+        "#B7B7B9",
+        "#B0AFB1"
+      ],
+      "right": [
+        "#C4C4C6",
+        "#C3C3C5",
+        "#C5C4C7",
+        "#C6C4C7",
+        "#C3C2C5",
+        "#C3C2C4",
+        "#C1BFC2",
+        "#BAB9BB",
+        "#B2B0B2"
+      ]
+    },
+    "floor": {
+      "at": 582,
+      "colour": "#8C898D"
+    },
+    "small": {
+      "file": "0d48b9482132fc066eec592e8d46b29bfbbe1eb4b93c7354143d1adbdfac7472.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 6186
+    }
+  },
+  "tracked": {
+    "file": "dc44504606b98495a8c5fc141beea1e79fa3edd902f9143fe74465d86a07abf2.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14918,
+    "points": [
+      [
+        0.753,
+        0.667
+      ],
+      [
+        0.77,
+        0.681
+      ],
+      [
+        0.77,
+        0.687
+      ],
+      [
+        0.77,
+        0.692
+      ],
+      [
+        0.771,
+        0.677
+      ],
+      [
+        0.772,
+        0.679
+      ],
+      [
+        0.772,
+        0.68
+      ],
+      [
+        0.762,
+        0.737
+      ],
+      [
+        0.765,
+        0.724
+      ],
+      [
+        0.735,
+        0.679
+      ],
+      [
+        0.735,
+        0.674
+      ],
+      [
+        0.657,
+        0.796
+      ],
+      [
+        0.67,
+        0.729
+      ],
+      [
+        0.518,
+        0.822
+      ],
+      null,
+      [
+        0.534,
+        0.623
+      ],
+      null,
+      [
+        0.529,
+        0.576
+      ],
+      null,
+      [
+        0.548,
+        0.578
+      ],
+      null,
+      [
+        0.553,
+        0.59
+      ],
+      null,
+      [
+        0.408,
+        0.776
+      ],
+      [
+        0.428,
+        0.716
+      ],
+      [
+        0.278,
+        0.502
+      ],
+      [
+        0.339,
+        0.464
+      ],
+      [
+        0.214,
+        0.8
+      ],
+      [
+        0.281,
+        0.746
+      ],
+      [
+        0.224,
+        0.849
+      ],
+      [
+        0.282,
+        0.796
+      ],
+      [
+        0.129,
+        0.851
+      ],
+      [
+        0.214,
+        0.802
+      ]
+    ]
+  }
+}

@@ -1,0 +1,294 @@
+{
+  "id": "weight_plate_front_raise",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "front_delts"
+    ],
+    "also": [
+      "side_delts",
+      "upper_chest",
+      "serratus",
+      "upper_traps",
+      "biceps"
+    ],
+    "steady": [
+      "forearm_flexors",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "glute_max"
+    ]
+  },
+  "equipment": [
+    "weight_plate"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Plate Front Raise",
+      "otherNames": [
+        "Weight-plate front raise",
+        "Front plate raise"
+      ],
+      "about": "You lift a weight plate in front of you with nearly straight arms, then lower it slowly. It works the front of the shoulders.",
+      "steps": [
+        "Pick a plate you can control, usually 2.5 to 10 kg.",
+        "Hold it at both sides, like a steering wheel, with your thumbs on the front and your fingers around the back.",
+        "Stand with your feet hip to shoulder-width apart and your knees soft, the plate in front of your thighs.",
+        "Bend your elbows very slightly, tighten your abs and glutes, and pull your shoulders back and down.",
+        "Breathe out and lift the plate straight in front of you, without moving your body.",
+        "Stop when your hands are between shoulder and eye level, and pause for a moment.",
+        "Breathe in and lower the plate slowly to your thighs, for 2 to 3 seconds."
+      ],
+      "mistakes": [
+        {
+          "id": "swing_lean_back",
+          "says": "Swinging the plate up, or leaning back, so your back does the work. Use a lighter plate and keep your ribs down."
+        },
+        {
+          "id": "too_high",
+          "says": "Lifting above eye level, which strains your shoulders. Stop between shoulder and eye level."
+        },
+        {
+          "id": "locked_elbows",
+          "says": "Elbows locked straight, which strains them. Keep a small bend."
+        },
+        {
+          "id": "shrugging",
+          "says": "Shoulders lift toward your ears. Keep them down and back."
+        },
+        {
+          "id": "dropping",
+          "says": "Letting the plate drop, which strains your shoulders. Take 2 to 3 seconds to lower it."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Plate pulls your wrists back. Keep them straight."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Plate too heavy. This is a small muscle, so use a lighter one."
+        }
+      ],
+      "cautions": [
+        "Stop if you feel a pinch or sharp pain at the front of your shoulder. Avoid this exercise if you have shoulder impingement."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "PureGym, Exercises: Plate Front Raise",
+      "url": "https://www.puregym.com/exercises/arms-and-shoulders/front-raises/plate-front-raise/"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Front Raise (the same raise with dumbbells)",
+      "url": "https://exrx.net/WeightExercises/DeltoidAnterior/DBFrontRaise"
+    }
+  ],
+  "clip": {
+    "file": "14c2540eaed2e02166dde6eabb9dc40c9b7df865ab3fef2f28cd586a72bc2a64.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 107831,
+    "seconds": 3,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CBCBCB",
+        "#CBCBCB",
+        "#CACACA",
+        "#CCCCCC",
+        "#CACACA",
+        "#CACACA",
+        "#CCCCCC",
+        "#CACACA",
+        "#CACACA"
+      ],
+      "right": [
+        "#CBCBCB",
+        "#CACACA",
+        "#CACACA",
+        "#C9CDCB",
+        "#CACBCB",
+        "#CACACA",
+        "#CBCBCB",
+        "#CCCCCC",
+        "#CACACA"
+      ]
+    },
+    "floor": {
+      "at": 740,
+      "colour": "#989B9A"
+    }
+  },
+  "picture": {
+    "file": "4c7ae9e03effd1a09f3f83f3a8bcb1fab6fee6e716fe2c506bdbae852c87dbea.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 24126,
+    "ground": "#CBCBCB",
+    "wall": {
+      "left": [
+        "#CBCBCB",
+        "#CBCBCB",
+        "#CBCBCB",
+        "#CCCBCB",
+        "#CBCACA",
+        "#CBCACA",
+        "#CCCBCB",
+        "#CACACA",
+        "#CBCACA"
+      ],
+      "right": [
+        "#CBCBCB",
+        "#CBCBCB",
+        "#CBCBCB",
+        "#CBCBCB",
+        "#CBCACA",
+        "#CBCACA",
+        "#CBCACA",
+        "#CACACA",
+        "#CBCACA"
+      ]
+    },
+    "floor": {
+      "at": 760,
+      "colour": "#9A9999"
+    },
+    "small": {
+      "file": "c8865aa10dac2a10ca608cd1f0f77ea741e27dd7c3a7a7f22e327b8957bed0bf.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3614
+    }
+  },
+  "tracked": {
+    "file": "4c0a80e08cbd2c769c188dddc08768b9ee628bb88e5efaa77dc768fc0141109a.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 13292,
+    "points": [
+      [
+        0.674,
+        0.229
+      ],
+      [
+        0.69,
+        0.215
+      ],
+      [
+        0.695,
+        0.215
+      ],
+      [
+        0.7,
+        0.215
+      ],
+      [
+        0.687,
+        0.214
+      ],
+      [
+        0.689,
+        0.214
+      ],
+      [
+        0.691,
+        0.213
+      ],
+      [
+        0.736,
+        0.222
+      ],
+      [
+        0.725,
+        0.219
+      ],
+      [
+        0.685,
+        0.243
+      ],
+      [
+        0.679,
+        0.242
+      ],
+      [
+        0.755,
+        0.3
+      ],
+      [
+        0.738,
+        0.303
+      ],
+      [
+        0.66,
+        0.395
+      ],
+      null,
+      [
+        0.532,
+        0.471
+      ],
+      null,
+      [
+        0.505,
+        0.485
+      ],
+      null,
+      [
+        0.498,
+        0.482
+      ],
+      null,
+      [
+        0.505,
+        0.48
+      ],
+      null,
+      [
+        0.734,
+        0.487
+      ],
+      [
+        0.706,
+        0.483
+      ],
+      [
+        0.729,
+        0.637
+      ],
+      null,
+      [
+        0.724,
+        0.79
+      ],
+      null,
+      [
+        0.742,
+        0.814
+      ],
+      null,
+      [
+        0.611,
+        0.816
+      ],
+      null
+    ]
+  },
+  "starter": true
+}

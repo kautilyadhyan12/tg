@@ -246,6 +246,41 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(SIXTY_FIVE_D.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["barbell_good_morning", "hip_extension_45_degree", "weight_plate_sit_up"]);
   });
 
+  // 65e: four overhead presses are one movement with other equipment, seven bench and floor presses another (three of them the same bar and
+  // bench, told apart by the hands alone) and two flies a third, so a mixed-up join would still look right on the page and count.
+  const SIXTY_FIVE_E = [
+    ["barbell_overhead_press", "barbell-overhead-press", "Barbell Overhead Press", "counts"],
+    ["close_grip_kettlebell_floor_press", "kettlebell-floor-press", "Close-Grip Kettlebell Floor Press", "counts"],
+    ["decline_barbell_bench_press", "decline-barbell-bench-press", "Decline Barbell Bench Press", "counts"],
+    ["decline_dumbbell_bench_press", "decline-dumbbell-bench-press", "Decline Dumbbell Bench Press", "counts"],
+    ["decline_dumbbell_chest_fly", "decline-dumbbell-chest-fly", "Decline Dumbbell Chest Fly", "counts"],
+    ["dumbbell_shoulder_press", "dumbbell-shoulder-press", "Dumbbell Shoulder Press", "counts"],
+    ["flat_bench_press_close_grip", "flat-bench-press-close-grip", "Flat Bench Press, Close Grip", "counts"],
+    ["flat_bench_press_medium_grip", "flat-bench-press-medium-grip", "Flat Bench Press, Medium Grip", "counts"],
+    ["flat_bench_press_wide_grip", "flat-bench-press-wide-grip", "Flat Bench Press, Wide Grip", "counts"],
+    ["incline_barbell_bench_press", "incline-barbell-bench-press", "Incline Barbell Bench Press", "counts"],
+    ["incline_dumbbell_chest_fly", "incline-dumbbell-chest-fly", "Incline Dumbbell Chest Fly", "counts"],
+    ["kettlebell_overhead_press", "kettlebell-overhead-press", "Kettlebell Overhead Press", "counts"],
+    ["weight_plate_front_raise", "plate-front-raise", "Plate Front Raise", "counts"],
+    ["weight_plate_overhead_press", "plate-overhead-press", "Plate Overhead Press", "counts"],
+  ] as const;
+
+  it.each(SIXTY_FIVE_E)("65e, the worst thing: %s opens its own camera file, never a twin's with other equipment or another grip", (libraryId, key, name, level) => {
+    const page = LIBRARY.find((l) => l.id === libraryId);
+    expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+  });
+
+  it("65e: one starter for each of the four movements it brings, the shoulder press, the plate raise, the medium-grip bench press and the incline fly", () => {
+    expect(SIXTY_FIVE_E.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual([
+      "dumbbell_shoulder_press",
+      "flat_bench_press_medium_grip",
+      "incline_dumbbell_chest_fly",
+      "weight_plate_front_raise",
+    ]);
+  });
+
   // The first characters of each exercise's clip's and picture's names, written here once both were looked at beside its name
   // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
   // again is looked at and written here again.
@@ -255,22 +290,34 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["barbell_front_squat", "484b58f1", "ea6c8b39"],
     ["barbell_good_morning", "3f86290c", "42e2d497"],
     ["barbell_hip_thrust", "30cfba3e", "aa372a20"],
+    ["barbell_overhead_press", "b796aa3e", "765ef765"],
     ["barbell_overhead_squat", "0614360d", "c7675ae6"],
     ["barbell_rack_pull", "a9141265", "bfe512c9"],
     ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8"],
     ["barbell_zercher_squat", "59ec41a7", "8b9144c5"],
     ["calf_raise", "c27ed331", "178e6f4d"],
+    ["close_grip_kettlebell_floor_press", "16239f5a", "36ad44a1"],
     ["conventional_barbell_deadlift", "252e7af0", "550a335d"],
+    ["decline_barbell_bench_press", "3ec9d9d5", "4f24d4c0"],
+    ["decline_dumbbell_bench_press", "6069237c", "8cc21d81"],
+    ["decline_dumbbell_chest_fly", "12c6442f", "7c8e1e89"],
     ["decline_sit_up", "945eff84", "ddf3e56d"],
     ["dumbbell_hip_thrust", "7d6af662", "23f4c6d8"],
     ["dumbbell_reverse_lunge", "05ede055", "48a23224"],
     ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473"],
+    ["dumbbell_shoulder_press", "40fea0ab", "30df5c67"],
     ["dumbbell_step_up", "6028b8fe", "95da88e6"],
+    ["flat_bench_press_close_grip", "9cde281e", "9802e063"],
+    ["flat_bench_press_medium_grip", "7d26524f", "378e6eec"],
+    ["flat_bench_press_wide_grip", "a0dd8ba9", "664cfcf3"],
     ["hip_extension_45_degree", "24980eee", "3e2c87cc"],
+    ["incline_barbell_bench_press", "a53f7cbb", "d1196d99"],
+    ["incline_dumbbell_chest_fly", "ade47cc4", "2158fb44"],
     ["kettlebell_deadlift", "dbcf4e0f", "0cc978c1"],
     ["kettlebell_forward_lunge", "7f011eda", "6f6c3796"],
     ["kettlebell_front_squat", "45b89d45", "027a48e7"],
     ["kettlebell_goblet_squat", "468659ba", "4ca91617"],
+    ["kettlebell_overhead_press", "f4f24154", "03f00f80"],
     ["prisoner_squat", "d563ad5a", "894897f8"],
     ["pvc_front_squat", "11dfe689", "e685105c"],
     ["pvc_overhead_squat", "762a89f7", "986f2b2a"],
@@ -286,7 +333,9 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["sumo_barbell_deadlift", "438d97b0", "19281468"],
     ["sumo_squat", "bb864771", "f9aec100"],
     ["weight_plate_forward_lunge", "55112e94", "675878d1"],
+    ["weight_plate_front_raise", "14c2540e", "4c7ae9e0"],
     ["weight_plate_goblet_squat", "1529031d", "78e82261"],
+    ["weight_plate_overhead_press", "86f03f64", "984bfece"],
     ["weight_plate_sit_up", "3594ce82", "32760d4d"],
   ];
 

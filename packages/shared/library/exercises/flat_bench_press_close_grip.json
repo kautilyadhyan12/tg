@@ -1,0 +1,189 @@
+{
+  "id": "flat_bench_press_close_grip",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "front_delts",
+      "lower_chest",
+      "upper_chest",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Flat Bench Press, Close Grip",
+      "otherNames": [
+        "Close-grip bench press",
+        "Close-grip barbell bench press"
+      ],
+      "about": "A bench press with your hands about shoulder-width apart and your elbows close to your body. It moves more of the work to your triceps.",
+      "steps": [
+        "Lie on the bench with your eyes under the bar and your feet flat on the floor.",
+        "Pull your shoulder blades back and down. Keep your head, upper back and hips on the bench, with a small natural arch in your back.",
+        "Hold the bar about shoulder-width apart, or slightly closer, thumbs around it, wrists straight above your elbows.",
+        "Breathe in, tighten your body and lift the bar off the rack with straight arms, until it is over your shoulders.",
+        "Lower the bar slowly, for about 2 seconds, to the middle or lower part of your chest, with your elbows close to your body.",
+        "Touch your chest lightly, without bouncing.",
+        "Push your feet into the floor and press the bar up and slightly back, until your arms are straight over your shoulders.",
+        "After the last rep, move the bar back until it touches the rack, then lower it into the hooks."
+      ],
+      "mistakes": [
+        {
+          "id": "bar_bounces",
+          "says": "Bouncing the bar off your chest, which risks injury. Lower it slowly and touch your chest lightly."
+        },
+        {
+          "id": "hips_off_bench",
+          "says": "Hips lift off the bench, so you lose your balance. Keep them down and push your feet into the floor."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows drift out to the sides, which strains your shoulders. Keep them close to your body."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bent back. Hold the bar low in your palms, with your wrists straight above your elbows."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades pulled back and down for the whole set."
+        },
+        {
+          "id": "uneven",
+          "says": "One side goes up first. Use less weight, and press both hands up at the same speed."
+        }
+      ],
+      "cautions": [
+        "Lift heavy only with a spotter, or in a rack with its safety arms set just below your chest.",
+        "Always wrap your thumbs around the bar. Without them it can roll out of your hands onto your chest or face.",
+        "Do not bring your hands much closer than your shoulders. A very narrow grip strains your wrists and elbows and makes the bar harder to balance."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Close Grip Bench Press",
+      "url": "https://exrx.net/WeightExercises/Triceps/BBCloseGripBenchPress"
+    },
+    {
+      "name": "Frontiers in Physiology, 2024: bench press technique and shoulder loads (grip width)",
+      "url": "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2024.1393235/full"
+    }
+  ],
+  "clip": {
+    "file": "9cde281e6791de14624eb16aff18fdefa383dc3119791a1dfd50db4b67040bba.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 90121,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BBC3C0",
+        "#BBC3C0",
+        "#BCC2BF",
+        "#BBC1C2",
+        "#B8BEBF",
+        "#B5BBB9",
+        "#B1B7B8",
+        "#ADB5B6",
+        "#ADB5B6"
+      ],
+      "right": [
+        "#BBC3C0",
+        "#BBC2C3",
+        "#BBC1C2",
+        "#BBC1C4",
+        "#B7BEBF",
+        "#B4BBBB",
+        "#AEB8B8",
+        "#ADB4B5",
+        "#ADB4B5"
+      ]
+    },
+    "floor": {
+      "at": 412,
+      "colour": "#4A5153"
+    }
+  },
+  "picture": {
+    "file": "9802e063d896b8d05ad4dc458c51fec562ea94f9d4dd83d9eb79e4524f0a51ac.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 20940,
+    "ground": "#BBC3C0",
+    "wall": {
+      "left": [
+        "#BBC3C0",
+        "#BBC3C0",
+        "#BDC2BF",
+        "#BCC0C1",
+        "#B9BEBF",
+        "#B6BBB9",
+        "#B2B7B8",
+        "#ADB5B5",
+        "#ADB5B5"
+      ],
+      "right": [
+        "#BBC3C0",
+        "#BCC1C2",
+        "#BCC1C1",
+        "#BCC0C1",
+        "#B8BEBF",
+        "#B4BBBA",
+        "#AFB9B8",
+        "#ADB4B4",
+        "#ADB4B4"
+      ]
+    },
+    "floor": {
+      "at": 412,
+      "colour": "#4B5152"
+    },
+    "small": {
+      "file": "74afe1ee3c974af55d3610a91749e8d348a1e17f398612c951d1c1eed3710994.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3844
+    }
+  },
+  "tracked": {
+    "file": "37d33db1a7522a0571fb91ca7313bda74c466753570a107aa6be16ff2a8cba7c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13110,
+    "points": null
+  }
+}

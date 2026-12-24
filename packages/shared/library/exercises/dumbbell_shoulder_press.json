@@ -1,0 +1,347 @@
+{
+  "id": "dumbbell_shoulder_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "upper_chest",
+      "upper_traps",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "middle_traps",
+      "lower_traps",
+      "rhomboids",
+      "transverse_abdominis",
+      "obliques",
+      "lower_back",
+      "glute_max"
+    ]
+  },
+  "equipment": [
+    "dumbbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Shoulder Press",
+      "otherNames": [
+        "Dumbbell overhead press",
+        "Standing dumbbell press",
+        "Dumbbell strict press",
+        "DB shoulder press"
+      ],
+      "about": "You stand and press two dumbbells from your shoulders to straight above your head. It builds the shoulders and triceps, and each arm has to do its own share of the work.",
+      "steps": [
+        "Stand with your feet hip to shoulder-width apart and your knees straight but not locked.",
+        "Hold the dumbbells at your shoulders, palms facing forward or facing each other.",
+        "Keep your elbows slightly in front of your body, with your wrists straight above them.",
+        "Squeeze your glutes, tighten your abs and keep your ribs down.",
+        "Press both dumbbells up together until your arms are straight and the dumbbells are over your shoulders.",
+        "Lower them slowly to your shoulders, for 2 to 3 seconds.",
+        "Tighten your abs again before the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "lean_back",
+          "says": "Leaning back, which strains your lower back. Squeeze your glutes and keep your ribs down, with less weight if you need it."
+        },
+        {
+          "id": "leg_drive",
+          "says": "Bending your knees to push the weight up, which makes it a push press. Keep your legs still."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Keep them slightly forward."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bend back. Keep them straight above your elbows."
+        },
+        {
+          "id": "pressing_forward",
+          "says": "Dumbbells end in front of you. Press straight up and finish over your shoulders."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arms are straight. Press all the way up."
+        },
+        {
+          "id": "drifting_apart",
+          "says": "Dumbbells knock together or drift apart. Press them up on the same steady path."
+        },
+        {
+          "id": "uneven",
+          "says": "One arm finishes first. Use less weight and press both together."
+        },
+        {
+          "id": "shrugging_top",
+          "says": "Shoulders up by your ears the whole time. Keep them down, and lift them only slightly at the top."
+        },
+        {
+          "id": "head",
+          "says": "Head pushed too far forward, or not moved at all. Move it back a little as the dumbbells pass, then bring it back in line."
+        },
+        {
+          "id": "stiff_knees",
+          "says": "Knees locked hard. Keep them soft but still."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing, or holding your breath. Take 2 to 3 seconds to lower and breathe on every rep."
+        }
+      ],
+      "cautions": [
+        "If your lower back arches, use less weight or press sitting down with your back supported.",
+        "If your shoulders pinch, turn your palms to face each other. See a physiotherapist or doctor if the pain goes on."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Shoulder Press",
+      "url": "https://exrx.net/WeightExercises/DeltoidAnterior/DBShoulderPress"
+    },
+    {
+      "name": "CrossFit, Essentials: The Shoulder Press (the same press with a barbell)",
+      "url": "https://www.crossfit.com/essentials/the-shoulder-press"
+    }
+  ],
+  "clip": {
+    "file": "40fea0ab5f069bf09365fcde07d0d06dec4ebd0d83a8146cbe1ec9fabfe49f4f.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 83719,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BBB9B9",
+        "#B4B2B3",
+        "#B4B2B3",
+        "#B7B5B6",
+        "#B8B6B7",
+        "#B7B5B6",
+        "#B7B5B6",
+        "#B7B5B6",
+        "#B4B2B2"
+      ],
+      "right": [
+        "#BBB9B9",
+        "#B6B4B5",
+        "#B7B5B6",
+        "#B7B5B6",
+        "#B8B6B7",
+        "#BAB8B9",
+        "#B8B6B7",
+        "#B8B6B7",
+        "#B6B4B5"
+      ]
+    },
+    "floor": {
+      "at": 568,
+      "colour": "#8C8784"
+    }
+  },
+  "picture": {
+    "file": "30df5c67b0ff5de86cffd015ed1ac55b9654d29221ec3ba48ce857c05d22c9f3.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 25328,
+    "ground": "#BBB9B9",
+    "wall": {
+      "left": [
+        "#BBB9B9",
+        "#B4B1B2",
+        "#B6B3B4",
+        "#B8B5B6",
+        "#B8B6B6",
+        "#B7B5B6",
+        "#B8B5B6",
+        "#B7B4B5",
+        "#B6B3B4"
+      ],
+      "right": [
+        "#BBB9B9",
+        "#B8B5B6",
+        "#BAB7B8",
+        "#BAB8B9",
+        "#BBB8B9",
+        "#BAB7B8",
+        "#B9B7B8",
+        "#B8B5B6",
+        "#B6B4B5"
+      ]
+    },
+    "floor": {
+      "at": 594,
+      "colour": "#848080"
+    },
+    "small": {
+      "file": "b9dced679503e8b6f71c98ca1638e6c1b1e8fd8bddada00a1b3fca2e31449dd0.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3538
+    }
+  },
+  "tracked": {
+    "file": "ffe9b54081f105808fe9fa00bff31038b39a8b9e4ed5181adcc870fa6da548db.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14298,
+    "points": [
+      [
+        0.514,
+        0.289
+      ],
+      [
+        0.514,
+        0.276
+      ],
+      [
+        0.515,
+        0.276
+      ],
+      [
+        0.516,
+        0.276
+      ],
+      [
+        0.508,
+        0.275
+      ],
+      [
+        0.506,
+        0.275
+      ],
+      [
+        0.502,
+        0.275
+      ],
+      [
+        0.514,
+        0.281
+      ],
+      [
+        0.492,
+        0.281
+      ],
+      [
+        0.515,
+        0.305
+      ],
+      [
+        0.509,
+        0.303
+      ],
+      [
+        0.533,
+        0.368
+      ],
+      [
+        0.464,
+        0.359
+      ],
+      [
+        0.569,
+        0.438
+      ],
+      [
+        0.432,
+        0.444
+      ],
+      [
+        0.559,
+        0.346
+      ],
+      [
+        0.447,
+        0.345
+      ],
+      [
+        0.554,
+        0.326
+      ],
+      [
+        0.448,
+        0.326
+      ],
+      [
+        0.548,
+        0.325
+      ],
+      [
+        0.453,
+        0.323
+      ],
+      [
+        0.547,
+        0.332
+      ],
+      [
+        0.455,
+        0.33
+      ],
+      [
+        0.52,
+        0.562
+      ],
+      [
+        0.48,
+        0.562
+      ],
+      [
+        0.523,
+        0.722
+      ],
+      [
+        0.468,
+        0.727
+      ],
+      [
+        0.526,
+        0.874
+      ],
+      [
+        0.455,
+        0.877
+      ],
+      [
+        0.52,
+        0.894
+      ],
+      [
+        0.452,
+        0.892
+      ],
+      [
+        0.554,
+        0.915
+      ],
+      [
+        0.467,
+        0.929
+      ]
+    ]
+  },
+  "starter": true
+}

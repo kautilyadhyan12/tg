@@ -1,0 +1,300 @@
+{
+  "id": "weight_plate_overhead_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "upper_chest",
+      "upper_traps",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "forearm_flexors",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "glute_max"
+    ]
+  },
+  "equipment": [
+    "weight_plate"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Plate Overhead Press",
+      "otherNames": [
+        "Weight-plate overhead press",
+        "Plate shoulder press"
+      ],
+      "about": "You press one weight plate from your chest to straight above your head, holding it with both hands. It is a simple shoulder exercise for when a plate is all you have.",
+      "steps": [
+        "Pick a light plate, about 5 to 10 kg. It is harder to hold overhead than a barbell.",
+        "Hold it at both sides, like a steering wheel, with your thumbs on the front and your fingers around the back.",
+        "Stand with your feet hip to shoulder-width apart, the plate against your upper chest and your elbows pointing forward and down.",
+        "Squeeze your glutes, tighten your abs, keep your ribs down and look straight ahead.",
+        "Breathe out and press the plate straight up, close to your face, moving your head back slightly to let it pass.",
+        "Finish with your arms straight and the plate over the middle of your feet, your head back in line.",
+        "Breathe in and lower the plate slowly to your upper chest."
+      ],
+      "mistakes": [
+        {
+          "id": "lean_back",
+          "says": "Leaning back, which strains your lower back. Squeeze your glutes and keep your ribs down, with less weight if you need it."
+        },
+        {
+          "id": "forward_arc",
+          "says": "Plate swings forward. Press it straight up, close to your face."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows out to the sides. Keep them slightly forward."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arms are straight. Press all the way up."
+        },
+        {
+          "id": "leg_drive",
+          "says": "Bending your knees to push the weight up, which makes it a push press. Keep your legs still."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Plate pulls your wrists back. Keep them straight above your forearms."
+        },
+        {
+          "id": "dropping",
+          "says": "Letting the plate drop. Lower it slowly."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Plate too heavy, so it slips and your form breaks down. Use a lighter one."
+        }
+      ],
+      "cautions": [
+        "Stop if you feel a pinch at the top of your shoulder. Avoid this lift if you have shoulder impingement or cannot reach straight overhead comfortably.",
+        "Clear the space above and around you, in case you need to drop the plate."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Shoulder Press (the same press with a barbell)",
+      "url": "https://www.crossfit.com/essentials/the-shoulder-press"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Shoulder Press (the same press with dumbbells)",
+      "url": "https://exrx.net/WeightExercises/DeltoidAnterior/DBShoulderPress"
+    }
+  ],
+  "clip": {
+    "file": "86f03f64c346c35c87e9086f201df5512c3090885515b73d7ad39ade319252fb.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 111587,
+    "seconds": 3,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C5C5C5",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8"
+      ],
+      "right": [
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C8C7C8"
+      ]
+    },
+    "floor": {
+      "at": 650,
+      "colour": "#9D9E9F"
+    }
+  },
+  "picture": {
+    "file": "984bfeceb22af68b31e3c9cb3803f8afd00a6dc8c9016fec784208391fa49910.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 26196,
+    "ground": "#C8C7C8",
+    "wall": {
+      "left": [
+        "#C8C7C8",
+        "#C9C8C9",
+        "#C8C7C7",
+        "#C9C8C9",
+        "#C9C8C8",
+        "#C9C8C9",
+        "#C8C8C8",
+        "#C8C8C8",
+        "#C8C7C8"
+      ],
+      "right": [
+        "#C8C7C8",
+        "#C8C7C7",
+        "#C9C8C8",
+        "#C9C8C8",
+        "#C8C7C8",
+        "#C8C7C7",
+        "#C8C7C7",
+        "#C8C7C7",
+        "#C8C7C7"
+      ]
+    },
+    "floor": {
+      "at": 648,
+      "colour": "#9D9D9D"
+    },
+    "small": {
+      "file": "0b2c740ad9bc0294f9da5f77cdfa1a4c794a973e36a2b56160eb5872de5a0d78.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3702
+    }
+  },
+  "tracked": {
+    "file": "1edc59a59c41796aa8223cc5845faf4597ccf338649b1533bc6bfe084f1c0c18.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 13986,
+    "points": [
+      [
+        0.349,
+        0.282
+      ],
+      [
+        0.369,
+        0.269
+      ],
+      [
+        0.375,
+        0.27
+      ],
+      [
+        0.381,
+        0.27
+      ],
+      [
+        0.362,
+        0.268
+      ],
+      [
+        0.363,
+        0.267
+      ],
+      [
+        0.364,
+        0.266
+      ],
+      [
+        0.417,
+        0.278
+      ],
+      [
+        0.398,
+        0.271
+      ],
+      [
+        0.363,
+        0.298
+      ],
+      [
+        0.355,
+        0.297
+      ],
+      [
+        0.462,
+        0.359
+      ],
+      [
+        0.395,
+        0.353
+      ],
+      [
+        0.374,
+        0.463
+      ],
+      null,
+      [
+        0.287,
+        0.39
+      ],
+      null,
+      [
+        0.265,
+        0.37
+      ],
+      null,
+      [
+        0.277,
+        0.362
+      ],
+      null,
+      [
+        0.287,
+        0.365
+      ],
+      null,
+      [
+        0.426,
+        0.552
+      ],
+      [
+        0.39,
+        0.549
+      ],
+      [
+        0.427,
+        0.712
+      ],
+      null,
+      [
+        0.433,
+        0.874
+      ],
+      null,
+      [
+        0.459,
+        0.903
+      ],
+      null,
+      [
+        0.309,
+        0.904
+      ],
+      null
+    ]
+  }
+}

@@ -1,0 +1,308 @@
+{
+  "id": "decline_dumbbell_chest_fly",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_chest"
+    ],
+    "also": [
+      "front_delts",
+      "biceps",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "triceps_long",
+      "triceps_lateral",
+      "lats",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Decline Dumbbell Chest Fly",
+      "otherNames": [
+        "Decline dumbbell fly",
+        "Decline fly"
+      ],
+      "about": "You lie on a bench that slopes down and open your arms wide with a dumbbell in each hand, then bring them back together. It works the lower chest.",
+      "steps": [
+        "Set the bench to a low slope, about 15 to 20 degrees. Pick light dumbbells, much lighter than you would press.",
+        "Sit with the dumbbells on your thighs and hook your ankles under the pads.",
+        "Lie back and bring the dumbbells up one at a time, or have somebody hand them to you.",
+        "Pull your shoulder blades back and down. Keep your head, upper back and hips on the bench.",
+        "Hold the dumbbells over your lower chest, palms facing each other and elbows slightly bent. Keep that same bend for the whole set.",
+        "Breathe in and open your arms wide and down, as if hugging a barrel, for 2 to 3 seconds.",
+        "Stop when the dumbbells are about level with your chest.",
+        "Breathe out and bring your arms back together the same way, squeezing your chest. Stop before the dumbbells touch.",
+        "After the last rep, bring the dumbbells back to your thighs or hand them to somebody. Do not drop them."
+      ],
+      "mistakes": [
+        {
+          "id": "bends_into_press",
+          "says": "Elbows bend and straighten, which turns it into a press. Keep the same small bend for the whole rep."
+        },
+        {
+          "id": "elbows_too_straight",
+          "says": "Arms locked straight, which strains your elbows and biceps. Keep them slightly bent."
+        },
+        {
+          "id": "lowers_too_deep",
+          "says": "Arms go too low, which can hurt the front of your shoulders. Stop when the dumbbells are level with your chest."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbells too heavy, so your shoulders take the strain. Go much lighter than you press."
+        },
+        {
+          "id": "bench_steep",
+          "says": "Bench too steep, which raises the pressure in your head. Stay between 15 and 30 degrees."
+        },
+        {
+          "id": "ankles_loose",
+          "says": "Ankles not held, so you slide down the bench. Hook them firmly under the pads first."
+        },
+        {
+          "id": "weights_drop",
+          "says": "Dropping the dumbbells fast, a common cause of chest and shoulder injury. Take 2 to 3 seconds to lower them."
+        },
+        {
+          "id": "shoulders_roll_or_shrug",
+          "says": "Shoulders roll forward or lift, so they do the work. Keep them back and down."
+        },
+        {
+          "id": "holds_breath",
+          "says": "Holding your breath for long, which raises the pressure in your head. Breathe on every rep."
+        },
+        {
+          "id": "bounces",
+          "says": "Bouncing at the bottom. Slow down and stay in control."
+        },
+        {
+          "id": "clangs",
+          "says": "Dumbbells knock together at the top. Stop about 10 to 15 cm apart."
+        },
+        {
+          "id": "struggles_into_place",
+          "says": "Struggling to lift the dumbbells into place alone, a common cause of shoulder injury. Ask somebody to hand them to you."
+        }
+      ],
+      "cautions": [
+        "Your head is lower than your hips. If you have high blood pressure, a heart condition, glaucoma or other eye pressure problems, or bad acid reflux, check with a doctor first.",
+        "Have somebody hand you the dumbbells and take them back. Never swing them up from the floor.",
+        "If your shoulders are unstable, or you have torn a chest muscle before, stay light."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "PureGym, Exercises: Decline Dumbbell Fly",
+      "url": "https://www.puregym.com/exercises/chest/chest-fly/decline-dumbbell-fly/"
+    }
+  ],
+  "clip": {
+    "file": "12c6442f8d6573818db9307cbc3fef2b8b0bd12331149c07c1633f1236f6a122.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 187188,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D0CFD1",
+        "#D2D1D3",
+        "#D2D1D3",
+        "#D1CFD1",
+        "#D1CFD1",
+        "#D0CED1",
+        "#D0CED1",
+        "#D2D1D3",
+        "#D0CED1"
+      ],
+      "right": [
+        "#D0CFD1",
+        "#D0CED1",
+        "#D1CFD2",
+        "#D0CED1",
+        "#C0BFC1",
+        "#BFBDC0",
+        "#D0CED1",
+        "#D0CED1",
+        "#D0CED1"
+      ]
+    }
+  },
+  "picture": {
+    "file": "7c8e1e89e5c718d4399fcc43f02f36b1e5f8c2c749d60a8db190a798d9f8e66a.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 32760,
+    "ground": "#D0CFD1",
+    "wall": {
+      "left": [
+        "#D0CFD1",
+        "#D0CFD1",
+        "#D0CFD1",
+        "#D0CFD1",
+        "#D0D0D2",
+        "#D0CFD1",
+        "#D0D0D2",
+        "#D0CFD1",
+        "#D0D0D2"
+      ],
+      "right": [
+        "#D0CFD1",
+        "#D0D0D2",
+        "#D0D0D2",
+        "#D0D0D2",
+        "#D0CFD1",
+        "#D0CFD1",
+        "#D0D0D2",
+        "#D0D0D2",
+        "#D0D0D2"
+      ]
+    },
+    "small": {
+      "file": "657dd899602379284860e6a3baf9868b0d9f5b989229ec2080718c39be139ecd.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 5124
+    }
+  },
+  "tracked": {
+    "file": "1a67acad0d25a3d80757f21b396ea53ba8fb5672efdbcdef233c72742933da9c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 15110,
+    "points": [
+      [
+        0.479,
+        0.617
+      ],
+      [
+        0.47,
+        0.637
+      ],
+      [
+        0.464,
+        0.638
+      ],
+      [
+        0.46,
+        0.64
+      ],
+      [
+        0.482,
+        0.64
+      ],
+      [
+        0.49,
+        0.647
+      ],
+      [
+        0.512,
+        0.641
+      ],
+      [
+        0.435,
+        0.678
+      ],
+      [
+        0.527,
+        0.692
+      ],
+      [
+        0.477,
+        0.618
+      ],
+      [
+        0.49,
+        0.623
+      ],
+      [
+        0.36,
+        0.676
+      ],
+      [
+        0.604,
+        0.68
+      ],
+      [
+        0.261,
+        0.56
+      ],
+      [
+        0.723,
+        0.563
+      ],
+      [
+        0.212,
+        0.338
+      ],
+      [
+        0.765,
+        0.346
+      ],
+      [
+        0.193,
+        0.29
+      ],
+      [
+        0.787,
+        0.315
+      ],
+      [
+        0.206,
+        0.284
+      ],
+      [
+        0.77,
+        0.306
+      ],
+      [
+        0.215,
+        0.296
+      ],
+      [
+        0.758,
+        0.312
+      ],
+      [
+        0.456,
+        0.477
+      ],
+      [
+        0.551,
+        0.461
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

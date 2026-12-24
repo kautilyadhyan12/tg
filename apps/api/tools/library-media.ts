@@ -13,6 +13,7 @@
 // --cut-off (65c) is for a clip that cuts the person off at its top or foot (hair, feet): its whole top and foot melt all the same.
 // --side-from <left|right> (65d) reads the wall and floor down that side alone and runs them down both, where a thing stands all down
 // the other (the rack's post in Kd's rack pull, her hair in his weighted sit-up).
+// --cut-off-picture (65e) is --cut-off for the picture: the rack's posts run off the top of Kd's incline bench press and his shins off its foot.
 // --cut-off-side (65d) is for one that cuts the person off at a side (the hair at the right edge of Kd's weighted sit-up).
 // --floor-at <picture's row>,<clip's row> (65d) gives the floor lines the command cannot find (one higher than 40 % down, or one with a
 // mat's sharper edge below it), as rows of the made files, 1280 on their long side.
@@ -21,7 +22,7 @@
 // question shows: one frame of final.mp4 at the movement's deepest moment, with no mark and no lines, and the body's 33 points in that
 // very frame read by the phone's own pose model, which the phone draws as the camera's lines. A second sheet shows them drawn.
 //
-//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--floor-at <row>,<row>] [--side-from <left|right>] [--cut-off] [--cut-off-side] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]
+//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--floor-at <row>,<row>] [--side-from <left|right>] [--cut-off] [--cut-off-picture] [--cut-off-side] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]
 //   corepack pnpm --filter api exec tsx tools/library-media.ts "<the same folder>" <exercise id> --keep [--from "<media folder>"] [--at <seconds>] [--word-at <share>] [--no-lines] [--write]
 //
 // --at: the question's frame at that moment of the clip, where the deepest moment chosen reads badly. --no-lines: the question's
@@ -133,12 +134,13 @@ const oneColour = flag("--one-colour");
 const ownRoom = flag("--own-room");
 const noFloor = flag("--no-floor");
 const cutOff = flag("--cut-off");
+const cutOffPicture = flag("--cut-off-picture");
 const cutOffSide = flag("--cut-off-side");
 const noLines = flag("--no-lines");
 const replace = flag("--replace");
 const [given, rawId] = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
-if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--floor-at <row>,<row>] [--side-from <left|right>] [--cut-off] [--cut-off-side] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]');
-if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || floorAt !== null || sideFrom !== null || cutOff || cutOffSide || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --floor-at, --side-from, --cut-off, --cut-off-side and --replace are for making them");
+if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--floor-at <row>,<row>] [--side-from <left|right>] [--cut-off] [--cut-off-picture] [--cut-off-side] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]');
+if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || floorAt !== null || sideFrom !== null || cutOff || cutOffPicture || cutOffSide || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --floor-at, --side-from, --cut-off, --cut-off-picture, --cut-off-side and --replace are for making them");
 if (sideFrom !== null && oneColour) throw new Error("--side-from gives the side a wall is read from, and --one-colour has no wall");
 if (floorAt !== null && (oneColour || noFloor)) throw new Error("--floor-at gives a floor line, and --one-colour and --no-floor have none");
 if ([oneColour, ownRoom, noFloor].filter(Boolean).length > 1) throw new Error("--one-colour, --own-room and --no-floor are three ways to run a room round the clip: give one");
@@ -395,7 +397,7 @@ function makeClipAndPicture(): ClipAndPicture {
   const pictureWall = seenWall === null ? null : { left: wallClear(seenWall[sideFrom ?? "left"], pictureFloor !== null), right: wallClear(seenWall[sideFrom ?? "right"], pictureFloor !== null) };
   const pictureFill = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
   // Its top melts only short of the person: the prisoner squat's hair reaches row 11.
-  const pictureTop = oneColour ? Math.round(EDGE_MELT_TOP * pictureSize.height) : topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);
+  const pictureTop = oneColour || cutOffPicture ? Math.round(EDGE_MELT_TOP * pictureSize.height) : topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);
 
   /** The fill as a picture of its own, for ffmpeg to lay the file over: a file of its own, gone when the command ends. */
   function fillFile(fill: Fill, size: { width: number; height: number }, name: string): string {
@@ -416,10 +418,10 @@ function makeClipAndPicture(): ClipAndPicture {
   ];
   /** The filter that melts a picture's or clip's sides, foot and `top` rows of its top into its fill (`ownShare`), from
    *  `[input]` to `[output]`. */
-  const melt = (size: { width: number; height: number }, top: number, clip: { rate: string; seconds: number; clear: number } | null, input: string, fill: string, output: string) => {
+  const melt = (size: { width: number; height: number }, top: number, clear: number, clip: { rate: string; seconds: number } | null, input: string, fill: string, output: string) => {
     // A clip's mask runs at its rate and ends with it; without an end, ffmpeg writes the clip for ever.
     const at = `s=${String(size.width)}x${String(size.height)}${clip === null ? ":d=1" : `:r=${clip.rate}:d=${clip.seconds.toFixed(3)}`}`;
-    return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top, clip?.clear ?? 0, cutOffSide ? CUT_OFF_CLEAR : 0)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
+    return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top, clear, cutOffSide ? CUT_OFF_CLEAR : 0)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
   };
 
   // The clip's own grey at its top, the mean of five frames a second, at the size it is made, moved to meet the ground; its
@@ -457,7 +459,7 @@ function makeClipAndPicture(): ClipAndPicture {
   // and KWAZO on its wall (62d).
   const pictureMade = made("webp", [
     "-i", pictureIn, ...fillInput(fillFile(pictureFill, pictureSize, "picture-fill"), pictureSize, null), ...wordInput(words.picture, null), "-map_metadata", "-1",
-    "-filter_complex", `[0:v]${scaleFilter},format=rgb24[p];${melt(pictureSize, pictureTop, null, "p", "1:v", "melted")};${layWord(pictureSize, null, "melted", "2:v", "out")}`,
+    "-filter_complex", `[0:v]${scaleFilter},format=rgb24[p];${melt(pictureSize, pictureTop, cutOffPicture ? CUT_OFF_CLEAR : 0, null, "p", "1:v", "melted")};${layWord(pictureSize, null, "melted", "2:v", "out")}`,
     "-map", "[out]", "-frames:v", "1", "-c:v", "libwebp", "-quality", "90", "-compression_level", "6",
   ]);
   const pictureOut = probe(join(MEDIA_FOLDER, pictureMade.file));
@@ -471,7 +473,7 @@ function makeClipAndPicture(): ClipAndPicture {
   const place = markPlace(clipSize, markShape, corner);
   const clipMade = made("mp4", [
     "-i", clipIn, "-i", MARK, ...fillInput(fillFile(clipFill, clipSize, "clip-fill"), clipSize, clipShape.rate), ...wordInput(words.clip, clipShape.rate),
-    "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, { ...clipShape, clear: cutOff ? CUT_OFF_CLEAR : 0 }, "v", "2:v", "melted")};${layWord(clipSize, clipShape, "melted", "3:v", "worded")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[worded][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
+    "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, cutOff ? CUT_OFF_CLEAR : 0, clipShape, "v", "2:v", "melted")};${layWord(clipSize, clipShape, "melted", "3:v", "worded")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[worded][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
     "-map", "[out]", "-frames:v", String(words.clip.own.count), "-an", "-sn", "-dn", "-map_metadata", "-1",
     "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart",
   ]);

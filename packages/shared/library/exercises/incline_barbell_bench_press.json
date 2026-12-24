@@ -1,0 +1,316 @@
+{
+  "id": "incline_barbell_bench_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "upper_chest"
+    ],
+    "also": [
+      "lower_chest",
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "steady": [
+      "serratus",
+      "rotator_cuff",
+      "biceps",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Incline Barbell Bench Press",
+      "otherNames": [
+        "Incline bench press",
+        "Incline barbell press"
+      ],
+      "about": "A bench press on a bench that slopes up. It works the upper chest more than a flat bench does, with help from your shoulders and triceps.",
+      "steps": [
+        "Set the bench to about 30 degrees, inside a rack. Set the safety arms at the height of your upper chest.",
+        "Lie back with your eyes under the bar and your feet flat on the floor.",
+        "Pull your shoulder blades back and down, and keep your head, upper back and hips on the bench.",
+        "Hold the bar slightly wider than your shoulders, thumbs around it, wrists straight above your elbows.",
+        "Breathe in, tighten your body and lift the bar off the rack with straight arms, until it is over your shoulders.",
+        "Lower it slowly, for about 2 seconds, to your upper chest, just below your collarbone. Keep your elbows about 45 to 60 degrees from your body.",
+        "Touch your chest lightly, or stop just above it.",
+        "Breathe out and press the bar up and slightly back, until your arms are straight over your shoulders.",
+        "After the last rep, move the bar back until it touches the rack, then lower it into the hooks."
+      ],
+      "mistakes": [
+        {
+          "id": "bench_steep",
+          "says": "Bench too steep, so your shoulders do the work. Set it to about 30 degrees, and never above 45."
+        },
+        {
+          "id": "bar_path",
+          "says": "Bar comes down too low on your chest, or too high, over your neck. Aim for your upper chest, just below your collarbone."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Bring them in to about 45 to 60 degrees from your body."
+        },
+        {
+          "id": "hips_off_bench",
+          "says": "Hips lift, or you slide down the bench. Keep your hips down and push your feet into the floor."
+        },
+        {
+          "id": "bar_bounces",
+          "says": "Bouncing the bar off your chest, which risks injury. Lower it slowly and touch your chest lightly."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades pulled back and down for the whole set."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy, so your form breaks down. Expect to lift less here than on a flat bench."
+        },
+        {
+          "id": "uneven",
+          "says": "One side goes up first. Use less weight, and press both hands up at the same speed."
+        },
+        {
+          "id": "no_spotter",
+          "says": "Lifting heavy with no spotter or safety arms. Always have one of them."
+        }
+      ],
+      "cautions": [
+        "On a sloping bench you cannot roll the bar down your body if you get stuck. Always set the safety arms or have a spotter when you lift heavy.",
+        "Always wrap your thumbs around the bar. Without them it can roll out of your hands onto your chest or face.",
+        "Never lower the bar over your neck.",
+        "If your shoulders hurt, use dumbbells instead."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Incline Bench Press",
+      "url": "https://exrx.net/WeightExercises/PectoralClavicular/BBInclineBenchPress"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Bench Press",
+      "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bench-press"
+    }
+  ],
+  "clip": {
+    "file": "a53f7cbb805ea9ca1aac50b4443e8af31a1af14af914139b652978bc39adb3fc.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 169212,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C9C9D2",
+        "#C8C8D1",
+        "#C9C9D2",
+        "#C7C8D1",
+        "#C9C9D2",
+        "#C9C9D2",
+        "#C9C9D2",
+        "#C8C8D1",
+        "#C6C7D0"
+      ],
+      "right": [
+        "#C9C9D2",
+        "#C7C8D1",
+        "#CAC9D2",
+        "#C7C8D1",
+        "#C8C8D1",
+        "#C8C9D2",
+        "#C8C8D1",
+        "#C7C8D1",
+        "#C5C6CF"
+      ]
+    },
+    "floor": {
+      "at": 500,
+      "colour": "#48484F"
+    }
+  },
+  "picture": {
+    "file": "d1196d992e121ec46c2ea035db68cd50cd2def2e45e4d9c273b4d43712005418.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 39738,
+    "ground": "#C9C9D2",
+    "wall": {
+      "left": [
+        "#C9C9D2",
+        "#C9C9D2",
+        "#C9C9D3",
+        "#C9C9D2",
+        "#C9C9D2",
+        "#C9C9D2",
+        "#C9C9D3",
+        "#C8C8D2",
+        "#C9C9D2"
+      ],
+      "right": [
+        "#C9C9D2",
+        "#C9C9D2",
+        "#CACAD3",
+        "#C9C9D2",
+        "#C9C9D2",
+        "#C8C8D2",
+        "#C9C8D2",
+        "#C9C9D2",
+        "#C9C9D2"
+      ]
+    },
+    "floor": {
+      "at": 498,
+      "colour": "#4D4D55"
+    },
+    "small": {
+      "file": "f66328fe31d90a8efad8e93bf7f68961561305114c7f47f3c9280cff1dcb47b4.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 6618
+    }
+  },
+  "tracked": {
+    "file": "8f24b2b3c8395533c36ce4f0de14b4c40573db9f70eec0b6f595fb71a54a4d6a.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 22512,
+    "points": [
+      [
+        0.45,
+        0.389
+      ],
+      [
+        0.454,
+        0.38
+      ],
+      [
+        0.458,
+        0.381
+      ],
+      [
+        0.461,
+        0.381
+      ],
+      [
+        0.442,
+        0.384
+      ],
+      [
+        0.437,
+        0.388
+      ],
+      [
+        0.432,
+        0.392
+      ],
+      [
+        0.466,
+        0.397
+      ],
+      [
+        0.425,
+        0.422
+      ],
+      [
+        0.463,
+        0.406
+      ],
+      [
+        0.443,
+        0.417
+      ],
+      [
+        0.53,
+        0.492
+      ],
+      [
+        0.411,
+        0.527
+      ],
+      [
+        0.607,
+        0.572
+      ],
+      [
+        0.353,
+        0.614
+      ],
+      [
+        0.602,
+        0.445
+      ],
+      [
+        0.374,
+        0.466
+      ],
+      [
+        0.606,
+        0.417
+      ],
+      [
+        0.374,
+        0.434
+      ],
+      [
+        0.597,
+        0.414
+      ],
+      [
+        0.383,
+        0.43
+      ],
+      [
+        0.593,
+        0.421
+      ],
+      [
+        0.387,
+        0.441
+      ],
+      [
+        0.572,
+        0.677
+      ],
+      [
+        0.495,
+        0.723
+      ],
+      [
+        0.699,
+        0.708
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

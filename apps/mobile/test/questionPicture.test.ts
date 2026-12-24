@@ -41,6 +41,8 @@ const REAL: RealTracked[] = readdirSync(FOLDER).flatMap((name) => {
   const file = JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; tracked?: { width: number; height: number; points: StillPoint[] | null } };
   return file.tracked === undefined ? [] : [{ id: file.id, ...file.tracked }];
 });
+/** Those with the camera's lines on them. */
+const LINED = REAL.filter((r) => r.points !== null);
 
 describe("the camera's own drawing, on a still picture", () => {
   const seen = (given: Partial<Record<number, [number, number]>>): StillPoint[] => Array.from({ length: 33 }, (_, k) => given[k] ?? null);
@@ -88,10 +90,10 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
   ] as const;
   const SHARES = [0.62, 0.5, 0.38];
 
-  it("the Library's exercises with a picture each have one, with their points", () => {
-    expect(PICTURED.length).toBeGreaterThanOrEqual(38);
+  it("the Library's exercises with a picture each have one, with their points, but for the three flat bench presses, whose legs the model reads on the head", () => {
+    expect(PICTURED.length).toBeGreaterThanOrEqual(52);
     expect(REAL.map((r) => r.id)).toEqual(PICTURED);
-    expect(REAL.every((r) => r.points !== null)).toBe(true);
+    expect(REAL.filter((r) => r.points === null).map((r) => r.id)).toEqual(["flat_bench_press_close_grip", "flat_bench_press_medium_grip", "flat_bench_press_wide_grip"]);
   });
 
   it.each(PHONES)("%s: every joint and the head lie in the room, under the clock and over the darkened foot; the picture runs to the band's edges wherever it is as large", (_, width, tall) => {
@@ -128,7 +130,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
     for (const [, width, tall] of PHONES) {
       const height = Math.round(tall * 0.62);
       const band = { width, height, clearTop: 36, clearFoot: Math.round(height * 0.18) };
-      for (const real of REAL) {
+      for (const real of LINED) {
         const box = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
         if (box === null) throw new Error(`${real.id} has no body`);
         const place = stillPlace(band, real, box, noseAcross(real));
@@ -168,7 +170,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
       for (const share of SHARES) {
         const height = Math.round(tall * share);
         const band = { width, height, clearTop: 36, clearFoot: Math.round(height * 0.18) };
-        for (const real of REAL) {
+        for (const real of LINED) {
           const box = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
           if (box === null) throw new Error(`${real.id} has no body`);
           const place = stillPlace(band, real, box, noseAcross(real));
@@ -183,8 +185,29 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
         }
       }
     }
-    // The two whose heads were cut, the kettlebell deadlift's by its hair alone, and no other.
-    expect([...moved].sort()).toEqual(["hip_extension_45_degree", "kettlebell_deadlift"]);
+    // Those whose heads were cut, the kettlebell deadlift's by its hair alone, 65e's floor press lying across its picture, and no other.
+    expect([...moved].sort()).toEqual(["close_grip_kettlebell_floor_press", "hip_extension_45_degree", "kettlebell_deadlift"]);
+  });
+
+  it("65e: the three flat bench presses, shown with no lines: the lifter, measured on the pictures, is whole in the room on every phone", () => {
+    /** His skin's reach over the three pictures, as shares of them, read from their own pixels: from foot to foot, and from hands to feet. */
+    const LIFTER = { left: 0.374, right: 0.628, top: 0.456, bottom: 0.753 };
+    const bare = REAL.filter((r) => r.points === null);
+    expect(bare).toHaveLength(3);
+    for (const [, width, tall] of PHONES) {
+      for (const share of SHARES) {
+        const height = Math.round(tall * share);
+        const clearFoot = Math.round(height * 0.18);
+        for (const real of bare) {
+          const place = stillPlace({ width, height, clearTop: 36, clearFoot }, real, null, null);
+          const why = `${real.id} on ${String(width)}×${String(height)}`;
+          expect(place.left + LIFTER.left * place.width, why).toBeGreaterThanOrEqual(0);
+          expect(place.left + LIFTER.right * place.width, why).toBeLessThanOrEqual(width);
+          expect(place.top + LIFTER.top * place.height, why).toBeGreaterThanOrEqual(36);
+          expect(place.top + LIFTER.bottom * place.height, why).toBeLessThanOrEqual(height - clearFoot);
+        }
+      }
+    }
   });
 
   it("with no points (lines that read wrong): the picture fills the band from its top, centred across", () => {
@@ -194,6 +217,9 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
     // A wide picture on a tall phone: its middle in the phone's, as much cut from either side.
     const lying = stillPlace({ width: 411, height: 560, clearTop: 36, clearFoot: 100 }, { width: 1280, height: 720 }, null);
     expect(lying.left).toBeCloseTo((411 - 1280 * (560 / 720)) / 2, 6);
+    // On a short, wide band (an opened folding phone at the largest text) as much is cut above it as below.
+    const short = stillPlace({ width: 690, height: 315, clearTop: 36, clearFoot: 57 }, { width: 1280, height: 720 }, null);
+    expect([short.left, short.top + short.height - 315]).toEqual([0, expect.closeTo(-short.top, 6)]);
   });
 
   it("a small body far to one side is brought in, but no edge of the picture ever comes inside the band", () => {
