@@ -11,7 +11,7 @@ import {
   GYM_PAGE_PARTS,
 } from '@app/shared';
 
-/** Each colour in two shades: `light` for the three light looks, `dark` for Bold. `fill` is a button's colour and `on` its
+/** Each colour in two shades: `light` for the light looks, `dark` for the dark ones (`shade`). `fill` is a button's colour and `on` its
  *  words; `ink` is the colour used for words and icons on the page itself. */
 export const PAGE_COLOURS = {
   orange: { light: { fill: '#F97316', on: '#000000', ink: '#8A3306' }, dark: { fill: '#FB923C', on: '#0E0E10', ink: '#FB923C' } },
@@ -49,7 +49,9 @@ export const PAGE_LOOKS = {
     shade: 'dark',
     line: 'A dark page with big capital letters.',
     bg: '#0E0E10',
-    surface: '#19191C',
+    surface: '#202024',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#151518',
     plan: '#202024',
     field: '#0E0E10',
     footer: '#000000',
@@ -64,7 +66,7 @@ export const PAGE_LOOKS = {
   },
   photo: {
     shade: 'light',
-    line: 'Your main photo across the top, your name over it.',
+    line: 'Your main photo big at the top, your name on your colour beside it.',
     bg: '#FFFFFF',
     surface: '#F4F3F0',
     plan: '#F4F3F0',
@@ -81,7 +83,7 @@ export const PAGE_LOOKS = {
   },
   calm: {
     shade: 'light',
-    line: 'Soft cream with round corners, everything centred.',
+    line: 'Soft cream with round corners and centred words.',
     bg: '#F6EFE4',
     surface: '#FFFCF7',
     plan: '#FFFCF7',
@@ -103,6 +105,8 @@ export const PAGE_LOOKS = {
     line: 'A hand-drawn comic of a first visit. It moves as visitors scroll.',
     bg: '#F6EEDF',
     surface: '#FFFBF4',
+    // The comic is one sheet of paper, from the top of the page to its foot.
+    band: '#F6EEDF',
     plan: '#FFFBF4',
     field: '#F6EEDF',
     footer: '#F6EEDF',
@@ -116,10 +120,91 @@ export const PAGE_LOOKS = {
     plate: '#FFFFFF',
     shadow: 'rgba(60, 40, 10, 0.06)',
   },
+  // The next four (Q13-b), in the same demo's colours. `own`: colours only that design has.
+  xray: {
+    shade: 'dark',
+    line: 'A line of light shows the plan under a drawn room. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#324456',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+    // The line of light, and the corners of a box under it.
+    own: { '--pg-glow': '#CFE9FF', '--pg-beam': '#82C8FF' },
+  },
+  cutouts: {
+    shade: 'light',
+    line: 'Drawings and cut-outs taped onto paper. It moves as visitors scroll.',
+    bg: '#F5EEE7',
+    surface: '#FFFFFF',
+    // The board is one sheet, from the top of the page to its foot.
+    band: '#F5EEE7',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#F5EEE7',
+    edge: '#D6D1C6',
+    fieldLine: '#8C877D',
+    ink: '#1A1916',
+    muted: '#3E3A33',
+    bad: '#8E1A12',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(50, 35, 10, 0.18)',
+    // The sticky tape.
+    own: { '--pg-tape': 'rgba(240, 220, 160, 0.86)' },
+  },
+  liquid: {
+    shade: 'dark',
+    line: 'Flowing dots of colour that gather into a figure. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#33312F',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+  },
+  pull: {
+    shade: 'dark',
+    line: 'Starts close up, then pulls back to the whole room. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#33312F',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+  },
 };
 
 /** The looks that move (Q13): their own first screen, and the layout under it they share (`websiteMoving.css`). */
-export const MOVING_LOOKS = ['comic'];
+export const MOVING_LOOKS = ['comic', 'xray', 'cutouts', 'liquid', 'pull'];
 export const movingLook = (look) => MOVING_LOOKS.includes(look);
 
 /** The looks and colours in the order the business picks from, with their names. */
@@ -147,20 +232,50 @@ export function pageParts(page) {
   return stored.filter((part, i) => known(part) && stored.indexOf(part) === i);
 }
 
-/** Where the menu bar names each of the page's parts beside the logo and Join, from how long the names are: as many as fit
- *  in the page's order, after the names that are always there (`last`: Get in touch). Each name counts its letters and three
- *  for the space around it; the bar has room for 74 from 1,000 px and 91 from 1,240 px (Q9-b's walk). Each part's mark:
- *  `wide` (named from 1,000 px), `wider` (from 1,240 px) or null (not in the bar: the page scrolls to it, and the foot of the
- *  page links it). Narrower than 1,000 px the bar is the logo and Join, as on a phone. A section's own title counts the
- *  same way (Q10). Before Q11 the bar named all the parts or none; with Classes and the coaches a full page would have named
- *  none. */
-export function menuPlan(names, last = []) {
+/** The widths of page the menu bar names more parts from, and the room its names have there beside the widest logo and the longest
+ *  button, in letters. */
+const MENU_ROOM = [
+  [760, 38],
+  [840, 47],
+  [880, 55],
+  [1000, 74],
+  [1240, 91],
+];
+/** What people come to a business's website for, first: these are named in the menu bar before the rest. */
+const MENU_FIRST = ['memberships', 'classes', 'about', 'coaches', 'facilities'];
+/** From how wide a page the menu bar names each of its parts (`[part, name]`), from how long the names are: as many as fit, the most asked for first, after
+ *  the names that are always there (`last`: Get in touch); null: not in the bar at any width (the page scrolls to it, and the foot of the
+ *  page links it). Each name counts its letters and three for the space around it (Q9-b's walk). Narrower than 760 px the bar is
+ *  the logo and Join, as on a phone. A section's own title counts the same way (Q10). Before Q11 the bar named all the parts or none;
+ *  with Classes and the coaches a full page would have named none. */
+export function menuPlan(parts, last = []) {
+  const rank = ([part]) => (MENU_FIRST.includes(part) ? MENU_FIRST.indexOf(part) : MENU_FIRST.length);
+  const wanted = [...parts].sort((a, b) => rank(a) - rank(b));
+  const from = new Map();
   let used = last.reduce((sum, name) => sum + name.length + 3, 0);
-  return names.map((name) => {
-    used += name.length + 3;
-    return used <= 74 ? 'wide' : used <= 91 ? 'wider' : null;
-  });
+  for (const [width, room] of MENU_ROOM) {
+    for (const one of wanted) {
+      if (from.has(one) || used + one[1].length + 3 > room) continue;
+      from.set(one, width);
+      used += one[1].length + 3;
+    }
+  }
+  return parts.map((one) => from.get(one) ?? null);
 }
+
+/** Liquid's flowing colour, for no words: bright enough to be seen flowing on the dark page, 4 to 1 or more, and deeper than the
+ *  figure that gathers in it. */
+export const FLOW_COLOURS = {
+  orange: '#F97316',
+  red: '#E5484D',
+  pink: '#E0458B',
+  purple: '#9F62E3',
+  blue: '#4F7FF0',
+  teal: '#14A08D',
+  green: '#2FA35A',
+  yellow: '#D9A908',
+  black: '#85827B',
+};
 
 /** The page root's colours, as CSS variables. */
 export function pageColours(look, colour) {
@@ -169,6 +284,9 @@ export function pageColours(look, colour) {
   return {
     '--pg-bg': l.bg,
     '--pg-surface': l.surface,
+    '--pg-page': l.bg,
+    '--pg-tone': l.band ?? l.surface,
+    '--pg-tone-card': l.band === undefined ? l.bg : l.plan,
     '--pg-plan': l.plan,
     '--pg-field': l.field,
     '--pg-footer': l.footer,
@@ -183,10 +301,12 @@ export function pageColours(look, colour) {
     '--pg-plate': l.plate,
     '--pg-shadow': l.shadow,
     ...(l.note === undefined ? {} : { '--pg-note': l.note }),
+    ...(l.own ?? {}),
+    ...(look === 'liquid' ? { '--pg-deep': FLOW_COLOURS[colour] ?? FLOW_COLOURS[GYM_PAGE_DEFAULT_COLOUR] } : {}),
   };
 }
 
-/** Cloudflare's robot check, drawn to match: dark on Bold, light on the rest. */
+/** Cloudflare's robot check, drawn to match the look: dark or light. */
 export const robotCheckTheme = (look) => ((PAGE_LOOKS[look] ?? PAGE_LOOKS[GYM_PAGE_DEFAULT_LOOK]).shade === 'dark' ? 'dark' : 'light');
 
 const channel = (c) => {
@@ -208,14 +328,15 @@ export function contrast(a, b) {
 export function wordPairs() {
   const out = [];
   for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
-    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer', ...(l.note === undefined ? [] : ['note'])]) {
+    const extra = ['note', 'band'].filter((one) => l[one] !== undefined);
+    for (const behind of ['bg', 'surface', 'plan', 'field', 'footer', ...extra]) {
       for (const words of ['ink', 'muted']) out.push([`${lookKey}: ${words} on ${behind}`, l[words], l[behind]]);
     }
-    for (const behind of ['bg', 'surface', 'field']) out.push([`${lookKey}: a form's problem on ${behind}`, l.bad, l[behind]]);
+    for (const behind of ['bg', 'surface', 'field', ...(l.band === undefined ? [] : ['band'])]) out.push([`${lookKey}: a form's problem on ${behind}`, l.bad, l[behind]]);
     for (const [colourKey, colour] of Object.entries(PAGE_COLOURS)) {
       const c = colour[l.shade];
       out.push([`${lookKey} ${colourKey}: a button's words`, c.on, c.fill]);
-      for (const behind of ['bg', 'surface', 'plan', ...(l.note === undefined ? [] : ['note'])]) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
+      for (const behind of ['bg', 'surface', 'plan', ...extra]) out.push([`${lookKey} ${colourKey}: the colour's words on ${behind}`, c.ink, l[behind]]);
     }
   }
   return out;
@@ -225,7 +346,7 @@ export function wordPairs() {
 export function fieldEdges() {
   const out = [];
   for (const [lookKey, l] of Object.entries(PAGE_LOOKS)) {
-    for (const behind of ['field', 'bg', 'surface']) out.push([`${lookKey}: a field's edge on ${behind}`, l.fieldLine, l[behind]]);
+    for (const behind of ['field', 'bg', 'surface', 'plan']) out.push([`${lookKey}: a field's edge on ${behind}`, l.fieldLine, l[behind]]);
   }
   return out;
 }

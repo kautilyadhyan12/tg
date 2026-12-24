@@ -33,6 +33,10 @@ export const SPEED_LIMITS = {
   real: { name: 'a real phone', fps: 45, late: 10, kb: 450 },
 };
 
+/** The designs merged before their speed test (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`). It is run on his own laptop, ROADMAP Stage 5
+ *  item 10a, before the live server is given them; each comes off this list then. Any other design is measured before it is merged. */
+export const SPEED_OWED = ['comic', 'xray', 'cutouts', 'liquid', 'pull'];
+
 /** How far from its foot a page may be left and still count as scrolled through: a page that never moved is always smooth. */
 const FOOT_PX = 100;
 
@@ -44,6 +48,6 @@ export function passes(where, got) {
   return (where === 'weak' && got.still) || (!got.still && got.fps >= fps && got.late <= late);
 }
 
-/** Whether the still page passes: every price and every Join, on a phone and on a computer, there to be seen and pressed. `seen`
- *  of `of`, as the browser found them. */
-export const stillPasses = (got) => ['phone', 'computer'].every((where) => got?.[where]?.of > 0 && got[where].seen === got[where].of);
+/** Whether the still page passes: every price and every Join, on a phone and on a computer, there to be seen and pressed, and every long
+ *  price whole in its box (`prices`). `seen` of `of`, as the browser found them. */
+export const stillPasses = (got) => ['phone', 'computer', 'prices'].every((where) => got?.[where]?.of > 0 && got[where].seen === got[where].of);

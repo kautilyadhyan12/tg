@@ -48,6 +48,11 @@ export function hoursView(hours, now = new Date()) {
   return { headline, week };
 }
 
+const NO_BREAK = '\u00a0';
+/** A day's hours as they are drawn: each opening on its own, whole ("6:00 AM – 10:00 PM"), or, where there is no room, on two lines
+ *  after its dash; never "PM" alone under its time. */
+export const hoursPieces = (line) => line.split(', ').map((one) => one.replace(/ (?=AM\b|PM\b|–)/g, NO_BREAK));
+
 export const EMPTY_ENQUIRY = { fullName: '', email: '', phone: '', source: '', message: '', mayEmail: false, trap: '' };
 
 /** What stops the form being sent, in the words the server would use; null when it

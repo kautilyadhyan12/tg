@@ -7,7 +7,7 @@
 // where the device asks for less motion, on a weak phone, and once the first moments of movement stutter. The styles draw the
 // still picture unless `data-motion` on the page says `on`, and every piece of movement below asks `useMoves` first: a new
 // design made of these pieces keeps the rule without a line of its own.
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 const clamp = (x) => Math.min(1, Math.max(0, x));
 export const ease = (k) => {
@@ -362,23 +362,26 @@ export function useHeldScreen(ref, paint) {
   }, [ref, paint, on, frame]);
 }
 
-/** Moves a band with the page as it goes past: `--sp` on it, 0 as it comes in at the foot of the window, 1 as it leaves at the
- *  top. While the design does not move, the band stands where the styles draw it. */
-export function useGoingPast(ref) {
+/** Moves a band with the page as it goes past, 0 as it comes in at the foot of the window, 1 as it leaves at the top: `--sp` on it,
+ *  or `paint(band, sp)` where the design draws it itself (null: as the styles have it). While the design does not move, the band
+ *  stands where the styles draw it. */
+export function useGoingPast(ref, paint = null) {
   const { on } = useMoves();
   useEffect(() => {
     const el = ref.current;
     if (!on || el === null || typeof requestAnimationFrame === 'undefined') return undefined;
     let turn = 0;
-    const paint = () => {
+    const past = () => {
       turn = 0;
       const box = el.getBoundingClientRect();
       const tall = window.innerHeight;
       if (box.bottom < -40 || box.top > tall + 40) return;
-      el.style.setProperty('--sp', clamp((tall - box.top) / Math.max(1, tall + box.height)).toFixed(4));
+      const sp = clamp((tall - box.top) / Math.max(1, tall + box.height));
+      if (paint === null) el.style.setProperty('--sp', sp.toFixed(4));
+      else paint(el, sp);
     };
     const wake = () => {
-      if (turn === 0) turn = requestAnimationFrame(paint);
+      if (turn === 0) turn = requestAnimationFrame(past);
     };
     wake();
     document.addEventListener('scroll', wake, { capture: true, passive: true });
@@ -387,9 +390,10 @@ export function useGoingPast(ref) {
       document.removeEventListener('scroll', wake, { capture: true });
       window.removeEventListener('resize', wake);
       cancelAnimationFrame(turn);
-      el.style.removeProperty('--sp');
+      if (paint === null) el.style.removeProperty('--sp');
+      else paint(el, null);
     };
-  }, [ref, on]);
+  }, [ref, on, paint]);
 }
 
 /** Each piece of the page named by `pieces` comes in once, the design's own way, as the visitor reaches it (`data-rise`, the
@@ -421,4 +425,24 @@ export function useComingIn(ref, pieces) {
       for (const el of waiting) delete el.dataset.rise;
     };
   }, [ref, pieces]);
+}
+
+/** The keyboard on one of the first picture's buttons while the view is on another picture: back to the start, where the
+ *  button can be seen. A press by a mouse or a finger lands on one in sight, and nothing moves from under it. A visitor back
+ *  from another tab or window is where they were: the browser tells the button it left again, which is no keyboard. */
+export function useBackToStart(tall) {
+  const leftOn = useRef(null);
+  useEffect(() => {
+    const leaving = () => {
+      leftOn.current = document.activeElement;
+    };
+    window.addEventListener('blur', leaving);
+    return () => window.removeEventListener('blur', leaving);
+  }, []);
+  return (e) => {
+    const cameBack = e.target === leftOn.current;
+    leftOn.current = null;
+    if (cameBack || !e.target.matches(':focus-visible') || heldAt(tall.current, tall.current.firstElementChild) === 0) return;
+    tall.current.scrollIntoView?.({ behavior: 'instant', block: 'start' });
+  };
 }

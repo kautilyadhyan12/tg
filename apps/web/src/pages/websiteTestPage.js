@@ -81,3 +81,74 @@ export function given() {
     buttons: all('button', (el) => el.textContent || el.getAttribute('aria-label')),
   };
 }
+
+/** Every rule of some styles: what it is on, what it says, and the @media, @container or @supports it is in ('' for none). */
+export function styleRules(text) {
+  const css = text.replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [];
+  for (let at = 0, inside = [], start = 0; at < css.length; at += 1) {
+    if (css[at] === '}') {
+      inside = inside.slice(0, -1);
+      start = at + 1;
+    } else if (css[at] === '{') {
+      const on = css.slice(start, at).trim().replace(/\s+/g, ' ');
+      if (/^@(media|container|supports)/.test(on)) inside = [...inside, on];
+      else {
+        const end = css.indexOf('}', at);
+        rules.push({ inside: inside.join(' '), on, what: css.slice(at + 1, end).trim().replace(/\s+/g, ' ') });
+        at = end;
+      }
+      start = at + 1;
+    }
+  }
+  return rules;
+}
+/** The selectors of a rule, each whole: a comma inside `:is(…)` is not the end of one. */
+const selectorsOf = (on) => on.split(/,(?![^(]*\))/).map((one) => one.trim());
+/** What `rules` say of `name` on `on`, the last word of it. */
+export const styleSaid =
+  (rules) =>
+  (on, name, inside = '') =>
+    rules
+      .filter((r) => r.inside === inside && selectorsOf(r.on).includes(on))
+      .flatMap((r) => r.what.split(';').map((d) => d.trim()))
+      .filter((d) => d.startsWith(`${name}:`))
+      .map((d) => d.slice(name.length + 1).trim())
+      .at(-1);
+
+/** A length or a number of the styles, worked out as a browser does: `names` are its variables, `cqw` a hundredth of `w`, `cqh` and
+ *  `vh` of `h`, `cqi` of `room` (the box it is in), `%` of `whole`. */
+export function styleSum(words, names, { w = 0, h = 0, room = 0, whole = 0 } = {}) {
+  let text = words;
+  while (/var\(/.test(text)) text = text.replace(/var\((--[\w-]+)\)/g, (_, name) => `(${names[name]})`);
+  const bits = text.match(/[\d.]+(?:px|cqw|cqh|cqi|vh|%)?|[a-z]+[\d]*|[-+*/(),]/g);
+  let i = 0;
+  const FNS = { calc: (a) => a, min: Math.min, max: Math.max, clamp: (least, a, most) => Math.max(least, Math.min(a, most)), tan: Math.tan, atan2: Math.atan2 };
+  const one = () => {
+    const bit = bits[i++];
+    if (bit === '-') return -one();
+    if (bit === '(' || bit in FNS) {
+      if (bit !== '(') i += 1;
+      const list = [sum()];
+      while (bits[i] === ',') {
+        i += 1;
+        list.push(sum());
+      }
+      i += 1;
+      return bit === '(' ? list[0] : FNS[bit](...list);
+    }
+    const of = bit.endsWith('cqh') || bit.endsWith('vh') ? h : bit.endsWith('cqi') ? room : bit.endsWith('cqw') ? w : bit.endsWith('%') ? whole : 100;
+    return (parseFloat(bit) * of) / 100;
+  };
+  const product = () => {
+    let all = one();
+    while (bits[i] === '*' || bits[i] === '/') all = bits[i++] === '*' ? all * one() : all / one();
+    return all;
+  };
+  function sum() {
+    let all = product();
+    while (bits[i] === '+' || bits[i] === '-') all = bits[i++] === '+' ? all + product() : all - product();
+    return all;
+  }
+  return sum();
+}

@@ -14,22 +14,31 @@ const pick = (props) => {
 const choice = (name) => within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) });
 
 describe('the looks to pick from', () => {
-  it('the four still looks, then Comic with the line that says what it is', () => {
+  it('the four still looks, then the five that move, each with the line that says what it is', () => {
     pick();
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
-    expect(choice('Comic').textContent).toContain('A hand-drawn comic of a first visit. It moves as visitors scroll.');
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']);
+    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
   });
 
   it.each([
     ['pilates_studio', 'pilates_studio'],
     ['clinic', 'personal_trainer'],
     [undefined, 'gym'],
-  ])('Comic is shown by the first drawing a %s website would have', (orgType, kind) => {
+  ])('each style is shown by a picture a %s website would have', (orgType, kind) => {
     pick({ orgType });
-    const img = choice('Comic').querySelector('img');
-    expect(img.getAttribute('src')).toMatch(new RegExp(`/comic/${kind}/thumb\\.webp$`));
-    // A drawing of the look, not something to be read out: the look's name says it.
-    expect(img.getAttribute('alt')).toBe('');
+    for (const [name, look] of [
+      ['Comic', 'comic'],
+      ['X-ray', 'xray'],
+      ['Paper cutouts', 'cutouts'],
+      ['Pull-back', 'pull'],
+    ]) {
+      const img = choice(name).querySelector('img');
+      expect(img.getAttribute('src')).toMatch(new RegExp(`/${look}/${kind}/thumb\\.webp$`));
+      // A drawing of the look, not something to be read out: the look's name says it.
+      expect(img.getAttribute('alt')).toBe('');
+    }
+    // Liquid is its dots, in the colour picked.
+    expect(choice('Liquid').innerHTML).toContain(`/liquid/${kind}/wide-shape.webp`);
   });
 
   it('the last colour is called what it is on the look picked: Black on a light page, White on a dark one (Kd, 2026-12-23)', () => {
@@ -42,10 +51,16 @@ describe('the looks to pick from', () => {
     expect(screen.getByText('Colour: White')).toBeTruthy();
   });
 
-  it('pressing Comic picks it', () => {
+  it.each([
+    ['Comic', 'comic'],
+    ['X-ray', 'xray'],
+    ['Paper cutouts', 'cutouts'],
+    ['Liquid', 'liquid'],
+    ['Pull-back', 'pull'],
+  ])('pressing %s picks it', (name, key) => {
     const onChange = pick();
-    fireEvent.click(choice('Comic'));
-    expect(onChange).toHaveBeenCalledWith('comic');
+    fireEvent.click(choice(name));
+    expect(onChange).toHaveBeenCalledWith(key);
   });
 });
 

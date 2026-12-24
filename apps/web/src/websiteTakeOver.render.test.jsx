@@ -105,7 +105,7 @@ afterEach(() => {
 });
 
 describe('the page’s code takes over what is on the screen', () => {
-  it.each(['clean', 'bold', 'photo', 'calm', 'comic'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
+  it.each(['clean', 'bold', 'photo', 'calm', 'comic', 'xray', 'cutouts', 'liquid', 'pull'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
     arrive({ page: { ...PAGE, look } });
     const prices = () => [...document.querySelectorAll('.pg-price')].map((el) => el.textContent);
     const before = { prices: prices(), heading: screen.getByRole('heading', { level: 1 }), card: card('Gold'), field: document.getElementById('enq-email') };
@@ -227,7 +227,7 @@ describe('the page’s code takes over what is on the screen', () => {
 
   it('the photos come with the code, each into the place kept for it', async () => {
     arrive();
-    const photos = () => [...document.querySelectorAll('.pg-photo-main img, .pg-pics img')];
+    const photos = () => [...document.querySelectorAll('.pg-photo-main img, .pg-frames img')];
     const before = photos();
     expect(before.map((img) => img.getAttribute('src').slice(0, 19))).toEqual(['data:image/svg+xml,', 'data:image/svg+xml,']);
     expect(before.every((img) => img.className === 'pg-wait')).toBe(true);

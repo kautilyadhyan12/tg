@@ -40,6 +40,9 @@ $C logs --tail 100 api
 
 ## Putting a new version on it
 
+**First:** `SPEED_OWED` in `apps/web/tools/website-speed-limits.mjs` must be empty. A website style named there has not had its speed test
+(ROADMAP Stage 5 item 10a): run that first.
+
 **The server and the app go out together** (Kd, 2026-12-05, `rulings/2026-12-05-14e-i.md`): new code goes on this machine
 only with a store version built from the same commit, sent to Google Play the same day. A phone still on the older app
 talks to a server that no longer understands it (14e-i: the old app's setup cannot finish and it never asks a date of birth).

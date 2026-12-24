@@ -2,6 +2,7 @@
 // it. Everything waits for Save or Publish.
 import {
   COACH_WORDS,
+  coachesWords,
   GYM_CONTACT_WORDS,
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
@@ -160,7 +161,8 @@ export function sectionProblems(draft) {
 //
 // Up to twelve, each a member of staff or the name of somebody without an account, with a role, a few lines and one photo.
 // Nobody is on the website until the business ticks that they agreed to be: a coach added, or changed to another person,
-// starts unticked. The browser makes a coach's id when it is added, so its photo can name it in the same Save.
+// starts unticked, and one typed by hand and since renamed, or given another photo, is asked about again on Save. The browser
+// makes a coach's id when it is added, so its photo can name it in the same Save.
 
 const newCoachId = () => globalThis.crypto.randomUUID();
 
@@ -261,6 +263,43 @@ export function coachOnStaff(coach, page) {
 
 /** Whether visitors see the coach with the draft saved: ticked as agreed, named, and still on the staff where linked to it. */
 export const coachSeen = (coach, page) => coach.agreed && oneLine(coach.name) !== '' && coachOnStaff(coach, page);
+
+/** The coaches in the draft visitors do not see yet: on the staff where linked to it, and not ticked or not named. */
+export const coachesWaiting = (draft, page) =>
+  draft.parts.includes('coaches') ? draft.coaches.filter((c) => coachOnStaff(c, page) && !coachSeen(c, page)) : [];
+
+/** Whether a coach is the person the page has under their id: the same member of staff, and the same name but for its capitals and
+ *  spaces. Somebody typed by hand has nothing but the name to tell them from the next person. */
+const samePerson = (coach, was) => coach.staffUserId === was.staffUserId && oneLine(coach.name).toLowerCase() === oneLine(was.name).toLowerCase();
+const photosOf = (one, id) => one.photos.filter((photo) => photo.place === coachSpot(id)).map((photo) => photo.key);
+
+/** Whether a coach's tick was given for somebody or something else: ticked on the page as it is saved, under another name or without
+ *  the photo they have now. One picked from the staff since then is unticked by the picking, so a tick on them is their own. */
+function tickIsOld(coach, draft, was) {
+  const then = was.coaches.find((c) => c.id === coach.id);
+  if (!coach.agreed || then === undefined || !then.agreed || then.staffUserId !== coach.staffUserId) return false;
+  return !samePerson(coach, then) || photosOf(draft, coach.id).some((key) => !photosOf(was, coach.id).includes(key));
+}
+
+/** Whom a Save asks about: whoever would be shown by a tick that was not theirs (`tickIsOld`), and whoever would be saved and seen by
+ *  nobody: named, never ticked, and added or changed here (their photo too), or anybody not ticked where the website goes live with
+ *  this Save. `shown`: whether it is live after it. A tick taken off here was an answer, about the same person. */
+export function coachesToAsk(draft, page, shown) {
+  if (!shown) return [];
+  const was = pageDraft(page);
+  const theirs = (one, id) => JSON.stringify([one.coaches.filter((c) => c.id === id).map(tidyCoach), photosOf(one, id)]);
+  const answered = (coach) => was.coaches.some((c) => c.id === coach.id && c.agreed && samePerson(coach, c));
+  const waiting = coachesWaiting(draft, page).filter((c) => !c.agreed && oneLine(c.name) !== '' && !answered(c) && (!page.shown || theirs(draft, c.id) !== theirs(was, c.id)));
+  const seen = draft.parts.includes('coaches') ? draft.coaches.filter((c) => coachSeen(c, page) && tickIsOld(c, draft, was)) : [];
+  return draft.coaches.filter((c) => waiting.includes(c) || seen.includes(c));
+}
+
+/** The draft as it is saved, whether anybody was asked or not: `agreed`, whom the business has just said agreed, ticked, and a tick
+ *  that was not theirs off. */
+export function answeredCoaches(draft, page, agreed) {
+  const was = pageDraft(page);
+  return { ...draft, coaches: draft.coaches.map((c) => (agreed.includes(c.id) ? { ...c, agreed: true } : tickIsOld(c, draft, was) ? { ...c, agreed: false } : c)) };
+}
 
 /** The next seven days of classes as visitors would read them: a class's coach named only for a coach the website shows,
  *  by the name it shows them under. */
@@ -610,6 +649,18 @@ export function previewPage(draft, page, gym, hours) {
     coachesUnseen: draft.coaches.length - team.length,
     // Your website only: an offer visitors do not see, and why (its last day has passed, or it has no title yet).
     offerUnseen: draft.offer === null || offerSeen ? null : { ended: offerEnded(draft.offer, today), ends: draft.offer.ends },
+  };
+}
+
+/** What Your website draws: the page as visitors would see it, and in `team` its coaches with those visitors do not see yet, each
+ *  marked `waiting`. Nothing made for a visitor is built from it: a card and the website itself never have `team`. */
+export function builderPage(draft, page, gym, hours) {
+  const waiting = new Set(coachesWaiting(draft, page).map((c) => c.id));
+  const team = draft.parts.includes('coaches') ? draft.coaches.filter((c) => waiting.has(c.id) || coachSeen(c, page)) : [];
+  const unnamed = `New ${coachesWords(gym?.orgType).one}`;
+  return {
+    ...previewPage(draft, page, gym, hours),
+    team: team.map(tidyCoach).map(({ id, name, role, words }) => ({ id, name: name === '' ? unnamed : name, role, words, waiting: waiting.has(id) })),
   };
 }
 

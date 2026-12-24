@@ -606,8 +606,8 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Facilities, photo 1 of 1' })).toBeTruthy());
     next();
 
-    // 10. Trainers (Q11): one picked from the staff, named as the website will show them, with a photo. Nobody sees them, nor
-    // their name on the timetable, until it is ticked that they agreed.
+    // 10. Trainers (Q11): one picked from the staff, named as the website will show them, with a photo: drawn at once, marked as not
+    // on the website yet, and not named on the timetable, until it is ticked that they agreed.
     expect(heading()).toBe('Your trainers');
     press('Add a trainer');
     fireEvent.change(screen.getByLabelText('Who this trainer is'), { target: { value: SAM_USER } });
@@ -615,10 +615,11 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     fireEvent.change(screen.getByLabelText('Name of Samira Okafor'), { target: { value: 'Sam O.' } });
     pickIn('Choose a photo of Sam O.', 'sam.jpg');
     await waitFor(() => expect(screen.getByRole('img', { name: 'The photo of Sam O.' })).toBeTruthy());
-    expect(within(frame()).queryByText(/Samira|Sam O\./)).toBeNull();
-    expect(within(frame()).queryByRole('img', { name: 'Sam O.' })).toBeNull();
-    expect(screen.getByText('Not shown until you tick that they agreed.')).toBeTruthy();
+    expect(within(frame()).getByRole('heading', { level: 3, name: 'Sam O.' })).toBeTruthy();
+    expect(within(frame()).getByText('Not shown')).toBeTruthy();
+    expect(within(frame()).queryByText(/with Sam O\.|Samira/)).toBeNull();
     fireEvent.click(tick('Sam O. agreed to be on our website'));
+    expect(within(frame()).queryByText('Not shown')).toBeNull();
     expect(within(frame()).getByRole('heading', { level: 3, name: 'Sam O.' })).toBeTruthy();
     expect(within(frame()).getByRole('img', { name: 'Sam O.' }).getAttribute('src')).toBe('blob:sam.jpg');
     expect(within(frame()).getByText(/with Sam O\./)).toBeTruthy();
@@ -1289,7 +1290,7 @@ describe('the look and colour (Q3)', () => {
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     drawPage({ orgType: 'yoga_studio' });
     await screen.findByRole('radiogroup', { name: 'Look' });
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic']);
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']);
     expect(within(frame()).queryAllByTestId('comic-panel')).toEqual([]);
     fireEvent.click(look('Comic'));
     expect(frame().querySelector('.pg-in').className).toContain('pg-comic');
@@ -1301,6 +1302,26 @@ describe('the look and colour (Q3)', () => {
     await screen.findByText(SAVED_OFF);
     expect(api.setGymPage).toHaveBeenCalledTimes(1);
     expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: 'comic' });
+  });
+
+  it.each([
+    ['X-ray', 'xray', 'xray/studio/1-wide.webp'],
+    ['Paper cutouts', 'cutouts', 'cutouts/studio/1.webp'],
+    ['Pull-back', 'pull', 'pull/studio/1-wide.webp'],
+    ['Liquid', 'liquid', null],
+  ])('%s (Q13-b): drawn at once with the pictures for the business’s own kind, and kept by Save', async (name, key, picture) => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
+    drawPage({ orgType: 'studio' });
+    await screen.findByRole('radiogroup', { name: 'Look' });
+    fireEvent.click(look(name));
+    expect(frame().querySelector('.pg-in').className).toContain(`pg-${key}`);
+    const stage = within(frame()).getByTestId('stage');
+    if (picture !== null) expect([...stage.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toContainEqual(expect.stringContaining(`/${picture}`));
+    else expect(stage.querySelector('.pg-flow').getAttribute('style')).toContain('/liquid/studio/wide-shape.webp');
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.setGymPage.mock.calls[0][1]).toMatchObject({ look: key });
   });
 
   // Q14-b, and its review: with the line or its wiring gone, every test here stayed green.
@@ -1322,7 +1343,8 @@ describe('the look and colour (Q3)', () => {
       await reach();
       const motion = () => frame().querySelector('.pg-in').dataset.motion;
       expect(within(screen.getByTestId('still-here')).getByText(/^This device is set to less motion, so Comic stays still here\./)).toBeTruthy();
-      expect(motion()).toBe('off');
+      // The website is marked a moment after it is first drawn.
+      await waitFor(() => expect(motion()).toBe('off'));
       press('Show it moving');
       expect(motion()).toBe('on');
       press('Keep it still');
@@ -1992,7 +2014,105 @@ describe('the coaches and the classes (Q11)', () => {
     // Picked again as somebody on the staff: the tick comes off, since the agreement was the last person's.
     fireEvent.change(within(box).getByLabelText('Who Sam O. is'), { target: { value: KIM_USER } });
     expect(tick('Sam O. agreed to be on our website', box).getAttribute('aria-checked')).toBe('false');
-    expect(within(frame()).queryByText('Sam O.')).toBeNull();
+    expect(within(frame()).getByText('Not shown')).toBeTruthy();
+    expect(within(frame()).queryByText(/with Sam O\./)).toBeNull();
+  });
+
+  it('a trainer added with a photo is in the preview at once; Save asks whether they agreed, and yes puts them on the website (Kd, 2026-12-24)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation(coachServer(SAVED));
+    api.addGymPagePhoto.mockImplementation((_gym, _b64, uploadKey, place) => Promise.resolve({ data: { photo: { id: '99999999-9999-4999-8999-999999999999', width: 800, height: 600, place, uploadKey } } }));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    press('Add a trainer');
+    expect(within(frame()).getByRole('heading', { level: 3, name: 'New trainer' })).toBeTruthy();
+    fireEvent.change(within(box).getByLabelText('Name of the new trainer'), { target: { value: 'Dana' } });
+    fireEvent.change(screen.getByLabelText('Choose a photo of Dana'), { target: { files: [new File(['x'], 'dana.jpg', { type: 'image/jpeg' })] } });
+    await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Dana' }).getAttribute('src')).toBe('blob:dana.jpg'));
+    expect(within(frame()).getAllByText('Not shown')).toHaveLength(1);
+    press('Save changes');
+    const ask = await screen.findByRole('dialog', { name: 'Has Dana agreed to be on your website?' });
+    // Nothing is saved until it is answered, and closing it saves nothing.
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    fireEvent.click(within(ask).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: /agreed to be on your website/ })).toBeNull();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    press('Save changes');
+    press('Yes, show them');
+    await screen.findByText(SAVED_ON);
+    expect(screen.queryByRole('dialog', { name: /agreed to be on your website/ })).toBeNull();
+    expect(api.setGymPage.mock.calls[0][1].coaches.map((c) => [c.name, c.agreed])).toEqual([
+      ['Sam O.', true],
+      ['Jo', true],
+      ['Dana', true],
+    ]);
+    expect(within(frame()).queryByText('Not shown')).toBeNull();
+  });
+
+  it('Not yet: saved without them, the foot of the panel says who is not on the website, and its button opens Trainers', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation(coachServer(SAVED));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    press('Add a trainer');
+    fireEvent.change(within(box).getByLabelText('Name of the new trainer'), { target: { value: 'Dana' } });
+    press('Save changes');
+    press('Not yet');
+    await waitFor(() => expect(api.setGymPage).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(api.setGymPage.mock.calls[0][1])).toContain('"name":"Dana"');
+    expect(JSON.stringify(api.setGymPage.mock.calls[0][1])).not.toMatch(/"name":"Dana"[^}]*"agreed":true/);
+    expect(await screen.findByText('Saved. Your website is live. Dana isn’t shown until you tick that they agreed.')).toBeTruthy();
+    expect(within(frame()).getByText('Not shown')).toBeTruthy();
+    // Trainers is open already: the button goes to Dana's own box. From the rest of the website it opens Trainers there.
+    expect(screen.queryByRole('button', { name: 'Open Trainers' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Go to Dana' })).toBeTruthy();
+    press('All of your website');
+    press('Open Trainers');
+    fireEvent.click(tick('Dana agreed to be on our website'));
+    press('Save changes');
+    await screen.findByText(SAVED_ON);
+    expect(screen.queryByRole('dialog', { name: /agreed to be on your website/ })).toBeNull();
+  });
+
+  it('a trainer on the website renamed to somebody else: Save says why it asks, and Not yet takes the new person off (Q11)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation(coachServer(SAVED));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    fireEvent.change(within(box).getByLabelText('Name of Jo'), { target: { value: 'Ben' } });
+    press('Save changes');
+    const ask = await screen.findByRole('dialog', { name: 'Has Ben agreed to be on your website?' });
+    expect(within(ask).getByText('You changed the name or photo after ticking that they agreed, so please check with them again.')).toBeTruthy();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    press('Not yet');
+    expect(await screen.findByText('Saved. Your website is live. Ben isn’t shown until you tick that they agreed.')).toBeTruthy();
+    expect(api.setGymPage.mock.calls[0][1].coaches.map((c) => [c.name, c.agreed])).toEqual([
+      ['Sam O.', true],
+      ['Ben', false],
+    ]);
+  });
+
+  it('several not ticked: a tick for each, and only those ticked go on the website', async () => {
+    const OFF = { ...SAVED, shown: false, coaches: [{ ...SAM, agreed: false }, { ...JO, agreed: false }] };
+    api.getGymPage.mockResolvedValue({ data: { page: OFF } });
+    api.setGymPage.mockImplementation(coachServer(OFF));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    // Saving for later asks nothing: nobody sees the website yet.
+    press('Publish');
+    const ask = await screen.findByRole('dialog', { name: 'Who has agreed to be on your website?' });
+    expect(within(ask).getAllByRole('checkbox').map((one) => [one.getAttribute('aria-checked')])).toEqual([['false'], ['false']]);
+    fireEvent.click(tick('Jo', ask));
+    press('Publish and show 1');
+    expect(await screen.findByText('Published. Your website is live. Sam O. isn’t shown until you tick that they agreed.')).toBeTruthy();
+    const sent = api.setGymPage.mock.calls[0][1];
+    expect(sent.coaches.map((c) => [c.name, c.agreed])).toEqual([
+      ['Sam O.', false],
+      ['Jo', true],
+    ]);
   });
 
   it('Publish of a website offline, a coach changed and a photo added: one save of the coaches, then switched on, never refused', async () => {
@@ -2007,6 +2127,8 @@ describe('the coaches and the classes (Q11)', () => {
     fireEvent.change(screen.getByLabelText('Choose a photo of Jo'), { target: { files: [new File(['x'], 'jo.jpg', { type: 'image/jpeg' })] } });
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Jo' })).toBeTruthy());
     press('Publish');
+    // Jo agreed before there was a photo of them.
+    press('Yes, show them');
     await screen.findByText('Published. Your website is live.');
     expect(screen.queryByText(COACH_WORDS.changed)).toBeNull();
     expect(api.setGymPage).toHaveBeenCalledTimes(2);
@@ -2054,7 +2176,7 @@ describe('the coaches and the classes (Q11)', () => {
     await waitFor(() => expect(within(frame()).getByRole('heading', { level: 3, name: 'Kai' })).toBeTruthy());
     expect(within(frame()).getByText('Yoga teacher')).toBeTruthy();
     press('Save changes');
-    await screen.findByText(SAVED_ON);
+    await screen.findByText('Saved. Your website is live. Sam O. isn’t shown until you tick that they agreed.');
     const again = api.setGymPage.mock.calls[1][1];
     expect(again).not.toHaveProperty('coachesRemoved');
     expect(again).not.toHaveProperty('coachesAdded');
