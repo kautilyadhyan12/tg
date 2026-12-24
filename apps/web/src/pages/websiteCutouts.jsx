@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useLive } from './websiteDrawn';
-import { useGoingPast, useMoves } from './websiteMotion';
+import { hearsMouse, useGoingPast, useMoves } from './websiteMotion';
 import { StageClose, StageFirst } from './websiteStage';
 import { BOARD, LAID, paintBoard, paintTaped } from './websiteStagePaint';
 
@@ -90,6 +90,7 @@ function useLean(at) {
   useEffect(() => {
     const pin = at.current?.closest('.pg-pin') ?? null;
     if (!on || pin === null) return undefined;
+    const heard = hearsMouse(pin);
     let turn = 0;
     let spot = [0, 0];
     const floats = () => pin.querySelectorAll('.pg-float');
@@ -103,9 +104,9 @@ function useLean(at) {
       spot = [((e.clientX - box.left) / box.width) * 2 - 1, ((e.clientY - box.top) / box.height) * 2 - 1];
       if (turn === 0) turn = requestAnimationFrame(draw);
     };
-    pin.addEventListener('pointermove', moved);
+    heard.addEventListener('pointermove', moved);
     return () => {
-      pin.removeEventListener('pointermove', moved);
+      heard.removeEventListener('pointermove', moved);
       cancelAnimationFrame(turn);
       for (const el of floats()) el.style.translate = '';
     };

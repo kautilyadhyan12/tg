@@ -50,7 +50,7 @@ export function PullClose({ art, page, memberships }) {
   const live = useLive();
   return (
     <StageClose page={page} memberships={memberships}>
-      {live ? <Pic art={art.at(-1)} className="pg-fill" /> : null}
+      <div className="pg-steps">{live ? <Pic art={art.at(-1)} className="pg-fill" /> : null}</div>
     </StageClose>
   );
 }

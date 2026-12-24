@@ -1,0 +1,43 @@
+/* DOTS (Q13-c). The page arrives with its dots as a still picture, two pictures of dots the page colours; the canvas draws the same dots
+   moving over them (`websiteField.js`). `--cell` is a dot's place, `--cols`, `--rows` and `--foot` how many there are and the row the
+   things stand on; where they stand is `FIELDS`' sums (`websiteDotGrids.js`), which a test holds these to. */
+.pg-field { position: absolute; inset: 0; container-type: size; }
+.pg-spots { --cols: 98; --rows: 93; --foot: 90; --cell: min(1cqw, 1cqh); position: absolute; left: calc(50cqw - var(--cols) / 2 * var(--cell)); top: calc(90cqh - var(--foot) * var(--cell)); width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell)); }
+.pg-spots-sun { background: var(--pg-deep); -webkit-mask: var(--phone-sun) center / 100% 100% no-repeat; mask: var(--phone-sun) center / 100% 100% no-repeat; }
+.pg-spots-figure { background: color-mix(in srgb, var(--pg-fill) 12%, white); -webkit-mask: var(--phone-figure) center / 100% 100% no-repeat; mask: var(--phone-figure) center / 100% 100% no-repeat; }
+.pg-field-row .pg-spots { --cols: 72; --rows: 41; --foot: 35; --cell: min(calc(100cqw / 72), calc(100cqh / 41)); top: calc(86cqh - var(--foot) * var(--cell)); }
+.pg-field-close .pg-spots { --cols: 170; --rows: 110; --foot: 107; --cell: min(calc(100cqw / 170), 0.8cqh); top: calc(88cqh - var(--foot) * var(--cell)); }
+/* The same dots are moving on the canvas over them. */
+.pg-field[data-flows='yes'] .pg-spots { visibility: hidden; }
+
+/* A heading stands on a line of dots. */
+.pg-dots :is(.pg-sec, .pg-col, .pg-row-head, .pg-visit-head) > .pg-h2 { padding-bottom: 18px; background: radial-gradient(circle, var(--pg-accent) 2.2px, transparent 2.8px) 0 100% / 11px 9px repeat-x; }
+
+/* A piece is seen through dots first, and then whole: a sheet of the page's own colour, full of round holes, lies over it and fades.
+   A photo has one of its own, with bigger ones. */
+.pg-dots [data-rise] { transition: none; }
+.pg-dots [data-rise='wait'] { opacity: 1; translate: none; }
+.pg-dots [data-rise]:not(.pg-frames)::after { opacity: 0; background: radial-gradient(circle, transparent 3px, var(--pg-bg) 3.8px) 0 0 / 12px 12px; transition: opacity 0.9s ease-in; transition-delay: calc(var(--i, 0) * 80ms); }
+.pg-dots [data-rise='wait']:not(.pg-frames)::after { opacity: 1; }
+.pg-dots .pg-frames .pg-frame::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle, transparent 5px, var(--pg-bg) 5.8px) 0 0 / 16px 16px; }
+.pg-dots .pg-frames[data-rise] .pg-frame::after { transition: opacity 1.1s ease-in; }
+.pg-dots .pg-frames[data-rise='wait'] .pg-frame::after { opacity: 1; }
+
+@container (min-width: 760px) {
+  .pg-field-row .pg-spots { --cols: 204; --rows: 51; --foot: 44; --cell: min(calc(100cqw / 204), calc(100cqh / 51)); }
+  :is(.pg-field-row, .pg-field-close) .pg-spots-sun { -webkit-mask-image: var(--wide-sun); mask-image: var(--wide-sun); }
+  :is(.pg-field-row, .pg-field-close) .pg-spots-figure { -webkit-mask-image: var(--wide-figure); mask-image: var(--wide-figure); }
+}
+@media (min-width: 900px), (orientation: landscape) {
+  @container (min-width: 760px) {
+    .pg-spots { --cols: 170; --rows: 110; --foot: 107; --cell: min(0.41cqw, 0.8cqh); left: calc(68cqw - var(--cols) / 2 * var(--cell)); top: calc(86cqh - var(--foot) * var(--cell)); }
+    :is(.pg-field-row, .pg-field-close) .pg-spots { left: calc(50cqw - var(--cols) / 2 * var(--cell)); }
+    .pg-spots-sun { -webkit-mask-image: var(--wide-sun); mask-image: var(--wide-sun); }
+    .pg-spots-figure { -webkit-mask-image: var(--wide-figure); mask-image: var(--wide-figure); }
+  }
+}
+/* Printed, the canvas is empty: the still dots are there, and nothing is seen through holes. */
+@media print {
+  .pg-field[data-flows='yes'] .pg-spots { visibility: visible; }
+  .pg-field canvas, .pg-dots .pg-frames .pg-frame::after { display: none; }
+}

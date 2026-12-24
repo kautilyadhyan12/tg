@@ -424,7 +424,7 @@ d("sections of a business's own on its website (real Postgres, real disk)", () =
       await add(gym, owner.cookies, kids.id);
       expect((await stored(gym.org.id)).map((r) => r.position)).toEqual([0, 1, 2, 3]);
       // Every place and section full, and a photo for each of twelve coaches (Q11): the database's own position check.
-      expect(GYM_PAGE_MAX_PHOTOS).toBe(43);
+      expect(GYM_PAGE_MAX_PHOTOS).toBe(53);
     },
     TIMEOUT_MS,
   );

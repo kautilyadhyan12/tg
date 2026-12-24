@@ -7589,6 +7589,26 @@ and on a tablet held upright, the words are under the picture.
 - *The worst thing:* a style hides a price or a Join, or shows what the business hid. Every style, moving and still, is held to
   exactly what the same website gives in Clean, whole and with each part hidden in turn. Reviewed.
 
+**Q13-c, Flyover, 3D gallery and Dots.** Three more looks that move, as Kd approved them in the demo of 2026-12-18, on Q13-b's first
+screen: the same stops over the picture, the same still page, the same limits, and KWAZO's own pictures for the business's kind.
+- *Flyover:* the business's kind of place seen from above, whole at first; then the view comes down and glides over it from the door to the
+  far end. On a computer each stop has a drawing of its own moment; a phone never fetches them. It stands on the page's own paper, with no edge.
+- *3D gallery:* a ring of ten cards that turns as the visitor scrolls, a card facing them at each stop. A mouse or a finger turns it too, and
+  let go it comes to rest with a card in front; a finger moved up or down scrolls the page as ever. On a computer cards and
+  photos lean a little towards the mouse, but never one whose Join is open.
+- *The wheel's own photos* (Kd, 2026-12-24): under Look, once 3D gallery is picked, a line says whose pictures are on the wheel, with the button
+  **Add photos to the wheel**. Up to 10 (`gym_page_photos.place` = `wheel`), each whole on a card of its own shape, and a press opens it full size.
+  Under 5, KWAZO's rooms fill the cards left; from 5 on the wheel is the business's alone. They are sent and served to visitors only while the
+  look is 3D gallery; in another they are kept, and their box says visitors don't see them. Each has a small copy 640 px long.
+- *In Your website* a Change button lies over each part and takes the mouse: whatever follows the mouse listens on the part (`hearsMouse`).
+- *Dots:* a figure of the business's kind made of dots, before a sun of dots in the business's colour. They fly apart as the visitor
+  scrolls and come together when they stop; a mouse, or a tap, pushes them aside. The device's graphics move them (`websiteGraphics.js`, which
+  Liquid runs on too), slowly at rest and not at all out of sight; where a browser has none the still dots stay.
+- *A special offer* over the page makes the first picture smaller, so it stands whole above the words on a phone.
+- *A picture that fades into the page* ends 2 px inside its fade, in every style: cut at one edge with it, a hairline showed on many phones.
+- *A small picture is never packed into the website's code* (`picturesAsFiles`): a visitor downloads the pictures of their own page alone.
+- *The worst thing* and its tests: Q13-b's, for these three too. Reviewed.
+
 **Q14-b, the rule every moving design follows.** A website arrives as a still picture, whole and one screen tall, with the
 business's parts right under it; the movement comes after, for whoever can have it.
 - *It moves* once the page's code is there, for a visitor still at the top. One who has scrolled on, or was sent to a part of the

@@ -64,6 +64,7 @@ import {
   GYM_LOGO_SMALL_SIDE,
   GYM_PAGE_SMALL_MAX_BYTES,
   GYM_PAGE_SMALL_SIDE,
+  GYM_PAGE_WHEEL_LOOK,
   paymentDetailWords,
   websitePaymentDetails,
   COACH_WORDS,
@@ -488,9 +489,11 @@ const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] =>
   rows.map((r) => ({ id: r.id, width: r.width, height: r.height, place: r.place, small: smallOf(r) }));
 
 /** Whether visitors see a photo in this place: the top's always, a part's or a section's only while the page shows it (Q3,
- *  Q10), a coach's only while the Coaches part shows and the coach is one of `coaches`, those visitors see (Q11). */
-export function placeShown(place: GymPagePhotoSpot, parts: readonly string[], coaches: readonly string[]): boolean {
+ *  Q10), a coach's only while the Coaches part shows and the coach is one of `coaches`, those visitors see (Q11), and the wheel's
+ *  only while the page is in the look that has one (Q13-c). */
+export function placeShown(place: GymPagePhotoSpot, { look, parts }: { look: GymPageLook; parts: readonly string[] }, coaches: readonly string[]): boolean {
   if (place === "main") return true;
+  if (place === "wheel") return look === GYM_PAGE_WHEEL_LOOK;
   const coach = coachOfSpot(place);
   return coach === null ? parts.includes(place) : parts.includes("coaches") && coaches.includes(coach);
 }
@@ -918,9 +921,9 @@ export async function publicPhoto(deps: GymPageDeps, slug: string, photoId: stri
   const photo = await repo.photoOf(deps.sql, page.gymId, photoId);
   if (photo === null) throw notFound();
   const coach = coachOfSpot(photo.place);
-  const { parts } = lookOf(page, isPhotoPlace(photo.place) || coach !== null ? [] : [{ id: photo.place }]);
+  const drawn = lookOf(page, isPhotoPlace(photo.place) || coach !== null ? [] : [{ id: photo.place }]);
   const team = coach === null ? [] : (await repo.coachesFor(deps.sql, page.gymId)).filter(coachShown).map((one) => one.id);
-  if (!placeShown(photo.place, parts, team)) throw notFound();
+  if (!placeShown(photo.place, drawn, team)) throw notFound();
   const file = small ? await smallFileFor(deps, photo) : await fileFor(deps, photo);
   if (file === null) throw notFound();
   return file;
@@ -1066,7 +1069,7 @@ export async function publicPage(deps: Pick<GymPageDeps, "sql" | "robotCheck" | 
     about: showing("about") ? page.about : "",
     facilities: showing("facilities") ? known(page.facilities) : [],
     ownFacilities: showing("facilities") ? page.ownFacilities : [],
-    photos: photos.filter((photo) => placeShown(photo.place, parts, team.map((one) => one.id))),
+    photos: photos.filter((photo) => placeShown(photo.place, { look, parts }, team.map((one) => one.id))),
     logo: logoOf({ key: page.logoKey, smallType: page.logoSmallType }),
     // The week as the gym's members see it; the week a gym open all day keeps
     // aside for later is the console's alone.

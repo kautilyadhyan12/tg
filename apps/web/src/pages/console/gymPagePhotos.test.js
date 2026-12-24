@@ -19,8 +19,8 @@ const fresh = (key) => ({ key, uploadKey: `k-${key}`, base64: `b64-${key}`, prev
 const at = (draft) => draft.photos.map((p) => [p.key, p.place]);
 
 describe('the draft', () => {
-  it('the top holds one, and each part three (Kd, 2026-12-09: "2 3 photo for each section")', () => {
-    expect(GYM_PAGE_PHOTOS_PER_PLACE).toEqual({ main: 1, about: 3, memberships: 3, facilities: 3, faq: 3 });
+  it('the top holds one, each part three (Kd, 2026-12-09: "2 3 photo for each section"), and the wheel one for each of its cards', () => {
+    expect(GYM_PAGE_PHOTOS_PER_PLACE).toEqual({ main: 1, about: 3, memberships: 3, facilities: 3, faq: 3, wheel: 10 });
   });
 
   it('adds new photos to their own part, up to its own count, and says how many did not fit', () => {
@@ -64,6 +64,11 @@ describe('the draft', () => {
     expect(draft.photos.map((p) => p.key)).toEqual([C, B]);
     expect(pageChanged(draft, saved)).toBe(true);
     expect(pageChanged(pageDraft(saved), saved)).toBe(false);
+  });
+
+  it('one of the wheel’s is never made the big photo: its small copy is a card’s', () => {
+    const draft = pageDraft(page([[A, 'main'], [B, 'wheel']]));
+    expect(makeTopPhoto(draft, B)).toBe(draft);
   });
 
   it('a photo made the big one with none there leaves its part one fewer; the big one already changes nothing', () => {
@@ -220,6 +225,17 @@ describe('a picked photo made ready', () => {
     expect(ready.key).toMatch(/^new-\d+$/);
     // Its own key for the server, so a lost reply never makes a second copy.
     expect(ready.uploadKey).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('one for the wheel has a smaller small copy: ten of them are on the first screen at once', async () => {
+    const { dom, drawn, qualities } = fakeDom({ sizes: [900_000, 60_000] });
+    const ready = await preparePagePhoto(new Blob(['raw']), dom, 'wheel');
+    expect(drawn).toEqual([
+      [2000, 1500],
+      [640, 480],
+    ]);
+    expect(qualities).toEqual([0.85, 0.7]);
+    expect(atob(ready.smallBase64)).toHaveLength(60_000);
   });
 
   it('a photo still over 2 MB is drawn again at lower quality, and refused after the third', async () => {

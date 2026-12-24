@@ -15,7 +15,8 @@ import { mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { cutOut, dotGrid, onBlack, thingOf, writeCutOut, writeDots, writeGrid, writeSoftEdged } from './website-art-shapes.mjs';
+import { FIELDS, LIES, sunOf } from '../src/pages/websiteDotGrids.js';
+import { cutOut, dotGrid, lightGrid, onBlack, thingOf, writeCutOut, writeDots, writeGrid, writeLight, writeOnPaper, writePoster, writeSoftEdged } from './website-art-shapes.mjs';
 
 /** Kd's folder for each kind of business the app knows (`orgTypeSchema`). A clinic has none of its own. */
 const FOLDERS = {
@@ -29,15 +30,18 @@ const FOLDERS = {
 
 /** Which of a kind's pictures each style is drawn with, as Kd approved them in the demo of 2026-12-18. `cuts`: Paper cutouts'
  *  things round the board, by their place among the cut-outs. `figure`: who stands in the middle of Liquid (`black`: the last figure
- *  drawn on black, in the folder of the kind `from` names, else its own; or a cut-out); `low`: they lie, so they are drawn wider; `beside`: the two things at their feet; `row`:
- *  the things in Liquid's band. */
+ *  drawn on black, in the folder of the kind `from` names, else its own; or a cut-out; one who lies down is drawn wider, `LIES`);
+ *  `beside`: the two things at their feet; `row`: the things in Liquid's band; Dots is drawn with the same. `cards`: the ring's ten, in the order they go round, each `[which wide
+ *  picture, how far across it, down it, how high, whose where another kind's]`, in the picture's own points; `last`: the picture at the
+ *  end of 3D gallery, `[which wide picture, how far across it]`. They are the rooms and things that look like photos, never the comic's
+ *  drawings (Kd, 2026-12-24: "our comic type pic are not going along with the vibe"). */
 const PICKS = {
-  gym: { cuts: [1, 7, 2, 5, 8, 3], figure: 'black', from: 'crossfit_box', beside: [1, 2], row: [7, 1, 8, 5] },
-  studio: { cuts: [1, 8, 3, 7, 2, 6], figure: 8, beside: [3, 2], row: [8, 3, 7, 2] },
-  crossfit_box: { cuts: [2, 8, 3, 7, 1, 6], figure: 8, beside: [2, 6], row: [8, 2, 4, 6] },
-  yoga_studio: { cuts: [3, 2, 1], figure: 'black', beside: [1, 2], row: [2, 1, 2, 1] },
-  pilates_studio: { cuts: [1, 8, 2, 7, 3, 6], figure: 1, low: true, beside: [2, 3], row: [8, 2, 5, 3] },
-  personal_trainer: { cuts: [1, 7, 2, 5, 3, 6], figure: 'black', beside: [2, 1], row: [7, 5, 1, 3] },
+  gym: { cuts: [1, 7, 2, 5, 8, 3], figure: 'black', from: 'crossfit_box', beside: [1, 2], row: [7, 1, 8, 5], cards: [[1, 443, 0, 900], [2, 0, 0, 900], [0, 300, 250, 500], [3, 925, 0, 900], [2, 540, 0, 680], [0, 780, 170, 440], [2, 925, 0, 900], [3, 0, 0, 900], [0, 940, 190, 440], [2, 250, 60, 540]], last: [3, 125] },
+  studio: { cuts: [1, 8, 3, 7, 2, 6], figure: 8, beside: [3, 2], row: [8, 3, 7, 2], cards: [[1, 80, 0, 900], [0, 330, 250, 520], [2, 880, 20, 660, 'personal_trainer'], [0, 890, 160, 430], [2, 1040, 0, 640, 'pilates_studio'], [1, 700, 0, 900], [0, 640, 200, 480], [2, 270, 40, 560, 'gym'], [2, 1060, 380, 520, 'yoga_studio'], [1, 470, 0, 900, 'personal_trainer']], last: [1, 125] },
+  crossfit_box: { cuts: [2, 8, 3, 7, 1, 6], figure: 8, beside: [2, 6], row: [8, 2, 4, 6], cards: [[1, 60, 0, 900], [2, 250, 0, 900], [0, 900, 250, 500], [3, 0, 0, 900], [1, 900, 0, 900], [2, 925, 0, 900], [0, 480, 250, 500], [2, 0, 300, 600], [3, 925, 0, 900], [3, 440, 200, 640]], last: [3, 125] },
+  yoga_studio: { cuts: [3, 2, 1], figure: 'black', beside: [1, 2], row: [2, 1, 2, 1], cards: [[1, 420, 0, 900], [2, 0, 0, 900], [0, 690, 230, 500], [2, 925, 0, 900], [1, 925, 0, 900], [0, 330, 250, 480], [2, 520, 90, 640], [0, 1080, 60, 500], [2, 1060, 380, 520], [0, 130, 330, 520]], last: [2, 125] },
+  pilates_studio: { cuts: [1, 8, 2, 7, 3, 6], figure: 1, beside: [2, 3], row: [8, 2, 5, 3], cards: [[1, 300, 0, 900], [2, 80, 0, 900], [0, 960, 180, 480], [2, 925, 0, 900], [3, 60, 0, 900], [1, 925, 0, 900], [0, 590, 110, 520], [2, 860, 0, 620], [2, 420, 330, 570], [3, 925, 0, 900]], last: [3, 125] },
+  personal_trainer: { cuts: [1, 7, 2, 5, 3, 6], figure: 'black', beside: [2, 1], row: [7, 5, 1, 3], cards: [[1, 470, 0, 900], [2, 300, 0, 900], [0, 1180, 250, 460], [3, 0, 0, 900], [2, 925, 0, 900], [0, 400, 130, 560], [2, 870, 30, 520], [2, 0, 330, 570], [0, 800, 220, 480], [3, 925, 0, 900]], last: [3, 125] },
 };
 
 const size = (file) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
@@ -53,6 +57,11 @@ const wideAndPhone = (from, to, n, quality, write = webp) => {
   write(from, join(to, `${n}-wide.webp`), 1500, quality);
   write(from, join(to, `${n}-phone.webp`), 900, quality, MIDDLE);
 };
+
+/** About the page's own paper in Flyover (`PAGE_LOOKS.flyover.bg`). */
+const PAPER = '#F5EEE7';
+/** What each of Flyover's stops shows, by the comic's drawings: greeted, a close-up, the floor, leaving. */
+const STOPS = { about: 2, memberships: 5, facilities: 3, visit: 6 };
 
 /** Each style's pictures, written into `to` from a kind's own: `wide` (1600 by 900: the place from above, then Pull-back's, then
  *  X-ray's two), `drawn` (1536 by 1024: the comic's six), `cuts` (1254 by 1254: the cut-outs, then the figures on black). */
@@ -83,7 +92,8 @@ const STYLES = {
     PICKS[kind].cuts.forEach((n, i) => writeCutOut(cutOut(cuts[n - 1]), join(to, `cut${i + 1}.webp`), 240, 60));
   },
   liquid(to, { cuts }, kind) {
-    const { figure, from = kind, low = false, beside, row } = PICKS[kind];
+    const { figure, from = kind, beside, row } = PICKS[kind];
+    const low = LIES.includes(kind);
     const thing = (n) => thingOf(cutOut(cuts[n - 1]));
     const person = figure === 'black' ? thingOf(onBlack(picturesOf(from).cuts.at(-1)), true) : thing(figure);
     const [near, far] = beside.map(thing);
@@ -118,6 +128,54 @@ const STYLES = {
     }
   },
 };
+
+/** The three with depth (Q13-c). */
+Object.assign(STYLES, {
+  flyover(to, { wide, drawn }) {
+    writeOnPaper(wide[0], PAPER, join(to, 'place-wide.webp'), 1600, 62);
+    writeOnPaper(wide[0], PAPER, join(to, 'place-phone.webp'), 1200, 58);
+    // Beside the style's name, where the page is another colour: on its paper.
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', join(to, 'place-phone.webp'), '-filter_complex', `color=0x${PAPER.slice(1)}:s=240x160,format=rgb24[g];[0]scale=224:-2[p];[g][p]overlay=8:(H-h)/2`, '-frames:v', '1', '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', '60', join(to, 'thumb.webp')]);
+    // On a computer alone: a phone's stops have no room for a drawing.
+    for (const [stop, n] of Object.entries(STOPS)) webp(drawn[n - 1], join(to, `${stop}.webp`), 720, 50);
+  },
+  gallery(to, { wide }, kind) {
+    const { cards, last } = PICKS[kind];
+    cards.forEach(([n, x, y, high, from], i) => {
+      const file = (from === undefined ? wide : picturesOf(from).wide)[n];
+      const crop = `crop=${Math.round(high * 0.75)}:${high}:${x}:${y},`;
+      webp(file, join(to, `${i + 1}-phone.webp`), 360, 60, crop);
+      webp(file, join(to, `${i + 1}-wide.webp`), 540, 60, crop);
+    });
+    for (const [at, width] of [['phone', 720], ['wide', 1100]]) webp(wide[last[0]], join(to, `close-${at}.webp`), width, 56, `crop=1350:900:${last[1]}:0,`);
+    // Beside the style's name: three of its cards.
+    const three = [10, 1, 2].map((n) => join(to, `${n}-phone.webp`));
+    execFileSync('ffmpeg', ['-v', 'error', '-y', ...three.flatMap((file) => ['-i', file]), '-filter_complex', '[0]scale=66:88[a];[1]scale=90:120[b];[2]scale=66:88[c];color=0x0B0B0D:s=240x160,format=rgb24[g];[g][a]overlay=6:36[g1];[g1][c]overlay=168:36[g2];[g2][b]overlay=75:20', '-frames:v', '1', '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', '60', join(to, 'thumb.webp')]);
+  },
+  dots(to, { cuts }, kind) {
+    const { figure, from = kind, beside, row } = PICKS[kind];
+    const low = LIES.includes(kind);
+    const thing = (n) => thingOf(cutOut(cuts[n - 1]));
+    const person = figure === 'black' ? thingOf(onBlack(picturesOf(from).cuts.at(-1)), true) : thing(figure);
+    const [near, far] = beside.map(thing);
+    const poster = (name, hasFar) => {
+      const { w, r } = FIELDS[name];
+      const pair = (one, across, size) => [-1, 1].map((side) => ({ thing: one, x: w / 2 + side * across * r, size: size * r, flip: side > 0 }));
+      return [{ thing: person, x: w / 2, size: (low ? 0.95 : 0.72) * r }, ...pair(near, 0.33, 0.25), ...(hasFar ? pair(far, 0.5, 0.17) : [])];
+    };
+    const inRow = (name, order) => order.map((one, i) => ({ thing: one, x: ((i + 0.5) / order.length) * FIELDS[name].w, size: (one === person ? 0.8 : 0.62) * FIELDS[name].r, flip: order.indexOf(one) < i }));
+    const things = row.map((n, i) => (row.indexOf(n) < i ? null : thing(n)));
+    const [a, b, c, d] = things.map((one, i) => one ?? things[row.indexOf(row[i])]);
+    const posters = { wide: poster('wide', true), phone: poster('phone', false), row: inRow('row', [a, b, person, c, d]), rowphone: inRow('rowphone', [a, person, b]) };
+    const DOT = { wide: 7, phone: 9, row: 7, rowphone: 11 };
+    for (const [name, stand] of Object.entries(posters)) {
+      const grid = FIELDS[name];
+      const light = lightGrid({ ...grid, things: stand });
+      writeLight(grid, light, join(to, `${name}-light.webp`));
+      for (const which of ['figure', 'sun']) writePoster(grid, { light, sun: sunOf(name, low) }, which, join(to, `${name}-${which}.webp`), DOT[name]);
+    }
+  },
+});
 
 const out = fileURLToPath(new URL('../src/assets/website/', import.meta.url));
 const [source, only, onlyKind] = process.argv.slice(2);

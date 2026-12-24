@@ -52,7 +52,8 @@
 /* A height of its own: a picture sized by it (`cqh`) reads a least height as none. */
 .pg-close-pic { height: 300px; }
 .pg-close-words { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 24px 22px 28px; min-width: 0; }
-.pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 96px; background: linear-gradient(180deg, transparent, var(--pg-page)); pointer-events: none; }
+/* It reaches over the join, or the page behind shows through there as a hairline. `--melts`: the words' own ground, where a design has one. */
+.pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 2px); height: 98px; background: linear-gradient(180deg, transparent, var(--melts, var(--pg-page)) calc(100% - 2px)); pointer-events: none; }
 
 /* The first screen, still or held (Q14-b). Still, as the page arrives and wherever it does not move, it is one screen tall with
    the page's parts right under it; while it moves (`data-motion='on'`, `useMotion`) it is held for six, or for as many as the design has to say (`--pg-screens`). Every style of a
@@ -81,7 +82,7 @@
   .pg-close { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: clamp(380px, 34cqw, 520px); }
   .pg-close-pic { height: auto; }
   .pg-close-words { padding: 48px var(--pg-side) 48px var(--pg-gut); gap: 18px; }
-  .pg-close-words::before { top: 0; bottom: 0; left: auto; right: 100%; height: auto; width: min(48%, 280px); background: linear-gradient(90deg, transparent, var(--pg-page)); }
+  .pg-close-words::before { top: 0; bottom: 0; left: auto; right: calc(100% - 2px); height: auto; width: min(48%, 280px); background: linear-gradient(90deg, transparent, var(--melts, var(--pg-page)) calc(100% - 2px)); }
 }
 /* ── THE COMIC (Q13-a) ─────────────────────────────────────────────────────
    Ink frames with hard ink shadows, names and headings lettered by hand, the business's colour on its buttons, its headings
@@ -243,7 +244,7 @@
 }
 /* Printed: nothing waits, nothing is held, every membership is there. */
 @media print {
-  .pg-in [data-rise] { opacity: 1 !important; translate: none !important; scale: none !important; rotate: none !important; transition: none !important; }
+  .pg-in [data-rise] { opacity: 1 !important; transform: none !important; translate: none !important; scale: none !important; rotate: none !important; transition: none !important; }
   .pg-in [data-rise] .pg-frame img, .pg-in [data-rise] .pg-fill { scale: none !important; transition: none !important; }
   .pg-moving .pg-inked { clip-path: none !important; transition: none !important; }
   .pg-moving .pg-frame img { filter: none !important; transition: none !important; }
