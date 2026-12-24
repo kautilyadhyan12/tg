@@ -223,8 +223,8 @@ describe('the box before a post is removed', () => {
     expect(box).toEqual({ title: 'Remove this post?', line, confirm: 'Remove post', cancel: 'Keep post', done: 'Post removed. Your members no longer see it.' });
   });
   it('one whose photo waits for the staff: its members never saw it, so nothing says they stop seeing it', () => {
-    const box = removeBox(post({ photosAsked: true, photos: [{ id: 'a' }] }), { people: 'clients' });
-    expect(box).toEqual({ title: 'Remove this post?', line: "The post and its photo will be deleted. Your clients never saw it. This can't be undone, and they aren't emailed.", confirm: 'Remove post', cancel: 'Cancel', done: 'Post removed.' });
+    const box = removeBox(post({ photosAsked: true, author: { name: 'Leo Hart', initials: 'LH' }, photos: [{ id: 'a' }] }), { people: 'clients' });
+    expect(box).toEqual({ title: 'Remove this post?', line: "The post and its photo will be deleted. Your clients never saw it. This can't be undone, and Leo Hart isn't emailed.", confirm: 'Remove post', cancel: 'Cancel', done: 'Post removed.' });
   });
 
   it('uses the organisation’s own word for its people', () => {

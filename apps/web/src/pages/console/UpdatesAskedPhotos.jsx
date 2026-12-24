@@ -126,7 +126,8 @@ export default function AskedPhotos({ gymId, gymName, asked, words, readOnly, on
         </div>
       ) : null}
       <ul className="flex flex-col gap-3">
-        {rows.map((item, i) => {
+        {/* One flat list, so a row keeps its own state (looked at, a box open) when the one above it leaves. */}
+        {rows.flatMap((item, i) => {
           const id = idOf(item);
           const row = { gymId, words, readOnly, busy: busy === id, said: where.inRow === id ? said : null };
           return [

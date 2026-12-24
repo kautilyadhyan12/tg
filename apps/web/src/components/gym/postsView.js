@@ -415,7 +415,7 @@ export function removeBox(post, words) {
   const result = (post.challengeResult ?? null) !== null ? " The challenge's result isn't posted again." : '';
   // One whose photo the check refused (44e) has been seen by nobody else.
   if (post.photosAsked === true) {
-    return { title: 'Remove this post?', line: `The post${photos} will be deleted. Your ${words.people} never saw it. This can't be undone, and they aren't emailed.`, confirm: 'Remove post', cancel: 'Cancel', done: 'Post removed.' };
+    return { title: 'Remove this post?', line: `The post${photos} will be deleted. Your ${words.people} never saw it. This can't be undone, and ${post.author.name ?? 'the person who wrote it'} isn't emailed.`, confirm: 'Remove post', cancel: 'Cancel', done: 'Post removed.' };
   }
   return {
     title: 'Remove this post?',

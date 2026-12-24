@@ -1063,6 +1063,20 @@ describe('photos to check (44e)', () => {
     await screen.findByText('1 photo to check');
   });
 
+  it('a photo looked at stays shown when the one above it is answered and leaves', async () => {
+    asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
+    asks.list.mockResolvedValue(list(askedOwn('p1', 'Maya Patel')));
+    asks.allowPost.mockResolvedValue({ allowed: true, shown: true });
+    open();
+    await screen.findByText('2 photos to check');
+    for (const button of part().getAllByRole('button', { name: 'Show photo' })) fireEvent.click(button);
+    fireEvent.click(part().getByRole('button', { name: 'Allow post' }));
+    await screen.findByText('1 photo to check');
+    expect(screen.getByRole('img', { name: "Maya Patel's photo" })).toBeTruthy();
+    expect(screen.queryByTestId('covered-photo')).toBeNull();
+    expect(part().getByRole('button', { name: 'Allow photo' }).disabled).toBe(false);
+  });
+
   it('Remove needs no look, asks first, and removes that one', async () => {
     asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
     asks.list.mockResolvedValue(list(askedPost('a', 'Tom Baker')));
@@ -1078,7 +1092,7 @@ describe('photos to check (44e)', () => {
     expect(pics.remove.mock.calls).toEqual([['g1', 'p1']]);
     const tom = within(await part().findByTestId('asked-post'));
     fireEvent.click(tom.getByRole('button', { name: 'Remove post' }));
-    expect(tom.getByText("The post and its photo will be deleted. Your members never saw it. This can't be undone, and they aren't emailed.")).toBeTruthy();
+    expect(tom.getByText("The post and its photo will be deleted. Your members never saw it. This can't be undone, and Tom Baker isn't emailed.")).toBeTruthy();
     asks.list.mockResolvedValue(list());
     fireEvent.click(within(tom.getByRole('group', { name: 'Remove this post?' })).getByRole('button', { name: 'Remove post' }));
     expect(await screen.findByText('Post removed.')).toBeTruthy();

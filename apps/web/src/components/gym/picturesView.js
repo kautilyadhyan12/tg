@@ -23,9 +23,9 @@ export function askedPhotosTitle(total) {
   return total === 1 ? '1 photo to check' : `${n(total)} photos to check`;
 }
 
-/** Under the heading: why they are here, and what each button does. */
+/** Under the heading: why they are here, and who sees them meanwhile. */
 export function askedPhotosHelp(words) {
-  return `KWAZO checks the photos your ${words.people} add. It thinks these may show nudity, but it can be wrong, and the ${words.person} asked you to look. Nobody else sees them until you choose. Allow one and your ${words.people} see it. Remove one and it's gone.`;
+  return `KWAZO checks the photos your ${words.people} add. These may show nudity, but the check can be wrong, so you've been asked to look. Nobody else sees a photo until you allow it.`;
 }
 
 /** On one of them. */
