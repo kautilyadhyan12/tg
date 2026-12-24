@@ -1,0 +1,296 @@
+{
+  "id": "dumbbell_hip_thrust",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus"
+    ],
+    "steady": [
+      "glute_med",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "abs",
+      "obliques",
+      "lower_back",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Hip Thrust",
+      "otherNames": [
+        "DB hip thrust"
+      ],
+      "about": "A glute exercise done with your upper back on a bench and one dumbbell held across your hips. It is an easy step up from hip thrusts without weight, and simpler to set up than with a barbell.",
+      "steps": [
+        "Set a bench about 40 to 45 cm high against a wall, so that it cannot slide.",
+        "Sit on the floor with your upper back, just below your shoulder blades, against the edge of the bench.",
+        "Put the dumbbell in the crease of your hips and hold it with both hands. Use a folded towel under it if it digs in.",
+        "Put your feet flat, hip to shoulder-width apart, toes turned slightly out.",
+        "Tuck your chin a little, keep your ribs down, breathe in and brace.",
+        "Push through your whole foot, mainly your heels, and lift your hips until your body is level from shoulders to knees.",
+        "Squeeze your glutes for a second at the top, with your shins upright and your knees at about 90 degrees.",
+        "Lower your hips slowly until they are just above the floor, holding the dumbbell still."
+      ],
+      "mistakes": [
+        {
+          "id": "back_arch",
+          "says": "Lower back arches at the top. Tuck your chin, keep your ribs down and finish with your glutes, not your back."
+        },
+        {
+          "id": "feet_distance",
+          "says": "Feet too close or too far away. Move them until your shins are upright at the top."
+        },
+        {
+          "id": "toes_push",
+          "says": "Pushing through your toes. Keep your whole foot down."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward. Push them out in line with your toes."
+        },
+        {
+          "id": "neck_crank",
+          "says": "Looking up at the ceiling, which makes your back arch. Keep your chin tucked and your eyes forward."
+        },
+        {
+          "id": "lockout_short",
+          "says": "Stopping before your hips are fully up. Lift until your body is level from shoulders to knees."
+        },
+        {
+          "id": "dumbbell_slides",
+          "says": "Dumbbell slides or the bench moves. Set the bench against a wall and hold the dumbbell firmly in place."
+        }
+      ],
+      "cautions": [
+        "Lifting the dumbbell onto your hips is the hardest part. Use your legs to help, or ask somebody to pass it to you.",
+        "If your lower back hurts, check that you are not arching it at the top, and use less weight."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "PureGym, Exercises: Dumbbell Hip Thrust",
+      "url": "https://www.puregym.com/exercises/glutes/hip-thrusts/dumbbell-hip-thrust"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Understanding the Barbell Hip Thrust",
+      "url": "https://www.acefitness.org/continuing-education/certified/november-2019/7403/understanding-the-barbell-hip-thrust/"
+    }
+  ],
+  "clip": {
+    "file": "7d6af66249df21066d1d269419c4abd90bfc4f3f41981ce7dd15b2df3a7b4595.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 150943,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D9D6DA",
+        "#DCD9DE",
+        "#D9D6DA",
+        "#D9D6DA",
+        "#D9D6DA",
+        "#D9D6DA",
+        "#D4D1D5",
+        "#BEBDBE",
+        "#A29A99"
+      ],
+      "right": [
+        "#D9D6DA",
+        "#D7D3D5",
+        "#D7D2D6",
+        "#D4D2D5",
+        "#D8D3D7",
+        "#D4D2D5",
+        "#CDCBCE",
+        "#C2BFC3",
+        "#A29A99"
+      ]
+    }
+  },
+  "picture": {
+    "file": "23f4c6d85c7f843b303102b88bdf46c2c4a1636b9ce4d8dc0dea70d3601442b2.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 42936,
+    "ground": "#D9D6DA",
+    "wall": {
+      "left": [
+        "#D9D6DA",
+        "#DAD8DC",
+        "#DAD7DC",
+        "#DAD7DC",
+        "#DBD8DC",
+        "#DBD8DC",
+        "#DAD7DC",
+        "#D9D6DB",
+        "#D7D4D9"
+      ],
+      "right": [
+        "#D9D6DA",
+        "#D7D4D9",
+        "#D5D2D5",
+        "#D9D6DA",
+        "#D8D5D9",
+        "#D9D6DA",
+        "#D8D5D9",
+        "#D8D5D9",
+        "#D7D4D9"
+      ]
+    },
+    "small": {
+      "file": "2a6706a2281bf2625b3eaf51c44b97e9f3446a6ae2ba20a54afda6cdb101749e.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 6868
+    }
+  },
+  "tracked": {
+    "file": "a491c2b1589196737f8ef2e7b5c6b02fdf6ac2182e978047e09c3725a7894e51.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 16120,
+    "points": [
+      [
+        0.581,
+        0.196
+      ],
+      [
+        0.595,
+        0.175
+      ],
+      [
+        0.598,
+        0.177
+      ],
+      [
+        0.602,
+        0.179
+      ],
+      [
+        0.593,
+        0.173
+      ],
+      [
+        0.594,
+        0.173
+      ],
+      [
+        0.595,
+        0.173
+      ],
+      [
+        0.626,
+        0.208
+      ],
+      [
+        0.62,
+        0.2
+      ],
+      [
+        0.583,
+        0.232
+      ],
+      [
+        0.58,
+        0.23
+      ],
+      [
+        0.621,
+        0.389
+      ],
+      [
+        0.588,
+        0.362
+      ],
+      [
+        0.534,
+        0.589
+      ],
+      null,
+      [
+        0.446,
+        0.453
+      ],
+      null,
+      [
+        0.425,
+        0.431
+      ],
+      null,
+      [
+        0.434,
+        0.415
+      ],
+      null,
+      [
+        0.44,
+        0.421
+      ],
+      null,
+      [
+        0.433,
+        0.698
+      ],
+      [
+        0.424,
+        0.635
+      ],
+      [
+        0.225,
+        0.484
+      ],
+      null,
+      [
+        0.203,
+        0.874
+      ],
+      [
+        0.244,
+        0.772
+      ],
+      [
+        0.225,
+        0.929
+      ],
+      [
+        0.268,
+        0.84
+      ],
+      [
+        0.102,
+        0.944
+      ],
+      [
+        0.175,
+        0.852
+      ]
+    ]
+  }
+}

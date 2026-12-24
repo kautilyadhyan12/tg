@@ -1,0 +1,322 @@
+{
+  "id": "conventional_barbell_deadlift",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "lower_back"
+    ],
+    "also": [
+      "rectus_femoris",
+      "adductor_magnus",
+      "soleus"
+    ],
+    "steady": [
+      "lats",
+      "upper_traps",
+      "middle_traps",
+      "rhomboids",
+      "forearm_flexors",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 5
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Conventional Barbell Deadlift",
+      "otherNames": [
+        "Deadlift",
+        "Conventional deadlift",
+        "Barbell deadlift"
+      ],
+      "about": "You lift a barbell from the floor until you stand tall, then lower it back under control. It is a full-body lift that builds strength in the glutes, thighs and back, and in your grip.",
+      "steps": [
+        "Stand with the bar over the middle of your feet, about an inch from your shins, feet hip-width apart.",
+        "Bend down and hold the bar just outside your legs, with your arms straight.",
+        "Bend your knees until your shins touch the bar. Your hips sit higher than your knees and lower than your shoulders.",
+        "Lift your chest, set your shoulders back and down, and make your back flat from your head to your hips.",
+        "Take a big breath into your belly and brace. Pull gently on the bar until you feel it go tight, before it leaves the floor.",
+        "Push the floor away with your whole foot, your hips and shoulders rising together and the bar close to your shins.",
+        "Once the bar passes your knees, drive your hips forward and stand tall, with your glutes squeezed.",
+        "To lower it, push your hips back first, then bend your knees once the bar is past them.",
+        "Let the bar settle on the floor, then breathe in and brace again for the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, the biggest risk in this lift. Set your back flat before you pull, brace harder, and use less weight if it still rounds."
+        },
+        {
+          "id": "bar_far_from_shins",
+          "says": "Bar starts too far from your shins, so it swings forward and strains your back. Start with it nearly touching them."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your back. Raise your hips and shoulders together, with less weight if you need it."
+        },
+        {
+          "id": "jerks_start",
+          "says": "Jerking the bar off the floor. Pull until it goes tight first, then push the floor away smoothly."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stop when your hips are straight, and stand tall with your glutes squeezed."
+        },
+        {
+          "id": "looking_up",
+          "says": "Looking up, which strains your neck. Keep your head in line with your back and look at the floor a few steps ahead."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Bar drifts forward as you lift. Think of dragging it up your legs."
+        }
+      ],
+      "cautions": [
+        "If you have had lower back pain, a disc problem or any injury, check with a coach or physiotherapist before you lift heavy.",
+        "If your back starts to round during a rep, drop the bar rather than finish it. Use rubber bumper plates if you may need to."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Deadlift",
+      "url": "https://exrx.net/WeightExercises/ErectorSpinae/BBDeadlift"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Deadlift",
+      "url": "https://www.nasm.org/resource-center/exercise-library/barbell-deadlift"
+    },
+    {
+      "name": "CrossFit, Essentials: The Deadlift",
+      "url": "https://www.crossfit.com/essentials/the-deadlift"
+    }
+  ],
+  "clip": {
+    "file": "252e7af0864d7fa350e86218fd70ef041c34dde0feb1e809ad08ffd6f70a46a6.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 148276,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D3D3D3",
+        "#D3D3D3",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D3D3D3",
+        "#D1D2D1"
+      ],
+      "right": [
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D2D5D3",
+        "#D5D5D5",
+        "#D2D3D3",
+        "#D1D3D2",
+        "#D0D2D1",
+        "#D1D3D2",
+        "#D0D2D1"
+      ]
+    },
+    "floor": {
+      "at": 532,
+      "colour": "#969897"
+    }
+  },
+  "picture": {
+    "file": "550a335db527a0623df9cbcfe90d3b1cbbebbf3366414536cc0a788cec74cfa2.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 22824,
+    "ground": "#D5D5D5",
+    "wall": {
+      "left": [
+        "#D5D5D5",
+        "#D6D5D5",
+        "#D6D5D6",
+        "#D6D5D6",
+        "#D6D5D5",
+        "#D6D5D5",
+        "#D6D5D5",
+        "#D6D5D5",
+        "#D6D5D6"
+      ],
+      "right": [
+        "#D5D5D5",
+        "#D6D5D6",
+        "#D6D5D6",
+        "#D6D6D6",
+        "#D6D5D6",
+        "#D6D5D6",
+        "#D6D5D5",
+        "#D5D5D5",
+        "#D6D5D5"
+      ]
+    },
+    "floor": {
+      "at": 430,
+      "colour": "#9E9EA0"
+    },
+    "small": {
+      "file": "2fd07f571fc5ee4df041021e46dc2ad67f321b390e79af6ebfcd37c1d524dab9.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3544
+    }
+  },
+  "tracked": {
+    "file": "c2bcc0a3a331a574bba64f967ca6ca4ec14e0589bcf0cd7d86ad96ca3d4cc312.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14960,
+    "points": [
+      [
+        0.411,
+        0.522
+      ],
+      [
+        0.409,
+        0.503
+      ],
+      [
+        0.41,
+        0.5
+      ],
+      [
+        0.412,
+        0.498
+      ],
+      [
+        0.407,
+        0.504
+      ],
+      [
+        0.407,
+        0.504
+      ],
+      [
+        0.407,
+        0.503
+      ],
+      [
+        0.423,
+        0.488
+      ],
+      [
+        0.417,
+        0.492
+      ],
+      [
+        0.421,
+        0.529
+      ],
+      [
+        0.419,
+        0.531
+      ],
+      [
+        0.486,
+        0.546
+      ],
+      [
+        0.445,
+        0.562
+      ],
+      [
+        0.511,
+        0.68
+      ],
+      [
+        0.45,
+        0.675
+      ],
+      [
+        0.518,
+        0.821
+      ],
+      [
+        0.448,
+        0.784
+      ],
+      [
+        0.517,
+        0.851
+      ],
+      [
+        0.446,
+        0.808
+      ],
+      [
+        0.51,
+        0.854
+      ],
+      [
+        0.448,
+        0.807
+      ],
+      [
+        0.508,
+        0.846
+      ],
+      [
+        0.45,
+        0.799
+      ],
+      [
+        0.576,
+        0.644
+      ],
+      [
+        0.544,
+        0.652
+      ],
+      [
+        0.489,
+        0.694
+      ],
+      null,
+      [
+        0.511,
+        0.869
+      ],
+      null,
+      [
+        0.527,
+        0.891
+      ],
+      null,
+      [
+        0.462,
+        0.92
+      ],
+      null
+    ]
+  }
+}

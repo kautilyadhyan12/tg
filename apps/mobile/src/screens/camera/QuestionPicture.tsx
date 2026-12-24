@@ -19,7 +19,8 @@ const SOFT_LEAST = 18;
 export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFoot }: { uri: string; tracked: Tracked; width: number; height: number; clearTop: number; clearFoot: number }) {
   const points = tracked.points;
   const inPicture = points === null ? null : bodyShapes(points, BODY_RULES, ([x, y]) => [x * tracked.width, y * tracked.height]);
-  const place = stillPlace({ width, height, clearTop, clearFoot }, tracked, inPicture?.box ?? null);
+  const nose = points?.[BODY_RULES.nose] ?? null;
+  const place = stillPlace({ width, height, clearTop, clearFoot }, tracked, inPicture?.box ?? null, nose === null ? null : nose[0] * tracked.width);
   const body = points === null ? null : bodyShapes(points, BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
   const narrow = place.width < width - 1;
   const soft = Math.round(Math.max(SOFT_LEAST, place.width * SOFT_SHARE));

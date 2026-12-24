@@ -1,0 +1,332 @@
+{
+  "id": "hip_extension_45_degree",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "lower_back",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus"
+    ],
+    "steady": [
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "machine"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "may",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02056"
+  },
+  "text": {
+    "en": {
+      "name": "45-Degree Hip Extension",
+      "otherNames": [
+        "45-degree back extension",
+        "Back extension",
+        "Hyperextension",
+        "Roman chair back extension"
+      ],
+      "about": "On a 45-degree back extension bench, also called a Roman chair, you bend at your hips to lower your upper body, then raise it until you are in a straight line. It works your lower back, glutes and the back of your thighs.",
+      "steps": [
+        "Set the pad so that its top edge sits just below the crease of your hips, not against your stomach.",
+        "Step in, tuck your ankles firmly under the rollers and rest your thighs on the pad, feet shoulder-width apart and knees soft.",
+        "Cross your arms over your chest and make one straight line from your head to your heels.",
+        "Look at the floor a little ahead of you, squeeze your glutes lightly and brace.",
+        "Breathe in and bend at your hips to lower your upper body for 2 to 3 seconds, with your back flat.",
+        "Stop when you feel a stretch in the back of your thighs. Do not round your lower back to go deeper.",
+        "Breathe out, squeeze your glutes and push your hips into the pad to come up along the same path.",
+        "Stop when your body is in a straight line, and hold for about a second.",
+        "After the last rep, come to the top, then step out carefully. If you hold a weight, do not drop it from the bottom."
+      ],
+      "mistakes": [
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back past a straight line at the top, which squeezes your lower back. Stop when your body is straight."
+        },
+        {
+          "id": "pad_too_high",
+          "says": "Pad set too high, so you bend your back and not your hips. Set its top edge just below the crease of your hips."
+        },
+        {
+          "id": "pad_too_low",
+          "says": "Pad set too low, so you feel unsteady. Raise it to just below the crease of your hips."
+        },
+        {
+          "id": "momentum",
+          "says": "Swinging up. Move slowly and let your glutes and back do the work."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Bend at your hips, and stop where your back stays flat."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so your lower back takes the strain. Do 15 to 20 clean reps without weight first, then hold a light plate against your chest."
+        },
+        {
+          "id": "pulls_neck",
+          "says": "Hands pull on your head or neck. Cross your arms over your chest instead."
+        },
+        {
+          "id": "looking_up",
+          "says": "Looking up, or tucking your chin hard. Keep your neck in line with your back."
+        },
+        {
+          "id": "knees_locked",
+          "says": "Knees locked hard. Keep them soft."
+        },
+        {
+          "id": "ankles_loose",
+          "says": "Ankles not held firmly, so you slide. Set the rollers against them before you begin."
+        },
+        {
+          "id": "lowers_fast",
+          "says": "Lowering too fast. Take 2 to 3 seconds."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Hold for about a second at the top of each one."
+        },
+        {
+          "id": "holds_breath",
+          "says": "Holding your breath for long. Breathe in on the way down and out on the way up."
+        },
+        {
+          "id": "shoulders_round_shrug",
+          "says": "Shoulders shrug or round. Keep them back and down."
+        }
+      ],
+      "cautions": [
+        "If you have lower back pain now, a slipped disc, spondylolisthesis or osteoporosis, or had spine surgery recently, check with a doctor or physiotherapist first.",
+        "Stop if you feel sharp pain, or pain that travels down your leg.",
+        "Do not bounce at the bottom. Begin without weight, and add it slowly so that your lower back can get used to it."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Weighted 45° Hyperextension (lower back)",
+      "url": "https://exrx.net/WeightExercises/ErectorSpinae/Wt45Hyperextension"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Weighted 45° Hyperextension (hamstrings)",
+      "url": "https://exrx.net/WeightExercises/Hamstrings/Wt45Hyperextension"
+    }
+  ],
+  "clip": {
+    "file": "24980eee55ca8c3a3454a3603b786d3bb3dbae734cbc0c1360c80416565637ee.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 180463,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DBDBDD",
+        "#DADADA",
+        "#DADAD9",
+        "#DADADA",
+        "#DADADC",
+        "#DADAD9",
+        "#DADADB"
+      ],
+      "right": [
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DCDCDC",
+        "#DADADB",
+        "#DADADC",
+        "#DADADC",
+        "#DADADC",
+        "#DADADB"
+      ]
+    }
+  },
+  "picture": {
+    "file": "3e2c87cc4c25054f7a9f6060436845d9ff97e105ce623c254484073b5039584c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 31416,
+    "ground": "#DCDCDE",
+    "wall": {
+      "left": [
+        "#DCDCDE",
+        "#DCDCDD",
+        "#DCDCDD",
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DCDCDD",
+        "#DCDCDD",
+        "#DCDCDD",
+        "#DDDCDE"
+      ],
+      "right": [
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDCDE",
+        "#DCDCDE",
+        "#DDDCDE"
+      ]
+    },
+    "small": {
+      "file": "6bc4d3ac2c2a3a32593b16293a0a32200461c0f95d875e7b4edbae8e581de1e4.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 4968
+    }
+  },
+  "tracked": {
+    "file": "42cb7ce162bf5dc9158aa343f6c73c1c80d22b9157734b910b0f2c79a444e72c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 15130,
+    "points": [
+      [
+        0.31,
+        0.431
+      ],
+      [
+        0.298,
+        0.412
+      ],
+      [
+        0.298,
+        0.407
+      ],
+      [
+        0.299,
+        0.401
+      ],
+      [
+        0.297,
+        0.417
+      ],
+      [
+        0.297,
+        0.417
+      ],
+      [
+        0.296,
+        0.416
+      ],
+      [
+        0.311,
+        0.366
+      ],
+      [
+        0.307,
+        0.383
+      ],
+      [
+        0.325,
+        0.42
+      ],
+      [
+        0.325,
+        0.429
+      ],
+      [
+        0.392,
+        0.347
+      ],
+      [
+        0.381,
+        0.422
+      ],
+      [
+        0.44,
+        0.509
+      ],
+      null,
+      [
+        0.401,
+        0.502
+      ],
+      null,
+      [
+        0.394,
+        0.499
+      ],
+      null,
+      [
+        0.39,
+        0.487
+      ],
+      null,
+      [
+        0.395,
+        0.488
+      ],
+      null,
+      [
+        0.593,
+        0.456
+      ],
+      [
+        0.572,
+        0.521
+      ],
+      [
+        0.722,
+        0.643
+      ],
+      [
+        0.69,
+        0.689
+      ],
+      [
+        0.841,
+        0.842
+      ],
+      [
+        0.823,
+        0.849
+      ],
+      [
+        0.874,
+        0.855
+      ],
+      [
+        0.857,
+        0.867
+      ],
+      [
+        0.812,
+        0.959
+      ],
+      [
+        0.795,
+        0.958
+      ]
+    ]
+  },
+  "starter": true
+}

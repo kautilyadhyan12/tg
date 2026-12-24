@@ -1,0 +1,334 @@
+{
+  "id": "pvc_snatch_grip_deadlift",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "glute_max",
+      "lower_back"
+    ],
+    "also": [
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "lower_traps",
+      "rear_delts"
+    ],
+    "steady": [
+      "transverse_abdominis",
+      "obliques",
+      "adductors",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "calves",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "pvc_pipe"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "never",
+    "eachSide": false,
+    "start": {
+      "sets": 2,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02056"
+  },
+  "text": {
+    "en": {
+      "name": "PVC Snatch-Grip Deadlift",
+      "otherNames": [
+        "Snatch-grip deadlift",
+        "PVC snatch deadlift"
+      ],
+      "about": "A practice lift with a light plastic pipe and the very wide grip of the snatch. It teaches you to push your hips back with a flat back and keep the bar close, and it is a good warm-up for snatches, overhead squats and deadlifts.",
+      "steps": [
+        "Stand with your feet hip-width apart, toes forward or slightly out.",
+        "Hold the pipe with a wide overhand grip, wide enough that it sits in the crease of your hips when you stand tall with straight arms.",
+        "Set your shoulders back and down, lift your chest and brace, with your ribs down.",
+        "Push your hips straight back first and slide the pipe down your thighs, with your knees soft and your back flat.",
+        "Once the pipe is past your knees, bend them to lower it to the middle of your shins, your hips still higher than your knees. Go only as low as your back stays flat.",
+        "Keep your weight on the middle of your feet and your heels.",
+        "Drive your hips forward and stand tall, with the pipe close to your legs all the way up."
+      ],
+      "mistakes": [
+        {
+          "id": "spine_rounds",
+          "says": "Back rounds. Stop higher and brace harder."
+        },
+        {
+          "id": "knees_bend_too_much",
+          "says": "Hips drop and it turns into a squat. Send your hips back first, and keep them higher than your knees."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Pipe drifts away from your legs. Keep it sliding along your thighs."
+        },
+        {
+          "id": "narrow_grip",
+          "says": "Grip too narrow, so the pipe sits below the crease of your hips. Move your hands out until it sits in the crease."
+        },
+        {
+          "id": "elbows_bent",
+          "says": "Elbows bend. Keep your arms straight."
+        },
+        {
+          "id": "shrugging",
+          "says": "Shoulders roll forward or shrug. Keep your shoulder blades down and back."
+        },
+        {
+          "id": "stiff_knees",
+          "says": "Knees locked straight. Keep them soft."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Finish tall, with your hips straight and no arch in your lower back."
+        },
+        {
+          "id": "looking_up",
+          "says": "Looking up, or tucking your chin hard. Keep your neck in line with your back."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps, or holding your breath. Take 2 to 3 seconds to lower."
+        }
+      ],
+      "cautions": []
+    }
+  },
+  "sources": [
+    {
+      "name": "BarBend, Snatch-Grip Deadlift Guide",
+      "url": "https://barbend.com/snatch-grip-deadlift-guide/"
+    },
+    {
+      "name": "Torokhtiy Weightlifting, Exercises: Snatch Deadlift",
+      "url": "https://torokhtiy.com/pages/snatch-deadlift"
+    }
+  ],
+  "clip": {
+    "file": "451c769c9c6ba85f6f0e6a926f88a55a43707dbd5ef9de0634a7faef18188d05.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 134006,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C7C3C3",
+        "#C5C3C2",
+        "#C4C2C1",
+        "#C4C2C1",
+        "#C8C2C3",
+        "#C7C2C3",
+        "#C5C2C2",
+        "#C2BFC0",
+        "#C5C0C1"
+      ],
+      "right": [
+        "#C7C3C3",
+        "#C7C4C3",
+        "#C7C4C3",
+        "#C5C3C2",
+        "#C7C4C3",
+        "#C5C3C3",
+        "#C5C2C3",
+        "#C7C2C3",
+        "#C4C1C2"
+      ]
+    },
+    "floor": {
+      "at": 562,
+      "colour": "#8C8B8A"
+    }
+  },
+  "picture": {
+    "file": "04a4377a6ccf9763f34fdb72aaacbdf6cce733bc3614b8d64c10dfd95f72e305.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 23972,
+    "ground": "#C7C3C3",
+    "wall": {
+      "left": [
+        "#C7C3C3",
+        "#C7C4C4",
+        "#C9C5C6",
+        "#CAC6C6",
+        "#C9C6C6",
+        "#C8C4C5",
+        "#C7C3C4",
+        "#C4C1C1",
+        "#C5C2C3"
+      ],
+      "right": [
+        "#C7C3C3",
+        "#C6C2C3",
+        "#C8C5C5",
+        "#C8C5C5",
+        "#C7C3C4",
+        "#C7C3C4",
+        "#C6C2C2",
+        "#C3C0C1",
+        "#C3BFC0"
+      ]
+    },
+    "floor": {
+      "at": 540,
+      "colour": "#8E8A8B"
+    },
+    "small": {
+      "file": "48b853a7daf99028f1d4bc98b164900a9829fbe19cd838a88ece5539e0ad582a.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3230
+    }
+  },
+  "tracked": {
+    "file": "02e81c6738d192a18dffa596915ffd51f565fa811ad736e35a87fbb35cf5a312.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 17296,
+    "points": [
+      [
+        0.59,
+        0.546
+      ],
+      [
+        0.593,
+        0.53
+      ],
+      [
+        0.593,
+        0.528
+      ],
+      [
+        0.593,
+        0.527
+      ],
+      [
+        0.591,
+        0.529
+      ],
+      [
+        0.589,
+        0.527
+      ],
+      [
+        0.588,
+        0.526
+      ],
+      [
+        0.583,
+        0.518
+      ],
+      [
+        0.577,
+        0.516
+      ],
+      [
+        0.583,
+        0.554
+      ],
+      [
+        0.58,
+        0.552
+      ],
+      [
+        0.559,
+        0.56
+      ],
+      [
+        0.518,
+        0.551
+      ],
+      [
+        0.568,
+        0.639
+      ],
+      [
+        0.465,
+        0.65
+      ],
+      [
+        0.584,
+        0.723
+      ],
+      [
+        0.429,
+        0.77
+      ],
+      [
+        0.59,
+        0.745
+      ],
+      [
+        0.422,
+        0.796
+      ],
+      [
+        0.587,
+        0.745
+      ],
+      [
+        0.426,
+        0.802
+      ],
+      [
+        0.584,
+        0.738
+      ],
+      [
+        0.429,
+        0.798
+      ],
+      [
+        0.453,
+        0.585
+      ],
+      [
+        0.424,
+        0.573
+      ],
+      [
+        0.531,
+        0.661
+      ],
+      [
+        0.488,
+        0.654
+      ],
+      [
+        0.502,
+        0.813
+      ],
+      [
+        0.45,
+        0.842
+      ],
+      [
+        0.49,
+        0.833
+      ],
+      [
+        0.436,
+        0.864
+      ],
+      [
+        0.536,
+        0.851
+      ],
+      [
+        0.477,
+        0.885
+      ]
+    ]
+  }
+}
