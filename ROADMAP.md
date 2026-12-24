@@ -1162,7 +1162,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - **Before 54n-iii and the rest of job 54 in this folder** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`): the 63 finished camera exercises with no page.
     - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
     - 65d. [x] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups in the Library** (12) — merged 2026-12-24 (PR #893).
-    - 65e. [ ] **Shoulder presses, the front raise, bench presses and chest flies** (14); the Decline Dumbbell Bench Press has no `final` folder.
+    - 65e. [x] **Shoulder presses, the front raise, bench presses and chest flies in the Library** (14) — merged 2026-12-24 (PR #896).
     - 65f. [ ] **Curls and triceps** (10), and the Barbell Curl's picture and clip; the Cable Preacher Curl has no `final` folder.
     - 65g. [ ] **The fast lifts** (14): cleans, the clean and jerk, jerks and push presses, the Sots press, the high pull, thrusters, swings, the kettlebell snatch.
     - 65h. [ ] **New clips before launch** (Kd, 2026-12-24, `rulings/2026-12-24-65d.md`): the 45-Degree Hip Extension (his back flat), the PVC Snatch-Grip Deadlift (a very wide grip), the Kettlebell Deadlift (from the floor and back to it). Kd makes the three `final` folders; the clip tool does the rest.
