@@ -1,7 +1,8 @@
-// How Paper cutouts' and Liquid's pictures are made from Kd's cut-out drawings (ROADMAP Stage 2 item 29, Q13-b), for
-// `website-art.mjs`. A picture here is `{ n, light, inside }`: a square n by n, how light each point is (0 to 255), and whether it
-// is part of the thing (1) or the ground round it (0).
+// How Paper cutouts', Liquid's and Dots' pictures are made from Kd's cut-out drawings, and Flyover's place is taken off the
+// ground it was drawn on (ROADMAP Stage 2 item 29, Q13-b and Q13-c), for `website-art.mjs`. A picture here is `{ n, light, inside }`: a square n by n,
+// how light each point is (0 to 255), and whether it is part of the thing (1) or the ground round it (0).
 import { execFileSync } from 'node:child_process';
+import { REST, coverOf, dotAt, fieldDots, figureDots, floorDots, shadeOf } from '../src/pages/websiteDotGrids.js';
 
 const read = (file, size, format, filter = '') =>
   execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `${filter}scale=${size}:${size}`, '-f', 'rawvideo', '-pix_fmt', format, '-'], { maxBuffer: 1 << 28 });
@@ -193,40 +194,175 @@ function flowAt(x, y, t) {
   return cloud(x + 1.8 * qx + t * 0.04, y + 1.8 * qy);
 }
 
-/** The still picture of the grid, as the page arrives with it: the dots of the things alone (`shape`), or of the colour that flows
- *  round them and the sun (`flow`), each a clear picture whose dots the page colours. `dot`: how many points wide a dot's place is. */
-export function writeDots({ w, h, shape, near, sun }, which, to, dot) {
-  const [W, H] = [w * dot, h * dot];
+/** A clear picture `W` by `H` of round dots, which the page colours. `draw(dot)` is given `dot(x, y, r, seen)`, to draw each. */
+function writeRound(W, H, to, draw) {
   const alpha = Buffer.alloc(W * H);
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) {
-      const p = y * w + x;
-      const s = Math.min(1, shape[p] * 1.6);
-      const inbox = smoothstep(0, 0.35, near[p]);
-      let size;
-      if (which === 'shape') size = s > 0.06 ? 0.1 + 0.88 * s : 0;
-      else {
-        // The page's own rows are counted from the foot, as its drawing counts them.
-        const f = flowAt(((x + 0.5) / h) * 0.9, ((h - y - 0.5) / h) * 0.9, 20);
-        const behind = sun[p] * (1 - s) * (1 - inbox * 0.7);
-        const flow = Math.max(smoothstep(0.32, 0.74, f) * (1 - behind * 0.35) * 0.45, behind * (0.62 + 0.38 * f));
-        // The field ends softly at the picture's sides.
-        const side = Math.min(1, Math.min(x + 1, w - x, y + 1, h - y) / 7);
-        size = s > 0.06 ? 0 : (0.1 + 0.62 * flow * (1 - inbox * 0.62)) * (sun[p] > 0 ? 1 : side * side);
-      }
-      const r = (dot / 2) * Math.min(0.98, size);
-      if (r < 0.35) continue;
-      const [cx, cy] = [(x + 0.5) * dot, (y + 0.5) * dot];
-      for (let py = Math.floor(cy - r - 1); py <= cy + r + 1; py += 1) {
-        for (let px = Math.floor(cx - r - 1); px <= cx + r + 1; px += 1) {
-          if (px < 0 || px >= W || py < 0 || py >= H) continue;
-          const a = Math.min(1, Math.max(0, r + 0.5 - Math.hypot(px + 0.5 - cx, py + 0.5 - cy)));
-          if (a > 0) alpha[py * W + px] = Math.round(a * 255);
-        }
+  draw((cx, cy, r, seen = 1) => {
+    for (let py = Math.floor(cy - r - 1); py <= cy + r + 1; py += 1) {
+      for (let px = Math.floor(cx - r - 1); px <= cx + r + 1; px += 1) {
+        if (px < 0 || px >= W || py < 0 || py >= H) continue;
+        const a = Math.min(1, Math.max(0, r + 0.5 - Math.hypot(px + 0.5 - cx, py + 0.5 - cy)));
+        if (a > 0) alpha[py * W + px] = Math.max(alpha[py * W + px], Math.round(a * seen * 255));
       }
     }
-  }
+  });
   const rgba = Buffer.alloc(W * H * 4, 255);
   for (let p = 0; p < W * H; p += 1) rgba[p * 4 + 3] = alpha[p];
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-i', '-', '-c:v', 'libwebp', '-pix_fmt', 'bgra', '-lossless', '1', to], { input: rgba });
+}
+
+/** The still picture of the grid, as the page arrives with it: the dots of the things alone (`shape`), or of the colour that flows
+ *  round them and the sun (`flow`), each a clear picture whose dots the page colours. `dot`: how many points wide a dot's place is. */
+export function writeDots({ w, h, shape, near, sun }, which, to, dot) {
+  writeRound(w * dot, h * dot, to, (round) => {
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const p = y * w + x;
+        const s = Math.min(1, shape[p] * 1.6);
+        const inbox = smoothstep(0, 0.35, near[p]);
+        let size;
+        if (which === 'shape') size = s > 0.06 ? 0.1 + 0.88 * s : 0;
+        else {
+          // The page's own rows are counted from the foot, as its drawing counts them.
+          const f = flowAt(((x + 0.5) / h) * 0.9, ((h - y - 0.5) / h) * 0.9, 20);
+          const behind = sun[p] * (1 - s) * (1 - inbox * 0.7);
+          const flow = Math.max(smoothstep(0.32, 0.74, f) * (1 - behind * 0.35) * 0.45, behind * (0.62 + 0.38 * f));
+          // The field ends softly at the picture's sides.
+          const side = Math.min(1, Math.min(x + 1, w - x, y + 1, h - y) / 7);
+          size = s > 0.06 ? 0 : (0.1 + 0.62 * flow * (1 - inbox * 0.62)) * (sun[p] > 0 ? 1 : side * side);
+        }
+        const r = (dot / 2) * Math.min(0.98, size);
+        if (r >= 0.35) round((x + 0.5) * dot, (y + 0.5) * dot, r);
+      }
+    }
+  });
+}
+
+// ── Dots ──
+
+/** How bright each of a poster's dots is, 0 to 1: `things` stand on row `foot` of a grid `w` by `h`, as `dotGrid`'s do. */
+export function lightGrid({ w, h, foot, things }) {
+  const light = new Float32Array(w * h);
+  // Each dot is the middle of the little square of the picture it stands for.
+  const AROUND = [-0.3, 0, 0.3];
+  for (const { thing, x, size, flip } of things) {
+    const [x0, , x1, y1] = thing.box;
+    const mid = (x0 + x1) / 2;
+    const left = x - (flip ? 1 - mid : mid) * size;
+    const top = foot - y1 * size;
+    for (let j = 0; j < h; j += 1) {
+      for (let i = 0; i < w; i += 1) {
+        const [cx, cy] = dotAt(i, j);
+        let sum = 0;
+        for (const dy of AROUND) {
+          for (const dx of AROUND) {
+            const u = (cx + dx - left) / size;
+            const v = (cy + dy - top) / size;
+            if (u >= 0 && u < 1 && v >= 0 && v < 1) sum += thing.bright[Math.floor(v * thing.n) * thing.n + Math.floor((flip ? 1 - u : u) * thing.n)];
+          }
+        }
+        light[j * w + i] = Math.max(light[j * w + i], sum / AROUND.length ** 2);
+      }
+    }
+  }
+  return light;
+}
+
+/** The poster's light as a picture a point a dot, for the page's code to read. */
+export function writeLight({ w, h }, light, to) {
+  const rgb = Buffer.alloc(w * h * 3);
+  for (let p = 0; p < w * h; p += 1) rgb.fill(Math.round(Math.min(1, light[p]) * 255), p * 3, p * 3 + 3);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${w}x${h}`, '-i', '-', '-c:v', 'libwebp', '-pix_fmt', 'bgra', '-lossless', '1', to], { input: rgb });
+}
+
+/** The still poster, as the page arrives with it: the figure's dots, or the sun's, the floor's and the field's round them. */
+export function writePoster(grid, { light, sun }, which, to, dot) {
+  const [W, H] = [Math.round(grid.w * dot), Math.round(grid.h * dot)];
+  writeRound(W, H, to, (round) => {
+    if (which === 'figure') {
+      for (const [x, y, r, l] of figureDots(grid, (p) => light[p])) round(x * dot, y * dot, r * dot, shadeOf(l));
+      return;
+    }
+    const { sun: lit, field } = fieldDots(grid, sun, { left: 0, right: grid.w, top: 0, bottom: grid.h }, coverOf(grid, (p) => light[p]));
+    for (const [x, y, r] of [...lit.filter(([, , , hidden]) => hidden === 0), ...floorDots(grid)]) round(x * dot, y * dot, r * dot, REST.sun);
+    for (const [x, y] of field) round(x * dot, y * dot, REST.size * grid.gap * dot, REST.field);
+  });
+}
+
+// ── Flyover ──
+
+/** The value at `x, y` (0 to 1 each) of a surface fitted to `points` (`[x, y, value]`), curved once each way: how a plain wall or a sheet of
+ *  paper is lit. */
+function surfaceOf(points) {
+  const terms = (x, y) => [1, x, y, x * x, x * y, y * y];
+  const n = 6;
+  const m = Array.from({ length: n }, () => new Float64Array(n + 1));
+  for (const [x, y, value] of points) {
+    const t = terms(x, y);
+    for (let a = 0; a < n; a += 1) {
+      for (let b = 0; b < n; b += 1) m[a][b] += t[a] * t[b];
+      m[a][n] += t[a] * value;
+    }
+  }
+  for (let a = 0; a < n; a += 1) {
+    const best = m.slice(a).reduce((at, row, i) => (Math.abs(row[a]) > Math.abs(m[at][a]) ? a + i : at), a);
+    [m[a], m[best]] = [m[best], m[a]];
+    for (let b = 0; b < n; b += 1) {
+      if (b === a) continue;
+      const k = m[b][a] / m[a][a];
+      for (let c = a; c <= n; c += 1) m[b][c] -= k * m[a][c];
+    }
+  }
+  const by = m.map((row, a) => row[n] / row[a]);
+  return (x, y) => terms(x, y).reduce((sum, t, a) => sum + t * by[a], 0);
+}
+
+/** How much darker than the ground's own colour a point may be and still be the ground; one that is lighter is always. */
+const GROUND = 18;
+/** The place seen from above, on nothing: the plain ground it was drawn on, a little different in every picture and from corner to corner, is
+ *  clear but for the soft shadow under the place, so the page's own colour is round it and no edge shows where the picture ends.
+ *  `paper` (`#rrggbb`) is about the page's colour: the place is lit as if it stood on it. Written `width` wide. */
+export function writeOnPaper(file, paper, to, width, quality) {
+  const [w, h] = [1600, 900];
+  const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `scale=${w}:${h}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 28 });
+  const want = [1, 3, 5].map((i) => parseInt(paper.slice(i, i + 2), 16));
+  const side = [];
+  for (let x = 0; x < w; x += 4) side.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y += 4) side.push(y * w, y * w + w - 1);
+  const light = side.filter((p) => rgb[p * 3] + rgb[p * 3 + 1] + rgb[p * 3 + 2] > 600);
+  const plain = [0, 1, 2].map((c) => middle(light.map((p) => rgb[p * 3 + c])));
+  const isGround = (p) => plain.every((v, c) => v - rgb[p * 3 + c] < GROUND);
+  // The ground: all that is plain and joined to the picture's sides.
+  const ground = new Uint8Array(w * h);
+  const next = light.filter(isGround);
+  for (const p of next) ground[p] = 1;
+  for (let i = 0; i < next.length; i += 1) {
+    const p = next[i];
+    const x = p % w;
+    for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) {
+      if (q < 0 || q >= w * h || ground[q] || !isGround(q)) continue;
+      ground[q] = 1;
+      next.push(q);
+    }
+  }
+  const some = next.filter((_, i) => i % 41 === 0);
+  const lit = [0, 1, 2].map((c) => surfaceOf(some.map((p) => [(p % w) / w, Math.floor(p / w) / h, rgb[p * 3 + c]])));
+  const rgba = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = y * w + x;
+      const out = want.map((v, c) => (rgb[p * 3 + c] * v) / lit[c](x / w, y / h));
+      if (!ground[p]) {
+        for (let c = 0; c < 3; c += 1) rgba[p * 4 + c] = Math.min(255, Math.round(out[c]));
+        rgba[p * 4 + 3] = 255;
+        continue;
+      }
+      // The shadow: how much darker the ground is here, none where that is as good as nothing or at the picture's very sides.
+      const dark = 1 - out.reduce((sum, v) => sum + v, 0) / want.reduce((sum, v) => sum + v, 0);
+      const seen = smoothstep(0.012, 0.035, dark) * smoothstep(0, 60, Math.min(x, y, w - 1 - x, h - 1 - y));
+      for (let c = 0; c < 3; c += 1) rgba[p * 4 + c] = Math.round(want[c] * 0.2);
+      rgba[p * 4 + 3] = Math.round(255 * Math.min(1, (Math.max(0, dark) / 0.8) * seen));
+    }
+  }
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-i', '-', '-vf', `scale=${width}:-2`, '-c:v', 'libwebp', '-pix_fmt', 'yuva420p', '-quality', String(quality), to], { input: rgba });
 }
