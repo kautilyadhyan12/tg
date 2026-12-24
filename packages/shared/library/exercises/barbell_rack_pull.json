@@ -98,31 +98,87 @@
     }
   ],
   "clip": {
-    "file": "2896f6a2f41d2043cf42911ca6bb8ab2dbb9acd0562c7919f07ef68c6d4226d2.mp4",
+    "file": "a9141265a36ced517ac0c152768bb6d7df4fdd1ffb61f3207c356054da645328.mp4",
     "width": 720,
     "height": 1280,
-    "bytes": 234494,
+    "bytes": 232854,
     "seconds": 4,
-    "mark": "left"
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D3D4D0",
+        "#CDCFCA",
+        "#CCCEC9",
+        "#CDCECA",
+        "#CFCDCA",
+        "#CFCFCB",
+        "#C3C2C0",
+        "#C3C2C0",
+        "#C3C2C0"
+      ],
+      "right": [
+        "#D3D4D0",
+        "#CDCFCA",
+        "#CCCEC9",
+        "#CDCECA",
+        "#CFCDCA",
+        "#CFCFCB",
+        "#C3C2C0",
+        "#C3C2C0",
+        "#C3C2C0"
+      ]
+    },
+    "floor": {
+      "at": 736,
+      "colour": "#A1A4A2"
+    }
   },
   "picture": {
-    "file": "f176a3bda61b6f4aca693c3941b398ed5f08223d0d196186a7fff5d539e5f59f.webp",
+    "file": "bfe512c9a83ea081daf3a596ccf3e856dbdce869f5491007790c5b8ad16d49a9.webp",
     "width": 720,
     "height": 1280,
-    "bytes": 34548,
-    "ground": "#C8C6C9",
+    "bytes": 33926,
+    "ground": "#CAC8CB",
+    "wall": {
+      "left": [
+        "#CAC8CB",
+        "#C9C8CA",
+        "#C9C7CA",
+        "#CAC8CB",
+        "#C9C8CA",
+        "#C9C8CA",
+        "#C9C7CA",
+        "#C8C7CA",
+        "#CAC9CC"
+      ],
+      "right": [
+        "#CAC8CB",
+        "#C9C8CA",
+        "#C9C7CA",
+        "#CAC8CB",
+        "#C9C8CA",
+        "#C9C8CA",
+        "#C9C7CA",
+        "#C8C7CA",
+        "#CAC9CC"
+      ]
+    },
+    "floor": {
+      "at": 732,
+      "colour": "#9A999B"
+    },
     "small": {
-      "file": "a2dc5af4af40b75f89c25d2adf3a7e4ac0a905b147ff51757de5b031c03064d6.webp",
+      "file": "16590e85a7a4e8f12cd11d0a494ea79fe9199456b5a455a9cb1a41a0ba2c7bc5.webp",
       "width": 244,
       "height": 432,
-      "bytes": 5630
+      "bytes": 5540
     }
   },
   "tracked": {
-    "file": "c8c0a1d7013f347d0e6d0a171aca48910b3d074126fae6581a9aa29aaa99dc4b.webp",
+    "file": "473c960c4a6a7b1c5142a28f9f30f9701bc24e4c843beff7baa5330f8c191b37.webp",
     "width": 720,
     "height": 1280,
-    "bytes": 26522,
+    "bytes": 26544,
     "points": [
       [
         0.794,

@@ -103,8 +103,9 @@ export const FLOOR_LEVEL_MOST = 0.02;
  *  40 % of its height, in each side's outer 2 % (the person is never there), the two sides' rows meaned to an even row; the colour the median of the sides
  *  below it. Null for a picture on one plain colour. A floor that is not level at the two sides is refused, to be looked
  *  at. `given` (65d) is the line's row where it cannot be found so: a floor higher than 40 % down (Kd's barbell hip thrust, row
- *  495 of 1280), or a mat's edge sharper than it (his weighted sit-up, row 750). */
-export function floorOf(rgb: Uint8Array, width: number, height: number, given: number | null = null): ExerciseFloor | null {
+ *  495 of 1280), or a mat's edge sharper than it (his weighted sit-up, row 750). `side` (65d) is the one side read, where a thing
+ *  stands all down the other (the rack's post in his rack pull). */
+export function floorOf(rgb: Uint8Array, width: number, height: number, given: number | null = null, side: "left" | "right" | null = null): ExerciseFloor | null {
   if (rgb.length !== width * height * 3) throw new Error(`floorOf: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
   const band = Math.max(1, Math.round(width * 0.02));
   const brightness = (x0: number) =>
@@ -135,8 +136,8 @@ export function floorOf(rgb: Uint8Array, width: number, height: number, given: n
     return { step: best.step, at };
   };
   const found = (): number | null => {
-    const left = sharpest(brightness(0));
-    const right = sharpest(brightness(width - band));
+    const left = sharpest(brightness(side === "right" ? width - band : 0));
+    const right = sharpest(brightness(side === "left" ? 0 : width - band));
     if (left.step < FLOOR_STEP_LEAST || right.step < FLOOR_STEP_LEAST) return null;
     if (Math.abs(left.at - right.at) > FLOOR_LEVEL_MOST * height) {
       throw new Error(`the floor is not level: it meets the wall at row ${String(left.at)} on the left and ${String(right.at)} on the right; look at the picture`);
@@ -152,7 +153,7 @@ export function floorOf(rgb: Uint8Array, width: number, height: number, given: n
   const median = (channel: number) => {
     const values: number[] = [];
     for (let y = from; y < height; y++) {
-      for (const x0 of [0, width - band]) for (let x = x0; x < x0 + band; x++) values.push(rgb[(y * width + x) * 3 + channel] ?? 0);
+      for (const x0 of side === "left" ? [0] : side === "right" ? [width - band] : [0, width - band]) for (let x = x0; x < x0 + band; x++) values.push(rgb[(y * width + x) * 3 + channel] ?? 0);
     }
     values.sort((a, b) => a - b);
     return values[Math.floor(values.length / 2)] ?? 0;
@@ -210,11 +211,13 @@ export function wallOf(rgb: Uint8Array, width: number, height: number, ground: s
  *  46 shades darker than the wall above and below it, which the phone would run on as a dark smear to the screen's edge), and
  *  takes the colour half way between them. The first and last colours are never touched. A thing two or three colours tall (65d:
  *  a whole plate at both edges of Kd's good morning clip, up to 69 shades darker) is taken out the same way where the wall above
- *  it and below it agrees and is itself two colours tall, or a room's own light or dark middle would be taken for a thing. */
+ *  it and below it agrees and is itself two colours tall, or a room's own light or dark middle would be taken for a thing.
+ *  With a floor known (`floorBelow`) the last colour is still the wall's, so one to three dark or light colours down to it are a thing
+ *  standing on the floor line (the bar's far plate in his rack pull) and take the wall's own colour above them. */
 export const THING_OFF_LEAST = 24;
 export const WALL_AGREES_MOST = 16;
 export const THING_STOPS_MOST = 3;
-export function wallClear(stops: readonly string[]): string[] {
+export function wallClear(stops: readonly string[], floorBelow = false): string[] {
   const apart = (a: Readonly<Rgb>, b: Readonly<Rgb>) => Math.max(...[0, 1, 2].map((c) => Math.abs((a[c] ?? 0) - (b[c] ?? 0))));
   const out = [...stops];
   for (let tall = 1; tall <= THING_STOPS_MOST; tall++) {
@@ -229,6 +232,13 @@ export function wallClear(stops: readonly string[]): string[] {
       if (tall > 1 && !further.every((stop, end) => stop !== undefined && apart(parts(stop), end === 0 ? a : b) <= WALL_AGREES_MOST)) continue;
       for (let i = 0; i < tall; i++) out[k + i] = hex(a.map((v, c) => v + (((b[c] ?? 0) - v) * (i + 1)) / (tall + 1)));
     }
+  }
+  if (!floorBelow) return out;
+  for (let tall = 1; tall <= THING_STOPS_MOST; tall++) {
+    const wall = stops[stops.length - tall - 1];
+    const further = stops[stops.length - tall - 2];
+    if (wall === undefined || further === undefined || apart(parts(wall), parts(further)) > WALL_AGREES_MOST) continue;
+    if (stops.slice(-tall).every((stop) => apart(parts(stop), parts(wall)) >= THING_OFF_LEAST)) return [...out.slice(0, -tall), ...Array.from({ length: tall }, () => wall)];
   }
   return out;
 }

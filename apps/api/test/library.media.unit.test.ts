@@ -556,6 +556,12 @@ describe("where a picture's floor meets its wall", () => {
     mat.fill(40, 780 * 720 * 3, 890 * 720 * 3);
     expect(floorOf(mat, 720, 1280)?.at).not.toBe(750);
     expect(floorOf(mat, 720, 1280, 750)).toEqual({ at: 750, colour: "#949494" });
+    // Read from the one clean side, where a post or a head stands at the other: no level to hold, the floor's colour that side's.
+    const post = room(720, 1280, [213, 213, 213], [120, 120, 122], 860);
+    for (let y = 0; y < 1280; y++) post.fill(20, y * 720 * 3, (y * 720 + 40) * 3);
+    expect(floorOf(post, 720, 1280)).toBeNull();
+    expect(floorOf(post, 720, 1280, null, "right")).toEqual({ at: 860, colour: "#78787A" });
+    expect(floorOf(post, 720, 1280, 860, "left")?.colour).toBe("#141414");
     for (const outside of [0, 1280, -4, 12.5]) expect(() => floorOf(mat, 720, 1280, outside)).toThrow("is not a row of the file");
   });
 });
@@ -680,6 +686,15 @@ describe("65c: a bar's end crossing a side is no shading of the wall behind it",
     expect(wallClear(left)).toEqual([...left.slice(0, 4), "#CFCECE", "#CFCECE", "#CFCECE", ...left.slice(7)]);
     const right = ["#D1D0D0", "#D0CFCF", "#CFCECE", "#9FA09F", "#AAA9A9", "#CFCECE", "#CFCECE", "#CFCECE", "#CFCECE"];
     expect(wallClear(right)).toEqual([...right.slice(0, 3), "#CFCECE", "#CFCECE", ...right.slice(5)]);
+  });
+
+  it("65d: Kd's rack pull clip, its right side as read: the bar's far plate down to the floor line is taken out where a floor is known, and left where none is", () => {
+    const right = ["#D3D4D0", "#CDCFCA", "#CCCEC9", "#CDCECA", "#CFCDCA", "#CFCFCB", "#C3C2C0", "#838585", "#66696C"];
+    expect(wallClear(right, true)).toEqual([...right.slice(0, 7), "#C3C2C0", "#C3C2C0"]);
+    expect(wallClear(right)).toEqual(right);
+    // A wall that only shades to its foot, and one dark for four colours, keep their own.
+    expect(wallClear([200, 200, 200, 190, 180].map(grey), true)).toEqual([200, 200, 200, 190, 180].map(grey));
+    expect(wallClear([200, 200, 200, 100, 100, 100, 100].map(grey), true)).toEqual([200, 200, 200, 100, 100, 100, 100].map(grey));
   });
 
   it.each([

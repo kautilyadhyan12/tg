@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop } from "react-native-svg";
 import { colours, sizes } from "../../look/colours";
@@ -61,14 +61,17 @@ export function MuscleFigure({
 }
 
 /** A line from a drawn muscle to its name, in the space beside the figure's head. Nothing when this side does not
- *  show the muscle. */
-export function MuscleLeader({ sex, side, muscle, name, width }: { sex: Sex; side: Side; muscle: string; name: string; width: number }) {
+ *  show the muscle. `reach` is how far across from the figure's left the name may end (65d: "Lower back" was drawn past its
+ *  box); none where nothing is near. */
+export function MuscleLeader({ sex, side, muscle, name, width, reach }: { sex: Sex; side: Side; muscle: string; name: string; width: number; reach: number | null }) {
+  const [wide, setWide] = useState(0);
   const at = centreOf(figureName(sex, side), muscle);
   if (at === null) return null;
   const scale = width / FIGURE_BOX.width;
   const x1 = (at.x - FIGURE_BOX.x) * scale;
   const y1 = (at.y - FIGURE_BOX.y) * scale;
-  const x2 = width * 0.74;
+  const left = Math.min(width * 0.74 - 4, reach === null ? Infinity : reach - wide);
+  const x2 = left + 4;
   const y2 = width * 0.12;
   return (
     <>
@@ -76,7 +79,14 @@ export function MuscleLeader({ sex, side, muscle, name, width }: { sex: Sex; sid
         <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={colours.orangeLight} strokeWidth={1.5} />
         <Circle cx={x1} cy={y1} r={4} fill={colours.orangeLight} />
       </Svg>
-      <View pointerEvents="none" style={[styles.label, { left: x2 - 4, top: y2 - 13 }]}>
+      <View
+        testID="muscle-tag"
+        pointerEvents="none"
+        onLayout={(e) => {
+          setWide(Math.ceil(e.nativeEvent.layout.width));
+        }}
+        style={[styles.label, { left, top: y2 - 13 }]}
+      >
         <Txt kind="tiny" colour="onOrange" style={styles.words} numberOfLines={1}>
           {name}
         </Txt>

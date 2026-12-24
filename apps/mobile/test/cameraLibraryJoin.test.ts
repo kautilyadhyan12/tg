@@ -256,7 +256,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["barbell_good_morning", "3f86290c", "42e2d497"],
     ["barbell_hip_thrust", "30cfba3e", "aa372a20"],
     ["barbell_overhead_squat", "0614360d", "c7675ae6"],
-    ["barbell_rack_pull", "2896f6a2", "f176a3bd"],
+    ["barbell_rack_pull", "a9141265", "bfe512c9"],
     ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8"],
     ["barbell_zercher_squat", "59ec41a7", "8b9144c5"],
     ["calf_raise", "c27ed331", "178e6f4d"],
@@ -287,7 +287,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["sumo_squat", "bb864771", "f9aec100"],
     ["weight_plate_forward_lunge", "55112e94", "675878d1"],
     ["weight_plate_goblet_squat", "1529031d", "78e82261"],
-    ["weight_plate_sit_up", "caeeecf4", "8946d3d0"],
+    ["weight_plate_sit_up", "3594ce82", "32760d4d"],
   ];
 
   it("the worst thing: every exercise with a clip shows its own clip, picture, small picture and question picture, no two the same", () => {

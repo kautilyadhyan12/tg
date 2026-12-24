@@ -5277,12 +5277,21 @@ two sit-ups.
 - **A snatch-grip deadlift's knees:** Kd's file bends them 15 to 30 degrees and his clip about 75, as the two guides teach (hips at or just
   above level with the knees); the page says to push the hips back first and to bend the knees once the pipe is past them.
 - **A thing two or three colours tall at a side** (`wallClear`, `THING_STOPS_MOST`): whole plates reach both edges of the good morning clip and
-  ran down the screen as dark smears; taken out where the wall above and below agrees and is itself two colours tall. Of the 112
-  walls written, only that clip's two change.
+  ran down the screen as dark smears; taken out where the wall above and below agrees and is itself two colours tall. Of the 84
+  walls published before 65d none changes.
 - **A floor line given by hand** (`--floor-at <picture's row>,<clip's row>`): the Barbell Hip Thrust's floor is 39 % down, above where a line
   is looked for (40 %), and the Weighted Sit-Up's mat has a sharper edge below its floor's line.
 - **A clip that cuts the person off at a side** (`--cut-off-side`): the Weighted Sit-Up's cuts her hair off at its right edge, 7.8 shades off
   melted from the first column; the 8 columns along each side are all wall and floor.
+- **A side a thing stands all down** (`--side-from <left|right>`): the rack's post is at the left edge of the Barbell Rack Pull's clip, and her
+  hair tinted the right of the Weighted Sit-Up's; the wall and floor are read from the clean side and run down both. With a floor known,
+  one to three colours down to it that are far off the wall above (the bar's far plate standing on the floor line) are a thing too. The
+  rack pull stands in its own room so, never in 65b's one colour, which showed it as a box on the phone.
+- **The camera question keeps the head on the phone** (`stillPlace`, `noseAcross`): the Hip Extension's body lies across its picture, and
+  his head, out beyond the camera's corners, was 45 points off the phone's edge. A head out at a side counts as the body's, and the picture is
+  made smaller or moved across only where it would be cut off: no exercise whose head was in moves.
+- **The muscle's tag ends inside its box** (`MuscleLeader`, `reach`): "Lower back", the first main muscle of the Hip Extension and the Rack Pull,
+  was drawn past it.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
