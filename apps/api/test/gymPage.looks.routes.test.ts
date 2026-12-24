@@ -380,11 +380,11 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   );
 
   it(
-    "every look on the list is kept, the five that move (Q13) among them: saved by the owner, read back in Your website and by visitors",
+    "every look on the list is kept, the eight that move (Q13) among them: saved by the owner, read back in Your website and by visitors",
     async () => {
       const owner = await makeUser("every-look-owner");
       const gym = await makeOrg(owner.cookies, "Every Look Gym");
-      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull"]);
+      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull", "flyover", "gallery", "dots"]);
       for (const look of [...GYM_PAGE_LOOKS].reverse()) {
         expect((await put(pageUrl(gym.org.id), { ...PAGE, look, colour: "purple" }, owner.cookies)).statusCode, look).toBe(200);
         expect(await stored(gym.org.id), look).toEqual({ look, colour: "purple", parts: EVERY_PART });

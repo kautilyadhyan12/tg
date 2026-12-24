@@ -445,9 +445,9 @@ export const GYM_PAGE_MEMBERSHIP_WORDS = {
 // The business picks one look and one colour. Every colour reads at 7 to 1 or more in every look: the shades themselves are
 // the web's (`apps/web/src/pages/gymPageLooks.js`), measured by its test. More looks are added here as data. The four still
 // looks came with Q3; the styles of Kd's video come after them (Q13, `rulings/2026-12-09-q3.md`), each drawn with KWAZO's
-// pictures for the business's kind: the first, Comic, with Q13-a; the next four with Q13-b.
+// pictures for the business's kind: the first, Comic, with Q13-a; the next four with Q13-b; the three with depth with Q13-c.
 
-export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull"] as const;
+export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull", "flyover", "gallery", "dots"] as const;
 export const gymPageLookSchema = z.enum(GYM_PAGE_LOOKS);
 export type GymPageLook = z.infer<typeof gymPageLookSchema>;
 export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = {
@@ -460,6 +460,9 @@ export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = {
   cutouts: "Paper cutouts",
   liquid: "Liquid",
   pull: "Pull-back",
+  flyover: "Flyover",
+  gallery: "3D gallery",
+  dots: "Dots",
 };
 
 export const GYM_PAGE_COLOURS = ["orange", "red", "pink", "purple", "blue", "teal", "green", "yellow", "black"] as const;
