@@ -34,13 +34,94 @@ export interface PlateNumbers {
   fatG: number;
 }
 
+/** The plate itself, `shown` points across: its rim the calories, its three parts filling with what was eaten. */
+function PlateDrawing({ goal, eaten, shown }: { goal: PlateNumbers; eaten: PlateNumbers | null; shown: number }) {
+  const id = useId().replace(/:/g, "");
+  const around = 2 * Math.PI * RIM;
+  const calShare = plateShare(eaten?.kcal ?? null, goal.kcal);
+  return (
+    <Svg width={shown} height={shown} viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}>
+      <Defs>
+        <RadialGradient id={`rim${id}`} cx="38%" cy="32%" r="80%">
+          <Stop offset="0" stopColor={colours.plateRim} />
+          <Stop offset="1" stopColor={colours.raised} />
+        </RadialGradient>
+        <LinearGradient id={`cal${id}`} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={colours.orangeLight} />
+          <Stop offset="1" stopColor={colours.calDeep} />
+        </LinearGradient>
+        {PLATE_PARTS.map((p) => {
+          const reach = fillReach(plateShare(eaten?.[p.key] ?? null, goal[p.key]), INNER, OUTER);
+          return (
+            <ClipPath key={clipId(p.key, id, reach)} id={clipId(p.key, id, reach)}>
+              <Path d={partPath(C, C, p.from, p.from + PART_SWEEP, INNER, reach)} />
+            </ClipPath>
+          );
+        })}
+      </Defs>
+      <Circle cx={C} cy={C} r={C - 4} fill={`url(#rim${id})`} stroke={colours.plateEdge} strokeWidth={1} />
+      <Path d={edgePath(C, C, 200, 290, 104)} stroke={colours.plateRimLight} strokeWidth={2} strokeLinecap="round" fill="none" />
+      <Circle cx={C} cy={C} r={RIM} stroke={colours.scrim} strokeWidth={9} fill="none" />
+      {calShare > 0 ? (
+        <Circle
+          cx={C}
+          cy={C}
+          r={RIM}
+          stroke={`url(#cal${id})`}
+          strokeWidth={7}
+          strokeLinecap="round"
+          fill="none"
+          strokeDasharray={`${String(around * calShare)} ${String(around)}`}
+          transform={`rotate(-90 ${String(C)} ${String(C)})`}
+        />
+      ) : null}
+      <Circle cx={C} cy={C} r={WELL} fill={colours.plateWell} stroke={colours.scrim} strokeWidth={2} />
+      {PLATE_PARTS.map((p) => {
+        const share = plateShare(eaten?.[p.key] ?? null, goal[p.key]);
+        const reach = fillReach(share, INNER, OUTER);
+        const to = p.from + PART_SWEEP;
+        return (
+          <G key={p.key}>
+            <Path d={partPath(C, C, p.from, to, INNER, OUTER)} fill={colours[p.colour]} fillOpacity={0.1} stroke={colours[p.colour]} strokeOpacity={0.85} strokeWidth={1.5} strokeDasharray="4 3" />
+            <Path d={edgePath(C, C, p.from + 2, to - 2, OUTER + 4)} stroke={colours[p.colour]} strokeOpacity={0.55} strokeWidth={3} strokeLinecap="round" fill="none" />
+            {share > 0 ? (
+              <>
+                <G clipPath={`url(#${clipId(p.key, id, reach)})`}>
+                  <G transform={`translate(${String(C - OUTER)} ${String(C - OUTER)})`}>
+                    <SvgImage href={pictures[p.picture]} width={OUTER * 2} height={OUTER * 2} preserveAspectRatio="xMidYMid slice" />
+                  </G>
+                </G>
+                <Path d={edgePath(C, C, p.from + 1, to - 1, reach)} stroke={colours[p.colour]} strokeOpacity={0.3} strokeWidth={9} strokeLinecap="round" fill="none" />
+                <Path d={edgePath(C, C, p.from + 1, to - 1, reach)} stroke={colours[p.colour]} strokeWidth={4} strokeLinecap="round" fill="none" />
+              </>
+            ) : null}
+          </G>
+        );
+      })}
+      <Circle cx={C} cy={C} r={HUB} fill={colours.page} stroke={colours.lineStrong} strokeWidth={1} />
+    </Svg>
+  );
+}
+
+/** With no daily numbers there is nothing to fill the plate against: it stays empty. */
+const NO_GOAL: PlateNumbers = { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 };
+
+/** The plate small, with its fork and knife and no words of its own (the Dashboard's Today, 43h): the number eaten stands
+ *  under it, and is what a screen reader reads. */
+export function SmallPlate({ goal, eaten }: { goal: PlateNumbers | null; eaten: PlateNumbers | null }) {
+  return (
+    <View style={styles.smallTable}>
+      <Fork height={94} />
+      <PlateDrawing goal={goal ?? NO_GOAL} eaten={eaten} shown={112} />
+      <Knife height={94} />
+    </View>
+  );
+}
+
 /** `eaten` is null where a meal of the day has no numbers yet: the plate stays empty, never guessed. `planned`: the day's plan
  *  itself, as You're all set shows it (43b): the plate full, the day's number in its middle and each part's grams. */
 export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: { goal: PlateNumbers; eaten: PlateNumbers | null; left: ((key: keyof PlateNumbers) => string) | null; planned?: boolean }) {
   const eaten = planned ? goal : eatenSoFar;
-  const id = useId().replace(/:/g, "");
-  const around = 2 * Math.PI * RIM;
-  const calShare = plateShare(eaten?.kcal ?? null, goal.kcal);
   return (
     <View style={styles.box}>
       <View style={styles.table}>
@@ -50,66 +131,7 @@ export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: {
           accessible
           accessibilityLabel={planned ? `${count(goal.kcal)} kcal a day` : `Calories, ${eaten === null ? "not known" : count(eaten.kcal)} of ${count(goal.kcal)} kcal`}
         >
-          <Svg width={SHOWN} height={SHOWN} viewBox={`0 0 ${String(SIZE)} ${String(SIZE)}`}>
-            <Defs>
-              <RadialGradient id={`rim${id}`} cx="38%" cy="32%" r="80%">
-                <Stop offset="0" stopColor={colours.plateRim} />
-                <Stop offset="1" stopColor={colours.raised} />
-              </RadialGradient>
-              <LinearGradient id={`cal${id}`} x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor={colours.orangeLight} />
-                <Stop offset="1" stopColor={colours.calDeep} />
-              </LinearGradient>
-              {PLATE_PARTS.map((p) => {
-                const reach = fillReach(plateShare(eaten?.[p.key] ?? null, goal[p.key]), INNER, OUTER);
-                return (
-                  <ClipPath key={clipId(p.key, id, reach)} id={clipId(p.key, id, reach)}>
-                    <Path d={partPath(C, C, p.from, p.from + PART_SWEEP, INNER, reach)} />
-                  </ClipPath>
-                );
-              })}
-            </Defs>
-            <Circle cx={C} cy={C} r={C - 4} fill={`url(#rim${id})`} stroke={colours.plateEdge} strokeWidth={1} />
-            <Path d={edgePath(C, C, 200, 290, 104)} stroke={colours.plateRimLight} strokeWidth={2} strokeLinecap="round" fill="none" />
-            <Circle cx={C} cy={C} r={RIM} stroke={colours.scrim} strokeWidth={9} fill="none" />
-            {calShare > 0 ? (
-              <Circle
-                cx={C}
-                cy={C}
-                r={RIM}
-                stroke={`url(#cal${id})`}
-                strokeWidth={7}
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={`${String(around * calShare)} ${String(around)}`}
-                transform={`rotate(-90 ${String(C)} ${String(C)})`}
-              />
-            ) : null}
-            <Circle cx={C} cy={C} r={WELL} fill={colours.plateWell} stroke={colours.scrim} strokeWidth={2} />
-            {PLATE_PARTS.map((p) => {
-              const share = plateShare(eaten?.[p.key] ?? null, goal[p.key]);
-              const reach = fillReach(share, INNER, OUTER);
-              const to = p.from + PART_SWEEP;
-              return (
-                <G key={p.key}>
-                  <Path d={partPath(C, C, p.from, to, INNER, OUTER)} fill={colours[p.colour]} fillOpacity={0.1} stroke={colours[p.colour]} strokeOpacity={0.85} strokeWidth={1.5} strokeDasharray="4 3" />
-                  <Path d={edgePath(C, C, p.from + 2, to - 2, OUTER + 4)} stroke={colours[p.colour]} strokeOpacity={0.55} strokeWidth={3} strokeLinecap="round" fill="none" />
-                  {share > 0 ? (
-                    <>
-                      <G clipPath={`url(#${clipId(p.key, id, reach)})`}>
-                        <G transform={`translate(${String(C - OUTER)} ${String(C - OUTER)})`}>
-                          <SvgImage href={pictures[p.picture]} width={OUTER * 2} height={OUTER * 2} preserveAspectRatio="xMidYMid slice" />
-                        </G>
-                      </G>
-                      <Path d={edgePath(C, C, p.from + 1, to - 1, reach)} stroke={colours[p.colour]} strokeOpacity={0.3} strokeWidth={9} strokeLinecap="round" fill="none" />
-                      <Path d={edgePath(C, C, p.from + 1, to - 1, reach)} stroke={colours[p.colour]} strokeWidth={4} strokeLinecap="round" fill="none" />
-                    </>
-                  ) : null}
-                </G>
-              );
-            })}
-            <Circle cx={C} cy={C} r={HUB} fill={colours.page} stroke={colours.lineStrong} strokeWidth={1} />
-          </Svg>
+          <PlateDrawing goal={goal} eaten={eaten} shown={SHOWN} />
           <View style={styles.hub} pointerEvents="none">
             <Txt kind="strong" numberOfLines={1} fit style={styles.hubNumber}>
               {eaten === null ? NOT_KNOWN : count(eaten.kcal)}
@@ -161,6 +183,7 @@ export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: {
 const styles = StyleSheet.create({
   box: { gap: 10 },
   table: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  smallTable: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   plate: { width: SHOWN, height: SHOWN, alignItems: "center", justifyContent: "center" },
   hub: { position: "absolute", width: ((HUB * 2 - 6) * SHOWN) / SIZE, alignItems: "center" },
   hubNumber: { fontSize: 16, lineHeight: 20 },

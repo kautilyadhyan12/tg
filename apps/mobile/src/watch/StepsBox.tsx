@@ -22,7 +22,7 @@ import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
 import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
-import { createSteps, lastDays, stepsSender, type Steps, type StepsView } from "./stepsSync";
+import { createSteps, lastDays, noStepsFound, stepsSender, type Steps, type StepsView } from "./stepsSync";
 
 const StepsContext = createContext<Steps | null>(null);
 
@@ -88,34 +88,19 @@ export function stepDayWords(day: string, today: string): string {
 /** "6,240 steps", "1 step". */
 export const stepsWords = (steps: number): string => `${count(steps)} ${steps === 1 ? "step" : "steps"}`;
 
+/** A phone that cannot count steps. */
+export const cannotCountWords = (): string => (Platform.OS === "ios" ? "Steps can't be counted on this device." : "Step counting needs Android 14 or later.");
+
 /** The Steps box on the Running page (Kd, 2026-12-04). `focused`: the page is what the person sees, so the steps are read again. */
 export function StepsBox({ focused }: { focused: boolean }) {
   const { steps, view } = useSteps();
-  const { link: health, view: healthView } = useHealthLink();
   /** The sheet, and the step it opens on: the days, Set up (one box for runs and steps), or Disconnect. */
   const [open, setOpen] = useState<SheetStart | null>(null);
-  /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
-  const [refused, setRefused] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const HC = healthStoreName();
-  const iPhone = Platform.OS === "ios";
 
   useEffect(() => {
     if (focused) void steps?.read(false);
   }, [focused, steps]);
 
-  /** Allow, where steps were left off: Android's box for Steps alone. */
-  const allow = () => {
-    if (steps === null) return;
-    setBusy(true);
-    void steps.allow().then((answer) => {
-      setBusy(false);
-      setRefused(answer === "refused");
-    });
-  };
-  const openSettings = () => {
-    healthNative?.openSettings();
-  };
   const sheet = (
     <StepsSheet
       open={open !== null}
@@ -135,11 +120,9 @@ export function StepsBox({ focused }: { focused: boolean }) {
     </View>
   );
 
-  /** An iPhone has counted its steps all along: none at all is Steps left off in Apple's box. Said in the box's own words,
-   *  never inside its button, where a screen reader would not reach it (41f-ii's round one, L2). */
-  const noneOnIPhone = iPhone && view.phase === "on" && view.days !== null && view.days.length === 0;
-
-  if (view.phase === "on" && view.days !== null && !noneOnIPhone) {
+  // No steps found is said in the box's own words, never inside its button, where a screen reader would not reach it (41f-ii's
+  // round one, L2).
+  if (view.phase === "on" && view.days !== null && !noStepsFound(view, Platform.OS === "ios")) {
     const now = new Date();
     const week = lastDays(view.days, now, STEP_DAYS_SHOWN);
     const today = week[week.length - 1]?.[1] ?? 0;
@@ -199,69 +182,101 @@ export function StepsBox({ focused }: { focused: boolean }) {
         <Art />
         <View style={styles.inner}>
           {title}
-          {noneOnIPhone ? (
-            <>
-              <Txt kind="small" style={styles.narrow}>{`No steps found. Check that KWAZO is allowed to read Steps in ${HC}.`}</Txt>
-              <View style={styles.actions}>
-                <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
-                <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { setOpen("disconnect"); }} />
-              </View>
-            </>
-          ) : view.phase === "loading" || (view.phase === "on" && !view.failed) ? (
-            <Shown kind="h1" width={96} value={null} />
-          ) : view.phase === "on" ? (
-            <>
-              <Txt kind="small" style={styles.narrow}>
-                {"Your steps couldn't load."}
-              </Txt>
-              <Button kind="link" label="Try again" style={styles.start} onPress={() => void steps?.read(true)} />
-            </>
-          ) : view.phase === "none" ? (
-            <Txt kind="small" style={styles.narrow}>
-              {iPhone ? "Steps can't be counted on this device." : "Step counting needs Android 14 or later."}
-            </Txt>
-          ) : view.phase === "update" ? (
-            <>
-              <Txt kind="small" style={styles.narrow}>{`To count your steps, update ${HC}.`}</Txt>
-              <Button label="Update" small style={styles.start} onPress={() => { healthNative?.openStore(); }} />
-            </>
-          ) : view.phase === "off" ? (
-            <>
-              <Txt kind="body" style={styles.narrow}>
-                Track your daily steps from your phone and watch.
-              </Txt>
-              {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
-              <Button label="Set up" say="Set up steps" small style={styles.start} onPress={() => { setOpen("setup"); }} />
-            </>
-          ) : health?.needsRestart() === true ? (
-            // A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone.
-            <Txt kind="small" style={styles.narrow}>
-              To allow steps, close KWAZO and open it again.
-            </Txt>
-          ) : !healthView.stepsAsked ? (
-            // Set up for runs before one Set up covered steps: never asked about Steps, so asked here, with no warning.
-            <>
-              <Txt kind="body" style={styles.narrow}>
-                Track your daily steps from your phone and watch.
-              </Txt>
-              <Button label="Allow" say="Allow steps" small busy={busy} style={styles.start} onPress={allow} />
-            </>
-          ) : (
-            <>
-              <Txt kind="small" colour="badText" style={styles.narrow}>{`KWAZO isn't allowed to read your steps in ${HC}.`}</Txt>
-              <View style={styles.actions}>
-                <Button label="Allow" say="Allow steps" small busy={busy} onPress={allow} />
-                {refused ? (
-                  <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
-                ) : (
-                  <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { setOpen("disconnect"); }} />
-                )}
-              </View>
-            </>
-          )}
+          <StepsAsk narrow go={setOpen} />
         </View>
       </Card>
       {sheet}
+    </>
+  );
+}
+
+/** What stands where there are no steps to show, and the button that puts it right: in the Steps box, and in the sheet the
+ *  Dashboard's Today opens (43h). `narrow`: the words keep clear of the box's picture. */
+function StepsAsk({ narrow = false, go }: { narrow?: boolean; go: (step: "setup" | "disconnect") => void }) {
+  const { steps, view } = useSteps();
+  const { link: health, view: healthView } = useHealthLink();
+  /** Android said no to Allow's box: pressed again, it may show nothing, so Health Connect's own page is offered too. */
+  const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const HC = healthStoreName();
+  const iPhone = Platform.OS === "ios";
+  const words = narrow ? styles.narrow : null;
+
+  /** Allow, where steps were left off: Android's box for Steps alone. */
+  const allow = () => {
+    if (steps === null) return;
+    setBusy(true);
+    void steps.allow().then((answer) => {
+      setBusy(false);
+      setRefused(answer === "refused");
+    });
+  };
+  const openSettings = () => {
+    healthNative?.openSettings();
+  };
+
+  return (
+    <>
+      {noStepsFound(view, iPhone) ? (
+        <>
+          <Txt kind="small" style={words}>{`No steps found. Check that KWAZO is allowed to read Steps in ${HC}.`}</Txt>
+          <View style={styles.actions}>
+            <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
+            <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { go("disconnect"); }} />
+          </View>
+        </>
+      ) : view.phase === "loading" || (view.phase === "on" && !view.failed) ? (
+        <Shown kind="h1" width={96} value={null} />
+      ) : view.phase === "on" ? (
+        <>
+          <Txt kind="small" style={words}>
+            {"Your steps couldn't load."}
+          </Txt>
+          <Button kind="link" label="Try again" style={styles.start} onPress={() => void steps?.read(true)} />
+        </>
+      ) : view.phase === "none" ? (
+        <Txt kind="small" style={words}>
+          {cannotCountWords()}
+        </Txt>
+      ) : view.phase === "update" ? (
+        <>
+          <Txt kind="small" style={words}>{`To count your steps, update ${HC}.`}</Txt>
+          <Button label="Update" small style={styles.start} onPress={() => { healthNative?.openStore(); }} />
+        </>
+      ) : view.phase === "off" ? (
+        <>
+          <Txt kind="body" style={words}>
+            Track your daily steps from your phone and watch.
+          </Txt>
+          {/* Google asks apps never to offer "Connect" to Health Connect itself, and to say "Set up". */}
+          <Button label="Set up" say="Set up steps" small style={styles.start} onPress={() => { go("setup"); }} />
+        </>
+      ) : health?.needsRestart() === true ? (
+        // A Disconnect waits for KWAZO to close (Android takes the permissions back then): Allow would be undone.
+        <Txt kind="small" style={words}>
+          To allow steps, close KWAZO and open it again.
+        </Txt>
+      ) : !healthView.stepsAsked ? (
+        // Set up for runs before one Set up covered steps: never asked about Steps, so asked here, with no warning.
+        <>
+          <Txt kind="body" style={words}>
+            Track your daily steps from your phone and watch.
+          </Txt>
+          <Button label="Allow" say="Allow steps" small busy={busy} style={styles.start} onPress={allow} />
+        </>
+      ) : (
+        <>
+          <Txt kind="small" colour="badText" style={words}>{`KWAZO isn't allowed to read your steps in ${HC}.`}</Txt>
+          <View style={styles.actions}>
+            <Button label="Allow" say="Allow steps" small busy={busy} onPress={allow} />
+            {refused ? (
+              <Button kind="link" label={`Open ${HC}`} onPress={openSettings} />
+            ) : (
+              <Button kind="dangerLink" label="Disconnect" say={`Disconnect ${HC}`} onPress={() => { go("disconnect"); }} />
+            )}
+          </View>
+        </>
+      )}
     </>
   );
 }
@@ -276,7 +291,8 @@ function Art() {
   );
 }
 
-type SheetStart = "main" | "setup" | "disconnect";
+/** `ask`: why there are no steps, with its button (from the Dashboard's Today, 43h). */
+type SheetStart = "main" | "setup" | "ask" | "disconnect";
 
 /** The sheet: each of the last seven days, newest first; Health Connect's settings (Apple Health on an iPhone); Disconnect,
  *  which asks first. Opened
@@ -292,6 +308,12 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
     if (open) setStep(startAt);
   }, [open, startAt]);
 
+  // Allowed, or found: the page under the sheet shows the steps now.
+  const shown = view.phase === "on" && view.days !== null && !noStepsFound(view, iPhone);
+  useEffect(() => {
+    if (open && step === "ask" && shown) onClose();
+  }, [open, step, shown, onClose]);
+
   const now = new Date();
   const week = view.days === null ? [] : [...lastDays(view.days, now, STEP_DAYS_SHOWN)].reverse();
   const today = week[0]?.[0] ?? "";
@@ -299,7 +321,7 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
   return (
     <Sheet open={open} title="Steps" onClose={onClose}>
       {step === "disconnect" ? (
-        <DisconnectStep othersHere={view.othersHere} onKeep={() => { setStep("main"); }} onDone={onClose} />
+        <DisconnectStep othersHere={view.othersHere} onKeep={() => { setStep(startAt === "ask" ? "ask" : "main"); }} onDone={onClose} />
       ) : step === "setup" ? (
         <SetUpStep
           othersHere={view.othersHere}
@@ -310,6 +332,10 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
           }}
           onNotNow={onClose}
         />
+      ) : step === "ask" ? (
+        <View style={styles.step}>
+          <StepsAsk go={setStep} />
+        </View>
       ) : (
         <View style={styles.step}>
           {week.length === 0 ? null : (

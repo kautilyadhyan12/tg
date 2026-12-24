@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STEPS_DAY_MOST, stepDaysRequestSchema, stepsFileSchema, type StepDaysRequest } from "@app/shared";
 import { createHealthLink } from "../src/watch/healthLink";
 import type { HealthNative } from "../src/watch/healthNative";
-import { READ_AGAIN_MS, READ_STEPS, SEND_AGAIN_MS, changedDays, createSteps, lastDays, phoneDay, stepsSender, type StepsSent } from "../src/watch/stepsSync";
+import { READ_AGAIN_MS, READ_STEPS, SEND_AGAIN_MS, changedDays, createSteps, lastDays, phoneDay, stepsSender, stepsToday, type StepsSent, type StepsView } from "../src/watch/stepsSync";
 type Session = Parameters<typeof stepsSender>[0];
 
 // Steps through Health Connect (ROADMAP Stage 5 item 40b), the phone's side: whose steps are read, what is shown, what is
@@ -368,6 +368,31 @@ describe("the days shown and the days sent", () => {
       expect(steps.view()).toMatchObject({ phase: "on", failed: true, days: null });
       expect(s.sent).toEqual([]);
     }
+  });
+});
+
+describe("today's steps on the Dashboard (43h): never a 0 for steps nobody read", () => {
+  const now = new Date(NOW);
+  const week: [string, number][] = [["2026-12-02", 9214], ["2026-12-03", 6240]];
+  const yesterday: [string, number][] = [["2026-12-02", 9214]];
+  const at = (phase: StepsView["phase"], days: StepsView["days"], failed = false): StepsView => ({ phase, days, failed, othersHere: false });
+  it.each([
+    ["still being read", at("loading", null), false, { kind: "loading" }],
+    ["set up, the first read on its way", at("on", null), false, { kind: "loading" }],
+    ["set up, and the read failed", at("on", null, true), false, { kind: "failed" }],
+    ["today's number", at("on", week), false, { kind: "count", steps: 6240 }],
+    ["today's number stays when a later read fails", at("on", week, true), false, { kind: "count", steps: 6240 }],
+    ["read, and no steps today yet: a true 0", at("on", yesterday), false, { kind: "count", steps: 0 }],
+    ["yesterday's days held and today's read failed", at("on", yesterday, true), false, { kind: "failed" }],
+    ["Android's first day, nothing counted yet: a true 0", at("on", []), false, { kind: "count", steps: 0 }],
+    ["an iPhone handing over none at all", at("on", []), true, { kind: "ask", why: "notFound" }],
+    ["an iPhone's number", at("on", week), true, { kind: "count", steps: 6240 }],
+    ["not set up", at("off", null), false, { kind: "ask", why: "off" }],
+    ["set up, Steps not allowed, days held from before", at("blocked", week), false, { kind: "ask", why: "blocked" }],
+    ["Health Connect to be updated", at("update", null), false, { kind: "ask", why: "update" }],
+    ["a phone that cannot count steps", at("none", null), false, { kind: "none" }],
+  ] as const)("%s", (_, view, iPhone, says) => {
+    expect(stepsToday(view, now, iPhone)).toEqual(says);
   });
 });
 

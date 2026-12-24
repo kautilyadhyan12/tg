@@ -386,6 +386,79 @@ describe("I set up steps, and see today's steps and my week on the Running page"
   });
 });
 
+// 43h: today's steps in the Dashboard's Today, by the same reading as the Steps box on the Running page. Never a 0 for steps
+// nobody read, and never the steps of somebody else who set up on the same phone.
+describe("I open the app and see today's steps on the Dashboard, or what to press to have them", () => {
+  const openDashboard = async (s: ReturnType<typeof stepsServer>, user = RAVI) => {
+    await render(<App extra={extra} store={memoryStore(kept(1, user))} ask={s.ask} />);
+    return within(await screen.findByTestId("today-numbers"));
+  };
+
+  it("not set up: Set up, no number; pressed, the same Set up box; then today's steps", async () => {
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer());
+    await fireEvent.press(await today.findByRole("button", { name: "Set up steps" }));
+    const box = within(await screen.findByTestId("health-connect-set-up"));
+    expect(today.queryByLabelText(/^\d.* steps$/)).toBeNull();
+    await fireEvent.press(box.getByRole("button", { name: "Set up" }));
+    expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+    expect(screen.queryByTestId("health-connect-set-up")).toBeNull();
+  });
+
+  it("Asha on the phone where Ravi set up steps: she is asked to set up, and none of his steps are shown", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer(ASHA), ASHA);
+    expect(await today.findByRole("button", { name: "Set up steps" })).toBeTruthy();
+    await settle();
+    expect(today.queryByText("6,240")).toBeNull();
+  });
+
+  it("set up, with Steps not allowed: Allow opens the box that says so; allowed there, it closes and the steps show", async () => {
+    await setUpFile(RAVI.id);
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer());
+    await fireEvent.press(await today.findByRole("button", { name: "Allow steps" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Allow steps" }));
+    expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeNull();
+    });
+  });
+
+  it("Health Connect to be updated: Update opens the box that says so, and its button Google Play", async () => {
+    health.stepsStatus = "update";
+    const today = await openDashboard(stepsServer());
+    await fireEvent.press(await today.findByRole("button", { name: "Update to count steps" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByText(`To count your steps, update ${HC}.`)).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Update" }));
+    expect(health.opened).toContain("store");
+  });
+
+  it("a phone that cannot count steps says so, with nothing to press", async () => {
+    health.stepsStatus = "none";
+    const today = await openDashboard(stepsServer());
+    expect(await today.findByText("Step counting needs Android 14 or later.")).toBeTruthy();
+    expect(today.queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("Health Connect would not answer: the steps couldn’t load, never 0; the page's Try again brings them", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepsFail = true;
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer());
+    expect(await today.findByLabelText("Steps, couldn’t load")).toBeTruthy();
+    health.stepsFail = false;
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+    expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+  });
+});
+
 // 41f-ii: on an iPhone the steps come from Apple Health, said by its name, never Android's. Apple never says whether KWAZO
 // may read Steps, and an iPhone has counted its steps all along: a box with no steps at all says where to check.
 describe("I set up steps on my iPhone, and see today's steps from Apple Health on the Running page", () => {
@@ -446,6 +519,10 @@ describe("I set up steps on my iPhone, and see today's steps from Apple Health o
     await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
     expect(apple.opened).toBe(1);
     expect(s.sent).toEqual([]);
+    // The Dashboard's Today (43h) says the same, never 0 steps, and its button opens the same words.
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Check steps, none found" }));
+    expect(within(await screen.findByTestId("sheet")).getByText("No steps found. Check that KWAZO is allowed to read Steps in Apple Health.")).toBeTruthy();
   });
 
   // Round one, L1: set up before steps came to the iPhone, Apple's box never asked about Steps: the box asks, with Allow,

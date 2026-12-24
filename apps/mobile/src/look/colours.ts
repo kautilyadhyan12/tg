@@ -341,6 +341,9 @@ export type ColourName = keyof typeof colours;
 /** The stage the Library's body figures stand on: a warm pool of light in its middle (63a). */
 export const stageGlow = `radial-gradient(circle at 50% 45%, ${colours.stagePool}, rgba(255,138,31,0) 70%)`;
 
+/** The soft warm light the Dashboard's plate lies in (43h). */
+export const plateGlow = "radial-gradient(ellipse 50% 56% at 50% 78%, rgba(255,214,170,0.16) 0%, rgba(255,214,170,0.05) 55%, rgba(255,214,170,0) 100%)";
+
 /** What is pressed: orange running to light orange. */
 export const orangeGradient = `linear-gradient(135deg, ${colours.orange}, ${colours.orangeLight})`;
 /** A main button drawn raised (sign-in, 12e): light at its top, deeper at its foot. */

@@ -72,6 +72,29 @@ export function lastDays(days: PhoneStepDays, now: Date, count: number): [string
   return out;
 }
 
+/** An iPhone has counted its steps all along, and Apple never says whether KWAZO may read them: none at all is Steps left
+ *  off in Apple's box (41f-ii). */
+export const noStepsFound = (view: StepsView, iPhone: boolean): boolean => iPhone && view.phase === "on" && view.days !== null && view.days.length === 0;
+
+/** Today's steps for the Dashboard (43h): the number, or why there is none. `ask`: something the person can put right. */
+export type StepsToday =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "none" }
+  | { kind: "count"; steps: number }
+  | { kind: "ask"; why: "off" | "update" | "blocked" | "notFound" };
+
+/** Never a 0 for steps nobody read: not set up, not allowed, or a read that failed before today had any. */
+export function stepsToday(view: StepsView, now: Date, iPhone: boolean): StepsToday {
+  if (view.phase === "loading" || view.phase === "none") return { kind: view.phase };
+  if (view.phase !== "on") return { kind: "ask", why: view.phase };
+  if (view.days === null) return { kind: view.failed ? "failed" : "loading" };
+  if (noStepsFound(view, iPhone)) return { kind: "ask", why: "notFound" };
+  const today = phoneDay(now);
+  if (view.failed && !view.days.some(([day]) => day === today)) return { kind: "failed" };
+  return { kind: "count", steps: lastDays(view.days, now, 1)[0]?.[1] ?? 0 };
+}
+
 /** The days of the read window whose total differs from the one the server last took. A day Health Connect no longer has
  *  steps for (deleted there) is sent as 0; a day over the most is a fault and never sent. */
 export function changedDays(read: PhoneStepDays, sent: readonly (readonly [string, number])[], now: Date): { day: string; steps: number }[] {

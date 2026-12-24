@@ -7,6 +7,7 @@ import {
   goalsResponseSchema,
   mealPageEachSchema,
   myOrgsResponseSchema,
+  nutritionTargetsResponseSchema,
   MY_GYM_MEAL_PLANS_PATH,
   progressTrendSchema,
   runPageSchema,
@@ -28,11 +29,10 @@ import { boxShade, colours, orangeGradient, pictureShade, sizes } from "../look/
 import { Icon, type IconName } from "../look/Icon";
 import { Page } from "../look/Page";
 import { pictures, type PictureName } from "../look/pictures";
-import { Across, useAcross } from "../look/Across";
+import { Across } from "../look/Across";
 import { useColumnSide } from "../look/Sides";
 import { WholePictureTop } from "../look/PictureTop";
 import { Steps } from "../look/Progress";
-import { StatTile } from "../look/StatTile";
 import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { useZoneSaved } from "../session/TimeZoneSync";
@@ -42,10 +42,8 @@ import {
   challengeProgress,
   challengeWords,
   count,
-  hoursWords,
   latestBadges,
   noActivityWords,
-  NOT_KNOWN,
   recentActivity,
   waitingToday,
   type ActivityKind,
@@ -56,7 +54,10 @@ import {
 } from "./dashboard/words";
 import { Clock } from "./dashboard/Clock";
 import { useRead, type Read } from "./dashboard/useRead";
-import { useDayTurned, useToday, type Today } from "./dashboard/useToday";
+import { TodayNumbers, useStepsToday } from "./dashboard/TodayNumbers";
+import { useEatenToday } from "./dashboard/useEatenToday";
+import { useDayTurned, useToday } from "./dashboard/useToday";
+import { MEAL_PAGE_SIZE, TARGETS_READ } from "./food/day";
 import { IDEAS_READ } from "./food/MealIdeas";
 import { Recommended } from "./food/MealPlan";
 import { ExampleMealPlan, RecommendedFrame } from "./pro/proExamples";
@@ -96,10 +97,13 @@ export const DASHBOARD_READS = {
   recent: "/v1/workouts?limit=3",
   /** Gym workouts from a watch (40d), as many as Recent Activity shows. */
   appWorkouts: "/v1/training/app-workouts?limit=3",
-  /** More than Recent Activity shows: today's boxes add up every run of the day (43a), and 50 is the most
+  /** More than Recent Activity shows: Today adds up every run of the day (43a), and 50 is the most
    *  KWAZO records in one (RUNS_A_DAY_MOST). */
   runs: "/v1/geo/runs?limit=50",
   meals: "/v1/nutrition/meals?limit=3",
+  /** Today's plate (43h): the day's meals, as Food reads them, and the person's daily numbers. */
+  dayMeals: `/v1/nutrition/meals?limit=${String(MEAL_PAGE_SIZE)}`,
+  targets: TARGETS_READ,
   goals: GOALS_READ,
   ideas: IDEAS_READ,
   plan: "/v1/nutrition/diet-plan",
@@ -169,10 +173,13 @@ export function DashboardScreen() {
   const places = useRead(PLACES_READ, myOrgsResponseSchema);
   const firstGym = places.read.kind === "ok" ? (places.read.data.orgs.find((org) => org.isMember) ?? null) : null;
   const rank = useGymRank(firstGym?.id ?? null);
-  const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank];
+  const targets = useRead(DASHBOARD_READS.targets, nutritionTargetsResponseSchema);
+  const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank, targets];
   const now = new Date();
   const todays = useToday(week, runs, now);
-  const failed = todays.failed || reads.some((one) => one.read.kind === "failed");
+  const { eaten, again: eatenAgain } = useEatenToday(now);
+  const steps = useStepsToday(now, focused && awake, dayTurned);
+  const failed = todays.failed || eaten.kind === "failed" || steps.today.kind === "failed" || reads.some((one) => one.read.kind === "failed");
   // What was done today and is still on this phone is not in the server's numbers yet.
   const layer = useWorkoutLayer();
   const waiting = waitingToday(runsSent.waiting, now) + waitingToday(layer?.waiting.waiting ?? [], now);
@@ -227,12 +234,14 @@ export function DashboardScreen() {
             kind="link"
             onPress={() => {
               if (todays.failed) todays.again();
+              if (eaten.kind === "failed") eatenAgain();
+              if (steps.today.kind === "failed") steps.again();
               for (const one of reads) if (one.read.kind === "failed" && !(todays.failed && (one === week || one === runs))) one.again();
             }}
           />
         </Card>
       ) : null}
-      <Totals today={todays} waiting={waiting} me={me.read} />
+      <TodayNumbers today={todays} waiting={waiting} eaten={eaten} targets={targets.read} steps={steps.today} />
       <Across least={440} most={2}>
         <Experience me={me.read} week={week.read} now={now} />
         <ThisWeek week={week.read} now={now} />
@@ -366,42 +375,6 @@ export function DashboardScreen() {
 
 function known<T, R>(read: Read<T>, pick: (data: T) => R): R | null {
   return read.kind === "ok" ? pick(read.data) : null;
-}
-
-/** Today's numbers (43a), by the server's day; the level is the person's own, whatever the day. */
-function Totals({ today, waiting, me }: { today: Today; waiting: number; me: Read<GamificationMe> }) {
-  const { totals, failed, sumsFailed } = today;
-  const sums = totals?.sums ?? null;
-  const xp = known(me, (m) => m.xp);
-  // Two a row on a phone; four on a tablet, one row (21h-iii-a).
-  const tile = useAcross(2, 200, 4) === 4 ? styles.tileQuarter : undefined;
-  return (
-    <View style={styles.today}>
-      <View style={styles.between}>
-        <Txt kind="h3">Today</Txt>
-        {waiting === 0 ? null : <Txt kind="small">{`${count(waiting)} waiting to send`}</Txt>}
-      </View>
-      <View style={styles.grid}>
-        <StatTile picture="totalworkout" failed={failed} value={totals === null ? null : count(totals.sessions)} label={totals?.sessions === 1 ? "Session" : "Sessions"} style={tile} />
-        <StatTile picture="hourstrained" failed={sumsFailed} value={sums === null ? null : hoursWords(sums.durationMs)} label="Time trained" style={tile} />
-        <StatTile
-          picture="caloriesburned"
-          failed={sumsFailed}
-          value={sums === null ? null : sums.kcal === null ? NOT_KNOWN : count(sums.kcal)}
-          label="Calories burned"
-          {...(sums !== null && sums.kcal === null ? { say: "Calories burned, not measured" } : {})}
-          style={tile}
-        />
-        <StatTile
-          picture="currentlevel"
-          failed={me.kind === "failed"}
-          value={xp === null ? null : `Level ${count(xp.level)}`}
-          label={xp === null ? "Current Level" : `${count(xp.total)} XP earned`}
-          style={tile}
-        />
-      </View>
-    </View>
-  );
 }
 
 function Experience({ me, week, now }: { me: Read<GamificationMe>; week: Read<ProgressTrend>; now: Date }) {
@@ -822,9 +795,6 @@ const styles = StyleSheet.create({
   centre: { textAlign: "center" },
   fill: { position: "absolute", width: "100%", height: "100%" },
   shade: { experimental_backgroundImage: pictureShade },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  tileQuarter: { width: "22%" },
-  today: { gap: 8 },
   statShade: { experimental_backgroundImage: boxShade },
   split: { flexDirection: "row", padding: 0, gap: 0 },
   sideArt: { width: 92 },

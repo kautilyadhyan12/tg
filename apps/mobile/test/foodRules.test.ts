@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Meal, MealPage, NutritionTargetsResponse } from "@app/shared";
-import { MOST_MEAL_PAGES, aboutKcal, addDays, creditOf, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay } from "../src/screens/food/day";
+import { MOST_MEAL_PAGES, aboutKcal, addDays, creditOf, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay, wholeDaySums } from "../src/screens/food/day";
 import { OVER_THE_MOST_WORDS, amountFor, startWords, chosenItem, overTheMost, parseAmount, shownMeasures, loggedAmount, measureWords, startingAmount, stepped, underAGram, unitWords } from "../src/screens/food/measures";
 import { typedAmount } from "../src/screens/food/rows";
 
@@ -98,6 +98,25 @@ describe("the day's meals", () => {
     expect(dayWords(now, now)).toBe("Today");
     expect(dayWords(addDays(now, -1), now)).toBe("Yesterday");
     expect(dayWords(addDays(now, -2), now)).toBe("Mon, 26 Oct");
+  });
+});
+
+// 43h, THE WORST THING THAT JOB COULD DO TO A REAL PERSON: show them less than they ate as what they ate today. The
+// Dashboard has no room to say what is missing, so any meal missing from the sum means no number at all.
+describe("the worst thing (43h): never a smaller number than was eaten", () => {
+  const priced = { totals: meal(1, "", 540).totals };
+  const more = { totals: meal(2, "", 260).totals };
+  const waiting = { totals: null };
+  it.each([
+    ["nothing eaten yet is a true 0", { cut: false, unreadable: 0 }, [], 0],
+    ["every meal has its numbers", { cut: false, unreadable: 0 }, [priced, more], 800],
+    ["one meal logged with no signal, not priced yet", { cut: false, unreadable: 0 }, [priced, waiting], null],
+    ["the only meal not priced yet", { cut: false, unreadable: 0 }, [waiting], null],
+    ["a meal this app version cannot read", { cut: false, unreadable: 1 }, [priced], null],
+    ["a meal it cannot read, and no other", { cut: false, unreadable: 1 }, [], null],
+    ["a day not read to its start", { cut: true, unreadable: 0 }, [priced, more], null],
+  ] as const)("%s", (_, day, meals, kcal) => {
+    expect(wholeDaySums(day, meals)?.kcal ?? null).toBe(kcal);
   });
 });
 

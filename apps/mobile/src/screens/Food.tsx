@@ -51,6 +51,7 @@ import { AnswersLine, useAskFirst, useAskFirstContext } from "./askFirst";
 import { foodsOfRow } from "./food/planRules";
 import {
   MEAL_TYPES,
+  TARGETS_READ,
   aboutKcal,
   daySums,
   creditOf,
@@ -137,7 +138,6 @@ import { SharePill } from "./share/SharePill";
 // a meal changed or removed. Every number is the server's. A meal logged, and a change to one, is kept
 // on the phone until the server has it (food/outbox.ts).
 
-export const TARGETS_READ = "/v1/nutrition/targets";
 const NO_CONNECTION = "No connection. Try again.";
 const MEAL_CHANGED_WORDS = "This meal was changed on another device. Close it and open it again.";
 

@@ -52,7 +52,12 @@ export function useDayMeals(day: Date, sent: number, settle: (upTo: number) => v
     });
   }, [session, me, day, settle]);
 
+  // The first read, and another day's, are the tab's own below: here only a meal the server took or a time zone saved, so
+  // the day is never read twice at once.
+  const moved = useRef({ sent, zone });
   useEffect(() => {
+    if (moved.current.sent === sent && moved.current.zone === zone) return;
+    moved.current = { sent, zone };
     again();
   }, [again, sent, zone]);
 

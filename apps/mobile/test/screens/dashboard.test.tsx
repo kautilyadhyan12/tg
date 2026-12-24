@@ -90,8 +90,8 @@ const mealRow = (id: string, takenAt: string, mealName: string | null) => ({
 });
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
-/** Today's first box, once the week has come. */
-const SESSIONS = "2 Sessions";
+/** Today's first row, once the week has come. */
+const TRAINED = "1h trained";
 
 /** A person with a few weeks of training. */
 const trained: Record<string, Route> = {
@@ -124,12 +124,12 @@ describe("the worst thing: a 30-day streak never reads 0 while it loads (31h)", 
         };
       });
     await openApp({ ...trained, "/v1/gamification/me": slow });
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     const streak = screen.getByLabelText("day streak, loading");
     expect(within(streak).getByTestId("soft-bar")).toBeTruthy();
     expect(within(streak).queryByText("0")).toBeNull();
     expect(screen.queryByText("–")).toBeNull();
-    expect(screen.queryByText("Level 0")).toBeNull();
+    expect(screen.queryByText(/^Level \d/)).toBeNull();
     await act(async () => {
       answer?.();
       await Promise.resolve();
@@ -149,19 +149,108 @@ describe("the worst thing: a 30-day streak never reads 0 while it loads (31h)", 
       ...nothingElse,
     };
     await openApp(none);
-    expect(await screen.findByText("Level 1")).toBeTruthy();
-    expect(screen.getByText("0 XP earned")).toBeTruthy();
+    expect(await screen.findByText("Level 1 · 0/100 XP to Level 2")).toBeTruthy();
     expect(screen.getByLabelText("0 this week")).toBeTruthy();
     expect(screen.getByLabelText("0 day streak")).toBeTruthy();
     expect(screen.getByLabelText("0 freezes left")).toBeTruthy();
     expect(screen.getByText("0 of 7 days active")).toBeTruthy();
-    expect(screen.getByLabelText("0 Sessions")).toBeTruthy();
-    expect(screen.getByLabelText("0 Calories burned")).toBeTruthy();
-    expect(screen.getByLabelText("0 min Time trained")).toBeTruthy();
+    expect(screen.getByLabelText("0 kcal burned")).toBeTruthy();
+    expect(screen.getByLabelText("0 min trained")).toBeTruthy();
+    expect(await screen.findByLabelText("0 kcal eaten")).toBeTruthy();
     expect(screen.queryByText("–")).toBeNull();
     await waitFor(() => {
       expect(screen.queryAllByTestId("soft-bar")).toHaveLength(0);
     });
+  });
+});
+
+// 43h, THE WORST THING THIS JOB COULD DO TO A REAL PERSON: show them less than they ate as what they ate today. A meal with no
+// numbers yet, a meal this app version cannot read, or yesterday's meals taken for today's. That comes first.
+describe("the worst thing (43h): never less than was eaten, and never yesterday's, as today's calories", () => {
+  /** An hour of the phone's own day, `back` days ago. */
+  const atHour = (back: number, hour: number, minute = 0) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - back, hour, minute).toISOString();
+  };
+  const ate = (id: string, takenAt: string, kcalPoint: number) => ({ ...mealRow(id, takenAt, null), totals: { kcalPoint, kcalLow: kcalPoint, kcalHigh: kcalPoint, proteinG: 30, carbsG: 60, fatG: 18 } });
+  const ONE = ate("6e5d4c3b-2a1f-4e0d-9c8b-7a6f5e4d3c2b", atHour(0, 0, 1), 540);
+  const TWO = ate("7f6e5d4c-3b2a-4f1e-8d9c-8b7a6f5e4d3c", atHour(0, 0, 0), 700);
+  const LAST_NIGHT = ate("8a7f6e5d-4c3b-4a2f-9e0d-9c8b7a6f5e4d", atHour(1, 23, 59), 900);
+  const targets = { kcal: 2100, bmr: 1600, tdee: 2100, proteinG: 120, carbsG: 250, fatG: 70, noCalorieCut: false };
+  const daily = ok({ targets, missing: [], targetWrongSide: false, source: "app", appTargets: targets, own: null, ownHeld: null });
+  const fed = (items: unknown[], more: Record<string, Route> = {}) => openApp({ ...trained, "/v1/nutrition/targets": daily, "/v1/nutrition/meals": ok(list(items)), ...more });
+
+  it("today's meals added up, against the day's number; a meal of a minute before midnight is yesterday's", async () => {
+    await fed([ONE, TWO, LAST_NIGHT]);
+    expect(await screen.findByLabelText("1,240 kcal eaten of 2,100")).toBeTruthy();
+    expect(screen.getByText("1,240")).toBeTruthy();
+    expect(screen.queryByText("2,140")).toBeNull();
+  });
+
+  it("only yesterday's meals: nothing eaten today, a true 0", async () => {
+    await fed([LAST_NIGHT]);
+    expect(await screen.findByLabelText("0 kcal eaten of 2,100")).toBeTruthy();
+  });
+
+  it("a meal logged with no signal, whose numbers have not come: –, never the other meal's calories alone", async () => {
+    const id = "9b8a7f6e-5d4c-4b3a-8f1e-0d9c8b7a6f5e";
+    let onPhone = JSON.stringify({
+      version: 1,
+      entries: [{ kind: "save", meal: { id, body: { id, mealName: "Oats, rolled", takenAt: atHour(0, 0, 2), items: [{ canonical: "oats_rolled", grams: 80 }] }, items: null, totals: null, tried: false } }],
+    });
+    const mealStore = () => ({
+      read: () => Promise.resolve(onPhone),
+      write: (text: string) => {
+        onPhone = text;
+        return Promise.resolve();
+      },
+    });
+    const server = fakeServer({
+      "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+      ...trained,
+      "/v1/nutrition/targets": daily,
+      "/v1/nutrition/meals": (body) => (body === undefined ? { status: 200, body: list([ONE]) } : refusal(503, "unavailable", "Down")),
+    });
+    await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={mealStore} />);
+    expect(await screen.findByLabelText("Calories eaten, not known until every meal has its numbers")).toBeTruthy();
+    const numbers = within(screen.getByTestId("today-numbers"));
+    expect(numbers.getByText("–")).toBeTruthy();
+    expect(numbers.queryByText("540")).toBeNull();
+  });
+
+  it("a meal of today this app version cannot read: –, never the rest alone", async () => {
+    await fed([ONE, { ...TWO, mealType: "brunch" }]);
+    expect(await screen.findByLabelText("Calories eaten, not known until every meal has its numbers")).toBeTruthy();
+    expect(within(screen.getByTestId("today-numbers")).queryByText("540")).toBeNull();
+  });
+
+  it("the meals couldn’t be read: it says so, never 0, and Try again brings the number", async () => {
+    let up = false;
+    await fed([ONE], { "/v1/nutrition/meals": () => (up ? { status: 200, body: list([ONE]) } : refusal(503, "unavailable", "Down")) });
+    expect(await screen.findByLabelText("Calories eaten, couldn’t load")).toBeTruthy();
+    expect(screen.queryByLabelText(/^0 kcal eaten/)).toBeNull();
+    up = true;
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("540 kcal eaten of 2,100")).toBeTruthy();
+    expect(screen.queryByText("Some of your numbers couldn’t load.")).toBeNull();
+  });
+
+  it("the meals still coming: loading, never 0", async () => {
+    await fed([ONE], { "/v1/nutrition/meals": never });
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
+    expect(screen.getByLabelText("Calories eaten, loading")).toBeTruthy();
+    expect(screen.queryByLabelText(/kcal eaten/)).toBeNull();
+  });
+
+  it("no daily number yet, or one that couldn’t be read: what was eaten, and no “of”", async () => {
+    await fed([ONE], { "/v1/nutrition/targets": () => refusal(503, "unavailable", "Down") });
+    expect(await screen.findByLabelText("540 kcal eaten")).toBeTruthy();
+    expect(screen.queryByText(/kcal eaten of/)).toBeNull();
+  });
+
+  it("somebody without KWAZO Pro sees the number Food shows them", async () => {
+    await fed([ONE], { "/v1/entitlements/me": () => refusal(503, "unavailable", "Down") });
+    expect(await screen.findByLabelText("540 kcal eaten of 2,100")).toBeTruthy();
   });
 });
 
@@ -208,7 +297,7 @@ describe("the worst thing: nobody else's numbers on this person's Dashboard", ()
       "/v1/gamification/me": gamification({ xp: { total: 55555, level: 42, xpInLevel: 1, xpForNext: 2, progressPct: 50, nextLevelAt: 3 } }),
       "/v1/workouts": page([workoutRow("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "2026-01-05T10:00:00.000Z")], true),
       "/v1/geo/runs": runs([runRow("8b7a6f5e-4d3c-4b2a-9f0e-1d2c3b4a5f6e", "2026-01-06T07:00:00.000Z", "Ravi's canal loop")]),
-      "/v1/nutrition/meals": list([mealRow("9c8b7a6f-5e4d-4c3b-8a2f-1e0d9c8b7a6f", "2026-01-06T13:00:00.000Z", "Ravi's thali")]),
+      "/v1/nutrition/meals": list([mealRow("9c8b7a6f-5e4d-4c3b-8a2f-1e0d9c8b7a6f", "2026-01-06T13:00:00.000Z", "Ravi's thali"), { ...mealRow("0d9c8b7a-6f5e-4d4c-8b3a-2f1e0d9c8b7a", new Date().toISOString(), "Ravi's dosa"), totals: { kcalPoint: 777, kcalLow: 777, kcalHigh: 777, proteinG: 1, carbsG: 1, fatG: 1 } }]),
     };
     const ashas: Record<string, unknown> = {
       "/v1/gamification/me": gamification({ achievements: [] }),
@@ -231,7 +320,7 @@ describe("the worst thing: nobody else's numbers on this person's Dashboard", ()
     await render(<App extra={extra} ask={ask} store={memoryStore(kept(1))} wait={noWait} />);
     expect(await screen.findByRole("header", { name: "Ravi" })).toBeTruthy();
     await waitFor(() => {
-      expect(held).toHaveLength(5);
+      expect(held).toHaveLength(6);
     });
 
     // Ravi signs out with his reads still away, and Asha signs in on the same phone.
@@ -256,10 +345,11 @@ describe("the worst thing: nobody else's numbers on this person's Dashboard", ()
     await waitFor(() => {
       expect(screen.getByText("410")).toBeTruthy();
     });
-    for (const his of ["999", "98,765", "Level 42", "55,555 XP earned", "Ravi", "Mon 5 Jan", "Tue 6 Jan", "42 min · 91 form", "348 kcal", "canal loop", "thali", "5.2 km", "540 kcal"]) {
+    for (const his of ["999", "98,765", "Level 42", "Ravi", "Mon 5 Jan", "Tue 6 Jan", "42 min · 91 form", "348 kcal", "canal loop", "thali", "dosa", "777", "5.2 km", "540 kcal"]) {
       expect([his, screen.queryAllByText(new RegExp(his)).length]).toEqual([his, 0]);
     }
-    expect(screen.getAllByText("Level 7")).toHaveLength(1);
+    expect(screen.getAllByText(/^Level 7 /)).toHaveLength(1);
+    expect(screen.getByLabelText("0 kcal eaten")).toBeTruthy();
     expect(screen.getByText("No activity yet.")).toBeTruthy();
   });
 });
@@ -267,18 +357,16 @@ describe("the worst thing: nobody else's numbers on this person's Dashboard", ()
 describe("the Dashboard, with the person's own numbers", () => {
   it("shows each box from its own read, as drawn", async () => {
     const server = await openApp(trained);
-    // The four numbers.
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
-    // Today's (43a).
+    // Today (43h): the plate and its number, then the rows beside it. No Sessions and no Level there.
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     expect(screen.getByText("Today")).toBeTruthy();
-    expect(screen.getByLabelText("1h Time trained")).toBeTruthy();
-    expect(screen.getByLabelText("348 Calories burned")).toBeTruthy();
+    expect(screen.getByLabelText("348 kcal burned")).toBeTruthy();
     expect(screen.queryByText(/^(all time|last \d+ days)$/)).toBeNull();
-    expect(await screen.findAllByText("Level 7")).toHaveLength(1);
-    expect(screen.getByText("1,240 XP earned")).toBeTruthy();
-    // Experience points: the next level, two workouts this week, the streak and its freezes, each
+    const numbers = within(screen.getByTestId("today-numbers"));
+    expect(numbers.queryAllByText(/^[^\d]*(Session|Level|XP)/)).toHaveLength(0);
+    // Experience points: the level and the next one, two workouts this week, the streak and its freezes, each
     // number beside its own word.
-    expect(screen.getByText("240/300 XP → Level 8")).toBeTruthy();
+    expect(await screen.findAllByText("Level 7 · 240/300 XP to Level 8")).toHaveLength(1);
     expect(label("2 this week")).toHaveLength(1);
     expect(label("12 day streak")).toHaveLength(1);
     expect(label("3 freezes left")).toHaveLength(1);
@@ -403,9 +491,8 @@ describe("the Dashboard, with the person's own numbers", () => {
       }),
       "/v1/geo/runs": ok(runs([{ ...run, day: today }, { ...run, id: "8b7a6f5e-4d3c-4b2a-9f0e-1d2c3b4a5f6e", day: otherDay }])),
     });
-    expect(await screen.findByLabelText("3 Sessions")).toBeTruthy();
-    expect(await screen.findByLabelText("1h 31m Time trained")).toBeTruthy();
-    expect(screen.getByLabelText("658 Calories burned")).toBeTruthy();
+    expect(await screen.findByLabelText("1h 31m trained")).toBeTruthy();
+    expect(screen.getByLabelText("658 kcal burned")).toBeTruthy();
     expect(label("4 this week")).toHaveLength(1);
     expect(screen.getByText("2 of 7 days active")).toBeTruthy();
     expect(label("[A-Z][a-z]{2} \\d+, trained")).toHaveLength(2);
@@ -421,25 +508,23 @@ describe("the Dashboard, with the person's own numbers", () => {
       // Begun minutes ago by the clock, and yesterday's by the person's own day as the server keeps it.
       "/v1/geo/runs": ok(runs([{ ...runRow("5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a", hoursAgo(0.1), "Evening run"), day: yesterday }])),
     });
-    expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
-    expect(screen.getByLabelText("0 min Time trained")).toBeTruthy();
-    expect(screen.getByLabelText("0 Calories burned")).toBeTruthy();
+    expect(await screen.findByLabelText("0 min trained")).toBeTruthy();
+    expect(screen.getByLabelText("0 kcal burned")).toBeTruthy();
   });
 
-  it("a run today whose list could not be read: the session counts, its time and calories say they couldn’t load", async () => {
+  it("a run today whose list could not be read: its time and calories say they couldn’t load", async () => {
     await openApp({
       ...trained,
       "/v1/progress/trend": ok({ points: [], runDays: [{ date: today, runs: 1 }], limitedToDays: 90 }),
       "/v1/geo/runs": () => refusal(503, "unavailable", "Down"),
     });
-    expect(await screen.findByLabelText("1 Session")).toBeTruthy();
     expect(await screen.findByLabelText("Time trained, couldn’t load")).toBeTruthy();
     expect(screen.getByLabelText("Calories burned, couldn’t load")).toBeTruthy();
   });
 
   it("Recommended For You stands under This Week, and Your Goals under the challenges (43a)", async () => {
     await openApp(trained);
-    await screen.findByLabelText(SESSIONS);
+    await screen.findByLabelText(TRAINED);
     const order = screen.getAllByText(/^(Experience Points|This Week|Recommended For You|Browse Exercises|Weekly Challenges|Your Goals|Recent Activity|Ready to start\?)$/).map((one) => String(one.props.children));
     expect(order).toEqual(["Experience Points", "This Week", "Recommended For You", "Browse Exercises", "Weekly Challenges", "Your Goals", "Recent Activity", "Ready to start?"]);
   });
@@ -447,7 +532,7 @@ describe("the Dashboard, with the person's own numbers", () => {
   it("the greeting never shows the front of the email; a name the person typed shows", async () => {
     const server = fakeServer({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...trained, "/v1/users/me": ok(profile(true, { ...RAVI, displayName: "ravi" })) });
     await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1, { ...RAVI, displayName: "ravi" }))} wait={noWait} />);
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeTruthy();
     expect(screen.queryByText(/^ravi$/i)).toBeNull();
   });
@@ -516,7 +601,7 @@ describe("the person's own time zone", () => {
       ...trained,
       "/v1/users/me": () => ({ status: 200, body: { user: { ...profile(true).user, timezone: "Asia/Kolkata" } } }),
     });
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     await waitFor(() => {
       expect(server.paths().filter((path) => path === "/v1/users/me").length).toBeGreaterThanOrEqual(1);
     });
@@ -531,28 +616,31 @@ describe("a read that fails or is slow never shows a number it does not know", (
     const failing = (route: Route): Route => (body) => (up ? route(body) : refusal(503, "unavailable", "Down"));
     await openApp(Object.fromEntries(Object.entries(trained).map(([path, route]) => [path, failing(route)])));
     expect(await screen.findByText("Some of your numbers couldn’t load.")).toBeTruthy();
-    expect(screen.getByText("Sessions")).toBeTruthy();
+    expect(screen.getByText("trained")).toBeTruthy();
     // A read that failed is not on its way: still bars read as Couldn’t load, none breathing as Loading.
-    expect(screen.getByLabelText("Sessions, couldn’t load")).toBeTruthy();
+    expect(screen.getByLabelText("Time trained, couldn’t load")).toBeTruthy();
+    expect(await screen.findByLabelText("Calories eaten, couldn’t load")).toBeTruthy();
     expect(screen.getByLabelText("day streak, couldn’t load")).toBeTruthy();
     expect(screen.getAllByTestId("failed-bar").length).toBeGreaterThanOrEqual(8);
-    expect(screen.queryAllByTestId("soft-bar")).toHaveLength(0);
-    // No figure anywhere but the calendar's own dates and the clock's time.
+    await waitFor(() => {
+      expect(screen.queryAllByTestId("soft-bar")).toHaveLength(0);
+    });
+    // No figure anywhere but the calendar's own dates and the clock's time, and the Android that counts steps.
     const figures = screen.queryAllByText(/\d/).map((one) => String(one.props.children));
     const dates = weekOf(new Date()).map((day) => String(day.date));
-    expect(figures.filter((words) => !dates.includes(words) && !isClockWords(words))).toEqual([]);
+    expect(figures.filter((words) => !dates.includes(words) && !isClockWords(words) && !words.startsWith("Step counting needs"))).toEqual([]);
     expect(label("[A-Z][a-z]{2} \\d+, trained")).toHaveLength(0);
 
     up = true;
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     expect(await screen.findByText("1 of 7 days active")).toBeTruthy();
     expect(screen.queryByText("Some of your numbers couldn’t load.")).toBeNull();
   });
 
   it("one read that never answers leaves its own box unknown and the others drawn, with no failure line", async () => {
     await openApp({ ...trained, "/v1/gamification/me": never });
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     expect(screen.getByText("1 of 7 days active")).toBeTruthy();
     expect(screen.queryByText(/^Level \d/)).toBeNull();
     // The streak box shows no 12; a calendar date of the 12th, in a week that has one, is not the streak.
@@ -568,7 +656,7 @@ describe("a read that fails or is slow never shows a number it does not know", (
   it("one of Recent Activity's three lists failing shows no list at all, never one missing the newest", async () => {
     await openApp({ ...trained, "/v1/nutrition/meals": () => refusal(503, "unavailable", "Down") });
     expect(await screen.findByText("Some of your numbers couldn’t load.")).toBeTruthy();
-    expect(screen.getByLabelText(SESSIONS)).toBeTruthy();
+    expect(screen.getByLabelText(TRAINED)).toBeTruthy();
     expect(screen.queryByText("Workout · 42 min · 91 form")).toBeNull();
     expect(screen.queryByText("Evening run · 31 min")).toBeNull();
     expect(screen.queryByText(/^No activity/)).toBeNull();
@@ -578,7 +666,7 @@ describe("a read that fails or is slow never shows a number it does not know", (
     await openApp({ ...trained, "/v1/progress/trend": ok({ points: "lots", runDays: [], limitedToDays: 90 }) });
     expect(await screen.findByText("Some of your numbers couldn’t load.")).toBeTruthy();
     expect(screen.queryByText("lots")).toBeNull();
-    expect(screen.getByText("1,240 XP earned")).toBeTruthy();
+    expect(screen.getByText("Level 7 · 240/300 XP to Level 8")).toBeTruthy();
   });
 });
 
@@ -591,7 +679,7 @@ describe("its buttons open where each thing lives", () => {
     ["View Progress", 0, "Me"],
   ] as const)("%s (%i) opens %s", async (button, which, tab) => {
     await openApp(trained);
-    await screen.findByLabelText(SESSIONS);
+    await screen.findByLabelText(TRAINED);
     const pressed = screen.getAllByRole("button", { name: button })[which];
     if (pressed === undefined) throw new Error(`${button} ${String(which)} was expected`);
     expect(screen.getAllByRole("button", { name: button })).toHaveLength(button === "Start Training" ? 2 : 1);
@@ -603,7 +691,7 @@ describe("its buttons open where each thing lives", () => {
 
   it("coming back to the Dashboard reads it again", async () => {
     const server = await openApp(trained);
-    await screen.findByLabelText(SESSIONS);
+    await screen.findByLabelText(TRAINED);
     const weeks = () => server.paths().filter((path) => path === "/v1/progress/trend").length;
     expect(weeks()).toBe(1);
     await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
@@ -614,8 +702,8 @@ describe("its buttons open where each thing lives", () => {
   });
 });
 
-// 43a round one: the four boxes when the reads behind them do not tell the same day.
-describe("today's boxes never show a number that is not today's", () => {
+// 43a round one: Today when the reads behind them do not tell the same day.
+describe("Today never shows a number that is not today's", () => {
   afterEach(() => {
     jest.restoreAllMocks();
     jest.useRealTimers();
@@ -641,18 +729,17 @@ describe("today's boxes never show a number that is not today's", () => {
       "/v1/progress/trend": () => (week === null ? down() : { status: 200, body: trend(week) }),
       "/v1/geo/runs": () => (listed === null ? down() : { status: 200, body: runs([...listed]) }),
     });
-    expect(await screen.findByLabelText(weekBefore === 0 ? "0 Sessions" : "1 Session")).toBeTruthy();
+    expect(await screen.findByLabelText(weekBefore === 0 ? "0 min trained" : "31 min trained")).toBeTruthy();
     week = weekAfter;
     listed = listAfter;
     await away();
-    expect(await screen.findByLabelText("Sessions, couldn’t load")).toBeTruthy();
-    expect(screen.getByLabelText("Time trained, couldn’t load")).toBeTruthy();
+    expect(await screen.findByLabelText("Time trained, couldn’t load")).toBeTruthy();
     expect(screen.getByLabelText("Calories burned, couldn’t load")).toBeTruthy();
     const now = weekAfter ?? 1;
     week = now;
     listed = now === 1 ? [RUN] : [];
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText(now === 1 ? "31 min Time trained" : "0 min Time trained")).toBeTruthy();
+    expect(await screen.findByLabelText(now === 1 ? "31 min trained" : "0 min trained")).toBeTruthy();
     expect(screen.queryByText("Some of your numbers couldn’t load.")).toBeNull();
   });
 
@@ -666,8 +753,7 @@ describe("today's boxes never show a number that is not today's", () => {
       },
       "/v1/geo/runs": ok(runs([RUN])),
     });
-    expect(await screen.findByLabelText("1 Session")).toBeTruthy();
-    expect(screen.getByLabelText("31 min Time trained")).toBeTruthy();
+    expect(await screen.findByLabelText("31 min trained")).toBeTruthy();
     expect(server.paths().filter((path) => path === "/v1/progress/trend")).toHaveLength(2);
   });
 
@@ -711,18 +797,18 @@ describe("today's boxes never show a number that is not today's", () => {
       // Keyed by India, yesterday evening's workout is "today's"; keyed by Los Angeles it is not.
       "/v1/progress/trend": () => ({ status: 200, body: zone === "Asia/Kolkata" ? { points: [{ date: today, kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 } : trend(0) }),
     });
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     await plane.landIn("America/Los_Angeles");
     await waitFor(() => {
       expect(land).not.toBeNull();
     });
     // While the server is being told, the week it keyed by India is no one's "today".
-    expect(screen.getByLabelText("Sessions, loading")).toBeTruthy();
+    expect(screen.getByLabelText("Time trained, loading")).toBeTruthy();
     await act(async () => {
       land?.();
       await Promise.resolve();
     });
-    expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
+    expect(await screen.findByLabelText("0 min trained")).toBeTruthy();
     expect(server.asked.filter((one) => one.method === "PATCH" && one.path === "/v1/users/me")).toHaveLength(1);
     // Back to the front again in the same zone: nothing is asked or told.
     const before = server.paths().filter((path) => path === "/v1/users/me").length;
@@ -739,10 +825,10 @@ describe("today's boxes never show a number that is not today's", () => {
       // A zone the server does not know is answered 200 with the account as it was (users/service.ts).
       "/v1/users/me": (body) => (body === undefined || up ? account() : down()),
     });
-    expect(await screen.findByLabelText("Sessions, couldn’t load")).toBeTruthy();
+    expect(await screen.findByLabelText("Time trained, couldn’t load")).toBeTruthy();
     up = true;
     await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+    expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
     // Told once and not again at each return, and no second read for a zone that never moved.
     const told = server.asked.filter((one) => one.method === "PATCH").length;
     await plane.landIn("Asia/Kolkata");
@@ -758,8 +844,9 @@ describe("today's boxes never show a number that is not today's", () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask"] });
     const set = jest.spyOn(global, "setTimeout");
     try {
-      const server = await openApp({ ...trained, ...nothingElse, "/v1/progress/trend": ok({ points: [{ date: "2026-12-20", kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 }) });
-      expect(await screen.findByLabelText(SESSIONS)).toBeTruthy();
+      const server = await openApp({ ...trained, ...nothingElse, "/v1/nutrition/meals": ok(list([mealRow("6e5d4c3b-2a1f-4e0d-9c8b-7a6f5e4d3c2b", new Date(2026, 11, 20, 20).toISOString(), null)])), "/v1/progress/trend": ok({ points: [{ date: "2026-12-20", kcal: 348, workouts: 2, durationMs: 3_600_000 }], runDays: [], limitedToDays: 90 }) });
+      expect(await screen.findByLabelText(TRAINED)).toBeTruthy();
+      expect(await screen.findByLabelText("540 kcal eaten")).toBeTruthy();
       const midnight = set.mock.calls.find(([, delay]) => typeof delay === "number" && delay > 25_000 && delay <= 30_000);
       if (midnight === undefined) throw new Error("no timer to midnight");
       const reads = () => server.paths().filter((path) => path === "/v1/progress/trend" || path === "/v1/geo/runs").length;
@@ -769,8 +856,10 @@ describe("today's boxes never show a number that is not today's", () => {
         midnight[0]();
         await Promise.resolve();
       });
-      expect(await screen.findByLabelText("0 Sessions")).toBeTruthy();
-      expect(screen.queryByLabelText(SESSIONS)).toBeNull();
+      expect(await screen.findByLabelText("0 min trained")).toBeTruthy();
+      // Yesterday's dinner is not today's either (43h).
+      expect(await screen.findByLabelText("0 kcal eaten")).toBeTruthy();
+      expect(screen.queryByLabelText(TRAINED)).toBeNull();
       await waitFor(() => {
         expect(reads()).toBe(before + 2);
       });
@@ -781,10 +870,10 @@ describe("today's boxes never show a number that is not today's", () => {
 
   it("a watch's workout with no calories reads – and is said as not measured, never 0 (H5)", async () => {
     await openApp({ ...trained, ...nothingElse, "/v1/progress/trend": ok({ points: [{ date: today, kcal: 0, workouts: 1, durationMs: 40 * 60_000 }], runDays: [], limitedToDays: 90 }) });
-    expect(await screen.findByLabelText("40 min Time trained")).toBeTruthy();
+    expect(await screen.findByLabelText("40 min trained")).toBeTruthy();
     expect(screen.getByLabelText("Calories burned, not measured")).toBeTruthy();
     expect(screen.getByText("–")).toBeTruthy();
-    expect(screen.queryByLabelText("0 Calories burned")).toBeNull();
+    expect(screen.queryByLabelText("0 kcal burned")).toBeNull();
   });
 
   it("the run list is asked for as many runs as a day can hold (L1)", () => {
@@ -815,7 +904,7 @@ describe("the Dashboard's picture", () => {
     });
     await openApp(trained);
     const own = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style as ViewStyle);
-    await screen.findByLabelText(SESSIONS);
+    await screen.findByLabelText(TRAINED);
     expect(own("whole-top-picture").top).toBe(down);
     expect(own("whole-top").height).toBe(tall);
     expect(Number(own("whole-top-picture").height)).toBe(tall - down);
@@ -823,8 +912,8 @@ describe("the Dashboard's picture", () => {
   });
 });
 
-// 21h-iii-a (round one's test gap): on a phone the Dashboard is as it was, its number boxes two a row and Experience above
-// This Week; only a tablet puts the boxes four a row and the two side by side.
+// 21h-iii-a (round one's test gap): on a phone the Dashboard is as it was, Experience above This Week; only a tablet puts the
+// two side by side. Today (43h) is the plate with its rows beside it, or under it where a phone is too narrow for both.
 describe("the Dashboard on a phone and on a tablet", () => {
   const nothingYet = {
     "/v1/gamification/me": ok({ streak: { current: 0, longest: 0, lastActivityDate: null, freezesAvailable: 0 }, xp: { total: 0, level: 1, xpInLevel: 0, xpForNext: 100, progressPct: 0, nextLevelAt: 100 }, achievements: [] }),
@@ -835,15 +924,9 @@ describe("the Dashboard on a phone and on a tablet", () => {
     "/v1/orgs/mine": ok({ orgs: [], formerOrgs: [] }),
     ...nothingElse,
   };
-  /** Every style a drawn thing sits inside, nearest first. */
   type Drawn = ReturnType<typeof screen.getByText>;
   /** A drawn thing's own style, empty where it has none (flatten gives nothing for no style, whatever its type says). */
   const own = (node: Drawn): ViewStyle => (StyleSheet.flatten(node.props.style) as ViewStyle | undefined) ?? {};
-  const around = (node: Drawn): ViewStyle[] => {
-    const out: ViewStyle[] = [];
-    for (let at: Drawn | null = node; at !== null; at = at.parent) out.push(own(at));
-    return out;
-  };
   const was = Dimensions.get("window");
   afterEach(async () => {
     await act(() => {
@@ -852,19 +935,17 @@ describe("the Dashboard on a phone and on a tablet", () => {
   });
 
   it.each([
-    ["Kd's moto g35", 432, 960, "47%", false],
-    ["the opened iPhone Duo inside its sides", 382, 678, "47%", false],
-    ["Android's Pixel Tablet on its side", 1280, 800, "22%", true],
-  ])("%s (%s by %s): each number box %s of a row; Experience beside This Week: %s", async (_, width, height, share, beside) => {
+    ["Kd's moto g35", 432, 960, true, false],
+    ["the opened iPhone Duo inside its sides", 382, 678, true, false],
+    ["a phone too narrow for both", 320, 640, false, false],
+    ["Android's Pixel Tablet on its side", 1280, 800, true, true],
+  ])("%s (%s by %s): Today's rows beside its plate: %s; Experience beside This Week: %s", async (_, width, height, rows, beside) => {
     await act(() => {
       Dimensions.set({ window: { ...was, width, height } });
     });
     await openApp(nothingYet);
-    expect(await screen.findByText("Level 1")).toBeTruthy();
-    for (const label of ["0 Sessions", "0 min Time trained", "0 Calories burned"]) {
-      const widths = around(screen.getByLabelText(label)).map((one) => one.width).filter((w) => typeof w === "string");
-      expect(widths).toContain(share);
-    }
+    expect(await screen.findByText("Level 1 · 0/100 XP to Level 2")).toBeTruthy();
+    expect(own(screen.getByTestId("today-numbers")).flexDirection === "row").toBe(rows);
     const week = screen.getByText("0 of 7 days active");
     let row: Drawn | null = null;
     for (let at: Drawn | null = week; at !== null && row === null; at = at.parent) {

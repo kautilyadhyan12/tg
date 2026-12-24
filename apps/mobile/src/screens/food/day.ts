@@ -5,6 +5,7 @@ import { count } from "../dashboard/words";
 // (its Nutrition.jsx, Card 5d, deleted 2026-12-07): the meals list has no date filter, so newest-first
 // pages are read until one passes the day. Every number is the server's; the phone only adds them up.
 
+export const TARGETS_READ = "/v1/nutrition/targets";
 export const MEAL_PAGE_SIZE = 100;
 export const MOST_MEAL_PAGES = 10;
 
@@ -104,6 +105,14 @@ export function daySums(meals: readonly { totals: Meal["totals"] | null }[]): Su
     sum.fatG += totals.fatG;
   }
   return { kcal: Math.round(sum.kcal), proteinG: Math.round(sum.proteinG), carbsG: Math.round(sum.carbsG), fatG: Math.round(sum.fatG) };
+}
+
+/** The day's sums only when every meal eaten that day is in them, for a place with no room to say what is missing (the
+ *  Dashboard's Today, 43h). A meal with no numbers yet, one this app version cannot read, or a day not read to its start:
+ *  null, never a smaller number than was eaten. */
+export function wholeDaySums(day: { cut: boolean; unreadable: number }, meals: readonly { totals: Meal["totals"] | null }[]): Sums | null {
+  if (day.cut || day.unreadable > 0 || meals.some((m) => m.totals === null)) return null;
+  return daySums(meals);
 }
 
 export const kcalWords = (n: number): string => `${count(n)} kcal`;
