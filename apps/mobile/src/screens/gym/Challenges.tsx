@@ -792,7 +792,7 @@ function Flames({ challenge, today }: { challenge: MemberGymChallenge; today: st
   );
 }
 
-/** A board's row as the podium and the lanes draw it. The person's own opens nothing here. */
+/** A board's row as the podium and the lanes draw it. */
 function personOf(row: GymChallengeRow, challenge: MemberGymChallenge, onPerson: (person: ProfilePerson) => void): BoardPerson {
   const { words } = challenge;
   const said = `${ordinal(row.place)}: ${row.isMe ? "you" : row.name}, ${countText(row.value, words)}${row.reached ? ", reached the target" : ""}`;
@@ -805,12 +805,10 @@ function personOf(row: GymChallengeRow, challenge: MemberGymChallenge, onPerson:
     number: printed(row.value, words),
     unit: words.print === "whole" ? (row.value === 1 ? words.one : words.many) : "",
     mark: row.reached ? <Reached /> : undefined,
-    say: row.isMe ? said : `${said}, see their profile`,
-    onPress: row.isMe
-      ? null
-      : () => {
-          onPerson({ userId: row.userId, name: row.name, initials: row.initials });
-        },
+    say: `${said}, see ${row.isMe ? "your" : "their"} profile`,
+    onPress: () => {
+      onPerson({ userId: row.userId, name: row.name, initials: row.initials });
+    },
   };
 }
 
@@ -1005,7 +1003,7 @@ function WholeBoard({ open, place, challenge, timezone, top, bottom, onClose, on
         </OnceScrolled>
         <BackButton top={top} onPress={onClose} />
         {me === null || meInRows ? null : (
-          <YouFoot testID="board-me" person={myself} place={footPlace(me, challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED)} number={printed(me.value, challenge.words)} bottom={bottom}>
+          <YouFoot testID="board-me" person={myself} place={footPlace(me, challenge.state === "ended" || challenge.cancelled ? "Not ranked" : NOT_RANKED)} number={printed(me.value, challenge.words)} bottom={bottom} onPerson={() => { setPerson(myself); }}>
             {me.hidden === null ? null : <Txt kind="small">{hiddenText(me.hidden, place.name)}</Txt>}
             {me.hidden === null && me.place !== null ? <Txt kind="small">Members see the first 100. Your place is here.</Txt> : null}
           </YouFoot>

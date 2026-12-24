@@ -290,6 +290,41 @@ describe("somebody else's photo", () => {
   });
 });
 
+describe("yourself on a board opens your own page, as anybody else opens theirs (Kd, 2026-12-24)", () => {
+  const board = (meOn: boolean) =>
+    leaderboardResponseSchema.parse({
+      gymId: IRON.id, gymName: IRON.name, timezone: "UTC", board: "gym_days", period: "this_week", from: "2026-10-26", to: "2026-11-01", circleDays: null, status: "shown", ranked: 4,
+      rows: [TOM, PRIYA, P1, ...(meOn ? [RAVI.id] : [])].map((userId, i) => ({ userId, name: userId === RAVI.id ? "Ravi K." : `Person ${String(i)}`, initials: "P", place: i + 1, value: 9 - i, circles: null, isMe: userId === RAVI.id })),
+      me: { value: 6, place: meOn ? 4 : null, hidden: meOn ? null : "hide_me", toNextPlace: null, nextPlace: null, circles: null }, boardsOff: [], asOf: "2026-11-01T10:00:00.000Z",
+    });
+  const openBoard = async (meOn: boolean) => {
+    const server = fakeServer(routes({ [`/v1/orgs/${IRON.id}/leaderboard`]: ok(board(meOn)), "/v1/users/me/leaderboard": ok({ hidden: !meOn, hideMe: !meOn, under18: false }) }));
+    await openTab(server.ask, "Leaderboard");
+    await screen.findByTestId("leaderboard-me");
+    return server;
+  };
+
+  it("my row in the lanes opens my page, with my photo's button, and not the box of what counted", async () => {
+    const server = await openBoard(true);
+    await fireEvent.press(await screen.findByLabelText("4th, you, see your profile"));
+    expect(await profile().findByText("Words of Ravi K.")).toBeTruthy();
+    expect(await profile().findByLabelText("Add a photo")).toBeTruthy();
+    expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(false);
+  });
+
+  it("my circle at the foot opens it too, on a board I am hidden from as well; the words beside it still open what counted", async () => {
+    const server = await openBoard(false);
+    await fireEvent.press(within(screen.getByTestId("leaderboard-me")).getByLabelText("See your profile"));
+    expect(await profile().findByText("Words of Ravi K.")).toBeTruthy();
+    expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(false);
+    await fireEvent.press(profile().getByLabelText("Back"));
+    await fireEvent.press(screen.getByLabelText(/^You: .*See what counted\.$/));
+    await waitFor(() => {
+      expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(true);
+    });
+  });
+});
+
 describe("the boards", () => {
   it("a person's photo stands in their place on the podium, with a hundred people asked about in one question", async () => {
     const rows = Array.from({ length: 100 }, (_, i) => ({

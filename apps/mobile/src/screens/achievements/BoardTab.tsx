@@ -94,10 +94,9 @@ function GymBoard({ place }: { place: LeaderboardPlace }) {
                 isMe: row.isMe,
                 number: String(row.value),
                 unit: laneUnit(row.value, board.board),
-                say: `${ordinal(row.place)}, ${row.isMe ? "you" : row.name}, ${valueText(row.value, board.board)}. ${row.isMe ? "See the full board" : "See their profile"}`,
+                say: `${ordinal(row.place)}, ${row.isMe ? "you" : row.name}, ${valueText(row.value, board.board)}. ${row.isMe ? "See your profile" : "See their profile"}`,
                 onPress: () => {
-                  if (row.isMe) setFull(true);
-                  else setPerson({ userId: row.userId, name: row.name, initials: row.initials });
+                  setPerson({ userId: row.userId, name: row.name, initials: row.initials });
                 },
               }}
             />

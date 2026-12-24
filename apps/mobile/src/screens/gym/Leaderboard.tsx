@@ -180,12 +180,10 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
     number: String(row.value),
     unit: laneUnit(row.value, boardId),
     mark: row.circles === null ? undefined : <RowFlames circles={row.circles} />,
-    say: row.isMe ? `${ordinal(row.place)}, you. See what counted.` : `${ordinal(row.place)}, ${row.name}, see their profile`,
-    onPress: row.isMe
-      ? counted
-      : () => {
-          setPerson({ userId: row.userId, name: row.name, initials: row.initials });
-        },
+    say: row.isMe ? `${ordinal(row.place)}, you, see your profile` : `${ordinal(row.place)}, ${row.name}, see their profile`,
+    onPress: () => {
+      setPerson({ userId: row.userId, name: row.name, initials: row.initials });
+    },
   });
   const { podium, lanes } = splitBoard(board === null || noBoard !== null ? [] : board.rows);
   const leader = podium[0]?.value ?? 0;
@@ -331,6 +329,9 @@ function Body({ place, onClose, top, bottom }: { place: LeaderboardPlace; onClos
         <YouFoot
           testID="leaderboard-me"
           person={myself}
+          onPerson={() => {
+            setPerson(board.rows.find((r) => r.isMe) ?? myself);
+          }}
           place={footPlace(board.me)}
           middle={board.circleDays === null || board.me.circles === null ? null : <Flames circles={board.me.circles} days={board.circleDays} boardId={board.board} />}
           number={valueText(board.me.value, board.board)}
