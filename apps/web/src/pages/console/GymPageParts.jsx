@@ -21,6 +21,8 @@ import {
   GYM_PAGE_MAX_HEADLINE_CHARS,
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
+  GYM_PAGE_WHEEL_ALONE,
+  GYM_PAGE_WHEEL_LOOK,
   GYM_PAGE_MAX_SECTIONS,
   GYM_PAGE_SECTION_TITLE_CHARS,
   GYM_PAGE_SECTION_WORDS_CHARS,
@@ -337,24 +339,30 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
   const mine = photosIn(draft, place);
   const most = photosPerSpot(place);
   const top = place === 'main';
+  const wheel = place === 'wheel';
   // A coach has one photo, changed as the top's is (Q11).
   const coach = isCoachSpot(place);
   const single = top || coach;
   // A section of the business's own is named by its title (Q10), a coach by their name.
   const section = !coach && !Object.hasOwn(GYM_PAGE_PHOTO_PLACE_WORDS, place);
   const named = title !== null && oneLine(title) !== '' ? oneLine(title) : null;
-  const where = coach ? (named ?? 'this person') : section ? (named ?? 'this section') : GYM_PAGE_PHOTO_PLACE_WORDS[place];
+  const where = coach ? (named ?? 'this person') : section ? (named ?? 'this section') : wheel ? 'the wheel' : GYM_PAGE_PHOTO_PLACE_WORDS[place];
   const shown = g.photos.filter((photo) => photo.place === place);
+  const pickedHere = (g.pickedFor ?? place) === place;
+  const gettingReady = g.preparing && pickedHere;
   return (
-    <div className="c-field">
+    <div className="c-field" id={wheel ? 'wheel-photos' : undefined} style={wheel ? { scrollMarginTop: 72 } : undefined}>
       <span className="c-label">{top ? 'The big photo at the top' : coach ? `Photo of ${where}` : `Photos for ${where}`}</span>
       <span className="c-hint">
         {top
           ? 'Optional. The first thing people see, under your headline. No photo? Leave this empty.'
           : coach
             ? 'Optional. A clear photo of their face, which they agreed to. With no photo, their initials are shown.'
+            : wheel
+              ? `Optional. Up to ${most} photos that go round at the top of your website. Until you add ${GYM_PAGE_WHEEL_ALONE}, our pictures fill the rest of the wheel.`
             : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
+      {wheel && mine.length > 0 && draft.look !== GYM_PAGE_WHEEL_LOOK ? <span className="c-hint">Visitors don&apos;t see these photos now. They show only when your look is 3D gallery.</span> : null}
       {mine.length > 0 ? (
         <ul className="flex flex-col gap-3 pt-1" aria-label={top ? 'The big photo' : `Photos for ${where}`}>
           {mine.map((photo, index) => {
@@ -391,7 +399,7 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
                       <Trash2 aria-hidden="true" className="w-4 h-4" /> Remove
                     </button>
                     {/* A section's photos stay in it (Q10): removing the section removes exactly its own photos. */}
-                    {!top && !section && !coach ? (
+                    {!top && !section && !coach && !wheel ? (
                       <button type="button" disabled={off} onClick={() => g.edit(makeTopPhoto(draft, photo.key))} className="c-btn c-btn-sm c-btn-s" aria-label={`Make photo ${index + 1} the big photo at the top`}>
                         <Star aria-hidden="true" className="w-4 h-4" /> Make it the big photo
                       </button>
@@ -419,13 +427,13 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
             }}
           />
           <button type="button" onClick={() => pickerRef.current?.click()} disabled={off || g.preparing || (!single && roomIn(draft, place) === 0)} className="c-btn c-btn-sm c-btn-s">
-            {g.preparing ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="w-4 h-4" />}
-            {g.preparing ? 'Getting photos ready…' : single ? (mine.length === 0 ? 'Choose a photo' : 'Change photo') : 'Add photos'}
+            {gettingReady ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <ImagePlus aria-hidden="true" className="w-4 h-4" />}
+            {gettingReady ? 'Getting photos ready…' : single ? (mine.length === 0 ? 'Choose a photo' : 'Change photo') : 'Add photos'}
           </button>
           {single ? null : <span className="c-hint">{`${mine.length} of ${most} photos`}</span>}
         </div>
       ) : null}
-      {g.photoProblem !== null ? (
+      {g.photoProblem !== null && pickedHere ? (
         <span className="c-hint" role="alert" style={{ color: 'var(--bad)' }}>
           {g.photoProblem}
         </span>

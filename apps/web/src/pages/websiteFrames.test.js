@@ -154,6 +154,9 @@ describe('a price is whole in its box', () => {
     cutouts: INTER,
     liquid: INTER,
     pull: INTER,
+    flyover: INTER,
+    gallery: INTER,
+    dots: INTER,
   };
   const LOOKS = LOOK_CHOICES.map((look) => look.key);
   // In every country's money, from nothing much to the most a membership may cost.

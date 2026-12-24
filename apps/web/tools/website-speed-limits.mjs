@@ -7,11 +7,11 @@ const PAGES = new URL('../src/pages/', import.meta.url);
 const ART = new URL('../src/assets/website/', import.meta.url);
 
 /** The files that say how the moving designs move and are painted: the shared movement, every design's styles, and each file that
- *  uses the movement. A new design's are among them the day they are made. */
+ *  uses the movement or draws the dots. A new design's are among them the day they are made. */
 export const designFiles = () =>
   readdirSync(PAGES)
     .filter((name) => /^website.*\.(css|jsx?)$/.test(name) && !/\.test\.|TestPage/.test(name))
-    .filter((name) => name.endsWith('.css') || name === 'websiteMotion.js' || readFileSync(new URL(name, PAGES), 'utf8').includes("from './websiteMotion'"))
+    .filter((name) => name.endsWith('.css') || name === 'websiteMotion.js' || readFileSync(new URL(name, PAGES), 'utf8').match(/from '\.\/website(Motion|Graphics)'/) !== null || name === 'websiteGraphics.js')
     .sort();
 
 /** What was measured, in a few letters: those files, without their comments and spacing, and the design's own drawings. It is
@@ -33,9 +33,9 @@ export const SPEED_LIMITS = {
   real: { name: 'a real phone', fps: 45, late: 10, kb: 450 },
 };
 
-/** The designs merged before their speed test (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`). It is run on his own laptop, ROADMAP Stage 5
+/** The designs merged before their speed test (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md` and `rulings/2026-12-24-q13c.md`). It is run on his own laptop, ROADMAP Stage 5
  *  item 10a, before the live server is given them; each comes off this list then. Any other design is measured before it is merged. */
-export const SPEED_OWED = ['comic', 'xray', 'cutouts', 'liquid', 'pull'];
+export const SPEED_OWED = ['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'];
 
 /** How far from its foot a page may be left and still count as scrolled through: a page that never moved is always smooth. */
 const FOOT_PX = 100;

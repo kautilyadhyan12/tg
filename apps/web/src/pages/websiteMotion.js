@@ -362,6 +362,10 @@ export function useHeldScreen(ref, paint) {
   }, [ref, paint, on, frame]);
 }
 
+/** Where `el` hears the mouse. In Your website a Change button lies over each part of the page and takes the mouse, so what follows the
+ *  mouse there listens on the part, button and all; on the website itself, on `el`. */
+export const hearsMouse = (el) => el.closest('[data-covered]') ?? el;
+
 /** Moves a band with the page as it goes past, 0 as it comes in at the foot of the window, 1 as it leaves at the top: `--sp` on it,
  *  or `paint(band, sp)` where the design draws it itself (null: as the styles have it). While the design does not move, the band
  *  stands where the styles draw it. */

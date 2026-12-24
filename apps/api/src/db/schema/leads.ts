@@ -222,7 +222,7 @@ export const gymPages = pgTable(
   },
   (t) => [
     check("gym_pages_about_len_check", sql`char_length(${t.about}) <= 1000`),
-    check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm','comic','xray','cutouts','liquid','pull')`),
+    check("gym_pages_look_check", sql`${t.look} IN ('clean','bold','photo','calm','comic','xray','cutouts','liquid','pull','flyover','gallery','dots')`),
     check("gym_pages_colour_check", sql`${t.colour} IN ('orange','red','pink','purple','blue','teal','green','yellow','black')`),
     // The six named parts and the business's own sections by their ids, each once, at most twelve: the function is
     // `0275_page_own_sections.sql`'s (a CHECK takes no subquery).
@@ -330,10 +330,10 @@ export const gymPagePhotos = pgTable(
     ),
     check("gym_page_photos_width_check", sql`${t.width} BETWEEN 1 AND 8000`),
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
-    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 42`),
+    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 52`),
     check(
       "gym_page_photos_place_check",
-      sql`${t.place} IN ('main','about','memberships','facilities','faq','own','coach') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL) AND (${t.place} = 'coach') = (${t.coachId} IS NOT NULL)`,
+      sql`${t.place} IN ('main','about','memberships','facilities','faq','wheel','own','coach') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL) AND (${t.place} = 'coach') = (${t.coachId} IS NOT NULL)`,
     ),
     uniqueIndex("gym_page_photos_one_main").on(t.gymId).where(sql`${t.place} = 'main'`),
     foreignKey({ name: "gym_page_photos_section_fk", columns: [t.gymId, t.sectionId], foreignColumns: [gymPageSections.gymId, gymPageSections.id] }).onDelete(

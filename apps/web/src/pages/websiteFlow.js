@@ -2,6 +2,7 @@
 // that gathers into a figure under a sun. The demo worked the flow out for every point of the screen; here it is worked out once a
 // dot, some five thousand of them, by the phone's own graphics. The page arrives with the same dots as a still picture, made by the
 // very sums below (`tools/website-art-shapes.mjs`), and keeps it where this cannot run.
+import { gridAt, runDots } from './websiteGraphics';
 
 /** How each grid of dots stands in its box: its columns and rows, the row its things stand on (`foot`), where its middle is across
  *  the box and its foot down it, and how big a dot's place may be, as shares of the box's width and height. The styles say the same
@@ -13,12 +14,6 @@ export const GRIDS = {
   rowphone: { w: 42, h: 24, foot: 21, across: 0.5, down: 0.86, byWidth: 1 / 42, byHeight: 1 / 24 },
   close: { w: 70, h: 50, foot: 43, across: 0.5, down: 0.88, byWidth: 1 / 70, byHeight: 1 / 50 },
 };
-
-/** Where a grid lies in a box `W` by `H`: a dot's place, `cell`, and the grid's left and top. */
-export function gridAt({ w, foot, across, down, byWidth, byHeight }, W, H) {
-  const cell = Math.min(W * byWidth, H * byHeight);
-  return { cell, left: across * W - (w / 2) * cell, top: down * H - foot * cell };
-}
 
 /** Every dot of a box `W` by `H`, the grid's own and those that go on from it to the box's sides: `x, y, shape, near, sun` each. */
 export function dotsOf(grid, points, W, H) {
@@ -83,158 +78,50 @@ void main() {
   gl_FragColor = vec4(colour * in_, in_);
 }`;
 
-/** A colour of the page's, `#rrggbb`, as the graphics take it. */
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.trim().slice(i, i + 2), 16) / 255);
-
-function programOf(gl) {
-  const program = gl.createProgram();
-  for (const [type, text] of [
-    [gl.VERTEX_SHADER, DOT],
-    [gl.FRAGMENT_SHADER, POINT],
-  ]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, text);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
-}
-
-/** A grid's picture, read back a point a dot; null where it cannot be. */
-async function pointsOf(src, { w, h }) {
-  const img = new Image();
-  img.src = src;
-  try {
-    await img.decode();
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0);
-    return x.getImageData(0, 0, w, h).data;
-  } catch {
-    return null;
-  }
-}
-
 /** Seconds into its flow the picture stands still at: the page's code goes on from there. */
 export const STILL_AT = 20;
-/** While nobody scrolls or points, the colour is drawn again this often, in milliseconds: it flows slowly, and a phone's battery
- *  has no more to give for it. */
-const REST_MS = 30;
+const OFF = [-9999, -9999];
 
-/** Draws the flow on `canvas`, all over its box, while it is in sight. `pick(width)` names the grid for a box that wide and where its
- *  picture is, `[name, src]`. `box.dataset.flows` is `yes` once it is drawn: the still picture gives way. Returns `set`, how far the
- *  visitor has scrolled, `point`, where the mouse is, and `stop`; null where there are no graphics. */
+/** Draws the flow on `canvas` (`runDots`). Returns `set`, how far the visitor has scrolled, `point`, where the mouse is, and `stop`; null where
+ *  there are no graphics. */
 export function startFlow(box, canvas, pick) {
-  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
-  const program = gl ? programOf(gl) : null;
-  if (program === null) return null;
-  gl.useProgram(program);
-  const place = Object.fromEntries(['size', 'foot', 'mouse', 'cell', 'tall', 't', 'on', 'deep', 'tint'].map((name) => [name, gl.getUniformLocation(program, name)]));
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  for (const [name, n, from] of [
-    ['at', 2, 0],
-    ['dots', 3, 8],
-  ]) {
-    const where = gl.getAttribLocation(program, name);
-    gl.enableVertexAttribArray(where);
-    gl.vertexAttribPointer(where, n, gl.FLOAT, false, 20, from);
-  }
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-
-  let count = 0;
-  let scale = 1;
-  let turn = 0;
-  let going = true;
-  let seen = false;
-  let began = null;
-  let drawnAt = 0;
   let scrolled = 0;
-  let changed = true;
-  let sized = '';
-  const off = [-9999, -9999];
-  let mouse = off;
-
-  const draw = (now) => {
-    turn = 0;
-    if (!going || !seen || count === 0) return;
-    turn = requestAnimationFrame(draw);
-    if (!changed && now - drawnAt < REST_MS) return;
-    began ??= now;
-    drawnAt = now;
-    changed = false;
-    gl.uniform1f(place.t, STILL_AT + (now - began) / 1000);
-    gl.uniform1f(place.on, scrolled);
-    gl.uniform2f(place.mouse, mouse[0] * scale, mouse[1] * scale);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawArrays(gl.POINTS, 0, count);
-    box.dataset.flows = 'yes';
-  };
-  const wake = () => {
-    if (turn === 0 && going) turn = requestAnimationFrame(draw);
-  };
-
-  const fit = async () => {
-    const [W, H] = [box.clientWidth, box.clientHeight];
-    if (W === 0 || H === 0) return;
-    const [name, src] = pick(W);
-    const size = `${name} ${W} ${H}`;
-    if (size === sized) return;
-    sized = size;
-    const grid = GRIDS[name];
-    const points = await pointsOf(src, grid);
-    if (!going || sized !== size || points === null) return;
-    scale = Math.min(2, window.devicePixelRatio || 1);
-    [canvas.width, canvas.height] = [Math.round(W * scale), Math.round(H * scale)];
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    const dots = dotsOf(grid, points, canvas.width, canvas.height);
-    count = dots.length / 5;
-    gl.bufferData(gl.ARRAY_BUFFER, dots, gl.STATIC_DRAW);
-    const { cell, left, top } = gridAt(grid, canvas.width, canvas.height);
-    const said = getComputedStyle(box);
-    gl.uniform2f(place.size, canvas.width, canvas.height);
-    gl.uniform2f(place.foot, left, top + grid.h * cell);
-    gl.uniform1f(place.cell, cell);
-    gl.uniform1f(place.tall, grid.h);
-    gl.uniform3fv(place.deep, rgb(said.getPropertyValue('--pg-deep')));
-    gl.uniform3fv(place.tint, rgb(said.getPropertyValue('--pg-fill')));
-    changed = true;
-    wake();
-  };
-
-  const sight = new IntersectionObserver(([one]) => {
-    seen = one.isIntersecting;
-    if (seen) wake();
+  let mouse = OFF;
+  const going = runDots(box, canvas, pick, {
+    vertex: DOT,
+    fragment: POINT,
+    numbers: ['size', 'foot', 'mouse', 'cell', 'tall', 't', 'on', 'deep', 'tint'],
+    parts: [
+      ['at', 2],
+      ['dots', 3],
+    ],
+    grids: GRIDS,
+    lay({ grid, points, W, H, tell, colour }) {
+      const { cell, left, top } = gridAt(grid, W, H);
+      tell.size(W, H);
+      tell.foot(left, top + grid.h * cell);
+      tell.cell(cell);
+      tell.tall(grid.h);
+      tell.deep(...colour('--pg-deep'));
+      tell.tint(...colour('--pg-fill'));
+      return dotsOf(grid, points, W, H);
+    },
+    frame({ tell, since, scale }) {
+      tell.t(STILL_AT + since);
+      tell.on(scrolled);
+      tell.mouse(mouse[0] * scale, mouse[1] * scale);
+    },
   });
-  sight.observe(box);
-  const shape = new ResizeObserver(() => void fit());
-  shape.observe(box);
-  const stop = () => {
-    going = false;
-    cancelAnimationFrame(turn);
-    sight.disconnect();
-    shape.disconnect();
-    delete box.dataset.flows;
-  };
-  // The phone took its graphics back: the still picture is there.
-  canvas.addEventListener('webglcontextlost', stop, { once: true });
+  if (going === null) return null;
   return {
     set(to) {
       scrolled = to;
-      changed = true;
-      wake();
+      going.wake();
     },
     point(to) {
-      mouse = to ?? off;
-      changed = true;
-      wake();
+      mouse = to ?? OFF;
+      going.wake();
     },
-    stop() {
-      stop();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    },
+    stop: going.stop,
   };
 }

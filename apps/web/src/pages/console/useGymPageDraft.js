@@ -59,6 +59,8 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   /** Photos being made ready, and why some could not be added. */
   const [preparing, setPreparing] = useState(false);
   const [photoProblem, setPhotoProblem] = useState(null);
+  /** The place the photos were last picked for: what is said of them is said there, where a box has two places. */
+  const [pickedFor, setPickedFor] = useState(null);
   /** A logo being made ready, why a picked one could not be used, and the saved one's size once it has loaded (Q2). */
   const [preparingLogo, setPreparingLogo] = useState(false);
   const [logoNote, setLogoNote] = useState(null);
@@ -135,6 +137,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
   /** Photos picked from the device for one place, shrunk and added to the draft (they go on Save). */
   const pickPhotos = async (files, place) => {
     setPhotoProblem(null);
+    setPickedFor(place);
     setPreparing(true);
     const prepared = [];
     const unreadable = [];
@@ -142,7 +145,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
     const paymentQr = [];
     for (const file of files) {
       try {
-        prepared.push(await preparePagePhoto(file));
+        prepared.push(await preparePagePhoto(file, globalThis, place));
       } catch (err) {
         (err.message === 'too_big' ? tooBig : err.message === 'payment_qr' ? paymentQr : unreadable).push(file.name);
       }
@@ -252,6 +255,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
     preparing,
     preparingLogo,
     photoProblem,
+    pickedFor,
     logoNote,
     changed,
     problems,

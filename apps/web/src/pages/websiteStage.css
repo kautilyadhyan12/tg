@@ -1,22 +1,28 @@
-/* X-RAY, PAPER CUTOUTS, LIQUID AND PULL-BACK (ROADMAP Stage 2 item 29, Q13-b; spec Part 3 §16.11), as Kd approved them in the demo of
-   2026-12-18: what the four share. The first screen is a picture with the words beside it, under it on a phone. Colours are named,
+/* EVERY MOVING DESIGN BUT THE COMIC (ROADMAP Stage 2 item 29, Q13-b and Q13-c; spec Part 3 §16.11), as Kd approved them in the demo of
+   2026-12-18: what the seven share. The first screen is a picture with the words beside it, under it on a phone. Colours are named,
    never written (`gymPageLooks.js`); each design's own styles are in its own file. */
 @font-face { font-family: 'PG Inter'; src: url('../assets/fonts/inter/inter-latin-ext.woff2') format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: 'PG Inter'; src: url('../assets/fonts/inter/inter-latin.woff2') format('woff2'); font-weight: 300 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull { --pg-font: 'PG Inter', system-ui, sans-serif; --pg-head: 'PG Inter', system-ui, sans-serif; --pg-r: 20px; --pg-r-btn: 999px; }
+.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull, .pg-flyover, .pg-gallery, .pg-dots { --pg-font: 'PG Inter', system-ui, sans-serif; --pg-head: 'PG Inter', system-ui, sans-serif; --pg-r: 20px; --pg-r-btn: 999px; }
 /* The held screen is never taller than the window, so that nothing said in it is out of sight. */
-.pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull) { --pg-least: 400px; }
-:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull) .pg-name { letter-spacing: -0.03em; }
+.pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull, .pg-flyover, .pg-gallery, .pg-dots) { --pg-least: 400px; }
+:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull, .pg-flyover, .pg-gallery, .pg-dots) .pg-name { letter-spacing: -0.03em; }
 /* A dark logo on a dark page is shown on a light tile. */
-:is(.pg-xray, .pg-liquid, .pg-pull) .pg-nav-logo img { background: var(--pg-plate); padding: 6px 10px; border-radius: 8px; box-sizing: content-box; }
+:is(.pg-xray, .pg-liquid, .pg-pull, .pg-gallery, .pg-dots) .pg-nav-logo img { background: var(--pg-plate); padding: 6px 10px; border-radius: 8px; box-sizing: content-box; }
+
+/* A button for the keyboard and a screen reader, whose others press the picture itself: seen while it is the one to press. */
+.pg-keys:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 
 .pg-fill { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 
 /* The picture. On a phone it is the top of the screen and fades into the page under it. `--art` is how much of the screen it takes,
-   `--up` how far over it it starts, `--at` where the words start. */
+   `--up` how far over it it starts, `--at` where the words start, `--fades` and `--low` where it begins to fade, on a phone and on a computer. */
 .pg-stage { --art: 0.6; --up: 0; --at: 0.555; }
 .pg-stage-art { position: absolute; inset: calc(var(--pg-pin) * var(--up)) 0 auto; height: calc(var(--pg-pin) * var(--art)); overflow: hidden; container-type: size; }
-.pg-stage-art::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: linear-gradient(180deg, transparent 62%, var(--pg-bg)); }
+.pg-stage-art::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: linear-gradient(180deg, transparent var(--fades, 62%), var(--pg-bg) calc(100% - 2px)); }
+/* What stands in these is whole, down to its feet. */
+.pg-flyover { --fades: 76%; --low: 14%; }
+.pg-gallery, .pg-dots { --fades: 86%; --low: 9%; }
 
 /* The words: they start under the picture, and move up over its foot when they need the room. */
 .pg-side { position: absolute; inset: 0 var(--pg-pad) 18px; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; pointer-events: none; }
@@ -25,6 +31,8 @@
 /* With a special offer over the bar the screen starts lower: the opening words start higher, so their button is in sight all the
    same. */
 .pg-in:has(.pg-offer) .pg-opening { --at: 0.43; }
+/* So the picture is less tall there where all of it is to be seen. */
+:is(.pg-flyover, .pg-gallery, .pg-dots):has(.pg-offer) .pg-stage { --art: 0.47; }
 /* A still page on a phone: the screen ends under its last button, and the next part follows it as every part does. */
 @media screen {
   @container (max-width: 759.98px) {
@@ -34,13 +42,16 @@
 }
 .pg-stage .pg-title { position: relative; display: flex; flex-direction: column; gap: 10px; width: 100%; }
 /* However far up long words come, the page's own colour is behind them, never the picture. */
-.pg-stage .pg-title::before, :is(.pg-xray, .pg-liquid, .pg-pull) .pg-stop-card::before { content: ''; position: absolute; z-index: -1; inset: -28px -100vw -600px calc(var(--pg-pad) * -1); background: linear-gradient(180deg, transparent, var(--pg-bg) 26px); pointer-events: none; }
+.pg-stage .pg-title::before, :is(.pg-xray, .pg-liquid, .pg-pull, .pg-gallery, .pg-dots) .pg-stop-card::before { content: ''; position: absolute; z-index: -1; inset: -28px -100vw -600px calc(var(--pg-pad) * -1); background: linear-gradient(180deg, transparent, var(--pg-bg) 26px); pointer-events: none; }
 .pg-stage .pg-meta span { min-width: 0; overflow-wrap: anywhere; }
 .pg-stage .pg-kicker { font-size: 16px; font-weight: 650; }
 .pg-stage .pg-name { font-size: 38px; line-height: 1.02; }
 .pg-stage [data-long] .pg-name { font-size: 30px; line-height: 1.05; }
 .pg-stage [data-long='longer'] .pg-name { font-size: 24px; line-height: 1.12; }
 .pg-stage .pg-actions { width: 100%; }
+/* A button that is not the main one, on a box: never the box's own colour. */
+.pg-stop-card .pg-btn { max-width: 100%; }
+.pg-stop-card .pg-btn-2 { background: var(--pg-soft, var(--pg-plan)); border-color: var(--pg-soft, var(--pg-plan)); }
 .pg-scroll-hint { margin-top: auto; font-size: 15px; font-weight: 700; color: var(--pg-ink); }
 
 /* The stops: only a page that moves has them, and each is unseen until it is reached (`paintWords`); the page says the same below. */
@@ -60,19 +71,34 @@
 
 /* The last picture, and the strip between two parts: their edges fade into the page. */
 .pg-close-pic { position: relative; overflow: hidden; container-type: size; }
-:is(.pg-xray, .pg-pull) :is(.pg-band, .pg-close-pic)::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(var(--pg-page), transparent 26%, transparent 74%, var(--pg-page)); }
+:is(.pg-xray, .pg-pull, .pg-flyover) :is(.pg-band, .pg-close-pic)::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(var(--pg-page) 2px, transparent 26%, transparent 74%, var(--pg-page) calc(100% - 2px)); }
+/* The picture ends 2 px inside its fade: cut at one edge with it, a line of the picture showed there wherever that edge falls between two of
+   the screen's own dots. */
+:is(.pg-scan, .pg-steps, .pg-sky) { position: absolute; inset: 0 0 2px; overflow: hidden; container-type: size; }
+:is(.pg-band, .pg-close) :is(.pg-scan, .pg-steps, .pg-sky) { top: 2px; }
 
-/* A piece of X-ray or Liquid is there already, under a cover of the page's colour that draws back as it is reached: the browser
-   moves the cover alone. */
-:is(.pg-xray, .pg-liquid) [data-rise]:not(.pg-frames)::after { content: ''; position: absolute; inset: -2px; z-index: 4; pointer-events: none; }
-:is(.pg-xray, .pg-liquid) [data-rise] { position: relative; }
+/* A piece of X-ray, Liquid or Dots is there already, under a cover of the page's colour that draws back or fades as it is reached: the
+   browser moves the cover alone. */
+:is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]:not(.pg-frames)::after { content: ''; position: absolute; inset: -2px; z-index: 4; pointer-events: none; }
+:is(.pg-xray, .pg-liquid, .pg-dots) [data-rise] { position: relative; }
 
-@container (min-width: 760px) {
+/* The last picture of Liquid and Dots is in the business's colour, the dots on the page's own dark beside the words. */
+:is(.pg-liquid, .pg-dots) .pg-close { margin-inline: var(--pg-rim); border-radius: calc(var(--pg-r) + 12px); }
+:is(.pg-liquid, .pg-dots) .pg-close-words { --melts: var(--pg-fill); background: var(--pg-fill); }
+:is(.pg-liquid, .pg-dots) .pg-close-words, :is(.pg-liquid, .pg-dots) .pg-close-words .pg-text { color: var(--pg-on-fill); }
+:is(.pg-liquid, .pg-dots) .pg-close-words .pg-btn { background: var(--pg-bg); border-color: var(--pg-bg); color: var(--pg-ink); }
+
+/* A folded phone's front: a price stands under its membership's name, and neither is broken in the middle of a word. */
+@container (max-width: 330px) {
+  .pg-stop-plans li { display: block; }
+  .pg-stop-plans b { display: block; max-width: none; text-align: left; }
+  .pg-stop-card .pg-btn { padding: 0 14px; }
 }
 /* An upright tablet: the picture on top as on a phone, and more of it. */
 @container (min-width: 600px) {
   .pg-stage { --art: 0.69; --at: 0.64; }
   .pg-in:has(.pg-offer) .pg-opening { --at: 0.57; }
+  :is(.pg-flyover, .pg-gallery, .pg-dots):has(.pg-offer) .pg-stage { --art: 0.61; }
   .pg-stage .pg-title, .pg-stop-card { max-width: 560px; }
   .pg-stage .pg-name { font-size: 52px; }
   .pg-stage [data-long] .pg-name { font-size: 40px; }
@@ -84,6 +110,7 @@
 @media (max-height: 700px) {
   .pg-stage { --art: 0.46; --at: 0.42; }
   .pg-in:has(.pg-offer) .pg-opening { --at: 0.34; }
+  :is(.pg-flyover, .pg-gallery, .pg-dots):has(.pg-offer) .pg-stage { --art: 0.38; }
 }
 /* Beside the picture: a computer, and a tablet on its side; in Your website, the box that shows a computer's (`besidePicture`). */
 @media (min-width: 900px), (orientation: landscape) {
@@ -92,10 +119,10 @@
     /* The page's colour over the picture where the words are, so they read on any of it. */
     .pg-stage-art::after { background:
       linear-gradient(90deg, color-mix(in srgb, var(--pg-bg) 86%, transparent) 0%, color-mix(in srgb, var(--pg-bg) 82%, transparent) 36%, color-mix(in srgb, var(--pg-bg) 45%, transparent) 48%, transparent 60%),
-      linear-gradient(0deg, var(--pg-bg), transparent 26%); }
+      linear-gradient(0deg, var(--pg-bg) 2px, transparent var(--low, 26%)); }
     .pg-side { inset: 0 auto 0 max(var(--pg-pad), calc((100cqw - var(--pg-wide)) / 2)); width: clamp(290px, 31cqw, 480px); justify-content: center; gap: 18px; }
     .pg-side::before { display: none; }
-    .pg-stage .pg-title::before, :is(.pg-xray, .pg-liquid, .pg-pull) .pg-stop-card::before { content: none; }
+    .pg-stage .pg-title::before, :is(.pg-xray, .pg-liquid, .pg-pull, .pg-gallery, .pg-dots) .pg-stop-card::before { content: none; }
     .pg-stage .pg-kicker { font-size: 18px; }
     .pg-stage .pg-name { font-size: clamp(42px, 4.6cqw, 72px); line-height: 1; }
     .pg-stage [data-long] .pg-name { font-size: clamp(32px, 3.2cqw, 48px); line-height: 1.05; }
@@ -125,7 +152,7 @@
 @media print {
   .pg-stage .pg-opening { opacity: 1 !important; }
   .pg-stage .pg-stops { display: none; }
-  :is(.pg-xray, .pg-liquid) [data-rise]::after { display: none; }
+  :is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]::after { display: none; }
 }
 @media (max-height: 479px) {
   .pg-stage .pg-opening { opacity: 1 !important; }
