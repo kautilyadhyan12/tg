@@ -1,4 +1,4 @@
-// A PERSON'S OWN PICTURE (ROADMAP Stage 5 items 44d, 44e). Mirrors `0291_person_pictures.sql` and `0293_photo_check.sql`,
+// A PERSON'S OWN PICTURE (ROADMAP Stage 5 items 44d, 44e). Mirrors `0291_person_pictures.sql` and `0294_photo_check.sql`,
 // which are the record.
 //
 // The picture is the person's, one each, and is shown at every business they belong to. A report of it, and its being

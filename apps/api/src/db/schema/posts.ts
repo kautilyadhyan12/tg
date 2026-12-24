@@ -36,7 +36,7 @@ export const gymPosts = pgTable(
     /** When its fifth waiting report landed (`0077_post_hidden_at.sql`): hidden from
      *  members until staff keep or remove it. */
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
-    /** When its writer asked the staff about a photo the check refused (`0293_photo_check.sql`): hidden from
+    /** When its writer asked the staff about a photo the check refused (`0294_photo_check.sql`): hidden from
      *  members until the staff allow it, whatever becomes of its reports. */
     photosAskedAt: timestamp("photos_asked_at", { withTimezone: true }),
     /** The challenge whose result this post is (`0087_challenge_result_post.sql`): who won is
