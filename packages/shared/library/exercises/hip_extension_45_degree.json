@@ -57,7 +57,7 @@
         "Stop when you feel a stretch in the back of your thighs. Do not round your lower back to go deeper.",
         "Breathe out, squeeze your glutes and push your hips into the pad to come up along the same path.",
         "Stop when your body is in a straight line, and hold for about a second.",
-        "After the last rep, come to the top, then step out carefully."
+        "After the last rep, come to the top, then step out carefully. If you hold a weight, do not drop it from the bottom."
       ],
       "mistakes": [
         {
@@ -82,7 +82,7 @@
         },
         {
           "id": "too_heavy",
-          "says": "Weight too heavy, so your lower back takes the strain. Do 15 to 20 clean reps without weight first."
+          "says": "Weight too heavy, so your lower back takes the strain. Do 15 to 20 clean reps without weight first, then hold a light plate against your chest."
         },
         {
           "id": "pulls_neck",

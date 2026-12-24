@@ -5289,9 +5289,10 @@ two sit-ups.
   rack pull stands in its own room so, never in 65b's one colour, which showed it as a box on the phone.
 - **The camera question keeps the head on the phone** (`stillPlace`, `noseAcross`): the Hip Extension's body lies across its picture, and
   his head, out beyond the camera's corners, was 45 points off the phone's edge. A head out at a side counts as the body's, and the picture is
-  made smaller or moved across only where it would be cut off: no exercise whose head was in moves.
+  made smaller or moved across only where it, with room for its hair, would be cut off: the Hip Extension on every phone, and the Kettlebell
+  Deadlift and the Decline Sit-Up on some, by their hair alone. No other exercise moves.
 - **The muscle's tag ends inside its box** (`MuscleLeader`, `reach`): "Lower back", the first main muscle of the Hip Extension and the Rack Pull,
-  was drawn past it.
+  was drawn past it. It is not seen until its width is known.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.

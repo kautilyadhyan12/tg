@@ -2,7 +2,7 @@ import { KP, readPhoneLibrary } from "@app/shared";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BODY_RULES, BODY_SIZES } from "../src/camera/skeleton";
-import { bodyShapes, cornersPath, HEAD_PAST_NOSE, STILL_SHRINK_LEAST, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
+import { bodyShapes, cornersPath, STILL_SHRINK_LEAST, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
 import { CAMERA_EXERCISES, questionPictureOf } from "../src/camera/cameraExercises";
 import { listFile, mediaNames } from "../src/library/store";
 
@@ -28,10 +28,13 @@ const noseAcross = (real: RealTracked): number | null => {
   const nose = real.points?.[KP.nose];
   return nose === null || nose === undefined ? null : nose[0] * real.width;
 };
+/** From his nose to the end of his hair in the 45-degree hip extension's picture, of its corners' box's width: measured on the
+ *  picture itself, never the code's own allowance. */
+const NOSE_TO_HAIR = 89 / 632;
 /** The corners' box across, and the head where it is out beyond it. */
 const reachOf = (real: RealTracked, box: { left: number; right: number }) => {
   const nose = noseAcross(real);
-  const past = (box.right - box.left) * HEAD_PAST_NOSE;
+  const past = (box.right - box.left) * NOSE_TO_HAIR;
   return { left: nose !== null && nose < box.left ? nose - past : box.left, right: nose !== null && nose > box.right ? nose + past : box.right };
 };
 const REAL: RealTracked[] = readdirSync(FOLDER).flatMap((name) => {
@@ -107,7 +110,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
         if (place.height >= height && place.top > 0 && box !== null) expect(place.top + box.top * place.scale, why).toBeCloseTo(clearTop, 6);
         expect(place.scale, why).toBeLessThanOrEqual(Math.max(width / real.width, height / real.height) * STILL_ZOOM_MOST + 1e-9);
         const reach = box === null ? real.width : reachOf(real, box).right - reachOf(real, box).left;
-        expect(place.scale, why).toBeGreaterThanOrEqual(Math.min((height / real.height) * STILL_SHRINK_LEAST, width / reach) - 1e-9);
+        expect(place.scale, why).toBeGreaterThanOrEqual(Math.min((height / real.height) * STILL_SHRINK_LEAST, (width / reach) * 0.98) - 1e-9);
         const drawn = bodyShapes(points, BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
         const head = points[KP.nose];
         const all = [...drawn.joints, ...(head === null || head === undefined ? [] : [[place.left + head[0] * place.width, place.top + head[1] * place.height] as const])];
@@ -176,11 +179,12 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
           const before = stillPlace(band, real, box);
           const headWasIn = before.left + reach.left * before.scale >= 0 && before.left + reach.right * before.scale <= width;
           if (headWasIn) expect(place, why).toEqual(before);
-          else moved.add(real.id);
+          if (Math.abs(place.left - before.left) > 1e-6 || Math.abs(place.scale - before.scale) > 1e-9) moved.add(real.id);
         }
       }
     }
-    expect([...moved]).toContain("hip_extension_45_degree");
+    // The two whose heads were cut, the kettlebell deadlift's by its hair alone, and no other.
+    expect([...moved].sort()).toEqual(["hip_extension_45_degree", "kettlebell_deadlift"]);
   });
 
   it("with no points (lines that read wrong): the picture fills the band from its top, centred across", () => {

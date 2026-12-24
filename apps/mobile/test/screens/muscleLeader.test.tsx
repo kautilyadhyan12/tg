@@ -16,6 +16,16 @@ describe("the muscle's tag stays inside its box", () => {
     expect(leftOf()).toBe(167 - wide);
   });
 
+  it("is not drawn past its box for a moment first: unseen, with its line, until its width is known; where nothing is near it shows at once", async () => {
+    const { rerender } = await render(<MuscleLeader sex="male" side="back" muscle="lower_back" name="Lower back" width={150} reach={167} />);
+    const seen = (id: string) => (StyleSheet.flatten(screen.getByTestId(id).props.style) as { opacity?: number }).opacity;
+    expect([seen("muscle-tag"), seen("muscle-line")]).toEqual([0, 0]);
+    await fireEvent(screen.getByTestId("muscle-tag"), "layout", { nativeEvent: { layout: { width: 88, height: 26, x: 0, y: 0 } } });
+    expect([seen("muscle-tag"), seen("muscle-line")]).toEqual([1, 1]);
+    await rerender(<MuscleLeader key="front" sex="male" side="back" muscle="lower_back" name="Lower back" width={150} reach={null} />);
+    expect([seen("muscle-tag"), seen("muscle-line")]).toEqual([1, 1]);
+  });
+
   it("a short one stays where it was, and one with no edge near (the front figure's) is never moved", async () => {
     const { rerender } = await render(<MuscleLeader sex="male" side="back" muscle="lower_back" name="Lats" width={150} reach={167} />);
     await fireEvent(screen.getByTestId("muscle-tag"), "layout", { nativeEvent: { layout: { width: 48, height: 26, x: 0, y: 0 } } });
