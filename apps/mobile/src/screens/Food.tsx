@@ -51,6 +51,7 @@ import { AnswersLine, useAskFirst, useAskFirstContext } from "./askFirst";
 import { foodsOfRow } from "./food/planRules";
 import {
   MEAL_TYPES,
+  TARGETS_READ,
   aboutKcal,
   daySums,
   creditOf,
@@ -137,7 +138,6 @@ import { SharePill } from "./share/SharePill";
 // a meal changed or removed. Every number is the server's. A meal logged, and a change to one, is kept
 // on the phone until the server has it (food/outbox.ts).
 
-export const TARGETS_READ = "/v1/nutrition/targets";
 const NO_CONNECTION = "No connection. Try again.";
 const MEAL_CHANGED_WORDS = "This meal was changed on another device. Close it and open it again.";
 
@@ -152,8 +152,7 @@ export function FoodScreen() {
   const askedFood = useAskFirstContext()?.version ?? 0;
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const { outbox, view } = useMealOutbox();
-  const settle = useCallback((upTo: number) => outbox?.settle(upTo), [outbox]);
-  const { read, again } = useDayMeals(day, view.sent, settle);
+  const { read, again } = useDayMeals(day);
   const targets = useRead(TARGETS_READ, nutritionTargetsResponseSchema);
   const { daily, again: dailyAgain } = useDailyAmounts();
   const [dayFigures, setDayFigures] = useState(false);
@@ -246,6 +245,7 @@ export function FoodScreen() {
     setDay(startOfDay(new Date()));
     setTab("eat");
   }, [toToday]);
+  const scroller = useRef<ScrollView | null>(null);
   // The Dashboard's Log meal opens this page at What to eat, where the meal is logged (Kd,
   // 2026-11-02). The page keeps the box in view as the boxes above it load, until the person scrolls.
   const askedNext = typeof asked === "object" && "next" in asked && typeof asked.next === "number" ? asked.next : null;
@@ -258,7 +258,15 @@ export function FoodScreen() {
     setTab("eat");
     setToNext(true);
   }, [askedNext]);
-  const scroller = useRef<ScrollView | null>(null);
+  // The Dashboard's plate opens today's own meals, from the page's top (43h), and ends Log meal's keeping of its box in view.
+  const askedMeals = typeof asked === "object" && "meals" in asked && typeof asked.meals === "number" ? asked.meals : null;
+  useEffect(() => {
+    if (askedMeals === null) return;
+    setDay(startOfDay(new Date()));
+    setTab("meals");
+    setToNext(false);
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [askedMeals]);
   // Where the box sits: under the page's picture and the gap below it, at its own place among the boxes.
   // It stops below the phone's clock bar, which the page runs under.
   const topHeight = useRef<number | null>(null);
@@ -402,7 +410,7 @@ export function FoodScreen() {
         })}
         eaten={rows === null || rows.some((r) => r.totals === null) ? null : daySums(rows)}
         uncounted={rows === null ? 0 : rows.filter((r) => r.totals === null).length}
-        unshown={read.kind === "ok" ? read.unreadable : 0}
+        unshown={read.kind === "ok" ? read.unreadable + (today ? read.undated : 0) : 0}
         about={rows !== null && rows.some((r) => hasEstimate(r.items))}
         onSetup={setSetupAt}
         foot={rows === null || rows.length === 0 ? null : <NutrientsLine onPress={() => { setDayFigures(true); }} />}
@@ -972,7 +980,7 @@ function MealSheet({
   const keep = async (change: Omit<WaitingChange, "id" | "name" | "tried">, section: MealType, words: string): Promise<boolean> => {
     if (outbox === null || keeping.current) return false;
     keeping.current = true;
-    const kept = await outbox.change({ id: row.id, name: row.name, tried: false, ...change }).finally(() => {
+    const kept = await outbox.change({ id: row.id, name: row.name, takenAt: row.takenAt, tried: false, ...change }).finally(() => {
       keeping.current = false;
     });
     if (kept) onChanged(section, words);

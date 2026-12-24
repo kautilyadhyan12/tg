@@ -37,6 +37,8 @@ export interface StepsView {
   phase: StepsPhase;
   /** Each day's total as Health Connect last gave it, oldest first; null until it has been read. */
   days: PhoneStepDays | null;
+  /** The phone's day `days` was read on: yesterday's reading says nothing of today (43h's round one, L1). */
+  readOn: string | null;
   /** The last read failed (Health Connect would not answer): said once, with Try again. */
   failed: boolean;
   /** Another account has set up Health Connect in this app on this phone: the phone's steps may be theirs. */
@@ -70,6 +72,29 @@ export function lastDays(days: PhoneStepDays, now: Date, count: number): [string
     out.push([day, totals.get(day) ?? 0]);
   }
   return out;
+}
+
+/** An iPhone has counted its steps all along, and Apple never says whether KWAZO may read them: none at all is Steps left
+ *  off in Apple's box (41f-ii). */
+export const noStepsFound = (view: StepsView, iPhone: boolean): boolean => iPhone && view.phase === "on" && view.days !== null && view.days.length === 0;
+
+/** Today's steps for the Dashboard (43h): the number, or why there is none. `ask`: something the person can put right. */
+export type StepsToday =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "none" }
+  | { kind: "count"; steps: number }
+  | { kind: "ask"; why: "off" | "update" | "blocked" | "notFound" };
+
+/** Never a 0 for steps nobody read: not set up, not allowed, or not read yet today. */
+export function stepsToday(view: StepsView, now: Date, iPhone: boolean): StepsToday {
+  if (view.phase === "loading" || view.phase === "none") return { kind: view.phase };
+  if (view.phase !== "on") return { kind: "ask", why: view.phase };
+  if (view.days === null) return { kind: view.failed ? "failed" : "loading" };
+  if (noStepsFound(view, iPhone)) return { kind: "ask", why: "notFound" };
+  const today = phoneDay(now);
+  if (view.readOn !== today && !view.days.some(([day]) => day === today)) return { kind: view.failed ? "failed" : "loading" };
+  return { kind: "count", steps: lastDays(view.days, now, 1)[0]?.[1] ?? 0 };
 }
 
 /** The days of the read window whose total differs from the one the server last took. A day Health Connect no longer has
@@ -116,7 +141,7 @@ export function createSteps(opts: {
   const { native, store } = opts;
   const now = opts.now ?? Date.now;
   let file: StepsFile = EMPTY_FILE;
-  let view: StepsView = { phase: "loading", days: null, failed: false, othersHere: false };
+  let view: StepsView = { phase: "loading", days: null, readOn: null, failed: false, othersHere: false };
   const { link } = opts;
   let stopped = false;
   /** This box's own Set up is under way: it reads the steps itself, so the link's word of it is not acted on twice. */
@@ -173,7 +198,8 @@ export function createSteps(opts: {
 
   const read = async (force: boolean): Promise<void> => {
     if (stopped || native === null || reading) return;
-    if (!force && now() - lastRead < READ_AGAIN_MS) return;
+    // A reading of yesterday is read again at once, however new.
+    if (!force && view.readOn === phoneDay(new Date(now())) && now() - lastRead < READ_AGAIN_MS) return;
     reading = true;
     try {
       const phase = await phaseNow().catch((): StepsPhase => "none");
@@ -199,7 +225,7 @@ export function createSteps(opts: {
       }
       if (left()) return;
       lastRead = readAt;
-      change({ days: parsed.data, failed: false });
+      change({ days: parsed.data, readOn: phoneDay(new Date(readAt)), failed: false });
       await sendChanged(parsed.data, readAt);
     } finally {
       reading = false;

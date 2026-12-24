@@ -183,6 +183,8 @@ export function fakeServer(routes: Record<string, Route>): { ask: Ask; asked: As
     "/v1/nutrition/diet-plan": () => ({ status: 200, body: NO_PLAN }),
     // In no gym, so no gym's meal plan, unless a test says otherwise (31g).
     "/v1/nutrition/gym-meal-plans": () => ({ status: 200, body: { gyms: [] } }),
+    // Setup not finished, so no daily numbers yet, unless a test says otherwise (the Dashboard reads them too, 43h).
+    "/v1/nutrition/targets": () => ({ status: 200, body: { targets: null, missing: ["goal"], targetWrongSide: false, source: "app", appTargets: null, own: null, ownHeld: null } }),
     // No meals in the week, unless a test says otherwise.
     "/v1/nutrition/food-week": () => ({ status: 200, body: foodWeekReply() }),
     // Every training reminder off, as they start, unless a test says otherwise.

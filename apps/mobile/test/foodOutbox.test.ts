@@ -197,7 +197,7 @@ describe("33e: a fault steps over its own meal only", () => {
     await second.start();
     await second.send();
     expect(second.view().waiting).toEqual([]);
-    expect(second.view().refused).toEqual([{ id: A, name: "Coconut oil", message: REFUSED_WORDS }]);
+    expect(second.view().refused).toEqual([{ id: A, name: "Coconut oil", message: REFUSED_WORDS, takenAt: expect.any(String) as string }]);
   });
 
   it("a change a day old is said with its own words; a removal is tried for ever", async () => {
@@ -536,7 +536,7 @@ describe("a meal logged on the phone", () => {
     await box.send();
     await box.send();
     expect(api.calls).toEqual([`save ${A}`]);
-    expect(box.view().refused).toEqual([{ id: A, name: "Banana", message: "That food could not be logged." }]);
+    expect(box.view().refused).toEqual([{ id: A, name: "Banana", message: "That food could not be logged.", takenAt: expect.any(String) as string }]);
     box.forget(A);
     expect(box.view().refused).toEqual([]);
   });
@@ -587,7 +587,7 @@ describe("a meal removed", () => {
     expect(api.meals.size).toBe(0);
     // Hidden until a read of the day begun after the removal comes back.
     expect(box.view().removing.has(A)).toBe(true);
-    box.settle(box.view().sent);
+    box.reader().settle(box.view().sent);
     expect(box.view().removing.size).toBe(0);
   });
 
@@ -717,17 +717,63 @@ describe("round one's findings", () => {
     await box.start();
     await box.add(meal(A));
     await box.send();
+    const page = box.reader();
     expect(box.view().landed).toEqual([answered]);
-    box.settle(0);
+    page.settle(0);
     expect(box.view().landed).toEqual([answered]);
-    box.settle(box.view().sent);
+    page.settle(box.view().sent);
     expect(box.view().landed).toEqual([]);
 
     await box.remove(A);
     await box.send();
     expect(box.view().removing.has(A)).toBe(true);
-    box.settle(box.view().sent);
+    page.settle(box.view().sent);
     expect(box.view().removing.has(A)).toBe(false);
+  });
+
+  // 43h's round one, H1: Food's read let go of a meal the Dashboard's own read did not have yet.
+  it("a meal just saved, or just removed, is held until EVERY page that reads the day has it, and each page is told of its own read alone", async () => {
+    const api = server();
+    const answered = { id: A } as Meal;
+    const sender: Sender = {
+      save: async (m) => ((await api.sender.save(m)).kind === "done" ? { kind: "done", meal: answered } : { kind: "later" }),
+      remove: api.sender.remove,
+      change: api.sender.change,
+    };
+    const box = createOutbox(file(), sender);
+    await box.start();
+    const food = box.reader();
+    const dashboard = box.reader();
+    await box.add(meal(A));
+    await box.send();
+    food.settle(1);
+    // The Dashboard's read is lost: the meal is still there for it, and not twice for Food.
+    expect(box.view().since(0).landed).toEqual([answered]);
+    expect(box.view().since(1).landed).toEqual([]);
+    dashboard.settle(1);
+    expect(box.view().since(0).landed).toEqual([]);
+
+    await box.remove(A);
+    await box.send();
+    food.settle(2);
+    expect([...box.view().since(1).removing]).toEqual([A]);
+    expect([...box.view().since(2).removing]).toEqual([]);
+    // A page that is gone holds nothing back.
+    dashboard.leave();
+    expect(box.view().removing.has(A)).toBe(false);
+  });
+
+  it("a meal the server took without showing it back is counted as not seen, until a read begun after it", async () => {
+    const api = server();
+    const sender: Sender = { save: async (m) => ((await api.sender.save(m)).kind === "done" ? { kind: "done" } : { kind: "later" }), remove: api.sender.remove, change: api.sender.change };
+    const box = createOutbox(file(), sender);
+    await box.start();
+    const page = box.reader();
+    await box.add(meal(A));
+    await box.send();
+    expect([box.view().since(0).unseen, box.view().since(1).unseen]).toEqual([1, 0]);
+    page.settle(1);
+    expect(box.view().since(0).unseen).toBe(0);
   });
 
   it("a meal the server refused is still said after a restart, until OK is pressed", async () => {

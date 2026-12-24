@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sizes } from "../src/look/colours";
-import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopSplit, modalHeight, READABLE_MOST, sideKept, underClock, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
+import { acrossFor, columnSide, floorLineIn, PAGE_MOST, pictureTopHeight, pictureTopSplit, modalHeight, READABLE_MOST, sideKept, TODAY, todayShape, underClock, wholePictureHeight, WHOLE_PICTURE_LEAST, wholeTopFit, workoutPictureHeight } from "../src/look/sizing";
 
 // 21h-iii-a: on a big screen a page uses the screen, up to a column of PAGE_MOST, its boxes several a row; a phone's page is as
 // it was. The widths are screens' own (Android's list of devices, `sdklib/devices`; Kd's phone by `adb shell wm size`/`wm
@@ -239,6 +239,30 @@ describe("where a picture's floor line falls in the box it is shown whole in", (
 });
 
 // 43a: the face at the top of the Dashboard's picture starts under the clock and the battery. Each phone's own strip.
+// 43h: the Dashboard's Today, the plate with three rows beside it, on phones' own widths and text sizes.
+describe("the Dashboard's Today on phones of every size", () => {
+  const drawn = { under: false, picture: 66, gap: 14, beside: 17 };
+  const small = { under: false, picture: 44, gap: 10, beside: 10 };
+  it.each([
+    ["Kd's moto g35, his text", 432, 1.15, drawn],
+    ["Kd's moto g35, the largest text", 432, 1.5, drawn],
+    ["an opened folding phone", 690, 1.15, drawn],
+    ["a tablet", 1280, 1, drawn],
+    ["a small phone, his text", 360, 1.15, small],
+    ["a small phone, the largest text", 360, 1.5, small],
+    ["a folding phone closed", 336.8, 1, small],
+    ["a folding phone closed, the largest text", 336.8, 1.5, { ...drawn, under: true }],
+    ["the oldest small phone", 320, 1, { ...drawn, under: true }],
+  ] as const)("%s, %s wide, text %s", (_, width, text, shape) => {
+    expect(todayShape(width, text)).toEqual(shape);
+  });
+
+  it("as drawn, the plate, the line and the rows fill his phone's page exactly", () => {
+    expect(TODAY.plate + 1 + drawn.beside * 2 + TODAY.rows).toBeLessThanOrEqual(432 - sizes.edge * 2);
+    expect(TODAY.plate + 1 + drawn.beside * 2 + TODAY.rows).toBeGreaterThan(432 - sizes.edge * 2 - 4);
+  });
+});
+
 describe("a picture that starts clear of the phone's clock", () => {
   it.each([
     ["no strip", 0, 0],

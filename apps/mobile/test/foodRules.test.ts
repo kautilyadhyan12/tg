@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Meal, MealPage, NutritionTargetsResponse } from "@app/shared";
-import { MOST_MEAL_PAGES, aboutKcal, addDays, creditOf, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay } from "../src/screens/food/day";
+import { MOST_MEAL_PAGES, aboutKcal, addDays, creditOf, creditsFor, hasEstimate, itemMark, monthWeeks, monthWords, uncountedWords, daySums, dayWords, leftWords, noCutWords, sectionOf, walkDay, wholeDaySums } from "../src/screens/food/day";
 import { OVER_THE_MOST_WORDS, amountFor, startWords, chosenItem, overTheMost, parseAmount, shownMeasures, loggedAmount, measureWords, startingAmount, stepped, underAGram, unitWords } from "../src/screens/food/measures";
 import { typedAmount } from "../src/screens/food/rows";
 
@@ -43,7 +43,7 @@ describe("the day's meals", () => {
 
   it("say so when the day lies deeper than the pages read", async () => {
     const walked = await walkDay(() => Promise.resolve({ items: [meal(1, at(2026, 10, 28, 9))], nextCursor: "more" }), day);
-    expect(walked).toEqual({ meals: [], cut: true, unreadable: 0 });
+    expect(walked).toEqual({ meals: [], cut: true, unreadable: 0, undated: 0 });
     let pages = 0;
     await walkDay(() => {
       pages += 1;
@@ -66,7 +66,7 @@ describe("the day's meals", () => {
           : { items: [meal(2, at(2026, 10, 27, 7))], unreadable: [{ takenAt: at(2026, 10, 26, 23) }], nextCursor: "c3" },
       );
     }, day);
-    expect(walked).toEqual({ meals: [expect.objectContaining({ id: expect.stringMatching(/1$/) as unknown }), expect.objectContaining({ id: expect.stringMatching(/2$/) as unknown })], cut: false, unreadable: 1 });
+    expect(walked).toEqual({ meals: [expect.objectContaining({ id: expect.stringMatching(/1$/) as unknown }), expect.objectContaining({ id: expect.stringMatching(/2$/) as unknown })], cut: false, unreadable: 1, undated: 2 });
     // The second page's meal of the day before ends the walk, as a readable one would.
     expect(asked).toEqual([null, "c2"]);
   });
@@ -98,6 +98,36 @@ describe("the day's meals", () => {
     expect(dayWords(now, now)).toBe("Today");
     expect(dayWords(addDays(now, -1), now)).toBe("Yesterday");
     expect(dayWords(addDays(now, -2), now)).toBe("Mon, 26 Oct");
+  });
+});
+
+// 43h, THE WORST THING THAT JOB COULD DO TO A REAL PERSON: show them less than they ate as what they ate today. The
+// Dashboard has no room to say what is missing, so any meal missing from the sum means no number at all.
+describe("the worst thing (43h): never a smaller number than was eaten", () => {
+  const priced = { totals: meal(1, "", 540).totals };
+  const more = { totals: meal(2, "", 260).totals };
+  const waiting = { totals: null };
+  it.each([
+    ["nothing eaten yet is a true 0", {}, {}, [], 0],
+    ["every meal has its numbers", {}, {}, [priced, more], 800],
+    ["one meal logged with no signal, not priced yet", {}, {}, [priced, waiting], "waiting"],
+    ["the only meal not priced yet", {}, {}, [waiting], "waiting"],
+    ["a meal the server took and never showed back", {}, { unseen: 1 }, [priced], "waiting"],
+    ["a meal this app version cannot read", { unreadable: 1 }, {}, [priced], "unread"],
+    ["a meal it cannot read, and no other", { unreadable: 1 }, {}, [], "unread"],
+    ["a meal whose very time it cannot read", { undated: 1 }, {}, [priced], "unread"],
+    ["a day not read to its start", { cut: true }, {}, [priced, more], "unread"],
+    ["a meal the server would not save, not read by the person yet", {}, { refused: 1 }, [priced], "refused"],
+    ["refused is said first: only the person can put it right", { unreadable: 1 }, { refused: 1, unseen: 1 }, [waiting], "refused"],
+  ] as const)("%s", (_, day, held, meals, says) => {
+    const whole = wholeDaySums({ cut: false, unreadable: 0, undated: 0, ...day }, { unseen: 0, refused: 0, ...held }, meals);
+    expect("sums" in whole ? whole.sums.kcal : whole.short).toBe(says);
+  });
+
+  it("a meal whose time this app cannot read is counted apart, never passed over", async () => {
+    const day = new Date(2026, 9, 27);
+    const walked = await walkDay(() => Promise.resolve({ items: [meal(1, at(2026, 10, 27, 9), 540)], unreadable: [{ takenAt: { at: 1 } }, "?"], nextCursor: null }), day);
+    expect([walked?.meals.length, walked?.unreadable, walked?.undated]).toEqual([1, 0, 2]);
   });
 });
 
