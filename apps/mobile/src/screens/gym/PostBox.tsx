@@ -207,6 +207,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
     setRefused(words);
     setMayAsk(ask);
   };
+  const scroll = useRef<ScrollView>(null);
   const [discarding, setDiscarding] = useState(false);
   const pressed = useRef(false);
   /** Under 18 by the app's one answer (14e-i): words, and no photos. Null until the server has said; the
@@ -330,7 +331,17 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
 
   return (
     <Sheet open={open} title={mayPost ? "Write a post" : draft?.sent === true ? "Your post" : "Your unsent post"} onClose={close}>
-      {discarding ? null : <ScrollView testID="post-box" style={{ maxHeight: height * ASK_MOST }} contentContainerStyle={styles.box} keyboardShouldPersistTaps="handled">
+      {discarding ? null : <ScrollView
+        ref={scroll}
+        testID="post-box"
+        style={{ maxHeight: height * ASK_MOST }}
+        contentContainerStyle={styles.box}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          // Why it did not go, and what can be done, are at the foot: on a small phone that is past the box's edge.
+          if (refused !== null) scroll.current?.scrollToEnd({ animated: true });
+        }}
+      >
         <View pointerEvents={sending ? "none" : "auto"} style={styles.box}>
           <Field
             label="Your post"
@@ -408,7 +419,8 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
             </View>
           ) : null}
           {refused === null && !mayPost && draft?.sent === true ? <Txt>{POST_MAY_BE_UP}</Txt> : null}
-          {mayPost ? <Txt kind="small">{postHint(gymName)}</Txt> : null}
+          {/* Not beside the staff's button, where the post would wait for them. */}
+          {mayPost && !mayAsk ? <Txt kind="small">{postHint(gymName)}</Txt> : null}
         </View>
       </ScrollView>}
       {discarding ? (

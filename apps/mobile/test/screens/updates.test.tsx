@@ -1306,6 +1306,7 @@ describe("posting", () => {
     await pressPost();
     expect(await screen.findByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
     expect(screen.getByText("The staff at Iron House will see your post. Other members won't until the staff allow it.")).toBeTruthy();
+    expect(screen.queryByText(/sees it straight away/)).toBeNull();
     expect(screen.getByDisplayValue("Leg day")).toBeTruthy();
     expect(sendsTo(server, IRON).map((a) => (a.body as { askStaff?: boolean }).askStaff)).toEqual([undefined]);
 
