@@ -74,6 +74,9 @@ export const STILL_ZOOM_MOST = 1.3;
 /** The least share of the band's height the picture is made, for a body too tall for its room at the band's height (a calf
  *  raise standing at full height at the largest text on a small phone): smaller than this and it is a thumbnail. */
 export const STILL_SHRINK_LEAST = 0.7;
+/** How far a head out beyond the corners' box at a side reaches past its nose, as a share of that box's width (65d): Kd's
+ *  45-degree hip extension, its body lying across the picture, 89 of 632 pixels from his nose to the end of his hair. */
+export const HEAD_PAST_NOSE = 0.15;
 
 /** Where the picture sits in its band: `scale` (screen points a picture pixel), and its top-left corner in the band. */
 export interface StillPlace {
@@ -95,18 +98,31 @@ export interface StillPlace {
  *    the band's darkened foot, where it melts;
  *  - where it is narrower or shorter (an opened folding phone, a body standing at full height), its edges melt into the page
  *    (`QuestionPicture`): never the body cut to fill the band.
+ *  - a head out beyond the corners at a side (`noseAcross`, 65d) is kept on the phone too: the picture is made smaller, past
+ *    `STILL_SHRINK_LEAST` if it must, and moved across, only where the head would be cut off.
  *  `body` is the corners' box in the picture's own pixels; with none, the picture fills the band from its top, centred. */
-export function stillPlace(band: { width: number; height: number; clearTop: number; clearFoot: number }, picture: { width: number; height: number }, body: BodyBox | null): StillPlace {
+export function stillPlace(
+  band: { width: number; height: number; clearTop: number; clearFoot: number },
+  picture: { width: number; height: number },
+  body: BodyBox | null,
+  noseAcross: number | null = null,
+): StillPlace {
+  const past = body === null ? 0 : (body.right - body.left) * HEAD_PAST_NOSE;
+  const from = body === null ? 0 : noseAcross !== null && noseAcross < body.left ? noseAcross - past : body.left;
+  const to = body === null ? picture.width : noseAcross !== null && noseAcross > body.right ? noseAcross + past : body.right;
   const byHeight = band.height / picture.height;
   const cover = Math.max(byHeight, band.width / picture.width);
   const roomHigh = Math.max(1, band.height - band.clearTop - band.clearFoot);
-  const fits = body === null ? cover : Math.min(band.width / Math.max(1, body.right - body.left), roomHigh / Math.max(1, body.bottom - body.top));
-  const scale = Math.max(byHeight * STILL_SHRINK_LEAST, Math.min(fits, cover * STILL_ZOOM_MOST));
+  const fitsAcross = band.width / Math.max(1, to - from);
+  const fits = body === null ? cover : Math.min(fitsAcross, roomHigh / Math.max(1, body.bottom - body.top));
+  const least = body === null ? byHeight * STILL_SHRINK_LEAST : Math.min(byHeight * STILL_SHRINK_LEAST, fitsAcross);
+  const scale = Math.max(least, Math.min(fits, cover * STILL_ZOOM_MOST));
   const width = picture.width * scale;
   const height = picture.height * scale;
   // Across: the body in the middle; where the picture is wider than the band, held so no edge comes inside it.
   const middle = body === null ? picture.width / 2 : (body.left + body.right) / 2;
-  const across = band.width / 2 - middle * scale;
+  const inMiddle = band.width / 2 - middle * scale;
+  const across = body === null ? inMiddle : Math.min(band.width - to * scale, Math.max(-from * scale, inMiddle));
   const left = width >= band.width ? Math.min(0, Math.max(band.width - width, across)) : (band.width - width) / 2;
   // Down: the body in the middle of its room (at the least size, a body still taller starts at the room's top); its top no lower
   // than the room's top, and where the picture is as tall as the band, its foot no higher than the band's darkened foot.

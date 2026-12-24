@@ -5266,6 +5266,34 @@ still picture, so that nobody can take them for their own app. The corner's KWAZ
 - **The question's points** are read in the frame before the word is on it: with it, the model took an O beside a hand for the hand.
 - **Measured:** all 104 files of the 26 exercises 6.5 MB (6.4 before); a run of the command 70 to 155 s on Kd's laptop, one at a time.
 
+**As built in 65d (2026-12-24; `rulings/2026-12-24-65d.md`).** The deadlifts, two hip thrusts, the good morning, the hip extension and
+two sit-ups.
+- **Twelve pages** (Conventional, Sumo and Barbell Romanian Deadlift; Kettlebell Deadlift; Barbell Rack Pull; PVC Snatch-Grip Deadlift;
+  Barbell and Dumbbell Hip Thrust; Barbell Good Morning; 45-Degree Hip Extension; Decline and Weighted Sit-Up), from Kd's research
+  files, checked against the pages of ExRx, CrossFit, NASM and ACE named in each file; PureGym's guides for the rack pull and the dumbbell
+  hip thrust (ExRx's rack pull and sumo pages refuse a reader without an account), and BarBend's and Torokhtiy's for the snatch grip. Each
+  is joined to its camera file, its mistakes the camera file's in its order. The good morning, the hip extension and the weighted
+  sit-up are their movements' starters.
+- **A snatch-grip deadlift's knees:** Kd's file bends them 15 to 30 degrees and his clip about 75, as the two guides teach (hips at or just
+  above level with the knees); the page says to push the hips back first and to bend the knees once the pipe is past them.
+- **A thing two or three colours tall at a side** (`wallClear`, `THING_STOPS_MOST`): whole plates reach both edges of the good morning clip and
+  ran down the screen as dark smears; taken out where the wall above and below agrees and is itself two colours tall. Of the 84
+  walls published before 65d none changes.
+- **A floor line given by hand** (`--floor-at <picture's row>,<clip's row>`): the Barbell Hip Thrust's floor is 39 % down, above where a line
+  is looked for (40 %), and the Weighted Sit-Up's mat has a sharper edge below its floor's line.
+- **A clip that cuts the person off at a side** (`--cut-off-side`): the Weighted Sit-Up's cuts her hair off at its right edge, 7.8 shades off
+  melted from the first column; the 8 columns along each side are all wall and floor.
+- **A side a thing stands all down** (`--side-from <left|right>`): the rack's post is at the left edge of the Barbell Rack Pull's clip, and her
+  hair tinted the right of the Weighted Sit-Up's; the wall and floor are read from the clean side and run down both. With a floor known,
+  one to three colours down to it that are far off the wall above (the bar's far plate standing on the floor line) are a thing too. The
+  rack pull stands in its own room so, never in 65b's one colour, which showed it as a box on the phone.
+- **The camera question keeps the head on the phone** (`stillPlace`, `noseAcross`): the Hip Extension's body lies across its picture, and
+  his head, out beyond the camera's corners, was 45 points off the phone's edge. A head out at a side counts as the body's, and the picture is
+  made smaller or moved across only where it, with room for its hair, would be cut off: the Hip Extension on every phone, and the Kettlebell
+  Deadlift and the Decline Sit-Up on some, by their hair alone. No other exercise moves.
+- **The muscle's tag ends inside its box** (`MuscleLeader`, `reach`): "Lower back", the first main muscle of the Hip Extension and the Rack Pull,
+  was drawn past it. It is not seen until its width is known.
+
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
 - **The picture small for the lists** (`picture.small`: file, width, height, bytes), the made picture scaled to 432 on its long

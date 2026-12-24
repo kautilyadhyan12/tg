@@ -1568,6 +1568,20 @@ describe("an exercise's page", () => {
     expect(screen.queryByText("Live form check")).toBeNull();
   });
 
+  it("65d: the page tells the muscle's tag where its box ends: a name wider than the space beside the back figure moves left", async () => {
+    await openLibrary(libraryServer({ gender: "male", library: () => ({ status: 200, body: download([], "c".repeat(64), ["hip_extension_45_degree.json"]) }) }).ask);
+    await openExercise(/^45-Degree Hip Extension,/);
+    const tag = await screen.findByTestId("muscle-tag");
+    const left = () => (StyleSheet.flatten(screen.getByTestId("muscle-tag").props.style as StyleProp<ViewStyle>).left as number);
+    const before = left();
+    // Wider than any space there: it ends where the box does, so it starts that much further left.
+    await fireEvent(tag, "layout", { nativeEvent: { layout: { width: 600, height: 26, x: 0, y: 0 } } });
+    const wider = left();
+    await fireEvent(screen.getByTestId("muscle-tag"), "layout", { nativeEvent: { layout: { width: 640, height: 26, x: 0, y: 0 } } });
+    expect(wider).toBeLessThan(before);
+    expect(wider - left()).toBe(40);
+  });
+
   it("Muscles names its three rows from its file; Instructions swipe; Mistakes pairs each fault with its fix; Sources open from ⓘ", async () => {
     jest.requireMock<{ poseCamera: { missing: boolean } }>("../../src/camera/poseCameraNative").poseCamera.missing = false;
     await openLibrary(libraryServer().ask);

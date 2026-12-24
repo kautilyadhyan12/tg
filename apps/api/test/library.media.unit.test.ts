@@ -545,6 +545,25 @@ describe("where a picture's floor meets its wall", () => {
   it("refuses bytes that are not that many pixels", () => {
     expect(() => floorOf(new Uint8Array(10), 4, 4)).toThrow("is not 4×4 pixels");
   });
+
+  it("65d: a line given by hand is the floor's, where a mat's edge below it is sharper or it is higher than is looked for", () => {
+    // Kd's hip thrust: a floor 39 % down, above where a line is looked for.
+    const high = room(720, 1280, [213, 213, 213], [120, 120, 122], 495);
+    expect(floorOf(high, 720, 1280)).toBeNull();
+    expect(floorOf(high, 720, 1280, 495)).toEqual({ at: 496, colour: "#78787A" });
+    // Kd's weighted sit-up: a dark mat across the floor, whose own colour is still the floor's below it.
+    const mat = room(720, 1280, [195, 195, 195], [148, 148, 148], 750);
+    mat.fill(40, 780 * 720 * 3, 890 * 720 * 3);
+    expect(floorOf(mat, 720, 1280)?.at).not.toBe(750);
+    expect(floorOf(mat, 720, 1280, 750)).toEqual({ at: 750, colour: "#949494" });
+    // Read from the one clean side, where a post or a head stands at the other: no level to hold, the floor's colour that side's.
+    const post = room(720, 1280, [213, 213, 213], [120, 120, 122], 860);
+    for (let y = 0; y < 1280; y++) post.fill(20, y * 720 * 3, (y * 720 + 40) * 3);
+    expect(floorOf(post, 720, 1280)).toBeNull();
+    expect(floorOf(post, 720, 1280, null, "right")).toEqual({ at: 860, colour: "#78787A" });
+    expect(floorOf(post, 720, 1280, 860, "left")?.colour).toBe("#141414");
+    for (const outside of [0, 1280, -4, 12.5]) expect(() => floorOf(mat, 720, 1280, outside)).toThrow("is not a row of the file");
+  });
 });
 
 // A wall lighter part way down than at its top (65a): Kd's squat jack clip, 30 shades lighter at its middle (measured
@@ -662,6 +681,30 @@ describe("65c: a bar's end crossing a side is no shading of the wall behind it",
     expect(wallClear(values.map(grey))).toEqual(values.map(grey));
   });
 
+  it("65d: Kd's good morning clip, both sides as read: a whole plate at the edge, two and three colours tall, is taken out", () => {
+    const left = ["#D1D0D0", "#D1D0D0", "#D0CFCF", "#CFCECE", "#959594", "#8B8B8A", "#BBBABA", "#CFCECE", "#CFCECD"];
+    expect(wallClear(left)).toEqual([...left.slice(0, 4), "#CFCECE", "#CFCECE", "#CFCECE", ...left.slice(7)]);
+    const right = ["#D1D0D0", "#D0CFCF", "#CFCECE", "#9FA09F", "#AAA9A9", "#CFCECE", "#CFCECE", "#CFCECE", "#CFCECE"];
+    expect(wallClear(right)).toEqual([...right.slice(0, 3), "#CFCECE", "#CFCECE", ...right.slice(5)]);
+  });
+
+  it("65d: Kd's rack pull clip, its right side as read: the bar's far plate down to the floor line is taken out where a floor is known, and left where none is", () => {
+    const right = ["#D3D4D0", "#CDCFCA", "#CCCEC9", "#CDCECA", "#CFCDCA", "#CFCFCB", "#C3C2C0", "#838585", "#66696C"];
+    expect(wallClear(right, true)).toEqual([...right.slice(0, 7), "#C3C2C0", "#C3C2C0"]);
+    expect(wallClear(right)).toEqual(right);
+    // A wall that only shades to its foot, and one dark for four colours, keep their own.
+    expect(wallClear([200, 200, 200, 190, 180].map(grey), true)).toEqual([200, 200, 200, 190, 180].map(grey));
+    expect(wallClear([200, 200, 200, 100, 100, 100, 100].map(grey), true)).toEqual([200, 200, 200, 100, 100, 100, 100].map(grey));
+  });
+
+  it.each([
+    ["darker for more than three colours (a room's own dark band)", [200, 200, 150, 150, 150, 150, 200, 200, 200]],
+    ["two colours just under the least a thing is", [200, 200, 200 - THING_OFF_LEAST + 1, 200 - THING_OFF_LEAST + 1, 200, 200]],
+    ["dark to its last colour (the floor below it)", [200, 200, 200, 200, 200, 200, 190, 160, 150]],
+  ])("65d: a wall %s is left as it is", (_, values) => {
+    expect(wallClear(values.map(grey))).toEqual(values.map(grey));
+  });
+
   it("a lighter thing (a steel bar on a dark wall) is taken out too", () => {
     expect(wallClear([90, 90, 160, 94, 90].map(grey))).toEqual([90, 90, 92, 94, 90].map(grey));
   });
@@ -677,6 +720,14 @@ describe("65c: a clip that cuts the person off at its top or foot is all wall an
 
   it("ffmpeg's mask says the same", () => {
     expect(ownShareMask(1280, 720, 29, CUT_OFF_CLEAR)).toContain(",(H-1-Y-8)/20.800),(Y-8)/21.000),0,1)");
+  });
+
+  it("65d: one cut off at its side (Kd's weighted sit-up, her hair at the right edge) is all wall in the columns along both sides, and as before without it", () => {
+    expect([0, CUT_OFF_CLEAR, 51].map((x) => ownShare(x, 640, 720, 1280, 51, 0, CUT_OFF_CLEAR))).toEqual([0, 0, 1]);
+    expect([719, 719 - CUT_OFF_CLEAR, 668].map((x) => ownShare(x, 640, 720, 1280, 51, 0, CUT_OFF_CLEAR))).toEqual([0, 0, 1]);
+    expect(ownShare(719 - CUT_OFF_CLEAR, 640, 720, 1280, 51)).toBeGreaterThan(0);
+    expect(ownShareMask(720, 1280, 51, 0, CUT_OFF_CLEAR)).toContain("min((X-8)/42.400,(W-1-X-8)/42.400)");
+    expect(ownShareMask(720, 1280, 51)).toContain("min(X/50.400,(W-1-X)/50.400)");
   });
 });
 

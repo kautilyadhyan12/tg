@@ -1,0 +1,305 @@
+{
+  "id": "barbell_romanian_deadlift",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "glute_max"
+    ],
+    "also": [
+      "lower_back",
+      "adductor_magnus"
+    ],
+    "steady": [
+      "lats",
+      "rhomboids",
+      "upper_traps",
+      "middle_traps",
+      "forearm_flexors",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Romanian Deadlift",
+      "otherNames": [
+        "Barbell RDL",
+        "RDL"
+      ],
+      "about": "A deadlift that starts standing: you push your hips back to slide the bar down your legs with soft knees and a flat back, then stand tall. It loads the hamstrings as they stretch, and works the glutes and lower back.",
+      "steps": [
+        "Take the bar from a rack at about hip height, or lift it from the floor, with your hands just outside your thighs.",
+        "Stand tall with your feet hip-width apart, the bar against your thighs, your shoulders back and down and your knees soft.",
+        "Take a big breath into your belly and brace.",
+        "Push your hips straight back, as if closing a car door behind you. Your knees stay at the same slight bend.",
+        "Slide the bar down your legs, close to them the whole way, with your back flat and your head in line with it.",
+        "Lower until you feel a strong stretch in the back of your thighs, usually from just below your knees to the middle of your shins. Stop before your lower back rounds.",
+        "Push your hips forward and squeeze your glutes to stand tall."
+      ],
+      "mistakes": [
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, the biggest risk in this lift. Lower the bar less far or use less weight, and keep your chest up."
+        },
+        {
+          "id": "knees_bend_too_much",
+          "says": "Knees bend too much and it turns into a squat. Keep them at the same slight bend and push your hips back."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Bar drifts away from you, which strains your lower back. Keep it against your legs the whole way."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stop when your hips are straight, and stand tall with your glutes squeezed."
+        },
+        {
+          "id": "looking_up",
+          "says": "Looking up, or tucking your chin hard. Keep your neck in line with your back and look at the floor a few steps ahead."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight goes up too soon, and your form breaks down. Add it in small steps."
+        }
+      ],
+      "cautions": [
+        "If you have had lower back pain or a disc problem, check with a coach or physiotherapist before you lift heavy."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Romanian Deadlift",
+      "url": "https://exrx.net/WeightExercises/OlympicLifts/RomanianDeadlift"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Romanian Deadlift",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/317/romanian-deadlift/"
+    }
+  ],
+  "clip": {
+    "file": "3e498d74eef740eedc703060c48a7792b83c55db5441dec3f991d035d8a8dab9.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 131710,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#E2E0E1",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1DCE0",
+        "#E1DCE0",
+        "#E1DDE0"
+      ],
+      "right": [
+        "#E2E0E1",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E2E1E1",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1E0E0",
+        "#E1E0E0"
+      ]
+    },
+    "floor": {
+      "at": 324,
+      "colour": "#8C898B"
+    }
+  },
+  "picture": {
+    "file": "6e88e8b89e438a253ebecfb4f0f88741b7010f574d375cb2e974a32c0cd45056.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 26994,
+    "ground": "#E2E0E1",
+    "wall": {
+      "left": [
+        "#E2E0E1",
+        "#E1DFE0",
+        "#E0DEE0",
+        "#E1DFE0",
+        "#E1DFE0",
+        "#E1DFE1",
+        "#E0DEE0",
+        "#E0DEDF",
+        "#E0DEDF"
+      ],
+      "right": [
+        "#E2E0E1",
+        "#E0DEE0",
+        "#E0DEDF",
+        "#DFDEDF",
+        "#DFDDDF",
+        "#DFDDDF",
+        "#DFDDDF",
+        "#DFDDDF",
+        "#DFDDDF"
+      ]
+    },
+    "floor": {
+      "at": 330,
+      "colour": "#929091"
+    },
+    "small": {
+      "file": "4599dee3da2d6ea92b1257f55acb66f5a61330e4ebcc7c18043111b7d958c3d1.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3944
+    }
+  },
+  "tracked": {
+    "file": "6fce57ca7d778af470f79927bf6ea0152720614d3151aed7e3e2822aa6e08421.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13040,
+    "points": [
+      [
+        0.615,
+        0.28
+      ],
+      [
+        0.615,
+        0.259
+      ],
+      [
+        0.615,
+        0.258
+      ],
+      [
+        0.614,
+        0.256
+      ],
+      [
+        0.613,
+        0.259
+      ],
+      [
+        0.612,
+        0.257
+      ],
+      [
+        0.61,
+        0.256
+      ],
+      [
+        0.599,
+        0.25
+      ],
+      [
+        0.594,
+        0.25
+      ],
+      [
+        0.607,
+        0.294
+      ],
+      [
+        0.605,
+        0.291
+      ],
+      [
+        0.566,
+        0.344
+      ],
+      [
+        0.535,
+        0.331
+      ],
+      [
+        0.553,
+        0.471
+      ],
+      [
+        0.499,
+        0.481
+      ],
+      [
+        0.55,
+        0.586
+      ],
+      [
+        0.487,
+        0.618
+      ],
+      [
+        0.548,
+        0.61
+      ],
+      [
+        0.482,
+        0.652
+      ],
+      [
+        0.546,
+        0.609
+      ],
+      [
+        0.487,
+        0.655
+      ],
+      [
+        0.546,
+        0.603
+      ],
+      [
+        0.491,
+        0.643
+      ],
+      [
+        0.463,
+        0.504
+      ],
+      [
+        0.434,
+        0.495
+      ],
+      null,
+      [
+        0.487,
+        0.675
+      ],
+      null,
+      [
+        0.485,
+        0.857
+      ],
+      null,
+      [
+        0.462,
+        0.889
+      ],
+      null,
+      [
+        0.517,
+        0.907
+      ]
+    ]
+  }
+}

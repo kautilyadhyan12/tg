@@ -541,6 +541,8 @@ function Muscles({ entry, sex }: { entry: PhoneLibraryEntry; sex: Sex | null }) 
   const { width } = usePageSize();
   const lit = litMuscles(entry.muscles);
   const figure = Math.min(150, Math.floor((width - sizes.edge * 2 - 32 - 26) / 2));
+  // The back figure's tag ends 4 short of the box round the two figures, which stand in its middle (`figures`).
+  const tagReach = figure + (width - sizes.edge * 2 - (figure * 2 + 26)) / 2 - 4;
   const labelled = entry.muscles.main[0];
   const labelSide: Side = sideFor(entry.muscles.main);
   const rows = [
@@ -561,7 +563,7 @@ function Muscles({ entry, sex }: { entry: PhoneLibraryEntry; sex: Sex | null }) 
               <View key={side} style={styles.figureCol}>
                 <View style={{ width: figure }}>
                   <MuscleFigure sex={sex} side={side} lit={lit} width={figure} />
-                  {labelled !== undefined && side === labelSide ? <MuscleLeader sex={sex} side={side} muscle={DEEP_UNDER[labelled] ?? labelled} name={muscleLabel(labelled).name} width={figure} /> : null}
+                  {labelled !== undefined && side === labelSide ? <MuscleLeader sex={sex} side={side} muscle={DEEP_UNDER[labelled] ?? labelled} name={muscleLabel(labelled).name} width={figure} reach={side === "back" ? tagReach : null} /> : null}
                 </View>
                 <Txt kind="tiny">{side === "front" ? "FRONT" : "BACK"}</Txt>
               </View>
