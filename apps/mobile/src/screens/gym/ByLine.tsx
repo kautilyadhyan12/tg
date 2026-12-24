@@ -4,10 +4,11 @@ import type { GymPost } from "@app/shared";
 import { colours, sizes } from "../../look/colours";
 import { Icon, type IconName } from "../../look/Icon";
 import { usePageSize } from "../../look/Sides";
+import { MOST_TEXT_GROWTH } from "../../look/sizing";
 import { Txt } from "../../look/Txt";
 import { PersonCircle } from "./PersonCircle";
 import { PlaceCircle } from "./PlaceCircle";
-import { authorInitials, authorName, authorTag, canOpenPerson, personLink } from "./updatesView";
+import { authorInitials, authorName, authorTag, canOpenPerson, personLink, timeGoesUnder } from "./updatesView";
 
 // Who wrote it and when, the same for a post and a comment (44d; Kd: "MAY BE POSTS SHOULD BE LIKE TWITTER"): their circle in a
 // column of its own at the left, and beside it one line with the name, "Staff" and the time.
@@ -39,18 +40,22 @@ export function WriterCircle({ writing, place, gymName, size, onPerson }: { writ
   );
 }
 
-/** Under this many of the usual text's points across, the time goes under the name, so that neither is cut to nothing. */
-const ONE_LINE = 290;
+/** What stands beside the line's words: the dots, and the pin. */
+const MENU_WIDE = 40;
+const PIN_WIDE = 24;
 
-export function ByLine({ writing, gymName, posted, testID, pinned = false, onPerson, onMenu, menuSay }: { writing: Written; gymName: string; posted: string; testID: string; pinned?: boolean; onPerson?: (() => void) | undefined; onMenu?: (() => void) | undefined; menuSay: string }) {
+/** `beside`: how much of the page's width is not this line's: its edges, the circle, and what a reply is moved in by. */
+export function ByLine({ writing, gymName, posted, beside, testID, pinned = false, onPerson, onMenu, menuSay }: { writing: Written; gymName: string; posted: string; beside: number; testID: string; pinned?: boolean; onPerson?: (() => void) | undefined; onMenu?: (() => void) | undefined; menuSay: string }) {
   const { width, fontScale } = usePageSize();
-  const stacked = width / Math.max(1, fontScale) < ONE_LINE;
   const tag = authorTag(writing);
+  const name = authorName(writing, gymName);
   const when = [...(tag === null ? [] : [tag]), posted].join(" · ");
+  const room = width - beside - (onMenu === undefined ? 0 : MENU_WIDE) - (pinned ? PIN_WIDE : 0);
+  const stacked = timeGoesUnder(name, when, room, Math.min(MOST_TEXT_GROWTH, Math.max(1, fontScale)));
   const words = (
     <>
       <Txt kind="h3" numberOfLines={1} style={styles.name}>
-        {authorName(writing, gymName)}
+        {name}
       </Txt>
       <Txt kind="small" numberOfLines={1} style={styles.when}>
         {stacked ? when : `· ${when}`}

@@ -108,6 +108,7 @@ export function PostCard({ post, place, gymName, posted, photoUrl, files, photoR
           writing={post}
           gymName={gymName}
           posted={posted}
+          beside={sizes.edge * 2 + 56}
           testID={`person-open-${post.id}`}
           pinned={post.pinned}
           onPerson={onPerson}

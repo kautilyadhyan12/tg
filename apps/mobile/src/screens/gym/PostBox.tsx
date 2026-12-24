@@ -439,7 +439,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
       )}
       <PhotoPages
         viewing={viewing === null || photos.length === 0 ? null : { listKey: "draft", ids: photos, index: viewing }}
-        photo={(name) => <Image source={{ uri: kept.photoUri(name) }} resizeMode="contain" style={styles.fill} accessible={false} />}
+        photo={(name) => <Image source={{ uri: kept.photoUri(name) }} resizeMode="contain" style={styles.whole} accessible={false} />}
         onIndex={setViewing}
         onClose={() => {
           setViewing(null);
@@ -465,6 +465,7 @@ const styles = StyleSheet.create({
   photos: { flexDirection: "row", flexWrap: "wrap", columnGap: 10, rowGap: 12, paddingTop: 8, paddingRight: 8 },
   photo: { width: "22.5%", aspectRatio: 1 },
   fill: { width: "100%", height: "100%", borderRadius: 14, overflow: "hidden", backgroundColor: colours.fill },
+  whole: { width: "100%", height: "100%" },
   // Over the photo's corner.
   off: {
     position: "absolute",

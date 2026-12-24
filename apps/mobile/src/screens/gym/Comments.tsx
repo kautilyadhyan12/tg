@@ -17,7 +17,7 @@ import {
   type GymPostReaction,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { colours } from "../../look/colours";
+import { colours, sizes } from "../../look/colours";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
@@ -619,7 +619,7 @@ function Body({
                 ready={typing}
               />
             </View>
-            <Button label="Send" greyOff busy={sending} disabled={!canSendComment(body)} onPress={() => void send()} />
+            <Button label="Send" greyOff style={styles.send} busy={sending} disabled={!canSendComment(body)} onPress={() => void send()} />
           </View>
           {room.text === null ? null : (
             <Txt kind="small" colour={room.over ? "badText" : "textSoft"} style={styles.right}>
@@ -694,7 +694,7 @@ function CommentRow({
     <View style={styles.row}>
       <WriterCircle writing={comment} place={place} gymName={gymName} size={comment.parentId === null ? 36 : 30} />
       <View style={styles.grow}>
-        <ByLine writing={comment} gymName={gymName} posted={posted} testID={`comment-by-${comment.id}`} menuSay={`More about this comment by ${name}`} {...(hasMenu ? { onMenu } : {})} />
+        <ByLine writing={comment} gymName={gymName} posted={posted} beside={sizes.edge * 2 + (comment.parentId === null ? 46 : 85)} testID={`comment-by-${comment.id}`} menuSay={`More about this comment by ${name}`} {...(hasMenu ? { onMenu } : {})} />
         {hidden === null ? null : (
           <Txt kind="small" colour="orange" style={styles.semibold}>
             {hidden}
@@ -857,7 +857,7 @@ const styles = StyleSheet.create({
   right: { textAlign: "right" },
   comment: { paddingTop: 14, paddingBottom: 4 },
   rule: { borderTopWidth: 1, borderTopColor: colours.line },
-  replies: { alignSelf: "flex-start", marginLeft: 46 },
+  replies: { alignSelf: "flex-start", marginLeft: 42 },
   under: { marginLeft: 17, paddingLeft: 28, borderLeftWidth: 1, borderLeftColor: colours.lineStrong },
   reply: { paddingTop: 8 },
   row: { flexDirection: "row", gap: 10 },
@@ -867,6 +867,8 @@ const styles = StyleSheet.create({
   foot: { borderTopWidth: 1, borderTopColor: colours.line, paddingTop: 12 },
   write: { gap: 8 },
   writeRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  // Level with the foot of the box, however many lines it has grown to.
+  send: { alignSelf: "flex-end" },
   replying: { flexDirection: "row", alignItems: "center", gap: 8 },
   buttons: { gap: 6 },
 });

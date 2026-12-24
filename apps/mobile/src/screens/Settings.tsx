@@ -208,7 +208,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
     <View testID="settings-page" style={styles.page}>
       <Profile since={since} />
       <SubscriptionPart subscription={subscription} />
-      <PhotoPart belongs={memberOf.kind === "ok" && memberOf.orgs.length > 0} />
+      <PhotoPart />
       <NamePart saves={saves} />
       <UnitsPart saves={saves} />
       <HeartMonitorPart />
@@ -270,14 +270,13 @@ function Said({ words, bad }: { words: string | null; bad: boolean }) {
   );
 }
 
-/** Your photo (44d): shown to the people of the places they belong to, so it is here once they belong to one. Under 18 there is
- *  none to add. */
-function PhotoPart({ belongs }: { belongs: boolean }) {
+/** Your photo (44d). Under 18 there is none to add, and nothing here. */
+function PhotoPart() {
   const { state } = useSession();
   const mine = useMyPicture(true);
   const [open, setOpen] = useState(false);
   const has = mine !== null && mine.pictureId !== null;
-  if (state.kind !== "in" || mine === null || !(has || (mine.mayAdd && belongs))) return null;
+  if (state.kind !== "in" || mine === null || !(has || mine.mayAdd)) return null;
   return (
     <Part title="Your photo" icon="camera">
       <View style={styles.photoRow}>

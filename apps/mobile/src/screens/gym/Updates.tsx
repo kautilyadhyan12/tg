@@ -546,6 +546,8 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
         }}
         onRemoved={(post) => {
           started.current += 1;
+          // "Your post is up." may have been about this one.
+          setPostedNote(null);
           change((f) => withoutPost(f, post.id));
         }}
         onReported={(post) => {

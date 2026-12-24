@@ -291,6 +291,19 @@ export function canOpenPerson(post: Pick<GymPost, "fromMember" | "authorId">): b
   return post.fromMember && post.authorId !== null;
 }
 
+/** How wide a letter of the name and of the time comes out, about, at the usual text. */
+const NAME_LETTER = 8.2;
+const WHEN_LETTER = 6.6;
+/** What a name keeps before it is cut: "Alexandra…", never "Sa…". */
+const NAME_LEAST = 84;
+
+/** Whether the time goes under the name: where on one line it would leave the name less than it keeps. `room`: the line's
+ *  width; both grow with the phone's text. */
+export function timeGoesUnder(name: string, when: string, room: number, fontScale: number): boolean {
+  const wide = (words: string, letter: number) => Array.from(words).length * letter * fontScale;
+  return room - wide(`· ${when} `, WHEN_LETTER) < Math.min(wide(name, NAME_LETTER), NAME_LEAST * fontScale);
+}
+
 /** What a screen reader says for the name that opens a person's profile. */
 export function personLink(post: Pick<GymPost, "author">): string {
   return `See ${post.author.name ?? "this member"}'s profile`;

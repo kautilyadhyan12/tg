@@ -22,7 +22,7 @@ export const colours = {
   fill: "rgba(255,255,255,0.05)",
   /** A dot of a row of dots that is not the one shown. */
   dotOff: "rgba(255,255,255,0.25)",
-  /** The line round what a post's photo will hold, over the camera. */
+  /** The line drawn over the camera to place a post's photo by. */
   cameraFrame: "rgba(255,255,255,0.55)",
   /** A box to type in, as the browser draws it; the `On` pair while it is being typed in. */
   field: "rgba(255,255,255,0.04)",
