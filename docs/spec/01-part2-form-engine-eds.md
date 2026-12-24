@@ -5241,7 +5241,9 @@ camera exercises that had no page.
   colour half way between them. Done for a clip's walls and a picture's.
 - **No estimated one-rep max where the legs take turns** (round one, H2): 10 lunges at 40 kg are 5 on each leg, and Epley's formula said
   53.3 kg for 46.7. The server reads `sidesTakeTurns` from the exercise's published row with its sets (`training/records.ts`), so neither
-  its records nor a "New record" name one; its heaviest, most reps and most lifted are kept.
+  its records nor a "New record" name one; its heaviest, most reps and most lifted are kept. The row is opened once for each set sent,
+  never for each ever done: 46,800 sets of three exercises over five years, 184 ms of the database's time (445 opened for each;
+  medians of 5, the laptop's Postgres, 2026-12-24).
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.

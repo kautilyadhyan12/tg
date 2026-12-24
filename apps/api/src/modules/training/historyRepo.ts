@@ -199,15 +199,18 @@ const inWindow = (sql: Sql, userId: string, exerciseIds: readonly string[], { be
  *  enough, whatever the record (`records.ts`). Five years of one exercise is then a few hundred rows,
  *  not thousands. */
 export async function recordCandidates(sql: Sql, userId: string, exerciseIds: readonly string[], window: Window): Promise<FactRow[]> {
+  // The Library's entry (about 3 KB) is opened once for each row sent, never for each set ever done (65c's re-check).
   return sql<FactRow[]>`
-    SELECT DISTINCT ON (s.exercise_id, s.measured_in, s.reps, s.hold_ms, s.weight_grams)
-           s.workout_id, w.started_at, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams, ${sidesTakeTurns(sql)}
-    FROM workout_sets s
-      JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${userId}
-      JOIN exercises e ON e.id = s.exercise_id
-      LEFT JOIN library_exercises l ON l.exercise_id = e.id
-    WHERE ${inWindow(sql, userId, exerciseIds, window)}
-    ORDER BY s.exercise_id, s.measured_in, s.reps, s.hold_ms, s.weight_grams, w.started_at, w.id, s.set_index`;
+    SELECT d.workout_id, d.started_at, d.slug, d.set_index, d.measured_in, d.reps, d.hold_ms, d.weight_grams, ${sidesTakeTurns(sql)}
+    FROM (
+      SELECT DISTINCT ON (s.exercise_id, s.measured_in, s.reps, s.hold_ms, s.weight_grams)
+             s.workout_id, w.started_at, s.exercise_id, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams
+      FROM workout_sets s
+        JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${userId}
+        JOIN exercises e ON e.id = s.exercise_id
+      WHERE ${inWindow(sql, userId, exerciseIds, window)}
+      ORDER BY s.exercise_id, s.measured_in, s.reps, s.hold_ms, s.weight_grams, w.started_at, w.id, s.set_index) d
+      LEFT JOIN library_exercises l ON l.exercise_id = d.exercise_id`;
 }
 
 /** What each workout lifted of each exercise: the weight times the reps of its sets with a weight and
