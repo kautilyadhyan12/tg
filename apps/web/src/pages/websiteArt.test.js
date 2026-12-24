@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { orgTypeSchema } from '@app/shared';
 import { MOVING_LOOKS } from './gymPageLooks';
-import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, dotPictures, paperPieces, pullSteps, styleThumb, xrayRoom } from './websiteArt';
+import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, dotPictures, fieldPictures, flyoverPlace, galleryCards, paperPieces, pullSteps, styleThumb, xrayRoom } from './websiteArt';
+import { FIELDS } from './websiteDotGrids';
 import { GRIDS } from './websiteFlow';
+import { CARDS } from './websiteRing';
 
 const ART = fileURLToPath(new URL('../assets/website/', import.meta.url));
 const FONTS = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
@@ -18,15 +20,19 @@ const FONTS = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
  *  pick; and the design's own lettering (the Latin letters a page in English needs), named here for each. */
 const LIMITS = { phone: 450_000, computer: 900_000 };
 const INTER = ['inter/inter-latin.woff2'];
-const LETTERING = { comic: ['website/patrick-hand-400-latin.woff2', 'website/plus-jakarta-sans-400-800-latin.woff2'], xray: INTER, cutouts: INTER, liquid: INTER, pull: INTER };
+const LETTERING = { comic: ['website/patrick-hand-400-latin.woff2', 'website/plus-jakarta-sans-400-800-latin.woff2'], xray: INTER, cutouts: INTER, liquid: INTER, pull: INTER, flyover: INTER, gallery: INTER, dots: INTER };
 /** The files of a design that only a computer, or only a phone, is sent; a file that neither names is sent to both. The small one
- *  beside the look's name is the console's. Liquid's last picture is the computer's grid on a phone too. */
+ *  beside the look's name is the console's. Liquid's and Dots' last picture is the computer's grid on a phone too; the drawings over
+ *  Flyover's stops are a computer's alone. */
 const SENT = {
   comic: { phone: /-720\.webp$/, computer: /-1100\.webp$/ },
   xray: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
   pull: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
   cutouts: { phone: /^$/, computer: /^$/ },
   liquid: { phone: /^(phone|rowphone)-/, computer: /^row-/ },
+  flyover: { phone: /-phone\.webp$/, computer: /-wide\.webp$|^(about|memberships|facilities|visit)\.webp$/ },
+  gallery: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
+  dots: { phone: /^(phone|rowphone)-/, computer: /^row-/ },
 };
 
 /** A WebP picture's width and height, from its header: the plain lossy kind (`VP8 `), lossless (`VP8L`) or extended (`VP8X`). */
@@ -101,7 +107,7 @@ describe('the comic’s drawings (Q13-a)', () => {
   });
 });
 
-describe('the pictures of X-ray, Paper cutouts, Liquid and Pull-back (Q13-b)', () => {
+describe('the pictures of the other styles (Q13-b and Q13-c)', () => {
   const files = (look, kind) => readdirSync(`${ART}${look}/${kind}`).sort();
   const size = (look, kind, name) => {
     const { width, height } = webpSize(`${ART}${look}/${kind}/${name}.webp`);
@@ -154,13 +160,50 @@ describe('the pictures of X-ray, Paper cutouts, Liquid and Pull-back (Q13-b)', (
     expect([GRIDS.close.w, GRIDS.close.h, GRIDS.close.foot]).toEqual([GRIDS.wide.w, GRIDS.wide.h, GRIDS.wide.foot]);
   });
 
-  it('the small one beside a look’s name is 240 wide, and Liquid has none: the console draws its dots', () => {
+  it.each(ART_KINDS)('Flyover, %s: the place seen from above, the same shape at both sizes, and a drawing for each stop', (kind) => {
+    const { place, stops } = flyoverPlace(kind);
+    expect([place.phone, place.src].map(named)).toEqual([`flyover/${kind}/place-phone.webp`, `flyover/${kind}/place-wide.webp`]);
+    // The styles lay it out at 16 by 9.
+    for (const at of ['phone', 'wide']) expect(size('flyover', kind, `place-${at}`).reduce((w, h) => w / h), at).toBeCloseTo(16 / 9, 2);
+    expect(Object.entries(stops).map(([stop, src]) => [stop, named(src)])).toEqual(['about', 'memberships', 'facilities', 'visit'].map((stop) => [stop, `flyover/${kind}/${stop}.webp`]));
+    expect(files('flyover', kind)).toHaveLength(7);
+  });
+
+  it.each(ART_KINDS)('3D gallery, %s: ten cards of one shape, no two of them the same picture, and the last picture', (kind) => {
+    const { cards, close } = galleryCards(kind);
+    expect(cards.map((card) => [named(card.phone), named(card.src)])).toEqual(Array.from({ length: CARDS }, (_, i) => [`gallery/${kind}/${i + 1}-phone.webp`, `gallery/${kind}/${i + 1}-wide.webp`]));
+    expect([close.phone, close.src].map(named)).toEqual([`gallery/${kind}/close-phone.webp`, `gallery/${kind}/close-wide.webp`]);
+    expect(files('gallery', kind)).toHaveLength(CARDS * 2 + 3);
+    for (const at of ['phone', 'wide']) {
+      for (let n = 1; n <= CARDS; n += 1) expect(size('gallery', kind, `${n}-${at}`).reduce((w, h) => w / h), `${n}-${at}`).toBeCloseTo(3 / 4, 2);
+      expect(size('gallery', kind, `close-${at}`).reduce((w, h) => w / h), at).toBeCloseTo(3 / 2, 2);
+      expect(new Set(Array.from({ length: CARDS }, (_, i) => readFileSync(`${ART}gallery/${kind}/${i + 1}-${at}.webp`).toString('base64'))).size, at).toBe(CARDS);
+    }
+  });
+
+  it.each(ART_KINDS)('Dots, %s: each poster is a point a dot, as many as the page’s code counts on, with its two still pictures', (kind) => {
+    const { low, ...art } = fieldPictures(kind);
+    expect(low).toBe(kind === 'pilates_studio');
+    expect(Object.keys(art).sort()).toEqual(['phone', 'row', 'rowphone', 'wide']);
+    for (const [name, pictures] of Object.entries(art)) {
+      expect(size('dots', kind, `${name}-light`), name).toEqual([FIELDS[name].w, FIELDS[name].h]);
+      for (const layer of ['light', 'figure', 'sun']) expect(named(pictures[layer])).toBe(`dots/${kind}/${name}-${layer}.webp`);
+      const [w, h] = size('dots', kind, `${name}-figure`);
+      expect(size('dots', kind, `${name}-sun`), name).toEqual([w, h]);
+      expect(Math.abs(w / h - FIELDS[name].w / FIELDS[name].h), name).toBeLessThan(0.02);
+    }
+    expect(files('dots', kind)).toHaveLength(12);
+    // The last picture is the computer's poster, in the middle of its box.
+    expect([FIELDS.close.w, FIELDS.close.h, FIELDS.close.foot]).toEqual([FIELDS.wide.w, FIELDS.wide.h, FIELDS.wide.foot]);
+  });
+
+  it('the small one beside a look’s name is 240 wide, and Liquid and Dots have none: the console draws their dots', () => {
     for (const kind of ART_KINDS) {
-      for (const look of ['xray', 'cutouts', 'pull']) {
+      for (const look of ['xray', 'cutouts', 'pull', 'flyover', 'gallery']) {
         expect(named(styleThumb(look, kind))).toBe(`${look}/${kind}/thumb.webp`);
         expect(size(look, kind, 'thumb')[0]).toBe(240);
       }
-      expect(styleThumb('liquid', kind)).toBeUndefined();
+      for (const look of ['liquid', 'dots']) expect(styleThumb(look, kind)).toBeUndefined();
     }
   });
 });

@@ -3,8 +3,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { paintBook } from './websiteComicBook';
-import { GRIDS, gridAt } from './websiteFlow';
-import { SCANS, UPRIGHT, besidePicture } from './websiteStagePaint';
+import { FIELDS } from './websiteDotGrids';
+import { GRIDS } from './websiteFlow';
+import { gridAt } from './websiteGraphics';
+import { FLIGHT, SCANS, UPRIGHT, besidePicture, lookedAt, paintFlight, paintRing } from './websiteStagePaint';
 import { styleRules, styleSaid, styleSum } from './websiteTestPage';
 
 const HERE = new URL('.', import.meta.url);
@@ -17,7 +19,7 @@ const rules = styleRules(css);
 const said = styleSaid(rules);
 const WIDE = '@container (min-width: 760px)';
 const PHONE = '@container (max-width: 759.98px)';
-/** Where the first screen of the designs of Q13-b has its words beside its picture. */
+/** Where the first screen of the designs of Q13-b and Q13-c has its words beside its picture. */
 const BESIDE = `@media (min-width: 900px), (orientation: landscape) ${WIDE}`;
 describe('nothing a visitor needs is taken off the screen', () => {
   it('what the styles hide is this list and nothing else', () => {
@@ -29,13 +31,23 @@ describe('nothing a visitor needs is taken off the screen', () => {
       // And the drawing stuck to a small heading.
       '.pg-in.pg-cutouts .pg-help .pg-h2::after',
       '.pg-cutouts .pg-close-words::before',
+      // Dots: its still dots, once the same dots move over them; the sheet of holes over a piece, once it has come in; and, on paper,
+      // the moving dots and the sheet over a photo.
+      ".pg-field[data-flows='yes'] .pg-spots",
+      '.pg-dots [data-rise]:not(.pg-frames)::after',
+      '.pg-dots .pg-frames .pg-frame::after',
+      '@media print .pg-field canvas, .pg-dots .pg-frames .pg-frame::after',
+      // Flyover: the drawing over a stop's words, on a phone, where there is no room for it.
+      '.pg-stop-pic',
+      // 3D gallery: the fade over its last picture, which hangs whole beside the words.
+      '.pg-gallery .pg-close-words::before',
       // The arrows over the coaches, where a finger slides them, and where all of them are in sight; and the tape or the corners of a
       // box, on one coach with no photo, who stands in none.
       '.pg-arrows',
       '.pg-in .pg-team > .pg-coach-plain:only-child::before',
       "@container (min-width: 1000px) .pg-arrows[data-slides='narrow']",
       // Liquid's still dots, once the same dots flow over them.
-      ".pg-flow[data-flows='yes'] .pg-dots",
+      ".pg-flow[data-flows='yes'] .pg-drops",
       // Liquid's moving dots, on paper: the still ones are printed.
       '@media print .pg-flow canvas',
       // The fifth membership and those after it, until See all is ticked: with no code, on a screen, and never printed.
@@ -58,7 +70,7 @@ describe('nothing a visitor needs is taken off the screen', () => {
       '@media (max-height: 740px) .pg-stop-plans[data-long] li:nth-child(n + 3)',
       '@media (max-height: 580px) .pg-stop-plans[data-long] li:nth-child(n + 2)',
       '@media print .pg-stage .pg-stops',
-      '@media print :is(.pg-xray, .pg-liquid) [data-rise]::after',
+      '@media print :is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]::after',
       '@media (max-height: 479px) .pg-stage .pg-stops',
       // X-ray's lens, until the mouse is over the picture; and the plan over a photo, on paper.
       '.pg-lens',
@@ -90,11 +102,11 @@ describe('nothing a visitor needs is taken off the screen', () => {
     expect(box >= 760 && holds(BESIDE.slice('@media '.length, BESIDE.indexOf(' @container')))).toBe(beside);
     if (box === width) expect(holds(UPRIGHT)).toBe(!beside);
     // Each design says it in the same words.
-    for (const design of ['.pg-stage .pg-stage-art', '.pg-step', '.pg-scan', '.pg-cutouts .pg-stage-art', '.pg-dots']) expect(rules.some((r) => r.inside === BESIDE && r.on === design), design).toBe(true);
+    for (const design of ['.pg-stage .pg-stage-art', '.pg-step', '.pg-scan', '.pg-cutouts .pg-stage-art', '.pg-drops', '.pg-spots', '.pg-place', '.pg-ring-room']) expect(rules.some((r) => r.inside === BESIDE && r.on === design), design).toBe(true);
   });
 
-  it('the four of Q13-b never hold a screen taller than the window', () => {
-    const own = '.pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull)';
+  it('the seven of Q13-b and Q13-c never hold a screen taller than the window', () => {
+    const own = '.pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull, .pg-flyover, .pg-gallery, .pg-dots)';
     // It outweighs the least that Comic has, whatever the order of the files.
     const least = rules.filter((r) => r.what.includes('--pg-least:') && r.on !== '.pg-moving');
     expect(least.map((r) => `${r.inside} ${r.on}`.trim())).toEqual([own]);
@@ -105,6 +117,12 @@ describe('nothing a visitor needs is taken off the screen', () => {
     const waits = rules.filter((r) => r.on.includes("[data-rise='wait']"));
     expect(waits.map((r) => [r.on, r.what, r.inside])).toEqual([
       [".pg-cutouts [data-rise='wait']", 'translate: 0 -80px; rotate: 5deg;', ''],
+      // Dots: the piece is there, seen through the holes of a sheet that fades.
+      [".pg-dots [data-rise='wait']", 'opacity: 1; translate: none;', ''],
+      [".pg-dots [data-rise='wait']:not(.pg-frames)::after", 'opacity: 1;', ''],
+      [".pg-dots .pg-frames[data-rise='wait'] .pg-frame::after", 'opacity: 1;', ''],
+      [".pg-flyover [data-rise='wait']", 'translate: 90px -24px; scale: 1.05;', ''],
+      [".pg-gallery [data-rise='wait']", 'translate: none; transform: perspective(1100px) rotateY(-50deg);', ''],
       // X-ray and Liquid: the piece is there, under a cover that draws back.
       [".pg-liquid [data-rise='wait']", 'opacity: 1; translate: 0 30px;', ''],
       [".pg-liquid [data-rise='wait']:not(.pg-frames)::after", 'scale: 1 1.4;', ''],
@@ -124,12 +142,13 @@ describe('nothing a visitor needs is taken off the screen', () => {
     expect(comes.length).toBeGreaterThan(2);
     for (const r of comes) for (const d of r.what.split(';').map((one) => one.trim()).filter(Boolean)) expect(d, r.on).toMatch(/^transition(-delay)?:|^position: relative$/);
     // A cover is drawn back to nothing once its piece has come in, and never takes a press.
-    for (const cover of [':is(.pg-xray, .pg-liquid) [data-rise]:not(.pg-frames)::after', '.pg-xray .pg-frames .pg-frame::after']) expect(rules.find((r) => r.on === cover)?.what, cover).toContain('pointer-events: none');
+    for (const cover of [':is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]:not(.pg-frames)::after', '.pg-xray .pg-frames .pg-frame::after', '.pg-dots .pg-frames .pg-frame::after']) expect(rules.find((r) => r.on === cover)?.what, cover).toContain('pointer-events: none');
     expect(said('.pg-xray [data-rise]:not(.pg-frames)::after', 'scale')).toBe('0 1');
     expect(said('.pg-xray .pg-frames .pg-frame::after', 'scale')).toBe('0 1');
     expect(said('.pg-liquid [data-rise]:not(.pg-frames)::after', 'scale')).toBe('1 0');
     // And there is no other cover than these.
-    expect(rules.filter((r) => /::(after|before)$/.test(r.on) && r.on.includes('[data-rise') && r.what.includes('content:')).map((r) => r.on)).toEqual([':is(.pg-xray, .pg-liquid) [data-rise]:not(.pg-frames)::after']);
+    expect(rules.filter((r) => /::(after|before)$/.test(r.on) && r.on.includes('[data-rise') && r.what.includes('content:')).map((r) => r.on)).toEqual([':is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]:not(.pg-frames)::after']);
+    for (const sheet of ['.pg-dots [data-rise]:not(.pg-frames)::after', '.pg-dots .pg-frames .pg-frame::after']) expect(said(sheet, 'opacity'), sheet).toBe('0');
     // Q14-b: a number of the page's own in a transition is worked out in everything inside the piece, at every frame: it halved
     // the frames under the first screen.
     for (const r of rules) for (const [, what] of r.what.matchAll(/(?:^|; ?)transition: ([^;]+)/g)) expect(what, r.on).not.toMatch(/--/);
@@ -207,12 +226,17 @@ describe('nothing a visitor needs is taken off the screen', () => {
       .filter((r) => !r.inside.includes('print'))
       .flatMap((r) => r.on.split(', ').map((on) => ({ ...r, on })))
       .filter(({ on }) => on.includes("[data-rise='wait']") && !on.includes('::'))
-      .flatMap(({ on, what }) => [...what.matchAll(/(?:^|;)\s*(opacity|translate|scale|rotate):/g)].map(([, name]) => [on.split("[data-rise='wait']")[1].trim(), name]));
+      .flatMap(({ on, what }) => [...what.matchAll(/(?:^|;)\s*(opacity|transform|translate|scale|rotate):/g)].map(([, name]) => [on.split("[data-rise='wait']")[1].trim(), name]));
     expect(new Set(starts.map(([tail]) => tail))).toEqual(new Set(['', '.pg-frame img', '.pg-fill']));
     for (const [tail, name] of starts) expect(said(`.pg-in [data-rise] ${tail}`.trim(), name, '@media print'), `${tail} ${name}`).toBe(name === 'opacity' ? '1 !important' : 'none !important');
     expect(said('.pg-in [data-rise]', 'transition', '@media print')).toBe('none !important');
-    // Liquid's moving dots are a canvas, which prints empty: its still ones are printed.
-    expect(said(".pg-flow[data-flows='yes'] .pg-dots", 'visibility', '@media print')).toBe('visible');
+    // One the mouse had leaned lies flat, and so, on a screen, does a card whose Join has been opened.
+    expect(said('.pg-gallery .pg-plan-open', 'transform')).toBe('none !important');
+    expect(said('.pg-gallery [data-leans]', 'transform', '@media print')).toBe('none !important');
+    // Liquid's and Dots' moving dots are a canvas, which prints empty: the still ones are printed.
+    expect(said(".pg-field[data-flows='yes'] .pg-spots", 'visibility', '@media print')).toBe('visible');
+    expect(said('.pg-field canvas', 'display', '@media print')).toBe('none');
+    expect(said(".pg-flow[data-flows='yes'] .pg-drops", 'visibility', '@media print')).toBe('visible');
     expect(said('.pg-flow canvas', 'display', '@media print')).toBe('none');
   });
 });
@@ -237,6 +261,9 @@ describe('a new design keeps the rule too', () => {
     expect(still.map((r) => `${r.on} · ${r.what.split(';').map((d) => d.trim()).filter(uses).join('; ')}`)).toEqual([
       // Which of its line a piece is, for its delay: it moves nothing by itself.
       '.pg-cutouts [data-rise] · transition-delay: calc(var(--i, 0) * 90ms)',
+      '.pg-dots [data-rise]:not(.pg-frames)::after · transition-delay: calc(var(--i, 0) * 80ms)',
+      '.pg-flyover [data-rise] · transition-delay: calc(var(--i, 0) * 90ms)',
+      '.pg-gallery [data-rise] · transition-delay: calc(var(--i, 0) * 90ms)',
       '.pg-liquid [data-rise] · transition-delay: calc(var(--i, 0) * 80ms)',
       '.pg-liquid [data-rise]:not(.pg-frames)::after · transition-delay: calc(var(--i, 0) * 80ms)',
       '[data-rise] · transition-delay: calc(var(--i, 0) * 80ms)',
@@ -254,11 +281,19 @@ describe('a new design keeps the rule too', () => {
   it('nothing moves by the styles alone, and what draws or runs by itself asks first whether the page moves (`useMoves`)', () => {
     expect(rules.filter((r) => /(?:^|[;\s])animation(-[a-z]+)?:/.test(r.what) && !r.on.includes("[data-motion='on']")).map((r) => r.on)).toEqual([]);
     const byItself = /<(canvas|video)\b|requestAnimationFrame|setInterval|setTimeout|\.animate\(|new Animation\(/;
-    // Liquid's flow is run by `websiteLiquid.jsx` alone, which asks before it starts one (and has no canvas until then: `websiteStyles`).
-    const ASKED_FOR = { 'websiteDrawn.js': null, 'websiteFlow.js': 'websiteLiquid.jsx' };
-    expect(code.filter(([name, text]) => byItself.test(text) && !text.includes('useMoves(') && !(name in ASKED_FOR)).map(([name]) => name)).toEqual([]);
-    expect(code.filter(([name, text]) => name !== 'websiteFlow.js' && text.includes('startFlow(')).map(([name]) => name)).toEqual([ASKED_FOR['websiteFlow.js']]);
-    expect(textOf('websiteLiquid.jsx')).toMatch(/if \(!on \|\|[^\n]*return undefined;[\s\S]*startFlow\(/);
+    // The dots are drawn by `websiteGraphics.js`, for Liquid's flow and Dots' field alone; and each of those is started by the box the two
+    // share, which asks before it starts one (and has no canvas until then: `websiteStyles`).
+    const ASKED_FOR = ['websiteDrawn.js', 'websiteGraphics.js'];
+    expect(code.filter(([name, text]) => byItself.test(text) && !text.includes('useMoves(') && !ASKED_FOR.includes(name)).map(([name]) => name)).toEqual([]);
+    const calls = (what, own) => code.filter(([name, text]) => name !== own && text.includes(what)).map(([name]) => name);
+    expect(calls('runDots(', 'websiteGraphics.js')).toEqual(['websiteField.js', 'websiteFlow.js']);
+    expect(calls('startFlow', 'websiteFlow.js')).toEqual(['websiteLiquid.jsx']);
+    expect(calls('startField', 'websiteField.js')).toEqual(['websiteDots.jsx']);
+    expect(textOf('websiteLiquid.jsx')).toMatch(/<LiveDots [^\n]*start=\{startFlow\}/);
+    expect(textOf('websiteLiquid.jsx').split('startFlow')).toHaveLength(3);
+    expect(textOf('websiteDots.jsx')).toMatch(/const start = useCallback\([^\n]*startField\([\s\S]*<LiveDots [^\n]*start=\{start\}/);
+    expect(textOf('websiteDots.jsx').split('startField')).toHaveLength(3);
+    expect(textOf('websiteCanvas.jsx')).toMatch(/if \(!on \|\|[^\n]*return undefined;[\s\S]*const going = start\(/);
   });
 });
 
@@ -372,7 +407,7 @@ describe('the view through the comic page', () => {
   });
 });
 
-// ── Q13-b. X-ray's line and Liquid's dots, said twice as well. ──
+// ── Q13-b and Q13-c. X-ray's line, the dots, the place and the ring, said twice as well. ──
 
 describe('the still page stands where the moving one starts', () => {
   it('X-ray’s line starts, and goes as far, as the styles say', () => {
@@ -385,21 +420,90 @@ describe('the still page stands where the moving one starts', () => {
   });
 
   it.each([
-    ['phone', '.pg-dots', '', [[360, 380], [390, 440], [700, 560]]],
-    ['wide', '.pg-dots', BESIDE, [[900, 700], [1366, 640], [1920, 940], [2560, 700]]],
-    ['rowphone', '.pg-flow-row .pg-dots', '', [[360, 220], [390, 220]]],
-    ['row', '.pg-flow-row .pg-dots', WIDE, [[760, 260], [1366, 340]]],
-    ['close', '.pg-flow-close .pg-dots', '', [[360, 300], [600, 380]]],
-  ])('Liquid’s dots, %s: the still picture lies exactly where the flow draws them', (name, on, inside, boxes) => {
+    ['phone', '.pg-drops', '', [[360, 380], [390, 440], [700, 560]]],
+    ['wide', '.pg-drops', BESIDE, [[900, 700], [1366, 640], [1920, 940], [2560, 700]]],
+    ['rowphone', '.pg-flow-row .pg-drops', '', [[360, 220], [390, 220]]],
+    ['row', '.pg-flow-row .pg-drops', WIDE, [[760, 260], [1366, 340]]],
+    ['close', '.pg-flow-close .pg-drops', '', [[360, 300], [600, 380]]],
+  ])('Liquid’s dots, %s: the still picture lies exactly where the flow draws them', (name, on, inside, boxes) => lie(GRIDS[name], name, on, inside, boxes));
+
+  it.each([
+    ['phone', '.pg-spots', '', [[360, 380], [390, 440], [700, 560]]],
+    ['wide', '.pg-spots', BESIDE, [[900, 700], [1366, 640], [1920, 940], [2560, 700]]],
+    ['rowphone', '.pg-field-row .pg-spots', '', [[360, 220], [390, 220]]],
+    ['row', '.pg-field-row .pg-spots', WIDE, [[760, 260], [1366, 340]]],
+    ['close', '.pg-field-close .pg-spots', '', [[360, 300], [600, 380]]],
+  ])('Dots’ dots, %s: the still picture lies exactly where they move', (name, on, inside, boxes) => lie(FIELDS[name], name, on, inside, boxes));
+
+  it('on a computer the dots of the band and of the last picture are in the middle of their box again', () => {
+    expect(said(':is(.pg-field-row, .pg-field-close) .pg-spots', 'left', BESIDE)).toBe(said('.pg-spots', 'left'));
+  });
+
+  /** A picture of dots lies where `gridAt` has the same dots. */
+  function lie(grid, name, on, inside, boxes) {
     for (const [w, h] of boxes) {
-      const grid = GRIDS[name];
       const { cell, left, top } = gridAt(grid, w, h);
-      const at = (what) => measure(said(on, what, inside), { '--cell': said(on, '--cell', inside) }, w, h);
+      const names = Object.fromEntries(['--cell', '--cols', '--rows', '--foot'].map((one) => [one, said(on, one, inside)]).filter(([, value]) => value !== undefined));
+      const at = (what) => measure(said(on, what, inside) ?? said(on, what) ?? said('.pg-spots', what), names, w, h);
       const where = `${name} in ${w} by ${h}`;
       expect(at('left'), where).toBeCloseTo(left, 0);
       expect(at('top'), where).toBeCloseTo(top, 0);
       expect(at('width'), where).toBeCloseTo(grid.w * cell, 0);
       expect(at('height'), where).toBeCloseTo(grid.h * cell, 0);
     }
+  }
+
+  // Flyover: the place, as big as the view comes close to, is drawn smaller until then, by the styles and then by the page's code.
+  it.each([
+    ['a phone', 390, 440, '', FLIGHT.phone],
+    ['a computer', 1366, 640, BESIDE, FLIGHT.wide],
+  ])('Flyover’s place on %s: whole at first, where the page’s code has it, and in sight at every stop', (_, w, h, inside, { big, across, down }) => {
+    const numbers = Object.fromEntries(['--big', '--across', '--down'].map((name) => [name, Number(said('.pg-place', name, inside))]));
+    expect(numbers).toEqual({ '--big': big, '--across': across, '--down': down });
+    const fit = measure(said('.pg-place', '--fit', inside), {}, w, h);
+    const [W, H] = [fit * big, (fit * big * 9) / 16];
+    const stillAt = /^translate\((calc\(.+\)), (calc\(.+\))\) scale\((.+)\)$/.exec(said('.pg-place', 'transform'));
+    const own = Object.fromEntries(Object.entries(numbers).map(([name, value]) => [name, String(value)]));
+    const [x, y, s] = [styleSum(stillAt[1], own, { w, h, whole: W }), styleSum(stillAt[2], own, { w, h, whole: H }), styleSum(stillAt[3], own)];
+    // The first screen of a page that has been scrolled by next to nothing.
+    vi.stubGlobal('window', { innerWidth: w, innerHeight: h });
+    const place = { style: {} };
+    const box = { clientWidth: w, querySelector: () => place };
+    const painted = (p, n) => {
+      paintFlight(box, p, n);
+      const [, ax, sx, ay, sy, size] = /^translate\(calc\(([\d.]+)cqw - ([\d.]+)%\), calc\(([\d.]+)cqh - ([\d.]+)%\)\) scale\(([\d.]+)\)$/.exec(place.style.transform);
+      return { x: (ax * w - sx * W) / 100, y: (ay * h - sy * H) / 100, s: Number(size) };
+    };
+    const first = painted(0.0001, 4);
+    expect(first.x).toBeCloseTo(x, 0);
+    expect(first.y).toBeCloseTo(y, 0);
+    expect(first.s).toBeCloseTo(s, 2);
+    // All of it is in the box: nothing over its top or its foot, or past the side away from the words.
+    expect(x + W * s).toBeLessThanOrEqual(w + 1);
+    expect(y).toBeGreaterThanOrEqual(-1);
+    expect(y + H * s).toBeLessThanOrEqual(h + 1);
+    // At each stop the view is close, and what is looked at is where the styles say, over the place itself.
+    for (const n of [1, 2, 3, 4]) {
+      for (let j = 1; j <= n; j += 1) {
+        const at = painted(j / n, n);
+        const [fx, fy] = lookedAt(j, n);
+        expect(at.s).toBe(1);
+        expect(at.x + fx * W, `${String(j)} of ${String(n)}`).toBeCloseTo((across * w) / 100, 0);
+        expect(at.y + fy * H, `${String(j)} of ${String(n)}`).toBeCloseTo((down * h) / 100, 0);
+      }
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it('3D gallery’s ring starts as the styles have it, every card as bright as the page came with', () => {
+    const ring = { style: {}, querySelectorAll: () => fills };
+    const fills = Array.from({ length: 10 }, () => ({ style: {} }));
+    const box = { querySelector: () => ring, querySelectorAll: () => [] };
+    paintRing(box, 0, 4, 0);
+    expect(ring.style.transform.replace('0.00deg', '0deg')).toBe(said('.pg-ring', 'transform'));
+    paintRing(box, null, 4, 0);
+    expect([ring.style.transform ?? '', ...fills.map((el) => el.style.opacity ?? '')]).toEqual(Array(11).fill(''));
+    // The cards stand as far apart as the code turns them.
+    expect(said('.pg-ring .pg-card', 'transform')).toBe('rotateY(calc(var(--n) * 36deg)) translateZ(var(--far))');
   });
 });

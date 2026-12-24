@@ -14,10 +14,10 @@ const pick = (props) => {
 const choice = (name) => within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) });
 
 describe('the looks to pick from', () => {
-  it('the four still looks, then the five that move, each with the line that says what it is', () => {
+  it('the four still looks, then the eight that move, each with the line that says what it is', () => {
     pick();
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']);
-    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']);
+    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
   });
 
   it.each([
@@ -31,13 +31,17 @@ describe('the looks to pick from', () => {
       ['X-ray', 'xray'],
       ['Paper cutouts', 'cutouts'],
       ['Pull-back', 'pull'],
+      ['Flyover', 'flyover'],
+      ['3D gallery', 'gallery'],
     ]) {
       const img = choice(name).querySelector('img');
       expect(img.getAttribute('src')).toMatch(new RegExp(`/${look}/${kind}/thumb\\.webp$`));
       // A drawing of the look, not something to be read out: the look's name says it.
       expect(img.getAttribute('alt')).toBe('');
     }
-    // Liquid is its dots, in the colour picked.
+    // Liquid and Dots are their own dots, in the colour picked.
+    expect(choice('Dots').innerHTML).toContain(`/dots/${kind}/wide-figure.webp`);
+    expect(choice('Dots').innerHTML).toContain(`/dots/${kind}/wide-sun.webp`);
     expect(choice('Liquid').innerHTML).toContain(`/liquid/${kind}/wide-shape.webp`);
   });
 
@@ -57,6 +61,9 @@ describe('the looks to pick from', () => {
     ['Paper cutouts', 'cutouts'],
     ['Liquid', 'liquid'],
     ['Pull-back', 'pull'],
+    ['Flyover', 'flyover'],
+    ['3D gallery', 'gallery'],
+    ['Dots', 'dots'],
   ])('pressing %s picks it', (name, key) => {
     const onChange = pick();
     fireEvent.click(choice(name));

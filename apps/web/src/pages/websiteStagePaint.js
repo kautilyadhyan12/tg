@@ -1,8 +1,9 @@
-// HOW THE FIRST SCREENS OF X-RAY, PAPER CUTOUTS AND PULL-BACK MOVE (ROADMAP Stage 2 item 29, Q13-b; spec Part 3 §16.11). Each
+// HOW THE PICTURES OF X-RAY, PAPER CUTOUTS, PULL-BACK, FLYOVER AND 3D GALLERY MOVE (ROADMAP Stage 2 item 29, Q13-b and Q13-c; spec Part 3 §16.11). Each
 // writes only `transform` and `opacity` on pieces that are already drawn, which a browser moves without drawing them again: the
 // demo's changing masks halved a cheap phone's frames. Handed `null` each takes its own writing off again, and the styles draw the
 // still picture.
 import { ease } from './websiteMotion';
+import { APART, inMiddle, litAt, turnedBy } from './websiteRing';
 import { stopsAt } from './websiteStops';
 
 /** What each piece was last told, so that one that stands still is not told again: every telling is work for the phone. */
@@ -112,3 +113,51 @@ export function paintTaped(band, sp) {
   });
   for (const el of band.querySelectorAll('.pg-flock')) put(el, sp === null ? {} : { transform: `translateY(${((sp - 0.5) * -6 * Number(el.dataset.depth)).toFixed(1)}px)` });
 }
+
+/** How close Flyover's view comes (`big`: how many times the whole place) and where in its box the place is looked at, in hundredths of it: the
+ *  styles say the same (`websiteFlyover.css`). */
+export const FLIGHT = { phone: { big: 2.1, across: 50, down: 52 }, wide: { big: 1.9, across: 68, down: 48 } };
+/** What of the place is looked at from stop `j` of `n`, across it and down it, 0 to 1: from the door, low on the left, to the far end, higher on
+ *  the right; before the first stop, all of it. */
+export function lookedAt(j, n) {
+  if (j === 0) return [0.5, 0.5];
+  const far = n === 1 ? 0.5 : (j - 1) / (n - 1);
+  return [0.2 + 0.62 * far, 0.6 - 0.16 * far];
+}
+/** How much the view rises between two stops. */
+const RISE = 0.14;
+/** The place, so that `x, y` of it is at `across` and `down` its box, `size` of its whole size. */
+const placed = (x, y, size, across, down) => ({ transform: `translate(calc(${String(across)}cqw - ${(x * size * 100).toFixed(2)}%), calc(${String(down)}cqh - ${(y * size * 100).toFixed(2)}%)) scale(${size.toFixed(4)})` });
+
+/** Flyover, `p` of the way over the place, past `n` stops. */
+export function paintFlight(box, p, n) {
+  const place = box.querySelector('.pg-place');
+  if (p === null) return put(place);
+  const { big, across, down } = besidePicture(box.clientWidth) ? FLIGHT.wide : FLIGHT.phone;
+  const at = p * n;
+  const i = Math.min(n - 1, Math.floor(at));
+  const k = ease(at - i);
+  const [[x0, y0], [x1, y1]] = [lookedAt(i, n), lookedAt(i + 1, n)];
+  const size = i === 0 ? (1 + (big - 1) * k) / big : 1 - RISE * Math.sin(Math.PI * k);
+  return put(place, placed(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, size, across, down));
+}
+/** The same view on its way past, `sp`, close all the time: `from` one part of the place `to` another. */
+const flown = (box, sp, [from, to]) => {
+  const place = box.querySelector('.pg-place');
+  if (place !== null) put(place, sp === null ? {} : placed(from[0] + (to[0] - from[0]) * sp, from[1] + (to[1] - from[1]) * sp, 1, 50, 50));
+};
+export const paintFlightBand = (band, sp) => flown(band, sp, [[0.14, 0.62], [0.86, 0.38]]);
+export const paintFlightClose = (pic, sp) => flown(pic, sp, [[0.24, 0.58], [0.76, 0.42]]);
+
+/** 3D gallery's ring, `p` of the way past `n` stops and turned `spin` further by hand, in degrees. */
+export function paintRing(box, p, n, spin) {
+  const ring = box.querySelector('.pg-ring');
+  const angle = spin - (p === null ? 0 : turnedBy(p, n));
+  const still = p === null && spin === 0;
+  put(ring, still ? {} : { transform: `translateZ(calc(var(--far) * -1)) rotateX(-13deg) rotateY(${angle.toFixed(2)}deg)` });
+  ring.querySelectorAll('.pg-fill').forEach((el, i) => put(el, still ? {} : { opacity: litAt(i * APART + angle).toFixed(2) }));
+}
+/** Its curved wall, on its way past. */
+export const paintWall = (band, sp) => put(band.querySelector('.pg-wall'), sp === null ? {} : { transform: `perspective(calc(var(--far) * 1.4)) translateZ(var(--far)) rotateY(calc(${inMiddle(sp).toFixed(3)} * var(--step)))` });
+/** Its last picture, which hangs beside the words. */
+export const paintHung = (pic, sp) => put(pic.querySelector('.pg-hung'), sp === null ? {} : { transform: `perspective(1000px) rotateY(${((sp - 0.5) * -34).toFixed(2)}deg)` });

@@ -156,6 +156,9 @@ describe('the page as it arrives', () => {
     ['cutouts', ['inter']],
     ['liquid', ['inter']],
     ['pull', ['inter']],
+    ['flyover', ['inter']],
+    ['gallery', ['inter']],
+    ['dots', ['inter']],
   ])('asks at once for the lettering of its own look, and no other’s: %s', (look, fonts) => {
     const drawn = opened(drawWebsite({ slug: 'iron-house', page: { ...page, look }, drawn: DRAWN })).document;
     const asked = [...drawn.querySelectorAll('link[rel="preload"][as="font"]')].map((link) => link.getAttribute('href').replace(/^.*\//, '').replace(/(-latin)?\.woff2$/, ''));

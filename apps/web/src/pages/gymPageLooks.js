@@ -201,10 +201,68 @@ export const PAGE_LOOKS = {
     plate: '#FFFFFF',
     shadow: 'rgba(0, 0, 0, 0.4)',
   },
+  // The three with depth (Q13-c), in the same demo's colours.
+  flyover: {
+    shade: 'light',
+    line: 'A view from above that glides over the whole place. It moves as visitors scroll.',
+    bg: '#F5EEE7',
+    surface: '#FFFFFF',
+    // The place stands on one sheet of paper, from the top of the page to its foot.
+    band: '#F5EEE7',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#F5EEE7',
+    edge: '#D6D1C6',
+    fieldLine: '#8C877D',
+    ink: '#1A1916',
+    muted: '#3E3A33',
+    bad: '#8E1A12',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(50, 35, 10, 0.12)',
+  },
+  gallery: {
+    shade: 'dark',
+    line: 'A ring of pictures that turns, and can be dragged round. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#33312F',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+  },
+  dots: {
+    shade: 'dark',
+    line: 'A figure made of dots that fly apart and come back together. It moves as visitors scroll.',
+    bg: '#0B0B0D',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
+    field: '#0B0B0D',
+    footer: '#0B0B0D',
+    edge: '#33312F',
+    fieldLine: '#77737E',
+    ink: '#F4F3F1',
+    muted: '#D2D0CB',
+    bad: '#FF9B8F',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(0, 0, 0, 0.4)',
+  },
 };
 
 /** The looks that move (Q13): their own first screen, and the layout under it they share (`websiteMoving.css`). */
-export const MOVING_LOOKS = ['comic', 'xray', 'cutouts', 'liquid', 'pull'];
+export const MOVING_LOOKS = ['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'];
 export const movingLook = (look) => MOVING_LOOKS.includes(look);
 
 /** The looks and colours in the order the business picks from, with their names. */
@@ -263,8 +321,8 @@ export function menuPlan(parts, last = []) {
   return parts.map((one) => from.get(one) ?? null);
 }
 
-/** Liquid's flowing colour, for no words: bright enough to be seen flowing on the dark page, 4 to 1 or more, and deeper than the
- *  figure that gathers in it. */
+/** Liquid's flowing colour and Dots' sun, for no words: bright enough to be seen on the dark page, 4 to 1 or more, and deeper than the
+ *  figure in it. */
 export const FLOW_COLOURS = {
   orange: '#F97316',
   red: '#E5484D',
@@ -302,7 +360,7 @@ export function pageColours(look, colour) {
     '--pg-shadow': l.shadow,
     ...(l.note === undefined ? {} : { '--pg-note': l.note }),
     ...(l.own ?? {}),
-    ...(look === 'liquid' ? { '--pg-deep': FLOW_COLOURS[colour] ?? FLOW_COLOURS[GYM_PAGE_DEFAULT_COLOUR] } : {}),
+    ...(look === 'liquid' || look === 'dots' ? { '--pg-deep': FLOW_COLOURS[colour] ?? FLOW_COLOURS[GYM_PAGE_DEFAULT_COLOUR] } : {}),
   };
 }
 

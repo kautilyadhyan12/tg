@@ -243,7 +243,7 @@
 }
 /* Printed: nothing waits, nothing is held, every membership is there. */
 @media print {
-  .pg-in [data-rise] { opacity: 1 !important; translate: none !important; scale: none !important; rotate: none !important; transition: none !important; }
+  .pg-in [data-rise] { opacity: 1 !important; transform: none !important; translate: none !important; scale: none !important; rotate: none !important; transition: none !important; }
   .pg-in [data-rise] .pg-frame img, .pg-in [data-rise] .pg-fill { scale: none !important; transition: none !important; }
   .pg-moving .pg-inked { clip-path: none !important; transition: none !important; }
   .pg-moving .pg-frame img { filter: none !important; transition: none !important; }

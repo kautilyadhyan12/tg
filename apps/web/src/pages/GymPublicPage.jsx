@@ -47,6 +47,9 @@ import './websitePull.css';
 import './websiteXray.css';
 import './websiteCutouts.css';
 import './websiteLiquid.css';
+import './websiteFlyover.css';
+import './websiteGallery.css';
+import './websiteDots.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
 // headline, name, town and today's hours, its big photo, "About us", the memberships it shows with Join (Q1, §16.11),
@@ -888,6 +891,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const moving = movingLook(look);
   const design = moving ? DESIGNS[look] : null;
   const art = useMemo(() => design?.art(page.orgType), [design, page.orgType]);
+  const Tick = design?.Tick ?? Check;
   const root = useRef(null);
   const { state: motion, moves } = useMotion(root, { moving, preview, anyway: moveAnyway });
   useComingIn(root, moves.on ? PIECES : null);
@@ -1113,7 +1117,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
             <ul className="pg-facilities" style={facilitiesIn}>
               {facilities.map((line) => (
                 <li key={line}>
-                  <Check aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
+                  <Tick aria-hidden="true" className="pg-ic" strokeWidth={2.6} />
                   <span>{line}</span>
                 </li>
               ))}

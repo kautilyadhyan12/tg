@@ -1,6 +1,6 @@
 import { Check, Monitor, Smartphone } from 'lucide-react';
 import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook } from '../gymPageLooks';
-import { dotPictures, styleThumb } from '../websiteArt';
+import { dotPictures, fieldPictures, styleThumb } from '../websiteArt';
 import { useLessMotion } from '../websiteMotion';
 
 // The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the
@@ -12,14 +12,15 @@ function LookSample({ look, colour, orgType }) {
   const l = PAGE_LOOKS[look];
   const c = PAGE_COLOURS[colour][l.shade];
   if (movingLook(look)) {
-    const dots = look === 'liquid' ? dotPictures(orgType).wide : null;
+    // Liquid and Dots are drawn from their own two pictures of dots, the back one in the colour picked.
+    const dots = look === 'liquid' ? dotPictures(orgType).wide : look === 'dots' ? fieldPictures(orgType).wide : null;
     const layer = (src, background) => <span style={{ position: 'absolute', inset: 0, background, WebkitMask: `url("${src}") center / contain no-repeat`, mask: `url("${src}") center / contain no-repeat` }} />;
     return (
       <span aria-hidden="true" className="flex flex-none items-center justify-center overflow-hidden rounded-md" style={{ position: 'relative', width: 72, height: 54, background: l.bg, border: '1px solid var(--line)' }}>
         {dots !== null ? (
           <>
-            {layer(dots.flow, FLOW_COLOURS[colour])}
-            {layer(dots.shape, l.ink)}
+            {layer(dots.flow ?? dots.sun, FLOW_COLOURS[colour])}
+            {layer(dots.shape ?? dots.figure, l.ink)}
           </>
         ) : (
           <img src={styleThumb(look, orgType)} alt="" width={66} height={44} style={{ display: 'block', border: look === 'comic' ? `2px solid ${l.ink}` : look === 'cutouts' ? `3px solid ${l.surface}` : undefined, borderRadius: 2 }} />

@@ -1,5 +1,5 @@
-// X-ray, Paper cutouts, Liquid and Pull-back on a business's website (ROADMAP Stage 2 item 29, Q13-b): the four moving designs
-// Kd approved on 2026-12-18 with Comic.
+// X-ray, Paper cutouts, Liquid and Pull-back (ROADMAP Stage 2 item 29, Q13-b), Flyover, 3D gallery and Dots (Q13-c) on a business's
+// website: the moving designs Kd approved on 2026-12-18 with Comic.
 //
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a style hides a price or a Join, so nobody can join, or shows a visitor
 // something the business chose to hide. So the first tests draw one website in Clean and in each style, moving and still, whole
@@ -13,7 +13,7 @@ import { MOVING_LOOKS } from './gymPageLooks';
 import { stageStops, stopsAt } from './websiteStops';
 import { A, B, C, D, E, F, G, GOLD, KIDS, SAM, TRIAL, WEEK, WHOLE, given } from './websiteTestPage';
 
-const STYLES = ['xray', 'cutouts', 'liquid', 'pull'];
+const STYLES = ['xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'];
 
 let less;
 beforeEach(() => {
@@ -66,7 +66,7 @@ const WAYS = STYLES.flatMap((look) => [
 ]);
 
 describe('the worst thing: a style gives a visitor exactly what the same website gives in Clean', () => {
-  it('the four are among the designs that move', () => {
+  it('they are the designs that move, with Comic', () => {
     expect(MOVING_LOOKS).toEqual(['comic', ...STYLES]);
   });
 
@@ -278,7 +278,7 @@ describe('a visitor stops part of the way through the first screen', () => {
     expect(Number(stops[1].style.opacity)).toBe(1);
     expect(document.querySelector('.pg-opening').style.opacity).toBe('0');
     expect(document.querySelector('.pg-opening').style.pointerEvents).toBe('none');
-    const moved = { xray: '.pg-scan-line', cutouts: '.pg-laid-late', pull: '.pg-step' }[look];
+    const moved = { xray: '.pg-scan-line', cutouts: '.pg-laid-late', pull: '.pg-step', flyover: '.pg-place', gallery: '.pg-ring' }[look];
     if (moved !== undefined) expect(document.querySelector(`.pg-stage ${moved}`).style.transform, 'the picture went back to its start').not.toBe('');
     scrollTo(1);
     expect(stops.map((el) => el.style.visibility)).toEqual(['', '', '', 'visible']);
@@ -309,6 +309,110 @@ describe('a visitor stops part of the way through the first screen', () => {
   });
 });
 
+// Q13-c: what a hand does in 3D gallery.
+describe('3D gallery under a hand', () => {
+  let frames = [];
+  const run = (n = 600) => {
+    for (let i = 0; i < n && frames.length > 0; i += 1) {
+      const now = frames;
+      frames = [];
+      for (const one of now) one(i * 16);
+    }
+  };
+  beforeEach(() => {
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (one) => frames.push(one));
+    vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
+  });
+  const press = (el, type, clientX, more = {}) => {
+    const e = new MouseEvent(type, { bubbles: true, clientX, clientY: 40, button: 0, ...more });
+    Object.defineProperty(e, 'pointerType', { value: more.pointerType ?? 'mouse' });
+    fireEvent(el, e);
+  };
+  const turned = () => Number(/rotateY\((-?[\d.]+)deg\)/.exec(document.querySelector('.pg-ring').style.transform)?.[1] ?? 0);
+
+  it('it turns as it is dragged, goes on a little when it is let go, and rests with a card in front; then nothing runs', () => {
+    draw(WHOLE, 'gallery');
+    run();
+    const art = document.querySelector('.pg-stage-art');
+    press(art, 'pointerdown', 300);
+    press(art, 'pointermove', 380);
+    expect(turned()).toBeCloseTo(17.6, 1);
+    press(art, 'pointerup', 380);
+    run();
+    expect(turned()).toBeGreaterThan(17.6);
+    expect(turned() % 36).toBeCloseTo(0, 5);
+    expect(frames).toEqual([]);
+    // Let go, it follows the mouse no more.
+    const rests = turned();
+    press(art, 'pointermove', 700);
+    expect(turned()).toBe(rests);
+  });
+
+  it('still, a hand turns nothing', () => {
+    less = true;
+    draw(WHOLE, 'gallery');
+    const art = document.querySelector('.pg-stage-art');
+    press(art, 'pointerdown', 300);
+    press(art, 'pointermove', 380);
+    expect(document.querySelector('.pg-ring').style.transform).toBe('');
+  });
+
+  it('a card leans to the mouse and lies back, never for a finger, and never one whose Join is open: it is being filled in', () => {
+    draw(WHOLE, 'gallery');
+    run();
+    const card = () => screen.getAllByText('Gold Monthly').map((el) => el.closest('.pg-plan')).find((el) => el !== null);
+    delete card().dataset.rise;
+    press(card(), 'pointermove', 30, { pointerType: 'touch' });
+    run();
+    expect(card().style.transform).toBe('');
+    press(card(), 'pointermove', 30);
+    run();
+    expect(card().style.transform).toMatch(/^perspective\(1000px\) rotateY\(/);
+    press(document.querySelector('.pg-footer'), 'pointermove', 30);
+    run();
+    expect(card().style.transform).toBe('');
+    fireEvent.click(within(card()).getByRole('button', { name: /Join/ }));
+    expect(card().className).toContain('pg-plan-open');
+    press(card(), 'pointermove', 30);
+    run();
+    expect(card().style.transform).toBe('');
+  });
+});
+
+describe('Dots without its graphics', () => {
+  it('still, there is no canvas; where a browser has no graphics, the still dots stay, in the first screen, the band and the last picture', () => {
+    less = true;
+    draw(WHOLE, 'dots');
+    expect(document.querySelector('canvas')).toBeNull();
+    cleanup();
+    less = false;
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    draw(WHOLE, 'dots');
+    expect(document.querySelectorAll('canvas').length).toBe(3);
+    const fields = [...document.querySelectorAll('.pg-field')];
+    expect(fields.length).toBe(3);
+    for (const field of fields) {
+      expect(field.dataset.flows).toBeUndefined();
+      expect([...field.querySelectorAll('.pg-spots')].map((el) => el.className)).toEqual(['pg-spots pg-spots-sun', 'pg-spots pg-spots-figure']);
+      expect(field.getAttribute('style')).toMatch(/--phone-sun:.*--wide-sun:.*--phone-figure:.*--wide-figure:/);
+    }
+  });
+});
+
+describe('Flyover', () => {
+  it('each stop has the drawing of its own moment, asked for only when it is near; and its facilities are marked as places on a map', () => {
+    draw(WHOLE, 'flyover');
+    expect([...document.querySelectorAll('.pg-stop')].map((el) => el.querySelector('.pg-stop-pic').getAttribute('src').split('/').at(-1))).toEqual(['about.webp', 'memberships.webp', 'facilities.webp', 'visit.webp']);
+    for (const img of document.querySelectorAll('.pg-stop-pic')) expect([img.getAttribute('loading'), img.getAttribute('alt')]).toEqual(['lazy', '']);
+    expect(document.querySelectorAll('#pg-facilities .lucide-map-pin').length).toBe(3);
+    cleanup();
+    draw(WHOLE, 'gallery');
+    expect(document.querySelectorAll('.pg-stop-pic, #pg-facilities .lucide-map-pin').length).toBe(0);
+  });
+});
+
 describe('Liquid without its flow', () => {
   it('still, there is no canvas to draw on; where a browser has no graphics, the still dots stay', () => {
     less = true;
@@ -323,7 +427,7 @@ describe('Liquid without its flow', () => {
     expect(document.querySelectorAll('canvas').length).toBe(3);
     for (const flow of document.querySelectorAll('.pg-flow')) {
       expect(flow.dataset.flows).toBeUndefined();
-      expect(flow.querySelectorAll('.pg-dots').length).toBe(2);
+      expect(flow.querySelectorAll('.pg-drops').length).toBe(2);
     }
   });
 });
@@ -337,8 +441,17 @@ describe('the pictures', () => {
       expect(img.closest('button')).toBeNull();
       expect(img.getAttribute('src')).toBeTruthy();
     }
-    if (look !== 'liquid') expect(drawn.length).toBeGreaterThan(2);
+    if (!['liquid', 'dots'].includes(look)) expect(drawn.length).toBeGreaterThan(2);
     for (const art of document.querySelectorAll('.pg-stage-art, .pg-band')) expect(art.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  // Q13-c: the demo's ring held the business's own photos cut to its cards' shape. A photo is whole, in the parts below, or not there.
+  it.each(STYLES)('%s: none of them is ever a photo of the business, whose own are whole in the parts below', (look) => {
+    draw(WHOLE, look);
+    const art = [...document.querySelectorAll('.pg-stage-art, .pg-band, .pg-close-pic')];
+    expect(art.length).toBe(3);
+    for (const el of art) expect(el.outerHTML).not.toMatch(/\/photos\//);
+    for (const id of [A, B, C, D, E, F, G]) expect(document.querySelectorAll(`img[src="/photos/${id}"]`).length, id).toBeGreaterThan(0);
   });
 
   it.each(STYLES)('%s: the last picture offers the way to begin: a free first visit only where the business has one', (look) => {
