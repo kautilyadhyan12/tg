@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { build, defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { contentSecurityPolicyPlugin } from './src/contentSecurityPolicy.js'
-import { websiteBuildPlugin } from './websiteBuild.js'
+import { picturesAsFiles, websiteBuildPlugin } from './websiteBuild.js'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => ({
   // (`infra/Caddyfile.selfhost`). The third, a business's website on its own address (`gym.html`, Q6), which the api writes
   // before it is sent, is built after them by itself (above). In development they are at /home.html and /gym.html.
   build: {
+    assetsInlineLimit: picturesAsFiles,
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),

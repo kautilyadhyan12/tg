@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DRAWN_MARK, websiteBuildPlugin, withDrawing, withStylesInside } from '../websiteBuild.js';
+import { DRAWN_MARK, picturesAsFiles, websiteBuildPlugin, withDrawing, withStylesInside } from '../websiteBuild.js';
 
 // As Vite writes it.
 const BUILT = `<head>
@@ -59,6 +59,11 @@ describe('the website’s built page', () => {
       // Built in memory alone: it has no folder to empty.
       expect([drawing.build.ssr, drawing.build.write]).toEqual(['src/websiteDraw.jsx', false]);
       expect(readFileSync(join(out, 'index.html'), 'utf8')).toBe('the console');
+      // Q13-c: the small pictures of every look and kind were packed into the code, 229 KB of them, and every visitor downloaded them all.
+      for (const { build: how } of asked) {
+        expect(how.assetsInlineLimit).toBe(picturesAsFiles);
+        expect(how.assetsInlineLimit('/web/src/assets/website/dots/gym/row-sun.webp')).toBe(false);
+      }
       const [file] = readdirSync(out).filter((name) => name.startsWith('website-draw-'));
       const html = readFileSync(join(out, 'gym.html'), 'utf8');
       expect(html).toContain(`<!--website-drawn:${file}-->`);
