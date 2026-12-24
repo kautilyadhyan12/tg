@@ -208,6 +208,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
     wantToJoin: ["/leads"],
     atRisk: ["/at-risk"],
     reported: ["/posts/reported", "/post-comments/reported"],
+    askedPhotos: ["/photo-checks"],
   };
   const mayOpen = async (gym: Gym, who: Person, kind: Kind): Promise<boolean> => {
     if (kind === "paymentDue") {

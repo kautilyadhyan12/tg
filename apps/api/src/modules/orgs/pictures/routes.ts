@@ -22,6 +22,7 @@ import type { RedisLike } from "../../../redis.js";
 import { createDualRateLimit } from "../../auth/rateLimit.js";
 import type { PhotoStore } from "../gymPage/photoStore.js";
 import { sendPhoto } from "../gymPage/routes.js";
+import type { PhotoCheck } from "../photoCheck/check.js";
 import { parseOr400, requireUserId } from "../posts/routes.js";
 import { gymInPath, orgParamsSchema } from "../schemas.js";
 import * as service from "./service.js";
@@ -30,8 +31,8 @@ import * as service from "./service.js";
 const PICTURE_BODY_LIMIT = Math.ceil(PERSON_PICTURE_MAX_BYTES / 3) * 4 + 4 * 1024;
 const HOUR_MS = 60 * 60 * 1000;
 
-export function registerPictureRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; photos: PhotoStore; now: () => Date }): void {
-  const pictureDeps: service.PicturesDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, log: app.log };
+export function registerPictureRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; photos: PhotoStore; photoCheck: PhotoCheck; now: () => Date }): void {
+  const pictureDeps: service.PicturesDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, photoCheck: deps.photoCheck, log: app.log };
   // A whole business's members share one address on its wi-fi, hence each `ipMax`.
   const limiter = (name: string, max: number, ipMax: number, ipScope?: typeof gymInPath) =>
     createDualRateLimit({ name, max, ipMax, windowMs: HOUR_MS, identifier: (req) => req.authUser?.id ?? null, redis: deps.redis, ...(ipScope === undefined ? {} : { ipScope }) });

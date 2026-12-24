@@ -36,6 +36,8 @@ export const attentionSchema = z
     atRisk: z.object({ count: countSchema }).strict().nullable(),
     /** Updates: posts and comments with a report nobody has answered. */
     reported: z.object({ posts: countSchema, comments: countSchema, pictures: countSchema }).strict().nullable(),
+    /** Updates: photos the check refused whose person has asked the staff (44e). */
+    askedPhotos: z.object({ count: countSchema }).strict().nullable().default(null),
   })
   .strict();
 export type Attention = z.infer<typeof attentionSchema>;

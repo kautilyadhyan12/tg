@@ -2045,6 +2045,13 @@
       "when": 1791072000292,
       "tag": "0292_page_look_four",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1791072000293,
+      "tag": "0293_photo_check",
+      "breakpoints": true
     }
   ]
 }

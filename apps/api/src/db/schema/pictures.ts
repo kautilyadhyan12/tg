@@ -1,4 +1,5 @@
-// A PERSON'S OWN PICTURE (ROADMAP Stage 5 item 44d). Mirrors `0291_person_pictures.sql`, which is the record.
+// A PERSON'S OWN PICTURE (ROADMAP Stage 5 items 44d, 44e). Mirrors `0291_person_pictures.sql` and `0293_photo_check.sql`,
+// which are the record.
 //
 // The picture is the person's, one each, and is shown at every business they belong to. A report of it, and its being
 // hidden while the staff decide, are one business's: another's members go on seeing it.
@@ -22,6 +23,9 @@ export const userPictures = pgTable(
     byteSize: integer("byte_size").notNull(),
     width: integer("width").notNull(),
     height: integer("height").notNull(),
+    /** When its person asked the staff about it, the check having refused it (44e): shown at a business only once its own
+     *  staff allow it (`userPictureAllows`). Null for one the check passed. */
+    askedAt: timestamp("asked_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -63,6 +67,21 @@ export const userPictureReports = pgTable(
     index("user_picture_reports_person_idx").on(t.personUserId),
     index("user_picture_reports_user_idx").on(t.userId),
   ],
+);
+
+/** A business whose staff have allowed a picture the check refused. */
+export const userPictureAllows = pgTable(
+  "user_picture_allows",
+  {
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    pictureId: uuid("picture_id")
+      .notNull()
+      .references(() => userPictures.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ name: "user_picture_allows_pk", columns: [t.gymId, t.pictureId] }), index("user_picture_allows_picture_idx").on(t.pictureId)],
 );
 
 /** A person whose picture enough of a business's members have reported: hidden from them, whichever picture it is now, until

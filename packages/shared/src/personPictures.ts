@@ -22,14 +22,17 @@ export const addPersonPictureRequestSchema = z
       .min(1)
       .max(Math.ceil(PERSON_PICTURE_MAX_BYTES / 3) * 4)
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+    /** Where the check refuses it, it goes to the staff of the businesses the person belongs to (44e). */
+    askStaff: z.boolean().optional(),
   })
   .strict();
 export type AddPersonPictureRequest = z.infer<typeof addPersonPictureRequestSchema>;
 
 // What the phone reads is not strict, so a field added later never makes an older copy refuse the reply.
 
-/** The person's own picture, and whether they may add one: not under 18, and not before their date of birth is known. */
-export const myPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), mayAdd: z.boolean() });
+/** The person's own picture, and whether they may add one: not under 18, and not before their date of birth is known.
+ *  `waiting`: the staff of a business they belong to have been asked about it and have not answered (44e). */
+export const myPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), mayAdd: z.boolean(), waiting: z.boolean().default(false) });
 export type MyPictureResponse = z.infer<typeof myPictureResponseSchema>;
 
 export const personPicturesRequestSchema = z.object({ people: z.array(z.uuid()).min(1).max(PERSON_PICTURES_ASKED) }).strict();
@@ -104,8 +107,9 @@ export type ReportedPersonPicturesResponse = z.infer<typeof reportedPersonPictur
 export const keepPersonPictureRequestSchema = z.object({ reportsMark: gymPostReportsMarkSchema }).strict();
 export const keptPersonPictureResponseSchema = z.object({ kept: z.literal(true) }).strict();
 
-/** One of the business's people, for its staff: their picture's id, or null. */
-export const staffPersonPictureResponseSchema = z.object({ pictureId: z.uuid().nullable() }).strict();
+/** One of the business's people, for its staff: their picture's id, or null. `asked`: the check refused it and these staff
+ *  have not allowed it (44e), so it is covered until one of them chooses to look. */
+export const staffPersonPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), asked: z.boolean() }).strict();
 
 export const PERSON_PICTURE_WORDS = {
   not_found: "This photo has been removed.",

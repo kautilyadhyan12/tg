@@ -36,6 +36,9 @@ export const gymPosts = pgTable(
     /** When its fifth waiting report landed (`0077_post_hidden_at.sql`): hidden from
      *  members until staff keep or remove it. */
     hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    /** When its writer asked the staff about a photo the check refused (`0293_photo_check.sql`): hidden from
+     *  members until the staff allow it, whatever becomes of its reports. */
+    photosAskedAt: timestamp("photos_asked_at", { withTimezone: true }),
     /** The challenge whose result this post is (`0087_challenge_result_post.sql`): who won is
      *  worked out each time it is read, never stored. One post a challenge, a removed one too. */
     challengeId: uuid("challenge_id"),
@@ -49,6 +52,8 @@ export const gymPosts = pgTable(
     check("gym_posts_body_len_check", sql`char_length(${t.body}) <= 2000`),
     check("gym_posts_removed_not_pinned_check", sql`${t.removedAt} IS NULL OR ${t.pinnedAt} IS NULL`),
     index("gym_posts_feed_idx").on(t.gymId, t.createdAt.desc(), t.id.desc()).where(sql`${t.removedAt} IS NULL`),
+    check("gym_posts_photos_asked_check", sql`${t.photosAskedAt} IS NULL OR ${t.byMember}`),
+    index("gym_posts_photos_asked_idx").on(t.gymId, t.photosAskedAt).where(sql`${t.photosAskedAt} IS NOT NULL`),
     index("gym_posts_member_author_idx").on(t.authorUserId, t.gymId, t.createdAt.desc()).where(sql`${t.byMember}`),
   ],
 );

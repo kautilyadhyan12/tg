@@ -174,7 +174,7 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
 
   // Where its file is kept is the server's own.
   user_pictures: (sql, u) =>
-    sql<Row[]>`SELECT id, content_type, byte_size, width, height, created_at FROM user_pictures WHERE user_id = ${u}`,
+    sql<Row[]>`SELECT id, content_type, byte_size, width, height, asked_at, created_at FROM user_pictures WHERE user_id = ${u}`,
 
   // Without whose picture it is: that is another person.
   user_picture_reports: (sql, u) =>
@@ -243,7 +243,7 @@ async function allPages(read: (after: { at: string; id: string } | null) => Prom
 export async function selectExportMemberPosts(sql: Sql, userId: string): Promise<Row[]> {
   return await allPages(
     (after) => sql<Row[]>`
-      SELECT p.id, p.gym_id, p.body, p.created_at, p.removed_at, p.created_at::text AS cursor_at,
+      SELECT p.id, p.gym_id, p.body, p.created_at, p.removed_at, p.photos_asked_at, p.created_at::text AS cursor_at,
              (SELECT count(*)::int FROM gym_post_photos ph WHERE ph.post_id = p.id) AS photos
       FROM gym_posts p
       WHERE p.author_user_id = ${userId} AND p.by_member

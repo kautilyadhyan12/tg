@@ -20,8 +20,10 @@ export interface PostRow {
   pinnedAt: Date | null;
   createdAt: Date;
   removed: boolean;
-  /** Reported by enough people to be hidden from members until staff decide. */
+  /** Hidden from members until staff decide: enough people reported it, or the check refused a photo on it (`photosAsked`). */
   hidden: boolean;
+  /** Its writer asked the staff about a photo the check refused, and they have not allowed it (44e). */
+  photosAsked: boolean;
   /** The challenge whose result this post announces; null for every other post. */
   challengeId: string | null;
 }
@@ -38,6 +40,7 @@ interface RawPost {
   created_at: Date;
   removed: boolean;
   hidden: boolean;
+  photos_asked: boolean;
   challenge_id: string | null;
 }
 
@@ -53,19 +56,21 @@ const toPost = (r: RawPost): PostRow => ({
   createdAt: r.created_at,
   removed: r.removed,
   hidden: r.hidden,
+  photosAsked: r.photos_asked,
   challengeId: r.challenge_id,
 });
 
 /** The gym's posts. `visible`: not removed and, for a member's own post, its writer still a
  *  live app member of the gym with an active account. A member who leaves, is removed or
  *  deletes their account takes their posts and photos off the page with them. `hidden`:
- *  five people reported it (`hideIfReported`) and staff have not kept it since. */
+ *  five people reported it (`hideIfReported`) and staff have not kept it since, or it waits
+ *  for them to allow a photo the check refused (`photos_asked`). */
 export function posts(sql: SqlOrTx, gymId: string) {
   return sql`
     SELECT p.id, p.body, p.pinned_at, p.created_at, p.post_key, p.removed_at IS NOT NULL AS removed,
            p.author_user_id AS author_id, p.by_member,
            p.removed_at IS NULL AND (NOT p.by_member OR (u.status = 'active' AND am.user_id IS NOT NULL) IS TRUE) AS visible,
-           p.hidden_at IS NOT NULL AS hidden, p.challenge_id,
+           p.hidden_at IS NOT NULL OR p.photos_asked_at IS NOT NULL AS hidden, p.photos_asked_at IS NOT NULL AS photos_asked, p.photos_asked_at, p.challenge_id,
            CASE WHEN u.status = 'active' THEN u.display_name END AS author_name,
            CASE WHEN u.status = 'active' THEN u.email::text END AS author_email,
            CASE WHEN u.status = 'active' THEN nullif(btrim(e.full_name), '') END AS author_record_name
@@ -242,13 +247,13 @@ export async function reactorsOf(sql: SqlOrTx, gymId: string, postId: string, re
 export async function insertPost(
   tx: TransactionSql,
   gymId: string,
-  post: { id: string; postKey: string; body: string; byMember: boolean; photoCount: number },
+  post: { id: string; postKey: string; body: string; byMember: boolean; photoCount: number; photosAsked: boolean },
   authorId: string,
   at: Date,
 ): Promise<boolean> {
   const rows = await tx<{ id: string }[]>`
-    INSERT INTO gym_posts (id, gym_id, author_user_id, post_key, body, by_member, photo_count, created_at)
-    VALUES (${post.id}, ${gymId}, ${authorId}, ${post.postKey}, ${post.body}, ${post.byMember}, ${post.photoCount}, ${at})
+    INSERT INTO gym_posts (id, gym_id, author_user_id, post_key, body, by_member, photo_count, photos_asked_at, created_at)
+    VALUES (${post.id}, ${gymId}, ${authorId}, ${post.postKey}, ${post.body}, ${post.byMember}, ${post.photoCount}, ${post.photosAsked ? at : null}, ${at})
     ON CONFLICT (gym_id, post_key) DO NOTHING
     RETURNING id`;
   return rows.length === 1;
@@ -554,7 +559,8 @@ export interface ReportedRow {
   total: number;
 }
 
-/** The posts with a report nobody has answered, longest waiting first. */
+/** The posts with a report nobody has answered, longest waiting first. One that waits for the staff to allow its photos is on
+ *  that list alone (`askedPosts`), where its photos are covered. */
 export async function reportedPosts(sql: SqlOrTx, gymId: string, limit: number): Promise<ReportedRow[]> {
   const rows = await sql<(RawPost & { reports: number; all_reports: number; reports_mark: string; first_at: Date; last_at: Date; total: number })[]>`
     SELECT p.*, r.reports, r.first_at, r.last_at, count(*) OVER ()::int AS total,
@@ -566,7 +572,7 @@ export async function reportedPosts(sql: SqlOrTx, gymId: string, limit: number):
       FROM gym_post_reports WHERE gym_id = ${gymId} AND closed_at IS NULL
       GROUP BY post_id
     ) r ON r.post_id = p.id
-    WHERE p.visible
+    WHERE p.visible AND NOT p.photos_asked
     ORDER BY r.first_at, p.id
     LIMIT ${limit}`;
   return rows.map((r) => ({ post: toPost(r), reports: r.reports, allReports: r.all_reports, reportsMark: r.reports_mark, firstAt: r.first_at, lastAt: r.last_at, total: r.total }));
@@ -576,9 +582,35 @@ export async function reportedPosts(sql: SqlOrTx, gymId: string, limit: number):
 export async function countReported(sql: SqlOrTx, gymId: string): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM (${posts(sql, gymId)}) p
-    WHERE p.visible AND EXISTS (
+    WHERE p.visible AND NOT p.photos_asked AND EXISTS (
       SELECT 1 FROM gym_post_reports r WHERE r.gym_id = ${gymId} AND r.post_id = p.id AND r.closed_at IS NULL)`;
   return rows[0]?.n ?? 0;
+}
+
+// ── PHOTOS THE CHECK REFUSED, WAITING FOR THE STAFF (Stage 5 44e) ──
+
+/** The posts whose writer asked about a photo, longest waiting first; `total` on each row is all of them. */
+export async function askedPosts(sql: SqlOrTx, gymId: string, limit: number): Promise<{ post: PostRow; askedAt: Date; total: number }[]> {
+  const rows = await sql<(RawPost & { photos_asked_at: Date; total: number })[]>`
+    SELECT p.*, count(*) OVER ()::int AS total FROM (${posts(sql, gymId)}) p
+    WHERE p.photos_asked AND p.visible
+    ORDER BY p.photos_asked_at, p.id
+    LIMIT ${limit}`;
+  return rows.map((r) => ({ post: toPost(r), askedAt: r.photos_asked_at, total: r.total }));
+}
+
+export async function countAskedPosts(sql: SqlOrTx, gymId: string): Promise<number> {
+  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM (${posts(sql, gymId)}) p WHERE p.photos_asked AND p.visible`;
+  return rows[0]?.n ?? 0;
+}
+
+/** The staff allow the post's photos; false when it is not waiting for them. */
+export async function allowPhotos(tx: TransactionSql, gymId: string, postId: string): Promise<boolean> {
+  const rows = await tx<{ id: string }[]>`
+    UPDATE gym_posts SET photos_asked_at = NULL
+    WHERE gym_id = ${gymId} AND id = ${postId} AND removed_at IS NULL AND photos_asked_at IS NOT NULL
+    RETURNING id`;
+  return rows.length === 1;
 }
 
 /** Why these posts' open reports were made, by reason. */
