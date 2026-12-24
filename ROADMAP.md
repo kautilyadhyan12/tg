@@ -587,7 +587,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - Q13. **The website's styles**, the ten of Kd's video (Kd, 2026-12-10, `rulings/2026-12-09-q3.md`), in four jobs, not ten (Kd, 2026-12-11, `rulings/2026-12-11-web-jobs-joined.md`), the two 3D worlds last; each kind of business with its own pictures. Each style within a size limit per visit, tested, and no videos (Kd, 2026-12-12, `rulings/2026-12-12-q6-plan.md`). After Q3. Screen or wording, each; Opus high.
      - Q13-a. [x] **The first style, Comic, with what every style shares** · merged 2026-12-23 · PR #853
      - Q13-b. [x] **Four more styles, and one new layout for all nine looks** · merged 2026-12-24 · PR #887 · its speed test: Stage 5 item 10a
-     - Q13-c. [ ] **Three styles with depth**: isometric flyover, draggable 3D gallery, point cloud portrait. After Q13-b.
+     - Q13-c. [x] **Three styles with depth: Flyover, 3D gallery and Dots** · merged 2026-12-24 · PR #892 · its speed test: Stage 5 item 10a
      - Q13-d. [ ] **The two 3D worlds**: drivable world, walk-in showroom. After Q13-c.
    - Q14. **Every business's website stays fast with 2000 businesses on it** (Kd, 2026-12-18, `rulings/2026-12-18-q14.md`). The advice is given (2026-12-22, `handoff/2026-12-22-q14-advice.md`: the number of businesses does not slow a visit; three of the moving designs stutter on a cheap phone) and Kd agreed its plan, built only when he says (`rulings/2026-12-22-q14-advice.md`): two jobs in feature folder 1, Q14-a before Q13-a has merged (Kd, 2026-12-22, `rulings/2026-12-22-q14a.md`), Q14-b after it, never while another job changes the website's code.
      - Q14-a. [x] **A first visit shows the business at once** · merged 2026-12-22 · PR #877
