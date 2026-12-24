@@ -19,12 +19,23 @@ export function reportedPhotosMore(reported) {
 
 export const photoPersonName = (name) => name ?? 'A member';
 
-/** What staff read on a hidden photo, or null. */
-export function hiddenPhotoNote(item, words) {
-  return item.hidden ? `Hidden from your ${words.people}: ${GYM_POST_REPORTS_TO_HIDE} or more people reported it. Keep photo shows it to them again.` : null;
+/** What staff read on a hidden photo, or null. A business that can change nothing is told only why. Somebody stopped from
+ *  posting shows initials whatever is chosen here. */
+export function hiddenPhotoNote(item, words, readOnly = false) {
+  if (!item.hidden) return null;
+  const why = `Hidden from your ${words.people}: ${GYM_POST_REPORTS_TO_HIDE} or more people reported ${item.changed ? 'their photo' : 'it'}.`;
+  if (readOnly || item.stopped) return why;
+  return `${why} Keep photo shows it to them again.`;
 }
 
-export const keptPhotoNote = (item, words) => (item.hidden ? `Kept. Your ${words.people} can see the photo again, and it has left this list.` : 'Kept. The photo goes on showing and has left this list.');
+/** Said where the photo is not, or not only, the one that was reported; null otherwise. */
+export const changedPhotoNote = (item) => (item.changed ? 'They have changed their photo since it was first reported. A report may be about the one before.' : null);
+
+/** What Keep did. */
+export function keptPhotoNote(item, words) {
+  if (item.stopped) return 'Kept. It has left this list. Their initials show here until you let them post and comment again.';
+  return item.hidden ? `Kept. Your ${words.people} can see the photo again, and it has left this list.` : 'Kept. The photo goes on showing and has left this list.';
+}
 
 /** The question before a person's photo is taken away. */
 export function removePhotoBox(name) {

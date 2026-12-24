@@ -18,6 +18,31 @@ function keep(userId: string, mine: MyPictureResponse): void {
   for (const tell of watchers) tell();
 }
 
+/** The read under way, shared by every part of a page that asks at the same moment. */
+let going: { session: Session; userId: string; done: Promise<void> } | null = null;
+/** Raised by each read and each change, so that an answer still on its way is never taken over a newer one. */
+let newest = 0;
+
+function read(session: Session, userId: string): Promise<void> {
+  if (going !== null && going.session === session && going.userId === userId) return going.done;
+  newest += 1;
+  const asked = newest;
+  const done = session.signedIn({ method: "GET", path: MY_PICTURE_PATH }, myPictureResponseSchema).then((answer) => {
+    if (asked !== newest) return;
+    going = null;
+    if (answer.kind === "ok") keep(userId, answer.data);
+  });
+  going = { session, userId, done };
+  return done;
+}
+
+/** Their date of birth has changed, and with it whether they may have a photo. */
+export async function askMyPictureAgain(session: Session, userId: string): Promise<void> {
+  going = null;
+  await read(session, userId);
+  askPicturesAgain();
+}
+
 /** The person's own photo and whether they may add one; null until the server has said. `asking`: only while it is needed. */
 export function useMyPicture(asking: boolean): Mine {
   const { session, state } = useSession();
@@ -29,9 +54,7 @@ export function useMyPicture(asking: boolean): Mine {
       changed((n) => n + 1);
     };
     watchers.add(tell);
-    void session.signedIn({ method: "GET", path: MY_PICTURE_PATH }, myPictureResponseSchema).then((answer) => {
-      if (answer.kind === "ok") keep(me, answer.data);
-    });
+    void read(session, me);
     return () => {
       watchers.delete(tell);
     };
@@ -64,6 +87,8 @@ const NOT_SAVED = "Can't connect. Check your internet and try again.";
 async function change(session: Session, userId: string, request: { method: "PUT" | "DELETE"; body?: unknown }): Promise<PictureSaved> {
   const answer = await session.signedIn({ ...request, path: MY_PICTURE_PATH }, myPictureResponseSchema);
   if (answer.kind !== "ok") return { ok: false, words: answer.kind === "refused" ? answer.message : NOT_SAVED };
+  newest += 1;
+  going = null;
   keep(userId, answer.data);
   askPicturesAgain();
   return { ok: true };

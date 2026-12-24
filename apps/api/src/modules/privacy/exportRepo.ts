@@ -176,8 +176,12 @@ export const EXPORT_READERS: Record<ExportedTable, (sql: Sql, userId: string) =>
   user_pictures: (sql, u) =>
     sql<Row[]>`SELECT id, content_type, byte_size, width, height, created_at FROM user_pictures WHERE user_id = ${u}`,
 
+  // Without whose picture it is: that is another person.
   user_picture_reports: (sql, u) =>
-    sql<Row[]>`SELECT * FROM user_picture_reports WHERE user_id = ${u} ORDER BY created_at, id`,
+    sql<Row[]>`SELECT id, gym_id, picture_id, reason, note, created_at, closed_at FROM user_picture_reports WHERE user_id = ${u} ORDER BY created_at, id`,
+
+  user_picture_holds: (sql, u) =>
+    sql<Row[]>`SELECT gym_id, created_at FROM user_picture_holds WHERE user_id = ${u} ORDER BY created_at, gym_id`,
 
   gym_post_comment_reactions: (sql, u) =>
     sql<Row[]>`SELECT * FROM gym_post_comment_reactions WHERE user_id = ${u} ORDER BY created_at, comment_id`,

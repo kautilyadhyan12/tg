@@ -81,7 +81,10 @@ export const reportedPersonPicturesResponseSchema = z
             person: z.object({ userId: z.uuid(), name: z.string().nullable(), initials: z.string() }).strict(),
             /** Hidden from members until the staff decide. */
             hidden: z.boolean(),
+            /** Stopped from posting here, so their letters show whatever is chosen. */
             stopped: z.boolean(),
+            /** A report is of a picture they had before this one: the reports stand when a picture is changed. */
+            changed: z.boolean(),
             reports: z.number().int().positive(),
             reasons: gymPostReasonCountsSchema,
             notes: z.array(z.string()).max(GYM_POST_REPORT_NOTES_SHOWN),

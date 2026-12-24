@@ -5,7 +5,7 @@
 // nobody at all while the person is under 18; and not from the moment they or the staff take it away. Everybody else is
 // given the 404 of a picture that does not exist.
 import { randomUUID } from "node:crypto";
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 import {
   GYM_POST_REPORT_NOTES_SHOWN,
   GYM_POST_REPORT_REASONS,
@@ -54,8 +54,9 @@ export async function getMine(deps: Reads, userId: string): Promise<MyPictureRes
   return myPictureResponseSchema.parse({ pictureId: age.under18 ? null : (picture?.id ?? null), mayAdd: !age.under18 && age.dateOfBirth !== null });
 }
 
-/** Asked before a picture's body is read: nobody under 18 adds one, nor anybody whose age the app does not know. */
-export async function requireMayAdd(deps: Reads, userId: string): Promise<void> {
+/** Asked before a picture's body is read, and again as it is kept: nobody under 18 adds one, nor anybody whose age the app
+ *  does not know. */
+export async function requireMayAdd(deps: { sql: Sql | TransactionSql; now: () => Date }, userId: string): Promise<void> {
   const age = await personAge(deps.sql, userId, deps.now());
   if (age.under18) throw new OrgsError(403, "picture_under_18", PERSON_PICTURE_WORDS.under_18);
   if (age.dateOfBirth === null) throw new OrgsError(403, "picture_needs_date_of_birth", PERSON_PICTURE_WORDS.needs_date_of_birth);
@@ -80,6 +81,7 @@ export async function putMine(deps: PicturesDeps, userId: string, body: AddPerso
     await deps.photos.put(storageKey, read.bytes);
     gone = await deps.sql.begin(async (tx) => {
       if (!(await repo.lockPerson(tx, userId))) throw notThere();
+      await requireMayAdd({ sql: tx, now: deps.now }, userId);
       // The same key sent twice at once: the second finds the first's and keeps nothing.
       if ((await repo.ownPicture(tx, userId))?.pictureKey === body.pictureKey) return [storageKey];
       const old = await repo.deletePicture(tx, userId);
@@ -107,6 +109,28 @@ export async function removeMine(deps: PicturesDeps, userId: string): Promise<My
   });
   if (key !== null) await removeFiles(deps, [key]);
   return await getMine(deps, userId);
+}
+
+type Removes = Pick<PicturesDeps, "sql" | "photos" | "log">;
+
+/** Somebody the app now takes to be under 18 keeps no picture: its row and its file go, so that it is not shown again on
+ *  their 18th birthday. True when one went. */
+export async function removeIfUnder18(deps: Removes, userId: string, at: Date): Promise<boolean> {
+  const key = await deps.sql.begin(async (tx) => {
+    if (!(await repo.lockPerson(tx, userId)) || !(await personAge(tx, userId, at)).under18) return null;
+    const gone = await repo.deletePicture(tx, userId);
+    if (gone !== null) await queueFiles(tx, [gone]);
+    return gone;
+  });
+  if (key !== null) await removeFiles(deps, [key]);
+  return key !== null;
+}
+
+/** The same for everybody, each hour: a business's member list can say it at any time. How many went. */
+export async function removePicturesUnder18(deps: Removes, at: Date): Promise<number> {
+  let gone = 0;
+  for (const userId of await repo.pictureOwnersUnder18(deps.sql, at)) if (await removeIfUnder18(deps, userId, at)) gone += 1;
+  return gone;
 }
 
 async function fileOf(deps: Pick<PicturesDeps, "photos">, picture: { storageKey: string; contentType: string }): Promise<PhotoFile> {
@@ -165,8 +189,8 @@ export async function report(deps: Reads, userId: string, gymId: string, picture
   if (picture.userId === userId) throw new OrgsError(400, "own_picture", PERSON_PICTURE_WORDS.own_report);
   await deps.sql.begin(async (tx) => {
     if (!(await repo.holdPicture(tx, pictureId))) throw notThere();
-    await repo.insertReport(tx, gymId, pictureId, userId, reason, note === undefined || note === "" ? null : note, at);
-    await repo.hideIfReported(tx, gymId, pictureId, at);
+    await repo.insertReport(tx, gymId, { id: pictureId, userId: picture.userId }, userId, reason, note === undefined || note === "" ? null : note, at);
+    await repo.hideIfReported(tx, gymId, picture.userId, at);
   });
   return true;
 }
@@ -180,7 +204,7 @@ export async function getReported(deps: Reads, staffId: string, gymId: string, l
   await requirePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
   const rows = await repo.reportedPictures(deps.sql, gymId, deps.now(), GYM_POST_REPORTS_SHOWN);
-  const ids = rows.map((r) => r.pictureId);
+  const ids = rows.map((r) => r.userId);
   const [reasons, notes] = await Promise.all([repo.openReasons(deps.sql, gymId, ids), repo.openNotes(deps.sql, gymId, ids, GYM_POST_REPORT_NOTES_SHOWN)]);
   return reportedPersonPicturesResponseSchema.parse({
     total: rows[0]?.total ?? 0,
@@ -189,16 +213,17 @@ export async function getReported(deps: Reads, staffId: string, gymId: string, l
       const counts = noReasons();
       for (const one of reasons) {
         const reason = GYM_POST_REPORT_REASONS.find((known) => known === one.reason);
-        if (one.pictureId === r.pictureId && reason !== undefined) counts[reason] = one.count;
+        if (one.personId === r.userId && reason !== undefined) counts[reason] = one.count;
       }
       return {
         pictureId: r.pictureId,
         person: { userId: r.userId, name: named.name, initials: named.name === null ? "" : named.initials },
         hidden: r.hidden,
         stopped: r.stopped,
+        changed: r.changed,
         reports: r.reports,
         reasons: counts,
-        notes: notes.filter((n) => n.pictureId === r.pictureId).map((n) => n.note),
+        notes: notes.filter((n) => n.personId === r.userId).map((n) => n.note),
         reportsMark: r.reportsMark,
         firstReportedAt: r.firstAt.toISOString(),
         lastReportedAt: r.lastAt.toISOString(),
@@ -214,8 +239,8 @@ export async function getStaffPicture(deps: Reads, staffId: string, gymId: strin
   return staffPersonPictureResponseSchema.parse({ pictureId: await repo.pictureIdOf(deps.sql, gymId, userId, deps.now()) });
 }
 
-/** Staff keep a reported picture: its reports here are answered, but only while they are exactly the ones they were
- *  shown, and its members see it again. */
+/** Staff keep a person's reported picture: the reports here are answered, but only while they are exactly the ones they
+ *  were shown, and their members see it again. */
 export async function keepReported(deps: Reads, staffId: string, gymId: string, pictureId: string, reportsMark: string, limit: Limit): Promise<true | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
@@ -223,18 +248,19 @@ export async function keepReported(deps: Reads, staffId: string, gymId: string, 
     const at = deps.now();
     const picture = await repo.pictureHere(tx, gymId, pictureId, "staff", at);
     if (picture === null || !(await repo.holdPicture(tx, pictureId))) throw notThere();
-    if ((await repo.closeReports(tx, gymId, pictureId, reportsMark, at)) === 0) {
+    if ((await repo.closeReports(tx, gymId, picture.userId, at, reportsMark)) === 0) {
       // Answered by somebody else already, or another report has arrived that was never read.
-      if ((await repo.openReports(tx, gymId, pictureId)) > 0) throw new OrgsError(409, "reports_changed", PERSON_PICTURE_WORDS.reports_changed);
+      if ((await repo.openReports(tx, gymId, picture.userId)) > 0) throw new OrgsError(409, "reports_changed", PERSON_PICTURE_WORDS.reports_changed);
       return;
     }
-    await repo.showAgain(tx, gymId, pictureId);
+    await repo.endHold(tx, gymId, picture.userId);
     await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.picture_kept", targetType: "user", targetId: picture.userId, meta: {} });
   });
   return true;
 }
 
-/** Staff take one of their people's pictures away: gone everywhere at once, and the person's letters are back. */
+/** Staff take one of their people's pictures away: gone everywhere at once, the person's letters are back, and the reports
+ *  here are answered. Another business's stand for its own staff, over the next picture the person adds. */
 export async function removePicture(deps: PicturesDeps, staffId: string, gymId: string, pictureId: string, limit: Limit): Promise<true | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
@@ -243,6 +269,8 @@ export async function removePicture(deps: PicturesDeps, staffId: string, gymId: 
     const gone = picture === null ? null : await repo.deletePicture(tx, picture.userId, pictureId);
     if (picture === null || gone === null) throw notThere();
     await queueFiles(tx, [gone]);
+    await repo.closeReports(tx, gymId, picture.userId, deps.now());
+    await repo.endHold(tx, gymId, picture.userId);
     await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.picture_removed", targetType: "user", targetId: picture.userId, meta: {} });
     return gone;
   });

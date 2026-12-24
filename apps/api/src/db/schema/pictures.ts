@@ -34,7 +34,8 @@ export const userPictures = pgTable(
   ],
 );
 
-/** One report a person a picture at one business: open until its staff keep the picture or remove it. */
+/** One report a person a picture at one business: open until its staff keep the picture or remove it. Kept by whose picture it
+ *  is, so that it stands when they change it; `pictureId` is the one that was reported, which may be gone. */
 export const userPictureReports = pgTable(
   "user_picture_reports",
   {
@@ -42,9 +43,10 @@ export const userPictureReports = pgTable(
     gymId: uuid("gym_id")
       .notNull()
       .references(() => gyms.id, { onDelete: "cascade" }),
-    pictureId: uuid("picture_id")
+    personUserId: uuid("person_user_id")
       .notNull()
-      .references(() => userPictures.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
+    pictureId: uuid("picture_id").notNull(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -57,23 +59,24 @@ export const userPictureReports = pgTable(
     unique("user_picture_reports_one_each_uq").on(t.gymId, t.pictureId, t.userId),
     check("user_picture_reports_reason_check", sql`${t.reason} IN ('unkind','photo_of_someone','nudity','spam','other')`),
     check("user_picture_reports_note_check", sql`char_length(${t.note}) BETWEEN 1 AND 300`),
-    index("user_picture_reports_open_idx").on(t.gymId, t.pictureId).where(sql`${t.closedAt} IS NULL`),
-    index("user_picture_reports_picture_idx").on(t.pictureId),
+    index("user_picture_reports_open_idx").on(t.gymId, t.personUserId).where(sql`${t.closedAt} IS NULL`),
+    index("user_picture_reports_person_idx").on(t.personUserId),
     index("user_picture_reports_user_idx").on(t.userId),
   ],
 );
 
-/** A picture enough of a business's members have reported: hidden from them until its staff decide. */
+/** A person whose picture enough of a business's members have reported: hidden from them, whichever picture it is now, until
+ *  its staff decide. */
 export const userPictureHolds = pgTable(
   "user_picture_holds",
   {
     gymId: uuid("gym_id")
       .notNull()
       .references(() => gyms.id, { onDelete: "cascade" }),
-    pictureId: uuid("picture_id")
+    userId: uuid("user_id")
       .notNull()
-      .references(() => userPictures.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ name: "user_picture_holds_pk", columns: [t.gymId, t.pictureId] }), index("user_picture_holds_picture_idx").on(t.pictureId)],
+  (t) => [primaryKey({ name: "user_picture_holds_pk", columns: [t.gymId, t.userId] }), index("user_picture_holds_user_idx").on(t.userId)],
 );

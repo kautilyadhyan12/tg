@@ -4911,6 +4911,11 @@ on the Leaderboard page for staff who hold both ticks. The member's read asks wh
 reading before its rate limit. A photo opened anywhere is drawn on the page's body
 (`PhotoViewer`), so it fills the window from inside a box too.
 
+**As built in 44d (2026-12-24): the phone's page.** Their photo or letters, then numbers in a row: their posts and what
+each board the business shows counts for them; the name, "Member at …", and one line for their places ("This week on the leaderboard: 1st for visits"), in
+place of a number for each board; then the posts. A person's own page has Add a photo or Change photo, and opens from
+their own row and circle on every board as well as from their posts. Report photo is behind the three dots at its top.
+
 **Video (Kd, RULINGS 2026-10-05, for 19b-iii):** only the gym's staff post video, at most
 20 a month a gym, one minute each, played on a tap and never by itself; members post words
 and photos. It replaces "20 a gym" above.
@@ -5051,6 +5056,14 @@ date of birth (given on Before you start, 14e-i) or the record's, until they cho
 staff (19a-iii; `gym_members.hidden_from_boards`), and told so. Hidden people are taken
 out BEFORE places are given, so no gap gives them away. They see their own row greyed,
 with the place they would have; staff see them greyed, with the reason.
+
+**As built in 44d (2026-12-24): a person's own photo** (`rulings/2026-12-24-44d.md`; the server is
+`apps/api/src/modules/orgs/pictures`). One photo a person, added on the phone, in their circle wherever this Part says
+"round photo", "picture" or "initials until then": for the live members of a business they belong to and its staff
+holding `posts.manage`, and nobody else. Nobody under 18 has one, and one found to be under 18 later loses it. A member
+reports it as they report a post; five reports hide it at that business until its staff press Keep or Remove on Updates,
+and changing it or adding it again undoes neither the reports nor the hiding. A page asks which of its people have a
+photo in one question (`POST …/pictures`); no list of people carries it.
 
 **Names, photos, profiles.** Members see the first name and last initial of the person's
 app name, never an email: an automatic name (the email's first part, "New User") gives

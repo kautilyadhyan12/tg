@@ -910,6 +910,7 @@ describe("people's own photos (44d)", () => {
     person: { userId: `u-${id}`, name, initials: 'XX' },
     hidden: false,
     stopped: false,
+    changed: false,
     reports: 2,
     reasons: { ...NO_REASONS, nudity: 2 },
     notes: [],
@@ -954,6 +955,27 @@ describe("people's own photos (44d)", () => {
     pics.reported.mockResolvedValue({ items: [], total: 0 });
     fireEvent.click(await screen.findByRole('button', { name: 'Keep photo' }));
     expect(await screen.findByText('Kept. The photo goes on showing and has left this list.')).toBeTruthy();
+  });
+
+  // Round one, H3: a person stopped from posting shows initials there, whatever is pressed.
+  it('Keep on a photo of somebody stopped from posting never says members can see it', async () => {
+    pics.reported.mockResolvedValueOnce({ items: [reportedPhoto('p1', 'Maya Patel', { hidden: true, stopped: true })], total: 1 });
+    pics.reported.mockResolvedValue({ items: [], total: 0 });
+    pics.keep.mockResolvedValue({ kept: true });
+    open();
+    const maya = await screen.findByTestId('reported-photo');
+    expect(within(maya).getByTestId('photo-hidden-note').textContent).toBe('Hidden from your members: 5 or more people reported it.');
+    fireEvent.click(within(maya).getByRole('button', { name: 'Keep photo' }));
+    expect(await screen.findByText('Kept. It has left this list. Their initials show here until you let them post and comment again.')).toBeTruthy();
+    expect(screen.queryByText(/can see the photo again|goes on showing and has left/)).toBeNull();
+  });
+
+  it('a photo changed since it was reported says so, beside why it is hidden', async () => {
+    pics.reported.mockResolvedValue({ items: [reportedPhoto('p1', 'Maya Patel', { hidden: true, changed: true })], total: 1 });
+    open();
+    const maya = within(await screen.findByTestId('reported-photo'));
+    expect(maya.getByText('They have changed their photo since it was first reported. A report may be about the one before.')).toBeTruthy();
+    expect(maya.getByTestId('photo-hidden-note').textContent).toBe('Hidden from your members: 5 or more people reported their photo. Keep photo shows it to them again.');
   });
 
   it("a person's photo stands over their posts with Remove, and a photo that will not load is their initials", async () => {

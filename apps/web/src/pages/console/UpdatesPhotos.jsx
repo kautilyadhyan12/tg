@@ -5,7 +5,7 @@ import { personPhotoUrl, staffPicturesService, staffPostsService } from '../../a
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { intoView } from '../../components/console/intoView';
-import { hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
+import { changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
 import { postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
@@ -54,7 +54,8 @@ function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRem
   const [asking, setAsking] = useState(null);
   const { person } = item;
   const stop = stopBox(person.name);
-  const hidden = hiddenPhotoNote(item, words);
+  const hidden = hiddenPhotoNote(item, words, readOnly);
+  const changed = changedPhotoNote(item);
   const noteTitle = reportNotesTitle(item);
   return (
     <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid="reported-photo">
@@ -87,6 +88,7 @@ function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRem
         <span className="min-w-0 flex-grow flex flex-col gap-1" style={{ flexBasis: 160 }}>
           <span className="c-s15 c-w6 c-t1 break-words">{photoPersonName(person.name)}</span>
           <span className="c-s14 c-t2">{`First reported ${postedText(item.firstReportedAt)}`}</span>
+          {changed !== null ? <span className="c-s14 c-t2">{changed}</span> : null}
           {item.stopped ? <span className="c-tag c-tag-warn self-start">Stopped from posting and commenting</span> : null}
         </span>
       </div>

@@ -485,10 +485,11 @@ export const objects = {
   bagWall: `linear-gradient(to bottom, ${colours.pictureBlack} 0%, ${colours.pictureBlack} 84%, ${colours.resultBox} 100%)`,
 } as const;
 
-/** The things for sale (44b, Kd's drawing of 2026-12-23): each membership's card has a foil of its own, by its place in the
- *  list; the dark of the card, its gold, a punch card's paper, a day pass's gold, and what is printed on them. */
 /** How a finished challenge's result lies on its post (44d). */
 export const resultGold = "linear-gradient(135deg, rgba(255,214,107,0.12), rgba(255,214,107,0.03))";
+
+/** The things for sale (44b, Kd's drawing of 2026-12-23): each membership's card has a foil of its own, by its place in the
+ *  list; the dark of the card, its gold, a punch card's paper, a day pass's gold, and what is printed on them. */
 export const foils = [
   { deep: "#FF8A1F", light: "#FFD08A" },
   { deep: "#2FB3C4", light: "#B8F0FF" },

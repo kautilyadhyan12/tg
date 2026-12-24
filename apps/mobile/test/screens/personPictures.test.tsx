@@ -242,6 +242,34 @@ describe("the person's own page", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  it("a photo just added is not undone by an older answer that arrives after it", async () => {
+    let answerOld: (reply: Reply) => void = () => undefined;
+    const old = new Promise<Reply>((resolve) => {
+      answerOld = resolve;
+    });
+    const none = { status: 200, body: { pictureId: null, mayAdd: true } };
+    let reads = 0;
+    await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body !== undefined && body !== null) return { status: 200, body: { pictureId: MINE, mayAdd: true } };
+        reads += 1;
+        return reads === 1 ? none : old;
+      },
+    });
+    expect(await profile().findByLabelText("Add a photo")).toBeTruthy();
+    // The page opened again asks again, and a slow connection has not answered yet when the photo is added.
+    await fireEvent.press(profile().getByLabelText("Back"));
+    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    expect(reads).toBe(2);
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    expect(await profile().findByLabelText("Change photo")).toBeTruthy();
+    answerOld(none);
+    await settle();
+    expect(profile().getByLabelText("Change photo")).toBeTruthy();
+  });
+
   it("under 18 there is no button, and nobody else's page has one", async () => {
     await openMine({ [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: false }) });
     await settle();

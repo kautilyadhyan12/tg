@@ -15,7 +15,7 @@ export type Reader = { member: string } | "staff";
 function shownHere(sql: SqlOrTx, gymId: string, at: Date) {
   return sql`
     SELECT p.id, p.user_id, p.storage_key, p.content_type,
-           EXISTS (SELECT 1 FROM user_picture_holds h WHERE h.gym_id = ${gymId} AND h.picture_id = p.id) AS held,
+           EXISTS (SELECT 1 FROM user_picture_holds h WHERE h.gym_id = ${gymId} AND h.user_id = p.user_id) AS held,
            EXISTS (SELECT 1 FROM gym_post_stops s WHERE s.gym_id = ${gymId} AND s.user_id = p.user_id) AS stopped,
            u.display_name, u.email::text AS email, nullif(btrim(e.full_name), '') AS record_name
     FROM user_pictures p
@@ -93,9 +93,10 @@ export async function ownPicture(sql: SqlOrTx, userId: string): Promise<OwnPictu
 }
 
 /** Holds the person's account to the end of the transaction, so their picture is changed one request at a time and never
- *  added to an account being deleted. False when the account is not active. */
+ *  added to an account being deleted. A report of their picture names their account and does not wait for this. False when
+ *  the account is not active. */
 export async function lockPerson(tx: TransactionSql, userId: string): Promise<boolean> {
-  const rows = await tx<{ ok: number }[]>`SELECT 1 AS ok FROM users WHERE id = ${userId} AND status = 'active' FOR UPDATE`;
+  const rows = await tx<{ ok: number }[]>`SELECT 1 AS ok FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
   return rows.length > 0;
 }
 
@@ -115,8 +116,8 @@ export async function insertPicture(tx: TransactionSql, userId: string, p: NewPi
     VALUES (${p.id}, ${userId}, ${p.pictureKey}, ${p.storageKey}, ${p.contentType}, ${p.byteSize}, ${p.width}, ${p.height}, ${at})`;
 }
 
-/** Takes the person's picture away everywhere, with every report of it; its file's key, or null when they had none.
- *  `pictureId`: only that one, so a picture changed since it was looked at is never taken for it. */
+/** Takes the person's picture away everywhere; its file's key, or null when they had none. The reports of it stand until each
+ *  business's staff answer them. `pictureId`: only that one, so a picture changed since it was looked at is never taken for it. */
 export async function deletePicture(tx: TransactionSql, userId: string, pictureId: string | null = null): Promise<string | null> {
   const only = pictureId === null ? tx`` : tx`AND id = ${pictureId}`;
   const rows = await tx<{ storage_key: string }[]>`DELETE FROM user_pictures WHERE user_id = ${userId} ${only} RETURNING storage_key`;
@@ -129,64 +130,84 @@ export async function newestPictureKeys(sql: SqlOrTx, limit: number): Promise<st
   return rows.map((r) => r.storage_key);
 }
 
-// ── REPORTS ──
+/** The people with a picture who look under 18 now, a day on the side of asking again (`boardUnder18Sql`). */
+export async function pictureOwnersUnder18(sql: SqlOrTx, at: Date): Promise<string[]> {
+  const rows = await sql<{ user_id: string }[]>`
+    SELECT p.user_id FROM user_pictures p JOIN users u ON u.id = p.user_id AND u.status = 'active' WHERE ${boardUnder18Sql(sql, at.toISOString())}`;
+  return rows.map((r) => r.user_id);
+}
 
-/** Holds the picture to the end of the transaction, so reports of it and the staff's Keep are taken one at a time. */
+// ── REPORTS ──
+//
+// A report and a hold are one business's, and stand by the PERSON: somebody who changes their picture, or takes it away and
+// adds it again, is still on the staff's list and still hidden there until the staff keep it or remove it.
+
+/** Holds the picture to the end of the transaction, so reports of its person and the staff's Keep are taken one at a time.
+ *  False when it is not there any more. */
 export async function holdPicture(tx: TransactionSql, pictureId: string): Promise<boolean> {
   const rows = await tx<{ ok: number }[]>`SELECT 1 AS ok FROM user_pictures WHERE id = ${pictureId} FOR UPDATE`;
   return rows.length > 0;
 }
 
-/** The person's one report of this picture here; made again, nothing changes. */
-export async function insertReport(tx: TransactionSql, gymId: string, pictureId: string, userId: string, reason: GymPostReportReason, note: string | null, at: Date): Promise<void> {
+/** The person's one report of this picture here; made again, nothing changes. Their open report of an earlier picture of the
+ *  same person gives way to it, so that five open reports are always five people. */
+export async function insertReport(tx: TransactionSql, gymId: string, picture: { id: string; userId: string }, reporterId: string, reason: GymPostReportReason, note: string | null, at: Date): Promise<void> {
   await tx`
-    INSERT INTO user_picture_reports (gym_id, picture_id, user_id, reason, note, created_at)
-    VALUES (${gymId}, ${pictureId}, ${userId}, ${reason}, ${note}, ${at})
+    DELETE FROM user_picture_reports
+    WHERE gym_id = ${gymId} AND person_user_id = ${picture.userId} AND user_id = ${reporterId} AND closed_at IS NULL AND picture_id <> ${picture.id}`;
+  await tx`
+    INSERT INTO user_picture_reports (gym_id, person_user_id, picture_id, user_id, reason, note, created_at)
+    VALUES (${gymId}, ${picture.userId}, ${picture.id}, ${reporterId}, ${reason}, ${note}, ${at})
     ON CONFLICT (gym_id, picture_id, user_id) DO NOTHING`;
 }
 
-const waiting = (sql: SqlOrTx, gymId: string, pictureId: string) =>
-  sql`(SELECT count(*) FROM user_picture_reports r WHERE r.gym_id = ${gymId} AND r.picture_id = ${pictureId} AND r.closed_at IS NULL)`;
+const waiting = (sql: SqlOrTx, gymId: string, personId: string) =>
+  sql`(SELECT count(*) FROM user_picture_reports r WHERE r.gym_id = ${gymId} AND r.person_user_id = ${personId} AND r.closed_at IS NULL)`;
 
-/** Hides the picture from this business's members once five reports of it are waiting here. */
-export async function hideIfReported(tx: TransactionSql, gymId: string, pictureId: string, at: Date): Promise<void> {
+/** Hides the person's picture from this business's members once five reports are waiting here. */
+export async function hideIfReported(tx: TransactionSql, gymId: string, personId: string, at: Date): Promise<void> {
   await tx`
-    INSERT INTO user_picture_holds (gym_id, picture_id, created_at)
-    SELECT ${gymId}, ${pictureId}, ${at} WHERE ${waiting(tx, gymId, pictureId)} >= ${GYM_POST_REPORTS_TO_HIDE}
-    ON CONFLICT (gym_id, picture_id) DO NOTHING`;
+    INSERT INTO user_picture_holds (gym_id, user_id, created_at)
+    SELECT ${gymId}, ${personId}, ${at} WHERE ${waiting(tx, gymId, personId)} >= ${GYM_POST_REPORTS_TO_HIDE}
+    ON CONFLICT (gym_id, user_id) DO NOTHING`;
 }
 
 /** Whether this person's report is on a picture now hidden from them: sent again after a lost reply, it is answered as
  *  the first was. */
-export async function reportedHidden(sql: SqlOrTx, gymId: string, pictureId: string, userId: string): Promise<boolean> {
+export async function reportedHidden(sql: SqlOrTx, gymId: string, pictureId: string, reporterId: string): Promise<boolean> {
   const rows = await sql<{ ok: number }[]>`
     SELECT 1 AS ok FROM user_picture_reports r
-    JOIN user_picture_holds h ON h.gym_id = r.gym_id AND h.picture_id = r.picture_id
-    WHERE r.gym_id = ${gymId} AND r.picture_id = ${pictureId} AND r.user_id = ${userId}`;
+    JOIN user_picture_holds h ON h.gym_id = r.gym_id AND h.user_id = r.person_user_id
+    WHERE r.gym_id = ${gymId} AND r.picture_id = ${pictureId} AND r.user_id = ${reporterId}`;
   return rows.length > 0;
 }
 
-/** One value for exactly the reports of a picture here nobody has answered. */
+/** One value for exactly the reports of a person's picture here nobody has answered. */
 const reportsMark = (sql: SqlOrTx) => sql`md5(coalesce(string_agg(a.id::text, ',' ORDER BY a.id), ''))`;
 
-/** Answers the picture's open reports here, only while they are exactly the ones the staff were shown; how many. One
- *  statement, with the picture held (`holdPicture`), so one that lands meanwhile is neither compared nor answered. */
-export async function closeReports(tx: TransactionSql, gymId: string, pictureId: string, shown: string, at: Date): Promise<number> {
+/** Answers the open reports of a person's picture here; how many. `shown`: only while they are exactly the ones the staff
+ *  were shown. One statement, with the picture held (`holdPicture`), so one that lands meanwhile is neither compared nor
+ *  answered. */
+export async function closeReports(tx: TransactionSql, gymId: string, personId: string, at: Date, shown: string | null = null): Promise<number> {
+  const seen =
+    shown === null
+      ? tx``
+      : tx`AND (SELECT ${reportsMark(tx)} FROM user_picture_reports a WHERE a.gym_id = ${gymId} AND a.person_user_id = ${personId} AND a.closed_at IS NULL) = ${shown}`;
   const rows = await tx<{ id: string }[]>`
     UPDATE user_picture_reports SET closed_at = ${at}
-    WHERE gym_id = ${gymId} AND picture_id = ${pictureId} AND closed_at IS NULL
-      AND (SELECT ${reportsMark(tx)} FROM user_picture_reports a WHERE a.gym_id = ${gymId} AND a.picture_id = ${pictureId} AND a.closed_at IS NULL) = ${shown}
+    WHERE gym_id = ${gymId} AND person_user_id = ${personId} AND closed_at IS NULL ${seen}
     RETURNING id`;
   return rows.length;
 }
 
-export async function openReports(tx: TransactionSql, gymId: string, pictureId: string): Promise<number> {
-  const rows = await tx<{ n: number }[]>`SELECT ${waiting(tx, gymId, pictureId)}::int AS n`;
+export async function openReports(tx: TransactionSql, gymId: string, personId: string): Promise<number> {
+  const rows = await tx<{ n: number }[]>`SELECT ${waiting(tx, gymId, personId)}::int AS n`;
   return rows[0]?.n ?? 0;
 }
 
-export async function showAgain(tx: TransactionSql, gymId: string, pictureId: string): Promise<void> {
-  await tx`DELETE FROM user_picture_holds WHERE gym_id = ${gymId} AND picture_id = ${pictureId}`;
+/** The staff have decided: this business's members see the person's picture, whichever it is, again. */
+export async function endHold(tx: TransactionSql, gymId: string, personId: string): Promise<void> {
+  await tx`DELETE FROM user_picture_holds WHERE gym_id = ${gymId} AND user_id = ${personId}`;
 }
 
 export interface ReportedPictureRow {
@@ -197,6 +218,8 @@ export interface ReportedPictureRow {
   recordName: string | null;
   hidden: boolean;
   stopped: boolean;
+  /** An open report here is of a picture they had before this one. */
+  changed: boolean;
   reports: number;
   reportsMark: string;
   firstAt: Date;
@@ -205,18 +228,20 @@ export interface ReportedPictureRow {
 }
 
 const waitingHere = (sql: SqlOrTx, gymId: string) => sql`
-  SELECT a.picture_id, count(*)::int AS reports, ${reportsMark(sql)} AS reports_mark, min(a.created_at) AS first_at, max(a.created_at) AS last_at
+  SELECT a.person_user_id, count(*)::int AS reports, ${reportsMark(sql)} AS reports_mark, min(a.created_at) AS first_at, max(a.created_at) AS last_at,
+         array_agg(a.picture_id) AS pictures
   FROM user_picture_reports a WHERE a.gym_id = ${gymId} AND a.closed_at IS NULL
-  GROUP BY a.picture_id`;
+  GROUP BY a.person_user_id`;
 
-/** The pictures with a report here nobody has answered, longest waiting first. */
+/** The pictures of people with a report here nobody has answered, longest waiting first. */
 export async function reportedPictures(sql: SqlOrTx, gymId: string, at: Date, limit: number): Promise<ReportedPictureRow[]> {
   const rows = await sql<
-    { id: string; user_id: string; display_name: string; email: string | null; record_name: string | null; held: boolean; stopped: boolean; reports: number; reports_mark: string; first_at: Date; last_at: Date; total: number }[]
+    { id: string; user_id: string; display_name: string; email: string | null; record_name: string | null; held: boolean; stopped: boolean; changed: boolean; reports: number; reports_mark: string; first_at: Date; last_at: Date; total: number }[]
   >`
-    SELECT p.id, p.user_id, p.display_name, p.email, p.record_name, p.held, p.stopped, r.reports, r.reports_mark, r.first_at, r.last_at, count(*) OVER ()::int AS total
+    SELECT p.id, p.user_id, p.display_name, p.email, p.record_name, p.held, p.stopped, p.id <> ANY (r.pictures) AS changed,
+           r.reports, r.reports_mark, r.first_at, r.last_at, count(*) OVER ()::int AS total
     FROM (${waitingHere(sql, gymId)}) r
-    JOIN (${shownHere(sql, gymId, at)}) p ON p.id = r.picture_id
+    JOIN (${shownHere(sql, gymId, at)}) p ON p.user_id = r.person_user_id
     ORDER BY r.first_at, p.id
     LIMIT ${limit}`;
   return rows.map((r) => ({
@@ -227,6 +252,7 @@ export async function reportedPictures(sql: SqlOrTx, gymId: string, at: Date, li
     recordName: r.record_name,
     hidden: r.held,
     stopped: r.stopped,
+    changed: r.changed,
     reports: r.reports,
     reportsMark: r.reports_mark,
     firstAt: r.first_at,
@@ -235,32 +261,32 @@ export async function reportedPictures(sql: SqlOrTx, gymId: string, at: Date, li
   }));
 }
 
-/** How many pictures have a report here nobody has answered. */
+/** How many people's pictures have a report here nobody has answered. */
 export async function countReportedPictures(sql: SqlOrTx, gymId: string, at: Date): Promise<number> {
   const rows = await sql<{ n: number }[]>`
-    SELECT count(*)::int AS n FROM (${waitingHere(sql, gymId)}) r JOIN (${shownHere(sql, gymId, at)}) p ON p.id = r.picture_id`;
+    SELECT count(*)::int AS n FROM (${waitingHere(sql, gymId)}) r JOIN (${shownHere(sql, gymId, at)}) p ON p.user_id = r.person_user_id`;
   return rows[0]?.n ?? 0;
 }
 
-/** Why these pictures' open reports were made, by reason, and what was typed, oldest first, `limit` a picture. */
-export async function openReasons(sql: SqlOrTx, gymId: string, pictureIds: readonly string[]): Promise<{ pictureId: string; reason: string; count: number }[]> {
-  if (pictureIds.length === 0) return [];
-  const rows = await sql<{ picture_id: string; reason: string; n: number }[]>`
-    SELECT picture_id, reason, count(*)::int AS n FROM user_picture_reports
-    WHERE gym_id = ${gymId} AND closed_at IS NULL AND picture_id = ANY (${[...pictureIds]}::uuid[])
-    GROUP BY picture_id, reason`;
-  return rows.map((r) => ({ pictureId: r.picture_id, reason: r.reason, count: r.n }));
+/** Why these people's pictures were reported, by reason, and what was typed, oldest first, `limit` a person. */
+export async function openReasons(sql: SqlOrTx, gymId: string, personIds: readonly string[]): Promise<{ personId: string; reason: string; count: number }[]> {
+  if (personIds.length === 0) return [];
+  const rows = await sql<{ person_user_id: string; reason: string; n: number }[]>`
+    SELECT person_user_id, reason, count(*)::int AS n FROM user_picture_reports
+    WHERE gym_id = ${gymId} AND closed_at IS NULL AND person_user_id = ANY (${[...personIds]}::uuid[])
+    GROUP BY person_user_id, reason`;
+  return rows.map((r) => ({ personId: r.person_user_id, reason: r.reason, count: r.n }));
 }
 
-export async function openNotes(sql: SqlOrTx, gymId: string, pictureIds: readonly string[], limit: number): Promise<{ pictureId: string; note: string }[]> {
-  if (pictureIds.length === 0) return [];
-  const rows = await sql<{ picture_id: string; note: string }[]>`
-    SELECT picture_id, note FROM (
-      SELECT picture_id, note, created_at, id, row_number() OVER (PARTITION BY picture_id ORDER BY created_at, id) AS rn
+export async function openNotes(sql: SqlOrTx, gymId: string, personIds: readonly string[], limit: number): Promise<{ personId: string; note: string }[]> {
+  if (personIds.length === 0) return [];
+  const rows = await sql<{ person_user_id: string; note: string }[]>`
+    SELECT person_user_id, note FROM (
+      SELECT person_user_id, note, created_at, id, row_number() OVER (PARTITION BY person_user_id ORDER BY created_at, id) AS rn
       FROM user_picture_reports
-      WHERE gym_id = ${gymId} AND closed_at IS NULL AND note IS NOT NULL AND picture_id = ANY (${[...pictureIds]}::uuid[])
+      WHERE gym_id = ${gymId} AND closed_at IS NULL AND note IS NOT NULL AND person_user_id = ANY (${[...personIds]}::uuid[])
     ) r
     WHERE rn <= ${limit}
-    ORDER BY picture_id, created_at, id`;
-  return rows.map((r) => ({ pictureId: r.picture_id, note: r.note }));
+    ORDER BY person_user_id, created_at, id`;
+  return rows.map((r) => ({ personId: r.person_user_id, note: r.note }));
 }

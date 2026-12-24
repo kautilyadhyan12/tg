@@ -133,8 +133,9 @@ d("DPDP data export (real Postgres)", () => {
         INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height)
         VALUES (gen_random_uuid(), ${who}, gen_random_uuid(), ${"person-picture/" + who + "/" + who + ".webp"}, 'image/webp', 10, 1, 1) ON CONFLICT (user_id) DO NOTHING`;
     await sql`
-      INSERT INTO user_picture_reports (gym_id, picture_id, user_id, reason)
-      VALUES (${postGymId}, (SELECT id FROM user_pictures WHERE user_id = ${postOwnerId}), ${userId}, 'spam')`;
+      INSERT INTO user_picture_reports (gym_id, person_user_id, picture_id, user_id, reason)
+      VALUES (${postGymId}, ${postOwnerId}, (SELECT id FROM user_pictures WHERE user_id = ${postOwnerId}), ${userId}, 'spam')`;
+    await sql`INSERT INTO user_picture_holds (gym_id, user_id) VALUES (${postGymId}, ${userId})`;
     const onComment = await sql<{ id: string }[]>`
       INSERT INTO gym_post_comments (gym_id, post_id, author_user_id, by_member, comment_key, body)
       VALUES (${postGymId}, ${postId}, ${postOwnerId}, false, gen_random_uuid(), 'fixture comment') RETURNING id`;

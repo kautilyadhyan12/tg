@@ -780,6 +780,10 @@ describe("the badge (44a)", () => {
     expect(badge.getByTestId("pass-picture", { includeHiddenElements: true }).props.source).toEqual({ uri: "file:///cache/person-pictures/x" });
     expect(badge.queryByText("RK")).toBeNull();
     expect(badge.getByText("Ravi Kumar")).toBeTruthy();
+    // A file the phone cannot draw leaves their letters, never an empty ring.
+    await fireEvent(badge.getByTestId("pass-picture", { includeHiddenElements: true }), "error");
+    expect(badge.queryByTestId("pass-picture", { includeHiddenElements: true })).toBeNull();
+    expect(badge.getByText("RK")).toBeTruthy();
     await view.unmount();
   });
 

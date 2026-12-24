@@ -42,13 +42,17 @@ const posts = feed([
   post(7, { wrote: true, mine: null }),
 ]).posts;
 
+/** The phone's question boxes hold the browser's words with each sentence on a line of its own (44d). */
+const asOneLine = ({ lines, ...box }) => ({ ...box, line: lines.join(' ') });
+
 describe("the phone's Updates says what the browser's says", () => {
   it.each(posts.map((p, i) => [i + 1, p]))('post %i', (_, p) => {
-    for (const name of ['authorName', 'authorInitials', 'hiddenOwnNote', 'ownRemoveBox']) {
+    expect(asOneLine(phone.ownRemoveBox(p, 'Iron House'))).toEqual(browser.ownRemoveBox(p, 'Iron House'));
+    for (const name of ['authorName', 'authorInitials', 'hiddenOwnNote']) {
       expect(phone[name](p, 'Iron House'), name).toEqual(browser[name](p, 'Iron House'));
     }
     const { done, ...blockAsk } = browser.blockBox(p, 'Iron House');
-    expect(phone.blockBox(p, 'Iron House')).toEqual({ ...blockAsk, done });
+    expect(asOneLine(phone.blockBox(p, 'Iron House'))).toEqual({ ...blockAsk, done });
     for (const name of ['authorTag', 'memberPostAction', 'canBlock', 'reactionButtons']) {
       expect(phone[name](p), name).toEqual(browser[name](p));
     }

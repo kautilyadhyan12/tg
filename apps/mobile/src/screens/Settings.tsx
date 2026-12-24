@@ -52,7 +52,7 @@ import { forgetStores } from "../library/myWorkout";
 import { SIGNED_OUT_NOTES } from "../session/session";
 import { useSession } from "../session/SessionProvider";
 import { HideMe, useHideMe } from "./gym/hideMe";
-import { useMyPicture } from "./gym/myPicture";
+import { askMyPictureAgain, useMyPicture } from "./gym/myPicture";
 import { MyPictureBox } from "./gym/MyPictureBox";
 import { MyAvatar } from "./gym/MyPictureCircle";
 import { CanSee } from "./Invitation";
@@ -138,7 +138,7 @@ const pushOf = (user: UserProfile): PushNow => ({
 type Place = MyOrgsResponse["orgs"][number];
 
 function SettingsBody({ onClose }: { onClose: () => void }) {
-  const { session } = useSession();
+  const { session, state } = useSession();
   const [since, setSince] = useState<string | null>(null);
   /** The date of birth given on Before you start (14e-i), as the server holds it. */
   const [born, setBorn] = useState<string | null>(null);
@@ -224,6 +224,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
           bornSaves.current += 1;
           setBorn(dateOfBirth);
           void boards.load();
+          if (state.kind === "in") void askMyPictureAgain(session, state.user.id);
         }}
       />
       <DataPart places={places} subscription={subscription} onStale={() => { setTries((n) => n + 1); }} />

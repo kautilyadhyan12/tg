@@ -233,6 +233,7 @@ const CELLS_ACROSS = 41;
 function Badge({ name, picture, cold, onClose, children }: { name: string | null; picture: string | null; cold: boolean; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height } = usePageSize();
+  const [broken, setBroken] = useState<string | null>(null);
   const hangs = badgeHangs(height);
   const wide = useCodeSide(CELLS_ACROSS) + BADGE_SIDE * 2;
   return (
@@ -248,8 +249,17 @@ function Badge({ name, picture, cold, onClose, children }: { name: string | null
             </View>
             <View style={styles.slot} />
             <View style={styles.face}>
-              {picture !== null ? (
-                <Image testID="pass-picture" source={{ uri: picture }} resizeMode="cover" accessible={false} style={styles.picture} />
+              {picture !== null && picture !== broken ? (
+                <Image
+                  testID="pass-picture"
+                  source={{ uri: picture }}
+                  resizeMode="cover"
+                  accessible={false}
+                  onError={() => {
+                    setBroken(picture);
+                  }}
+                  style={styles.picture}
+                />
               ) : name === null ? (
                 <Icon name="user" size={24} colour="goldFoil" />
               ) : (
