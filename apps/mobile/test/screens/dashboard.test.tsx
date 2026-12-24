@@ -5,6 +5,7 @@ import { RUNS_A_DAY_MOST } from "@app/shared";
 import { App } from "../../src/App";
 import { DASHBOARD_READS } from "../../src/screens/Dashboard";
 import { dayWords, weekOf } from "../../src/screens/dashboard/words";
+import { SEND_AGAIN_MS } from "../../src/screens/food/MealOutbox";
 import type { Ask } from "../../src/session/calls";
 import { goal } from "../goalFixture";
 import { RAVI, fakeServer, isClockWords, kept, memoryStore, never, profile, refusal, tokens, type Reply, type Route } from "../kit";
@@ -305,14 +306,10 @@ describe("the worst thing (43h): never less than was eaten, and never yesterday'
           return later(state.reads);
         },
       });
-      // The app coming back counts a minute used: kept in this test alone, never for the next one.
-      const minutes = () => ({ read: () => Promise.resolve(null), write: () => Promise.resolve() });
-      const heard: ((next: AppStateStatus) => void)[] = [];
-      jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
-        heard.push(handler);
-        return { remove: () => undefined };
-      });
-      await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={phoneHolds()} minutesStore={minutes} />);
+      // Sent by the app's own round of what waits, every 15 seconds, and nothing else: the app coming back would read the day
+      // again by itself and hide a page that does not read after a send (T3).
+      const rounds = jest.spyOn(global, "setInterval");
+      await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={phoneHolds()} />);
       expect(await screen.findByLabelText(/^Calories eaten, not known/)).toBeTruthy();
       // Food opened once, so it reads the day too; then back on the Dashboard.
       await fireEvent.press(screen.getByRole("tab", { name: "Food" }));
@@ -321,7 +318,7 @@ describe("the worst thing (43h): never less than was eaten, and never yesterday'
       await screen.findByLabelText(/^Calories eaten, not known/);
       state.take = true;
       await act(async () => {
-        for (const tell of [...heard]) tell("active");
+        for (const [round, every] of [...rounds.mock.calls]) if (every === SEND_AGAIN_MS) round();
         await Promise.resolve();
       });
       await waitFor(() => {
@@ -329,7 +326,7 @@ describe("the worst thing (43h): never less than was eaten, and never yesterday'
       });
       /** The reads of the whole day asked for once the server had taken the meal. */
       const after = () => {
-        const at = server.asked.findIndex((one) => one.method === "POST" && one.path === "/v1/nutrition/meals");
+        const at = server.asked.map((one) => one.method === "POST" && one.path === "/v1/nutrition/meals").lastIndexOf(true);
         return server.asked.slice(at + 1).filter((one) => one.path === "/v1/nutrition/meals" && one.search === "?limit=100").length;
       };
       return { state, after };
@@ -344,7 +341,7 @@ describe("the worst thing (43h): never less than was eaten, and never yesterday'
       expect(await screen.findByLabelText("847 kcal eaten of 2,100")).toBeTruthy();
       // Food and the Dashboard each read the day again, by themselves (T3).
       await waitFor(() => {
-        expect(after()).toBeGreaterThanOrEqual(2);
+        expect(after()).toBe(2);
       });
     });
 
