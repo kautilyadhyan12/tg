@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 import { DayPlate, DayPlates, weekOf } from "../../src/screens/food/DayPlates";
-import { MacroPlate } from "../../src/screens/food/MacroPlate";
+import { MacroPlate, SmallPlate } from "../../src/screens/food/MacroPlate";
 import { PART_SWEEP, PLATE_PARTS, partPath } from "../../src/screens/food/plateRules";
 import type { Bar } from "../../src/screens/food/weekRules";
 
@@ -38,6 +38,26 @@ describe("today's plate", () => {
     await render(<MacroPlate goal={goal} eaten={null} left={null} />);
     expect(drawn("RNSVGImage")).toHaveLength(0);
     expect(screen.getByLabelText("Calories, not known of 2,000 kcal")).toBeTruthy();
+  });
+});
+
+describe("the Dashboard's small plate (43h)", () => {
+  const eaten = { kcal: 1000, proteinG: 60, carbsG: 125, fatG: 35 };
+  it("fills as Food's does, with no number and no words of its own", async () => {
+    await render(<SmallPlate goal={goal} eaten={eaten} />);
+    const cuts = drawn("RNSVGClipPath").flatMap((c) => c.children.filter((k) => k.type === "RNSVGPath").map((k) => String(k.props["d"])));
+    const [protein] = PLATE_PARTS;
+    expect(cuts).toContain(partPath(112, 112, protein.from, protein.from + PART_SWEEP, 22, 52));
+    expect(drawn("RNSVGImage")).toHaveLength(3);
+    expect(screen.queryAllByText(/./)).toHaveLength(0);
+  });
+
+  it.each([
+    ["nothing known of what was eaten", goal, null],
+    ["no daily numbers to fill it against", null, eaten],
+  ])("%s: the plate is empty", async (_, target, had) => {
+    await render(<SmallPlate goal={target} eaten={had} />);
+    expect(drawn("RNSVGImage")).toHaveLength(0);
   });
 });
 

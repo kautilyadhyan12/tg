@@ -1157,6 +1157,8 @@ export const waitingChangeSchema = z.object({
   id: z.uuid().toLowerCase(),
   /** The meal's name when the change was made, said if the server will not take it. */
   name: z.string().max(200),
+  /** When the meal was eaten, as it stood when the change was made; none in a file kept before 43h. */
+  takenAt: z.string().max(40).optional(),
   body: waitingChangeBodySchema,
   /** With a change to the foods: the server's preview of them, where one came back. */
   items: z.array(mealItemSchema).nullable(),
@@ -1184,6 +1186,8 @@ export const mealOutboxRefusedSchema = z.object({
   id: z.uuid().toLowerCase(),
   name: z.string().max(200),
   message: z.string().max(500),
+  /** When its meal was eaten, so that only its own day's number waits on it; none in a file kept before 43h. */
+  takenAt: z.string().max(40).optional(),
 }).strict();
 export type MealOutboxRefused = z.infer<typeof mealOutboxRefusedSchema>;
 

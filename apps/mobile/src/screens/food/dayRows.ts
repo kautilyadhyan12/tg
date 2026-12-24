@@ -5,19 +5,39 @@ import { mealPageEachSchema } from "@app/shared";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useSession } from "../../session/SessionProvider";
 import { MEAL_PAGE_SIZE, inDay, walkDay } from "./day";
-import type { OutboxView } from "./outbox";
+import { useMealOutbox } from "./MealOutbox";
+import type { DayReader, OutboxView } from "./outbox";
 import { serverRow, waitingRow, withChanges, type Row } from "./rows";
 
-// The meals of a day, on the Food page and behind the Dashboard's Recommended box.
+// The meals of a day, on the Food page and on the Dashboard: its Today and its Recommended box.
 
-/** `unreadable`: the day's meals this app version cannot read, said in a line and never drawn. */
-export type DayRead = { kind: "loading" } | { kind: "ok"; rows: Row[]; cut: boolean; unreadable: number } | { kind: "failed" };
+/** `unreadable`: the day's meals this app version cannot read, said in a line and never drawn; `undated`: meals whose very
+ *  time it cannot read, which may be the day's. `upTo`: how many sends the read began after. */
+export type DayRead = { kind: "loading" } | { kind: "ok"; rows: Row[]; cut: boolean; unreadable: number; undated: number; upTo: number } | { kind: "failed" };
+
+export interface DayMeals {
+  day: Date;
+  read: DayRead;
+  again: () => void;
+}
 
 /** The day's meals from the server, read when the tab opens, when the day changes, when the app comes
  *  back, and each time the server takes a waiting meal; only the newest read is drawn. A read that
- *  comes back tells the outbox how many sends it began after (`settle`): until then a meal just sent
- *  is shown as the server answered it, and one just removed stays hidden. */
-export function useDayMeals(day: Date, sent: number, settle: (upTo: number) => void): { read: DayRead; again: () => void } {
+ *  comes back tells the outbox how many sends it began after: until then this page shows a meal just sent
+ *  as the server answered it, and keeps one just removed hidden, whatever another page has read. */
+export function useDayMeals(day: Date): DayMeals {
+  const { outbox, view } = useMealOutbox();
+  const sent = view.sent;
+  const reader = useRef<DayReader | null>(null);
+  useEffect(() => {
+    if (outbox === null) return undefined;
+    const mine = outbox.reader();
+    reader.current = mine;
+    return () => {
+      mine.leave();
+      reader.current = null;
+    };
+  }, [outbox]);
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const zone = useZoneSaved();
@@ -47,12 +67,17 @@ export function useDayMeals(day: Date, sent: number, settle: (upTo: number) => v
         return;
       }
       shown.current = dayKey;
-      setRead({ kind: "ok", rows: walked.meals.map(serverRow), cut: walked.cut, unreadable: walked.unreadable });
-      settle(upTo);
+      setRead({ kind: "ok", rows: walked.meals.map(serverRow), cut: walked.cut, unreadable: walked.unreadable, undated: walked.undated, upTo });
+      reader.current?.settle(upTo);
     });
-  }, [session, me, day, settle]);
+  }, [session, me, day]);
 
+  // The first read, and another day's, are the tab's own below: here only a meal the server took or a time zone saved, so
+  // the day is never read twice at once.
+  const moved = useRef({ sent, zone });
   useEffect(() => {
+    if (moved.current.sent === sent && moved.current.zone === zone) return;
+    moved.current = { sent, zone };
     again();
   }, [again, sent, zone]);
 
@@ -66,17 +91,18 @@ export function useDayMeals(day: Date, sent: number, settle: (upTo: number) => v
   }, [again]);
 
   useFocusEffect(again);
-  return { read, again };
+  return { day, read, again };
 }
 
 /** The server's meals, less those removed here, each as the server last answered it where that came
  *  after this read began; the ones just sent that this read began before; the ones still waiting on
  *  the phone; and every change still waiting laid over them. */
-export function dayRows(read: DayRead, view: Pick<OutboxView, "landed" | "waiting" | "removing" | "changing">, day: Date): Row[] | null {
-  const landed = new Map(view.landed.map((m) => [m.id, m]));
+export function dayRows(read: DayRead, view: Pick<OutboxView, "since" | "waiting" | "changing">, day: Date): Row[] | null {
+  const held = view.since(read.kind === "ok" ? read.upTo : 0);
+  const landed = new Map(held.landed.map((m) => [m.id, m]));
   return read.kind === "ok"
     ? [
-        ...read.rows.filter((r) => !view.removing.has(r.id)).map((r) => {
+        ...read.rows.filter((r) => !held.removing.has(r.id)).map((r) => {
           const newer = landed.get(r.id);
           return newer === undefined ? r : serverRow(newer);
         }),

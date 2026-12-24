@@ -5,7 +5,7 @@ import { App } from "../../src/App";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import { appleHealthNative, type AppleKind } from "../../src/watch/appleHealthNative";
 import { stepDayWords } from "../../src/watch/StepsBox";
-import { phoneDay } from "../../src/watch/stepsSync";
+import { READ_AGAIN_MS, phoneDay } from "../../src/watch/stepsSync";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply, type Route } from "../kit";
 
 // Steps through Health Connect (ROADMAP Stage 5 item 40b), on the phone's Running page (Kd, 2026-12-04).
@@ -386,6 +386,137 @@ describe("I set up steps, and see today's steps and my week on the Running page"
   });
 });
 
+// 43h: today's steps in the Dashboard's Today, by the same reading as the Steps box on the Running page. Never a 0 for steps
+// nobody read, and never the steps of somebody else who set up on the same phone.
+describe("I open the app and see today's steps on the Dashboard, or what to press to have them", () => {
+  const openDashboard = async (s: ReturnType<typeof stepsServer>, user = RAVI) => {
+    await render(<App extra={extra} store={memoryStore(kept(1, user))} ask={s.ask} />);
+    return within(await screen.findByTestId("today-numbers"));
+  };
+
+  it("not set up: Set up, no number; pressed, the same Set up box; then today's steps", async () => {
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer());
+    await fireEvent.press(await today.findByRole("button", { name: "Set up steps" }));
+    const box = within(await screen.findByTestId("health-connect-set-up"));
+    expect(today.queryByLabelText(/^\d.* steps$/)).toBeNull();
+    await fireEvent.press(box.getByRole("button", { name: "Set up" }));
+    expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+    expect(screen.queryByTestId("health-connect-set-up")).toBeNull();
+  });
+
+  it("Asha on the phone where Ravi set up steps: she is asked to set up, and none of his steps are shown", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer(ASHA), ASHA);
+    expect(await today.findByRole("button", { name: "Set up steps" })).toBeTruthy();
+    await settle();
+    expect(today.queryByText("6,240")).toBeNull();
+  });
+
+  it("set up, with Steps not allowed: Allow opens the box that says so; allowed there, it closes and the steps show", async () => {
+    await setUpFile(RAVI.id);
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer());
+    await fireEvent.press(await today.findByRole("button", { name: "Allow steps" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Allow steps" }));
+    expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByText(`KWAZO isn't allowed to read your steps in ${HC}.`)).toBeNull();
+    });
+  });
+
+  it("Health Connect to be updated: Update opens the box that says so, and its button Google Play", async () => {
+    health.stepsStatus = "update";
+    const today = await openDashboard(stepsServer());
+    await fireEvent.press(await today.findByRole("button", { name: "Update to count steps" }));
+    const sheet = within(await screen.findByTestId("sheet"));
+    expect(sheet.getByText(`To count your steps, update ${HC}.`)).toBeTruthy();
+    await fireEvent.press(sheet.getByRole("button", { name: "Update" }));
+    expect(health.opened).toContain("store");
+  });
+
+  // Round one, T5: the read at the app's start hid that coming back to the Dashboard must read them again.
+  it("coming back to the Dashboard a while later reads the steps again", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepDays = WEEK;
+    // The app in front, as on a phone: the test's own AppState says nothing.
+    const was = AppState.currentState;
+    AppState.currentState = "active";
+    const real = Date.now;
+    const clock = jest.spyOn(Date, "now");
+    try {
+      const today = await openDashboard(stepsServer());
+      expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
+      health.stepDays = [...WEEK.slice(0, -1), [TODAY, 6911]];
+      clock.mockImplementation(() => real() + READ_AGAIN_MS + 1000);
+      await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+      expect(await screen.findByLabelText("6,911 steps")).toBeTruthy();
+    } finally {
+      clock.mockRestore();
+      AppState.currentState = was;
+    }
+  });
+
+  // Round one, T6 and L1: left open past midnight, the new day's steps are read; until then never a 0.
+  // The Running page too (the re-check's N1).
+  it.each(["Dashboard", "Running"] as const)("at midnight with the %s page open, the new day's own steps are read", async (page) => {
+    const was = AppState.currentState;
+    AppState.currentState = "active";
+    // Only the date is faked, as the Dashboard's own midnight test does; its timer is fired by hand.
+    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 31, 500), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask"] });
+    const set = jest.spyOn(global, "setTimeout");
+    try {
+      await setUpFile(RAVI.id);
+      health.granted = [READ_STEPS];
+      health.stepDays = [["2026-12-20", 6240]];
+      const said = (steps: string) => (page === "Dashboard" ? `${steps} steps` : `Steps. ${steps} steps today.`);
+      if (page === "Dashboard") await openDashboard(stepsServer());
+      else await openRunning(stepsServer());
+      expect(await screen.findByLabelText(said("6,240"))).toBeTruthy();
+      // The page in front set the last one; a page behind it waits for nothing.
+      const midnight = set.mock.calls.filter(([, delay]) => delay === 28_500).at(-1);
+      if (midnight === undefined) throw new Error("no timer to midnight");
+      health.stepDays = [["2026-12-20", 6240], ["2026-12-21", 12]];
+      jest.setSystemTime(new Date(2026, 11, 21, 0, 0, 1));
+      await act(async () => {
+        midnight[0]();
+        await Promise.resolve();
+      });
+      expect(await screen.findByLabelText(said("12"))).toBeTruthy();
+    } finally {
+      set.mockRestore();
+      jest.useRealTimers();
+      AppState.currentState = was;
+    }
+  });
+
+  it("a phone that cannot count steps says so, with nothing to press", async () => {
+    health.stepsStatus = "none";
+    const today = await openDashboard(stepsServer());
+    expect(await today.findByText("Step counting needs Android 14 or later.")).toBeTruthy();
+    // The plate alone is a button there.
+    expect(today.queryAllByRole("button", { name: /steps/i })).toHaveLength(0);
+  });
+
+  it("Health Connect would not answer: the steps couldn’t load, never 0; the page's Try again brings them", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepsFail = true;
+    health.stepDays = WEEK;
+    const today = await openDashboard(stepsServer());
+    expect(await today.findByLabelText("Steps, couldn’t load")).toBeTruthy();
+    health.stepsFail = false;
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+    expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+  });
+});
+
 // 41f-ii: on an iPhone the steps come from Apple Health, said by its name, never Android's. Apple never says whether KWAZO
 // may read Steps, and an iPhone has counted its steps all along: a box with no steps at all says where to check.
 describe("I set up steps on my iPhone, and see today's steps from Apple Health on the Running page", () => {
@@ -446,6 +577,10 @@ describe("I set up steps on my iPhone, and see today's steps from Apple Health o
     await fireEvent.press(screen.getByRole("button", { name: "Open Apple Health" }));
     expect(apple.opened).toBe(1);
     expect(s.sent).toEqual([]);
+    // The Dashboard's Today (43h) says the same, never 0 steps, and its button opens the same words.
+    await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Check steps, none found" }));
+    expect(within(await screen.findByTestId("sheet")).getByText("No steps found. Check that KWAZO is allowed to read Steps in Apple Health.")).toBeTruthy();
   });
 
   // Round one, L1: set up before steps came to the iPhone, Apple's box never asked about Steps: the box asks, with Allow,

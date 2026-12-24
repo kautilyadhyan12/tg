@@ -1,5 +1,6 @@
 import { BADGE_NAMES } from "@app/shared";
 import type { AppWorkout, Meal, MealType, RunSummary, Units, WeeklyChallenge, WorkoutListItem } from "@app/shared";
+import type { DayShort } from "../food/day";
 import { distance as runDistance, unitWord } from "../running/runWords";
 
 // What the Dashboard says about the numbers the server sends (ROADMAP Stage 5 item 31a). The server
@@ -75,7 +76,7 @@ export interface TodayTotals {
   sums: { durationMs: number; kcal: number | null } | null;
 }
 
-/** Today's sessions, training time and calories, workouts and runs together, for the Dashboard's four boxes (43a): only
+/** Today's sessions, training time and calories, workouts and runs together, for the Dashboard's Today (43a): only
  *  what the server keyed to `today`, the person's own calendar day. The week's read says how many runs a day had but not
  *  their time or calories, so those come from the run list. Null when the list does not hold the same number of today's
  *  runs as the week counted: one of the two is older, and which one is not known. */
@@ -113,10 +114,22 @@ export function activeDaysWords(days: number): string {
   return `${count(days)} of 7 days active`;
 }
 
-/** "1,240/1,500 XP → Level 8": what is earned in this level, of what the next one needs. */
+/** "Level 7 · 1,240/1,500 XP to Level 8": the person's level, and what is earned in it of what the next one needs. */
 export function xpToNext(xp: { level: number; xpInLevel: number; xpForNext: number }): string {
-  return `${count(xp.xpInLevel)}/${count(xp.xpForNext)} XP → Level ${count(xp.level + 1)}`;
+  return `Level ${count(xp.level)} · ${count(xp.xpInLevel)}/${count(xp.xpForNext)} XP to Level ${count(xp.level + 1)}`;
 }
+
+/** Under the calories eaten today: "kcal eaten of 2,100", or "kcal eaten" with no daily number yet. */
+export function eatenOfWords(target: number | null): string {
+  return target === null ? "kcal eaten" : `kcal eaten of ${count(target)}`;
+}
+
+/** In its place where a meal of the day is not in the number: why, and Food, which the plate opens, says the rest. */
+export const SHORT_WORDS: Record<DayShort, string> = {
+  refused: "Something wasn’t saved",
+  waiting: "A meal isn’t sent yet",
+  unread: "A meal can’t be shown",
+};
 
 /** The bar's filled share, 0 to 100, from the server's own percentage. */
 export function barShare(pct: number): number {

@@ -27,6 +27,7 @@ import {
   windowWords,
   workoutRow,
   xpToNext,
+  eatenOfWords,
 } from "../src/screens/dashboard/words";
 
 describe("numbers in words", () => {
@@ -62,14 +63,25 @@ describe("numbers in words", () => {
   });
 
   it("XP to the next level, and the bar never past its ends", () => {
-    expect(xpToNext({ level: 7, xpInLevel: 1240, xpForNext: 1500 })).toBe("1,240/1,500 XP → Level 8");
+    expect(xpToNext({ level: 7, xpInLevel: 1240, xpForNext: 1500 })).toBe("Level 7 · 1,240/1,500 XP to Level 8");
+    expect(xpToNext({ level: 1, xpInLevel: 0, xpForNext: 100 })).toBe("Level 1 · 0/100 XP to Level 2");
     expect([barShare(-5), barShare(0), barShare(83.3), barShare(100), barShare(140), barShare(Number.NaN)]).toEqual([
       0, 0, 83.3, 100, 100, 0,
     ]);
   });
 });
 
-// 43a: the Dashboard's four boxes are today's, and the worst thing they could do is show yesterday's training as today's.
+describe("under the calories eaten (43h)", () => {
+  it.each([
+    [2100, "kcal eaten of 2,100"],
+    [980, "kcal eaten of 980"],
+    [null, "kcal eaten"],
+  ])("a daily number of %s", (target, words) => {
+    expect(eatenOfWords(target)).toBe(words);
+  });
+});
+
+// 43a: the Dashboard's Today is today's, and the worst thing they could do is show yesterday's training as today's.
 describe("today's training, by the person's own day", () => {
   const keyAt = (now: Date) => weekOf(now).find((day) => day.today)?.key ?? "";
   const point = (date: string, workouts: number, minutes: number, kcal: number) => ({ date, workouts, durationMs: minutes * 60_000, kcal });
