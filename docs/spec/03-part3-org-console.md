@@ -7438,23 +7438,26 @@ later as data, never as a new page. Ordinary (it saves on the server).
   the same way.
   A part's box keeps **All of your website** pinned at the top of the panel while it scrolls. The website's menu bar names as
   many parts as fit beside the logo and Join, from 760 px wide; narrower, the logo and Join.
-- **Where things sit, in every look** (Kd, 2026-12-24, at Q13-b's click-through; `websiteLayout.js` works it out, `websiteLayout.css`
-  draws it; a look has colours, letters and corners of its own, never a place). One grid: every part starts and ends on the same two
-  lines, boxes on one row are of one size, photos on one row of one height, and nothing stands alone beside an empty half.
+- **Where things sit, in every look** (Kd, 2026-12-24, at Q13-b's click-throughs; `websiteLayout.js` works it out, `websiteLayout.css`
+  draws it; a look has colours, letters and corners of its own, never a place). As the websites of gyms and studios are laid out: one
+  part after another, all between the same two lines, with the same space over and under each.
+  - *One part runs into the next* (Kd: *"sections boxes are to much hard cuted with visible strct outline making things look diveded by
+    lines"*). The backgrounds take turns, each melting into the page at its two ends; Why choose us is a rounded panel in the business's
+    own colour. No line stands between two parts or round a box, and no shadow, tape or tilted corner is cut off in a straight line.
+    What keeps a line: a button, a tag, a box to type in, the foot's last row, and Comic's ink.
   - *Photos and words:* a part's photos stand beside its words, on the right, the next part's on the left, and so on down the page.
-    Photos together 2.1 times as wide as tall or more lie in one row across the page instead. Words with no photo have their heading on
-    the left and the words on the right.
-  - *Memberships:* two to four are cards side by side, their buttons on one line. One alone, more than four, or any beside a photo are a
-    price list: a row each, the price and its button on the right. *Why choose us:* equal boxes. *Facilities:* one panel, in columns.
-  - *Coaches:* one is laid out as a part is, the photo beside the words; two to four are cards on one row, all their photos of one
-    height; past four the row slides.
-  - *The week's hours:* seven days across the page; in a design that moves, where they come last, beside the form. *Get in touch:* its
-    heading, the hours and how to reach the business on the left, the form on the right, both ending on one line. *The foot:* its links in
-    columns.
+    Photos together 2.2 times as wide as tall or more lie in one row across the page. Photos of one row are of one height, each whole.
+  - *Memberships:* cards of one size, their buttons level, up to four on a row (three in Your website and on a tablet), a short last row in
+    the middle; the part's photos under them, beside "Not sure which one?". *Facilities:* equal boxes, their photos under them.
+  - *Trainers:* one is laid out as a part is, the photo beside the words; more are cards on one row, all their photos of one height,
+    which slides to the page's own edges when it is too long.
+  - *The week's hours:* seven boxes across the page, a list on a phone, above Get in touch; in a design that moves, beside the form.
+    *The foot:* its links in columns.
   - *In a design that moves*, whose first screen is KWAZO's picture, the business's main photo stands beside About us, and About us's own
     beside Why choose us where that follows it, else under About us or in one row with the main one.
-  - *On a phone* one thing under another; photos, coaches and a moving design's memberships too wide for it slide sideways, of one height.
+  - *On a phone* one thing under another; photos, trainers and a moving design's memberships too wide for it slide sideways, of one height.
     In Your website each photo is in the frame of the part it is changed in, wherever it stands.
+  - *Printed*, no piece is still on its way in: every part lies straight, none over another.
 
 **Q4, the card** (built 2026-12-19, `rulings/2026-12-18-q4.md`; Kd approved each design as pictures first).
 - **Your card**, the first box in Your website's side panel, with a small picture of the business's own card and
@@ -7708,6 +7711,10 @@ menu bar gains a link to it.
   descriptions of the kinds listed, Cancelled and Online said and no video link sent; a coach is named only where shown.
   A website saved before keeps Classes hidden and gets an empty Coaches above its FAQ. The menu bar names as many parts
   as fit (`menuPlan`), where it named all or none; the foot links every part.
+  *Since Q13-b (2026-12-24, Kd: "in trainer i tried adding mote trainer and photis non wokred"):* a person not ticked yet is drawn in Your
+  website's preview with **Not shown** on them, never on the website. Save changes asks about whoever is new or changed and not ticked,
+  "Has {name} agreed to be on your website?", **Yes, show them** or **Not yet**; the foot then names who is not shown, with a button to
+  their own box, whose tick stands at its top.
 
 **M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
 - *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says

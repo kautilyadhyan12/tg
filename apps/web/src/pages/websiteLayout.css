@@ -1,6 +1,6 @@
 /* WHERE THINGS SIT ON A BUSINESS'S WEBSITE (ROADMAP Stage 2 item 29; spec Part 3 §16.11), the same in every look, as the websites of
    gyms and studios are laid out: every part is a band across the whole window, its background the other one of the look's two from
-   the part's before it; a big heading in the middle over boxes of one size, or beside a large photo, which changes sides down the
+   the part's before it, each running into the next with no line between them; a big heading in the middle over boxes of one size, or beside a large photo, which changes sides down the
    page; photos on one row of one height, each whole. All of it stands between the same two lines, and a band has the same space over
    it and under it, so no picture touches another. What goes where is worked out in websiteLayout.js. A look's colours, letters and
    corners are in gymPage.css and the designs' own files, which come after this one.

@@ -40,3 +40,8 @@
     .pg-dots-shape { -webkit-mask-image: var(--wide-shape); mask-image: var(--wide-shape); }
   }
 }
+/* Printed, the canvas is empty: the still dots are there. */
+@media print {
+  .pg-flow[data-flows='yes'] .pg-dots { visibility: visible; }
+  .pg-flow canvas { display: none; }
+}

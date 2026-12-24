@@ -36,6 +36,8 @@ describe('nothing a visitor needs is taken off the screen', () => {
       "@container (min-width: 1000px) .pg-arrows[data-slides='narrow']",
       // Liquid's still dots, once the same dots flow over them.
       ".pg-flow[data-flows='yes'] .pg-dots",
+      // Liquid's moving dots, on paper: the still ones are printed.
+      '@media print .pg-flow canvas',
       // The fifth membership and those after it, until See all is ticked: with no code, on a screen, and never printed.
       "@media screen .pg-moving :is(.pg-open, .pg-col):not(:has(> .pg-more :checked)) > .pg-plans[data-all='no'] > li:nth-child(n + 5)",
       '.pg-moving .pg-more:has(:checked)',
@@ -181,7 +183,7 @@ describe('nothing a visitor needs is taken off the screen', () => {
       expect(said('.pg-moving .pg-book', 'transform', inside), inside).toBe('none !important');
       expect(said('.pg-moving .pg-book .pg-panel', '--ink', inside), inside).toBe('1 !important');
     }
-    expect(said('.pg-in [data-rise]', 'opacity', '@media print')).toBe('1');
+    expect(said('.pg-in [data-rise]', 'opacity', '@media print')).toBe('1 !important');
     // Printed while it moves: no drawing cut to its pencil, no photo left in ink.
     expect(said('.pg-moving .pg-inked', 'clip-path', '@media print')).toBe('none !important');
     expect(said('.pg-moving .pg-frame img', 'filter', '@media print')).toBe('none !important');
@@ -190,6 +192,21 @@ describe('nothing a visitor needs is taken off the screen', () => {
       expect(said(row, 'overflow', '@media print'), row).toBe('visible');
       expect(said(row, 'flex-wrap', '@media print'), row).toBe('wrap');
     }
+  });
+
+  it('printed before it was scrolled down, no piece of any design is still on its way in, over another', () => {
+    // Each design's own start (tilted, shifted, too large) is as strong as the shared rule and comes after it: only `!important` ends it.
+    const starts = rules
+      .filter((r) => !r.inside.includes('print'))
+      .flatMap((r) => r.on.split(', ').map((on) => ({ ...r, on })))
+      .filter(({ on }) => on.includes("[data-rise='wait']") && !on.includes('::'))
+      .flatMap(({ on, what }) => [...what.matchAll(/(?:^|;)\s*(opacity|translate|scale|rotate):/g)].map(([, name]) => [on.split("[data-rise='wait']")[1].trim(), name]));
+    expect(new Set(starts.map(([tail]) => tail))).toEqual(new Set(['', '.pg-frame img', '.pg-fill']));
+    for (const [tail, name] of starts) expect(said(`.pg-in [data-rise] ${tail}`.trim(), name, '@media print'), `${tail} ${name}`).toBe(name === 'opacity' ? '1 !important' : 'none !important');
+    expect(said('.pg-in [data-rise]', 'transition', '@media print')).toBe('none !important');
+    // Liquid's moving dots are a canvas, which prints empty: its still ones are printed.
+    expect(said(".pg-flow[data-flows='yes'] .pg-dots", 'visibility', '@media print')).toBe('visible');
+    expect(said('.pg-flow canvas', 'display', '@media print')).toBe('none');
   });
 });
 
