@@ -1179,18 +1179,27 @@ export function CoachControls({ g, gym, off, mayChange, id, index, count }) {
   const seen = draft.parts.includes('coaches') && coachSeen(c, page);
   // Somebody linked who has left, and is not on the list any more, is still named in the list as they were.
   const listed = c.staffUserId === null || staff.some((s) => s.userId === c.staffUserId);
-  let status = 'Shown on your website';
-  if (!onStaff) status = 'Not shown: no longer on your staff';
-  else if (!c.agreed) status = 'Not shown until you tick that they agreed';
-  else if (name === '') status = 'Not shown until it has a name';
-  else if (!draft.parts.includes('coaches')) status = `Not shown: ${words.title} is hidden`;
+  // Why visitors do not see them, where the tick under it does not say so itself.
+  let why = null;
+  if (!onStaff) why = 'Not shown: no longer on your staff.';
+  else if (c.agreed && name === '') why = 'Not shown until it has a name.';
+  else if (c.agreed && !seen) why = `Not shown: ${words.title} is hidden.`;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="c-s16 c-w6 c-t1 mr-auto">{name === '' ? `New ${words.one}` : name}</span>
         <span className={seen ? 'c-tag c-tag-good' : 'c-tag c-tag-plain'}>{seen ? 'Shown' : 'Not shown'}</span>
       </div>
-      {!seen ? <p className="c-s14 c-t2">{status}.</p> : null}
+      {why !== null ? <p className="c-s14 c-t2">{why}</p> : null}
+      <div className={c.agreed ? undefined : 'c-callout'}>
+        <Tick
+          checked={c.agreed}
+          label={`${name === '' ? `This ${words.one}` : name} agreed to be on our website`}
+          hint="Ask them first. Until this is ticked, visitors don’t see them."
+          disabled={off}
+          onChange={() => g.edit(toggleCoachAgreed(draft, id))}
+        />
+      </div>
       <label className="c-field">
         <span className="c-label">Who is it</span>
         <select
@@ -1263,13 +1272,6 @@ export function CoachControls({ g, gym, off, mayChange, id, index, count }) {
         </span>
       </label>
       <PhotoControls g={g} off={off} mayChange={mayChange} place={coachSpot(id)} title={c.name} />
-      <Tick
-        checked={c.agreed}
-        label={`${name === '' ? `This ${words.one}` : name} agreed to be on our website`}
-        hint="Ask them first. Until this is ticked, visitors don’t see them."
-        disabled={off}
-        onChange={() => g.edit(toggleCoachAgreed(draft, id))}
-      />
       {mayChange ? (
         <ItemButtons index={index} count={count} name={who} off={off} onMove={(by) => g.edit(moveItem(draft, 'coaches', index, by))} onRemove={() => setAsking(true)} />
       ) : null}
@@ -1305,7 +1307,7 @@ export function CoachesControls({ g, gym, off, mayChange }) {
       {draft.coaches.length > 0 ? (
         <ol className="flex flex-col gap-4" aria-label={words.title}>
           {draft.coaches.map((c, index) => (
-            <li key={c.id} className="c-wb-item">
+            <li key={c.id} id={`coach-box-${c.id}`} className="c-wb-item">
               <CoachControls g={g} gym={gym} off={off} mayChange={mayChange} id={c.id} index={index} count={draft.coaches.length} />
             </li>
           ))}

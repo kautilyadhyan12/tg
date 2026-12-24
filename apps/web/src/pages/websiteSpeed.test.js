@@ -4,29 +4,38 @@
 // the laptop and only read here; what a design weighs is read from its files on every push (`websiteArt.test.js`).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SPEED_LIMITS, designFiles, designMark, passes, stillPasses } from '../../tools/website-speed-limits.mjs';
+import { SPEED_LIMITS, SPEED_OWED, designFiles, designMark, passes, stillPasses } from '../../tools/website-speed-limits.mjs';
 import { MOVING_LOOKS } from './gymPageLooks';
 
 const kept = JSON.parse(readFileSync(new URL('../../tools/website-speed.json', import.meta.url), 'utf8'));
 
+/** Every design but those Kd let in before their speed test. */
+const MEASURED = MOVING_LOOKS.filter((look) => !SPEED_OWED.includes(look));
+
 describe('every design that moves has been measured', () => {
-  it.each(MOVING_LOOKS)('%s: smooth on an ordinary phone and on a computer, smooth or still on a weak phone, and light enough', (look) => {
+  it('a speed test is owed only by the designs Kd let in without one, and only until they are measured: then they come off the list', () => {
+    expect(['comic', 'xray', 'cutouts', 'liquid', 'pull']).toEqual(expect.arrayContaining(SPEED_OWED));
+    expect(SPEED_OWED.filter((look) => !MOVING_LOOKS.includes(look))).toEqual([]);
+    expect(SPEED_OWED.filter((look) => kept[look]?.mark === designMark(look)), 'measured now: take them out of SPEED_OWED').toEqual([]);
+  });
+
+  it.each(MEASURED)('%s: smooth on an ordinary phone and on a computer, smooth or still on a weak phone, and light enough', (look) => {
     expect(kept, `run: node apps/web/tools/website-speed.mjs ${look} --write`).toHaveProperty(look);
     for (const where of ['phone', 'weak', 'computer']) expect([where, kept[look][where] !== undefined && passes(where, kept[look][where])]).toEqual([where, true]);
   });
 
-  it.each(MOVING_LOOKS)('%s on a real phone: it passed, and says which design it was, since the phone is not measured at every change', (look) => {
+  it.each(MEASURED)('%s on a real phone: it passed, and says which design it was, since the phone is not measured at every change', (look) => {
     const { real } = kept[look];
     if (real === undefined) return;
     expect(passes('real', real)).toBe(true);
     expect(real.mark).toMatch(/^[0-9a-f]{12}$/);
   });
 
-  it.each(MOVING_LOOKS)('%s: on its still page every price and Join can be seen and pressed, on a phone and on a computer', (look) => {
+  it.each(MEASURED)('%s: on its still page every price and Join can be seen and pressed, on a phone and on a computer', (look) => {
     expect(stillPasses(kept[look].stillPage)).toBe(true);
   });
 
-  it.each(MOVING_LOOKS)('%s has not changed since it was measured; if it has, it is measured again (a minute): website-speed.mjs --write', (look) => {
+  it.each(MEASURED)('%s has not changed since it was measured; if it has, it is measured again (a minute): website-speed.mjs --write', (look) => {
     expect(kept[look].mark).toBe(designMark(look));
   });
 
@@ -61,9 +70,11 @@ describe('what passes', () => {
   });
 
   it.each([
-    ['all there on both', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 } }, true],
-    ['one under a picture on a phone', { phone: { seen: 14, of: 15 }, computer: { seen: 15, of: 15 } }, false],
-    ['none found at all', { phone: { seen: 0, of: 0 }, computer: { seen: 0, of: 0 } }, false],
+    ['all there on both, and long prices whole', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 }, prices: { seen: 16, of: 16 } }, true],
+    ['one under a picture on a phone', { phone: { seen: 14, of: 15 }, computer: { seen: 15, of: 15 }, prices: { seen: 16, of: 16 } }, false],
+    ['a long price cut at its end', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 }, prices: { seen: 15, of: 16 } }, false],
+    ['long prices never looked at', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 } }, false],
+    ['none found at all', { phone: { seen: 0, of: 0 }, computer: { seen: 0, of: 0 }, prices: { seen: 0, of: 0 } }, false],
     ['a phone alone', { phone: { seen: 15, of: 15 } }, false],
     ['never looked at', undefined, false],
   ])('the still page, %s', (_, got, want) => expect(stillPasses(got)).toBe(want));

@@ -1,0 +1,365 @@
+// X-ray, Paper cutouts, Liquid and Pull-back on a business's website (ROADMAP Stage 2 item 29, Q13-b): the four moving designs
+// Kd approved on 2026-12-18 with Comic.
+//
+// THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a style hides a price or a Join, so nobody can join, or shows a visitor
+// something the business chose to hide. So the first tests draw one website in Clean and in each style, moving and still, whole
+// and with each part hidden in turn, and ask that a visitor is given exactly the same: every word, photo, link and button. What a
+// style adds is marked (`data-story`), taken out for that comparison, and held to the words visitors see anyway. That a price and
+// a Join are on the screen and pressable is measured in the browser (`tools/website-speed.mjs`): this file cannot lay out a page.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { GymPageView } from './GymPublicPage';
+import { MOVING_LOOKS } from './gymPageLooks';
+import { stageStops, stopsAt } from './websiteStops';
+import { A, B, C, D, E, F, G, GOLD, KIDS, SAM, TRIAL, WEEK, WHOLE, given } from './websiteTestPage';
+
+const STYLES = ['xray', 'cutouts', 'liquid', 'pull'];
+
+let less;
+beforeEach(() => {
+  less = false;
+  vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('prefers-reduced-motion') && less, addEventListener: () => {}, removeEventListener: () => {} }));
+  // A browser that draws no canvas: the picture Liquid arrives with stays.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
+afterEach(async () => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  // The tests run one straight after another: without a pause for the test runner it takes a long file for one that has hung.
+  await new Promise((done) => setTimeout(done));
+});
+
+const draw = (page, look) => {
+  const photos = page.photos.map((p) => ({ ...p, key: p.id, src: `/photos/${p.id}`, alt: `Photo ${p.id}` }));
+  render(<GymPageView page={{ ...page, look }} photos={photos} logoSrc={null} send={() => {}} />);
+  return document.querySelector('.pg-in');
+};
+/** The page in Clean and in `look`; `moving` or still. */
+const both = (page, look, moving) => {
+  draw(page, 'clean');
+  const clean = given();
+  cleanup();
+  less = !moving;
+  const root = draw(page, look);
+  // It is this style that is looked at, and it moves or stands still as asked.
+  expect(root.className).toContain(`pg-${look} pg-moving`);
+  expect(root.dataset.motion).toBe(moving ? 'on' : 'off');
+  return { clean, styled: given() };
+};
+const without = (part) => ({ ...WHOLE, parts: WHOLE.parts.filter((one) => one !== part) });
+
+/** Words found in one part of WHOLE and nowhere else, and the photo of it. */
+const ONLY_IN = {
+  about: ['Friendly gym by the canal.', B],
+  highlights: ['Open late', 'Until 11 every night'],
+  memberships: ['Gold Monthly', '£45.00', C],
+  classes: ['Forty-five minutes on the bike.'],
+  facilities: ['Boxing ring', D],
+  coaches: ['Sam O.', 'Head coach', F],
+  [KIDS]: ['Saturday mornings.', E],
+  faq: ['Can I visit first?', 'Yes, ask at the desk.', G],
+};
+const WAYS = STYLES.flatMap((look) => [
+  [look, 'moving', true],
+  [look, 'still', false],
+]);
+
+describe('the worst thing: a style gives a visitor exactly what the same website gives in Clean', () => {
+  it('the four are among the designs that move', () => {
+    expect(MOVING_LOOKS).toEqual(['comic', ...STYLES]);
+  });
+
+  describe.each(WAYS)('%s, %s', (look, _, moving) => {
+    it('the whole website: every word, part, photo, link and button, no more and no less', () => {
+      const { clean, styled } = both(WHOLE, look, moving);
+      expect(styled).toEqual(clean);
+      expect(styled.words).toEqual(expect.arrayContaining(['£45.00', 'Sam O.', 'No joining fee in January', 'Opening hours']));
+      expect(styled.buttons).toEqual(expect.arrayContaining(['Send']));
+      expect(styled.parts).toHaveLength(11);
+      expect([...document.querySelectorAll('[data-testid="page-membership"]')].map((li) => [li.id, li.querySelector('.pg-amount').textContent])).toEqual([
+        [`pg-join-${GOLD.typeId}`, '£45.00'],
+        [`pg-join-${TRIAL.typeId}`, 'Free'],
+      ]);
+    });
+
+    it.each(Object.keys(ONLY_IN))('with %s hidden: the same as Clean, and nothing of that part anywhere on the page', (part) => {
+      const { clean, styled } = both(without(part), look, moving);
+      expect(styled).toEqual(clean);
+      const html = document.body.innerHTML;
+      for (const words of ONLY_IN[part]) expect(html, words).not.toContain(words);
+    });
+
+    // The top says today's hours in every look; the words that come over the pictures may say them only while Opening hours is on the page.
+    it('with Opening hours hidden: the same as Clean, and what comes over the pictures does not say the hours', () => {
+      const { clean, styled } = both(without('hours'), look, moving);
+      expect(styled).toEqual(clean);
+      for (const el of document.querySelectorAll('[data-story]')) expect(el.textContent).not.toMatch(/06:00|22:00|Open today/);
+    });
+
+    it('with every part hidden, and a coach’s photo sent for a coach who is not shown: the name, the offer and the form alone', () => {
+      const { clean, styled } = both({ ...WHOLE, coaches: [], parts: [] }, look, moving);
+      expect(styled).toEqual(clean);
+      expect(styled.parts).toEqual(['pg-contact', 'pg-offer']);
+      expect(document.body.innerHTML).not.toContain(F);
+      for (const list of Object.values(ONLY_IN)) for (const words of list) expect(document.body.innerHTML, words).not.toContain(words);
+    });
+
+    it.each([
+      ['a new business with its name and nothing more', { headline: null, about: '', city: null, facilities: [], ownFacilities: [], memberships: [], highlights: [], questions: [], offer: null, sections: [], coaches: [], timetable: null, photos: [], hours: null, reach: null, links: {} }],
+      ['no memberships', { memberships: [] }],
+      ['FAQ with a photo and no question', { questions: [] }],
+      ['About us with no photo', { photos: WHOLE.photos.filter((p) => p.place !== 'about') }],
+      ['About us a photo and no words', { about: '' }],
+      ['the hours not last', { parts: ['hours', ...WHOLE.parts.filter((p) => p !== 'hours')] }],
+      ['the parts the other way round', { parts: [...WHOLE.parts].reverse() }],
+      ['no address given', { reach: { ...WHOLE.reach, address: null } }],
+      ['seven memberships', { memberships: Array.from({ length: 7 }, (_n, i) => ({ ...GOLD, typeId: `3333333${String(i)}-cccc-4ccc-8ccc-cccccccccccc`, name: `Plan ${String(i)}`, price: `£${String(i)}5.00`, amount: `£${String(i)}5.00` })) }],
+      ['open 24 hours', { hours: { ...WEEK, mode: 'open_24h', week: [] } }],
+      ['a clinic', { orgType: 'clinic' }],
+      ['a kind this web does not know', { orgType: 'climbing_wall' }],
+    ])('%s: the same as Clean', (_name, change) => {
+      const { clean, styled } = both({ ...WHOLE, ...change }, look, moving);
+      expect(styled).toEqual(clean);
+    });
+  });
+
+  it.each(STYLES)('%s: what comes over the pictures is words visitors see on the page anyway, and each price with its own membership', (look) => {
+    draw(WHOLE, 'clean');
+    const page = document.querySelector('.pg').textContent;
+    cleanup();
+    draw(WHOLE, look);
+    const stops = [...document.querySelectorAll('.pg-stop')];
+    expect(stops.map((el) => el.querySelector('.pg-stop-h').textContent)).toEqual(['About us', 'Memberships', 'Facilities', 'Visit us']);
+    for (const el of document.querySelectorAll('.pg-stop [data-own]')) expect(page, el.textContent).toContain(el.textContent);
+    expect([...stops[1].querySelectorAll('li')].map((li) => [...li.children].map((one) => one.textContent))).toEqual([
+      ['Gold Monthly', '£45.00 every month'],
+      ['Free week', 'Free'],
+    ]);
+    // The stops are for the eye: read aloud, the page says each thing once, and the keyboard never lands on one that is out of sight.
+    for (const el of stops) expect(el.closest('[aria-hidden="true"]')).not.toBeNull();
+    for (const link of document.querySelectorAll('.pg-stop a')) expect(link.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it.each(STYLES)('%s: still, there are no stops at all, and its first screen has the name, the headline and the way to join', (look) => {
+    less = true;
+    draw(WHOLE, look);
+    expect(document.querySelectorAll('.pg-stop, .pg-scroll-hint')).toHaveLength(0);
+    const first = document.querySelector('.pg-pin');
+    expect(within(first).getByRole('heading', { level: 1 }).textContent).toBe('Strong starts here');
+    expect(within(first).getByText('Canal Street Gym')).toBeTruthy();
+    expect(within(first).getByRole('link', { name: 'See memberships' }).getAttribute('href')).toBe('#pg-memberships');
+    expect(within(first).getByRole('link', { name: 'Get in touch' }).getAttribute('href')).toBe('#pg-contact');
+  });
+});
+
+describe('the stops over the pictures', () => {
+  const page = (over) => stageStops({ name: 'Canal Street Gym', about: 'We are open late. Come in.', memberships: [GOLD, TRIAL], facilities: ['Showers'], address: '1 Canal St', today: 'Open today 06:00 – 22:00', ...over });
+  const keys = (over) => page(over).map((stop) => stop.key);
+
+  it.each([
+    ['everything there', {}, ['about', 'memberships', 'facilities', 'visit']],
+    ['About us hidden or empty', { about: '' }, ['memberships', 'facilities', 'visit']],
+    ['no memberships', { memberships: [] }, ['about', 'facilities', 'visit']],
+    ['no facilities', { facilities: [] }, ['about', 'memberships', 'visit']],
+    ['no address, but the hours', { address: null }, ['about', 'memberships', 'facilities', 'visit']],
+    ['an address and no hours', { today: null }, ['about', 'memberships', 'facilities', 'visit']],
+    // The form is on every page: there is always the way to reach the business.
+    ['neither', { address: null, today: null }, ['about', 'memberships', 'facilities', 'touch']],
+    ['nothing at all', { about: '', memberships: [], facilities: [], address: null, today: null }, ['touch']],
+  ])('%s', (_, over, want) => expect(keys(over)).toEqual(want));
+
+  it.each([
+    ['one sentence', 'We are a gym.', 'We are a gym.'],
+    ['two: the first', 'We are open late. Come in.', 'We are open late.'],
+    ['a line of its own with no stop', 'Strength for all\nCome in.', 'Strength for all'],
+    ['a price in it, no sentence ends there', 'From £4.50 a class. Come in.', 'From £4.50 a class.'],
+    ['a question', 'New here? Come in.', 'New here?'],
+    ['with a shortening', 'St. John’s gym is open late. Come in.', 'St. John’s gym is open late.'],
+  ])('About us says its first sentence: %s', (_, about, want) => expect(page({ about })[0].words).toBe(want));
+
+  it('three memberships at most, in the business’s order, and how many there are; six facilities, and how many more', () => {
+    const memberships = Array.from({ length: 5 }, (_, i) => ({ ...GOLD, name: `Plan ${String(i)}` }));
+    const [, plans, facs] = page({ memberships, facilities: Array.from({ length: 9 }, (_, i) => `F${String(i)}`) });
+    expect(plans.plans.map((m) => m.name)).toEqual(['Plan 0', 'Plan 1', 'Plan 2']);
+    expect(plans.button).toEqual({ words: 'See all 5 memberships', to: 'pg-memberships' });
+    expect(facs.chips).toEqual(['F0', 'F1', 'F2', 'F3', 'F4', 'F5']);
+    expect(facs.more).toBe(3);
+    expect(page({ memberships: memberships.slice(0, 3) })[1].button.words).toBe('See memberships');
+    expect(page({ facilities: ['A'] })[2].more).toBe(0);
+  });
+
+  it.each([
+    ['six usual ones', ['Free weights', 'Showers', 'Lockers', 'Sauna', 'Parking', 'Café'], 6],
+    ['ten of forty letters: two', Array.from({ length: 10 }, (_, i) => `${'a'.repeat(39)}${String(i)}`), 2],
+    ['a long one last', ['Showers', 'Lockers', 'a'.repeat(40), 'b'.repeat(40), 'Sauna'], 3],
+    ['one longer than all the room', ['a'.repeat(200), 'Showers'], 1],
+  ])('facilities as they fit, in the business’s order, and the count of the rest is true: %s', (_, facilities, shown) => {
+    const { chips, more } = page({ facilities })[2];
+    expect(chips).toEqual(facilities.slice(0, shown));
+    expect(chips.length + more).toBe(facilities.length);
+  });
+
+  it.each([
+    ['usual words', {}, false],
+    ['a long name', { name: 'a'.repeat(31) }, true],
+    ['a long price', { amount: 'Rs 1,250,000.00', per: 'for 100 classes over 24 months' }, true],
+  ])('memberships of long words are said to be, for a low window: %s', (_, over, long) => expect(page({ memberships: [TRIAL, { ...GOLD, ...over }] })[1].long).toBe(long));
+
+  it.each([
+    ['four', WHOLE, ['1 of 4', '2 of 4', '3 of 4', '4 of 4']],
+    ['one alone', { ...WHOLE, about: '', parts: [] }, []],
+  ])('which stop of how many is said only where there are more than one: %s', (_, website, want) => {
+    draw(website, 'pull');
+    expect([...document.querySelectorAll('.pg-stop')].length).toBe(Math.max(1, want.length));
+    expect([...document.querySelectorAll('.pg-stop-n')].map((n) => n.textContent)).toEqual(want);
+  });
+
+  it('one at a time as the visitor scrolls: the name first, each stop whole at its own place, the last at the end', () => {
+    for (const n of [1, 2, 3, 4]) {
+      expect(stopsAt(0, n)).toEqual({ opening: 1, stops: Array(n).fill(0) });
+      for (let k = 1; k <= n; k += 1) {
+        const at = stopsAt(k / n, n);
+        expect(at.opening, `${String(k)} of ${String(n)}`).toBe(0);
+        expect(at.stops, `${String(k)} of ${String(n)}`).toEqual(Array.from({ length: n }, (_, j) => (j === k - 1 ? 1 : 0)));
+      }
+      // Never two over each other: at most one of them is ever to be seen.
+      for (let p = 0; p <= 1; p += 0.005) {
+        const { opening, stops } = stopsAt(p, n);
+        expect([opening, ...stops].filter((o) => o > 0).length, `${String(n)} stops at ${p.toFixed(3)}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});
+
+// The page is scrolled to a place and left there: jsdom lays nothing out, so the held screen's own measures are given.
+describe('a visitor stops part of the way through the first screen', () => {
+  const SCREEN = 700;
+  let at = 0;
+  let frames = [];
+  const run = () => {
+    for (let i = 0; i < 400 && frames.length > 0; i += 1) {
+      const now = frames;
+      frames = [];
+      for (const one of now) one((run.now = (run.now ?? 0) + 16));
+    }
+  };
+  beforeEach(() => {
+    at = 0;
+    frames = [];
+    vi.stubGlobal('requestAnimationFrame', (one) => frames.push(one));
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const tallOf = (el) => Number(el.style.getPropertyValue('--pg-screens')) * SCREEN;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function () {
+      return this.matches('.pg-tall') ? tallOf(this) : SCREEN;
+    });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      // The held screen stays at the top of the window while its tall box goes by.
+      const top = this.matches('.pg-tall') ? -at * (tallOf(this) - SCREEN) : this.matches('.pg-pin') ? 0 : 5000;
+      return { top, bottom: top + this.offsetHeight, left: 0, right: 1366, width: 1366, height: this.offsetHeight };
+    });
+  });
+  const scrollTo = (share) => {
+    at = share;
+    document.dispatchEvent(new Event('scroll'));
+    run();
+  };
+  /** Everything the page's code has written on the first screen. */
+  const written = () => [...document.querySelectorAll('.pg-stage *')].map((el) => [el.style.transform, el.style.opacity, el.style.visibility, el.style.pointerEvents]).filter((one) => one.some(Boolean));
+
+  it.each(STYLES)('%s: what they stopped at stays, the picture with it, and back at the top it is as it came', (look) => {
+    draw(WHOLE, look);
+    run();
+    expect(written()).toEqual([]);
+    scrollTo(0.5);
+    // Four stops: half way is the second, whole and alone, and the opening words can no longer be pressed.
+    const stops = [...document.querySelectorAll('.pg-stop')];
+    expect(stops.map((el) => el.style.visibility)).toEqual(['', 'visible', '', '']);
+    expect(Number(stops[1].style.opacity)).toBe(1);
+    expect(document.querySelector('.pg-opening').style.opacity).toBe('0');
+    expect(document.querySelector('.pg-opening').style.pointerEvents).toBe('none');
+    const moved = { xray: '.pg-scan-line', cutouts: '.pg-laid-late', pull: '.pg-step' }[look];
+    if (moved !== undefined) expect(document.querySelector(`.pg-stage ${moved}`).style.transform, 'the picture went back to its start').not.toBe('');
+    scrollTo(1);
+    expect(stops.map((el) => el.style.visibility)).toEqual(['', '', '', 'visible']);
+    scrollTo(0);
+    expect(written()).toEqual([]);
+  });
+
+  it('Pull-back ends on the whole room, and starts close up on one thing', () => {
+    draw(WHOLE, 'pull');
+    run();
+    const steps = [...document.querySelectorAll('.pg-stage .pg-step')];
+    expect(steps.map((el) => el.style.zIndex)).toEqual(['3', '2', '1']);
+    scrollTo(1);
+    expect(steps.map((el) => el.style.visibility)).toEqual(['hidden', 'hidden', 'visible']);
+    expect(steps[2].style.transform).toMatch(/^scale\(1(\.0+)?\)$/);
+    expect(Number(steps[2].style.opacity)).toBe(1);
+  });
+
+  it('Paper cutouts lays its other four one after another, and all six are there at the end', () => {
+    draw(WHOLE, 'cutouts');
+    run();
+    const laid = () => [...document.querySelectorAll('.pg-laid')].map((el) => el.style.opacity);
+    scrollTo(0.3);
+    expect(laid().slice(0, 3)).toEqual(['', '', '1']);
+    expect(laid()[5]).toBe('0');
+    scrollTo(1);
+    expect(laid()).toEqual(['', '', '1', '1', '1', '1']);
+  });
+});
+
+describe('Liquid without its flow', () => {
+  it('still, there is no canvas to draw on; where a browser has no graphics, the still dots stay', () => {
+    less = true;
+    draw(WHOLE, 'liquid');
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(document.querySelectorAll('.pg-flow').length).toBe(3);
+    cleanup();
+    less = false;
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    draw(WHOLE, 'liquid');
+    expect(document.querySelectorAll('canvas').length).toBe(3);
+    for (const flow of document.querySelectorAll('.pg-flow')) {
+      expect(flow.dataset.flows).toBeUndefined();
+      expect(flow.querySelectorAll('.pg-dots').length).toBe(2);
+    }
+  });
+});
+
+describe('the pictures', () => {
+  it.each(STYLES)('%s: they are KWAZO’s, never the business’s place: nobody is told of them, and none opens full size', (look) => {
+    draw(WHOLE, look);
+    const drawn = [...document.querySelectorAll('.pg-stage img, .pg-band img, .pg-close img')];
+    for (const img of drawn) {
+      expect(img.getAttribute('alt')).toBe('');
+      expect(img.closest('button')).toBeNull();
+      expect(img.getAttribute('src')).toBeTruthy();
+    }
+    if (look !== 'liquid') expect(drawn.length).toBeGreaterThan(2);
+    for (const art of document.querySelectorAll('.pg-stage-art, .pg-band')) expect(art.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it.each(STYLES)('%s: the last picture offers the way to begin: a free first visit only where the business has one', (look) => {
+    draw(WHOLE, look);
+    const close = () => document.querySelector('.pg-close');
+    expect(within(close()).getByRole('heading', { level: 2 }).textContent).toBe('Your first visit is on us.');
+    expect(within(close()).getByRole('link', { name: 'Book a free trial' }).getAttribute('href')).toBe('#pg-memberships');
+    cleanup();
+    draw({ ...WHOLE, memberships: [GOLD] }, look);
+    expect(within(close()).getByRole('heading', { level: 2 }).textContent).toBe('Ready to start?');
+  });
+
+  it.each(STYLES)('%s: a business’s own photo is whole, in a frame of its own shape', (look) => {
+    const sizes = { [A]: [1400, 1050], [B]: [1080, 1920], [D]: [1600, 680] };
+    draw({ ...WHOLE, photos: WHOLE.photos.map((p) => (sizes[p.id] === undefined ? p : { ...p, width: sizes[p.id][0], height: sizes[p.id][1] })) }, look);
+    for (const [id, [width, height]] of Object.entries(sizes)) {
+      const framed = screen.getByAltText(`Photo ${id}`).closest('[style*="--r"]');
+      expect(Number(framed.style.getPropertyValue('--r')), id).toBeCloseTo(width / height, 6);
+    }
+    fireEvent.click(screen.getByRole('button', { name: `Open Photo ${A} full size` }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(SAM).toBeTruthy();
+  });
+});
