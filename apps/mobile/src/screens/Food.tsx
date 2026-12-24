@@ -152,8 +152,7 @@ export function FoodScreen() {
   const askedFood = useAskFirstContext()?.version ?? 0;
   const [day, setDay] = useState(() => startOfDay(new Date()));
   const { outbox, view } = useMealOutbox();
-  const settle = useCallback((upTo: number) => outbox?.settle(upTo), [outbox]);
-  const { read, again } = useDayMeals(day, view.sent, settle);
+  const { read, again } = useDayMeals(day);
   const targets = useRead(TARGETS_READ, nutritionTargetsResponseSchema);
   const { daily, again: dailyAgain } = useDailyAmounts();
   const [dayFigures, setDayFigures] = useState(false);
@@ -246,6 +245,15 @@ export function FoodScreen() {
     setDay(startOfDay(new Date()));
     setTab("eat");
   }, [toToday]);
+  const scroller = useRef<ScrollView | null>(null);
+  // The Dashboard's plate opens today's own meals, from the page's top (43h).
+  const askedMeals = typeof asked === "object" && "meals" in asked && typeof asked.meals === "number" ? asked.meals : null;
+  useEffect(() => {
+    if (askedMeals === null) return;
+    setDay(startOfDay(new Date()));
+    setTab("meals");
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [askedMeals]);
   // The Dashboard's Log meal opens this page at What to eat, where the meal is logged (Kd,
   // 2026-11-02). The page keeps the box in view as the boxes above it load, until the person scrolls.
   const askedNext = typeof asked === "object" && "next" in asked && typeof asked.next === "number" ? asked.next : null;
@@ -258,7 +266,6 @@ export function FoodScreen() {
     setTab("eat");
     setToNext(true);
   }, [askedNext]);
-  const scroller = useRef<ScrollView | null>(null);
   // Where the box sits: under the page's picture and the gap below it, at its own place among the boxes.
   // It stops below the phone's clock bar, which the page runs under.
   const topHeight = useRef<number | null>(null);
@@ -402,7 +409,7 @@ export function FoodScreen() {
         })}
         eaten={rows === null || rows.some((r) => r.totals === null) ? null : daySums(rows)}
         uncounted={rows === null ? 0 : rows.filter((r) => r.totals === null).length}
-        unshown={read.kind === "ok" ? read.unreadable : 0}
+        unshown={read.kind === "ok" ? read.unreadable + (today ? read.undated : 0) : 0}
         about={rows !== null && rows.some((r) => hasEstimate(r.items))}
         onSetup={setSetupAt}
         foot={rows === null || rows.length === 0 ? null : <NutrientsLine onPress={() => { setDayFigures(true); }} />}

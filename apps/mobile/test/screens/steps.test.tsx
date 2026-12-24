@@ -5,7 +5,7 @@ import { App } from "../../src/App";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import { appleHealthNative, type AppleKind } from "../../src/watch/appleHealthNative";
 import { stepDayWords } from "../../src/watch/StepsBox";
-import { phoneDay } from "../../src/watch/stepsSync";
+import { READ_AGAIN_MS, phoneDay } from "../../src/watch/stepsSync";
 import { RAVI, fakeServer, kept, memoryStore, profile, tokens, type Reply, type Route } from "../kit";
 
 // Steps through Health Connect (ROADMAP Stage 5 item 40b), on the phone's Running page (Kd, 2026-12-04).
@@ -439,11 +439,65 @@ describe("I open the app and see today's steps on the Dashboard, or what to pres
     expect(health.opened).toContain("store");
   });
 
+  // Round one, T5: the read at the app's start hid that coming back to the Dashboard must read them again.
+  it("coming back to the Dashboard a while later reads the steps again", async () => {
+    await setUpFile(RAVI.id);
+    health.granted = [READ_STEPS];
+    health.stepDays = WEEK;
+    // The app in front, as on a phone: the test's own AppState says nothing.
+    const was = AppState.currentState;
+    AppState.currentState = "active";
+    const real = Date.now;
+    const clock = jest.spyOn(Date, "now");
+    try {
+      const today = await openDashboard(stepsServer());
+      expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
+      health.stepDays = [...WEEK.slice(0, -1), [TODAY, 6911]];
+      clock.mockImplementation(() => real() + READ_AGAIN_MS + 1000);
+      await fireEvent.press(screen.getByRole("tab", { name: "Dashboard" }));
+      expect(await screen.findByLabelText("6,911 steps")).toBeTruthy();
+    } finally {
+      clock.mockRestore();
+      AppState.currentState = was;
+    }
+  });
+
+  // Round one, T6 and L1: left open past midnight, the new day's steps are read; until then never a 0.
+  it("at midnight with the Dashboard open, the new day's own steps are read", async () => {
+    const was = AppState.currentState;
+    AppState.currentState = "active";
+    // Only the date is faked, as the Dashboard's own midnight test does; its timer is fired by hand.
+    jest.useFakeTimers({ now: new Date(2026, 11, 20, 23, 59, 30), doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask"] });
+    const set = jest.spyOn(global, "setTimeout");
+    try {
+      await setUpFile(RAVI.id);
+      health.granted = [READ_STEPS];
+      health.stepDays = [["2026-12-20", 6240]];
+      const today = await openDashboard(stepsServer());
+      expect(await today.findByLabelText("6,240 steps")).toBeTruthy();
+      const midnight = set.mock.calls.find(([, delay]) => typeof delay === "number" && delay > 25_000 && delay <= 30_000);
+      if (midnight === undefined) throw new Error("no timer to midnight");
+      health.stepDays = [["2026-12-20", 6240], ["2026-12-21", 12]];
+      jest.setSystemTime(new Date(2026, 11, 21, 0, 0, 1));
+      await act(async () => {
+        midnight[0]();
+        await Promise.resolve();
+      });
+      expect(await today.findByLabelText("12 steps")).toBeTruthy();
+    } finally {
+      set.mockRestore();
+      jest.useRealTimers();
+      AppState.currentState = was;
+    }
+  });
+
   it("a phone that cannot count steps says so, with nothing to press", async () => {
     health.stepsStatus = "none";
     const today = await openDashboard(stepsServer());
     expect(await today.findByText("Step counting needs Android 14 or later.")).toBeTruthy();
-    expect(today.queryAllByRole("button")).toHaveLength(0);
+    // The plate alone is a button there.
+    expect(today.queryAllByRole("button", { name: /steps/i })).toHaveLength(0);
   });
 
   it("Health Connect would not answer: the steps couldn’t load, never 0; the page's Try again brings them", async () => {

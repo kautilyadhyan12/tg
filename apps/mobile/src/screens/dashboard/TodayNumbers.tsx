@@ -13,7 +13,7 @@ import { SmallPlate } from "../food/MacroPlate";
 import type { EatenToday } from "./useEatenToday";
 import type { Read } from "./useRead";
 import type { Today } from "./useToday";
-import { count, eatenOfWords, hoursWords, NOT_KNOWN } from "./words";
+import { count, eatenOfWords, hoursWords, NOT_KNOWN, SHORT_WORDS } from "./words";
 
 // The Dashboard's Today (43h, Kd's pick of 2026-12-22, layout 1): Food's own plate with what was eaten, and beside it his
 // pictures with the time trained, the calories burned and the steps. On the page itself, no box. Every number is one
@@ -41,7 +41,7 @@ const ASK = {
   notFound: { word: "Check", line: "no steps found", say: "Check steps, none found" },
 } as const satisfies Record<Extract<StepsToday, { kind: "ask" }>["why"], { word: string; line: string; say: string }>;
 
-export function TodayNumbers({ today, waiting, eaten, targets, steps }: { today: Today; waiting: number; eaten: EatenToday; targets: Read<NutritionTargetsResponse>; steps: StepsToday }) {
+export function TodayNumbers({ today, waiting, eaten, targets, steps, onFood }: { today: Today; waiting: number; eaten: EatenToday; targets: Read<NutritionTargetsResponse>; steps: StepsToday; onFood: () => void }) {
   const { totals, sumsFailed } = today;
   const sums = totals?.sums ?? null;
   const { fontScale } = useWindowDimensions();
@@ -56,7 +56,7 @@ export function TodayNumbers({ today, waiting, eaten, targets, steps }: { today:
         {waiting === 0 ? null : <Txt kind="small">{`${count(waiting)} waiting to send`}</Txt>}
       </View>
       <View style={shape.under ? styles.under : styles.beside} testID="today-numbers">
-        <Eaten eaten={eaten} targets={targets} alone={shape.under} />
+        <Eaten eaten={eaten} targets={targets} alone={shape.under} onPress={onFood} />
         <View style={shape.under ? styles.ruleAcross : [styles.rule, { marginHorizontal: shape.beside }]} />
         <View style={shape.under ? undefined : styles.rows}>
           <Row picture="hourstrained" size={picture} gap={shape.gap} what="Time trained" value={sums === null ? null : hoursWords(sums.durationMs)} failed={sumsFailed} line="trained" />
@@ -111,30 +111,31 @@ export function TodayNumbers({ today, waiting, eaten, targets, steps }: { today:
   );
 }
 
-/** The plate, and under it the calories eaten of the day's number. A meal with no numbers yet: "–", and the plate empty,
- *  never a smaller number than was eaten. */
-function Eaten({ eaten, targets, alone }: { eaten: EatenToday; targets: Read<NutritionTargetsResponse>; alone: boolean }) {
+/** The plate, and under it the calories eaten of the day's number; pressed, today's meals on Food. A meal not in the number:
+ *  "–", the plate empty and why, never a smaller number than was eaten. */
+function Eaten({ eaten, targets, alone, onPress }: { eaten: EatenToday; targets: Read<NutritionTargetsResponse>; alone: boolean; onPress: () => void }) {
   const sums = eaten.kind === "ok" ? eaten.sums : null;
   const goal = targets.kind === "ok" ? targets.data.targets : null;
-  const value = eaten.kind !== "ok" ? null : sums === null ? NOT_KNOWN : count(sums.kcal);
-  const line = targets.kind === "loading" ? null : eatenOfWords(goal?.kcal ?? null);
+  const short = eaten.kind === "short" ? SHORT_WORDS[eaten.why] : null;
+  const value = short !== null ? NOT_KNOWN : sums === null ? null : count(sums.kcal);
+  const line = short !== null ? short : targets.kind === "loading" ? null : eatenOfWords(goal?.kcal ?? null);
   const say =
     eaten.kind === "loading"
       ? "Calories eaten, loading"
       : eaten.kind === "failed"
         ? "Calories eaten, couldn’t load"
         : sums === null
-          ? "Calories eaten, not known until every meal has its numbers"
+          ? `Calories eaten, not known. ${short ?? ""}`
           : `${count(sums.kcal)} ${line ?? "kcal eaten"}`;
   return (
-    <View style={alone ? styles.plateAlone : styles.plate} accessible accessibilityLabel={say}>
+    <Pressable accessibilityRole="button" accessibilityLabel={say} accessibilityHint="Opens today’s meals" onPress={onPress} style={({ pressed }) => [alone ? styles.plateAlone : styles.plate, pressed ? styles.pressed : null]}>
       <View>
         <View style={styles.glow} />
         <SmallPlate goal={goal} eaten={sums} />
       </View>
       <Shown kind="big" style={styles.eaten} width={64} value={value} failed={eaten.kind === "failed"} />
-      <Shown kind="small" style={[styles.line, styles.centre]} width={110} value={line} />
-    </View>
+      <Shown kind="small" {...(short === null ? {} : { colour: "orange" as const })} style={[styles.line, styles.centre]} width={110} value={line} />
+    </Pressable>
   );
 }
 

@@ -177,12 +177,12 @@ export function DashboardScreen() {
   const reads = [me, week, challenges, recent, appWorkouts, runs, meals, goals, places, rank, targets];
   const now = new Date();
   const todays = useToday(week, runs, now);
-  const { eaten, again: eatenAgain } = useEatenToday(now);
+  const { eaten, meals: todaysMeals } = useEatenToday(now);
   const steps = useStepsToday(now, focused && awake, dayTurned);
   const failed = todays.failed || eaten.kind === "failed" || steps.today.kind === "failed" || reads.some((one) => one.read.kind === "failed");
   // What was done today and is still on this phone is not in the server's numbers yet.
   const layer = useWorkoutLayer();
-  const waiting = waitingToday(runsSent.waiting, now) + waitingToday(layer?.waiting.waiting ?? [], now);
+  const waiting = waitingToday(runsSent.waiting, now) + waitingToday(layer?.waiting.waiting ?? [], now) + waitingToday(mealsSent.waiting.map((m) => ({ startedAt: m.body.takenAt })), now);
   const name = state.kind === "in" ? typedName(state.user) : null;
   // The workout and the Library are the exercise folders' (items 53, 63, 64); their tab says so.
   const toWorkout = () => {
@@ -234,14 +234,14 @@ export function DashboardScreen() {
             kind="link"
             onPress={() => {
               if (todays.failed) todays.again();
-              if (eaten.kind === "failed") eatenAgain();
+              if (eaten.kind === "failed") todaysMeals.again();
               if (steps.today.kind === "failed") steps.again();
               for (const one of reads) if (one.read.kind === "failed" && !(todays.failed && (one === week || one === runs))) one.again();
             }}
           />
         </Card>
       ) : null}
-      <TodayNumbers today={todays} waiting={waiting} eaten={eaten} targets={targets.read} steps={steps.today} />
+      <TodayNumbers today={todays} waiting={waiting} eaten={eaten} targets={targets.read} steps={steps.today} onFood={() => { go.navigate("Food", { meals: Date.now() }); }} />
       <Across least={440} most={2}>
         <Experience me={me.read} week={week.read} now={now} />
         <ThisWeek week={week.read} now={now} />
@@ -269,6 +269,7 @@ export function DashboardScreen() {
           </RecommendedFrame>
         ) : (
           <Recommended
+            today={todaysMeals}
             onMore={() => {
               go.navigate("Food", { today: Date.now() });
             }}

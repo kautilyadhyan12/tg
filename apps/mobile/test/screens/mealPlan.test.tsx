@@ -369,6 +369,15 @@ describe("one box, one answer", () => {
     expect(await screen.findByText(`Which meal on ${planDayName(TODAY)}?`)).toBeTruthy();
   });
 
+  // 43h's round one, L5: its plate and its Recommended box each read the same page of a hundred meals.
+  it("the Dashboard reads the day's meals once, for its plate and its plan together", async () => {
+    const world = serverOf(() => ok(week([RICE, SALMON])));
+    await render(<App extra={extra} ask={world.s.ask} store={memoryStore(kept(1))} wait={noWait} mealStore={files()} />);
+    expect(await screen.findByRole("button", { name: "Log Rice + Dal" })).toBeTruthy();
+    expect(await screen.findByLabelText(/kcal eaten of/)).toBeTruthy();
+    expect(world.s.asked.filter((a) => a.path === "/v1/nutrition/meals" && a.search === "?limit=100")).toHaveLength(1);
+  });
+
   it("on the Dashboard a plan with nothing today shows the app's idea, and More ideas opens Food's box", async () => {
     const world = serverOf(() => ok(week([], {}, [OATS])), { "/v1/nutrition/suggestions": () => ok(WITH_IDEA) });
     const card = within(await (await open(world, files(), "Dashboard")).findByTestId("recommended-box"));

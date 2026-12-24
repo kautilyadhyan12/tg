@@ -22,7 +22,7 @@ import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
 import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
-import { createSteps, lastDays, noStepsFound, stepsSender, type Steps, type StepsView } from "./stepsSync";
+import { createSteps, lastDays, noStepsFound, stepsSender, stepsToday, type Steps, type StepsView } from "./stepsSync";
 
 const StepsContext = createContext<Steps | null>(null);
 
@@ -59,7 +59,7 @@ export function StepsProvider({ store = stepsFile, children }: { store?: (userId
   return <StepsContext.Provider value={steps}>{children}</StepsContext.Provider>;
 }
 
-const LOADING: StepsView = { phase: "loading", days: null, failed: false, othersHere: false };
+const LOADING: StepsView = { phase: "loading", days: null, readOn: null, failed: false, othersHere: false };
 const noListen = () => () => undefined;
 
 /** The person's steps and where they stand now. */
@@ -122,10 +122,11 @@ export function StepsBox({ focused }: { focused: boolean }) {
 
   // No steps found is said in the box's own words, never inside its button, where a screen reader would not reach it (41f-ii's
   // round one, L2).
-  if (view.phase === "on" && view.days !== null && !noStepsFound(view, Platform.OS === "ios")) {
-    const now = new Date();
+  const now = new Date();
+  const read = stepsToday(view, now, Platform.OS === "ios");
+  if (read.kind === "count" && view.days !== null) {
     const week = lastDays(view.days, now, STEP_DAYS_SHOWN);
-    const today = week[week.length - 1]?.[1] ?? 0;
+    const today = read.steps;
     const most = Math.max(...week.map(([, n]) => n));
     return (
       <>
@@ -309,7 +310,7 @@ export function StepsSheet({ open, startAt = "main", onClose }: { open: boolean;
   }, [open, startAt]);
 
   // Allowed, or found: the page under the sheet shows the steps now.
-  const shown = view.phase === "on" && view.days !== null && !noStepsFound(view, iPhone);
+  const shown = stepsToday(view, new Date(), iPhone).kind === "count";
   useEffect(() => {
     if (open && step === "ask" && shown) onClose();
   }, [open, step, shown, onClose]);

@@ -375,7 +375,7 @@ describe("today's steps on the Dashboard (43h): never a 0 for steps nobody read"
   const now = new Date(NOW);
   const week: [string, number][] = [["2026-12-02", 9214], ["2026-12-03", 6240]];
   const yesterday: [string, number][] = [["2026-12-02", 9214]];
-  const at = (phase: StepsView["phase"], days: StepsView["days"], failed = false): StepsView => ({ phase, days, failed, othersHere: false });
+  const at = (phase: StepsView["phase"], days: StepsView["days"], failed = false, readOn: string | null = days === null ? null : "2026-12-03"): StepsView => ({ phase, days, readOn, failed, othersHere: false });
   it.each([
     ["still being read", at("loading", null), false, { kind: "loading" }],
     ["set up, the first read on its way", at("on", null), false, { kind: "loading" }],
@@ -383,7 +383,9 @@ describe("today's steps on the Dashboard (43h): never a 0 for steps nobody read"
     ["today's number", at("on", week), false, { kind: "count", steps: 6240 }],
     ["today's number stays when a later read fails", at("on", week, true), false, { kind: "count", steps: 6240 }],
     ["read, and no steps today yet: a true 0", at("on", yesterday), false, { kind: "count", steps: 0 }],
-    ["yesterday's days held and today's read failed", at("on", yesterday, true), false, { kind: "failed" }],
+    ["the app left open overnight: yesterday's reading, today not read yet", at("on", yesterday, false, "2026-12-02"), false, { kind: "loading" }],
+    ["yesterday's reading, and today's read failed", at("on", yesterday, true, "2026-12-02"), false, { kind: "failed" }],
+    ["read this morning with none yet, and a later read failed", at("on", yesterday, true), false, { kind: "count", steps: 0 }],
     ["Android's first day, nothing counted yet: a true 0", at("on", []), false, { kind: "count", steps: 0 }],
     ["an iPhone handing over none at all", at("on", []), true, { kind: "ask", why: "notFound" }],
     ["an iPhone's number", at("on", week), true, { kind: "count", steps: 6240 }],

@@ -1,5 +1,6 @@
 import { BADGE_NAMES } from "@app/shared";
 import type { AppWorkout, Meal, MealType, RunSummary, Units, WeeklyChallenge, WorkoutListItem } from "@app/shared";
+import type { DayShort } from "../food/day";
 import { distance as runDistance, unitWord } from "../running/runWords";
 
 // What the Dashboard says about the numbers the server sends (ROADMAP Stage 5 item 31a). The server
@@ -122,6 +123,13 @@ export function xpToNext(xp: { level: number; xpInLevel: number; xpForNext: numb
 export function eatenOfWords(target: number | null): string {
   return target === null ? "kcal eaten" : `kcal eaten of ${count(target)}`;
 }
+
+/** In its place where a meal of the day is not in the number: why, and Food, which the plate opens, says the rest. */
+export const SHORT_WORDS: Record<DayShort, string> = {
+  refused: "Something wasn’t saved",
+  waiting: "A meal isn’t sent yet",
+  unread: "A meal can’t be shown",
+};
 
 /** The bar's filled share, 0 to 100, from the server's own percentage. */
 export function barShare(pct: number): number {
