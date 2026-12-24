@@ -829,8 +829,9 @@ export function movePhoto(draft, key, by) {
  *  than it shows. */
 export function makeTopPhoto(draft, key) {
   const photo = draft.photos.find((p) => p.key === key);
-  // A section's photos stay in it (Q10): Save removes a section with its photos before it moves any.
-  if (photo === undefined || photo.place === 'main' || !isPhotoPlace(photo.place)) return draft;
+  // A section's photos stay in it (Q10): Save removes a section with its photos before it moves any. The wheel's stay on it: their small
+  // copies are a card's.
+  if (photo === undefined || photo.place === 'main' || photo.place === 'wheel' || !isPhotoPlace(photo.place)) return draft;
   return {
     ...draft,
     photos: draft.photos.map((p) => (p.key === key ? { ...p, place: 'main' } : p.place === 'main' ? { ...p, place: photo.place } : p)),

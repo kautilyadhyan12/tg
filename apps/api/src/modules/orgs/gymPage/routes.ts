@@ -12,6 +12,7 @@ import { z } from "zod";
 import {
   addGymPagePhotoRequestSchema,
   ENQUIRY_WORDS,
+  GYM_PAGE_MAX_PHOTOS,
   GYM_PAGE_PHOTO_MAX_BYTES,
   GYM_PAGE_SMALL_MAX_BYTES,
   gymEnquiryRequestSchema,
@@ -292,19 +293,19 @@ export function registerGymPageRoutes(app: FastifyInstance, deps: GymPageRouteDe
   const robotFailed = (req: FastifyRequest, slug: string) => async (): Promise<void> => {
     await deps.redis.incrWithTtl(robotKey(req, slug), ENQUIRY_PAGE_WINDOW_S);
   };
-  /** Adding, removing and moving photos. Each photo is its own request, so swapping a
-   *  full page of 43 is 87 (43 removes, 43 adds, one order): 300 an hour is three
-   *  such swaps for one person, across every gym they own, and 1,000 an address lets
-   *  several owners at one address (a co-working space, a carrier's gateway) do the same. */
+  /** Adding, removing and moving photos. Each photo is its own request, so swapping a full page is every photo removed, as many
+   *  added, and one order. An hour allows one person three such swaps, across every gym they own, and an address three such
+   *  people (a co-working space, a carrier's gateway). */
+  const fullPageSwap = 2 * GYM_PAGE_MAX_PHOTOS + 1;
   const photoWriteLimit = createDualRateLimit({
     name: "gym_page_photo_write",
-    max: 300,
+    max: 3 * fullPageSwap,
     ipMax: 1000,
     windowMs: 60 * 60 * 1000,
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  /** A page opened is its photos fetched too, up to 43 of them: 6,000 an hour is 139 of the fullest pages for one address. */
+  /** A page opened is its photos fetched too, up to 53 of them: 6,000 an hour is 113 of the fullest pages for one address. */
   const publicPhotoLimit = createDualRateLimit({
     name: "gym_page_public_photo",
     max: 6000,

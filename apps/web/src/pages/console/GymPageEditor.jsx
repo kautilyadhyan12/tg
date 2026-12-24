@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, GYM_PAGE_WHEEL_LOOK, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { AskSheet, Question } from '../../components/console/ConsoleBoxes';
 import { GymPageView } from '../GymPublicPage';
 import { embedCode, gymPageUrl } from '../gymPublicView';
-import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch, StillHere } from './GymPageLook';
+import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch, StillHere, WheelLine } from './GymPageLook';
 import {
   AboutControls,
   AddSection,
@@ -35,7 +35,7 @@ import { pageSuggestions } from './pageWords';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
 import { useLeaveGuard } from './useLeaveGuard';
-import { askDraft, builderPage, coachesToAsk, coachesWaiting, hiddenParts, hidePart, movePart, problemPart, sectionOf, showPart } from './gymPageView';
+import { askDraft, builderPage, coachesToAsk, coachesWaiting, hiddenParts, hidePart, movePart, photosIn, problemPart, sectionOf, showPart } from './gymPageView';
 import { CardBox, CardPanel, CardPreview, VisitsBox } from './WebsiteCardBox';
 import { useCardSketch, useWebsiteCard } from './useWebsiteCard';
 import { copiedLink, ownLink } from './websiteCard';
@@ -100,7 +100,7 @@ const QUESTIONS = [
     line: 'Tick what your website shows. Nothing here is shown until you tick it. Add your links too.',
     fields: ['reach', 'links', 'contact'],
   },
-  { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour'] },
+  { key: 'look', part: 'top', title: 'Pick a look', line: 'How your website looks, and its colour. You can change both at any time.', fields: ['look', 'colour', 'photos'] },
 ];
 
 /** The console's own menu and bars, covered while the website is built full screen: nothing behind it can be pressed. */
@@ -312,7 +312,7 @@ function Website({ org }) {
     // A photo skipped is only this question's: the other places' photos stay as they are now. The sections' question's are
     // the photos of every section of the business's own.
     if (question.fields.includes('photos')) {
-      const place = question.key === 'main' ? 'main' : question.part;
+      const place = question.key === 'main' ? 'main' : question.key === 'look' ? 'wheel' : question.part;
       const mine = (p) =>
         question.key === 'sections' ? !isPhotoPlace(p.place) && !isCoachSpot(p.place) : question.key === 'coaches' ? isCoachSpot(p.place) : p.place === place;
       kept.photos = [...g.draft.photos.filter((p) => !mine(p)), ...was.photos.filter(mine)];
@@ -363,6 +363,7 @@ function Website({ org }) {
           <LookPicker value={draft.look} colour={draft.colour} orgType={org.orgType} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
           <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
         </div>
+        {draft.look === GYM_PAGE_WHEEL_LOOK ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
         <div className="c-field">
           <span className="c-label">Colour</span>
           <span className="c-hint">Used for your buttons and highlights.</span>
@@ -377,6 +378,7 @@ function Website({ org }) {
     top: (
       <>
         <HeadlineControls g={g} off={off} ideas={ideas.headlines} />
+        {draft.look === GYM_PAGE_WHEEL_LOOK || photosIn(draft, 'wheel').length > 0 ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
         <PhotoControls g={g} off={off} mayChange={mayChange} place="main" />
         <LogoControls g={g} gym={org} off={off} mayChange={mayChange} />
         <TopNote gym={org} guard={g.changed} />
@@ -424,7 +426,7 @@ function Website({ org }) {
 
   /** Each part of the website in its own frame: lit while it is asked about or open, and pressed to change it. */
   const framed = (name, node) => (
-    <div className={`c-wb-part${lit === name ? ' c-wb-part-on' : ''}`} data-part={name}>
+    <div className={`c-wb-part${lit === name ? ' c-wb-part-on' : ''}`} data-part={name} data-covered={mayChange && stage === 'site' ? '' : undefined}>
       {node}
       {mayChange && stage === 'site' ? (
         <button type="button" className="c-wb-hit" aria-label={`Change ${inSentence(partTitle(name))}`} onClick={() => setPart(name)}>
@@ -452,6 +454,11 @@ function Website({ org }) {
   const openPerson = (open) => (id) => {
     open('coaches');
     requestAnimationFrame(() => document.getElementById(`coach-box-${id}`)?.scrollIntoView?.({ block: 'start' }));
+  };
+  /** The top's box, on the wheel's photos. */
+  const openWheel = () => {
+    setPart('top');
+    requestAnimationFrame(() => document.getElementById('wheel-photos')?.scrollIntoView?.({ block: 'start' }));
   };
   const bar = { g, off, onSave: save, onOffline: () => setOffline(true), teamTitle: part === 'coaches' && !card.open ? null : partTitle('coaches') };
 
@@ -608,6 +615,7 @@ function Website({ org }) {
             <span className="c-label">Look</span>
             <LookSwitch value={draft.look} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
             <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
+            <WheelLine draft={draft} disabled={off} onOpen={openWheel} />
             <span className="c-label pt-2">Colour</span>
             <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => g.edit({ ...draft, colour })} />
           </div>

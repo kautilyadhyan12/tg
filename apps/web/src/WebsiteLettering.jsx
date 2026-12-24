@@ -11,7 +11,7 @@ import fraunces from './home/fonts/fraunces-600-italic.woff2?url';
 
 /** The lettering the top of the page is written in, by look (`gymPage.css`). Asked for as the page begins to arrive: found only
  *  once the page is laid out, it came while the visitor was already reading, and everything under the headline moved. */
-const FONTS = { clean: [jakarta], bold: [barlowCondensed, barlow], photo: [archivo, manrope], calm: [fraunces, lora], comic: [patrickHand, jakarta], xray: [inter], cutouts: [inter], liquid: [inter], pull: [inter] };
+const FONTS = { clean: [jakarta], bold: [barlowCondensed, barlow], photo: [archivo, manrope], calm: [fraunces, lora], comic: [patrickHand, jakarta], xray: [inter], cutouts: [inter], liquid: [inter], pull: [inter], flyover: [inter], gallery: [inter], dots: [inter] };
 
 export default function WebsiteLettering({ look }) {
   for (const font of FONTS[look]) preload(font, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });

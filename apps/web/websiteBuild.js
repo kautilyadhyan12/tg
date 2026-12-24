@@ -4,13 +4,18 @@
 //      of code where 127 is the website's own (2026-12-22);
 //   2. its styles inside the page, not in a file the browser must fetch before it may draw anything;
 //   3. with one more file, `website-draw-<its own hash>.mjs`: the website's own component, built for the server, which the api
-//      runs to draw the page before sending it. The page names it, so a page and its drawing are always of one build.
+//      runs to draw the page before sending it. The page names it, so a page and its drawing are always of one build;
+//   4. with every picture a file of its own (`picturesAsFiles`), so a visitor downloads only the ones their page shows.
 import { createHash } from 'node:crypto';
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 /** Where the api writes the drawn page in, and where the build names the file that draws it (`gymPage/websiteDrawing.ts`). */
 export const DRAWN_MARK = '<!--website-drawn-->';
+
+/** Vite packs a file under 4 KB into the code that names it: every look's and every kind's small pictures, in every visit. Never one of
+ *  ours; anything else as Vite would. */
+export const picturesAsFiles = (file) => (file.endsWith('.webp') ? false : undefined);
 
 /** The page with each of its stylesheets written into it. `read(href)`: a built stylesheet's words. */
 export async function withStylesInside(html, read) {
@@ -50,7 +55,7 @@ export function websiteBuildPlugin({ build, plugins }) {
       await build({
         ...shared,
         plugins: plugins(),
-        build: { outDir: out, emptyOutDir: false, copyPublicDir: false, rollupOptions: { input: join(root, 'gym.html') } },
+        build: { outDir: out, emptyOutDir: false, copyPublicDir: false, assetsInlineLimit: picturesAsFiles, rollupOptions: { input: join(root, 'gym.html') } },
       });
       const made = await build({
         ...shared,
@@ -59,7 +64,7 @@ export function websiteBuildPlugin({ build, plugins }) {
         define: { 'process.env.NODE_ENV': '"production"' },
         // One file with everything in it: the server's image holds none of the website's packages.
         ssr: { noExternal: true },
-        build: { ssr: 'src/websiteDraw.jsx', write: false, minify: true, rollupOptions: { output: { codeSplitting: false } } },
+        build: { ssr: 'src/websiteDraw.jsx', write: false, minify: true, assetsInlineLimit: picturesAsFiles, rollupOptions: { output: { codeSplitting: false } } },
       });
       const chunks = (Array.isArray(made) ? made : [made]).flatMap((one) => one.output).filter((one) => one.type === 'chunk');
       if (chunks.length !== 1) throw new Error(`the website's drawing was built as ${chunks.length} files, not one`);

@@ -3,6 +3,8 @@
 // Made small by `apps/web/tools/website-art.mjs` from Kd's pictures; each set is held to its size limit per visit by
 // `websiteArt.test.js`. They are drawings and made-up rooms, never photos of a place, and none opens as one: a visitor never takes
 // one for the business's own.
+import { LIES } from './websiteDotGrids';
+import { CARDS } from './websiteRing';
 
 /** Every drawing in the folder, by its own path there: `comic/gym/1-720`. */
 const FILES = Object.fromEntries(
@@ -78,4 +80,24 @@ export function paperPieces(orgType) {
 export function dotPictures(orgType) {
   const kind = artKind(orgType);
   return Object.fromEntries(['wide', 'phone', 'row', 'rowphone'].map((name) => [name, Object.fromEntries(['grid', 'shape', 'flow'].map((part) => [part, file('liquid', kind, `${name}-${part}`)]))]));
+}
+
+/** Flyover's: the place seen from above, and the drawing of each stop, for a computer. */
+export function flyoverPlace(orgType) {
+  const kind = artKind(orgType);
+  return { place: wideAndPhone('flyover', kind, 'place'), stops: Object.fromEntries(['about', 'memberships', 'facilities', 'visit'].map((stop) => [stop, file('flyover', kind, stop)])) };
+}
+
+/** 3D gallery's: the ring's cards in the order they go round, and the last picture. */
+export function galleryCards(orgType) {
+  const kind = artKind(orgType);
+  return { cards: Array.from({ length: CARDS }, (_, i) => wideAndPhone('gallery', kind, i + 1)), close: wideAndPhone('gallery', kind, 'close') };
+}
+
+/** Dots': the poster of the first screen (`wide` on a computer, `phone`) and the row of the band. Each has its `light`, a point a dot, that the
+ *  page's code draws the figure from, and the two pictures it arrives with: the figure's dots (`figure`), and the sun's and the field's
+ *  behind it (`sun`). `low`: the kind's figure lies down. */
+export function fieldPictures(orgType) {
+  const kind = artKind(orgType);
+  return { low: LIES.includes(kind), ...Object.fromEntries(['wide', 'phone', 'row', 'rowphone'].map((name) => [name, Object.fromEntries(['light', 'figure', 'sun'].map((part) => [part, file('dots', kind, `${name}-${part}`)]))])) };
 }

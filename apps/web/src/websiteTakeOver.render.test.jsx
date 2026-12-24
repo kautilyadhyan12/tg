@@ -105,7 +105,7 @@ afterEach(() => {
 });
 
 describe('the page’s code takes over what is on the screen', () => {
-  it.each(['clean', 'bold', 'photo', 'calm', 'comic', 'xray', 'cutouts', 'liquid', 'pull'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
+  it.each(['clean', 'bold', 'photo', 'calm', 'comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
     arrive({ page: { ...PAGE, look } });
     const prices = () => [...document.querySelectorAll('.pg-price')].map((el) => el.textContent);
     const before = { prices: prices(), heading: screen.getByRole('heading', { level: 1 }), card: card('Gold'), field: document.getElementById('enq-email') };

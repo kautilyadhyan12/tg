@@ -2,7 +2,8 @@
 // colour picked, and each style shown by its own first drawing for the business's kind.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { ColourPicker, LookPicker, StillHere } from './GymPageLook';
+import { GYM_PAGE_LOOKS } from '@app/shared';
+import { ColourPicker, LookPicker, StillHere, WheelLine } from './GymPageLook';
 
 afterEach(cleanup);
 
@@ -13,11 +14,36 @@ const pick = (props) => {
 };
 const choice = (name) => within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) });
 
+// Kd, 2026-12-24: "whose pic will be used in the wheel ?"
+describe('under 3D gallery: whose pictures are on its wheel', () => {
+  const line = (n, look = 'gallery') => {
+    const onOpen = vi.fn();
+    render(<WheelLine draft={{ look, photos: [{ key: 'top', place: 'main' }, ...Array.from({ length: n }, (_, i) => ({ key: String(i), place: 'wheel' }))] }} disabled={false} onOpen={onOpen} />);
+    return onOpen;
+  };
+  it.each([
+    [0, 'The wheel at the top shows our pictures. Add your own photos to show your place.', 'Add photos to the wheel'],
+    [1, 'The wheel at the top shows 1 photo of yours, and our pictures. Add 4 more to show only yours.', 'Change the wheel’s photos'],
+    [4, 'The wheel at the top shows 4 photos of yours, and our pictures. Add 1 more to show only yours.', 'Change the wheel’s photos'],
+    [5, 'The wheel at the top shows your 5 photos.', 'Change the wheel’s photos'],
+    [10, 'The wheel at the top shows your 10 photos.', 'Change the wheel’s photos'],
+  ])('%i of its own', (n, words, button) => {
+    const onOpen = line(n);
+    expect(screen.getByText(words)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+  it.each(GYM_PAGE_LOOKS.filter((look) => look !== 'gallery'))('%s has no wheel, and no line about one', (look) => {
+    line(3, look);
+    expect(screen.queryByTestId('wheel-line')).toBeNull();
+  });
+});
+
 describe('the looks to pick from', () => {
-  it('the four still looks, then the five that move, each with the line that says what it is', () => {
+  it('the four still looks, then the eight that move, each with the line that says what it is', () => {
     pick();
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']);
-    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']);
+    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
   });
 
   it.each([
@@ -31,13 +57,17 @@ describe('the looks to pick from', () => {
       ['X-ray', 'xray'],
       ['Paper cutouts', 'cutouts'],
       ['Pull-back', 'pull'],
+      ['Flyover', 'flyover'],
+      ['3D gallery', 'gallery'],
     ]) {
       const img = choice(name).querySelector('img');
       expect(img.getAttribute('src')).toMatch(new RegExp(`/${look}/${kind}/thumb\\.webp$`));
       // A drawing of the look, not something to be read out: the look's name says it.
       expect(img.getAttribute('alt')).toBe('');
     }
-    // Liquid is its dots, in the colour picked.
+    // Liquid and Dots are their own dots, in the colour picked.
+    expect(choice('Dots').innerHTML).toContain(`/dots/${kind}/wide-figure.webp`);
+    expect(choice('Dots').innerHTML).toContain(`/dots/${kind}/wide-sun.webp`);
     expect(choice('Liquid').innerHTML).toContain(`/liquid/${kind}/wide-shape.webp`);
   });
 
@@ -57,6 +87,9 @@ describe('the looks to pick from', () => {
     ['Paper cutouts', 'cutouts'],
     ['Liquid', 'liquid'],
     ['Pull-back', 'pull'],
+    ['Flyover', 'flyover'],
+    ['3D gallery', 'gallery'],
+    ['Dots', 'dots'],
   ])('pressing %s picks it', (name, key) => {
     const onChange = pick();
     fireEvent.click(choice(name));
