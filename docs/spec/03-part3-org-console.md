@@ -7601,6 +7601,7 @@ screen: the same stops over the picture, the same still page, the same limits, a
   scrolls and come together when they stop; a mouse, or a tap, pushes them aside. The device's graphics move them (`websiteGraphics.js`, which
   Liquid runs on too), slowly at rest and not at all out of sight; where a browser has none the still dots stay.
 - *A special offer* over the page makes the first picture smaller, so it stands whole above the words on a phone.
+- *A picture that fades into the page* ends 2 px inside its fade, in every style: cut at one edge with it, a hairline showed on many phones.
 - *A small picture is never packed into the website's code* (`picturesAsFiles`): a visitor downloads the pictures of their own page alone.
 - *The worst thing* and its tests: Q13-b's, for these three too. Reviewed.
 
