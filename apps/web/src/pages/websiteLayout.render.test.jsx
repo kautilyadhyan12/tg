@@ -140,6 +140,32 @@ describe('the coaches', () => {
 });
 
 describe('the memberships', () => {
+  // A new business with memberships and one photo, and no About us, had its prices cut in half the page.
+  it.each(LOOKS)('%s: no photo ever stands beside the boxes, whatever the page has and in whatever order', (look) => {
+    for (const about of ['', WHOLE.about]) {
+      for (const parts of [WHOLE.parts, turn(WHOLE.parts, WHOLE.parts.indexOf('memberships')), ['memberships'], ['memberships', 'hours'], ['classes', 'memberships', 'faq']]) {
+        for (const photos of [placed([[A, 'main']]), placed([[A, 'main'], [C, 'memberships']])]) {
+          const root = draw({ ...WHOLE, about, parts, photos }, look);
+          const said = `${look}: ${parts.join()}, ${String(photos.length)} photos`;
+          expect(root.querySelector('.pg-split .pg-plans'), said).toBeNull();
+          expect(root.querySelector('#pg-memberships .pg-plans'), said).not.toBeNull();
+          expect(photosOf(root).filter((id) => id === A), said).toHaveLength(1);
+          cleanup();
+        }
+      }
+    }
+  });
+
+  it('the widest price sizes every one, and only long ones stand fewer to a row', () => {
+    const row = (amounts) => {
+      cleanup();
+      const list = draw({ ...WHOLE, memberships: amounts.map((amount, i) => ({ ...PLANS[i], amount })) }, 'clean').querySelector('.pg-plans');
+      return [list.style.getPropertyValue('--wide'), list.dataset.long];
+    };
+    expect(row(['Free', '$1,250.00'])).toEqual(['8.5', undefined]);
+    expect(row(['£45.00', '₹1,20,000.00'])).toEqual(['11.1', 'yes']);
+  });
+
   const PLANS = [1, 2, 3, 4, 5].map((n) => ({ ...GOLD, typeId: `${String(n).repeat(8)}-cccc-4ccc-8ccc-cccccccccccc`, name: `Plan ${String(n)}` }));
   it.each(LOOKS)('%s: a Join opens under its own row and is brought into sight, and the others stand in their order', (look) => {
     const went = [];
@@ -170,6 +196,17 @@ describe('the memberships', () => {
 });
 
 describe('in Your website', () => {
+  // A trainer waiting for a tick is drawn there and nowhere else: the photos under them stay on the sides visitors see them on.
+  it.each(LOOKS)('%s: a trainer visitors do not see yet never turns the photos of the parts under them', (look) => {
+    const [sam] = WHOLE.coaches;
+    const waiting = { ...sam, id: '33333333-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Dana', waiting: true };
+    const photos = [...WHOLE.photos, ...placed([['44444444-aaaa-4aaa-8aaa-aaaaaaaaaaaa', `coach:${waiting.id}`]])];
+    const sides = (root) => [KIDS, 'faq'].map((part) => root.querySelector(`#pg-${part}`).dataset.flip ?? 'no');
+    const visitors = sides(draw(WHOLE, look));
+    cleanup();
+    expect(sides(draw({ ...WHOLE, team: [sam, waiting], photos }, look, editor))).toEqual(visitors);
+  });
+
   /** The editor's frames, by the part each opens. */
   const framed = (name, node) => (
     <div data-frame={name} key={name}>

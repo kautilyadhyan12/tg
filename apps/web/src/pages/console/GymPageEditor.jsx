@@ -737,11 +737,12 @@ function Website({ org }) {
 }
 
 /** Asked before a Save (Kd, 2026-12-24): people on the website only once they agreed to be, so a Save that would leave somebody just
- *  added off it says so and asks. One: yes or not yet. More: a tick for each. */
+ *  added off it says so and asks, as does one after a ticked person's name or photo changed, who may be somebody else now. One: yes or
+ *  not yet. More: a tick for each. */
 function AgreedBox({ people, verb, busy, onSave, onClose }) {
   const [said, setSaid] = useState([]);
   if (people.length === 1) {
-    const [{ id, name: typed }] = people;
+    const [{ id, name: typed, agreed: again }] = people;
     const name = typed.trim();
     return (
       <AskSheet
@@ -759,8 +760,9 @@ function AgreedBox({ people, verb, busy, onSave, onClose }) {
           </>
         }
       >
+        {again ? <p className="c-s15 c-t2 m-0">You changed the name or photo after ticking that they agreed, so please check with them again.</p> : null}
         <p className="c-s15 c-t2 m-0">Visitors then see {name}’s name, words and photo.</p>
-        <p className="c-s15 c-t2 m-0">If not yet, your changes are still saved, and {name} stays off your website until you tick that they agreed.</p>
+        <p className="c-s15 c-t2 m-0">If not yet, your changes are still saved, and {name} isn’t shown on your website until you tick that they agreed.</p>
       </AskSheet>
     );
   }
@@ -775,7 +777,8 @@ function AgreedBox({ people, verb, busy, onSave, onClose }) {
         </button>
       }
     >
-      <p className="c-s15 c-t2 m-0">Visitors see the name, words and photo of each person you tick. The others are saved, and stay off your website.</p>
+      <p className="c-s15 c-t2 m-0">Visitors see the name, words and photo of each person you tick. The others are saved, and aren’t shown on your website.</p>
+      {people.some((c) => c.agreed) ? <p className="c-s15 c-t2 m-0">Some have a new name or photo since you ticked that they agreed, so please check with them again.</p> : null}
       <div className="flex flex-col gap-1">
         {people.map(({ id, name }) => (
           <Tick key={id} checked={said.includes(id)} label={name.trim()} disabled={busy} onChange={(on) => setSaid(on ? [...said, id] : said.filter((one) => one !== id))} />

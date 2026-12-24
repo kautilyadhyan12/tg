@@ -59,7 +59,10 @@
 :is(.pg-plans, .pg-highlights) > * { flex: 1 1 100%; }
 .pg-plan { padding: 26px 22px 22px; gap: 16px; scroll-margin-block: 84px 16px; }
 .pg-plan .pg-h3 { font-size: 20px; }
-.pg-amount { font-size: 40px; }
+/* A price is as big as its look has it (`--amount`), or as its own box has room for: `--wide` is the widest price of them all in
+   digits (`priceWidth`), and `--digit` how wide the look's widest digit is. */
+.pg-price { container-type: inline-size; }
+.pg-amount { font-size: clamp(14px, 100cqi / (var(--wide) * var(--digit)), var(--amount)); white-space: nowrap; }
 .pg-highlight { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
 .pg-in .pg-highlight > .pg-ic { flex: none; width: 44px; height: 44px; padding: 11px; margin: 0; border-radius: 999px; background: var(--pg-fill); color: var(--pg-on-fill); }
 .pg-highlight-text .pg-h3 { font-size: 20px; }
@@ -108,6 +111,7 @@ button.pg-coach-face { cursor: zoom-in; }
 .pg-hours > .pg-today { margin-inline: -14px; padding-inline: 14px; border-radius: 14px; background: var(--pg-bg); }
 .pg-week .pg-hours { padding: 12px 26px; border-radius: var(--pg-r); background: var(--pg-plan); box-shadow: var(--pg-lift); }
 .pg-hours dd { text-align: right; font-variant-numeric: tabular-nums; }
+.pg-times { display: inline-block; }
 
 /* ── the questions, and the classes ─────────────────────────────────────── */
 .pg-mid > :is(.pg-faq, .pg-timetable) { max-width: 860px; }
@@ -230,9 +234,9 @@ button.pg-coach-face { cursor: zoom-in; }
 @container (min-width: 1000px) {
   .pg-in { --pg-air: 84px; --pg-gut: 72px; --pg-card: 20px; --pg-part: 44px; --pg-inset: 60px; --pg-panel: 68px; }
   :is(.pg-plans, .pg-highlights[data-as='cards'], .pg-facilities, .pg-team-plain) { --n: var(--big); }
-  .pg-plans > .pg-plan-open { order: var(--under-big); }
+  .pg-plans[data-long] { --n: var(--mid); }
+  .pg-plans:not([data-long]) > .pg-plan-open { order: var(--under-big); }
   .pg-plan { padding: 32px 28px 28px; }
-  .pg-amount { font-size: 46px; }
   .pg-split .pg-words .pg-text { font-size: 19px; }
   .pg-split .pg-highlights { gap: 24px; }
   .pg-split .pg-highlight-text .pg-h3 { font-size: 20px; }
@@ -248,6 +252,10 @@ button.pg-coach-face { cursor: zoom-in; }
   .pg-footer-cols[data-cols='3'] .pg-footer-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pg-footer-cols[data-cols='4'] { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr); }
   .pg-footer-cols[data-cols='2'] .pg-footer-two { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 1200px) {
+  .pg-plans[data-long] { --n: var(--big); }
+  .pg-plans[data-long] > .pg-plan-open { order: var(--under-big); }
 }
 /* In Your website each part is in a frame of its own, which stretches as the part in it does. */
 .pg-editing .pg-visit > .c-wb-part, .pg-editing .pg-visit-side > .c-wb-part { display: grid; }

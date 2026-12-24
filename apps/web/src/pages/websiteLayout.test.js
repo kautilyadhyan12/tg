@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACROSS, cardsAcross, columnsFor, longWords, mainPhotoPlan, orderOpen, photoSide, slidesOnPhone, teamAs, wordsToRead } from './websiteLayout';
+import { ACROSS, cardsAcross, columnsFor, longPrice, longWords, mainPhotoPlan, orderOpen, photoSide, priceWidth, slidesOnPhone, teamAs, wordsToRead } from './websiteLayout';
 
 // Kd, 2026-12-24, at Q13-b's click-through: "some boxes big some small , some pic big some small , uneveb layout , some thing are a
 // long list". Every number of things a business may show, and every shape a phone, a camera or a poster gives.
@@ -116,9 +116,8 @@ describe('the coaches', () => {
 });
 
 describe('the main photo of a design whose first screen is KWAZO’s picture, and About us’s own', () => {
-  const can = ['about', 'highlights', 'memberships', 'facilities', 'faq', 'kids'];
   const { portrait, camera, wide } = SHAPES;
-  const at = (parts, photos = {}, words = true) => mainPhotoPlan({ parts, can, words, shapesOf: (part) => photos[part] ?? [] });
+  const at = (parts, photos = {}, words = true) => mainPhotoPlan({ parts, words, shapesOf: (part) => photos[part] ?? [] });
   const with_ = (beside, own = 'inside') => ({ beside, together: false, own });
   const TOGETHER = { beside: null, together: true, own: 'inside' };
   it.each([
@@ -131,7 +130,9 @@ describe('the main photo of a design whose first screen is KWAZO’s picture, an
     ['a photo of its own and something else next: one row with it', ['about', 'memberships', 'highlights'], { about: [camera] }, TOGETHER],
     ['About us last', ['faq', 'about'], { about: [portrait] }, TOGETHER],
     ['no About us: the first part', ['highlights', 'memberships'], {}, with_('highlights')],
-    ['no About us, memberships first', ['memberships', 'facilities'], {}, with_('memberships')],
+    // Half the page is too little for a row of prices: the main photo is by the next part, or on its own.
+    ['no About us, memberships first', ['memberships', 'facilities'], {}, with_('facilities')],
+    ['no About us, memberships alone', ['memberships', 'hours'], {}, with_(null)],
     ['the first part has photos of its own', ['facilities', 'faq'], { facilities: [camera] }, with_('faq')],
     ['the first part cannot stand beside one', ['classes', 'coaches', 'faq'], {}, with_('faq')],
     ['a section of the business’s own first', ['kids'], {}, with_('kids')],
@@ -141,4 +142,19 @@ describe('the main photo of a design whose first screen is KWAZO’s picture, an
   it('About us of photos alone, with no words: all of them in one row', () => {
     expect(at(['about', 'highlights'], { about: [camera] }, false)).toEqual(TOGETHER);
   });
+});
+
+describe('a price as wide as it is', () => {
+  it('counts its digits, its commas and points as a little over half of one, and its letters and signs as more', () => {
+    expect(priceWidth(['5'])).toBe(1);
+    expect(priceWidth(['$1,250.00'])).toBe(8.5);
+    expect(priceWidth(['Free'])).toBe(5.2);
+    expect(priceWidth([])).toBe(0);
+  });
+  it('the widest on the page sizes them all, so no two on a row differ', () => {
+    expect(priceWidth(['Free', '₹1,20,000.00', '₹900.00'])).toBe(priceWidth(['₹1,20,000.00']));
+  });
+  it.each([['£45.00', false], ['£450.00', false], ['$1,250.00', false], ['₹45,000.00', true], ['₹120,000.00', true], ['CA$999,999.99', true]])('%s: fewer on a row on a small computer: %s', (price, long) =>
+    expect(longPrice(priceWidth([price]))).toBe(long),
+  );
 });

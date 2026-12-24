@@ -7448,16 +7448,19 @@ later as data, never as a new page. Ordinary (it saves on the server).
   - *Photos and words:* a part's photos stand beside its words, on the right, the next part's on the left, and so on down the page.
     Photos together 2.2 times as wide as tall or more lie in one row across the page. Photos of one row are of one height, each whole.
   - *Memberships:* cards of one size, their buttons level, up to four on a row (three in Your website and on a tablet), a short last row in
-    the middle; the part's photos under them, beside "Not sure which one?". *Facilities:* equal boxes, their photos under them.
+    the middle; the part's photos under them, beside "Not sure which one?". A price is always whole in its box: the longest of them sets
+    the letters of all, and long ones ("₹1,20,000.00") stand fewer on a row on a small computer. *Facilities:* equal boxes, their photos under them.
   - *Trainers:* one is laid out as a part is, the photo beside the words; more are cards on one row, all their photos of one height,
     which slides to the page's own edges when it is too long.
   - *The week's hours:* seven boxes across the page, a list on a phone, above Get in touch; in a design that moves, beside the form.
     *The foot:* its links in columns.
   - *In a design that moves*, whose first screen is KWAZO's picture, the business's main photo stands beside About us, and About us's own
-    beside Why choose us where that follows it, else under About us or in one row with the main one.
+    beside Why choose us where that follows it, else under About us or in one row with the main one. With no About us it stands beside whatever part comes first, but never beside
+    Memberships, Classes, Trainers or Opening hours, which take the whole width: then it has a row of its own.
   - *On a phone* one thing under another; photos, trainers and a moving design's memberships too wide for it slide sideways, of one height.
     In Your website each photo is in the frame of the part it is changed in, wherever it stands.
-  - *Printed*, no piece is still on its way in: every part lies straight, none over another.
+  - *Printed*, no piece is still on its way in: every part lies straight, none over another, and the last picture and a box are never
+    split over two sheets.
 
 **Q4, the card** (built 2026-12-19, `rulings/2026-12-18-q4.md`; Kd approved each design as pictures first).
 - **Your card**, the first box in Your website's side panel, with a small picture of the business's own card and
@@ -7714,7 +7717,9 @@ menu bar gains a link to it.
   *Since Q13-b (2026-12-24, Kd: "in trainer i tried adding mote trainer and photis non wokred"):* a person not ticked yet is drawn in Your
   website's preview with **Not shown** on them, never on the website. Save changes asks about whoever is new or changed and not ticked,
   "Has {name} agreed to be on your website?", **Yes, show them** or **Not yet**; the foot then names who is not shown, with a button to
-  their own box, whose tick stands at its top.
+  their own box, whose tick stands at its top. A tick is for the person it was given for: when a ticked person's name is changed (but for
+  capitals and spaces) or they get a new photo, Save asks again, and Not yet takes the tick off. The server dates the agreement from
+  the new name.
 
 **M11 (item 27), bank transfer switched off on Square's payment page** (Kd, 2026-12-08: *"ok bank transfer off"*).
 - *What was found, planning Q7.* The payment page the app makes says no to Cash App Pay and Afterpay and says

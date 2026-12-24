@@ -44,6 +44,6 @@ export function passes(where, got) {
   return (where === 'weak' && got.still) || (!got.still && got.fps >= fps && got.late <= late);
 }
 
-/** Whether the still page passes: every price and every Join, on a phone and on a computer, there to be seen and pressed. `seen`
- *  of `of`, as the browser found them. */
-export const stillPasses = (got) => ['phone', 'computer'].every((where) => got?.[where]?.of > 0 && got[where].seen === got[where].of);
+/** Whether the still page passes: every price and every Join, on a phone and on a computer, there to be seen and pressed, and every long
+ *  price whole in its box (`prices`). `seen` of `of`, as the browser found them. */
+export const stillPasses = (got) => ['phone', 'computer', 'prices'].every((where) => got?.[where]?.of > 0 && got[where].seen === got[where].of);

@@ -66,7 +66,7 @@
 .pg-taped .pg-paper > img { height: 100%; aspect-ratio: auto; }
 .pg-cutouts .pg-band .pg-flock { inset-block: 50px; z-index: 3; }
 .pg-cutouts .pg-close { overflow: hidden; }
-.pg-close-paper { position: absolute; inset: auto; left: 50%; top: 50%; width: 78cqw; translate: -50% -50%; rotate: 2deg; }
+.pg-close-paper { position: absolute; inset: auto; left: 50%; top: 50%; width: min(78cqw, 104cqh); translate: -50% -50%; rotate: 2deg; }
 .pg-cutouts .pg-close-words::before { display: none; }
 
 /* A piece drops onto the board and settles. */

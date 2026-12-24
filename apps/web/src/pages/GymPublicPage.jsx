@@ -21,7 +21,7 @@ import {
 } from '@app/shared';
 import { errorCode, errorStatus, errorText } from '../api/apiErrors';
 import { websiteApi } from '../api/publicPageApi';
-import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
+import { EMPTY_ENQUIRY, dayWords, drawnPhoto, enquiryBody, enquiryProblem, facilityLines, hoursPieces, hoursView, offerEndsWords, pageLinkList, weekView } from './gymPublicView';
 import { lookOf, menuPlan, movingLook, pageColours, pageParts, robotCheckTheme } from './gymPageLooks';
 import { DESIGNS } from './websiteDesigns';
 import { MotionProvider, lessMotion, useComingIn, useMotion } from './websiteMotion';
@@ -30,7 +30,7 @@ import Jump from './websiteJump';
 import { useRobotCheck } from './useRobotCheck';
 import PhotoViewer from '../components/common/PhotoViewer';
 import { SHAPE_UNKNOWN, coachShape, photoRow, shapeOf } from './websiteFrames';
-import { cardsAcross, columnsFor, longWords, mainPhotoPlan, orderOpen, photoSide, slidesOnPhone, teamAs, wordsToRead } from './websiteLayout';
+import { cardsAcross, columnsFor, longPrice, longWords, mainPhotoPlan, orderOpen, photoSide, priceWidth, slidesOnPhone, teamAs, wordsToRead } from './websiteLayout';
 import PageLinkIcon from './PageLinkIcon';
 import WebsiteReport from './WebsiteReport';
 import { Field } from './pageForm';
@@ -356,8 +356,8 @@ function useShapes() {
 const rowsOf = ({ mid, big }) => ({ '--mid': mid, '--big': big });
 
 /** The memberships the business shows (Q1), each with its button; the one pressed opens its form under it. Sent, the
- *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. `beside`: a photo
- *  stands beside them; `laid` puts the part and its `pictures` on the page. */
+ *  form says so in the same place. Nobody becomes a member by it: staff add them, and they pay at the front desk. `laid` puts
+ *  the part and its `pictures` on the page. */
 function Memberships({ page, send, preview, pictures = null, laid, join = null, pressed = null, moving = false, star = false }) {
   /** The line whose form is open; until one is opened or closed here, the one whose Join was pressed before the page's code
    *  came (`pressed`, Q14-a). */
@@ -385,9 +385,10 @@ function Memberships({ page, send, preview, pictures = null, laid, join = null, 
   if (lines.length === 0) return null;
   const whole = !moving || all || lines.length <= FIRST_PLANS || lines.findIndex((m) => m.typeId === open) >= FIRST_PLANS;
   const across = whole ? cardsAcross(lines.length) : { mid: 2, big: FIRST_PLANS };
+  const wide = priceWidth(lines.map((m) => m.amount));
   const plans = (
     <>
-      <ul className="pg-plans" data-all={moving ? (whole ? 'yes' : 'no') : undefined} style={rowsOf(across)}>
+      <ul className="pg-plans" data-all={moving ? (whole ? 'yes' : 'no') : undefined} data-long={longPrice(wide) ? 'yes' : undefined} style={{ ...rowsOf(across), '--wide': wide }}>
         {lines.map((m, i) => {
           const opened = open === m.typeId;
           const takesOnline = m.online === true && (join !== null || preview);
@@ -972,7 +973,6 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
     moving && main !== undefined
       ? mainPhotoPlan({
           parts: visible,
-          can: visible.filter((part) => !['classes', 'coaches', 'hours'].includes(part)),
           shapesOf: (part) => placed(part).map(shape),
           words: hasAbout,
         })
@@ -991,7 +991,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   };
   const sideOf = (list) => photoSide(list.map(shape));
   const photoBeside = (name) =>
-    name === 'coaches' ? team.length === 1 && teamPhotos.length === 1 : sideOf(photosIn(name)) === 'beside' || sideOf(photosBy(name)) === 'beside';
+    name === 'coaches' ? team.length === 1 && teamPhotos.some((photo) => coachOfSpot(photo.place) === team[0].id) : sideOf(photosIn(name)) === 'beside' || sideOf(photosBy(name)) === 'beside';
   /** Beside its words, a part's photos are on the right, the next part's on the left, and so on down the page. */
   const turned = new Map();
   const topRight = !moving && look !== 'photo' && main !== undefined && sideOf([main]) === 'beside' ? 1 : 0;
@@ -1139,7 +1139,13 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
                   </span>
                 ) : null}
               </dt>
-              <dd>{day.line}</dd>
+              <dd>
+                {hoursPieces(day.line).map((one, i, all) => (
+                  <Fragment key={one}>
+                    <span className="pg-times">{i < all.length - 1 ? `${one},` : one}</span>{' '}
+                  </Fragment>
+                ))}
+              </dd>
             </div>
           ))}
         </dl>

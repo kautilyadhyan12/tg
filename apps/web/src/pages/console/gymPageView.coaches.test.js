@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { COACH_WORDS, GYM_PAGE_MAX_COACHES, coachSpot } from '@app/shared';
 import {
   addCoach,
-  agreeCoaches,
+  answeredCoaches,
   builderPage,
   coachSeen,
   coachesChanged,
@@ -105,13 +105,83 @@ describe('Save asks about the people visitors would not see (Kd, 2026-12-24: a t
   });
 
   it('those who agreed are ticked, and nobody else', () => {
-    const said = agreeCoaches(added('Dana'), [NEW_ID]);
+    const said = answeredCoaches(added('Dana'), PAGE, [NEW_ID]);
     expect(said.coaches.map((c) => [c.name, c.agreed])).toEqual([
       ['Sam O.', true],
       ['Jo', false],
       ['Dana', true],
     ]);
-    expect(agreeCoaches(draft(), []).coaches.map((c) => c.agreed)).toEqual([true, false]);
+    expect(answeredCoaches(draft(), PAGE, []).coaches.map((c) => c.agreed)).toEqual([true, false]);
+  });
+
+  // THE WORST THING HERE: a tick for one person puts somebody else on the website, who was never asked.
+  describe('a tick is for the person it was given for', () => {
+    const BEA_ID = '77777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    /** Bea, typed by hand and ticked: nobody on the staff to tell her from the next person. */
+    const TYPED = { ...PAGE, coaches: [SAM, { ...JO, id: BEA_ID, name: 'Bea', agreed: true }], photos: [{ id: 'p-bea', place: coachSpot(BEA_ID) }] };
+    const start = () => pageDraft(TYPED);
+    const face = (d, id = BEA_ID) => ({ ...d, photos: [...d.photos.filter((p) => p.place !== coachSpot(id)), { ...photo, place: coachSpot(id) }] });
+    const live = (d, page = TYPED) => previewPage(answeredCoaches(d, page, []), page, GYM, null).coaches.map((c) => c.name);
+    const cases = [
+      ['the name changed to somebody else', (d) => editCoach(d, BEA_ID, 'name', 'Ben'), 'Ben'],
+      ['the name mended: one press more', (d) => editCoach(d, BEA_ID, 'name', 'Beatrice'), 'Beatrice'],
+      ['another photo', (d) => face(d), 'Bea'],
+      ['a photo where there was none', (d) => face(d, SAM_ID), 'Sam O.'],
+      ['the name of somebody on the staff', (d) => editCoach(d, SAM_ID, 'name', 'Kim'), 'Kim'],
+    ];
+    it.each(cases)('%s: Save asks again, and unanswered nobody new is shown', (_, change, name) => {
+      const now = change(start());
+      expect(named(coachesToAsk(now, TYPED, true))).toEqual([name]);
+      expect(live(now)).not.toContain(name);
+      expect(live(now)).toHaveLength(1);
+      const { id } = coachesToAsk(now, TYPED, true)[0];
+      expect(answeredCoaches(now, TYPED, [id]).coaches.map((c) => c.agreed)).toEqual([true, true]);
+    });
+
+    it.each(cases)('%s, with the website offline: nothing is asked, the tick comes off, and Publish asks', (_, change, name) => {
+      const OFF = { ...TYPED, shown: false };
+      const now = change(pageDraft(OFF));
+      expect(coachesToAsk(now, OFF, false)).toEqual([]);
+      const kept = answeredCoaches(now, OFF, []);
+      expect(kept.coaches.filter((c) => !c.agreed).map((c) => c.name)).toEqual([name]);
+      const later = { ...OFF, coaches: kept.coaches.map((c) => ({ ...c, onStaff: true })), photos: kept.photos.map((p) => ({ id: p.key, place: p.place })) };
+      expect(named(coachesToAsk(pageDraft(later), later, true))).toEqual([name]);
+    });
+
+    it.each([
+      ['nothing', (d) => d],
+      ['their role and words', (d) => editCoach(editCoach(d, BEA_ID, 'role', 'Yoga'), BEA_ID, 'words', 'Ten years.')],
+      ['a space and a capital in the name', (d) => editCoach(d, BEA_ID, 'name', ' bea ')],
+      ['their photo taken off', (d) => ({ ...d, photos: [] })],
+      ['the order', (d) => ({ ...d, coaches: [...d.coaches].reverse() })],
+    ])('%s changed: the same person, so nothing is asked and the tick stays', (_, change) => {
+      const now = change(start());
+      expect(coachesToAsk(now, TYPED, true)).toEqual([]);
+      expect(answeredCoaches(now, TYPED, []).coaches.every((c) => c.agreed)).toBe(true);
+    });
+
+    it('somebody swapped for another person, whose tick came off: asked about, not taken as an answer', () => {
+      for (const next of [STAFF[1], null]) {
+        const swapped = editCoach(pickCoachPerson(start(), SAM_ID, next, STAFF), SAM_ID, 'name', 'Kim Lee');
+        expect(named(coachesToAsk(swapped, TYPED, true))).toEqual(['Kim Lee']);
+        // Ticked for the new person already: that was the answer.
+        expect(coachesToAsk(toggleCoachAgreed(swapped, SAM_ID), TYPED, true)).toEqual([]);
+        expect(answeredCoaches(toggleCoachAgreed(swapped, SAM_ID), TYPED, []).coaches[0].agreed).toBe(true);
+      }
+      // The same without the name changed: another person on the staff under the old name.
+      expect(named(coachesToAsk(pickCoachPerson(start(), SAM_ID, STAFF[1], STAFF), TYPED, true))).toEqual(['Sam O.']);
+      // Unticked by hand and renamed: the tick taken off was an answer about the last person.
+      expect(named(coachesToAsk(editCoach(toggleCoachAgreed(start(), BEA_ID), BEA_ID, 'name', 'Ben'), TYPED, true))).toEqual(['Ben']);
+    });
+
+    it('a tick given in another window for the last person is not this window’s new one’s', () => {
+      const before = { ...TYPED, coaches: [SAM, { ...JO, id: BEA_ID, name: 'Bea', agreed: false }] };
+      const mine = editCoach(pageDraft(before), BEA_ID, 'name', 'Ben');
+      const merged = rebaseCoaches(mine, before, TYPED);
+      expect(merged.coaches.map((c) => [c.name, c.agreed])).toEqual([['Sam O.', true], ['Ben', true]]);
+      expect(named(coachesToAsk(merged, TYPED, true))).toEqual(['Ben']);
+      expect(live(merged)).toEqual(['Sam O.']);
+    });
   });
 });
 

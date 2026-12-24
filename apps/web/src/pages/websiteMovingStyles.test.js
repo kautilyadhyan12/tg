@@ -194,6 +194,13 @@ describe('nothing a visitor needs is taken off the screen', () => {
     }
   });
 
+  it('printed, no box is split over two sheets, and the last sheet ends in paper, not in the app’s own black', () => {
+    for (const box of ['.pg-moving .pg-plan', '.pg-close', '.pg-in .pg-box']) expect(said(box, 'break-inside', '@media print'), box).toBe('avoid');
+    const base = styleSaid(styleRules(readFileSync(new URL('../website.css', import.meta.url), 'utf8').replace(/@layer base \{([\s\S]*)\}\s*$/, '$1')));
+    expect(base('body', 'background-color')).toBe('#0A0908');
+    expect(base('body', 'background-color', '@media print')).toBe('#fff');
+  });
+
   it('printed before it was scrolled down, no piece of any design is still on its way in, over another', () => {
     // Each design's own start (tilted, shifted, too large) is as strong as the shared rule and comes after it: only `!important` ends it.
     const starts = rules

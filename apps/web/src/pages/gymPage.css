@@ -56,6 +56,8 @@
 .pg { container-type: inline-size; }
 .pg-in {
   --pg-pad: 20px;
+  --digit: 0.68;
+  --amount: 40px;
   background: var(--pg-bg);
   color: var(--pg-ink);
   font-family: var(--pg-font);
@@ -68,8 +70,8 @@
 
 /* ── the looks' fonts and corners ─────────────────────────────────────── */
 .pg-clean { --pg-font: 'PG Plus Jakarta Sans', system-ui, sans-serif; --pg-head: 'PG Plus Jakarta Sans', system-ui, sans-serif; --pg-r: 20px; --pg-r-btn: 14px; }
-.pg-bold { --pg-font: 'PG Barlow', system-ui, sans-serif; --pg-head: 'PG Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --pg-r: 14px; --pg-r-btn: 10px; }
-.pg-photo { --pg-font: 'PG Manrope', system-ui, sans-serif; --pg-head: 'PG Archivo', system-ui, sans-serif; --pg-r: 20px; --pg-r-btn: 999px; }
+.pg-bold { --pg-font: 'PG Barlow', system-ui, sans-serif; --pg-head: 'PG Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --pg-r: 14px; --pg-r-btn: 10px; --digit: 0.55; --amount: 50px; }
+.pg-photo { --pg-font: 'PG Manrope', system-ui, sans-serif; --pg-head: 'PG Archivo', system-ui, sans-serif; --pg-r: 20px; --pg-r-btn: 999px; --digit: 0.74; }
 .pg-calm { --pg-font: 'PG Lora', Georgia, serif; --pg-head: 'PG Fraunces', Georgia, serif; --pg-r: 28px; --pg-r-btn: 999px; }
 
 /* ── words ─────────────────────────────────────────────────────────────── */
@@ -173,9 +175,9 @@
 .pg-plan { border-radius: var(--pg-r); box-shadow: var(--pg-lift); padding: 18px; display: flex; flex-direction: column; gap: 12px; background: var(--pg-plan); min-width: 0; }
 .pg-plan-head { display: flex; flex-direction: column; gap: 4px; }
 .pg-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; color: var(--pg-ink); line-height: 1.15; }
-.pg-amount { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.pg-amount { font-weight: 800; letter-spacing: -0.02em; }
 .pg-per { font-size: 16px; font-weight: 500; color: var(--pg-muted); }
-.pg-bold .pg-amount { font-size: 50px; color: var(--pg-accent); letter-spacing: 0; }
+.pg-bold .pg-amount { color: var(--pg-accent); letter-spacing: 0; }
 .pg-ticks { display: flex; flex-direction: column; gap: 7px; }
 .pg-ticks li { display: flex; gap: 9px; align-items: flex-start; font-size: 16px; line-height: 1.4; }
 .pg-ticks .pg-ic { color: var(--pg-accent); margin-top: 2px; }
@@ -188,7 +190,7 @@
 
 .pg-hours dt { color: var(--pg-muted); }
 .pg-hours .pg-today, .pg-hours .pg-today dt { font-weight: 700; color: var(--pg-ink); }
-.pg-now { margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--pg-fill); color: var(--pg-on-fill); font-size: 14px; font-weight: 700; }
+.pg-now { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--pg-fill); color: var(--pg-on-fill); font-size: 14px; font-weight: 700; }
 
 .pg-contact-line { font-size: 16px; line-height: 1.5; color: var(--pg-muted); }
 
@@ -238,7 +240,7 @@ a.pg-reach-line:hover .pg-reach-act { text-decoration: underline; text-underline
 @container (min-width: 760px) {
   .pg-in { --pg-pad: 40px; }
   .pg-name { font-size: 56px; }
-  .pg-bold .pg-amount { font-size: 58px; }
+  .pg-bold { --amount: 58px; }
   .pg-nav-logo img { max-height: 44px; }
   /* The top: the words beside the main photo; a photo much wider than it is tall lies across the page under them. */
   .pg-hero-text { padding: 72px var(--pg-side); }
@@ -284,6 +286,7 @@ a.pg-reach-line:hover .pg-reach-act { text-decoration: underline; text-underline
   .pg-nav-links .pg-nav-from-880 { display: inline; }
 }
 @container (min-width: 1000px) {
+  .pg-in:not(.pg-bold) { --amount: 46px; }
   .pg-nav-links .pg-nav-from-1000 { display: inline; }
 }
 @container (min-width: 1240px) {
@@ -294,7 +297,7 @@ a.pg-reach-line:hover .pg-reach-act { text-decoration: underline; text-underline
 .pg-editing .pg-nav { position: relative; }
 
 /* ── The headline (Q3): the big line at the top, the business's name a small one over it ── */
-.pg-kicker { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pg-kicker { margin: 0; overflow-wrap: anywhere; font-size: 16px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .pg-headline { font-size: 32px; line-height: 1.1; }
 .pg-bold .pg-headline { font-size: 42px; line-height: 1; }
 .pg-calm .pg-headline { font-size: 34px; }

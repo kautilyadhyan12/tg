@@ -161,7 +161,8 @@ export function sectionProblems(draft) {
 //
 // Up to twelve, each a member of staff or the name of somebody without an account, with a role, a few lines and one photo.
 // Nobody is on the website until the business ticks that they agreed to be: a coach added, or changed to another person,
-// starts unticked. The browser makes a coach's id when it is added, so its photo can name it in the same Save.
+// starts unticked, and one typed by hand and since renamed, or given another photo, is asked about again on Save. The browser
+// makes a coach's id when it is added, so its photo can name it in the same Save.
 
 const newCoachId = () => globalThis.crypto.randomUUID();
 
@@ -267,19 +268,38 @@ export const coachSeen = (coach, page) => coach.agreed && oneLine(coach.name) !=
 export const coachesWaiting = (draft, page) =>
   draft.parts.includes('coaches') ? draft.coaches.filter((c) => coachOnStaff(c, page) && !coachSeen(c, page)) : [];
 
-/** Whom a Save asks about, since they would be saved and seen by nobody: named, never ticked, and added or changed here (their
- *  photo too), or anybody not ticked where the website goes live with this Save. `shown`: whether it is live after it. A tick taken
- *  off here was an answer. */
+/** Whether a coach is the person the page has under their id: the same member of staff, and the same name but for its capitals and
+ *  spaces. Somebody typed by hand has nothing but the name to tell them from the next person. */
+const samePerson = (coach, was) => coach.staffUserId === was.staffUserId && oneLine(coach.name).toLowerCase() === oneLine(was.name).toLowerCase();
+const photosOf = (one, id) => one.photos.filter((photo) => photo.place === coachSpot(id)).map((photo) => photo.key);
+
+/** Whether a coach's tick was given for somebody or something else: ticked on the page as it is saved, under another name or without
+ *  the photo they have now. One picked from the staff since then is unticked by the picking, so a tick on them is their own. */
+function tickIsOld(coach, draft, was) {
+  const then = was.coaches.find((c) => c.id === coach.id);
+  if (!coach.agreed || then === undefined || !then.agreed || then.staffUserId !== coach.staffUserId) return false;
+  return !samePerson(coach, then) || photosOf(draft, coach.id).some((key) => !photosOf(was, coach.id).includes(key));
+}
+
+/** Whom a Save asks about: whoever would be shown by a tick that was not theirs (`tickIsOld`), and whoever would be saved and seen by
+ *  nobody: named, never ticked, and added or changed here (their photo too), or anybody not ticked where the website goes live with
+ *  this Save. `shown`: whether it is live after it. A tick taken off here was an answer, about the same person. */
 export function coachesToAsk(draft, page, shown) {
   if (!shown) return [];
   const was = pageDraft(page);
-  const theirs = (one, id) => JSON.stringify([one.coaches.filter((c) => c.id === id).map(tidyCoach), one.photos.filter((photo) => photo.place === coachSpot(id)).map((photo) => photo.key)]);
-  const unticked = (id) => was.coaches.some((c) => c.id === id && c.agreed);
-  return coachesWaiting(draft, page).filter((c) => !c.agreed && oneLine(c.name) !== '' && !unticked(c.id) && (!page.shown || theirs(draft, c.id) !== theirs(was, c.id)));
+  const theirs = (one, id) => JSON.stringify([one.coaches.filter((c) => c.id === id).map(tidyCoach), photosOf(one, id)]);
+  const answered = (coach) => was.coaches.some((c) => c.id === coach.id && c.agreed && samePerson(coach, c));
+  const waiting = coachesWaiting(draft, page).filter((c) => !c.agreed && oneLine(c.name) !== '' && !answered(c) && (!page.shown || theirs(draft, c.id) !== theirs(was, c.id)));
+  const seen = draft.parts.includes('coaches') ? draft.coaches.filter((c) => coachSeen(c, page) && tickIsOld(c, draft, was)) : [];
+  return draft.coaches.filter((c) => waiting.includes(c) || seen.includes(c));
 }
 
-/** The draft with these coaches ticked as agreed. */
-export const agreeCoaches = (draft, ids) => ({ ...draft, coaches: draft.coaches.map((c) => (ids.includes(c.id) ? { ...c, agreed: true } : c)) });
+/** The draft as it is saved, whether anybody was asked or not: `agreed`, whom the business has just said agreed, ticked, and a tick
+ *  that was not theirs off. */
+export function answeredCoaches(draft, page, agreed) {
+  const was = pageDraft(page);
+  return { ...draft, coaches: draft.coaches.map((c) => (agreed.includes(c.id) ? { ...c, agreed: true } : tickIsOld(c, draft, was) ? { ...c, agreed: false } : c)) };
+}
 
 /** The next seven days of classes as visitors would read them: a class's coach named only for a coach the website shows,
  *  by the name it shows them under. */

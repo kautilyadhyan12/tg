@@ -61,9 +61,11 @@ describe('what passes', () => {
   });
 
   it.each([
-    ['all there on both', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 } }, true],
-    ['one under a picture on a phone', { phone: { seen: 14, of: 15 }, computer: { seen: 15, of: 15 } }, false],
-    ['none found at all', { phone: { seen: 0, of: 0 }, computer: { seen: 0, of: 0 } }, false],
+    ['all there on both, and long prices whole', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 }, prices: { seen: 16, of: 16 } }, true],
+    ['one under a picture on a phone', { phone: { seen: 14, of: 15 }, computer: { seen: 15, of: 15 }, prices: { seen: 16, of: 16 } }, false],
+    ['a long price cut at its end', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 }, prices: { seen: 15, of: 16 } }, false],
+    ['long prices never looked at', { phone: { seen: 15, of: 15 }, computer: { seen: 15, of: 15 } }, false],
+    ['none found at all', { phone: { seen: 0, of: 0 }, computer: { seen: 0, of: 0 }, prices: { seen: 0, of: 0 } }, false],
     ['a phone alone', { phone: { seen: 15, of: 15 } }, false],
     ['never looked at', undefined, false],
   ])('the still page, %s', (_, got, want) => expect(stillPasses(got)).toBe(want));

@@ -5,7 +5,7 @@ import { logoProblem, prepareLogo, smallLogoLine } from './gymPageLogo';
 import { COACH_WORDS, GYM_PAGE_PHOTO_PLACE_WORDS, SECTION_WORDS, coachOfSpot, isCoachSpot } from '@app/shared';
 import { gymToday } from './hoursView';
 import {
-  agreeCoaches,
+  answeredCoaches,
   addPhotos,
   arranged,
   chooseLogo,
@@ -163,7 +163,7 @@ export function useGymPageDraft(gymId, timezone = null, start = pageDraft) {
    *  draft with it. Take offline switches it off first, with the words; Publish switches it on last, after the photos and
    *  logo, so a step refused part way never leaves it live showing what the owner removed. */
   /** `agreed`: the coaches the business has just said agreed to be on the website, ticked in this Save. */
-  const save = (shown = draft.shown, agreed = []) => saveDraft({ ...agreeCoaches(draft, agreed), shown });
+  const save = (shown = draft.shown, agreed = []) => saveDraft({ ...answeredCoaches(draft, page, agreed), shown });
   /** `draft` here is what is saved: the draft, switched as Save, Publish or Take offline asked. */
   const saveDraft = async (draft) => {
     if (busy || page === null || !pageChanged(draft, page)) return;

@@ -17,6 +17,7 @@
 //   a weak phone        slowed 6 times: smooth, or the page has turned itself into its still picture
 //   a computer          a laptop's screen, not slowed
 //   the still page      on both screens, every price and Join is there to be seen and pressed: nothing lies over one
+//   long prices         on four screens, from a laptop to a folded phone, each is whole in its box: no end is cut or under the next box
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -49,8 +50,11 @@ export async function buildWebsite(out) {
 const id = (n) => `eeeeeeee-eeee-4eee-8eee-${String(n).padStart(12, '0')}`;
 const COACHES = [1, 2, 3, 4].map((n) => id(70 + n));
 const line = (n, name, amount, over = {}) => ({ typeId: id(n), name, description: 'Every class and open gym, every day of the week.', ask: 'join', free: false, price: `${amount} every month`, amount, per: 'every month', details: ['All classes', 'Open gym'], ...over });
-/** A website with everything on it: seven memberships, photos in every part, four coaches, classes, questions and an offer. */
-export const websitePage = (look, orgType = 'gym') => ({
+/** Prices as long as a business in India, or one paid by the year, has them. */
+const LONG = ['₹1,20,000.00', '$1,250.00', '₹45,000.00', 'CA$999,999.99'].map((amount, n) => line(n + 1, ['Yearly', 'Half a year', 'Three months', 'Family'][n], amount));
+/** A website with everything on it: seven memberships, photos in every part, four coaches, classes, questions and an offer. `long`: four
+ *  with long prices in place of the seven. */
+export const websitePage = (look, orgType = 'gym', long = false) => ({
   name: 'Iron House',
   city: 'Austin',
   orgType,
@@ -63,7 +67,7 @@ export const websitePage = (look, orgType = 'gym') => ({
   logo: null,
   hours: { mode: 'scheduled', timezone: 'America/Chicago', clockFormat: '12h', week: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, sessions: [{ opensMinute: 360, closesMinute: 1320 }] })), savedWeek: [], closures: [] },
   robotCheckKey: 'site-key',
-  memberships: [...['Gold', 'Silver', 'Students', 'Couples', 'Mornings', 'Weekends'].map((name, n) => line(n + 1, name, `$${String(35 + n * 5)}.00`)), line(9, 'First week', 'Free', { ask: 'trial', free: true, price: 'Free', per: '' })],
+  memberships: long ? LONG : [...['Gold', 'Silver', 'Students', 'Couples', 'Mornings', 'Weekends'].map((name, n) => line(n + 1, name, `$${String(35 + n * 5)}.00`)), line(9, 'First week', 'Free', { ask: 'trial', free: true, price: 'Free', per: '' })],
   reach: { address: '100 Congress Ave, Austin TX', phone: '512 555 0100', whatsapp: null, email: 'desk@example.com' },
   links: { instagram: 'https://www.instagram.com/example/', facebook: null, tiktok: null, youtube: null, website: null },
   highlights: [{ title: 'Open early', line: 'From 6 every morning' }, { title: 'Coached', line: 'Somebody is always on the floor' }, { title: 'No contract', line: 'Leave any month' }, { title: 'Free parking', line: 'Behind the building' }],
@@ -77,7 +81,7 @@ export const websitePage = (look, orgType = 'gym') => ({
 
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 /** Serves the built website in `dist` as the server and Caddy do: `/{look}` is a website in that look (`/{look}/{kind}` for a kind
- *  of business), drawn, its data in it. */
+ *  of business, `/{look}-long` with long prices), drawn, its data in it. */
 export async function serveWebsite(dist, { port = 0 } = {}) {
   const built = readFileSync(join(dist, 'gym.html'), 'utf8');
   // The page names the file that draws it, as the api reads it.
@@ -85,8 +89,10 @@ export async function serveWebsite(dist, { port = 0 } = {}) {
   if (drawing === undefined) throw new Error('the built page names no file that draws it');
   const { drawWebsite } = await import(pathToFileURL(join(dist, drawing)).href);
   const page = (path) => {
-    const [look, orgType] = path.split('/').filter(Boolean);
-    const written = { slug: path.split('/').filter(Boolean).at(-1), page: websitePage(look, orgType), drawn: { at: new Date().toISOString(), locale: 'en-US', embedded: false } };
+    // The website reads its name from the whole address, so the page with long prices has one of a single part.
+    const [first, orgType] = path.split('/').filter(Boolean);
+    const [look, long] = first.split('-');
+    const written = { slug: path.split('/').filter(Boolean).at(-1), page: websitePage(look, orgType, long === 'long'), drawn: { at: new Date().toISOString(), locale: 'en-US', embedded: false } };
     const data = JSON.stringify(written).replace(/[<>&]/g, (ch) => `\\u00${ch.charCodeAt(0).toString(16)}`);
     return built.replace(`<!--website-drawn:${drawing}-->`, () => drawWebsite(written)).replace('<!--website-page-->', () => `<script type="application/json" id="website-page">${data}</script>`);
   };
@@ -255,9 +261,8 @@ async function quiet() {
   return false;
 }
 
-/** The still page, as a device that asks for less motion has it: how many of its prices and Joins are `seen`, of how many. Each is
- *  brought into the window, and what the browser finds at its middle must be itself. */
-export async function stillPage(tab, url, { wide = false } = {}) {
+/** Opens a page as a device that asks for less motion has it, and waits until it is there. */
+async function openStill(tab, url, wide) {
   await Promise.all([tab.send('Page.enable'), tab.send('Runtime.enable')]);
   await screenOf(tab, { wide });
   await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -266,6 +271,47 @@ export async function stillPage(tab, url, { wide = false } = {}) {
     if (await tab.run("document.readyState === 'complete' && document.querySelector('.pg-in')?.dataset.motion === 'off'").catch(() => false)) break;
     await sleep(100);
   }
+}
+
+/** The screens long prices are looked at on: a laptop, a small computer, a phone and a folded one. */
+const PRICE_SCREENS = [[1366, 768], [1024, 768], [360, 740], [280, 653]];
+/** Long prices (`/{look}-long`): how many are `seen` whole, of how many, on all of those screens. Each is brought into the window;
+ *  it must lie within its own box, and what the browser finds at its two ends must be itself. */
+export async function pricesWhole(tab, url) {
+  await openStill(tab, url, true);
+  const all = { seen: 0, of: 0, lost: [] };
+  for (const [width, height] of PRICE_SCREENS) {
+    await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 760 });
+    await sleep(300);
+    const got = await tab.run(`(async () => {
+      await document.fonts.ready;
+      const lost = [];
+      const prices = [...document.querySelectorAll('.pg-plan .pg-amount')];
+      for (const el of prices) {
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const at = words.getBoundingClientRect();
+        const plan = el.closest('.pg-plan');
+        const box = plan.getBoundingClientRect();
+        const { paddingLeft, paddingRight } = getComputedStyle(plan);
+        const inside = at.left >= box.left + parseFloat(paddingLeft) - 0.5 && at.right <= box.right - parseFloat(paddingRight) + 0.5;
+        const itself = [at.left + 2, at.right - 2].every((x) => el.contains(document.elementFromPoint(x, at.y + at.height / 2)));
+        if (!inside || !itself || at.width === 0) lost.push(el.textContent + ' at ${width}');
+      }
+      return { seen: prices.length - lost.length, of: prices.length, lost };
+    })()`);
+    all.seen += got.seen;
+    all.of += got.of;
+    all.lost.push(...got.lost);
+  }
+  return all;
+}
+
+/** The still page: how many of its prices and Joins are `seen`, of how many. Each is brought into the window, and what the browser finds
+ *  at its middle must be itself. */
+export async function stillPage(tab, url, { wide = false } = {}) {
+  await openStill(tab, url, wide);
   await tab.run("document.querySelector('.pg-more input')?.click()");
   await sleep(400);
   return tab.run(`(() => {
@@ -355,9 +401,13 @@ async function main() {
           await tab.send('Page.close');
           tab.close();
         }
+        const tab = await browser.tab();
+        stillThere.prices = await pricesWhole(tab, `http://localhost:${site.port}/${look}-long`);
+        await tab.send('Page.close');
+        tab.close();
         if (!stillPasses(stillThere)) failed += 1;
-        const { phone, computer } = stillThere;
-        console.log(`${stillPasses(stillThere) ? 'pass' : 'FAIL'}  ${look}, the still page: ${phone.seen} of ${phone.of} prices and Joins to be seen and pressed on a phone, ${computer.seen} of ${computer.of} on a computer${[...phone.lost, ...computer.lost].map((words) => `; lost: ${words}`).join('')}`);
+        const { phone, computer, prices } = stillThere;
+        console.log(`${stillPasses(stillThere) ? 'pass' : 'FAIL'}  ${look}, the still page: ${phone.seen} of ${phone.of} prices and Joins to be seen and pressed on a phone, ${computer.seen} of ${computer.of} on a computer, ${prices.seen} of ${prices.of} long prices whole${[...phone.lost, ...computer.lost, ...prices.lost].map((words) => `; lost: ${words}`).join('')}`);
         results[look] = { ...results[look], stillPage: stillThere, mark: some.length > 0 ? results[look].mark : designMark(look) };
       }
     }

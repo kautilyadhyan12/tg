@@ -2076,6 +2076,25 @@ describe('the coaches and the classes (Q11)', () => {
     expect(screen.queryByRole('dialog', { name: /agreed to be on your website/ })).toBeNull();
   });
 
+  it('a trainer on the website renamed to somebody else: Save says why it asks, and Not yet takes the new person off (Q11)', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: SAVED } });
+    api.setGymPage.mockImplementation(coachServer(SAVED));
+    drawPage();
+    await screen.findByTestId('page-frame');
+    const box = await open('coaches');
+    fireEvent.change(within(box).getByLabelText('Name of Jo'), { target: { value: 'Ben' } });
+    press('Save changes');
+    const ask = await screen.findByRole('dialog', { name: 'Has Ben agreed to be on your website?' });
+    expect(within(ask).getByText('You changed the name or photo after ticking that they agreed, so please check with them again.')).toBeTruthy();
+    expect(api.setGymPage).not.toHaveBeenCalled();
+    press('Not yet');
+    expect(await screen.findByText('Saved. Your website is live. Ben isn’t shown until you tick that they agreed.')).toBeTruthy();
+    expect(api.setGymPage.mock.calls[0][1].coaches.map((c) => [c.name, c.agreed])).toEqual([
+      ['Sam O.', true],
+      ['Ben', false],
+    ]);
+  });
+
   it('several not ticked: a tick for each, and only those ticked go on the website', async () => {
     const OFF = { ...SAVED, shown: false, coaches: [{ ...SAM, agreed: false }, { ...JO, agreed: false }] };
     api.getGymPage.mockResolvedValue({ data: { page: OFF } });
@@ -2108,6 +2127,8 @@ describe('the coaches and the classes (Q11)', () => {
     fireEvent.change(screen.getByLabelText('Choose a photo of Jo'), { target: { files: [new File(['x'], 'jo.jpg', { type: 'image/jpeg' })] } });
     await waitFor(() => expect(within(frame()).getByRole('img', { name: 'Jo' })).toBeTruthy());
     press('Publish');
+    // Jo agreed before there was a photo of them.
+    press('Yes, show them');
     await screen.findByText('Published. Your website is live.');
     expect(screen.queryByText(COACH_WORDS.changed)).toBeNull();
     expect(api.setGymPage).toHaveBeenCalledTimes(2);

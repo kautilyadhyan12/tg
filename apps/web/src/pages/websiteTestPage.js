@@ -117,13 +117,13 @@ export const styleSaid =
       .at(-1);
 
 /** A length or a number of the styles, worked out as a browser does: `names` are its variables, `cqw` a hundredth of `w`, `cqh` and
- *  `vh` of `h`, `%` of `whole`. */
-export function styleSum(words, names, { w = 0, h = 0, whole = 0 } = {}) {
+ *  `vh` of `h`, `cqi` of `room` (the box it is in), `%` of `whole`. */
+export function styleSum(words, names, { w = 0, h = 0, room = 0, whole = 0 } = {}) {
   let text = words;
   while (/var\(/.test(text)) text = text.replace(/var\((--[\w-]+)\)/g, (_, name) => `(${names[name]})`);
-  const bits = text.match(/[\d.]+(?:px|cqw|cqh|vh|%)?|[a-z]+[\d]*|[-+*/(),]/g);
+  const bits = text.match(/[\d.]+(?:px|cqw|cqh|cqi|vh|%)?|[a-z]+[\d]*|[-+*/(),]/g);
   let i = 0;
-  const FNS = { calc: (a) => a, min: Math.min, max: Math.max, tan: Math.tan, atan2: Math.atan2 };
+  const FNS = { calc: (a) => a, min: Math.min, max: Math.max, clamp: (least, a, most) => Math.max(least, Math.min(a, most)), tan: Math.tan, atan2: Math.atan2 };
   const one = () => {
     const bit = bits[i++];
     if (bit === '-') return -one();
@@ -137,7 +137,7 @@ export function styleSum(words, names, { w = 0, h = 0, whole = 0 } = {}) {
       i += 1;
       return bit === '(' ? list[0] : FNS[bit](...list);
     }
-    const of = bit.endsWith('cqh') || bit.endsWith('vh') ? h : bit.endsWith('cqw') ? w : bit.endsWith('%') ? whole : 100;
+    const of = bit.endsWith('cqh') || bit.endsWith('vh') ? h : bit.endsWith('cqi') ? room : bit.endsWith('cqw') ? w : bit.endsWith('%') ? whole : 100;
     return (parseFloat(bit) * of) / 100;
   };
   const product = () => {
