@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import {
@@ -15,8 +15,8 @@ import { useSession } from "../../session/SessionProvider";
 import { useRead } from "../dashboard/useRead";
 import { count } from "../dashboard/words";
 import { newGoalId } from "../goals/words";
-import { mealTypeName, startOfDay } from "./day";
-import { dayRows, useDayMeals } from "./dayRows";
+import { mealTypeName } from "./day";
+import { dayRows, type DayMeals } from "./dayRows";
 import { ideaName } from "./ideaRules";
 import { FoodChoiceRow, shownOf, useFoodChoice, type Shown } from "./FoodChoice";
 import { GymFrom, GymPlanBox, NoGymPlan, UnderLine, useGymPlans, useNamedGym, type WeekAsk } from "./GymMealPlan";
@@ -32,7 +32,6 @@ import { measuresWithoutServer } from "./rows";
 
 export const PLAN_READ = "/v1/nutrition/diet-plan";
 const NO_CONNECTION = "No connection. Try again.";
-const NO_SETTLE = () => undefined;
 const NOTHING_TODAY = "No meals in your plan today.";
 
 /** What Undo puts back: the day as it stood before the last swap, and the day's version the swap made. */
@@ -624,10 +623,10 @@ export function WhatToEatNext({ foodsToday, fresh, onAnswered, todayFailed, retr
   );
 }
 
-/** The Dashboard's Recommended box: the same answer as the Food page's. Today's meals are read only
- *  for somebody with a plan. Its Log meal opens the Food page's What to eat, where the meal is
+/** The Dashboard's Recommended box: the same answer as the Food page's. `today`: the day's meals, read once by the
+ *  Dashboard for its plate too (43h). Its Log meal opens the Food page's What to eat, where the meal is
  *  logged: the Dashboard never logs one by itself (Kd, 2026-11-02). */
-export function Recommended({ onMore, onPlan, onLog }: { onMore: () => void; onPlan: (gymId: string | null) => void; onLog: () => void }) {
+export function Recommended({ today, onMore, onPlan, onLog }: { today: DayMeals; onMore: () => void; onPlan: (gymId: string | null) => void; onLog: () => void }) {
   const ownPlan = () => { onPlan(null); };
   // Read again once the food box closes: a plan's "Not in your diet" notes follow the answer (14f review, H2).
   const asked = useAskFirstContext()?.version ?? 0;
@@ -645,31 +644,27 @@ export function Recommended({ onMore, onPlan, onLog }: { onMore: () => void; onP
   if (shown.choice === "gym" && named !== "missing") {
     if (named === "loading" || named === null) return <MealIdeas onMore={onMore} onLog={onLog} choices={choices} planned="loading" />;
     if (named === "failed") return <MealIdeas onMore={onMore} onLog={onLog} choices={choices} planned={{ failed: "Your gym’s meal plan couldn’t load.", retry: gyms.again }} />;
-    return <RecommendedFromGym gym={named} onMore={() => { onPlan(named.gymId); }} onIdeas={onMore} onLog={onLog} choices={choices} />;
+    return <RecommendedFromGym today={today} gym={named} onMore={() => { onPlan(named.gymId); }} onIdeas={onMore} onLog={onLog} choices={choices} />;
   }
   // The gym named is in neither read: drawn as the server starts a choice without it.
   if (shown.choice === "suggested" || (shown.choice === "gym" && !hasMeals(read.data))) return <MealIdeas onMore={onMore} onLog={onLog} choices={choices} />;
-  if (hasMeals(read.data)) return <RecommendedFromPlan plan={read.data} onMore={ownPlan} onIdeas={onMore} onLog={onLog} choices={choices} />;
+  if (hasMeals(read.data)) return <RecommendedFromPlan meals={today} plan={read.data} onMore={ownPlan} onIdeas={onMore} onLog={onLog} choices={choices} />;
   return <MealIdeas onMore={onMore} onLog={onLog} choices={choices} planned={{ build: ownPlan }} />;
 }
 
 /** The gym's plan on the Dashboard: today's next meal from it, as the person's own plan's is shown. */
-function RecommendedFromGym({ gym, onMore, onIdeas, onLog, choices }: { gym: GymOfMine; onMore: () => void; onIdeas: () => void; onLog: () => void; choices: ReactNode }) {
+function RecommendedFromGym({ today, gym, onMore, onIdeas, onLog, choices }: { today: DayMeals; gym: GymOfMine; onMore: () => void; onIdeas: () => void; onLog: () => void; choices: ReactNode }) {
   const plan = gym.plan;
   if (plan === null) return <MealIdeas onMore={onIdeas} onLog={onLog} choices={choices} planned={{ words: <NoGymPlan gym={gym} /> }} />;
   const days = plan.days.map((d) => ({ meals: d.meals.map(gymMeal), under: d.under }));
-  return <RecommendedFromPlan plan={{ days, caution: plan.caution, labelCaution: plan.labelCaution, gymName: gym.name }} from={<GymFrom gym={gym} plan={plan} />} onMore={onMore} onIdeas={onIdeas} onLog={onLog} choices={choices} />;
+  return <RecommendedFromPlan meals={today} plan={{ days, caution: plan.caution, labelCaution: plan.labelCaution, gymName: gym.name }} from={<GymFrom gym={gym} plan={plan} />} onMore={onMore} onIdeas={onIdeas} onLog={onLog} choices={choices} />;
 }
 
 /** `gymName`: a gym's plan, whose foods the app may have no diet info for (food hunt F1). */
 type PlanToday = { days: readonly { meals: readonly DietPlanMeal[]; under: DietPlanDayReply["under"] }[]; caution: string; labelCaution: string | null; gymName?: string };
 
-function RecommendedFromPlan({ plan, from, onMore, onIdeas, onLog, choices }: { plan: PlanToday; from?: ReactNode; onMore: () => void; onIdeas: () => void; onLog: () => void; choices: ReactNode }) {
+function RecommendedFromPlan({ meals: { day, read: mealsRead, again }, plan, from, onMore, onIdeas, onLog, choices }: { meals: DayMeals; plan: PlanToday; from?: ReactNode; onMore: () => void; onIdeas: () => void; onLog: () => void; choices: ReactNode }) {
   const { view } = useMealOutbox();
-  const dayStart = startOfDay(new Date()).getTime();
-  const day = useMemo(() => new Date(dayStart), [dayStart]);
-  // The Food page is the one that tells the outbox a read has caught up.
-  const { read: mealsRead, again } = useDayMeals(day, view.sent, NO_SETTLE);
   const rows = dayRows(mealsRead, view, day);
   // Until today's meals are read, which planned meal is next isn't known.
   if (rows === null) {

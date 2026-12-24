@@ -67,10 +67,13 @@ export type Refused = MealOutboxRefused;
 export interface OutboxView {
   /** Meals the server does not have yet, and is not to lose. */
   waiting: WaitingMeal[];
-  /** Meals the server has just taken, as it keeps them, shown until a read of the day holds them. */
+  /** Meals the server has just taken, as it keeps them, held until every page's read of the day has them. */
   landed: Meal[];
-  /** Meals removed here that a read of the day may still hold: hidden from the day. */
+  /** Meals removed here that some page's read of the day may still hold: hidden from the day. */
   removing: ReadonlySet<string>;
+  /** What a read of the day begun after `upTo` sends may not hold yet. Each page asks for its own read, never for another
+   *  page's: one page's read having a meal says nothing of the next one's (43h's round one, H1). */
+  since: (upTo: number) => Held;
   /** Changes to saved meals the server does not have yet, each meal's in the order made. */
   changing: ReadonlyMap<string, readonly WaitingChange[]>;
   refused: Refused[];
@@ -78,6 +81,17 @@ export interface OutboxView {
   sent: number;
   /** The last write of the file failed: what waits is held in memory only, and written again. */
   unsaved: boolean;
+}
+
+/** `unseen`: sends the server took whose meal did not come back with its answer, so only a newer read can show them. */
+export interface Held { landed: Meal[]; removing: ReadonlySet<string>; unseen: number }
+
+/** One page's reading of the day. */
+export interface DayReader {
+  /** Its read that began when `sent` was `upTo` has come back: what landed or was removed by then is in it. */
+  settle: (upTo: number) => void;
+  /** The page is gone. */
+  leave: () => void;
 }
 
 export interface Outbox {
@@ -94,9 +108,8 @@ export interface Outbox {
   /** Sends what is waiting, in order, until the server cannot take more just now. */
   send: () => Promise<void>;
   forget: (id: string) => void;
-  /** A read of the day that began when `sent` was `upTo` has come back: what landed or was removed by
-   *  then is in it, and no longer needs holding. */
-  settle: (upTo: number) => void;
+  /** A page begins to read the day: what lands or is removed is held until its read, and every other page's, has it. */
+  reader: () => DayReader;
   /** No more sends: the person signed out, or somebody else signed in. */
   stop: () => void;
 }
@@ -139,6 +152,10 @@ export function createOutbox(store: TextStore, sender: Sender, now: () => number
   let refused: Refused[] = [];
   let landed: { seq: number; meal: Meal }[] = [];
   let gone: { seq: number; id: string }[] = [];
+  /** The sends the server took and whose meal its answer did not show. */
+  let unseen: number[] = [];
+  /** The newest read each page has had back, as the number of sends it began after. */
+  const readers = new Map<symbol, number>();
   let sent = 0;
   let started = false;
   // Read through objects and functions: a send that awaits sees what changed meanwhile.
@@ -163,7 +180,25 @@ export function createOutbox(store: TextStore, sender: Sender, now: () => number
       if (e.kind !== "change" || removing.has(e.change.id)) continue;
       changing.set(e.change.id, [...(changing.get(e.change.id) ?? []), e.change]);
     }
-    return { waiting, landed: shown, removing, changing, refused, sent, unsaved: flags.unsaved };
+    const asked = entries.flatMap((e) => (e.kind === "remove" ? [e.id] : []));
+    const [landedNow, goneNow, unseenNow] = [landed, gone, unseen];
+    const since = (upTo: number): Held => ({
+      landed: landedNow.filter((l) => l.seq > upTo && !removing.has(l.meal.id)).map((l) => l.meal),
+      removing: new Set<string>([...asked, ...goneNow.filter((g) => g.seq > upTo).map((g) => g.id)]),
+      unseen: unseenNow.filter((seq) => seq > upTo).length,
+    });
+    return { waiting, landed: shown, removing, since, changing, refused, sent, unsaved: flags.unsaved };
+  }
+
+  /** Lets go of what every page's own read has. With no page reading the day, everything is held for the next. */
+  function letGo() {
+    if (readers.size === 0) return;
+    const least = Math.min(...readers.values());
+    const before = landed.length + gone.length + unseen.length;
+    landed = landed.filter((l) => l.seq > least);
+    gone = gone.filter((g) => g.seq > least);
+    unseen = unseen.filter((seq) => seq > least);
+    if (landed.length + gone.length + unseen.length !== before) changed();
   }
 
   function changed() {
@@ -235,15 +270,17 @@ export function createOutbox(store: TextStore, sender: Sender, now: () => number
       const removed = entries.some((e) => e.kind === "remove" && e.id === mealOf(head));
       if (removed && result.kind === "refused") result = { kind: "done" };
       if (result.kind === "refused" && head.kind === "save") {
-        refused = [...refused, { id: head.meal.id, name: head.meal.body.mealName.slice(0, 200), message: result.message.slice(0, 500) }];
+        refused = [...refused, { id: head.meal.id, name: head.meal.body.mealName.slice(0, 200), message: result.message.slice(0, 500), takenAt: head.meal.body.takenAt }];
       }
       if (result.kind === "refused" && head.kind === "change") {
         // Said as "Your change to Oats wasn't saved." on the Food screen.
-        refused = [...refused, { id: head.change.body.changeId, name: `Your change to ${head.change.name}`.slice(0, 200), message: result.message.slice(0, 500) }];
+        const takenAt = head.change.body.takenAt ?? head.change.takenAt;
+        refused = [...refused, { id: head.change.body.changeId, name: `Your change to ${head.change.name}`.slice(0, 200), message: result.message.slice(0, 500), ...(takenAt === undefined ? {} : { takenAt }) }];
       }
       if (result.kind === "done") {
         sent += 1;
         if (head.kind !== "remove" && result.meal !== undefined) landed = [...landed, { seq: sent, meal: result.meal }];
+        if (head.kind !== "remove" && result.meal === undefined) unseen = [...unseen, sent];
         if (head.kind === "remove") gone = [...gone, { seq: sent, id: head.id }];
       }
       await keep();
@@ -327,11 +364,20 @@ export function createOutbox(store: TextStore, sender: Sender, now: () => number
       changed();
       void keep();
     },
-    settle: (upTo) => {
-      const before = landed.length + gone.length;
-      landed = landed.filter((l) => l.seq > upTo);
-      gone = gone.filter((g) => g.seq > upTo);
-      if (landed.length + gone.length !== before) changed();
+    reader: () => {
+      const me = Symbol("reader");
+      readers.set(me, 0);
+      return {
+        settle: (upTo) => {
+          if (!readers.has(me)) return;
+          readers.set(me, Math.max(upTo, readers.get(me) ?? 0));
+          letGo();
+        },
+        leave: () => {
+          readers.delete(me);
+          letGo();
+        },
+      };
     },
     stop: () => {
       flags.stopped = true;

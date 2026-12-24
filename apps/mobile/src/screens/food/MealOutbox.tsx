@@ -49,7 +49,7 @@ export function MealOutboxProvider({ store, children }: { store: (userId: string
   return <OutboxContext.Provider value={outbox}>{children}</OutboxContext.Provider>;
 }
 
-const EMPTY: OutboxView = { waiting: [], landed: [], removing: new Set(), changing: new Map(), refused: [], sent: 0, unsaved: false };
+const EMPTY: OutboxView = { waiting: [], landed: [], removing: new Set(), since: () => ({ landed: [], removing: new Set(), unseen: 0 }), changing: new Map(), refused: [], sent: 0, unsaved: false };
 const noListen = () => () => undefined;
 
 /** The outbox and what it holds now; null until the person's file is open. */

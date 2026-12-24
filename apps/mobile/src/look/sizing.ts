@@ -45,6 +45,21 @@ export function sideKept(windowWidth: number, inset: number): number {
   return margin >= inset + sizes.edge ? 0 : inset;
 }
 
+/** The Dashboard's Today (43h, as drawn on Kd's phone, 432 wide): the plate `PLATE` wide, a fine line, and three rows beside
+ *  it, each a picture and its number. On a narrower phone the rows' pictures and the gaps are smaller, so a number like
+ *  "12,345" or "1h 31m" keeps its room at the phone's text size; where even that is too little, the rows go under the plate. */
+export const TODAY = { plate: 156, rows: 208, number: 19, widest: 3.6 } as const;
+export function todayShape(pageWidth: number, fontScale: number): { under: boolean; picture: number; gap: number; beside: number } {
+  const inside = Math.min(pageWidth, PAGE_MOST) - sizes.edge * 2;
+  const words = TODAY.number * TODAY.widest * Math.min(Math.max(fontScale, 1), MOST_TEXT_GROWTH);
+  const drawn = { picture: 66, gap: 14, beside: 17 };
+  const small = { picture: 44, gap: 10, beside: 10 };
+  const fits = (s: typeof drawn) => inside - TODAY.plate - 1 - s.beside * 2 - s.picture - s.gap >= words;
+  if (fits(drawn)) return { under: false, ...drawn };
+  if (fits(small)) return { under: false, ...small };
+  return { under: true, ...drawn };
+}
+
 /** The most of the screen's height a page's own picture takes. On a tall phone it never binds; on a
  *  wide screen (an opened Fold or iPhone Duo, a tablet, a phone on its side) the picture would
  *  otherwise fill the screen. */

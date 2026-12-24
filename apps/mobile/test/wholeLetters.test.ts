@@ -59,7 +59,8 @@ const noLine = files(SRC).flatMap((file): string[] =>
 );
 const NO_LINE_NEEDED = [
   // On a large kind of `Txt`'s, which has whole letters.
-  "look/StatTile.tsx value",
+  "screens/dashboard/TodayNumbers.tsx eaten",
+  "screens/dashboard/TodayNumbers.tsx number",
   "screens/Dashboard.tsx figureNumber",
   "screens/progress/Overview.tsx miniValue",
   // Typed into: a phone's own field, which has the line of its letters.

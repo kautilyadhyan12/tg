@@ -30,6 +30,8 @@
 // Food (32c-i, 2026-11-14): `foodfloat` is Kd's "Floating bowl ingredient scan" cut from its background and turned
 // to face left; the meal pictures and the plate's chicken, quinoa and avocado are cut from his bright food posters,
 // without their words or numbers.
+// The Dashboard's Today (43h, 2026-12-24): `stepsshoe` is the shoe alone, cut from `steps`; `hourstrained` and `caloriesburned`
+// lost the empty room round them, so each stands as tall as its row.
 import { colours } from "./colours";
 import anatomy from "../../assets/pictures/anatomy.webp";
 import balance from "../../assets/pictures/balance.webp";
@@ -99,6 +101,7 @@ import setupweek from "../../assets/pictures/setupweek.webp";
 import signin from "../../assets/pictures/signin.webp";
 import squat from "../../assets/pictures/squat.webp";
 import steps from "../../assets/pictures/steps.webp";
+import stepsshoe from "../../assets/pictures/stepsshoe.webp";
 import texcarbs from "../../assets/pictures/texcarbs.webp";
 import texfat from "../../assets/pictures/texfat.webp";
 import texprotein from "../../assets/pictures/texprotein.webp";
@@ -188,6 +191,7 @@ export const pictures = {
   signin,
   squat,
   steps,
+  stepsshoe,
   texcarbs,
   texfat,
   texprotein,
