@@ -1117,7 +1117,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.
 
-**Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done.
+**Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done. **Since 2026-12-24 65c, 62d and 65d to 65g come first** (Kd; `rulings/2026-12-24-65c.md`), then 54n-iii and on.
 
 60. **The exercise list, made fresh** (§13.2 to §13.4). It needs no phone.
     - 60a. [x] **One file for each exercise, and the check** — merged 2026-11-17 (PR #571).
@@ -1130,6 +1130,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 62a. [x] **Each exercise's own picture, and the clip line** — merged 2026-11-25 (PR #640).
     - 62b. [x] **The clip plays** — merged 2026-11-25 (PR #643).
     - 62c. [ ] **Each clip checked against its exercise's camera rules**: once job 54 has that exercise's rules.
+    - 62d. [ ] **KWAZO on the wall behind the person** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`), see-through, never over the body, in every clip and still picture,
+      the published ones made again; the clip tool does it for every new one. Before 65d. Screen job.
 63. **The Exercise Library on the phone** (§13.6; after 60). Split 2026-11-19 by its terminal, after Kd's drawings, in three.
     - 63a. [x] **The Library and an exercise's page** — merged 2026-11-19 (PR #596).
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).
@@ -1156,6 +1158,12 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are job 54's.
     - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
     - 65b. [x] **The Smith machine's four exercises and the plain Calf Raise in the Library** — merged 2026-12-05 (PR #749).
+    - **Before 54n-iii and the rest of job 54 in this folder** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`): the 63 finished camera exercises with no page.
+    - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
+    - 65d. [ ] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups** (12).
+    - 65e. [ ] **Shoulder presses, the front raise, bench presses and chest flies** (14); the Decline Dumbbell Bench Press has no `final` folder.
+    - 65f. [ ] **Curls and triceps** (10), and the Barbell Curl's picture and clip; the Cable Preacher Curl has no `final` folder.
+    - 65g. [ ] **The fast lifts** (14): cleans, the clean and jerk, jerks and push presses, the Sots press, the high pull, thrusters, swings, the kettlebell snatch.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
 

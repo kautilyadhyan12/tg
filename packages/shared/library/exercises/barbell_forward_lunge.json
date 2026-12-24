@@ -1,0 +1,304 @@
+{
+  "id": "barbell_forward_lunge",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus",
+      "soleus"
+    ],
+    "steady": [
+      "glute_med",
+      "calves",
+      "tibialis",
+      "lower_back",
+      "abs",
+      "obliques",
+      "upper_traps"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "sidesTakeTurns": true,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Forward Lunge",
+      "otherNames": [
+        "Barbell lunge"
+      ],
+      "about": "A lunge with a barbell across your upper back: you step forward, lower until both knees are bent, then push back to standing. It works one leg at a time, builds the thighs and glutes, and trains your balance.",
+      "steps": [
+        "Set the bar in a rack at about upper-chest height. Use much less weight than you squat.",
+        "Rest the bar across your upper back, hold it just outside your shoulders, lift it off and step back.",
+        "Stand with your feet hip-width apart, brace your abdominals and look straight ahead.",
+        "Take a long step forward with one leg, landing on your heel and then your whole foot.",
+        "Bend both knees and lower your hips straight down, with your body upright and your front foot flat.",
+        "Lower until your front thigh is about parallel to the floor and your back knee is just above it.",
+        "Push through your front foot to return to standing.",
+        "Step with your other leg on the next rep, and keep changing legs until the set is done."
+      ],
+      "mistakes": [
+        {
+          "id": "step_too_short",
+          "says": "Step too short, which overloads your front knee and lifts its heel. Step far enough that your front shin stays about vertical at the bottom."
+        },
+        {
+          "id": "feet_in_line",
+          "says": "Feet on a tightrope, one directly in line with the other. Keep them hip-width apart side to side, like train tracks."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward, which strains your lower back. Keep your body upright."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Front knee falls inward. Push it out in line with your toes."
+        },
+        {
+          "id": "back_foot_push",
+          "says": "Pushing off your back foot. Drive back up through your front leg."
+        },
+        {
+          "id": "knee_slams",
+          "says": "Back knee bounces off the floor. Lower under control and stop just above the floor."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar is too heavy to keep your balance. Start much lighter than your squat."
+        }
+      ],
+      "cautions": [
+        "If you have knee, hip or lower-back problems, start with bodyweight or light dumbbells and have a coach check your form.",
+        "Lunges test your balance: use a spotter, or a rack with safety pins, for heavy sets."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Lunge",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/BBLunge"
+    },
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Forward Lunge",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/94/forward-lunge/"
+    }
+  ],
+  "clip": {
+    "file": "a5c399e4681fdd242c55efd4039440917b357fc2aff9979ebca889471e524df1.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 190026,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C5C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C2C3"
+      ],
+      "right": [
+        "#C5C4C4",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C4C3C3",
+        "#C3C2C2"
+      ]
+    },
+    "floor": {
+      "at": 606,
+      "colour": "#939193"
+    }
+  },
+  "picture": {
+    "file": "ab7d46143139b598d5cda847d2c8e26b0f467cac53e0f36a9a29b289065e9909.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 25348,
+    "ground": "#C5C4C4",
+    "wall": {
+      "left": [
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4",
+        "#C5C4C4"
+      ],
+      "right": [
+        "#C5C4C4",
+        "#C5C5C5",
+        "#C6C5C5",
+        "#C6C5C5",
+        "#C6C5C5",
+        "#C5C5C5",
+        "#C5C4C5",
+        "#C4C4C4",
+        "#C5C4C4"
+      ]
+    },
+    "floor": {
+      "at": 464,
+      "colour": "#989797"
+    },
+    "small": {
+      "file": "e55602b0f6592349c104ae160da0861008df5ea8713487ffc8a4cdc79d339970.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3872
+    }
+  },
+  "tracked": {
+    "file": "ff54e7c0dd879997714f7cb4290699ee63d73d329896eab5ab8593f5efa781b5.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14926,
+    "points": [
+      [
+        0.269,
+        0.242
+      ],
+      [
+        0.275,
+        0.216
+      ],
+      [
+        0.277,
+        0.215
+      ],
+      [
+        0.28,
+        0.214
+      ],
+      [
+        0.272,
+        0.216
+      ],
+      [
+        0.272,
+        0.216
+      ],
+      [
+        0.273,
+        0.215
+      ],
+      [
+        0.303,
+        0.221
+      ],
+      [
+        0.293,
+        0.219
+      ],
+      [
+        0.277,
+        0.263
+      ],
+      [
+        0.273,
+        0.263
+      ],
+      [
+        0.333,
+        0.342
+      ],
+      [
+        0.304,
+        0.341
+      ],
+      [
+        0.386,
+        0.468
+      ],
+      null,
+      [
+        0.395,
+        0.426
+      ],
+      null,
+      [
+        0.399,
+        0.416
+      ],
+      null,
+      [
+        0.401,
+        0.395
+      ],
+      null,
+      [
+        0.396,
+        0.404
+      ],
+      null,
+      [
+        0.343,
+        0.687
+      ],
+      [
+        0.339,
+        0.683
+      ],
+      [
+        0.197,
+        0.789
+      ],
+      [
+        0.345,
+        0.945
+      ],
+      [
+        0.248,
+        0.994
+      ],
+      [
+        0.463,
+        0.979
+      ],
+      [
+        0.287,
+        0.993
+      ],
+      [
+        0.487,
+        0.969
+      ],
+      null,
+      null
+    ]
+  }
+}

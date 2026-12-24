@@ -92,6 +92,7 @@ const fact = (r: repo.FactRow): SetFact => ({
   position: r.set_index,
   ...unitAndDone(r.measured_in, r.reps, r.hold_ms),
   weightGrams: r.weight_grams,
+  sidesTakeTurns: r.sides_take_turns,
 });
 
 /** What each workout lifted, of the sets in reps: a group's unit is decided by the same rule as a set's. */

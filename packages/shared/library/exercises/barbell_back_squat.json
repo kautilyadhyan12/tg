@@ -1,0 +1,335 @@
+{
+  "id": "barbell_back_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductor_magnus",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "soleus"
+    ],
+    "steady": [
+      "lower_back",
+      "abs",
+      "obliques",
+      "calves",
+      "upper_traps",
+      "middle_traps",
+      "rhomboids",
+      "rear_delts"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Back Squat",
+      "otherNames": [
+        "Back squat",
+        "Barbell squat"
+      ],
+      "about": "A squat with a barbell across your upper back: you lower your hips until your thighs are at least parallel to the floor, then stand back up. It builds strength in the thighs and glutes, and in the trunk that holds you steady.",
+      "steps": [
+        "Set the bar in a rack at about mid-chest height, with the safety pins just below the lowest point of your squat.",
+        "Step under the bar, rest it across your upper back and hold it a little wider than your shoulders.",
+        "Stand up to lift it off, take two or three small steps back, and set your feet about shoulder-width apart, toes turned slightly out.",
+        "Take a big breath into your belly and brace your abdominals.",
+        "Push your hips back and bend your knees together, keeping your chest up and your knees in line with your toes.",
+        "Lower until the crease of your hips is level with or below the top of your knees, with your back flat and heels down.",
+        "Push the floor away and stand up, your hips and shoulders rising together.",
+        "Stand tall, then take a new breath and brace before the next rep.",
+        "After the last rep, walk forward until the bar touches the rack, then lower it into place."
+      ],
+      "mistakes": [
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you lower. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and the bar over the middle of your feet."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest. Use less weight and drive your hips and chest up together."
+        },
+        {
+          "id": "quarter_reps",
+          "says": "Squat stops well above parallel. Lower until your thighs are at least parallel, as far as your back stays flat."
+        },
+        {
+          "id": "neck_crank",
+          "says": "Looking up too far, which strains your neck. Keep your head in line with your back."
+        },
+        {
+          "id": "safety_stops",
+          "says": "Not setting the safety pins. Set them just below the lowest point of your squat, or have a spotter when the bar is heavy."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight goes up too soon. Learn the squat with an empty bar, then add weight in small steps."
+        }
+      ],
+      "cautions": [
+        "If you have knee, hip or back pain, or any injury, get checked by a physiotherapist or a qualified coach before squatting heavy."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Squat",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/BBSquat"
+    },
+    {
+      "name": "CrossFit, Essentials: The Back Squat",
+      "url": "https://www.crossfit.com/essentials/the-back-squat"
+    }
+  ],
+  "clip": {
+    "file": "930efe6ec6398abbe70f4c4957ddad136f43c20df38904e4a737aa5b0cadfe62.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 186961,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D4D4D4",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D4D4D4",
+        "#D3D3D3"
+      ],
+      "right": [
+        "#D4D4D4",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D5D5D5",
+        "#D4D4D4",
+        "#D4D4D4",
+        "#D4D4D4"
+      ]
+    },
+    "floor": {
+      "at": 502,
+      "colour": "#9C9D9C"
+    }
+  },
+  "picture": {
+    "file": "9636ecb6c736f16e408a94acec866147fb6ce2160f94410d72f8c4ca269eefdb.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 30038,
+    "ground": "#D4D4D4",
+    "wall": {
+      "left": [
+        "#D4D4D4",
+        "#D5D4D5",
+        "#D4D4D4",
+        "#D4D4D4",
+        "#D5D4D5",
+        "#D5D4D5",
+        "#D4D4D4",
+        "#D4D3D3",
+        "#D4D4D4"
+      ],
+      "right": [
+        "#D4D4D4",
+        "#D5D5D5",
+        "#D5D4D5",
+        "#D5D4D5",
+        "#D5D4D4",
+        "#D4D4D4",
+        "#D5D4D5",
+        "#D4D4D4",
+        "#D4D4D4"
+      ]
+    },
+    "floor": {
+      "at": 494,
+      "colour": "#A7A6A7"
+    },
+    "small": {
+      "file": "cd7391f37393d6827988272768d14359ea10daf0e7e515f98df942e72f74458e.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 4824
+    }
+  },
+  "tracked": {
+    "file": "daeb785a9d3c4eb196450fbfde5f191ffc8736ed0f555120407946ba23549856.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14760,
+    "points": [
+      [
+        0.432,
+        0.419
+      ],
+      [
+        0.44,
+        0.403
+      ],
+      [
+        0.443,
+        0.402
+      ],
+      [
+        0.447,
+        0.401
+      ],
+      [
+        0.435,
+        0.402
+      ],
+      [
+        0.434,
+        0.402
+      ],
+      [
+        0.433,
+        0.402
+      ],
+      [
+        0.463,
+        0.408
+      ],
+      [
+        0.445,
+        0.41
+      ],
+      [
+        0.44,
+        0.436
+      ],
+      [
+        0.433,
+        0.434
+      ],
+      [
+        0.512,
+        0.501
+      ],
+      [
+        0.443,
+        0.503
+      ],
+      [
+        0.567,
+        0.586
+      ],
+      [
+        0.437,
+        0.544
+      ],
+      [
+        0.546,
+        0.491
+      ],
+      [
+        0.418,
+        0.47
+      ],
+      [
+        0.547,
+        0.466
+      ],
+      [
+        0.411,
+        0.454
+      ],
+      [
+        0.544,
+        0.463
+      ],
+      [
+        0.415,
+        0.451
+      ],
+      [
+        0.539,
+        0.473
+      ],
+      [
+        0.418,
+        0.457
+      ],
+      [
+        0.534,
+        0.692
+      ],
+      [
+        0.488,
+        0.702
+      ],
+      [
+        0.52,
+        0.715
+      ],
+      [
+        0.394,
+        0.713
+      ],
+      [
+        0.543,
+        0.876
+      ],
+      [
+        0.443,
+        0.856
+      ],
+      [
+        0.551,
+        0.898
+      ],
+      [
+        0.458,
+        0.883
+      ],
+      [
+        0.522,
+        0.938
+      ],
+      [
+        0.404,
+        0.902
+      ]
+    ]
+  }
+}

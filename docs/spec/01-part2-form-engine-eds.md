@@ -5003,17 +5003,17 @@ tests, so GitHub refuses a faulty file.
 | Name, other names | the other names are for search ("press-up" finds Push-up) |
 | Kind | one of: strength · cardio · plyometrics · stretching · mobility · yoga · Pilates (60a, from the old web's 11 categories and the public list's 7: body areas are the muscle filter, "bodyweight" the equipment filter, HIIT and endurance are cardio, powerlifting, Olympic lifting and strongman are strength; "Rehabilitation" is dropped, a health claim for a fitness app) |
 | Muscles | three rows, each from the file's named source: main (what it calls primary), also worked (its other movers), keeps you steady (what it calls stabilisers). ONE fixed list of specific muscles (63a, Kd 2026-11-19: *"accurate specific"*): every muscle seen on the body's surface, each a shape of the phone's figures (front, side and rear deltoid; upper and lower chest; the three visible quadriceps heads; the two hamstrings; gastrocnemius and soleus; and so on), and the deep ones a source names (rotator cuff, transverse abdominis), which light the shape over them. `packages/shared/src/library/words.ts` holds the list and each muscle's plain name and anatomical name |
-| Equipment | from one fixed list (60a): barbell, dumbbell, kettlebell, EZ curl bar, weight plate, cable machine, machine, Smith machine, resistance band, pull-up bar, dip bars, gymnastic rings, suspension trainer, bench, box, step, chair, jump rope, medicine ball, exercise ball, foam roller, mat, treadmill, rowing machine, exercise bike; empty means none, and a wall or the floor is not equipment |
+| Equipment | from one fixed list (60a): barbell, dumbbell, kettlebell, EZ curl bar, weight plate, PVC pipe (65c), cable machine, machine, Smith machine, resistance band, pull-up bar, dip bars, gymnastic rings, suspension trainer, bench, box, step, chair, jump rope, medicine ball, exercise ball, foam roller, mat, treadmill, rowing machine, exercise bike; empty means none, and a wall or the floor is not equipment |
 | Level | beginner · intermediate · advanced |
 | A set is measured in | reps or time. This is what a set's target is, said once; it replaces every family-code rule |
 | Weight | a set never takes one · may · usually does |
-| Each side | whether a set is done for each side |
+| Each side | whether a set is done for each side. Not where the legs take turns within a set (the lunges and the step-up, 65c): their number is for both legs together, as the camera counts it, their steps say to change legs, and their file says `sidesTakeTurns`, so that no one-rep max is estimated from both legs' reps (never with each side; the check refuses both) |
 | Starting numbers | the sets and target offered when it is added to a workout; the person changes them |
 | Energy (MET) | the file names a code of the 2024 Adult Compendium of Physical Activities; the MET is read from the Compendium table, copied from the Compendium's own pages, and is never typed in an exercise's file (60a) |
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5216,6 +5216,34 @@ next exercise folder 1 made (54f, 54g, 54h).
   clip's first frame (her hair's top 9.4 % down and its middle 59.2 % across; the plain wall's top row carried up 85 rows and the
   floor's foot row down 62, then cut 612×1088), and his `calf_raise_final.mp4` (360×640) sharpened as his other finals are
   (Lanczos to 1080×1920, unsharp 5:5:0.8:3:3:0.3, CRF 17). The clip's desk is not the picture's table.
+
+**As built in 65c (2026-12-24; `rulings/2026-12-24-65c.md`).** Eight squats, four lunges and the step-up, the first of the 63
+camera exercises that had no page.
+- **Thirteen pages** (Barbell Back, Front, Overhead and Zercher Squat; Kettlebell Front Squat; PVC Front and Overhead Squat; Plate
+  Goblet Squat; Barbell, Kettlebell and Plate Forward Lunge; Dumbbell Reverse Lunge; Dumbbell Step-Up), from Kd's research files,
+  checked against the pages of ExRx, CrossFit, NASM and ACE named in each file (the Zercher squat's is BarBend's guide: ExRx's page
+  of it refuses a reader without an account, and neither ACE nor NASM has one); each joined to its camera file, its mistakes the
+  camera file's in its order.
+- **A clip in another room than its picture** (`--own-room`): Kd's Barbell Front Squat clip stands before a mid-grey wall (#8B8D8C)
+  and its picture before a near-white one (#DCDCDC), his Kettlebell Forward Lunge's (#9FA5A3) against #D1D1D6, past the 24 shades a
+  clip's grey may be moved; 65b's one colour laid a fogged frame round the front squat. The clip keeps its own colours, its own
+  wall and floor are written in its file, and the phone runs them round it once it plays, its own wall's top above it in place
+  of its picture's (`ClipOver`; the same colour for every clip made before), up behind the page's and a workout's top buttons too (`above`).
+- **A wide picture's card** (the first in the Library): the picture stops short of the small muscle box, and its floor line is worked out
+  for that width, not the card's (`PictureGround`'s `beside`); a tall picture's is unchanged.
+- **A floor too close to its wall to be read** (`--no-floor`): the Dumbbell Reverse Lunge's picture steps 13 to 20 shades at its
+  floor, read at row 1048 on its left and 1112 on its right; each side's nine colours run from top to foot instead.
+- **A clip that cuts the person off** (`--cut-off`): the Barbell Forward Lunge's cuts his hair and his feet, the Kettlebell Forward
+  Lunge's vignette reads as a person at its top; the whole top and foot melt, the 8 rows along each all wall and floor
+  (`CUT_OFF_CLEAR`: melted from the first row, 7.4 shades off at the top and 6.9 at the foot; 2.0 with it).
+- **A thing crossing a side is no shading of the wall** (`wallClear`): the front squat's bar passes its clip's right edge and read
+  as one stop 46 shades darker than those above and below it; a stop 24 or more off two neighbours that agree within 16 takes the
+  colour half way between them. Done for a clip's walls and a picture's.
+- **No estimated one-rep max where the legs take turns** (round one, H2): 10 lunges at 40 kg are 5 on each leg, and Epley's formula said
+  53.3 kg for 46.7. The server reads `sidesTakeTurns` from the exercise's published row with its sets (`training/records.ts`), so neither
+  its records nor a "New record" name one; its heaviest, most reps and most lifted are kept. The row is opened once for each set sent,
+  never for each ever done: 46,800 sets of three exercises over five years, 184 ms of the database's time (445 opened for each;
+  medians of 5, the laptop's Postgres, 2026-12-24).
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
