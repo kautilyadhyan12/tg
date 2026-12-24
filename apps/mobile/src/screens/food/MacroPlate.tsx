@@ -19,8 +19,9 @@ const SHOWN = 180;
 const C = SIZE / 2;
 const RIM = 100;
 const WELL = 90;
-const HUB = 35;
-const INNER = 36;
+/** The middle: Food's holds the calories in words; the small plate's holds none, so its food reaches further in (43h). */
+const WORDED = { hub: 35, inner: 36 } as const;
+const PLAIN = { hub: 20, inner: 22 } as const;
 const OUTER = 82;
 
 /** A part's cut-out is named by how far its food reaches: Android keeps a cut-out's first shape under its
@@ -34,8 +35,9 @@ export interface PlateNumbers {
   fatG: number;
 }
 
-/** The plate itself, `shown` points across: its rim the calories, its three parts filling with what was eaten. */
-function PlateDrawing({ goal, eaten, shown }: { goal: PlateNumbers; eaten: PlateNumbers | null; shown: number }) {
+/** The plate itself, `shown` points across: its rim the calories, its three parts filling from `middle` outward with what
+ *  was eaten. */
+function PlateDrawing({ goal, eaten, shown, middle }: { goal: PlateNumbers; eaten: PlateNumbers | null; shown: number; middle: { hub: number; inner: number } }) {
   const id = useId().replace(/:/g, "");
   const around = 2 * Math.PI * RIM;
   const calShare = plateShare(eaten?.kcal ?? null, goal.kcal);
@@ -51,10 +53,10 @@ function PlateDrawing({ goal, eaten, shown }: { goal: PlateNumbers; eaten: Plate
           <Stop offset="1" stopColor={colours.calDeep} />
         </LinearGradient>
         {PLATE_PARTS.map((p) => {
-          const reach = fillReach(plateShare(eaten?.[p.key] ?? null, goal[p.key]), INNER, OUTER);
+          const reach = fillReach(plateShare(eaten?.[p.key] ?? null, goal[p.key]), middle.inner, OUTER);
           return (
             <ClipPath key={clipId(p.key, id, reach)} id={clipId(p.key, id, reach)}>
-              <Path d={partPath(C, C, p.from, p.from + PART_SWEEP, INNER, reach)} />
+              <Path d={partPath(C, C, p.from, p.from + PART_SWEEP, middle.inner, reach)} />
             </ClipPath>
           );
         })}
@@ -78,11 +80,11 @@ function PlateDrawing({ goal, eaten, shown }: { goal: PlateNumbers; eaten: Plate
       <Circle cx={C} cy={C} r={WELL} fill={colours.plateWell} stroke={colours.scrim} strokeWidth={2} />
       {PLATE_PARTS.map((p) => {
         const share = plateShare(eaten?.[p.key] ?? null, goal[p.key]);
-        const reach = fillReach(share, INNER, OUTER);
+        const reach = fillReach(share, middle.inner, OUTER);
         const to = p.from + PART_SWEEP;
         return (
           <G key={p.key}>
-            <Path d={partPath(C, C, p.from, to, INNER, OUTER)} fill={colours[p.colour]} fillOpacity={0.1} stroke={colours[p.colour]} strokeOpacity={0.85} strokeWidth={1.5} strokeDasharray="4 3" />
+            <Path d={partPath(C, C, p.from, to, middle.inner, OUTER)} fill={colours[p.colour]} fillOpacity={0.1} stroke={colours[p.colour]} strokeOpacity={0.85} strokeWidth={1.5} strokeDasharray="4 3" />
             <Path d={edgePath(C, C, p.from + 2, to - 2, OUTER + 4)} stroke={colours[p.colour]} strokeOpacity={0.55} strokeWidth={3} strokeLinecap="round" fill="none" />
             {share > 0 ? (
               <>
@@ -98,7 +100,7 @@ function PlateDrawing({ goal, eaten, shown }: { goal: PlateNumbers; eaten: Plate
           </G>
         );
       })}
-      <Circle cx={C} cy={C} r={HUB} fill={colours.page} stroke={colours.lineStrong} strokeWidth={1} />
+      <Circle cx={C} cy={C} r={middle.hub} fill={colours.page} stroke={colours.lineStrong} strokeWidth={1} />
     </Svg>
   );
 }
@@ -112,7 +114,7 @@ export function SmallPlate({ goal, eaten }: { goal: PlateNumbers | null; eaten: 
   return (
     <View style={styles.smallTable}>
       <Fork height={94} />
-      <PlateDrawing goal={goal ?? NO_GOAL} eaten={eaten} shown={112} />
+      <PlateDrawing goal={goal ?? NO_GOAL} eaten={eaten} shown={112} middle={PLAIN} />
       <Knife height={94} />
     </View>
   );
@@ -131,7 +133,7 @@ export function MacroPlate({ goal, eaten: eatenSoFar, left, planned = false }: {
           accessible
           accessibilityLabel={planned ? `${count(goal.kcal)} kcal a day` : `Calories, ${eaten === null ? "not known" : count(eaten.kcal)} of ${count(goal.kcal)} kcal`}
         >
-          <PlateDrawing goal={goal} eaten={eaten} shown={SHOWN} />
+          <PlateDrawing goal={goal} eaten={eaten} shown={SHOWN} middle={WORDED} />
           <View style={styles.hub} pointerEvents="none">
             <Txt kind="strong" numberOfLines={1} fit style={styles.hubNumber}>
               {eaten === null ? NOT_KNOWN : count(eaten.kcal)}
@@ -185,7 +187,7 @@ const styles = StyleSheet.create({
   table: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
   smallTable: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   plate: { width: SHOWN, height: SHOWN, alignItems: "center", justifyContent: "center" },
-  hub: { position: "absolute", width: ((HUB * 2 - 6) * SHOWN) / SIZE, alignItems: "center" },
+  hub: { position: "absolute", width: ((WORDED.hub * 2 - 6) * SHOWN) / SIZE, alignItems: "center" },
   hubNumber: { fontSize: 16, lineHeight: 20 },
   parts: { flexDirection: "row", gap: 8 },
   part: { flex: 1, alignItems: "center", gap: 1 },

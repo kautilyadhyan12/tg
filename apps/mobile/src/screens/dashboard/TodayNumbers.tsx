@@ -182,7 +182,8 @@ const styles = StyleSheet.create({
   under: { paddingTop: 4, gap: 10 },
   plateAlone: { alignItems: "center" },
   ruleAcross: { height: 1, backgroundColor: colours.lineStrong },
-  glow: { position: "absolute", top: -14, bottom: -2, left: -18, right: -18, experimental_backgroundImage: plateGlow },
+  // Under the plate and into the number below it.
+  glow: { position: "absolute", top: -14, bottom: -46, left: -18, right: -18, experimental_backgroundImage: plateGlow },
   eaten: { fontSize: 24, marginTop: 8 },
   centre: { textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", minHeight: 56, paddingVertical: 4 },

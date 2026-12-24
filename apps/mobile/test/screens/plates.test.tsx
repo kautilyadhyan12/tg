@@ -47,7 +47,7 @@ describe("the Dashboard's small plate (43h)", () => {
     await render(<SmallPlate goal={goal} eaten={eaten} />);
     const cuts = drawn("RNSVGClipPath").flatMap((c) => c.children.filter((k) => k.type === "RNSVGPath").map((k) => String(k.props["d"])));
     const [protein] = PLATE_PARTS;
-    expect(cuts).toContain(partPath(112, 112, protein.from, protein.from + PART_SWEEP, 36, 59));
+    expect(cuts).toContain(partPath(112, 112, protein.from, protein.from + PART_SWEEP, 22, 52));
     expect(drawn("RNSVGImage")).toHaveLength(3);
     expect(screen.queryAllByText(/./)).toHaveLength(0);
   });
