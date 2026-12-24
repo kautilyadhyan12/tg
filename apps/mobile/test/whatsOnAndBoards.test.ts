@@ -14,7 +14,8 @@ import { laneLength, seatsOf, splitBoard, stepOf, STEP_TALL } from "../src/scree
 import { MEDAL_LEAVES, carvedParts, challengeGroups, coinOf, medalOf, winnerOf } from "../src/screens/gym/challengesView";
 import { BUSY_DAY, MORE_CLASSES, NO_CLASSES_THAT_DAY, classFact, clockParts, dayGroups, dayInRow, dayLine, dayPartOf, hasPlaceOn, mineLine, openingDay, weekDays } from "../src/screens/gym/classesView";
 import { eventRowFacts, eventWaitingLine, monthHeadings } from "../src/screens/gym/eventsView";
-import { LINES_WHOLE, MESSAGE_ABOUT, cutToLines, whenParts } from "../src/screens/gym/inboxView";
+import { MESSAGE_ABOUT, MESSAGE_LINES, whenParts } from "../src/screens/gym/inboxView";
+import { cutToLines } from "../src/look/cutLines";
 import { hasSessionOn, sessionRow, timesAcross } from "../src/screens/gym/ptView";
 
 // The rules behind the redrawn pages (44c): who stands on a podium, what a medal says, which day opens, what a message is
@@ -349,12 +350,12 @@ describe("Inbox: what a message is about, when it came, and a long one", () => {
   // As the phone gives them: each line's words, and how wide they came out (7 points a letter here), in a box 240 wide, where
   // "… More" takes 54.
   const laid = (lines: readonly string[], letter = 7) => lines.map((text) => ({ text, width: Array.from(text.trimEnd()).length * letter }));
-  const cut = (lines: readonly string[], letter?: number) => cutToLines(laid(lines, letter), 240, 54);
+  const cut = (lines: readonly string[], letter?: number) => cutToLines(laid(lines, letter), 240, 54, MESSAGE_LINES);
   const lines = ["Over the holidays the studio keeps ", "shorter hours. From Thursday 24 ", "December to Friday 1 January we ", "open at 08:00 and close at 14:00, ", "and there are no evening classes."];
 
   it("five lines or more are cut to three, at a word, with room for More; four are whole", () => {
     expect(cut(lines)).toBe("Over the holidays the studio keeps shorter hours. From Thursday 24 December to Friday 1");
-    expect(cut(lines.slice(0, LINES_WHOLE))).toBeNull();
+    expect(cut(lines.slice(0, MESSAGE_LINES.whole))).toBeNull();
     expect(cut([])).toBeNull();
   });
 

@@ -33,8 +33,8 @@ export interface BoardPerson {
   mark?: ReactNode;
   /** What a screen reader says. */
   say: string;
-  /** Null where a press opens nothing. */
-  onPress: (() => void) | null;
+  /** Opens the person's page, the reader's own as anybody's. */
+  onPress: () => void;
 }
 
 const METALS = { 1: "gold", 2: "silver", 3: "bronze" } as const;
@@ -98,11 +98,7 @@ function Stand({ person, seat }: { person: BoardPerson | null; seat: 1 | 2 | 3 }
       </View>
     </>
   );
-  return person.onPress === null ? (
-    <View testID={`row-${person.userId}`} accessible accessibilityLabel={person.say} style={across}>
-      {inside}
-    </View>
-  ) : (
+  return (
     <Pressable testID={`row-${person.userId}`} accessibilityRole="button" accessibilityLabel={person.say} onPress={person.onPress} style={({ pressed }) => [across, pressed ? styles.pressed : null]}>
       {inside}
     </Pressable>
@@ -162,11 +158,7 @@ export function Lane({ person, length }: { person: BoardPerson; length: number }
     </>
   );
   const look = [styles.lane, person.isMe ? styles.laneMine : null];
-  return person.onPress === null ? (
-    <View testID={`row-${person.userId}`} accessible accessibilityLabel={person.say} style={look}>
-      {inside}
-    </View>
-  ) : (
+  return (
     <Pressable testID={`row-${person.userId}`} accessibilityRole="button" accessibilityLabel={person.say} onPress={person.onPress} style={({ pressed }) => [look, pressed ? styles.pressed : null]}>
       {inside}
     </Pressable>
@@ -235,20 +227,27 @@ export function OneFlame({ c, tall = 19 }: { c: LeaderboardCircle; tall?: number
   );
 }
 
-/** The person holding the phone, by the letters of their own name: a board does not send them where they are not on it. */
-export function useMyself(): { userId: string; initials: string } | null {
+/** The person holding the phone, by their own name and its letters: a board does not send them where they are not on it. */
+export function useMyself(): { userId: string; name: string; initials: string } | null {
   const { state } = useSession();
-  return state.kind === "in" ? { userId: state.user.id, initials: lettersOf(state.user.displayName) } : null;
+  return state.kind === "in" ? { userId: state.user.id, name: state.user.displayName, initials: lettersOf(state.user.displayName) } : null;
 }
 
+/** What a screen reader says of the person's own circle or row, which opens their own page (Kd, 2026-12-24). */
+const SEE_YOURS = "See your profile";
+
 /** The person's own place, kept at the foot of the screen: their circle, their place, what stands beside it, their number,
- *  and what the page has to say about it under that. */
-export function YouFoot({ person, place, middle, number, bottom, onPress, children, testID }: { person: { userId: string; initials: string } | null; place: string; middle?: ReactNode; number: string; bottom: number; onPress?: () => void; children?: ReactNode; testID?: string }) {
+ *  and what the page has to say about it under that. `onPerson`: their circle opens their own page. */
+export function YouFoot({ person, place, middle, number, bottom, onPress, onPerson, children, testID }: { person: { userId: string; initials: string } | null; place: string; middle?: ReactNode; number: string; bottom: number; onPress?: () => void; onPerson: () => void; children?: ReactNode; testID?: string }) {
   // A long place ("Not ranked yet") takes the row, and what stands beside it goes under them.
   const under = place.length > LONG_NUMBER;
   const row = (
     <View style={styles.footRow}>
-      {person === null ? null : <PersonCircle person={person} size={44} tone="mine" glow />}
+      {person === null ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={SEE_YOURS} hitSlop={6} onPress={onPerson}>
+          <PersonCircle person={person} size={44} tone="mine" glow />
+        </Pressable>
+      )}
       <View style={styles.footPlace}>
         <Txt kind="eyebrow">You</Txt>
         <Txt colour="text" style={styles.footBig}>

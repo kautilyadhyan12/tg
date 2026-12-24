@@ -26,6 +26,7 @@ import { failedTotals } from "../payments/failedPaymentsRepo.js";
 import { refundsToReview } from "../payments/refundsToReviewRepo.js";
 import { countReported } from "../posts/repo.js";
 import { reportedComments } from "../posts/commentsRepo.js";
+import { countReportedPictures } from "../pictures/repo.js";
 import { requireStaff } from "../service.js";
 import { READ_SCOPE } from "../payments/chargebacks.js";
 import { readConnection, readGym } from "../payments/repo.js";
@@ -86,7 +87,11 @@ export async function getAttention(deps: AttentionDeps, gymId: string, userId: s
     members ? countWantsWaiting(deps.sql, gymId).then((count) => ({ count })) : null,
     may("members.read") ? countAtRisk(deps.sql, gymId, now).then((count) => (count === null ? null : { count })) : null,
     may("posts.manage")
-      ? Promise.all([countReported(deps.sql, gymId), reportedComments(deps.sql, gymId, 1)]).then(([posts, rows]) => ({ posts, comments: rows[0]?.total ?? 0 }))
+      ? Promise.all([countReported(deps.sql, gymId), reportedComments(deps.sql, gymId, 1), countReportedPictures(deps.sql, gymId, now)]).then(([posts, rows, pictures]) => ({
+          posts,
+          comments: rows[0]?.total ?? 0,
+          pictures,
+        }))
       : null,
   ]);
 

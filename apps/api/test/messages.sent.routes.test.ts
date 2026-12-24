@@ -5,6 +5,8 @@
 // messages, whose words can name a member, read by another gym or by staff who may not
 // send one. Two gyms each send a message that names somebody; every kind of caller asks.
 import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
@@ -18,6 +20,7 @@ import {
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js";
 import { hourlyTidyUp } from "../src/modules/orgs/hourlyTidyUp.js";
 import { forgetOldGroupMessages, sentMessagesKeptSince } from "../src/modules/orgs/messages/group.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
@@ -517,7 +520,7 @@ d("the list of sent messages: whose it is, who may read it, and how long it is k
     // it removes every gym's messages sent a year before NOON, a click-through gym's
     // included. Its staged-uploads part is kept to these two gyms: other test files stage
     // uploads on this database while this runs.
-    const first = await hourlyTidyUp({ sql, log: { info: () => undefined } }, NOON, [iron.id, oak.id]);
+    const first = await hourlyTidyUp({ sql, log: { info: () => undefined, warn: () => undefined }, photos: createDiskPhotoStore(join(tmpdir(), "aihg-sentm-no-photos")) }, NOON, [iron.id, oak.id]);
     expect(first.groupMessagesForgotten).toBeGreaterThanOrEqual(3);
     const after = await left();
     expect(after.sent).toEqual(["A minute inside the year", "Oak, last week", "Yesterday"]);

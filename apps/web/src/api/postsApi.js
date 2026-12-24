@@ -16,6 +16,12 @@ import {
   reportedGymPostCommentsResponseSchema,
   reportedGymPostResponseSchema,
   reportedGymPostsResponseSchema,
+  keptPersonPictureResponseSchema,
+  personPicturePath,
+  personPicturesPath,
+  removedPersonPictureResponseSchema,
+  reportedPersonPicturesResponseSchema,
+  staffPersonPictureResponseSchema,
   staffGymPostCommentsResponseSchema,
   staffGymPostResponseSchema,
   staffGymPostsResponseSchema,
@@ -131,4 +137,18 @@ export const staffCommentsService = {
   keep: (gymId, commentId, { allReports, reportsMark }) => readThrough(keptGymPostResponseSchema, 'the change', authApi.post(`${commentPath(gymId, commentId)}/keep`, { allReports, reportsMark })),
   /** The gym's switch: whether its members may comment. */
   setMembersCanComment: (gymId, membersCanComment) => readThrough(gymPostCommentSettingsSchema, 'the change', authApi.put(`${commentsPath(gymId)}/settings`, { membersCanComment })),
+};
+
+// PEOPLE'S OWN PHOTOS IN THE CONSOLE (ROADMAP Stage 5 item 44d), for staff holding `posts.manage`.
+/** Where a person's photo is shown from: an <img> address, as a post's is. */
+export const personPhotoUrl = ({ gymId, pictureId }) => `${authApi.defaults.baseURL ?? ''}${personPicturePath(gymId, pictureId)}`;
+
+export const staffPicturesService = {
+  /** The reported photos nobody has answered yet, longest waiting first. */
+  reported: (gymId) => readThrough(reportedPersonPicturesResponseSchema, 'the reported photos', authApi.get(`${personPicturesPath(gymId)}/reported`)),
+  /** One of the business's people's photo: its id, or null. */
+  person: (gymId, userId) => readThrough(staffPersonPictureResponseSchema, 'their photo', authApi.get(`${personPicturesPath(gymId)}/staff/people/${encodeURIComponent(userId)}`)),
+  /** Keeps a reported photo, while its reports are exactly the ones the list item was sent with. */
+  keep: (gymId, pictureId, reportsMark) => readThrough(keptPersonPictureResponseSchema, 'the change', authApi.post(`${personPicturePath(gymId, pictureId)}/keep`, { reportsMark })),
+  remove: (gymId, pictureId) => readThrough(removedPersonPictureResponseSchema, 'the change', authApi.delete(personPicturePath(gymId, pictureId))),
 };

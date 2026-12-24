@@ -7,6 +7,7 @@ import { staffPersonPosts, stopBox, withPage, withStopped, withoutPost } from '.
 import { withCommentCount } from '../../components/gym/commentsConsoleView';
 import PostCard from './UpdatesPostCard';
 import SaidHere from './SaidHere';
+import { PersonPhotoRow } from './UpdatesPhotos';
 import { saidPlace } from './saidPlace';
 
 // ONE PERSON'S POSTS, FOR STAFF (spec Part 3 §15.2, §15.5; ROADMAP 19b-ii-c): what they
@@ -74,6 +75,7 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
   );
   return (
     <section className="flex flex-col gap-3" aria-label={lines.title} data-testid="person-posts">
+      <PersonPhotoRow gymId={gymId} person={person} readOnly={readOnly} onChanged={onChanged} />
       {heading ? <h3 className="c-s16 c-w6 c-t1">{lines.title}</h3> : null}
       {state.loading ? <p className="c-s14 c-t2">Loading…</p> : null}
       {state.error !== null ? (

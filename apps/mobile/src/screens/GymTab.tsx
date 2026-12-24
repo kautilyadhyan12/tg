@@ -46,6 +46,7 @@ import { UpdatesPage, type UpdatesPlace } from "./gym/Updates";
 import { WaiverAsk, WaiverPage, type WaiverPlace } from "./gym/Waiver";
 import { AgreementAsk, AgreementPage, type AgreementPlace } from "./gym/Agreement";
 import { AGREEMENTS_ASK_TITLE, AGREEMENT_ASK_TITLE, agreementAskLine, agreementsAskLine } from "./gym/agreementView";
+import { useMyPictureFile } from "./gym/MyPictureCircle";
 import { makePhonePass, phoneDay } from "./gym/phonePass";
 import { NO_ANSWER } from "./SignIn";
 import { useProState } from "./pro/ProState";
@@ -97,6 +98,7 @@ export function GymScreen() {
   // The kind of place whose Show my pass was pressed, or null with the pass closed. The pass is the
   // person's, the same at every place; the kind says only who scans it.
   const [passOrgType, setPassOrgType] = useState<string | null>(null);
+  const ownPicture = useMyPictureFile(passOrgType !== null);
   // Counted up when each place's days are to be read again: with the places, and when the pass closes,
   // as a scan at the desk while it was open made a visit.
   const [visitsRead, setVisitsRead] = useState(0);
@@ -270,7 +272,7 @@ export function GymScreen() {
       if (tapAsked.kind === "membership") setMembershipAt({ id: asked.id, name: asked.name });
       else if (tapAsked.kind === "buy") setBuyAt({ id: asked.id, name: asked.name, resume: tapAsked.purchaseId });
       else if (tapAsked.kind === "inbox") setInboxAt({ id: asked.id, name: asked.name, orgType: asked.orgType, latestCheer: asked.latestCheer, latestNudge: asked.latestNudge });
-      else if (tapAsked.kind === "comment") setUpdatesAt({ ...at, postId: tapAsked.postId });
+      else if (tapAsked.kind === "comment") setUpdatesAt({ ...at, logoId: asked.logoId, postId: tapAsked.postId });
       else if (tapAsked.what === "class") setClassesAt({ ...at, week: weekOfDay(tapAsked.day, asked.timezone, Date.now()), sessionId: tapAsked.id });
       else setEventsAt({ ...at, eventId: tapAsked.id });
     }
@@ -319,7 +321,7 @@ export function GymScreen() {
   // A place's things on their shelves, what goes together on one. Buy stands there only where the place sells something in
   // the app, Waiver only once it is signed.
   const shelvesAt = (org: (typeof joined)[number]): ShelfThing[][] => {
-    const here = { id: org.id, name: org.name, clockFormat: org.clockFormat };
+    const here = { id: org.id, name: org.name, clockFormat: org.clockFormat, logoId: org.logoId };
     const thing = (picture: ShelfThing["picture"], label: string, onPress: () => void, say = `${label} at ${org.name}`): ShelfThing => ({ picture, label, say, onPress });
     return [
       [
@@ -442,6 +444,7 @@ export function GymScreen() {
       <PassSheet
         open={passOrgType !== null}
         name={ownName}
+        picture={ownPicture}
         trainer={passOrgType === "personal_trainer"}
         onClose={() => {
           setPassOrgType(null);

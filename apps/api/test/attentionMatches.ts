@@ -31,7 +31,8 @@ const PAGES: Record<AttentionKind, (get: Get, gym: string) => Promise<unknown>> 
   reported: async (get, gym) => {
     const posts = await read<{ total: number }>(get, `/v1/orgs/${gym}/posts/reported`);
     const comments = await read<{ total: number }>(get, `/v1/orgs/${gym}/post-comments/reported`);
-    return posts === null || comments === null ? null : { posts: posts.total, comments: comments.total };
+    const pictures = await read<{ total: number }>(get, `/v1/orgs/${gym}/pictures/reported`);
+    return posts === null || comments === null || pictures === null ? null : { posts: posts.total, comments: comments.total, pictures: pictures.total };
   },
 };
 

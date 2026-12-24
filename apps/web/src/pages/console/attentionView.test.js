@@ -18,7 +18,7 @@ const ZERO = {
   newLeads: { count: 0 },
   wantToJoin: { count: 0 },
   atRisk: { count: 0 },
-  reported: { posts: 0, comments: 0 },
+  reported: { posts: 0, comments: 0, pictures: 0 },
 };
 const OWNER = ROLE_PRIVILEGES.owner;
 const lines = (part, privileges = OWNER, orgType = 'gym') => attentionLines({ ...NONE, ...part }, 'iron-house', privileges, orgType);
@@ -52,9 +52,11 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       [{ appPayments: { count: 1, more: false } }, { key: 'app-payments', tone: 'warn', to: '/console/iron-house#app-payment-checks', note: 'Charged in the app, not applied here' }],
       [{ appPayments: { count: 10, more: true } }, { count: 10, note: 'Charged in the app, not applied here. More appear as you resolve these' }],
       [{ atRisk: { count: 2 } }, { key: 'at-risk', tone: 'warn', title: '2 members at risk', note: 'Stopped coming', to: '/console/iron-house/at-risk' }],
-      [{ reported: { posts: 1, comments: 0 } }, { key: 'reported', title: '1 reported post', to: '/console/iron-house/updates#reported' }],
-      [{ reported: { posts: 0, comments: 2 } }, { title: '2 reported comments', count: 2, to: '/console/iron-house/updates#reported-comments' }],
-      [{ reported: { posts: 2, comments: 1 } }, { title: '2 reported posts and 1 reported comment', count: 3 }],
+      [{ reported: { posts: 1, comments: 0, pictures: 0 } }, { key: 'reported', title: '1 reported post', to: '/console/iron-house/updates#reported' }],
+      [{ reported: { posts: 0, comments: 2, pictures: 0 } }, { title: '2 reported comments', count: 2, to: '/console/iron-house/updates#reported-comments' }],
+      [{ reported: { posts: 0, comments: 0, pictures: 1 } }, { title: '1 reported photo', count: 1, to: '/console/iron-house/updates#reported-photos' }],
+      [{ reported: { posts: 1, comments: 2, pictures: 3 } }, { title: '1 reported post, 2 reported comments and 3 reported photos', count: 6, to: '/console/iron-house/updates#reported' }],
+      [{ reported: { posts: 2, comments: 1, pictures: 0 } }, { title: '2 reported posts and 1 reported comment', count: 3 }],
       [{ appCancels: { count: 1 } }, { key: 'app-cancels', tone: 'plain', note: 'Last 30 days', to: '/console/iron-house#app-cancels' }],
       [{ newLeads: { count: 5 } }, { key: 'new-leads', tone: 'plain', title: '5 new leads', note: 'Not contacted yet', to: '/console/iron-house/leads?status=new' }],
       [{ newLeads: { count: 1 } }, { title: '1 new lead' }],
@@ -75,7 +77,7 @@ describe('the bell: a line only for what the server sent and what waits', () => 
       newLeads: { count: 1 },
       wantToJoin: { count: 1 },
       appCancels: { count: 1 },
-      reported: { posts: 1, comments: 0 },
+      reported: { posts: 1, comments: 0, pictures: 0 },
       atRisk: { count: 1 },
       appPayments: { count: 1, more: false },
       refunds: { count: 1 },
@@ -115,7 +117,7 @@ describe('a Square connection that must be reconnected', () => {
 
 describe('the counts in the menu', () => {
   it("Overview's is the number of kinds waiting, in the most urgent one's colour; each page its own", () => {
-    const counts = menuCounts(lines({ newLeads: { count: 5 }, atRisk: { count: 2 }, failedPayments: { count: 3, totals: [] }, reported: { posts: 1, comments: 1 }, refunds: { count: 4 } }));
+    const counts = menuCounts(lines({ newLeads: { count: 5 }, atRisk: { count: 2 }, failedPayments: { count: 3, totals: [] }, reported: { posts: 1, comments: 1, pictures: 0 }, refunds: { count: 4 } }));
     expect(counts).toEqual({
       overview: { count: 5, tone: 'bad' },
       leads: { count: 5, tone: 'plain' },

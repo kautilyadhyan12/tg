@@ -360,7 +360,7 @@ export async function getReactors(
 
 /** Removes the files of those of `keys` still listed to remove. One that will not go stays
  *  listed and is tried again by the nightly run; it is said here, never thrown at the person. */
-async function removeFiles(deps: Pick<PostsDeps, "sql" | "photos" | "log">, keys: readonly string[]): Promise<void> {
+export async function removeFiles(deps: Pick<PostsDeps, "sql" | "photos" | "log">, keys: readonly string[]): Promise<void> {
   if (keys.length === 0) return;
   try {
     const left = await removeListed(deps, keys, true);
@@ -393,7 +393,7 @@ export async function requirePoster(deps: Pick<PostsDeps, "sql" | "now">, staffI
 }
 
 /** A live app member of a gym on a live plan; 404 for everybody else. The gym's name. */
-async function requireMember(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, userId: string): Promise<string> {
+export async function requireMember(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, userId: string): Promise<string> {
   const org = await getOrgById(deps.sql, gymId);
   if (org === null || !(await repo.isLiveMember(deps.sql, gymId, userId))) throw notFound();
   if (!(await gymIsLive(deps.sql, gymId, org.status))) throw notFound();

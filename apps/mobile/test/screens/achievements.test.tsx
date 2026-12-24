@@ -232,7 +232,7 @@ describe("Me → Achievements", () => {
     expect(await screen.findByLabelText("1st, Priya S., 5 visits. See their profile")).toBeTruthy();
     // Each lane's number says what it counts, as Your place does.
     expect(screen.getAllByText("visits")).toHaveLength(2);
-    expect(screen.getByLabelText("2nd, you, 2 visits. See the full board")).toBeTruthy();
+    expect(screen.getByLabelText("2nd, you, 2 visits. See your profile")).toBeTruthy();
     expect(screen.getByText("Visits · This week")).toBeTruthy();
     expect(screen.getByText("Your place · 2 visits")).toBeTruthy();
     expect(screen.getByText("3 more visits to reach 1st")).toBeTruthy();
