@@ -1158,7 +1158,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
     - 65b. [x] **The Smith machine's four exercises and the plain Calf Raise in the Library** — merged 2026-12-05 (PR #749).
     - **Before 54n-iii and the rest of job 54 in this folder** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`): the 63 finished camera exercises with no page.
-    - 65c. [ ] **Squats, lunges and the step-up** (13).
+    - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
     - 65d. [ ] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups** (12).
     - 65e. [ ] **Shoulder presses, the front raise, bench presses and chest flies** (14); the Decline Dumbbell Bench Press has no `final` folder.
     - 65f. [ ] **Curls and triceps** (10), and the Barbell Curl's picture and clip; the Cable Preacher Curl has no `final` folder.
