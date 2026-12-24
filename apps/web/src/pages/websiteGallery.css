@@ -1,25 +1,29 @@
-/* 3D GALLERY (Q13-c). `--card` is how wide a card is and `--far` how far each stands from the ring's middle, the cards side by side with a
-   space between; `--ring-x` and `--ring-y` are where the ring's middle is. The page's code turns the ring, one thing to move for all ten
-   cards (`paintRing`). */
-.pg-ring-room { --card: min(40cqw, 37cqh); --far: calc(var(--card) * 1.66); --ring-x: 50cqw; --ring-y: 41cqh; position: absolute; inset: 0; perspective: calc(var(--card) * 4.6); perspective-origin: var(--ring-x) 38cqh; }
+/* 3D GALLERY (Q13-c). `--card` is how wide KWAZO's card is and `--far` how far each stands from the ring's middle, the cards side by side with
+   a space between, as far apart as the widest needs (`--wide`); `--w` and `--h` are a photo's own sides, by `--card`; `--ring-x` and `--ring-y`
+   are where the ring's middle is. The page's code turns the ring, one thing to move for all ten cards (`paintRing`). */
+.pg-ring-room { --card: min(40cqw, 37cqh); --far: calc(var(--card) * var(--wide, 1) * 1.66); --ring-x: 50cqw; --ring-y: 41cqh; position: absolute; inset: 0; perspective: calc(var(--card) * 4.6); perspective-origin: var(--ring-x) 38cqh; }
 .pg-ring { position: absolute; left: var(--ring-x); top: var(--ring-y); width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--far) * -1)) rotateX(-13deg) rotateY(0deg); }
 /* A card is printed on both sides: its back is the same picture from behind. */
-.pg-card { position: absolute; left: calc(var(--card) / -2); top: calc(var(--card) * -2 / 3); width: var(--card); height: calc(var(--card) * 4 / 3); overflow: hidden; border-radius: 16px; background: var(--pg-bg); }
+.pg-card { --across: calc(var(--card) * var(--w, 1)); --down: calc(var(--card) * var(--h, 1.33333)); position: absolute; left: calc(var(--across) / -2); top: calc(var(--down) / -2); width: var(--across); height: var(--down); overflow: hidden; border-radius: 16px; background: var(--pg-bg); }
 .pg-ring .pg-card { transform: rotateY(calc(var(--n) * 36deg)) translateZ(var(--far)); }
 .pg-ring .pg-fill { opacity: var(--lit); }
+/* One of the business's own photos: whole, on a card of its own shape, and pressed to see it full size. */
+.pg-card[data-photo] { cursor: pointer; }
+.pg-card[data-photo] .pg-fill { object-fit: contain; }
 [data-motion='on'] :is(.pg-ring, .pg-wall, .pg-hung) { will-change: transform; }
 [data-motion='on'] .pg-ring .pg-fill { will-change: opacity; }
 /* Dragged sideways it turns; up and down, the page scrolls as ever. */
 .pg-gallery[data-motion='on'] .pg-stage-art { touch-action: pan-y; cursor: grab; user-select: none; }
-.pg-gallery .pg-stage-art[data-held] { cursor: grabbing; }
+.pg-gallery .pg-stage-art[data-held], .pg-gallery .pg-stage-art[data-held] .pg-card { cursor: grabbing; }
+.pg-gallery[data-motion='on'] [data-part='top'][data-covered] > button { touch-action: pan-y; }
 /* Faint dots of the business's colour behind it, out of a corner. */
 .pg-gallery .pg-stage-art::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, color-mix(in srgb, var(--pg-fill) 58%, transparent) 1.5px, transparent 2.1px) 0 0 / 17px 17px;
   -webkit-mask-image: radial-gradient(circle at 100% 0, black, transparent 62%); mask-image: radial-gradient(circle at 100% 0, black, transparent 62%); }
 
 /* The wall between the parts: the cards stand round the visitor, `--step` apart. */
 .pg-gallery .pg-band { height: clamp(236px, 26cqw, 480px); }
-.pg-wall-room { --card: calc((100cqh - 66px) * 0.75); --far: 66cqw; --step: atan2(calc(var(--card) + 18px), var(--far)); position: absolute; inset: 0; container-type: size; }
-.pg-wall-room > .pg-wall { --card: calc((100cqh - 66px) * 0.75); --far: 66cqw; --step: atan2(calc(var(--card) + 18px), var(--far)); position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d;
+.pg-wall-room { --card: calc((100cqh - 66px) * 0.75); --far: 66cqw; --step: atan2(calc(var(--card) * var(--wide, 1) + 18px), var(--far)); position: absolute; inset: 0; container-type: size; }
+.pg-wall-room > .pg-wall { --card: calc((100cqh - 66px) * 0.75); --far: 66cqw; --step: atan2(calc(var(--card) * var(--wide, 1) + 18px), var(--far)); position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d;
   transform: perspective(calc(var(--far) * 1.4)) translateZ(var(--far)) rotateY(calc(6.5 * var(--step))); }
 .pg-wall .pg-card { transform: rotateY(calc(var(--n) * -1 * var(--step))) translateZ(calc(var(--far) * -1)); }
 
@@ -37,7 +41,8 @@
 
 @media (min-width: 900px), (orientation: landscape) {
   @container (min-width: 760px) {
-    .pg-ring-room { --card: min(21cqw, 40cqh, 420px); --ring-x: 68cqw; --ring-y: 47cqh; perspective-origin: var(--ring-x) 40cqh; }
+    /* Beside the words and never under them: the ring is as wide whatever photos are on it, and stands further over where the words do. */
+    .pg-ring-room { --card: calc(min(21cqw, 120px + 12.4cqw, 40cqh, 420px) / (0.27 + 0.73 * var(--wide, 1))); --ring-x: calc(68cqw + clamp(0px, (100cqw - 1366px) * 0.4, 80px)); --ring-y: 47cqh; perspective-origin: var(--ring-x) 40cqh; }
   }
 }
 @media print {

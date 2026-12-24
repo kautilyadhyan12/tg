@@ -330,10 +330,10 @@ export const gymPagePhotos = pgTable(
     ),
     check("gym_page_photos_width_check", sql`${t.width} BETWEEN 1 AND 8000`),
     check("gym_page_photos_height_check", sql`${t.height} BETWEEN 1 AND 8000`),
-    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 42`),
+    check("gym_page_photos_position_check", sql`${t.position} BETWEEN 0 AND 52`),
     check(
       "gym_page_photos_place_check",
-      sql`${t.place} IN ('main','about','memberships','facilities','faq','own','coach') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL) AND (${t.place} = 'coach') = (${t.coachId} IS NOT NULL)`,
+      sql`${t.place} IN ('main','about','memberships','facilities','faq','wheel','own','coach') AND (${t.place} = 'own') = (${t.sectionId} IS NOT NULL) AND (${t.place} = 'coach') = (${t.coachId} IS NOT NULL)`,
     ),
     uniqueIndex("gym_page_photos_one_main").on(t.gymId).where(sql`${t.place} = 'main'`),
     foreignKey({ name: "gym_page_photos_section_fk", columns: [t.gymId, t.sectionId], foreignColumns: [gymPageSections.gymId, gymPageSections.id] }).onDelete(

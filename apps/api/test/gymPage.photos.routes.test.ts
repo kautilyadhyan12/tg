@@ -186,7 +186,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
     expect(res.statusCode, res.body).toBe(201);
     return (JSON.parse(res.body) as { photo: GymPagePlacedPhoto }).photo;
   };
-  /** Every place full, in the page's order: thirteen photos. */
+  /** Every place full, in the page's order. */
   const EVERY_PLACE: GymPagePhotoPlace[] = GYM_PAGE_PHOTO_PLACES.flatMap((place) => Array<GymPagePhotoPlace>(GYM_PAGE_PHOTOS_PER_PLACE[place]).fill(place));
   const fill = async (org: CreatedOrg, cookies: Record<string, string>, places: readonly GymPagePhotoPlace[]): Promise<void> => {
     for (const place of places) await add(org, cookies, WEBP, place);
@@ -426,11 +426,12 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
   );
 
   it(
-    "each place holds at most its own count, even when its last one is asked for twice at the same instant; thirteen in all",
+    "each place holds at most its own count, even when its last one is asked for twice at the same instant; twenty-three in all",
     async () => {
       const owner = await makeUser("full-owner");
       const gym = await makeOrg(owner.cookies, "Full Gym");
-      expect(EVERY_PLACE).toHaveLength(GYM_PAGE_MAX_PLACE_PHOTOS);
+      expect(EVERY_PLACE).toHaveLength(23);
+      expect(GYM_PAGE_MAX_PLACE_PHOTOS).toBe(23);
       // Every place full but About us's last.
       await fill(gym, owner.cookies, EVERY_PLACE.slice(0, 3));
       await fill(gym, owner.cookies, EVERY_PLACE.slice(4));
@@ -453,7 +454,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
         message: "About us shows up to 3 photos. Remove one to add another.",
       });
       const rows = await stored(gym.org.id);
-      expect(rows.map((r) => r.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      expect(rows.map((r) => r.position)).toEqual(EVERY_PLACE.map((_, i) => i));
       expect(rows.map((r) => r.place).sort()).toEqual([...EVERY_PLACE].sort());
       // The refused photo's file went with it.
       expect(await filesOf(gym.org.id)).toEqual(rows.map((r) => r.storage_key.split("/")[2]).sort());
@@ -464,7 +465,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
         expect(JSON.parse(res.body)).toMatchObject({ error: "photos_full", message: photoPlaceFullWords(place) });
       }
       expect(photoPlaceFullWords("main")).toBe("Your website already has a big photo at the top. Remove it to add another.");
-      // A place that is not one of the five, or none, is refused before anything is kept.
+      // A place that is not one of the page’s, or none, is refused before anything is kept.
       for (const place of ["photos", "Main", "", undefined]) {
         expect((await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: randomUUID(), place }, owner.cookies)).statusCode).toBe(400);
       }
@@ -516,7 +517,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
 
       // The last photo's reply lost: sent again to a page now full, it is still the photo
       // kept, not "already has a big photo", and nothing is written for it.
-      await fill(gym, owner.cookies, ["facilities", "about", "about", "about", "memberships", "memberships", "memberships", "faq", "faq", "faq"]);
+      await fill(gym, owner.cookies, ["facilities", ...EVERY_PLACE.filter((place) => place !== "main" && place !== "facilities")]);
       const lastKey = randomUUID();
       const last = await post(photosUrl(gym.org.id), { contentBase64: PNG, uploadKey: lastKey, place: "main" }, owner.cookies);
       expect(last.statusCode).toBe(201);
@@ -567,7 +568,7 @@ d("photos on a gym's page (real Postgres, real disk)", () => {
   );
 
   it(
-    "swapping a full page of thirteen photos three times in an hour is not stopped half way",
+    "swapping a full page of twenty-three photos three times in an hour is not stopped half way",
     async () => {
       const owner = await makeUser("swap-owner");
       const gym = await makeOrg(owner.cookies, "Swap Gym");

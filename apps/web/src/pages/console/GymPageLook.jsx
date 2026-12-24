@@ -1,4 +1,5 @@
-import { Check, Monitor, Smartphone } from 'lucide-react';
+import { GYM_PAGE_WHEEL_ALONE, GYM_PAGE_WHEEL_LOOK } from '@app/shared';
+import { Check, Images, Monitor, Smartphone } from 'lucide-react';
 import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook } from '../gymPageLooks';
 import { dotPictures, fieldPictures, styleThumb } from '../websiteArt';
 import { useLessMotion } from '../websiteMotion';
@@ -88,6 +89,26 @@ export function StillHere({ look, moves, onMoves }) {
       </span>
       <button type="button" className="c-btn c-btn-link" onClick={() => onMoves(!moves)}>
         {moves ? 'Keep it still' : 'Show it moving'}
+      </button>
+    </div>
+  );
+}
+
+/** Under the looks, in 3D gallery: whose pictures are on its wheel, and the button to its photos (Kd, 2026-12-24). */
+export function WheelLine({ draft, disabled, onOpen }) {
+  if (draft.look !== GYM_PAGE_WHEEL_LOOK) return null;
+  const n = draft.photos.filter((photo) => photo.place === 'wheel').length;
+  return (
+    <div data-testid="wheel-line" className="flex flex-col items-start gap-1.5">
+      <span className="c-s14 c-t2">
+        {n === 0
+          ? 'The wheel at the top shows our pictures. Add your own photos to show your place.'
+          : n < GYM_PAGE_WHEEL_ALONE
+            ? `The wheel at the top shows ${n === 1 ? '1 photo' : `${n} photos`} of yours, and our pictures. Add ${GYM_PAGE_WHEEL_ALONE - n} more to show only yours.`
+            : `The wheel at the top shows your ${n} photos.`}
+      </span>
+      <button type="button" disabled={disabled} onClick={onOpen} className="c-btn c-btn-s c-btn-sm">
+        <Images aria-hidden="true" className="w-4 h-4" /> {n === 0 ? 'Add photos to the wheel' : 'Change the wheel’s photos'}
       </button>
     </div>
   );

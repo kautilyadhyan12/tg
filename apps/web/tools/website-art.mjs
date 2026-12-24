@@ -31,15 +31,17 @@ const FOLDERS = {
 /** Which of a kind's pictures each style is drawn with, as Kd approved them in the demo of 2026-12-18. `cuts`: Paper cutouts'
  *  things round the board, by their place among the cut-outs. `figure`: who stands in the middle of Liquid (`black`: the last figure
  *  drawn on black, in the folder of the kind `from` names, else its own; or a cut-out; one who lies down is drawn wider, `LIES`);
- *  `beside`: the two things at their feet; `row`: the things in Liquid's band; Dots is drawn with the same. `cards`: the ring's four in colour, each `[which wide picture, how far
- *  across it, down it, how high]`, in its own points: KWAZO's rooms, never the business's photos. */
+ *  `beside`: the two things at their feet; `row`: the things in Liquid's band; Dots is drawn with the same. `cards`: the ring's ten, in the order they go round, each `[which wide
+ *  picture, how far across it, down it, how high, whose where another kind's]`, in the picture's own points; `last`: the picture at the
+ *  end of 3D gallery, `[which wide picture, how far across it]`. They are the rooms and things that look like photos, never the comic's
+ *  drawings (Kd, 2026-12-24: "our comic type pic are not going along with the vibe"). */
 const PICKS = {
-  gym: { cuts: [1, 7, 2, 5, 8, 3], figure: 'black', from: 'crossfit_box', beside: [1, 2], row: [7, 1, 8, 5], cards: [[1, 462, 0, 900], [2, 0, 0, 900], [3, 462, 0, 900], [2, 925, 0, 900]] },
-  studio: { cuts: [1, 8, 3, 7, 2, 6], figure: 8, beside: [3, 2], row: [8, 3, 7, 2], cards: [[1, 80, 0, 900], [0, 330, 250, 520], [0, 800, 130, 520], [1, 700, 0, 900]] },
-  crossfit_box: { cuts: [2, 8, 3, 7, 1, 6], figure: 8, beside: [2, 6], row: [8, 2, 4, 6], cards: [[1, 120, 0, 900], [2, 0, 0, 900], [3, 330, 0, 900], [2, 925, 0, 900]] },
-  yoga_studio: { cuts: [3, 2, 1], figure: 'black', beside: [1, 2], row: [2, 1, 2, 1], cards: [[1, 420, 0, 900], [2, 0, 0, 900], [0, 180, 130, 600], [2, 925, 0, 900]] },
-  pilates_studio: { cuts: [1, 8, 2, 7, 3, 6], figure: 1, beside: [2, 3], row: [8, 2, 5, 3], cards: [[1, 300, 0, 900], [2, 80, 0, 900], [3, 60, 0, 900], [2, 925, 0, 900]] },
-  personal_trainer: { cuts: [1, 7, 2, 5, 3, 6], figure: 'black', beside: [2, 1], row: [7, 5, 1, 3], cards: [[1, 420, 0, 900], [2, 60, 0, 900], [3, 330, 0, 900], [2, 925, 0, 900]] },
+  gym: { cuts: [1, 7, 2, 5, 8, 3], figure: 'black', from: 'crossfit_box', beside: [1, 2], row: [7, 1, 8, 5], cards: [[1, 443, 0, 900], [2, 0, 0, 900], [0, 300, 250, 500], [3, 925, 0, 900], [2, 540, 0, 680], [0, 780, 170, 440], [2, 925, 0, 900], [3, 0, 0, 900], [0, 940, 190, 440], [2, 250, 60, 540]], last: [3, 125] },
+  studio: { cuts: [1, 8, 3, 7, 2, 6], figure: 8, beside: [3, 2], row: [8, 3, 7, 2], cards: [[1, 80, 0, 900], [0, 330, 250, 520], [2, 880, 20, 660, 'personal_trainer'], [0, 890, 160, 430], [2, 1040, 0, 640, 'pilates_studio'], [1, 700, 0, 900], [0, 640, 200, 480], [2, 270, 40, 560, 'gym'], [2, 1060, 380, 520, 'yoga_studio'], [1, 470, 0, 900, 'personal_trainer']], last: [1, 125] },
+  crossfit_box: { cuts: [2, 8, 3, 7, 1, 6], figure: 8, beside: [2, 6], row: [8, 2, 4, 6], cards: [[1, 60, 0, 900], [2, 250, 0, 900], [0, 900, 250, 500], [3, 0, 0, 900], [1, 900, 0, 900], [2, 925, 0, 900], [0, 480, 250, 500], [2, 0, 300, 600], [3, 925, 0, 900], [3, 440, 200, 640]], last: [3, 125] },
+  yoga_studio: { cuts: [3, 2, 1], figure: 'black', beside: [1, 2], row: [2, 1, 2, 1], cards: [[1, 420, 0, 900], [2, 0, 0, 900], [0, 690, 230, 500], [2, 925, 0, 900], [1, 925, 0, 900], [0, 330, 250, 480], [2, 520, 90, 640], [0, 1080, 60, 500], [2, 1060, 380, 520], [0, 130, 330, 520]], last: [2, 125] },
+  pilates_studio: { cuts: [1, 8, 2, 7, 3, 6], figure: 1, beside: [2, 3], row: [8, 2, 5, 3], cards: [[1, 300, 0, 900], [2, 80, 0, 900], [0, 960, 180, 480], [2, 925, 0, 900], [3, 60, 0, 900], [1, 925, 0, 900], [0, 590, 110, 520], [2, 860, 0, 620], [2, 420, 330, 570], [3, 925, 0, 900]], last: [3, 125] },
+  personal_trainer: { cuts: [1, 7, 2, 5, 3, 6], figure: 'black', beside: [2, 1], row: [7, 5, 1, 3], cards: [[1, 470, 0, 900], [2, 300, 0, 900], [0, 1180, 250, 460], [3, 0, 0, 900], [2, 925, 0, 900], [0, 400, 130, 560], [2, 870, 30, 520], [2, 0, 330, 570], [0, 800, 220, 480], [3, 925, 0, 900]], last: [3, 125] },
 };
 
 const size = (file) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
@@ -60,8 +62,6 @@ const wideAndPhone = (from, to, n, quality, write = webp) => {
 const PAPER = '#F5EEE7';
 /** What each of Flyover's stops shows, by the comic's drawings: greeted, a close-up, the floor, leaving. */
 const STOPS = { about: 2, memberships: 5, facilities: 3, visit: 6 };
-/** The ring, in the order it goes round: the comic's drawings, a card in colour between (`c1` to `c4`). */
-const RING = [1, 'c1', 2, 'c2', 5, 'c3', 4, 'c4', 3, 6];
 
 /** Each style's pictures, written into `to` from a kind's own: `wide` (1600 by 900: the place from above, then Pull-back's, then
  *  X-ray's two), `drawn` (1536 by 1024: the comic's six), `cuts` (1254 by 1254: the cut-outs, then the figures on black). */
@@ -139,19 +139,15 @@ Object.assign(STYLES, {
     // On a computer alone: a phone's stops have no room for a drawing.
     for (const [stop, n] of Object.entries(STOPS)) webp(drawn[n - 1], join(to, `${stop}.webp`), 720, 50);
   },
-  gallery(to, { wide, drawn }, kind) {
-    const card = (which) => {
-      if (typeof which === 'number') return [drawn[which - 1], 'crop=768:1024,'];
-      const [n, x, y, high] = PICKS[kind].cards[Number(which.slice(1)) - 1];
-      return [wide[n], `crop=${Math.round(high * 0.75)}:${high}:${x}:${y},`];
-    };
-    RING.forEach((which, i) => {
-      const [file, crop] = card(which);
-      webp(file, join(to, `${i + 1}-phone.webp`), 360, 54, crop);
-      webp(file, join(to, `${i + 1}-wide.webp`), 540, 54, crop);
+  gallery(to, { wide }, kind) {
+    const { cards, last } = PICKS[kind];
+    cards.forEach(([n, x, y, high, from], i) => {
+      const file = (from === undefined ? wide : picturesOf(from).wide)[n];
+      const crop = `crop=${Math.round(high * 0.75)}:${high}:${x}:${y},`;
+      webp(file, join(to, `${i + 1}-phone.webp`), 360, 60, crop);
+      webp(file, join(to, `${i + 1}-wide.webp`), 540, 60, crop);
     });
-    webp(drawn[2], join(to, 'close-phone.webp'), 720, 52);
-    webp(drawn[2], join(to, 'close-wide.webp'), 1100, 52);
+    for (const [at, width] of [['phone', 720], ['wide', 1100]]) webp(wide[last[0]], join(to, `close-${at}.webp`), width, 56, `crop=1350:900:${last[1]}:0,`);
     // Beside the style's name: three of its cards.
     const three = [10, 1, 2].map((n) => join(to, `${n}-phone.webp`));
     execFileSync('ffmpeg', ['-v', 'error', '-y', ...three.flatMap((file) => ['-i', file]), '-filter_complex', '[0]scale=66:88[a];[1]scale=90:120[b];[2]scale=66:88[c];color=0x0B0B0D:s=240x160,format=rgb24[g];[g][a]overlay=6:36[g1];[g1][c]overlay=168:36[g2];[g2][b]overlay=75:20', '-frames:v', '1', '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', '60', join(to, 'thumb.webp')]);

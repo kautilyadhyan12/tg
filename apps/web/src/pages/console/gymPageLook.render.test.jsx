@@ -2,7 +2,8 @@
 // colour picked, and each style shown by its own first drawing for the business's kind.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { ColourPicker, LookPicker, StillHere } from './GymPageLook';
+import { GYM_PAGE_LOOKS } from '@app/shared';
+import { ColourPicker, LookPicker, StillHere, WheelLine } from './GymPageLook';
 
 afterEach(cleanup);
 
@@ -12,6 +13,31 @@ const pick = (props) => {
   return onChange;
 };
 const choice = (name) => within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) });
+
+// Kd, 2026-12-24: "whose pic will be used in the wheel ?"
+describe('under 3D gallery: whose pictures are on its wheel', () => {
+  const line = (n, look = 'gallery') => {
+    const onOpen = vi.fn();
+    render(<WheelLine draft={{ look, photos: [{ key: 'top', place: 'main' }, ...Array.from({ length: n }, (_, i) => ({ key: String(i), place: 'wheel' }))] }} disabled={false} onOpen={onOpen} />);
+    return onOpen;
+  };
+  it.each([
+    [0, 'The wheel at the top shows our pictures. Add your own photos to show your place.', 'Add photos to the wheel'],
+    [1, 'The wheel at the top shows 1 photo of yours, and our pictures. Add 4 more to show only yours.', 'Change the wheel’s photos'],
+    [4, 'The wheel at the top shows 4 photos of yours, and our pictures. Add 1 more to show only yours.', 'Change the wheel’s photos'],
+    [5, 'The wheel at the top shows your 5 photos.', 'Change the wheel’s photos'],
+    [10, 'The wheel at the top shows your 10 photos.', 'Change the wheel’s photos'],
+  ])('%i of its own', (n, words, button) => {
+    const onOpen = line(n);
+    expect(screen.getByText(words)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+  it.each(GYM_PAGE_LOOKS.filter((look) => look !== 'gallery'))('%s has no wheel, and no line about one', (look) => {
+    line(3, look);
+    expect(screen.queryByTestId('wheel-line')).toBeNull();
+  });
+});
 
 describe('the looks to pick from', () => {
   it('the four still looks, then the eight that move, each with the line that says what it is', () => {

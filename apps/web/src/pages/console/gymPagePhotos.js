@@ -9,6 +9,7 @@ import {
   GYM_PAGE_PHOTO_SEND_SIDE,
   GYM_PAGE_SMALL_MAX_BYTES,
   GYM_PAGE_SMALL_SIDE,
+  GYM_PAGE_WHEEL_SMALL_SIDE,
   PAYMENT_DETAILS_WORDS,
   isPaymentQr,
   photosPerSpot,
@@ -28,9 +29,10 @@ let made = 0;
  *  `uploadKey` is sent with the photo: sent again after a lost reply, the server answers
  *  with the photo it already kept. `smallBase64`: its small copy for phones and a shared link's preview (Q6), or null where
  *  the browser could not make one. A photo holding a payment QR code is refused (Q6; Kd, 2026-12-12). */
-export async function preparePagePhoto(file, dom = globalThis) {
+export async function preparePagePhoto(file, dom = globalThis, place = null) {
   const photo = await prepare(file, dom, GYM_PAGE_PHOTO_SEND_SIDE, GYM_PAGE_PHOTO_MAX_BYTES);
-  const small = await smallerCopy(file, dom, GYM_PAGE_SMALL_SIDE);
+  // Up to ten of the wheel's are on the first screen together, each on a card: theirs are smaller still.
+  const small = place === 'wheel' ? await smallerCopy(file, dom, GYM_PAGE_WHEEL_SMALL_SIDE, QUALITIES.slice(1)) : await smallerCopy(file, dom, GYM_PAGE_SMALL_SIDE);
   const words = await qrWordsIn(small ?? photo.blob, dom);
   if (words !== null && isPaymentQr(words)) {
     dom.URL.revokeObjectURL(photo.preview);
@@ -41,8 +43,8 @@ export async function preparePagePhoto(file, dom = globalThis) {
 }
 
 /** A photo's small copy (Q6): at most `side` px on its longest side and 300 KB, or null where it cannot be made. */
-async function smallerCopy(file, dom, side) {
-  for (const quality of QUALITIES) {
+async function smallerCopy(file, dom, side, qualities = QUALITIES) {
+  for (const quality of qualities) {
     try {
       const blob = await shrinkPhoto(file, dom, { maxEdge: side, quality });
       if (blob.size <= GYM_PAGE_SMALL_MAX_BYTES) return blob;

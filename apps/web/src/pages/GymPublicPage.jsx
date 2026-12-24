@@ -8,6 +8,7 @@ import {
   GYM_PAGE_LINK_WORDS,
   GYM_PAGE_PART_WORDS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
+  GYM_PAGE_WHEEL_LOOK,
   JOIN_WORDS,
   LEAD_SOURCES,
   WEBSITE_JOIN_PAID_PARAM,
@@ -907,6 +908,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const hasAbout = (page.about ?? '').trim() !== '';
   const hasWeek = hours !== null && hours.week.length > 0;
   const main = photos.find((photo) => photo.place === 'main');
+  // The business's own photos on 3D gallery's wheel: no other look has one, and the page's code alone would show them in it.
+  const onWheel = look === GYM_PAGE_WHEEL_LOOK ? photos.filter((photo) => photo.place === 'wheel') : [];
   const { shape, sized, learn } = useShapes();
   const placed = (place) => photos.filter((photo) => photo.place === place);
   const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
@@ -949,8 +952,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
       </ul>
     );
   const drawn = shows.filter((part) => has[part] || editor !== null);
-  // The photos the full-size view steps through: only those drawn, in the order they are drawn, the big one first (Q3).
+  // The photos the full-size view steps through: only those drawn, in the order they are drawn, the wheel's first, then the big one (Q3).
   const viewable = [
+    ...onWheel,
     ...(main === undefined ? [] : [main]),
     ...drawn.flatMap((part) => (part === 'memberships' && lines.length === 0 ? [] : part === 'coaches' ? teamPhotos : placed(part))),
   ];
@@ -1254,6 +1258,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         today: shows.includes('hours') ? (hours?.headline ?? null) : null,
       })
     : [];
+  const wheel = { photos: onWheel, shape, learn, open: (photo) => setViewing(viewable.indexOf(photo)) };
   const topMoving = moving ? (
     <header id="pg-top" className="pg-top">
       <design.First
@@ -1264,6 +1269,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         highlights={highlights}
         facilities={shownFacilities}
         stops={stops}
+        wheel={wheel}
         buttons={topButtons}
       />
       {plan !== null && plan.beside === null && !plan.together ? (
@@ -1300,7 +1306,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
       if (plan !== null && plan.own === name) node = withPhotos(name, node, placed('about'), inAbout, photosWords('about'));
       if (plan !== null && plan.own === 'under' && name === 'about') node = withPhotos(name, node, placed('about'), inAbout, photosWords('about'));
       out.push(<Fragment key={name}>{node}</Fragment>);
-      if (design !== null && name === bandAfter) out.push(<design.Band key="band" art={art} page={page} />);
+      if (design !== null && name === bandAfter) out.push(<design.Band key="band" art={art} page={page} wheel={wheel} />);
     }
     return out;
   };
@@ -1591,7 +1597,7 @@ export function Website({ slug, embedded = false, api = consoleApi, written = nu
     if (coach !== null) return { key: photo.id, place: photo.place, ...size, ...drawnPhoto(api, slug, photo), alt: coach };
     const same = page.photos.filter((p) => p.place === photo.place);
     const where = GYM_PAGE_PHOTO_PLACE_WORDS[photo.place] ?? (page.sections ?? []).find((one) => one.id === photo.place)?.title ?? '';
-    const alt = photo.place === 'main' ? page.name : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
+    const alt = photo.place === 'main' ? page.name : photo.place === 'wheel' ? `${page.name}, photo ${same.indexOf(photo) + 1} of ${same.length}` : `${page.name}, ${where} photo ${same.indexOf(photo) + 1} of ${same.length}`;
     return { key: photo.id, place: photo.place, ...size, ...drawnPhoto(api, slug, photo), alt };
   });
   // The logo is drawn a few hundred pixels wide at most: its small copy where it has one (Q6).

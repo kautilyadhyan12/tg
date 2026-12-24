@@ -1599,6 +1599,85 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(within(facilities).getByRole('button', { name: 'Add photos' }).disabled).toBe(false);
   });
 
+  // Kd, 2026-12-24: "the business should have a option to upload their picture specifically for the wheel".
+  it('3D gallery’s wheel takes the business’s own photos: from the look to its box, on the wheel at once, and sent by Save', async () => {
+    const { preparePagePhoto } = await import('./gymPagePhotos');
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main')], { look: 'gallery' }) } });
+    api.addGymPagePhoto.mockResolvedValue({ data: { photo: { id: NEW, width: 1600, height: 900, place: 'wheel', uploadKey: 'key-rack.jpg' } } });
+    drawPage();
+    const onWheel = () => [...frame().querySelectorAll('.pg-ring [data-photo]')].map((el) => el.dataset.photo);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photos to the wheel' }));
+    const box = screen.getByRole('group', { name: 'Change the top of your website' });
+    expect(within(box).getByText('Optional. Up to 10 photos that go round at the top of your website. Until you add 5, our pictures fill the rest of the wheel.')).toBeTruthy();
+    expect(onWheel()).toEqual([]);
+    pick(box, 'Choose photos for the wheel', 'rack.jpg');
+    await waitFor(() => expect(onWheel()).toEqual(['new-rack.jpg']));
+    expect(preparePagePhoto.mock.calls.at(-1).slice(0, 3)).toEqual([expect.any(File), expect.anything(), 'wheel']);
+    expect(within(box).queryByRole('button', { name: /the big photo at the top/ })).toBeNull();
+    expect(api.addGymPagePhoto).not.toHaveBeenCalled();
+    api.getGymPage.mockResolvedValueOnce({ data: { page: withPhotos([photo(A, 'main'), photo(NEW, 'wheel')], { look: 'gallery' }) } });
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.addGymPagePhoto).toHaveBeenCalledWith(GYM, 'b64-rack.jpg', 'key-rack.jpg', 'wheel', null);
+  });
+
+  it('the wheel holds ten; one more is said there and left out, and the big photo’s box says nothing of it', async () => {
+    const nine = Array.from({ length: 9 }, (_, i) => photo(`88888888-8888-4888-8888-${String(i).padStart(12, '0')}`, 'wheel'));
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos(nine, { look: 'gallery' }) } });
+    drawPage();
+    const box = await open('top');
+    pick(box, 'Choose photos for the wheel', 'ten.jpg', 'eleven.jpg');
+    await waitFor(() => expect(within(box).getAllByRole('alert').map((el) => el.textContent)).toEqual(['The wheel shows up to 10 photos, so 1 photo was not added.']));
+    expect(within(box).getByText('10 of 10 photos')).toBeTruthy();
+    expect(within(box).getByRole('button', { name: 'Add photos' }).disabled).toBe(true);
+  });
+
+  it('in another look the wheel’s photos are kept, not drawn, and their box says when visitors see them', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main'), photo(B, 'wheel')], { look: 'gallery' }) } });
+    api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...withPhotos([photo(A, 'main'), photo(B, 'wheel')]), ...body } } }));
+    drawPage();
+    fireEvent.click(within(await screen.findByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /^Bold/ }));
+    expect(screen.queryByTestId('wheel-line')).toBeNull();
+    expect(frame().innerHTML).not.toContain(B);
+    const box = await open('top');
+    expect(within(box).getByText('Visitors don\'t see these photos now. They show only when your look is 3D gallery.')).toBeTruthy();
+    save();
+    await screen.findByText(SAVED_OFF);
+    expect(api.removeGymPagePhoto).not.toHaveBeenCalled();
+    // A look without a wheel, and no photos kept for one, has no box for them.
+    cleanup();
+    api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main')]) } });
+    drawPage();
+    expect(within(await open('top')).queryByText('Photos for the wheel')).toBeNull();
+  });
+
+  // The same day, of Dots: "dot are not moving when moving over fo rthe header part". The Change button took the mouse in every style.
+  it.each([
+    ['X-ray', () => frame().querySelector('.pg-lens').dataset.open === 'yes'],
+    ['Paper cutouts', () => frame().querySelector('.pg-float').style.translate !== ''],
+    ['3D gallery', () => /rotateY\((?!0\.00)/.test(frame().querySelector('.pg-ring').style.transform)],
+  ])('%s follows the mouse in Your website too, under the Change button, and a press there still opens the box', async (name, follows) => {
+    // This browser lays nothing out: every box is given a size.
+    const size = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0 });
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    drawPage();
+    fireEvent.click(within(await screen.findByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: new RegExp(`^${name}`) }));
+    const over = within(frame()).getByRole('button', { name: 'Change the top of your website' });
+    const mouse = (type, clientX) => {
+      const e = new MouseEvent(type, { bubbles: true, clientX, clientY: 0, button: 0 });
+      Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+      fireEvent(over, e);
+    };
+    expect(follows()).toBe(false);
+    mouse('pointerdown', 300);
+    mouse('pointermove', 380);
+    await waitFor(() => expect(follows()).toBe(true));
+    mouse('pointerup', 380);
+    size.mockRestore();
+    fireEvent.click(over);
+    expect(screen.getByRole('group', { name: 'Change the top of your website' })).toBeTruthy();
+  });
+
   it('a new big photo takes the old one’s place in one press', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: withPhotos([photo(A, 'main')]) } });
     drawPage();

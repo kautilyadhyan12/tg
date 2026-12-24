@@ -7594,9 +7594,13 @@ screen: the same stops over the picture, the same still page, the same limits, a
 - *Flyover:* the business's kind of place seen from above, whole at first; then the view comes down and glides over it from the door to the
   far end. On a computer each stop has a drawing of its own moment; a phone never fetches them. It stands on the page's own paper, with no edge.
 - *3D gallery:* a ring of ten cards that turns as the visitor scrolls, a card facing them at each stop. A mouse or a finger turns it too, and
-  let go it comes to rest with a card in front; a finger moved up or down scrolls the page as ever. The cards are KWAZO's drawings and
-  rooms alone, since a card's shape would cut a photo; the business's own are whole, in the parts below. On a computer cards and photos
-  lean a little towards the mouse, but never one whose Join is open.
+  let go it comes to rest with a card in front; a finger moved up or down scrolls the page as ever. On a computer cards and
+  photos lean a little towards the mouse, but never one whose Join is open.
+- *The wheel's own photos* (Kd, 2026-12-24): under Look, once 3D gallery is picked, a line says whose pictures are on the wheel, with the button
+  **Add photos to the wheel**. Up to 10 (`gym_page_photos.place` = `wheel`), each whole on a card of its own shape, and a press opens it full size.
+  Under 5, KWAZO's rooms fill the cards left; from 5 on the wheel is the business's alone. They are sent and served to visitors only while the
+  look is 3D gallery; in another they are kept, and their box says visitors don't see them. Each has a small copy 640 px long.
+- *In Your website* a Change button lies over each part and takes the mouse: whatever follows the mouse listens on the part (`hearsMouse`).
 - *Dots:* a figure of the business's kind made of dots, before a sun of dots in the business's colour. They fly apart as the visitor
   scrolls and come together when they stop; a mouse, or a tap, pushes them aside. The device's graphics move them (`websiteGraphics.js`, which
   Liquid runs on too), slowly at rest and not at all out of sight; where a browser has none the still dots stay.

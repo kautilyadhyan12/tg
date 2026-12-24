@@ -80,9 +80,9 @@ function Stop({ stop, n, of, picture }) {
   );
 }
 
-/** The first screen. `children` is the design's picture and `paint(picture, p, n)` moves it past its `n` stops, 0 to 1, null for the still one.
+/** The first screen. `more` stands after the buttons. `children` is the design's picture and `paint(picture, p, n)` moves it past its `n` stops, 0 to 1, null for the still one.
  *  `today`: today's hours, as the top of every look says them; `stops`: `stageStops`; `pictures`: a drawing for each, by its key. */
-export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, children }) {
+export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, more = null, children }) {
   const tall = useRef(null);
   const { on } = useMoves();
   const move = useCallback(
@@ -108,6 +108,7 @@ export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, 
         <div className="pg-side pg-opening" data-long={size > 60 ? 'longer' : size > 28 ? 'long' : undefined} onFocus={toStart}>
           <TopTitle page={page} today={today} />
           {buttons}
+          {more}
           {on ? (
             <p className="pg-scroll-hint" data-story aria-hidden="true">
               Scroll down

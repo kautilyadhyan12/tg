@@ -6,6 +6,7 @@ import { paintBook } from './websiteComicBook';
 import { FIELDS } from './websiteDotGrids';
 import { GRIDS } from './websiteFlow';
 import { gridAt } from './websiteGraphics';
+import { APART, litAt } from './websiteRing';
 import { FLIGHT, SCANS, UPRIGHT, besidePicture, lookedAt, paintFlight, paintRing } from './websiteStagePaint';
 import { styleRules, styleSaid, styleSum } from './websiteTestPage';
 
@@ -519,10 +520,12 @@ describe('the still page stands where the moving one starts', () => {
   });
 
   it('3D gallery’s ring starts as the styles have it, every card as bright as the page came with', () => {
-    const ring = { style: {}, querySelectorAll: () => fills };
     const fills = Array.from({ length: 10 }, () => ({ style: {} }));
+    // The third card's photo has not come yet: the card has nothing on it, and the others keep their own places' light.
+    const ring = { style: {}, children: fills.map((fill, i) => ({ querySelector: () => (i === 2 ? null : fill) })) };
     const box = { querySelector: () => ring, querySelectorAll: () => [] };
     paintRing(box, 0, 4, 0);
+    expect(fills.map((el) => el.style.opacity)).toEqual(fills.map((_, i) => (i === 2 ? undefined : litAt(i * APART).toFixed(2))));
     expect(ring.style.transform.replace('0.00deg', '0deg')).toBe(said('.pg-ring', 'transform'));
     paintRing(box, null, 4, 0);
     expect([ring.style.transform ?? '', ...fills.map((el) => el.style.opacity ?? '')]).toEqual(Array(11).fill(''));

@@ -66,7 +66,9 @@ void main() {
     colour = tint;
   } else {
     float wave = .5 + .5 * sin(at.x * .045 + at.y * .03 - t * .9 - on) * cos(at.y * .055 - t * .5 + on * .6);
-    float near = push * (1. - smoothstep(0., reach, length(p - mouse)));
+    vec2 off = p - mouse;
+    float near = push * (1. - smoothstep(0., reach, length(off)));
+    p += off / max(1., length(off)) * near * reach * .3;
     if (own.x < 1.5) r = (r * (1. + grown * .2 * (wave - .5)) + gap * .16 * near) * (1. - own.y * (1. - max(smoothstep(.03, .4, burst), smoothstep(.25, .8, near))));
     else r += gap * (.143 * wave * wave * grown + .16 * near);
     colour = deep;

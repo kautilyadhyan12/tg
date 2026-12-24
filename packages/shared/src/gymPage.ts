@@ -97,11 +97,13 @@ export const GYM_ENQUIRIES_KEPT_PER_LEAD = 20;
 
 /** Where a photo sits on the page (Q3; Kd, 2026-12-09: "photos for a relevant section not like photos stack together
  *  somewhere ... like 2 3 photo for each section"): the big one at the top, or one of a part's own. */
-export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities", "faq"] as const;
+/** `wheel`: the photos a business adds for 3D gallery's wheel (Kd, 2026-12-24: "the business should have a option to upload their
+ *  picture specifically for the wheel"), shown only while the page is in that look. */
+export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities", "faq", "wheel"] as const;
 export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
 export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
-/** How many photos each place shows: one at the top, three in a part. */
-export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3, faq: 3 };
+/** How many photos each place shows: one at the top, three in a part, and one for each card of the wheel. */
+export const GYM_PAGE_PHOTOS_PER_PLACE: Record<GymPagePhotoPlace, number> = { main: 1, about: 3, memberships: 3, facilities: 3, faq: 3, wheel: 10 };
 
 // ── SECTIONS OF THE BUSINESS'S OWN (ROADMAP Stage 2 item 29, Q10; spec Part 3 §16.11) ──
 //
@@ -246,7 +248,13 @@ export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   memberships: "Memberships",
   facilities: "Facilities",
   faq: "FAQ",
+  wheel: "The wheel",
 };
+
+/** The look whose first screen is the wheel: visitors are sent the wheel's photos in no other. */
+export const GYM_PAGE_WHEEL_LOOK = "gallery" satisfies GymPageLook;
+/** With this many photos of its own the wheel shows only those; with fewer, KWAZO's pictures stand in the places left. */
+export const GYM_PAGE_WHEEL_ALONE = 5;
 
 /** The most photos one page shows (every place and every section full), and how big each may be once the browser has shrunk
  *  it. */
@@ -264,6 +272,8 @@ export const GYM_PAGE_PHOTO_MAX_PIXELS = 40_000_000;
  *  the size its previews are found to show every time. A photo added before Q6 has none and is sent whole. */
 export const GYM_PAGE_SMALL_SIDE = 1200;
 export const GYM_PAGE_SMALL_MAX_BYTES = 300 * 1024;
+/** A wheel's photo has a smaller one: up to ten are on the first screen at once, each a card. */
+export const GYM_PAGE_WHEEL_SMALL_SIDE = 640;
 /** The logo's small copy: the website draws it a few hundred pixels wide at most. */
 export const GYM_LOGO_SMALL_SIDE = 600;
 export const GYM_PAGE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

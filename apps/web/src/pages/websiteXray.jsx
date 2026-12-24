@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLive } from './websiteDrawn';
-import { useGoingPast, useMoves } from './websiteMotion';
+import { hearsMouse, useGoingPast, useMoves } from './websiteMotion';
 import { Pic, StageClose, StageFirst } from './websiteStage';
 import { paintScan, paintScanBand, paintScanClose } from './websiteStagePaint';
 
@@ -42,6 +42,7 @@ function useLens(at) {
     const pin = at.current?.closest('.pg-pin') ?? null;
     const lens = pin?.querySelector('.pg-lens') ?? null;
     if (!on || lens === null) return undefined;
+    const heard = hearsMouse(pin);
     let turn = 0;
     let shutting;
     let spot = null;
@@ -70,13 +71,13 @@ function useLens(at) {
       go([e.clientX, e.clientY]);
       shutting = setTimeout(() => go(null), TAP_MS);
     };
-    pin.addEventListener('pointermove', moved);
-    pin.addEventListener('pointerleave', left);
-    pin.addEventListener('click', tapped);
+    heard.addEventListener('pointermove', moved);
+    heard.addEventListener('pointerleave', left);
+    heard.addEventListener('click', tapped);
     return () => {
-      pin.removeEventListener('pointermove', moved);
-      pin.removeEventListener('pointerleave', left);
-      pin.removeEventListener('click', tapped);
+      heard.removeEventListener('pointermove', moved);
+      heard.removeEventListener('pointerleave', left);
+      heard.removeEventListener('click', tapped);
       clearTimeout(shutting);
       cancelAnimationFrame(turn);
     };

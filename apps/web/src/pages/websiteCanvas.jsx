@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useMoves } from './websiteMotion';
+import { hearsMouse, useMoves } from './websiteMotion';
 
 // DOTS THAT ARRIVE AS A STILL PICTURE AND THEN MOVE (ROADMAP Stage 2 item 29, Q13-b and Q13-c; spec Part 3 §16.11): the box Liquid and
 // Dots share. The page comes with the dots as pictures the styles colour; once the page moves, the same dots are drawn over them on a
@@ -30,7 +30,7 @@ export function LiveDots({ art, phone, wide, isWide = wideBox, data, start, clas
     });
     if (going === null) return undefined;
     runs?.(going);
-    const pin = el.closest('.pg-pin') ?? el;
+    const heard = hearsMouse(el.closest('.pg-pin') ?? el);
     let letGo;
     const at = (e) => {
       const { left, top } = el.getBoundingClientRect();
@@ -46,13 +46,13 @@ export function LiveDots({ art, phone, wide, isWide = wideBox, data, start, clas
       at(e);
       letGo = setTimeout(away, TAP_MS);
     };
-    pin.addEventListener('pointermove', moved);
-    pin.addEventListener('pointerleave', away);
-    pin.addEventListener('click', tapped);
+    heard.addEventListener('pointermove', moved);
+    heard.addEventListener('pointerleave', away);
+    heard.addEventListener('click', tapped);
     return () => {
-      pin.removeEventListener('pointermove', moved);
-      pin.removeEventListener('pointerleave', away);
-      pin.removeEventListener('click', tapped);
+      heard.removeEventListener('pointermove', moved);
+      heard.removeEventListener('pointerleave', away);
+      heard.removeEventListener('click', tapped);
       clearTimeout(letGo);
       runs?.(null);
       going.stop();

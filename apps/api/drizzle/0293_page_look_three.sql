@@ -5,3 +5,11 @@
 -- Only the list of looks a page may keep grows: every page keeps the look it had.
 ALTER TABLE "gym_pages" DROP CONSTRAINT "gym_pages_look_check",
   ADD CONSTRAINT "gym_pages_look_check" CHECK ("look" IN ('clean','bold','photo','calm','comic','xray','cutouts','liquid','pull','flyover','gallery','dots'));
+--> statement-breakpoint
+-- 3D gallery's wheel holds up to ten photos the business adds for it (Kd, 2026-12-24), in a place of their own, `wheel`: 53 photos at
+-- most on a page. Every photo keeps the place it had.
+ALTER TABLE "gym_page_photos" DROP CONSTRAINT "gym_page_photos_place_check",
+  ADD CONSTRAINT "gym_page_photos_place_check" CHECK ("place" IN ('main','about','memberships','facilities','faq','wheel','own','coach')
+    AND ("place" = 'own') = ("section_id" IS NOT NULL) AND ("place" = 'coach') = ("coach_id" IS NOT NULL)),
+  DROP CONSTRAINT "gym_page_photos_position_check",
+  ADD CONSTRAINT "gym_page_photos_position_check" CHECK ("position" BETWEEN 0 AND 52);

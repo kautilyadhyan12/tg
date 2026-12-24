@@ -155,7 +155,10 @@ export function paintRing(box, p, n, spin) {
   const angle = spin - (p === null ? 0 : turnedBy(p, n));
   const still = p === null && spin === 0;
   put(ring, still ? {} : { transform: `translateZ(calc(var(--far) * -1)) rotateX(-13deg) rotateY(${angle.toFixed(2)}deg)` });
-  ring.querySelectorAll('.pg-fill').forEach((el, i) => put(el, still ? {} : { opacity: litAt(i * APART + angle).toFixed(2) }));
+  [...ring.children].forEach((card, i) => {
+    const pic = card.querySelector('.pg-fill');
+    if (pic !== null) put(pic, still ? {} : { opacity: litAt(i * APART + angle).toFixed(2) });
+  });
 }
 /** Its curved wall, on its way past. */
 export const paintWall = (band, sp) => put(band.querySelector('.pg-wall'), sp === null ? {} : { transform: `perspective(calc(var(--far) * 1.4)) translateZ(var(--far)) rotateY(calc(${inMiddle(sp).toFixed(3)} * var(--step)))` });

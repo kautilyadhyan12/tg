@@ -8,7 +8,10 @@
 // a Join are on the screen and pressable is measured in the browser (`tools/website-speed.mjs`): this file cannot lay out a page.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { GYM_PAGE_LOOKS } from '@app/shared';
 import { GymPageView } from './GymPublicPage';
+import { LiveDots } from './websiteCanvas';
+import { MotionProvider } from './websiteMotion';
 import { MOVING_LOOKS } from './gymPageLooks';
 import { stageStops, stopsAt } from './websiteStops';
 import { A, B, C, D, E, F, G, GOLD, KIDS, SAM, TRIAL, WEEK, WHOLE, given } from './websiteTestPage';
@@ -377,6 +380,85 @@ describe('3D gallery under a hand', () => {
     press(card(), 'pointermove', 30);
     run();
     expect(card().style.transform).toBe('');
+  });
+});
+
+// Kd, 2026-12-24: a business's own photos on the wheel.
+describe('the wheel’s own photos', () => {
+  const id = (n) => `77777777-7777-4777-8777-${String(n).padStart(12, '0')}`;
+  const SHAPES = [[1600, 900], [900, 1600], [1200, 1200], [2000, 1500], [3000, 1000]];
+  const withWheel = (n) => ({ ...WHOLE, photos: [...WHOLE.photos, ...Array.from({ length: n }, (_, i) => ({ id: id(i), place: 'wheel', width: SHAPES[i % 5][0], height: SHAPES[i % 5][1] }))] });
+  const cards = () => [...document.querySelectorAll('.pg-ring .pg-card')];
+
+  it.each([1, 3, 7, 10])('%i of them: on the wheel and on the wall, each whole on a card of its own shape', (n) => {
+    draw(withWheel(n), 'gallery');
+    expect(new Set(cards().map((el) => el.dataset.photo).filter(Boolean)).size).toBe(n);
+    for (const el of [...cards(), ...document.querySelectorAll('.pg-wall .pg-card')]) {
+      const img = el.querySelector('img');
+      if (el.dataset.photo === undefined) {
+        expect(img.getAttribute('src')).toMatch(/\/gallery\/gym\//);
+        continue;
+      }
+      expect(img.getAttribute('src')).toBe(`/photos/${el.dataset.photo}`);
+      const [width, height] = SHAPES[Number(el.dataset.photo.slice(-12)) % 5];
+      expect(Number(el.style.getPropertyValue('--w')) / Number(el.style.getPropertyValue('--h'))).toBeCloseTo(width / height, 2);
+    }
+    // From five on, the wheel is the business's alone.
+    expect(cards().filter((el) => el.dataset.photo === undefined)).toHaveLength(n >= 5 ? 0 : 10 - n);
+  });
+
+  it('a card pressed opens its photo full size; KWAZO’s opens nothing; and the keyboard has a button for them', () => {
+    draw(withWheel(3), 'gallery');
+    fireEvent.click(cards()[7].querySelector('img'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(cards()[1].querySelector('img'));
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: `Photo ${id(1)}` }).getAttribute('src')).toContain(id(1));
+    cleanup();
+    draw(withWheel(3), 'gallery');
+    fireEvent.click(screen.getByRole('button', { name: 'See our photos' }));
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: `Photo ${id(0)}` })).toBeTruthy();
+    cleanup();
+    draw(WHOLE, 'gallery');
+    expect(screen.queryByRole('button', { name: 'See our photos' })).toBeNull();
+  });
+
+  it.each(GYM_PAGE_LOOKS.filter((look) => look !== 'gallery'))('%s has no wheel: none of them is drawn, or met in the full-size view', (look) => {
+    draw(withWheel(7), look);
+    expect(document.body.innerHTML).not.toContain('77777777-7777');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Open Photo .* full size$/ })[0]);
+    expect(within(screen.getByRole('dialog')).getByText(/^\d+ of 7$/)).toBeTruthy();
+  });
+});
+
+// Kd, 2026-12-24, of Dots in Your website: "dot are not moving when moving over fo rthe header part". A Change button lies over each part
+// there and takes the mouse.
+describe('the dots under a button that takes the mouse', () => {
+  it.each([
+    ['on the website itself', false],
+    ['in Your website, under its Change button', true],
+  ])('%s they are told where the mouse is, and when it has gone', (_, covered) => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    const point = vi.fn();
+    const start = () => ({ point, stop: () => {} });
+    const none = [];
+    render(
+      <MotionProvider value={{ on: true, frame: () => {} }}>
+        <div data-covered={covered ? '' : undefined}>
+          <div className="pg-pin">
+            <LiveDots art={{ phone: {}, wide: {} }} phone="phone" wide="wide" data="light" start={start} className="pg-field" name="spots" layers={none} colour="orange" />
+          </div>
+          {covered ? <button type="button">Change</button> : null}
+        </div>
+      </MotionProvider>,
+    );
+    const over = covered ? screen.getByRole('button') : document.querySelector('.pg-field');
+    const e = new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 40 });
+    Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+    fireEvent(over, e);
+    expect(point).toHaveBeenLastCalledWith([30, 40]);
+    fireEvent(covered ? document.querySelector('[data-covered]') : document.querySelector('.pg-pin'), new MouseEvent('pointerleave'));
+    expect(point).toHaveBeenLastCalledWith(null);
   });
 });
 

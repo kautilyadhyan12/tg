@@ -283,6 +283,60 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   );
 
   it(
+    "the wheel's photos reach a visitor only while the look is 3D gallery; in every other they are neither sent nor served, and the business keeps them",
+    async () => {
+      const owner = await makeUser("wheel-owner");
+      const rival = await makeUser("wheel-rival");
+      const gym = await makeOrg(owner.cookies, "Wheel Gym");
+      await makeOrg(rival.cookies, "Wheel Rival Gym");
+      const trainer = await makeStaff(gym, owner.cookies, "wheel-trainer", "trainer");
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, look: "gallery" }, owner.cookies)).statusCode).toBe(200);
+      const add = (cookies: Record<string, string>) =>
+        post(`${pageUrl(gym.org.id)}/photos`, { contentBase64: photo("samsung-a56-meta.jpg"), smallBase64: photo("samsung-a56-meta.jpg"), uploadKey: randomUUID(), place: "wheel" }, cookies);
+      expect((await add(rival.cookies)).statusCode).toBe(404);
+      expect((await add(trainer.cookies)).statusCode).toBe(403);
+      const ids: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const res = await add(owner.cookies);
+        expect(res.statusCode, res.body).toBe(201);
+        ids.push((JSON.parse(res.body) as { photo: { id: string } }).photo.id);
+      }
+      const eleventh = await add(owner.cookies);
+      expect(eleventh.statusCode).toBe(409);
+      expect(JSON.parse(eleventh.body)).toMatchObject({ error: "photos_full", message: "The wheel shows up to 10 photos. Remove one to add another." });
+
+      const served = async () => {
+        const codes = new Set<number>();
+        for (const id of ids) for (const small of ["", "/small"]) codes.add((await anyone(`${publicUrl(gym.org.slug)}/photos/${id}${small}`)).statusCode);
+        return [...codes];
+      };
+      const sent = async () => publicGymPageResponseSchema.parse(JSON.parse((await get(publicUrl(gym.org.slug))).body)).page.photos.map((p) => [p.id, p.place]);
+      expect(await sent()).toEqual(ids.map((id) => [id, "wheel"]));
+      expect(await served()).toEqual([200]);
+      // The top is always shown: no hidden part takes the wheel away.
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: ["hours"] }, owner.cookies)).statusCode).toBe(200);
+      expect(await sent()).toHaveLength(10);
+
+      const others = GYM_PAGE_LOOKS.filter((look) => look !== "gallery");
+      expect(others).toHaveLength(11);
+      for (const look of others) {
+        expect((await put(pageUrl(gym.org.id), { ...PAGE, look }, owner.cookies)).statusCode, look).toBe(200);
+        const open = (await get(publicUrl(gym.org.slug))).body;
+        for (const id of ids) expect(open, look).not.toContain(id);
+      }
+      expect(await served()).toEqual([404]);
+      const staff = gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page;
+      expect(staff.photos.map((p) => p.id)).toEqual(ids);
+
+      // The look picked again: all ten are back.
+      expect((await put(pageUrl(gym.org.id), { ...PAGE, look: "gallery" }, owner.cookies)).statusCode).toBe(200);
+      expect(await sent()).toHaveLength(10);
+      expect(await served()).toEqual([200]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     "only the business's own owner changes how its page looks: a manager, a trainer, another business's owner and a stranger change nothing",
     async () => {
       const owner = await makeUser("worst-owner");
