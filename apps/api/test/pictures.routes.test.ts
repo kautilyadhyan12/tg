@@ -679,6 +679,24 @@ d("people's own pictures (real Postgres, real disk)", () => {
     expect(await filesOf(sam)).toHaveLength(1);
   });
 
+  it("the hourly run at another folder than the server's keeps an under-18's file listed until it is really gone", { timeout: T }, async () => {
+    const leo = await signedIn("Leo Young");
+    await addPicture(leo);
+    await sql`UPDATE users SET date_of_birth = '2009-06-01' WHERE id = ${leo.userId}`;
+    const wrong = await mkdtemp(join(tmpdir(), "aihg-pictures-wrong-"));
+    await removePicturesUnder18({ sql, photos: createDiskPhotoStore(wrong), log: { warn: () => undefined } }, NOON);
+    await rm(wrong, { recursive: true, force: true });
+    const listed = () => sql`SELECT 1 FROM photo_files_to_remove WHERE storage_key LIKE ${`person-picture/${leo.userId}/%`}`;
+    // Shown to nobody from now, its row being gone; the file is still there, and still known.
+    expect(await sql`SELECT 1 FROM user_pictures WHERE user_id = ${leo.userId}`).toHaveLength(0);
+    expect(await filesOf(leo)).toHaveLength(1);
+    expect(await listed()).toHaveLength(1);
+    await sql`UPDATE photo_files_to_remove SET created_at = now() - interval '2 hours' WHERE storage_key LIKE ${`person-picture/${leo.userId}/%`}`;
+    await removeLeftovers({ sql, photos: createDiskPhotoStore(folder) });
+    expect(await filesOf(leo)).toEqual([]);
+    expect(await listed()).toHaveLength(0);
+  });
+
   it("a file listed to remove with nothing under it comes off the list where the store is the server's own, and stays elsewhere", { timeout: T }, async () => {
     const maya = await signedIn("Maya Patel");
     await addPicture(maya);

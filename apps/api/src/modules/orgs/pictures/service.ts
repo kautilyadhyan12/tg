@@ -29,6 +29,7 @@ import { cleanPhoto } from "../gymPage/photoBytes.js";
 import { personPictureKey, type PhotoStore } from "../gymPage/photoStore.js";
 import { PHOTO_PROBLEM_STATUS, type PhotoFile } from "../gymPage/service.js";
 import { fullName } from "../leaderboard/rank.js";
+import { removeListed } from "../posts/photoFiles.js";
 import { queueFiles, unqueueFiles } from "../posts/repo.js";
 import { removeFiles, requireMember, type Limit } from "../posts/service.js";
 import { insertAudit } from "../repo.js";
@@ -113,24 +114,35 @@ export async function removeMine(deps: PicturesDeps, userId: string): Promise<My
 
 type Removes = Pick<PicturesDeps, "sql" | "photos" | "log">;
 
-/** Somebody the app now takes to be under 18 keeps no picture: its row and its file go, so that it is not shown again on
- *  their 18th birthday. True when one went. */
-export async function removeIfUnder18(deps: Removes, userId: string, at: Date): Promise<boolean> {
-  const key = await deps.sql.begin(async (tx) => {
+/** Somebody the app now takes to be under 18 keeps no picture: its row goes and its file is listed to remove, so that it
+ *  is not shown again on their 18th birthday. The file's key, or null where there was none to take. */
+async function takeIfUnder18(sql: Sql, userId: string, at: Date): Promise<string | null> {
+  return await sql.begin(async (tx) => {
     if (!(await repo.lockPerson(tx, userId)) || !(await personAge(tx, userId, at)).under18) return null;
     const gone = await repo.deletePicture(tx, userId);
     if (gone !== null) await queueFiles(tx, [gone]);
     return gone;
   });
-  if (key !== null) await removeFiles(deps, [key]);
-  return key !== null;
 }
 
-/** The same for everybody, each hour: a business's member list can say it at any time. How many went. */
+/** Asked in the same press as a change of their date of birth. */
+export async function removeIfUnder18(deps: Removes, userId: string, at: Date): Promise<void> {
+  const key = await takeIfUnder18(deps.sql, userId, at);
+  if (key !== null) await removeFiles(deps, [key]);
+}
+
+/** The worker's, each hour, for everybody: a business's member list can say it at any time. How many went. A file this
+ *  store does not hold stays listed and is tried again each night: only the api may say a missing file has gone. */
 export async function removePicturesUnder18(deps: Removes, at: Date): Promise<number> {
-  let gone = 0;
-  for (const userId of await repo.pictureOwnersUnder18(deps.sql, at)) if (await removeIfUnder18(deps, userId, at)) gone += 1;
-  return gone;
+  const keys: string[] = [];
+  for (const userId of await repo.pictureOwnersUnder18(deps.sql, at)) {
+    const key = await takeIfUnder18(deps.sql, userId, at);
+    if (key !== null) keys.push(key);
+  }
+  if (keys.length === 0) return 0;
+  const left = await removeListed(deps, keys, false);
+  if (left > 0) deps.log.warn({ event: "picture.under_18_file_left", count: left }, "the file of an under-18's photo was not removed; the nightly run tries again");
+  return keys.length;
 }
 
 async function fileOf(deps: Pick<PicturesDeps, "photos">, picture: { storageKey: string; contentType: string }): Promise<PhotoFile> {
