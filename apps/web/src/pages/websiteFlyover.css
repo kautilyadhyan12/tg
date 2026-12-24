@@ -6,7 +6,6 @@
 [data-motion='on'] .pg-place { will-change: transform; }
 
 /* Between the parts, and in the last picture, the view is close all the time. */
-.pg-sky { position: absolute; inset: 0; overflow: hidden; container-type: size; }
 .pg-sky .pg-place { --fit: max(900px, 130cqw); --big: 1; --across: 50; --down: 50; }
 .pg-close .pg-place { --fit: max(150cqw, 210cqh); --big: 1; --across: 50; --down: 50; }
 
@@ -24,7 +23,7 @@
     /* The words stand beside the place, or in a box of their own: less of it is under the page's colour. */
     .pg-flyover .pg-stage-art::after { background:
       linear-gradient(90deg, color-mix(in srgb, var(--pg-bg) 88%, transparent) 26%, transparent 42%),
-      linear-gradient(0deg, var(--pg-bg), transparent var(--low)); }
+      linear-gradient(0deg, var(--pg-bg) 2px, transparent var(--low)); }
     .pg-flyover .pg-stop-card { max-height: calc(var(--pg-pin) - 40px); padding: 0 22px 24px; border-radius: 18px; overflow: hidden; }
     /* What is said has its room first; the drawing has the rest, and none in a low window. */
     .pg-flyover .pg-stop-card > :not(.pg-stop-pic) { flex: none; }

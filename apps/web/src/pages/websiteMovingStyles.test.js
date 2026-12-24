@@ -21,6 +21,29 @@ const WIDE = '@container (min-width: 760px)';
 const PHONE = '@container (max-width: 759.98px)';
 /** Where the first screen of the designs of Q13-b and Q13-c has its words beside its picture. */
 const BESIDE = `@media (min-width: 900px), (orientation: landscape) ${WIDE}`;
+describe('one part runs into the next', () => {
+  // Where the two meet between two of the screen's own dots (a laptop at 125 %, many phones), the browser half paints both, and the page
+  // behind showed through as a dark hairline.
+  it('the last picture’s fade reaches over the join into the words, whole there, in every design', () => {
+    const fade = '.pg-close-words::before';
+    expect([said(fade, 'bottom'), said(fade, 'right', WIDE)]).toEqual(['calc(100% - 2px)', 'calc(100% - 2px)']);
+    for (const inside of ['', WIDE]) expect(said(fade, 'background', inside), inside).toMatch(/transparent, var\(--melts, var\(--pg-page\)\) calc\(100% - 2px\)\)$/);
+    // Nobody paints it again: a design's own colour is `--melts`.
+    expect(rules.filter((r) => r.on.includes(fade) && /background/.test(r.what)).map((r) => r.on)).toEqual([fade, fade]);
+    expect(said(':is(.pg-liquid, .pg-dots) .pg-close-words', '--melts')).toBe('var(--pg-fill)');
+  });
+
+  it('a picture under a fade ends 2 px inside it, and the fade is whole that far: X-ray, Pull-back and Flyover', () => {
+    const cut = ':is(.pg-scan, .pg-steps, .pg-sky)';
+    expect([said(cut, 'inset'), said(cut, 'overflow'), said(`:is(.pg-band, .pg-close) ${cut}`, 'top')]).toEqual(['0 0 2px', 'hidden', '2px']);
+    // Nothing else says where they end.
+    expect(rules.filter((r) => /\.pg-(scan|steps|sky)$/.test(r.on) && /(?:^|;)\s*(?:inset|top|bottom|height):/.test(r.what)).map((r) => r.on)).toEqual([]);
+    expect(said(':is(.pg-xray, .pg-pull, .pg-flyover) :is(.pg-band, .pg-close-pic)::after', 'background')).toBe('linear-gradient(var(--pg-page) 2px, transparent 26%, transparent 74%, var(--pg-page) calc(100% - 2px))');
+    expect(said('.pg-stage-art::after', 'background')).toMatch(/var\(--pg-bg\) calc\(100% - 2px\)\)$/);
+    for (const one of ['.pg-stage-art::after', '.pg-flyover .pg-stage-art::after']) expect(said(one, 'background', BESIDE), one).toMatch(/linear-gradient\(0deg, var\(--pg-bg\) 2px, transparent var\(--low/);
+  });
+});
+
 describe('nothing a visitor needs is taken off the screen', () => {
   it('what the styles hide is this list and nothing else', () => {
     const hides = /(?:^|;)\s*(?:display: none|visibility: hidden|opacity: 0(?![.\d]))/;

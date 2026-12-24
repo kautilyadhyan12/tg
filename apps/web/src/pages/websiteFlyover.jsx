@@ -42,7 +42,7 @@ export function FlyoverClose({ art, page, memberships }) {
   useGoingPast(pic, paintFlightClose);
   return (
     <StageClose page={page} memberships={memberships}>
-      <div ref={pic} className="pg-fill">
+      <div ref={pic} className="pg-sky">
         {live ? <Place art={art.place} /> : null}
       </div>
     </StageClose>

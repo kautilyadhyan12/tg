@@ -16,7 +16,7 @@
    `--up` how far over it it starts, `--at` where the words start, `--fades` and `--low` where it begins to fade, on a phone and on a computer. */
 .pg-stage { --art: 0.6; --up: 0; --at: 0.555; }
 .pg-stage-art { position: absolute; inset: calc(var(--pg-pin) * var(--up)) 0 auto; height: calc(var(--pg-pin) * var(--art)); overflow: hidden; container-type: size; }
-.pg-stage-art::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: linear-gradient(180deg, transparent var(--fades, 62%), var(--pg-bg)); }
+.pg-stage-art::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; background: linear-gradient(180deg, transparent var(--fades, 62%), var(--pg-bg) calc(100% - 2px)); }
 /* What stands in these is whole, down to its feet. */
 .pg-flyover { --fades: 76%; --low: 14%; }
 .pg-gallery, .pg-dots { --fades: 86%; --low: 9%; }
@@ -68,7 +68,11 @@
 
 /* The last picture, and the strip between two parts: their edges fade into the page. */
 .pg-close-pic { position: relative; overflow: hidden; container-type: size; }
-:is(.pg-xray, .pg-pull, .pg-flyover) :is(.pg-band, .pg-close-pic)::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(var(--pg-page), transparent 26%, transparent 74%, var(--pg-page)); }
+:is(.pg-xray, .pg-pull, .pg-flyover) :is(.pg-band, .pg-close-pic)::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(var(--pg-page) 2px, transparent 26%, transparent 74%, var(--pg-page) calc(100% - 2px)); }
+/* The picture ends 2 px inside its fade: cut at one edge with it, a line of the picture showed there wherever that edge falls between two of
+   the screen's own dots. */
+:is(.pg-scan, .pg-steps, .pg-sky) { position: absolute; inset: 0 0 2px; overflow: hidden; container-type: size; }
+:is(.pg-band, .pg-close) :is(.pg-scan, .pg-steps, .pg-sky) { top: 2px; }
 
 /* A piece of X-ray, Liquid or Dots is there already, under a cover of the page's colour that draws back or fades as it is reached: the
    browser moves the cover alone. */
@@ -77,14 +81,10 @@
 
 /* The last picture of Liquid and Dots is in the business's colour, the dots on the page's own dark beside the words. */
 :is(.pg-liquid, .pg-dots) .pg-close { margin-inline: var(--pg-rim); border-radius: calc(var(--pg-r) + 12px); }
-:is(.pg-liquid, .pg-dots) .pg-close-words { background: var(--pg-fill); }
+:is(.pg-liquid, .pg-dots) .pg-close-words { --melts: var(--pg-fill); background: var(--pg-fill); }
 :is(.pg-liquid, .pg-dots) .pg-close-words, :is(.pg-liquid, .pg-dots) .pg-close-words .pg-text { color: var(--pg-on-fill); }
-:is(.pg-liquid, .pg-dots) .pg-close-words::before { background: linear-gradient(180deg, transparent, var(--pg-fill)); }
 :is(.pg-liquid, .pg-dots) .pg-close-words .pg-btn { background: var(--pg-bg); border-color: var(--pg-bg); color: var(--pg-ink); }
 
-@container (min-width: 760px) {
-  :is(.pg-liquid, .pg-dots) .pg-close-words::before { background: linear-gradient(90deg, transparent, var(--pg-fill)); }
-}
 /* A folded phone's front: a price stands under its membership's name, and neither is broken in the middle of a word. */
 @container (max-width: 330px) {
   .pg-stop-plans li { display: block; }
@@ -116,7 +116,7 @@
     /* The page's colour over the picture where the words are, so they read on any of it. */
     .pg-stage-art::after { background:
       linear-gradient(90deg, color-mix(in srgb, var(--pg-bg) 86%, transparent) 0%, color-mix(in srgb, var(--pg-bg) 82%, transparent) 36%, color-mix(in srgb, var(--pg-bg) 45%, transparent) 48%, transparent 60%),
-      linear-gradient(0deg, var(--pg-bg), transparent var(--low, 26%)); }
+      linear-gradient(0deg, var(--pg-bg) 2px, transparent var(--low, 26%)); }
     .pg-side { inset: 0 auto 0 max(var(--pg-pad), calc((100cqw - var(--pg-wide)) / 2)); width: clamp(290px, 31cqw, 480px); justify-content: center; gap: 18px; }
     .pg-side::before { display: none; }
     .pg-stage .pg-title::before, :is(.pg-xray, .pg-liquid, .pg-pull, .pg-gallery, .pg-dots) .pg-stop-card::before { content: none; }
