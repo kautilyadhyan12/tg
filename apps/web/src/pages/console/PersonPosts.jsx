@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { postPhotoUrl, staffPostsService } from '../../api/postsApi';
+import { askedPhotosService, postPhotoUrl, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
-import { staffPersonPosts, stopBox, withPage, withStopped, withoutPost } from '../../components/gym/postsView';
+import { allowedPhotoNote } from '../../components/gym/picturesView';
+import { removeBox, staffPersonPosts, stopBox, withAllowed, withPage, withStopped, withoutPost } from '../../components/gym/postsView';
 import { withCommentCount } from '../../components/gym/commentsConsoleView';
 import PostCard from './UpdatesPostCard';
 import SaidHere from './SaidHere';
@@ -53,9 +54,9 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
     setBusy(post.id);
     setSaid(null);
     try {
-      await request();
-      setState((s) => (s.feed === null ? s : { ...s, feed: change(s.feed) }));
-      setSaid({ id: post.id, index, inRow: stays, text: done, bad: false });
+      const answer = await request();
+      setState((s) => (s.feed === null ? s : { ...s, feed: change(s.feed, answer) }));
+      setSaid({ id: post.id, index, inRow: stays, text: typeof done === 'function' ? done(answer) : done, bad: false });
       if (onChanged !== null) onChanged();
     } catch (err) {
       setSaid({ id: post.id, index, inRow: true, text: errorText(err, "We couldn't change that. Please try again."), bad: true });
@@ -75,7 +76,7 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
   );
   return (
     <section className="flex flex-col gap-3" aria-label={lines.title} data-testid="person-posts">
-      <PersonPhotoRow gymId={gymId} person={person} readOnly={readOnly} onChanged={onChanged} />
+      <PersonPhotoRow gymId={gymId} person={person} words={words} readOnly={readOnly} onChanged={onChanged} />
       {heading ? <h3 className="c-s16 c-w6 c-t1">{lines.title}</h3> : null}
       {state.loading ? <p className="c-s14 c-t2">Loading…</p> : null}
       {state.error !== null ? (
@@ -97,7 +98,8 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
               readOnly={readOnly}
               busy={busy === post.id}
               said={where.inRow === post.id ? said : null}
-              onRemove={(p) => act(p, () => staffPostsService.remove(gymId, p.id), `Post removed. Your ${words.people} no longer see it.`, (shown) => withoutPost(shown, p.id), false)}
+              onAllow={(p) => act(p, () => askedPhotosService.allowPost(gymId, p.id), (answer) => allowedPhotoNote(answer, words, 'post'), (shown, answer) => withAllowed(shown, p.id, answer.shown), true)}
+              onRemove={(p) => act(p, () => staffPostsService.remove(gymId, p.id), removeBox(p, words).done, (shown) => withoutPost(shown, p.id), false)}
               onStop={(p, stopped) =>
                 act(
                   p,

@@ -76,7 +76,9 @@ export const askedPhotosResponseSchema = z
 export type AskedPhotosResponse = z.infer<typeof askedPhotosResponseSchema>;
 export type AskedPhoto = AskedPhotosResponse["items"][number];
 
-export const allowedPhotoResponseSchema = z.object({ allowed: z.literal(true) }).strict();
+/** `shown`: the business's members see it now; false where enough of them have reported it, which its staff answer apart. */
+export const allowedPhotoResponseSchema = z.object({ allowed: z.literal(true), shown: z.boolean() }).strict();
+export type AllowedPhotoResponse = z.infer<typeof allowedPhotoResponseSchema>;
 
 export const askedPhotosPath = (gymId: string): string => `/v1/orgs/${encodeURIComponent(gymId)}/photo-checks`;
 export const allowPostPhotosPath = (gymId: string, postId: string): string => `${askedPhotosPath(gymId)}/posts/${encodeURIComponent(postId)}/allow`;

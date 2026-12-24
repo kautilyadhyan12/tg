@@ -226,22 +226,32 @@ export function hiddenOwnNote(post, gymName) {
  *  ones that have waited longest); anything else when the list could not be read. */
 export function hiddenStaffNote(post, words, where) {
   if (!post.hidden) return null;
+  if (post.photosAsked) return `Hidden from your ${words.people} until you allow it.`;
   const why = `Hidden from your ${words.people}: ${GYM_POST_REPORTS_TO_HIDE} or more people reported it.`;
   if (where === 'list') return `${why} Keep post shows it to them again.`;
   return where === 'later' ? `${why} It will show in the reported posts above once you have answered the ones before it.` : why;
 }
 
 /** The posts drawn under the reported list in the console: what members read. A hidden
- *  post is drawn once, on the reported list; one that list does not carry stays here. The
- *  reported list is read again after every change and says which are hidden. */
-export function postsBelow(feed, reported) {
-  const listed = new Set((reported?.items ?? []).filter((item) => item.post.hidden).map((item) => item.post.id));
+ *  post is drawn once, on the reported list or among the photos to check (`asked`, 44e); one
+ *  neither list carries stays here. Both are read again after every change. */
+export function postsBelow(feed, reported, asked = null) {
+  const listed = new Set([
+    ...(reported?.items ?? []).filter((item) => item.post.hidden).map((item) => item.post.id),
+    ...(asked?.items ?? []).filter((item) => item.kind === 'post').map((item) => item.post.id),
+  ]);
   return [...feed.pinned, ...feed.posts].filter((p) => !listed.has(p.id));
 }
 
 /** The list after staff keep a post: it is no longer hidden. */
 export function withKept(feed, id) {
   const mark = (p) => (p.id === id ? { ...p, hidden: false } : p);
+  return { ...feed, pinned: feed.pinned.map(mark), posts: feed.posts.map(mark) };
+}
+
+/** The list after staff allow a post's photos (44e). */
+export function withAllowed(feed, id, shown) {
+  const mark = (p) => (p.id === id ? { ...p, photosAsked: false, hidden: !shown } : p);
   return { ...feed, pinned: feed.pinned.map(mark), posts: feed.posts.map(mark) };
 }
 
@@ -403,11 +413,16 @@ export function removeBox(post, words) {
   const photos = post.photos.length === 0 ? '' : post.photos.length === 1 ? ' and its photo' : ` and its ${post.photos.length} photos`;
   // A challenge's result is posted once: removed, it is not posted again.
   const result = (post.challengeResult ?? null) !== null ? " The challenge's result isn't posted again." : '';
+  // One whose photo the check refused (44e) has been seen by nobody else.
+  if (post.photosAsked === true) {
+    return { title: 'Remove this post?', line: `The post${photos} will be deleted. Your ${words.people} never saw it. This can't be undone, and they aren't emailed.`, confirm: 'Remove post', cancel: 'Cancel', done: 'Post removed.' };
+  }
   return {
     title: 'Remove this post?',
     line: `The post${photos} will disappear for every one of your ${words.people} and for your staff. This can't be undone.${result}`,
     confirm: 'Remove post',
     cancel: 'Keep post',
+    done: `Post removed. Your ${words.people} no longer see it.`,
   };
 }
 

@@ -22,11 +22,14 @@ const svc = {
 };
 /** People's own photos (44d). */
 const pics = { reported: vi.fn(), person: vi.fn(), keep: vi.fn(), remove: vi.fn() };
+/** The photos the check refused, waiting for the staff (44e). */
+const asks = { list: vi.fn(), allowPost: vi.fn(), allowPicture: vi.fn() };
 const orgApi = { getMine: vi.fn() };
 const prepare = vi.fn();
 vi.mock('../../api/postsApi', () => ({
   staffPostsService: svc,
   staffPicturesService: pics,
+  askedPhotosService: asks,
   personPhotoUrl: ({ gymId, pictureId }) => `http://api.test/v1/orgs/${gymId}/pictures/${pictureId}`,
   staffCommentsService: { reported: () => Promise.resolve({ items: [], total: 0 }) },
   postPhotoUrl: ({ gymId, postId, photoId }) => `http://api.test/v1/orgs/${gymId}/posts/${postId}/photos/${photoId}`,
@@ -91,7 +94,8 @@ const refusal = (status, message) => Object.assign(new Error(message), { respons
 
 beforeEach(() => {
   resetConsoleOrgs();
-  for (const fn of [...Object.values(svc), ...Object.values(pics), prepare]) fn.mockReset();
+  for (const fn of [...Object.values(svc), ...Object.values(pics), ...Object.values(asks), prepare]) fn.mockReset();
+  asks.list.mockResolvedValue({ items: [], total: 0 });
   pics.reported.mockResolvedValue({ items: [], total: 0 });
   pics.person.mockResolvedValue({ pictureId: null });
   svc.list.mockResolvedValue(feed());
@@ -998,5 +1002,134 @@ describe("people's own photos (44d)", () => {
     open();
     fireEvent.error(await screen.findByRole('img', { name: "Maya Patel's photo" }));
     expect(within(photos()[0]).getByText('XX')).toBeTruthy();
+  });
+});
+
+// The worst thing here: a nude photo put on the screen of somebody who did not choose to look, or allowed by a press on another's.
+describe('photos to check (44e)', () => {
+  const askedPost = (id, name, over = {}) => ({
+    kind: 'post',
+    askedAt: '2026-12-24T07:00:00.000Z',
+    post: post(id, `From ${name}`, { fromMember: true, authorId: `u-${id}`, author: { name, initials: 'XX' }, hidden: true, photosAsked: true, photos: [{ id: `ph-${id}`, width: 800, height: 600 }], ...over }),
+  });
+  const askedOwn = (id, name) => ({ kind: 'own', askedAt: '2026-12-24T08:00:00.000Z', pictureId: id, person: { userId: `u-${id}`, name, initials: 'YY' } });
+  const list = (...items) => ({ items, total: items.length });
+  const part = () => within(screen.getByTestId('photos-to-check'));
+
+  it('covers each photo, fetching none, and Allow waits until that one has been looked at', async () => {
+    asks.list.mockResolvedValue(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
+    svc.list.mockResolvedValue(feed({ posts: [askedPost('a', 'Tom Baker').post, post('b', 'Open late')] }));
+    open();
+    await screen.findByText('2 photos to check');
+    expect(screen.queryAllByRole('img')).toEqual([]);
+    expect(screen.getAllByTestId('covered-photo')).toHaveLength(2);
+    const tom = within(part().getByTestId('asked-post'));
+    const maya = within(part().getByTestId('asked-photo'));
+    expect(tom.getByText('Tom Baker asked you to check this')).toBeTruthy();
+    expect(tom.getByTestId('hidden-note').textContent).toBe('Hidden from your members until you allow it.');
+    // Drawn once, up here, and the posts below are the others'.
+    await waitFor(() => expect(screen.getAllByTestId('post')).toHaveLength(1));
+    expect(tom.queryByRole('button', { name: /Pin|Comment/ })).toBeNull();
+    expect(tom.getByRole('button', { name: 'Allow post' }).disabled).toBe(true);
+    expect(maya.getByRole('button', { name: 'Allow photo' }).disabled).toBe(true);
+    expect(tom.getByText('Look at the photo before you allow it.')).toBeTruthy();
+
+    fireEvent.click(maya.getByRole('button', { name: 'Show photo' }));
+    expect(screen.getAllByRole('img').map((el) => el.getAttribute('src'))).toEqual(['http://api.test/v1/orgs/g1/pictures/p1']);
+    expect(maya.getByRole('button', { name: 'Allow photo' }).disabled).toBe(false);
+    expect(tom.getByRole('button', { name: 'Allow post' }).disabled).toBe(true);
+  });
+
+  it('Allow allows the one it was pressed on and says who sees it now', async () => {
+    asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel'), askedPost('c', 'Sam Walker')));
+    asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
+    asks.list.mockResolvedValue(list(askedPost('a', 'Tom Baker')));
+    asks.allowPost.mockResolvedValue({ allowed: true, shown: true });
+    asks.allowPicture.mockResolvedValue({ allowed: true, shown: false });
+    open();
+    await screen.findByText('3 photos to check');
+    const sam = within(part().getAllByTestId('asked-post')[1]);
+    fireEvent.click(sam.getByRole('button', { name: 'Show photo' }));
+    fireEvent.click(sam.getByRole('button', { name: 'Allow post' }));
+    expect(await screen.findByText('Allowed. Your members can see the post now.')).toBeTruthy();
+    expect(asks.allowPost.mock.calls).toEqual([['g1', 'c']]);
+    await screen.findByText('2 photos to check');
+    const maya = within(part().getByTestId('asked-photo'));
+    fireEvent.click(maya.getByRole('button', { name: 'Show photo' }));
+    fireEvent.click(maya.getByRole('button', { name: 'Allow photo' }));
+    // Reported by five before: allowed, and still hidden, so it never says members see it.
+    expect(await screen.findByText("Allowed, but your members still can't see it: 5 or more people reported it. Answer the reports to show it.")).toBeTruthy();
+    expect(asks.allowPicture.mock.calls).toEqual([['g1', 'p1']]);
+    await screen.findByText('1 photo to check');
+  });
+
+  it('Remove needs no look, asks first, and removes that one', async () => {
+    asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
+    asks.list.mockResolvedValue(list(askedPost('a', 'Tom Baker')));
+    pics.remove.mockResolvedValue({ removed: true });
+    svc.remove.mockResolvedValue({ removed: true });
+    open();
+    await screen.findByText('2 photos to check');
+    const maya = within(part().getByTestId('asked-photo'));
+    fireEvent.click(maya.getByRole('button', { name: 'Remove photo' }));
+    expect(pics.remove).not.toHaveBeenCalled();
+    fireEvent.click(within(maya.getByRole('group', { name: "Remove Maya Patel's photo?" })).getByRole('button', { name: 'Remove photo' }));
+    expect(await screen.findByText('Photo removed. Their initials show instead.')).toBeTruthy();
+    expect(pics.remove.mock.calls).toEqual([['g1', 'p1']]);
+    const tom = within(await part().findByTestId('asked-post'));
+    fireEvent.click(tom.getByRole('button', { name: 'Remove post' }));
+    expect(tom.getByText("The post and its photo will be deleted. Your members never saw it. This can't be undone, and they aren't emailed.")).toBeTruthy();
+    asks.list.mockResolvedValue(list());
+    fireEvent.click(within(tom.getByRole('group', { name: 'Remove this post?' })).getByRole('button', { name: 'Remove post' }));
+    expect(await screen.findByText('Post removed.')).toBeTruthy();
+    expect(svc.remove.mock.calls).toEqual([['g1', 'a']]);
+    expect(screen.queryByText(/photos? to check/)).toBeNull();
+  });
+
+  it('one its person took away meanwhile is said, and the list read again', async () => {
+    asks.list.mockResolvedValueOnce(list(askedOwn('p1', 'Maya Patel')));
+    asks.list.mockResolvedValue(list());
+    asks.allowPicture.mockRejectedValue(refusal(404, 'This photo has been removed.'));
+    open();
+    const maya = within(await screen.findByTestId('asked-photo'));
+    fireEvent.click(maya.getByRole('button', { name: 'Show photo' }));
+    fireEvent.click(maya.getByRole('button', { name: 'Allow photo' }));
+    expect(await screen.findByText('This photo has been removed.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('asked-photo')).toBeNull());
+  });
+
+  it("among a person's posts it is covered too, their own photo as well, each with Allow", async () => {
+    svc.list.mockResolvedValue(feed({ posts: [post('x', 'Hello', { fromMember: true, authorId: 'u-a', author: { name: 'Tom Baker', initials: 'TB' } })] }));
+    svc.person.mockResolvedValue({ posts: [askedPost('a', 'Tom Baker').post], next: null, total: 1 });
+    pics.person.mockResolvedValue({ pictureId: 'p9', asked: true });
+    asks.allowPicture.mockResolvedValue({ allowed: true, shown: true });
+    asks.allowPost.mockResolvedValue({ allowed: true, shown: true });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /Tom Baker/ }));
+    const box = within(await screen.findByTestId('person-posts'));
+    const own = within(await box.findByTestId('person-photo-row'));
+    const theirs = within(await box.findByTestId('asked-post'));
+    expect(box.queryAllByRole('img')).toEqual([]);
+    expect(own.getByText('Hidden from your members until you allow it. Look at the photo before you allow it.')).toBeTruthy();
+    fireEvent.click(own.getByRole('button', { name: 'Show photo' }));
+    fireEvent.click(own.getByRole('button', { name: 'Allow photo' }));
+    expect(await own.findByText('Allowed. Your members can see the photo now.')).toBeTruthy();
+    expect(own.queryByRole('button', { name: 'Allow photo' })).toBeNull();
+    fireEvent.click(theirs.getByRole('button', { name: 'Show photo' }));
+    fireEvent.click(theirs.getByRole('button', { name: 'Allow post' }));
+    expect(await box.findByText('Allowed. Your members can see the post now.')).toBeTruthy();
+    expect([asks.allowPicture.mock.calls, asks.allowPost.mock.calls]).toEqual([[['g1', 'p9']], [['g1', 'a']]]);
+    expect(box.queryByTestId('hidden-note')).toBeNull();
+  });
+
+  it('fifty waiting show three, then View all; a business with no plan can look and change nothing', async () => {
+    asks.list.mockResolvedValue({ items: Array.from({ length: 50 }, (_, i) => askedOwn(`p${i}`, `Person ${i}`)), total: 60 });
+    open({ ...ORG, subscription: null, consoleReadOnly: true });
+    await screen.findByText('60 photos to check');
+    expect(screen.getAllByTestId('asked-photo')).toHaveLength(3);
+    expect(screen.getByText('Showing the 50 that have waited longest. 10 more will show as you answer these.')).toBeTruthy();
+    expect(part().queryByRole('button', { name: /Allow|Remove|Stop/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View all 50 photos to check' }));
+    expect(screen.getAllByTestId('asked-photo')).toHaveLength(50);
   });
 });

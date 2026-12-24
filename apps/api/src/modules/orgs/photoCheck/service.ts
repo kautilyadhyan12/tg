@@ -4,7 +4,7 @@
 // allowed only by staff of the business it is to be shown at, holding `posts.manage`; allowed at one, it still waits at
 // every other. Removing one is the post's or the picture's own removal.
 import type { Sql } from "postgres";
-import { GYM_POST_REPORTS_SHOWN, GYM_POST_WORDS, PERSON_PICTURE_WORDS, askedPhotosResponseSchema, type AskedPhoto, type AskedPhotosResponse } from "@app/shared";
+import { GYM_POST_REPORTS_SHOWN, GYM_POST_WORDS, PERSON_PICTURE_WORDS, allowedPhotoResponseSchema, askedPhotosResponseSchema, type AllowedPhotoResponse, type AskedPhoto, type AskedPhotosResponse } from "@app/shared";
 import { fullName } from "../leaderboard/rank.js";
 import * as picturesRepo from "../pictures/repo.js";
 import * as postsRepo from "../posts/repo.js";
@@ -44,29 +44,32 @@ export async function getAsked(deps: AskedPhotosDeps, staffId: string, gymId: st
 }
 
 /** The staff allow a post's photos: its members see the post, unless its reports hide it. Pressed twice, it is allowed once. */
-export async function allowPost(deps: AskedPhotosDeps, staffId: string, gymId: string, postId: string, limit: Limit): Promise<true | null> {
+export async function allowPost(deps: AskedPhotosDeps, staffId: string, gymId: string, postId: string, limit: Limit): Promise<AllowedPhotoResponse | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  await deps.sql.begin(async (tx) => {
+  return await deps.sql.begin(async (tx) => {
     await postsRepo.holdPost(tx, gymId, postId);
-    if ((await postsRepo.postById(tx, gymId, postId, "staff")) === null) throw new OrgsError(404, "post_not_found", GYM_POST_WORDS.not_found);
-    if (!(await postsRepo.allowPhotos(tx, gymId, postId))) return;
-    await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.post_photos_allowed", targetType: "post", targetId: postId, meta: {} });
+    if (await postsRepo.allowPhotos(tx, gymId, postId)) {
+      await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.post_photos_allowed", targetType: "post", targetId: postId, meta: {} });
+    }
+    const post = await postsRepo.postById(tx, gymId, postId, "staff");
+    if (post === null) throw new OrgsError(404, "post_not_found", GYM_POST_WORDS.not_found);
+    return allowedPhotoResponseSchema.parse({ allowed: true, shown: !post.hidden });
   });
-  return true;
 }
 
 /** The staff allow a person's own photo for their own members. The one they were shown: one changed since is another question. */
-export async function allowPicture(deps: AskedPhotosDeps, staffId: string, gymId: string, pictureId: string, limit: Limit): Promise<true | null> {
+export async function allowPicture(deps: AskedPhotosDeps, staffId: string, gymId: string, pictureId: string, limit: Limit): Promise<AllowedPhotoResponse | null> {
   await requireWritablePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  await deps.sql.begin(async (tx) => {
+  return await deps.sql.begin(async (tx) => {
     const at = deps.now();
     const held = await picturesRepo.holdPicture(tx, pictureId);
     const picture = held ? await picturesRepo.pictureHere(tx, gymId, pictureId, "staff", at) : null;
     if (picture === null) throw new OrgsError(404, "picture_not_found", PERSON_PICTURE_WORDS.not_found);
-    if (!picture.asked || !(await picturesRepo.allowPicture(tx, gymId, pictureId, at))) return;
-    await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.picture_allowed", targetType: "user", targetId: picture.userId, meta: {} });
+    if (picture.asked && (await picturesRepo.allowPicture(tx, gymId, pictureId, at))) {
+      await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.picture_allowed", targetType: "user", targetId: picture.userId, meta: {} });
+    }
+    return allowedPhotoResponseSchema.parse({ allowed: true, shown: !picture.held && !picture.stopped });
   });
-  return true;
 }

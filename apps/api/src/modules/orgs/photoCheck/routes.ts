@@ -35,7 +35,7 @@ export function registerPhotoCheckRoutes(app: FastifyInstance, deps: { sql: Sql;
     if (params === null) return;
     const done = await service.allowPost(deps, requireUserId(req), params.gymId, params.postId, gate(writeLimit, req, reply));
     if (done === null) return;
-    return reply.status(200).send({ allowed: true });
+    return reply.status(200).send(done);
   });
 
   app.post("/v1/orgs/:gymId/photo-checks/pictures/:pictureId/allow", { preHandler: app.authenticate }, async (req, reply) => {
@@ -43,6 +43,6 @@ export function registerPhotoCheckRoutes(app: FastifyInstance, deps: { sql: Sql;
     if (params === null) return;
     const done = await service.allowPicture(deps, requireUserId(req), params.gymId, params.pictureId, gate(writeLimit, req, reply));
     if (done === null) return;
-    return reply.status(200).send({ allowed: true });
+    return reply.status(200).send(done);
   });
 }

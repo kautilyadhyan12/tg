@@ -17,6 +17,11 @@ import {
   reportedGymPostResponseSchema,
   reportedGymPostsResponseSchema,
   keptPersonPictureResponseSchema,
+  allowPersonPicturePath,
+  allowPostPhotosPath,
+  allowedPhotoResponseSchema,
+  askedPhotosPath,
+  askedPhotosResponseSchema,
   personPicturePath,
   personPicturesPath,
   removedPersonPictureResponseSchema,
@@ -143,10 +148,18 @@ export const staffCommentsService = {
 /** Where a person's photo is shown from: an <img> address, as a post's is. */
 export const personPhotoUrl = ({ gymId, pictureId }) => `${authApi.defaults.baseURL ?? ''}${personPicturePath(gymId, pictureId)}`;
 
+/** The photos the check refused whose person asked the staff (44e), for staff holding `posts.manage`. */
+export const askedPhotosService = {
+  /** The ones waiting, longest waiting first. */
+  list: (gymId) => readThrough(askedPhotosResponseSchema, 'the photos to check', authApi.get(askedPhotosPath(gymId))),
+  allowPost: (gymId, postId) => readThrough(allowedPhotoResponseSchema, 'the change', authApi.post(allowPostPhotosPath(gymId, postId))),
+  allowPicture: (gymId, pictureId) => readThrough(allowedPhotoResponseSchema, 'the change', authApi.post(allowPersonPicturePath(gymId, pictureId))),
+};
+
 export const staffPicturesService = {
   /** The reported photos nobody has answered yet, longest waiting first. */
   reported: (gymId) => readThrough(reportedPersonPicturesResponseSchema, 'the reported photos', authApi.get(`${personPicturesPath(gymId)}/reported`)),
-  /** One of the business's people's photo: its id, or null. */
+  /** One of the business's people's photo: its id, or null; `asked`: these staff have not allowed it yet (44e). */
   person: (gymId, userId) => readThrough(staffPersonPictureResponseSchema, 'their photo', authApi.get(`${personPicturesPath(gymId)}/staff/people/${encodeURIComponent(userId)}`)),
   /** Keeps a reported photo, while its reports are exactly the ones the list item was sent with. */
   keep: (gymId, pictureId, reportsMark) => readThrough(keptPersonPictureResponseSchema, 'the change', authApi.post(`${personPicturePath(gymId, pictureId)}/keep`, { reportsMark })),

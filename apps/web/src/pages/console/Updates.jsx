@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Flag, ImagePlus, UserCheck, X } from 'lucide-react';
-import { postPhotoUrl, staffCommentsService, staffPicturesService, staffPostsService } from '../../api/postsApi';
+import { askedPhotosService, postPhotoUrl, staffCommentsService, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
@@ -15,10 +15,12 @@ import {
   personOf,
   photoProblem,
   postsBelow,
+  removeBox,
   reportedHelp,
   reportedMore,
   reportedTitle,
   stopBox,
+  withAllowed,
   withKept,
   withPage,
   withPinChange,
@@ -26,10 +28,12 @@ import {
   withoutPost,
 } from '../../components/gym/postsView';
 import { memberCommentsSwitch, withCommentCount, withFreshFeed } from '../../components/gym/commentsConsoleView';
+import { allowedPhotoNote } from '../../components/gym/picturesView';
 import { preparePostPhoto } from './gymPagePhotos';
 import { PersonPostsBox } from './PersonPosts';
 import PostCard from './UpdatesPostCard';
 import { REPORTED_FIRST, ReportedComments } from './UpdatesComments';
+import AskedPhotos from './UpdatesAskedPhotos';
 import { ReportedPhotos } from './UpdatesPhotos';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
@@ -213,10 +217,10 @@ export default function Updates() {
   const readOnly = consoleIsReadOnly(org);
 
   const [state, setState] = useState({ loading: true, error: null, refused: false, feed: null });
-  /** The reported posts, comments and photos and the people stopped from posting; null until read. */
-  const [side, setSide] = useState({ reported: null, reportedComments: null, reportedPhotos: null, stopped: null });
-  // The bell opens Updates at the reported posts, comments or photos (V1-d) once they are read.
-  useSectionLink(side.reported !== null || side.reportedComments !== null || side.reportedPhotos !== null);
+  /** The photos to check, the reported posts, comments and photos, and the people stopped from posting; null until read. */
+  const [side, setSide] = useState({ asked: null, reported: null, reportedComments: null, reportedPhotos: null, stopped: null });
+  // The bell opens Updates at the photos to check, or the reported posts, comments or photos (V1-d), once they are read.
+  useSectionLink(side.asked !== null || side.reported !== null || side.reportedComments !== null || side.reportedPhotos !== null);
   /** Goes up when any comments open on the page should be read again. */
   const [commentsRefresh, setCommentsRefresh] = useState(0);
   const [switching, setSwitching] = useState(false);
@@ -235,8 +239,9 @@ export default function Updates() {
   const loadSide = useCallback(() => {
     if (gymId === null) return Promise.resolve();
     // Read beside the posts: one that fails leaves its part of the page as it was.
-    return Promise.allSettled([staffPostsService.reported(gymId), staffPostsService.stopped(gymId), staffCommentsService.reported(gymId), staffPicturesService.reported(gymId)]).then(([reported, stopped, reportedComments, reportedPhotos]) =>
+    return Promise.allSettled([staffPostsService.reported(gymId), staffPostsService.stopped(gymId), staffCommentsService.reported(gymId), staffPicturesService.reported(gymId), askedPhotosService.list(gymId)]).then(([reported, stopped, reportedComments, reportedPhotos, asked]) =>
       setSide((was) => ({
+        asked: asked.status === 'fulfilled' ? asked.value : was.asked,
         reported: reported.status === 'fulfilled' ? reported.value : was.reported,
         reportedComments: reportedComments.status === 'fulfilled' ? reportedComments.value : was.reportedComments,
         reportedPhotos: reportedPhotos.status === 'fulfilled' ? reportedPhotos.value : was.reportedPhotos,
@@ -313,7 +318,7 @@ export default function Updates() {
   const idsOf = (list) => {
     if (list === 'reported') return (side.reported?.items ?? []).map((item) => item.post.id);
     if (list === 'stopped') return (side.stopped?.people ?? []).map((p) => p.userId);
-    return state.feed === null ? [] : postsBelow(state.feed, side.reported).map((p) => p.id);
+    return state.feed === null ? [] : postsBelow(state.feed, side.reported, side.asked).map((p) => p.id);
   };
 
   /** A press on one post (pin, remove, keep, stop) or person, then the list as the server now has it. `list`: where
@@ -381,7 +386,7 @@ export default function Updates() {
       act(
         p,
         () => staffPostsService.remove(gymId, p.id),
-        `Post removed. Your ${words.people} no longer see it.`,
+        removeBox(p, words).done,
         (shown) => withoutPost(shown, p.id),
         list,
         false,
@@ -395,6 +400,15 @@ export default function Updates() {
         (shown, answer) => (answer.kept ? withKept(shown, p.id) : shown),
         list,
         false,
+      ),
+    // A post whose photos wait for the staff (44e) and that the list above has not reached.
+    onAllow: (p) =>
+      act(
+        p,
+        () => askedPhotosService.allowPost(gymId, p.id),
+        (answer) => allowedPhotoNote(answer, words, 'post'),
+        (shown, answer) => withAllowed(shown, p.id, answer.shown),
+        list,
       ),
     onStop: (p, stopped) =>
       act(
@@ -437,7 +451,7 @@ export default function Updates() {
 
   const feed = state.feed;
   const reported = side.reported;
-  const all = feed === null ? [] : postsBelow(feed, reported);
+  const all = feed === null ? [] : postsBelow(feed, reported, side.asked);
   const none = feed !== null && feed.pinned.length + feed.posts.length === 0;
   const stoppedPeople = side.stopped?.people ?? [];
   const switchLines = feed === null ? null : memberPostsSwitch(feed.membersCanPost, words);
@@ -568,6 +582,20 @@ export default function Updates() {
           ) : null}
 
           <div className="c-upd-feed">
+            {side.asked !== null ? (
+              <AskedPhotos
+                gymId={gymId}
+                gymName={org.name}
+                asked={side.asked}
+                words={words}
+                readOnly={readOnly}
+                onAnswered={load}
+                onStopped={onStopped}
+                onOpen={(p, index) => setViewing({ post: p, index })}
+                onPerson={(p) => setPerson(personOf(p))}
+              />
+            ) : null}
+
             {reported !== null && (reported.items.length > 0 || reportedSaid.at !== -1) ? (
               <section id="reported" className="flex flex-col gap-3" aria-label="Reported posts" data-testid="reported">
                 {reported.items.length > 0 ? (

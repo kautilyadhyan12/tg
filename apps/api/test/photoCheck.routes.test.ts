@@ -358,7 +358,8 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       expect(await membersSee()).toEqual(HIDDEN);
 
       expect((await inject("POST", allowPersonPicturePath(gym.id, pictureId ?? ""), gym.owner.cookies)).statusCode).toBe(200);
-      expect((await inject("POST", allowPostPhotosPath(gym.id, kept.id), gym.owner.cookies)).statusCode).toBe(200);
+      const allowed = await inject("POST", allowPostPhotosPath(gym.id, kept.id), gym.owner.cookies);
+      expect([allowed.statusCode, JSON.parse(allowed.body)]).toEqual([200, { allowed: true, shown: true }]);
       expect(await membersSee()).toEqual({ picture: 1, pictureFile: 200, feed: 1, post: 200, photo: 200, onTheirPage: 1, comments: 200 });
       expect((await feed(gym, tom)).map((p) => p.hidden)).toEqual([false]);
 
@@ -531,7 +532,8 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       const reported = async () => (JSON.parse((await inject("GET", `${personPicturesPath(gym.id)}/reported`, gym.owner.cookies)).body) as { total: number }).total;
       // One list at a time: covered among the asked ones first, never uncovered among the reported.
       expect([(await asked(gym)).total, await reported()]).toEqual([1, 0]);
-      expect((await inject("POST", allowPersonPicturePath(gym.id, id), gym.owner.cookies)).statusCode).toBe(200);
+      const allowed = await inject("POST", allowPersonPicturePath(gym.id, id), gym.owner.cookies);
+      expect(JSON.parse(allowed.body)).toEqual({ allowed: true, shown: false });
       expect(await picturesOf(gym, sam, tom)).toEqual([]);
       expect([(await asked(gym)).total, await reported()]).toEqual([0, 1]);
     });

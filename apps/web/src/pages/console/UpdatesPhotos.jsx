@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Check, EyeOff, Flag, Trash2, UserCheck, UserX } from 'lucide-react';
-import { personPhotoUrl, staffPicturesService, staffPostsService } from '../../api/postsApi';
+import { askedPhotosService, personPhotoUrl, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { intoView } from '../../components/console/intoView';
-import { changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
+import { LOOK_FIRST, allowedPhotoNote, changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
 import { postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
+import CoveredPhoto from './CoveredPhoto';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
 
@@ -17,7 +18,7 @@ import { saidPlace } from './saidPlace';
 const REPORTED_FIRST = 3;
 
 /** A person's photo, or their initials once it cannot be shown. */
-function PersonPhoto({ gymId, pictureId, name, initials, size }) {
+export function PersonPhoto({ gymId, pictureId, name, initials, size }) {
   const [gone, setGone] = useState(false);
   const box = { width: size, height: size, fontSize: Math.round(size * 0.34) };
   if (gone || pictureId === null) {
@@ -212,16 +213,23 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
   );
 }
 
-/** One person's own photo over their posts, with Remove; nothing where they have none. */
-export function PersonPhotoRow({ gymId, person, readOnly, onChanged }) {
+/** One person's own photo over their posts, with Remove; nothing where they have none. One the check refused (44e) is covered
+ *  until somebody chooses to look, with Allow. */
+export function PersonPhotoRow({ gymId, person, words, readOnly, onChanged }) {
   const [pictureId, setPictureId] = useState(null);
+  const [asked, setAsked] = useState(false);
+  const [looked, setLooked] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(null);
   const load = useCallback(
     () =>
       staffPicturesService.person(gymId, person.userId).then(
-        (found) => setPictureId(found.pictureId),
+        (found) => {
+          setPictureId(found.pictureId);
+          setAsked(found.asked === true);
+          setLooked(false);
+        },
         // Their posts are the box's own matter; without an answer there is no photo to act on.
         () => setPictureId(null),
       ),
@@ -230,14 +238,11 @@ export function PersonPhotoRow({ gymId, person, readOnly, onChanged }) {
   useEffect(() => {
     load();
   }, [load]);
-  const remove = async () => {
+  const press = async (go) => {
     setBusy(true);
     setSaid(null);
     try {
-      await staffPicturesService.remove(gymId, pictureId);
-      setSaid({ text: removePhotoBox(person.name).done, bad: false });
-      setPictureId(null);
-      setAsking(false);
+      await go();
       onChanged?.();
     } catch (err) {
       setSaid({ text: errorText(err, "We couldn't change that. Please try again."), bad: true });
@@ -250,18 +255,40 @@ export function PersonPhotoRow({ gymId, person, readOnly, onChanged }) {
       setBusy(false);
     }
   };
+  const remove = () =>
+    press(async () => {
+      await staffPicturesService.remove(gymId, pictureId);
+      setSaid({ text: removePhotoBox(person.name).done, bad: false });
+      setPictureId(null);
+      setAsking(false);
+    });
+  const allow = () =>
+    press(async () => {
+      const answer = await askedPhotosService.allowPicture(gymId, pictureId);
+      setSaid({ text: allowedPhotoNote(answer, words, 'own'), bad: false });
+      setAsked(false);
+    });
   if (pictureId === null && said === null) return null;
   return (
     <div className="flex flex-col gap-3" data-testid="person-photo-row">
       {pictureId === null ? null : (
         <div className="flex flex-wrap items-center gap-4">
-          <PersonPhoto key={pictureId} gymId={gymId} pictureId={pictureId} name={person.name} initials={person.initials ?? ''} size={96} />
+          {asked && !looked ? <CoveredPhoto size={160} onShow={() => setLooked(true)} /> : <PersonPhoto key={pictureId} gymId={gymId} pictureId={pictureId} name={person.name} initials={person.initials ?? ''} size={asked ? 160 : 96} />}
           {readOnly || asking ? null : (
-            <button type="button" onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm">
-              <Trash2 aria-hidden="true" className="w-4 h-4" />
-              Remove photo
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {asked ? (
+                <button type="button" disabled={busy || !looked} onClick={allow} className="c-btn c-btn-s c-btn-sm">
+                  <Check aria-hidden="true" className="w-4 h-4" />
+                  Allow photo
+                </button>
+              ) : null}
+              <button type="button" disabled={busy} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm">
+                <Trash2 aria-hidden="true" className="w-4 h-4" />
+                Remove photo
+              </button>
+            </div>
           )}
+          {asked ? <p className="c-s14 c-t2 w-full">{`Hidden from your ${words.people} until you allow it.${readOnly || looked ? '' : ` ${LOOK_FIRST}`}`}</p> : null}
         </div>
       )}
       {asking && pictureId !== null ? <RemoveAsk name={person.name} busy={busy} onConfirm={remove} onCancel={() => setAsking(false)} /> : null}

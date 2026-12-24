@@ -140,8 +140,8 @@ export const OUTSIDE_SERVICES = [
     healthData: true,
     businessData: false,
     name: "OpenAI",
-    forWhat: "Identifies food items from meal photographs and product packaging labels, and verifies food names.",
-    gets: `Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided. OpenAI may retain this content for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use it to train its models.`,
+    forWhat: "Identifies food items from meal photographs and product packaging labels, and verifies food names. Checks for nudity in the photographs members add of themselves and to their posts, before they are shown.",
+    gets: `Submitted photographs with location and capture-time metadata removed, together with food names and quantities. Names and email addresses are not provided. OpenAI may retain this content for up to ${String(OPENAI_ABUSE_KEEP_DAYS)} days to monitor for abuse and does not use it to train its models. For the nudity check: the photograph only, with location and capture-time metadata removed, and never a name or an email address. OpenAI does not retain these photographs and does not use them to train its models.`,
   },
   {
     id: "resend",
@@ -473,6 +473,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("When you take part in the pages of participating businesses, we collect:"),
           list("Your own photo, if you add one.", "Posts and photographs you publish.", "Comments and reactions.", "Reports you submit.", "Users you block."),
           p("You can add one photo of yourself. The Application cuts it to a small square on your device, without the place and time it was taken, before it is sent. It is shown beside your name to the members and staff of each participating business you belong to, and to nobody else. You can change or remove it at any time, and a business's staff can remove it. Members can report it, and a photo that several members have reported is hidden from that business's members, and stays hidden if you change it, until its staff decide. It stops being shown at a business when you leave that business, and it is deleted when you change it, when you or a business's staff remove it, if your date of birth or a business's member list comes to say you are under 18, or with your account."),
+          p("A photo you add of yourself, or to a post you publish as a member, is checked for nudity before any other member can see it. Our server sends the photo to OpenAI without your name or email address, and without the place and time it was taken. OpenAI does not keep it and does not use it to train its models. The check is automatic and can be wrong. If it finds that a photo shows nudity, the photo is not shown and KWAZO does not keep it, unless you ask the staff to check it. KWAZO then keeps it, and the staff of the business where you posted it, or, for a photo of yourself, the staff of each participating business you belong to, can see it and decide whether to allow it or remove it; other members see it only where the staff have allowed it. The photographs a business's staff publish for the business are not checked."),
           h3("3.15. Notification Information"),
           p("To deliver notifications, we collect:"),
           list(

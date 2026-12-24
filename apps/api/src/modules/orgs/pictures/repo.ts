@@ -65,15 +65,18 @@ export interface PictureFileRow {
   contentType: string;
   /** It waits for this business's staff to allow it (44e). */
   asked: boolean;
+  /** Enough members here have reported the person's picture; the staff have stopped them posting. */
+  held: boolean;
+  stopped: boolean;
 }
 
 /** One picture, for a reader who may be shown it here; null otherwise, whatever the reason. */
 export async function pictureHere(sql: SqlOrTx, gymId: string, pictureId: string, reader: Reader, at: Date): Promise<PictureFileRow | null> {
-  const rows = await sql<{ user_id: string; storage_key: string; content_type: string; asked: boolean }[]>`
-    SELECT p.user_id, p.storage_key, p.content_type, p.asked FROM (${shownHere(sql, gymId, at)}) p
+  const rows = await sql<{ user_id: string; storage_key: string; content_type: string; asked: boolean; held: boolean; stopped: boolean }[]>`
+    SELECT p.user_id, p.storage_key, p.content_type, p.asked, p.held, p.stopped FROM (${shownHere(sql, gymId, at)}) p
     WHERE p.id = ${pictureId} AND ${seenBy(sql, gymId, reader)}`;
   const r = rows[0];
-  return r === undefined ? null : { userId: r.user_id, storageKey: r.storage_key, contentType: r.content_type, asked: r.asked };
+  return r === undefined ? null : { userId: r.user_id, storageKey: r.storage_key, contentType: r.content_type, asked: r.asked, held: r.held, stopped: r.stopped };
 }
 
 /** One of this business's people's picture, for its staff. */

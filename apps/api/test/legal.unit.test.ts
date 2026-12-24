@@ -571,6 +571,18 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(JSON.stringify(washingtonHealthDataPolicy().sections.find((s) => s.id === "shared"))).toContain(said);
   });
 
+  it("OpenAI's check of a member's photo: the Privacy Policy says it is made, what is sent, and that OpenAI keeps none of it", () => {
+    // What leaves is in `photoCheck.routes.test.ts`, compared whole. The endpoint is the one OpenAI's own table gives no retention.
+    const adapter = repoText("apps/api/src/modules/orgs/photoCheck/openai.adapter.ts");
+    expect(adapter).toContain('"https://api.openai.com/v1/moderations"');
+    const said = clauseText(privacyPolicy(), "3.14");
+    expect(said).toContain("is checked for nudity before any other member can see it");
+    expect(said).toContain("sends the photo to OpenAI without your name or email address");
+    expect(said).toContain("OpenAI does not keep it and does not use it to train its models");
+    expect(said).toContain("the photo is not shown and KWAZO does not keep it, unless you ask the staff to check it");
+    expect(OUTSIDE_SERVICES.find((s) => s.id === "openai")?.gets).toContain("OpenAI does not retain these photographs");
+  });
+
   it("an inactive business: the Privacy Policy gives the sweep's own months and notices", () => {
     const said = clauseText(privacyPolicy(), "8.4");
     expect(said).toContain(`for ${String(GONE_AFTER_MONTHS)} consecutive months`);
