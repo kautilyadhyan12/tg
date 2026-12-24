@@ -1132,8 +1132,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 62a. [x] **Each exercise's own picture, and the clip line** — merged 2026-11-25 (PR #640).
     - 62b. [x] **The clip plays** — merged 2026-11-25 (PR #643).
     - 62c. [ ] **Each clip checked against its exercise's camera rules**: once job 54 has that exercise's rules.
-    - 62d. [ ] **KWAZO on the wall behind the person** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`), see-through, never over the body, in every clip and still picture,
-      the published ones made again; the clip tool does it for every new one. Before 65d. Screen job.
+    - 62d. [x] **KWAZO on the wall behind the person** — merged 2026-12-24 (PR #890).
 63. **The Exercise Library on the phone** (§13.6; after 60). Split 2026-11-19 by its terminal, after Kd's drawings, in three.
     - 63a. [x] **The Library and an exercise's page** — merged 2026-11-19 (PR #596).
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).

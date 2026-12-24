@@ -529,3 +529,324 @@ export function markPlace(clip: { width: number; height: number }, mark: { width
   const y = clip.height - inset - (height - shadow);
   return { width, height, x, y };
 }
+
+/** KWAZO see-through on the wall behind the person, in every clip and still picture (62d; Kd, 2026-12-24, *"I AGREE"* to it on
+ *  the wall behind them, never over them): the word alone (`tools/library-word.png`), white, this much of it over the wall's own
+ *  colour, as he saw it. */
+export const WORD_SEEN = 0.42;
+/** The word's width, as a share of the file's, and the most it may be of its height (a wide clip's is held to its height). */
+export const WORD_WIDE = 0.62;
+export const WORD_WIDE_OF_HEIGHT = 1.05;
+/** How far down the file the word's middle is, as Kd saw it, and the step it goes up by where the person hides it there. */
+export const WORD_AT = 0.38;
+export const WORD_STEP = 0.05;
+/** Under this share of the word showing at some moment of the clip, or in the picture, it is hidden there and goes higher:
+ *  measured on the 26 published (2026-12-24), the front squat's and three of the Smith machine's show 3 to 12 % of it at their
+ *  least at 38 % down, every other 37 % or more. */
+export const WORD_SHOWN_LEAST = 0.25;
+
+export interface Size { readonly width: number; readonly height: number }
+export interface Box { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
+
+/** Where the word is laid in a file of this size, its middle `at` of the way down. */
+export function wordPlace(size: Size, word: Size, at: number): Box {
+  const width = Math.round(Math.min(size.width * WORD_WIDE, size.height * WORD_WIDE_OF_HEIGHT));
+  const height = Math.round((width * word.height) / word.width);
+  return { x: Math.round((size.width - width) / 2), y: Math.round(at * size.height - height / 2), width, height };
+}
+
+/** The heights the word is tried at, from where Kd saw it up to just below the file's melted top. */
+export function wordHeights(size: Size, word: Size): number[] {
+  const highest = Math.ceil((EDGE_MELT_TOP + wordPlace(size, word, WORD_AT).height / 2 / size.height + 1 / size.height) * 1000) / 1000;
+  const heights: number[] = [];
+  for (let k = 0; WORD_AT - k * WORD_STEP > highest; k++) heights.push(Math.round((WORD_AT - k * WORD_STEP) * 1000) / 1000);
+  return [...heights, highest];
+}
+
+/** The word's height, one for a clip and its picture so that it stays where it is as the clip comes over the picture: where Kd
+ *  saw it, unless it is hidden there (`WORD_SHOWN_LEAST`); then the height that shows most of it at its least-shown moment. */
+export function wordHeight(tried: readonly { at: number; least: number }[]): number {
+  const [first] = tried;
+  if (first === undefined) throw new Error("wordHeight: no heights tried");
+  if (first.least >= WORD_SHOWN_LEAST) return first.at;
+  return tried.reduce((best, one) => (one.least > best.least ? one : best), first).at;
+}
+
+/** How much of the word shows: its letters' own share left open by the wall, both 0 to 255, pixel for pixel. */
+export function wordShown(letters: Uint8Array, open: Uint8Array): number {
+  if (letters.length !== open.length) throw new Error(`wordShown: ${String(letters.length)} pixels of letters on ${String(open.length)} of wall`);
+  let all = 0;
+  let shown = 0;
+  for (let i = 0; i < letters.length; i++) {
+    all += letters[i] ?? 0;
+    shown += ((letters[i] ?? 0) * (open[i] ?? 0)) / 255;
+  }
+  return all === 0 ? 0 : shown / all;
+}
+
+/** A wall's own colour at every place, as a smooth surface: for each of red, green and blue, the numbers `wallTerms` are
+ *  weighed by. */
+export type WallFit = readonly [readonly number[], readonly number[], readonly number[]];
+const WALL_TERMS = 10;
+/** A place's terms, across and down each -1 to 1: every product of them up to the third power, enough for Kd's walls, lit from
+ *  one side and lighter part way down, and too few to follow a person. */
+function wallTerms(x: number, y: number, into: Float64Array): void {
+  into[0] = 1; into[1] = y; into[2] = y * y; into[3] = y * y * y;
+  into[4] = x; into[5] = x * y; into[6] = x * y * y;
+  into[7] = x * x; into[8] = x * x * y; into[9] = x * x * x;
+}
+/** The wall's colour along one row (`y`, -1 to 1): the four numbers its place across, and that squared and cubed, are weighed by. */
+function wallAlong(weights: readonly number[], y: number): readonly [number, number, number, number] {
+  const w = (t: number) => weights[t] ?? 0;
+  return [w(0) + y * (w(1) + y * (w(2) + y * w(3))), w(4) + y * (w(5) + y * w(6)), w(7) + y * w(8), w(9)];
+}
+/** The wall is fitted on blocks of this many pixels a side. */
+const WALL_BLOCK = 4;
+/** The most a block may be off the wall to be read as wall, each time it is fitted again: first the plain sides and top alone,
+ *  loosely, then every block above the floor that agrees. */
+const WALL_AGREES = [30, 20, 14, 12, 12] as const;
+/** With no floor line read, only this much of the file from its top is taken for wall. */
+const WALL_FOOT = 0.62;
+
+/** The wall behind the person, from a frame's pixels: a smooth surface through what is plain down its sides and along its top,
+ *  fitted again to all that agrees with it above the floor (`floorAt`, or `WALL_FOOT` down). What stays still is not the wall: a
+ *  body that hardly moves (a calf raise's) stays still too, so no other frame is asked. Null where too little agrees. */
+export function wallFit(rgb: Uint8Array, size: Size, floorAt: number | null): WallFit | null {
+  const { width, height } = size;
+  if (rgb.length !== width * height * 3) throw new Error(`wallFit: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
+  const across = Math.floor(width / WALL_BLOCK);
+  const down = Math.floor((floorAt ?? height * WALL_FOOT) / WALL_BLOCK) - 3;
+  const blocks = Math.max(0, across * down);
+  const colours = new Float64Array(blocks * 3);
+  const terms = new Float64Array(blocks * WALL_TERMS);
+  const plain = new Uint8Array(blocks);
+  const term = new Float64Array(WALL_TERMS);
+  for (let by = 0; by < down; by++) {
+    for (let bx = 0; bx < across; bx++) {
+      const b = by * across + bx;
+      for (let y = by * WALL_BLOCK; y < (by + 1) * WALL_BLOCK; y++) {
+        for (let x = bx * WALL_BLOCK; x < (bx + 1) * WALL_BLOCK; x++) {
+          for (let c = 0; c < 3; c++) colours[b * 3 + c] = (colours[b * 3 + c] ?? 0) + (rgb[(y * width + x) * 3 + c] ?? 0) / (WALL_BLOCK * WALL_BLOCK);
+        }
+      }
+      const x = (((bx + 0.5) * WALL_BLOCK) / width) * 2 - 1;
+      const y = (((by + 0.5) * WALL_BLOCK) / height) * 2 - 1;
+      wallTerms(x, y, term);
+      terms.set(term, b * WALL_TERMS);
+      plain[b] = (Math.abs(x) > 0.62 && Math.abs(x) < 0.9) || y < -0.85 ? 1 : 0;
+    }
+  }
+  let agrees = plain;
+  let fit: WallFit | null = null;
+  for (const most of WALL_AGREES) {
+    fit = leastSquares(terms, colours, agrees);
+    if (fit === null) return null;
+    const next = new Uint8Array(blocks);
+    let count = 0;
+    for (let b = 0; b < blocks; b++) {
+      let off = 0;
+      for (let c = 0; c < 3; c++) {
+        let at = 0;
+        for (let t = 0; t < WALL_TERMS; t++) at += (terms[b * WALL_TERMS + t] ?? 0) * (fit[c]?.[t] ?? 0);
+        off = Math.max(off, Math.abs((colours[b * 3 + c] ?? 0) - at));
+      }
+      if (off < most) {
+        next[b] = 1;
+        count += 1;
+      }
+    }
+    // A tenth of what is above the floor, or there is no plain wall there.
+    if (count < blocks * 0.1) return null;
+    agrees = next;
+  }
+  return fit;
+}
+
+/** The weights that bring the terms nearest the colours over the blocks taken, for each of red, green and blue; null where they
+ *  do not settle it. */
+function leastSquares(terms: Float64Array, colours: Float64Array, taken: Uint8Array): WallFit | null {
+  const n = WALL_TERMS;
+  const wide = n + 3;
+  const m = Array.from({ length: n }, () => new Float64Array(wide));
+  for (let b = 0; b < taken.length; b++) {
+    if (taken[b] !== 1) continue;
+    for (let i = 0; i < n; i++) {
+      const row = m[i];
+      const ti = terms[b * n + i] ?? 0;
+      if (row === undefined) continue;
+      for (let j = 0; j < n; j++) row[j] = (row[j] ?? 0) + ti * (terms[b * n + j] ?? 0);
+      for (let c = 0; c < 3; c++) row[n + c] = (row[n + c] ?? 0) + ti * (colours[b * 3 + c] ?? 0);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    let best = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(m[r]?.[i] ?? 0) > Math.abs(m[best]?.[i] ?? 0)) best = r;
+    const pivot = m[best];
+    const swapped = m[i];
+    if (pivot === undefined || swapped === undefined || Math.abs(pivot[i] ?? 0) < 1e-6) return null;
+    m[best] = swapped;
+    m[i] = pivot;
+    for (let r = 0; r < n; r++) {
+      const row = m[r];
+      if (r === i || row === undefined) continue;
+      const by = (row[i] ?? 0) / (pivot[i] ?? 1);
+      for (let j = i; j < wide; j++) row[j] = (row[j] ?? 0) - by * (pivot[j] ?? 0);
+    }
+  }
+  const weights = (c: number) => m.map((row, i) => (row[n + c] ?? 0) / (row[i] ?? 1));
+  return [weights(0), weights(1), weights(2)];
+}
+
+/** A pixel this many shades off the wall or fewer, in each of red, green and blue, is the wall; this many or more, something
+ *  before it; between them, part of each. Kd's walls are within 12 of their surface (measured on the 26 published,
+ *  2026-12-24). */
+export const WALL_SURE = 14;
+export const WALL_NOT = 22;
+/** How sure the pose model is, of 255, that a pixel is the person for it to be left alone: well under even. */
+const BODY_SURE = 90;
+/** How far round the body the model sees nothing is lettered, as a share of the file's short side: its own edge is that rough. */
+const BODY_ROUND = 0.006;
+
+/** How open the wall is to a letter at each pixel of a box of the frame, 0 (none of it) to 255: none on the floor, on the body
+ *  the pose model sees (`body`, 0 to 255 for each pixel of the frame) or just round it, on anything that is not the wall's own
+ *  colour, or on a strip of the wall's colour thinner than a bar between two such things (a steel bar's shine). */
+export function wallOpen(rgb: Uint8Array, body: Uint8Array, size: Size, fit: WallFit, floorAt: number | null, box: Box): Uint8Array {
+  const { width, height } = size;
+  if (rgb.length !== width * height * 3 || body.length !== width * height) throw new Error("wallOpen: the frame, the body and the size are not one frame's");
+  const round = Math.max(2, Math.round(Math.min(width, height) * BODY_ROUND));
+  // Read a little past the box, so that what stands just outside it counts at its edge.
+  const more = round + 8;
+  const wide = box.width + 2 * more;
+  const tall = box.height + 2 * more;
+  const off = new Float64Array(wide * tall);
+  const things = new Uint8Array(wide * tall);
+  const bodies = new Uint8Array(wide * tall);
+  const inside = (v: number, most: number) => Math.min(most - 1, Math.max(0, v));
+  for (let j = 0; j < tall; j++) {
+    const y = inside(box.y - more + j, height);
+    const along = fit.map((weights) => wallAlong(weights, ((y + 0.5) / height) * 2 - 1));
+    const here = y * width;
+    const above = inside(y - 1, height) * width;
+    const below = inside(y + 1, height) * width;
+    for (let i = 0; i < wide; i++) {
+      const x = inside(box.x - more + i, width);
+      const left = inside(x - 1, width);
+      const right = inside(x + 1, width);
+      const across = ((x + 0.5) / width) * 2 - 1;
+      let most = 0;
+      for (let c = 0; c < 3; c++) {
+        // The pixel with those round it, so that the file's own grain is not a thing.
+        const row = (from: number) => (rgb[(from + left) * 3 + c] ?? 0) + 2 * (rgb[(from + x) * 3 + c] ?? 0) + (rgb[(from + right) * 3 + c] ?? 0);
+        const seen = (row(above) + 2 * row(here) + row(below)) / 16;
+        const [a, b, d, e] = along[c] ?? [0, 0, 0, 0];
+        most = Math.max(most, Math.abs(seen - (a + across * (b + across * (d + across * e)))));
+      }
+      const at = j * wide + i;
+      off[at] = most;
+      things[at] = most > (WALL_SURE + WALL_NOT) / 2 ? 1 : 0;
+      bodies[at] = (body[y * width + x] ?? 0) >= BODY_SURE ? 1 : 0;
+    }
+  }
+  // A speck is not a thing (shrunk away, then grown back); a strip under 7 pixels between two things is part of them; and each
+  // thing is a pixel larger than it reads, for its soft edge.
+  const whole = grown(shrunk(grown(grown(shrunk(things, wide, 1), wide, 1), wide, 3), wide, 3), wide, 1);
+  const person = grown(bodies, wide, round);
+  const open = new Float64Array(wide * tall);
+  for (let at = 0; at < open.length; at++) {
+    const row = box.y - more + Math.floor(at / wide);
+    if (whole[at] === 1 || person[at] === 1 || (floorAt !== null && row >= floorAt - 2)) continue;
+    open[at] = Math.min(1, Math.max(0, (WALL_NOT - (off[at] ?? 0)) / (WALL_NOT - WALL_SURE)));
+  }
+  const out = new Uint8Array(box.width * box.height);
+  for (let j = 0; j < box.height; j++) {
+    for (let i = 0; i < box.width; i++) {
+      const at = (j + more) * wide + i + more;
+      if ((open[at] ?? 0) === 0) continue;
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) sum += open[at + dy * wide + dx] ?? 0;
+      out[j * box.width + i] = Math.round((sum / 9) * 255);
+    }
+  }
+  return out;
+}
+
+/** A mask of 0 and 1 with every 1 grown by this many pixels each way; `shrunk`, every 0. Past its edges is as its edge. */
+function grown(mask: Uint8Array, width: number, by: number): Uint8Array {
+  return reached(mask, width, by, 1);
+}
+function shrunk(mask: Uint8Array, width: number, by: number): Uint8Array {
+  return reached(mask, width, by, 0);
+}
+function reached(mask: Uint8Array, width: number, by: number, value: 0 | 1): Uint8Array {
+  const height = mask.length / width;
+  const along = new Uint8Array(mask);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (mask[y * width + x] !== value) continue;
+      along.fill(value, y * width + Math.max(0, x - by), y * width + Math.min(width - 1, x + by) + 1);
+    }
+  }
+  const out = new Uint8Array(along);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (along[y * width + x] !== value) continue;
+      for (let to = Math.max(0, y - by); to <= Math.min(height - 1, y + by); to++) out[to * width + x] = value;
+    }
+  }
+  return out;
+}
+
+/** A pixel of the body this many shades lighter than its own, meaned with those round it, has a letter on it: a letter makes
+ *  black shorts about 95 lighter and Kd's people's lit skin 26. */
+export const WORD_ON_BODY_STEP = 12;
+/** The most such pixels a made frame may have, once specks are left out: a made file's own compression lightens an ear's or a
+ *  knuckle's fine lines in spots of a few pixels (37 in the barbell back squat's worst frame, looked at 2026-12-24), never a
+ *  patch. */
+export const WORD_ON_BODY_MOST = 20;
+
+/** How many pixels of the body have a letter on them in a made frame (62d's worst thing): the frame as made (`made`), against
+ *  its own colours without the word (`own`), where the letters would fall (`letters`, 0 to 255 for each pixel of the frame, as
+ *  though nobody stood there) and the pose model, reading Kd's own frame alone, sees the body (`body`). What a made file's own
+ *  compression moves the body by, away from the letters, is taken off first. */
+export function wordOnBody(made: Uint8Array, own: Uint8Array, body: Uint8Array, letters: Uint8Array, size: Size): number {
+  const { width, height } = size;
+  if (made.length !== width * height * 3 || own.length !== made.length || body.length !== width * height || letters.length !== body.length) throw new Error("wordOnBody: the frames, the body and the letters are not one size");
+  let top = height;
+  let foot = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if ((letters[y * width + x] ?? 0) === 0) continue;
+      top = Math.min(top, y);
+      foot = y;
+      break;
+    }
+  }
+  if (foot === -1) return 0;
+  const from = Math.max(0, top - 2);
+  const to = Math.min(height - 1, foot + 2);
+  const rows = to - from + 1;
+  const lighter = new Float64Array(rows * width);
+  const sure = new Uint8Array(rows * width);
+  const away: number[] = [];
+  for (let at = 0; at < lighter.length; at++) {
+    const i = from * width + at;
+    let sum = 0;
+    for (let c = 0; c < 3; c++) sum += (made[i * 3 + c] ?? 0) - (own[i * 3 + c] ?? 0);
+    lighter[at] = sum / 3;
+    sure[at] = (body[i] ?? 0) >= 128 ? 1 : 0;
+    if (sure[at] === 1 && (letters[i] ?? 0) === 0) away.push(sum / 3);
+  }
+  away.sort((a, b) => a - b);
+  const moved = away[Math.floor(away.length / 2)] ?? 0;
+  const within = shrunk(sure, width, 2);
+  const lettered = new Uint8Array(rows * width);
+  for (let y = 2; y < rows - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      if (within[y * width + x] !== 1 || (letters[(from + y) * width + x] ?? 0) < 128) continue;
+      let sum = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sum += lighter[(y + dy) * width + x + dx] ?? 0;
+      if (sum / 25 - moved >= WORD_ON_BODY_STEP) lettered[y * width + x] = 1;
+    }
+  }
+  return shrunk(lettered, width, 2).reduce((sum, v) => sum + v, 0);
+}

@@ -2,12 +2,16 @@
 # Bold, leaned, KWA and O near-black, Z orange, on a white pill with a soft shadow (MARK_SHADOW in library-media-lib.ts),
 # written as a transparent PNG that the clip command scales down. Made once; run again only if the wordmark changes:
 #   python apps/api/tools/library-mark.py <Inter_700Bold.ttf from @expo-google-fonts/inter> 256 apps/api/tools/library-mark.png 0.9
+# Since 62d also the word alone for the wall behind the person (Kd, 2026-12-24), its letters white on black, cut to them,
+# which the clip command lays see-through on the wall:
+#   python apps/api/tools/library-mark.py <the same Inter_700Bold.ttf> 256 apps/api/tools/library-word.png --word
 # Needs Pillow (pip install pillow); it is not a dependency of the app.
 import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 font_path, height, out = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-opacity = float(sys.argv[4]) if len(sys.argv) > 4 else 0.9
+word_alone = sys.argv[4:] == ["--word"]
+opacity = float(sys.argv[4]) if len(sys.argv) > 4 and not word_alone else 0.9
 S = 4  # drawn large, then made small, for smooth edges
 H = height * S
 size = round(H * 22 / 40)
@@ -29,6 +33,14 @@ for t, colour in parts:
         d.text((x, 0), ch, font=font, fill=colour)
         x += font.getlength(ch) + spacing
 words = words.transform(words.size, Image.AFFINE, (1, lean, -pad_lean, 0, 1, 0), resample=Image.BICUBIC)
+
+if word_alone:
+    letters = words.getchannel("A")
+    letters = letters.crop(letters.getbbox())
+    letters = letters.resize((round(letters.width * height / letters.height), height), Image.LANCZOS)
+    letters.save(out)
+    print(out, letters.size)
+    sys.exit()
 
 pad_x = round(H * 18 / 40)
 pill_w = words.width + 2 * pad_x - pad_lean
