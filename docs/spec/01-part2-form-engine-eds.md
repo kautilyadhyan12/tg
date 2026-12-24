@@ -5228,7 +5228,9 @@ camera exercises that had no page.
   and its picture before a near-white one (#DCDCDC), his Kettlebell Forward Lunge's (#9FA5A3) against #D1D1D6, past the 24 shades a
   clip's grey may be moved; 65b's one colour laid a fogged frame round the front squat. The clip keeps its own colours, its own
   wall and floor are written in its file, and the phone runs them round it once it plays, its own wall's top above it in place
-  of its picture's (`ClipOver`; the same colour for every clip made before).
+  of its picture's (`ClipOver`; the same colour for every clip made before), up behind the page's and a workout's top buttons too (`above`).
+- **A wide picture's card** (the first in the Library): the picture stops short of the small muscle box, and its floor line is worked out
+  for that width, not the card's (`PictureGround`'s `beside`); a tall picture's is unchanged.
 - **A floor too close to its wall to be read** (`--no-floor`): the Dumbbell Reverse Lunge's picture steps 13 to 20 shades at its
   floor, read at row 1048 on its left and 1112 on its right; each side's nine colours run from top to foot instead.
 - **A clip that cuts the person off** (`--cut-off`): the Barbell Forward Lunge's cuts his hair and his feet, the Kettlebell Forward

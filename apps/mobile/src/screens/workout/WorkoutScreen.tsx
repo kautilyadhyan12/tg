@@ -474,7 +474,7 @@ function OwnTop({ id, uri, picture, clip, playing, above }: { id: string; uri: s
       <View style={{ height }}>
         <PictureGround shape={picture} ground={picture.ground} wall={picture.wall} floor={picture.floor} below={OWN_FOOT} testID={`workout-ground-${id}`} />
         {uri === null ? null : <Image testID={`workout-picture-${id}`} source={{ uri }} resizeMode="contain" style={styles.ownFill} accessible={false} />}
-        <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} below={OWN_FOOT} />
+        <ClipOver id={id} clip={clip} playing={playing} ground={picture.ground} above={room} below={OWN_FOOT} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ownFade]} />
       <FadesAtTop testID="own-above" style={[styles.ownAbove, { top: insets.top + 12 }]}>
@@ -603,7 +603,8 @@ const styles = StyleSheet.create({
   topEnd: { minHeight: TOP, paddingHorizontal: 18, borderRadius: TOP / 2, alignItems: "center", justifyContent: "center", backgroundColor: colours.overWords, borderWidth: 1, borderColor: colours.lineStrong },
   // The counter and its rows keep a phone's width in the middle of a wide screen, never stretched across (21h-iii-a).
   body: { ...READABLE, paddingHorizontal: 16, paddingTop: 6, gap: 12 },
-  ownBand: { paddingBottom: OWN_FOOT },
+  // Cut to its own edges, as the exercise's page's is (65c).
+  ownBand: { paddingBottom: OWN_FOOT, overflow: "hidden" },
   ownFill: { width: "100%", height: "100%" },
   ownFade: { experimental_backgroundImage: workoutPictureFade },
   ownAbove: { position: "absolute", left: sizes.edge, right: sizes.edge },

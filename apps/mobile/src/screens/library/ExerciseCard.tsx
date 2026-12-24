@@ -43,7 +43,7 @@ export function ExerciseCard({
       {/* The card and its plus are two buttons side by side, never one inside the other, so a screen reader reaches both. */}
       <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onOpen} style={({ pressed }) => [styles.open, pressed ? styles.pressed : null]}>
         <View style={styles.top}>
-          {own && entry.picture !== null ? <PictureGround shape={entry.picture} ground={entry.picture.ground} wall={entry.picture.wall} floor={entry.picture.floor} testID={`card-ground-${entry.id}`} /> : null}
+          {own && entry.picture !== null ? <PictureGround shape={entry.picture} ground={entry.picture.ground} wall={entry.picture.wall} floor={entry.picture.floor} beside={sex === null ? 0 : BESIDE} testID={`card-ground-${entry.id}`} /> : null}
           <ExerciseThumb id={entry.id} kind={entry.kind} picture={entry.picture} style={own && sex !== null ? styles.photoBeside : styles.photo} />
           {/* The person's own figure only: none until their setup answer is known, never the other one. */}
           {sex === null ? null : (
@@ -97,6 +97,9 @@ export function ExerciseCard({
   );
 }
 
+/** What the exercise's own picture leaves free on the right for the small muscle box: 36, its padding, edge and gap. */
+const BESIDE = 58;
+
 const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: sizes.boxRadius, borderWidth: 1, borderColor: colours.line, backgroundColor: colours.box, overflow: "hidden" },
   open: { flexGrow: 1 },
@@ -110,10 +113,9 @@ const styles = StyleSheet.create({
   // Android: it is given the box's whole size.
   top: { height: 124, overflow: "hidden" },
   photo: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
-  // Its own picture leaves the small muscle box's width free on the right (36 + its padding, edge and gap).
   // On a light picture's own colour the box is darker, as drawn, so the figure reads.
   miniOnLight: { backgroundColor: colours.overWords },
-  photoBeside: { position: "absolute", top: 0, left: 0, bottom: 0, right: 58 },
+  photoBeside: { position: "absolute", top: 0, left: 0, bottom: 0, right: BESIDE },
   mini: { position: "absolute", right: 6, top: 6, paddingVertical: 5, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overPicture },
   // Over the picture with no fade, so the picture keeps its own colours: the word carries its own shadow.
   kind: { position: "absolute", left: 10, bottom: 8, textShadowColor: colours.wordShadow, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
