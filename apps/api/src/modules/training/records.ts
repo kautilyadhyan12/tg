@@ -6,8 +6,8 @@
 // - A set is read in its own unit: a set done in reps never counts towards a hold, nor one in time
 //   towards most reps, whatever the exercise is measured in today.
 // - Heaviest is the heaviest weight of a set that was done; most reps the most reps in one set; best
-//   estimated one-rep max is Epley's formula over sets of 1 to 10 reps with a weight; longest hold the
-//   longest set in time; most lifted the weight times the reps of all of one workout's sets.
+//   estimated one-rep max is Epley's formula over sets of 1 to 10 reps with a weight, never of an exercise
+//   whose sides take turns (a lunge's 10 reps are 5 on each leg: 65c); longest hold the longest set in time; most lifted the weight times the reps of all of one workout's sets.
 // - On a tie the first time it was reached keeps the record.
 // - "New record" is a set (or, for most lifted, a workout) that beats everything the person did BEFORE
 //   that workout. With nothing of that kind before it, nothing is beaten: the first is not a record.
@@ -24,6 +24,8 @@ export interface SetFact {
   /** Reps, or whole seconds for a set in time. */
   done: number;
   weightGrams: number | null;
+  /** The exercise's sides take turns within a set (`sidesTakeTurns` in its Library file), so `done` is both sides' together. */
+  sidesTakeTurns: boolean;
 }
 
 /** What one workout lifted of one exercise: the weight times the reps of its sets in reps. */
@@ -85,7 +87,7 @@ export function exerciseRecords(sets: readonly SetFact[], lifted: readonly Lifte
     if (s.measuredIn === "reps") {
       if (s.weightGrams !== null && (heaviest === null || s.weightGrams > (heaviest.weightGrams ?? 0))) heaviest = s;
       if (mostReps === null || s.done > mostReps.done) mostReps = s;
-      const estimate = estimatedOneRepMaxGrams(s.weightGrams, s.done);
+      const estimate = s.sidesTakeTurns ? null : estimatedOneRepMaxGrams(s.weightGrams, s.done);
       if (estimate !== null && (best1rm === null || estimate > best1rm.estimate)) best1rm = { set: s, estimate };
     } else {
       if (longestHold === null || s.done > longestHold.done) longestHold = s;

@@ -195,20 +195,22 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
 
   // 65c: eight squats and five lunges and step-ups, many of them one movement with other equipment, so a mixed-up join would
   // still look right on the page and count.
+  // The last two are the first characters of its clip's and its picture's names, written here once both were looked at beside its
+  // name (2026-12-24): a clip swapped with a twin's is caught, and one made again is looked at and written here again.
   const SIXTY_FIVE_C = [
-    ["barbell_back_squat", "back-squat", "Barbell Back Squat", "coaches"],
-    ["barbell_front_squat", "front-squat", "Barbell Front Squat", "coaches"],
-    ["barbell_overhead_squat", "overhead-squat", "Barbell Overhead Squat", "coaches"],
-    ["barbell_zercher_squat", "zercher-squat", "Barbell Zercher Squat", "coaches"],
-    ["kettlebell_front_squat", "kettlebell-front-squat", "Kettlebell Front Squat", "coaches"],
-    ["pvc_front_squat", "pvc-front-squat", "PVC Front Squat", "coaches"],
-    ["pvc_overhead_squat", "pvc-overhead-squat", "PVC Overhead Squat", "coaches"],
-    ["weight_plate_goblet_squat", "plate-goblet-squat", "Plate Goblet Squat", "coaches"],
-    ["barbell_forward_lunge", "barbell-forward-lunge", "Barbell Forward Lunge", "coaches"],
-    ["dumbbell_reverse_lunge", "dumbbell-reverse-lunge", "Dumbbell Reverse Lunge", "coaches"],
-    ["kettlebell_forward_lunge", "kettlebell-forward-lunge", "Kettlebell Forward Lunge", "coaches"],
-    ["weight_plate_forward_lunge", "plate-lunge", "Plate Forward Lunge", "coaches"],
-    ["dumbbell_step_up", "dumbbell-step-up", "Dumbbell Step-Up", "counts"],
+    ["barbell_back_squat", "back-squat", "Barbell Back Squat", "coaches", "930efe6e", "9636ecb6"],
+    ["barbell_front_squat", "front-squat", "Barbell Front Squat", "coaches", "738c4e30", "1c6d97b3"],
+    ["barbell_overhead_squat", "overhead-squat", "Barbell Overhead Squat", "coaches", "4b7f9080", "9e4c90ac"],
+    ["barbell_zercher_squat", "zercher-squat", "Barbell Zercher Squat", "coaches", "7d6a00e9", "db8020eb"],
+    ["kettlebell_front_squat", "kettlebell-front-squat", "Kettlebell Front Squat", "coaches", "6735f617", "bcf96212"],
+    ["pvc_front_squat", "pvc-front-squat", "PVC Front Squat", "coaches", "10382a54", "4fe03ade"],
+    ["pvc_overhead_squat", "pvc-overhead-squat", "PVC Overhead Squat", "coaches", "4477b751", "8a08dfb7"],
+    ["weight_plate_goblet_squat", "plate-goblet-squat", "Plate Goblet Squat", "coaches", "0528ada3", "4e158a3f"],
+    ["barbell_forward_lunge", "barbell-forward-lunge", "Barbell Forward Lunge", "coaches", "a5c399e4", "ab7d4614"],
+    ["dumbbell_reverse_lunge", "dumbbell-reverse-lunge", "Dumbbell Reverse Lunge", "coaches", "92970ce2", "a756d4db"],
+    ["kettlebell_forward_lunge", "kettlebell-forward-lunge", "Kettlebell Forward Lunge", "coaches", "afaea292", "a5c8e54b"],
+    ["weight_plate_forward_lunge", "plate-lunge", "Plate Forward Lunge", "coaches", "d35f257f", "13a7752f"],
+    ["dumbbell_step_up", "dumbbell-step-up", "Dumbbell Step-Up", "counts", "cb8ca2ad", "051de8b2"],
   ] as const;
 
   it.each(SIXTY_FIVE_C)("65c, the worst thing: %s opens its own camera file, never a twin's with other equipment", (libraryId, key, name, level) => {
@@ -225,6 +227,11 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     });
     expect(files.filter((f) => typeof f !== "string")).toEqual([]);
     expect(new Set(files).size).toBe(52);
+    const looked = SIXTY_FIVE_C.map(([id, , , , clip, picture]) => [id, clip, picture]);
+    expect(SIXTY_FIVE_C.map(([id]) => {
+      const e = LIBRARY.find((l) => l.id === id);
+      return [id, e?.clip?.file.slice(0, 8), e?.picture?.file.slice(0, 8)];
+    })).toEqual(looked);
   });
 
   it("65c: the Dumbbell Step-Up is the starter of its movement, and no other of the thirteen is one (their movements have theirs)", () => {

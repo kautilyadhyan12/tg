@@ -33,6 +33,7 @@
     "measuredIn": "reps",
     "weight": "usually",
     "eachSide": false,
+    "sidesTakeTurns": true,
     "start": {
       "sets": 3,
       "reps": 12
@@ -89,7 +90,8 @@
         }
       ],
       "cautions": [
-        "If you have knee, hip or lower-back problems, start with bodyweight or light dumbbells and have a coach check your form."
+        "If you have knee, hip or lower-back problems, start with bodyweight or light dumbbells and have a coach check your form.",
+        "Lunges test your balance: use a spotter, or a rack with safety pins, for heavy sets."
       ]
     }
   },

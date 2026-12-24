@@ -34,6 +34,7 @@
     "measuredIn": "reps",
     "weight": "usually",
     "eachSide": false,
+    "sidesTakeTurns": true,
     "start": {
       "sets": 3,
       "reps": 12
@@ -94,7 +95,9 @@
         }
       ],
       "cautions": [
-        "Stop if you feel sharp knee or hip pain."
+        "Stop if you feel sharp knee or hip pain.",
+        "If your balance is poor, hold a wall or rack with one hand, or start with bodyweight only.",
+        "Keep the space in front of you clear, and drop the plate to the side if you lose control."
       ]
     }
   },

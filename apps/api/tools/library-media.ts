@@ -105,7 +105,7 @@ const cutOff = flag("--cut-off");
 const noLines = flag("--no-lines");
 const replace = flag("--replace");
 const [given, rawId] = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
-if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour] [--at <seconds>] [--no-lines] [--replace] [--write]');
+if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--no-lines] [--replace] [--write]');
 if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || cutOff || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --cut-off and --replace are for making them");
 if ([oneColour, ownRoom, noFloor].filter(Boolean).length > 1) throw new Error("--one-colour, --own-room and --no-floor are three ways to run a room round the clip: give one");
 if (!existsSync(MODEL)) throw new Error(`${MODEL} is not there: the phone test fetches it (corepack pnpm --filter @app/movement phone-test)`);
@@ -190,7 +190,8 @@ function makeClipAndPicture(): ClipAndPicture {
   const pictureRgb = new Uint8Array(pixels(pictureIn));
   const ground = (oneColour ? borderColour : topColour)(pictureRgb, pictureSize.width, pictureSize.height);
   const pictureFloor = oneColour || noFloor ? null : floorOf(pictureRgb, pictureSize.width, pictureSize.height);
-  const pictureWall = oneColour ? null : wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
+  const seenWall = oneColour ? null : wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
+  const pictureWall = seenWall === null ? null : { left: wallClear(seenWall.left), right: wallClear(seenWall.right) };
   const pictureFill = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
   // Its top melts only short of the person: the prisoner squat's hair reaches row 11.
   const pictureTop = oneColour ? Math.round(EDGE_MELT_TOP * pictureSize.height) : topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);

@@ -34,6 +34,7 @@
     "measuredIn": "reps",
     "weight": "usually",
     "eachSide": false,
+    "sidesTakeTurns": true,
     "start": {
       "sets": 3,
       "reps": 12
@@ -103,7 +104,9 @@
       ],
       "cautions": [
         "If you have knee, hip or lower-back problems, start light and check with a coach or physiotherapist first.",
-        "Stop if you feel sharp knee or hip pain."
+        "Stop if you feel sharp knee or hip pain.",
+        "If your balance is poor, hold a wall or rack with one hand, or start with bodyweight only.",
+        "If you lose control, let the kettlebell go to the side, away from your feet, and step back."
       ]
     }
   },

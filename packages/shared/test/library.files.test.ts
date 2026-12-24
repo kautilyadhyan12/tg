@@ -30,4 +30,13 @@ describe("the Exercise Library's own files", () => {
     expect(checked.exercises.map((e) => `${e.id}.json`)).toEqual(input.exerciseFiles.map((f) => f.name).sort());
     expect(checked.exercises.length).toBeGreaterThan(0);
   });
+
+  // 65c's review, H2: without the fact, the server estimates a one-rep max from both legs' reps as if one had done them.
+  it("a page that says to change sides within a set says so in its facts too, or its number is one side's", () => {
+    const changing = checked.exercises.filter((e) => e.text.en.steps.some((s) => /\bchang(?:e|ing) (?:legs|arms|sides)\b|\bother (?:leg|arm|side) on the next rep\b/i.test(s)));
+    expect(changing.map((e) => e.id)).toEqual(
+      expect.arrayContaining(["barbell_forward_lunge", "dumbbell_reverse_lunge", "kettlebell_forward_lunge", "weight_plate_forward_lunge", "dumbbell_step_up"]),
+    );
+    expect(changing.filter((e) => !(e.set.measuredIn === "reps" && (e.set.sidesTakeTurns === true || e.set.eachSide))).map((e) => e.id)).toEqual([]);
+  });
 });

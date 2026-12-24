@@ -131,13 +131,14 @@ export interface SetRow {
   mode: string | null;
   /** The camera's form score for the set; null for one it did not judge (job 64b-i). */
   avg_form_score: number | null;
+  sides_take_turns: boolean;
 }
 
 const setColumns = (sql: Sql) => sql`
   s.workout_id, w.started_at, s.exercise_id, e.slug,
   l.entry->'text'->'en'->>'name' AS name,
   s.set_index, s.measured_in, s.reps, s.hold_ms, s.target, s.weight_grams, s.rest_seconds,
-  s.duration_ms, s.counted, s.mode, s.avg_form_score`;
+  s.duration_ms, s.counted, s.mode, s.avg_form_score, ${sidesTakeTurns(sql)}`;
 
 /** A set of one workout, with what the camera saw of its form (job 64b-ii-b): read for one workout's page only, never
  *  for the records, which read every set of an exercise. */
@@ -180,7 +181,12 @@ export interface FactRow {
   reps: number;
   hold_ms: number | null;
   weight_grams: number | null;
+  /** Its Library file says the sides take turns within a set (65c); no for an exercise the Library never had. */
+  sides_take_turns: boolean;
 }
+
+/** Whether an exercise's sides take turns within a set, from its published row `l` (null where it has none). */
+const sidesTakeTurns = (sql: Sql) => sql`COALESCE(l.entry->'set'->>'sidesTakeTurns', 'false') = 'true' AS sides_take_turns`;
 
 const inWindow = (sql: Sql, userId: string, exerciseIds: readonly string[], { before, floor }: Window) => sql`
   s.user_id = ${userId} AND s.exercise_id = ANY(${[...exerciseIds]}::uuid[])
@@ -195,10 +201,11 @@ const inWindow = (sql: Sql, userId: string, exerciseIds: readonly string[], { be
 export async function recordCandidates(sql: Sql, userId: string, exerciseIds: readonly string[], window: Window): Promise<FactRow[]> {
   return sql<FactRow[]>`
     SELECT DISTINCT ON (s.exercise_id, s.measured_in, s.reps, s.hold_ms, s.weight_grams)
-           s.workout_id, w.started_at, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams
+           s.workout_id, w.started_at, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams, ${sidesTakeTurns(sql)}
     FROM workout_sets s
       JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${userId}
       JOIN exercises e ON e.id = s.exercise_id
+      LEFT JOIN library_exercises l ON l.exercise_id = e.id
     WHERE ${inWindow(sql, userId, exerciseIds, window)}
     ORDER BY s.exercise_id, s.measured_in, s.reps, s.hold_ms, s.weight_grams, w.started_at, w.id, s.set_index`;
 }
@@ -241,10 +248,11 @@ export async function recentSets(sql: Sql, userId: string, exerciseId: string, f
                   WHEN 'time' THEN COALESCE(s.hold_ms, 0) >= 1000 ELSE s.reps > 0 END)
       ORDER BY w.started_at DESC, w.id DESC
       LIMIT ${most})
-    SELECT s.workout_id, l.started_at, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams
-    FROM latest l
-      JOIN workout_sets s ON s.workout_id = l.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
-      JOIN exercises e ON e.id = s.exercise_id`;
+    SELECT s.workout_id, latest.started_at, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams, ${sidesTakeTurns(sql)}
+    FROM latest
+      JOIN workout_sets s ON s.workout_id = latest.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
+      JOIN exercises e ON e.id = s.exercise_id
+      LEFT JOIN library_exercises l ON l.exercise_id = e.id`;
 }
 
 /** The day of each of the person's own workouts asked for, in the zone it was done in, or `fallbackZone`. */

@@ -5007,7 +5007,7 @@ tests, so GitHub refuses a faulty file.
 | Level | beginner · intermediate · advanced |
 | A set is measured in | reps or time. This is what a set's target is, said once; it replaces every family-code rule |
 | Weight | a set never takes one · may · usually does |
-| Each side | whether a set is done for each side. Not where the legs take turns within a set (the lunges and the step-up, 65c): their number is for both legs together, as the camera counts it, and their steps say to change legs |
+| Each side | whether a set is done for each side. Not where the legs take turns within a set (the lunges and the step-up, 65c): their number is for both legs together, as the camera counts it, their steps say to change legs, and their file says `sidesTakeTurns`, so that no one-rep max is estimated from both legs' reps (never with each side; the check refuses both) |
 | Starting numbers | the sets and target offered when it is added to a workout; the person changes them |
 | Energy (MET) | the file names a code of the 2024 Adult Compendium of Physical Activities; the MET is read from the Compendium table, copied from the Compendium's own pages, and is never typed in an exercise's file (60a) |
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
@@ -5238,7 +5238,10 @@ camera exercises that had no page.
   (`CUT_OFF_CLEAR`: melted from the first row, 7.4 shades off at the top and 6.9 at the foot; 2.0 with it).
 - **A thing crossing a side is no shading of the wall** (`wallClear`): the front squat's bar passes its clip's right edge and read
   as one stop 46 shades darker than those above and below it; a stop 24 or more off two neighbours that agree within 16 takes the
-  colour half way between them.
+  colour half way between them. Done for a clip's walls and a picture's.
+- **No estimated one-rep max where the legs take turns** (round one, H2): 10 lunges at 40 kg are 5 on each leg, and Epley's formula said
+  53.3 kg for 46.7. The server reads `sidesTakeTurns` from the exercise's published row with its sets (`training/records.ts`), so neither
+  its records nor a "New record" name one; its heaviest, most reps and most lifted are kept.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.

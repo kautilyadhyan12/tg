@@ -100,7 +100,7 @@
         },
         {
           "id": "bells_throat",
-          "says": "Kettlebells press against your throat. Hold them lower on your chest."
+          "says": "Kettlebells press against your throat, which can restrict your breathing. Hold them lower on your chest."
         },
         {
           "id": "too_heavy",
@@ -109,7 +109,8 @@
       ],
       "cautions": [
         "If you have a knee, hip, shoulder or lower-back problem, get guidance from a coach or physiotherapist and begin with light weights.",
-        "Stop if you feel sharp knee, hip or lower-back pain."
+        "Stop if you feel sharp knee, hip or lower-back pain.",
+        "If you lose control, let the kettlebells go forward, away from your feet, and step back."
       ]
     }
   },

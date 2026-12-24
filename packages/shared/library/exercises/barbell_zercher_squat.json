@@ -104,7 +104,7 @@
         },
         {
           "id": "drops_bar",
-          "says": "Dropping the bar from standing. Lower it back into the rack under control."
+          "says": "Dropping the bar from standing, which can cause injury. Lower it back into the rack under control."
         }
       ],
       "cautions": [

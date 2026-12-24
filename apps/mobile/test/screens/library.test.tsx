@@ -371,6 +371,23 @@ describe("62a: each exercise's own picture", () => {
     }
   });
 
+  it("with no small muscle box (the setup answer not known), a wide picture has the card's whole width, and its floor line with it", async () => {
+    // The setup's answer held back until the test has looked, then let go, so no request outlives the test.
+    let release: (reply: Reply) => void = () => undefined;
+    const held = () => new Promise<Reply>((resolve) => { release = resolve; });
+    served.set(gobletFile, GOBLET);
+    const wall = { left: ["#D4D4D4", "#D4D3D3"], right: ["#D4D4D4", "#D4D4D4"] };
+    const wide = { ...withOwn("kettlebell_goblet_squat.json", gobletFile, "#D4D4D4"), picture: { file: gobletFile, width: 1280, height: 720, bytes: 30, ground: "#D4D4D4", wall, floor: { at: 494, colour: "#A7A6A7" } } };
+    await openLibrary(libraryServer({ gender: "female", onboarding: held, library: () => ({ status: 200, body: download([wide]) }) }).ask);
+    await screen.findByTestId("own-picture-kettlebell_goblet_squat");
+    await fireEvent(screen.getByTestId("card-ground-kettlebell_goblet_squat"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 182, height: 124 } } });
+    const scale = 182 / 1280;
+    const floor = StyleSheet.flatten(screen.getByTestId("card-ground-kettlebell_goblet_squat-floor").props.style as StyleProp<ViewStyle>);
+    expect(floor.top).toBeCloseTo((124 - 720 * scale) / 2 + 494 * scale, 6);
+    release(refusal(500, "server_error", "Not now."));
+    await settle(50);
+  });
+
   it("every exercise in the real folder is offered, each with the app's picture until its own has come", async () => {
     const all = readdirSync(FOLDER);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([], "b".repeat(64), all) }) }).ask);
@@ -660,6 +677,9 @@ describe("62b: each exercise's clip plays", () => {
       const up = styleOf("clip-ground-kettlebell_goblet_squat-above");
       expect(up).toMatchObject({ backgroundColor: "#8B8D8C" });
       expect(up.height).toBeGreaterThan(44);
+      // Its band is cut to its own edges too, as the page's is.
+      const box = screen.getByTestId("workout-ground-kettlebell_goblet_squat").parent;
+      expect((StyleSheet.flatten(box?.parent?.props.style as StyleProp<ViewStyle>)).overflow).toBe("hidden");
     });
 
     it("a clip made before 65a, with no wall or floor of its own, keeps the phone's melt of its edges into its picture's grey", async () => {

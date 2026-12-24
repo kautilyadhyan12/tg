@@ -321,6 +321,20 @@ d("history and records for each exercise (real Postgres)", () => {
       expect(historyWorkoutSchema.parse((await get(b, `/v1/training/workouts/${bLater}`)).json()).newRecords).toEqual([]);
     });
 
+    it("a lunge, whose legs take turns, has no estimated one-rep max in its records or as a new record; a squat beside it has (65c)", async () => {
+      const who = await person();
+      const both = (done: number) => [set({ exercise: "barbell_forward_lunge", done, target: done, weightGrams: 40_000 }), set({ position: 1, done, target: done, weightGrams: 40_000 })];
+      await save(who, workout(daysAgo(9), both(8)));
+      const better = await save(who, workout(daysAgo(8), both(10)));
+      const records = async (id: string) => exerciseRecordsSchema.parse((await get(who, `/v1/training/exercises/${id}/records`)).json());
+      const lunge = await records("barbell_forward_lunge");
+      expect(lunge.reps.bestEstimated1rm).toBeNull();
+      expect([lunge.reps.heaviest?.weightGrams, lunge.reps.mostReps?.done]).toEqual([40_000, 10]);
+      expect((await records("squat")).reps.bestEstimated1rm?.estimateGrams).toBe(53_333);
+      const seen = historyWorkoutSchema.parse((await get(who, `/v1/training/workouts/${better}`)).json());
+      expect(seen.newRecords.filter((r) => r.kind === "best_estimated_1rm").map((r) => r.exercise)).toEqual(["squat"]);
+    });
+
     it("a set written into somebody else's workout is never read as theirs or as the writer's", async () => {
       const [a, b] = [await person(), await person()];
       const id = await save(a, workout(daysAgo(4), [set({ weightGrams: 50_000 })]));
@@ -421,7 +435,7 @@ d("history and records for each exercise (real Postgres)", () => {
       const rows = await sql<{ workout_id: string; started_at: Date; slug: string; set_index: number; measured_in: string | null; reps: number; hold_ms: number | null; weight_grams: number | null }[]>`
         SELECT s.workout_id, w.started_at, e.slug, s.set_index, s.measured_in, s.reps, s.hold_ms, s.weight_grams
         FROM workout_sets s JOIN workouts w ON w.id = s.workout_id JOIN exercises e ON e.id = s.exercise_id WHERE s.user_id = ${a.id}`;
-      const every: SetFact[] = rows.map((r) => ({ workoutId: r.workout_id, startedAt: r.started_at.toISOString(), exercise: r.slug, position: r.set_index, ...unitAndDone(r.measured_in, r.reps, r.hold_ms), weightGrams: r.weight_grams }));
+      const every: SetFact[] = rows.map((r) => ({ workoutId: r.workout_id, startedAt: r.started_at.toISOString(), exercise: r.slug, position: r.set_index, ...unitAndDone(r.measured_in, r.reps, r.hold_ms), weightGrams: r.weight_grams, sidesTakeTurns: false }));
 
       for (const exercise of ["squat", "plank"]) {
         const got = exerciseRecordsSchema.parse((await get(a, `/v1/training/exercises/${exercise}/records`)).json());

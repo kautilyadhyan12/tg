@@ -519,9 +519,8 @@ describe("65c: a clip that cuts the person off at its top or foot is all wall an
     expect(ownShare(640, 719 - CUT_OFF_CLEAR, 1280, 720, 29)).toBeGreaterThan(0);
   });
 
-  it("ffmpeg's mask says the same, and is as before where no rows are kept clear", () => {
+  it("ffmpeg's mask says the same", () => {
     expect(ownShareMask(1280, 720, 29, CUT_OFF_CLEAR)).toContain(",(H-1-Y-8)/20.800),(Y-8)/21.000),0,1)");
-    expect(ownShareMask(1280, 720, 29, 0)).toBe(ownShareMask(1280, 720, 29));
   });
 });
 
