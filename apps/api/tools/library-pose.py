@@ -1,9 +1,12 @@
 """The Python half of library-media.ts (53m-i): the body's points in an exercise's own clip, read by the phone's own pose
-model, and the sheet's drawing of them. Three jobs, and no choosing of its own (library-media-lib.ts chooses):
+model, and the sheet's drawing of them. Four jobs, and no choosing of its own (library-media-lib.ts chooses):
 
   clip   every frame of Kd's final.mp4, the model run as over a video: each frame's 33 points as x, y, how sure it is the
          point is seen and that it is in the picture; none where it finds nobody.
   still  one picture (the frame the camera's question shows, as it was made): its 33 points, the model run as over a still.
+  body   (62d) how sure the model is that each pixel is the person, 0 to 255, for every frame of a clip or for one picture, at the
+         size asked for, one frame's bytes after another; all 0 where it finds nobody. --each reads each frame of a clip alone,
+         as over a still, for the check of the made clip.
   draw   that picture with the points library-media.ts kept drawn on it, the camera's lines, rings and corners, for the
          terminal to look at before --write.
 
@@ -34,7 +37,7 @@ def points_of(landmarks):
     return [[p.x, p.y, p.visibility, p.presence] for p in landmarks]
 
 
-def model_options(vision, BaseOptions, model, mode):
+def model_options(vision, BaseOptions, model, mode, masks=False):
     with open(model, "rb") as f:
         buffer = f.read()
     return vision.PoseLandmarkerOptions(
@@ -44,6 +47,7 @@ def model_options(vision, BaseOptions, model, mode):
         min_pose_detection_confidence=MIN_CONFIDENCE,
         min_pose_presence_confidence=MIN_CONFIDENCE,
         min_tracking_confidence=MIN_CONFIDENCE,
+        output_segmentation_masks=masks,
     )
 
 
@@ -91,6 +95,53 @@ def still(a):
         json.dump({"width": img.shape[1], "height": img.shape[0], "points": points_of(people[0]) if people else None}, f)
 
 
+def body(a):
+    import mediapipe as mp
+    from mediapipe.tasks.python import BaseOptions, vision
+
+    size = (a.width, a.height)
+    as_video = a.video is not None and not a.each
+
+    def frames():
+        if a.picture is not None:
+            img = cv2.imread(a.picture)
+            if img is None:
+                sys.exit("Cannot read the picture.")
+            yield img
+            return
+        cap = cv2.VideoCapture(a.video)
+        if not cap.isOpened():
+            sys.exit("Cannot read the clip.")
+        while True:
+            ok, img = cap.read()
+            if not ok:
+                break
+            yield img
+        cap.release()
+
+    fps = 25.0
+    if as_video:
+        cap = cv2.VideoCapture(a.video)
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        cap.release()
+    n = nobody = 0
+    mode = vision.RunningMode.VIDEO if as_video else vision.RunningMode.IMAGE
+    with vision.PoseLandmarker.create_from_options(model_options(vision, BaseOptions, a.model, mode, True)) as model, open(a.out, "wb") as out:
+        for img in frames():
+            if (img.shape[1], img.shape[0]) != size:
+                img = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
+            rgb = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+            r = model.detect_for_video(rgb, int(round(n * 1000 / fps))) if as_video else model.detect(rgb)
+            if r.segmentation_masks:
+                sure = numpy.squeeze(r.segmentation_masks[0].numpy_view())
+                out.write(numpy.clip(numpy.rint(sure * 255), 0, 255).astype(numpy.uint8).tobytes())
+            else:
+                nobody += 1
+                out.write(bytes(a.width * a.height))
+            n += 1
+    print(json.dumps({"frames": n, "nobody": nobody}))
+
+
 def draw(a):
     img = cv2.imread(a.picture)
     if img is None:
@@ -132,12 +183,21 @@ def main():
     st.add_argument("--picture", required=True)
     st.add_argument("--model", required=True)
     st.add_argument("--out", required=True)
+    b = jobs.add_parser("body")
+    what = b.add_mutually_exclusive_group(required=True)
+    what.add_argument("--video")
+    what.add_argument("--picture")
+    b.add_argument("--each", action="store_true")
+    b.add_argument("--width", type=int, required=True)
+    b.add_argument("--height", type=int, required=True)
+    b.add_argument("--model", required=True)
+    b.add_argument("--out", required=True)
     d = jobs.add_parser("draw")
     d.add_argument("--picture", required=True)
     d.add_argument("--points", required=True)
     d.add_argument("--out", required=True)
     a = p.parse_args()
-    {"clip": clip, "still": still, "draw": draw}[a.job](a)
+    {"clip": clip, "still": still, "body": body, "draw": draw}[a.job](a)
 
 
 if __name__ == "__main__":
