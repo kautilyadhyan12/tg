@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState } from "react-native";
 import { leaderboardProfileResponseSchema, leaderboardResponseSchema, personGymPostsResponseSchema, gymPostsResponseSchema } from "@app/shared";
 import { App } from "../../src/App";
-import { placeStats, postsStat } from "../../src/screens/gym/personView";
+import { countStats, placesLine, postsStat } from "../../src/screens/gym/personView";
 import type { Ask } from "../../src/session/calls";
 import { fakeServer as kitServer, kept, lost, memoryStore, never, refusal, tokens, type Reply, type Route } from "../kit";
 
@@ -351,19 +351,22 @@ describe("the numbers, in words", () => {
     expect(postsStat(1)).toMatchObject({ number: "1", label: "Post" });
     expect(postsStat(0)).toMatchObject({ number: "0", label: "Posts" });
     expect(postsStat(null)).toMatchObject({ number: null, label: "Posts" });
-    const stats = placeStats(
-      [
-        { board: "gym_days", period: "last_month", place: 1, value: 9 },
-        { board: "workout_days", period: "last_month", place: null, value: 0 },
-        { board: "streak", period: null, place: 2, value: 1 },
-      ],
-      "last_month",
-    );
-    expect(stats).toEqual([
-      { key: "gym_days", number: "1st", label: "Visits", under: "9 visits last month" },
-      { key: "workout_days", number: "Not ranked", label: "Workout days", under: "0 workout days last month" },
-      { key: "streak", number: "2nd", label: "Streak", under: "1 week" },
+    const boards = [
+      { board: "gym_days", period: "last_month", place: 1, value: 1204 },
+      { board: "workout_days", period: "last_month", place: null, value: 0 },
+      { board: "streak", period: null, place: 2, value: 1 },
+    ] as const;
+    expect(countStats([...boards])).toEqual([
+      { key: "gym_days", number: "1,204", label: "Visits" },
+      { key: "workout_days", number: "0", label: "Workout days" },
+      { key: "streak", number: "1", label: "Week streak" },
     ]);
+    expect(countStats([{ ...boards[0], value: 1 }])).toEqual([{ key: "gym_days", number: "1", label: "Visit" }]);
+    // The period is the one the server counted, not the one asked for.
+    expect(placesLine([...boards], "this_week")).toBe("Last month on the leaderboard: 1st for visits · not ranked for workout days · 2nd for streak");
+    expect(placesLine([boards[2]], "this_week")).toBe("This week on the leaderboard: 2nd for streak");
+    // On no board, Hide me included, nothing is said of a place.
+    expect(placesLine([], "this_week")).toBeNull();
   });
 });
 
@@ -381,12 +384,12 @@ describe("the page", () => {
     await openTom(ask);
     expect(await profilePage().findByText("Member at Iron House")).toBeTruthy();
     const visits = within(await profilePage().findByTestId("stat-gym_days"));
-    expect(visits.getByText("3rd")).toBeTruthy();
+    expect(visits.getByText("4")).toBeTruthy();
     expect(visits.getByText("Visits")).toBeTruthy();
-    expect(visits.getByText("4 visits this week")).toBeTruthy();
     const streak = within(profilePage().getByTestId("stat-streak"));
-    expect(streak.getByText("5th")).toBeTruthy();
-    expect(streak.getByText("2 weeks")).toBeTruthy();
+    expect(streak.getByText("2")).toBeTruthy();
+    expect(streak.getByText("Week streak")).toBeTruthy();
+    expect(profilePage().getByText("This week on the leaderboard: 3rd for visits · 5th for streak")).toBeTruthy();
     expect(within(profilePage().getByTestId("stat-posts")).getByText("2")).toBeTruthy();
     expect(within(profilePage().getByTestId("stat-posts")).getByText("Posts")).toBeTruthy();
   });
@@ -481,8 +484,9 @@ describe("the page", () => {
     await openTom(server.ask);
     const card = within(await profilePage().findByTestId(`post-${P1}`));
     expect(await card.findByTestId(`photo-${PHOTO}`)).toBeTruthy();
-    // No name on a post of a profile: the page already says whose it is.
-    expect(card.queryByText("Tom B.")).toBeNull();
+    // Drawn as Updates draws it, its name opening nothing further (44d).
+    expect(card.getByText("Tom B.")).toBeTruthy();
+    expect(card.queryByTestId(`person-open-${P1}`)).toBeNull();
     await fireEvent.press(card.getByTestId("react-open"));
     await fireEvent.press(card.getByTestId("react-fire"));
     expect(await card.findByLabelText("Reactions: Fire, 1 person, including you. Choose a reaction")).toBeTruthy();

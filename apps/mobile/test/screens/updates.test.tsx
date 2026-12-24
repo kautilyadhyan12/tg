@@ -89,6 +89,12 @@ async function openUpdates(ask: Ask, place: Place) {
   await fireEvent.press(await screen.findByLabelText(`Updates at ${place.name}`));
 }
 const page = () => within(screen.getByTestId("updates-page"));
+/** A post's three dots pressed: what can be done to it is behind them (44d). */
+async function optionsOf(id: string) {
+  const card = within(await page().findByTestId(`post-${id}`));
+  await fireEvent.press(card.getByLabelText("Post options"));
+  return card;
+}
 const download = jest.mocked(File.downloadFileAsync);
 const lands = download.getMockImplementation();
 afterEach(() => {
@@ -185,7 +191,7 @@ describe("the worst thing: no other place's posts here, a blocked person's posts
     });
     await openUpdates(server.ask, IRON);
     expect(await page().findByText("New PR")).toBeTruthy();
-    await fireEvent.press(within(page().getByTestId(`post-${P1}`)).getByLabelText("Block Asha W."));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Block Asha W."));
     expect(await screen.findByText(/You won't see the posts and comments Asha W\. writes as a member/)).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId("ask-box")).getByLabelText("Block Asha W."));
     expect(await screen.findByText("Blocked. You won't see the posts and comments Asha W. writes as a member, or their reactions, any more.")).toBeTruthy();
@@ -214,7 +220,7 @@ describe("the worst thing: no other place's posts here, a blocked person's posts
       },
     });
     await openUpdates(server.ask, IRON);
-    await fireEvent.press(within(await page().findByTestId(`post-${P1}`)).getByLabelText("Block Asha W."));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Block Asha W."));
     await fireEvent.press(within(await screen.findByTestId("ask-box")).getByLabelText("Block Asha W."));
     expect(await screen.findByTestId("ask-done")).toBeTruthy();
     await waitFor(() => {
@@ -269,15 +275,21 @@ describe("the posts, as the browser shows them", () => {
       .getAllByTestId(/^post-/)
       .map((card) => card.props.testID as string);
     expect(order).toEqual([`post-${P1}`, `post-${P2}`, `post-${P3}`]);
-    expect(within(page().getByTestId(`post-${P1}`)).getByText("Pinned")).toBeTruthy();
-    expect(within(page().getByTestId(`post-${P1}`)).getByText(" · Staff")).toBeTruthy();
-    expect(within(page().getByTestId(`post-${P2}`)).queryByText(" · Staff")).toBeNull();
+    // A pinned post carries the pin and no word (Kd, 2026-12-23); a screen reader is told.
+    expect(within(page().getByTestId(`post-${P1}`)).getByLabelText("Pinned")).toBeTruthy();
+    expect(page().queryByText("Pinned")).toBeNull();
+    expect(page().getAllByTestId("pinned")).toHaveLength(1);
+    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^· Staff · /)).toBeTruthy();
+    expect(within(page().getByTestId(`post-${P2}`)).queryByText(/Staff ·/)).toBeNull();
     // A staff post whose writer's account is gone reads as the gym's.
     expect(within(page().getByTestId(`post-${P3}`)).getByText("Iron House")).toBeTruthy();
+    // And the business's own circle is on it, never a person's.
+    expect(within(page().getByTestId(`post-${P3}`)).getByTestId(`place-circle-${IRON.id}`)).toBeTruthy();
+    expect(within(page().getByTestId(`post-${P1}`)).queryByTestId(`place-circle-${IRON.id}`)).toBeNull();
     expect(within(page().getByTestId(`post-${P2}`)).getByText(/Iron House/)).toBeTruthy();
     expect(page().getByText(/hidden/i)).toBeTruthy();
     // On Iron House's 12-hour clock, in this phone's own zone (each zone's words are tested in test/updates.test.ts).
-    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^28 Oct, [0-9]{1,2}:[0-9]{2} [ap]m$/)).toBeTruthy();
+    expect(within(page().getByTestId(`post-${P1}`)).getByText(/^· Staff · 28 Oct, [0-9]{1,2}:[0-9]{2} [ap]m$/)).toBeTruthy();
     expect(page().getByText("help@example.org")).toBeTruthy();
   });
 
@@ -295,16 +307,16 @@ describe("the posts, as the browser shows them", () => {
       ),
     });
     await openUpdates(server.ask, IRON);
-    const card = async (id: string) => within(await page().findByTestId(`post-${id}`));
-    expect((await card(P1)).getByLabelText("Remove your post")).toBeTruthy();
-    expect((await card(P1)).queryByText("Report")).toBeNull();
-    expect((await card(P1)).queryByText("Block")).toBeNull();
-    expect((await card(P2)).getByText("Report")).toBeTruthy();
-    expect((await card(P2)).getByText("Block")).toBeTruthy();
-    expect((await card(P3)).getByText("Report")).toBeTruthy();
-    expect((await card(P3)).queryByText("Block")).toBeNull();
-    expect((await card(P4)).getByText("Reported")).toBeTruthy();
-    expect((await card(P4)).queryByText("Report")).toBeNull();
+    const offers = async (id: string) => {
+      const card = await optionsOf(id);
+      const words = ["Remove", "Report", "Reported", "Block"].filter((word) => card.queryByText(word) !== null);
+      await fireEvent.press(card.getByLabelText("Close"));
+      return words;
+    };
+    expect(await offers(P1)).toEqual(["Remove"]);
+    expect(await offers(P2)).toEqual(["Report", "Block"]);
+    expect(await offers(P3)).toEqual(["Report"]);
+    expect(await offers(P4)).toEqual(["Reported", "Block"]);
   });
 
   it("a gym that has posted nothing says so, and one whose updates are paused says that", async () => {
@@ -475,7 +487,9 @@ describe("a press, once", () => {
     expect(none.getByText("React")).toBeTruthy();
     expect(none.queryByTestId("react-like")).toBeNull();
     const some = within(page().getByTestId(`post-${P2}`));
-    expect(some.getByText("4")).toBeTruthy();
+    // Each kind given stands with its own number (Kd's drawing, 44d).
+    expect(some.getByText("1")).toBeTruthy();
+    expect(some.getByText("3")).toBeTruthy();
     await fireEvent.press(some.getByTestId("react-open"));
     expect(some.getByLabelText("Like, 1 person")).toBeTruthy();
     expect(some.getByLabelText("Love, 0 people")).toBeTruthy();
@@ -495,7 +509,7 @@ describe("a press, once", () => {
       [`${postOf(IRON, P1)}/report`]: ok({ reported: true }),
     });
     await openUpdates(server.ask, IRON);
-    await fireEvent.press(within(await page().findByTestId(`post-${P1}`)).getByLabelText("Report this post by Asha W."));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Report this post by Asha W."));
     expect(await screen.findByText("Report this post")).toBeTruthy();
     const send = screen.getByLabelText("Send report");
     expect(send.props.accessibilityState).toMatchObject({ disabled: true });
@@ -505,7 +519,7 @@ describe("a press, once", () => {
     expect(await screen.findByText("Reported. The staff at Iron House will look at it.")).toBeTruthy();
     expect(server.asked.filter((a) => a.path.endsWith("/report")).map((a) => a.body)).toEqual([{ reason: "spam", note: "Selling pills" }]);
     await fireEvent.press(screen.getByLabelText("Done"));
-    expect(await within(page().getByTestId(`post-${P1}`)).findByText("Reported")).toBeTruthy();
+    expect((await optionsOf(P1)).getByText("Reported")).toBeTruthy();
   });
 
   it("Remove sent again after a lost reply finds the post already gone, and that is a removal", async () => {
@@ -516,7 +530,7 @@ describe("a press, once", () => {
       [`/v1/orgs/${IRON.id}/posts/mine/${P1}`]: () => refusal(404, "post_not_found", "This post has been removed."),
     });
     await openUpdates(server.ask, IRON);
-    await fireEvent.press(within(await page().findByTestId(`post-${P1}`)).getByLabelText("Remove your post"));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Remove your post"));
     expect(await screen.findByText("Your post will disappear for everyone at Iron House. This can't be undone.")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Remove post"));
     expect(await screen.findByText("Your post has been removed.")).toBeTruthy();
@@ -790,7 +804,7 @@ describe("a 404 is believed only for what it names", () => {
       [`${postsOf(IRON)}/mine/${P1}`]: NOT_LISTED,
     });
     await openUpdates(s.ask, IRON);
-    await fireEvent.press(within(await page().findByTestId(`post-${P1}`)).getByLabelText("Remove your post"));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Remove your post"));
     await fireEvent.press(await screen.findByLabelText("Remove post"));
     expect(await screen.findByText(LISTED_OFF)).toBeTruthy();
     expect(screen.queryByText("Your post has been removed.")).toBeNull();
@@ -803,7 +817,7 @@ describe("a 404 is believed only for what it names", () => {
       [`${postOf(IRON, P1)}/block`]: NOT_LISTED,
     });
     await openUpdates(s.ask, IRON);
-    await fireEvent.press(within(await page().findByTestId(`post-${P1}`)).getByLabelText("Block Asha W."));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Block Asha W."));
     await fireEvent.press(within(await screen.findByTestId("ask-box")).getByLabelText("Block Asha W."));
     expect(await screen.findByText(LISTED_OFF)).toBeTruthy();
     expect(screen.queryByText("Organisation not found.")).toBeNull();
@@ -817,7 +831,7 @@ describe("a 404 is believed only for what it names", () => {
       [`${postOf(IRON, P1)}/report`]: () => refusal(404, "post_not_found", "This post has been removed."),
     });
     await openUpdates(s.ask, IRON);
-    await fireEvent.press(within(await page().findByTestId(`post-${P1}`)).getByLabelText("Report this post by Asha W."));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Report this post by Asha W."));
     await fireEvent.press(await screen.findByText("Spam or selling"));
     await fireEvent.press(screen.getByLabelText("Send report"));
     expect(await page().findByTestId(`post-gone-${P1}`)).toBeTruthy();
@@ -871,12 +885,12 @@ describe("reads that cross", () => {
       [`${postOf(IRON, P1)}/block`]: ok({ blocked: true }),
     });
     await openUpdates(server.ask, IRON);
-    const card = await page().findByTestId(`post-${P1}`);
+    await page().findByTestId(`post-${P1}`);
     await comeBack();
     await waitFor(() => {
       expect(reads).toBe(2);
     });
-    await fireEvent.press(within(card).getByLabelText("Block Asha W."));
+    await fireEvent.press((await optionsOf(P1)).getByLabelText("Block Asha W."));
     await fireEvent.press(within(await screen.findByTestId("ask-box")).getByLabelText("Block Asha W."));
     await screen.findByTestId("ask-done");
     await waitFor(() => {
@@ -1484,7 +1498,7 @@ describe("the phone's display size changes", () => {
   it("the page is not read again, and words in a box stay", async () => {
     const server = serverOf({ [postsOf(IRON)]: on(IRON, [member(P1)]) });
     await openUpdates(server.ask, IRON);
-    await fireEvent.press(await page().findByRole("button", { name: /^Report this post/ }));
+    await fireEvent.press((await optionsOf(P1)).getByRole("button", { name: /^Report this post/ }));
     await fireEvent.changeText(await screen.findByLabelText("Tell the staff more (you can leave this empty)"), "Rude words");
     const reads = server.paths().filter((path) => path === postsOf(IRON)).length;
     await resized(async () => {
@@ -1742,17 +1756,16 @@ describe("the restyled page keeps every button (43f-ii)", () => {
     await page().findByText("Leg day done!");
     expect(buttonNames(page().getAllByRole("button"))).toEqual([
       "Back",
-      "React to this post",
+      "Post options",
       "Comment on this post",
-      "Report this post by Sam Coach",
       "React to this post",
+      "Post options",
       "Comment on this post",
-      "Report this post by Sam Coach",
+      "React to this post",
       "See Asha W.'s profile",
-      "React to this post",
+      "Post options",
       "Comment on this post",
-      "Report this post by Asha W.",
-      "Block Asha W.",
+      "React to this post",
       "Write a post",
     ]);
   });

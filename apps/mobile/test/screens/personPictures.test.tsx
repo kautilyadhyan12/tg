@@ -1,0 +1,372 @@
+// PEOPLE'S OWN PHOTOS on the phone (44d). First the worst thing: a photo drawn for somebody after the server has stopped
+// showing it to this member, or one person's drawn for another.
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { AppState } from "react-native";
+import { File } from "expo-file-system";
+import { launchImageLibraryAsync } from "expo-image-picker";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MY_PICTURE_PATH, gymPostsResponseSchema, leaderboardProfileResponseSchema, leaderboardResponseSchema, personGymPostsResponseSchema, personPicturesPath, type PersonPicture } from "@app/shared";
+import { App } from "../../src/App";
+import { forgetPersonPictures } from "../../src/screens/gym/personPictures";
+import type { Ask } from "../../src/session/calls";
+import { RAVI, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+
+const { picker } = jest.requireMock<{ picker: { next: unknown } }>("expo-image-picker");
+const { drawing } = jest.requireMock<{ drawing: { base64: string; sizes: { width: number; height: number }[]; crops: unknown[] } }>("expo-image-manipulator");
+/** A real phone's photo, small. */
+drawing.base64 = readFileSync(join(__dirname, "../../../api/test/fixtures/photos/iphone16-exif.webp")).toString("base64");
+
+// A writer's circle is hidden from a screen reader, since the name beside it opens the same page; these tests look at it.
+configure({ defaultIncludeHiddenElements: true });
+const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
+const ok = (body: unknown) => (): Reply => ({ status: 200, body });
+const IRON = { id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron House" };
+const TOM = "11111111-1111-4111-8111-111111111111";
+const PRIYA = "22222222-2222-4222-8222-222222222222";
+const P1 = "a1111111-1111-4111-8111-111111111111";
+const P2 = "a2222222-2222-4222-8222-222222222222";
+const P3 = "a3333333-3333-4333-8333-333333333333";
+const PIC = "d1111111-1111-4111-8111-111111111111";
+const MINE = "d2222222-2222-4222-8222-222222222222";
+const FEED = `/v1/orgs/${IRON.id}/posts`;
+const ASK = personPicturesPath(IRON.id);
+
+const post = (id: string, authorId: string | null, name: string, over: Record<string, unknown> = {}) => ({
+  id, author: { name, initials: name.slice(0, 1) }, body: `Words of ${name}`, photos: [], pinned: false, createdAt: "2026-10-28T09:05:00.000Z",
+  reactions: { like: 0, love: 0, strong: 0, fire: 0 }, mine: null, fromMember: authorId !== null, authorId, own: authorId === RAVI.id, wrote: authorId === RAVI.id,
+  reported: false, hidden: false, commentCount: 0, challengeResult: null, ...over,
+});
+const feed = gymPostsResponseSchema.parse({
+  gymId: IRON.id, gymName: IRON.name, pinned: [], posts: [post(P1, TOM, "Tom B."), post(P2, PRIYA, "Priya S."), post(P3, RAVI.id, "Ravi K.")],
+  next: null, status: "shown", posting: "on", commenting: "on", blockedCount: 0, supportEmail: null,
+});
+const picture = (userId: string, pictureId: string, over: Partial<PersonPicture> = {}): PersonPicture => ({ userId, pictureId, reported: false, hidden: null, ...over });
+const postsOf = (id: string) => `${FEED}/people/${id}`;
+const theirs = (id: string, name: string) => personGymPostsResponseSchema.parse({ posts: [post(id === RAVI.id ? P3 : P1, id, name)], next: null, total: 1, blocked: false, commenting: "on", blockedCount: 0 });
+const places = (userId: string, name: string) => leaderboardProfileResponseSchema.parse({ userId, name, initials: "X", boards: [] });
+const routes = (over: Record<string, Route> = {}): Record<string, Route> => ({
+  "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+  "/v1/orgs/mine": ok({ orgs: [{ ...IRON, city: null, orgType: "gym", clockFormat: "12h", slug: "iron-house", timezone: "UTC", locale: "en", currencyDisplay: "INR", status: "active", staffRole: null, isMember: true, joinedAt: "2026-10-01T00:00:00.000Z" }], formerOrgs: [] }),
+  [FEED]: ok(feed),
+  [ASK]: ok({ pictures: [picture(TOM, PIC)] }),
+  [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: true }),
+  [postsOf(TOM)]: ok(theirs(TOM, "Tom B.")),
+  [postsOf(RAVI.id)]: ok(theirs(RAVI.id, "Ravi K.")),
+  [`/v1/orgs/${IRON.id}/leaderboard/people/${TOM}`]: ok(places(TOM, "Tom B.")),
+  [`/v1/orgs/${IRON.id}/leaderboard/people/${RAVI.id}`]: ok(places(RAVI.id, "Ravi K.")),
+  ...over,
+});
+
+async function openTab(ask: Ask, thing: string) {
+  await render(<App extra={extra} ask={ask} store={memoryStore(kept(1))} wait={() => Promise.resolve()} />);
+  const tab = (await screen.findAllByRole("tab"))[3];
+  if (tab === undefined) throw new Error("no fourth tab");
+  await fireEvent.press(tab);
+  await fireEvent.press(await screen.findByLabelText(`${thing} at ${IRON.name}`));
+}
+const updates = () => within(screen.getByTestId("updates-page"));
+const card = (id: string) => within(updates().getByTestId(`post-${id}`));
+const profile = () => within(screen.getByTestId("person-profile"));
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
+function listenForComeBack(): () => Promise<void> {
+  const listeners = new Set<(state: string) => void>();
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+    const heard = handler as (state: string) => void;
+    listeners.add(heard);
+    return { remove: () => void listeners.delete(heard) };
+  });
+  return async () => {
+    await act(() => {
+      for (const listener of listeners) listener("active");
+    });
+    await settle();
+  };
+}
+beforeEach(() => {
+  forgetPersonPictures();
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.mocked(launchImageLibraryAsync).mockClear();
+});
+
+describe("the worst thing: a photo drawn that this member may not be shown", () => {
+  it("each circle holds its own person's photo, and letters where the server names none", async () => {
+    const server = fakeServer(routes());
+    await openTab(server.ask, "Updates");
+    const photo = await updates().findByTestId(`person-picture-${TOM}`);
+    expect(card(P1).getByTestId(`person-picture-${TOM}`)).toBeTruthy();
+    expect((photo.props.source as { uri: string }).uri).toContain(PIC);
+    expect(card(P2).queryByTestId(`person-picture-${PRIYA}`)).toBeNull();
+    expect(card(P2).getByText("P")).toBeTruthy();
+    // Everybody on the page in one question.
+    const asked = server.asked.filter((a) => a.path === ASK);
+    expect(asked).toHaveLength(1);
+    expect([...(asked[0]?.body as { people: string[] }).people].sort()).toEqual([TOM, PRIYA, RAVI.id].sort());
+  });
+
+  it("one taken away while the page is open is gone from the circle at the next answer, and its file with it", async () => {
+    const come = listenForComeBack();
+    let shown: PersonPicture[] = [picture(TOM, PIC)];
+    const server = fakeServer(routes({ [ASK]: () => ({ status: 200, body: { pictures: shown } }) }));
+    await openTab(server.ask, "Updates");
+    const photo = await updates().findByTestId(`person-picture-${TOM}`);
+    const { uri } = photo.props.source as { uri: string };
+    expect(new File(uri).exists).toBe(true);
+    shown = [];
+    await come();
+    await waitFor(() => {
+      expect(updates().queryByTestId(`person-picture-${TOM}`)).toBeNull();
+    });
+    expect(card(P1).getByText("T")).toBeTruthy();
+    expect(new File(uri).exists).toBe(false);
+  });
+
+  it("blocking somebody asks again, and their photo goes from the comments and the page behind", async () => {
+    let shown: PersonPicture[] = [picture(TOM, PIC), picture(PRIYA, MINE)];
+    const server = fakeServer(routes({ [ASK]: () => ({ status: 200, body: { pictures: shown } }), [`${FEED}/${P1}/block`]: ok({ blocked: true }) }));
+    await openTab(server.ask, "Updates");
+    await updates().findByTestId(`person-picture-${TOM}`);
+    const before = server.asked.filter((a) => a.path === ASK).length;
+    await fireEvent.press(card(P1).getByLabelText("Post options"));
+    await fireEvent.press(await screen.findByLabelText("Block Tom B."));
+    shown = [picture(PRIYA, MINE)];
+    await fireEvent.press(within(await screen.findByTestId("ask-box")).getByLabelText("Block Tom B."));
+    await screen.findByTestId("ask-done");
+    await waitFor(() => {
+      expect(server.asked.filter((a) => a.path === ASK).length).toBeGreaterThan(before);
+    });
+    await waitFor(() => {
+      expect(updates().queryByTestId(`person-picture-${TOM}`)).toBeNull();
+    });
+  });
+
+  it("an older answer never brings back a photo a newer one took away", async () => {
+    const come = listenForComeBack();
+    const replies: ((reply: Reply) => void)[] = [];
+    const server = fakeServer(routes({ [ASK]: () => new Promise<Reply>((resolve) => { replies.push(resolve); }) }));
+    await openTab(server.ask, "Updates");
+    await waitFor(() => {
+      expect(replies).toHaveLength(1);
+    });
+    await come();
+    await waitFor(() => {
+      expect(replies).toHaveLength(2);
+    });
+    await act(async () => {
+      replies[1]?.({ status: 200, body: { pictures: [] } });
+      await Promise.resolve();
+    });
+    await act(async () => {
+      replies[0]?.({ status: 200, body: { pictures: [picture(TOM, PIC)] } });
+      await Promise.resolve();
+    });
+    await settle();
+    expect(updates().queryByTestId(`person-picture-${TOM}`)).toBeNull();
+  });
+
+  it("no answer, or a place that says no, leaves letters", async () => {
+    for (const reply of [lost, () => refusal(404, "org_not_found", "Organisation not found.")]) {
+      forgetPersonPictures();
+      const server = fakeServer(routes({ [ASK]: reply }));
+      await openTab(server.ask, "Updates");
+      await updates().findByText("Words of Tom B.");
+      await settle();
+      expect(updates().queryByTestId(`person-picture-${TOM}`)).toBeNull();
+      expect(card(P1).getByText("T")).toBeTruthy();
+      await screen.unmount();
+    }
+  });
+});
+
+describe("the person's own page", () => {
+  const openMine = async (over: Record<string, Route>) => {
+    const server = fakeServer(routes(over));
+    await openTab(server.ask, "Updates");
+    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    await profile().findByText("Words of Ravi K.");
+    return server;
+  };
+
+  it("adds a photo they choose, and it fills their circle; Change photo then has Remove", async () => {
+    let held: string | null = null;
+    const server = await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body !== undefined && body !== null) held = MINE;
+        return { status: 200, body: { pictureId: held, mayAdd: true } };
+      },
+      [ASK]: () => ({ status: 200, body: { pictures: held === null ? [] : [picture(RAVI.id, held)] } }),
+    });
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    drawing.sizes = [];
+    drawing.crops = [];
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    expect(await screen.findByText("Shown to the members and staff of the places you belong to.")).toBeTruthy();
+    expect(screen.queryByText("Remove photo")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Choose a photo"));
+    expect((await profile().findAllByTestId(`person-picture-${RAVI.id}`)).length).toBeGreaterThan(0);
+    expect(jest.mocked(launchImageLibraryAsync).mock.calls[0]?.[0]).toMatchObject({ allowsEditing: true, aspect: [1, 1], exif: false });
+    const sent = server.asked.filter((a) => a.method === "PUT" && a.path === MY_PICTURE_PATH);
+    expect(sent).toHaveLength(1);
+    // The middle square of it, small, with nothing of where or when it was taken.
+    expect(drawing.crops).toEqual([{ originX: 0, originY: 500, width: 3000, height: 3000 }]);
+    expect(drawing.sizes).toEqual([{ width: 384, height: 384 }]);
+    const { contentBase64 } = sent[0]?.body as { contentBase64: string };
+    expect(Buffer.from(drawing.base64, "base64").includes("EXIF")).toBe(true);
+    expect(Buffer.from(contentBase64, "base64").includes("EXIF")).toBe(false);
+    await fireEvent.press(await profile().findByLabelText("Change photo"));
+    expect(await screen.findByLabelText("Remove photo")).toBeTruthy();
+  });
+
+  it("a photo that did not reach the server is kept and sent again as the same one", async () => {
+    let tries = 0;
+    const server = await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body === undefined || body === null) return { status: 200, body: { pictureId: null, mayAdd: true } };
+        tries += 1;
+        if (tries === 1) return lost();
+        return { status: 200, body: { pictureId: MINE, mayAdd: true } };
+      },
+    });
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    expect(await screen.findByText("Can't connect. Check your internet and try again.")).toBeTruthy();
+    await fireEvent.press(within(screen.getByTestId("my-picture-failed")).getByLabelText("Try again"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("my-picture-box")).toBeNull();
+    });
+    const keys = server.asked.filter((a) => a.method === "PUT" && a.path === MY_PICTURE_PATH).map((a) => (a.body as { pictureKey: string }).pictureKey);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it("a photo just added is not undone by an older answer that arrives after it", async () => {
+    let answerOld: (reply: Reply) => void = () => undefined;
+    const old = new Promise<Reply>((resolve) => {
+      answerOld = resolve;
+    });
+    const none = { status: 200, body: { pictureId: null, mayAdd: true } };
+    let reads = 0;
+    await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body !== undefined && body !== null) return { status: 200, body: { pictureId: MINE, mayAdd: true } };
+        reads += 1;
+        return reads === 1 ? none : old;
+      },
+    });
+    expect(await profile().findByLabelText("Add a photo")).toBeTruthy();
+    // The page opened again asks again, and a slow connection has not answered yet when the photo is added.
+    await fireEvent.press(profile().getByLabelText("Back"));
+    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    expect(reads).toBe(2);
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    expect(await profile().findByLabelText("Change photo")).toBeTruthy();
+    answerOld(none);
+    await settle();
+    expect(profile().getByLabelText("Change photo")).toBeTruthy();
+  });
+
+  it("under 18 there is no button, and nobody else's page has one", async () => {
+    await openMine({ [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: false }) });
+    await settle();
+    expect(profile().queryByText("Add a photo")).toBeNull();
+    await fireEvent.press(profile().getByLabelText("Back"));
+    await fireEvent.press(await screen.findByLabelText("See Tom B.'s profile"));
+    await profile().findByText("Words of Tom B.");
+    expect(profile().queryByText(/Add a photo|Change photo/)).toBeNull();
+  });
+
+  it.each([
+    ["checking", "Your photo is hidden from other members while the staff at Iron House check it."],
+    ["stopped", "The staff at Iron House have stopped you posting, so your photo isn't shown here."],
+  ] as const)("says why the others are not shown it: %s", async (hidden, words) => {
+    await openMine({ [MY_PICTURE_PATH]: ok({ pictureId: MINE, mayAdd: true }), [ASK]: ok({ pictures: [picture(RAVI.id, MINE, { hidden })] }) });
+    expect(await profile().findByText(words)).toBeTruthy();
+  });
+});
+
+describe("somebody else's photo", () => {
+  it("is reported from their page with a reason, and then reads as reported; with none there is nothing to report", async () => {
+    let reported = false;
+    const server = fakeServer(
+      routes({
+        [ASK]: () => ({ status: 200, body: { pictures: [picture(TOM, PIC, { reported })] } }),
+        [`${ASK}/${PIC}/report`]: () => {
+          reported = true;
+          return { status: 200, body: { reported: true } };
+        },
+      }),
+    );
+    await openTab(server.ask, "Updates");
+    await fireEvent.press(await screen.findByLabelText("See Tom B.'s profile"));
+    await fireEvent.press(await profile().findByLabelText("More about Tom B."));
+    await fireEvent.press(await screen.findByLabelText("Report Tom B.'s photo"));
+    expect(await screen.findByText("The staff at Iron House will look at it. Tom B. isn't told who reported it.")).toBeTruthy();
+    expect(screen.getByLabelText("Send report").props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByLabelText("Nudity or sexual"));
+    await fireEvent.press(screen.getByLabelText("Send report"));
+    expect(await screen.findByText("Reported. The staff at Iron House will look at it.")).toBeTruthy();
+    expect(server.asked.filter((a) => a.path.endsWith("/report")).map((a) => a.body)).toEqual([{ reason: "nudity" }]);
+    await fireEvent.press(screen.getByLabelText("Done"));
+    await settle();
+    await fireEvent.press(await profile().findByLabelText("More about Tom B."));
+    expect(await screen.findByText("Photo reported")).toBeTruthy();
+  });
+});
+
+describe("yourself on a board opens your own page, as anybody else opens theirs (Kd, 2026-12-24)", () => {
+  const board = (meOn: boolean) =>
+    leaderboardResponseSchema.parse({
+      gymId: IRON.id, gymName: IRON.name, timezone: "UTC", board: "gym_days", period: "this_week", from: "2026-10-26", to: "2026-11-01", circleDays: null, status: "shown", ranked: 4,
+      rows: [TOM, PRIYA, P1, ...(meOn ? [RAVI.id] : [])].map((userId, i) => ({ userId, name: userId === RAVI.id ? "Ravi K." : `Person ${String(i)}`, initials: "P", place: i + 1, value: 9 - i, circles: null, isMe: userId === RAVI.id })),
+      me: { value: 6, place: meOn ? 4 : null, hidden: meOn ? null : "hide_me", toNextPlace: null, nextPlace: null, circles: null }, boardsOff: [], asOf: "2026-11-01T10:00:00.000Z",
+    });
+  const openBoard = async (meOn: boolean) => {
+    const server = fakeServer(routes({ [`/v1/orgs/${IRON.id}/leaderboard`]: ok(board(meOn)), "/v1/users/me/leaderboard": ok({ hidden: !meOn, hideMe: !meOn, under18: false }) }));
+    await openTab(server.ask, "Leaderboard");
+    await screen.findByTestId("leaderboard-me");
+    return server;
+  };
+
+  it("my row in the lanes opens my page, with my photo's button, and not the box of what counted", async () => {
+    const server = await openBoard(true);
+    await fireEvent.press(await screen.findByLabelText("4th, you, see your profile"));
+    expect(await profile().findByText("Words of Ravi K.")).toBeTruthy();
+    expect(await profile().findByLabelText("Add a photo")).toBeTruthy();
+    expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(false);
+  });
+
+  it("my circle at the foot opens it too, on a board I am hidden from as well; the words beside it still open what counted", async () => {
+    const server = await openBoard(false);
+    await fireEvent.press(within(screen.getByTestId("leaderboard-me")).getByLabelText("See your profile"));
+    expect(await profile().findByText("Words of Ravi K.")).toBeTruthy();
+    expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(false);
+    await fireEvent.press(profile().getByLabelText("Back"));
+    await fireEvent.press(screen.getByLabelText(/^You: .*See what counted\.$/));
+    await waitFor(() => {
+      expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(true);
+    });
+  });
+});
+
+describe("the boards", () => {
+  it("a person's photo stands in their place on the podium, with a hundred people asked about in one question", async () => {
+    const rows = Array.from({ length: 100 }, (_, i) => ({
+      userId: i === 0 ? TOM : `${String(i).padStart(8, "0")}-0000-4000-8000-000000000000`,
+      name: `Person ${String(i)}`, initials: "P", place: i + 1, value: 200 - i, circles: null, isMe: false,
+    }));
+    const board = leaderboardResponseSchema.parse({
+      gymId: IRON.id, gymName: IRON.name, timezone: "UTC", board: "gym_days", period: "this_week", from: "2026-10-26", to: "2026-11-01", circleDays: null, status: "shown", ranked: 100, rows,
+      me: { value: 1, place: null, hidden: "hide_me", toNextPlace: null, nextPlace: null, circles: null }, boardsOff: [], asOf: "2026-11-01T10:00:00.000Z",
+    });
+    const server = fakeServer(routes({ [`/v1/orgs/${IRON.id}/leaderboard`]: ok(board), "/v1/users/me/leaderboard": ok({ hidden: false, hideMe: false, under18: false }) }));
+    await openTab(server.ask, "Leaderboard");
+    expect(await within(await screen.findByTestId("podium")).findByTestId(`person-picture-${TOM}`)).toBeTruthy();
+    const asked = server.asked.filter((a) => a.path === ASK).map((a) => (a.body as { people: string[] }).people.length);
+    expect(Math.max(...asked)).toBeLessThanOrEqual(100);
+  });
+});

@@ -115,6 +115,10 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
       if (media?.floor !== undefined && media.floor.at >= media.height) fault(at, `${String(media.floor.at)} is past the foot of a file ${String(media.height)} rows tall`);
     }
 
+    if (ex.set.measuredIn === "reps" && ex.set.eachSide && ex.set.sidesTakeTurns === true) {
+      fault("set.sidesTakeTurns", "a set is done for each side, or its sides take turns within it: not both");
+    }
+
     if (table !== null && !codes.has(ex.energy.compendium)) {
       fault("energy.compendium", `${ex.energy.compendium} is not in the Compendium table (${input.compendium.name}); add its row from the Compendium's own page first`);
     }

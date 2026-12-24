@@ -63,6 +63,9 @@ const setSchema = z.discriminatedUnion("measuredIn", [
       measuredIn: z.literal("reps"),
       weight: weightSchema,
       eachSide: z.boolean(),
+      /** The legs (or arms) take turns within a set, so its number is both sides' together (65c): no one-rep max is estimated
+       *  from it. Never with `eachSide`, whose number is one side's. */
+      sidesTakeTurns: z.boolean().optional(),
       start: z.object({ sets: setsSchema, reps: z.number().int().min(1).max(100) }).strict(),
     })
     .strict(),

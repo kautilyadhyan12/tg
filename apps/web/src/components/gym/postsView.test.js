@@ -468,7 +468,7 @@ describe('the console’s tools for members’ posts', () => {
   it('the box before stopping a person names them, what changes, and that nobody else does', () => {
     expect(stopBox('Wendy Writer')).toEqual({
       title: 'Stop Wendy Writer posting and commenting?',
-      line: "Wendy Writer won't be able to post or comment on Updates until you let them again. They can still read and react. Their posts and comments stay until you remove them. They aren't emailed, and nobody else changes.",
+      line: "Wendy Writer won't be able to post or comment on Updates until you let them again. They can still read and react. Their posts and comments stay until you remove them, and their own photo, if they have one, stops showing. They aren't emailed, and nobody else changes.",
       confirm: 'Stop Wendy Writer posting and commenting',
       cancel: 'Cancel',
       done: 'Wendy Writer can no longer post or comment.',

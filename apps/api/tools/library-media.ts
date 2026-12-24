@@ -7,12 +7,16 @@
 // the top only short of the person's highest row. --one-colour (65b) is for a picture whose edges show a machine, not a
 // plain wall (Kd's Smith machine pictures): the phone runs one colour, the median round all four edges, round both, and
 // their sides, foot and whole top melt into it; the terminal looks at the sheet to see the person's head stays below it.
+// --own-room (65c) is for a clip that stands in another room than its picture (Kd's front squat: a mid-grey wall against the
+// picture's near-white one): the clip keeps its own colours, and its own wall and floor run round it once it plays. --no-floor
+// (65c) is for a floor too close in colour to its wall for its line to be read: each side's shading runs from top to foot.
+// --cut-off (65c) is for a clip that cuts the person off at its top or foot (hair, feet): its whole top and foot melt all the same.
 //
 // Since 53m-i it also makes, in the same run, the picture small for the lists (its long side 432), and the picture the camera's
 // question shows: one frame of final.mp4 at the movement's deepest moment, with no mark and no lines, and the body's 33 points in that
 // very frame read by the phone's own pose model, which the phone draws as the camera's lines. A second sheet shows them drawn.
 //
-//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour] [--at <seconds>] [--no-lines] [--replace] [--write]
+//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--no-lines] [--replace] [--write]
 //   corepack pnpm --filter api exec tsx tools/library-media.ts "<the same folder>" <exercise id> --keep [--from "<media folder>"] [--at <seconds>] [--no-lines] [--write]
 //
 // --at: the question's frame at that moment of the clip, where the deepest moment chosen reads badly. --no-lines: the question's
@@ -34,6 +38,7 @@ import { exerciseFileSchema, exerciseIdSchema, type ExerciseClip, type ExerciseF
 import { MEDIA_FOLDER } from "../src/modules/library/media.js";
 import {
   borderColour,
+  CUT_OFF_CLEAR,
   EDGE_MELT_TOP,
   EDGE_OFF_MOST,
   edgeOff,
@@ -59,6 +64,7 @@ import {
   smallSize,
   topColour,
   topMelt,
+  wallClear,
   trackedPoints,
   WALL_STOPS,
   wallOf,
@@ -93,11 +99,15 @@ const valued = new Set(["--at", "--from"].flatMap((name) => { const at = args.in
 const write = flag("--write");
 const corner = flag("--mark-right") ? "right" : "left";
 const oneColour = flag("--one-colour");
+const ownRoom = flag("--own-room");
+const noFloor = flag("--no-floor");
+const cutOff = flag("--cut-off");
 const noLines = flag("--no-lines");
 const replace = flag("--replace");
 const [given, rawId] = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
-if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour] [--at <seconds>] [--no-lines] [--replace] [--write]');
-if (keep && (flag("--mark-right") || flag("--one-colour") || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour and --replace are for making them");
+if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--no-lines] [--replace] [--write]');
+if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || cutOff || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --cut-off and --replace are for making them");
+if ([oneColour, ownRoom, noFloor].filter(Boolean).length > 1) throw new Error("--one-colour, --own-room and --no-floor are three ways to run a room round the clip: give one");
 if (!existsSync(MODEL)) throw new Error(`${MODEL} is not there: the phone test fetches it (corepack pnpm --filter @app/movement phone-test)`);
 if (createHash("sha256").update(readFileSync(MODEL)).digest("hex") !== POSE_MODEL_SHA256) throw new Error(`${MODEL} is not the phone's own pose model`);
 const id = exerciseIdSchema.parse(rawId);
@@ -179,8 +189,9 @@ function makeClipAndPicture(): ClipAndPicture {
   // near-black colour, is unchanged by the melt (looked at, 2026-12-05).
   const pictureRgb = new Uint8Array(pixels(pictureIn));
   const ground = (oneColour ? borderColour : topColour)(pictureRgb, pictureSize.width, pictureSize.height);
-  const pictureFloor = oneColour ? null : floorOf(pictureRgb, pictureSize.width, pictureSize.height);
-  const pictureWall = oneColour ? null : wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
+  const pictureFloor = oneColour || noFloor ? null : floorOf(pictureRgb, pictureSize.width, pictureSize.height);
+  const seenWall = oneColour ? null : wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
+  const pictureWall = seenWall === null ? null : { left: wallClear(seenWall.left), right: wallClear(seenWall.right) };
   const pictureFill = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
   // Its top melts only short of the person: the prisoner squat's hair reaches row 11.
   const pictureTop = oneColour ? Math.round(EDGE_MELT_TOP * pictureSize.height) : topMelt(personTop(pictureRgb, pictureSize.width, pictureSize.height, pictureFill), pictureSize.height);
@@ -204,10 +215,10 @@ function makeClipAndPicture(): ClipAndPicture {
   ];
   /** The filter that melts a picture's or clip's sides, foot and `top` rows of its top into its fill (`ownShare`), from
    *  `[input]` to `[output]`. */
-  const melt = (size: { width: number; height: number }, top: number, clip: { rate: string; seconds: number } | null, input: string, fill: string, output: string) => {
+  const melt = (size: { width: number; height: number }, top: number, clip: { rate: string; seconds: number; clear: number } | null, input: string, fill: string, output: string) => {
     // A clip's mask runs at its rate and ends with it; without an end, ffmpeg writes the clip for ever.
     const at = `s=${String(size.width)}x${String(size.height)}${clip === null ? ":d=1" : `:r=${clip.rate}:d=${clip.seconds.toFixed(3)}`}`;
-    return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
+    return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top, clip?.clear ?? 0)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
   };
 
   // The picture: WebP at quality 90, nothing of the original's own details, its edges melted into its fill.
@@ -227,23 +238,25 @@ function makeClipAndPicture(): ClipAndPicture {
   const CLIP_FRAMES_A_SECOND = 5;
   const clipFrames = framesOf(pixels(clipIn, CLIP_FRAMES_A_SECOND), clipSize);
   const clipGrey = meanColour(clipFrames.map((f) => (oneColour ? borderColour : topColour)(f, clipSize.width, clipSize.height)));
-  const shift = oneColour ? { r: 0, g: 0, b: 0 } : greyShift(clipGrey, ground);
-  const clipFloors = oneColour ? [] : clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height));
+  // With --own-room the clip's colours are its own too, and its room's: its top's grey is its ground, never the picture's (65c).
+  const shift = oneColour || ownRoom ? { r: 0, g: 0, b: 0 } : greyShift(clipGrey, ground);
+  const clipGround = ownRoom ? clipGrey : ground;
+  const clipFloors = oneColour || noFloor ? [] : clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height));
   const seenFloors = clipFloors.filter((f): f is ExerciseFloor => f !== null);
   if (seenFloors.length !== 0 && seenFloors.length !== clipFloors.length) throw new Error("the clip's floor is not seen in every frame: look at the clip");
-  if ((pictureFloor === null) !== (seenFloors.length === 0)) throw new Error(`the ${pictureFloor === null ? "clip" : "picture"} has a floor and the other has none: are they from one final folder?`);
+  if (!ownRoom && (pictureFloor === null) !== (seenFloors.length === 0)) throw new Error(`the ${pictureFloor === null ? "clip" : "picture"} has a floor and the other has none: are they from one final folder?`);
   const ats = seenFloors.map((f) => f.at).sort((a, b) => a - b);
   const clipFloor: ExerciseFloor | null = seenFloors.length === 0 ? null : { at: ats[Math.floor(ats.length / 2)] ?? 0, colour: shifted(meanColour(seenFloors.map((f) => f.colour)), shift) };
   const frameWalls = oneColour ? [] : clipFrames.map((f) => wallOf(f, clipSize.width, clipSize.height, topColour(f, clipSize.width, clipSize.height), clipFloor?.at ?? null));
   const sideOf = (side: "left" | "right", grey: string, move: (c: string) => string) =>
-    Array.from({ length: WALL_STOPS }, (_, k) => (k === 0 ? grey : move(meanColour(frameWalls.map((w) => w[side][k] ?? grey)))));
-  const clipWall = oneColour ? null : { left: sideOf("left", ground, (c) => shifted(c, shift)), right: sideOf("right", ground, (c) => shifted(c, shift)) };
-  const clipFill = groundRows(ground, clipWall, clipFloor, clipSize.height);
+    wallClear(Array.from({ length: WALL_STOPS }, (_, k) => (k === 0 ? grey : move(meanColour(frameWalls.map((w) => w[side][k] ?? grey))))));
+  const clipWall = oneColour ? null : { left: sideOf("left", clipGround, (c) => shifted(c, shift)), right: sideOf("right", clipGround, (c) => shifted(c, shift)) };
+  const clipFill = groundRows(clipGround, clipWall, clipFloor, clipSize.height);
   // Its top melts short of the person's highest row in any of those frames, read against its own fill before the grey move.
   const clipOwnFill = oneColour
     ? groundRows(clipGrey, null, null, clipSize.height)
     : groundRows(clipGrey, { left: sideOf("left", clipGrey, (c) => c), right: sideOf("right", clipGrey, (c) => c) }, clipFloor === null ? null : { at: clipFloor.at, colour: meanColour(seenFloors.map((f) => f.colour)) }, clipSize.height);
-  const clipTop = oneColour ? Math.round(EDGE_MELT_TOP * clipSize.height) : topMelt(Math.min(...clipFrames.map((f) => personTop(f, clipSize.width, clipSize.height, clipOwnFill))), clipSize.height);
+  const clipTop = oneColour || cutOff ? Math.round(EDGE_MELT_TOP * clipSize.height) : topMelt(Math.min(...clipFrames.map((f) => personTop(f, clipSize.width, clipSize.height, clipOwnFill))), clipSize.height);
 
   // The clip: H.264 main, no sound, nothing of the original's own details (who made it, where, when), playable as it arrives,
   // its grey moved to meet its picture's, its edges melted into its own fill, with KWAZO in its corner (last, so the
@@ -252,7 +265,7 @@ function makeClipAndPicture(): ClipAndPicture {
   const place = markPlace(clipSize, markShape, corner);
   const clipMade = made("mp4", [
     "-i", clipIn, "-i", MARK, ...fillInput(fillFile(clipFill, clipSize, "clip-fill"), clipSize, clipShape.rate),
-    "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, clipShape, "v", "2:v", "melted")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[melted][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
+    "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, { ...clipShape, clear: cutOff ? CUT_OFF_CLEAR : 0 }, "v", "2:v", "melted")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[melted][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
     "-map", "[out]", "-an", "-sn", "-dn", "-map_metadata", "-1",
     "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart",
   ]);
@@ -266,7 +279,7 @@ function makeClipAndPicture(): ClipAndPicture {
     ...framesOf(pixels(join(MEDIA_FOLDER, clipMade.file), CLIP_FRAMES_A_SECOND), clipSize).map((f) => edgeOff(f, clipSize.width, clipSize.height, clipFill)),
   ];
   const off = Math.max(...offs);
-  if (off > EDGE_OFF_MOST) throw new Error(`a made file's edge is ${off.toFixed(1)} shades off what the phone runs round it: the phone would show it as a box`);
+  if (off > EDGE_OFF_MOST) throw new Error(`a made file's edge (${offs[0] === off ? "the picture's" : `the clip's, ${String((offs.indexOf(off) - 1) / CLIP_FRAMES_A_SECOND)} s in`}) is ${off.toFixed(1)} shades off what the phone runs round it: the phone would show it as a box`);
 
   const picture: ExercisePicture = {
     file: pictureMade.file,
@@ -295,7 +308,7 @@ function makeClipAndPicture(): ClipAndPicture {
     clip,
     pictureFile: join(MEDIA_FOLDER, pictureMade.file),
     said: [
-      `  clip     ${kb(clipIn)} → ${String(Math.round(clip.bytes / 1024))} KB  ${String(clip.width)}×${String(clip.height)}  ${String(clip.seconds)} s  KWAZO bottom-${corner}  ${oneColour ? `its own colours kept (edges ${clipGrey}, melted into ${ground})` : `grey ${clipGrey} moved to ${ground}`}  ${clip.file}`,
+      `  clip     ${kb(clipIn)} → ${String(Math.round(clip.bytes / 1024))} KB  ${String(clip.width)}×${String(clip.height)}  ${String(clip.seconds)} s  KWAZO bottom-${corner}  ${oneColour ? `its own colours kept (edges ${clipGrey}, melted into ${ground})` : ownRoom ? `its own room kept (top ${clipGrey}, its picture's ${ground})` : `grey ${clipGrey} moved to ${ground}`}  ${clip.file}`,
       `  edges    the picture's ${wallWords(pictureWall)}, ${floorWords(pictureFloor)}, its top ${String(pictureTop)} rows melted`,
       `           the clip's    ${wallWords(clipWall)}, ${floorWords(clipFloor)}, its top ${String(clipTop)} rows melted; at most ${off.toFixed(1)} shades off`,
       `  picture  ${kb(pictureIn)} → ${String(Math.round(picture.bytes / 1024))} KB  ${String(picture.width)}×${String(picture.height)}  edge ${picture.ground}  ${picture.file}`,

@@ -168,7 +168,7 @@ export function ExercisePage({
         wall={own.wall}
         floor={own.floor}
         above={tag}
-        over={<ClipOver id={entry.id} clip={entry.clip} playing={clipPlaying} ground={own.ground} below={WHOLE_PICTURE_FOOT} />}
+        over={(above) => <ClipOver id={entry.id} clip={entry.clip} playing={clipPlaying} ground={own.ground} above={above} below={WHOLE_PICTURE_FOOT} />}
         // The button keeps to the side away from KWAZO.
         cornerSide={entry.clip?.mark === "right" ? "left" : "right"}
         {...(clipReady

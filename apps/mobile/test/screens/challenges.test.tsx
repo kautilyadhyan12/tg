@@ -128,7 +128,7 @@ describe("the worst thing: somebody shown who is hidden, or a win or a join the 
     const server = fakeServer(routes(IRON, listOf(IRON, [challenge(C1, "October Six", { board: board({ top: [row(ME, "Hidden Me", 1, 9, { isMe: true }), row(PRIYA, "Priya S.", 2, 7)] }) })])));
     await openChallenges(server.ask, IRON);
     await openOne("October Six");
-    expect(await screen.findByLabelText("1st: you, 9 visits")).toBeTruthy();
+    expect(await screen.findByLabelText("1st: you, 9 visits, see your profile")).toBeTruthy();
     expect(screen.queryByText("Hidden Me")).toBeNull();
     expect(screen.getByText("Priya S.")).toBeTruthy();
     expect(screen.queryByText("Asha K.")).toBeNull();
@@ -597,7 +597,7 @@ describe("teams", () => {
 });
 
 describe("the whole board", () => {
-  it("the first hundred; a name opens that person's profile; the member's own row opens nothing", async () => {
+  it("the first hundred; a name opens that person's page, and the member's own row opens theirs", async () => {
     const server = fakeServer({
       ...routes(IRON, listOf(IRON, [challenge(C1, "October Six")])),
       [boardOf(IRON, C1)]: ok(boardReply(C1, { rows: [row(PRIYA, "Priya S.", 1, 9), row(ME, "Me", 2, 7, { isMe: true })] })),
@@ -608,11 +608,14 @@ describe("the whole board", () => {
     await openOne("October Six");
     await fireEvent.press(await screen.findByLabelText("See the whole board of October Six"));
     const page = within(await screen.findByTestId("challenge-board"));
-    expect(await page.findByLabelText("2nd: you, 7 visits")).toBeTruthy();
-    expect(page.queryByLabelText("2nd: you, 7 visits, see their profile")).toBeNull();
-    await fireEvent.press(page.getByLabelText("1st: Priya S., 9 visits, see their profile"));
+    await fireEvent.press(await page.findByLabelText("1st: Priya S., 9 visits, see their profile"));
     await waitFor(() => {
       expect(server.asked.some((a) => a.path.includes(`/leaderboard/people/${PRIYA}`))).toBe(true);
+    });
+    await fireEvent.press(within(screen.getByTestId("person-profile")).getByLabelText("Back"));
+    await fireEvent.press(page.getByLabelText("2nd: you, 7 visits, see your profile"));
+    await waitFor(() => {
+      expect(server.asked.some((a) => a.path.includes(`/leaderboard/people/${ME}`))).toBe(true);
     });
   });
 

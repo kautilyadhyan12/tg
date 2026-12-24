@@ -1,0 +1,336 @@
+{
+  "id": "kettlebell_front_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductor_magnus",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "steady": [
+      "glute_med",
+      "abs",
+      "obliques",
+      "lower_back",
+      "upper_traps",
+      "rhomboids",
+      "front_delts",
+      "biceps",
+      "forearm_flexors",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Kettlebell Front Squat",
+      "otherNames": [
+        "Double kettlebell front squat",
+        "Kettlebell rack squat"
+      ],
+      "about": "A squat with a kettlebell in each hand, held against your chest. The weight in front keeps you upright, so it builds your thighs and glutes and trains your core and upper back harder than a goblet squat.",
+      "steps": [
+        "Pick up two kettlebells of the same weight with a flat back and bring them up to your chest.",
+        "Rest each one against your forearm, upper arm and chest, wrists straight and elbows tucked in close to your ribs.",
+        "Stand with your feet about shoulder-width apart, toes turned slightly out.",
+        "Take a big breath into your belly and brace your abdominals and glutes.",
+        "Push your hips back slightly and bend your knees at the same time, chest up and elbows tucked.",
+        "Lower slowly until your thighs are at least parallel to the floor, as far as your back stays flat and your heels stay down.",
+        "Push through your whole foot to stand up, and squeeze your glutes at the top without leaning back."
+      ],
+      "mistakes": [
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you lower. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and your elbows tucked, so the kettlebells do not pull you down."
+        },
+        {
+          "id": "upper_back_rounds",
+          "says": "Upper back rounds as you lower. Keep your chest proud and the kettlebells close to you."
+        },
+        {
+          "id": "rack_elbows_flare",
+          "says": "Elbows flare out or drop, so the kettlebells slide away. Keep your elbows in and the kettlebells snug."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bend back. Keep them straight and let your forearms carry the weight."
+        },
+        {
+          "id": "bells_bruise",
+          "says": "Kettlebells press on your wrists. Rest them on the muscle of your forearms and on your chest."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "drops_into_bottom",
+          "says": "Dropping into the bottom. Lower under control instead of bouncing out of the squat."
+        },
+        {
+          "id": "bells_throat",
+          "says": "Kettlebells press against your throat, which can restrict your breathing. Hold them lower on your chest."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Kettlebells are too heavy to keep your posture. Choose lighter ones you can hold steady on every rep."
+        }
+      ],
+      "cautions": [
+        "If you have a knee, hip, shoulder or lower-back problem, get guidance from a coach or physiotherapist and begin with light weights.",
+        "Stop if you feel sharp knee, hip or lower-back pain.",
+        "If you lose control, let the kettlebells go forward, away from your feet, and step back."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Kettlebell Front Squat",
+      "url": "https://exrx.net/WeightExercises/Kettlebell/KBFrontSquat"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Kettlebell Front Squat",
+      "url": "https://www.nasm.org/resource-center/exercise-library/kettlebell-front-squat"
+    }
+  ],
+  "clip": {
+    "file": "6735f617a3220452f108e64ae005f363fdce75404b3b267cd547d5aa8985c647.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 168513,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C2C2C2",
+        "#C6C5C4",
+        "#CDCDCC",
+        "#CECBCC",
+        "#CAC9C9",
+        "#C5C4C4",
+        "#C6C7C7",
+        "#DEDFE1",
+        "#DADBDD"
+      ],
+      "right": [
+        "#C2C2C2",
+        "#D1D2D1",
+        "#D9DAD9",
+        "#DDDEDE",
+        "#DADBDA",
+        "#D8D8DA",
+        "#D8DCDC",
+        "#E5E6E8",
+        "#DADBDD"
+      ]
+    }
+  },
+  "picture": {
+    "file": "bcf962127aa47d88d6cf30b49b0973bf1fbb85668f89b0690e363b2075f5cd2d.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 21724,
+    "ground": "#C2C2C2",
+    "wall": {
+      "left": [
+        "#C2C2C2",
+        "#C3C2C3",
+        "#C3C2C4",
+        "#C3C2C3",
+        "#C3C2C3",
+        "#C2C1C2",
+        "#C2C1C2",
+        "#C3C2C3",
+        "#C2C2C3"
+      ],
+      "right": [
+        "#C2C2C2",
+        "#C3C2C3",
+        "#C2C2C3",
+        "#C2C1C2",
+        "#C1C1C2",
+        "#C2C1C2",
+        "#C2C1C2",
+        "#C2C1C2",
+        "#C2C2C3"
+      ]
+    },
+    "small": {
+      "file": "8a8f4c93b1af3c79e93f3a2a5dbdeddd0c41cd58cc2c5144ce49f584c98fcd2a.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3110
+    }
+  },
+  "tracked": {
+    "file": "466328e2c4a0c32a36b1ca4d8ed983a0216e7d4aa161aabbff0f4fd3f911eda8.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 11816,
+    "points": [
+      [
+        0.453,
+        0.448
+      ],
+      [
+        0.473,
+        0.434
+      ],
+      [
+        0.484,
+        0.434
+      ],
+      [
+        0.495,
+        0.434
+      ],
+      [
+        0.454,
+        0.435
+      ],
+      [
+        0.45,
+        0.435
+      ],
+      [
+        0.447,
+        0.435
+      ],
+      [
+        0.524,
+        0.441
+      ],
+      [
+        0.471,
+        0.439
+      ],
+      [
+        0.474,
+        0.463
+      ],
+      [
+        0.456,
+        0.462
+      ],
+      [
+        0.622,
+        0.517
+      ],
+      [
+        0.444,
+        0.526
+      ],
+      [
+        0.566,
+        0.614
+      ],
+      [
+        0.38,
+        0.609
+      ],
+      [
+        0.46,
+        0.536
+      ],
+      [
+        0.392,
+        0.536
+      ],
+      [
+        0.436,
+        0.512
+      ],
+      [
+        0.388,
+        0.518
+      ],
+      [
+        0.457,
+        0.507
+      ],
+      [
+        0.411,
+        0.517
+      ],
+      [
+        0.472,
+        0.513
+      ],
+      [
+        0.413,
+        0.522
+      ],
+      [
+        0.666,
+        0.661
+      ],
+      [
+        0.558,
+        0.665
+      ],
+      [
+        0.611,
+        0.649
+      ],
+      [
+        0.375,
+        0.643
+      ],
+      [
+        0.65,
+        0.792
+      ],
+      [
+        0.457,
+        0.77
+      ],
+      [
+        0.667,
+        0.812
+      ],
+      [
+        0.487,
+        0.789
+      ],
+      [
+        0.589,
+        0.832
+      ],
+      [
+        0.371,
+        0.803
+      ]
+    ]
+  }
+}

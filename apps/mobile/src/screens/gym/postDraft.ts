@@ -11,10 +11,10 @@ export type PostPhotoReading = { ok: true; base64: string } | { ok: false; probl
 
 /** The photo as it goes up: the picture the phone drew, rebuilt by the shared cleaner from the parts that draw the
  *  picture, so no tag of the camera's (where and when it was taken) can go with it, whatever the drawing kept. */
-export function postPhotoToSend(base64: string): PostPhotoReading {
+export function postPhotoToSend(base64: string, maxBytes: number = GYM_POST_PHONE_PHOTO_MAX_BYTES): PostPhotoReading {
   const bytes = fromBase64(base64);
   if (bytes === null) return { ok: false, problem: "unreadable" };
-  const cleaned = cleanPhoto(bytes, { maxBytes: GYM_POST_PHONE_PHOTO_MAX_BYTES });
+  const cleaned = cleanPhoto(bytes, { maxBytes });
   if (!cleaned.ok) return { ok: false, problem: cleaned.problem === "too_big" ? "too_big" : "unreadable" };
   return { ok: true, base64: toBase64(cleaned.bytes) };
 }
@@ -43,6 +43,9 @@ export function readDraftFile(text: string | null): DraftPost | null {
 
 /** Under the box: who sees it. A full day is said by the server's own sentence when it happens. */
 export const postHint = (gymName: string): string => `Everyone at ${gymName} in the app sees it straight away. Where a photo was taken is never kept.`;
+
+/** How many photos fit, then how many are on (Kd, 2026-12-23: "SHOULD HOW MANY PHOTOS CAN BE ATTACHED OR TAKEN BE SHOWN ?"). */
+export const photosLine = (on: number): string => (on === 0 ? `Up to ${String(GYM_POST_MAX_PHOTOS)} photos` : `${String(on)} of ${String(GYM_POST_MAX_PHOTOS)} photos`);
 
 /** What the member reads about photos that could not be added. */
 export function photoTrouble({ unreadable, tooBig, left }: { unreadable: number; tooBig: number; left: number }): string | null {

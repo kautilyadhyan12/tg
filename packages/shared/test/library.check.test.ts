@@ -285,6 +285,12 @@ describe("a word outside a fixed list is refused, with the words it may be", () 
 });
 
 describe("a missing fact, or a misspelt one, is refused", () => {
+  it("sides that take turns within a set (65c), and a set done for each side: one or the other, never both", () => {
+    const lunge = (eachSide: boolean) => ({ ...squat(), set: { measuredIn: "reps", weight: "usually", eachSide, sidesTakeTurns: true, start: { sets: 3, reps: 12 } } });
+    expect(faultsOf([file(lunge(false))])).toEqual([]);
+    expect(faultsOf([file(lunge(true))]).map((f) => f.at)).toEqual(["set.sidesTakeTurns"]);
+  });
+
   it.each(["kind", "level", "equipment", "status", "energy", "sources", "clip", "set.eachSide", "text.en.steps", "text.en.mistakes", "text.en.cautions"])("missing %s", (at) => {
     const faults = faultsOf([file(changed(at, undefined))]);
     expect(faults.map((f) => f.at)).toContain(at);

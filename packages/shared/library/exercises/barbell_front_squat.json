@@ -1,0 +1,323 @@
+{
+  "id": "barbell_front_squat",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductor_magnus",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "soleus"
+    ],
+    "steady": [
+      "lower_back",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "upper_traps",
+      "middle_traps",
+      "rhomboids",
+      "front_delts",
+      "upper_chest",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Front Squat",
+      "otherNames": [
+        "Front squat"
+      ],
+      "about": "A squat with the bar resting on the front of your shoulders. The weight in front keeps your body more upright than in a back squat, so your thighs do more of the work and your core and upper back work hard to hold you up.",
+      "steps": [
+        "Set the bar in a rack at about mid-chest height, with the safety pins just below the lowest point of your squat.",
+        "Step in and rest the bar on the front of your shoulders, close to your throat. Your shoulders carry it, not your hands.",
+        "Put your fingertips under the bar, or cross your arms over it, and lift your elbows until your upper arms are about parallel to the floor.",
+        "Stand up to lift it off, take two or three small steps back, and set your feet about shoulder-width apart, toes turned slightly out.",
+        "Take a big breath into your belly and brace your abdominals.",
+        "Bend your hips and knees together and sit straight down between your legs, chest tall and elbows high.",
+        "Lower until your thighs are at least parallel to the floor, as far as your lower back stays flat.",
+        "Push through your whole foot to stand up, keeping your chest tall and your elbows up."
+      ],
+      "mistakes": [
+        {
+          "id": "rack_elbows_drop",
+          "says": "Elbows drop, so the bar rolls forward. Keep them high for the whole rep."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Stay tall, and use less weight if the bar pulls you down."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you lower. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "upper_back_rounds",
+          "says": "Upper back rounds under the bar. Keep your chest proud and brace hard."
+        },
+        {
+          "id": "wrist_strain",
+          "says": "Wrists strain to hold the bar. Let your fingers only touch it, or cross your arms over it."
+        }
+      ],
+      "cautions": [
+        "If you have any shoulder, wrist or back problem, check with a coach or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Front Squat",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/BBFrontSquat"
+    },
+    {
+      "name": "CrossFit, Essentials: The Front Squat",
+      "url": "https://www.crossfit.com/essentials/the-front-squat"
+    }
+  ],
+  "clip": {
+    "file": "738c4e306b47fe6ff2b5bbb5de232b9dd67db271e6aaea865bf5f5a076882b93.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 230384,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#8B8D8C",
+        "#949796",
+        "#9D9E9D",
+        "#9D9F9D",
+        "#9C9F9C",
+        "#959694",
+        "#969896",
+        "#919291",
+        "#8B8C8C"
+      ],
+      "right": [
+        "#8B8D8C",
+        "#919392",
+        "#999B9A",
+        "#9A9D9A",
+        "#9B9E9A",
+        "#989B98",
+        "#969993",
+        "#919291",
+        "#8A8C8B"
+      ]
+    },
+    "floor": {
+      "at": 886,
+      "colour": "#828484"
+    }
+  },
+  "picture": {
+    "file": "1c6d97b36df9cc46caef5d3631d50f1cad4f644f722ec5824af88a201dbbd075.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 32786,
+    "ground": "#DCDCDC",
+    "wall": {
+      "left": [
+        "#DCDCDC",
+        "#DCDCDC",
+        "#DCDCDC",
+        "#DDDCDC",
+        "#DCDCDC",
+        "#DCDCDC",
+        "#DCDCDC",
+        "#DCDCDC",
+        "#DCDBDC"
+      ],
+      "right": [
+        "#DCDCDC",
+        "#DDDCDD",
+        "#DCDCDC",
+        "#DDDCDC",
+        "#DBDADB",
+        "#DDDCDC",
+        "#DCDCDC",
+        "#DCDBDB",
+        "#DCDBDB"
+      ]
+    },
+    "floor": {
+      "at": 756,
+      "colour": "#939292"
+    },
+    "small": {
+      "file": "c3e2f2b63c4de059baa73017fc6fab24d8f4eda5924ad844d0b73affd05e40ad.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 5302
+    }
+  },
+  "tracked": {
+    "file": "60cf94099a2a1aeec8f835bffc9851a31bcf0a4a7579423ae90d8b75293ab0e7.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 18172,
+    "points": [
+      [
+        0.432,
+        0.411
+      ],
+      [
+        0.449,
+        0.397
+      ],
+      [
+        0.456,
+        0.397
+      ],
+      [
+        0.465,
+        0.397
+      ],
+      [
+        0.436,
+        0.397
+      ],
+      [
+        0.433,
+        0.397
+      ],
+      [
+        0.432,
+        0.397
+      ],
+      [
+        0.496,
+        0.406
+      ],
+      [
+        0.455,
+        0.403
+      ],
+      [
+        0.448,
+        0.426
+      ],
+      [
+        0.433,
+        0.424
+      ],
+      [
+        0.566,
+        0.48
+      ],
+      [
+        0.404,
+        0.49
+      ],
+      [
+        0.545,
+        0.533
+      ],
+      [
+        0.262,
+        0.519
+      ],
+      [
+        0.529,
+        0.459
+      ],
+      [
+        0.333,
+        0.461
+      ],
+      [
+        0.532,
+        0.446
+      ],
+      [
+        0.362,
+        0.454
+      ],
+      [
+        0.54,
+        0.448
+      ],
+      [
+        0.381,
+        0.453
+      ],
+      [
+        0.535,
+        0.455
+      ],
+      [
+        0.376,
+        0.457
+      ],
+      [
+        0.606,
+        0.646
+      ],
+      [
+        0.489,
+        0.65
+      ],
+      [
+        0.541,
+        0.683
+      ],
+      [
+        0.28,
+        0.676
+      ],
+      [
+        0.603,
+        0.82
+      ],
+      [
+        0.392,
+        0.799
+      ],
+      [
+        0.623,
+        0.837
+      ],
+      [
+        0.43,
+        0.82
+      ],
+      [
+        0.535,
+        0.857
+      ],
+      [
+        0.304,
+        0.834
+      ]
+    ]
+  }
+}

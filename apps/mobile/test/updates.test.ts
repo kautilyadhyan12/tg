@@ -9,6 +9,7 @@ import {
   postedText,
   reactionButtons,
   reactionSummary,
+  timeGoesUnder,
   updatesPath,
   withPage,
   withReaction,
@@ -158,5 +159,22 @@ describe("what a press's refusal says is missing", () => {
     [500, "server_error", null],
   ] as const)("%i %s is %s", (status, error, thing) => {
     expect(missingThing({ status, error })).toBe(thing);
+  });
+});
+
+describe("who and when on one line (44d)", () => {
+  // The line's own room on a phone so many points across: less its edges, the circle and the dots, and the pin on a pinned post.
+  const room = (across: number, pinned = false) => across - 96 - 40 - (pinned ? 24 : 0);
+  it.each([
+    ["Kd's phone, a pinned staff post", "Sam O.", "Staff · 24 Dec, 04:00", room(432, true), 1.15, false],
+    ["the same on a small phone: the name was cut to Sa…", "Sam O.", "Staff · 24 Dec, 04:00", room(360, true), 1.15, true],
+    ["a member's on a small phone", "Maya P.", "24 Dec, 01:40", room(360), 1.15, false],
+    ["a long name ends in … and the time still shows", "Alexandra Konstantinopoulou-Whitfield", "20 Dec, 08:02", room(432), 1.15, false],
+    ["the largest text, staff", "Sam O.", "Staff · 24 Dec, 04:00", room(432), 1.3, false],
+    ["the largest text on a small phone", "Priya S.", "Staff · 28 Oct, 12:05 pm", room(360), 1.3, true],
+    ["last year's, on the narrowest phone", "Lena K.", "28 Oct 2025, 12:05 pm", room(280), 1, true],
+    ["an opened folding phone", "Alexandra Konstantinopoulou-Whitfield", "Staff · 28 Oct 2025, 12:05 pm", room(690, true), 1.15, false],
+  ])("%s", (_which, name, when, points, scale, under) => {
+    expect(timeGoesUnder(name, when, points, scale)).toBe(under);
   });
 });

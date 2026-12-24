@@ -42,7 +42,7 @@ export function PhotoPages({ viewing, photo, onIndex, onClose }: PhotoPagesProps
     <Modal visible={viewing !== null} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <GestureHandlerRootView testID="photo-viewer" style={[styles.viewer, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>
         <View style={styles.head}>
-          <Txt colour="text" style={styles.grow}>
+          <Txt kind="h3" style={styles.grow}>
             {counted}
           </Txt>
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={onClose} style={styles.close}>
@@ -104,20 +104,19 @@ export function PhotoPages({ viewing, photo, onIndex, onClose }: PhotoPagesProps
 }
 
 const styles = StyleSheet.create({
-  viewer: { flex: 1, backgroundColor: colours.page, paddingHorizontal: sizes.edge, gap: 12 },
-  head: { flexDirection: "row", alignItems: "center", gap: 12 },
+  // Black all round and the photo from edge to edge, so that the photo is the whole thing.
+  viewer: { flex: 1, backgroundColor: colours.pictureBlack, gap: 12 },
+  head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge },
   grow: { flex: 1 },
   close: {
     width: sizes.press,
     height: sizes.press,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.fill,
+    borderRadius: sizes.round,
+    backgroundColor: colours.lineStrong,
     alignItems: "center",
     justifyContent: "center",
   },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: sizes.round, backgroundColor: colours.textFaint },
-  dotOn: { backgroundColor: colours.orange },
+  dots: { flexDirection: "row", justifyContent: "center", gap: 7 },
+  dot: { width: 6, height: 6, borderRadius: sizes.round, backgroundColor: colours.dotOff },
+  dotOn: { width: 16, backgroundColor: colours.text },
 });

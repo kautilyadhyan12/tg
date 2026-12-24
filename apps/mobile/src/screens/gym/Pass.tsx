@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, AppState, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Animated, AppState, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from "react-native-svg";
 import * as Brightness from "expo-brightness";
@@ -58,6 +58,8 @@ interface PassSheetProps {
   open: boolean;
   /** The member's own name, on the badge; null while they have typed none. */
   name: string | null;
+  /** Their own photo's file on this phone (44d); null for their letters. */
+  picture?: string | null;
   /** A personal trainer scans it themselves; anywhere else it is the scanner at the desk. */
   trainer: boolean;
   onClose: () => void;
@@ -66,15 +68,15 @@ interface PassSheetProps {
   makeOwnPass: MakeOwnPass | null;
 }
 
-export function PassSheet({ open, name, trainer, onClose, fetchPass, makeOwnPass }: PassSheetProps) {
+export function PassSheet({ open, name, picture = null, trainer, onClose, fetchPass, makeOwnPass }: PassSheetProps) {
   return (
     <Modal visible={open} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      {open ? <PassBody name={name} trainer={trainer} onClose={onClose} fetchPass={fetchPass} makeOwnPass={makeOwnPass} /> : null}
+      {open ? <PassBody name={name} picture={picture} trainer={trainer} onClose={onClose} fetchPass={fetchPass} makeOwnPass={makeOwnPass} /> : null}
     </Modal>
   );
 }
 
-function PassBody({ name, trainer, onClose, fetchPass, makeOwnPass }: Omit<PassSheetProps, "open">) {
+function PassBody({ name, picture = null, trainer, onClose, fetchPass, makeOwnPass }: Omit<PassSheetProps, "open">) {
   const [shown, setShown] = useState<Shown>(LOADING);
   // Bumped by Try again, which starts the asking over.
   const [attempt, setAttempt] = useState(0);
@@ -184,7 +186,7 @@ function PassBody({ name, trainer, onClose, fetchPass, makeOwnPass }: Omit<PassS
   const ready = usesOwn ? { ...own, offline: shown.status === "failed" } : shown.status === "ready" ? { ...shown, offline: false } : null;
   const failed = ready === null && shown.status === "failed" ? shown.message : null;
   return (
-    <Badge name={name} cold={failed !== null} onClose={onClose}>
+    <Badge name={name} picture={picture} cold={failed !== null} onClose={onClose}>
       {ready !== null ? (
         <ReadyPass pass={ready.pass} changesAt={ready.changesAt} trainer={trainer} offline={ready.offline} />
       ) : failed !== null ? (
@@ -228,9 +230,10 @@ const CELLS_ACROSS = 41;
 
 /** The badge over the whole screen: its strap from the top of the phone to a gold clip, the member's letters and name, and
  *  under them what the pass is now. `cold`: there is no pass, so the strap and the light are grey and nobody holds it up. */
-function Badge({ name, cold, onClose, children }: { name: string | null; cold: boolean; onClose: () => void; children: ReactNode }) {
+function Badge({ name, picture, cold, onClose, children }: { name: string | null; picture: string | null; cold: boolean; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height } = usePageSize();
+  const [broken, setBroken] = useState<string | null>(null);
   const hangs = badgeHangs(height);
   const wide = useCodeSide(CELLS_ACROSS) + BADGE_SIDE * 2;
   return (
@@ -246,7 +249,18 @@ function Badge({ name, cold, onClose, children }: { name: string | null; cold: b
             </View>
             <View style={styles.slot} />
             <View style={styles.face}>
-              {name === null ? (
+              {picture !== null && picture !== broken ? (
+                <Image
+                  testID="pass-picture"
+                  source={{ uri: picture }}
+                  resizeMode="cover"
+                  accessible={false}
+                  onError={() => {
+                    setBroken(picture);
+                  }}
+                  style={styles.picture}
+                />
+              ) : name === null ? (
                 <Icon name="user" size={24} colour="goldFoil" />
               ) : (
                 <Txt colour="goldFoil" style={styles.letters}>
@@ -504,6 +518,7 @@ const styles = StyleSheet.create({
   stripeThin: { right: 4, width: 9, opacity: 0.55 },
   slot: { position: "absolute", top: 9, left: "50%", marginLeft: -22, width: 44, height: 9, borderRadius: 5, backgroundColor: colours.page },
   face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 2.5, borderColor: colours.goldFoil, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center" },
+  picture: { width: FACE - 5, height: FACE - 5, borderRadius: FACE / 2 },
   letters: { width: FACE, textAlign: "center", fontFamily: fonts.bold, fontSize: 19, ...WHOLE_LETTERS },
   grow: { flex: 1, gap: 2 },
   // The badge's stripes run at the head's right: a long name lies over them, on a shade.

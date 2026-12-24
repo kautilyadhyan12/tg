@@ -308,6 +308,7 @@ export const reportGymPostRequestSchema = z.object({ reason: gymPostReportReason
 export const reportedGymPostResponseSchema = z.object({ reported: z.literal(true) }).strict();
 
 const reportsMark = z.string().regex(/^[0-9a-f]{32}$/);
+export { reportsMark as gymPostReportsMarkSchema };
 
 const reasonCountsSchema = z
   .object({
@@ -319,6 +320,7 @@ const reasonCountsSchema = z
   })
   .strict();
 export type GymPostReasonCounts = z.infer<typeof reasonCountsSchema>;
+export { reasonCountsSchema as gymPostReasonCountsSchema };
 
 /** The reported posts staff have not answered, longest waiting first. Who reported is
  *  never sent: only how many, and why. */

@@ -17,14 +17,13 @@ import {
   type GymPostReaction,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Options } from "../../look/Choice";
 import { colours, sizes } from "../../look/colours";
 import { Field } from "../../look/Field";
 import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
-import { ASK_MOST } from "../../look/sizing";
 import { fonts, Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
+import { ByLine, OptionRow, WriterCircle, type WritingPlace } from "./ByLine";
 import { newRequestKey } from "./classesView";
 import {
   COMMENT_REPORT_REASONS,
@@ -59,8 +58,10 @@ import {
   type KeptComments,
 } from "./commentsView";
 import { draftFolder } from "./postDraftFiles";
-import { Reactions, useBusyIds } from "./Reactions";
-import { authorInitials, authorName, authorTag, blockBox, canBlock, couldNotRead, hiddenOwnNote, memberPostAction, postedText, pressFailed, reportNoteLine, withReaction } from "./updatesView";
+import { askPicturesAgain } from "./personPictures";
+import { Reactions, useBusyIds, writingAction } from "./Reactions";
+import { ReportFields } from "./ReportFields";
+import { authorName, blockBox, canBlock, couldNotRead, hiddenOwnNote, memberPostAction, postedText, pressFailed, reportNoteLine, withReaction } from "./updatesView";
 
 // Comments and replies on a post (ROADMAP Stage 5 17e; spec Part 3 §15.2): a box from the bottom of Updates. The browser
 // has no such screen, so this is the terminal's design, as Instagram's: the words oldest first and the place to write at
@@ -149,6 +150,7 @@ export interface CommentsPlace {
   id: string;
   name: string;
   clockFormat: GymClockFormat;
+  logoId?: string | null;
 }
 
 interface CommentsBoxProps {
@@ -458,6 +460,7 @@ function Body({
   const row = (comment: GymPostComment) => (
     <CommentRow
       comment={comment}
+      place={place}
       gymName={gymName}
       posted={postedText(comment.createdAt, new Date(), zone, place.clockFormat)}
       busy={reacting.has(comment.id)}
@@ -483,7 +486,7 @@ function Body({
           <Txt colour="badText">{held.text}</Txt>
           <Button
             label="Try again"
-            kind="soft"
+            kind="plain"
             small
             onPress={() => {
               setHeld({ kind: "loading" });
@@ -496,33 +499,45 @@ function Body({
           ref={list}
           testID="comments-list"
           style={styles.list}
-          contentContainerStyle={styles.gapBig}
           keyboardShouldPersistTaps="handled"
           data={held.comments}
           keyExtractor={(c) => c.id}
-          ListEmptyComponent={blocked === null ? <Txt>No comments yet. Write the first one.</Txt> : <Txt>No comments yet.</Txt>}
-          renderItem={({ item: comment }) => {
+          ListEmptyComponent={
+            <Txt kind="strong" style={styles.none}>
+              {blocked === null ? "No comments yet. Write the first one." : "No comments yet."}
+            </Txt>
+          }
+          renderItem={({ item: comment, index }) => {
             const u = under[comment.id] ?? noneUnder;
             const shown = u.open;
             return (
-              <View testID={`comment-${comment.id}`} style={styles.gap}>
+              <View testID={`comment-${comment.id}`} style={[styles.comment, index === 0 ? null : styles.rule]}>
                 {row(comment)}
                 {comment.replyCount > 0 || u.comments.length > 0 ? (
-                  <View style={styles.under}>
+                  <View>
                     <Button
                       label={repliesButton(comment.replyCount, shown)}
-                      kind="quiet"
+                      kind="link"
                       busy={u.busy && u.comments.length === 0}
                       onPress={() => {
                         if (shown) changeUnder(comment.id, (x) => ({ ...x, open: false }));
                         else if (u.comments.length === 0) void readReplies(comment.id, null);
                         else changeUnder(comment.id, (x) => ({ ...x, open: true }));
                       }}
-                      style={styles.start}
+                      style={styles.replies}
                     />
-                    {shown ? u.comments.map((reply) => <View key={reply.id} testID={`comment-${reply.id}`}>{row(reply)}</View>) : null}
-                    {shown && u.next !== null ? <Button label="Show more replies" kind="quiet" busy={u.busy} onPress={() => void readReplies(comment.id, u.next)} style={styles.start} /> : null}
-                    {shown && u.failed ? <Txt colour="badText">Couldn't load the replies.</Txt> : null}
+                    {!shown ? null : (
+                      // Beside a thin line down from the comment they answer.
+                      <View style={styles.under}>
+                        {u.comments.map((reply) => (
+                          <View key={reply.id} testID={`comment-${reply.id}`} style={styles.reply}>
+                            {row(reply)}
+                          </View>
+                        ))}
+                        {u.next !== null ? <Button label="Show more replies" kind="link" busy={u.busy} onPress={() => void readReplies(comment.id, u.next)} style={styles.start} /> : null}
+                        {u.failed ? <Txt colour="badText">Couldn't load the replies.</Txt> : null}
+                      </View>
+                    )}
                   </View>
                 ) : null}
               </View>
@@ -544,9 +559,9 @@ function Body({
         </View>
       )}
       {held.kind !== "ok" ? null : blocked !== null ? (
-        <View style={styles.gap}>
+        <View style={[styles.gap, styles.foot]}>
           <View testID="comments-closed">
-            <Txt>{blocked}</Txt>
+            <Txt colour="text">{blocked}</Txt>
           </View>
           {!hasKeptWords(draft) ? null : (
             <View style={styles.gap}>
@@ -566,11 +581,14 @@ function Body({
           )}
         </View>
       ) : (
-        <View style={styles.write} pointerEvents={sending ? "none" : "auto"}>
+        <View style={[styles.write, styles.foot]} pointerEvents={sending ? "none" : "auto"}>
           {draft?.replyTo == null ? null : (
             <View style={styles.replying}>
-              <Txt kind="small" numberOfLines={1} style={styles.grow}>
-                {`Replying to ${draft.replyTo.name}`}
+              <Txt kind="small" numberOfLines={1} colour="text" style={[styles.grow, styles.semibold]}>
+                <Txt kind="small" colour="orange" style={styles.semibold}>
+                  {"Replying to "}
+                </Txt>
+                {draft.replyTo.name}
               </Txt>
               <Pressable
                 accessibilityRole="button"
@@ -601,10 +619,10 @@ function Body({
                 ready={typing}
               />
             </View>
-            <Button label="Send" small busy={sending} disabled={!canSendComment(body)} onPress={() => void send()} />
+            <Button label="Send" greyOff style={styles.send} busy={sending} disabled={!canSendComment(body)} onPress={() => void send()} />
           </View>
           {room.text === null ? null : (
-            <Txt kind="small" colour={room.over ? "badText" : "textSoft"}>
+            <Txt kind="small" colour={room.over ? "badText" : "textSoft"} style={styles.right}>
               {room.text}
             </Txt>
           )}
@@ -636,6 +654,7 @@ function Body({
           changeTop((all) => all.filter(keep));
           setUnder((all) => Object.fromEntries(Object.entries(all).map(([id, u]) => [id, u === undefined ? u : { ...u, comments: u.comments.filter(keep).map((c) => (c.replyingTo === comment.author.name ? { ...c, replyingTo: null } : c)) }])));
           onBlocked(authorId);
+          askPicturesAgain(gymId);
           void load(true);
           // What stays may name them or count their reaction: each open list is read as the server says it now.
           for (const [id, u] of Object.entries(under)) if (u !== undefined && u.comments.length > 0 && id !== comment.id) void readRepliesAgain(id);
@@ -648,6 +667,7 @@ function Body({
 
 function CommentRow({
   comment,
+  place,
   gymName,
   posted,
   busy,
@@ -657,6 +677,7 @@ function CommentRow({
   onMenu,
 }: {
   comment: GymPostComment;
+  place: WritingPlace;
   gymName: string;
   posted: string;
   busy: boolean;
@@ -665,45 +686,34 @@ function CommentRow({
   onReply: () => void;
   onMenu: () => void;
 }) {
-  const tag = authorTag(comment);
   const hidden = hiddenOwnNote(comment, gymName);
   const name = authorName(comment, gymName);
   const hasMenu = memberPostAction(comment) !== null || canBlock(comment);
   const [picking, setPicking] = useState(false);
   return (
     <View style={styles.row}>
-      <View style={styles.initials}>
-        <Txt kind="tiny" colour="orange" style={styles.bold} numberOfLines={1}>
-          {authorInitials(comment, gymName)}
-        </Txt>
-      </View>
-      <View style={styles.words}>
-        <Txt kind="small" numberOfLines={2}>
-          <Txt kind="small" colour="text" style={styles.bold}>
-            {name}
-          </Txt>
-          {`${tag === null ? "" : ` · ${tag}`} · ${posted}`}
-        </Txt>
+      <WriterCircle writing={comment} place={place} gymName={gymName} size={comment.parentId === null ? 36 : 30} />
+      <View style={styles.grow}>
+        <ByLine writing={comment} gymName={gymName} posted={posted} beside={sizes.edge * 2 + (comment.parentId === null ? 46 : 85)} testID={`comment-by-${comment.id}`} menuSay={`More about this comment by ${name}`} {...(hasMenu ? { onMenu } : {})} />
         {hidden === null ? null : (
-          <Txt kind="small" colour="orange">
+          <Txt kind="small" colour="orange" style={styles.semibold}>
             {hidden}
           </Txt>
         )}
-        <Txt colour="text">
-          {comment.replyingTo === null ? null : <Txt colour="orange" style={styles.bold}>{`${comment.replyingTo} `}</Txt>}
+        <Txt colour="text" style={styles.words}>
+          {comment.replyingTo === null ? null : (
+            <Txt colour="orange" style={[styles.words, styles.semibold]}>{`${comment.replyingTo} `}</Txt>
+          )}
           {comment.body}
         </Txt>
         <View style={styles.actions}>
           <Reactions item={comment} what="comment" busy={busy} onReact={onReact} onPicking={setPicking} />
-          {picking ? null : (
-            <>
-              {canReply ? <Button label="Reply" kind="quiet" say={`Reply to ${name}`} onPress={onReply} /> : null}
-              {hasMenu ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`More about this comment by ${name}`} hitSlop={4} onPress={onMenu} style={styles.more}>
-                  <Icon name="more" size={16} colour="textSoft" />
-                </Pressable>
-              ) : null}
-            </>
+          {picking || !canReply ? null : (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Reply to ${name}`} onPress={onReply} style={writingAction.row}>
+              <Txt kind="small" colour="textSoft" style={styles.semibold}>
+                Reply
+              </Txt>
+            </Pressable>
           )}
         </View>
       </View>
@@ -734,7 +744,6 @@ function CommentAsk({
   onGone: (comment: GymPostComment) => void;
 }) {
   const { session } = useSession();
-  const { height } = useWindowDimensions();
   const [step, setStep] = useState<Step>({ kind: "ask" });
   const [reason, setReason] = useState<GymPostCommentReportReason | null>(null);
   const [note, setNote] = useState("");
@@ -757,15 +766,11 @@ function CommentAsk({
     const action = memberPostAction(comment);
     return (
       <Sheet open title={authorName(comment, gymName)} place="middle" onClose={close}>
-        <View testID="comment-menu" style={styles.gap}>
-          {action === "remove" ? <Button label={comment.parentId === null ? "Remove comment" : "Remove reply"} kind="quiet" icon="trash" onPress={() => { setAsking({ kind: "remove", comment }); }} style={styles.start} /> : null}
-          {action === "report" ? <Button label="Report" kind="quiet" icon="flag" onPress={() => { setAsking({ kind: "report", comment }); }} style={styles.start} /> : null}
-          {action === "reported" ? (
-            <Txt kind="small" colour="textFaint">
-              Reported
-            </Txt>
-          ) : null}
-          {canBlock(comment) ? <Button label={`Block ${authorName(comment, gymName)}`} kind="quiet" icon="ban" onPress={() => { setAsking({ kind: "block", comment }); }} style={styles.start} /> : null}
+        <View testID="comment-menu">
+          {action === "remove" ? <OptionRow first icon="trash" label={comment.parentId === null ? "Remove comment" : "Remove reply"} onPress={() => { setAsking({ kind: "remove", comment }); }} /> : null}
+          {action === "report" ? <OptionRow first icon="flag" label="Report" onPress={() => { setAsking({ kind: "report", comment }); }} /> : null}
+          {action === "reported" ? <OptionRow first icon="flag" label="Reported" colour="textFaint" onPress={null} /> : null}
+          {canBlock(comment) ? <OptionRow first={action === null} icon="ban" label={`Block ${authorName(comment, gymName)}`} onPress={() => { setAsking({ kind: "block", comment }); }} /> : null}
         </View>
       </Sheet>
     );
@@ -811,28 +816,28 @@ function CommentAsk({
       ) : (
         <View testID="comment-ask" style={styles.gap}>
           {kind === "report" ? (
-            <ScrollView style={{ maxHeight: height * ASK_MOST }} contentContainerStyle={styles.gap} keyboardShouldPersistTaps="handled">
-              <Txt>{report.line}</Txt>
-              <Options options={COMMENT_REPORT_REASONS.map((r) => ({ value: r.id, label: r.word }))} selected={reason} onPick={setReason} solid disabled={working} />
-              <Field label={report.noteLabel} value={note} onChange={setNote} placeholder={report.notePlaceholder} lines={3} />
-              <Txt kind="small" colour={room.over ? "badText" : "textSoft"}>
-                {room.text}
-              </Txt>
-            </ScrollView>
+            <ReportFields line={report.line} noteLabel={report.noteLabel} notePlaceholder={report.notePlaceholder} reasons={COMMENT_REPORT_REASONS} reason={reason} onReason={setReason} note={note} onNote={setNote} disabled={working} />
           ) : (
-            <Txt>{remove?.line ?? blockAsk?.line}</Txt>
+            <View style={styles.lines}>
+              {(remove === null ? (blockAsk?.lines ?? []) : [remove.line]).map((line) => (
+                <Txt key={line} colour="text">
+                  {line}
+                </Txt>
+              ))}
+            </View>
           )}
           {step.kind === "failed" ? <Txt colour="badText">{step.text}</Txt> : null}
           <View style={styles.buttons}>
             <Button
               label={remove?.confirm ?? blockAsk?.confirm ?? report.confirm}
               kind={kind === "remove" ? "danger" : "main"}
-              small
+              wide
+              greyOff
               busy={working}
               disabled={kind === "report" && (reason === null || room.over)}
               onPress={() => void send()}
             />
-            <Button label={remove?.cancel ?? blockAsk?.cancel ?? report.cancel} kind="quiet" disabled={working} onPress={close} />
+            <Button label={remove?.cancel ?? blockAsk?.cancel ?? report.cancel} kind="quiet" style={styles.middle} disabled={working} onPress={close} />
           </View>
         </View>
       )}
@@ -843,27 +848,27 @@ function CommentAsk({
 const styles = StyleSheet.create({
   list: { flexShrink: 1 },
   gap: { gap: 10 },
-  gapBig: { gap: 18, paddingBottom: 4 },
+  lines: { gap: 8 },
+  none: { textAlign: "center", paddingVertical: 24 },
   grow: { flex: 1 },
-  bold: { fontFamily: fonts.bold },
+  semibold: { fontFamily: fonts.semibold },
   start: { alignSelf: "flex-start" },
   middle: { alignSelf: "center", alignItems: "center", gap: 8 },
-  under: { gap: 12, marginLeft: 42 },
+  right: { textAlign: "right" },
+  comment: { paddingTop: 14, paddingBottom: 4 },
+  rule: { borderTopWidth: 1, borderTopColor: colours.line },
+  replies: { alignSelf: "flex-start", marginLeft: 42 },
+  under: { marginLeft: 17, paddingLeft: 28, borderLeftWidth: 1, borderLeftColor: colours.lineStrong },
+  reply: { paddingTop: 8 },
   row: { flexDirection: "row", gap: 10 },
-  words: { flex: 1, gap: 6 },
-  initials: {
-    flexShrink: 0,
-    width: 32,
-    height: 32,
-    borderRadius: sizes.round,
-    backgroundColor: colours.orangeFill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, columnGap: 12 },
-  more: { minWidth: sizes.press, minHeight: sizes.press, alignItems: "center", justifyContent: "center" },
+  words: { fontSize: 15, lineHeight: 21 },
+  actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 22 },
+  // The box to write in never moves: under the list, on a line of its own.
+  foot: { borderTopWidth: 1, borderTopColor: colours.line, paddingTop: 12 },
   write: { gap: 8 },
   writeRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  // Level with the foot of the box, however many lines it has grown to.
+  send: { alignSelf: "flex-end" },
   replying: { flexDirection: "row", alignItems: "center", gap: 8 },
-  buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", columnGap: 20, rowGap: 8 },
+  buttons: { gap: 6 },
 });

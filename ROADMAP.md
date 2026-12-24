@@ -972,11 +972,12 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 43e. [x] **The Gym tab as drawn**, merged 2026-12-21 (PR #868).
     - 43f. [x] **The pages inside the Gym tab**, merged 2026-12-22 (PR #871).
     - 43g. [x] **One tick and one name when buying a monthly membership** — merged 2026-12-22, PR #872 (`handoff/2026-12-22-43g.md`).
-44. **The Places tab, redrawn** (Kd, 2026-12-22 to 2026-12-24, `rulings/2026-12-24-44-places-redesign-plan.md`; every page drawn and passed, feature folder 2's `reviews/2026-12-22-gym-tab-drawing/`; `handoff/2026-12-24-44-places-redesign-plan.md` before any plan). Built as drawn with nothing a page does changed, each job from its brief in that folder's `reviews/44-briefs/` (`RULES.md` first). Four jobs in two folders, none split without need: 44a, then 44b and 44c side by side, then 44d.
+44. **The Places tab, redrawn** (Kd, 2026-12-22 to 2026-12-24, `rulings/2026-12-24-44-places-redesign-plan.md`; every page drawn and passed, feature folder 2's `reviews/2026-12-22-gym-tab-drawing/`; `handoff/2026-12-24-44-places-redesign-plan.md` before any plan). Built as drawn with nothing a page does changed, each job from its brief in that folder's `reviews/44-briefs/` (`RULES.md` first). Four jobs in two folders, none split without need: 44a, then 44b and 44c side by side, then 44d. A fifth since 2026-12-24, 44e, the photo check.
     - 44a. [x] **The tab's own page, the invitation, the pass, the waiver, Invite a friend and Attendance** · merged 2026-12-23 · PR #881
     - 44b. [x] **Buy and My membership, with paying, the card, cancelling and the agreement** · merged 2026-12-24 · PR #885
     - 44c. [x] **Classes, Events, Inbox, Personal training, Leaderboard and Challenges** · merged 2026-12-24 · PR #886
-    - 44d. [ ] **Updates and a person's page, with a person's own picture** (feature folder 1, last): an upload, so Risky, with the two extra passes over the picture once and the privacy policy's words with it.
+    - 44d. [x] **Updates and a person's page, with a person's own photo** · merged 2026-12-24 · PR #889
+    - 44e. [ ] **A member's photo is checked before anybody sees it** (Kd, 2026-12-24, `rulings/2026-12-24-44e-photo-check-plan.md`; `handoff/2026-12-24-44e-photo-check-plan.md` before any plan; feature folder 1, after 44d and BEFORE 41m): OpenAI's free check first, a member's photo only, refused only when very sure, with "Ask the staff to check it"; 500 genuine gym photos first, none refused. Risky; the two extra passes over the picture run after it, over 44d and 44e together.
 42. [x] **Every time zone kept by a name every database knows** — merged 2026-12-08 (PR #773).
 41. **The iPhone version** (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`; moved here from 21e-vi; `handoff/2026-12-05-iphone-plan.md` keeps the plan: read both before any plan). No iPhone and no Mac: GitHub's Mac builds it and runs Apple's simulator, free while the repository is public; ONE sitting with a borrowed iPhone after 41l; the Apple account ($99 a year, `RUNBOOK/apple-developer-account.md`), approved 2026-12-07; the two extra passes over paying once, after 41l-i, over both phones (21e-v; Kd, 2026-12-16, `rulings/2026-12-16-41l.md`). Built in two folders (Kd, 2026-12-10, `rulings/2026-12-10-41i.md`; since 2026-12-15, `rulings/2026-12-15-41b-iii.md`): feature folder 1 41i, feature folder 2 every other. Thirteen jobs:
     - 41a. [x] **The iPhone app builds and opens** — merged 2026-12-09 (PR #776).
@@ -1002,7 +1003,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).
-    - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. Ordinary.
+    - 41m. [ ] **The App Store page and Apple's review**: the pictures, Apple's privacy answers, the reviewers' sign-in and notes, then sent. After the sitting. It waits for 44e (Apple's rule 1.2 asks for a filter before posting; Kd, 2026-12-24). Ordinary.
 
 **Exercise folder 1 — `D:\Projects\ai-home-gym-ex1`: the camera and the form rules** (spec Part 2 §12, which wins over §11 where they differ). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-movement-engine.md`): the counting and the form check are made fresh, beside the old engine, which only the web's old workout pages keep. Each job is built in a fresh terminal. **Since 2026-12-10 job 54's families are built in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`): this folder builds 54l-ii, 54s, 54t and 54u; exercise folder 2 builds 54m to 54r.
 
@@ -1116,7 +1117,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.
 
-**Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done.
+**Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done. **Since 2026-12-24 65c, 62d and 65d to 65g come first** (Kd; `rulings/2026-12-24-65c.md`), then 54n-iii and on.
 
 60. **The exercise list, made fresh** (§13.2 to §13.4). It needs no phone.
     - 60a. [x] **One file for each exercise, and the check** — merged 2026-11-17 (PR #571).
@@ -1129,6 +1130,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 62a. [x] **Each exercise's own picture, and the clip line** — merged 2026-11-25 (PR #640).
     - 62b. [x] **The clip plays** — merged 2026-11-25 (PR #643).
     - 62c. [ ] **Each clip checked against its exercise's camera rules**: once job 54 has that exercise's rules.
+    - 62d. [ ] **KWAZO on the wall behind the person** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`), see-through, never over the body, in every clip and still picture,
+      the published ones made again; the clip tool does it for every new one. Before 65d. Screen job.
 63. **The Exercise Library on the phone** (§13.6; after 60). Split 2026-11-19 by its terminal, after Kd's drawings, in three.
     - 63a. [x] **The Library and an exercise's page** — merged 2026-11-19 (PR #596).
     - 63b. [x] **Find exercises** — merged 2026-11-20 (PR #599).
@@ -1155,6 +1158,12 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 65. [ ] **Each exercise's Library page**, towards about 200 (§13.2; alongside, from 60): written and checked, never copied across from the old text; Kd's list of names. All camera rules are job 54's.
     - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
     - 65b. [x] **The Smith machine's four exercises and the plain Calf Raise in the Library** — merged 2026-12-05 (PR #749).
+    - **Before 54n-iii and the rest of job 54 in this folder** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`): the 63 finished camera exercises with no page.
+    - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
+    - 65d. [ ] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups** (12).
+    - 65e. [ ] **Shoulder presses, the front raise, bench presses and chest flies** (14); the Decline Dumbbell Bench Press has no `final` folder.
+    - 65f. [ ] **Curls and triceps** (10), and the Barbell Curl's picture and clip; the Cable Preacher Curl has no `final` folder.
+    - 65g. [ ] **The fast lifts** (14): cleans, the clean and jerk, jerks and push presses, the Sots press, the high pull, thrusters, swings, the kettlebell snatch.
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
 

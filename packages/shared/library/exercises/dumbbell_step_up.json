@@ -1,0 +1,304 @@
+{
+  "id": "dumbbell_step_up",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus",
+      "soleus",
+      "calves"
+    ],
+    "steady": [
+      "glute_med",
+      "adductors",
+      "lower_back",
+      "abs",
+      "obliques",
+      "upper_traps",
+      "middle_traps",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "box"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "sidesTakeTurns": true,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Step-Up",
+      "otherNames": [
+        "Weighted step-up",
+        "Dumbbell box step-up"
+      ],
+      "about": "You step up onto a box with a dumbbell in each hand, then lower yourself slowly. It works one leg at a time and builds the thighs and glutes.",
+      "steps": [
+        "Choose a sturdy box that will not slide or tip, no higher than puts your thigh about parallel to the floor. Start lower if you are new to it.",
+        "Stand facing the box with a dumbbell in each hand at your sides, feet hip-width apart.",
+        "Put one whole foot flat on the box, and brace your abdominals.",
+        "Push through the heel and middle of that foot to stand tall on the box, with your body upright.",
+        "Lower yourself slowly until your other foot touches the floor lightly. Your working foot stays on the box.",
+        "Do half of the set's reps on one leg, then change legs for the other half."
+      ],
+      "mistakes": [
+        {
+          "id": "trail_leg_push",
+          "says": "Springing off your bottom foot. Keep your weight on the leg on the box and let it do the work."
+        },
+        {
+          "id": "box_too_high",
+          "says": "Box too high, so you lean and your hips twist. Use a lower box."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Stay mostly upright, with only a slight bend from your hips."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knee falls inward. Push it out in line with your toes."
+        },
+        {
+          "id": "part_foot_on_box",
+          "says": "Only part of your foot is on the box. Plant your whole foot."
+        },
+        {
+          "id": "drops_down",
+          "says": "Dropping down quickly. Take 2 to 3 seconds to lower yourself."
+        },
+        {
+          "id": "dumbbells_swing",
+          "says": "Dumbbells swing. Hold them still at your sides, and use lighter ones if they pull you off balance."
+        },
+        {
+          "id": "hips_shift",
+          "says": "Hips twist or shift to one side. Keep them level and facing forward."
+        }
+      ],
+      "cautions": [
+        "If you have knee, hip or balance problems, check with a coach or physiotherapist before you add weight."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Step-up",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/DBStepUp"
+    }
+  ],
+  "clip": {
+    "file": "cb8ca2ad8189fc54695ae8aa7b3666fd868b4722a416ab698ccea63319b2f41b.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 161098,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D9D6DA",
+        "#D9D6DA",
+        "#D8D5D9",
+        "#D9D6DA",
+        "#DAD7DB",
+        "#DAD7DB",
+        "#DAD7DB",
+        "#DEDCDF",
+        "#E4E1E3"
+      ],
+      "right": [
+        "#D9D6DA",
+        "#D8D5D9",
+        "#D7D4D8",
+        "#D7D4D8",
+        "#D7D4D8",
+        "#D7D4D8",
+        "#D7D4D8",
+        "#D6D3D4",
+        "#E4E1E3"
+      ]
+    }
+  },
+  "picture": {
+    "file": "051de8b20a26e3b13528eaafef6047a5c045038fc03d50a453098f5225d65be1.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 25174,
+    "ground": "#D9D6DA",
+    "wall": {
+      "left": [
+        "#D9D6DA",
+        "#DBD7DB",
+        "#DAD7DB",
+        "#DAD7DB",
+        "#DBD7DB",
+        "#DAD7DB",
+        "#DAD6DB",
+        "#D9D6DA",
+        "#D9D6DA"
+      ],
+      "right": [
+        "#D9D6DA",
+        "#D9D6DA",
+        "#D9D6DA",
+        "#DAD7DB",
+        "#D9D6DA",
+        "#D9D6DA",
+        "#DAD6DB",
+        "#D8D5D9",
+        "#D9D6DA"
+      ]
+    },
+    "small": {
+      "file": "6ae472c88f5787bbc800946caa6031b654a85a0e51bec2eaeee2172e26357bdd.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3734
+    }
+  },
+  "tracked": {
+    "file": "789e985050c6f2a0d9101dfbc8f380badfb97e6f68346559fdb74032d7286501.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 12242,
+    "points": [
+      [
+        0.443,
+        0.264
+      ],
+      [
+        0.455,
+        0.249
+      ],
+      [
+        0.459,
+        0.249
+      ],
+      [
+        0.464,
+        0.248
+      ],
+      [
+        0.454,
+        0.248
+      ],
+      [
+        0.456,
+        0.247
+      ],
+      [
+        0.459,
+        0.246
+      ],
+      [
+        0.505,
+        0.251
+      ],
+      [
+        0.498,
+        0.251
+      ],
+      [
+        0.458,
+        0.277
+      ],
+      [
+        0.457,
+        0.277
+      ],
+      [
+        0.553,
+        0.341
+      ],
+      [
+        0.546,
+        0.338
+      ],
+      [
+        0.575,
+        0.46
+      ],
+      null,
+      [
+        0.552,
+        0.56
+      ],
+      null,
+      [
+        0.557,
+        0.586
+      ],
+      null,
+      [
+        0.538,
+        0.584
+      ],
+      null,
+      [
+        0.536,
+        0.577
+      ],
+      null,
+      [
+        0.614,
+        0.539
+      ],
+      [
+        0.58,
+        0.535
+      ],
+      [
+        0.664,
+        0.692
+      ],
+      [
+        0.317,
+        0.571
+      ],
+      [
+        0.763,
+        0.847
+      ],
+      [
+        0.383,
+        0.732
+      ],
+      [
+        0.8,
+        0.867
+      ],
+      [
+        0.424,
+        0.755
+      ],
+      [
+        0.651,
+        0.889
+      ],
+      [
+        0.262,
+        0.758
+      ]
+    ]
+  },
+  "starter": true
+}

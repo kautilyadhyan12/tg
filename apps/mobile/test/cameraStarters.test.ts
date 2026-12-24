@@ -18,10 +18,29 @@ const NOT_KNOWN: CameraReach = { here: true, starterOnly: false };
 const FREE: CameraReach = { here: true, starterOnly: true };
 const NO_CAMERA: CameraReach = { here: false, starterOnly: false };
 
-/** Kd's starters of 2026-12-14, one of each movement the Library holds that day. */
-const KDS_STARTERS = ["barbell_curl", "calf_raise", "dumbbell_romanian_deadlift", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump"];
-/** The rest the camera counts that day, by hand on the free plan. */
-const BY_HAND_ON_FREE = ["kettlebell_goblet_squat", "prisoner_squat", "smith_machine_squat", "smith_machine_standing_calf_raise", "standing_dumbbell_calf_raise", "sumo_squat"];
+/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, and the Dumbbell Step-Up of 65c. */
+const KDS_STARTERS = ["barbell_curl", "calf_raise", "dumbbell_romanian_deadlift", "dumbbell_step_up", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump"];
+/** The rest the camera counts, by hand on the free plan. */
+const BY_HAND_ON_FREE = [
+  "barbell_back_squat",
+  "barbell_forward_lunge",
+  "barbell_front_squat",
+  "barbell_overhead_squat",
+  "barbell_zercher_squat",
+  "dumbbell_reverse_lunge",
+  "kettlebell_forward_lunge",
+  "kettlebell_front_squat",
+  "kettlebell_goblet_squat",
+  "prisoner_squat",
+  "pvc_front_squat",
+  "pvc_overhead_squat",
+  "smith_machine_squat",
+  "smith_machine_standing_calf_raise",
+  "standing_dumbbell_calf_raise",
+  "sumo_squat",
+  "weight_plate_forward_lunge",
+  "weight_plate_goblet_squat",
+];
 
 const entry = (id: string): PhoneLibraryEntry => {
   const found = LIBRARY.find((e) => e.id === id);
@@ -107,7 +126,7 @@ describe("the free plan: the camera counts the starters alone", () => {
 });
 
 describe("the marks on the Library's files", () => {
-  it("are Kd's eight of 2026-12-14", () => {
+  it("are Kd's nine: his eight of 2026-12-14 and the Dumbbell Step-Up", () => {
     expect(LIBRARY.filter((e) => e.starter).map((e) => e.id).sort()).toEqual(KDS_STARTERS);
   });
 

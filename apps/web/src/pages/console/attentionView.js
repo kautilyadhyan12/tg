@@ -17,8 +17,8 @@ export const OVERVIEW_BOX = {
   appPayments: 'app-payment-checks',
   appCancels: 'app-cancels',
 };
-/** Updates' reported posts and reported comments. */
-export const UPDATES_REPORTED = { posts: 'reported', comments: 'reported-comments' };
+/** Updates' reported posts, comments and photos. */
+export const UPDATES_REPORTED = { posts: 'reported', comments: 'reported-comments', pictures: 'reported-photos' };
 
 const n = (count) => count.toLocaleString('en');
 const plural = (count, one, many) => (count === 1 ? `1 ${one}` : `${n(count)} ${many}`);
@@ -124,18 +124,22 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       to: `${base}/at-risk`,
     });
   }
-  if (a.reported !== null && a.reported.posts + a.reported.comments > 0) {
-    const { posts, comments } = a.reported;
-    const parts = [...(posts > 0 ? [plural(posts, 'reported post', 'reported posts')] : []), ...(comments > 0 ? [plural(comments, 'reported comment', 'reported comments')] : [])];
+  if (a.reported !== null && a.reported.posts + a.reported.comments + a.reported.pictures > 0) {
+    const { posts, comments, pictures } = a.reported;
+    const parts = [
+      ...(posts > 0 ? [plural(posts, 'reported post', 'reported posts')] : []),
+      ...(comments > 0 ? [plural(comments, 'reported comment', 'reported comments')] : []),
+      ...(pictures > 0 ? [plural(pictures, 'reported photo', 'reported photos')] : []),
+    ];
     lines.push({
       key: 'reported',
-      count: posts + comments,
+      count: posts + comments + pictures,
       tone: 'warn',
-      title: parts.join(' and '),
+      title: parts.length === 3 ? `${parts[0]}, ${parts[1]} and ${parts[2]}` : parts.join(' and '),
       note: 'Keep or remove each one',
       money: null,
       button: 'View',
-      to: `${base}/updates#${posts > 0 ? UPDATES_REPORTED.posts : UPDATES_REPORTED.comments}`,
+      to: `${base}/updates#${posts > 0 ? UPDATES_REPORTED.posts : comments > 0 ? UPDATES_REPORTED.comments : UPDATES_REPORTED.pictures}`,
     });
   }
   // Pressed Join or Book a trial on the business's page and not yet answered (Q1): the same count as Leads' Want to join.

@@ -118,7 +118,7 @@ async function main(): Promise<void> {
       repo.liftedByWorkout(sql, heavy.id, [squat.id], window),
       repo.recentSets(sql, heavy.id, squat.id, null, 7),
     ]);
-    const fact = (r: repo.FactRow) => ({ workoutId: r.workout_id, startedAt: r.started_at.toISOString(), exercise: r.slug, position: r.set_index, ...unitAndDone(r.measured_in, r.reps, r.hold_ms), weightGrams: r.weight_grams });
+    const fact = (r: repo.FactRow) => ({ workoutId: r.workout_id, startedAt: r.started_at.toISOString(), exercise: r.slug, position: r.set_index, ...unitAndDone(r.measured_in, r.reps, r.hold_ms), weightGrams: r.weight_grams, sidesTakeTurns: r.sides_take_turns });
     const records = exerciseRecords(rows.map(fact), sums.map((s) => ({ workoutId: s.workout_id, startedAt: s.started_at.toISOString(), exercise: s.slug, grams: s.grams })));
     return { ...records, recent: recentBests(latest.map(fact)) };
   });

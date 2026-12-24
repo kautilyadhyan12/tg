@@ -69,6 +69,7 @@ import {
   type StartResponse,
 } from "@app/shared";
 import type { PhotoStore } from "../orgs/gymPage/photoStore.js";
+import { removeIfUnder18 } from "../orgs/pictures/service.js";
 import { purgeNow } from "../privacy/purge.js";
 import type { RobotAnswer } from "../auth/codes.js";
 import { AuthError } from "../auth/errors.js";
@@ -759,7 +760,7 @@ export const DATE_CHANGE_REFUSALS = {
  *  it. Under the app's age for where the phone is, the account goes on the spot and nothing about the person is kept
  *  (Privacy 12.2); under 18, a parent agrees, as at the start, and their agreement is kept; from under 18 to 18 or over
  *  is refused, KWAZO making that change on writing. Every age rule reads the date as it is now, so nothing else is
- *  written. Safe to send twice: the same date is saved again and a parent's agreement already kept is not kept twice. */
+ *  written, but a photo of themselves goes (44d). Safe to send twice: the same date is saved again and a parent's agreement already kept is not kept twice. */
 export async function changeDateOfBirth(deps: UsersDeps, userId: string, body: DateOfBirthChange): Promise<DateOfBirthChanged> {
   if (body.parent !== undefined && body.parent !== CURRENT_PARENT_VERSION) throw new UsersError(409, "words_changed", START_REFUSALS.wordsChanged);
   const parentWords = PARENT_WORDINGS[CURRENT_PARENT_VERSION];
@@ -798,6 +799,7 @@ export async function changeDateOfBirth(deps: UsersDeps, userId: string, body: D
   });
   if (kept === null) throw new UsersError(401, "unauthorized", "authentication required");
   if (kept === "refused") throw new UsersError(409, "adult_by_us", DATE_CHANGE_REFUSALS.adultByUs(LEGAL_FACTS.supportEmail));
+  if (minor) await removeIfUnder18(deps, userId, now);
   return { result: "saved", dateOfBirth: body.dateOfBirth };
 }
 

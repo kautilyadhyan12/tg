@@ -1,0 +1,344 @@
+{
+  "id": "pvc_overhead_squat",
+  "status": "live",
+  "kind": "mobility",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "calves",
+      "soleus"
+    ],
+    "steady": [
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "side_delts",
+      "rotator_cuff",
+      "serratus",
+      "middle_traps",
+      "rhomboids",
+      "triceps_long"
+    ]
+  },
+  "equipment": [
+    "pvc_pipe"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "never",
+    "eachSide": false,
+    "start": {
+      "sets": 2,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02056"
+  },
+  "text": {
+    "en": {
+      "name": "PVC Overhead Squat",
+      "otherNames": [
+        "PVC pipe overhead squat"
+      ],
+      "about": "A squat with a light plastic pipe held overhead on straight arms. It is a mobility and technique drill: it trains your ankles, hips, upper back and shoulders to move well together.",
+      "steps": [
+        "Stand with your feet shoulder-width apart, toes turned slightly out.",
+        "Hold the pipe with a wide grip: with the pipe resting on your head, your elbows are bent to about 90 degrees.",
+        "Press the pipe overhead and lock your elbows, so it is in line with your ears or slightly behind them.",
+        "Brace your abdominals and keep your ribs down.",
+        "Push your hips back and bend your knees at the same time, chest up and the pipe over the middle of your feet.",
+        "Lower until your thighs are parallel to the floor or lower, as far as your back stays flat, heels down and knees in line with your toes.",
+        "Push through your whole foot to stand up, keeping the pipe overhead the whole way."
+      ],
+      "mistakes": [
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Keep your whole foot down and lower only as far as your heels stay flat."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you lower. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Pipe drifts forward. Keep it over the middle of your feet."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Keep your chest up and the pipe in line with your ears."
+        },
+        {
+          "id": "rib_flare",
+          "says": "Ribs lift and your lower back arches. Brace your core and keep your ribs down."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Stop lowering just before your pelvis starts to tuck under."
+        },
+        {
+          "id": "elbows_bend",
+          "says": "Elbows bend overhead. Keep your arms locked straight."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulders creep up to your ears. Keep your neck long while your arms stay locked."
+        },
+        {
+          "id": "shifts_side",
+          "says": "Shifting to one side. Keep your weight even on both feet."
+        },
+        {
+          "id": "head_forward",
+          "says": "Head pushes forward. Keep your chin level and your neck long."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe in on the way down and out on the way up."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Take about 2 to 3 seconds to lower."
+        }
+      ],
+      "cautions": []
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Overhead Squat",
+      "url": "https://www.crossfit.com/essentials/the-overhead-squat"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Overhead Squat",
+      "url": "https://exrx.net/WeightExercises/OlympicLifts/OverheadSquat"
+    }
+  ],
+  "clip": {
+    "file": "4477b751d861c3acde215fbfd66d2d082813a94949dcbe70daaa0cc30adb8412.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 108169,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BDBABD",
+        "#C1BCBF",
+        "#C3C0C3",
+        "#C4C1C4",
+        "#C2BFC1",
+        "#C2BCBF",
+        "#BEBBBF",
+        "#BCB9BC",
+        "#BAB7BA"
+      ],
+      "right": [
+        "#BDBABD",
+        "#BEBBBD",
+        "#C1BCBF",
+        "#BEBBBF",
+        "#BEBBBF",
+        "#BCB9BC",
+        "#BBB8BA",
+        "#BAB5B9",
+        "#B5B2B5"
+      ]
+    },
+    "floor": {
+      "at": 550,
+      "colour": "#898687"
+    }
+  },
+  "picture": {
+    "file": "8a08dfb79ff81324cd83c9c2d09d22d6fcb274b290812dca79e13ea8829d285b.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21012,
+    "ground": "#BDBABD",
+    "wall": {
+      "left": [
+        "#BDBABD",
+        "#BFBCBF",
+        "#C2C0C2",
+        "#C3C1C3",
+        "#C2C0C3",
+        "#BFBDC0",
+        "#BDBCBF",
+        "#BBB9BC",
+        "#B7B6B9"
+      ],
+      "right": [
+        "#BDBABD",
+        "#BFBCBE",
+        "#BFBDBF",
+        "#BEBCBF",
+        "#BDBBBE",
+        "#BBB9BC",
+        "#B9B7BA",
+        "#B6B5B8",
+        "#B4B2B5"
+      ]
+    },
+    "floor": {
+      "at": 546,
+      "colour": "#898788"
+    },
+    "small": {
+      "file": "9dfe6b08da4b920e3f18c7a9c3a628a06c3d3f167689199c0496b707e95dd6ec.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2586
+    }
+  },
+  "tracked": {
+    "file": "7431b834d64635f9154645ee4a3a8ce72d43bab4713f28e7834be31f5136b97c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14888,
+    "points": [
+      [
+        0.462,
+        0.38
+      ],
+      [
+        0.467,
+        0.363
+      ],
+      [
+        0.47,
+        0.362
+      ],
+      [
+        0.473,
+        0.361
+      ],
+      [
+        0.461,
+        0.365
+      ],
+      [
+        0.46,
+        0.364
+      ],
+      [
+        0.459,
+        0.364
+      ],
+      [
+        0.484,
+        0.36
+      ],
+      [
+        0.466,
+        0.363
+      ],
+      [
+        0.468,
+        0.39
+      ],
+      [
+        0.462,
+        0.389
+      ],
+      [
+        0.516,
+        0.408
+      ],
+      [
+        0.462,
+        0.412
+      ],
+      [
+        0.552,
+        0.326
+      ],
+      [
+        0.444,
+        0.343
+      ],
+      [
+        0.581,
+        0.237
+      ],
+      [
+        0.437,
+        0.267
+      ],
+      [
+        0.59,
+        0.218
+      ],
+      [
+        0.435,
+        0.253
+      ],
+      [
+        0.587,
+        0.215
+      ],
+      [
+        0.44,
+        0.252
+      ],
+      [
+        0.583,
+        0.221
+      ],
+      [
+        0.442,
+        0.257
+      ],
+      [
+        0.519,
+        0.61
+      ],
+      [
+        0.483,
+        0.615
+      ],
+      [
+        0.493,
+        0.659
+      ],
+      [
+        0.419,
+        0.661
+      ],
+      [
+        0.516,
+        0.791
+      ],
+      [
+        0.472,
+        0.775
+      ],
+      [
+        0.524,
+        0.807
+      ],
+      [
+        0.483,
+        0.788
+      ],
+      [
+        0.501,
+        0.827
+      ],
+      [
+        0.447,
+        0.81
+      ]
+    ]
+  }
+}

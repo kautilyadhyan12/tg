@@ -2,6 +2,7 @@
 // goes in the database's own step and its file after it; the key is on this list from that
 // step until the file has gone, so a file that would not go is tried again.
 import type { Sql } from "postgres";
+import { newestPictureKeys } from "../pictures/repo.js";
 import * as repo from "./repo.js";
 
 export interface PhotoFilesDeps {
@@ -36,13 +37,16 @@ export interface LeftoverDeps {
   photos: { remove(key: string): Promise<boolean>; get(key: string): Promise<Uint8Array | null> };
 }
 
-/** The gym a key's photo belongs to: `gym-post/{gymId}/{photoId}.jpg`. */
-const gymOf = (key: string): string => key.split("/")[1] ?? "";
+const PERSON = "person-picture";
+/** Whose photo a key is: the gym of `gym-post/{gymId}/{photoId}.jpg`, or for a person's own picture (44d) people's
+ *  pictures as a whole, since a person has only one. */
+const ownerOf = (key: string): string => (key.startsWith(`${PERSON}/`) ? PERSON : (key.split("/")[1] ?? ""));
 
-/** Whether this store is the one the api writes to, as far as this gym shows: it holds a
- *  photo the database says the gym has. A worker rooted at another folder holds none. */
-async function holdsThisGymsPhotos(deps: LeftoverDeps, gymId: string): Promise<boolean> {
-  for (const key of await repo.newestPhotoKeys(deps.sql, gymId, 3)) {
+/** Whether this store is the one the api writes to, as far as this owner shows: it holds a
+ *  photo the database says they have. A worker rooted at another folder holds none. */
+async function holdsTheirPhotos(deps: LeftoverDeps, owner: string): Promise<boolean> {
+  const newest = owner === PERSON ? await newestPictureKeys(deps.sql, 3) : await repo.newestPhotoKeys(deps.sql, owner, 3);
+  for (const key of newest) {
     try {
       if ((await deps.photos.get(key)) !== null) return true;
     } catch {
@@ -56,13 +60,13 @@ async function holdsThisGymsPhotos(deps: LeftoverDeps, gymId: string): Promise<b
  *  under it (the file went and the list could not be written at that instant) counts as
  *  gone only where the store is shown to be the api's; otherwise it stays, and is counted. */
 export async function removeLeftovers(deps: LeftoverDeps): Promise<number> {
-  const byGym = new Map<string, string[]>();
+  const byOwner = new Map<string, string[]>();
   for (const key of await repo.queuedFor(deps.sql, SETTLED_MINUTES, SWEEP_LIMIT)) {
-    byGym.set(gymOf(key), [...(byGym.get(gymOf(key)) ?? []), key]);
+    byOwner.set(ownerOf(key), [...(byOwner.get(ownerOf(key)) ?? []), key]);
   }
   let left = 0;
-  for (const [gymId, keys] of byGym) {
-    left += await removeListed(deps, keys, await holdsThisGymsPhotos(deps, gymId));
+  for (const [owner, keys] of byOwner) {
+    left += await removeListed(deps, keys, await holdsTheirPhotos(deps, owner));
   }
   return left;
 }

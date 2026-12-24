@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { GYM_POST_DRAFT_MOST, GYM_POST_PHONE_PHOTO_MAX_BYTES } from "@app/shared";
 import { fromBase64, toBase64 } from "../src/screens/food/photo";
 import { clampScale, clampShift } from "../src/screens/gym/zoom";
-import { draftFileText, hasWork, photoTrouble, postPhotoToSend, readDraftFile } from "../src/screens/gym/postDraft";
+import { draftFileText, hasWork, photoTrouble, photosLine, postPhotoToSend, readDraftFile } from "../src/screens/gym/postDraft";
 
 // A member's post on the phone (ROADMAP Stage 5 17b).
 
@@ -132,5 +132,9 @@ describe("what the member reads", () => {
     [{ unreadable: 0, tooBig: 0, left: 3 }, "A post holds up to 4 photos, so 3 photos were not added."],
   ])("%j", (counts, words) => {
     expect(photoTrouble(counts)).toBe(words);
+  });
+
+  it("how many photos fit, then how many are on", () => {
+    expect([0, 1, 4].map(photosLine)).toEqual(["Up to 4 photos", "1 of 4 photos", "4 of 4 photos"]);
   });
 });

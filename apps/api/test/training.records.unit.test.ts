@@ -19,6 +19,7 @@ const s = (over: Partial<SetFact>): SetFact => ({
   measuredIn: "reps",
   done: 10,
   weightGrams: null,
+  sidesTakeTurns: false,
   ...over,
 });
 
@@ -54,6 +55,28 @@ describe("never 'New record' for a set that is not one", () => {
       [s({ measuredIn: "time", done: 60 }), s({ position: 1, done: 3 })],
     );
     expect(told).toEqual([{ exercise: "squat", measuredIn: "reps", kind: "most_reps", position: 0 }]);
+  });
+});
+
+// 65c's review, H2: a lunge's reps are both legs' together, so a formula that takes them as one lift's reads too high: 10 at 40 kg
+// said 53.3 kg where the 5 one leg did say 46.7.
+describe("an exercise whose legs take turns has no estimated one-rep max", () => {
+  const lunge = (over: Partial<SetFact>) => s({ exercise: "barbell_forward_lunge", sidesTakeTurns: true, ...over });
+
+  it("10 lunges at 40 kg: no estimate, though the weight, the reps and what was lifted are kept", () => {
+    const r = exerciseRecords([lunge({ weightGrams: 40_000, done: 10 })]);
+    expect(r.reps.bestEstimated1rm).toBeNull();
+    expect([r.reps.heaviest?.weightGrams, r.reps.mostReps?.done, r.reps.mostLifted?.grams]).toEqual([40_000, 10, 400_000]);
+  });
+
+  it.each([1, 5, 10])("not for a set of %i either, and the same set of a squat has one", (done) => {
+    expect(exerciseRecords([lunge({ weightGrams: 40_000, done })]).reps.bestEstimated1rm).toBeNull();
+    expect(exerciseRecords([s({ weightGrams: 40_000, done })]).reps.bestEstimated1rm).not.toBeNull();
+  });
+
+  it("doing better than before is told as most reps and most lifted, never as an estimated one-rep max", () => {
+    const told = newRecordsIn([lunge({ workoutId: W2, startedAt: DAY2, weightGrams: 40_000, done: 10 })], [lunge({ weightGrams: 40_000, done: 8 })]);
+    expect(told.map((r) => r.kind)).toEqual(["most_reps", "most_lifted"]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Flag, ImagePlus, UserCheck, X } from 'lucide-react';
-import { postPhotoUrl, staffCommentsService, staffPostsService } from '../../api/postsApi';
+import { postPhotoUrl, staffCommentsService, staffPicturesService, staffPostsService } from '../../api/postsApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
@@ -30,6 +30,7 @@ import { preparePostPhoto } from './gymPagePhotos';
 import { PersonPostsBox } from './PersonPosts';
 import PostCard from './UpdatesPostCard';
 import { REPORTED_FIRST, ReportedComments } from './UpdatesComments';
+import { ReportedPhotos } from './UpdatesPhotos';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
 import { useConsoleOrg } from './useConsoleOrg';
@@ -212,10 +213,10 @@ export default function Updates() {
   const readOnly = consoleIsReadOnly(org);
 
   const [state, setState] = useState({ loading: true, error: null, refused: false, feed: null });
-  /** The reported posts and comments and the people stopped from posting; null until read. */
-  const [side, setSide] = useState({ reported: null, reportedComments: null, stopped: null });
-  // The bell opens Updates at the reported posts or comments (V1-d) once they are read.
-  useSectionLink(side.reported !== null || side.reportedComments !== null);
+  /** The reported posts, comments and photos and the people stopped from posting; null until read. */
+  const [side, setSide] = useState({ reported: null, reportedComments: null, reportedPhotos: null, stopped: null });
+  // The bell opens Updates at the reported posts, comments or photos (V1-d) once they are read.
+  useSectionLink(side.reported !== null || side.reportedComments !== null || side.reportedPhotos !== null);
   /** Goes up when any comments open on the page should be read again. */
   const [commentsRefresh, setCommentsRefresh] = useState(0);
   const [switching, setSwitching] = useState(false);
@@ -234,10 +235,11 @@ export default function Updates() {
   const loadSide = useCallback(() => {
     if (gymId === null) return Promise.resolve();
     // Read beside the posts: one that fails leaves its part of the page as it was.
-    return Promise.allSettled([staffPostsService.reported(gymId), staffPostsService.stopped(gymId), staffCommentsService.reported(gymId)]).then(([reported, stopped, reportedComments]) =>
+    return Promise.allSettled([staffPostsService.reported(gymId), staffPostsService.stopped(gymId), staffCommentsService.reported(gymId), staffPicturesService.reported(gymId)]).then(([reported, stopped, reportedComments, reportedPhotos]) =>
       setSide((was) => ({
         reported: reported.status === 'fulfilled' ? reported.value : was.reported,
         reportedComments: reportedComments.status === 'fulfilled' ? reportedComments.value : was.reportedComments,
+        reportedPhotos: reportedPhotos.status === 'fulfilled' ? reportedPhotos.value : was.reportedPhotos,
         stopped: stopped.status === 'fulfilled' ? stopped.value : was.stopped,
       })),
     );
@@ -617,6 +619,10 @@ export default function Updates() {
                 onCount={onCommentCount}
                 onStopped={onStopped}
               />
+            ) : null}
+
+            {side.reportedPhotos !== null ? (
+              <ReportedPhotos gymId={gymId} reported={side.reportedPhotos} words={words} readOnly={readOnly} onAnswered={loadSide} onStopped={onStopped} />
             ) : null}
 
             {state.loading ? <ConsoleLoading label="Loading your updates…" newLook /> : null}

@@ -142,6 +142,12 @@ export const DIRECT_DELETE_TABLES = [
   // ROADMAP 19b-ii-a): about the person, deleted at Day 14 and exported.
   "gym_post_reports",
   "gym_post_stops",
+  // The person's own picture, their reports of other people's, and a business where theirs is hidden (migration 0291;
+  // ROADMAP Stage 5 44d): about the person, deleted at Day 14 with the picture's file, and exported. A report OF their
+  // picture names them too, and is deleted with it.
+  "user_pictures",
+  "user_picture_reports",
+  "user_picture_holds",
   // A member's reactions to comments and reports of them (migration 0179; ROADMAP Stage 5
   // 17e): as for posts, deleted at Day 14 and exported.
   "gym_post_comment_reactions",

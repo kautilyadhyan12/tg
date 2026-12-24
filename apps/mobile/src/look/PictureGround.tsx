@@ -14,13 +14,17 @@ export type Wall = { left: readonly string[]; right: readonly string[] };
  *  box's edges, never in a box of their own. The two halves meet behind the picture, which always covers the box's middle.
  *  The file's own sides, top and foot are made to meet these colours. With no floor, the wall's last colour (one for both
  *  sides) runs on below it; with neither, its one ground colour all round, as before. `below` runs the floor on under the
- *  box, over the foot of the band it sits in. */
+ *  box, over the foot of the band it sits in. `beside` is how much of the box's right the picture leaves free (a card's
+ *  small muscle box, 65c): a wide picture is drawn smaller for it, and its floor line with it. `above` runs the ground on
+ *  over the box, up the band it sits in: for a clip that stands in another room than its picture (65c). */
 export function PictureGround({
   shape,
   ground,
   wall,
   floor,
   below = 0,
+  beside = 0,
+  above = 0,
   testID,
 }: {
   shape: { width: number; height: number };
@@ -28,12 +32,15 @@ export function PictureGround({
   wall: Wall | null;
   floor: Floor | null;
   below?: number;
+  beside?: number;
+  above?: number;
   testID?: string;
 }) {
   const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   const part = (name: string) => (testID === undefined ? undefined : `${testID}-${name}`);
-  const top = box === null ? 0 : floorLineIn(box, shape, 0);
-  const line = box === null ? 0 : floorLineIn(box, shape, floor?.at ?? shape.height);
+  const own = box === null ? null : { width: box.width - beside, height: box.height };
+  const top = own === null ? 0 : floorLineIn(own, shape, 0);
+  const line = own === null ? 0 : floorLineIn(own, shape, floor?.at ?? shape.height);
   const last = wall?.left[wall.left.length - 1] ?? ground;
   const side = (stops: readonly string[], half: ViewStyle) => [styles.band, half, { top, height: line - top, experimental_backgroundImage: `linear-gradient(to bottom, ${stops.join(", ")})` }];
   return (
@@ -46,6 +53,7 @@ export function PictureGround({
         setBox({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height });
       }}
     >
+      {above === 0 ? null : <View testID={part("above")} style={[styles.band, styles.across, { top: -above, height: above, backgroundColor: ground }]} />}
       {box === null || wall === null ? null : (
         <>
           <View testID={part("wall-left")} style={side(wall.left, styles.left)} />
