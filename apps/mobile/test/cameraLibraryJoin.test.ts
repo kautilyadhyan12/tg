@@ -195,22 +195,20 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
 
   // 65c: eight squats and five lunges and step-ups, many of them one movement with other equipment, so a mixed-up join would
   // still look right on the page and count.
-  // The last two are the first characters of its clip's and its picture's names, written here once both were looked at beside its
-  // name (2026-12-24): a clip swapped with a twin's is caught, and one made again is looked at and written here again.
   const SIXTY_FIVE_C = [
-    ["barbell_back_squat", "back-squat", "Barbell Back Squat", "coaches", "930efe6e", "9636ecb6"],
-    ["barbell_front_squat", "front-squat", "Barbell Front Squat", "coaches", "738c4e30", "1c6d97b3"],
-    ["barbell_overhead_squat", "overhead-squat", "Barbell Overhead Squat", "coaches", "4b7f9080", "9e4c90ac"],
-    ["barbell_zercher_squat", "zercher-squat", "Barbell Zercher Squat", "coaches", "7d6a00e9", "db8020eb"],
-    ["kettlebell_front_squat", "kettlebell-front-squat", "Kettlebell Front Squat", "coaches", "6735f617", "bcf96212"],
-    ["pvc_front_squat", "pvc-front-squat", "PVC Front Squat", "coaches", "10382a54", "4fe03ade"],
-    ["pvc_overhead_squat", "pvc-overhead-squat", "PVC Overhead Squat", "coaches", "4477b751", "8a08dfb7"],
-    ["weight_plate_goblet_squat", "plate-goblet-squat", "Plate Goblet Squat", "coaches", "0528ada3", "4e158a3f"],
-    ["barbell_forward_lunge", "barbell-forward-lunge", "Barbell Forward Lunge", "coaches", "a5c399e4", "ab7d4614"],
-    ["dumbbell_reverse_lunge", "dumbbell-reverse-lunge", "Dumbbell Reverse Lunge", "coaches", "92970ce2", "a756d4db"],
-    ["kettlebell_forward_lunge", "kettlebell-forward-lunge", "Kettlebell Forward Lunge", "coaches", "afaea292", "a5c8e54b"],
-    ["weight_plate_forward_lunge", "plate-lunge", "Plate Forward Lunge", "coaches", "d35f257f", "13a7752f"],
-    ["dumbbell_step_up", "dumbbell-step-up", "Dumbbell Step-Up", "counts", "cb8ca2ad", "051de8b2"],
+    ["barbell_back_squat", "back-squat", "Barbell Back Squat", "coaches"],
+    ["barbell_front_squat", "front-squat", "Barbell Front Squat", "coaches"],
+    ["barbell_overhead_squat", "overhead-squat", "Barbell Overhead Squat", "coaches"],
+    ["barbell_zercher_squat", "zercher-squat", "Barbell Zercher Squat", "coaches"],
+    ["kettlebell_front_squat", "kettlebell-front-squat", "Kettlebell Front Squat", "coaches"],
+    ["pvc_front_squat", "pvc-front-squat", "PVC Front Squat", "coaches"],
+    ["pvc_overhead_squat", "pvc-overhead-squat", "PVC Overhead Squat", "coaches"],
+    ["weight_plate_goblet_squat", "plate-goblet-squat", "Plate Goblet Squat", "coaches"],
+    ["barbell_forward_lunge", "barbell-forward-lunge", "Barbell Forward Lunge", "coaches"],
+    ["dumbbell_reverse_lunge", "dumbbell-reverse-lunge", "Dumbbell Reverse Lunge", "coaches"],
+    ["kettlebell_forward_lunge", "kettlebell-forward-lunge", "Kettlebell Forward Lunge", "coaches"],
+    ["weight_plate_forward_lunge", "plate-lunge", "Plate Forward Lunge", "coaches"],
+    ["dumbbell_step_up", "dumbbell-step-up", "Dumbbell Step-Up", "counts"],
   ] as const;
 
   it.each(SIXTY_FIVE_C)("65c, the worst thing: %s opens its own camera file, never a twin's with other equipment", (libraryId, key, name, level) => {
@@ -220,18 +218,45 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
   });
 
-  it("65c, the worst thing: each of the thirteen shows its own clip, picture, small picture and question picture, 52 files and no two the same", () => {
-    const files = SIXTY_FIVE_C.flatMap(([id]) => {
-      const e = LIBRARY.find((l) => l.id === id);
-      return [e?.clip?.file, e?.picture?.file, e?.picture?.small?.file, e?.tracked?.file];
-    });
+  // The first characters of each exercise's clip's and picture's names, written here once both were looked at beside its name
+  // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
+  // again is looked at and written here again.
+  const LOOKED_AT: readonly (readonly [string, string, string])[] = [
+    ["barbell_back_squat", "48dd2dde", "fa91a86a"],
+    ["barbell_forward_lunge", "be424aa6", "509760ab"],
+    ["barbell_front_squat", "484b58f1", "ea6c8b39"],
+    ["barbell_overhead_squat", "0614360d", "c7675ae6"],
+    ["barbell_zercher_squat", "59ec41a7", "8b9144c5"],
+    ["calf_raise", "c27ed331", "178e6f4d"],
+    ["dumbbell_reverse_lunge", "05ede055", "48a23224"],
+    ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473"],
+    ["dumbbell_step_up", "6028b8fe", "95da88e6"],
+    ["kettlebell_forward_lunge", "7f011eda", "6f6c3796"],
+    ["kettlebell_front_squat", "45b89d45", "027a48e7"],
+    ["kettlebell_goblet_squat", "468659ba", "4ca91617"],
+    ["prisoner_squat", "d563ad5a", "894897f8"],
+    ["pvc_front_squat", "11dfe689", "e685105c"],
+    ["pvc_overhead_squat", "762a89f7", "986f2b2a"],
+    ["smith_machine_hip_thrust", "d4185819", "e2aebde1"],
+    ["smith_machine_split_squat", "82777de5", "35e35967"],
+    ["smith_machine_squat", "5bb9c289", "cd7a34ea"],
+    ["smith_machine_standing_calf_raise", "09d74c68", "ae9d58a2"],
+    ["squat", "3bf8c46d", "1b9cf02c"],
+    ["squat_jack", "4fd0fc13", "b74a75eb"],
+    ["squat_jump", "64f5369d", "18bc95b8"],
+    ["standing_dumbbell_calf_raise", "5a623201", "c2cbb513"],
+    ["sumo_squat", "bb864771", "f9aec100"],
+    ["weight_plate_forward_lunge", "55112e94", "675878d1"],
+    ["weight_plate_goblet_squat", "1529031d", "78e82261"],
+  ];
+
+  it("the worst thing: every exercise with a clip shows its own clip, picture, small picture and question picture, no two the same", () => {
+    const shown = LIBRARY.filter((e) => (e.clip ?? null) !== null);
+    const files = shown.flatMap((e) => [e.clip?.file, e.picture?.file, e.picture?.small?.file, e.tracked?.file]);
     expect(files.filter((f) => typeof f !== "string")).toEqual([]);
-    expect(new Set(files).size).toBe(52);
-    const looked = SIXTY_FIVE_C.map(([id, , , , clip, picture]) => [id, clip, picture]);
-    expect(SIXTY_FIVE_C.map(([id]) => {
-      const e = LIBRARY.find((l) => l.id === id);
-      return [id, e?.clip?.file.slice(0, 8), e?.picture?.file.slice(0, 8)];
-    })).toEqual(looked);
+    expect(new Set(files).size).toBe(4 * LOOKED_AT.length);
+    const byId = (a: readonly string[], b: readonly string[]) => (a[0] ?? "").localeCompare(b[0] ?? "");
+    expect(shown.map((e) => [e.id, e.clip?.file.slice(0, 8) ?? "", e.picture?.file.slice(0, 8) ?? ""]).sort(byId)).toEqual(LOOKED_AT.map((row) => [...row]).sort(byId));
   });
 
   it("65c: the Dumbbell Step-Up is the starter of its movement, and no other of the thirteen is one (their movements have theirs)", () => {

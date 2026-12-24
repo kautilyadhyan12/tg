@@ -51,8 +51,18 @@ import {
   type ClipFrame,
   type ModelPoint,
   WALL_STOPS,
+  wallFit,
   wallOf,
+  wallOpen,
   withMedia,
+  WORD_AT,
+  WORD_ON_BODY_MOST,
+  WORD_SEEN,
+  wordHeight,
+  wordHeights,
+  wordOnBody,
+  wordPlace,
+  wordShown,
 } from "../tools/library-media-lib.js";
 
 const SQUAT = readFileSync(new URL("../../../packages/shared/library/exercises/squat.json", import.meta.url), "utf8");
@@ -60,6 +70,148 @@ const hash = "d".repeat(64);
 const picture = { file: `${hash}.webp`, width: 720, height: 1280, bytes: 30_000, ground: "#D5D5D5" };
 const clip = { file: `${hash}.mp4`, width: 720, height: 1280, bytes: 188_000, seconds: 4, mark: "left" as const };
 const anew = { tracked: null, replace: true };
+
+// 62d's worst thing: KWAZO painted over the person's body. Two rules keep it off, each tried here alone: what is not the
+// wall's own colour is never lettered, whoever the pose model sees; and the body the model sees is never lettered, whatever its
+// colour. The made file is then read again and refused where a letter lies on the body.
+describe("62d's worst thing: KWAZO, on the wall behind the person, painted over the person", () => {
+  const size = { width: 240, height: 420 };
+  const everywhere = { x: 0, y: 0, width: size.width, height: size.height };
+  /** A wall like Kd's, lighter part way down and lit from one side, and what stands before it. */
+  const room = (things: { x: number; y: number; w: number; h: number; colour: readonly [number, number, number] }[], wall = 200) => {
+    const rgb = new Uint8Array(size.width * size.height * 3);
+    for (let y = 0; y < size.height; y++) {
+      for (let x = 0; x < size.width; x++) {
+        const lit = wall + Math.round(14 * Math.sin((Math.PI * y) / size.height) - (8 * x) / size.width);
+        const thing = things.find((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h);
+        rgb.set(thing?.colour ?? [lit, lit, lit + 3], (y * size.width + x) * 3);
+      }
+    }
+    return rgb;
+  };
+  const nobody = new Uint8Array(size.width * size.height);
+  const bodyAt = (b: { x: number; y: number; w: number; h: number }) => {
+    const seen = new Uint8Array(size.width * size.height);
+    for (let y = b.y; y < b.y + b.h; y++) seen.fill(255, y * size.width + b.x, y * size.width + b.x + b.w);
+    return seen;
+  };
+  const openOf = (rgb: Uint8Array, body: Uint8Array) => {
+    const fit = wallFit(rgb, size, null);
+    if (fit === null) throw new Error("no wall");
+    return wallOpen(rgb, body, size, fit, null, everywhere);
+  };
+  /** The most the letters may show anywhere in a part of the frame, 0 to 255. */
+  const most = (open: Uint8Array, b: { x: number; y: number; w: number; h: number }) => {
+    let top = 0;
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) top = Math.max(top, open[y * size.width + x] ?? 0);
+    return top;
+  };
+  const torso = { x: 90, y: 120, w: 60, h: 90 };
+
+  it.each([
+    ["skin", [236, 188, 150]],
+    ["skin in shadow", [150, 104, 78]],
+    ["black shorts", [28, 28, 30]],
+    ["a green plate", [70, 170, 80]],
+    ["a white pipe", [240, 238, 236]],
+    ["a steel bar, darker than the wall", [150, 150, 152]],
+  ] as const)("%s is never lettered, though the model sees nobody there", (_, colour) => {
+    expect(most(openOf(room([{ ...torso, colour }]), nobody), torso)).toBe(0);
+  });
+
+  it("a body of the wall's own colour (a grey shirt) is never lettered, for the model sees it", () => {
+    expect(most(openOf(room([]), bodyAt(torso)), torso)).toBe(0);
+  });
+
+  it("on a dark wall, a dark machine and the person before it are never lettered, and the wall is", () => {
+    const post = { x: 60, y: 0, w: 14, h: 420 };
+    const open = openOf(room([{ ...post, colour: [18, 20, 22] }, { ...torso, colour: [236, 188, 150] }], 70), nobody);
+    expect(most(open, post)).toBe(0);
+    expect(most(open, torso)).toBe(0);
+    expect(open[150 * size.width + 200]).toBe(255);
+  });
+
+  it("a thin bar's own shine, the wall's colour between its two dark edges, is never lettered", () => {
+    const open = openOf(room([{ x: 20, y: 150, w: 200, h: 3, colour: [90, 90, 92] }, { x: 20, y: 157, w: 200, h: 3, colour: [90, 90, 92] }]), nobody);
+    expect(most(open, { x: 24, y: 150, w: 192, h: 10 })).toBe(0);
+  });
+
+  it("the plain wall is lettered whole, its shading and all, and so is the wall seen between an arm and the body", () => {
+    const open = openOf(room([{ ...torso, colour: [236, 188, 150] }, { x: 180, y: 120, w: 16, h: 90, colour: [236, 188, 150] }]), nobody);
+    for (const [x, y] of [[20, 20], [40, 160], [220, 200], [165, 160]] as const) expect(open[y * size.width + x], `${String(x)},${String(y)}`).toBe(255);
+  });
+
+  it("the floor is never lettered", () => {
+    const floored = room([{ x: 0, y: 200, w: size.width, h: 220, colour: [205, 205, 208] }]);
+    const fit = wallFit(floored, size, 200);
+    if (fit === null) throw new Error("no wall");
+    expect(most(wallOpen(floored, nobody, size, fit, 200, everywhere), { x: 0, y: 200, w: size.width, h: 220 })).toBe(0);
+  });
+
+  it("a frame with no plain wall down its sides or along its top has none to letter", () => {
+    // Shelves of things, each 20 pixels wide and of a colour of its own.
+    const rgb = new Uint8Array(size.width * size.height * 3).map((_, i) => {
+      const at = Math.floor(i / 3);
+      const patch = Math.floor((at % size.width) / 20) + 12 * Math.floor(at / size.width / 20);
+      return (patch * patch * 37 + patch * 101 + (i % 3) * 67) % 251;
+    });
+    expect(wallFit(rgb, size, null)).toBeNull();
+  });
+
+  describe("the made file is read again", () => {
+    const letters = new Uint8Array(size.width * size.height);
+    for (let y = 130; y < 170; y++) letters.fill(255, y * size.width + 40, y * size.width + 200);
+    const own = room([{ ...torso, colour: [236, 188, 150] }]);
+    const lettered = (where: (i: number) => boolean) => own.map((v, at) => ((letters[Math.floor(at / 3)] ?? 0) > 0 && where(Math.floor(at / 3)) ? Math.round(v + (255 - v) * WORD_SEEN) : v));
+    const body = bodyAt(torso);
+
+    it("letters on the wall alone pass; the same letters over the body are found", () => {
+      expect(wordOnBody(lettered((i) => (body[i] ?? 0) === 0), own, body, letters, size)).toBe(0);
+      expect(wordOnBody(lettered(() => true), own, body, letters, size)).toBeGreaterThan(WORD_ON_BODY_MOST);
+    });
+    it("a mask a few pixels off the body it was made for, as a frame late would be, is found", () => {
+      const late = bodyAt({ ...torso, x: torso.x + 10 });
+      expect(wordOnBody(lettered((i) => (late[i] ?? 0) === 0), own, body, letters, size)).toBeGreaterThan(WORD_ON_BODY_MOST);
+    });
+    it("a made file's own colours, a few shades off all over, are not letters", () => {
+      expect(wordOnBody(own.map((v) => Math.min(255, v + 6)), own, body, letters, size)).toBe(0);
+    });
+  });
+});
+
+describe("62d: how high the word is on the wall", () => {
+  const word = { width: 1379, height: 256 };
+  it.each([
+    ["a tall clip", { width: 720, height: 1280 }, { x: 137, y: 445, width: 446, height: 83 }],
+    ["a wide clip", { width: 1280, height: 720 }, { x: 262, y: 204, width: 756, height: 140 }],
+  ] as const)("%s: as Kd saw it, in the middle, 38 %% down", (_, size, placed) => {
+    expect(wordPlace(size, word, WORD_AT)).toEqual(placed);
+  });
+  it("the heights tried go up from there and stop below the top's melt, in every shape", () => {
+    for (const size of [{ width: 720, height: 1280 }, { width: 1280, height: 720 }, { width: 612, height: 1088 }, { width: 640, height: 640 }]) {
+      const heights = wordHeights(size, word);
+      expect(heights[0]).toBe(WORD_AT);
+      expect([...heights].sort((a, b) => b - a)).toEqual(heights);
+      expect(heights.length).toBeGreaterThan(3);
+      for (const at of heights) expect(wordPlace(size, word, at).y).toBeGreaterThanOrEqual(EDGE_MELT_TOP * size.height);
+    }
+  });
+  it.each([
+    ["seen well where Kd saw it: it stays, though higher shows more", [0.5, 0.7, 1], 0.38],
+    ["a quarter of it is enough to stay", [0.25, 0.9, 1], 0.38],
+    ["hidden there at some moment: the height that shows most at its least", [0.06, 0.31, 0.89], 0.28],
+    ["hidden there, and the highest hidden too", [0.03, 0.31, 0.2], 0.33],
+    ["hidden nowhere more than anywhere: where Kd saw it", [0, 0, 0], 0.38],
+    ["two as good: the lower, nearer where Kd saw it", [0.1, 0.6, 0.6], 0.33],
+  ] as const)("%s", (_, leasts, at) => {
+    expect(wordHeight([0.38, 0.33, 0.28].map((h, k) => ({ at: h, least: leasts[k] ?? 0 })))).toBe(at);
+  });
+  it("how much of the word shows is its letters' own share, never the wall's between them", () => {
+    const letters = Uint8Array.from([255, 0, 0, 255]);
+    expect(wordShown(letters, Uint8Array.from([255, 0, 0, 0]))).toBe(0.5);
+    expect(wordShown(letters, Uint8Array.from([255, 255, 255, 255]))).toBe(1);
+  });
+});
 
 describe("53m-i's worst thing: a real person filmed in a gym shown in the app", () => {
   it.each([
@@ -79,13 +231,17 @@ describe("53m-i's worst thing: a real person filmed in a gym shown in the app", 
     expect(() => finalFiles(join("D:", "vidoe referene", "measured squat", "final"))).not.toThrow();
   });
 
-  it("pins the command's two call sites that read a clip (the pose model's and the frame's cut) to clipIn: the guard itself is finalFiles, above", () => {
+  it("pins the command's call sites that read a clip (the pose model's and the frame's cut) to clipIn and to what it made from it: the guard itself is finalFiles, above", () => {
     const tool = readFileSync(new URL("../tools/library-media.ts", import.meta.url), "utf8");
     expect(tool).toContain('const { clip: clipIn, picture: pictureIn } = finalFiles(given);');
     expect(tool).toContain('python(["clip", "--video", clipIn, "--out", clipPointsFile]);');
     expect(tool).toContain('execFileSync("ffmpeg", ["-v", "error", "-y", "-i", clipIn, "-vf", `select=eq(n');
+    // Where the body is (62d): read in his clip and picture alone, and in the frame cut from that clip.
+    expect(tool).toContain('{ name: "picture", from: pictureIn, kind: "picture"');
+    expect(tool).toContain('{ name: "clip", from: clipIn, kind: "clip"');
+    expect(tool.match(/everyBody\([^,)]*/g)).toEqual(["everyBody(file: string", "everyBody(from", "everyBody(pictureIn", "everyBody(clipIn", "everyBody(framePng"]);
     // Nothing else is ever handed to the pose model or cut a frame from.
-    expect(tool.match(/"--video", /g)).toHaveLength(1);
+    expect(tool.match(/"--video", \w+/g)).toEqual(['"--video", file', '"--video", clipIn']);
     expect(tool.match(/select=eq\(n/g)).toHaveLength(1);
   });
 });

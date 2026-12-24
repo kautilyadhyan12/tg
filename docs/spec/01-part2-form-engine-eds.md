@@ -5245,6 +5245,27 @@ camera exercises that had no page.
   never for each ever done: 46,800 sets of three exercises over five years, 184 ms of the database's time (445 opened for each;
   medians of 5, the laptop's Postgres, 2026-12-24).
 
+**As built in 62d (2026-12-24; `rulings/2026-12-24-62d.md`).** KWAZO see-through on the wall behind the person, in every clip and every
+still picture, so that nobody can take them for their own app. The corner's KWAZO stays.
+- **The word** is the app's wordmark alone (`apps/api/tools/library-word.png`, made by `library-mark.py --word`), white, 42 % of it over
+  the wall's own colour, 62 % of the file's width (a wide one's 105 % of its height), its middle 38 % down: as Kd saw it. The clip
+  command lays it in the clip, the page's picture, the small picture made from that, and the camera question's.
+- **Where the wall is** is worked out in every frame (`wallFit`, `wallOpen` in `library-media-lib.ts`): a smooth surface through what is
+  plain down the frame's sides and along its top, fitted again to all that agrees with it above the floor. What is 14 to 22 shades off
+  that surface is no longer wall. What stays still through the clip is not asked: a body that hardly moves (a calf raise's) stays
+  still too, and the letters would lie on it.
+- **Never over the body.** The phone's own pose model says where the body is in each frame (`library-pose.py body`); nothing within 0.6 % of
+  the short side of it is lettered, whatever its colour (a grey shirt), and nothing off the wall's colour is lettered, whoever the
+  model sees (a plate, a bar). The made files are then read again against Kd's own frames, each frame's body read alone, and refused
+  where more than 20 pixels of it are lighter in a patch (`wordOnBody`). The 26: 0 in every frame.
+- **Where the person or a machine hides it** (under a quarter of it showing at some moment, in the clip or its picture) it goes up to the
+  height that shows most at its least, one height for a clip and its picture: the Barbell Front Squat and the four on the Smith
+  machine, 7 to 18 % down. `--word-at <share>` gives a height by hand. On the Smith Machine Squat 30 % of it shows at its least.
+- **A clip has as many frames as Kd's**: his Weight Plate Forward Lunge says 7.667 s for its 184 frames and came out with 185, the word
+  a frame out of step; the check refused it.
+- **The question's points** are read in the frame before the word is on it: with it, the model took an O beside a hand for the hand.
+- **Measured:** all 104 files of the 26 exercises 6.5 MB (6.4 before); a run of the command 70 to 155 s on Kd's laptop, one at a time.
+
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
 - **The picture small for the lists** (`picture.small`: file, width, height, bytes), the made picture scaled to 432 on its long
