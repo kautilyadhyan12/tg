@@ -91,10 +91,10 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
   };
   /** What OpenAI answers next, call by call; the last one again after that. */
   let answers: (() => Response | Promise<Response>)[] = [FINE];
-  let calls: { url: string; init: RequestInit }[] = [];
+  let calls: { url: string; headers: string[]; body: string }[] = [];
   let told: string[] = [];
   const openAi: typeof fetch = async (input, init) => {
-    calls.push({ url: input instanceof Request ? input.url : String(input), init: init ?? {} });
+    calls.push({ url: input instanceof Request ? input.url : String(input), headers: Object.keys(init?.headers ?? {}).sort(), body: typeof init?.body === "string" ? init.body : "" });
     const next = answers.length > 1 ? answers.shift() : answers[0];
     if (next === undefined) throw new Error("no answer set");
     return await next();
@@ -396,10 +396,10 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       // Exactly the model and the photo as it is kept, which holds no place or time: nothing that says whose it is.
       const first = calls[0];
       expect(first?.url).toBe("https://api.openai.com/v1/moderations");
-      expect(Object.keys(first?.init.headers ?? {}).sort()).toEqual(["authorization", "content-type"]);
+      expect(first?.headers).toEqual(["authorization", "content-type"]);
       const stored = (await readFile(join(folder, "person-picture", maya.userId, `${pictureId}.webp`))).toString("base64");
-      expect(JSON.parse(String(first?.init.body))).toEqual({ model: "omni-moderation-latest", input: [{ type: "image_url", image_url: { url: `data:image/webp;base64,${stored}` } }] });
-      for (const call of calls) for (const theirs of [maya.userId, maya.email, "Maya", gym.id, "Genuine", "Leg day"]) expect(String(call.init.body)).not.toContain(theirs);
+      expect(JSON.parse(first?.body ?? "")).toEqual({ model: "omni-moderation-latest", input: [{ type: "image_url", image_url: { url: `data:image/webp;base64,${stored}` } }] });
+      for (const call of calls) for (const theirs of [maya.userId, maya.email, "Maya", gym.id, "Genuine", "Leg day"]) expect(call.body).not.toContain(theirs);
     });
 
     it("a photo or a post sent again after a lost reply is not checked again", { timeout: T }, async () => {
