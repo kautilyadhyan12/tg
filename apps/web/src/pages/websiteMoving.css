@@ -17,7 +17,7 @@
 .pg-moving .pg-plan { position: relative; }
 @container (max-width: 759.98px) {
   .pg-moving .pg-plans { flex-wrap: nowrap; justify-content: flex-start; width: auto; align-self: stretch; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
-    margin: 0 calc(-1 * var(--pg-pad)); padding: 14px var(--pg-pad) 8px; scroll-padding: 0 var(--pg-pad); }
+    margin: -20px calc(-1 * var(--pg-pad)) -40px; padding: 20px var(--pg-pad) 40px; scroll-padding: 0 var(--pg-pad); }
   .pg-moving .pg-plan { flex: 0 0 84%; scroll-snap-align: start; }
   .pg-moving .pg-plans > li:only-child, .pg-moving .pg-plans > .pg-plan-open { flex-basis: 100%; }
   .pg-moving .pg-plans:has(> .pg-plan-open) { align-items: flex-start; }
@@ -38,17 +38,17 @@
 .pg-moving .pg-more:has(:focus-visible) { outline: 3px solid var(--pg-accent); outline-offset: 2px; }
 
 /* Drawn as a box: the week's hours beside the form, how to reach the business, the form. */
-.pg-moving .pg-box { padding: 20px; border: 1px solid var(--pg-line); border-radius: var(--pg-r); background: var(--pg-surface); }
+.pg-moving .pg-box { padding: 20px; border-radius: var(--pg-r); background: var(--pg-plan); box-shadow: var(--pg-lift); }
 
 /* The band between two parts, the width of the window. */
 .pg-band { position: relative; contain: strict; height: 230px; width: 100cqw; margin-inline: calc(50% - 50cqw); overflow: hidden; }
 .pg-track { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 18px; }
 [data-motion='on'] .pg-track { will-change: transform; }
 /* The last picture, fading into the words beside it. */
-.pg-close { position: relative; display: grid; background: var(--pg-surface); overflow: hidden; }
+.pg-close { position: relative; display: grid; overflow: hidden; }
 .pg-close-pic { min-height: 300px; }
 .pg-close-words { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 24px 22px 28px; min-width: 0; }
-.pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 96px; background: linear-gradient(180deg, transparent, var(--pg-surface)); pointer-events: none; }
+.pg-close-words::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 96px; background: linear-gradient(180deg, transparent, var(--pg-page)); pointer-events: none; }
 
 /* The first screen, still or held (Q14-b). Still, as the page arrives and wherever it does not move, it is one screen tall with
    the page's parts right under it; while it moves (`data-motion='on'`, `useMotion`) it is held for six, or for as many as the design has to say (`--pg-screens`). Every style of a
@@ -76,7 +76,7 @@
   .pg-band { height: clamp(240px, 24cqw, 340px); }
   .pg-close { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: clamp(380px, 34cqw, 520px); }
   .pg-close-words { padding: 48px var(--pg-side) 48px var(--pg-gut); gap: 18px; }
-  .pg-close-words::before { top: 0; bottom: 0; left: auto; right: 100%; height: auto; width: min(48%, 280px); background: linear-gradient(90deg, transparent, var(--pg-surface)); }
+  .pg-close-words::before { top: 0; bottom: 0; left: auto; right: 100%; height: auto; width: min(48%, 280px); background: linear-gradient(90deg, transparent, var(--pg-page)); }
 }
 /* ── THE COMIC (Q13-a) ─────────────────────────────────────────────────────
    Ink frames with hard ink shadows, names and headings lettered by hand, the business's colour on its buttons, its headings
@@ -89,8 +89,6 @@
 .pg-comic .pg-name, .pg-comic .pg-h2, .pg-comic .pg-h3, .pg-comic .pg-kicker, .pg-comic .pg-nav-name, .pg-comic .pg-footer-name, .pg-comic .pg-note b { text-transform: uppercase; letter-spacing: 0.02em; }
 .pg-comic .pg-nav-name { font-size: 24px; }
 .pg-comic .pg-footer-name { font-size: 28px; }
-.pg-comic .pg-nav { border-bottom: var(--pg-frame-line); }
-.pg-comic .pg-footer { border-top: var(--pg-frame-line); }
 .pg-in.pg-comic img.pg-wait { background: var(--pg-note); }
 
 /* A panel: its words in a strip over the drawing, never on it. */
@@ -156,9 +154,10 @@
 .pg-comic .pg-box form button[type='submit'] { border: var(--pg-thin); box-shadow: 3px 3px 0 var(--pg-ink); }
 .pg-comic .pg-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--pg-ink); }
 .pg-comic .pg-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--pg-ink); }
-.pg-comic .pg-frame, .pg-comic .pg-plan, .pg-comic .pg-coach, .pg-comic .pg-coach-one, .pg-comic .pg-box, .pg-comic .pg-mid > .pg-facilities > li { border: var(--pg-thin); box-shadow: var(--pg-hard); }
+.pg-comic .pg-frame, .pg-comic .pg-plan, .pg-comic .pg-coach, .pg-comic .pg-coach-one, .pg-comic .pg-box, .pg-comic .pg-class, .pg-comic .pg-mid > .pg-facilities > li, .pg-in.pg-comic [data-tone='colour'] { border: var(--pg-thin); box-shadow: var(--pg-hard); }
+.pg-in.pg-comic [data-tone='colour'] { border-radius: 4px; }
 /* Room for the shadows where a row that slides would cut them. */
-.pg-comic :is(.pg-frames, .pg-team) { padding-bottom: 6px; }
+.pg-comic .pg-frames { padding-bottom: 6px; }
 .pg-comic .pg-mid > .pg-facilities > li { background: var(--pg-note); }
 .pg-in.pg-comic .pg-highlight > .pg-ic { border: var(--pg-thin); }
 .pg-comic .pg-highlight-text .pg-h3 { font-size: 20px; }
@@ -167,9 +166,8 @@
 .pg-comic .pg-coach-face { border-bottom: var(--pg-thin); }
 .pg-comic .pg-coach-role { color: var(--pg-ink); }
 .pg-comic .pg-arrows button { border: var(--pg-thin); }
-.pg-comic .pg-plan-open { border-color: var(--pg-accent); }
 .pg-comic .pg-day { border-color: var(--pg-ink); }
-.pg-comic .pg-reach-line { border: 2px solid var(--pg-ink); border-radius: 4px; }
+.pg-comic .pg-reach-line { border-radius: 4px; }
 .pg-comic .pg-facilities .pg-ic, .pg-comic .pg-ticks .pg-ic { color: var(--pg-accent); }
 /* The business's photos are printed: the dots of a printed page over them. On a computer they are in ink before they are in
    colour; on a phone that alone cost a frame in seven (Q14-b), and a photo lands in colour. */
@@ -183,7 +181,7 @@
 /* Questions and answers are said: the question a bubble, its answer one under it. */
 .pg-comic .pg-faq { gap: 16px; }
 .pg-comic .pg-mid > .pg-faq { max-width: 720px; }
-.pg-comic .pg-qa, .pg-comic .pg-qa:last-child { border: 0; }
+.pg-comic .pg-qa { background: none; box-shadow: none; }
 .pg-comic .pg-qa summary { position: relative; min-height: 48px; padding: 8px 16px; border: var(--pg-thin); border-radius: 20px; background: var(--pg-surface);
   font-size: 20px; line-height: 1.2; gap: 10px; }
 .pg-comic .pg-qa summary::after, .pg-comic .pg-qa > .pg-text::after { content: ''; position: absolute; width: 16px; height: 16px; background: inherit; border-right: var(--pg-thin); border-bottom: var(--pg-thin); }
@@ -193,13 +191,11 @@
 .pg-comic .pg-qa > .pg-text::after { right: 30px; top: -10px; transform: skewX(25deg) rotate(225deg); }
 
 /* The strip and the last picture. Still, the strip shows its middle, every drawing inked in. */
-.pg-comic .pg-band { background: var(--pg-bg) var(--pg-dots); border-block: var(--pg-frame-line); }
 .pg-comic .pg-track { padding: 0 24px; transform: translateX(calc(8cqw - var(--sp, 0.5) * (100% - 84cqw))); }
 .pg-comic .pg-panel.pg-cell { flex: 0 0 auto; height: calc(100% - 48px); aspect-ratio: 3 / 2; }
 .pg-comic[data-motion='on'] .pg-panel.pg-cell { --ink: clamp(0, calc(var(--sp, 0) * 7.5 - var(--k) * 0.9 - 0.4), 1); }
 .pg-comic .pg-cell:nth-child(odd) { rotate: -1deg; }
 .pg-comic .pg-cell:nth-child(even) { rotate: 0.8deg; }
-.pg-comic .pg-close { border-block: var(--pg-frame-line); }
 .pg-comic .pg-panel.pg-close-pic { border: 0; box-shadow: none; }
 .pg-close[data-rise] .pg-inked { transition: clip-path 0.55s ease-out; }
 .pg-close[data-rise='wait'] .pg-inked { clip-path: inset(0 0 100% 0); }

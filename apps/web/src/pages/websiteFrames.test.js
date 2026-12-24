@@ -189,7 +189,8 @@ describe('the coaches’ cards', () => {
 
   it('a look’s row counts in what its card takes from the photo at each side', () => {
     const edge = (on) => said(on, '--pg-edge');
-    expect([edge('.pg-in .pg-team'), said('.pg-coach', 'border')]).toEqual(['2px', '1px solid var(--pg-line)']);
+    // Only a design's own frame takes any: the other looks' cards have no line round them (Kd, 2026-12-24).
+    expect([edge('.pg-in'), edge('.pg-in .pg-team'), said('.pg-coach', 'border')]).toEqual(['0px', undefined, undefined]);
     // Comic's line is drawn 2 px wide on an ordinary screen: a browser rounds a border down to whole dots.
     expect([edge('.pg-comic .pg-team'), said('.pg-comic .pg-coach', 'border'), said('.pg-comic', '--pg-thin')]).toEqual(['4px', 'var(--pg-thin)', '2.5px solid var(--pg-ink)']);
     expect([edge('.pg-cutouts .pg-team'), said('.pg-cutouts .pg-coach:not(.pg-coach-plain) > .pg-coach-face', 'width')]).toEqual(['20px', 'calc(100% - 20px)']);

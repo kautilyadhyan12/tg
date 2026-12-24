@@ -5,11 +5,15 @@ import { describe, expect, it } from 'vitest';
 import { COACH_WORDS, GYM_PAGE_MAX_COACHES, coachSpot } from '@app/shared';
 import {
   addCoach,
+  agreeCoaches,
+  builderPage,
   coachSeen,
   coachesChanged,
+  coachesToAsk,
   draftProblems,
   editCoach,
   fieldsChanged,
+  livePage,
   moveItem,
   newPhotoReplaces,
   pageDraft,
@@ -71,6 +75,46 @@ const draft = () => pageDraft(PAGE);
 const shown = (d, page = PAGE) => previewPage(d, page, GYM, null);
 const coachesOn = (d, page = PAGE) => shown(d, page).timetable.classes.map((c) => [c.name, c.coach]);
 
+describe('Save asks about the people visitors would not see (Kd, 2026-12-24: a trainer added with a photo "non worked")', () => {
+  const named = (list) => list.map((c) => c.name);
+  const added = (name) => editCoach(addCoach(draft(), () => NEW_ID).draft, NEW_ID, 'name', name);
+  const photo = { key: 'k1', place: coachSpot(NEW_ID), preview: 'blob:x', base64: 'x', uploadKey: 'u1' };
+
+  it('somebody added or changed here and not ticked; never somebody ticked, or left as they were on purpose', () => {
+    expect(named(coachesToAsk(added('Dana'), PAGE, true))).toEqual(['Dana']);
+    expect(named(coachesToAsk(toggleCoachAgreed(added('Dana'), NEW_ID), PAGE, true))).toEqual([]);
+    // Jo was saved unticked before: asked about only once something of theirs changes, a photo included.
+    expect(named(coachesToAsk({ ...draft(), headline: 'New' }, PAGE, true))).toEqual([]);
+    expect(named(coachesToAsk(editCoach(draft(), JO_ID, 'words', 'Yoga.'), PAGE, true))).toEqual(['Jo']);
+    expect(named(coachesToAsk({ ...draft(), photos: [...draft().photos.filter((p) => p.place !== coachSpot(JO_ID)), { ...photo, place: coachSpot(JO_ID) }] }, PAGE, true))).toEqual(['Jo']);
+    // The tick taken off here is an answer already.
+    expect(named(coachesToAsk(toggleCoachAgreed(draft(), SAM_ID), PAGE, true))).toEqual([]);
+  });
+
+  it('on Publish, everybody not ticked, since nobody has seen the website before; nobody where the website stays off or the part is hidden', () => {
+    const OFF = { ...PAGE, shown: false };
+    expect(named(coachesToAsk(pageDraft(OFF), OFF, true))).toEqual(['Jo']);
+    expect(named(coachesToAsk(added('Dana'), OFF, false))).toEqual([]);
+    expect(named(coachesToAsk({ ...added('Dana'), parts: ['about'] }, PAGE, true))).toEqual([]);
+  });
+
+  it('nobody with no name yet (Save waits for one), nor somebody who has left the staff', () => {
+    expect(coachesToAsk(added('  '), PAGE, true)).toEqual([]);
+    const left = { ...PAGE, coaches: [{ ...SAM, agreed: false, onStaff: false }, JO] };
+    expect(named(coachesToAsk(editCoach(pageDraft(left), SAM_ID, 'words', 'Bikes.'), left, true))).toEqual([]);
+  });
+
+  it('those who agreed are ticked, and nobody else', () => {
+    const said = agreeCoaches(added('Dana'), [NEW_ID]);
+    expect(said.coaches.map((c) => [c.name, c.agreed])).toEqual([
+      ['Sam O.', true],
+      ['Jo', false],
+      ['Dana', true],
+    ]);
+    expect(agreeCoaches(draft(), []).coaches.map((c) => c.agreed)).toEqual([true, false]);
+  });
+});
+
 describe('the worst thing: nobody in the preview or on the timetable whom visitors would not see', () => {
   it('only a coach ticked as agreed, named, still on the staff and with their part shown', () => {
     expect(shown(draft()).coaches).toEqual([{ id: SAM_ID, name: 'Sam O.', role: 'Head coach', words: 'Spin.' }]);
@@ -97,6 +141,32 @@ describe('the worst thing: nobody in the preview or on the timetable whom visito
     ]);
     // Ticked with no name: nothing to show.
     expect(shown(editCoach(draft(), SAM_ID, 'name', '   ')).coaches).toEqual([]);
+  });
+
+  it('Your website draws the others too, each marked as waiting; Your card and what a visitor would get never have them', () => {
+    const drawn = (d, page = PAGE) => builderPage(d, page, GYM, null).team.map((c) => [c.name, c.waiting]);
+    expect(drawn(draft())).toEqual([
+      ['Sam O.', false],
+      ['Jo', true],
+    ]);
+    expect(drawn(toggleCoachAgreed(draft(), JO_ID))).toEqual([
+      ['Sam O.', false],
+      ['Jo', false],
+    ]);
+    // One just added, before it has a name.
+    expect(drawn(addCoach(draft(), () => NEW_ID).draft).at(-1)).toEqual(['New trainer', true]);
+    // Somebody who left the staff is not drawn, nor is anybody while the part is hidden.
+    const left = { ...PAGE, coaches: [{ ...SAM, onStaff: false }, JO] };
+    expect(drawn(pageDraft(left), left)).toEqual([['Jo', true]]);
+    expect(drawn({ ...draft(), parts: ['about'] })).toEqual([]);
+    // Everything else is as visitors would see it, their names on the timetable included.
+    const { team, ...rest } = builderPage(draft(), PAGE, GYM, null);
+    expect(team).toHaveLength(2);
+    expect(rest).toEqual(shown(draft()));
+    for (const seen of [shown(draft()), livePage(PAGE, GYM)]) {
+      expect(seen).not.toHaveProperty('team');
+      expect(JSON.stringify(seen.coaches)).not.toContain('Jo');
+    }
   });
 
   it('the timetable names a class’s coach only by the name the website shows them under, and never somebody it does not show', () => {

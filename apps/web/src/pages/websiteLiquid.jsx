@@ -5,8 +5,7 @@ import { StageClose, StageFirst } from './websiteStage';
 import { besidePicture } from './websiteStagePaint';
 
 // LIQUID (ROADMAP Stage 2 item 29, Q13-b; spec Part 3 §16.11), as Kd approved it in the demo of 2026-12-18: the business's colour flows
-// over the first screen in dots and gathers into a figure of its kind, under a sun, and flows on as the visitor scrolls. Waves of the
-// same colour run between the parts.
+// over the first screen in dots and gathers into a figure of its kind, under a sun, and flows on as the visitor scrolls.
 
 const url = (src) => `url("${src}")`;
 
@@ -101,15 +100,5 @@ export function LiquidClose({ art, page, memberships }) {
     <StageClose page={page} memberships={memberships}>
       <Dots art={art} phone="close" wide="close" colour={page.colour} still="pg-flow-close" />
     </StageClose>
-  );
-}
-
-/** Two waves between one part and the next. */
-export function LiquidBetween() {
-  return (
-    <div className="pg-waves" data-story aria-hidden="true">
-      <i />
-      <i />
-    </div>
   );
 }

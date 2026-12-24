@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } fr
 import { GYM_PAGE_PART_WORDS, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
-import { Question } from '../../components/console/ConsoleBoxes';
+import { AskSheet, Question } from '../../components/console/ConsoleBoxes';
 import { GymPageView } from '../GymPublicPage';
 import { embedCode, gymPageUrl } from '../gymPublicView';
 import { ColourPicker, LookPicker, LookSwitch, ScreenSwitch, StillHere } from './GymPageLook';
@@ -27,6 +27,7 @@ import {
   ReachControls,
   SectionControls,
   SectionsControls,
+  Tick,
   TopNote,
 } from './GymPageParts';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
@@ -34,7 +35,7 @@ import { pageSuggestions } from './pageWords';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useGymPageDraft } from './useGymPageDraft';
 import { useLeaveGuard } from './useLeaveGuard';
-import { askDraft, hiddenParts, hidePart, movePart, previewPage, problemPart, sectionOf, showPart } from './gymPageView';
+import { askDraft, builderPage, coachesToAsk, coachesWaiting, hiddenParts, hidePart, movePart, problemPart, sectionOf, showPart } from './gymPageView';
 import { CardBox, CardPanel, CardPreview, VisitsBox } from './WebsiteCardBox';
 import { useCardSketch, useWebsiteCard } from './useWebsiteCard';
 import { copiedLink, ownLink } from './websiteCard';
@@ -177,6 +178,8 @@ function Website({ org }) {
   const part = pressed !== null && gymPageSectionIdSchema.safeParse(pressed).success && sectionOf(draft, pressed) === null ? null : pressed;
   const [firstTime, setFirstTime] = useState(false);
   const [offline, setOffline] = useState(false);
+  // The people a Save asks about first, and whether the website is live after it (`coachesToAsk`).
+  const [agreeing, setAgreeing] = useState(null);
 
   const shellRef = useRef(null);
   const viewRef = useRef(null);
@@ -439,6 +442,19 @@ function Website({ org }) {
     contact: (node) => framed('contact', node),
   };
 
+  /** Save, first asking whether the people visitors would not see have agreed to be on the website. */
+  const save = (shown) => {
+    const people = coachesToAsk(draft, page, shown);
+    if (people.length > 0) setAgreeing({ people, shown });
+    else void g.save(shown);
+  };
+  /** Trainers open on the box of the person to tick, wherever in the list they are. */
+  const openPerson = (open) => (id) => {
+    open('coaches');
+    requestAnimationFrame(() => document.getElementById(`coach-box-${id}`)?.scrollIntoView?.({ block: 'start' }));
+  };
+  const bar = { g, off, onSave: save, onOffline: () => setOffline(true), teamTitle: part === 'coaches' && !card.open ? null : partTitle('coaches') };
+
   let panel;
   let foot = null;
   if (g.loadError !== null) {
@@ -510,7 +526,7 @@ function Website({ org }) {
     panel = <CardPanel state={card} changed={mayChange && g.changed} onBack={card.close} onChange={mayChange ? openPart : null} />;
     if (mayChange) {
       foot = (
-        <PublishBar g={g} off={off} onOffline={() => setOffline(true)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => openPart(blockedPart)} />
+        <PublishBar {...bar} onTeam={openPerson(openPart)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => openPart(blockedPart)} />
       );
     }
   } else if (part !== null && mayChange) {
@@ -559,9 +575,8 @@ function Website({ org }) {
     );
     foot = (
       <PublishBar
-        g={g}
-        off={off}
-        onOffline={() => setOffline(true)}
+        {...bar}
+        onTeam={openPerson(setPart)}
         fixTitle={blockedPart === null ? null : partTitle(blockedPart)}
         onFix={part === blockedPart ? null : () => setPart(blockedPart)}
       />
@@ -629,12 +644,12 @@ function Website({ org }) {
     );
     if (mayChange) {
       foot = (
-        <PublishBar g={g} off={off} onOffline={() => setOffline(true)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => setPart(blockedPart)} />
+        <PublishBar {...bar} onTeam={openPerson(setPart)} fixTitle={blockedPart === null ? null : partTitle(blockedPart)} onFix={() => setPart(blockedPart)} />
       );
     }
   }
 
-  const shown = page === null ? null : previewPage(draft, page, org, hours.value);
+  const shown = page === null ? null : builderPage(draft, page, org, hours.value);
 
   return (
     <div ref={shellRef} className="c-wb" data-testid="website-builder">
@@ -675,6 +690,18 @@ function Website({ org }) {
         {/* Next or Publish, always in sight: under the panel on a wide screen, along the foot of the window on a phone. */}
         {foot}
       </div>
+      {agreeing !== null ? (
+        <AgreedBox
+          people={agreeing.people}
+          verb={page.shown ? 'Save' : 'Publish'}
+          busy={g.busy}
+          onSave={async (ids) => {
+            await g.save(agreeing.shown, ids);
+            setAgreeing(null);
+          }}
+          onClose={() => setAgreeing(null)}
+        />
+      ) : null}
       {offline ? (
         <Question
           title="Take your website offline?"
@@ -709,7 +736,61 @@ function Website({ org }) {
   );
 }
 
-/** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands. */
+/** Asked before a Save (Kd, 2026-12-24): people on the website only once they agreed to be, so a Save that would leave somebody just
+ *  added off it says so and asks. One: yes or not yet. More: a tick for each. */
+function AgreedBox({ people, verb, busy, onSave, onClose }) {
+  const [said, setSaid] = useState([]);
+  if (people.length === 1) {
+    const [{ id, name: typed }] = people;
+    const name = typed.trim();
+    return (
+      <AskSheet
+        title={`Has ${name} agreed to be on your website?`}
+        onClose={onClose}
+        busy={busy}
+        footer={
+          <>
+            <button type="button" onClick={() => void onSave([id])} disabled={busy} className="c-btn c-btn-lg c-btn-p">
+              Yes, show them
+            </button>
+            <button type="button" onClick={() => void onSave([])} disabled={busy} className="c-btn c-btn-lg c-btn-s">
+              Not yet
+            </button>
+          </>
+        }
+      >
+        <p className="c-s15 c-t2 m-0">Visitors then see {name}’s name, words and photo.</p>
+        <p className="c-s15 c-t2 m-0">If not yet, your changes are still saved, and {name} stays off your website until you tick that they agreed.</p>
+      </AskSheet>
+    );
+  }
+  return (
+    <AskSheet
+      title="Who has agreed to be on your website?"
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <button type="button" onClick={() => void onSave(said)} disabled={busy} className="c-btn c-btn-lg c-btn-p">
+          {said.length === 0 ? `${verb} without showing them` : `${verb} and show ${said.length}`}
+        </button>
+      }
+    >
+      <p className="c-s15 c-t2 m-0">Visitors see the name, words and photo of each person you tick. The others are saved, and stay off your website.</p>
+      <div className="flex flex-col gap-1">
+        {people.map(({ id, name }) => (
+          <Tick key={id} checked={said.includes(id)} label={name.trim()} disabled={busy} onChange={(on) => setSaid(on ? [...said, id] : said.filter((one) => one !== id))} />
+        ))}
+      </div>
+    </AskSheet>
+  );
+}
+
+/** Whom the bar names: two, then how many more. */
+const namesOf = (people) => {
+  const names = people.map((c) => c.name.trim());
+  return names.length <= 2 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+};
+
 /** The day KWAZO took the website down, as the business reads dates, in its own time zone. */
 function takenDownDay(at, timezone) {
   const when = new Date(at);
@@ -720,7 +801,9 @@ function takenDownDay(at, timezone) {
   }
 }
 
-function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
+/** Publish, Save changes and Take offline, at the foot of the side panel, with a line saying where the website stands, and who is
+ *  not shown on it though they are in Your website (`onTeam` opens the box of the first; `teamTitle` is null where the list is open already). */
+function PublishBar({ g, off, onOffline, onSave, teamTitle, onTeam, fixTitle = null, onFix = null }) {
   const { page } = g;
   const live = page.shown;
   // Taken down by KWAZO (Q6): what is saved is kept, and visitors see none of it until it is back.
@@ -738,6 +821,8 @@ function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
       : g.changed
         ? 'Not published yet. Press Publish to put your website online.'
         : 'Not published yet. Press Publish to put it online.');
+  const waiting = live && !down && !g.changed && g.error === null ? coachesWaiting(g.draft, page) : [];
+  const unseen = waiting.length === 0 ? '' : ` ${namesOf(waiting)} ${waiting.length === 1 ? 'isn’t' : 'aren’t'} shown until you tick that they agreed.`;
   return (
     <div className="c-wb-foot">
       <p
@@ -745,8 +830,13 @@ function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
         role={g.error !== null || g.blocked ? 'alert' : 'status'}
         style={{ color: g.error !== null || g.blocked ? 'var(--bad)' : g.done !== null ? 'var(--good)' : 'var(--t2)' }}
       >
-        {status}
+        {`${status}${unseen}`}
       </p>
+      {waiting.length > 0 ? (
+        <button type="button" onClick={() => onTeam(waiting[0].id)} className="c-btn c-btn-s">
+          {teamTitle === null ? `Go to ${waiting[0].name.trim()}` : `Open ${teamTitle}`}
+        </button>
+      ) : null}
       {g.blocked && onFix !== null ? (
         <button type="button" onClick={onFix} className="c-btn c-btn-s">
           Open {where}
@@ -763,12 +853,12 @@ function PublishBar({ g, off, onOffline, fixTitle = null, onFix = null }) {
         </button>
       ) : null}
       {!live && g.changed ? (
-        <button type="button" onClick={() => void g.save(false)} disabled={off || g.blocked} className="c-btn c-btn-s">
+        <button type="button" onClick={() => onSave(false)} disabled={off || g.blocked} className="c-btn c-btn-s">
           Save for later
         </button>
       ) : null}
       {!live || g.changed ? (
-        <button type="button" onClick={() => void g.save(true)} disabled={off || g.blocked} className="c-btn c-btn-p c-btn-lg ml-auto">
+        <button type="button" onClick={() => onSave(true)} disabled={off || g.blocked} className="c-btn c-btn-p c-btn-lg ml-auto">
           {g.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           {live ? 'Save changes' : 'Publish'}
         </button>

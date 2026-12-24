@@ -1177,6 +1177,13 @@ describe('the coaches and the classes (Q11)', () => {
     expect(within(part.closest('section')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Jo Ann Ward']);
     expect(screen.queryByRole('img', { name: 'Sam O.' })).toBeNull();
     expect(document.body.innerHTML).not.toContain(C);
+    // Nor is anybody a business has not ticked, whatever else a page carries: the list with them is Your website's own.
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, coaches: [JO], team: [{ ...SAM, waiting: true }, { ...JO, waiting: false }], photos: placed([[C, coach(A)]]) } } });
+    draw();
+    await screen.findByRole('heading', { name: 'Trainers' });
+    expect(screen.queryByText(/Sam O\.|Not shown/)).toBeNull();
+    expect(document.body.innerHTML).not.toContain(C);
     // Nor named on the timetable, though the class arrived with the name.
     expect(screen.getByText('Spin', { selector: 'b' })).toBeTruthy();
     expect(screen.queryByText(/Sam O\./)).toBeNull();

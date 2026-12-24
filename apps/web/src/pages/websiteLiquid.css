@@ -14,19 +14,8 @@
 /* Where the opening words start higher (a special offer), the figure stands higher too: its top is empty. */
 .pg-liquid.pg-in:has(.pg-offer) .pg-stage { --art: 0.6; --up: -0.09; }
 
-/* Two waves along the line between two parts. */
-.pg-waves { position: relative; z-index: 1; height: 32px; margin-block: -16px; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 32px; pointer-events: none; }
-.pg-waves i { position: absolute; top: 0; left: 0; width: calc(100% + 320px); height: 24px; background: var(--pg-accent); opacity: 0.7;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cpath d='M0 12C53 0 107 0 160 12S267 24 320 12' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / 320px 24px repeat-x;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='24'%3E%3Cpath d='M0 12C53 0 107 0 160 12S267 24 320 12' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E") 0 0 / 320px 24px repeat-x; }
-.pg-waves i + i { top: 8px; width: calc(100% + 440px); opacity: 0.35; -webkit-mask-size: 440px 24px; mask-size: 440px 24px; }
-[data-motion='on'] .pg-waves i { animation: pg-wave 7s linear infinite; }
-[data-motion='on'] .pg-waves i + i { animation: pg-wave-back 11s linear infinite; }
-@keyframes pg-wave { to { transform: translateX(-320px); } }
-@keyframes pg-wave-back { from { transform: translateX(-440px); } to { transform: none; } }
-
 /* The last picture is in the business's colour, the dots on the page's own dark beside the words. */
-.pg-liquid .pg-close { border: 0; background: var(--pg-bg); }
+.pg-liquid .pg-close { margin-inline: var(--pg-rim); border-radius: calc(var(--pg-r) + 12px); }
 .pg-liquid .pg-close-words { background: var(--pg-fill); }
 .pg-liquid .pg-close-words, .pg-liquid .pg-close-words .pg-text { color: var(--pg-on-fill); }
 .pg-liquid .pg-close-words::before { background: linear-gradient(180deg, transparent, var(--pg-fill)); }

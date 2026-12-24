@@ -4082,7 +4082,7 @@ button.c-ov-money-who {
 .c-wb-idea:disabled:not(.c-wb-idea-on) .c-t1,
 .c-wb-idea:disabled:not(.c-wb-idea-on) .c-t2 { color: var(--dis-t); }
 /* One highlight or question being written (Q9-b): its boxes and buttons together in a frame. */
-.c-wb-item { padding: 14px; border: 1px solid var(--ctl-line); border-radius: 12px; background: var(--sheet); }
+.c-wb-item { scroll-margin-top: 80px; padding: 14px; border: 1px solid var(--ctl-line); border-radius: 12px; background: var(--sheet); }
 /* A tick that cannot be pressed yet (the address's while its box is empty, Q9-a): its square greyed, its words in the
    switched-off colour, 4.5 to 1, never faded below it. */
 .c-wb-tick:disabled { cursor: default; }
@@ -4103,6 +4103,9 @@ button.c-ov-money-who {
 .c-pged-frame[data-size='phone'] { max-width: 390px; }
 .c-wb-part { position: relative; min-width: 0; border-radius: 14px; }
 .c-wb-part-on { box-shadow: 0 0 0 3px var(--accent); }
+/* Somebody in Your website whom visitors do not see yet, in the business's own colours. */
+.c-wb-wait { width: fit-content; margin: 0 0 6px; padding: 5px 12px; border-radius: 999px; background: var(--pg-ink); color: var(--pg-bg); font-size: 14px; font-weight: 600; line-height: 1.4; }
+:is(.pg-coach-plain, .pg-calm) .c-wb-wait { margin-inline: auto; }
 .c-wb-hit {
   position: absolute;
   inset: 0;

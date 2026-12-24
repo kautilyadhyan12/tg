@@ -1,7 +1,7 @@
 /* X-RAY (Q13-b). The plan is seen through a window behind the line of light: the window goes with the line and the plan is moved back
    in it by as much, so it stands still (`paintScan`). `--x0` is where the line starts and `--x1` how far it goes, in hundredths of
    the picture (`SCANS`); `--k` how far along a still page has it. */
-.pg-xray { --pg-r: 4px; --pg-glow-line: 0 0 18px 4px color-mix(in srgb, var(--pg-beam) 62%, transparent); }
+.pg-xray { --pg-glow-line: 0 0 18px 4px color-mix(in srgb, var(--pg-beam) 62%, transparent); }
 .pg-scan { --x0: 8; --x1: 84; --k: 0; --x: calc(var(--x0) + var(--x1) * var(--k)); position: absolute; inset: 0; overflow: hidden; container-type: size; }
 .pg-scan-window { position: absolute; top: 0; bottom: 0; left: 0; width: 46%; overflow: hidden; transform: translateX(calc((var(--x) - 45) / 46 * 100%));
   -webkit-mask-image: linear-gradient(90deg, transparent 10%, black 40%, black 96%, transparent); mask-image: linear-gradient(90deg, transparent 10%, black 40%, black 96%, transparent); }
@@ -17,14 +17,6 @@
   opacity: 0; transition: opacity 0.2s ease-out; }
 .pg-lens[data-open='yes'] { opacity: 1; }
 .pg-lens-plan { position: absolute; left: 168px; top: 168px; width: 100cqw; height: 100cqh; }
-
-/* The page is squared paper, its boxes marked at their corners as a plan's are. */
-.pg-xray.pg-in { --grid: color-mix(in srgb, var(--pg-beam) 7%, transparent); background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px, var(--pg-bg); }
-.pg-xray :is(.pg-plan, .pg-coach, .pg-box, .pg-mid > .pg-facilities > li) { --c: var(--pg-beam); background:
-  linear-gradient(var(--c), var(--c)) 0 0 / 14px 2px, linear-gradient(var(--c), var(--c)) 0 0 / 2px 14px, linear-gradient(var(--c), var(--c)) 100% 0 / 14px 2px, linear-gradient(var(--c), var(--c)) 100% 0 / 2px 14px,
-  linear-gradient(var(--c), var(--c)) 0 100% / 14px 2px, linear-gradient(var(--c), var(--c)) 0 100% / 2px 14px, linear-gradient(var(--c), var(--c)) 100% 100% / 14px 2px, linear-gradient(var(--c), var(--c)) 100% 100% / 2px 14px,
-  var(--pg-surface); background-repeat: no-repeat; background-origin: border-box; }
-.pg-xray .pg-stop-chips li { border-radius: 4px; }
 
 /* A piece is wiped in from left to right behind a line of light, which its cover carries on its own edge and which thins out as it
    gets there; a photo comes out of its blue plan the same way. */

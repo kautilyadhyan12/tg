@@ -18,8 +18,8 @@ describe('the worst thing: words a visitor cannot read', () => {
   it('every word on the page is 7 to 1 or more on what it sits on, in every look and every colour', () => {
     const pairs = wordPairs();
     // Nine looks: words and grey words on 5 backgrounds, a problem on 3, and per colour 1 button and 3 page pairs; in Comic the
-    // strip over each drawing: words, grey words and each of the nine colours; and those and a problem on the four dark looks' band.
-    expect(pairs).toHaveLength(9 * (10 + 3 + 9 * 4) + (2 + 9) + DARK.length * (2 + 1 + 9));
+    // strip over each drawing: words, grey words and each of the nine colours; and those and a problem on the six looks' own band.
+    expect(pairs).toHaveLength(9 * (10 + 3 + 9 * 4) + (2 + 9) + (DARK.length + 2) * (2 + 1 + 9));
     const low = pairs.filter(([, words, behind]) => contrast(words, behind) < 7).map(([what, words, behind]) => `${what}: ${contrast(words, behind).toFixed(2)}`);
     expect(low).toEqual([]);
   });
@@ -124,7 +124,21 @@ describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
     for (const behind of ['--pg-bg', '--pg-surface', '--pg-plan', '--pg-on-fill']) expect(band(behind), behind).toBe('var(--pg-strong)');
     for (const words of ['--pg-ink', '--pg-muted', '--pg-accent', '--pg-fill']) expect(band(words), words).toBe('var(--pg-on-strong)');
     // Paper cutouts' strip there stays the page's own paper, with the page's own words on it.
-    expect([said(".pg-in.pg-cutouts [data-tone='colour']", '--pg-surface'), said(".pg-in.pg-cutouts [data-tone='colour'] .pg-h2", 'color'), said('.pg-in', '--pg-words-ink')]).toEqual(['var(--pg-tone)', 'var(--pg-words-ink)', 'var(--pg-ink)']);
+    expect([said(".pg-in.pg-cutouts [data-tone='colour']", '--pg-surface'), said('.pg-in.pg-cutouts', '--pg-paper'), said(".pg-in.pg-cutouts [data-tone='colour'] .pg-h2", 'color'), said('.pg-in', '--pg-words-ink')]).toEqual(['var(--pg-paper)', 'var(--pg-surface)', 'var(--pg-words-ink)', 'var(--pg-ink)']);
+  });
+
+  it('one part runs into the next, and no box has a line round it (Kd, 2026-12-24: "hard cuted with visible strct outline")', () => {
+    const said = styleSaid(styleRules(css));
+    // A part on the look's other background comes out of the page's own and goes back into it; the coloured one is a panel.
+    expect(said(".pg-in [data-tone='other']", 'background')).toMatch(/^linear-gradient\(var\(--pg-page\), .+, var\(--pg-page\)\)$/);
+    expect(said('.pg-footer', 'background')).toMatch(/^linear-gradient\(var\(--pg-page\), /);
+    expect(['margin-inline', 'border-radius'].map((name) => said(".pg-in [data-tone='colour']", name))).toEqual(['var(--pg-rim)', 'calc(var(--pg-r) + 12px)']);
+    // What may have a line: a button, a tag, a box to type in, the keyboard's mark, the foot's last row; Comic's ink and the paper's own edge.
+    const lined = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /(?<![-\w])border(-(top|bottom|left|right|block|inline))?:(?!\s*(0|none)\b)/.test(body))
+      .map(([, at]) => at.trim())
+      .filter((at) => !/pg-comic|::after$|\.pg-lens$/.test(at));
+    expect([...new Set(lined)].sort()).toEqual(['.pg-btn', '.pg-cutouts .pg-coach-one', '.pg-cutouts .pg-frames .pg-frame', '.pg-day', '.pg-footer-base', '.pg-offer-tag', '.pg-report-box', '.pg-report-text', '.pg-tag']);
   });
 
   it('Calm has every heading in the middle, on a phone too', () => {

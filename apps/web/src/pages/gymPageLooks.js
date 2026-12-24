@@ -49,9 +49,9 @@ export const PAGE_LOOKS = {
     shade: 'dark',
     line: 'A dark page with big capital letters.',
     bg: '#0E0E10',
-    surface: '#19191C',
-    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
-    band: '#1D1D21',
+    surface: '#202024',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#151518',
     plan: '#202024',
     field: '#0E0E10',
     footer: '#000000',
@@ -105,6 +105,8 @@ export const PAGE_LOOKS = {
     line: 'A hand-drawn comic of a first visit. It moves as visitors scroll.',
     bg: '#F6EEDF',
     surface: '#FFFBF4',
+    // The comic is one sheet of paper, from the top of the page to its foot.
+    band: '#F6EEDF',
     plan: '#FFFBF4',
     field: '#F6EEDF',
     footer: '#F6EEDF',
@@ -123,10 +125,10 @@ export const PAGE_LOOKS = {
     shade: 'dark',
     line: 'A line of light shows the plan under a drawn room. It moves as visitors scroll.',
     bg: '#0B0B0D',
-    surface: '#161514',
-    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
-    band: '#1D1C1A',
-    plan: '#161514',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
     field: '#0B0B0D',
     footer: '#0B0B0D',
     edge: '#324456',
@@ -145,6 +147,8 @@ export const PAGE_LOOKS = {
     line: 'Drawings and cut-outs taped onto paper. It moves as visitors scroll.',
     bg: '#F5EEE7',
     surface: '#FFFFFF',
+    // The board is one sheet, from the top of the page to its foot.
+    band: '#F5EEE7',
     plan: '#FFFFFF',
     field: '#FFFFFF',
     footer: '#F5EEE7',
@@ -163,10 +167,10 @@ export const PAGE_LOOKS = {
     shade: 'dark',
     line: 'Flowing dots of colour that gather into a figure. It moves as visitors scroll.',
     bg: '#0B0B0D',
-    surface: '#161514',
-    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
-    band: '#1D1C1A',
-    plan: '#161514',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
     field: '#0B0B0D',
     footer: '#0B0B0D',
     edge: '#33312F',
@@ -182,10 +186,10 @@ export const PAGE_LOOKS = {
     shade: 'dark',
     line: 'Starts close up, then pulls back to the whole room. It moves as visitors scroll.',
     bg: '#0B0B0D',
-    surface: '#161514',
-    // Every other part of the page lies on this (`websiteLayout.css`), a step the eye sees from the page's own black.
-    band: '#1D1C1A',
-    plan: '#161514',
+    surface: '#1D1C1A',
+    // Every other part of the page lies on this (`websiteLayout.css`), between the page's own black and a box.
+    band: '#121211',
+    plan: '#1D1C1A',
     field: '#0B0B0D',
     footer: '#0B0B0D',
     edge: '#33312F',
@@ -282,6 +286,7 @@ export function pageColours(look, colour) {
     '--pg-surface': l.surface,
     '--pg-page': l.bg,
     '--pg-tone': l.band ?? l.surface,
+    '--pg-tone-card': l.band === undefined ? l.bg : l.plan,
     '--pg-plan': l.plan,
     '--pg-field': l.field,
     '--pg-footer': l.footer,

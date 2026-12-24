@@ -535,6 +535,12 @@ function Coaches({ title, coaches, photos, onOpen, tone, flip = false }) {
   const { shape, sized, learn } = useShapes();
   const slide = (way) => row.current?.scrollBy?.({ left: way * row.current.clientWidth, behavior: lessMotion() ? 'instant' : 'smooth' });
   const team = coaches.map((c) => ({ c, photo: photos.find((one) => one.place === coachSpot(c.id)) }));
+  // Somebody just added in Your website is brought into sight where the row slides.
+  const drawn = useRef(team.length);
+  useEffect(() => {
+    if (team.length > drawn.current) row.current?.scrollTo?.({ left: row.current.scrollWidth, behavior: 'instant' });
+    drawn.current = team.length;
+  }, [team.length]);
   const shapes = team.filter((one) => one.photo !== undefined).map((one) => coachShape(shape(one.photo)));
   const as = teamAs(shapes, team.length);
   // Past four the row slides; four photos beside each other are too narrow under 1,000 px, and slide there.
@@ -546,6 +552,7 @@ function Coaches({ title, coaches, photos, onOpen, tone, flip = false }) {
   );
   const said = (c, words = true) => (
     <div className="pg-coach-text">
+      {c.waiting === true ? <span className="c-wb-wait">Not shown</span> : null}
       <h3 className="pg-h3">{c.name}</h3>
       {c.role !== '' ? <p className="pg-coach-role">{c.role}</p> : null}
       {words && c.words !== '' ? <p className="pg-text">{c.words}</p> : null}
@@ -725,7 +732,7 @@ const EMPTY_PART = {
   hours: 'There are no opening hours to show here.',
   classes: 'No classes in the next 7 days. Visitors don’t see this part until there are some in Classes.',
   coaches: 'Nobody added yet. Visitors don’t see this part until you add someone and tick that they agreed to be on your website.',
-  coachesUnseen: 'Nobody here is shown to visitors yet. Each person is shown once you tick that they agreed to be on your website.',
+  coachesUnseen: 'Nobody here is shown to visitors: the people you added are no longer on your staff.',
   section: 'Nothing written yet. Visitors don’t see this section until you write something or add a photo.',
 };
 /** A section of the business's own with no title yet, in Your website only: Save waits for one. */
@@ -909,7 +916,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const shownNames = new Set(team.map((c) => c.name));
   const sent = shows.includes('classes') ? (page.timetable ?? null) : null;
   const timetable = sent === null ? null : { ...sent, classes: sent.classes.map((c) => (c.coach !== null && !shownNames.has(c.coach) ? { ...c, coach: null } : c)) };
-  const teamPhotos = photos.filter((photo) => isCoachSpot(photo.place) && team.some((c) => c.id === coachOfSpot(photo.place)));
+  // Your website draws those visitors do not see yet as well, each marked so; nobody else's page is ever given them.
+  const people = editor !== null && shows.includes('coaches') ? (page.team ?? team) : team;
+  const teamPhotos = photos.filter((photo) => isCoachSpot(photo.place) && people.some((c) => c.id === coachOfSpot(photo.place)));
   const has = {
     about: hasAbout || placed('about').length > 0,
     highlights: highlights.length > 0,
@@ -1077,7 +1086,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
       />
     ),
     classes: has.classes ? <Timetable title={titleOf('classes')} timetable={timetable} reader={reader} tone={toneOf('classes')} /> : null,
-    coaches: has.coaches ? <Coaches title={titleOf('coaches')} coaches={team} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} tone={toneOf('coaches')} flip={turned.get('coaches') === true} /> : null,
+    coaches: people.length > 0 ? <Coaches title={titleOf('coaches')} coaches={people} photos={teamPhotos} onOpen={(photo) => setViewing(viewable.indexOf(photo))} tone={toneOf('coaches')} flip={turned.get('coaches') === true} /> : null,
     faq: has.faq
       ? laid(
           'faq',
@@ -1137,7 +1146,9 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
       </section>
     ) : null,
   };
-  const part = (name) => (editor === null ? sections[name] : editor.part(name, has[name] ? sections[name] : empty(name), !has[name]));
+  /** Whether there is anything to draw in a part: in Your website, people visitors do not see yet too. */
+  const holds = (name) => has[name] || (name === 'coaches' && people.length > 0);
+  const part = (name) => (editor === null ? sections[name] : editor.part(name, holds(name) ? sections[name] : empty(name), !holds(name)));
   // In Your website the whole of Get in touch is one frame, but where the week's hours, a part of their own, stand in it: then the form is.
   const form = (
     <div className="pg-box">
@@ -1279,9 +1290,7 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
       if (plan !== null && plan.own === name) node = withPhotos(name, node, placed('about'), inAbout, photosWords('about'));
       if (plan !== null && plan.own === 'under' && name === 'about') node = withPhotos(name, node, placed('about'), inAbout, photosWords('about'));
       out.push(<Fragment key={name}>{node}</Fragment>);
-      if (design === null) continue;
-      if (name === bandAfter) out.push(<design.Band key="band" art={art} page={page} />);
-      else if (design.Between !== null) out.push(<design.Between key={`after ${name}`} />);
+      if (design !== null && name === bandAfter) out.push(<design.Band key="band" art={art} page={page} />);
     }
     return out;
   };

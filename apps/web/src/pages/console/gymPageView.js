@@ -2,6 +2,7 @@
 // it. Everything waits for Save or Publish.
 import {
   COACH_WORDS,
+  coachesWords,
   GYM_CONTACT_WORDS,
   GYM_FACILITIES,
   GYM_FACILITY_WORDS,
@@ -261,6 +262,24 @@ export function coachOnStaff(coach, page) {
 
 /** Whether visitors see the coach with the draft saved: ticked as agreed, named, and still on the staff where linked to it. */
 export const coachSeen = (coach, page) => coach.agreed && oneLine(coach.name) !== '' && coachOnStaff(coach, page);
+
+/** The coaches in the draft visitors do not see yet: on the staff where linked to it, and not ticked or not named. */
+export const coachesWaiting = (draft, page) =>
+  draft.parts.includes('coaches') ? draft.coaches.filter((c) => coachOnStaff(c, page) && !coachSeen(c, page)) : [];
+
+/** Whom a Save asks about, since they would be saved and seen by nobody: named, never ticked, and added or changed here (their
+ *  photo too), or anybody not ticked where the website goes live with this Save. `shown`: whether it is live after it. A tick taken
+ *  off here was an answer. */
+export function coachesToAsk(draft, page, shown) {
+  if (!shown) return [];
+  const was = pageDraft(page);
+  const theirs = (one, id) => JSON.stringify([one.coaches.filter((c) => c.id === id).map(tidyCoach), one.photos.filter((photo) => photo.place === coachSpot(id)).map((photo) => photo.key)]);
+  const unticked = (id) => was.coaches.some((c) => c.id === id && c.agreed);
+  return coachesWaiting(draft, page).filter((c) => !c.agreed && oneLine(c.name) !== '' && !unticked(c.id) && (!page.shown || theirs(draft, c.id) !== theirs(was, c.id)));
+}
+
+/** The draft with these coaches ticked as agreed. */
+export const agreeCoaches = (draft, ids) => ({ ...draft, coaches: draft.coaches.map((c) => (ids.includes(c.id) ? { ...c, agreed: true } : c)) });
 
 /** The next seven days of classes as visitors would read them: a class's coach named only for a coach the website shows,
  *  by the name it shows them under. */
@@ -610,6 +629,18 @@ export function previewPage(draft, page, gym, hours) {
     coachesUnseen: draft.coaches.length - team.length,
     // Your website only: an offer visitors do not see, and why (its last day has passed, or it has no title yet).
     offerUnseen: draft.offer === null || offerSeen ? null : { ended: offerEnded(draft.offer, today), ends: draft.offer.ends },
+  };
+}
+
+/** What Your website draws: the page as visitors would see it, and in `team` its coaches with those visitors do not see yet, each
+ *  marked `waiting`. Nothing made for a visitor is built from it: a card and the website itself never have `team`. */
+export function builderPage(draft, page, gym, hours) {
+  const waiting = new Set(coachesWaiting(draft, page).map((c) => c.id));
+  const team = draft.parts.includes('coaches') ? draft.coaches.filter((c) => waiting.has(c.id) || coachSeen(c, page)) : [];
+  const unnamed = `New ${coachesWords(gym?.orgType).one}`;
+  return {
+    ...previewPage(draft, page, gym, hours),
+    team: team.map(tidyCoach).map(({ id, name, role, words }) => ({ id, name: name === '' ? unnamed : name, role, words, waiting: waiting.has(id) })),
   };
 }
 
