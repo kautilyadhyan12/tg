@@ -284,6 +284,7 @@ function PhotoPart() {
         <MyAvatar name={state.user.displayName} size={56} />
         <Button label={has ? "Change photo" : "Add a photo"} kind="plain" small onPress={() => { setOpen(true); }} />
       </View>
+      {mine.waiting ? <Txt kind="small">The staff are checking your photo. Other members see your initials until they allow it.</Txt> : null}
       <MyPictureBox open={open} has={has} onClose={() => { setOpen(false); }} />
     </Part>
   );

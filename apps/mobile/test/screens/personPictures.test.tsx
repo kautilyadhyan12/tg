@@ -242,6 +242,54 @@ describe("the person's own page", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  // The worst thing for the check (44e): a photo it refused said to be up, or sent to the staff with no press.
+  it("one the check refuses is not theirs to show: it goes to the staff only when they press to ask, as the same photo", async () => {
+    let held: string | null = null;
+    const bodies: { pictureKey: string; askStaff?: boolean }[] = [];
+    const server = await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body === undefined || body === null) return { status: 200, body: { pictureId: held, mayAdd: true, waiting: held !== null } };
+        const sent = body as { pictureKey: string; askStaff?: boolean };
+        bodies.push(sent);
+        if (sent.askStaff !== true) return refusal(400, "photo_refused", "This photo can't be shown here. It looks like it shows nudity.");
+        held = MINE;
+        return { status: 200, body: { pictureId: held, mayAdd: true, waiting: true } };
+      },
+      [ASK]: () => ({ status: 200, body: { pictures: held === null ? [] : [picture(RAVI.id, held, { hidden: "checking" })] } }),
+    });
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    expect(await screen.findByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
+    expect(screen.getByText("The staff at the places you belong to will see it. Other members see your initials until they allow it.")).toBeTruthy();
+    // Sending it again would only be refused again, and another can be chosen.
+    expect(within(screen.getByTestId("my-picture-failed")).queryByLabelText("Try again")).toBeNull();
+    expect(screen.getByLabelText("Choose a photo")).toBeTruthy();
+    expect(bodies.map((b) => b.askStaff)).toEqual([undefined]);
+    expect(profile().queryByTestId(`person-picture-${RAVI.id}`)).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText("Ask the staff to check it"));
+    expect(await screen.findByText("Sent to the staff. Other members see your initials until they allow it.")).toBeTruthy();
+    expect(bodies.map((b) => b.askStaff)).toEqual([undefined, true]);
+    expect(new Set(bodies.map((b) => b.pictureKey)).size).toBe(1);
+    await fireEvent.press(screen.getByLabelText("Done"));
+    expect(await profile().findByText("Your photo is hidden from other members while the staff at Iron House check it.")).toBeTruthy();
+    expect(server.asked.filter((a) => a.method === "PUT")).toHaveLength(2);
+  });
+
+  it.each([
+    ["photo_not_checked", 503, "Your photo couldn't be checked, so it wasn't added. Try again in a minute.", true],
+    ["photo_refused_no_staff", 400, "This photo can't be shown here. It looks like it shows nudity.", false],
+  ] as const)("%s: never offers staff to ask, and Try again only where it may work", async (error, status, words, again) => {
+    await openMine({ [MY_PICTURE_PATH]: (body) => (body === undefined || body === null ? { status: 200, body: { pictureId: null, mayAdd: true } } : refusal(status, error, words)) });
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByLabelText("Ask the staff to check it")).toBeNull();
+    expect(within(screen.getByTestId("my-picture-failed")).queryByLabelText("Try again") !== null).toBe(again);
+  });
+
   it("a photo just added is not undone by an older answer that arrives after it", async () => {
     let answerOld: (reply: Reply) => void = () => undefined;
     const old = new Promise<Reply>((resolve) => {

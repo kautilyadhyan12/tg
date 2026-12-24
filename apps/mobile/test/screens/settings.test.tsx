@@ -400,6 +400,14 @@ describe("Account", () => {
     expect(screen.getByText("You’re under 18, so you’re hidden until you switch this off.")).toBeTruthy();
   });
 
+  it.each([true, false])("Your photo says when the staff are checking it: %s (44e)", async (waiting) => {
+    const server = fakeServer(routes({ [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: IRON.id, mayAdd: true, waiting } }) }));
+    await openSettings(server.ask);
+    const page = within(await screen.findByTestId("settings-page"));
+    expect(await page.findByLabelText("Change photo")).toBeTruthy();
+    expect(page.queryByText("The staff are checking your photo. Other members see your initials until they allow it.") !== null).toBe(waiting);
+  });
+
   it("saved under 18, Your photo and its button go from the same page: they may have none (44d)", async () => {
     const dob = bornOn("1994-04-21");
     const teen = { now: false };

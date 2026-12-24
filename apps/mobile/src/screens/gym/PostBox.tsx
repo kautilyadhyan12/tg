@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { GYM_POST_DRAFT_MOST, GYM_POST_MAX_PHOTOS, GYM_POST_PHONE_PHOTO_SIDE, START_WORDS, addedGymPostResponseSchema, userProfileResponseSchema, type GymPost } from "@app/shared";
+import { GYM_POST_DRAFT_MOST, GYM_POST_MAX_PHOTOS, GYM_POST_PHONE_PHOTO_SIDE, PHOTO_REFUSED, START_WORDS, addedGymPostResponseSchema, userProfileResponseSchema, type GymPost } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours, sizes } from "../../look/colours";
 import { Field } from "../../look/Field";
@@ -13,7 +13,7 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { fitWithin } from "../food/photo";
 import { newRequestKey } from "./classesView";
-import { POST_PHOTO_QUALITIES, draftFileText, hasWork, photoTrouble, photosLine, postHint, postPhotoToSend, differsFromKept, FIRST_POST_UP, POST_MAY_BE_UP, POST_UP, readDraftFile, removedAndKept, type DraftPost, type PostPhotoReading } from "./postDraft";
+import { POST_PHOTO_QUALITIES, draftFileText, hasWork, photoTrouble, photosLine, postHint, postPhotoToSend, differsFromKept, FIRST_POST_UP, POST_MAY_BE_UP, POST_UP, postAsked, postAsking, readDraftFile, removedAndKept, type DraftPost, type PostPhotoReading } from "./postDraft";
 import { PhotoPages } from "./PhotoPages";
 import { draftFolder, removeSourcePhoto } from "./postDraftFiles";
 import { PostCamera } from "./PostCamera";
@@ -201,6 +201,12 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
   // The photo looked at before the post goes up.
   const [viewing, setViewing] = useState<number | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  /** The check refused a photo on the post as it is now, so its writer may ask the staff (44e). */
+  const [mayAsk, setMayAsk] = useState(false);
+  const refuse = (words: string | null, ask = false) => {
+    setRefused(words);
+    setMayAsk(ask);
+  };
   const [discarding, setDiscarding] = useState(false);
   const pressed = useRef(false);
   /** Under 18 by the app's one answer (14e-i): words, and no photos. Null until the server has said; the
@@ -221,7 +227,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
   useEffect(() => {
     if (open) return;
     setTrouble(null);
-    setRefused(null);
+    refuse(null);
     setDiscarding(false);
   }, [open]);
 
@@ -257,7 +263,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
 
   const fromGallery = async () => {
     setTrouble(null);
-    setRefused(null);
+    refuse(null);
     try {
       const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, exif: false, allowsMultipleSelection: room > 1, selectionLimit: room });
       if (!picked.canceled) await takeIn(picked.assets.map((asset) => asset.uri));
@@ -267,11 +273,11 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
     }
   };
 
-  const send = async () => {
+  const send = async (askStaff = false) => {
     if (pressed.current || draft === null) return;
     pressed.current = true;
     setSending(true);
-    setRefused(null);
+    refuse(null);
     setTrouble(null);
     const sentBody = draft.body;
     const changed = draft.changed === true;
@@ -280,12 +286,12 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
     if (pictures === null) {
       pressed.current = false;
       setSending(false);
-      setRefused("A photo on this post couldn't be read. Take it off and try again.");
+      refuse("A photo on this post couldn't be read. Take it off and try again.");
       return;
     }
     kept.markSent();
     const answer = await session.signedIn(
-      { method: "POST", path: addOwnPath(gymId), body: { postKey: draft.postKey, body: sentBody, photos: pictures }, waitMs: SEND_WAIT_MS },
+      { method: "POST", path: addOwnPath(gymId), body: { postKey: draft.postKey, body: sentBody, photos: pictures, ...(askStaff ? { askStaff } : {}) }, waitMs: SEND_WAIT_MS },
       addedGymPostResponseSchema,
     );
     pressed.current = false;
@@ -298,22 +304,22 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
         return;
       }
       kept.clear();
-      onPosted(answer.data.post, POST_UP);
+      onPosted(answer.data.post, answer.data.post.hidden ? postAsked(gymName) : POST_UP);
       return;
     }
     if (answer.kind === "no_answer") {
-      setRefused("No connection. Your post is kept. Try again.");
+      refuse("No connection. Your post is kept. Try again.");
       return;
     }
     const missing = missingThing(answer);
     if (missing === "post") {
       // It went up after a lost reply and was removed since: the words and photos are still theirs to post.
       kept.newKey();
-      setRefused(removedAndKept(answer.message));
+      refuse(removedAndKept(answer.message));
       return;
     }
     if (!sentBefore) kept.markNotSent();
-    setRefused(missing !== null ? couldNotRead(404, gymName) : sentBefore && answer.status === 403 ? POST_MAY_BE_UP : pressFailed(answer.message));
+    refuse(missing !== null ? couldNotRead(404, gymName) : sentBefore && answer.status === 403 ? POST_MAY_BE_UP : pressFailed(answer.message), answer.error === PHOTO_REFUSED);
     if (missing !== null || answer.status === 403) onRefused();
   };
 
@@ -331,7 +337,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
             bare
             value={body}
             onChange={(next) => {
-              setRefused(null);
+              refuse(null);
               kept.setBody(next);
             }}
             placeholder={`Share something with ${gymName}`}
@@ -361,7 +367,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
                     hitSlop={9}
                     onPress={() => {
                       setTrouble(null);
-                      setRefused(null);
+                      refuse(null);
                       kept.removePhoto(name);
                     }}
                     style={styles.off}
@@ -384,7 +390,7 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
                 <Button label={adding ? "Adding…" : "Add photos"} kind="plain" small icon="image" style={styles.add} disabled={adding || sending || room <= 0} onPress={() => void fromGallery()} />
                 <Button label="Take a photo" kind="plain" small icon="camera" style={styles.add} disabled={adding || sending || room <= 0} onPress={() => {
                     setTrouble(null);
-                    setRefused(null);
+                    refuse(null);
                     setCamera(true);
                   }} />
               </View>
@@ -395,6 +401,12 @@ export function PostBox({ open, gymId, gymName, kept, mayPost, onClose, onPosted
           ) : null}
           {trouble === null ? null : <Txt colour="text">{trouble}</Txt>}
           {refused === null ? null : <Txt colour="badText">{refused}</Txt>}
+          {mayAsk ? (
+            <View style={styles.photoPart}>
+              <Button label="Ask the staff to check it" kind="plain" small onPress={() => void send(true)} />
+              <Txt kind="small">{postAsking(gymName)}</Txt>
+            </View>
+          ) : null}
           {refused === null && !mayPost && draft?.sent === true ? <Txt>{POST_MAY_BE_UP}</Txt> : null}
           {mayPost ? <Txt kind="small">{postHint(gymName)}</Txt> : null}
         </View>

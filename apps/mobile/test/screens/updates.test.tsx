@@ -1278,6 +1278,7 @@ describe("posting", () => {
 
   it.each([
     [400, "post_bad_words", "Your post wasn't posted because it has a word that isn't allowed here: x. Take it out and post again."],
+    [503, "photo_not_checked", "Your photos couldn't be checked, so your post isn't up. Try again in a minute."],
     [429, "posts_day_full", "You've posted 10 times in the last 24 hours, which is the most allowed. You can post again in about 2 hours."],
     [403, "posting_off", "Members can't post here at the moment."],
   ])("a refusal (%i %s) is said in the box, and the post is kept", async (status, code, words) => {
@@ -1287,6 +1288,53 @@ describe("posting", () => {
     await pressPost();
     expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.getByDisplayValue("Leg day")).toBeTruthy();
+    expect(screen.queryByLabelText("Ask the staff to check it")).toBeNull();
+  });
+
+  // The worst thing for the check (44e): a post the staff were never asked about sent to them, or said to be up when it waits.
+  it("a photo the check refuses: the post is kept, and goes to the staff only when its writer presses to ask", async () => {
+    const waits = { ...SENT, hidden: true, photos: [{ id: PHOTO, width: 800, height: 600 }] };
+    const server = serverOf({
+      [postsOf(IRON)]: on(IRON),
+      [minePath(IRON)]: (body) => ((body as { askStaff?: boolean }).askStaff === true ? { status: 201, body: { post: waits, firstKept: true } } : refusal(400, "photo_refused", "This photo can't be shown here. It looks like it shows nudity.")),
+    });
+    await openUpdates(server.ask, IRON);
+    await write("Leg day");
+    picker.next = manyShots(1);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add photos" }));
+    await screen.findByTestId("draft-photo-1");
+    await pressPost();
+    expect(await screen.findByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
+    expect(screen.getByText("The staff at Iron House will see your post. Other members won't until the staff allow it.")).toBeTruthy();
+    expect(screen.getByDisplayValue("Leg day")).toBeTruthy();
+    expect(sendsTo(server, IRON).map((a) => (a.body as { askStaff?: boolean }).askStaff)).toEqual([undefined]);
+
+    await fireEvent.press(screen.getByLabelText("Ask the staff to check it"));
+    expect(await page().findByText("Sent to the staff at Iron House. Other members see your post once they allow it.")).toBeTruthy();
+    expect(page().queryByText("Your post is up.")).toBeNull();
+    expect(page().getByText("Hidden from other members while the staff at Iron House check it.")).toBeTruthy();
+    const sent = sendsTo(server, IRON).map((a) => a.body as { postKey: string; askStaff?: boolean });
+    expect(sent.map((b) => b.askStaff)).toEqual([undefined, true]);
+    expect(sent[0]?.postKey).toBe(sent[1]?.postKey);
+  });
+
+  it("the photo taken off, the question goes with it, and Post sends the rest without the staff", async () => {
+    const server = serverOf({
+      [postsOf(IRON)]: on(IRON),
+      [minePath(IRON)]: (body) => ((body as { photos: string[] }).photos.length === 0 ? { status: 201, body: { post: SENT, firstKept: true } } : refusal(400, "photo_refused", "This photo can't be shown here. It looks like it shows nudity.")),
+    });
+    await openUpdates(server.ask, IRON);
+    await write("Leg day");
+    picker.next = manyShots(1);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add photos" }));
+    await screen.findByTestId("draft-photo-1");
+    await pressPost();
+    await screen.findByLabelText("Ask the staff to check it");
+    await fireEvent.press(screen.getByLabelText("Take photo 1 off this post"));
+    expect(screen.queryByLabelText("Ask the staff to check it")).toBeNull();
+    await pressPost();
+    expect(await page().findByText("Your post is up.")).toBeTruthy();
+    expect(sendsTo(server, IRON).some((a) => "askStaff" in (a.body as object))).toBe(false);
   });
 
   it("somebody taken off the gym's list reads that, and keeps what they wrote", async () => {

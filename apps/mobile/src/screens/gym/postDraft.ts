@@ -63,6 +63,9 @@ export const removedAndKept = (serverWords: string): string => `${serverWords} P
 /** Said where the button is once a post is up. Only the server knows whether a send whose answer was lost reached it:
  *  it says whether this send made the post. If not, changes made since may not have gone: any of several sends may have made it. */
 export const POST_UP = "Your post is up.";
+/** Under Ask the staff to check it, and once they have been asked (44e). */
+export const postAsking = (gymName: string): string => `The staff at ${gymName} will see your post. Other members won't until the staff allow it.`;
+export const postAsked = (gymName: string): string => `Sent to the staff at ${gymName}. Other members see your post once they allow it.`;
 
 /** Whether what is in the box is other than the post the server kept. Photos changed since a send cannot be told apart by
  *  what the server answers, so those count as other: nothing of theirs is thrown away. */
