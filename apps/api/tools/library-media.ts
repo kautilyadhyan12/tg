@@ -16,8 +16,8 @@
 // question shows: one frame of final.mp4 at the movement's deepest moment, with no mark and no lines, and the body's 33 points in that
 // very frame read by the phone's own pose model, which the phone draws as the camera's lines. A second sheet shows them drawn.
 //
-//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--no-lines] [--replace] [--write]
-//   corepack pnpm --filter api exec tsx tools/library-media.ts "<the same folder>" <exercise id> --keep [--from "<media folder>"] [--at <seconds>] [--no-lines] [--write]
+//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]
+//   corepack pnpm --filter api exec tsx tools/library-media.ts "<the same folder>" <exercise id> --keep [--from "<media folder>"] [--at <seconds>] [--word-at <share>] [--no-lines] [--write]
 //
 // --at: the question's frame at that moment of the clip, where the deepest moment chosen reads badly. --no-lines: the question's
 // picture with no points, where the lines drawn on the second sheet read wrong. --replace: a picture or clip already published
@@ -25,12 +25,17 @@
 // published before 53m-i, its clip and picture are kept as published, and only the small picture and the question's picture are
 // made, the small one from the published picture's own bytes, read from this folder's media or --from another folder's.
 //
+// Since 62d the word KWAZO is on the wall behind the person in the clip, the picture, the small picture and the question's (Kd,
+// 2026-12-24), see-through, never over the body: the wall is found in every frame by its own colour, the body by the phone's own
+// pose model, and the made files are read again and refused where a letter lies on the body. It is 38 % down, or higher where the
+// person or a machine hides it there; --word-at <share> puts it at a height the terminal gives, where the sheet shows it badly.
+//
 // Look at both sheets (frames of the clip beside the picture; the question's frame with its lines, beside the small picture)
 // before --write: an automatic check of the two against each other was measured and does not work (62a's plan), and a real
 // person filmed in a real gym must never be published. Needs ffmpeg and ffprobe on PATH, and Python with mediapipe and cv2.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -67,8 +72,19 @@ import {
   wallClear,
   trackedPoints,
   WALL_STOPS,
+  wallFit,
+  type WallFit,
   wallOf,
+  wallOpen,
   withMedia,
+  WORD_ON_BODY_MOST,
+  WORD_SEEN,
+  WORD_SHOWN_LEAST,
+  wordHeight,
+  wordHeights,
+  wordOnBody,
+  wordPlace,
+  wordShown,
 } from "./library-media-lib.js";
 
 const EXERCISES = fileURLToPath(new URL("../../../packages/shared/library/exercises/", import.meta.url));
@@ -77,6 +93,10 @@ const MARK = fileURLToPath(new URL("./library-mark.png", import.meta.url));
 /** The mark's own sha256: a changed mark is made on purpose (library-mark.py), and this line changed with it. */
 const MARK_SHA256 = "e33ad223888fe1ece018d951917b00b22f052ae64a4cfde7a117cc8550460498";
 if (createHash("sha256").update(readFileSync(MARK)).digest("hex") !== MARK_SHA256) throw new Error(`${MARK} is not the KWAZO mark this command names`);
+/** The word on the wall behind the person (62d), made by library-mark.py as the mark is, and its own sha256. */
+const WORD = fileURLToPath(new URL("./library-word.png", import.meta.url));
+const WORD_SHA256 = "9380d700aa200d8d9e943ed447c767148af425e62e8acba18c4e174ad5ef81d5";
+if (createHash("sha256").update(readFileSync(WORD)).digest("hex") !== WORD_SHA256) throw new Error(`${WORD} is not the KWAZO word this command names`);
 const MODEL = fileURLToPath(new URL(`../../../measured/phone-test/models/${POSE_MODEL}`, import.meta.url));
 const POSE_PY = fileURLToPath(new URL("./library-pose.py", import.meta.url));
 
@@ -93,9 +113,12 @@ const valueOf = (name: string): string | null => {
 const atWord = valueOf("--at");
 const atSeconds = atWord === null ? null : Number(atWord);
 if (atSeconds !== null && !(atSeconds >= 0)) throw new Error("--at is a moment of the clip in seconds, such as --at 2.4");
+const wordAtGiven = valueOf("--word-at");
+const wordAt = wordAtGiven === null ? null : Number(wordAtGiven);
+if (wordAt !== null && !(wordAt > 0 && wordAt < 1)) throw new Error("--word-at is how far down the word's middle is, as a share of the height, such as --word-at 0.2");
 const keep = flag("--keep");
 const publishedFrom = valueOf("--from") ?? MEDIA_FOLDER;
-const valued = new Set(["--at", "--from"].flatMap((name) => { const at = args.indexOf(name); return at === -1 ? [] : [at + 1]; }));
+const valued = new Set(["--at", "--from", "--word-at"].flatMap((name) => { const at = args.indexOf(name); return at === -1 ? [] : [at + 1]; }));
 const write = flag("--write");
 const corner = flag("--mark-right") ? "right" : "left";
 const oneColour = flag("--one-colour");
@@ -105,7 +128,7 @@ const cutOff = flag("--cut-off");
 const noLines = flag("--no-lines");
 const replace = flag("--replace");
 const [given, rawId] = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
-if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--no-lines] [--replace] [--write]');
+if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]');
 if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || cutOff || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --cut-off and --replace are for making them");
 if ([oneColour, ownRoom, noFloor].filter(Boolean).length > 1) throw new Error("--one-colour, --own-room and --no-floor are three ways to run a room round the clip: give one");
 if (!existsSync(MODEL)) throw new Error(`${MODEL} is not there: the phone test fetches it (corepack pnpm --filter @app/movement phone-test)`);
@@ -160,11 +183,178 @@ process.on("exit", () => {
   for (const file of fills) rmSync(file, { force: true });
 });
 
+/** A working file of the command's own, gone when it ends. */
+const working = (name: string) => {
+  mkdirSync(MEDIA_FOLDER, { recursive: true });
+  const file = join(MEDIA_FOLDER, `making-${id}-${name}`);
+  fills.push(file);
+  return file;
+};
+/** One job of the Python half (library-pose.py), which reads by the phone's own pose model. */
+const python = (job: string[]) => execFileSync("python", [POSE_PY, ...job, "--model", MODEL], { stdio: "inherit" });
+
+type Size = { width: number; height: number };
+/** A file of frames' bytes one after another, read a frame at a time: a whole clip's are some 500 MB. */
+interface Frames {
+  count: number;
+  at: (n: number) => Uint8Array;
+}
+function framesIn(file: string, one: number): Frames {
+  const bytes = statSync(file).size;
+  if (bytes === 0 || bytes % one !== 0) throw new Error(`${file} is not whole frames`);
+  const count = bytes / one;
+  return {
+    count,
+    at: (n) => {
+      if (n < 0 || n >= count) throw new Error(`${file} has no frame ${String(n)}`);
+      const frame = new Uint8Array(one);
+      const open = openSync(file, "r");
+      try {
+        if (readSync(open, frame, 0, one, n * one) !== one) throw new Error(`${file} ends in frame ${String(n)}`);
+      } finally {
+        closeSync(open);
+      }
+      return frame;
+    },
+  };
+}
+/** Every frame of a clip, or a picture's one, as red, green and blue bytes at its made size. */
+function everyFrame(file: string, size: Size, name: string): Frames {
+  const raw = working(`${name}.rgb`);
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", file, "-vf", scaleFilter, "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "rgb24", raw], { stdio: "inherit" });
+  return framesIn(raw, size.width * size.height * 3);
+}
+/** Where the pose model sees the body in each of those frames, 0 to 255 for each pixel. */
+function everyBody(file: string, kind: "picture" | "clip" | "each frame alone", size: Size, name: string): Frames & { nobody: number } {
+  const raw = working(`${name}.body`);
+  const said = execFileSync("python", [
+    POSE_PY, "body", kind === "picture" ? "--picture" : "--video", file, ...(kind === "each frame alone" ? ["--each"] : []),
+    "--width", String(size.width), "--height", String(size.height), "--out", raw, "--model", MODEL,
+  ], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  const { frames, nobody } = z.object({ frames: z.number().int(), nobody: z.number().int() }).parse(JSON.parse(said));
+  const read = framesIn(raw, size.width * size.height);
+  if (read.count !== frames) throw new Error(`the model read ${String(frames)} frames of ${file} and wrote ${String(read.count)}`);
+  return { ...read, nobody };
+}
+
+/** The word on the wall of the clip and its picture (62d): how much of it is seen at each pixel of each frame, as a file of grey
+ *  frames for ffmpeg to lay white by; its letters as though nobody stood there; and each frame before it, for the check. */
+interface WordOnWall {
+  size: Size;
+  file: string;
+  letters: Uint8Array;
+  own: Frames;
+}
+function wordsOnTheWall(pictureSize: Size, clipSize: Size, pictureFloor: number | null, clipFloor: number | null): { picture: WordOnWall; clip: WordOnWall; said: string } {
+  const word = probe(WORD);
+  const parts = [
+    { name: "picture", from: pictureIn, kind: "picture", size: pictureSize, floor: pictureFloor },
+    { name: "clip", from: clipIn, kind: "clip", size: clipSize, floor: clipFloor },
+  ] as const;
+  // Each file's frames, its body in each, and each frame's own wall; a frame whose wall cannot be read takes the last that could be.
+  const rooms = parts.map(({ name, from, kind, size, floor }) => {
+    const own = everyFrame(from, size, `${name}-own`);
+    const body = everyBody(from, kind, size, name);
+    if (own.count !== body.count) throw new Error(`ffmpeg reads ${String(own.count)} frames of ${from} and the model ${String(body.count)}`);
+    const fits: WallFit[] = [];
+    let unread = 0;
+    for (let n = 0; n < own.count; n++) {
+      const now = wallFit(own.at(n), size, floor);
+      if (now === null) unread += 1;
+      const fit = now ?? fits[n - 1];
+      if (fit === undefined) throw new Error(`no plain wall is found behind the person in ${from}: look at it`);
+      fits.push(fit);
+    }
+    return { name, size, floor, own, body, fits, unread };
+  });
+  /** The wall round the word at these heights, and how much of the word shows at each, in every frame of both. */
+  const tryAt = (heights: readonly number[]) => {
+    const read = rooms.map((room) => {
+      const { size } = room;
+      const places = heights.map((at) => wordPlace(size, word, at));
+      const top = Math.min(...places.map((p) => p.y));
+      const first = places[0];
+      if (first === undefined || top < 0) throw new Error("the word does not fit the file");
+      const box = { x: first.x, y: top, width: first.width, height: Math.max(...places.map((p) => p.y + p.height)) - top };
+      const letters = new Uint8Array(execFileSync("ffmpeg", ["-v", "error", "-i", WORD, "-vf", `scale=${String(first.width)}:${String(first.height)}:flags=area,format=gray`, "-f", "rawvideo", "-"]));
+      if (letters.length !== first.width * first.height) throw new Error("the word was not read at its size");
+      const opens = room.fits.map((fit, n) => wallOpen(room.own.at(n), room.body.at(n), size, fit, room.floor, box));
+      const shown = places.map((place) => opens.map((open) => wordShown(letters, open.subarray((place.y - box.y) * box.width, (place.y - box.y + place.height) * box.width))));
+      return { ...room, box, places, letters, opens, shown };
+    });
+    return { read, least: heights.map((at, k) => ({ at, least: Math.min(...read.flatMap((r) => r.shown[k] ?? [])) })) };
+  };
+  // Where Kd saw it first; the heights above only where it is hidden there.
+  const [usual, ...higher] = wordAt === null ? wordHeights(clipSize, word) : [wordAt];
+  if (usual === undefined) throw new Error("the word has no height to try");
+  const seenThere = tryAt([usual]);
+  const usualLeast = seenThere.least[0]?.least ?? 0;
+  const { read, least } = higher.length === 0 || usualLeast >= WORD_SHOWN_LEAST ? seenThere : tryAt([usual, ...higher]);
+  const at = wordHeight(least);
+  const k = least.findIndex((one) => one.at === at);
+  const [picture, clip] = read.map(({ name, size, own, box, places, letters, opens }): WordOnWall => {
+    const place = places[k];
+    if (place === undefined) throw new Error("the word has no place");
+    const whole = new Uint8Array(size.width * size.height);
+    for (let y = 0; y < place.height; y++) whole.set(letters.subarray(y * place.width, (y + 1) * place.width), (place.y + y) * size.width + place.x);
+    const file = working(`${name}-word.gray`);
+    const out = openSync(file, "w");
+    try {
+      for (const open of opens) {
+        const frame = new Uint8Array(size.width * size.height);
+        for (let y = 0; y < place.height; y++) {
+          for (let x = 0; x < place.width; x++) {
+            frame[(place.y + y) * size.width + place.x + x] = Math.round(((letters[y * place.width + x] ?? 0) * (open[(place.y - box.y + y) * box.width + x] ?? 0) * WORD_SEEN) / 255);
+          }
+        }
+        writeFileSync(out, frame);
+      }
+    } finally {
+      closeSync(out);
+    }
+    return { size, file, letters: whole, own };
+  });
+  if (picture === undefined || clip === undefined) throw new Error("the word is laid on a picture and a clip");
+  const share = (v: number) => `${String(Math.round(v * 100))} %`;
+  const seen = read.map((r) => {
+    const all = r.shown[k] ?? [];
+    const notes = [...(r.unread === 0 ? [] : [`${String(r.unread)} frames' wall as the frame before`]), ...(r.body.nobody === 0 ? [] : [`nobody seen in ${String(r.body.nobody)} frames`])];
+    return `the ${r.name} ${share(all.reduce((a, b) => a + b, 0) / all.length)}${all.length === 1 ? "" : `, ${share(Math.min(...all))} at its least`}${notes.length === 0 ? "" : ` (${notes.join(", ")})`}`;
+  });
+  const why = wordAt !== null ? " (--word-at)" : k === 0 ? "" : `, up from ${share(usual)} where ${share(usualLeast)} showed at its least (under ${share(WORD_SHOWN_LEAST)})`;
+  return { picture, clip, said: `  word     KWAZO on the wall, ${share(at)} down${why}; shown: ${seen.join("; ")}` };
+}
+/** The filter that lays the word on the wall, from `[input]` and its grey frames `[word]` to `[output]`. */
+const layWord = (size: Size, clip: { rate: string; seconds: number } | null, input: string, word: string, output: string) =>
+  `color=c=white:s=${String(size.width)}x${String(size.height)}${clip === null ? ":d=1" : `:r=${clip.rate}:d=${clip.seconds.toFixed(3)}`},format=rgb24[white];[${word}]format=gray[seen];[white][seen]alphamerge[laid];[${input}][laid]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
+/** ffmpeg's input for the word's grey frames: a clip's at its own rate. */
+const wordInput = (word: { file: string; size: Size }, rate: string | null) => [
+  ...(rate === null ? [] : ["-framerate", rate]), "-f", "rawvideo", "-pix_fmt", "gray", "-video_size", `${String(word.size.width)}x${String(word.size.height)}`, "-i", word.file,
+];
+/** A made file read again (62d's worst thing): refused where a letter lies on the body in any frame. The most pixels found. The
+ *  body is read in Kd's own frames, each alone, never in the made ones: there the model took an O beside her hand for the hand
+ *  (the goblet squat's, 2026-12-24). */
+function wordOffTheBody(file: string, body: Frames, word: WordOnWall, shift: { r: number; g: number; b: number }, what: string): number {
+  const made = everyFrame(file, word.size, `${what}-made`);
+  if (made.count !== word.own.count || body.count !== made.count) throw new Error(`the made ${what} has ${String(made.count)} frames, its own ${String(word.own.count)}`);
+  const move = [shift.r, shift.g, shift.b];
+  let most = 0;
+  for (let n = 0; n < made.count; n++) {
+    const own = word.own.at(n).map((v, i) => Math.min(255, Math.max(0, v + (move[i % 3] ?? 0))));
+    const found = wordOnBody(made.at(n), own, body.at(n), word.letters, word.size);
+    if (found > WORD_ON_BODY_MOST) throw new Error(`KWAZO lies on the person in the made ${what}, frame ${String(n)}: ${String(found)} pixels of the body`);
+    most = Math.max(most, found);
+  }
+  return most;
+}
+
 /** The clip and the picture, made or kept, the picture's file on this laptop, the sheet of them, and what is said of them. */
 interface ClipAndPicture {
   picture: ExercisePicture;
   clip: ExerciseClip;
   pictureFile: string;
+  /** The clip's word on the wall, laid on the question's frame too. */
+  word: WordOnWall;
   said: string[];
 }
 
@@ -221,15 +411,6 @@ function makeClipAndPicture(): ClipAndPicture {
     return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top, clip?.clear ?? 0)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
   };
 
-  // The picture: WebP at quality 90, nothing of the original's own details, its edges melted into its fill.
-  const pictureMade = made("webp", [
-    "-i", pictureIn, ...fillInput(fillFile(pictureFill, pictureSize, "picture-fill"), pictureSize, null), "-map_metadata", "-1",
-    "-filter_complex", `[0:v]${scaleFilter},format=rgb24[p];${melt(pictureSize, pictureTop, null, "p", "1:v", "out")}`,
-    "-map", "[out]", "-frames:v", "1", "-c:v", "libwebp", "-quality", "90", "-compression_level", "6",
-  ]);
-  const pictureOut = probe(join(MEDIA_FOLDER, pictureMade.file));
-  if (Math.abs(pictureOut.width - pictureSize.width) > 2 || Math.abs(pictureOut.height - pictureSize.height) > 2) throw new Error("the picture was not made at its expected size");
-
   // The clip's own grey at its top, the mean of five frames a second, at the size it is made, moved to meet the ground; its
   // own floor line and colour (a clip's floor is not where its picture's is), seen in every one of those frames; and its own
   // wall down each side, moved with its grey, its first colour the ground. With --one-colour the clip keeps its own colours
@@ -258,15 +439,29 @@ function makeClipAndPicture(): ClipAndPicture {
     : groundRows(clipGrey, { left: sideOf("left", clipGrey, (c) => c), right: sideOf("right", clipGrey, (c) => c) }, clipFloor === null ? null : { at: clipFloor.at, colour: meanColour(seenFloors.map((f) => f.colour)) }, clipSize.height);
   const clipTop = oneColour || cutOff ? Math.round(EDGE_MELT_TOP * clipSize.height) : topMelt(Math.min(...clipFrames.map((f) => personTop(f, clipSize.width, clipSize.height, clipOwnFill))), clipSize.height);
 
+  // KWAZO on the wall behind the person (62d), at one height in both.
+  const words = wordsOnTheWall(pictureSize, clipSize, pictureFloor?.at ?? null, clipFloor?.at ?? null);
+
+  // The picture: WebP at quality 90, nothing of the original's own details, its edges melted into its fill,
+  // and KWAZO on its wall (62d).
+  const pictureMade = made("webp", [
+    "-i", pictureIn, ...fillInput(fillFile(pictureFill, pictureSize, "picture-fill"), pictureSize, null), ...wordInput(words.picture, null), "-map_metadata", "-1",
+    "-filter_complex", `[0:v]${scaleFilter},format=rgb24[p];${melt(pictureSize, pictureTop, null, "p", "1:v", "melted")};${layWord(pictureSize, null, "melted", "2:v", "out")}`,
+    "-map", "[out]", "-frames:v", "1", "-c:v", "libwebp", "-quality", "90", "-compression_level", "6",
+  ]);
+  const pictureOut = probe(join(MEDIA_FOLDER, pictureMade.file));
+  if (Math.abs(pictureOut.width - pictureSize.width) > 2 || Math.abs(pictureOut.height - pictureSize.height) > 2) throw new Error("the picture was not made at its expected size");
+
   // The clip: H.264 main, no sound, nothing of the original's own details (who made it, where, when), playable as it arrives,
-  // its grey moved to meet its picture's, its edges melted into its own fill, with KWAZO in its corner (last, so the
-  // mark keeps its own colours).
+  // its grey moved to meet its picture's, its edges melted into its own fill, KWAZO on its wall, and
+  // KWAZO in its corner (last, so the mark keeps its own colours); as many frames as Kd's, or the word would be out of step with
+  // them (his weight-plate forward lunge says 7.667 s for its 184 frames, and came out with 185).
   const markShape = probe(MARK);
   const place = markPlace(clipSize, markShape, corner);
   const clipMade = made("mp4", [
-    "-i", clipIn, "-i", MARK, ...fillInput(fillFile(clipFill, clipSize, "clip-fill"), clipSize, clipShape.rate),
-    "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, { ...clipShape, clear: cutOff ? CUT_OFF_CLEAR : 0 }, "v", "2:v", "melted")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[melted][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
-    "-map", "[out]", "-an", "-sn", "-dn", "-map_metadata", "-1",
+    "-i", clipIn, "-i", MARK, ...fillInput(fillFile(clipFill, clipSize, "clip-fill"), clipSize, clipShape.rate), ...wordInput(words.clip, clipShape.rate),
+    "-filter_complex", `[0:v:0]${scaleFilter},${greyShiftFilter(shift)},format=rgb24[v];${melt(clipSize, clipTop, { ...clipShape, clear: cutOff ? CUT_OFF_CLEAR : 0 }, "v", "2:v", "melted")};${layWord(clipSize, clipShape, "melted", "3:v", "worded")};[1:v]scale=${String(place.width)}:${String(place.height)}[mk];[worded][mk]overlay=${String(place.x)}:${String(place.y)},format=yuv420p[out]`,
+    "-map", "[out]", "-frames:v", String(words.clip.own.count), "-an", "-sn", "-dn", "-map_metadata", "-1",
     "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-crf", "28", "-preset", "slow", "-movflags", "+faststart",
   ]);
   const clipOut = probe(join(MEDIA_FOLDER, clipMade.file));
@@ -280,6 +475,11 @@ function makeClipAndPicture(): ClipAndPicture {
   ];
   const off = Math.max(...offs);
   if (off > EDGE_OFF_MOST) throw new Error(`a made file's edge (${offs[0] === off ? "the picture's" : `the clip's, ${String((offs.indexOf(off) - 1) / CLIP_FRAMES_A_SECOND)} s in`}) is ${off.toFixed(1)} shades off what the phone runs round it: the phone would show it as a box`);
+
+  const onBody = [
+    wordOffTheBody(join(MEDIA_FOLDER, pictureMade.file), everyBody(pictureIn, "picture", pictureSize, "picture-alone"), words.picture, { r: 0, g: 0, b: 0 }, "picture"),
+    wordOffTheBody(join(MEDIA_FOLDER, clipMade.file), everyBody(clipIn, "each frame alone", clipSize, "clip-alone"), words.clip, shift, "clip"),
+  ];
 
   const picture: ExercisePicture = {
     file: pictureMade.file,
@@ -307,11 +507,14 @@ function makeClipAndPicture(): ClipAndPicture {
     picture,
     clip,
     pictureFile: join(MEDIA_FOLDER, pictureMade.file),
+    word: words.clip,
     said: [
       `  clip     ${kb(clipIn)} → ${String(Math.round(clip.bytes / 1024))} KB  ${String(clip.width)}×${String(clip.height)}  ${String(clip.seconds)} s  KWAZO bottom-${corner}  ${oneColour ? `its own colours kept (edges ${clipGrey}, melted into ${ground})` : ownRoom ? `its own room kept (top ${clipGrey}, its picture's ${ground})` : `grey ${clipGrey} moved to ${ground}`}  ${clip.file}`,
       `  edges    the picture's ${wallWords(pictureWall)}, ${floorWords(pictureFloor)}, its top ${String(pictureTop)} rows melted`,
       `           the clip's    ${wallWords(clipWall)}, ${floorWords(clipFloor)}, its top ${String(clipTop)} rows melted; at most ${off.toFixed(1)} shades off`,
       `  picture  ${kb(pictureIn)} → ${String(Math.round(picture.bytes / 1024))} KB  ${String(picture.width)}×${String(picture.height)}  edge ${picture.ground}  ${picture.file}`,
+      words.said,
+      `           read again: at most ${String(Math.max(...onBody))} pixels of a letter on the body in any frame (${String(WORD_ON_BODY_MOST)} refuse it)`,
       `  sheet    ${sheet}`,
     ],
   };
@@ -327,10 +530,12 @@ function keptClipAndPicture(): ClipAndPicture {
   const pictureFile = join(publishedFrom, picture.file);
   if (!existsSync(pictureFile)) throw new Error(`${pictureFile} is not there: name the folder that holds the published files, --from "<media folder>"`);
   if (createHash("sha256").update(readFileSync(pictureFile)).digest("hex") !== picture.file.slice(0, 64)) throw new Error(`${pictureFile} is not the file its name names`);
+  const words = wordsOnTheWall(picture, published.clip, picture.floor?.at ?? null, published.clip.floor?.at ?? null);
   return {
     picture,
     clip: published.clip,
     pictureFile,
+    word: words.clip,
     said: [`  clip     kept  ${published.clip.file}`, `  picture  kept  ${picture.file}  (read from ${publishedFrom})`],
   };
 }
@@ -347,15 +552,9 @@ const smallMade = made("webp", [
 const smallOut = probe(join(MEDIA_FOLDER, smallMade.file));
 
 // The camera question's picture (53m-i): the body's points in every frame of final.mp4, read by the phone's own model; the
-// frame at the movement's deepest moment (or at --at), made at the clip's size with no mark and no lines; and its points read again
-// in that very frame as it was made.
-const working = (name: string) => {
-  mkdirSync(MEDIA_FOLDER, { recursive: true });
-  const file = join(MEDIA_FOLDER, `making-${id}-${name}`);
-  fills.push(file);
-  return file;
-};
-const python = (job: string[]) => execFileSync("python", [POSE_PY, ...job, "--model", MODEL], { stdio: "inherit" });
+// frame at the movement's deepest moment (or at --at), made at the clip's size with the word on its wall (62d), no mark in its
+// corner and no lines; and its points read again in that very frame before the word is on it (the model takes a letter beside a hand
+// for the hand).
 const modelPoint = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 const modelPoints = z.array(modelPoint).nullable();
 const clipPointsFile = working("clip-points.json");
@@ -368,11 +567,20 @@ if (frameAt === null) throw new Error("the body is not seen whole enough in the 
 if (frameAt >= clipPoints.frames.length) throw new Error(`--at ${String(atSeconds)} is past the clip's end`);
 const framePng = working("frame.png");
 execFileSync("ffmpeg", ["-v", "error", "-y", "-i", clipIn, "-vf", `select=eq(n\\,${String(frameAt)}),${scaleFilter}`, "-vsync", "0", "-frames:v", "1", framePng], { stdio: "inherit" });
-const trackedMade = made("webp", ["-i", framePng, "-map_metadata", "-1", "-frames:v", "1", "-c:v", "libwebp", "-quality", "80", "-compression_level", "6"]);
+const frameWord = { size: made1.word.size, file: working("frame-word.gray") };
+const oneGrey = frameWord.size.width * frameWord.size.height;
+const wordFrames = framesIn(made1.word.file, oneGrey);
+if (wordFrames.count !== clipPoints.frames.length) throw new Error(`the word was laid on ${String(wordFrames.count)} frames of a clip of ${String(clipPoints.frames.length)}`);
+writeFileSync(frameWord.file, wordFrames.at(frameAt));
+const trackedMade = made("webp", [
+  "-i", framePng, ...wordInput(frameWord, null), "-map_metadata", "-1",
+  "-filter_complex", `[0:v]format=rgb24[frame];${layWord(frameWord.size, null, "frame", "1:v", "out")}`, "-map", "[out]", "-frames:v", "1", "-c:v", "libwebp", "-quality", "80", "-compression_level", "6",
+]);
+wordOffTheBody(join(MEDIA_FOLDER, trackedMade.file), everyBody(framePng, "picture", made1.word.size, "question-alone"), { ...made1.word, own: { count: 1, at: () => made1.word.own.at(frameAt) } }, { r: 0, g: 0, b: 0 }, "question");
 const trackedPng = working("tracked.png");
 execFileSync("ffmpeg", ["-v", "error", "-y", "-i", join(MEDIA_FOLDER, trackedMade.file), trackedPng], { stdio: "inherit" });
 const stillFile = working("tracked-points.json");
-python(["still", "--picture", trackedPng, "--out", stillFile]);
+python(["still", "--picture", framePng, "--out", stillFile]);
 const still = z.object({ width: z.number().int(), height: z.number().int(), points: modelPoints }).parse(JSON.parse(readFileSync(stillFile, "utf8")));
 const points = noLines ? null : trackedPoints(still.points);
 if (still.width !== made1.clip.width || still.height !== made1.clip.height) throw new Error(`the question's picture came out ${String(still.width)}×${String(still.height)}, not the clip's ${String(made1.clip.width)}×${String(made1.clip.height)}`);
@@ -401,7 +609,7 @@ const seenPoints = points === null ? "no lines" : `${String(points.filter((p) =>
 console.log(`  question ${String(Math.round(trackedMade.bytes / 1024))} KB  ${String(tracked.width)}×${String(tracked.height)}  frame ${String(frameAt)} at ${(frameAt / clipPoints.fps).toFixed(2)} s${atSeconds === null ? " (the deepest)" : " (--at)"}  ${seenPoints}  ${trackedMade.file}`);
 console.log(`  sheet    ${questionSheet}`);
 if (!write) {
-  console.log("  Look at both sheets. When the clip and the pictures are this exercise's, no real person is in them, KWAZO covers nobody, and the lines lie on the body, run again with --write (--mark-right where the person reaches the bottom-left corner; --at or --no-lines where the lines read wrong).");
+  console.log("  Look at both sheets. When the clip and the pictures are this exercise's, no real person is in them, neither KWAZO covers anybody, and the lines lie on the body, run again with --write (--mark-right where the person reaches the bottom-left corner; --word-at where the word on the wall shows badly; --at or --no-lines where the lines read wrong).");
 } else {
   writeFileSync(exerciseFile, withMedia(readFileSync(exerciseFile, "utf8"), id, picture, clip, { tracked, replace }));
   console.log(`  written into ${exerciseFile}`);
