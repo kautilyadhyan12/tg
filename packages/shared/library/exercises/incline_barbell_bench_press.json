@@ -51,7 +51,7 @@
       ],
       "about": "A bench press on a bench that slopes up. It works the upper chest more than a flat bench does, with help from your shoulders and triceps.",
       "steps": [
-        "Set the bench to about 30 degrees, inside a rack. Set the safety arms at the height of your upper chest.",
+        "Set the bench to about 30 degrees, inside a rack. Set the safety arms just below where the bar touches your upper chest.",
         "Lie back with your eyes under the bar and your feet flat on the floor.",
         "Pull your shoulder blades back and down, and keep your head, upper back and hips on the bench.",
         "Hold the bar slightly wider than your shoulders, thumbs around it, wrists straight above your elbows.",
@@ -96,11 +96,11 @@
         },
         {
           "id": "no_spotter",
-          "says": "Lifting heavy with no spotter or safety arms. Always have one of them."
+          "says": "Lifting with no spotter or safety arms. Always have one of them."
         }
       ],
       "cautions": [
-        "On a sloping bench you cannot roll the bar down your body if you get stuck. Always set the safety arms or have a spotter when you lift heavy.",
+        "On a sloping bench you cannot roll the bar down your body if you get stuck. Always set the safety arms or have a spotter.",
         "Always wrap your thumbs around the bar. Without them it can roll out of your hands onto your chest or face.",
         "Never lower the bar over your neck.",
         "If your shoulders hurt, use dumbbells instead."
@@ -113,7 +113,7 @@
       "url": "https://exrx.net/WeightExercises/PectoralClavicular/BBInclineBenchPress"
     },
     {
-      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Bench Press",
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Bench Press (the same press on a flat bench)",
       "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bench-press"
     }
   ],

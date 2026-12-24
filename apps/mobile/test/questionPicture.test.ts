@@ -190,7 +190,8 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
   });
 
   it("65e: the three flat bench presses, shown with no lines: the lifter, measured on the pictures, is whole in the room on every phone", () => {
-    /** His skin's reach over the three pictures, as shares of them, read from their own pixels: from foot to foot, and from hands to feet. */
+    /** His skin's reach over the three pictures, as shares of them, read from their own pixels: from foot to foot, and from hands to feet.
+     *  Measured again when one of the three is made again: its new name turns `LOOKED_AT` red (`cameraLibraryJoin.test.ts`). */
     const LIFTER = { left: 0.374, right: 0.628, top: 0.456, bottom: 0.753 };
     const bare = REAL.filter((r) => r.points === null);
     expect(bare).toHaveLength(3);
