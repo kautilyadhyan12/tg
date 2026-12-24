@@ -380,20 +380,22 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   );
 
   it(
-    "every look on the list is kept, Comic (Q13-a) among them: saved by the owner, read back in Your website and by visitors",
+    "every look on the list is kept, the five that move (Q13) among them: saved by the owner, read back in Your website and by visitors",
     async () => {
       const owner = await makeUser("every-look-owner");
       const gym = await makeOrg(owner.cookies, "Every Look Gym");
-      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic"]);
+      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull"]);
       for (const look of [...GYM_PAGE_LOOKS].reverse()) {
         expect((await put(pageUrl(gym.org.id), { ...PAGE, look, colour: "purple" }, owner.cookies)).statusCode, look).toBe(200);
         expect(await stored(gym.org.id), look).toEqual({ look, colour: "purple", parts: EVERY_PART });
         expect(gymPageResponseSchema.parse(JSON.parse((await get(pageUrl(gym.org.id), owner.cookies)).body)).page.look, look).toBe(look);
         expect(await publicLook(gym.org.slug), look).toEqual({ look, colour: "purple" });
       }
-      // Comic kept by the database itself, as the four before it.
-      await sql`UPDATE gym_pages SET look = 'comic' WHERE gym_id = ${gym.org.id}`;
-      expect(await publicLook(gym.org.slug)).toEqual({ look: "comic", colour: "purple" });
+      // Each kept by the database itself too: its own list is the same one.
+      for (const look of GYM_PAGE_LOOKS) {
+        await sql`UPDATE gym_pages SET look = ${look} WHERE gym_id = ${gym.org.id}`;
+        expect(await publicLook(gym.org.slug), look).toEqual({ look, colour: "purple" });
+      }
     },
     TIMEOUT_MS,
   );

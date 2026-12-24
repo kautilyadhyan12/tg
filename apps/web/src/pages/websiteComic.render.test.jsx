@@ -146,17 +146,18 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
       const framed = document.querySelector(`img[src*="${id}"]`).closest('[style*="--r"]');
       expect(Number(framed.style.getPropertyValue('--r')), id).toBeCloseTo(width / height, 6);
     }
-    // The two of Memberships share a line: each is told the line's shapes together, so their heights are one.
-    const row = [...document.querySelectorAll('#pg-memberships .pg-frames li')];
-    expect(row.map((li) => Number(li.style.getPropertyValue('--line')))).toEqual([1414 / 2000 + 1, 1414 / 2000 + 1]);
+    // The two of Memberships are on one row, which knows their shapes together: that they are of one height is the styles'
+    // (`websiteFrames.test.js`).
+    const rows = document.querySelectorAll('#pg-memberships .pg-frames');
+    expect([...rows].map((row) => [row.children.length, Number(row.style.getPropertyValue('--line'))])).toEqual([[2, 1414 / 2000 + 1]]);
   });
 
-  it('a photo is never drawn larger than it is: each frame is told its photo’s own width', async () => {
+  it('a photo is never drawn so large that it is a blur: each is told how tall it may be, half as tall again as it is', async () => {
     const small = WHOLE.photos.map((p) => ({ ...p, width: 300, height: 200 }));
     await draw({ ...WHOLE, look: 'comic', photos: small });
     const frames = [...document.querySelectorAll('.pg-frame')];
     expect(frames).toHaveLength(6);
-    for (const frame of frames) expect(frame.closest('[style*="--own"]').style.getPropertyValue('--own')).toBe('300px');
+    for (const frame of frames) expect(frame.closest('[style*="--tall"]').style.getPropertyValue('--tall')).toBe('300px');
   });
 
   /** The comic scrolled part way through its held screen; `to` is where. */

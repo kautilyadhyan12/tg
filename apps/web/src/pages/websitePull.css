@@ -1,0 +1,25 @@
+/* PULL-BACK (Q13-b). Its pictures lie one on another, each a sixth bigger than its box, so that its soft sides are out of sight until
+   it shrinks; the page's code shrinks them (`paintSteps`). */
+.pg-steps { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.pg-step { position: absolute; left: 50%; top: 50%; width: calc(max(100cqw, 100cqh * 1.2) * 1.16); aspect-ratio: 6 / 5; translate: -50% -50%; }
+[data-motion='on'] .pg-step { will-change: transform, opacity; }
+.pg-pull .pg-band { height: 260px; }
+
+/* A piece comes in a little too close, and pulls back into its place; so does each photo, inside its own frame. */
+.pg-pull [data-rise] { transition: opacity 0.7s ease-out, scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--i, 0) * 80ms); }
+.pg-pull [data-rise='wait'] { translate: none; scale: 1.1; }
+.pg-pull [data-rise] .pg-frame img, .pg-pull .pg-close[data-rise] .pg-fill { transition: scale 1.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.pg-pull [data-rise='wait'] .pg-frame img, .pg-pull .pg-close[data-rise='wait'] .pg-fill { scale: 1.55; }
+
+@container (min-width: 760px) {
+  .pg-pull .pg-band { height: clamp(260px, 30cqw, 420px); }
+}
+@media (min-width: 900px), (orientation: landscape) {
+  @container (min-width: 760px) {
+    .pg-step { width: calc(max(100cqw, 100cqh * 16 / 9) * 1.16); aspect-ratio: 16 / 9; }
+  }
+}
+@media print {
+  .pg-pull .pg-step { transform: none !important; }
+  .pg-pull .pg-frame img { scale: none !important; }
+}

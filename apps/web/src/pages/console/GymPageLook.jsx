@@ -1,20 +1,29 @@
 import { Check, Monitor, Smartphone } from 'lucide-react';
-import { COLOUR_CHOICES, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook } from '../gymPageLooks';
-import { comicThumb } from '../websiteArt';
+import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook } from '../gymPageLooks';
+import { dotPictures, styleThumb } from '../websiteArt';
 import { useLessMotion } from '../websiteMotion';
 
 // The look and colour of a business's page, picked on Your page (ROADMAP Stage 2 item 29, Q3; spec Part 3 §16.11): the
-// four still looks and the styles of Kd's video (Q13; Comic first, Q13-a), nine colours, and the width the page is drawn at.
+// four still looks and the five styles that move (Q13), nine colours, and the width the page is drawn at.
 
 /** A small drawing of a look, in the colour picked: its background, its name, a line and a button. A style is shown by its
  *  own first drawing for the business's kind. */
 function LookSample({ look, colour, orgType }) {
   const l = PAGE_LOOKS[look];
   const c = PAGE_COLOURS[colour][l.shade];
-  if (look === 'comic') {
+  if (movingLook(look)) {
+    const dots = look === 'liquid' ? dotPictures(orgType).wide : null;
+    const layer = (src, background) => <span style={{ position: 'absolute', inset: 0, background, WebkitMask: `url("${src}") center / contain no-repeat`, mask: `url("${src}") center / contain no-repeat` }} />;
     return (
-      <span aria-hidden="true" className="flex flex-none items-center justify-center overflow-hidden rounded-md" style={{ width: 72, height: 54, background: l.bg, border: '1px solid var(--line)' }}>
-        <img src={comicThumb(orgType)} alt="" width={66} height={44} style={{ display: 'block', border: `2px solid ${l.ink}`, borderRadius: 2 }} />
+      <span aria-hidden="true" className="flex flex-none items-center justify-center overflow-hidden rounded-md" style={{ position: 'relative', width: 72, height: 54, background: l.bg, border: '1px solid var(--line)' }}>
+        {dots !== null ? (
+          <>
+            {layer(dots.flow, FLOW_COLOURS[colour])}
+            {layer(dots.shape, l.ink)}
+          </>
+        ) : (
+          <img src={styleThumb(look, orgType)} alt="" width={66} height={44} style={{ display: 'block', border: look === 'comic' ? `2px solid ${l.ink}` : look === 'cutouts' ? `3px solid ${l.surface}` : undefined, borderRadius: 2 }} />
+        )}
       </span>
     );
   }
@@ -139,7 +148,7 @@ export function LookSwitch({ value, disabled = false, onChange }) {
 /** Phone or Computer: the width Your website draws the website at. */
 export function ScreenSwitch({ value, onChange }) {
   return (
-    <div role="radiogroup" aria-label="Screen" className="c-seg2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', width: 'min(260px, 100%)' }}>
+    <div role="radiogroup" aria-label="Screen" className="c-seg2" style={{ gridTemplateColumns: 'repeat(2, minmax(116px, 1fr))' }}>
       <button type="button" role="radio" aria-checked={value === 'phone'} onClick={() => onChange('phone')}>
         <Smartphone aria-hidden="true" className="w-4 h-4" /> Phone
       </button>

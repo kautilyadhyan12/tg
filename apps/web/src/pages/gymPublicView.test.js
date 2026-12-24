@@ -12,6 +12,7 @@ import {
   hoursView,
   lengthWords,
   offerEndsWords,
+  hoursPieces,
   weekView,
 } from './gymPublicView';
 
@@ -41,6 +42,19 @@ describe('the opening hours, on the gym\'s own clock', () => {
     expect(view.headline).toBe('Open today 06:00 – 12:00, 16:00 – 22:00');
     expect(view.week.find((d) => d.today)).toEqual({ label: 'Wednesday', today: true, line: '06:00 – 12:00, 16:00 – 22:00' });
     expect(view.week.find((d) => d.label === 'Tuesday').line).toBe('Closed');
+  });
+
+  it('a day’s hours break after a dash and between two openings, and nowhere else', () => {
+    const drawn = (over) => hoursView(hours(over), NOW).week.map((d) => hoursPieces(d.line));
+    const breaks = (piece) => piece.split(' ');
+    const [monday, tuesday, wednesday] = drawn({ clockFormat: '12h' });
+    expect(monday.map(breaks)).toEqual([['6:00\u00a0AM\u00a0–', '10:00\u00a0PM']]);
+    expect(tuesday).toEqual(['Closed']);
+    expect(wednesday.map(breaks)).toEqual([['6:00\u00a0AM\u00a0–', '12:00\u00a0PM'], ['4:00\u00a0PM\u00a0–', '10:00\u00a0PM']]);
+    expect(drawn({})[2].map(breaks)).toEqual([['06:00\u00a0–', '12:00'], ['16:00\u00a0–', '22:00']]);
+    // Words are words.
+    expect(hoursPieces('Closed today').map(breaks)).toEqual([['Closed', 'today']]);
+    expect(hoursPieces('6:00 PM – 12:00 AM (midnight)').map(breaks)).toEqual([['6:00\u00a0PM\u00a0–', '12:00\u00a0AM', '(midnight)']]);
   });
 
   it('says closed today on a weekday with no hours', () => {

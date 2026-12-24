@@ -590,7 +590,12 @@ d("coaches and the timetable on a business's website (real Postgres, real disk)"
     const reversed = [...twelve].reverse();
     const turned = await saved(gym, owner.cookies, { coaches: reversed });
     expect(turned.coaches.map((c) => c.id)).toEqual(reversed.map((c) => c.id));
-    expect((await coachesOf(gym.org.id)).find((c) => c.id === twelve[0]?.id)?.agreed_at?.toISOString()).toBe(first?.toISOString());
+    const agreedAt = async () => (await coachesOf(gym.org.id)).find((c) => c.id === twelve[0]?.id)?.agreed_at?.getTime() ?? 0;
+    expect(await agreedAt()).toBe(first?.getTime());
+    // Typed by hand and renamed: the last person's day is not this one's.
+    const renamed = await saved(gym, owner.cookies, { coaches: turned.coaches.map((c) => ({ ...asLoaded(c), name: c.id === twelve[0]?.id ? "Somebody Else" : c.name })) });
+    expect(renamed.coaches.at(-1)).toMatchObject({ name: "Somebody Else", agreed: true });
+    expect(await agreedAt()).toBeGreaterThan(first?.getTime() ?? Number.POSITIVE_INFINITY);
 
     // Kim, a manager, reads them on Your website and is listed to link to, but cannot change them; a stranger reads nothing.
     const staffRead = await get(pageUrl(gym.org.id), kim.cookies);

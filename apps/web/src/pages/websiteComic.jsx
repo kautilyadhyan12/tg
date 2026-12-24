@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { Clock, MapPin } from 'lucide-react';
-import Jump from './websiteJump';
+import { useCallback, useRef } from 'react';
 import { PHONE_MEDIA } from './websiteArt';
 import { useLive } from './websiteDrawn';
 import { WIDE, paintBook } from './websiteComicBook';
-import { heldAt, useGoingPast, useHeldScreen, useMoves } from './websiteMotion';
-import { SEE_YOU, closingWords, comicWords, withStop } from './websiteStory';
+import { useBackToStart, useGoingPast, useHeldScreen, useMoves } from './websiteMotion';
+import { SEE_YOU, comicWords, withStop } from './websiteStory';
+import { CloseWords, TopTitle } from './websiteTop';
 
 // THE COMIC (ROADMAP Stage 2 item 29, Q13-a; spec Part 3 §16.11), the first moving design of Kd's video, as he approved it in
 // the demo of 2026-12-18: a comic book's page whose panels the view reads one by one as the visitor scrolls, each drawn in from
@@ -59,68 +58,28 @@ function Panel({ art, at, words }) {
 
 /** The first screen: the business's name, headline, town and today's hours, and its buttons, over the first panel; then the
  *  story. `facts` is what visitors may see and nothing else. */
-export function ComicFirst({ page, today, open, highlights, facilities, buttons, panels }) {
+export function ComicFirst({ page, today, open, highlights, facilities, buttons, art }) {
   const tall = useRef(null);
   const paint = useCallback((p, moving) => {
     const book = tall.current?.querySelector('.pg-book') ?? null;
     if (book !== null) paintBook(book, p, moving);
   }, []);
   useHeldScreen(tall, paint);
-  /** The keyboard on one of the first picture's buttons while the view is on another picture: back to the start, where the
-   *  button can be seen. A press by a mouse or a finger lands on one in sight, and nothing moves from under it. A visitor back
-   *  from another tab or window is where they were: the browser tells the button it left again, which is no keyboard. */
-  const leftOn = useRef(null);
-  useEffect(() => {
-    const leaving = () => {
-      leftOn.current = document.activeElement;
-    };
-    window.addEventListener('blur', leaving);
-    return () => window.removeEventListener('blur', leaving);
-  }, []);
-  const toStart = (e) => {
-    const cameBack = e.target === leftOn.current;
-    leftOn.current = null;
-    if (cameBack || !e.target.matches(':focus-visible') || heldAt(tall.current, tall.current.firstElementChild) === 0) return;
-    tall.current.scrollIntoView?.({ behavior: 'instant', block: 'start' });
-  };
+  const toStart = useBackToStart(tall);
   const words = comicWords({ orgType: page.orgType, highlights, offer: page.offer ?? null, facilities, today: open ? today : null });
-  const headline = page.headline ?? '';
   return (
     <div className="pg-tall" ref={tall}>
       <div className="pg-pin">
         <div className="pg-book">
           <div className="pg-panel pg-panel-a" data-panel="a" data-testid="comic-panel" onFocus={toStart}>
             <div className="pg-strip">
-              <div className="pg-title">
-                {headline !== '' ? (
-                  <>
-                    <p className="pg-kicker">{page.name}</p>
-                    <h1 className="pg-name pg-headline">{headline}</h1>
-                  </>
-                ) : (
-                  <h1 className="pg-name">{page.name}</h1>
-                )}
-                {page.city || today !== null ? (
-                  <p className="pg-meta">
-                    {page.city ? (
-                      <span>
-                        <MapPin aria-hidden="true" className="pg-ic" /> {page.city}
-                      </span>
-                    ) : null}
-                    {today !== null ? (
-                      <span>
-                        <Clock aria-hidden="true" className="pg-ic" /> {today}
-                      </span>
-                    ) : null}
-                  </p>
-                ) : null}
-              </div>
+              <TopTitle page={page} today={today} />
               {buttons}
             </div>
-            <Drawing art={panels[0]} first />
+            <Drawing art={art[0]} first />
           </div>
           {words.map((one, i) => (
-            <Panel key={WIDE[i + 1]} at={WIDE[i + 1]} art={panels[i + 1]} words={one} />
+            <Panel key={WIDE[i + 1]} at={WIDE[i + 1]} art={art[i + 1]} words={one} />
           ))}
         </div>
       </div>
@@ -132,7 +91,7 @@ export function ComicFirst({ page, today, open, highlights, facilities, buttons,
 const STRIP = [1, 2, 5, 4, 3, 6];
 
 /** The strip: the drawings once more, running past and inked in as the page goes by. No words on it. */
-export function ComicBand({ panels }) {
+export function ComicBand({ art }) {
   const band = useRef(null);
   useGoingPast(band);
   return (
@@ -140,7 +99,7 @@ export function ComicBand({ panels }) {
       <div className="pg-track">
         {STRIP.map((n, k) => (
           <div key={n} className="pg-panel pg-cell" style={{ '--k': k }}>
-            <Drawing art={panels[n - 1]} />
+            <Drawing art={art[n - 1]} />
           </div>
         ))}
       </div>
@@ -149,25 +108,16 @@ export function ComicBand({ panels }) {
 }
 
 /** The last picture: leaving after the first visit, and the way to begin one. */
-export function ComicClose({ page, memberships, panels }) {
-  const { title, line, button, to } = closingWords({ name: page.name, memberships });
+export function ComicClose({ page, memberships, art }) {
   return (
     <div className="pg-close" data-story data-testid="comic-close">
       <div className="pg-panel pg-close-pic" aria-hidden="true">
         <div className="pg-strip">
           <p className="pg-say">{SEE_YOU}</p>
         </div>
-        <Drawing art={panels[5]} />
+        <Drawing art={art[5]} />
       </div>
-      <div className="pg-close-words">
-        <h2 className="pg-h2">{title}</h2>
-        {line !== null ? <p className="pg-text">{line}</p> : null}
-        {button !== null ? (
-          <Jump to={to} className="pg-btn">
-            {button}
-          </Jump>
-        ) : null}
-      </div>
+      <CloseWords page={page} memberships={memberships} />
     </div>
   );
 }

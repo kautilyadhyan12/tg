@@ -321,7 +321,8 @@ async function writeTeam(
   if (files.length > 0) await repo.setPhotoOrder(tx, gymId, (await repo.photosFor(tx, gymId)).map((p) => ({ id: p.id, place: p.place })));
   const writes = coaches.map((one) => {
     const kept = was(one.id);
-    const same = kept !== undefined && kept.staffUserId === one.staffUserId && kept.agreedAt !== null;
+    // Somebody typed by hand is known by the name alone: under another, the business has just said that this person agreed.
+    const same = kept !== undefined && kept.staffUserId === one.staffUserId && kept.agreedAt !== null && kept.name.toLowerCase() === one.name.toLowerCase();
     const changed =
       kept !== undefined &&
       (kept.tickVoid ||

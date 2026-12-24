@@ -135,13 +135,13 @@ describe('the worst thing (Q3): a part the business hid, or its photos', () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, memberships: [GOLD], photos, parts: ['about', 'memberships', 'facilities', 'hours'] } } });
     draw();
     await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
-    const named = screen.getAllByRole('img').filter((img) => img.closest('.pg-photo-main, .pg-pics'));
+    const named = screen.getAllByRole('img').filter((img) => img.closest('.pg-photo-main, .pg-frames'));
     expect(named).toHaveLength(4);
     for (const img of named) {
       expect(img.alt, 'a photo visitors are told about').not.toBe('');
       expect([...img.closest('button').querySelectorAll('img')], img.alt).toEqual([img]);
     }
-    // That the page's styles give each photo its own shape is gymPageLooks.test.js's (this file cannot read a file).
+    // That the page's styles give each photo its own shape is gymPageLooks.test.js's and websiteFrames.test.js's (this file cannot read a file).
   });
 
   // Round one's test gap: the full-size view, opened and stepped through to its end, holds only the photos drawn.
@@ -822,7 +822,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(main.closest('header')).not.toBeNull();
     expect(within(document.getElementById('pg-about')).getByRole('img').getAttribute('alt')).toBe('Canal Street Gym, About us photo 1 of 1');
     const list = within(document.getElementById('pg-facilities')).getByRole('list', { name: 'Facilities photos' });
-    expect(list.dataset.count).toBe('2');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     const facilities = within(list).getAllByRole('img');
     expect(facilities.map((img) => img.getAttribute('alt'))).toEqual(['Canal Street Gym, Facilities photo 1 of 2', 'Canal Street Gym, Facilities photo 2 of 2']);
     expect(facilities[1].getAttribute('src')).toMatch(new RegExp(`/photos/${D}$`));
@@ -866,7 +866,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     api.getPublicGymPage.mockResolvedValue({ data: { page: withPhotos([]) } });
     draw();
     await screen.findByRole('heading', { level: 1, name: 'Canal Street Gym' });
-    expect(document.querySelector('.pg-pics')).toBeNull();
+    expect(document.querySelector('.pg-frames')).toBeNull();
     expect(screen.queryAllByRole('img')).toHaveLength(0);
   });
 
@@ -1078,7 +1078,7 @@ describe('sections of the business’s own (Q10)', () => {
     // Ladies hours has no words and no photo yet: not drawn, nor named in the menu.
     expect(ids()).toEqual(['pg-about', `pg-${KIDS}`, 'pg-facilities', 'pg-contact']);
     const kids = document.getElementById(`pg-${KIDS}`);
-    expect(within(kids).getByText(/^Saturdays 9 till 11\./).textContent).toBe('Saturdays 9 till 11.\n\nAges 6 to 12.');
+    expect([...kids.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Saturdays 9 till 11.', 'Ages 6 to 12.']);
     expect(within(kids).getByRole('img', { name: 'Canal Street Gym, Kids classes photo 1 of 1' }).getAttribute('src')).toContain(A);
     expect(within(kids).getByRole('list', { name: 'Kids classes photos' })).toBeTruthy();
     expect(screen.queryByText(/Hidden one|Not for visitors|Ladies hours/)).toBeNull();
@@ -1099,29 +1099,29 @@ describe('sections of the business’s own (Q10)', () => {
     expect(ids()).toEqual(['pg-about', 'pg-contact']);
   });
 
-  it('the menu names as many parts as fit, in the page’s order: those after a long title from 1,240 px or only in the foot', async () => {
+  it('the menu names as many parts as fit, in the page’s order: a long title from a wider page, or only in the foot', async () => {
     const long = { id: KIDS, title: 'Saturday morning gymnastics for children', words: 'Ages 6 to 12.' };
-    /** The bar's names, each with the width it is named from: a link marked `pg-nav-wider` waits for 1,240 px. */
-    const bar = (menu) => [...menu.querySelectorAll('.pg-nav-links a')].map((a) => [a.textContent, a.classList.contains('pg-nav-wider') ? 'wider' : 'wide']);
+    /** The bar's names, each with the page's width it is named from: 760 px, or what its class says (`pg-nav-from-1240`). */
+    const bar = (menu) => [...menu.querySelectorAll('.pg-nav-links a')].map((a) => [a.textContent, Number(/pg-nav-from-(\d+)/.exec(a.className)?.[1] ?? 760)]);
     const foot = () => within(screen.getByRole('navigation', { name: 'Canal Street Gym quick links' })).getAllByRole('link').map((a) => a.textContent);
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, 'facilities'], sections: [{ ...long, title: 'Kids classes' }] } } });
     draw();
     const menu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
     // No membership: the bar's own button is Get in touch, so the names have the room it would take.
     expect(bar(menu)).toEqual([
-      ['About us', 'wide'],
-      ['Kids classes', 'wide'],
-      ['Facilities', 'wide'],
+      ['About us', 760],
+      ['Kids classes', 840],
+      ['Facilities', 760],
     ]);
     cleanup();
     api.getPublicGymPage.mockResolvedValue({ data: { page: { ...PAGE, parts: ['about', KIDS, LADIES, 'facilities'], sections: [long, { id: LADIES, title: 'Ladies hours', words: 'Ten till twelve.' }] } } });
     draw();
     const longMenu = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
     expect(bar(longMenu)).toEqual([
-      ['About us', 'wide'],
-      ['Saturday morning gymnastics for children', 'wide'],
-      ['Ladies hours', 'wide'],
-      ['Facilities', 'wider'],
+      ['About us', 760],
+      ['Saturday morning gymnastics for children', 1240],
+      ['Ladies hours', 840],
+      ['Facilities', 760],
     ]);
     cleanup();
     const more = [long, { id: LADIES, title: 'Women-only hours every weekday morning', words: 'Ten till twelve.' }];
@@ -1129,8 +1129,9 @@ describe('sections of the business’s own (Q10)', () => {
     draw();
     const full = await screen.findByRole('navigation', { name: 'Canal Street Gym menu' });
     expect(bar(full)).toEqual([
-      ['About us', 'wide'],
-      ['Saturday morning gymnastics for children', 'wide'],
+      ['About us', 760],
+      ['Saturday morning gymnastics for children', 1000],
+      ['Facilities', 760],
     ]);
     // Those the bar has no room for are in the foot of the page, with every other part.
     expect(foot()).toEqual(['About us', 'Saturday morning gymnastics for children', 'Women-only hours every weekday morning', 'Facilities', 'Get in touch']);
@@ -1175,6 +1176,13 @@ describe('the coaches and the classes (Q11)', () => {
     const part = await screen.findByRole('heading', { name: 'Trainers' });
     expect(within(part.closest('section')).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Jo Ann Ward']);
     expect(screen.queryByRole('img', { name: 'Sam O.' })).toBeNull();
+    expect(document.body.innerHTML).not.toContain(C);
+    // Nor is anybody a business has not ticked, whatever else a page carries: the list with them is Your website's own.
+    cleanup();
+    api.getPublicGymPage.mockResolvedValue({ data: { page: { ...TEAM_PAGE, coaches: [JO], team: [{ ...SAM, waiting: true }, { ...JO, waiting: false }], photos: placed([[C, coach(A)]]) } } });
+    draw();
+    await screen.findByRole('heading', { name: 'Trainers' });
+    expect(screen.queryByText(/Sam O\.|Not shown/)).toBeNull();
     expect(document.body.innerHTML).not.toContain(C);
     // Nor named on the timetable, though the class arrived with the name.
     expect(screen.getByText('Spin', { selector: 'b' })).toBeTruthy();
