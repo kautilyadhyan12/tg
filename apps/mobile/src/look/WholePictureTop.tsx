@@ -14,7 +14,7 @@ export const WHOLE_PICTURE_FOOT = 16;
  *  round its edge (`ground`, measured from the picture) runs from the top of the phone and to both sides, its wall's
  *  shading down its sides and its floor's from its floor line down (65a), so it is never a box; the page's top buttons sit above it and the page's words come
  *  under it. `over` is laid on the picture in the
- *  same box (the exercise's clip, 62b); `corner` sits at the band's foot on `cornerSide` (the clip's pause button, kept off
+ *  same box (the exercise's clip, 62b), told how far the band runs above that box (65c); `corner` sits at the band's foot on `cornerSide` (the clip's pause button, kept off
  *  KWAZO's corner). */
 export function WholePictureTop({
   uri,
@@ -36,7 +36,7 @@ export function WholePictureTop({
   wall: Wall | null;
   floor: Floor | null;
   above?: ReactNode;
-  over?: ReactNode;
+  over?: (above: number) => ReactNode;
   corner?: ReactNode;
   cornerSide?: "left" | "right";
   testID?: string;
@@ -54,7 +54,7 @@ export function WholePictureTop({
       <View style={{ height: shown }}>
         <PictureGround shape={{ width, height }} ground={ground} wall={wall} floor={floor} below={WHOLE_PICTURE_FOOT} {...(testID === undefined ? {} : { testID: `${testID}-ground` })} />
         <Image testID={testID} source={{ uri }} resizeMode="contain" style={styles.picture} accessible={false} />
-        {over}
+        {over?.(top)}
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fade]} />
       {/* Scrolled, what lies on the picture fades as it nears the phone's clock (21j). */}
@@ -73,7 +73,8 @@ export function WholePictureTop({
 }
 
 const styles = StyleSheet.create({
-  band: { paddingBottom: WHOLE_PICTURE_FOOT },
+  // Cut to its own edges: the room run on over its foot (`below`) stood a pixel past the fade, a light line under it (65c).
+  band: { paddingBottom: WHOLE_PICTURE_FOOT, overflow: "hidden" },
   picture: { width: "100%", height: "100%" },
   fade: { experimental_backgroundImage: wholePictureFade },
   // Beside the close button, on the right of the same row.

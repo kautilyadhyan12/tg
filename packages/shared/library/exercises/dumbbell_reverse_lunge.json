@@ -1,0 +1,306 @@
+{
+  "id": "dumbbell_reverse_lunge",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus",
+      "adductors",
+      "soleus"
+    ],
+    "steady": [
+      "glute_med",
+      "calves",
+      "lower_back",
+      "abs",
+      "obliques",
+      "upper_traps",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "dumbbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "sidesTakeTurns": true,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Reverse Lunge",
+      "otherNames": [
+        "Dumbbell rear lunge",
+        "Dumbbell backward lunge"
+      ],
+      "about": "A lunge where you step back instead of forward, with a dumbbell in each hand. Your weight stays over your front leg, so many people find it easier to control than a forward lunge. It builds the thighs and glutes.",
+      "steps": [
+        "Stand tall with your feet hip-width apart and a dumbbell in each hand at your sides, palms facing in.",
+        "Brace your abdominals, keep your chest up and look straight ahead.",
+        "Take a long, controlled step back with one leg, landing on the ball of your foot.",
+        "Bend both knees and sink straight down, with your front shin about vertical and your front foot flat.",
+        "Lower until your back knee is just above the floor.",
+        "Push through your front foot to stand up and bring your back foot forward again.",
+        "Step with your other leg on the next rep, and keep changing legs until the set is done."
+      ],
+      "mistakes": [
+        {
+          "id": "step_too_short",
+          "says": "Step back too short, so your front knee travels too far forward. Take a longer step."
+        },
+        {
+          "id": "step_too_far",
+          "says": "Step back too long, so you wobble and lean forward. Step to where both knees bend to about 90 degrees."
+        },
+        {
+          "id": "back_foot_push",
+          "says": "Pushing off your back foot. Drive back up through your front leg."
+        },
+        {
+          "id": "front_heel_lifts",
+          "says": "Front heel lifts off the floor. Keep your weight on the heel and middle of your front foot."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Front knee falls inward. Push it out in line with your toes."
+        },
+        {
+          "id": "back_heel_lands",
+          "says": "Landing on your back heel. Land on the ball of that foot and keep its heel up."
+        },
+        {
+          "id": "feet_in_line",
+          "says": "Feet on a tightrope, one directly in line with the other. Keep them hip-width apart side to side, like train tracks."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning too far forward. Brace your core, stay upright, and use lighter dumbbells if they pull you down."
+        },
+        {
+          "id": "knee_slams",
+          "says": "Back knee hits the floor. Lower under control and stop just above the floor."
+        }
+      ],
+      "cautions": [
+        "If you have knee, hip or balance problems, check with a coach or physiotherapist before you add weight."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Rear Lunge",
+      "url": "https://exrx.net/WeightExercises/Quadriceps/DBRearLunge"
+    }
+  ],
+  "clip": {
+    "file": "92970ce21ef8eed8f972d5088580f4c19b630f612ce722a07d8cc18e2b7721b4.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 200909,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C3C2C4",
+        "#C5C6C9",
+        "#CBCCCF",
+        "#CECFD2",
+        "#CFCFD5",
+        "#CACAD0",
+        "#C1C1C7",
+        "#AFB0B4",
+        "#B8B8BC"
+      ],
+      "right": [
+        "#C3C2C4",
+        "#C4C5C8",
+        "#C8C7C9",
+        "#C8C8CA",
+        "#C5C5C8",
+        "#C1C1C4",
+        "#BEB9B9",
+        "#AAA8A9",
+        "#B8B8BC"
+      ]
+    }
+  },
+  "picture": {
+    "file": "a756d4db21f545f50bc2e6aad21ecfc7a1beddd9dbbe7f27a6f25941ca357919.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 31384,
+    "ground": "#C3C2C4",
+    "wall": {
+      "left": [
+        "#C3C2C4",
+        "#C7C6C8",
+        "#CBCACB",
+        "#CCCBCD",
+        "#CBCACC",
+        "#C9C8CA",
+        "#C3C2C5",
+        "#B7B4B4",
+        "#BAB7BA"
+      ],
+      "right": [
+        "#C3C2C4",
+        "#C6C5C8",
+        "#CAC9CB",
+        "#CBCACC",
+        "#CAC8CB",
+        "#C7C6C9",
+        "#C2C1C4",
+        "#B4B2B4",
+        "#BAB7BA"
+      ]
+    },
+    "small": {
+      "file": "81c273cf3f4d1f458357e3360e0fc755adfd7da817b3f1ca9c4c39a942907bda.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 4644
+    }
+  },
+  "tracked": {
+    "file": "9cff7003860307e7102b8eeb4003bd8cbebc9a5fdec7194374df39be7a029d2f.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 14036,
+    "points": [
+      [
+        0.344,
+        0.323
+      ],
+      [
+        0.355,
+        0.306
+      ],
+      [
+        0.359,
+        0.306
+      ],
+      [
+        0.364,
+        0.306
+      ],
+      [
+        0.354,
+        0.305
+      ],
+      [
+        0.357,
+        0.305
+      ],
+      [
+        0.36,
+        0.304
+      ],
+      [
+        0.407,
+        0.308
+      ],
+      [
+        0.402,
+        0.306
+      ],
+      [
+        0.361,
+        0.338
+      ],
+      [
+        0.359,
+        0.338
+      ],
+      [
+        0.491,
+        0.398
+      ],
+      [
+        0.456,
+        0.4
+      ],
+      [
+        0.517,
+        0.534
+      ],
+      null,
+      [
+        0.516,
+        0.654
+      ],
+      null,
+      [
+        0.518,
+        0.684
+      ],
+      null,
+      [
+        0.495,
+        0.683
+      ],
+      null,
+      [
+        0.492,
+        0.675
+      ],
+      null,
+      [
+        0.587,
+        0.613
+      ],
+      [
+        0.536,
+        0.612
+      ],
+      [
+        0.617,
+        0.802
+      ],
+      [
+        0.265,
+        0.67
+      ],
+      [
+        0.94,
+        0.793
+      ],
+      [
+        0.448,
+        0.819
+      ],
+      [
+        0.982,
+        0.786
+      ],
+      [
+        0.503,
+        0.838
+      ],
+      [
+        0.915,
+        0.864
+      ],
+      [
+        0.347,
+        0.863
+      ]
+    ]
+  }
+}

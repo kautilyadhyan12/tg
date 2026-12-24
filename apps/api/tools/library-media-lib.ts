@@ -198,6 +198,24 @@ export function wallOf(rgb: Uint8Array, width: number, height: number, ground: s
   return { left: [...wall.left.slice(0, -1), foot], right: [...wall.right.slice(0, -1), foot] };
 }
 
+/** A side's wall colours with a thing crossing that side taken out (65c): a colour far from both its neighbours, which agree
+ *  with each other, is no shading of a wall but something in front of it (the end of the barbell in Kd's front squat clip,
+ *  46 shades darker than the wall above and below it, which the phone would run on as a dark smear to the screen's edge), and
+ *  takes the colour half way between them. The first and last colours are never touched. */
+export const THING_OFF_LEAST = 24;
+export const WALL_AGREES_MOST = 16;
+export function wallClear(stops: readonly string[]): string[] {
+  const apart = (a: Readonly<Rgb>, b: Readonly<Rgb>) => Math.max(...[0, 1, 2].map((c) => Math.abs((a[c] ?? 0) - (b[c] ?? 0))));
+  return stops.map((stop, k) => {
+    const above = stops[k - 1];
+    const below = stops[k + 1];
+    if (above === undefined || below === undefined) return stop;
+    const [own, a, b] = [parts(stop), parts(above), parts(below)];
+    const thing = apart(a, b) <= WALL_AGREES_MOST && apart(own, a) >= THING_OFF_LEAST && apart(own, b) >= THING_OFF_LEAST;
+    return thing ? meanColour([above, below]) : stop;
+  });
+}
+
 export type Rgb = [number, number, number];
 /** What the phone runs round a picture or clip, row by row of the file: down its left side, and down its right. */
 export type Fill = { left: Rgb[]; right: Rgb[] };
@@ -269,22 +287,28 @@ export function topMelt(personRow: number, height: number): number {
   return Math.max(0, Math.min(Math.round(EDGE_MELT_TOP * height), personRow - Math.round(TOP_SHORT_OF * height)));
 }
 
+/** How many rows at a clip's top and foot are all wall and floor where the clip cuts the person off there (65c). Hair and feet
+ *  cut off at the edge, melted from the very first row, left the made file 7.4 shades off at its top and 6.9 at its foot
+ *  (Kd's barbell forward lunge, measured 2026-12-24): a made file keeps its colours in blocks, and theirs ran into the edge. */
+export const CUT_OFF_CLEAR = 8;
+
 /** How much of a made picture or clip is its own at a pixel, 0 to 1, the rest what the phone runs round it (`groundRows`):
  *  0 on its left and right edges, its foot and (with `top` rows to melt) its top, all its own from `EDGE_MELT_SIDE` in,
- *  `EDGE_MELT_FOOT` up and `top` rows down, smoothly between. */
-export function ownShare(x: number, y: number, width: number, height: number, top: number): number {
+ *  `EDGE_MELT_FOOT` up and `top` rows down, smoothly between; none of it in the `clear` rows at its top and its foot. */
+export function ownShare(x: number, y: number, width: number, height: number, top: number, clear = 0): number {
   const side = EDGE_MELT_SIDE * width;
   const foot = EDGE_MELT_FOOT * height;
-  const t = Math.min(1, Math.max(0, Math.min(x / side, (width - 1 - x) / side, (height - 1 - y) / foot, top > 0 ? y / top : 1)));
+  const t = Math.min(1, Math.max(0, Math.min(x / side, (width - 1 - x) / side, (height - 1 - y - clear) / (foot - clear), top > 0 ? (y - clear) / (top - clear) : 1)));
   return t * t * (3 - 2 * t);
 }
 
 /** `ownShare` as ffmpeg's geq writes it, a grey mask from 0 to 255 for a picture or clip of this size. */
-export function ownShareMask(width: number, height: number, top: number): string {
+export function ownShareMask(width: number, height: number, top: number, clear = 0): string {
   const side = (EDGE_MELT_SIDE * width).toFixed(3);
-  const foot = (EDGE_MELT_FOOT * height).toFixed(3);
-  const fromTop = top > 0 ? `Y/${top.toFixed(3)}` : "1";
-  return `geq=lum='st(0,clip(min(min(min(X/${side},(W-1-X)/${side}),(H-1-Y)/${foot}),${fromTop}),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`;
+  const foot = (EDGE_MELT_FOOT * height - clear).toFixed(3);
+  const fromFoot = clear === 0 ? `(H-1-Y)/${foot}` : `(H-1-Y-${String(clear)})/${foot}`;
+  const fromTop = top <= 0 ? "1" : clear === 0 ? `Y/${top.toFixed(3)}` : `(Y-${String(clear)})/${(top - clear).toFixed(3)}`;
+  return `geq=lum='st(0,clip(min(min(min(X/${side},(W-1-X)/${side}),${fromFoot}),${fromTop}),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`;
 }
 
 /** The most a made picture's or clip's left edge, right edge, foot or top is off what the phone runs round it
