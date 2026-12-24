@@ -3,6 +3,7 @@ import { AppState, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   GYM_POST_WORDS,
+  PERSON_PICTURE_WORDS,
   gymPostReactionResponseSchema,
   leaderboardProfileResponseSchema,
   personGymPostsResponseSchema,
@@ -15,13 +16,10 @@ import {
   type LeaderboardProfileResponse,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card } from "../../look/Card";
 import { colours, sizes } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
-import { PictureTop } from "../../look/PictureTop";
-import { pictureTopHeight } from "../../look/sizing";
-import { Txt } from "../../look/Txt";
+import { fonts, Txt } from "../../look/Txt";
 import { Shown } from "../../look/Waiting";
 import { useSession } from "../../session/SessionProvider";
 import { CopyContext } from "../ThisCopy";
@@ -30,15 +28,21 @@ import { countAfter } from "./commentsView";
 import { CommentsBox, useKeptComments, type KeptCommentsHook } from "./Comments";
 import { hasKeptWords } from "./commentsView";
 import { photoFiles, type PhotoFiles } from "./photoFiles";
-import { asFeed, noPostsLine, personPlacesPath, personPostsPath, placeStats, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
+import { MyPictureBox } from "./MyPictureBox";
+import { useMyPicture } from "./myPicture";
+import { PersonCircle } from "./PersonCircle";
+import { askPicturesAgain } from "./personPictures";
+import { PhotoReport } from "./PhotoReport";
+import { PicturesAt, usePersonPicture } from "./usePersonPicture";
+import { asFeed, countStats, noPostsLine, personPlacesPath, personPostsPath, placesLine, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
 import { AskSheet, BlockedSheet, PhotoViewer, PostCard, phoneZone, type Asking } from "./PostCard";
 import { couldNotRead, missingThing, photoPath, postedText, reactionPath, withPage, withPost, withReaction, withoutAuthor, withoutPost } from "./updatesView";
-import { usePageSize } from "../../look/Sides";
 
 export type { ProfilePerson } from "./personView";
 
-// A person's profile, for another member of their gym (spec Part 3 §15.5, §15.2): a picture across the top, their round
-// mark over its edge with the numbers beside it, the name under them, then their posts as one feed. The server sends a hidden person's places to
+// A person's page, for another member of their gym (spec Part 3 §15.5, §15.2; 44d, Kd's drawing): their circle with their own
+// photo or their letters, plain counts beside it, their name and their places in a sentence, then their posts as Updates
+// draws them. The person's own page has the one button to add or change their photo. The server sends a hidden person's places to
 // nobody and a blocked or departed person's posts to nobody; the page draws only what was answered about this person.
 // Read when it opens and when the app comes back.
 
@@ -46,6 +50,7 @@ export interface ProfilePlace {
   id: string;
   name: string;
   clockFormat: GymClockFormat;
+  logoId?: string | null;
 }
 
 /** What the page behind already holds: two copies of either would empty or overwrite the other's. */
@@ -72,11 +77,13 @@ export function PersonProfile({ place, person, period, shared, onClose, onChange
   return (
     <Modal visible={person !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="person-profile" accessibilityViewIsModal style={styles.page}>
-        {person === null ? null : shared === undefined ? (
-          <OwnStores key={`${place.id}:${person.userId}`} person={person} {...inside} />
-        ) : (
-          <Body key={`${place.id}:${person.userId}`} person={person} shared={shared} {...inside} />
-        )}
+        <PicturesAt.Provider value={place.id}>
+          {person === null ? null : shared === undefined ? (
+            <OwnStores key={`${place.id}:${person.userId}`} person={person} {...inside} />
+          ) : (
+            <Body key={`${place.id}:${person.userId}`} person={person} shared={shared} {...inside} />
+          )}
+        </PicturesAt.Provider>
       </View>
     </Modal>
   );
@@ -108,14 +115,16 @@ function afterBlock(posts: Extract<Posts, { kind: "ok" }>, authorId: string, per
   return { ...posts, feed: { ...feed, next: null, blockedCount: feed.blockedCount + 1 }, total: 0, blocked: true };
 }
 
-const PICTURE_TALL = 0.42;
-const MARK = 92;
 const BACK_TOP = 12;
 const BACK_BAR = BACK_TOP + sizes.press + 8;
 
 function Body({ place, person, period, shared, onClose, onChanged, top, bottom }: Inside & { shared: Shared }) {
-  const { session } = useSession();
-  const { width, height } = usePageSize();
+  const { session, state } = useSession();
+  const isMe = state.kind === "in" && state.user.id === person.userId;
+  const picture = usePersonPicture(person.userId);
+  const mine = useMyPicture(isMe);
+  const [photoBox, setPhotoBox] = useState(false);
+  const [photoAsk, setPhotoAsk] = useState(false);
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
   const { files, keptComments } = shared;
   const [places, setPlaces] = useState<Places>({ kind: "loading" });
@@ -273,15 +282,17 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   const blockedAuthor = useCallback(
     (authorId: string) => {
       changed();
+      askPicturesAgain(place.id);
       setPosts((p) => (p.kind === "ok" ? afterBlock(p, authorId, person.userId) : p));
       void loadPosts(true);
     },
-    [changed, loadPosts, person.userId],
+    [changed, loadPosts, person.userId, place.id],
   );
 
   const feed = posts.kind === "ok" ? posts.feed : null;
   const commentsPost = commentsOn === null || feed === null ? null : (feed.posts.find((p) => p.id === commentsOn) ?? null);
-  const stats: ProfileStat[] = [postsStat(posts.kind === "ok" ? posts.total : null, posts.kind === "failed"), ...(places.kind === "ok" ? placeStats(places.boards, period) : [])];
+  const stats: ProfileStat[] = [postsStat(posts.kind === "ok" ? posts.total : null, posts.kind === "failed"), ...(places.kind === "ok" ? countStats(places.boards) : [])];
+  const ranked = places.kind === "ok" ? placesLine(places.boards, period) : null;
   const blocked = posts.kind === "ok" && posts.blocked;
   const empty = posts.kind === "ok" && posts.feed.posts.length === 0 ? noPostsLine(person.name, posts.blocked) : null;
   const now = new Date();
@@ -292,12 +303,12 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
     <>
       <FlatList
         testID="person-list"
-        style={styles.grow}
+        style={[styles.grow, { marginTop: top + BACK_BAR }]}
         scrollEventThrottle={100}
         onScroll={(event) => {
-          setScrolled(event.nativeEvent.contentOffset.y > pictureTopHeight(width, height, PICTURE_TALL) - top - BACK_BAR);
+          setScrolled(event.nativeEvent.contentOffset.y > 4);
         }}
-        contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
+        contentContainerStyle={{ paddingBottom: bottom + 24 }}
         data={feed === null ? [] : feed.posts}
         keyExtractor={(post) => post.id}
         initialNumToRender={5}
@@ -305,96 +316,111 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
         windowSize={5}
         ListHeaderComponent={
           <View>
-            <PictureTop picture="cave" tall={PICTURE_TALL} />
-            <View style={styles.markRow}>
-              <View style={styles.mark}>
-                <Txt kind="h2" colour="orange" numberOfLines={1}>
-                  {person.initials}
-                </Txt>
-              </View>
-              <View testID="person-stats" accessibilityLabel={`${person.name} in numbers`} style={styles.stats}>
-                {stats.map((stat) => (
-                  <View key={stat.key} testID={`stat-${stat.key}`} style={styles.stat}>
-                    <Shown kind="h3" width={32} style={styles.centre} value={stat.number} failed={stat.failed ?? false} />
-                    <Txt kind="small" colour="text" style={styles.centre}>
-                      {stat.label}
-                    </Txt>
-                    {stat.under === null ? null : (
-                      <Txt kind="tiny" style={styles.centre}>
-                        {stat.under}
+            <View style={styles.head}>
+              <View style={styles.faceRow}>
+                <PersonCircle person={person} size={92} tone="face" />
+                <View testID="person-stats" accessibilityLabel={`${person.name} in numbers`} style={styles.stats}>
+                  {stats.map((stat) => (
+                    <View key={stat.key} testID={`stat-${stat.key}`} style={styles.stat}>
+                      <Shown kind="h3" width={32} style={styles.number} value={stat.number} failed={stat.failed ?? false} />
+                      <Txt colour="text" style={styles.counted}>
+                        {stat.label}
                       </Txt>
-                    )}
-                  </View>
-                ))}
+                    </View>
+                  ))}
+                </View>
               </View>
-            </View>
-            <View style={styles.who}>
-              <Txt kind="h2">{person.name}</Txt>
+              <Txt kind="h2" style={styles.name}>
+                {person.name}
+              </Txt>
               <Txt kind="small">{`Member at ${place.name}`}</Txt>
-            </View>
-            {places.kind !== "failed" ? null : (
-              <View style={styles.saying}>
-                <Txt kind="small" colour="badText">
-                  Couldn't load their places on the leaderboard.
+              {ranked === null ? null : (
+                <Txt kind="small" style={styles.ranked}>
+                  {ranked}
                 </Txt>
+              )}
+              {places.kind !== "failed" ? null : (
+                <View style={styles.ranked}>
+                  <Txt kind="small" colour="badText">
+                    Couldn't load their places on the leaderboard.
+                  </Txt>
+                  <Button
+                    label="Try again"
+                    kind="link"
+                    say="Try their places again"
+                    onPress={() => {
+                      setPlaces({ kind: "loading" });
+                      void loadPlaces(false);
+                    }}
+                  />
+                </View>
+              )}
+              {!isMe || picture?.hidden == null ? null : (
+                <Txt kind="small" colour="orange" style={[styles.ranked, styles.semibold]}>
+                  {PERSON_PICTURE_WORDS.hidden[picture.hidden](place.name)}
+                </Txt>
+              )}
+              {!isMe || mine === null || (!mine.mayAdd && mine.pictureId === null) ? null : (
                 <Button
-                  label="Try again"
-                  kind="link"
-                  say="Try their places again"
+                  label={mine.pictureId === null ? "Add a photo" : "Change photo"}
+                  kind="plain"
+                  small
+                  wide
+                  style={styles.photoButton}
                   onPress={() => {
-                    setPlaces({ kind: "loading" });
-                    void loadPlaces(false);
+                    setPhotoBox(true);
                   }}
                 />
-              </View>
-            )}
+              )}
+            </View>
             <View style={styles.line} />
+            <Txt kind="eyebrow" style={styles.postsHead}>
+              Posts
+            </Txt>
             <View style={styles.top}>
               {posts.kind === "loading" ? <Txt kind="small">Loading…</Txt> : null}
               {posts.kind === "failed" ? (
-                <Card style={styles.box}>
+                <View style={styles.box}>
                   <Txt colour="badText">{posts.status === 404 ? couldNotRead(404, place.name) : "Couldn't load their posts."}</Txt>
                   <Button
                     label="Try again"
-                    kind="soft"
+                    kind="plain"
                     small
                     onPress={() => {
                       setPosts({ kind: "loading" });
                       void loadPosts(false);
                     }}
                   />
-                </Card>
+                </View>
               ) : null}
               {empty === null ? null : (
-                <Card testID="person-empty" style={styles.box}>
-                  <Txt>{empty}</Txt>
+                <View testID="person-empty" style={styles.box}>
+                  <Txt colour="text">{empty}</Txt>
                   {blocked ? (
                     <Button
                       label="People you've blocked"
-                      kind="soft"
+                      kind="plain"
                       small
                       onPress={() => {
                         setBlockedOpen(true);
                       }}
                     />
                   ) : null}
-                </Card>
+                </View>
               )}
             </View>
           </View>
         }
         renderItem={({ item: post }) => (
-          <View>
+          <View style={styles.card}>
             {gone[post.id] === true ? (
-              <View style={styles.card}>
-                <Card testID={`post-gone-${post.id}`} style={styles.box}>
-                  <Txt>{GYM_POST_WORDS.not_found}</Txt>
-                </Card>
+              <View testID={`post-gone-${post.id}`} style={styles.gone}>
+                <Txt>{GYM_POST_WORDS.not_found}</Txt>
               </View>
             ) : (
               <PostCard
-                inFeed
                 post={post}
+                place={place}
                 gymName={place.name}
                 posted={postedText(post.createdAt, now, zone, place.clockFormat)}
                 photoUrl={(photoId) => photoUrl(post, photoId)}
@@ -420,23 +446,49 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
         )}
         ListFooterComponent={
           feed === null || feed.next === null ? null : (
-            <View style={styles.more}>
+            <View style={styles.older}>
               <Button label="Show older posts" kind="plain" small busy={more.busy} onPress={() => void showMore(feed.next ?? "")} />
               {more.error === null ? null : <Txt colour="badText">{more.error}</Txt>}
             </View>
           )
         }
       />
-      {scrolled ? (
-        <View testID="person-bar" style={[styles.bar, { minHeight: top + BACK_BAR }]}>
-          <Txt kind="h3" numberOfLines={1}>
-            {person.name}
-          </Txt>
-        </View>
-      ) : null}
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={[styles.back, { top: top + BACK_TOP }]}>
-        <Icon name="back" size={18} />
-      </Pressable>
+      <View testID="person-bar" style={[styles.bar, { paddingTop: top + BACK_TOP }, scrolled ? styles.barOn : null]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
+          <Icon name="back" size={18} />
+        </Pressable>
+        <Txt kind="h3" numberOfLines={1} style={styles.grow}>
+          {person.name}
+        </Txt>
+        {isMe || picture == null ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`More about ${person.name}`}
+            onPress={() => {
+              setPhotoAsk(true);
+            }}
+            style={styles.more}
+          >
+            <Icon name="more" size={18} colour="textSoft" />
+          </Pressable>
+        )}
+      </View>
+      <MyPictureBox
+        open={photoBox}
+        has={mine !== null && mine.pictureId !== null}
+        onClose={() => {
+          setPhotoBox(false);
+        }}
+      />
+      <PhotoReport
+        open={photoAsk}
+        picture={picture ?? null}
+        name={person.name}
+        place={place}
+        onClose={() => {
+          setPhotoAsk(false);
+        }}
+      />
       <CommentsBox
         post={commentsPost}
         place={place}
@@ -487,6 +539,7 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
         }}
         onUnblocked={() => {
           changed();
+          askPicturesAgain(place.id);
           void loadPosts(true);
         }}
       />
@@ -510,34 +563,27 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
-  list: {},
-  markRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingHorizontal: sizes.edge, marginTop: -MARK / 2 },
-  who: { paddingHorizontal: sizes.edge, paddingTop: 10, gap: 2 },
-  mark: {
-    minWidth: MARK,
-    minHeight: MARK,
-    paddingHorizontal: 6,
-    borderRadius: sizes.round,
-    borderWidth: 3,
-    borderColor: colours.page,
-    backgroundColor: colours.orangeFill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Below the picture, beside the mark's lower half.
-  stats: { flex: 1, flexDirection: "row", flexWrap: "wrap", paddingTop: MARK / 2 + 6, rowGap: 10 },
-  stat: { flexGrow: 1, flexBasis: 58, gap: 1, alignItems: "center" },
-  centre: { textAlign: "center" },
-  saying: { paddingHorizontal: sizes.edge, paddingTop: 8, alignItems: "flex-start" },
-  line: { height: 1, backgroundColor: colours.line, marginTop: 14, marginBottom: 2 },
-  top: { paddingHorizontal: sizes.edge, gap: sizes.gap },
-  box: { padding: 16, gap: 10 },
+  head: { paddingHorizontal: sizes.edge, paddingTop: 8 },
+  faceRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  stats: { flex: 1, flexDirection: "row", flexWrap: "wrap", rowGap: 10 },
+  stat: { flexGrow: 1, flexBasis: 52, alignItems: "center" },
+  number: { textAlign: "center", fontFamily: fonts.bold, fontSize: 18, lineHeight: 23 },
+  counted: { textAlign: "center", fontFamily: fonts.medium, fontSize: 12, lineHeight: 15 },
+  name: { marginTop: 12 },
+  ranked: { marginTop: 8 },
+  semibold: { fontFamily: fonts.semibold },
+  photoButton: { marginTop: 14 },
+  line: { height: 1, backgroundColor: colours.line, marginTop: 18 },
+  postsHead: { paddingHorizontal: sizes.edge, paddingTop: 12 },
+  top: { paddingHorizontal: sizes.edge },
+  box: { paddingTop: 12, gap: 12 },
   card: { paddingHorizontal: sizes.edge },
-  more: { paddingHorizontal: sizes.edge, paddingTop: sizes.gap, alignSelf: "center", alignItems: "center", gap: 8 },
-  bar: { position: "absolute", top: 0, left: 0, right: 0, justifyContent: "flex-end", paddingLeft: sizes.edge + sizes.press + 12, paddingRight: sizes.edge, paddingBottom: 8 + (sizes.press - 24) / 2, backgroundColor: colours.page, borderBottomWidth: 1, borderBottomColor: colours.line },
+  gone: { paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colours.line },
+  older: { paddingHorizontal: sizes.edge, paddingTop: sizes.gap, alignSelf: "center", alignItems: "center", gap: 8 },
+  bar: { position: "absolute", top: 0, left: 0, right: 0, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingBottom: 8, backgroundColor: colours.page, borderBottomWidth: 1, borderBottomColor: colours.page },
+  barOn: { borderBottomColor: colours.line },
+  more: { minWidth: sizes.press, minHeight: sizes.press, alignItems: "flex-end", justifyContent: "center" },
   back: {
-    position: "absolute",
-    left: sizes.edge,
     width: sizes.press,
     height: sizes.press,
     borderRadius: 12,

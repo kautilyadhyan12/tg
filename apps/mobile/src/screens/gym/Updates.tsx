@@ -14,7 +14,6 @@ import {
   type GymPostsResponse,
 } from "@app/shared";
 import { Button } from "../../look/Button";
-import { Card } from "../../look/Card";
 import { colours, orangeGradient, shadows, sizes } from "../../look/colours";
 import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
@@ -54,6 +53,8 @@ import {
   withoutPost,
 } from "./updatesView";
 import { photoFiles } from "./photoFiles";
+import { askPicturesAgain } from "./personPictures";
+import { PicturesAt } from "./usePersonPicture";
 import { personOf } from "./personView";
 
 // A place's Updates for its member (spec Part 3 §15.2, §15.3; ROADMAP Stage 5 item 17a): the gym's posts, pinned ones
@@ -67,6 +68,8 @@ export interface UpdatesPlace {
   id: string;
   name: string;
   clockFormat: GymClockFormat;
+  /** The business's own picture, for the posts nobody's name is on. */
+  logoId?: string | null;
   /** A tapped comments notification's post: its comments open over the page (Stage 5 18b-ii-b). */
   postId?: string;
 }
@@ -78,7 +81,7 @@ export function UpdatesPage({ place, onClose }: { place: UpdatesPlace | null; on
     <Modal visible={place !== null} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View testID="updates-page" accessibilityViewIsModal style={styles.page}>
         {/* On a wide screen the page's insides stay a column in the middle (21h-iii-a). */}
-        <View style={PAGE_FILL}>{place === null ? null : <UpdatesBody key={`${place.id}:${place.postId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} />}</View>
+        <View style={PAGE_FILL}>{place === null ? null : <PicturesAt.Provider value={place.id}><UpdatesBody key={`${place.id}:${place.postId ?? ""}`} place={place} onClose={onClose} bottom={insets.bottom} /></PicturesAt.Provider>}</View>
       </View>
     </Modal>
   );
@@ -299,7 +302,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
 
   return (
     <>
-      <BackOver title="Updates" scrolled={band.scrolled} onClose={onClose} />
+      <BackOver title={`Updates · ${place.name}`} scrolled={band.scrolled} onClose={onClose} />
       <FlatList
         ref={list}
         testID="updates-list"
@@ -333,9 +336,9 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
             <StickerTop sticker="topupdates" eyebrow={place.name} title="Updates" bleed />
             {tapNote === null ? null : <Txt kind="small">{tapNote}</Txt>}
             {stopped === null ? null : (
-              <Card testID="post-stopped" style={styles.box}>
-                <Txt>{stopped}</Txt>
-              </Card>
+              <View testID="post-stopped">
+                <Txt colour="text">{stopped}</Txt>
+              </View>
             )}
             {!mayPost && feed !== null && unsent ? (
               <Button
@@ -350,24 +353,26 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
             ) : null}
             {postedNote === null ? null : (
               <View testID="post-done">
-                <Txt colour="goodText">{postedNote}</Txt>
+                <Txt colour="goodText" style={styles.semibold}>
+                  {postedNote}
+                </Txt>
               </View>
             )}
             {held.kind === "loading" ? (
             <Txt kind="small">Loading…</Txt>
           ) : held.kind === "failed" ? (
-            <Card style={styles.box}>
+            <View style={styles.box}>
               <Txt colour="badText">{couldNotRead(held.status, place.name)}</Txt>
               <Button
                 label="Try again"
-                kind="soft"
+                kind="plain"
                 small
                 onPress={() => {
                   setHeld({ kind: "loading" });
                   void load(false);
                 }}
               />
-            </Card>
+            </View>
           ) : empty !== null ? (
             <EmptyBox bold={empty} />
           ) : null}
@@ -375,12 +380,13 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
         }
         renderItem={({ item: post }) =>
           gone[post.id] === true ? (
-            <Card testID={`post-gone-${post.id}`} style={styles.box}>
+            <View testID={`post-gone-${post.id}`} style={styles.gone}>
               <Txt>{GYM_POST_WORDS.not_found}</Txt>
-            </Card>
+            </View>
           ) : (
             <PostCard
               post={post}
+              place={place}
               gymName={gymName}
               posted={postedText(post.createdAt, now, zone, place.clockFormat)}
               photoUrl={(photoId) => `${apiUrl}${photoPath(place.id, post.id, photoId)}`}
@@ -449,7 +455,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
         }
       />
       {ends.top && ends.end ? null : (
-        <View style={[styles.jumps, { bottom: bottom + (mayPost ? 92 : 20) }]}>
+        <View style={[styles.jumps, { bottom: bottom + (mayPost ? 84 : 20) }]}>
           {ends.top ? null : (
             <Pressable
               accessibilityRole="button"
@@ -489,14 +495,12 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
             setPostedNote(null);
             setWriting(true);
           }}
-          style={({ pressed }) => [styles.pen, unsent ? styles.penWords : null, { bottom: bottom + 20 }, pressed ? styles.penPressed : null]}
+          style={({ pressed }) => [styles.pen, { bottom: bottom + 20 }, pressed ? styles.penPressed : null]}
         >
-          <Icon name="pen" size={22} colour="onOrange" />
-          {unsent ? (
-            <Txt colour="onOrange" style={styles.penLabel}>
-              Finish your post
-            </Txt>
-          ) : null}
+          <Icon name="pen" size={16} colour="onOrange" />
+          <Txt colour="onOrange" style={styles.penLabel}>
+            {unsent ? "Finish your post" : "Write a post"}
+          </Txt>
         </Pressable>
       ) : null}
       <PostBox
@@ -542,6 +546,8 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
         }}
         onRemoved={(post) => {
           started.current += 1;
+          // "Your post is up." may have been about this one.
+          setPostedNote(null);
           change((f) => withoutPost(f, post.id));
         }}
         onReported={(post) => {
@@ -549,6 +555,7 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
           change((f) => withPost(f, { ...post, reported: true }));
         }}
         onBlocked={(post) => {
+          askPicturesAgain(place.id);
           if (post.authorId !== null) {
             const authorId = post.authorId;
             change((f) => withoutAuthor(f, authorId));
@@ -570,7 +577,10 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
         onClose={() => {
           setBlockedOpen(false);
         }}
-        onUnblocked={() => void load(true)}
+        onUnblocked={() => {
+          askPicturesAgain(place.id);
+          void load(true);
+        }}
       />
       <ChallengesPage
         place={challengeId === null ? null : place}
@@ -614,14 +624,15 @@ function UpdatesBody({ place, onClose, bottom }: { place: UpdatesPlace; onClose:
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
 
-  list: { paddingHorizontal: sizes.edge, gap: sizes.gap },
-  top: { gap: sizes.gap, marginBottom: sizes.gap },
+  list: { paddingHorizontal: sizes.edge },
+  top: { gap: 12 },
   // The way to write, always at hand: at the bottom right, over the list.
   pen: {
     position: "absolute",
     right: sizes.edge,
-    minWidth: 60,
-    minHeight: 60,
+    minHeight: 48,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
     borderRadius: sizes.round,
     flexDirection: "row",
     alignItems: "center",
@@ -631,9 +642,8 @@ const styles = StyleSheet.create({
     experimental_backgroundImage: orangeGradient,
     boxShadow: shadows.button,
   },
-  penWords: { paddingHorizontal: 20 },
   // Over the photos as well as the page, so they are solid.
-  jumps: { position: "absolute", right: sizes.edge + 8, gap: 10 },
+  jumps: { position: "absolute", right: sizes.edge, gap: 10 },
   jump: {
     width: sizes.press,
     height: sizes.press,
@@ -645,10 +655,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   penPressed: { opacity: 0.85, transform: [{ scale: 0.96 }] },
-  penLabel: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
-  box: { padding: 16, gap: 10 },
+  penLabel: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19 },
+  semibold: { fontFamily: fonts.semibold },
+  box: { gap: 12 },
+  gone: { paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colours.line },
   grow: { flex: 1 },
-  foot: { gap: sizes.gap },
+  foot: { gap: sizes.gap, paddingTop: 20 },
   middle: { alignSelf: "center", alignItems: "center", gap: 8 },
   help: { textAlign: "center" },
 });

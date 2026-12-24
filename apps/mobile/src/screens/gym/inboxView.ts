@@ -106,34 +106,5 @@ export function whenParts(when: string | null): { big: string; small: string | n
   return /^\d+$/.test(number) && rest.length > 0 ? { big: number, small: rest.join(" ") } : { big: when === "just now" ? "Now" : whenLine(when), small: null };
 }
 
-/** A message of more lines than this is cut to three; a fourth line alone is shown, since More would show only it. */
-export const LINES_WHOLE = 4;
-export const LINES_SHOWN = 3;
-/** How wide "… More" is at the end of the third line, at the usual text. */
-export const MORE_WIDE = 54;
-
-/** A line of words as the phone laid it out, and how wide it came out. */
-export interface LaidLine {
-  text: string;
-  width: number;
-}
-
-/** A long message's first three lines, as the phone laid them out in a box `box` wide, ending at a whole word where More needs
- *  the room; null for one that is shown whole. A short third line ("25 Dec") has the room already and loses nothing. */
-export function cutToLines(lines: readonly LaidLine[], box: number, more: number): string | null {
-  if (lines.length <= LINES_WHOLE) return null;
-  const kept = lines.slice(0, LINES_SHOWN);
-  const before = kept.slice(0, -1).map((line) => line.text).join("");
-  const third = kept.at(-1);
-  const words = (third?.text ?? "").trimEnd();
-  const room = box - more;
-  let last = words;
-  if (third !== undefined && third.width > room) {
-    const letters = Array.from(words);
-    const fits = letters.slice(0, Math.max(0, Math.floor((letters.length * room) / third.width))).join("");
-    // Cut at a word, but a last line that is one long word (a web address) is cut inside it.
-    const at = fits.lastIndexOf(" ");
-    last = at > 0 ? fits.slice(0, at) : fits;
-  }
-  return `${before}${last}`.replace(/[\s,.;:–-]+$/u, "");
-}
+/** A message of more lines than four is cut to three; a fourth line alone is shown, since More would show only it. */
+export const MESSAGE_LINES = { whole: 4, shown: 3 } as const;

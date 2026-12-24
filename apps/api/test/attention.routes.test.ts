@@ -249,7 +249,7 @@ d("What waits: the menu's counts and the bell, whose, to whom, and each its own 
       expect(mine.newLeads).toEqual({ count: 2 });
       expect(mine.atRisk).toEqual({ count: 1 });
       expect(mine.paymentDue).toEqual({ count: 2, past: 0 });
-      expect(mine).toMatchObject({ chargebacks: { count: 0, lostCount: 0, needsReconnect: false, canReconnect: true }, failedPayments: { count: 0, totals: [] }, refunds: { count: 0 }, appPayments: { count: 0, more: false }, appCancels: { count: 0 }, reported: { posts: 0, comments: 0 } });
+      expect(mine).toMatchObject({ chargebacks: { count: 0, lostCount: 0, needsReconnect: false, canReconnect: true }, failedPayments: { count: 0, totals: [] }, refunds: { count: 0 }, appPayments: { count: 0, more: false }, appCancels: { count: 0 }, reported: { posts: 0, comments: 0, pictures: 0 } });
       const theirs = await read(next);
       expect(theirs.newLeads).toEqual({ count: 1 });
       // No check-in yet, and nobody billed: never a nought.

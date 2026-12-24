@@ -105,14 +105,14 @@ describe("the worst thing, on the screen", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "Me" }));
     expect(await screen.findByText("ravi@example.com")).toBeTruthy();
     // Every later try has had no answer either, and the person is where they were.
-    // Four tries on opening; the Dashboard's reads, and the read of whether the person has KWAZO Pro (21e-iii), when they
-    // come after those, share four more each.
+    // Four tries on opening; the Dashboard's reads, the read of whether the person has KWAZO Pro (21e-iii) and Me's of
+    // their own photo (44d), when they come after those, share four more each.
     const refreshes = () => server.paths().filter((path) => path === "/v1/auth/refresh").length;
     await waitFor(() => {
       expect(refreshes()).toBeGreaterThanOrEqual(4);
     });
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect([4, 8, 12]).toContain(refreshes());
+    expect([4, 8, 12, 16]).toContain(refreshes());
     expect(screen.getByText("ravi@example.com")).toBeTruthy();
     expect(screen.queryByText("Get started.")).toBeNull();
     expect(store.value).toBe(kept(1));

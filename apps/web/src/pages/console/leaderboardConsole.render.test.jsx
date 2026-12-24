@@ -41,7 +41,7 @@ const tell = (message) =>
     for (const listener of live.listeners) listener.fn(message);
   });
 vi.mock('../../api/leaderboardApi', () => ({ staffLeaderboardService: svc }));
-vi.mock('../../api/postsApi', () => ({ staffPostsService: postsSvc, staffCommentsService: { reported: () => Promise.resolve({ items: [], total: 0 }) }, postPhotoUrl: () => 'http://api.test/photo' }));
+vi.mock('../../api/postsApi', () => ({ staffPicturesService: { person: () => Promise.resolve({ pictureId: null }) }, personPhotoUrl: () => '', staffPostsService: postsSvc, staffCommentsService: { reported: () => Promise.resolve({ items: [], total: 0 }) }, postPhotoUrl: () => 'http://api.test/photo' }));
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, orgService: orgApi };

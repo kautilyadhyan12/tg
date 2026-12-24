@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Linking, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from "react-native";
+import { AppState, Linking, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   INBOX_NOTE,
@@ -19,7 +19,8 @@ import {
 } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours, sizes } from "../../look/colours";
-import { MOST_TEXT_GROWTH, PAGE_FILL } from "../../look/sizing";
+import { LongWords } from "../../look/LongWords";
+import { PAGE_FILL } from "../../look/sizing";
 import { Icon } from "../../look/Icon";
 import { Modal } from "../../look/Modal";
 import { Sheet } from "../../look/Sheet";
@@ -29,7 +30,7 @@ import { clearGym, setInboxOpen } from "../../notifications/phone";
 import { useSession } from "../../session/SessionProvider";
 import { ADD_CARD } from "./cardView";
 import { NO_ANSWER } from "../SignIn";
-import { CHOOSE_WHAT, INBOX_NOT_READ, LINK_NOT_OPENED, NO_MESSAGES, MORE_WIDE, SWITCH_NOT_SAVED, cutToLines, emptyInboxSoft, inboxPath, inboxReadPath, inboxRow, inboxSwitchPath, whenParts, type LaidLine } from "./inboxView";
+import { CHOOSE_WHAT, INBOX_NOT_READ, LINK_NOT_OPENED, NO_MESSAGES, MESSAGE_LINES, SWITCH_NOT_SAVED, emptyInboxSoft, inboxPath, inboxReadPath, inboxRow, inboxSwitchPath, whenParts } from "./inboxView";
 import { TimeRow } from "./TimeRow";
 
 // A place's messages to its member (spec Part 3 §16.1; ROADMAP Stage 5 item 18a): the place's pinned note, then its
@@ -259,7 +260,7 @@ function InboxBody({
                         </Txt>
                       ) : null}
                     </View>
-                    <MessageWords body={row.body} />
+                    <LongWords body={row.body} rule={MESSAGE_LINES} />
                     {row.link === null ? null : (
                       <Button
                         label="Leave a review"
@@ -363,47 +364,6 @@ function InboxBody({
 /** The time column: "3" over "hours ago". */
 const WHEN_WIDE = 66;
 
-/** A message's words: a long one's first three lines with More, the whole of it with Less, opened in its place. The phone
- *  lays the words out once whole to learn where its lines end and how wide each is, at this width and this text size. */
-function MessageWords({ body }: { body: string }) {
-  const [lines, setLines] = useState<readonly LaidLine[] | null>(null);
-  const [box, setBox] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
-  const textScale = Math.min(MOST_TEXT_GROWTH, Math.max(1, useWindowDimensions().fontScale));
-  const cut = lines === null || box === null ? null : cutToLines(lines, box, MORE_WIDE * textScale);
-  const short = cut !== null && !open;
-  return (
-    <View
-      onLayout={(event) => {
-        setBox(event.nativeEvent.layout.width);
-      }}
-    >
-      <Txt
-        kind="body"
-        {...(cut === null
-          ? {
-              onTextLayout: (event) => {
-                setLines(event.nativeEvent.lines.map(({ text, width }) => ({ text, width })));
-              },
-            }
-          : {
-              // Anywhere on the words, not only the small word at their end.
-              onPress: () => {
-                setOpen((was) => !was);
-              },
-            })}
-      >
-        {short ? `${cut}… ` : cut === null ? body : `${body} `}
-        {cut === null ? null : (
-          <Txt colour="orange" style={styles.more}>
-            {short ? "More" : "Less"}
-          </Txt>
-        )}
-      </Txt>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
   list: { paddingHorizontal: sizes.edge },
@@ -412,7 +372,6 @@ const styles = StyleSheet.create({
   pairButton: { paddingHorizontal: 14 },
   about: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 },
   new: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 0.6, textTransform: "uppercase" },
-  more: { fontFamily: fonts.semibold },
   grow: { flex: 1 },
   under: { alignSelf: "flex-start", marginTop: 8 },
   note: { borderTopWidth: 1, borderTopColor: colours.line, paddingTop: 14 },

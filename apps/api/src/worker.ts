@@ -1314,9 +1314,9 @@ const worker = new Worker(
     // the run either applied or raised, and a raise is already an unhandled
     // rejection that lands the job on the failed set.
     if (job.name === ORGS_MEMBER_LIST_EXPIRY_JOB) {
-      // Staged uploads past their time, staff invitations past their keeping (4a-i) and
-      // messages to groups past their year (20f-ii).
-      const gone = await hourlyTidyUp({ sql, log });
+      // Staged uploads past their time, staff invitations past their keeping (4a-i),
+      // messages to groups past their year (20f-ii) and photos of people under 18 (44d).
+      const gone = await hourlyTidyUp({ sql, log, photos: createDiskPhotoStore(config.PHOTO_DIR ?? join(tmpdir(), "aihg-gym-photos")) });
       log.info(
         { ...gone, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name },
         "job finished",

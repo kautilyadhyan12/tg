@@ -31,7 +31,7 @@ import {
 } from "@app/shared";
 import * as Sharing from "expo-sharing";
 import { Button } from "../look/Button";
-import { Avatar, Badge, Card } from "../look/Card";
+import { Badge, Card } from "../look/Card";
 import { Segments } from "../look/Choice";
 import { colours, sizes } from "../look/colours";
 import { CoverPage } from "../look/CoverPage";
@@ -52,6 +52,9 @@ import { forgetStores } from "../library/myWorkout";
 import { SIGNED_OUT_NOTES } from "../session/session";
 import { useSession } from "../session/SessionProvider";
 import { HideMe, useHideMe } from "./gym/hideMe";
+import { askMyPictureAgain, useMyPicture } from "./gym/myPicture";
+import { MyPictureBox } from "./gym/MyPictureBox";
+import { MyAvatar } from "./gym/MyPictureCircle";
 import { CanSee } from "./Invitation";
 import { tabWord } from "./placesHeading";
 import { SAFE_MODE_LINE } from "./remindersView";
@@ -135,7 +138,7 @@ const pushOf = (user: UserProfile): PushNow => ({
 type Place = MyOrgsResponse["orgs"][number];
 
 function SettingsBody({ onClose }: { onClose: () => void }) {
-  const { session } = useSession();
+  const { session, state } = useSession();
   const [since, setSince] = useState<string | null>(null);
   /** The date of birth given on Before you start (14e-i), as the server holds it. */
   const [born, setBorn] = useState<string | null>(null);
@@ -205,6 +208,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
     <View testID="settings-page" style={styles.page}>
       <Profile since={since} />
       <SubscriptionPart subscription={subscription} />
+      <PhotoPart />
       <NamePart saves={saves} />
       <UnitsPart saves={saves} />
       <HeartMonitorPart />
@@ -220,6 +224,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
           bornSaves.current += 1;
           setBorn(dateOfBirth);
           void boards.load();
+          if (state.kind === "in") void askMyPictureAgain(session, state.user.id);
         }}
       />
       <DataPart places={places} subscription={subscription} onStale={() => { setTries((n) => n + 1); }} />
@@ -234,7 +239,7 @@ function Profile({ since }: { since: string | null }) {
   if (state.kind !== "in") return null;
   return (
     <Card glass style={styles.profile}>
-      <Avatar name={state.user.displayName} size={56} />
+      <MyAvatar name={state.user.displayName} size={56} />
       <View style={styles.grow}>
         <Txt kind="h3">{state.user.displayName}</Txt>
         {/* An address is long and is never cut: it has the whole line. */}
@@ -263,6 +268,24 @@ function Said({ words, bad }: { words: string | null; bad: boolean }) {
     <Txt kind="small" colour={bad ? "badText" : "goodText"}>
       {words}
     </Txt>
+  );
+}
+
+/** Your photo (44d). Under 18 there is none to add, and nothing here. */
+function PhotoPart() {
+  const { state } = useSession();
+  const mine = useMyPicture(true);
+  const [open, setOpen] = useState(false);
+  const has = mine !== null && mine.pictureId !== null;
+  if (state.kind !== "in" || mine === null || !(has || mine.mayAdd)) return null;
+  return (
+    <Part title="Your photo" icon="camera">
+      <View style={styles.photoRow}>
+        <MyAvatar name={state.user.displayName} size={56} />
+        <Button label={has ? "Change photo" : "Add a photo"} kind="plain" small onPress={() => { setOpen(true); }} />
+      </View>
+      <MyPictureBox open={open} has={has} onClose={() => { setOpen(false); }} />
+    </Part>
   );
 }
 
@@ -1381,6 +1404,7 @@ function StorePlanWarning({ subscription }: { subscription: Subscription }) {
 const styles = StyleSheet.create({
   page: { gap: 14 },
   heartRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  photoRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 },
   profile: { flexDirection: "row", alignItems: "center", gap: 14 },
   card: { gap: 12 },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },

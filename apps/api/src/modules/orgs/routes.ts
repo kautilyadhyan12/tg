@@ -64,6 +64,7 @@ import type { PhotoStore } from "./gymPage/photoStore.js";
 import type { RobotCheck } from "./gymPage/robotCheck.js";
 import { registerInvitationRoutes } from "./invites/joinRoutes.js";
 import { registerPlaceLogoRoutes } from "./placeLogo/routes.js";
+import { registerPictureRoutes } from "./pictures/routes.js";
 import { registerWaiverRoutes } from "./waiver/routes.js";
 import { registerAgreementRoutes } from "./agreement/routes.js";
 import { registerDeletedFormsRoutes } from "./deletedForms/routes.js";
@@ -268,6 +269,7 @@ export function registerOrgRoutes(
 
   // A business's logo, for the people who belong to it or are invited to it (ROADMAP 44a).
   registerPlaceLogoRoutes(app, { sql: deps.sql, redis: deps.redis, invites: deps.invites, photos: deps.photos });
+  registerPictureRoutes(app, { sql: deps.sql, redis: deps.redis, photos: deps.photos, now: overrides.now ?? (() => new Date()) });
 
   // A gym's waiver: written in Settings, signed by its members (ROADMAP 3e-i).
   registerWaiverRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });

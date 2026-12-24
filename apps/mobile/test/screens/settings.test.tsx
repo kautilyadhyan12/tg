@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking, Platform } from "react-native";
-import { LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
+import { MY_PICTURE_PATH, LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
 import { memberSinceText } from "../../src/screens/Settings";
@@ -398,6 +398,34 @@ describe("Account", () => {
       expect(screen.getByLabelText("Hide me on leaderboards").props.value).toBe(true);
     });
     expect(screen.getByText("You’re under 18, so you’re hidden until you switch this off.")).toBeTruthy();
+  });
+
+  it("saved under 18, Your photo and its button go from the same page: they may have none (44d)", async () => {
+    const dob = bornOn("1994-04-21");
+    const teen = { now: false };
+    const change = dob.change();
+    const server = fakeServer(
+      routes({
+        [ME]: dob.me,
+        [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: teen.now ? null : IRON.id, mayAdd: !teen.now } }),
+        [DOB]: (body) => {
+          teen.now = true;
+          return change(body);
+        },
+      }),
+    );
+    await openSettings(server.ask);
+    const page = within(await screen.findByTestId("settings-page"));
+    expect(await page.findByLabelText("Change photo")).toBeTruthy();
+    await fireEvent.press(page.getByRole("button", { name: START_WORDS.changeDate }));
+    await spin(START_WORDS.year, 1994 - (THIS_YEAR - 17));
+    await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
+    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
+    expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
+    await waitFor(() => {
+      expect(page.queryByText("Your photo")).toBeNull();
+    });
+    expect(page.queryByLabelText(/Change photo|Add a photo/)).toBeNull();
   });
 
   it("under 18 by the date they gave, an adult's date says to write to us, Save stays off and nothing is sent", async () => {
