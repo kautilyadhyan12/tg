@@ -5,7 +5,8 @@
 # Since 41b-i: the iPhone half of Instagram's story is checked by itself first, the built app is kept between runs while
 # nothing it is built from changes, and the walk (below) pictures every screen on four pretend iPhones at once.
 #
-# When each part runs. The checks of the built app: at every phone change. The walk, which takes about 40 minutes on three
+# When each part runs. The checks of the built app: at every phone change; not for a change to packages/shared alone, most
+# often a website's or the server's, which the phone's own tests in ci.yml read (Kd, 2026-12-24). The walk, which takes about 40 minutes on three
 # of the account's five Macs: only when asked by hand, never at a push or a merge (Kd, 2026-12-15,
 # rulings/2026-12-15-iphone-walk-when-asked.md; decided by apps/mobile/walk/afterMerge.mjs). It is asked for before each
 # iPhone job merges, before a job merges that changes sign-in or the bottom menu or adds a phone package, and on master
@@ -31,7 +32,6 @@ on:
     paths:
       - "apps/mobile/**"
       - "apps/api/tools/iphone-walk.ts"
-      - "packages/shared/**"
       - "packages/movement/**"
       - "patches/**"
       - "package.json"
@@ -44,7 +44,6 @@ on:
     paths:
       - "apps/mobile/**"
       - "apps/api/tools/iphone-walk.ts"
-      - "packages/shared/**"
       - "packages/movement/**"
       - "patches/**"
       - "package.json"
