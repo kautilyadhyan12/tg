@@ -255,7 +255,7 @@ export function EnquiryForm({
       ) : null}
       <label className="flex items-start gap-3 cursor-pointer">
         <input id={`${idPrefix}-may-email`} type="checkbox" checked={form.mayEmail} onChange={set('mayEmail')} className="mt-1 w-4 h-4" style={{ accentColor: V.accent }} />
-        <span className="text-[16px]" style={{ color: V.ink }}>
+        <span className="min-w-0 text-[16px]" style={{ color: V.ink }}>
           Happy to hear from {page.name} by email
           {form.mayEmail && noEmail ? (
             <span className="block text-[14px]" style={{ color: V.muted }}>

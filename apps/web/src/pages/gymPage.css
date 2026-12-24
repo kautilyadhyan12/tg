@@ -55,6 +55,8 @@
 
 .pg { container-type: inline-size; }
 .pg-in {
+  /* A business's name may be one very long word, and stands in many lines: it breaks where it must. */
+  overflow-wrap: break-word;
   --pg-pad: 20px;
   --digit: 0.68;
   --amount: 40px;
@@ -192,7 +194,7 @@
 .pg-hours .pg-today, .pg-hours .pg-today dt { font-weight: 700; color: var(--pg-ink); }
 .pg-now { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: var(--pg-fill); color: var(--pg-on-fill); font-size: 14px; font-weight: 700; }
 
-.pg-contact-line { font-size: 16px; line-height: 1.5; color: var(--pg-muted); }
+.pg-contact-line { font-size: 16px; line-height: 1.5; color: var(--pg-muted); overflow-wrap: anywhere; }
 
 /* ── the foot of the page ──────────────────────────────────────────────── */
 .pg-footer { background: linear-gradient(var(--pg-page), var(--pg-footer) 72px); }
@@ -210,6 +212,7 @@ a.pg-footer-a:hover { color: var(--pg-ink); text-decoration: underline; text-und
 .pg-footer-wrap { min-width: 0; overflow-wrap: break-word; }
 .pg-footer-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; margin-top: 36px;
   padding: 12px 0 20px; border-top: 1px solid var(--pg-line); font-size: 14px; color: var(--pg-muted); }
+.pg-footer-base > p { min-width: 0; }
 .pg-footer-base .pg-footer-a { font-size: 14px; font-weight: 700; color: var(--pg-ink); }
 /* Report this page (Q6): its box opens under the foot's row, the whole width of it. */
 .pg-report { display: contents; }

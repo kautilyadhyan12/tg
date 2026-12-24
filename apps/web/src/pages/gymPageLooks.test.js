@@ -116,6 +116,17 @@ describe('the page\'s styles (Q3 round one\'s test gaps)', () => {
     expect(markup.match(/fontSize|\btext-(xs|sm)\b|\bc-s1[23]\b/g) ?? []).toEqual([]);
   });
 
+  it('a business’s name of one very long word breaks where it must, in every line of the page and the form, and never widens a phone’s page', () => {
+    const said = styleSaid(styleRules(css));
+    expect(said('.pg-in', 'overflow-wrap')).toBe('break-word');
+    // A word in a row of its own takes the row's room only where it may be narrower than the word.
+    const tick = markup.slice(0, markup.indexOf('Happy to hear from {page.name}')).lastIndexOf('<span');
+    expect(markup.slice(tick).split('>')[0]).toMatch(/\bmin-w-0\b/);
+    expect(said('.pg-footer-base > p', 'min-width')).toBe('0');
+    // These hold up the part they stand in, so the word may not set how narrow that part can be.
+    for (const line of ['.pg-contact-line', '.pg-kicker', '.pg-name', '.pg-h3', '.pg-text', '.pg-footer-name']) expect(said(line, 'overflow-wrap'), line).toBe('anywhere');
+  });
+
   it('the coloured band has one measured pair in it: a button’s words on the business’s colour, or, in Big photo, the page’s own turned round', () => {
     const said = styleSaid(styleRules(css));
     expect(['--pg-strong', '--pg-on-strong'].map((name) => said('.pg-in', name))).toEqual(['var(--pg-fill)', 'var(--pg-on-fill)']);
