@@ -1,0 +1,271 @@
+{
+  "id": "decline_sit_up",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "abs"
+    ],
+    "also": [
+      "hip_flexors",
+      "rectus_femoris",
+      "obliques",
+      "transverse_abdominis",
+      "outer_hip",
+      "sartorius"
+    ],
+    "steady": [
+      "tibialis",
+      "adductors",
+      "lower_back",
+      "neck"
+    ]
+  },
+  "equipment": [
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "may",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02022"
+  },
+  "text": {
+    "en": {
+      "name": "Decline Sit-Up",
+      "otherNames": [
+        "Decline bench sit-up"
+      ],
+      "about": "A sit-up on a bench that slopes down, with your feet held under pads. The slope makes your abs work harder than on the floor, and your hip flexors help as you come up.",
+      "steps": [
+        "Set the bench to a low slope, about 15 to 30 degrees. Begin at the lowest setting.",
+        "Sit down, hook your feet firmly under the pads and bend your knees to about 90 degrees.",
+        "Cross your arms over your chest, or rest your fingertips lightly at the sides of your head with your elbows wide.",
+        "Lie back under control, with your chin slightly tucked.",
+        "Breathe out and curl up in order: your head, then your shoulders, then your upper back, then your lower back.",
+        "Come up until your body is upright or your elbows are near your knees, and squeeze your abs for about a second.",
+        "Breathe in and uncurl slowly for 2 to 3 seconds, until your upper back touches the bench lightly.",
+        "Go straight into the next rep, without resting at the bottom.",
+        "After the last rep, come up, unhook your feet one at a time and step off."
+      ],
+      "mistakes": [
+        {
+          "id": "neck_pull",
+          "says": "Hands pull on your head or neck. Rest your fingertips lightly, or cross your arms over your chest."
+        },
+        {
+          "id": "momentum",
+          "says": "Swinging or jerking up, which strains your back. Slow down."
+        },
+        {
+          "id": "stiff_block",
+          "says": "Coming up as one stiff block. Curl up one part at a time, so that your abs do the work."
+        },
+        {
+          "id": "drops_back_down",
+          "says": "Dropping back down, which strains your lower back. Take 2 to 3 seconds to lower."
+        },
+        {
+          "id": "bench_steep",
+          "says": "Bench too steep, which overloads your hips and lower back. Stay under 30 degrees while you learn."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so your neck or lower back takes the strain. Do 15 to 20 clean reps without weight first."
+        },
+        {
+          "id": "feet_loose",
+          "says": "Feet not held firmly, so you slide. Set the pads tight before you begin."
+        },
+        {
+          "id": "straight_legs",
+          "says": "Legs straight, which strains your lower back. Bend your knees to about 90 degrees."
+        },
+        {
+          "id": "back_hyperextends",
+          "says": "Lower back arches at the bottom. Keep your abs tight and stop before it does."
+        },
+        {
+          "id": "head_position",
+          "says": "Chin jammed into your chest, or head thrown back. Keep your chin slightly tucked and your eyes toward your knees."
+        },
+        {
+          "id": "bounce_off_bench",
+          "says": "Bouncing off the bench. Touch it lightly, then curl up."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath for the whole rep. Breathe out as you come up and in as you lower."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Slow down, above all on the way down."
+        },
+        {
+          "id": "arms_swing",
+          "says": "Pulling with your arms, or swinging a weight. Keep your arms still."
+        }
+      ],
+      "cautions": [
+        "Do not do full sit-ups, or keep to a very small range, if you have lower back pain, a disc problem, neck pain, tight hip flexors, osteoporosis or a hernia.",
+        "Stop if you feel pinching in your lower back or hips, or pain in your neck."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Incline Sit-up (the same sloping bench)",
+      "url": "https://exrx.net/WeightExercises/RectusAbdominis/BWInclineSitUp"
+    }
+  ],
+  "clip": {
+    "file": "945eff8487c399e552cdc54e6e377d7e2c70a0b7aaabab8f7ed13c09713fa92d.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 252060,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "ddf3e56dd3cc66bb61479154c0e37cc6b1dfa2e73a98d5efe228fde973d6d870.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 42308,
+    "ground": "#C3C0C4",
+    "small": {
+      "file": "1bba4b62c4c8940906da7146d89457212f9a35b4bd4852039909d89baccb316e.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 7232
+    }
+  },
+  "tracked": {
+    "file": "39f8213185688b70c53695aff1f0ec59a0ff5d758a38d3a3fed0f79ac49edfe8.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21198,
+    "points": [
+      [
+        0.606,
+        0.309
+      ],
+      [
+        0.61,
+        0.28
+      ],
+      [
+        0.613,
+        0.275
+      ],
+      [
+        0.616,
+        0.273
+      ],
+      [
+        0.611,
+        0.279
+      ],
+      [
+        0.613,
+        0.277
+      ],
+      [
+        0.615,
+        0.274
+      ],
+      [
+        0.643,
+        0.259
+      ],
+      [
+        0.637,
+        0.261
+      ],
+      [
+        0.618,
+        0.334
+      ],
+      [
+        0.618,
+        0.335
+      ],
+      [
+        0.688,
+        0.382
+      ],
+      [
+        0.643,
+        0.349
+      ],
+      [
+        0.552,
+        0.32
+      ],
+      null,
+      [
+        0.644,
+        0.208
+      ],
+      null,
+      [
+        0.671,
+        0.183
+      ],
+      null,
+      [
+        0.684,
+        0.206
+      ],
+      null,
+      [
+        0.679,
+        0.222
+      ],
+      null,
+      [
+        0.532,
+        0.728
+      ],
+      [
+        0.514,
+        0.685
+      ],
+      [
+        0.333,
+        0.469
+      ],
+      null,
+      [
+        0.161,
+        0.723
+      ],
+      [
+        0.169,
+        0.694
+      ],
+      [
+        0.157,
+        0.781
+      ],
+      [
+        0.159,
+        0.764
+      ],
+      [
+        0.061,
+        0.702
+      ],
+      [
+        0.077,
+        0.678
+      ]
+    ]
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "id": "barbell_rack_pull",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_back",
+      "glute_max",
+      "upper_traps",
+      "middle_traps",
+      "lower_traps",
+      "rhomboids"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductor_magnus",
+      "lats",
+      "vastus_lateralis",
+      "vastus_medialis"
+    ],
+    "steady": [
+      "forearm_flexors",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 6
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Rack Pull",
+      "otherNames": [
+        "Rack pull",
+        "Partial deadlift"
+      ],
+      "about": "The top part of a deadlift: the bar starts on the safety pins of a rack at about knee height, not on the floor. The shorter lift works your back, traps, glutes and grip with a heavy bar.",
+      "steps": [
+        "Set the safety pins of a rack so that the bar rests at about knee height.",
+        "Stand with your feet hip-width apart, toes slightly out, the bar over the middle of your feet.",
+        "Push your hips back, bend your knees a little and hold the bar just outside your legs, arms straight.",
+        "Lift your chest, make your back flat and set your shoulders back and down.",
+        "Take a big breath into your belly and brace. Pull gently on the bar until you feel it go tight, before it leaves the pins.",
+        "Push through your whole foot and stand up, your hips and chest rising together and the bar against your thighs.",
+        "Stand tall with your glutes squeezed and your shoulders back.",
+        "Push your hips back and slide the bar down your thighs to the pins under control, then brace again for the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "spine_rounds",
+          "says": "Back rounds, the biggest injury risk with a heavy bar. Keep your chest up and your back flat, and use less weight."
+        },
+        {
+          "id": "jerks_start",
+          "says": "Jerking the bar off the pins. Pull until it goes tight first, then lift."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your back. Raise your hips and shoulders together, with less weight if you need it."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stop when your hips are straight, and stand tall with your glutes squeezed."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Bar drifts away from you, which strains your lower back. Keep it against your legs the whole way."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy to lift all the way with control. More weight is not always better: use a load you can control."
+        }
+      ],
+      "cautions": [
+        "Rack pulls load your spine heavily. If you have had lower back problems, start lighter and have a coach check your form."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "PureGym, Exercises: Rack Pulls",
+      "url": "https://www.puregym.com/exercises/legs/hamstring-exercises/deadlifts/rack-pulls/"
+    }
+  ],
+  "clip": {
+    "file": "2896f6a2f41d2043cf42911ca6bb8ab2dbb9acd0562c7919f07ef68c6d4226d2.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 234494,
+    "seconds": 4,
+    "mark": "left"
+  },
+  "picture": {
+    "file": "f176a3bda61b6f4aca693c3941b398ed5f08223d0d196186a7fff5d539e5f59f.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 34548,
+    "ground": "#C8C6C9",
+    "small": {
+      "file": "a2dc5af4af40b75f89c25d2adf3a7e4ac0a905b147ff51757de5b031c03064d6.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 5630
+    }
+  },
+  "tracked": {
+    "file": "c8c0a1d7013f347d0e6d0a171aca48910b3d074126fae6581a9aa29aaa99dc4b.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 26522,
+    "points": [
+      [
+        0.794,
+        0.415
+      ],
+      [
+        0.809,
+        0.399
+      ],
+      [
+        0.811,
+        0.398
+      ],
+      [
+        0.813,
+        0.397
+      ],
+      [
+        0.798,
+        0.397
+      ],
+      [
+        0.792,
+        0.394
+      ],
+      [
+        0.784,
+        0.391
+      ],
+      [
+        0.784,
+        0.386
+      ],
+      [
+        0.745,
+        0.378
+      ],
+      [
+        0.777,
+        0.423
+      ],
+      [
+        0.762,
+        0.42
+      ],
+      [
+        0.717,
+        0.436
+      ],
+      [
+        0.57,
+        0.413
+      ],
+      [
+        0.684,
+        0.533
+      ],
+      [
+        0.459,
+        0.53
+      ],
+      [
+        0.684,
+        0.626
+      ],
+      [
+        0.453,
+        0.649
+      ],
+      [
+        0.685,
+        0.65
+      ],
+      [
+        0.439,
+        0.675
+      ],
+      [
+        0.678,
+        0.648
+      ],
+      [
+        0.473,
+        0.678
+      ],
+      [
+        0.673,
+        0.641
+      ],
+      [
+        0.509,
+        0.665
+      ],
+      [
+        0.474,
+        0.505
+      ],
+      [
+        0.358,
+        0.499
+      ],
+      [
+        0.592,
+        0.628
+      ],
+      [
+        0.422,
+        0.664
+      ],
+      [
+        0.571,
+        0.784
+      ],
+      [
+        0.397,
+        0.811
+      ],
+      null,
+      [
+        0.38,
+        0.831
+      ],
+      [
+        0.675,
+        0.817
+      ],
+      [
+        0.478,
+        0.86
+      ]
+    ]
+  }
+}

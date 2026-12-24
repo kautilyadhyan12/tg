@@ -1,0 +1,315 @@
+{
+  "id": "barbell_good_morning",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "glute_max",
+      "lower_back"
+    ],
+    "also": [
+      "adductor_magnus"
+    ],
+    "steady": [
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "upper_traps",
+      "rhomboids",
+      "lats",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Good Morning",
+      "otherNames": [
+        "Good morning"
+      ],
+      "about": "With a light barbell across your upper back, you push your hips back and lean forward with a flat back, then stand tall. It builds the back of your thighs, your glutes and your lower back, and teaches you to bend from your hips.",
+      "steps": [
+        "Choose a light weight, much lighter than your squat or deadlift. Begin with the empty bar.",
+        "Set the bar in a rack at about upper-chest height, with the safety pins just below the lowest point you will reach.",
+        "Rest the bar across your upper back, hold it just outside your shoulders and squeeze your shoulder blades together.",
+        "Lift it off, take two or three steps back, and stand with your feet hip to shoulder-width apart, toes slightly out.",
+        "Bend your knees slightly, take a breath into your belly and brace.",
+        "Push your hips straight back and let your body lean forward, with your back flat and your knees at the same slight bend.",
+        "Lower until your body is about parallel to the floor, or you feel a deep stretch in the back of your thighs. Stop before your lower back rounds.",
+        "Push your hips forward and squeeze your glutes to stand tall.",
+        "After the last rep, walk forward until the bar touches the rack, then lower it into place."
+      ],
+      "mistakes": [
+        {
+          "id": "spine_rounds",
+          "says": "Back rounds, the biggest injury risk here. Brace hard and stop lowering as soon as your back loses its shape."
+        },
+        {
+          "id": "knees_bend_too_much",
+          "says": "Knees bend too much and it turns into a squat. Keep the same slight bend and push your hips back."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy, so your form breaks down. Keep the weight modest."
+        },
+        {
+          "id": "looking_up",
+          "says": "Looking up too far, which strains your neck. Look at the floor a few steps ahead."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stop when your hips are straight, and stand tall with your glutes squeezed."
+        },
+        {
+          "id": "bar_slides_on_back",
+          "says": "Bar slides on your back. Squeeze your shoulder blades together and hold it tight."
+        },
+        {
+          "id": "range_short",
+          "says": "Stopping too high. Lower until you feel a deep stretch in the back of your thighs, as far as your back stays flat."
+        },
+        {
+          "id": "drops_fast",
+          "says": "Dropping down quickly. Lower slowly and under control."
+        }
+      ],
+      "cautions": [
+        "This lift is hard on the lower back. Add weight slowly, and only when every rep looks the same.",
+        "If you have had lower back problems, choose a lighter exercise, such as the Romanian deadlift, and have a coach check your form.",
+        "Set the safety pins just below your lowest point, so that they catch the bar if you cannot stand up with it."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Good-morning",
+      "url": "https://exrx.net/WeightExercises/Hamstrings/BBGoodMorning"
+    },
+    {
+      "name": "CrossFit, Essentials: The Good Morning",
+      "url": "https://www.crossfit.com/essentials/the-good-morning"
+    }
+  ],
+  "clip": {
+    "file": "3f86290c994d632ac6ec865500a50a7059b816a90d0eaaf3db7044c09bba67db.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 238415,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D1D0D0",
+        "#D1D0D0",
+        "#D0CFCF",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECD"
+      ],
+      "right": [
+        "#D1D0D0",
+        "#D0CFCF",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE",
+        "#CFCECE"
+      ]
+    },
+    "floor": {
+      "at": 864,
+      "colour": "#7E7F7F"
+    }
+  },
+  "picture": {
+    "file": "42e2d497eca6a63a1c89fafbdd84529d767da62202639b8c8c030473e7237a33.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 31244,
+    "ground": "#D1D0D0",
+    "wall": {
+      "left": [
+        "#D1D0D0",
+        "#D1D1D1",
+        "#D1D1D1",
+        "#D1D1D1",
+        "#D1D1D1",
+        "#D1D1D1",
+        "#D1D0D0",
+        "#D1D1D1",
+        "#D1D0D0"
+      ],
+      "right": [
+        "#D1D0D0",
+        "#D1D1D1",
+        "#D0D0D0",
+        "#D1D1D1",
+        "#D0CFCF",
+        "#D1D1D1",
+        "#D1D0D0",
+        "#D0D0D0",
+        "#D0D0D0"
+      ]
+    },
+    "floor": {
+      "at": 830,
+      "colour": "#8D8D8C"
+    },
+    "small": {
+      "file": "d3cf4a53fd2a4d360dca300397524c6deb57ffa1b1769dc74d2be2243eaa5d92.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 4946
+    }
+  },
+  "tracked": {
+    "file": "0b863a7454d66dbf0a228a2ee3f45151ff5f70b16f7f61410c5f9a64abafcca2.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 16374,
+    "points": [
+      [
+        0.244,
+        0.483
+      ],
+      [
+        0.241,
+        0.469
+      ],
+      [
+        0.247,
+        0.466
+      ],
+      [
+        0.253,
+        0.463
+      ],
+      [
+        0.228,
+        0.473
+      ],
+      [
+        0.224,
+        0.473
+      ],
+      [
+        0.22,
+        0.473
+      ],
+      [
+        0.283,
+        0.453
+      ],
+      [
+        0.239,
+        0.466
+      ],
+      [
+        0.273,
+        0.487
+      ],
+      [
+        0.258,
+        0.491
+      ],
+      [
+        0.401,
+        0.484
+      ],
+      [
+        0.292,
+        0.477
+      ],
+      [
+        0.506,
+        0.485
+      ],
+      null,
+      [
+        0.487,
+        0.464
+      ],
+      null,
+      [
+        0.508,
+        0.453
+      ],
+      null,
+      [
+        0.487,
+        0.456
+      ],
+      null,
+      [
+        0.486,
+        0.458
+      ],
+      null,
+      [
+        0.63,
+        0.565
+      ],
+      [
+        0.521,
+        0.564
+      ],
+      [
+        0.582,
+        0.689
+      ],
+      [
+        0.424,
+        0.673
+      ],
+      [
+        0.606,
+        0.84
+      ],
+      [
+        0.43,
+        0.815
+      ],
+      [
+        0.623,
+        0.864
+      ],
+      [
+        0.454,
+        0.835
+      ],
+      [
+        0.535,
+        0.881
+      ],
+      [
+        0.341,
+        0.849
+      ]
+    ]
+  },
+  "starter": true
+}

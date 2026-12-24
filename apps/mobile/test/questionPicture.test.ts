@@ -2,7 +2,7 @@ import { KP, readPhoneLibrary } from "@app/shared";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BODY_RULES, BODY_SIZES } from "../src/camera/skeleton";
-import { bodyShapes, cornersPath, STILL_SHRINK_LEAST, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
+import { bodyShapes, cornersPath, HEAD_PAST_NOSE, STILL_SHRINK_LEAST, STILL_ZOOM_MOST, stillPlace, type StillPoint } from "../src/camera/stillBody";
 import { CAMERA_EXERCISES, questionPictureOf } from "../src/camera/cameraExercises";
 import { listFile, mediaNames } from "../src/library/store";
 
@@ -23,6 +23,17 @@ const PICTURED: string[] = readdirSync(FOLDER).flatMap((name) => {
   const file = JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; picture: object | null };
   return file.picture === null ? [] : [file.id];
 });
+/** How far across the picture's nose is, in its own pixels; none where it is not seen. */
+const noseAcross = (real: RealTracked): number | null => {
+  const nose = real.points?.[KP.nose];
+  return nose === null || nose === undefined ? null : nose[0] * real.width;
+};
+/** The corners' box across, and the head where it is out beyond it. */
+const reachOf = (real: RealTracked, box: { left: number; right: number }) => {
+  const nose = noseAcross(real);
+  const past = (box.right - box.left) * HEAD_PAST_NOSE;
+  return { left: nose !== null && nose < box.left ? nose - past : box.left, right: nose !== null && nose > box.right ? nose + past : box.right };
+};
 const REAL: RealTracked[] = readdirSync(FOLDER).flatMap((name) => {
   const file = JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; tracked?: { width: number; height: number; points: StillPoint[] | null } };
   return file.tracked === undefined ? [] : [{ id: file.id, ...file.tracked }];
@@ -75,7 +86,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
   const SHARES = [0.62, 0.5, 0.38];
 
   it("the Library's exercises with a picture each have one, with their points", () => {
-    expect(PICTURED.length).toBeGreaterThanOrEqual(26);
+    expect(PICTURED.length).toBeGreaterThanOrEqual(38);
     expect(REAL.map((r) => r.id)).toEqual(PICTURED);
     expect(REAL.every((r) => r.points !== null)).toBe(true);
   });
@@ -88,14 +99,15 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
       for (const real of REAL) {
         const points = real.points ?? [];
         const box = bodyShapes(points, BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
-        const place = stillPlace({ width, height, clearTop, clearFoot }, real, box);
+        const place = stillPlace({ width, height, clearTop, clearFoot }, real, box, noseAcross(real));
         const why = `${real.id} on ${String(width)}×${String(height)}`;
         expect(place.top, why).toBeLessThanOrEqual(clearTop);
         // As tall as the band: its foot reaches the band's darkened foot, and it comes down from the top only for a head near its own top.
         if (place.height >= height) expect(place.top + place.height, why).toBeGreaterThanOrEqual(height - clearFoot - 1e-9);
         if (place.height >= height && place.top > 0 && box !== null) expect(place.top + box.top * place.scale, why).toBeCloseTo(clearTop, 6);
         expect(place.scale, why).toBeLessThanOrEqual(Math.max(width / real.width, height / real.height) * STILL_ZOOM_MOST + 1e-9);
-        expect(place.scale, why).toBeGreaterThanOrEqual((height / real.height) * STILL_SHRINK_LEAST - 1e-9);
+        const reach = box === null ? real.width : reachOf(real, box).right - reachOf(real, box).left;
+        expect(place.scale, why).toBeGreaterThanOrEqual(Math.min((height / real.height) * STILL_SHRINK_LEAST, width / reach) - 1e-9);
         const drawn = bodyShapes(points, BODY_RULES, ([x, y]) => [place.left + x * place.width, place.top + y * place.height]);
         const head = points[KP.nose];
         const all = [...drawn.joints, ...(head === null || head === undefined ? [] : [[place.left + head[0] * place.width, place.top + head[1] * place.height] as const])];
@@ -116,7 +128,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
       for (const real of REAL) {
         const box = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
         if (box === null) throw new Error(`${real.id} has no body`);
-        const place = stillPlace(band, real, box);
+        const place = stillPlace(band, real, box, noseAcross(real));
         const atWidth = width / real.width;
         const fitsAtWidth = (box.bottom - box.top) * atWidth <= height - band.clearTop - band.clearFoot && height <= real.height * atWidth;
         if (fitsAtWidth) expect(place.width, `${real.id} on ${String(width)}`).toBeGreaterThanOrEqual(width - 0.5);
@@ -147,10 +159,37 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
     }
   });
 
+  it("65d: a head out at the side of the corners (the hip extension's, lying across the picture) is whole on every phone, and no exercise whose head was in already moves", () => {
+    const moved = new Set<string>();
+    for (const [, width, tall] of PHONES) {
+      for (const share of SHARES) {
+        const height = Math.round(tall * share);
+        const band = { width, height, clearTop: 36, clearFoot: Math.round(height * 0.18) };
+        for (const real of REAL) {
+          const box = bodyShapes(real.points ?? [], BODY_RULES, ([x, y]) => [x * real.width, y * real.height]).box;
+          if (box === null) throw new Error(`${real.id} has no body`);
+          const place = stillPlace(band, real, box, noseAcross(real));
+          const reach = reachOf(real, box);
+          const why = `${real.id} on ${String(width)}×${String(height)}`;
+          expect(place.left + reach.left * place.scale, why).toBeGreaterThanOrEqual(-1e-6);
+          expect(place.left + reach.right * place.scale, why).toBeLessThanOrEqual(width + 1e-6);
+          const before = stillPlace(band, real, box);
+          const headWasIn = before.left + reach.left * before.scale >= 0 && before.left + reach.right * before.scale <= width;
+          if (headWasIn) expect(place, why).toEqual(before);
+          else moved.add(real.id);
+        }
+      }
+    }
+    expect([...moved]).toContain("hip_extension_45_degree");
+  });
+
   it("with no points (lines that read wrong): the picture fills the band from its top, centred across", () => {
     expect(stillPlace({ width: 411, height: 560, clearTop: 36, clearFoot: 100 }, { width: 720, height: 1280 }, null)).toEqual({ scale: 411 / 720, left: 0, top: 0, width: 411, height: 1280 * (411 / 720) });
     const wide = stillPlace({ width: 690, height: 400, clearTop: 36, clearFoot: 72 }, { width: 720, height: 1280 }, null);
     expect([wide.left, wide.top, wide.width]).toEqual([0, 0, 690]);
+    // A wide picture on a tall phone: its middle in the phone's, as much cut from either side.
+    const lying = stillPlace({ width: 411, height: 560, clearTop: 36, clearFoot: 100 }, { width: 1280, height: 720 }, null);
+    expect(lying.left).toBeCloseTo((411 - 1280 * (560 / 720)) / 2, 6);
   });
 
   it("a small body far to one side is brought in, but no edge of the picture ever comes inside the band", () => {

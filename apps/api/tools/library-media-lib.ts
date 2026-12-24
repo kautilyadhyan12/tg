@@ -102,8 +102,9 @@ export const FLOOR_LEVEL_MOST = 0.02;
  *  green and blue bytes in rows: the first row past half way through the sharpest change of brightness over 12 rows, below
  *  40 % of its height, in each side's outer 2 % (the person is never there), the two sides' rows meaned to an even row; the colour the median of the sides
  *  below it. Null for a picture on one plain colour. A floor that is not level at the two sides is refused, to be looked
- *  at. */
-export function floorOf(rgb: Uint8Array, width: number, height: number): ExerciseFloor | null {
+ *  at. `given` (65d) is the line's row where it cannot be found so: a floor higher than 40 % down (Kd's barbell hip thrust, row
+ *  495 of 1280), or a mat's edge sharper than it (his weighted sit-up, row 750). */
+export function floorOf(rgb: Uint8Array, width: number, height: number, given: number | null = null): ExerciseFloor | null {
   if (rgb.length !== width * height * 3) throw new Error(`floorOf: ${String(rgb.length)} bytes is not ${String(width)}×${String(height)} pixels`);
   const band = Math.max(1, Math.round(width * 0.02));
   const brightness = (x0: number) =>
@@ -133,14 +134,20 @@ export function floorOf(rgb: Uint8Array, width: number, height: number): Exercis
     }
     return { step: best.step, at };
   };
-  const left = sharpest(brightness(0));
-  const right = sharpest(brightness(width - band));
-  if (left.step < FLOOR_STEP_LEAST || right.step < FLOOR_STEP_LEAST) return null;
-  if (Math.abs(left.at - right.at) > FLOOR_LEVEL_MOST * height) {
-    throw new Error(`the floor is not level: it meets the wall at row ${String(left.at)} on the left and ${String(right.at)} on the right; look at the picture`);
-  }
+  const found = (): number | null => {
+    const left = sharpest(brightness(0));
+    const right = sharpest(brightness(width - band));
+    if (left.step < FLOOR_STEP_LEAST || right.step < FLOOR_STEP_LEAST) return null;
+    if (Math.abs(left.at - right.at) > FLOOR_LEVEL_MOST * height) {
+      throw new Error(`the floor is not level: it meets the wall at row ${String(left.at)} on the left and ${String(right.at)} on the right; look at the picture`);
+    }
+    return (left.at + right.at) / 2;
+  };
+  if (given !== null && !(Number.isInteger(given) && given > 1 && given < height - 1)) throw new Error(`floorOf: ${String(given)} is not a row of the file, ${String(height)} rows tall`);
+  const line = given ?? found();
+  if (line === null) return null;
   // An even row: a made file keeps its colour in pairs of rows, which would mix the wall and the floor across an odd one.
-  const at = 2 * Math.round((left.at + right.at) / 4);
+  const at = 2 * Math.round(line / 2);
   const from = Math.min(height - 1, at + Math.max(1, Math.round(height * 0.02)));
   const median = (channel: number) => {
     const values: number[] = [];
@@ -201,19 +208,29 @@ export function wallOf(rgb: Uint8Array, width: number, height: number, ground: s
 /** A side's wall colours with a thing crossing that side taken out (65c): a colour far from both its neighbours, which agree
  *  with each other, is no shading of a wall but something in front of it (the end of the barbell in Kd's front squat clip,
  *  46 shades darker than the wall above and below it, which the phone would run on as a dark smear to the screen's edge), and
- *  takes the colour half way between them. The first and last colours are never touched. */
+ *  takes the colour half way between them. The first and last colours are never touched. A thing two or three colours tall (65d:
+ *  a whole plate at both edges of Kd's good morning clip, up to 69 shades darker) is taken out the same way where the wall above
+ *  it and below it agrees and is itself two colours tall, or a room's own light or dark middle would be taken for a thing. */
 export const THING_OFF_LEAST = 24;
 export const WALL_AGREES_MOST = 16;
+export const THING_STOPS_MOST = 3;
 export function wallClear(stops: readonly string[]): string[] {
   const apart = (a: Readonly<Rgb>, b: Readonly<Rgb>) => Math.max(...[0, 1, 2].map((c) => Math.abs((a[c] ?? 0) - (b[c] ?? 0))));
-  return stops.map((stop, k) => {
-    const above = stops[k - 1];
-    const below = stops[k + 1];
-    if (above === undefined || below === undefined) return stop;
-    const [own, a, b] = [parts(stop), parts(above), parts(below)];
-    const thing = apart(a, b) <= WALL_AGREES_MOST && apart(own, a) >= THING_OFF_LEAST && apart(own, b) >= THING_OFF_LEAST;
-    return thing ? meanColour([above, below]) : stop;
-  });
+  const out = [...stops];
+  for (let tall = 1; tall <= THING_STOPS_MOST; tall++) {
+    for (let k = 1; k + tall < stops.length; k++) {
+      const above = stops[k - 1];
+      const below = stops[k + tall];
+      if (above === undefined || below === undefined) continue;
+      const [a, b] = [parts(above), parts(below)];
+      const off = stops.slice(k, k + tall).map((stop) => Math.min(apart(parts(stop), a), apart(parts(stop), b)));
+      if (apart(a, b) > WALL_AGREES_MOST || Math.max(...off) < THING_OFF_LEAST || Math.min(...off) <= WALL_AGREES_MOST) continue;
+      const further = [stops[k - 2], stops[k + tall + 1]];
+      if (tall > 1 && !further.every((stop, end) => stop !== undefined && apart(parts(stop), end === 0 ? a : b) <= WALL_AGREES_MOST)) continue;
+      for (let i = 0; i < tall; i++) out[k + i] = hex(a.map((v, c) => v + (((b[c] ?? 0) - v) * (i + 1)) / (tall + 1)));
+    }
+  }
+  return out;
 }
 
 export type Rgb = [number, number, number];
@@ -289,26 +306,29 @@ export function topMelt(personRow: number, height: number): number {
 
 /** How many rows at a clip's top and foot are all wall and floor where the clip cuts the person off there (65c). Hair and feet
  *  cut off at the edge, melted from the very first row, left the made file 7.4 shades off at its top and 6.9 at its foot
- *  (Kd's barbell forward lunge, measured 2026-12-24): a made file keeps its colours in blocks, and theirs ran into the edge. */
+ *  (Kd's barbell forward lunge, measured 2026-12-24): a made file keeps its colours in blocks, and theirs ran into the edge. As many
+ *  columns at both sides where it cuts them off there (65d: the hair at the right edge of his weighted sit-up, 7.8 off). */
 export const CUT_OFF_CLEAR = 8;
 
 /** How much of a made picture or clip is its own at a pixel, 0 to 1, the rest what the phone runs round it (`groundRows`):
  *  0 on its left and right edges, its foot and (with `top` rows to melt) its top, all its own from `EDGE_MELT_SIDE` in,
- *  `EDGE_MELT_FOOT` up and `top` rows down, smoothly between; none of it in the `clear` rows at its top and its foot. */
-export function ownShare(x: number, y: number, width: number, height: number, top: number, clear = 0): number {
+ *  `EDGE_MELT_FOOT` up and `top` rows down, smoothly between; none of it in the `clear` rows at its top and its foot, nor in
+ *  the `sideClear` columns at its sides. */
+export function ownShare(x: number, y: number, width: number, height: number, top: number, clear = 0, sideClear = 0): number {
   const side = EDGE_MELT_SIDE * width;
   const foot = EDGE_MELT_FOOT * height;
-  const t = Math.min(1, Math.max(0, Math.min(x / side, (width - 1 - x) / side, (height - 1 - y - clear) / (foot - clear), top > 0 ? (y - clear) / (top - clear) : 1)));
+  const t = Math.min(1, Math.max(0, Math.min((x - sideClear) / (side - sideClear), (width - 1 - x - sideClear) / (side - sideClear), (height - 1 - y - clear) / (foot - clear), top > 0 ? (y - clear) / (top - clear) : 1)));
   return t * t * (3 - 2 * t);
 }
 
 /** `ownShare` as ffmpeg's geq writes it, a grey mask from 0 to 255 for a picture or clip of this size. */
-export function ownShareMask(width: number, height: number, top: number, clear = 0): string {
-  const side = (EDGE_MELT_SIDE * width).toFixed(3);
+export function ownShareMask(width: number, height: number, top: number, clear = 0, sideClear = 0): string {
+  const side = (EDGE_MELT_SIDE * width - sideClear).toFixed(3);
+  const fromSides = sideClear === 0 ? `X/${side},(W-1-X)/${side}` : `(X-${String(sideClear)})/${side},(W-1-X-${String(sideClear)})/${side}`;
   const foot = (EDGE_MELT_FOOT * height - clear).toFixed(3);
   const fromFoot = clear === 0 ? `(H-1-Y)/${foot}` : `(H-1-Y-${String(clear)})/${foot}`;
   const fromTop = top <= 0 ? "1" : clear === 0 ? `Y/${top.toFixed(3)}` : `(Y-${String(clear)})/${(top - clear).toFixed(3)}`;
-  return `geq=lum='st(0,clip(min(min(min(X/${side},(W-1-X)/${side}),${fromFoot}),${fromTop}),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`;
+  return `geq=lum='st(0,clip(min(min(min(${fromSides}),${fromFoot}),${fromTop}),0,1));255*ld(0)*ld(0)*(3-2*ld(0))'`;
 }
 
 /** The most a made picture's or clip's left edge, right edge, foot or top is off what the phone runs round it

@@ -218,6 +218,34 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
   });
 
+  // 65d: seven deadlifts are one movement with other equipment, three hip thrusts another and two sit-ups a third, so a mixed-up join
+  // would still look right on the page and count.
+  const SIXTY_FIVE_D = [
+    ["barbell_good_morning", "good-morning", "Barbell Good Morning", "counts"],
+    ["barbell_hip_thrust", "barbell-hip-thrust", "Barbell Hip Thrust", "counts"],
+    ["barbell_rack_pull", "rack-pull", "Barbell Rack Pull", "counts"],
+    ["barbell_romanian_deadlift", "barbell-romanian-deadlift", "Barbell Romanian Deadlift", "counts"],
+    ["conventional_barbell_deadlift", "conventional-deadlift", "Conventional Barbell Deadlift", "counts"],
+    ["decline_sit_up", "decline-sit-up", "Decline Sit-Up", "counts"],
+    ["dumbbell_hip_thrust", "dumbbell-hip-thrust", "Dumbbell Hip Thrust", "counts"],
+    ["hip_extension_45_degree", "hip-extension", "45-Degree Hip Extension", "coaches"],
+    ["kettlebell_deadlift", "kettlebell-deadlift", "Kettlebell Deadlift", "counts"],
+    ["pvc_snatch_grip_deadlift", "pvc-snatch-grip-deadlift", "PVC Snatch-Grip Deadlift", "counts"],
+    ["sumo_barbell_deadlift", "sumo-deadlift", "Sumo Barbell Deadlift", "counts"],
+    ["weight_plate_sit_up", "weighted-sit-up", "Weighted Sit-Up", "counts"],
+  ] as const;
+
+  it.each(SIXTY_FIVE_D)("65d, the worst thing: %s opens its own camera file, never a twin's with other equipment", (libraryId, key, name, level) => {
+    const page = LIBRARY.find((l) => l.id === libraryId);
+    expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+  });
+
+  it("65d: the good morning, the hip extension and the weighted sit-up are the starters of their movements, and no other of the twelve is one", () => {
+    expect(SIXTY_FIVE_D.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["barbell_good_morning", "hip_extension_45_degree", "weight_plate_sit_up"]);
+  });
+
   // The first characters of each exercise's clip's and picture's names, written here once both were looked at beside its name
   // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
   // again is looked at and written here again.
@@ -225,18 +253,28 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["barbell_back_squat", "48dd2dde", "fa91a86a"],
     ["barbell_forward_lunge", "be424aa6", "509760ab"],
     ["barbell_front_squat", "484b58f1", "ea6c8b39"],
+    ["barbell_good_morning", "3f86290c", "42e2d497"],
+    ["barbell_hip_thrust", "30cfba3e", "aa372a20"],
     ["barbell_overhead_squat", "0614360d", "c7675ae6"],
+    ["barbell_rack_pull", "2896f6a2", "f176a3bd"],
+    ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8"],
     ["barbell_zercher_squat", "59ec41a7", "8b9144c5"],
     ["calf_raise", "c27ed331", "178e6f4d"],
+    ["conventional_barbell_deadlift", "252e7af0", "550a335d"],
+    ["decline_sit_up", "945eff84", "ddf3e56d"],
+    ["dumbbell_hip_thrust", "7d6af662", "23f4c6d8"],
     ["dumbbell_reverse_lunge", "05ede055", "48a23224"],
     ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473"],
     ["dumbbell_step_up", "6028b8fe", "95da88e6"],
+    ["hip_extension_45_degree", "24980eee", "3e2c87cc"],
+    ["kettlebell_deadlift", "dbcf4e0f", "0cc978c1"],
     ["kettlebell_forward_lunge", "7f011eda", "6f6c3796"],
     ["kettlebell_front_squat", "45b89d45", "027a48e7"],
     ["kettlebell_goblet_squat", "468659ba", "4ca91617"],
     ["prisoner_squat", "d563ad5a", "894897f8"],
     ["pvc_front_squat", "11dfe689", "e685105c"],
     ["pvc_overhead_squat", "762a89f7", "986f2b2a"],
+    ["pvc_snatch_grip_deadlift", "451c769c", "04a4377a"],
     ["smith_machine_hip_thrust", "d4185819", "e2aebde1"],
     ["smith_machine_split_squat", "82777de5", "35e35967"],
     ["smith_machine_squat", "5bb9c289", "cd7a34ea"],
@@ -245,9 +283,11 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["squat_jack", "4fd0fc13", "b74a75eb"],
     ["squat_jump", "64f5369d", "18bc95b8"],
     ["standing_dumbbell_calf_raise", "5a623201", "c2cbb513"],
+    ["sumo_barbell_deadlift", "438d97b0", "19281468"],
     ["sumo_squat", "bb864771", "f9aec100"],
     ["weight_plate_forward_lunge", "55112e94", "675878d1"],
     ["weight_plate_goblet_squat", "1529031d", "78e82261"],
+    ["weight_plate_sit_up", "caeeecf4", "8946d3d0"],
   ];
 
   it("the worst thing: every exercise with a clip shows its own clip, picture, small picture and question picture, no two the same", () => {

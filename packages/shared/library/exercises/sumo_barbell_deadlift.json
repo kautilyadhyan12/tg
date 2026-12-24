@@ -1,0 +1,343 @@
+{
+  "id": "sumo_barbell_deadlift",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "adductor_magnus",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "also": [
+      "rectus_femoris",
+      "adductors"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "upper_traps",
+      "middle_traps",
+      "rhomboids",
+      "glute_med",
+      "forearm_flexors",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 6
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Sumo Barbell Deadlift",
+      "otherNames": [
+        "Sumo deadlift"
+      ],
+      "about": "A deadlift with a wide stance and your hands inside your knees. Your body stays more upright than in a conventional deadlift, so your thighs and inner thighs do more of the work and your lower back a little less.",
+      "steps": [
+        "Stand with the bar over the middle of your feet, an inch or two from your shins.",
+        "Take a wide stance, wider than your shoulders, with your toes turned out and your knees pointing the same way.",
+        "Bend down and hold the bar inside your knees, hands about shoulder-width apart and arms straight.",
+        "Lower your hips until your shins touch the bar, still higher than your knees. Lift your chest and make your back flat.",
+        "Take a big breath into your belly and brace. Pull gently on the bar until you feel it go tight.",
+        "Push the floor apart with your feet and your knees out over your toes, your hips and chest rising together.",
+        "Keep the bar against your legs. As it passes your knees, drive your hips forward and stand tall.",
+        "To lower it, push your hips back first, then bend your knees once the bar is past them, with your back flat."
+      ],
+      "mistakes": [
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your back. Raise your hips and shoulders together, with less weight if you need it."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward. Push them out over your toes for the whole lift."
+        },
+        {
+          "id": "spine_rounds",
+          "says": "Back rounds, a major injury risk. Reset, brace harder and use less weight."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Bar drifts away from you, which strains your lower back. Keep it against your legs the whole way."
+        },
+        {
+          "id": "hips_too_low",
+          "says": "Hips too low, like a squat, so the bar gets stuck at your knees. Start with them a little higher."
+        },
+        {
+          "id": "hips_too_high",
+          "says": "Hips too high, so your back does the lifting. Sink them until your shins touch the bar and your chest is up."
+        },
+        {
+          "id": "stance_width",
+          "says": "Feet too narrow or too wide. Too wide strains your groin and too narrow blocks your hips. Try a few widths and keep the one you feel strong in."
+        },
+        {
+          "id": "toes_forward",
+          "says": "Toes point straight ahead, so your knees cannot open. Turn them out more."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Weight on your toes, or your heels lift. Push through your whole foot, from the middle to the heel."
+        },
+        {
+          "id": "jerks_start",
+          "says": "Jerking the bar off the floor. Pull until it goes tight first, then lift smoothly."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top. Stop when your hips are straight, and stand tall with your glutes squeezed."
+        },
+        {
+          "id": "upper_back_rounds",
+          "says": "Upper back rounds and your shoulders roll forward. Keep your chest up and your shoulders back for the whole lift."
+        }
+      ],
+      "cautions": [
+        "If you have had back, hip or knee problems, check with a doctor or physiotherapist before you lift heavy.",
+        "If your back starts to round during a rep, drop the bar rather than finish it. Use rubber bumper plates, or a lifting platform, if you may need to."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Sumo Deadlift",
+      "url": "https://www.crossfit.com/essentials/the-sumo-deadlift"
+    }
+  ],
+  "clip": {
+    "file": "438d97b09e3b87954e58114809900c9202a626650e70e53cec71bde2e2699bba.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 195300,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C9C6C7",
+        "#C5C2C4",
+        "#C5C2C4",
+        "#C7C5C4",
+        "#CBC8CA",
+        "#CBC8CA",
+        "#CCC9CB",
+        "#CBC8CA",
+        "#C7C5C3"
+      ],
+      "right": [
+        "#C9C6C7",
+        "#C3C0C2",
+        "#C3C1C1",
+        "#C4C1C3",
+        "#CAC7C9",
+        "#CBC8CA",
+        "#CAC7C9",
+        "#CAC7C8",
+        "#C7C5C3"
+      ]
+    },
+    "floor": {
+      "at": 530,
+      "colour": "#8B8384"
+    }
+  },
+  "picture": {
+    "file": "192814684413f502770a7a88fc1a42b8e0e6f8f6a675d1b4e850ad2b9cbed88c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 32970,
+    "ground": "#C9C6C7",
+    "wall": {
+      "left": [
+        "#C9C6C7",
+        "#C6C3C4",
+        "#C6C3C4",
+        "#C8C5C6",
+        "#CCC9CB",
+        "#CCC9CA",
+        "#CCC9CB",
+        "#CBC9CA",
+        "#C7C5C6"
+      ],
+      "right": [
+        "#C9C6C7",
+        "#C3C1C2",
+        "#C3C1C2",
+        "#C4C2C3",
+        "#CAC8C9",
+        "#CBC9CA",
+        "#CAC8C9",
+        "#CAC8C9",
+        "#C7C5C7"
+      ]
+    },
+    "floor": {
+      "at": 526,
+      "colour": "#8A8686"
+    },
+    "small": {
+      "file": "d73692078cece7445191671d446b384286629caadafab16417ad1c67b8e0632c.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 4486
+    }
+  },
+  "tracked": {
+    "file": "7d82d3ac29634b8078227b07f2530d25eebdeed45b622a5660c51279a6c73bce.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 18832,
+    "points": [
+      [
+        0.594,
+        0.43
+      ],
+      [
+        0.596,
+        0.413
+      ],
+      [
+        0.597,
+        0.413
+      ],
+      [
+        0.598,
+        0.413
+      ],
+      [
+        0.591,
+        0.413
+      ],
+      [
+        0.588,
+        0.411
+      ],
+      [
+        0.585,
+        0.41
+      ],
+      [
+        0.587,
+        0.412
+      ],
+      [
+        0.571,
+        0.407
+      ],
+      [
+        0.59,
+        0.444
+      ],
+      [
+        0.584,
+        0.444
+      ],
+      [
+        0.578,
+        0.492
+      ],
+      [
+        0.512,
+        0.478
+      ],
+      [
+        0.57,
+        0.602
+      ],
+      [
+        0.486,
+        0.619
+      ],
+      [
+        0.568,
+        0.714
+      ],
+      [
+        0.471,
+        0.745
+      ],
+      [
+        0.572,
+        0.741
+      ],
+      [
+        0.469,
+        0.769
+      ],
+      [
+        0.569,
+        0.743
+      ],
+      [
+        0.476,
+        0.773
+      ],
+      [
+        0.567,
+        0.736
+      ],
+      [
+        0.478,
+        0.767
+      ],
+      [
+        0.499,
+        0.596
+      ],
+      [
+        0.451,
+        0.584
+      ],
+      [
+        0.595,
+        0.61
+      ],
+      [
+        0.439,
+        0.639
+      ],
+      [
+        0.59,
+        0.777
+      ],
+      [
+        0.401,
+        0.836
+      ],
+      [
+        0.583,
+        0.808
+      ],
+      [
+        0.395,
+        0.856
+      ],
+      [
+        0.635,
+        0.817
+      ],
+      [
+        0.416,
+        0.903
+      ]
+    ]
+  }
+}

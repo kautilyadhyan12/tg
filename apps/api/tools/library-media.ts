@@ -11,12 +11,15 @@
 // picture's near-white one): the clip keeps its own colours, and its own wall and floor run round it once it plays. --no-floor
 // (65c) is for a floor too close in colour to its wall for its line to be read: each side's shading runs from top to foot.
 // --cut-off (65c) is for a clip that cuts the person off at its top or foot (hair, feet): its whole top and foot melt all the same.
+// --cut-off-side (65d) is for one that cuts the person off at a side (the hair at the right edge of Kd's weighted sit-up).
+// --floor-at <picture's row>,<clip's row> (65d) gives the floor lines the command cannot find (one higher than 40 % down, or one with a
+// mat's sharper edge below it), as rows of the made files, 1280 on their long side.
 //
 // Since 53m-i it also makes, in the same run, the picture small for the lists (its long side 432), and the picture the camera's
 // question shows: one frame of final.mp4 at the movement's deepest moment, with no mark and no lines, and the body's 33 points in that
 // very frame read by the phone's own pose model, which the phone draws as the camera's lines. A second sheet shows them drawn.
 //
-//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]
+//   corepack pnpm --filter api exec tsx tools/library-media.ts "<Kd's exercise folder, or its final folder>" <exercise id> [--mark-right] [--one-colour | --own-room | --no-floor] [--floor-at <row>,<row>] [--cut-off] [--cut-off-side] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]
 //   corepack pnpm --filter api exec tsx tools/library-media.ts "<the same folder>" <exercise id> --keep [--from "<media folder>"] [--at <seconds>] [--word-at <share>] [--no-lines] [--write]
 //
 // --at: the question's frame at that moment of the clip, where the deepest moment chosen reads badly. --no-lines: the question's
@@ -116,20 +119,24 @@ if (atSeconds !== null && !(atSeconds >= 0)) throw new Error("--at is a moment o
 const wordAtGiven = valueOf("--word-at");
 const wordAt = wordAtGiven === null ? null : Number(wordAtGiven);
 if (wordAt !== null && !(wordAt > 0 && wordAt < 1)) throw new Error("--word-at is how far down the word's middle is, as a share of the height, such as --word-at 0.2");
+const floorAtGiven = valueOf("--floor-at");
+const floorAt = floorAtGiven === null ? null : z.tuple([z.coerce.number().int().positive(), z.coerce.number().int().positive()]).parse(floorAtGiven.split(","));
 const keep = flag("--keep");
 const publishedFrom = valueOf("--from") ?? MEDIA_FOLDER;
-const valued = new Set(["--at", "--from", "--word-at"].flatMap((name) => { const at = args.indexOf(name); return at === -1 ? [] : [at + 1]; }));
+const valued = new Set(["--at", "--from", "--word-at", "--floor-at"].flatMap((name) => { const at = args.indexOf(name); return at === -1 ? [] : [at + 1]; }));
 const write = flag("--write");
 const corner = flag("--mark-right") ? "right" : "left";
 const oneColour = flag("--one-colour");
 const ownRoom = flag("--own-room");
 const noFloor = flag("--no-floor");
 const cutOff = flag("--cut-off");
+const cutOffSide = flag("--cut-off-side");
 const noLines = flag("--no-lines");
 const replace = flag("--replace");
 const [given, rawId] = args.filter((a, i) => !a.startsWith("--") && !valued.has(i));
-if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--cut-off] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]');
-if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || cutOff || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --cut-off and --replace are for making them");
+if (given === undefined || rawId === undefined) throw new Error('usage: library-media.ts "<exercise folder>" <exercise id> [--keep [--from "<media folder>"]] [--mark-right] [--one-colour | --own-room | --no-floor] [--floor-at <row>,<row>] [--cut-off] [--cut-off-side] [--at <seconds>] [--word-at <share>] [--no-lines] [--replace] [--write]');
+if (keep && (flag("--mark-right") || oneColour || ownRoom || noFloor || floorAt !== null || cutOff || cutOffSide || replace)) throw new Error("--keep makes no clip or picture: --mark-right, --one-colour, --own-room, --no-floor, --floor-at, --cut-off, --cut-off-side and --replace are for making them");
+if (floorAt !== null && (oneColour || noFloor)) throw new Error("--floor-at gives a floor line, and --one-colour and --no-floor have none");
 if ([oneColour, ownRoom, noFloor].filter(Boolean).length > 1) throw new Error("--one-colour, --own-room and --no-floor are three ways to run a room round the clip: give one");
 if (!existsSync(MODEL)) throw new Error(`${MODEL} is not there: the phone test fetches it (corepack pnpm --filter @app/movement phone-test)`);
 if (createHash("sha256").update(readFileSync(MODEL)).digest("hex") !== POSE_MODEL_SHA256) throw new Error(`${MODEL} is not the phone's own pose model`);
@@ -379,7 +386,7 @@ function makeClipAndPicture(): ClipAndPicture {
   // near-black colour, is unchanged by the melt (looked at, 2026-12-05).
   const pictureRgb = new Uint8Array(pixels(pictureIn));
   const ground = (oneColour ? borderColour : topColour)(pictureRgb, pictureSize.width, pictureSize.height);
-  const pictureFloor = oneColour || noFloor ? null : floorOf(pictureRgb, pictureSize.width, pictureSize.height);
+  const pictureFloor = oneColour || noFloor ? null : floorOf(pictureRgb, pictureSize.width, pictureSize.height, floorAt?.[0] ?? null);
   const seenWall = oneColour ? null : wallOf(pictureRgb, pictureSize.width, pictureSize.height, ground, pictureFloor?.at ?? null);
   const pictureWall = seenWall === null ? null : { left: wallClear(seenWall.left), right: wallClear(seenWall.right) };
   const pictureFill = groundRows(ground, pictureWall, pictureFloor, pictureSize.height);
@@ -408,7 +415,7 @@ function makeClipAndPicture(): ClipAndPicture {
   const melt = (size: { width: number; height: number }, top: number, clip: { rate: string; seconds: number; clear: number } | null, input: string, fill: string, output: string) => {
     // A clip's mask runs at its rate and ends with it; without an end, ffmpeg writes the clip for ever.
     const at = `s=${String(size.width)}x${String(size.height)}${clip === null ? ":d=1" : `:r=${clip.rate}:d=${clip.seconds.toFixed(3)}`}`;
-    return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top, clip?.clear ?? 0)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
+    return `color=c=black:${at},format=gray,${ownShareMask(size.width, size.height, top, clip?.clear ?? 0, cutOffSide ? CUT_OFF_CLEAR : 0)}[m];[${input}][m]alphamerge[own];[${fill}]format=rgb24[g];[g][own]overlay=shortest=1:format=rgb,format=rgb24[${output}]`;
   };
 
   // The clip's own grey at its top, the mean of five frames a second, at the size it is made, moved to meet the ground; its
@@ -422,7 +429,7 @@ function makeClipAndPicture(): ClipAndPicture {
   // With --own-room the clip's colours are its own too, and its room's: its top's grey is its ground, never the picture's (65c).
   const shift = oneColour || ownRoom ? { r: 0, g: 0, b: 0 } : greyShift(clipGrey, ground);
   const clipGround = ownRoom ? clipGrey : ground;
-  const clipFloors = oneColour || noFloor ? [] : clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height));
+  const clipFloors = oneColour || noFloor ? [] : clipFrames.map((f) => floorOf(f, clipSize.width, clipSize.height, floorAt?.[1] ?? null));
   const seenFloors = clipFloors.filter((f): f is ExerciseFloor => f !== null);
   if (seenFloors.length !== 0 && seenFloors.length !== clipFloors.length) throw new Error("the clip's floor is not seen in every frame: look at the clip");
   if (!ownRoom && (pictureFloor === null) !== (seenFloors.length === 0)) throw new Error(`the ${pictureFloor === null ? "clip" : "picture"} has a floor and the other has none: are they from one final folder?`);

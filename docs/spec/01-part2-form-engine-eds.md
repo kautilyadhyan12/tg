@@ -5266,6 +5266,24 @@ still picture, so that nobody can take them for their own app. The corner's KWAZ
 - **The question's points** are read in the frame before the word is on it: with it, the model took an O beside a hand for the hand.
 - **Measured:** all 104 files of the 26 exercises 6.5 MB (6.4 before); a run of the command 70 to 155 s on Kd's laptop, one at a time.
 
+**As built in 65d (2026-12-24; `rulings/2026-12-24-65d.md`).** The deadlifts, two hip thrusts, the good morning, the hip extension and
+two sit-ups.
+- **Twelve pages** (Conventional, Sumo and Barbell Romanian Deadlift; Kettlebell Deadlift; Barbell Rack Pull; PVC Snatch-Grip Deadlift;
+  Barbell and Dumbbell Hip Thrust; Barbell Good Morning; 45-Degree Hip Extension; Decline and Weighted Sit-Up), from Kd's research
+  files, checked against the pages of ExRx, CrossFit, NASM and ACE named in each file; PureGym's guides for the rack pull and the dumbbell
+  hip thrust (ExRx's rack pull and sumo pages refuse a reader without an account), and BarBend's and Torokhtiy's for the snatch grip. Each
+  is joined to its camera file, its mistakes the camera file's in its order. The good morning, the hip extension and the weighted
+  sit-up are their movements' starters.
+- **A snatch-grip deadlift's knees:** Kd's file bends them 15 to 30 degrees and his clip about 75, as the two guides teach (hips at or just
+  above level with the knees); the page says to push the hips back first and to bend the knees once the pipe is past them.
+- **A thing two or three colours tall at a side** (`wallClear`, `THING_STOPS_MOST`): whole plates reach both edges of the good morning clip and
+  ran down the screen as dark smears; taken out where the wall above and below agrees and is itself two colours tall. Of the 112
+  walls written, only that clip's two change.
+- **A floor line given by hand** (`--floor-at <picture's row>,<clip's row>`): the Barbell Hip Thrust's floor is 39 % down, above where a line
+  is looked for (40 %), and the Weighted Sit-Up's mat has a sharper edge below its floor's line.
+- **A clip that cuts the person off at a side** (`--cut-off-side`): the Weighted Sit-Up's cuts her hair off at its right edge, 7.8 shades off
+  melted from the first column; the 8 columns along each side are all wall and floor.
+
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
 - **The picture small for the lists** (`picture.small`: file, width, height, bytes), the made picture scaled to 432 on its long

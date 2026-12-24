@@ -1,0 +1,315 @@
+{
+  "id": "weight_plate_sit_up",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "abs"
+    ],
+    "also": [
+      "hip_flexors",
+      "rectus_femoris",
+      "obliques",
+      "transverse_abdominis",
+      "outer_hip",
+      "sartorius"
+    ],
+    "steady": [
+      "serratus",
+      "front_delts",
+      "upper_chest",
+      "lower_chest",
+      "biceps",
+      "forearm_flexors",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "adductors",
+      "tibialis"
+    ]
+  },
+  "equipment": [
+    "weight_plate",
+    "mat"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02022"
+  },
+  "text": {
+    "en": {
+      "name": "Weighted Sit-Up",
+      "otherNames": [
+        "Plate sit-up",
+        "Weight-plate sit-up",
+        "Overhead plate sit-up"
+      ],
+      "about": "A sit-up holding a weight plate. It makes your abs work harder once sit-ups without weight feel easy. Held against your chest it is easier; held over you on straight arms it is harder.",
+      "steps": [
+        "Lie on a mat with your knees bent to about 90 degrees and your feet flat, hip-width apart.",
+        "Hold a light plate with both hands, straight up over your chest. If you are new to this, hold it flat against your chest instead.",
+        "Tuck your chin slightly, breathe in, keep your ribs down and tighten your abs.",
+        "Breathe out and curl up in order: your head, then your shoulders, then your upper back, then your lower back.",
+        "Keep the plate over you as you rise, until you sit upright with your chest up.",
+        "Pause for a moment, with your abs tight.",
+        "Breathe in and lower yourself slowly for 2 to 3 seconds, from your lower back up to your head."
+      ],
+      "mistakes": [
+        {
+          "id": "neck_pull",
+          "says": "Heaving up with your head and neck. Keep your chin slightly tucked and let your abs lift you."
+        },
+        {
+          "id": "momentum",
+          "says": "Swinging your arms or jerking up. Slow down and use a lighter plate."
+        },
+        {
+          "id": "drops_back_down",
+          "says": "Dropping back down, which strains your lower back. Take 2 to 3 seconds to lower."
+        },
+        {
+          "id": "hip_flexors",
+          "says": "Hips and lower back do the work. Keep your abs tight and think of curling up."
+        },
+        {
+          "id": "plate_far",
+          "says": "Holding the plate away from your chest too soon, which strains your shoulders and lower back. Learn with it against your chest first."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Plate too heavy, so your form breaks down and your spine takes the load. Go up only when every rep stays clean."
+        },
+        {
+          "id": "breath_held",
+          "says": "Holding your breath. Breathe out on the way up and in on the way down."
+        },
+        {
+          "id": "shoulders_round",
+          "says": "Shoulders round, or the plate drifts. Keep your chest tall and the plate steady."
+        }
+      ],
+      "cautions": [
+        "Sit-ups with weight bend your lower back again and again. If you have had a back or disc problem, do planks or crunches instead.",
+        "Stop if you feel sharp pain in your lower back or neck.",
+        "If you are not sure this exercise is right for you, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Weighted Sit-up",
+      "url": "https://exrx.net/WeightExercises/RectusAbdominis/WtSitUp"
+    }
+  ],
+  "clip": {
+    "file": "caeeecf498c7ce374326cd8124e7c4ef92c8b40aa8549111d1f3c61f6e3659d1.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 179682,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C4C6C0",
+        "#C1C3BE",
+        "#C1C3BE",
+        "#C1C3BE",
+        "#C1C3BE",
+        "#C1C3BE",
+        "#C1C3BE",
+        "#C5C7C1",
+        "#C1C3BE"
+      ],
+      "right": [
+        "#C4C6C0",
+        "#C2C3BE",
+        "#C2C3BE",
+        "#C3C4BF",
+        "#C1C3BE",
+        "#C3C3BF",
+        "#BDBDB8",
+        "#C1BBB4",
+        "#C4B9AF"
+      ]
+    },
+    "floor": {
+      "at": 750,
+      "colour": "#959893"
+    }
+  },
+  "picture": {
+    "file": "8946d3d0d702c64680780d24124b2522f4d0783c8213496090f399b58008830c.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 19318,
+    "ground": "#C4C6C0",
+    "wall": {
+      "left": [
+        "#C4C6C0",
+        "#C2C5C0",
+        "#C2C5BE",
+        "#C1C4BE",
+        "#C2C4BF",
+        "#C2C5C0",
+        "#C2C5C0",
+        "#C4C8C1",
+        "#C2C5C0"
+      ],
+      "right": [
+        "#C4C6C0",
+        "#C3C4C0",
+        "#C2C4BE",
+        "#C2C6BE",
+        "#C1C4BE",
+        "#C2C6BE",
+        "#C2C6BF",
+        "#C2C6BF",
+        "#C2C5C0"
+      ]
+    },
+    "floor": {
+      "at": 750,
+      "colour": "#949993"
+    },
+    "small": {
+      "file": "67124e6409bd0602182cd84055309822384c1eccde2ce61abddeecec6a3a623c.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3770
+    }
+  },
+  "tracked": {
+    "file": "96e95054de4a1ca51dfb3ba064ed76f308d96ed2971e6986f9939c024cdd5f5d.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 14226,
+    "points": [
+      [
+        0.471,
+        0.365
+      ],
+      [
+        0.495,
+        0.361
+      ],
+      [
+        0.499,
+        0.363
+      ],
+      [
+        0.503,
+        0.364
+      ],
+      [
+        0.494,
+        0.361
+      ],
+      [
+        0.496,
+        0.362
+      ],
+      [
+        0.499,
+        0.363
+      ],
+      [
+        0.522,
+        0.38
+      ],
+      [
+        0.519,
+        0.377
+      ],
+      [
+        0.47,
+        0.381
+      ],
+      [
+        0.468,
+        0.381
+      ],
+      [
+        0.508,
+        0.434
+      ],
+      [
+        0.502,
+        0.431
+      ],
+      [
+        0.422,
+        0.342
+      ],
+      null,
+      [
+        0.387,
+        0.247
+      ],
+      [
+        0.4,
+        0.27
+      ],
+      [
+        0.395,
+        0.23
+      ],
+      [
+        0.41,
+        0.257
+      ],
+      [
+        0.411,
+        0.231
+      ],
+      [
+        0.422,
+        0.253
+      ],
+      [
+        0.41,
+        0.237
+      ],
+      [
+        0.419,
+        0.259
+      ],
+      [
+        0.44,
+        0.633
+      ],
+      [
+        0.429,
+        0.619
+      ],
+      [
+        0.264,
+        0.491
+      ],
+      null,
+      [
+        0.184,
+        0.642
+      ],
+      null,
+      [
+        0.204,
+        0.67
+      ],
+      null,
+      [
+        0.065,
+        0.663
+      ],
+      null
+    ]
+  },
+  "starter": true
+}
