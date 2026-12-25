@@ -3,6 +3,7 @@
 // box read it. KWAZO Pro is for a person who pays for themselves; a member of a business has the app
 // through the business and is never sent to it.
 import { z } from "zod";
+import { storeIdSchema } from "./storePlans.js";
 
 /** The stores whose purchases give KWAZO Pro: Google Play, the App Store, and a plan Kd gives from
  *  RevenueCat's dashboard ("promotional"). RevenueCat's Test Store, which any copy of the app holding
@@ -39,6 +40,10 @@ export const subscriptionViewSchema = z
   })
   .strict();
 export type SubscriptionView = z.infer<typeof subscriptionViewSchema>;
+
+/** `POST /v1/subscription/store-id`: the id the phone names this person by to RevenueCat, made the first time they
+ *  open something the app sells and the same ever after (21e-v). Their own, shown to nobody else. */
+export const storeIdAnswerSchema = z.object({ storeId: storeIdSchema }).strict();
 
 /** `POST /v1/subscription/check`: the server asked the store's record now. `pending`: it could not be
  *  read just now, or the purchase is not in it yet; the phone says so and offers to check again. */

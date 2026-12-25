@@ -14,7 +14,8 @@ export interface PackLog {
 }
 
 /** Writes what RevenueCat's record says the person bought: each pack once, a refund taking back what that pack has
- *  unused, a reversed refund giving it back. Runs inside the store plan's transaction, after its record and person
+ *  unused, a reversed refund giving it back, and a pack restored here from another of our people moved with what it has
+ *  unused. Runs inside the store plan's transaction, after its record and person
  *  locks, for the record's owner alone. True when anything changed. */
 export async function applyScanPacks(
   tx: TransactionSql,
@@ -26,10 +27,24 @@ export async function applyScanPacks(
     log.error({ event: "scan_pack.unreadable" }, "RevenueCat's one-time purchases could not be read; no scans given or taken back");
     return false;
   }
-  await repo.lockPacks(tx, userId);
+  // The purchases' locks, then the packs' of everybody who holds one of them, each in one order: two people's records
+  // read at once give or move one purchase in turn.
+  const refs = reading.packs.map((p) => p.purchaseRef);
+  await repo.lockPurchases(tx, refs);
+  for (const id of [userId, ...(await repo.otherHolders(tx, userId, refs))].sort()) await repo.lockPacks(tx, id);
   const held = await repo.heldPacks(tx, userId);
-  const decision = decidePacks({ held, reading, recordId });
+  const decision = decidePacks({ held, elsewhere: await repo.packsElsewhere(tx, userId, refs), reading, recordId });
   let changed = false;
+  for (const { from, purchase } of decision.move) {
+    // What a refund already took back is what it had unused; otherwise it is counted now, oldest pack first.
+    const unused = from.refunded !== null ? from.takenBack : (unusedByPack(await repo.heldPacks(tx, from.userId), await repo.usedCount(tx, from.userId)).get(from.id) ?? 0);
+    if (unused === 0) continue;
+    const id = await repo.movePack(tx, { from: { id: from.id, userId: from.userId }, unused, to: { userId, recordId, pack: { ...purchase, scans: unused } }, answeredAt: reading.answeredAt, now });
+    await repo.notePack(tx, { packId: from.id, event: "moved_away", scans: unused, sandbox: null });
+    await repo.notePack(tx, { packId: id, event: "moved_here", scans: unused, sandbox: purchase.sandbox });
+    log.info({ event: "scan_pack.moved" }, "a pack's unused scans moved with its purchase to another account");
+    changed = true;
+  }
   for (const pack of decision.give) {
     const id = await repo.givePack(tx, { userId, recordId, pack, answeredAt: reading.answeredAt });
     if (id === null) {
@@ -66,7 +81,7 @@ export async function applyScanPacks(
 
 /** Spends one extra scan for a scan the day's own did not cover: the use's id, or null when there is none to spend or
  *  `mostADay` scans were made today. */
-export async function takeExtraScan(sql: Sql, input: { userId: string; now: Date; scannedBefore: number | null }): Promise<string | null> {
+export async function takeExtraScan(sql: Sql, input: { userId: string; now: Date; scannedBefore: number | null; countedIn: string }): Promise<string | null> {
   return await repo.spendScan(sql, input);
 }
 

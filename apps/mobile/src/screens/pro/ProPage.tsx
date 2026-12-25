@@ -14,6 +14,7 @@ import { Icon } from "../../look/Icon";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type Interval, type PricesAnswer, type PurchaseStore, type StorePrice } from "../../purchases/port";
+import { askStoreId } from "../../purchases/storeId";
 import { PRO, PRO_GIVES, continueLabel, haveLine, proStoreWords, renewsLine, savingPercent, sellerOfPhone, subscriptionLines } from "../../purchases/words";
 import { useSession } from "../../session/SessionProvider";
 import { legalUrl, type LegalPage } from "../legalLinks";
@@ -94,14 +95,14 @@ export function ProPage({
     const mine = ++opened.current;
     setPrices({ kind: "loading" });
     void (async () => {
-      const ready = await sellingStore.prepare(sellingTo);
+      const ready = await sellingStore.prepare(sellingTo, () => askStoreId(session, sellingTo));
       const answer: PricesAnswer = ready ? await sellingStore.prices(sellingTo) : { kind: "offline" };
       if (opened.current === mine) setPrices(answer);
     })();
     return () => {
       opened.current += 1;
     };
-  }, [open, sellingStore, sellingTo, tries]);
+  }, [open, sellingStore, sellingTo, session, tries]);
 
   /** The server reads the person's plan at RevenueCat itself; only its answer says they have KWAZO Pro. */
   const check = async (): Promise<SubscriptionView | null> => {

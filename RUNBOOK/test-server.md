@@ -346,6 +346,9 @@ RevenueCat → KWAZO → Integrations → Webhooks, one webhook for the whole pr
   end).
 - **Both environments**, Production and Sandbox: Google's licence testers, TestFlight's testers and Apple's reviewers buy
   in the sandbox.
+- **Transferring purchases** (Project settings → General) stays **Transfer to new App User ID**.
+- A person is known there by their store id alone (`store_people.store_id` in the live database), never their KWAZO id: that is
+  the customer to search for, to read a record or to give somebody KWAZO Pro.
 - **Send test event**: the api's log says `webhook.revenuecat_dropped` with `type` `TEST`.
 
 Proved after the first sandbox purchase on each phone, with nobody pressing Check again: turning auto-renew off in the

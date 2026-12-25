@@ -1,6 +1,6 @@
 // `webhook_events`: every provider event kept once by its own id (Part 4 §3.3), so a
 // webhook answers at once and the worker acts on each event, however often it arrives.
-import { paddleSubscriptionIdSchema, razorpaySubscriptionIdSchema, resendEmailEventTypeSchema, squareCardIdSchema, squareObjectIdSchema, squareDisputeIdSchema, squareRefundIdSchema, storeUserIdSchema } from "@app/shared";
+import { paddleSubscriptionIdSchema, razorpaySubscriptionIdSchema, resendEmailEventTypeSchema, squareCardIdSchema, squareObjectIdSchema, squareDisputeIdSchema, squareRefundIdSchema, storeIdSchema } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { z } from "zod";
 
@@ -222,15 +222,15 @@ export async function forgetOldSquareEvents(sql: SqlOrTx, before: Date, limit: n
   return rows.length;
 }
 
-/** What is kept of a RevenueCat event (ROADMAP Stage 5 21e-i): its type and our people it names, and,
- *  for a purchase made now, the one of ours who made it (`buyer`), who alone may claim a record nobody
- *  holds at once. The worker asks RevenueCat for each person's plan before acting; the event's own words
+/** What is kept of a RevenueCat event (ROADMAP Stage 5 21e-i): its type and our people it names, by
+ *  their store ids (`store_people`), and, for a purchase made now, the one of ours who made it (`buyer`), who alone
+ *  may claim a record nobody holds at once. The worker asks RevenueCat for each person's plan before acting; the event's own words
  *  (its prices, its country, the person's attributes) are never kept. */
 export const storedRevenueCatEventSchema = z
   .object({
     type: z.string().min(1).max(60),
-    userIds: z.array(storeUserIdSchema).min(1).max(100),
-    buyer: storeUserIdSchema.optional(),
+    storeIds: z.array(storeIdSchema).min(1).max(100),
+    buyer: storeIdSchema.optional(),
   })
   .strict();
 export type StoredRevenueCatEvent = z.infer<typeof storedRevenueCatEventSchema>;

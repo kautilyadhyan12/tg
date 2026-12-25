@@ -5,7 +5,7 @@
 //
 // Kept: the event's type and our people it names. Never kept or logged: prices, the country, the
 // store's transaction ids, the person's attributes (an email among them, RevenueCat's samples show).
-import { revenueCatWebhookBodySchema, storeUserIdSchema, storeUsersNamed } from "@app/shared";
+import { revenueCatWebhookBodySchema, storeIdSchema, storeIdsNamed } from "@app/shared";
 import type { FastifyInstance } from "fastify";
 import type { Sql } from "postgres";
 import * as webhooks from "../webhooks/repo.js";
@@ -20,6 +20,10 @@ export const REVENUECAT_WEBHOOK_PATH = "/v1/webhooks/revenuecat";
 
 /** Messages of a purchase made now: their `app_user_id` ("last seen App User ID") is the one who made it. */
 const PURCHASES_MADE_NOW = new Set(["INITIAL_PURCHASE", "NON_RENEWING_PURCHASE"]);
+
+/** How many people one kept event names: a message naming more is kept as several, so that one message never holds the
+ *  worker for longer than this many questions (21e-v). RevenueCat's own name one person, or a transfer's two. */
+export const PEOPLE_AN_EVENT = 10;
 
 /** RevenueCat's bodies are a few kilobytes; this leaves room and no more. */
 const BODY_LIMIT = 64 * 1024;
@@ -70,16 +74,19 @@ export function registerStorePlanRoutes(
         const event = parsed.data.event;
         // The dashboard's test message, and any event that names nobody of ours (an anonymous
         // buyer, another app's ids): acknowledged, so RevenueCat does not send it again, and dropped.
-        const userIds = storeUsersNamed(event);
-        if (event.type === "TEST" || userIds.length === 0) {
+        const storeIds = storeIdsNamed(event);
+        if (event.type === "TEST" || storeIds.length === 0) {
           req.log.info({ event: "webhook.revenuecat_dropped", type: event.type }, "a RevenueCat event that names nobody of ours");
           return reply.status(200).send();
         }
-        const buyer = PURCHASES_MADE_NOW.has(event.type) ? storeUserIdSchema.safeParse(event.app_user_id) : null;
-        await webhooks.keepRevenueCatEvent(deps.sql, {
-          eventId: `evt:${event.id}`,
-          payload: { type: event.type, userIds, ...(buyer?.success === true ? { buyer: buyer.data } : {}) },
-        });
+        const buyer = PURCHASES_MADE_NOW.has(event.type) ? storeIdSchema.safeParse(event.app_user_id) : null;
+        // Stopped part of the way, no 200 is sent, RevenueCat sends the message again, and what was kept stays kept once.
+        for (let from = 0; from < storeIds.length; from += PEOPLE_AN_EVENT) {
+          await webhooks.keepRevenueCatEvent(deps.sql, {
+            eventId: from === 0 ? `evt:${event.id}` : `evt:${event.id}:${String(from)}`,
+            payload: { type: event.type, storeIds: storeIds.slice(from, from + PEOPLE_AN_EVENT), ...(buyer?.success === true ? { buyer: buyer.data } : {}) },
+          });
+        }
         return reply.status(200).send();
       },
     );

@@ -394,7 +394,8 @@ Monthly or Yearly, Renews or Ends and Manage in Google Play (Fix in Google Play 
 no button; a member of a business only "Included with {business}", never set against KWAZO Pro. The KWAZO Pro page lists
 Kd's seven lines, Monthly and Yearly (the store's own prices; nothing picked until one is tapped), Continue through Google
 Play's box and Restore purchases, on one screen. RevenueCat's package (react-native-purchases 11.1.0) is started only for
-a person who opened the page on that phone, by their own id, then at each start of the app there; it is never signed out
+a person who opened the page on that phone, by their store id (21e-v: a random one the server makes for RevenueCat alone,
+kept on the phone, never the KWAZO id other members see), then at each start of the app there; it is never signed out
 (its sign-out makes an anonymous id that, with the project's "transfer" restore setting, would take the purchase); the
 next person is switched to by `logIn`, and a purchase is made only while RevenueCat holds the signed-in person.
 Diagnostics and device identifiers are off. After a purchase or a restore the phone asks `POST /v1/subscription/check`,

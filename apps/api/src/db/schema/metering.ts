@@ -102,7 +102,9 @@ export const appMinutes = pgTable(
 );
 
 /** Each meal scan and route plan a person used, with when (migration 0227): the quota's own count,
- *  kept past the day its Redis counter forgets; a use given back is deleted. */
+ *  kept past the day its Redis counter forgets; a use given back is deleted. `counted_in` (migration 0296, 21e-v): the
+ *  window its limit counted it in ("20261225", "202612", "trial:…"), so that a count Redis has lost is read again from
+ *  here; null on a use from before it. */
 export const meteredUses = pgTable(
   "metered_uses",
   {
@@ -112,6 +114,7 @@ export const meteredUses = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     feature: text("feature").notNull(),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    countedIn: text("counted_in"),
   },
   (t) => [
     check("metered_uses_feature_check", sql`${t.feature} IN ('meal_scan','route_gen')`),

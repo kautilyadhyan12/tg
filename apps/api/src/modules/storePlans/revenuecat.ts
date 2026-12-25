@@ -4,11 +4,10 @@
 // answer is parsed through `@app/shared` before anything reads it; no key, body or answer is ever logged or
 // returned. RevenueCat's SDK is not used on the server.
 //
-// RevenueCat's page says the read "creates a new customer if it doesn't exist": it is made only for a
-// person a signed message named, one whose plan we already hold, or one signed in on the phone asking for
-// their own plan after buying (21e-ii), whom the phone has already named to RevenueCat; never for an account
-// removed for good (`repo.personExists`).
-import { revenueCatCustomerSchema, revenueCatDeleteAnswerSchema, storeUserIdSchema, type RevenueCatCustomer } from "@app/shared";
+// A person is named there by their store id alone (`store_people`, 21e-v), never by their KWAZO id. RevenueCat's page
+// says the read "creates a new customer if it doesn't exist": it is made only for somebody who has a store id, which is
+// somebody who opened something the app sells; never for an account removed for good (`repo.personOf`).
+import { revenueCatCustomerSchema, revenueCatDeleteAnswerSchema, storeIdSchema, type RevenueCatCustomer } from "@app/shared";
 
 export const REVENUECAT_BASE_URL = "https://api.revenuecat.com/v1";
 const TIMEOUT_MS = 10_000;
@@ -26,21 +25,21 @@ export type CustomerAnswer =
 export type ForgetAnswer = { kind: "gone" } | { kind: "unavailable"; status: number | null; why: "network" | "busy" | "refused" };
 
 export interface RevenueCatApi {
-  customer(userId: string): Promise<CustomerAnswer>;
+  customer(storeId: string): Promise<CustomerAnswer>;
   /** `DELETE /subscribers/{app_user_id}`: "Permanently deletes a customer" (21e-ii), once their account is
    *  removed for good. */
-  forget(userId: string): Promise<ForgetAnswer>;
+  forget(storeId: string): Promise<ForgetAnswer>;
 }
 
 export function createRevenueCatApi(opts: { secretKey: string; fetchImpl?: typeof fetch }): RevenueCatApi {
   const doFetch = opts.fetchImpl ?? fetch;
   return {
-    async customer(userId) {
+    async customer(storeId) {
       // An id goes into the path only in our own shape.
-      if (!storeUserIdSchema.safeParse(userId).success) return { kind: "unavailable", status: null, why: "refused" };
+      if (!storeIdSchema.safeParse(storeId).success) return { kind: "unavailable", status: null, why: "refused" };
       let response: Response;
       try {
-        response = await doFetch(`${REVENUECAT_BASE_URL}/subscribers/${encodeURIComponent(userId)}`, {
+        response = await doFetch(`${REVENUECAT_BASE_URL}/subscribers/${encodeURIComponent(storeId)}`, {
           method: "GET",
           headers: { Authorization: `Bearer ${opts.secretKey}`, Accept: "application/json" },
           signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -74,11 +73,11 @@ export function createRevenueCatApi(opts: { secretKey: string; fetchImpl?: typeo
       if (!parsed.success) return { kind: "unavailable", status: response.status, why: "unreadable" };
       return { kind: "ok", customer: parsed.data };
     },
-    async forget(userId) {
-      if (!storeUserIdSchema.safeParse(userId).success) return { kind: "unavailable", status: null, why: "refused" };
+    async forget(storeId) {
+      if (!storeIdSchema.safeParse(storeId).success) return { kind: "unavailable", status: null, why: "refused" };
       let response: Response;
       try {
-        response = await doFetch(`${REVENUECAT_BASE_URL}/subscribers/${encodeURIComponent(userId)}`, {
+        response = await doFetch(`${REVENUECAT_BASE_URL}/subscribers/${encodeURIComponent(storeId)}`, {
           method: "DELETE",
           headers: { Authorization: `Bearer ${opts.secretKey}`, Accept: "application/json" },
           signal: AbortSignal.timeout(TIMEOUT_MS),

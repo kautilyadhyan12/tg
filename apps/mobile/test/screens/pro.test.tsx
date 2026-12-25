@@ -351,6 +351,8 @@ describe("the app's own store, by its key, on each phone (41l)", () => {
   const purchases = jest.requireMock<{ default: Record<string, unknown> }>("react-native-purchases").default;
   const configured: string[] = [];
   let held = "";
+  /** The id the server made for Ravi at RevenueCat alone, never his KWAZO id (21e-v). */
+  const RAVI_STORE = "7a1b2c3d-4b5c-4d6e-8f70-81a2b3c4d5e6";
   const pkg = (identifier: string, price: number, priceString: string, pricePerMonthString: string) => ({ identifier, product: { price, priceString, pricePerMonthString } });
   beforeEach(() => {
     configured.length = 0;
@@ -366,7 +368,7 @@ describe("the app's own store, by its key, on each phone (41l)", () => {
   });
 
   async function openProWithKey(purchasesKey: string) {
-    const server = fakeServer(routes({ "/v1/subscription": ok(FREE) }));
+    const server = fakeServer(routes({ "/v1/subscription": ok(FREE), "/v1/subscription/store-id": ok({ storeId: RAVI_STORE }) }));
     await render(<App extra={{ ...extra, purchasesKey }} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
     const tab = (await screen.findAllByRole("tab"))[4];
     if (tab === undefined) throw new Error("no fifth tab");
@@ -380,7 +382,7 @@ describe("the app's own store, by its key, on each phone (41l)", () => {
     await openProWithKey("appl_KeyForTheSuite01");
     expect(await screen.findByText("Renews by itself until you cancel it in the App Store.", { exact: false })).toBeTruthy();
     expect(screen.getByTestId("pro-choice-monthly")).toBeTruthy();
-    expect(configured).toEqual([`appl_KeyForTheSuite01 ${RAVI.id}`]);
+    expect(configured).toEqual([`appl_KeyForTheSuite01 ${RAVI_STORE}`]);
   });
 
   it("an iPhone with Google Play's key sells nothing, and never starts RevenueCat", async () => {
@@ -396,7 +398,7 @@ describe("the app's own store, by its key, on each phone (41l)", () => {
     try {
       await openProWithKey("goog_KeyForTheSuite01");
       expect(await screen.findByText("Renews by itself until you cancel it in Google Play.", { exact: false })).toBeTruthy();
-      expect(configured).toEqual([`goog_KeyForTheSuite01 ${RAVI.id}`]);
+      expect(configured).toEqual([`goog_KeyForTheSuite01 ${RAVI_STORE}`]);
     } finally {
       Object.defineProperty(Platform, "OS", { value: was, configurable: true });
     }

@@ -41,6 +41,7 @@ import { AppMinutes } from "./session/MinutesInApp";
 import { PurchaseStoreContext, usePurchaseStore, type PurchaseStore } from "./purchases/port";
 import { sellsHere } from "./purchases/seller";
 import { createPurchaseStore } from "./purchases/store";
+import { askStoreId } from "./purchases/storeId";
 import { usedHere } from "./purchases/usedHere";
 import { DashboardScreen } from "./screens/Dashboard";
 import { GymScreen } from "./screens/GymTab";
@@ -195,14 +196,15 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
   );
 }
 
-/** For somebody who opened KWAZO Pro on this phone (21e-ii): RevenueCat is started for them, by their own id, as the
+/** For somebody who opened KWAZO Pro on this phone (21e-ii): RevenueCat is started for them, by their store id, as the
  *  app opens, so a payment Google finished while the app was closed is completed and confirmed. Nobody else is named to
  *  RevenueCat by this phone. */
 function StoreStart({ userId }: { userId: string }) {
   const store = usePurchaseStore();
+  const { session } = useSession();
   useEffect(() => {
-    if (store !== null && usedHere(userId)) void store.prepare(userId);
-  }, [store, userId]);
+    if (store !== null && usedHere(userId)) void store.prepare(userId, () => askStoreId(session, userId));
+  }, [store, session, userId]);
   return null;
 }
 

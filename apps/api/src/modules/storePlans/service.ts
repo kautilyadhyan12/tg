@@ -1,10 +1,11 @@
 // The worker's half of RevenueCat's messages (ROADMAP Stage 5 21e-i): each kept message names
-// people; for each, RevenueCat is asked for the person's plan and its answer is written through
-// the one rule (`rule.ts`). Safe to run twice and side by side: an event is leased and finished by
-// its lease, each person's write holds their lock, and an older answer never overwrites a newer.
+// people, by their store ids; for each, RevenueCat is asked for the person's plan and its answer is
+// written through the one rule (`rule.ts`). Safe to run twice and side by side: an event is leased and
+// finished by its lease, each person's write holds their lock, and an answer older than the newest one
+// acted on for that person is dropped whole, even when the newest changed nothing (`repo.noteAnswer`).
 // A live plan whose paid time has ended with no word from RevenueCat is asked about again, so a
 // message lost after RevenueCat's last retry never leaves a plan on.
-import { storeUserIdSchema } from "@app/shared";
+import { storeIdSchema } from "@app/shared";
 import type { Sql } from "postgres";
 import type { RedisLike } from "../../redis.js";
 import { bustEntitlements } from "../entitlements/service.js";
@@ -32,9 +33,11 @@ export interface StorePlanDeps {
 export const STORE_EVENTS = {
   perRun: 200,
   leaseMs: 5 * 60 * 1000,
-  /** RevenueCat could not be asked: try again this long after. */
+  /** RevenueCat could not be asked: try again this long after, and at the last wait for as long as it takes. A
+   *  message is never given up: the one lost might be the only word of what somebody paid (21e-v). */
   retryAfterMs: [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 3 * 60 * 60_000],
-  maxTries: 12,
+  /** Sentry hears once of a message still waiting after this many tries, most of a day. */
+  sayAtTry: 12,
   keepDays: 90,
   /** A live plan this long past its end with no newer answer is asked about again: Google Play
    *  renews at the end of the paid time and RevenueCat's own message normally arrives in minutes. */
@@ -49,29 +52,32 @@ export const STORE_EVENTS = {
   claimWaitMs: 10 * 60 * 1000,
 } as const;
 
-/** `wait`: the record is nobody's yet and this person is not its buyer; asked about again after the wait. */
-export type ApplyOutcome = "applied" | "unchanged" | "retry" | "not_ours" | "beside_other" | "wait";
+/** `wait`: the record is nobody's yet and this person is not its buyer; asked about again after the wait. `unreachable`:
+ *  RevenueCat did not answer, or refused our key, as it would for anybody; `unreadable`: its answer about this person
+ *  does not parse. */
+export type ApplyOutcome = "applied" | "unchanged" | "unreachable" | "unreadable" | "not_ours" | "beside_other" | "wait";
 
-/** Ask RevenueCat about one person and write its answer. When the record RevenueCat answers with belongs
+/** Ask RevenueCat about one person, by their store id, and write its answer. When the record RevenueCat answers with belongs
  *  to another of our people (`ownerOf`), this person gets nothing of it and the record is written onto
  *  its owner instead, once. */
 export async function applyStorePlan(
   deps: StorePlanDeps,
-  userId: string,
+  storeId: string,
   opts: { followOwner?: boolean; mayClaim?: boolean } = {},
 ): Promise<ApplyOutcome> {
   const followOwner = opts.followOwner ?? true;
-  if (!(await repo.personExists(deps.sql, userId, deps.now()))) {
+  const userId = await repo.personOf(deps.sql, storeId, deps.now());
+  if (userId === null) {
     deps.log.warn({ event: "store_plan.unknown_person" }, "RevenueCat named a person this server does not have");
     return "not_ours";
   }
-  const answer = await deps.revenueCat.customer(userId);
+  const answer = await deps.revenueCat.customer(storeId);
   if (answer.kind !== "ok") {
     const fields = { event: "store_plan.revenuecat_unavailable", status: answer.status, why: answer.why };
     // A refused key or an answer that no longer parses will not mend itself: Sentry hears of it.
     if (answer.why === "refused" || answer.why === "unreadable") deps.log.error(fields, "RevenueCat could not be asked about a plan");
     else deps.log.warn(fields, "RevenueCat could not be asked about a plan");
-    return "retry";
+    return answer.why === "unreadable" ? "unreadable" : "unreachable";
   }
   const recordId = answer.customer.subscriber.original_app_user_id;
   const recorded = readStorePlan(answer.customer);
@@ -83,19 +89,26 @@ export async function applyStorePlan(
     deps.log.error({ event: "store_plan.unreadable_plan", why: "product", productId: recorded.plan.unknownProduct }, "a store plan this server cannot read");
   }
   const now = deps.now();
-  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading; packs: boolean } | null> => {
+  const decision = await deps.sql.begin(async (tx): Promise<{ decided: StoreDecision; reading: Reading; packs: boolean } | "wait" | "older" | "removed"> => {
     // The record's lock first, then the person's: one record is claimed by one person, in turn.
     await repo.lockRecord(tx, recordId);
     await repo.lockPerson(tx, userId);
+    // Removed for good while RevenueCat was being asked: nothing is written, and the record the asking may have made
+    // again is deleted again.
+    if (!(await repo.holdAccount(tx, userId, now))) {
+      await repo.queueStoreForgetAgain(tx, storeId, answeredAtOf(recorded));
+      return "removed";
+    }
     const owner = ownerOf({
-      recordId,
       askedFor: userId,
+      firstKnownAs: storeIdSchema.safeParse(recordId).success ? await repo.personOf(tx, recordId, now) : null,
       claimedBy: await repo.recordClaim(tx, recordId),
-      recordIsOurs: storeUserIdSchema.safeParse(recordId).success,
       mayClaim: opts.mayClaim ?? true,
     });
     // Nobody holds the record yet and this person is not its buyer: nothing is written until the buyer claims it.
-    if (owner === null) return null;
+    if (owner === null) return "wait";
+    // A later answer about this person was acted on already: this one says nothing, of the plan or of the scans.
+    if (!(await repo.noteAnswer(tx, userId, answeredAtOf(recorded)))) return "older";
     const reading: Reading = owner === userId ? recorded : { kind: "another", owner, answeredAt: answeredAtOf(recorded) };
     // Extra photo scans the record's owner bought (21i-i), under the same two locks: each pack once, a refund's take-back.
     const packs = owner === userId ? await applyScanPacks(tx, { userId, recordId, customer: answer.customer, now, log: deps.log }) : false;
@@ -116,7 +129,11 @@ export async function applyStorePlan(
     }
     return { decided, reading, packs };
   });
-  if (decision === null) return "wait";
+  if (decision === "wait") return "wait";
+  if (decision === "older" || decision === "removed") {
+    deps.log.info({ event: `store_plan.answer_${decision}` }, "RevenueCat's answer was not written");
+    return "unchanged";
+  }
   const { reading } = decision;
   // One purchase, one person: this person is held by RevenueCat in a record another of ours has. That
   // happens only by an alias between two of our ids (a restore set to alias), so Sentry hears of it.
@@ -135,8 +152,9 @@ export async function applyStorePlan(
     outcome = "applied";
   }
   if (reading.kind === "another" && followOwner) {
-    const owners = await applyStorePlan(deps, reading.owner, { followOwner: false });
-    if (owners === "retry") return "retry";
+    const ownersStoreId = await repo.storeIdOf(deps.sql, reading.owner);
+    const owners = ownersStoreId === null ? "unchanged" : await applyStorePlan(deps, ownersStoreId, { followOwner: false });
+    if (owners === "unreachable" || owners === "unreadable") return owners;
     if (owners === "applied" && outcome === "unchanged") return "applied";
   }
   return outcome;
@@ -145,8 +163,8 @@ export async function applyStorePlan(
 /** A person's account removed for good (21e-ii): RevenueCat is asked to delete their record. True when it is gone
  *  (or there was nothing to do); false to try again later. An account still here, or one that can still be brought
  *  back, is never forgotten. */
-export async function forgetAtStore(deps: StorePlanDeps, userId: string): Promise<boolean> {
-  if (!(await repo.personRemoved(deps.sql, userId))) {
+export async function forgetAtStore(deps: StorePlanDeps, storeId: string): Promise<boolean> {
+  if (await repo.storeIdHeld(deps.sql, storeId)) {
     deps.log.error({ event: "store_plan.forget_refused" }, "RevenueCat was not asked to forget a person whose account is still here");
     return true;
   }
@@ -154,7 +172,7 @@ export async function forgetAtStore(deps: StorePlanDeps, userId: string): Promis
   // so a removed account that never bought shows for a moment in its charts; the deletion below removes it at once.
   // Only a record that is the person's own: an id RevenueCat holds as an alias of another customer's record (21e-i's
   // L6, two of ours in one anonymous record) would take that whole customer with it (round one's L4). Kept, and said.
-  const record = await deps.revenueCat.customer(userId);
+  const record = await deps.revenueCat.customer(storeId);
   if (record.kind !== "ok") {
     const fields = { event: "store_plan.forget_unavailable", status: record.status, why: record.why };
     // A refused key or an answer that no longer parses will not mend itself: Sentry hears of it (as applyStorePlan does).
@@ -162,11 +180,11 @@ export async function forgetAtStore(deps: StorePlanDeps, userId: string): Promis
     else deps.log.warn(fields, "RevenueCat could not be asked whose record it is");
     return false;
   }
-  if (record.customer.subscriber.original_app_user_id !== userId) {
+  if (record.customer.subscriber.original_app_user_id !== storeId) {
     deps.log.error({ event: "store_plan.forget_shared" }, "a removed account's id is held in another customer's record at RevenueCat; it was not deleted");
     return true;
   }
-  const answer = await deps.revenueCat.forget(userId);
+  const answer = await deps.revenueCat.forget(storeId);
   if (answer.kind === "gone") {
     deps.log.info({ event: "store_plan.forgotten" }, "a removed account's RevenueCat record was deleted");
     return true;
@@ -193,11 +211,11 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
   const overdue = await repo.overdueStorePlans(deps.sql, { now: deps.now(), slackMs: STORE_EVENTS.overdueAfterMs, limit: STORE_EVENTS.overduePerRun });
   for (const plan of overdue) {
     // One per person and paid time, kept once however many runs find it; one that finished without
-    // settling the plan (given up, or an answer that changed nothing) is taken up again an hour later,
+    // settling the plan (an answer that changed nothing) is taken up again an hour later,
     // so a plan past its end is never left on for want of an answer.
     await webhooks.keepOrRearmRevenueCatEvent(deps.sql, {
-      eventId: `due:${plan.userId}:${String(plan.periodEnd.getTime())}`,
-      payload: { type: "OVERDUE", userIds: [plan.userId], buyer: plan.userId },
+      eventId: `due:${plan.storeId}:${String(plan.periodEnd.getTime())}`,
+      payload: { type: "OVERDUE", storeIds: [plan.storeId], buyer: plan.storeId },
       now: deps.now(),
       quietMs: STORE_EVENTS.overdueQuietMs,
     });
@@ -220,28 +238,38 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
     // the wait is over. An event with no buyer (the store's other messages) waits too.
     const waited = deps.now().getTime() - event.receivedAt.getTime() >= STORE_EVENTS.claimWaitMs;
     const forget = event.payload.type === repo.STORE_FORGET_TYPE;
+    // The buyer first: until RevenueCat has answered about them, nobody else the message names may claim the record,
+    // however long ago it came (21e-v).
+    const { storeIds, buyer } = event.payload;
+    const inTurn = [...storeIds.filter((id) => id === buyer), ...storeIds.filter((id) => id !== buyer)];
+    let buyerUnanswered = false;
     try {
-      for (const userId of event.payload.userIds) {
+      for (const storeId of inTurn) {
         if (forget) {
-          if (!(await forgetAtStore(deps, userId))) retry = true;
+          if (!(await forgetAtStore(deps, storeId))) retry = true;
           continue;
         }
-        const outcome = await applyStorePlan(deps, userId, { mayClaim: waited || event.payload.buyer === userId });
-        if (outcome === "retry") retry = true;
+        const outcome = await applyStorePlan(deps, storeId, { mayClaim: storeId === buyer || (waited && !buyerUnanswered) });
+        if (outcome === "unreachable" || outcome === "unreadable") {
+          retry = true;
+          if (storeId === buyer) buyerUnanswered = true;
+          // It would not answer about the others either: they are asked about on the next try, all of them.
+          if (outcome === "unreachable") break;
+        }
         if (outcome === "wait") wait = true;
         if (outcome === "applied") applied = true;
         if (outcome === "beside_other") {
           // Written once the other plan has ended: asked about again the next day, and each day after.
           const at = new Date(deps.now().getTime() + STORE_EVENTS.besideOtherAgainMs);
           await webhooks.keepRevenueCatEvent(deps.sql, {
-            eventId: `beside:${userId}:${at.toISOString().slice(0, 10)}`,
-            payload: { type: "BESIDE_OTHER", userIds: [userId], buyer: userId },
+            eventId: `beside:${storeId}:${at.toISOString().slice(0, 10)}`,
+            payload: { type: "BESIDE_OTHER", storeIds: [storeId], buyer: storeId },
             notBefore: at,
           });
         }
       }
     } catch (err) {
-      // One person's failed write never stops the minute: this event is tried again, and given up in time.
+      // One person's failed write never stops the minute: this event is tried again.
       deps.log.error({ event: "store_plan.event_failed", webhookEventId: event.id, errName: err instanceof Error ? err.name : typeof err }, "a RevenueCat event could not be written");
       retry = true;
     }
@@ -252,17 +280,12 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
       continue;
     }
     if (retry) {
-      // A removed account's deletion is never given up: it is asked again, at the longest wait, until RevenueCat answers
-      // (round one's L2; the privacy policy promises it).
-      if (event.tries + 1 >= STORE_EVENTS.maxTries && !forget) {
-        await webhooks.finishEvent(deps.sql, event, "failed", deps.now());
-        deps.log.error({ event: "store_plan.event_given_up", webhookEventId: event.id }, "RevenueCat could not be asked about an event; given up");
-        run.givenUp += 1;
-      } else {
-        const wait = STORE_EVENTS.retryAfterMs[Math.min(event.tries, STORE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;
-        await webhooks.deferEvent(deps.sql, event, new Date(deps.now().getTime() + wait), true);
-        run.deferred += 1;
+      if (event.tries + 1 === STORE_EVENTS.sayAtTry) {
+        deps.log.error({ event: "store_plan.event_still_waiting", webhookEventId: event.id }, "RevenueCat has not answered about an event for most of a day; still asking");
       }
+      const waitMs = STORE_EVENTS.retryAfterMs[Math.min(event.tries, STORE_EVENTS.retryAfterMs.length - 1)] ?? 60_000;
+      await webhooks.deferEvent(deps.sql, event, new Date(deps.now().getTime() + waitMs), true);
+      run.deferred += 1;
       continue;
     }
     await webhooks.finishEvent(deps.sql, event, "done", deps.now());

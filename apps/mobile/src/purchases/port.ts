@@ -1,8 +1,9 @@
 // What the app asks of the store when somebody buys KWAZO Pro (ROADMAP Stage 5 21e-ii), or 100 extra photo scans (21i-ii). The screens use this alone;
 // `store.ts` is the one file that talks to RevenueCat's package, and a screen test hands in its own.
 //
-// Every call names the signed-in person by their own id, and the store is switched to them before anything is read or
-// bought: a purchase is never made, or restored, for whoever used the phone before them. The phone's word that it
+// Every call names the signed-in person, whom RevenueCat knows by their store id alone (`storeId.ts`), and the store is
+// switched to them before anything is read or bought: a purchase is never made, or restored, for whoever used the phone
+// before them. The phone's word that it
 // bought is never believed: the server asks RevenueCat itself (`POST /v1/subscription/check`).
 import { createContext, useContext } from "react";
 import type { Seller } from "./words";
@@ -54,9 +55,10 @@ export interface PurchaseStore {
   seller: Seller;
   /** RevenueCat's Test Store, on a laptop's copy: what it sells is never counted, so the page says so (round one's L6). */
   test: boolean;
-  /** Names the signed-in person to the store, by their own id, switching from anybody before them. False: the store
-   *  could not be reached, and nothing else may be asked. */
-  prepare(userId: string): Promise<boolean>;
+  /** Names the signed-in person to the store, switching from anybody before them; always the first call for a person.
+   *  `askStoreId`: their store id from the server, asked only where this phone does not hold it yet. False: the store
+   *  or the server could not be reached, and nothing else may be asked. */
+  prepare(userId: string, askStoreId: () => Promise<string | null>): Promise<boolean>;
   prices(userId: string): Promise<PricesAnswer>;
   buy(userId: string, interval: Interval): Promise<BuyAnswer>;
   restore(userId: string): Promise<RestoreAnswer>;

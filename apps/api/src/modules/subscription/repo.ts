@@ -43,3 +43,12 @@ export async function businessesGiving(sql: Sql, userId: string): Promise<{ id: 
     ORDER BY g.name, g.id
     LIMIT 50`;
 }
+
+/** Every plan of the person's own, as Download my data gives them. */
+export async function exportOwnPlans(sql: Sql, userId: string): Promise<Record<string, unknown>[]> {
+  return await sql<Record<string, unknown>[]>`
+    SELECT p.code AS plan, p.interval, s.store, s.status, s.created_at AS started_at, s.current_period_end AS paid_until,
+      s.cancel_at_period_end AS ends_without_renewing, s.past_due_since, s.ended_at
+    FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+    WHERE s.owner_type = 'user' AND s.owner_id = ${userId} ORDER BY s.created_at, s.id`;
+}

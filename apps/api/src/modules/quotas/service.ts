@@ -13,6 +13,8 @@
 // Keys per v1 §7.2: quota:{feature}:{user}:{yyyymmdd} (day) / :{yyyymm}
 // (month); quotas stay UTC (Part 4 §3.1 note). A business's free trial (4a-i)
 // counts once for the whole trial: quota:{feature}:{user}:trial:{its id}.
+// Each use's row in metered_uses names the same window, and the larger of the two is the count (21e-v): a Redis that
+// restarts empty never gives a month's scans again, each of which is money to us.
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import { paidEntitlementsSchema, type MeteredFeature, type PhotoScansLeft } from "@app/shared";
@@ -21,7 +23,7 @@ import type { RedisLike } from "../../redis.js";
 import { getEntitlements } from "../entitlements/service.js";
 import { trialPlanFor } from "../orgs/repo.js";
 import { takeExtraScan } from "../scanPacks/service.js";
-import { gymNameOf, recordUse, trialShown, unrecordUse } from "./repo.js";
+import { gymNameOf, recordUse, trialShown, unrecordUse, usesIn } from "./repo.js";
 
 // quotas.py:8-11 policy, verbatim.
 const FAIL_OPEN: Record<MeteredFeatureName, boolean> = {
@@ -39,15 +41,17 @@ const pad = (n: number) => String(n).padStart(2, "0");
 type Counted = MeteredFeature | "day" | "month";
 const meterOf = (counted: Counted): MeteredFeature => (typeof counted === "string" ? { window: counted, limit: 0 } : counted);
 
-export function quotaKey(feature: string, userId: string, counted: Counted, now: Date): string {
+/** The window a use is counted in: a day, a month, or one trial. */
+export function countedIn(counted: Counted, now: Date): string {
   const meter = meterOf(counted);
   // A trial's own count, whatever the day: a second trial, at another business, starts afresh.
-  if (meter.window === "trial") return `quota:${feature}:${userId}:trial:${meter.trial.id}`;
+  if (meter.window === "trial") return `trial:${meter.trial.id}`;
   const y = now.getUTCFullYear();
   const m = pad(now.getUTCMonth() + 1);
-  const bucket = meter.window === "day" ? `${String(y)}${m}${pad(now.getUTCDate())}` : `${String(y)}${m}`;
-  return `quota:${feature}:${userId}:${bucket}`;
+  return meter.window === "day" ? `${String(y)}${m}${pad(now.getUTCDate())}` : `${String(y)}${m}`;
 }
+
+export const quotaKey = (feature: string, userId: string, counted: Counted, now: Date): string => `quota:${feature}:${userId}:${countedIn(counted, now)}`;
 
 /** How long a count is kept: past its window, and a trial's a day past the trial's end (the sweep ends
  *  a trial up to a day late, and its members keep it until then). */
@@ -117,13 +121,22 @@ export function requireQuota(
       return;
     }
 
-    if (count > limit) {
+    const inWindow = countedIn(meter, now);
+    // This one and every use before it: Redis's count, or the uses written down where Redis has lost some.
+    let used: number;
+    try {
+      used = Math.max(count, (await usesIn(deps.sql, feature, userId, inWindow)) + 1);
+    } catch (err) {
+      await deps.redis.decrIfPositive(key);
+      throw err;
+    }
+    if (used > limit) {
       // The day's own are used: an extra photo scan bought in the app pays for it, if one is left and fewer than
       // the most in a day were made (21i-i). Its row is kept with the use's, and a failed scan gives it back with it.
       if (feature === "meal_scan") {
         let extra: string | null;
         try {
-          extra = await takeExtraScan(deps.sql, { userId, now, scannedBefore: window === "day" ? count - 1 : null });
+          extra = await takeExtraScan(deps.sql, { userId, now, scannedBefore: window === "day" ? used - 1 : null, countedIn: inWindow });
         } catch (err) {
           await deps.redis.decrIfPositive(key);
           throw err;
@@ -143,7 +156,7 @@ export function requireQuota(
     }
     let useId: string;
     try {
-      useId = await recordUse(deps.sql, feature, userId, now);
+      useId = await recordUse(deps.sql, feature, userId, now, inWindow);
     } catch (err) {
       await deps.redis.decrIfPositive(key);
       throw err;
@@ -179,31 +192,32 @@ export async function refundQuota(redis: RedisLike, key: string): Promise<boolea
   return (await redis.decrIfPositive(key)) === true;
 }
 
-/** Takes a counted use's row out of metered_uses and gives the use back (refundQuota), together:
- *  the admin page counts what the person's limit counts, and the same use given back twice gives
- *  back one. When the database does not answer, the use is still given back (a failed scan costs
- *  the person nothing, Part 8 §5.3) and its row is logged as left, never a failed scan's own answer
- *  turned into a fault. */
+/** Takes a counted use's row out of metered_uses, then gives the use back (refundQuota): the admin page counts what the
+ *  person's limit counts, and the same use given back twice gives back one. The row goes first, whatever Redis answers:
+ *  it is what an extra scan somebody paid for is counted by, and what a count Redis has lost is read from, so a scan
+ *  that failed while Redis was down is not lost with it (21e-v). When the database does not answer, the use is still
+ *  given back in Redis (a failed scan costs the person nothing, Part 8 §5.3) and its row is logged as left, never a
+ *  failed scan's own answer turned into a fault. False: nothing was given back. */
 export async function refundUse(
   deps: { sql: Sql; redis: RedisLike; log: { warn: (obj: object, msg: string) => void } },
   userId: string,
   use: CountedUse,
 ): Promise<boolean> {
-  const asked = { givenBack: false };
-  const giveBack = async (): Promise<boolean> => {
-    asked.givenBack = await refundQuota(deps.redis, use.key);
-    return asked.givenBack;
-  };
+  let was: "own" | "extra" | null;
   try {
-    return await unrecordUse(deps.sql, userId, use.useId, giveBack);
+    was = await unrecordUse(deps.sql, userId, use.useId);
   } catch (err) {
     deps.log.warn({ event: "quota.unrecord_failed", userId, err }, "a use given back is still written down");
-    return asked.givenBack || (await refundQuota(deps.redis, use.key));
+    return await refundQuota(deps.redis, use.key);
   }
+  if (was === null) return false;
+  // False: Redis had lost the count, and the row was all there was of it. Null: Redis is down, and holds one too many
+  // of the plan's own when it comes back.
+  return (await deps.redis.decrIfPositive(use.key)) !== null || was === "extra";
 }
 
-/** How many uses a person has left of what their plan allows, read without counting one. Null where
- *  the count cannot be read: an empty read is no use yet, unless Redis itself does not answer. */
+/** How many uses a person has left of what their plan allows, read without counting one, as `requireQuota` counts them.
+ *  Null where the count cannot be read: an empty read is no use yet, unless Redis itself does not answer. */
 export async function quotaLeft(
   feature: MeteredFeatureName,
   deps: QuotaDeps,
@@ -214,7 +228,7 @@ export async function quotaLeft(
   const meter = entitlements[feature];
   const held = await deps.redis.get(quotaKey(feature, userId, meter, now));
   if (held === null && !(await deps.redis.setex(`quota:reachable:${userId}`, 60, "1"))) return { meter, left: null };
-  const used = held === null ? 0 : Number(held);
+  const used = Math.max(held === null ? 0 : Number(held), await usesIn(deps.sql, feature, userId, countedIn(meter, now)));
   return { meter, left: Number.isSafeInteger(used) ? Math.max(0, meter.limit - used) : null };
 }
 
