@@ -281,7 +281,7 @@ export const PAGE_LOOKS = {
   },
   drive: {
     shade: 'light',
-    line: 'A 3D town where people train, and a small car visitors can drive. It moves as visitors scroll.',
+    line: 'A 3D town where people train, and a small car that goes round its track. It moves as visitors scroll.',
     bg: '#E8EFEB',
     surface: '#FFFFFF',
     // The town stands on one sheet of paper, from the top of the page to its foot.

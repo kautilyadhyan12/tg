@@ -7639,7 +7639,7 @@ screen: the same stops, the same still page, the same limits.
   beforehand (`apps/web/tools/website-worlds`), drawn by the device's graphics. Its code is fetched only by a page that moves. Where the graphics, the
   file or the browser fails, or the device takes its graphics back, the still picture stays, with every word and button on it.
 - *At rest* nothing runs: people stop training five seconds after the last scroll, press or move of the mouse.
-- *The worst thing* and its tests: Q13-b's, for these two too, with the place drawn, driven and failing. Reviewed.
+- *The worst thing* and its tests: Q13-b's, for these two too, with the place drawn and failing. Reviewed.
 
 **Q14-b, the rule every moving design follows.** A website arrives as a still picture, whole and one screen tall, with the
 business's parts right under it; the movement comes after, for whoever can have it.

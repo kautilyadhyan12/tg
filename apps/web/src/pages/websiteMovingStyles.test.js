@@ -101,7 +101,7 @@ describe('nothing a visitor needs is taken off the screen', () => {
       ".pg-shot-name[data-screen='wide']",
       '.pg-world:has(> [data-live]) .pg-shot',
       "@media (min-width: 900px), (orientation: landscape) @container (min-width: 760px) .pg-shot-name[data-screen='phone']",
-      '@media print .pg-world-live, .pg-stage > .pg-aside',
+      '@media print .pg-world-live, .pg-side > .pg-aside',
       // X-ray's lens, until the mouse is over the picture; and the plan over a photo, on paper.
       '.pg-lens',
       '@media print .pg-xray .pg-frames .pg-frame::after',

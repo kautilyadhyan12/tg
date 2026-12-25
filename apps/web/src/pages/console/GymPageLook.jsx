@@ -76,12 +76,22 @@ export function LookPicker({ value, colour, orgType, disabled, onChange }) {
   );
 }
 
-/** Under the looks, on a device set to less motion (Q14-b): why a design that moves stands still here, and a button to see it
- *  as most visitors do. `moves`: whether it was pressed. */
-export function StillHere({ look, moves, onMoves }) {
+/** Under the looks: why a design that moves stands still here. On a device set to less motion (Q14-b), with a button to see it as most
+ *  visitors do (`moves`: whether it was pressed); and where it could not be shown moving (`gaveUp`), with one to try again. */
+export function StillHere({ look, moves, onMoves, gaveUp = false, onAgain }) {
   const less = useLessMotion();
-  if (!less || !movingLook(look)) return null;
+  if (!movingLook(look) || (!less && !gaveUp)) return null;
   const { name } = LOOK_CHOICES.find((choice) => choice.key === look);
+  if (gaveUp) {
+    return (
+      <div role="status" data-testid="still-here" className="flex flex-col items-start gap-1">
+        <span className="c-s14 c-t2">{`${name} could not be shown moving on this device, so it stays still here. Most visitors see it move.`}</span>
+        <button type="button" className="c-btn c-btn-link" onClick={onAgain}>
+          Try again
+        </button>
+      </div>
+    );
+  }
   return (
     <div role="status" data-testid="still-here" className="flex flex-col items-start gap-1">
       <span className="c-s14 c-t2">

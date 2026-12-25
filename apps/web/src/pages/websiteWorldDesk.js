@@ -9,6 +9,8 @@ export const HALF = 0.5;
 /** `boxes` by name, how far past each the page is (`at`), how far the visitor looks round (`head`), the keys of the page's stops (`stops`)
  *  and the business's photo in each place one hangs, null where it is one of ours (`photos`). `run`: the place, while there is one. */
 export function worldDesk() {
+  // The page tells how far past a box it is only while that changes: a box can come into sight without a word, scrolled back up to.
+  const sight = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(() => desk.wake());
   const desk = {
     boxes: new Map(),
     at: { first: 0, band: HALF, close: HALF },
@@ -18,8 +20,13 @@ export function worldDesk() {
     run: null,
     /** The ref of a box. */
     box: (name) => (el) => {
-      if (el === null) desk.boxes.delete(name);
-      else desk.boxes.set(name, el);
+      if (el === null) {
+        if (desk.boxes.has(name)) sight?.unobserve(desk.boxes.get(name));
+        desk.boxes.delete(name);
+      } else {
+        desk.boxes.set(name, el);
+        sight?.observe(el);
+      }
       desk.wake();
     },
     /** How far past a box the page is. */

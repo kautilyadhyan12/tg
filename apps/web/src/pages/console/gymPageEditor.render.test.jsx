@@ -1357,6 +1357,27 @@ describe('the look and colour (Q3)', () => {
     }
   });
 
+  // Q13-d's review: once Drive could not be drawn, every moving design picked after it stood still, and nothing said why.
+  it('a 3D place that does not come: a line says so with Try again, and the next design picked moves', async () => {
+    api.getGymPage.mockResolvedValue({ data: { page: PAGE } });
+    drawPage();
+    await screen.findByRole('radiogroup', { name: 'Look' });
+    const motion = () => frame().querySelector('.pg-in').dataset.motion;
+    fireEvent.click(look('Drive'));
+    expect(motion()).toBe('on');
+    expect(screen.queryByTestId('still-here')).toBeNull();
+    const line = await screen.findByText(/^Drive could not be shown moving on this device/, {}, { timeout: 8000 });
+    expect(line).toBeTruthy();
+    expect(motion()).toBe('off');
+    press('Try again');
+    expect(motion()).toBe('on');
+    expect(screen.queryByTestId('still-here')).toBeNull();
+    await screen.findByText(/^Drive could not be shown moving on this device/, {}, { timeout: 8000 });
+    fireEvent.click(look('Comic'));
+    expect(motion()).toBe('on');
+    expect(screen.queryByTestId('still-here')).toBeNull();
+  }, 20_000);
+
   it('Cancel changes puts back the saved look and colour', async () => {
     api.getGymPage.mockResolvedValue({ data: { page: { ...PAGE, look: 'calm', colour: 'teal' } } });
     drawPage();

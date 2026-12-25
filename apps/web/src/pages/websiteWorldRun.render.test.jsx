@@ -30,6 +30,8 @@ const settle = (most = 2000) => {
   return n;
 };
 const seen = { first: [0, 700], band: [900, 1200], close: [2000, 2400] };
+/** What tells the page that a box has come into sight, or left it. */
+let sight;
 let desk;
 let told;
 const start = async (over = {}) => {
@@ -59,6 +61,21 @@ beforeEach(() => {
     },
   );
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: () => {} });
+  sight = { of: new Set(), tell: () => {} };
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(tell) {
+        sight.tell = tell;
+      }
+      observe(el) {
+        sight.of.add(el);
+      }
+      unobserve(el) {
+        sight.of.delete(el);
+      }
+    },
+  );
   desk = worldDesk();
   Object.assign(seen, { first: [0, 700], band: [900, 1200], close: [2000, 2400] });
   for (const name of Object.keys(seen)) {
@@ -107,12 +124,20 @@ describe('a 3D place on the page', () => {
     settle();
     expect(canvases()).toContain('close');
     expect(box('band').dataset.live).toBeUndefined();
-    // And back up.
-    Object.assign(seen, { first: [0, 700], band: [900, 1200], close: [2000, 2400] });
-    desk.wake();
+    // And back up: the page is at the end of the first screen all the way there, so it tells of nothing. Its coming into sight does.
+    Object.assign(seen, { first: [-500, 200], band: [700, 1000], close: [2000, 2400] });
+    expect(sight.of).toEqual(new Set(desk.boxes.values()));
+    sight.tell([]);
     settle();
     expect(world.drawn.at(-1).of).toBe('first');
     expect(box('first').querySelectorAll('canvas')).toHaveLength(1);
+  });
+
+  it('a box that is taken off the page is watched no more', () => {
+    const el = box('band');
+    desk.box('band')(null);
+    expect(sight.of.has(el)).toBe(false);
+    expect(sight.of.size).toBe(2);
   });
 
   it('between its boxes it draws nothing', async () => {

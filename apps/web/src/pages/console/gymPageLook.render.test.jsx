@@ -66,6 +66,15 @@ describe('the looks to pick from', () => {
     for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots', 'Showroom', 'Drive']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
   });
 
+  // Drive's line said "a small car visitors can drive" after driving by hand was taken out (Q13-d's review).
+  it('no line promises visitors a thing to do but scroll', () => {
+    pick();
+    for (const one of within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio')) {
+      const does = [...one.textContent.matchAll(/visitors (\w+)/g)].map(([, what]) => what);
+      expect(does.filter((what) => what !== 'scroll'), one.textContent).toEqual([]);
+    }
+  });
+
   it.each([
     ['pilates_studio', 'pilates_studio'],
     ['clinic', 'personal_trainer'],
@@ -135,6 +144,21 @@ describe('on a device set to less motion', () => {
     expect(screen.getByRole('status').textContent).toContain('Comic moves as you scroll your website here.');
     fireEvent.click(screen.getByRole('button', { name: 'Keep it still' }));
     expect(onMoves).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a design that could not be shown moving here says so, on any device, with a button to try again', () => {
+    for (const [asks, moves] of [[false, false], [true, true]]) {
+      less(asks);
+      const onAgain = vi.fn();
+      const { unmount } = render(<StillHere look="drive" moves={moves} onMoves={() => {}} gaveUp onAgain={onAgain} />);
+      expect(screen.getByRole('status').textContent).toContain('Drive could not be shown moving on this device, so it stays still here. Most visitors see it move.');
+      expect(screen.getAllByRole('button').map((one) => one.textContent)).toEqual(['Try again']);
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(onAgain).toHaveBeenCalledTimes(1);
+      unmount();
+    }
+    const { container } = render(<StillHere look="clean" moves={false} onMoves={() => {}} gaveUp onAgain={() => {}} />);
+    expect(container.textContent).toBe('');
   });
 
   it('nothing is said of a still look, nor on any other device', () => {

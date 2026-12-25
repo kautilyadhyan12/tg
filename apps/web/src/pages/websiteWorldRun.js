@@ -152,7 +152,6 @@ export function runWorld(desk, { files, photos, name, colours, makes, isWide, re
       style?.wake?.();
       want();
     },
-    style: () => style,
     /** Which photo is under a point of the window, by the place it hangs; null for none. */
     photoAt(x, y) {
       if (world === null || where !== 'first') return null;

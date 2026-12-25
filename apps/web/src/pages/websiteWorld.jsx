@@ -107,7 +107,8 @@ function useLookingRound(at, open) {
     let press = null;
     const look = (x, y) => desk.look(oneAtMost(x), oneAtMost(y));
     const photoUnder = (e) => {
-      const place = covered || e.target.closest('a, button') !== null ? null : run.photoAt(e.clientX, e.clientY);
+      // A photo behind the words is not what a press on them is for: they are read and picked out.
+      const place = covered || e.target.closest('a, button, .pg-side > *') !== null ? null : run.photoAt(e.clientX, e.clientY);
       return place === null ? null : desk.photos[place];
     };
     const moved = (e) => {
@@ -168,16 +169,9 @@ export function WorldFirst({ art, page, wheel, longer, ...first }) {
       longer={longer}
       pin={stage}
       more={
-        see !== null && on ? (
-          <button type="button" className="pg-btn pg-btn-2 pg-keys" onClick={see}>
-            See our photos
-          </button>
-        ) : null
-      }
-      aside={
-        // On a page that stands still nothing in the picture can be pressed: their photos open from here.
-        see !== null && live && !on ? (
-          <button type="button" className="pg-btn pg-btn-2 pg-aside" onClick={see}>
+        // On a page that stands still nothing in the picture can be pressed: their photos open from here, for everybody.
+        see !== null && (on || live) ? (
+          <button type="button" className={`pg-btn pg-btn-2 ${on ? 'pg-keys' : 'pg-aside'}`} onClick={see}>
             See our photos
           </button>
         ) : null

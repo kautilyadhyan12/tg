@@ -20,8 +20,8 @@ vi.mock('./websiteWorldRun', () => ({
       told.failed();
       return () => {};
     }
-    const style = told.makes(place.head);
-    desk.run = { wake: () => {}, style: () => style, photoAt: () => place.under };
+    told.makes(place.head);
+    desk.run = { wake: () => {}, photoAt: () => place.under };
     told.ready();
     return () => {
       one.stopped = true;
@@ -42,6 +42,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 1000, bottom: 600, width: 1000, height: 600, x: 0, y: 0 });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -101,6 +102,42 @@ describe('the worst thing: with the place on the page a visitor is given what th
     expect(document.querySelectorAll("[data-rise='wait'], .pg-stop")).toHaveLength(0);
   });
 
+  it('in Your website, the place not drawn: the next design picked moves, at once and after the page has come to rest', async () => {
+    const yours = (look, more = {}) => <GymPageView page={{ ...WHOLE, look }} photos={[]} logoSrc={null} send={null} preview {...more} />;
+    const onGaveUp = vi.fn();
+    place.fails = true;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { rerender } = render(yours('drive', { onGaveUp }));
+    await vi.waitFor(() => expect(place.runs).toHaveLength(1), { timeout: 5000 });
+    // Picked before the page has come to rest: what the last design asked for is not done to this one.
+    rerender(yours('comic', { onGaveUp }));
+    act(() => vi.advanceTimersByTime(400));
+    expect(root().dataset.motion).toBe('on');
+    expect(onGaveUp).not.toHaveBeenCalledWith(true);
+    rerender(yours('drive', { onGaveUp }));
+    await vi.waitFor(() => expect(place.runs).toHaveLength(2), { timeout: 5000 });
+    act(() => vi.advanceTimersByTime(400));
+    expect(root().dataset.motion).toBe('off');
+    expect(onGaveUp).toHaveBeenLastCalledWith(true);
+    for (const next of ['comic', 'dots', 'clean', 'liquid']) {
+      rerender(yours(next, { onGaveUp }));
+      expect(root().dataset.motion, next).toBe(next === 'clean' ? undefined : 'on');
+      expect(onGaveUp, next).toHaveBeenLastCalledWith(false);
+    }
+    // Tried again, the same design with its file there now.
+    rerender(yours('drive', { onGaveUp }));
+    await vi.waitFor(() => expect(place.runs).toHaveLength(3), { timeout: 5000 });
+    act(() => vi.advanceTimersByTime(400));
+    expect(root().dataset.motion).toBe('off');
+    place.fails = false;
+    rerender(yours('drive', { onGaveUp, moveAgain: 1 }));
+    await vi.waitFor(() => expect(place.runs).toHaveLength(4), { timeout: 5000 });
+    act(() => vi.advanceTimersByTime(400));
+    vi.useRealTimers();
+    expect(root().dataset.motion).toBe('on');
+    expect(onGaveUp).toHaveBeenLastCalledWith(false);
+  });
+
   it.each(['showroom', 'drive'])('%s, for a device that asks for less motion: no place is fetched at all', async (look) => {
     less = true;
     render(view(WHOLE, look));
@@ -145,12 +182,14 @@ describe('the business’s own photos in the place', () => {
     expect(desk.photos.filter((p) => p !== null)).toHaveLength(3);
   });
 
-  it('a button over the picture that is pressed opens no photo behind it', async () => {
+  it.each(['.pg-opening a', '.pg-opening .pg-name', '.pg-opening .pg-meta span', '.pg-opening .pg-actions', '.pg-stop-card .pg-stop-h', '.pg-stop-plans li', '.pg-scroll-hint'])('a press on the words over the picture (%s) opens no photo behind them, and no hand is shown there', async (words) => {
     await come(withWheel(3), 'showroom');
     place.under = 1;
-    const link = document.querySelector('.pg-opening a');
-    press(link, 'pointerdown', 100, 300);
-    press(link, 'pointerup', 100, 300);
+    const el = document.querySelector(words);
+    press(el, 'pointermove', 100, 300);
+    expect(pin().style.cursor).toBe('');
+    press(el, 'pointerdown', 100, 300);
+    press(el, 'pointerup', 100, 300);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -162,6 +201,8 @@ describe('the business’s own photos in the place', () => {
     render(view(withWheel(3), look));
     const button = screen.getByRole('button', { name: 'See our photos' });
     expect(button.className).not.toContain('pg-keys');
+    // Among the words: laid over the picture by itself it stood on the name over the door.
+    expect(button.parentElement.className).toContain('pg-opening');
     fireEvent.click(button);
     expect(within(screen.getByRole('dialog')).getByRole('img', { name: `Photo ${id(0)}` })).toBeTruthy();
     cleanup();

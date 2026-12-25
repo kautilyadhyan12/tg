@@ -169,6 +169,10 @@ function lookingAt(page, tall, pin) {
  *  picture, and the whole of it takes that place only once nobody is looking at it. */
 function motionRule() {
   let state;
+  /** Whether it is still because its design could not be drawn, or stuttered. */
+  let gaveUp = false;
+  /** The look it was last decided for. */
+  let decided;
   let page = null;
   let judge = null;
   /** Where the held screen stood in the window before the page became one screen tall: it is put back there. */
@@ -176,9 +180,10 @@ function motionRule() {
   let waiting = () => {};
   let fingers = 0;
   const told = new Set();
-  const set = (next) => {
-    if (next === state) return;
+  const set = (next, gives = false) => {
+    if (next === state && gives === gaveUp) return;
     state = next;
+    gaveUp = gives;
     for (const tell of told) tell();
   };
   /** Still from now on. Never under a finger, moving or resting on the glass: once it is lifted and the page rests. */
@@ -190,20 +195,24 @@ function motionRule() {
         waiting();
         if (state !== 'on') return;
         stood = topOf(heldIn(page)?.firstElementChild);
-        set('off');
+        set('off', true);
       },
       { now: true, held: () => fingers > 0 },
     );
   };
   return {
     state: () => state,
+    gaveUp: () => gaveUp,
     subscribe: (tell) => {
       told.add(tell);
       return () => told.delete(tell);
     },
-    decide(root, { moving, preview, anyway }) {
+    decide(root, { look, moving, preview, anyway }) {
       page = root;
       judge = null;
+      // Another look: the rest the last one asked for, and has not had yet, is not this one's.
+      if (look !== decided) waiting();
+      decided = look;
       if (!moving) return set(undefined);
       const tall = heldIn(root);
       const less = lessMotion();
@@ -297,21 +306,25 @@ function motionRule() {
   };
 }
 const notKnown = () => undefined;
+const notYet = () => false;
 
-/** The rule for the page in `root`. `moving`: its look is one that moves. `preview`: Your website, where the owner sees what
- *  most visitors see, so only a device that asks for less motion stands still. `anyway`: the owner pressed to see it move all the
- *  same. Returns `state`, for the page's `data-motion`, and `moves`, for the pieces in it (`MotionProvider`). */
-export function useMotion(root, { moving, preview = false, anyway = false }) {
+/** The rule for the page in `root`. `look`: its look, decided for anew when another is picked; `moving`: that look is one that moves.
+ *  `preview`: Your website, where the owner sees what most visitors see, so only a device that asks for less motion stands still.
+ *  `anyway`: the owner pressed to see it move all the same; `again`: how often they pressed to try once more. Returns `state`, for the
+ *  page's `data-motion`, `gaveUp`, whether it is still because it could not be shown moving, and `moves`, for the pieces in it
+ *  (`MotionProvider`). */
+export function useMotion(root, { look, moving, preview = false, anyway = false, again = 0 }) {
   const [rule] = useState(motionRule);
   const state = useSyncExternalStore(rule.subscribe, rule.state, notKnown);
+  const gaveUp = useSyncExternalStore(rule.subscribe, rule.gaveUp, notYet);
   const less = useLessMotion();
-  useLayoutEffect(() => rule.decide(root.current, { moving, preview, anyway }), [rule, root, moving, preview, anyway, less]);
+  useLayoutEffect(() => rule.decide(root.current, { look, moving, preview, anyway }), [rule, root, look, moving, preview, anyway, again, less]);
   useLayoutEffect(() => {
     if (state === 'off') rule.putBack();
   }, [rule, state]);
   useEffect(() => (state !== undefined && !preview ? rule.watch() : undefined), [rule, state, preview]);
   useEffect(() => rule.stop, [rule]);
-  return { state, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame, rest: rule.rest }), [state, rule]) };
+  return { state, gaveUp, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame, rest: rule.rest }), [state, rule]) };
 }
 
 /** Holds the first screen while `paint(p, moving)` moves it on, 0 to 1, a little behind the scroll so it glides. It starts at 0,

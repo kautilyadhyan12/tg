@@ -887,7 +887,7 @@ const WIDE_SIZES = '(min-width: 1230px) 1180px, 100vw';
 const PIECES =
   '.pg-sec > .pg-h2, .pg-col > .pg-h2, .pg-visit-head, .pg-row-head, .pg-words, .pg-frames, .pg-main > .pg-frame, .pg-highlight, .pg-plan, .pg-coach, .pg-col > .pg-coach-text, .pg-facilities, .pg-timetable, .pg-qa, .pg-box, .pg-close';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, moveAnyway = false, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, moveAnyway = false, moveAgain = 0, onGaveUp = null, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const moving = movingLook(look);
@@ -896,7 +896,11 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const Tick = design?.Tick ?? Check;
   const Around = design?.Around ?? null;
   const root = useRef(null);
-  const { state: motion, moves } = useMotion(root, { moving, preview, anyway: moveAnyway });
+  const { state: motion, gaveUp, moves } = useMotion(root, { look, moving, preview, anyway: moveAnyway, again: moveAgain });
+  useEffect(() => {
+    onGaveUp?.(gaveUp);
+    return () => onGaveUp?.(false);
+  }, [onGaveUp, gaveUp]);
   useComingIn(root, moves.on ? PIECES : null);
   const live = useLive();
   /** The clock the page's days are read against: the server's until the page's code has taken over its drawing (Q14-a), then
