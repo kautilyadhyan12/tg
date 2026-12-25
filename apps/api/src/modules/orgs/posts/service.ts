@@ -37,6 +37,7 @@ import {
   staffPersonGymPostsResponseSchema,
   stoppedGymPostersResponseSchema,
   type AddGymPostRequest,
+  type AddMemberGymPostRequest,
   type BlockedGymPostersResponse,
   type GymMemberPosting,
   type GymPost,
@@ -66,6 +67,7 @@ import { resultsForPosts } from "../challenges/service.js";
 import { cleanPhoto } from "../gymPage/photoBytes.js";
 import { postPhotoKey, type PhotoStore } from "../gymPage/photoStore.js";
 import { PHOTO_PROBLEM_STATUS, type PhotoFile } from "../gymPage/service.js";
+import { checkPostPhotos, type PhotoCheck } from "../photoCheck/check.js";
 import { fullName, shownName } from "../leaderboard/rank.js";
 import { markCommentsSeen } from "../../push/commentsRepo.js";
 import { lockGym } from "../memberList/repo.js";
@@ -78,6 +80,8 @@ export interface PostsDeps {
   sql: Sql;
   now: () => Date;
   photos: PhotoStore;
+  /** What a member's photos are checked by before they are kept (44e). */
+  photoCheck: PhotoCheck;
   /** Where members are told to write for help; null until Kd has set one (`SUPPORT_EMAIL`). */
   supportEmail: string | null;
   /** A file left behind after its row went is said here, never thrown at the person. */
@@ -147,7 +151,7 @@ async function shaped(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, rows:
 
 /** Posts as staff holding the tick read them: the whole name, and for a member's post
  *  whose it is and whether that person has been stopped from posting. */
-async function staffShaped(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, rows: readonly repo.PostRow[], staffId: string): Promise<StaffGymPost[]> {
+export async function staffShaped(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, rows: readonly repo.PostRow[], staffId: string): Promise<StaffGymPost[]> {
   const ids = rows.map((r) => r.id);
   const members = rows.flatMap((r) => (r.byMember && r.authorId !== null ? [r.authorId] : []));
   const [photos, counts, mine, stopped, results, comments] = await Promise.all([
@@ -179,6 +183,7 @@ async function staffShaped(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, 
       challengeResult: r.challengeId === null ? null : (results.get(r.challengeId) ?? null),
       authorId,
       authorStopped: authorId !== null && stopped.has(authorId),
+      photosAsked: r.photosAsked,
     });
   });
 }
@@ -451,20 +456,23 @@ export async function requireMemberPoster(deps: Pick<PostsDeps, "sql" | "now">, 
 }
 
 /** Keeps a new post and its photos. `guard` runs first inside the same step and refuses by
- *  throwing. False when the gym already keeps a post under this key. */
+ *  throwing. False when the gym already keeps a post under this key. A member's photos are
+ *  checked before a file is written (44e): what the check refuses is kept only where they
+ *  ask the staff, and the post then waits for them. They are `solid`, so that the check and
+ *  every phone see the same picture. */
 async function keepPost(
   deps: PostsDeps,
   gymId: string,
   authorId: string,
   body: AddGymPostRequest,
-  byMember: boolean,
+  member: { askStaff: boolean } | null,
   guard: (tx: TransactionSql, at: Date) => Promise<void>,
 ): Promise<{ id: string; made: boolean }> {
   const photos: (repo.NewPostPhoto & { bytes: Uint8Array })[] = [];
   for (const [i, base64] of body.photos.entries()) {
     // One photo at a time, with the thread free for other requests between them.
     if (i > 0) await new Promise((resolve) => setImmediate(resolve));
-    const read = cleanPhoto(new Uint8Array(Buffer.from(base64, "base64")), { maxBytes: GYM_POST_PHOTO_MAX_BYTES, maxSide: GYM_POST_PHOTO_SEND_SIDE, still: true });
+    const read = cleanPhoto(new Uint8Array(Buffer.from(base64, "base64")), { maxBytes: GYM_POST_PHOTO_MAX_BYTES, maxSide: GYM_POST_PHOTO_SEND_SIDE, still: true, solid: member !== null });
     if (!read.ok) {
       const problem = PHOTO_PROBLEM_STATUS[read.problem];
       const why = read.problem === "too_big" ? GYM_POST_WORDS.photo_too_big : problem.message;
@@ -473,6 +481,8 @@ async function keepPost(
     const id = randomUUID();
     photos.push({ id, storageKey: postPhotoKey(gymId, id, read.type), contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, bytes: read.bytes });
   }
+  const photosAsked = member !== null && (await checkPostPhotos(deps.photoCheck, photos, member.askStaff));
+  const byMember = member !== null;
   const keys = photos.map((p) => p.storageKey);
   const id = randomUUID();
   const at = deps.now();
@@ -486,7 +496,7 @@ async function keepPost(
     made = await deps.sql.begin(async (tx) => {
       await guard(tx, at);
       // The same key sent twice at once: the second finds the first's row and keeps nothing.
-      if (!(await repo.insertPost(tx, gymId, { id, postKey: body.postKey, body: body.body.trim(), byMember, photoCount: photos.length }, authorId, at))) return false;
+      if (!(await repo.insertPost(tx, gymId, { id, postKey: body.postKey, body: body.body.trim(), byMember, photoCount: photos.length, photosAsked }, authorId, at))) return false;
       await repo.insertPhotos(tx, gymId, id, photos, at);
       await repo.unqueueFiles(tx, keys);
       await insertAudit(tx, {
@@ -516,7 +526,7 @@ export async function addPost(deps: PostsDeps, staffId: string, gymId: string, b
   // again below with the gym held, so that two sent at once are counted in turn.
   const shape = { photos: body.photos.length, words: body.body.trim() !== "" };
   await refuseStaffPhotos(deps.sql, gymId, deps.now(), shape);
-  const post = await keepPost(deps, gymId, staffId, body, false, async (tx, at) => {
+  const post = await keepPost(deps, gymId, staffId, body, null, async (tx, at) => {
     if (shape.photos === 0) return;
     await lockGym(tx, gymId);
     if ((await repo.postByKey(tx, gymId, body.postKey)) !== null) return;
@@ -551,7 +561,7 @@ async function ownByKey(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, use
 /** A new post by a member, where the gym lets its members post. A limit of posts and one of
  *  photos in any 24 hours, counted with the person's membership held so two sent at once are
  *  counted in turn. */
-export async function addMemberPost(deps: PostsDeps, userId: string, gymId: string, body: AddGymPostRequest): Promise<{ post: GymPost; firstKept: boolean }> {
+export async function addMemberPost(deps: PostsDeps, userId: string, gymId: string, { askStaff, ...body }: AddMemberGymPostRequest): Promise<{ post: GymPost; firstKept: boolean }> {
   const gymName = await requireMemberPoster(deps, userId, gymId);
   // A post sent again under its key (a reply lost on the way back) is answered with the
   // post kept, the day's last one too.
@@ -569,7 +579,7 @@ export async function addMemberPost(deps: PostsDeps, userId: string, gymId: stri
   // photo of theirs. The app's one answer, the date of birth or a business's list.
   if (shape.photos > 0 && (await personAge(deps.sql, userId)).under18) throw new OrgsError(403, "post_photos_under_18", START_WORDS.noPhotos);
   await refuseFullDay(deps.sql, gymId, userId, deps.now(), shape);
-  const post = await keepPost(deps, gymId, userId, body, true, async (tx, at) => {
+  const post = await keepPost(deps, gymId, userId, body, { askStaff: askStaff === true }, async (tx, at) => {
     if (!(await repo.lockMember(tx, gymId, userId, true))) throw notFound();
     refusePosting(await postingOf(tx, gymId, userId), gymName);
     // The same key sent twice at once, the first kept while this one waited for the

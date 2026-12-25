@@ -190,6 +190,14 @@ in none of what was sent. Kd gets an email for each new issue.
 Meal photos and label photos are read by OpenAI with the key on the `OPENAI_API_KEY` line of
 `/srv/kwazo/app/infra/api.env`. The api and the worker both read it.
 
+**Members' photos are checked for nudity with the same key** (44e), at OpenAI's moderation endpoint, which is free. With no
+key, or one OpenAI refuses, no member can add a photo: they read "Try again in a minute", and Sentry sends
+`photo check refused: HTTP 401`. An outage is only logged: `$C logs api | grep photo_check`.
+
+**Once, on the first version with 44e** (owed until then): photos members added before it were never checked. After the
+switch: `$C exec api node --import tsx src/modules/orgs/photoCheck/checkOldPhotos.ts`. It changes nothing and prints ids only.
+"fine" and nothing else is done; for one it names, tell Kd, and it is removed on that business's Updates page.
+
 - **Make it with no expiry**: on platform.openai.com, API keys, Create new secret key, and leave its
   expiry at "Never". The first key had a 30-day life, expired on 27 Nov 2026, and every photo scan
   answered "try again later" for three days before anyone knew.

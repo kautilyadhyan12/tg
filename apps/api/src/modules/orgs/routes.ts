@@ -61,6 +61,8 @@ import { registerChallengeRoutes } from "./challenges/routes.js";
 import { registerMessageRoutes } from "./messages/routes.js";
 import { registerReferralRoutes } from "./referrals/routes.js";
 import type { PhotoStore } from "./gymPage/photoStore.js";
+import type { PhotoCheck } from "./photoCheck/check.js";
+import { registerPhotoCheckRoutes } from "./photoCheck/routes.js";
 import type { RobotCheck } from "./gymPage/robotCheck.js";
 import { registerInvitationRoutes } from "./invites/joinRoutes.js";
 import { registerPlaceLogoRoutes } from "./placeLogo/routes.js";
@@ -152,6 +154,8 @@ export function registerOrgRoutes(
     onlinePayments: OnlinePayments;
     robotCheck: RobotCheck;
     photos: PhotoStore;
+    /** What a member's photo is checked by before anybody sees it (44e). */
+    photoCheck: PhotoCheck;
     /** Where members are told to write for help; null until one is set. */
     supportEmail: string | null;
     /** A business website's report, to the support address (Q6). */
@@ -248,7 +252,7 @@ export function registerOrgRoutes(
   registerLeaderboardRoutes(app, { sql: deps.sql, redis: deps.redis, news: deps.news, now: overrides.now ?? (() => new Date()) });
 
   // The gym's Updates: posts by staff, read by its members (Part 3 §15.2).
-  registerPostRoutes(app, { sql: deps.sql, redis: deps.redis, photos: deps.photos, supportEmail: deps.supportEmail, now: overrides.now ?? (() => new Date()) });
+  registerPostRoutes(app, { sql: deps.sql, redis: deps.redis, photos: deps.photos, photoCheck: deps.photoCheck, supportEmail: deps.supportEmail, now: overrides.now ?? (() => new Date()) });
   registerPostCommentRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
 
   // The gym's events: made by staff, read by its members (Part 3 §15.4).
@@ -269,7 +273,8 @@ export function registerOrgRoutes(
 
   // A business's logo, for the people who belong to it or are invited to it (ROADMAP 44a).
   registerPlaceLogoRoutes(app, { sql: deps.sql, redis: deps.redis, invites: deps.invites, photos: deps.photos });
-  registerPictureRoutes(app, { sql: deps.sql, redis: deps.redis, photos: deps.photos, now: overrides.now ?? (() => new Date()) });
+  registerPictureRoutes(app, { sql: deps.sql, redis: deps.redis, photos: deps.photos, photoCheck: deps.photoCheck, now: overrides.now ?? (() => new Date()) });
+  registerPhotoCheckRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
 
   // A gym's waiver: written in Settings, signed by its members (ROADMAP 3e-i).
   registerWaiverRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });

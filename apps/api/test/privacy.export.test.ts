@@ -274,7 +274,7 @@ d("DPDP data export (real Postgres)", () => {
     expect(out.data["consent_log"]?.[0]).toMatchObject({ purpose: "health_step", wording: "wording-all" });
     // Their own posts as a member, and not the gym's post they wrote as staff.
     expect(out.data["gym_posts"]?.map((row) => [row["body"], row["photos"]])).toEqual([["member-post-all", 0]]);
-    expect(Object.keys(out.data["gym_posts"]?.[0] ?? {}).sort()).toEqual(["body", "created_at", "gym_id", "id", "photos", "removed_at"]);
+    expect(Object.keys(out.data["gym_posts"]?.[0] ?? {}).sort()).toEqual(["body", "created_at", "gym_id", "id", "photos", "photos_asked_at", "removed_at"]);
     // Their own comments as a member, not one they wrote as staff, and nobody else's id.
     expect(out.data["gym_post_comments"]?.map((row) => row["body"])).toEqual(["member-comment-all"]);
     expect(Object.keys(out.data["gym_post_comments"]?.[0] ?? {}).sort()).toEqual(["body", "created_at", "gym_id", "id", "parent_id", "post_id", "removed_at"]);

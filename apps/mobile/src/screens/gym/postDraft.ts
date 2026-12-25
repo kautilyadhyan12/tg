@@ -7,15 +7,16 @@ import { fromBase64, toBase64 } from "../food/photo";
 /** The qualities a photo is tried at until it fits. */
 export const POST_PHOTO_QUALITIES = [0.75, 0.6, 0.45] as const;
 
-export type PostPhotoReading = { ok: true; base64: string } | { ok: false; problem: "too_big" | "unreadable" };
+export type PostPhotoReading = { ok: true; base64: string } | { ok: false; problem: "too_big" | "unreadable" | "see_through" };
 
 /** The photo as it goes up: the picture the phone drew, rebuilt by the shared cleaner from the parts that draw the
- *  picture, so no tag of the camera's (where and when it was taken) can go with it, whatever the drawing kept. */
+ *  picture, so no tag of the camera's (where and when it was taken) can go with it, whatever the drawing kept. A see-through
+ *  picture is not one to send (44e): the server checks a photo, and would see another than the app shows. */
 export function postPhotoToSend(base64: string, maxBytes: number = GYM_POST_PHONE_PHOTO_MAX_BYTES): PostPhotoReading {
   const bytes = fromBase64(base64);
   if (bytes === null) return { ok: false, problem: "unreadable" };
-  const cleaned = cleanPhoto(bytes, { maxBytes });
-  if (!cleaned.ok) return { ok: false, problem: cleaned.problem === "too_big" ? "too_big" : "unreadable" };
+  const cleaned = cleanPhoto(bytes, { maxBytes, solid: true });
+  if (!cleaned.ok) return { ok: false, problem: cleaned.problem === "too_big" ? "too_big" : cleaned.problem === "not_solid" ? "see_through" : "unreadable" };
   return { ok: true, base64: toBase64(cleaned.bytes) };
 }
 
@@ -63,6 +64,9 @@ export const removedAndKept = (serverWords: string): string => `${serverWords} P
 /** Said where the button is once a post is up. Only the server knows whether a send whose answer was lost reached it:
  *  it says whether this send made the post. If not, changes made since may not have gone: any of several sends may have made it. */
 export const POST_UP = "Your post is up.";
+/** Under Ask the staff to check it, and once they have been asked (44e). */
+export const postAsking = (gymName: string): string => `The staff at ${gymName} will see your post. Other members won't until the staff allow it.`;
+export const postAsked = (gymName: string): string => `Sent to the staff at ${gymName}. Other members see your post once they allow it.`;
 
 /** Whether what is in the box is other than the post the server kept. Photos changed since a send cannot be told apart by
  *  what the server answers, so those count as other: nothing of theirs is thrown away. */

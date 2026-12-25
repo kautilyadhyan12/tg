@@ -4857,6 +4857,20 @@ Every Updates route asks who is reading or writing before the rate limit, so a s
 404 is never a 429 and never counts against the address a gym's members share; nothing a
 person wrote, as a member or as staff, offers them Report.
 
+**As built in 44e (2026-12-24): a member's photo is checked before anybody sees it** (`rulings/2026-12-24-44e.md`). Their
+own photo, and the photos on a post they write as a member, go to `orgs/photoCheck/check.ts` (OpenAI's free moderation
+endpoint now) after they are cleaned and before a file is written. They are cleaned as `solid`: a see-through picture is
+refused (400 `photo_not_solid`; the phone makes one solid before it sends it) and no colour profile is kept, so the check and
+every phone see the same picture. Only "fine" lets one through. Refused (a score of 0.8 or
+more): 400 `photo_refused`, nothing kept; not checked (an outage, a refused key, an answer it cannot read): 503
+`photo_not_checked`, nothing kept. Sent again with `askStaff`, a refused photo is kept and waits: the post
+(`gym_posts.photos_asked_at`) or the picture (`user_pictures.asked_at`) is sent to no member but its own until the business's
+staff allow it; a picture is allowed business by business (`user_picture_allows`), and only a business that can answer is
+waited for (open, on a live plan, and the person not stopped from posting there). It is kept apart from `hidden_at` and
+`user_picture_holds`, which end with their reports. Staff holding `posts.manage` see **Photos to check** first on Updates
+(`GET …/photo-checks`, `POST …/photo-checks/posts/:postId/allow`, `…/pictures/:pictureId/allow`), each covered until Show
+photo is pressed, and Allow only after that; the bell counts them. What a business's staff post for it is never checked.
+
 **As built in 19b-vi (2026-10-05): a post five people have reported is hidden until staff
 decide** (RULINGS 2026-10-05). A post with five reports nobody has answered
 (`GYM_POST_REPORTS_TO_HIDE`; one report a person a post, so five people, whatever reason

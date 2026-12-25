@@ -12,38 +12,45 @@ import { PostCamera } from "./PostCamera";
 import { removeSourcePhoto } from "./postDraftFiles";
 
 const WHO_SEES = "Shown to the members and staff of the places you belong to.";
+const ASKING = "The staff at the places you belong to will see it. Other members see your initials until they allow it.";
+const ASKED = "Sent to the staff. Other members see your initials until they allow it.";
 type Photo = { pictureKey: string; contentBase64: string };
 
 /** Your photo (44d): taken, chosen or taken away, from the person's own page and from Settings. What happened is seen in the
- *  circle; what did not is said here, and the photo is kept in the box to be sent again. */
+ *  circle; what did not is said here, and the photo is kept in the box to be sent again, or to be sent to the staff where the
+ *  check refused it (44e). */
 export function MyPictureBox({ open, has, onClose }: { open: boolean; has: boolean; onClose: () => void }) {
   const { session, state } = useSession();
   const me = state.kind === "in" ? state.user.id : null;
   const [camera, setCamera] = useState(false);
   const [doing, setDoing] = useState<"saving" | "removing" | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [unsent, setUnsent] = useState<Photo | null>(null);
+  const [unsent, setUnsent] = useState<{ photo: Photo; next: "again" | "ask" } | null>(null);
+  const [asked, setAsked] = useState(false);
   const live = useRef(false);
   useEffect(() => {
     live.current = open;
     if (open) return;
     setFailed(null);
     setUnsent(null);
+    setAsked(false);
     setCamera(false);
   }, [open]);
 
-  const send = async (photo: Photo) => {
+  const send = async (photo: Photo, askStaff: boolean) => {
     if (me === null) return;
     setDoing("saving");
     setFailed(null);
-    const saved = await sendPicture(session, me, photo);
+    const saved = await sendPicture(session, me, photo, askStaff);
     setDoing(null);
     if (!live.current) return;
     if (saved.ok) {
-      onClose();
+      setUnsent(null);
+      if (saved.waiting) setAsked(true);
+      else onClose();
       return;
     }
-    setUnsent(photo);
+    setUnsent(saved.next === "another" ? null : { photo, next: saved.next });
     setFailed(saved.words);
   };
   const take = async (uri: string) => {
@@ -57,7 +64,7 @@ export function MyPictureBox({ open, has, onClose }: { open: boolean; has: boole
       setFailed(drawn.problem === "too_big" ? "This photo is too large. Choose a smaller one." : "This photo couldn't be opened. Choose another one.");
       return;
     }
-    await send({ pictureKey: newRequestKey(), contentBase64: drawn.base64 });
+    await send({ pictureKey: newRequestKey(), contentBase64: drawn.base64 }, false);
   };
   const choose = async () => {
     setFailed(null);
@@ -83,6 +90,14 @@ export function MyPictureBox({ open, has, onClose }: { open: boolean; has: boole
   };
   const press = (go: () => void) => (doing === null ? go : null);
 
+  if (asked) {
+    return (
+      <Sheet open={open} title="Your photo" onClose={onClose}>
+        <Txt colour="text">{ASKED}</Txt>
+        <Button label="Done" wide onPress={onClose} />
+      </Sheet>
+    );
+  }
   return (
     <Sheet
       open={open}
@@ -109,7 +124,14 @@ export function MyPictureBox({ open, has, onClose }: { open: boolean; has: boole
       {failed === null ? null : (
         <View testID="my-picture-failed" style={styles.failed}>
           <Txt colour="badText">{failed}</Txt>
-          {unsent === null ? null : <Button label="Try again" kind="plain" small onPress={() => void send(unsent)} />}
+          {unsent === null ? null : unsent.next === "again" ? (
+            <Button label="Try again" kind="plain" small onPress={() => void send(unsent.photo, false)} />
+          ) : (
+            <>
+              <Button label="Ask the staff to check it" kind="plain" small onPress={() => void send(unsent.photo, true)} />
+              <Txt kind="small">{ASKING}</Txt>
+            </>
+          )}
         </View>
       )}
       <PostCamera

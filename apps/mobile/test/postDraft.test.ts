@@ -55,6 +55,10 @@ describe("the worst thing: a post's photo never goes up saying where it was take
     expect(sent).not.toContain("XMP ");
   });
 
+  it("a see-through picture is not sent: the server's check would see another than the app shows (44e)", () => {
+    for (const name of ["see-through.webp", "see-through.png"]) expect(postPhotoToSend(toBase64(photo(name))), name).toEqual({ ok: false, problem: "see_through" });
+  });
+
   it("sends nothing over the limit, so the next quality is tried", () => {
     const large = new Uint8Array(GYM_POST_PHONE_PHOTO_MAX_BYTES + 1);
     large.set(photo("samsung-a56-meta.jpg"));

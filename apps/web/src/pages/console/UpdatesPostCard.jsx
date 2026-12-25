@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, EyeOff, Flag, MessageCircle, Pin, PinOff, Trash2, Trophy, UserCheck, UserX } from 'lucide-react';
+import { Check, EyeOff, Flag, MessageCircle, Pin, PinOff, ShieldQuestion, Trash2, Trophy, UserCheck, UserX } from 'lucide-react';
 import { postPhotoUrl, staffPostsService } from '../../api/postsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { intoView } from '../../components/console/intoView';
@@ -19,6 +19,8 @@ import {
 } from '../../components/gym/postsView';
 import { resultPost } from '../../components/gym/challengesView';
 import { commentsButton } from '../../components/gym/commentsConsoleView';
+import { LOOK_FIRST, askedPhotoLine } from '../../components/gym/picturesView';
+import CoveredPhoto from './CoveredPhoto';
 import PostReactions from './PostReactions';
 import { CommentsPanel } from './UpdatesComments';
 import SaidHere from './SaidHere';
@@ -67,21 +69,31 @@ function ChallengeResult({ result, link, words }) {
 
 /** One post. `report`: its entry on the reported list, where it is drawn with why it was
  *  reported and Keep in place of Pin. With `onPin` null (a person's own list) there is no
- *  Pin; with `onPerson` a member's name opens that person's posts. `said`: what the last press on it did. */
-export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null }) {
+ *  Pin; with `onPerson` a member's name opens that person's posts. `said`: what the last press on it did.
+ *  A post whose photo the check refused (`photosAsked`, 44e) has its photos covered until somebody chooses to look, and
+ *  Allow (`onAllow`) in place of Pin. */
+export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words, readOnly, busy, report = null, reportedRead = false, onPin = null, onRemove, onKeep, onStop, onOpen, onPerson = null, onAllow = null, challengeLink = null, commentsWhere = 'elsewhere', onCommentsLeave, commentsRefresh = 0, onCommentCount = () => {}, onCommentsChanged = () => {}, onStopped = () => {}, said = null }) {
   /** Which box is open: null, 'remove' or 'stop'. */
   const [asking, setAsking] = useState(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [looked, setLooked] = useState(false);
+  const asked = post.photosAsked === true;
   const box = removeBox(post, words);
   const stop = stopBox(post.author.name);
-  const full = report === null && onPin !== null ? pinNote(post, pinnedCount) : null;
+  const full = report === null && onPin !== null && !asked ? pinNote(post, pinnedCount) : null;
   const hidden = hiddenStaffNote(post, words, report !== null ? 'list' : reportedRead ? 'later' : null);
   const canStop = post.fromMember && post.authorId !== null;
   const result = resultPost(post.challengeResult, gymName);
   const opens = onPerson !== null && canOpenPerson(post);
   const Who = opens ? 'button' : 'div';
   return (
-    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid={report === null ? 'post' : 'reported-post'}>
+    <li className="c-card p-4 md:p-5 flex flex-col gap-3" data-testid={asked ? 'asked-post' : report === null ? 'post' : 'reported-post'}>
+      {asked ? (
+        <p className="c-s14 c-w6 flex items-start gap-2" style={{ color: 'var(--warn)' }}>
+          <ShieldQuestion aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" />
+          <span>{askedPhotoLine(post.author.name)}</span>
+        </p>
+      ) : null}
       {report !== null ? (
         <p className="c-s14 c-w6 flex items-start gap-2" style={{ color: 'var(--warn)' }}>
           <Flag aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -128,7 +140,8 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
       </div>
       {post.body !== '' ? <p className="c-s15 c-t1 whitespace-pre-wrap break-words">{post.body}</p> : null}
       {result !== null ? <ChallengeResult result={result} link={challengeLink === null ? null : challengeLink(result.challengeId)} words={words} /> : null}
-      {post.photos.length > 0 ? (
+      {post.photos.length > 0 && asked && !looked ? <CoveredPhoto count={post.photos.length} onShow={() => setLooked(true)} /> : null}
+      {post.photos.length > 0 && (!asked || looked) ? (
         <ul className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {post.photos.map((photo, i) => (
             <li key={photo.id}>
@@ -150,12 +163,15 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
           ))}
         </ul>
       ) : null}
-      <PostReactions key={post.id} thing={post} readWho={(reaction) => staffPostsService.reactors(gymId, post.id, reaction)} />
-      <button type="button" aria-expanded={commentsOpen} onClick={() => setCommentsOpen((o) => !o)} className="c-btn c-btn-s c-btn-sm self-start">
-        <MessageCircle aria-hidden="true" className="w-4 h-4" />
-        {commentsButton(post.commentCount)}
-      </button>
-      {commentsOpen ? (
+      {/* Nobody can have reacted to or commented on a post nobody has seen. */}
+      {asked ? null : <PostReactions key={post.id} thing={post} readWho={(reaction) => staffPostsService.reactors(gymId, post.id, reaction)} />}
+      {asked ? null : (
+        <button type="button" aria-expanded={commentsOpen} onClick={() => setCommentsOpen((o) => !o)} className="c-btn c-btn-s c-btn-sm self-start">
+          <MessageCircle aria-hidden="true" className="w-4 h-4" />
+          {commentsButton(post.commentCount)}
+        </button>
+      )}
+      {commentsOpen && !asked ? (
         <CommentsPanel
           gymId={gymId}
           gymName={gymName}
@@ -198,7 +214,14 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
-          {report === null ? (
+          {asked ? (
+            onAllow === null ? null : (
+              <button type="button" disabled={busy || !looked} onClick={() => onAllow(post)} className="c-btn c-btn-s c-btn-sm">
+                <Check aria-hidden="true" className="w-4 h-4" />
+                Allow post
+              </button>
+            )
+          ) : report === null ? (
             onPin === null ? null : (
               <button type="button" disabled={busy || full !== null} onClick={() => onPin(post, !post.pinned)} className="c-btn c-btn-s c-btn-sm">
                 {post.pinned ? <PinOff aria-hidden="true" className="w-4 h-4" /> : <Pin aria-hidden="true" className="w-4 h-4" />}
@@ -228,6 +251,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
             </button>
           ) : null}
           {full !== null ? <span className="c-s14 c-t2">{full}</span> : null}
+          {asked && onAllow !== null && !looked ? <span className="c-s14 c-t2">{LOOK_FIRST}</span> : null}
         </div>
       )}
       <SaidHere said={said} />

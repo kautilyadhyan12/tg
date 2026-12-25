@@ -557,6 +557,8 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   "org.post_removed": () => "Removed an update",
   "org.post_kept": () => "Kept an update that was reported",
   "org.picture_removed": (s) => `Removed ${whose(s, "photo")}`,
+  "org.picture_allowed": (s) => `Allowed ${whose(s, "photo")}`,
+  "org.post_photos_allowed": () => "Allowed the photos on an update",
   "org.picture_kept": (s) => `Kept ${whose(s, "photo")} that was reported`,
   "org.member_posts_on": (s) => `Let ${s.words.people} post updates`,
   "org.member_posts_off": (s) => `Stopped ${s.words.people} from posting updates`,

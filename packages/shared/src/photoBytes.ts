@@ -18,13 +18,15 @@
 // name or what the browser said.
 import { GYM_PAGE_PHOTO_MAX_BYTES, GYM_PAGE_PHOTO_MAX_PIXELS, GYM_PAGE_PHOTO_MAX_SIDE, type GymPagePhotoType } from "./gymPage.js";
 
-export type PhotoProblem = "too_big" | "not_a_photo" | "damaged" | "too_many_pixels";
+export type PhotoProblem = "too_big" | "not_a_photo" | "damaged" | "too_many_pixels" | "not_solid";
 
 export type PhotoReading =
   | { ok: true; type: GymPagePhotoType; width: number; height: number; bytes: Uint8Array }
   | { ok: false; problem: PhotoProblem };
 
 class Damaged extends Error {}
+/** It can look like one picture to one reader and another to the next (`PhotoLimits.solid`). */
+class NotSolid extends Error {}
 
 /** The most blocks (JPEG segments, PNG or WebP chunks) one photo may have. A phone's has a
  *  few dozen, a large PNG a few hundred; past this it is a file built to keep the server
@@ -108,7 +110,7 @@ function orientationApp1(orientation: number): Uint8Array {
   return Uint8Array.from([0xff, 0xe1, length >> 8, length & 0xff, ...body]);
 }
 
-function cleanJpeg(b: Uint8Array): { width: number; height: number; bytes: Uint8Array } {
+function cleanJpeg(b: Uint8Array, solid: boolean): { width: number; height: number; bytes: Uint8Array } {
   const out: Uint8Array[] = [Uint8Array.from([0xff, 0xd8])];
   let at = 2;
   let size: { width: number; height: number } | null = null;
@@ -170,6 +172,9 @@ function cleanJpeg(b: Uint8Array): { width: number; height: number; bytes: Uint8
       const width = u16be(segment, 7);
       if (width === 0 || height === 0) throw new Damaged();
       if (size !== null) throw new Damaged();
+      // A printer's four colours are turned into the screen's three in each reader's own way.
+      const colours = byteAt(segment, 9);
+      if (solid && colours !== 1 && colours !== 3) throw new NotSolid();
       size = { width, height };
       out.push(segment);
       continue;
@@ -212,7 +217,7 @@ function cleanJpeg(b: Uint8Array): { width: number; height: number; bytes: Uint8
       // part is kept only after such a first.
       if (startsWith(segment, 4, "ICC_PROFILE\0")) {
         if (byteAt(segment, 16) === 1) profile = segment.length >= ICC_AT + 40 && startsWith(segment, ICC_AT + 36, "acsp");
-        if (profile) out.push(segment);
+        if (profile && !solid) out.push(segment);
       }
       continue;
     }
@@ -249,8 +254,12 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /** Chunks that draw the picture or keep its colours true. Text, `eXIf`, time and
  *  animation chunks are not among them. */
 const PNG_KEPT = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "iCCP", "sBIT", "sRGB", "cICP", "pHYs", "bKGD"]);
+/** The points and their colours, and nothing that says how to show them. */
+const PNG_SOLID = new Set(["IHDR", "PLTE", "IDAT", "IEND"]);
+/** Grey and colour with a see-through part for each point. */
+const PNG_SEE_THROUGH = new Set([4, 6]);
 
-function cleanPng(b: Uint8Array): { width: number; height: number; bytes: Uint8Array } {
+function cleanPng(b: Uint8Array, solid: boolean): { width: number; height: number; bytes: Uint8Array } {
   const out: Uint8Array[] = [slice(b, 0, 8)];
   let at = 8;
   let size: { width: number; height: number } | null = null;
@@ -267,10 +276,12 @@ function cleanPng(b: Uint8Array): { width: number; height: number; bytes: Uint8A
       if (type !== "IHDR" || length !== 13) throw new Damaged();
       size = { width: u32be(chunk, 8), height: u32be(chunk, 12) };
       if (size.width === 0 || size.height === 0) throw new Damaged();
+      if (solid && PNG_SEE_THROUGH.has(byteAt(chunk, 17))) throw new NotSolid();
     } else if (type === "IHDR") {
       throw new Damaged();
     }
-    if (PNG_KEPT.has(type)) out.push(chunk);
+    if (solid && type === "tRNS") throw new NotSolid();
+    if ((solid ? PNG_SOLID : PNG_KEPT).has(type)) out.push(chunk);
     if (type === "IDAT") hasPicture = true;
     if (type === "IEND") {
       if (!hasPicture) throw new Damaged();
@@ -308,7 +319,7 @@ function webpSize(type: string, data: Uint8Array): { width: number; height: numb
   throw new Damaged();
 }
 
-function cleanWebp(b: Uint8Array): { width: number; height: number; bytes: Uint8Array; moving: boolean } {
+function cleanWebp(b: Uint8Array, solid: boolean): { width: number; height: number; bytes: Uint8Array; moving: boolean } {
   const riffEnd = 8 + u32le(b, 4);
   if (riffEnd > b.length) throw new Damaged();
   const chunks: Uint8Array[] = [];
@@ -339,6 +350,12 @@ function cleanWebp(b: Uint8Array): { width: number; height: number; bytes: Uint8
       moving = true;
     }
     if (!WEBP_KEPT.has(type)) continue;
+    if (solid) {
+      // One ordinary picture and nothing else. A lossless one (VP8L) carries its see-through part inside its points, under
+      // a mark some readers go by and some do not.
+      if (type === "ALPH" || type === "VP8L" || type === "ANIM" || type === "ANMF" || (type === "VP8 " && hasPicture)) throw new NotSolid();
+      if (type !== "VP8 ") continue;
+    }
     // A colour profile has the profile's own mark; a block that only has its name goes.
     if (type === "ICCP" && !(length >= 40 && startsWith(chunk, 8 + 36, "acsp"))) continue;
     if (type === "VP8 " || type === "VP8L" || type === "ANMF") hasPicture = true;
@@ -369,24 +386,31 @@ function typeOf(b: Uint8Array): GymPagePhotoType | null {
   return null;
 }
 
-/** What a post's photo may be beyond the gym page's: the side the browser sends, and it stays still. */
+/** What a post's photo may be beyond the gym page's: the side the browser sends, and it stays still.
+ *
+ *  `solid`: every reader sees the same picture, for one that is checked before it is shown (ROADMAP 44e). A see-through
+ *  picture is refused, since it is blank to a reader on white and plain on the app's dark page; and no colour profile is
+ *  kept, since one reader follows it and another does not. Measured 2026-12-25 on OpenAI's check: one photo scored 0.93 as
+ *  it is, 0.00 held in its see-through part, and 0.05 under a profile made to scramble it. Its points are kept as they are. */
 export interface PhotoLimits {
   maxBytes?: number;
   maxSide?: number;
   still?: boolean;
+  solid?: boolean;
 }
 
 /** The photo as it will be kept and shown, or why it cannot be. The limits are the gym
  *  page's unless said; a post's photo has smaller ones. */
 export function cleanPhoto(input: Uint8Array, limits: PhotoLimits = {}): PhotoReading {
-  const { maxBytes = GYM_PAGE_PHOTO_MAX_BYTES, maxSide = GYM_PAGE_PHOTO_MAX_SIDE, still = false } = limits;
+  const { maxBytes = GYM_PAGE_PHOTO_MAX_BYTES, maxSide = GYM_PAGE_PHOTO_MAX_SIDE, still = false, solid = false } = limits;
   if (input.length > maxBytes) return { ok: false, problem: "too_big" };
   const type = typeOf(input);
   if (type === null) return { ok: false, problem: "not_a_photo" };
   let cleaned: { width: number; height: number; bytes: Uint8Array; moving?: boolean };
   try {
-    cleaned = type === "image/jpeg" ? cleanJpeg(input) : type === "image/png" ? cleanPng(input) : cleanWebp(input);
+    cleaned = type === "image/jpeg" ? cleanJpeg(input, solid) : type === "image/png" ? cleanPng(input, solid) : cleanWebp(input, solid);
   } catch (err) {
+    if (err instanceof NotSolid) return { ok: false, problem: "not_solid" };
     if (err instanceof Damaged || err instanceof RangeError) return { ok: false, problem: "damaged" };
     throw err;
   }

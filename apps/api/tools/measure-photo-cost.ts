@@ -17,6 +17,7 @@ import postgres from "postgres";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js";
+import { PHOTOS_FINE } from "../test/photosFine.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
 if (!/localhost|127\.0\.0\.1/.test(url)) throw new Error("a LOCAL database only");
@@ -32,6 +33,7 @@ const app = await buildApp(
     // Its people are made with the old password sign-in, which only tests and local tools open.
     oldPasswordSignIn: true,
     photoStore: createDiskPhotoStore(folder),
+    photoCheck: PHOTOS_FINE,
   },
 );
 await app.ready();
