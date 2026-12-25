@@ -588,7 +588,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - Q13-a. [x] **The first style, Comic, with what every style shares** · merged 2026-12-23 · PR #853
      - Q13-b. [x] **Four more styles, and one new layout for all nine looks** · merged 2026-12-24 · PR #887 · its speed test: Stage 5 item 10a
      - Q13-c. [x] **Three styles with depth: Flyover, 3D gallery and Dots** · merged 2026-12-24 · PR #892 · its speed test: Stage 5 item 10a
-     - Q13-d. [ ] **The two 3D worlds**: drivable world, walk-in showroom. After Q13-c.
+     - Q13-d. [x] **The two 3D worlds: Showroom and Drive** · merged 2026-12-25 · PR #900 · its speed test: Stage 5 item 10a
    - Q14. **Every business's website stays fast with 2000 businesses on it** (Kd, 2026-12-18, `rulings/2026-12-18-q14.md`). The advice is given (2026-12-22, `handoff/2026-12-22-q14-advice.md`: the number of businesses does not slow a visit; three of the moving designs stutter on a cheap phone) and Kd agreed its plan, built only when he says (`rulings/2026-12-22-q14-advice.md`): two jobs in feature folder 1, Q14-a before Q13-a has merged (Kd, 2026-12-22, `rulings/2026-12-22-q14a.md`), Q14-b after it, never while another job changes the website's code.
      - Q14-a. [x] **A first visit shows the business at once** · merged 2026-12-22 · PR #877
      - Q14-b. [x] **The rule every moving design follows** · merged 2026-12-23 · PR #882
