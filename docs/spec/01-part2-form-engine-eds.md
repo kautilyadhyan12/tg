@@ -6055,7 +6055,7 @@ workout and in History:
 - **After the workout,** Results opens with a box (`FormBox`, `screens/workout/WorkoutParts.tsx`; words `formWords.ts`): "Form
   score", the workout's score in lit digits, "Grade A · Great", "Squat · 3 sets with the camera", and under "Feedback" each mistake
   the camera saw, its camera file's name, what to do (the coach's words, or the words a rep it refused was told) and "5 reps", the
-  most reps first; with none seen, since 65i-a, "Every rep matched your best one." at 100 (no line for a single rep) and "Some reps did not match your best ones." under it. The phone works it out from what it holds by the server's
+  most reps first; with none seen, since 65i-a, "Your reps matched your best ones." at 100 (no line for a single rep) and "Some reps did not match your best ones." under it. The phone works it out from what it holds by the server's
   own rule (`setFormScore`, `workoutFormScore`), so it shows with no internet and History gives the same number. **Sets** shows each
   judged set's "Form 91" and the exercise's "3 sets · Form score 88".
 - **The grade** is the old web's ladder (`formGrade` in `packages/shared`): 90 A+ Excellent, 80 A Great, 70 B Good, 60 C Needs
@@ -6381,10 +6381,10 @@ later reps held 2 or 3 s, the first ones read as rushed, sets down to 63 (round 
 |---|---|
 | **Range** | the kinder of two readings: how far the rep went from where it started, and how far it got to, measured from the tallest start |
 | **The set's best** | what four in ten of the reps do or pass, never the deepest alone, and never more than the first three reps did; of two reps, the middle |
-| **Tempo** | from three whole reps on: 0.6 of the set's middle time, or of its first three reps' where that is shorter, loses nothing, 0.2 everything; one pair for every movement (995 in 1000 proper reps take 0.62 or longer) |
+| **Tempo** | from three whole reps on: 0.6 of the set's middle time, or of its first three reps' where that is shorter, loses nothing, 0.2 everything; one pair for every movement (995 in 1000 proper reps take 0.62 or longer). Not timed, and no mark for the others: a rep still out as the set ended (`cameBack`), or whose furthest the camera did not see |
 | **Stability** | the rooms are what proper people's own reps differ by, 0.45 to 0.55 of each rule's line, not the trial's 0.30; none at all (null) for a movement with no such rule (the lunge, the deadlift, the step-up, the push press, the cleans, the high pull, the squat jack, the kettlebell snatch, the Sots press) |
 | **Technique** | as before |
-| **Never compared for Range and Stability, so nothing lost** | reps of another arm or leg; reps after the phone was moved or the person turned (`RepDrive.place`); a rep whose furthest the camera did not see, somebody walking past at its bottom (`furthestSeen`); the time of a rep still out as the set ended (`cameBack`) |
+| **Never compared for Range and Stability, so nothing lost** | reps of another arm or leg; reps after the phone was moved or the person turned (`RepDrive.place`); a rep whose furthest the camera did not see, somebody walking past at its bottom (`furthestSeen`) |
 
 **What it cannot tell:** in a set of three with two shallow reps, which were the good ones, so nothing is lost; a set shallow from its first
 rep to its last, if every rep counts, scores 100. **How far a rep comes back:** arms not straightened between curls, a press not locked out, a squat
@@ -6415,8 +6415,8 @@ with `--write`, and add it to one of the three `quality*Proof.test.ts` files (a 
 The known cases are listed with their reasons in `test/helpers/qualityProofs.ts`. A real set of ten squats by one man, turning between
 pairs, scores 98 or more (`qualityReps.test.ts`).
 
-**On the phone:** no new screen. Where no mistake was seen the form box says "Every rep matched your best one." at 100 (nothing for a
-single rep) and "Some reps did not match your best ones." under it, else the mistakes as before. It never says the form was great: 100 is reps
+**On the phone:** no new screen. Where no mistake was seen the form box says "Your reps matched your best ones." at 100 (nothing for a
+single rep, and never "every rep": one lower rep of a long set is lost in the rounding) and "Some reps did not match your best ones." under it, else the mistakes as before. It never says the form was great: 100 is reps
 alike, and three of Kd's wrong-form videos score it. The coach says "Great form." at a set's end only where its score is 80 or more. `coaches()`
 now means "gives a form score".
 

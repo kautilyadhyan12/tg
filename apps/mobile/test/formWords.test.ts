@@ -160,12 +160,14 @@ describe("the box after a workout of squats the camera judged", () => {
       score: 100,
       grade: "Grade A+ · Excellent",
       line: "Squat · 1 set with the camera",
-      feedback: { kind: "none", words: "Every rep matched your best one." },
+      feedback: { kind: "none", words: "Your reps matched your best ones." },
     });
+    // One rep of twelve at 95 rounds away to 100, so the words never speak of every rep.
+    expect(boxOf([judged([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 95], {})])).toMatchObject({ score: 100, feedback: { words: "Your reps matched your best ones." } });
     // One rep has nothing to match: its score, and no line.
     expect(boxOf([judged([100], {})])).toMatchObject({ score: 100, feedback: null });
     expect(boxOf([judged([100], {}), judged([100], {}, { position: 1 })])?.feedback).toBeNull();
-    expect(boxOf([judged([100], {}), judged([100, 100], {}, { position: 1 })])?.feedback).toEqual({ kind: "none", words: "Every rep matched your best one." });
+    expect(boxOf([judged([100], {}), judged([100, 100], {}, { position: 1 })])?.feedback).toEqual({ kind: "none", words: "Your reps matched your best ones." });
   });
 
   // Since 65i-a a score falls where a rep was shallower, rushed or less steady than the set's best, with no mistake to name.

@@ -107,8 +107,8 @@ function feedbackOf(judged: readonly FormSet[], several: boolean, nameOf: (exerc
   });
   if (seen.size === 0) {
     if (judged.some((s) => s.score !== null && s.score < 100)) return { kind: "none", words: "Some reps did not match your best ones." };
-    // One rep has no other to match.
-    return checks.some((c) => c.repsJudged > 1) ? { kind: "none", words: "Every rep matched your best one." } : null;
+    // One rep has no other to match. Never "every rep": a set's score is rounded, and one lower rep of a long set is lost in it.
+    return checks.some((c) => c.repsJudged > 1) ? { kind: "none", words: "Your reps matched your best ones." } : null;
   }
   const rows = [...seen.entries()]
     .sort(([, a], [, b]) => b.reps - a.reps || a.first - b.first)
