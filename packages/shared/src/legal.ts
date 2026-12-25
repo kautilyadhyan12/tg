@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-21";
+export const LEGAL_UPDATED_ON = "2026-12-25";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
