@@ -91,6 +91,17 @@ describe('a finger on the picture', () => {
   });
 });
 
+describe('See our photos, over the picture', () => {
+  // A bare 0 is no length: the browser dropped the whole line, and the button stood half way up the picture (Q13-d's re-check).
+  it('what is added to points in the styles is always points', () => {
+    const css = ['websiteStage.css', 'websiteWorld.css'].map((name) => readFileSync(new URL(name, import.meta.url), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const added = new Set([...css.matchAll(/[\d.]px [+-] var\((--[\w-]+)/g)].map(([, name]) => name));
+    expect(added.size).toBeGreaterThan(0);
+    const bare = [...css.matchAll(/(--[\w-]+): (-?[\d.]+)(?=[;\s}])/g)].filter(([, name]) => added.has(name)).map(([said]) => said);
+    expect(bare).toEqual([]);
+  });
+});
+
 describe('the business’s name on a sign', () => {
   it.each([
     'Iron House',

@@ -36,7 +36,7 @@
   :is(.pg-showroom, .pg-drive) .pg-opening[data-long='longer'] { gap: 8px; }
 }
 /* The offer over the page puts the foot of the first screen under the window's. */
-.pg-in:has(.pg-offer) .pg-aside { --up: 72px; }
+.pg-in:has(.pg-offer) .pg-aside { --over-offer: 72px; }
 
 :is(.pg-showroom, .pg-drive) .pg-band { height: clamp(250px, 30cqw, 430px); }
 
@@ -56,7 +56,7 @@
     .pg-shot-name[data-screen='phone'] { display: none; }
     .pg-shot-name[data-screen='wide'] { display: block; }
     /* Beside the words it stands in the picture's corner: across the whole screen from where the words' column starts. */
-    .pg-side > .pg-aside { position: absolute; left: calc(100cqw - 34px - var(--pg-side)); bottom: calc(26px + var(--up, 0px)); max-width: none; translate: -100% 0; }
+    .pg-side > .pg-aside { position: absolute; left: calc(100cqw - 34px - var(--pg-side)); bottom: calc(26px + var(--over-offer, 0px)); max-width: none; translate: -100% 0; }
   }
 }
 @media print {
