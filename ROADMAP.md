@@ -806,7 +806,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21e-iv. **The free plan's limits** (split 2026-12-14 in two: the history alone touches as many places as 21e-iii; the other two are the Workout section's; the line as first written is in `handoff/2026-12-14-21e-iv-a.md`).
         - 21e-iv-a. [x] **7 days of history** · merged 2026-12-14 · PR #825
         - 21e-iv-b. [x] **2 saved workouts of 5 exercises, and the camera on the starter exercises** · merged 2026-12-15 · PR #829
-      - 21e-v. [ ] **The two extra passes over paying in the app**, once, after 41l-i, over paying on both phones: 21e-i to 21e-iv and 41l-i (Kd, 2026-12-16, `rulings/2026-12-16-41l.md`); before anybody outside the testers has it, and before 41m.
+      - 21e-v. [x] **The two extra passes over paying in the app** · merged 2026-12-25 · PR #901
       - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this.
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
