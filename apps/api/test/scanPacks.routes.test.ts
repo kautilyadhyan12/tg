@@ -5,13 +5,14 @@
 // community answer of RevenueCat's staff, seen in a search's summary; its documents do not say). 21i-iii proves it on
 // release day with a licence tester's real purchase, consumed and refunded, before any tester can buy. DATABASE_URL-gated.
 //
-// THE WORST THING THIS JOB COULD DO: Priya pays ₹49 and gets no scans, or one purchase read twice gives her 200. The
-// first tests are those, then their neighbours: two scans at once spending one extra scan twice, a refund taking what
+// THE WORST THING THIS JOB COULD DO: Priya pays $1.99 and gets no scans, or 100, or one purchase read twice gives her
+// 300; or a pack she already holds is taken for refunded. The first tests are those, then their neighbours: two scans at once spending one extra scan twice, a refund taking what
 // was not that pack's, one person's purchase reaching another.
 import Fastify from "fastify";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { SCAN_PACK, scanPacksViewSchema, type VisionEvidence } from "@app/shared";
+import { z } from "zod";
+import { GYM_TRIAL_SCANS, scanPacksViewSchema, type VisionEvidence } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { quotaLeft, requireQuota, refundUse, type CountedUse } from "../src/modules/quotas/service.js";
@@ -35,6 +36,11 @@ const KEY = ["sk", "ScanPacksRouteSuiteKey01234567"].join("_");
 const PASSWORD = "scan-packs-safe-test-password-1"; // gitleaks:allow
 const PREFIX = "scanpack-t-";
 const DAY = 24 * 60 * 60 * 1000;
+/** The products by the names the stores hold: the one on sale, 150 scans, and the one before it, 100, which the tests of
+ *  spending and refunds hold (what a pack holds is its own row's number, so their sums are the same for both). */
+const NOW = "kwazo_scans_150";
+const BEFORE = "kwazo_scans_100";
+const ON_SALE = { productId: NOW, scans: 150 };
 
 const baseEnv = {
   NODE_ENV: "test",
@@ -99,8 +105,10 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
       },
     };
   }
-  /** RevenueCat now holds these packs for the person, in their own record. */
-  const holds = (id: string, purchases: object[], at?: () => number) => records.set(id, () => customer(id, { [SCAN_PACK.productId]: purchases }, at?.()));
+  /** RevenueCat now holds these packs of 100 for the person, in their own record. */
+  const holds = (id: string, purchases: object[], at?: () => number) => records.set(id, () => customer(id, { [BEFORE]: purchases }, at?.()));
+  /** ...these of 150, the one on sale; with `more`, other products beside them. */
+  const holdsNow = (id: string, purchases: object[], more: Record<string, unknown> = {}) => records.set(id, () => customer(id, { [NOW]: purchases, ...more }));
 
   const vision: VisionProvider & { fail: boolean } = {
     fail: false,
@@ -135,17 +143,21 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     return { id, access };
   };
   /** A business with a live plan of this code, and the person a member of it. */
-  const memberOf = async (userId: string, planCode: string, live = true) => {
+  const memberOf = async (userId: string, planCode: string, status: "active" | "trialing" | "past_due" | "expired" = "active") => {
     const rows = await sql<{ id: string }[]>`INSERT INTO gyms (slug, name, owner_user_id) VALUES (${`${PREFIX}${String(seq++)}`}, 'Zqx Gym', ${userId}) RETURNING id`;
     const gym = rows[0]?.id ?? "";
+    // A free trial as the app writes one: no payment company, its last day, and its scans for the whole trial.
+    const trial = status === "trialing";
     await sql`
-      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
-      SELECT 'gym', ${gym}, id, ${live ? "active" : "expired"}, 'pilot' FROM plans WHERE code = ${planCode}`;
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, trial_ends_at, trial_member_scans)
+      SELECT 'gym', ${gym}, id, ${status}, ${trial ? "none" : "pilot"}, ${trial ? new Date(Date.now() + 20 * DAY) : null}, ${trial ? GYM_TRIAL_SCANS : null}
+      FROM plans WHERE code = ${planCode}`;
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym}, ${userId})`;
   };
   const ownPlan = async (userId: string, code: string) => {
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider) SELECT 'user', ${userId}, id, 'active', 'pilot' FROM plans WHERE code = ${code}`;
   };
+  const products = (userId: string) => sql<{ product_id: string; scans: number }[]>`SELECT product_id, scans FROM scan_packs WHERE user_id = ${userId} ORDER BY scans`;
   const packs = (userId: string) =>
     sql<{ purchase_ref: string; scans: number; taken_back: number; refunded: boolean; store: string; sandbox: boolean }[]>`
       SELECT purchase_ref, scans, taken_back, refunded_at IS NOT NULL AS refunded, store, sandbox FROM scan_packs WHERE user_id = ${userId}
@@ -201,30 +213,83 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
 
   // ---- the worst thing ---------------------------------------------------------------------------
 
-  it("WORST THING: Priya pays and her 100 scans are hers, read once however many times and however many at once", async () => {
+  it("WORST THING (21l): Priya pays and her 150 scans are hers, read once however many times and however many at once", async () => {
     const priya = await signedIn("Priya");
-    holds(priya.id, [bought("rc-tx-priya-1")]);
+    holdsNow(priya.id, [bought("rc-tx-priya-1")]);
     // RevenueCat's message read by the worker three times, two of them at the same instant, and her phone's own check.
     expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
     await Promise.all([applyStorePlan(deps(), priya.id), applyStorePlan(deps(), priya.id)]);
     const check = await inject({ method: "POST", url: "/v1/subscription/check", access: priya.access });
     expect(check.statusCode).toBe(200);
-    expect(await packs(priya.id)).toEqual([{ purchase_ref: "rc-tx-priya-1", scans: 100, taken_back: 0, refunded: false, store: "play_store", sandbox: true }]);
-    expect((await view(priya.access)).left).toBe(100);
+    expect(await packs(priya.id)).toEqual([{ purchase_ref: "rc-tx-priya-1", scans: 150, taken_back: 0, refunded: false, store: "play_store", sandbox: true }]);
+    expect(await products(priya.id)).toEqual([{ product_id: NOW, scans: 150 }]);
+    expect((await view(priya.access)).left).toBe(150);
     expect(errors).toEqual([]);
   });
 
-  it("WORST THING (41l): Priya pays Apple on her iPhone and her 100 scans are hers, once, beside a pack bought on Google Play", async () => {
+  it("WORST THING (21l): a pack of 100 she already holds is hers still when she buys the 150: never refunded, never 150", async () => {
     const priya = await signedIn("Priya");
-    holds(priya.id, [bought("rc-tx-apple-1", { store: "app_store" })]);
+    holds(priya.id, [bought("rc-tx-old")]);
+    await applyStorePlan(deps(), priya.id);
+    await usedEarlier(priya.id, 30);
+    holdsNow(priya.id, [bought("rc-tx-new")], { [BEFORE]: [bought("rc-tx-old")] });
+    expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
+    expect(await products(priya.id)).toEqual([{ product_id: BEFORE, scans: 100 }, { product_id: NOW, scans: 150 }]);
+    expect((await view(priya.access)).left).toBe(220);
+    // The 150 is refunded with none of it used: its 150 go, and the 70 left of the 100 stay.
+    holds(priya.id, [bought("rc-tx-old")]);
+    await applyStorePlan(deps(), priya.id);
+    expect((await view(priya.access)).left).toBe(70);
+    expect(errors).toEqual([]);
+  });
+
+  it("WORST THING (21l): a purchase listed under a product this server does not know gives nothing, takes nothing back, and is logged", async () => {
+    const priya = await signedIn("Priya");
+    holdsNow(priya.id, [bought("rc-tx-known")]);
+    await applyStorePlan(deps(), priya.id);
+    // An older server put back after a newer one: the pack she holds is of a product it has never heard of.
+    records.set(priya.id, () => customer(priya.id, { kwazo_scans_500: [bought("rc-tx-known"), bought("rc-tx-never-heard-of")] }));
+    expect(await applyStorePlan(deps(), priya.id)).toBe("unchanged");
+    expect(await packs(priya.id)).toEqual([expect.objectContaining({ purchase_ref: "rc-tx-known", scans: 150, taken_back: 0, refunded: false })]);
+    expect((await view(priya.access)).left).toBe(150);
+    expect(errors).toEqual(["scan_pack.unknown_product"]);
+  });
+
+  it("WORST THING (21l, round one's L1): one purchase that cannot be read never hides the one she just paid for, nor takes back one she holds", async () => {
+    const priya = await signedIn("Priya");
+    holdsNow(priya.id, [bought("rc-tx-held")]);
+    await applyStorePlan(deps(), priya.id);
+    holdsNow(priya.id, [bought("rc-tx-just-paid")], { [BEFORE]: [{ id: 42 }] });
+    expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
+    expect((await packs(priya.id)).map((p) => [p.purchase_ref, p.scans, p.refunded])).toEqual([["rc-tx-held", 150, false], ["rc-tx-just-paid", 150, false]]);
+    expect((await view(priya.access)).left).toBe(300);
+    expect(errors).toEqual(["scan_pack.unreadable"]);
+  });
+
+  it("WORST THING (21l): a 150 restored on another account goes there with what it has unused, once", async () => {
+    const ana = await signedIn("Ana");
+    const ben = await signedIn("Ben");
+    holdsNow(ana.id, [bought("rc-tx-150-moves")]);
+    await applyStorePlan(deps(), ana.id);
+    await usedEarlier(ana.id, 40);
+    holdsNow(ana.id, []);
+    holdsNow(ben.id, [bought("rc-tx-150-moves")]);
+    await Promise.all([ben, ana, ben].map((who) => applyStorePlan(deps(), who.id)));
+    expect([(await view(ana.access)).left, (await view(ben.access)).left]).toEqual([0, 110]);
+    expect(errors).toEqual([]);
+  });
+
+  it("WORST THING (41l): Priya pays Apple on her iPhone and her 150 scans are hers, once, beside a pack bought on Google Play", async () => {
+    const priya = await signedIn("Priya");
+    holdsNow(priya.id, [bought("rc-tx-apple-1", { store: "app_store" })]);
     expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
     await Promise.all([applyStorePlan(deps(), priya.id), applyStorePlan(deps(), priya.id)]);
-    expect(await packs(priya.id)).toEqual([{ purchase_ref: "rc-tx-apple-1", scans: 100, taken_back: 0, refunded: false, store: "app_store", sandbox: true }]);
-    expect((await view(priya.access)).left).toBe(100);
-    // The same person buys again on her Android phone: a second 100, from Google Play.
-    holds(priya.id, [bought("rc-tx-apple-1", { store: "app_store" }), bought("rc-tx-google-2")]);
+    expect(await packs(priya.id)).toEqual([{ purchase_ref: "rc-tx-apple-1", scans: 150, taken_back: 0, refunded: false, store: "app_store", sandbox: true }]);
+    expect((await view(priya.access)).left).toBe(150);
+    // The same person buys again on her Android phone: a second 150, from Google Play.
+    holdsNow(priya.id, [bought("rc-tx-apple-1", { store: "app_store" }), bought("rc-tx-google-2")]);
     expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
-    expect((await view(priya.access)).left).toBe(200);
+    expect((await view(priya.access)).left).toBe(300);
     expect(errors).toEqual([]);
   });
 
@@ -351,7 +416,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const priya = await signedIn("Priya");
     holds(priya.id, [bought("rc-tx-shape")]);
     await applyStorePlan(deps(), priya.id);
-    records.set(priya.id, () => customer(priya.id, { [SCAN_PACK.productId]: [{ id: 42 }] }, Date.now(), true));
+    records.set(priya.id, () => customer(priya.id, { [BEFORE]: [{ id: 42 }] }, Date.now(), true));
     expect(await applyStorePlan(deps(), priya.id)).toBe("applied"); // the plan
     expect((await view(priya.access)).left).toBe(100);
     expect(await packs(priya.id)).toEqual([expect.objectContaining({ refunded: false })]);
@@ -364,8 +429,8 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const priya = await signedIn("Priya");
     const leo = await signedIn("Leo");
     // RevenueCat answers about Priya with Leo's record (an alias of his): it is his, so she gets nothing of it.
-    records.set(priya.id, () => customer(leo.id, { [SCAN_PACK.productId]: [bought("rc-tx-leos")] }));
-    records.set(leo.id, () => customer(leo.id, { [SCAN_PACK.productId]: [bought("rc-tx-leos")] }));
+    records.set(priya.id, () => customer(leo.id, { [BEFORE]: [bought("rc-tx-leos")] }));
+    records.set(leo.id, () => customer(leo.id, { [BEFORE]: [bought("rc-tx-leos")] }));
     await applyStorePlan(deps(), priya.id);
     expect(await packs(priya.id)).toEqual([]);
     expect((await view(priya.access)).left).toBe(0);
@@ -373,13 +438,14 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     // Her own record: a Test Store purchase, a gift's shape, and another product.
     records.set(priya.id, () =>
       customer(priya.id, {
-        [SCAN_PACK.productId]: [bought("rc-tx-test-store", { store: "test_store" }), bought("rc-tx-promo", { store: "promotional" })],
+        [BEFORE]: [bought("rc-tx-test-store", { store: "test_store" }), bought("rc-tx-promo", { store: "promotional" })],
         kwazo_scans_1000: [bought("rc-tx-other-product")],
       }),
     );
     expect(await applyStorePlan(deps(), priya.id)).toBe("unchanged");
     expect(await packs(priya.id)).toEqual([]);
-    expect(errors).toEqual(["store_plan.record_of_another"]); // the first read, of his record
+    // The first read, of his record; then the other product, which somebody paid Google for and nobody knows here (21l).
+    expect(errors).toEqual(["store_plan.record_of_another", "scan_pack.unknown_product"]);
   });
 
   it.each([["the account it left is read first", true], ["the account it came to is read first", false]])(
@@ -417,7 +483,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const ben = await signedIn("Ben");
     holds(ana.id, [bought("rc-tx-back")]);
     await applyStorePlan(deps(), ana.id);
-    records.set(ben.id, () => customer(ben.id, { [SCAN_PACK.productId]: [bought("rc-tx-back")] }, Date.now() - 60_000));
+    records.set(ben.id, () => customer(ben.id, { [BEFORE]: [bought("rc-tx-back")] }, Date.now() - 60_000));
     await applyStorePlan(deps(), ben.id);
     expect([(await view(ana.access)).left, (await view(ben.access)).left]).toEqual([100, 0]);
   });
@@ -426,7 +492,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const priya = await signedIn("Priya");
     holds(priya.id, []); // the newest: refunded, gone from her list
     await applyStorePlan(deps(), priya.id);
-    records.set(priya.id, () => customer(priya.id, { [SCAN_PACK.productId]: [bought("rc-tx-older")] }, Date.now() - 60_000));
+    records.set(priya.id, () => customer(priya.id, { [BEFORE]: [bought("rc-tx-older")] }, Date.now() - 60_000));
     await applyStorePlan(deps(), priya.id);
     expect((await view(priya.access)).left).toBe(0);
     // Bought, refunded, the refund reversed; then the answer from between the last two.
@@ -543,7 +609,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await memberOf(priya.id, "org_s200_in_m");
     holds(priya.id, [bought("rc-tx-day")]);
     await applyStorePlan(deps(), priya.id);
-    expect(await view(priya.access)).toEqual({ offered: true, left: 100, usableToday: 15, mostADay: 15 });
+    expect(await view(priya.access)).toEqual({ offered: true, onSale: ON_SALE, left: 100, usableToday: 15, mostADay: 15 });
     for (let i = 0; i < 3; i++) expect((await scan(priya.access)).statusCode).toBe(200);
     expect((await view(priya.access)).left).toBe(100); // the day's own first
     // The scanner fails on the fourth: the extra scan it took is given back.
@@ -552,7 +618,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     vision.fail = false;
     expect((await view(priya.access)).left).toBe(100);
     for (let i = 0; i < 12; i++) expect((await scan(priya.access)).statusCode).toBe(200);
-    expect(await view(priya.access)).toEqual({ offered: true, left: 88, usableToday: 0, mostADay: 15 });
+    expect(await view(priya.access)).toEqual({ offered: true, onSale: ON_SALE, left: 88, usableToday: 0, mostADay: 15 });
     // The sixteenth of the day is refused, with 88 extra scans left for tomorrow.
     const refused = await scan(priya.access);
     expect(refused.statusCode).toBe(429);
@@ -588,7 +654,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     holds(zero.id, [bought("rc-tx-kd-zero")]);
     await applyStorePlan(deps(), zero.id);
     await own(zero.id, 0);
-    expect(await view(zero.access)).toEqual({ offered: false, left: 100, usableToday: 0, mostADay: 15 });
+    expect(await view(zero.access)).toEqual({ offered: false, onSale: ON_SALE, left: 100, usableToday: 0, mostADay: 15 });
     expect((await scan(zero.access)).statusCode).toBe(429);
     expect(await takeExtraScan(sql, { userId: zero.id, now: new Date(), scannedBefore: null, countedIn: thisMonth() })).toBeNull();
     const three = await signedIn("Meera");
@@ -598,16 +664,16 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await own(three.id, 3);
     for (let i = 0; i < 3; i++) expect((await scan(three.access)).statusCode).toBe(200);
     expect((await scan(three.access)).statusCode).toBe(429);
-    expect(await view(three.access)).toEqual({ offered: false, left: 100, usableToday: 0, mostADay: 15 });
+    expect(await view(three.access)).toEqual({ offered: false, onSale: ON_SALE, left: 100, usableToday: 0, mostADay: 15 });
   });
 
   it("a person on the free plan, with a pack from when she was a member, scans her 3 a month and then extra scans", async () => {
     const asha = await signedIn("Asha");
     holds(asha.id, [bought("rc-tx-free")]);
     await applyStorePlan(deps(), asha.id);
-    expect(await view(asha.access)).toEqual({ offered: false, left: 100, usableToday: 15, mostADay: 15 });
+    expect(await view(asha.access)).toEqual({ offered: false, onSale: ON_SALE, left: 100, usableToday: 15, mostADay: 15 });
     for (let i = 0; i < 5; i++) expect((await scan(asha.access)).statusCode).toBe(200);
-    expect(await view(asha.access)).toEqual({ offered: false, left: 98, usableToday: 10, mostADay: 15 });
+    expect(await view(asha.access)).toEqual({ offered: false, onSale: ON_SALE, left: 98, usableToday: 10, mostADay: 15 });
   });
 
   it("with no extra scans, the day's own used up is refused as before", async () => {
@@ -618,17 +684,45 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect(refused.json<{ error: string }>().error).toBe("quota_exceeded");
   });
 
-  it("who is offered a pack: a member of a business on India's list alone (Kd, 2026-12-15)", async () => {
+  it("who is offered a pack: a member of any paying business, in any country (Kd, 2026-12-25)", async () => {
     const cases: [string, (id: string) => Promise<void>, boolean][] = [
       ["a member of an Indian business", (id) => memberOf(id, "org_s200_in_m"), true],
-      ["a member of a business on the dollar list", (id) => memberOf(id, "org_b1_us_m"), false],
-      ["a member of an Indian business that stopped paying", (id) => memberOf(id, "org_s500_in_m", false), false],
+      ["a member of a business on the dollar list", (id) => memberOf(id, "org_b1_us_m"), true],
+      ["a member of an Indian business on its free trial", (id) => memberOf(id, "org_s200_in_m", "trialing"), true],
+      ["a member of a business on the dollar list on its free trial", (id) => memberOf(id, "org_b5_us_m", "trialing"), true],
+      ["a member of a business whose last payment failed, still on its plan", (id) => memberOf(id, "org_b1_us_m", "past_due"), true],
+      ["a member of an Indian business that stopped paying", (id) => memberOf(id, "org_s500_in_m", "expired"), false],
+      ["a member of a business on the dollar list that stopped paying", (id) => memberOf(id, "org_b1_us_m", "expired"), false],
+      [
+        "a member of one business that stopped paying and of another that pays",
+        async (id) => {
+          await memberOf(id, "org_b1_us_m", "expired");
+          await memberOf(id, "org_s50_us_m");
+        },
+        true,
+      ],
+      [
+        "removed by the business",
+        async (id) => {
+          await memberOf(id, "org_b1_us_m");
+          await sql`UPDATE gym_members SET removed_at = now() WHERE user_id = ${id}`;
+        },
+        false,
+      ],
       ["on KWAZO Pro, 15 a day already", (id) => ownPlan(id, "pro_us_m"), false],
       [
         "a member of an Indian business who also pays for KWAZO Pro",
         async (id) => {
           await memberOf(id, "org_s1000_in_m");
           await ownPlan(id, "pro_us_m");
+        },
+        false,
+      ],
+      [
+        "a member of a business on the dollar list who also pays for KWAZO Pro",
+        async (id) => {
+          await memberOf(id, "org_b1_us_m");
+          await ownPlan(id, "pro_us_y");
         },
         false,
       ],
@@ -653,8 +747,23 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     for (const [who, setUp, offered] of cases) {
       const person = await signedIn("Case");
       await setUp(person.id);
-      expect((await view(person.access)).offered, who).toBe(offered);
+      const answer = await view(person.access);
+      expect(answer.offered, who).toBe(offered);
+      expect(answer.onSale, who).toEqual(ON_SALE); // what is on sale is the same for everybody
     }
+  });
+
+  it("the answer holds these five things and nothing more", async () => {
+    const priya = await signedIn("Priya");
+    const res = await inject({ url: "/v1/nutrition/scan-packs", access: priya.access });
+    expect(res.json()).toEqual({ offered: false, onSale: ON_SALE, left: 0, usableToday: 0, mostADay: 15 });
+  });
+
+  it("a phone from before 21l, which knows no onSale, reads the answer as not read: it offers nothing, and a phone from now reads one with a field added later", () => {
+    const answer = { offered: true, onSale: ON_SALE, left: 0, usableToday: 0, mostADay: 15 };
+    const before21l = z.object({ offered: z.boolean(), left: z.number(), usableToday: z.number(), mostADay: z.number() }).strict(); // as 21i-i shipped it
+    expect(before21l.safeParse(answer).success).toBe(false);
+    expect(scanPacksViewSchema.safeParse({ ...answer, addedLater: 1 })).toEqual({ success: true, data: answer });
   });
 
   it("the extra scans are the signed-in person's own: nobody else's, and nobody signed out", async () => {
@@ -674,7 +783,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await applyStorePlan(deps(), priya.id);
     await usedEarlier(priya.id, 2);
     const file = await buildUserExport({ sql }, priya.id);
-    expect(file.data["scan_packs"]).toEqual([expect.objectContaining({ product_id: SCAN_PACK.productId, scans: 100, taken_back: 0, store: "play_store" })]);
+    expect(file.data["scan_packs"]).toEqual([expect.objectContaining({ product_id: BEFORE, scans: 100, taken_back: 0, store: "play_store" })]);
     expect(file.data["scan_pack_uses"]).toHaveLength(2);
     const status = await sql.begin(async (tx) => {
       await tx`UPDATE users SET status = 'deleted', deleted_at = now() - interval '15 days' WHERE id = ${priya.id}`;

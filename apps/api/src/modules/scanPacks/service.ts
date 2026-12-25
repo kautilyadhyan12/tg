@@ -1,7 +1,7 @@
 // Extra photo scans bought in the app (ROADMAP Stage 5 21i-i): given from RevenueCat's record inside the store
 // plan's own write (`storePlans/service.ts`), spent by the scan counter once the day's own scans are used
 // (`quotas/service.ts`), and shown to the person (`GET /v1/nutrition/scan-packs`).
-import { SCAN_PACK, type RevenueCatCustomer, type ScanPacksView } from "@app/shared";
+import { MOST_SCANS_A_DAY, SCAN_PACK_ON_SALE, type RevenueCatCustomer, type ScanPacksView } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import type { RedisLike } from "../../redis.js";
 import { getEntitlements } from "../entitlements/service.js";
@@ -23,9 +23,12 @@ export async function applyScanPacks(
 ): Promise<boolean> {
   const { userId, recordId, now, log } = input;
   const reading = readScanPacks(input.customer);
-  if (reading.kind === "unknown") {
-    log.error({ event: "scan_pack.unreadable" }, "RevenueCat's one-time purchases could not be read; no scans given or taken back");
-    return false;
+  if (!reading.whole) {
+    log.error({ event: "scan_pack.unreadable" }, "a purchase of extra scans in RevenueCat's record could not be read; those that read are given, and nothing is taken back");
+  }
+  // Somebody may have paid for something this server does not know how many scans to give for: Kd must look.
+  if (reading.unknownProducts.length > 0) {
+    log.error({ event: "scan_pack.unknown_product", productIds: reading.unknownProducts }, "a one-time purchase of a product this server does not know; nothing given or taken back for it");
   }
   // The purchases' locks, then the packs' of everybody who holds one of them, each in one order: two people's records
   // read at once give or move one purchase in turn.
@@ -80,7 +83,7 @@ export async function applyScanPacks(
 }
 
 /** Spends one extra scan for a scan the day's own did not cover: the use's id, or null when there is none to spend or
- *  `mostADay` scans were made today. */
+ *  `MOST_SCANS_A_DAY` scans were made today. */
 export async function takeExtraScan(sql: Sql, input: { userId: string; now: Date; scannedBefore: number | null; countedIn: string }): Promise<string | null> {
   return await repo.spendScan(sql, input);
 }
@@ -96,26 +99,27 @@ export async function extraUsableToday(sql: Sql, userId: string, now: Date): Pro
   return setByKd ? 0 : usableToday(scansLeft(packs, used), today);
 }
 
-/** What `GET /v1/nutrition/scan-packs` answers: the person's own, from their own session. Offered to a member of a
- *  business on India's price list who has fewer than `mostADay` scans a day of their own (Kd, 2026-12-15: a person
- *  on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro), and never where Kd set their
- *  scans himself: then none are usable either. */
+/** What `GET /v1/nutrition/scan-packs` answers: the person's own, from their own session, and what is on sale. Offered to
+ *  a member of a paying business in any country who has fewer than `MOST_SCANS_A_DAY` scans a day of their own (Kd,
+ *  2026-12-25: a person on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro), and never
+ *  where Kd set their scans himself: then none are usable either. */
 export async function scanPackView(deps: { sql: Sql; redis: RedisLike }, userId: string, now: Date): Promise<ScanPacksView> {
-  const [packs, used, today, indian, setByKd, { entitlements }] = await Promise.all([
+  const [packs, used, today, member, setByKd, { entitlements }] = await Promise.all([
     repo.heldPacks(deps.sql, userId),
     repo.usedCount(deps.sql, userId),
     repo.scannedToday(deps.sql, userId, now),
-    repo.memberOfIndianBusiness(deps.sql, userId),
+    repo.memberOfPayingBusiness(deps.sql, userId),
     repo.scansSetByKd(deps.sql, userId),
     getEntitlements(deps, userId),
   ]);
   const own = entitlements.meal_scan;
-  const ownAtMost = own.window === "day" && own.limit >= SCAN_PACK.mostADay;
+  const ownAtMost = own.window === "day" && own.limit >= MOST_SCANS_A_DAY;
   const left = scansLeft(packs, used);
   return {
-    offered: indian && !ownAtMost && !setByKd,
+    offered: member && !ownAtMost && !setByKd,
+    onSale: { productId: SCAN_PACK_ON_SALE.productId, scans: SCAN_PACK_ON_SALE.scans },
     left,
     usableToday: setByKd ? 0 : usableToday(left, today),
-    mostADay: SCAN_PACK.mostADay,
+    mostADay: MOST_SCANS_A_DAY,
   };
 }
