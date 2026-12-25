@@ -32,6 +32,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js";
 import { createOpenAiPhotoCheck } from "../src/modules/orgs/photoCheck/openai.adapter.js";
+import { photosNotAsked } from "../src/modules/orgs/photoCheck/repo.js";
 import { purgeDueUsers } from "../src/modules/privacy/purge.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
@@ -659,6 +660,21 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       expect((await inject("POST", allowPersonPicturePath(gym.id, own), gym.owner.cookies)).statusCode).toBe(404);
       const said = await sql<{ action: string; n: number }[]>`SELECT action, count(*)::int AS n FROM audit_log WHERE gym_id = ${gym.id} AND action LIKE '%_allowed' GROUP BY action`;
       expect(said.map((r) => ({ ...r }))).toEqual([{ action: "org.post_photos_allowed", n: 1 }]);
+    });
+
+    it("the one-time check of photos added before this names every member's photo that is shown, and nothing of the staff's", { timeout: T }, async () => {
+      const gym = await makeGym("Before");
+      const tom = await member(gym, "Tom Baker");
+      const maya = await member(gym, "Maya Patel");
+      expect((await putOwn(tom)).statusCode).toBe(200);
+      const shown = (JSON.parse((await send(gym, tom, [PHONE_PHOTO])).body) as { post: GymPost }).post.id;
+      const removed = (JSON.parse((await send(gym, tom, [PHONE_PHOTO])).body) as { post: GymPost }).post.id;
+      expect((await inject("DELETE", `/v1/orgs/${gym.id}/posts/mine/${removed}`, tom.cookies)).statusCode).toBe(200);
+      expect((await inject("POST", `/v1/orgs/${gym.id}/posts`, gym.owner.cookies, { postKey: randomUUID(), body: "Ours", photos: [PHONE_PHOTO] })).statusCode).toBe(201);
+      answers = [NUDE];
+      expect((await putOwn(maya, { askStaff: true })).statusCode).toBe(200);
+      const found = (await photosNotAsked(sql)).map((p) => p.where).filter((w) => [gym.id, tom.userId, maya.userId].some((id) => w.includes(id)));
+      expect(found.sort()).toEqual([`a photo on post ${shown} at business ${gym.id}`, `the own photo of person ${tom.userId}`]);
     });
 
     it("a photo five people reported before stays hidden when a later one is allowed, until its reports are answered", { timeout: T }, async () => {
