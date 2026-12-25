@@ -243,7 +243,7 @@ export const gymSales = pgTable(
     memberGift: boolean("member_gift").notNull().default(false),
     /** Its place in its sale, from 1 (0135; 18q). */
     lineNo: smallint("line_no").notNull().default(1),
-    /** The business's tax numbers when it was written (0298; 30a-i); null where it had none. */
+    /** The business's tax numbers when it was written (0299; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },
@@ -333,7 +333,7 @@ export const gymSaleRefunds = pgTable(
     receiptNumber: integer("receipt_number").notNull(),
     /** The refund to the card it came from (0180; 18d-iv-b-ii); null for one noted by hand. */
     pressId: uuid("press_id"),
-    /** The business's tax numbers when it was written (0298; 30a-i); null where it had none. */
+    /** The business's tax numbers when it was written (0299; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },

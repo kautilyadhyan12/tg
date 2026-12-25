@@ -1,7 +1,32 @@
 // The calendar's days (64a-v): which ranges of days a phone may ask for in one read, and the values of a workout's
 // new records, named by one rule for the screen after a workout and for its page in History.
 import { describe, expect, it } from "vitest";
-import { estimatedOneRepMaxGrams, historyRangeQuerySchema, recordValues, type HistoryWorkout } from "../src/index.js";
+import { estimatedOneRepMaxGrams, historyRangeQuerySchema, historySetSchema, recordValues, setQualitySchema, type HistoryWorkout } from "../src/index.js";
+
+describe("each scored rep's numbers in History (65i-b): a workout opens on a phone older or newer than the server", () => {
+  const numbers = { range: [100, 60], tempo: [100, 100], stability: null, technique: null, depth: [100, null], at: [900, 4_000], outMs: [1_100, null], backMs: [900, null], steadyRule: null, short: {} };
+  const kept = (over: Record<string, unknown>) =>
+    historySetSchema.safeParse({ position: 0, exercise: "squat", exerciseName: "Squat", measuredIn: "reps", target: 2, done: 2, weightGrams: null, restSeconds: null, durationMs: 9_000, counted: "camera", formScore: 80, formCheck: null, ...over });
+
+  it("a server from before them sends none, and the set reads as having none", () => {
+    expect(kept({}).data?.quality).toBeNull();
+    expect(kept({ quality: null }).data?.quality).toBeNull();
+  });
+  it("a server that has learnt one number more: the phone reads the ones it knows", () => {
+    expect(kept({ quality: { ...numbers, back: [100, 40] } }).data?.quality).toEqual(numbers);
+    // Sent to the server, the same is refused: nothing is kept that nobody checked.
+    expect(setQualitySchema.safeParse({ ...numbers, back: [100, 40] }).success).toBe(false);
+  });
+  it.each<[string, Record<string, unknown>]>([
+    ["lists of different lengths are never read as one set's reps", { depth: [100] }],
+    ["a list the server has come to leave a rep out of", { at: [900, null] }],
+    ["a time longer than this phone knows of", { outMs: [1_100, 600_001] }],
+    ["a rule named in a way it does not know", { steadyRule: "feet-stay" }],
+  ])("numbers this phone cannot read are none, and the set still opens (round one, L3): %s", (_name, over) => {
+    const read = kept({ quality: { ...numbers, ...over } });
+    expect([read.success, read.data?.quality, read.data?.formScore]).toEqual([true, null, 80]);
+  });
+});
 
 describe("the calendar's days asked for in one read", () => {
   it.each([
@@ -20,7 +45,7 @@ describe("the calendar's days asked for in one read", () => {
 
 describe("what each new record was", () => {
   const set = (position: number, exercise: string, measuredIn: "reps" | "time", done: number, weightGrams: number | null) => ({
-    position, exercise, exerciseName: exercise === "plank" ? "Plank" : "Barbell Curl", measuredIn, target: null, done, weightGrams, restSeconds: null, durationMs: 30_000, counted: "hand" as const, formScore: null, formCheck: null,
+    position, exercise, exerciseName: exercise === "plank" ? "Plank" : "Barbell Curl", measuredIn, target: null, done, weightGrams, restSeconds: null, durationMs: 30_000, counted: "hand" as const, formScore: null, formCheck: null, quality: null,
   });
   const sets: HistoryWorkout["sets"] = [set(3, "barbell_curl", "reps", 10, 30_000), set(5, "barbell_curl", "reps", 8, 32_500), set(9, "plank", "time", 75, null)];
 

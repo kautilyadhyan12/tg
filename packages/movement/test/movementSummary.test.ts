@@ -63,6 +63,14 @@ describe("the set's record", () => {
     r.add(frame(600));
     expect(r.summary()).toMatchObject({ durationMs: 100, reps: 0, repScores: [] });
     expect(r.summary().faultCounts).toEqual({});
+    expect(r.quality().range).toEqual([]);
+  });
+
+  it("a rep's beginning is told from the set's first picture, whenever the camera's clock began (65i-b)", () => {
+    const r = record();
+    r.add(frame(50_000));
+    r.add(frame(54_000, true, { ...rep("counted", ["fine"], 51_000, 53_000), bottom: 52_200 }));
+    expect(r.quality()).toMatchObject({ range: [100], at: [1000], outMs: [1200], backMs: [800] });
   });
 
   it("the reps' scores, faults and pace: a mistake counted in a counted rep and in a refused one, never in a rep only short", () => {
@@ -133,6 +141,14 @@ describe("real videos' summaries, every frame the matcher returns, pass the serv
     expect(s.durationMs).toBe(Math.round(end - first));
     expect(s.watchedMs ?? 0).toBeLessThanOrEqual(s.durationMs);
     expect(s.watchedMs ?? 0).toBeGreaterThan(0.9 * s.durationMs);
+    // Each counted rep's numbers beside its score (65i-b): the same reps, one after another, each inside the set.
+    const n = record.quality();
+    expect([n.range, n.tempo, n.depth, n.at, n.outMs, n.backMs].map((list) => list.length)).toEqual(Array.from({ length: 6 }, () => s.reps));
+    n.at.forEach((start, k) => {
+      expect(start).toBeGreaterThanOrEqual(k === 0 ? 0 : (n.at[k - 1] ?? 0) + (n.outMs[k - 1] ?? 0) + (n.backMs[k - 1] ?? 0) - 2);
+      expect(start + (n.outMs[k] ?? 0) + (n.backMs[k] ?? 0)).toBeLessThanOrEqual(s.durationMs + 2);
+      expect(Math.min(n.outMs[k] ?? 0, n.backMs[k] ?? 0)).toBeGreaterThan(100);
+    });
   });
 
   it("side on, every counted rep scored on the lean; facing the phone, on the knees", () => {

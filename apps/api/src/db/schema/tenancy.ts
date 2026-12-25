@@ -109,7 +109,7 @@ export const gyms = pgTable(
     /** The last receipt number the gym has given (0114; 18g-i): a payment, a refund or a
      *  product sale takes the next one as its row is written. */
     receiptsIssued: integer("receipts_issued").notNull().default(0),
-    /** The registered name and tax numbers its receipts show from now on (0298; 30a-i): its own row of
+    /** The registered name and tax numbers its receipts show from now on (0299; 30a-i): its own row of
      *  `gym_tax_details`, by `gyms_tax_details_fk`, which is in the migration alone since that table points here. */
     taxDetailsId: uuid("tax_details_id"),
     /** An Indian gym's owner's mobile for its payments (`+91…`), given to Razorpay's window so

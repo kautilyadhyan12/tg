@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-25";
+export const LEGAL_UPDATED_ON = "2026-12-26";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -413,6 +413,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Form scores.",
             "Identified exercise form errors.",
             "For each set, how long the camera could see you, the average pace and depth of your repetitions, and whether you faced the camera or stood side-on.",
+            "For each repetition the camera counted, when in the set it began, how long it took, how far it went, how its pace and steadiness compared with your other repetitions, and how many of the form errors checked in it were not made.",
+            "For each set, what moved most when it should have stayed still, and how many repetitions did not go far enough to count.",
             "For each set, the count the camera made beside the count you saved, and whether you counted the rest of the set yourself or the camera stopped counting.",
           ),
           h3("3.7. Nutrition and Meal Information"),

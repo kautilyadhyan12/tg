@@ -542,7 +542,7 @@ export const gymMemberPayments = pgTable(
      *  blanks the name first and marks `paidByDeleted`, as a payment's own person deleted reads. */
     paidByEntryId: uuid("paid_by_entry_id"),
     paidByDeleted: boolean("paid_by_deleted").notNull().default(false),
-    /** The business's tax numbers when it was written (0298; 30a-i); null where it had none. */
+    /** The business's tax numbers when it was written (0299; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },
@@ -602,7 +602,7 @@ export const gymMemberRefunds = pgTable(
     voidReason: text("void_reason"),
     /** Its receipt's number, the gym's own (0114; 18g-i). */
     receiptNumber: integer("receipt_number").notNull(),
-    /** The business's tax numbers when it was written (0298; 30a-i); null where it had none. */
+    /** The business's tax numbers when it was written (0299; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },

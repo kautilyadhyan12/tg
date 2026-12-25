@@ -5,9 +5,13 @@
 // would call a lift a record that is not one.
 import type { Sql } from "postgres";
 import {
+  FORM_WORKOUTS_MOST,
   HISTORY_DAY_WORKOUTS_MOST,
   historyFormCheckSchema,
   RECENT_WORKOUTS_MOST,
+  setQualitySchema,
+  workoutFormScore,
+  type ExerciseForm,
   type ExerciseRecords,
   type HistoryDay,
   type HistoryMonth,
@@ -138,6 +142,14 @@ function formCheckOf(r: repo.WorkoutSetRow): HistorySet["formCheck"] {
   return parsed.success ? parsed.data : null;
 }
 
+/** Each scored rep's numbers as History sends them (job 65i-b): none for a set kept without them, and for anything the column
+ *  holds that is not of their shape or not of the set's own scored reps, so a workout always opens. */
+function repNumbersOf(r: repo.WorkoutSetRow): HistorySet["quality"] {
+  if (r.quality === null) return null;
+  const parsed = setQualitySchema.safeParse(r.quality);
+  return parsed.success && parsed.data.range.length === r.reps_judged ? parsed.data : null;
+}
+
 // Parse, don't cast: the columns' CHECKs hold these, and this proves it on the way out.
 const platformSchema = z.enum(["web", "android", "ios"]);
 const startedFromSchema = z.enum(["saved", "app_plan", "gym_plan", "none"]).nullable();
@@ -181,6 +193,7 @@ export async function historyWorkout(deps: HistoryDeps, userId: string, workoutI
         // A set by hand or by timer never has one: the database refuses it (0249's checks).
         formScore: formScoreOf(s.avg_form_score),
         formCheck: formCheckOf(s),
+        quality: repNumbersOf(s),
       };
     }),
     newRecords: newRecordsIn(sets.map(fact), before.sets, before.lifted),
@@ -201,4 +214,29 @@ export async function recordsOf(deps: HistoryDeps, userId: string, exercise: str
   const latest = recentBests(recent.map(fact));
   const days = await repo.workoutDaysOf(deps.sql, userId, namedWorkouts(records, latest), gate.timeZone);
   return { exercise, ...records, recent: latest, days: Object.fromEntries(days.map((d) => [d.id, d.day])), limitedToDays: gate.limitedToDays };
+}
+
+/** An exercise's form score in the person's latest workouts that scored it (job 65i-b), the earliest first, each the mean of its
+ *  camera sets' scores, as a workout's own is; null for an id word the server never had. */
+export async function formOf(deps: HistoryDeps, userId: string, exercise: string): Promise<ExerciseForm | null> {
+  const exerciseId = await repo.exerciseIdOf(deps.sql, exercise);
+  if (exerciseId === null) return null;
+  const gate = await historyGate(deps, userId);
+  const sets = await repo.formSets(deps.sql, userId, exerciseId, gate.floor, FORM_WORKOUTS_MOST);
+  const workouts = new Map<string, { startedAt: Date; scores: (number | null)[] }>();
+  for (const s of sets) {
+    const w = workouts.get(s.workout_id);
+    if (w === undefined) workouts.set(s.workout_id, { startedAt: s.started_at, scores: [formScoreOf(s.avg_form_score)] });
+    else w.scores.push(formScoreOf(s.avg_form_score));
+  }
+  const days = new Map((await repo.workoutDaysOf(deps.sql, userId, [...workouts.keys()], gate.timeZone)).map((d) => [d.id, d.day]));
+  return {
+    exercise,
+    workouts: [...workouts].flatMap(([workoutId, w]) => {
+      const score = workoutFormScore(w.scores);
+      const day = days.get(workoutId);
+      return score === null || day === undefined ? [] : [{ workoutId, startedAt: w.startedAt.toISOString(), day, score }];
+    }),
+    limitedToDays: gate.limitedToDays,
+  };
 }

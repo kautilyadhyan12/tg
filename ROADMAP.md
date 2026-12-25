@@ -1185,14 +1185,13 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65i. **A form score at the end of every camera exercise, and the form report** (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`; planned that day,
       `rulings/2026-12-25-65i-plan.md`, spec Part 2 §13.10; after 65g). Three jobs, in order, each on Opus 5.6 xhigh; its first line is in `handoff/2026-12-25-65i-plan.md`.
       - 65i-a. [x] **The score for every camera exercise** — merged 2026-12-26 (PR #905).
-      - 65i-b. [ ] **The server keeps each rep's numbers** (§13.10.6): one column on a camera set, History sends it, an exercise's last eight scores by
-        a new route; the privacy policy's words; the save's cost measured again. Ordinary, with a migration. Needs 65i-a.
+      - 65i-b. [x] **The server keeps each rep's numbers** — merged 2026-12-26 (PR #910).
+      - 65k. [ ] **How far each rep comes back** (65i-a's review; §13.10.12; before the form report: Kd, 2026-12-26, `rulings/2026-12-26-65i-b.md`): arms
+        not straightened, a press not locked out, a squat not stood up score 100 today. A reading of its own, proven on the kept videos. Ordinary.
       - 65i-c. [ ] **The form report** (§13.10.4; Kd's drawing `docs/design/phone/pages/form-report.webp`): the Form box's rows and each exercise's
-        report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b.
+        report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b and 65k.
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
       number proved or refused on the kept videos. After 65i-c; its place among 65h and job 54 is Kd's to say.
-    - 65k. [ ] **How far each rep comes back** (65i-a's review, 2026-12-25; §13.10.12): arms not straightened, a press not locked out, a squat not stood
-      up score 100 today. A reading of its own, proven on the kept videos. Ordinary; its place is Kd's to say, before 65i-c recommended.
     - 65g. [x] **The fast lifts in the Library** (14) — merged 2026-12-25 (PR #902).
     - 65h. [ ] **New clips before launch** (Kd, 2026-12-24, `rulings/2026-12-24-65d.md`): the 45-Degree Hip Extension (his back flat), the PVC Snatch-Grip Deadlift (a very wide grip), the Kettlebell Deadlift (from the floor and back to it). Kd makes the three `final` folders; the clip tool does the rest. And a sharper Cable Preacher Curl (65f; his is 640×360).
 

@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
+  exerciseFormSchema,
   exerciseRecordsSchema,
   historyDayOutSchema,
   historyMonthOutSchema,
@@ -69,6 +70,27 @@ const set = (over: Partial<SavedSet> = {}): SavedSet => ({
   counted: "hand",
   ...over,
 });
+
+/** A squat set the camera scored, with its reps' numbers for the form report (65i-b), or without them, as a phone from before
+ *  it sends one. */
+const scored = (repScores: number[], over: Partial<SavedSet> = {}, numbers = true): SavedSet => {
+  const all = (v: number) => repScores.map(() => v);
+  return set({
+    done: repScores.length,
+    weightGrams: null,
+    counted: "camera",
+    camera: {
+      done: repScores.length,
+      left: null,
+      engineVersion: "2.2.0",
+      summary: {
+        definitionVersion: 8, repScores, faultCounts: {}, watchedMs: 28_000, tempoMsAvg: 2_100, romStats: { depth: 0.42 }, view: "side",
+        ...(numbers ? { quality: { range: repScores, tempo: all(100), stability: all(100), technique: null, depth: all(98), at: repScores.map((_, k) => 1_000 + k * 3_000), outMs: all(1_200), backMs: all(900), steadyRule: null, short: {} } } : {}),
+      },
+    },
+    ...over,
+  });
+};
 
 const workout = (startedAt: Date, sets: SavedSet[], over: Record<string, unknown> = {}) => ({
   workoutId: randomUUID(),
@@ -366,8 +388,8 @@ d("history and records for each exercise (real Postgres)", () => {
       expect(seen).toMatchObject({ workoutId: id, name: "Leg day", timeZone: "Asia/Kolkata", startedFrom: "none", effort: 3, platform: "android" });
       const [curl, plank] = [await libraryName("barbell_curl"), await libraryName("plank")];
       expect(seen.sets).toEqual([
-        { position: 0, exercise: "barbell_curl", exerciseName: curl, measuredIn: "reps", target: 8, done: 6, weightGrams: 20_000, restSeconds: 90, durationMs: 30_000, counted: "hand", formScore: null, formCheck: null },
-        { position: 1, exercise: "plank", exerciseName: plank, measuredIn: "time", target: 30, done: 30, weightGrams: null, restSeconds: null, durationMs: 30_500, counted: "timer", formScore: null, formCheck: null },
+        { position: 0, exercise: "barbell_curl", exerciseName: curl, measuredIn: "reps", target: 8, done: 6, weightGrams: 20_000, restSeconds: 90, durationMs: 30_000, counted: "hand", formScore: null, formCheck: null, quality: null },
+        { position: 1, exercise: "plank", exerciseName: plank, measuredIn: "time", target: 30, done: 30, weightGrams: null, restSeconds: null, durationMs: 30_500, counted: "timer", formScore: null, formCheck: null, quality: null },
       ]);
       expect(seen.newRecords).toEqual([]);
     });
@@ -378,7 +400,7 @@ d("history and records for each exercise (real Postgres)", () => {
       const seen = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${old}`)).json());
       expect(seen).toMatchObject({ name: null, timeZone: null, startedFrom: null, effort: null, platform: "web" });
       expect(seen.sets).toEqual([
-        { position: 0, exercise: "plank", exerciseName: await libraryName("plank"), measuredIn: "time", target: null, done: 95, weightGrams: null, restSeconds: null, durationMs: 95_500, counted: "hand", formScore: null, formCheck: null },
+        { position: 0, exercise: "plank", exerciseName: await libraryName("plank"), measuredIn: "time", target: null, done: 95, weightGrams: null, restSeconds: null, durationMs: 95_500, counted: "hand", formScore: null, formCheck: null, quality: null },
       ]);
       // A newer, longer plank beats the old one; a shorter one would not.
       const longer = await save(a, workout(daysAgo(5), [set({ exercise: "plank", measuredIn: "time", target: 96, done: 96, weightGrams: null, durationMs: 96_000, counted: "timer" })]));
@@ -472,6 +494,108 @@ d("history and records for each exercise (real Postgres)", () => {
     });
   });
 
+  describe("an exercise's form scores, for the form report's line (65i-b)", () => {
+    const form = async (who: Person, exercise = "squat") => {
+      const res = await get(who, `/v1/training/exercises/${exercise}/form`);
+      expect(res.statusCode, res.body).toBe(200);
+      return exerciseFormSchema.parse(res.json());
+    };
+
+    it("the worst thing: somebody else's scores in a person's line. Each reads only their own", async () => {
+      const [a, b, c] = [await person(), await person(), await person()];
+      const theirs = await save(b, workout(daysAgo(3), [scored([40, 40])]));
+      const own = await save(a, workout(daysAgo(2), [scored([90, 100])]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[own, 95]]);
+      expect((await form(b)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[theirs, 40]]);
+      // Somebody with none is told none, never a stranger's.
+      expect(await form(c)).toEqual({ exercise: "squat", workouts: [], limitedToDays: null });
+      // A row the save never writes: C's user id on A's workout. Neither line shows it.
+      await sql`
+        INSERT INTO workout_sets (workout_id, user_id, exercise_id, started_at, set_index, mode, counted, camera_done, reps, duration_ms, engine_version, definition_version, avg_form_score, rep_scores, quality, measured_in)
+        SELECT workout_id, ${c.id}, exercise_id, started_at, 1, mode, counted, camera_done, reps, duration_ms, engine_version, definition_version, 10, rep_scores, quality, measured_in
+        FROM workout_sets WHERE workout_id = ${own}`;
+      expect((await form(a)).workouts.map((w) => w.score)).toEqual([95]);
+      expect((await form(c)).workouts).toEqual([]);
+    });
+
+    it("the latest eight workouts that scored it, the earliest first", async () => {
+      const a = await person();
+      const ids: string[] = [];
+      for (let w = 0; w < 10; w++) ids.push(await save(a, workout(daysAgo(30 - w), [scored([80 + w])])));
+      const got = (await form(a)).workouts;
+      expect(got.map((w) => w.workoutId)).toEqual(ids.slice(2));
+      expect(got.map((w) => w.score)).toEqual([82, 83, 84, 85, 86, 87, 88, 89]);
+    });
+
+    it("a workout's score is the mean of its camera sets of that exercise: never another exercise's, nor a set by hand", async () => {
+      const a = await person();
+      const id = await save(
+        a,
+        workout(daysAgo(2), [scored([100, 80]), set({ position: 1 }), scored([70, 72], { position: 2 }), scored([10], { position: 3, exercise: "barbell_curl" }), scored([], { position: 4, done: 6 })]),
+      );
+      // (90 + 71) / 2, rounded as a workout's own form score is; the set with no rep scored counts for nothing.
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 81]]);
+      expect((await form(a, "barbell_curl")).workouts.map((w) => w.score)).toEqual([10]);
+    });
+
+    it("leaves out every workout that has no score of today's rule: by hand, before the numbers were kept, with no rep scored, and the web's old camera", async () => {
+      const a = await person();
+      await save(a, workout(daysAgo(9), [set()]));
+      await save(a, workout(daysAgo(8), [scored([100, 100], {}, false)]));
+      await save(a, workout(daysAgo(7), [scored([], { done: 5 })]));
+      const web = randomUUID();
+      const synced = await api().inject({
+        method: "POST", url: "/v1/workouts/sync", remoteAddress: nextIp(), cookies: a.cookies, headers: { "content-type": "application/json", "idempotency-key": web },
+        payload: JSON.stringify({
+          workoutId: web, startedAt: daysAgo(6).toISOString(), platform: "web", engineVersion: "1.0.0", defsVersion: 1, traceSample: null,
+          sets: [{ exercise: "squat", setIndex: 1, reps: 2, durationMs: 30_000, mode: "engine", avgFormScore: 76, repScores: [80, 72], faultCounts: {}, tempoMsAvg: 2_000, romStats: null, view: "side", holdMs: null, calibration: null, engineVersion: "1.0.0", definitionVersion: 1 }],
+        }),
+      });
+      expect(synced.statusCode).toBeLessThan(300);
+      const id = await save(a, workout(daysAgo(5), [scored([91])]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 91]]);
+    });
+
+    // Round one, T1: each of these stayed green with its own rule taken out of the "latest eight".
+    it("eight newer workouts the camera scored another exercise in never push this one's scores out, nor does a squat by hand beside them count", async () => {
+      const a = await person();
+      const id = await save(a, workout(daysAgo(20), [scored([77])]));
+      for (let w = 0; w < 8; w++) await save(a, workout(daysAgo(15 - w), [scored([90], { exercise: "barbell_curl" }), set({ position: 1 })]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 77]]);
+    });
+
+    it("a squat scored before its numbers were kept is not brought in by another exercise's numbers beside it", async () => {
+      const a = await person();
+      await save(a, workout(daysAgo(3), [scored([90], { exercise: "barbell_curl" }), scored([60], { position: 1 }, false)]));
+      expect((await form(a)).workouts).toEqual([]);
+      expect((await form(a, "barbell_curl")).workouts.map((w) => w.score)).toEqual([90]);
+    });
+
+    it("a newer workout with no rep scored takes none of the eight places", async () => {
+      const a = await person();
+      for (let w = 0; w < 9; w++) await save(a, workout(daysAgo(20 - w), [scored([80 + w])]));
+      await save(a, workout(daysAgo(2), [scored([], { done: 5 })]));
+      expect((await form(a)).workouts.map((w) => w.score)).toEqual([81, 82, 83, 84, 85, 86, 87, 88]);
+    });
+
+    it("each workout's day is the day in the zone it was done in, as History tells it", async () => {
+      const a = await person();
+      // 20:00 UTC is already the next day in Kolkata (01:30).
+      const when = new Date(daysAgo(3).getTime() + 20 * 3600_000);
+      await save(a, workout(when, [scored([90])]));
+      expect((await form(a)).workouts.map((w) => [w.startedAt, w.day])).toEqual([[when.toISOString(), dayIn(when, "Asia/Kolkata")]]);
+    });
+
+    it("a free plan reads back 7 days and says so", async () => {
+      const a = await person("free");
+      await save(a, workout(daysAgo(20), [scored([70])]));
+      await save(a, workout(daysAgo(2), [scored([90])]));
+      const got = await form(a);
+      expect(got.limitedToDays).toBe(7);
+      expect(got.workouts.map((w) => w.score)).toEqual([90]);
+    });
+  });
+
   describe("the day of a record (63c)", () => {
     it("is the day in the zone the workout was done in, as History tells it, never the server's", async () => {
       const a = await person();
@@ -556,6 +680,8 @@ d("history and records for each exercise (real Postgres)", () => {
       ["/v1/training/workouts/not-an-id", 404],
       ["/v1/training/exercises/no_such_exercise/records", 404],
       ["/v1/training/exercises/Bad%20Word/records", 404],
+      ["/v1/training/exercises/no_such_exercise/form", 404],
+      ["/v1/training/exercises/Bad%20Word/form", 404],
     ])("%s is %s", async (path, status) => {
       const a = await person();
       expect((await get(a, path)).statusCode).toBe(status);
@@ -571,7 +697,7 @@ d("history and records for each exercise (real Postgres)", () => {
     });
 
     it("nobody signed in reads nothing", async () => {
-      for (const path of ["/v1/training/month?month=2026-11", "/v1/training/days?from=2026-11-01&to=2026-11-22", "/v1/training/days/2026-11-18", `/v1/training/workouts/${randomUUID()}`, "/v1/training/exercises/squat/records"]) {
+      for (const path of ["/v1/training/month?month=2026-11", "/v1/training/days?from=2026-11-01&to=2026-11-22", "/v1/training/days/2026-11-18", `/v1/training/workouts/${randomUUID()}`, "/v1/training/exercises/squat/records", "/v1/training/exercises/squat/form"]) {
         expect((await get(null, path)).statusCode).toBe(401);
       }
     });

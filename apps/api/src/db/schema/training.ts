@@ -5,6 +5,7 @@ import {
   check,
   index,
   integer,
+  json,
   jsonb,
   pgTable,
   primaryKey,
@@ -123,6 +124,9 @@ export const workoutSets = pgTable(
     // unit, as `target`), and whether the person left it to count the rest themselves or the camera stopped.
     cameraDone: integer("camera_done"),
     leftCamera: text("left_camera"),
+    // 0298 (job 65i-b): each scored rep's numbers for the form report, as `setQualitySchema` checks them; null for a set
+    // kept without them. json, not jsonb: read whole and never searched, it takes 459 bytes for 10 reps, not 1,176.
+    quality: json("quality"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -135,6 +139,9 @@ export const workoutSets = pgTable(
       sql`(${t.counted} IS DISTINCT FROM 'camera' AND ${t.cameraDone} IS NULL AND ${t.leftCamera} IS NULL)
           OR (${t.counted} = 'camera' AND ${t.cameraDone} IS NOT NULL AND ${t.mode} = 'engine' AND ${t.engineVersion} IS NOT NULL)`,
     ),
+    // 0298: a rep's numbers go with a set the camera counted and scored, and with no other. `counted` is null on old rows, so
+    // it is compared by IS NOT DISTINCT FROM: with `=` the null row would pass.
+    check("workout_sets_quality_check", sql`${t.quality} IS NULL OR (${t.counted} IS NOT DISTINCT FROM 'camera' AND ${t.repScores} IS NOT NULL)`),
     // 0249: a set counted by hand or by timer is nobody's analysis.
     check("workout_sets_hand_is_log_only_check", sql`${t.counted} NOT IN ('hand','timer') OR ${t.mode} = 'log_only'`),
     check("workout_sets_measured_in_check", sql`${t.measuredIn} IN ('reps','time')`),
