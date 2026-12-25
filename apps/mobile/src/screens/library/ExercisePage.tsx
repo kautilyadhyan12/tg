@@ -143,8 +143,9 @@ export function ExercisePage({
     <View style={styles.tagRow}>
       <View style={styles.tag}>
         <Icon name={countedWay === "hand" ? "timer" : "camera"} size={13} colour="textSoft" />
+        {/* The space after the words: measured a hair too narrow on a small phone, Android put "count" on a line of its own, out of sight (65g). */}
         <Txt kind="tiny" colour="textSoft" style={styles.tagWords}>
-          {counted}
+          {`${counted} `}
         </Txt>
       </View>
     </View>
