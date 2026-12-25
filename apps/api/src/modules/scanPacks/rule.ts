@@ -6,8 +6,8 @@
 // a refund takes back what is unused of that pack, never more, and never what was used; extra scans are spent oldest
 // pack first. A purchase gone from RevenueCat's list is read as refunded: UNVERIFIED (a community answer of RevenueCat's
 // staff, seen in a search's summary; its documents do not say), proved by 21i-iii with a licence tester's purchase,
-// consumed and refunded, on release day before any tester can buy. An answer that does not hold a list we can read gives nothing and
-// takes nothing back. An answer older than the one that gave a pack never takes it back, and one older than the one
+// consumed and refunded, on release day before any tester can buy. A purchase that does not read
+// gives nothing, and while one does not, nothing is taken back. An answer older than the one that gave a pack never takes it back, and one older than the one
 // that found it gone never brings it back (a refund the store reverses comes back with a newer answer).
 //
 // A purchase follows RevenueCat's record, as KWAZO Pro does: restored on another account of ours, what the pack has
@@ -19,11 +19,13 @@
 import {
   MOST_SCANS_A_DAY,
   revenueCatOneTimePurchasesSchema,
-  revenueCatPackPurchasesSchema,
+  revenueCatOneTimePurchaseSchema,
   revenueCatPurchaseIdSchema,
+  revenueCatPurchaseListSchema,
   scanPackProduct,
   scanPackStoreSchema,
   type RevenueCatCustomer,
+  type RevenueCatOneTimePurchase,
   type ScanPackStore,
 } from "@app/shared";
 
@@ -37,26 +39,35 @@ export interface PackPurchase {
   boughtAt: Date;
 }
 
-export type PackReading =
-  /** The record's one-time purchases, read whole: the packs a store that counts sold; the id of every purchase listed,
-   *  whatever its product; and the products a store sold that this server does not know. */
-  | { kind: "read"; packs: PackPurchase[]; listed: ReadonlySet<string>; unknownProducts: string[]; answeredAt: Date }
-  /** A list we cannot read: nothing is given or taken back, and Sentry hears of it. */
-  | { kind: "unknown"; answeredAt: Date };
+/** The record's one-time purchases, read purchase by purchase. */
+export interface PackReading {
+  /** The packs a store that counts sold. */
+  packs: PackPurchase[];
+  /** The id of every purchase listed, whatever its product. */
+  listed: ReadonlySet<string>;
+  /** The products a store sold, or may have, that this server does not know. */
+  unknownProducts: string[];
+  /** Every purchase of ours was read. When one was not, the others are given all the same, nothing is taken back on this
+   *  answer (the one that did not read may be a pack we hold), and Sentry hears of it. */
+  whole: boolean;
+  answeredAt: Date;
+}
 
-/** The ids of the purchases in one product's list, of any product and in any other shape. */
-const idsIn = (list: unknown): string[] =>
-  Array.isArray(list)
-    ? list.flatMap((purchase: unknown) => {
-        const read = revenueCatPurchaseIdSchema.safeParse(purchase);
-        return read.success ? [read.data.id] : [];
-      })
-    : [];
-
-/** Whether a store that counts sold something in this list, or it cannot be read, so somebody may have paid. */
-function maybePaid(list: unknown): boolean {
-  const read = revenueCatPackPurchasesSchema.safeParse(list);
-  return !read.success || read.data.some((purchase) => scanPackStoreSchema.safeParse(purchase.store).success);
+/** One product's list, each purchase by itself: one that does not read never hides the others (21l's round one, L1). */
+function readList(list: unknown): { purchases: RevenueCatOneTimePurchase[]; ids: string[]; whole: boolean } {
+  const entries = revenueCatPurchaseListSchema.safeParse(list);
+  if (!entries.success) return { purchases: [], ids: [], whole: false };
+  const purchases: RevenueCatOneTimePurchase[] = [];
+  const ids: string[] = [];
+  let whole = true;
+  for (const entry of entries.data) {
+    const named = revenueCatPurchaseIdSchema.safeParse(entry);
+    if (named.success) ids.push(named.data.id);
+    const purchase = revenueCatOneTimePurchaseSchema.safeParse(entry);
+    if (purchase.success) purchases.push(purchase.data);
+    else whole = false;
+  }
+  return { purchases, ids, whole };
 }
 
 /** What RevenueCat's record says its owner bought. A purchase of another product, or from a store whose purchases
@@ -64,35 +75,38 @@ function maybePaid(list: unknown): boolean {
 export function readScanPacks(customer: RevenueCatCustomer): PackReading {
   const answeredAt = new Date(customer.request_date_ms);
   const raw = customer.subscriber.non_subscriptions;
-  if (raw === undefined || raw === null) return { kind: "read", packs: [], listed: new Set(), unknownProducts: [], answeredAt };
-  const byProduct = revenueCatOneTimePurchasesSchema.safeParse(raw);
-  if (!byProduct.success) return { kind: "unknown", answeredAt };
   const packs: PackPurchase[] = [];
   const listed = new Set<string>();
   const unknownProducts: string[] = [];
+  if (raw === undefined || raw === null) return { packs, listed, unknownProducts, whole: true, answeredAt };
+  const byProduct = revenueCatOneTimePurchasesSchema.safeParse(raw);
+  if (!byProduct.success) return { packs, listed, unknownProducts, whole: false, answeredAt };
+  let whole = true;
   for (const [key, list] of Object.entries(byProduct.data)) {
-    for (const id of idsIn(list)) listed.add(id);
+    const read = readList(list);
+    for (const id of read.ids) listed.add(id);
+    const sold = read.purchases.flatMap((purchase) => {
+      const store = scanPackStoreSchema.safeParse(purchase.store);
+      return store.success ? [{ purchase, store: store.data }] : [];
+    });
     const product = scanPackProduct(key);
     if (product === null) {
-      if (maybePaid(list)) unknownProducts.push(key);
+      if (sold.length > 0 || !read.whole) unknownProducts.push(key);
       continue;
     }
-    const parsed = revenueCatPackPurchasesSchema.safeParse(list);
-    if (!parsed.success) return { kind: "unknown", answeredAt };
-    for (const purchase of parsed.data) {
-      const store = scanPackStoreSchema.safeParse(purchase.store);
-      if (!store.success) continue;
+    if (!read.whole) whole = false;
+    for (const { purchase, store } of sold) {
       packs.push({
         purchaseRef: purchase.id,
         productId: product.productId,
-        store: store.data,
+        store,
         sandbox: purchase.is_sandbox,
         scans: product.scans,
         boughtAt: new Date(purchase.purchase_date),
       });
     }
   }
-  return { kind: "read", packs, listed, unknownProducts, answeredAt };
+  return { packs, listed, unknownProducts, whole, answeredAt };
 }
 
 /** A pack we hold, as `repo.ts` reads it. */
@@ -129,8 +143,6 @@ export interface PackDecision {
  *  take back. */
 export function decidePacks(input: { held: readonly HeldPack[]; elsewhere: readonly PackElsewhere[]; reading: PackReading; recordId: string }): PackDecision {
   const { held, elsewhere, reading, recordId } = input;
-  const none: PackDecision = { give: [], move: [], refund: [], restore: [] };
-  if (reading.kind === "unknown") return none;
   const inRecord = new Set(reading.packs.map((p) => p.purchaseRef));
   const heldRefs = new Set([...held, ...elsewhere].map((p) => p.purchaseRef));
   const after = (a: Date, b: Date): boolean => a.getTime() > b.getTime();
@@ -143,7 +155,7 @@ export function decidePacks(input: { held: readonly HeldPack[]; elsewhere: reado
       const purchase = listed.find((p) => p.purchaseRef === from.purchaseRef);
       return purchase !== undefined && after(reading.answeredAt, from.answeredAt) ? [{ from, purchase }] : [];
     }),
-    refund: held.filter((p) => p.recordId === recordId && p.refunded === null && !reading.listed.has(p.purchaseRef) && after(reading.answeredAt, p.answeredAt)),
+    refund: reading.whole ? held.filter((p) => p.recordId === recordId && p.refunded === null && !reading.listed.has(p.purchaseRef) && after(reading.answeredAt, p.answeredAt)) : [],
     restore: held.filter((p) => p.recordId === recordId && p.refunded !== null && inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.refunded.answeredAt)),
   };
 }

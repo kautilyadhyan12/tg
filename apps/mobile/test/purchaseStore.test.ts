@@ -341,8 +341,10 @@ describe("extra photo scans (21i-ii)", () => {
     // The server puts another on sale that this store does not hold: nothing is sold, and never the one priced before.
     expect(await store.packPrice(MAYA, "kwazo_scans_200")).toEqual({ kind: "none" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "failed" });
-    productsError = coded("10");
+    // A price read, then one that could not be: the one before it is forgotten, never bought on an old price.
     products = [PACK];
+    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹99.00" });
+    productsError = coded("10");
     expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "offline" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "failed" });
     expect(calls.filter((c) => /^(getProducts|purchaseStoreProduct)/.test(c)).slice(0, 3)).toEqual([

@@ -87,7 +87,7 @@ const CONSUMER_TRIAL_DAYS = 0;
 
 // Prices in integer minor units (R6.1) — $79 is 7900, ₹7,500 is 750000. No
 // float ever touches money.
-const consumerRows: PlanSeed[] = [
+export const consumerRows: readonly PlanSeed[] = [
   {
     code: "free",
     audience: "consumer",

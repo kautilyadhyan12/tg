@@ -42,16 +42,18 @@ export const revenueCatOneTimePurchaseSchema = z
     store: z.string().min(1).max(40),
   })
   .loose();
+export type RevenueCatOneTimePurchase = z.infer<typeof revenueCatOneTimePurchaseSchema>;
 
 /** The `non_subscriptions` object, keyed by product. Read apart from the rest of the record (`storePlans.ts` keeps it
- *  as unknown), and only our own products' lists are read whole: a shape this does not know gives no scans and takes
- *  none back, and never stops KWAZO Pro, or another product's, being read. */
+ *  as unknown), and purchase by purchase: one in a shape this does not know gives no scans, lets none be taken back on
+ *  that answer, and never stops KWAZO Pro, or any other purchase, being read. */
 export const revenueCatOneTimePurchasesSchema = z.record(z.string().max(200), z.unknown());
 /** The product a key of `non_subscriptions` is: its id, alone or with one of Google Play's purchase options after a
  *  colon, as its subscriptions carry a base plan (21e-v); null for one that gives no scans we know of. */
 export const scanPackProduct = (key: string): (typeof SCAN_PACK_PRODUCTS)[number] | null =>
   SCAN_PACK_PRODUCTS.find(({ productId }) => key === productId || key.startsWith(`${productId}:`)) ?? null;
-export const revenueCatPackPurchasesSchema = z.array(revenueCatOneTimePurchaseSchema).max(10_000);
+/** One product's list, each purchase in it read apart. */
+export const revenueCatPurchaseListSchema = z.array(z.unknown()).max(10_000);
 /** Any purchase, of a product we do not know too: its id alone, by which a pack already held is known to be there still. */
 export const revenueCatPurchaseIdSchema = z.object({ id: z.string().min(1) }).loose();
 

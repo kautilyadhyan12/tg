@@ -365,8 +365,8 @@ Paid once (Kd, 2026-12-09 and 2026-12-15, `rulings/2026-12-15-21i-i.md`); what i
 21l's, below (as first built: 100 for ₹49, to a member of a business on India's price list alone). Read
 from the same RevenueCat record, in the same locked step as the plan above, from `non_subscriptions`: each
 purchase from Google Play or the App Store gives its product's scans once, by RevenueCat's own purchase id
-(`scan_packs`, unique); the Test Store and a gift give none; a list that does not parse gives and takes
-nothing, and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
+(`scan_packs`, unique); the Test Store and a gift give none; a purchase that does not parse gives
+nothing, lets none be taken back (21l), and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
 is refunded: it takes back what that pack has unused, packs spent oldest first, so a refund never reaches
 another pack's scans; one back in a newer answer is given back. That RevenueCat takes a refunded purchase out
 of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-iii proves both with
@@ -425,7 +425,8 @@ own by the country of the person's store account, so the server never learns whi
 `SCAN_PACK_PRODUCTS` (`packages/shared/src/scanPacks.ts`) is every product that gives scans with its number; none is ever
 taken off it (`kwazo_scans_100` still gives 100, and is never on sale), and a purchase gives its own product's scans. A held
 pack is refunded only when its purchase is nowhere in the record, under any product; one listed under a product the server
-does not know gives nothing, takes nothing back and is logged (`scan_pack.unknown_product`). Offered to a member of any
+does not know gives nothing, takes nothing back and is logged (`scan_pack.unknown_product`). Each purchase is read by itself: one
+of ours that does not read is logged (`scan_pack.unreadable`), the others are given, and nothing is taken back on that answer. Offered to a member of any
 business whose plan is live (`trialing`, `active`, `past_due`), in any currency, with fewer than 15 scans a day of their own
 and none set by Kd; never on KWAZO Pro or the free plan. `onSale` (`productId`, `scans`) tells the phone what to ask its
 store for and the number to say, so the phone holds neither; until the store has said its price the camera's button says

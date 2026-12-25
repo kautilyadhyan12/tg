@@ -47,15 +47,25 @@ What each thing costs is `packages/shared/src/storePrices.ts` (`rulings/2026-12-
 $1.99, in India ₹99.
 
 Before step 2 sends it to testers, and with the live server on the same commit (the server first: it is what tells the phone
-which product to sell):
+which product to sell). Once a pack of 150 is sold, the live server is never put back to a commit from before 21l (pull request
+906): the older rule would take the 150 back as refunded.
+
+0. **Google's 15 % fee.** On KWAZO Pro Google takes 15 % by itself; on a one-time product only from a developer enrolled in its
+   15 % service fee tier, otherwise 30 % (Google, "Service fees" and "Enroll in the 15% service fee tier", read 2026-12-25; at
+   30 % the ₹99 still leaves ₹38 in the worst case). Play Console → the **Associated developer accounts** page → create an
+   **Account Group**, say whether Kd has other developer accounts, accept the tier's terms. It needs his payments profile. Kd's own.
 
 1. **Test and release** → **Testing** → **Internal testing** → **Create new release** → upload the `.aab` → **Save** and roll
    it out to internal testing alone. Google lets products be made only once a file that takes payments is uploaded.
 2. **Monetize with Play** → **Products** → **One-time products** → **Create**: product id `kwazo_scans_150`, price $1.99, every
-   other country converted from it by Google, then India's own typed by hand, ₹99; sold in every country; **Activate**. **Settings** → **License testing**: the phone's Google account.
+   other country converted from it by Google, then India's own typed by hand, ₹99; sold in every country; **Activate**. Its
+   buy option must read **Backwards compatible** (Google marks the first one made so by itself; RevenueCat's staff say its package
+   shows no other). **Settings** → **License testing**: the phone's Google account.
    **Monetize with Play** → **Products** → **Subscriptions** → `kwazo_pro`: base plan `monthly` at $7.99 and `yearly` at $69.99,
-   every other country converted by Google; then India's own typed by hand, ₹199 and ₹1,499.
-3. RevenueCat → KWAZO (Play Store) → the product `kwazo_scans_150`, type **Consumable**, attached to no entitlement.
+   every other country converted by Google; then India's own typed by hand, ₹199 and ₹1,499; **Activate** each base plan.
+3. RevenueCat → KWAZO (Play Store) → the product `kwazo_scans_150`, type **Consumable**, attached to no entitlement; and
+   `kwazo_pro`'s two base plans, `monthly` and `yearly`, each attached to the entitlement `pro` and put in the default offering, in
+   its **Monthly** and **Annual** packages. The KWAZO Pro page reads its two prices from that offering: without it, no price shows.
    Read the prices back by eye with Kd, before anybody buys, and write down what each says: Play Console's price table for the
    three prices in **India** and the **United States** against `storePrices.ts`; whether they hold tax inside. The camera's box
    on Kd's phone (step 4) must say ₹99, and KWAZO Pro's page on Kd's phone (an Indian Google account) must say ₹199 and ₹1,499: if it says any

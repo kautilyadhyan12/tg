@@ -12,7 +12,7 @@ import Fastify from "fastify";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { scanPacksViewSchema, type VisionEvidence } from "@app/shared";
+import { GYM_TRIAL_SCANS, scanPacksViewSchema, type VisionEvidence } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { quotaLeft, requireQuota, refundUse, type CountedUse } from "../src/modules/quotas/service.js";
@@ -146,9 +146,12 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
   const memberOf = async (userId: string, planCode: string, status: "active" | "trialing" | "past_due" | "expired" = "active") => {
     const rows = await sql<{ id: string }[]>`INSERT INTO gyms (slug, name, owner_user_id) VALUES (${`${PREFIX}${String(seq++)}`}, 'Zqx Gym', ${userId}) RETURNING id`;
     const gym = rows[0]?.id ?? "";
+    // A free trial as the app writes one: no payment company, its last day, and its scans for the whole trial.
+    const trial = status === "trialing";
     await sql`
-      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider)
-      SELECT 'gym', ${gym}, id, ${status}, 'pilot' FROM plans WHERE code = ${planCode}`;
+      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, trial_ends_at, trial_member_scans)
+      SELECT 'gym', ${gym}, id, ${status}, ${trial ? "none" : "pilot"}, ${trial ? new Date(Date.now() + 20 * DAY) : null}, ${trial ? GYM_TRIAL_SCANS : null}
+      FROM plans WHERE code = ${planCode}`;
     await sql`INSERT INTO gym_members (gym_id, user_id) VALUES (${gym}, ${userId})`;
   };
   const ownPlan = async (userId: string, code: string) => {
@@ -250,6 +253,17 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     expect(await packs(priya.id)).toEqual([expect.objectContaining({ purchase_ref: "rc-tx-known", scans: 150, taken_back: 0, refunded: false })]);
     expect((await view(priya.access)).left).toBe(150);
     expect(errors).toEqual(["scan_pack.unknown_product"]);
+  });
+
+  it("WORST THING (21l, round one's L1): one purchase that cannot be read never hides the one she just paid for, nor takes back one she holds", async () => {
+    const priya = await signedIn("Priya");
+    holdsNow(priya.id, [bought("rc-tx-held")]);
+    await applyStorePlan(deps(), priya.id);
+    holdsNow(priya.id, [bought("rc-tx-just-paid")], { [BEFORE]: [{ id: 42 }] });
+    expect(await applyStorePlan(deps(), priya.id)).toBe("applied");
+    expect((await packs(priya.id)).map((p) => [p.purchase_ref, p.scans, p.refunded])).toEqual([["rc-tx-held", 150, false], ["rc-tx-just-paid", 150, false]]);
+    expect((await view(priya.access)).left).toBe(300);
+    expect(errors).toEqual(["scan_pack.unreadable"]);
   });
 
   it("WORST THING (21l): a 150 restored on another account goes there with what it has unused, once", async () => {

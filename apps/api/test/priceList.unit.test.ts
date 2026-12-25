@@ -7,9 +7,9 @@
 //
 // An estimate held to a rule, not money handled: nothing here is charged or stored, so the sums are plain numbers.
 import { describe, expect, it } from "vitest";
-import { MOST_SCANS_A_DAY, STORE_PRICES } from "@app/shared";
+import { STORE_PRICES } from "@app/shared";
 import { z } from "zod";
-import { RETIRED_PLAN_CODES, orgRows } from "../src/db/seed.js";
+import { RETIRED_PLAN_CODES, consumerRows, orgRows } from "../src/db/seed.js";
 
 /** One photo scan, measured 2026-10-28 on OpenAI's GPT-6 Luna at high detail (`rulings/2026-10-28-33a.md`). */
 const SCAN_COST_USD = 0.000176;
@@ -47,12 +47,15 @@ const leftInIndia = (price: number, scans: number, store: StoreName): number =>
 const leftElsewhere = (price: number, scans: number, store: StoreName): number =>
   (price / HIGHEST_TAX) * (1 - STORE_FEE[store]) - scans * SCAN_COST_USD * SCAN_COST_TIMES - price * REVENUECAT;
 
-const MONTH_OF_SCANS = MOST_SCANS_A_DAY * 31;
-const YEAR_OF_SCANS = MOST_SCANS_A_DAY * 366;
 const { proMonthly, proYearly, scanPack } = STORE_PRICES;
 const STORES = ["Google Play", "the App Store"] as const;
 
 const memberScans = z.object({ meal_scan: z.object({ window: z.literal("day"), limit: z.number().int().positive() }) });
+/** KWAZO Pro's scans a day, read from its plan's own row in the seed, as the business sizes' are: more given there is
+ *  counted here (21l's round one, T1). */
+const proScansADay = (code: string): number => memberScans.parse(consumerRows.find((row) => row.code === code)?.entitlements).meal_scan.limit;
+const MONTH_OF_SCANS = proScansADay("pro_us_m") * 31;
+const YEAR_OF_SCANS = proScansADay("pro_us_y") * 366;
 
 interface Size {
   code: string;

@@ -23,9 +23,8 @@ export async function applyScanPacks(
 ): Promise<boolean> {
   const { userId, recordId, now, log } = input;
   const reading = readScanPacks(input.customer);
-  if (reading.kind === "unknown") {
-    log.error({ event: "scan_pack.unreadable" }, "RevenueCat's one-time purchases could not be read; no scans given or taken back");
-    return false;
+  if (!reading.whole) {
+    log.error({ event: "scan_pack.unreadable" }, "a purchase of extra scans in RevenueCat's record could not be read; those that read are given, and nothing is taken back");
   }
   // Somebody may have paid for something this server does not know how many scans to give for: Kd must look.
   if (reading.unknownProducts.length > 0) {
