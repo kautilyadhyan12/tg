@@ -739,6 +739,41 @@ d("people's own pictures (real Postgres, real disk)", () => {
       expect(await sql`SELECT 1 FROM gym_post_comments WHERE id = ${commentId} AND hidden_at IS NULL`).toHaveLength(1);
     });
 
+    it("a post and a comment removed while the person who reported them is being purged: each waits, and both finish", { timeout: T }, async () => {
+      const gym = await makeGym("Removed Meanwhile");
+      const maya = await member(gym, "Maya Patel");
+      const sam = await member(gym, "Sam Walker");
+      const omar = await member(gym, "Omar Haddad");
+      const [postId, otherId, commentId] = [randomUUID(), randomUUID(), randomUUID()];
+      for (const id of [postId, otherId]) await sql`INSERT INTO gym_posts (id, gym_id, author_user_id, post_key, body, by_member, hidden_at) VALUES (${id}, ${gym.id}, ${maya.userId}, ${randomUUID()}, 'Words', true, now())`;
+      await sql`INSERT INTO gym_post_comments (id, gym_id, post_id, author_user_id, by_member, comment_key, body, hidden_at) VALUES (${commentId}, ${gym.id}, ${otherId}, ${maya.userId}, true, ${randomUUID()}, 'Words', now())`;
+      // Each hidden thing has one report left, so the purge of its reporter shows it again.
+      await sql`INSERT INTO gym_post_reports (gym_id, post_id, user_id, reason) VALUES (${gym.id}, ${postId}, ${sam.userId}, 'spam')`;
+      await sql`INSERT INTO gym_post_reactions (gym_id, post_id, user_id, reaction) VALUES (${gym.id}, ${postId}, ${sam.userId}, 'like')`;
+      await sql`INSERT INTO gym_post_comment_reports (gym_id, comment_id, user_id, reason) VALUES (${gym.id}, ${commentId}, ${omar.userId}, 'spam')`;
+      await sql`INSERT INTO gym_post_comment_reactions (gym_id, comment_id, user_id, reaction) VALUES (${gym.id}, ${commentId}, ${omar.userId}, 'like')`;
+      await sql`UPDATE users SET status = 'deleted', deleted_at = now() - interval '30 days' WHERE id IN (${sam.userId}, ${omar.userId})`;
+      // A removal's own order: the post or the comment first, then what hangs on it.
+      const purge = (who: Person) => () => sql.begin((tx) => purgeUser(tx, who.userId, new Date()));
+      const post = await during(
+        (tx) => tx`SELECT 1 FROM gym_posts WHERE id = ${postId} FOR UPDATE`,
+        purge(sam),
+        async (tx) => {
+          await tx`DELETE FROM gym_post_reactions WHERE post_id = ${postId}`;
+          await tx`UPDATE gym_post_reports SET closed_at = now(), outcome = 'removed' WHERE post_id = ${postId}`;
+        },
+      );
+      const comment = await during(
+        (tx) => tx`SELECT 1 FROM gym_post_comments WHERE id = ${commentId} FOR UPDATE`,
+        purge(omar),
+        async (tx) => {
+          await tx`DELETE FROM gym_post_comment_reactions WHERE comment_id = ${commentId}`;
+          await tx`UPDATE gym_post_comment_reports SET closed_at = now(), outcome = 'removed' WHERE comment_id = ${commentId}`;
+        },
+      );
+      expect([post, comment]).toEqual(["purged", "purged"]);
+    });
+
     it("Keep on a photo hidden with no report left shows it again", { timeout: T }, async () => {
       const gym = await makeGym("None Left");
       const maya = await member(gym, "Maya Patel");

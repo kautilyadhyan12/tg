@@ -118,29 +118,30 @@ export async function postsPage(sql: SqlOrTx, gymId: string, reader: Reader, bef
 }
 
 /** The posts one person made as a member that this reader is sent, newest first, a pinned
- *  one in its own place, from `before` on. */
+ *  one in its own place, from `before` on. `wordsOnly`: their photos are for nobody, so a post of photos alone is not one. */
 export async function memberPostsPage(
   sql: SqlOrTx,
   gymId: string,
   reader: Reader,
   authorId: string,
+  wordsOnly: boolean,
   before: { at: string; id: string } | null,
   limit: number,
 ): Promise<PostRow[]> {
   const from = before === null ? sql`` : sql`AND (p.created_at, p.id) < (${before.at}::timestamptz, ${before.id}::uuid)`;
   const rows = await sql<RawPost[]>`
     SELECT * FROM (${posts(sql, gymId)}) p
-    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId} ${from}
+    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId} ${wordsOnly ? sql`AND p.body <> ''` : sql``} ${from}
     ORDER BY p.created_at DESC, p.id DESC
     LIMIT ${limit}`;
   return rows.map(toPost);
 }
 
-/** How many posts one person made as a member that this reader is sent. */
-export async function countMemberPosts(sql: SqlOrTx, gymId: string, reader: Reader, authorId: string): Promise<number> {
+/** How many posts one person made as a member that this reader is sent, as `memberPostsPage` sends them. */
+export async function countMemberPosts(sql: SqlOrTx, gymId: string, reader: Reader, authorId: string, wordsOnly: boolean): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM (${posts(sql, gymId)}) p
-    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId}`;
+    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId} ${wordsOnly ? sql`AND p.body <> ''` : sql``}`;
   return rows[0]?.n ?? 0;
 }
 
@@ -395,6 +396,11 @@ export async function stoppedAmong(sql: SqlOrTx, gymId: string, userIds: readonl
   const rows = await sql<{ user_id: string }[]>`
     SELECT user_id FROM gym_post_stops WHERE gym_id = ${gymId} AND user_id = ANY (${[...userIds]}::uuid[])`;
   return new Set(rows.map((r) => r.user_id));
+}
+
+/** Holds the gym as a row that names it does. Asked before the person: adding staff and Delete account take the two in that order. */
+export async function holdGym(tx: TransactionSql, gymId: string): Promise<void> {
+  await tx`SELECT 1 FROM gyms WHERE id = ${gymId} FOR KEY SHARE`;
 }
 
 /** Holds the person's membership of this gym, so their posts are counted, and a stop on

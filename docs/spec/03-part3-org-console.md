@@ -4870,7 +4870,7 @@ waited for (open, on a live plan, and the person not stopped from posting there)
 `user_picture_holds`, which end with their reports. Staff holding `posts.manage` see **Photos to check** first on Updates
 (`GET …/photo-checks`, `POST …/photo-checks/posts/:postId/allow`, `…/pictures/:pictureId/allow`), each covered until Show
 photo is pressed, and Allow only after that; the bell counts them. What a business's staff post for it is never checked.
-Twenty photos of one person's refused in a day, their own and their posts' together, and no more are looked at until the next
+Twenty photos of one person's refused, or not to be opened, in a day, their own and their posts' together, and no more are looked at until the next
 (429 `photos_day_full`).
 
 **As mended by the feature's two passes (2026-12-25): a photo that must not be shown stays gone.** Under 18, nobody sees a

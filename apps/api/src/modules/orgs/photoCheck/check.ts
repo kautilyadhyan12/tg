@@ -25,13 +25,13 @@ export interface CheckDeps {
   redis: Pick<RedisLike, "incrWithTtl" | "decrIfPositive">;
 }
 
-/** How many photos of one person's the check refuses in a day, their own and their posts' together, before it looks at no
- *  more: refused, a photo costs its sender nothing, and all of KWAZO asks OpenAI through one key. */
+/** How many photos of one person's the check refuses or cannot open in a day, their own and their posts' together, before it
+ *  looks at no more: neither costs its sender anything, and all of KWAZO asks OpenAI through one key. */
 export const PHOTOS_REFUSED_A_DAY = 20;
 const DAY_SECONDS = 24 * 60 * 60;
 
-/** The answer about each photo. Each is counted before it is asked about and given back unless it is refused, so that many
- *  sent at once are held to the day's too. */
+/** The answer about each photo. Each is counted before it is asked about and given back where it is fine or could not be
+ *  asked about, so that many sent at once are held to the day's too. */
 async function ask({ photoCheck, redis }: CheckDeps, userId: string, photos: readonly PhotoToCheck[]): Promise<PhotoAnswer[]> {
   const key = `photo-check-refused:${userId}`;
   const giveBack = async (n: number): Promise<void> => {
@@ -44,7 +44,7 @@ async function ask({ photoCheck, redis }: CheckDeps, userId: string, photos: rea
     throw new OrgsError(429, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS.day_full);
   }
   const answers = await Promise.all(photos.map((photo) => photoCheck.check(photo)));
-  await giveBack(answers.filter((answer) => answer !== "refused").length);
+  await giveBack(answers.filter((answer) => answer === "fine" || answer === "unavailable").length);
   return answers;
 }
 

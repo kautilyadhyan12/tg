@@ -301,7 +301,7 @@ export async function getStaffPosts(
 // The worst thing it could do: send a reader what Updates would not, the posts of somebody
 // they blocked or of somebody who has left. Both reads go through the feed's own `seenBy`.
 
-async function personPage<P extends { body: string; photos: readonly unknown[]; challengeResult: unknown }>(
+async function personPage<P>(
   deps: Pick<PostsDeps, "sql" | "now">,
   gymId: string,
   reader: repo.Reader,
@@ -309,13 +309,14 @@ async function personPage<P extends { body: string; photos: readonly unknown[]; 
   before: GymPostsCursor | undefined,
   shape: (rows: readonly repo.PostRow[]) => Promise<P[]>,
 ): Promise<{ posts: P[]; next: string | null; total: number }> {
+  const wordsOnly = (await peopleUnder18(deps.sql, [userId], deps.now())).has(userId);
   const [rows, total] = await Promise.all([
-    repo.memberPostsPage(deps.sql, gymId, reader, userId, before ?? null, GYM_POSTS_PAGE + 1),
-    repo.countMemberPosts(deps.sql, gymId, reader, userId),
+    repo.memberPostsPage(deps.sql, gymId, reader, userId, wordsOnly, before ?? null, GYM_POSTS_PAGE + 1),
+    repo.countMemberPosts(deps.sql, gymId, reader, userId, wordsOnly),
   ]);
   const shown = rows.slice(0, GYM_POSTS_PAGE);
   const last = shown[shown.length - 1];
-  return { posts: (await shape(shown)).filter(hasSomething), next: rows.length > GYM_POSTS_PAGE && last !== undefined ? cursorOf(last) : null, total };
+  return { posts: await shape(shown), next: rows.length > GYM_POSTS_PAGE && last !== undefined ? cursorOf(last) : null, total };
 }
 
 /** The posts one person made as a member, for a live app member of a gym on a live plan;
@@ -606,6 +607,7 @@ export async function addMemberPost(deps: PostsDeps, userId: string, gymId: stri
     if (shape.photos > 0) {
       // Asked again with the person held, as `removePhotosOf` holds them: found under 18 while the photos were being
       // checked, either this keeps nothing or that takes away what this kept.
+      await repo.holdGym(tx, gymId);
       if (!(await lockPerson(tx, userId))) throw notFound();
       await requireMayAddPhotos(tx, userId, at);
     }
