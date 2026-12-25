@@ -1,10 +1,10 @@
-// What the camera says about photo scans, and what it offers, once 100 extra can be bought (ROADMAP Stage 5 21i-ii; Kd's
-// drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md). A rule that picks who is offered what: every class of person, as the
+// What the camera says about photo scans, and what it offers, once extra ones can be bought (ROADMAP Stage 5 21i-ii and 21l;
+// Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md, and rulings/2026-12-25-india-pro-price-plan.md). A rule that picks who is offered what: every class of person, as the
 // server answers for them (`GET /v1/nutrition/photo-scans` and `GET /v1/nutrition/scan-packs`, as 21i-i built them).
 //
-// THE WORST THING: Priya pays ₹49 and the camera hides the scans she bought, or says she has scans she cannot use (Kd set
-// her scans himself on the admin page, 21i-i's H1); or somebody who may not buy them (a business outside India, KWAZO
-// Pro) is offered them; or a member of a business is sent to KWAZO Pro (Kd, 2026-12-13).
+// THE WORST THING: Priya pays $1.99 and the camera hides the scans she bought, or says she has scans she cannot use (Kd set
+// her scans himself on the admin page, 21i-i's H1); or it says a price in the wrong money; or somebody who may not buy them
+// (KWAZO Pro, the free plan) is offered them; or a member of a business is sent to KWAZO Pro (Kd, 2026-12-13).
 import { describe, expect, it } from "vitest";
 import type { PhotoScansLeft, ScanPacksView } from "@app/shared";
 import { PACK_WAIT_MS, buttonWords, canScanPhoto, labelCostWords, packWaitingFor, readPacksAfterPaying, scanFoot, wholePrice, type PackWaiting, type ScanFoot } from "../src/screens/food/scanPack";
@@ -18,14 +18,15 @@ const trial = (left: number, afterADay: number | null = 7): PhotoScansLeft => ({
 const trialUnread: PhotoScansLeft = { window: "trial", limit: 5, left: null, gymName: "Iron Temple", afterADay: 7 };
 const TRIAL_NOTE = "You have KWAZO through Iron Temple: 5 photo scans during its free trial, then 7 a day once its plan starts.";
 const TRIAL_USED = "You’ve used the 5 photo scans in Iron Temple’s free trial. Members get 7 a day once its plan starts.";
-const packs = (over: Partial<ScanPacksView>): ScanPacksView => ({ offered: false, left: 0, usableToday: 0, mostADay: 15, ...over });
+const ON_SALE = { productId: "kwazo_scans_150", scans: 150 };
+const packs = (over: Partial<ScanPacksView>): ScanPacksView => ({ offered: false, onSale: ON_SALE, left: 0, usableToday: 0, mostADay: 15, ...over });
 
 type Row = [name: string, scans: PhotoScansLeft | null, packs: ScanPacksView | null, pro: ProNow, sells: boolean, foot: ScanFoot];
 const NONE_LEFT_TODAY = "No photo scans left today. More tomorrow.";
 
 describe("the camera's line and offer, for every kind of person", () => {
   it.each<Row>([
-    // A member of a business on India's price list (offered), bought nothing yet.
+    // A member of a paying business (offered), bought nothing yet.
     ["Indian member, today's scans left", day(2), packs({ offered: true }), "pro", true, { line: "2 of 3 photo scans left today.", note: null, offer: "none" }],
     ["Indian member, today's used: the pack is offered", day(0), packs({ offered: true }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "buy" }],
     ["Indian member on an iPhone, which sells nothing yet: no offer", day(0), packs({ offered: true }), "pro", false, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
@@ -46,8 +47,10 @@ describe("the camera's line and offer, for every kind of person", () => {
     // Kd set the person's scans himself: the server offers nothing and lets none be used; the scans bought are not shown.
     ["WORST THING: Kd set her scans: bought scans never shown as usable", day(0, 0), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
     ["WORST THING: Kd set her scans to 3, one left: no extra ones beside it", day(1, 3), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: "1 of 3 photo scans left today.", note: null, offer: "none" }],
-    // A member of a business outside India (7 a day, the dollar list): never offered the pack, never sent to KWAZO Pro.
-    ["WORST THING: a business outside India: no pack, no KWAZO Pro", day(0, 7), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
+    // A member of a business outside India (7 a day, the dollar list): offered the pack too (Kd, 2026-12-25), never KWAZO Pro.
+    ["a business outside India, today's used: the pack is offered", day(0, 7), packs({ offered: true }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "buy" }],
+    ["a business outside India, today's left: nothing offered yet", day(1, 7), packs({ offered: true }), "pro", true, { line: "1 of 7 photo scans left today.", note: null, offer: "none" }],
+    ["WORST THING: the server offers it nothing: no pack, and no KWAZO Pro", day(0, 7), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
     // KWAZO Pro: 15 a day; packs bought before still show while they can be used.
     ["KWAZO Pro, all 15 used: nothing offered", day(0, 15), packs({ offered: false }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
     ["KWAZO Pro with scans bought before", day(4, 15), packs({ offered: false, left: 30, usableToday: 4 }), "pro", true, { line: "4 of 15 photo scans left today · 30 extra scans.", note: null, offer: "none" }],
@@ -117,24 +120,42 @@ describe("whether a photo can be scanned now, and what a label's photo costs", (
 
 describe("the store's price, said as the camera's button says it", () => {
   it.each([
-    ["₹49.00", "₹49"],
-    ["₹49", "₹49"],
-    ["₹1,049.00", "₹1,049"],
-    ["₹49.50", "₹49.50"],
-    ["$0.99", "$0.99"],
-    ["49,00 €", "49,00 €"],
-    ["€49,00", "€49"],
+    // As the two stores write prices in the countries they sell in.
+    ["₹189.00", "₹189"],
+    ["₹189", "₹189"],
+    ["₹1,499.00", "₹1,499"],
+    ["₹189.50", "₹189.50"],
+    ["$1.99", "$1.99"],
+    ["US$1.99", "US$1.99"],
+    ["1,99 €", "1,99 €"],
+    ["2,00 €", "2,00 €"],
+    ["€2,00", "€2"],
+    ["£1.99", "£1.99"],
+    ["¥300", "¥300"],
+    ["￥300", "￥300"],
+    ["CHF 2.00", "CHF 2"],
+    ["R$ 10,90", "R$ 10,90"],
+    // Thousands, never a coin: nothing is cut from them.
+    ["Rp 32.000", "Rp 32.000"],
+    ["Rp\u00a032.000", "Rp\u00a032.000"],
+    ["₫52,000", "₫52,000"],
+    ["52.000 ₫", "52.000 ₫"],
+    ["₩3,000", "₩3,000"],
+    ["COP 8,000.00", "COP 8,000"],
+    ["KWD 0.600", "KWD 0.600"],
   ])("%s is said %s", (store, said) => {
     expect(wholePrice(store)).toBe(said);
   });
 });
 
-describe("the camera's button says the store's price once it is read (round one, L3)", () => {
+describe("the camera's button says the server's number of scans, and the store's price once it is read (round one, L3; 21l)", () => {
   it.each([
-    [null, "Get 100 more photo scans · ₹49"],
-    ["₹59", "Get 100 more photo scans · ₹59"],
-  ])("%s", (price, words) => {
-    expect(buttonWords(price)).toBe(words);
+    ["WORST THING: before the store has answered, no price is said: never one in the wrong money", 150, null, "Get 150 more photo scans"],
+    ["in India", 150, "₹189", "Get 150 more photo scans · ₹189"],
+    ["in the United States", 150, "$1.99", "Get 150 more photo scans · $1.99"],
+    ["another number on sale one day: said as the server says it", 200, "$2.49", "Get 200 more photo scans · $2.49"],
+  ])("%s", (_name, scans, price, words) => {
+    expect(buttonWords(scans, price)).toBe(words);
   });
 });
 
@@ -162,7 +183,7 @@ describe("a payment on its way is said for the person who paid; a pending one fo
 
 describe("WORST THING: the count read after paying is the payer's alone", () => {
   const RAVI = { id: "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a" };
-  const VIEW = { offered: true, left: 100, usableToday: 12, mostADay: 15 };
+  const VIEW = { offered: true, onSale: ON_SALE, left: 150, usableToday: 12, mostADay: 15 };
   /** A session whose signed-in person the test moves between the two calls, as a sign-out and a sign-in would. */
   function sessionOf(steps: { after: (number | null)[]; answers?: unknown[] }) {
     const asked: string[] = [];

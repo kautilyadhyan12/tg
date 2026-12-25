@@ -1,7 +1,7 @@
-// 100 extra photo scans for ₹49 on the camera (ROADMAP Stage 5 21i-ii; Kd's drawing of 2026-12-15,
+// Extra photo scans on the camera (ROADMAP Stage 5 21i-ii and 21l; Kd's drawing of 2026-12-15,
 // rulings/2026-12-15-21i-ii.md), the whole app with the server and Google Play stood in for.
 //
-// THE WORST THING: Ravi, a member of an Indian business, pays ₹49 and the phone says scans were added that the server does
+// THE WORST THING: Ravi, a member of a paying business, pays and the phone says scans were added that the server does
 // not hold (or never says so when it does), or the purchase is made for anybody but the person signed in. The first tests.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import type { NutritionTargetsResponse } from "@app/shared";
@@ -21,8 +21,8 @@ const TARGETS: NutritionTargetsResponse = { targets: PLAN, missing: [], targetWr
 const IRON = { own: null, businesses: [{ id: "4c1d2e3f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron Temple Pune" }] };
 
 /** The server: today's 3 scans used, and Ravi's extra scans as the test sets them. */
-function serverFor(packs: { offered: boolean; left: number; usableToday: number }, opts: { scans?: object; pro?: boolean; routes?: Record<string, () => Reply> } = {}) {
-  const now = { ...packs, mostADay: 15 };
+function serverFor(packs: { offered: boolean; left: number; usableToday: number; onSale?: { productId: string; scans: number } }, opts: { scans?: object; pro?: boolean; routes?: Record<string, () => Reply> } = {}) {
+  const now = { onSale: { productId: "kwazo_scans_150", scans: 150 }, ...packs, mostADay: 15 };
   const fake = fakeServer({
     ...opts.routes,
     "/v1/auth/refresh": ok({ tokens: tokens(2) }),
@@ -54,9 +54,9 @@ function storeFor(answers: { price?: PackPriceAnswer; buy?: BuyAnswer; test?: bo
     prices: () => Promise.resolve({ kind: "none" }),
     buy: () => Promise.resolve({ kind: "failed" }),
     restore: () => Promise.resolve({ kind: "restored" }),
-    packPrice: (userId) => {
-      calls.push(`packPrice ${userId}`);
-      return Promise.resolve(answers.price ?? { kind: "ok", priceText: "₹49.00" });
+    packPrice: (userId, productId) => {
+      calls.push(`packPrice ${userId} ${productId}`);
+      return Promise.resolve(answers.price ?? { kind: "ok", priceText: "₹189.00" });
     },
     buyPack: (userId) => {
       calls.push(`buyPack ${userId}`);
@@ -72,7 +72,9 @@ async function openCamera(fake: ReturnType<typeof fakeServer>, store: PurchaseSt
   await fireEvent.press(await screen.findByRole("button", { name: "Scan food" }));
 }
 
-const BUTTON = "Get 100 more photo scans · ₹49";
+/** The camera's button before the store has said its price, and after. */
+const BUTTON = "Get 150 more photo scans";
+const PRICED = "Get 150 more photo scans · ₹189";
 const asked = (fake: ReturnType<typeof fakeServer>, path: string) => fake.asked.filter((a) => a.path === path);
 
 beforeEach(() => {
@@ -91,7 +93,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const ask: typeof check = (url, init) => {
       if (url.endsWith("/v1/subscription/check")) {
         checked += 1;
-        packs.left = 100;
+        packs.left = 150;
         packs.usableToday = 12;
       }
       return check(url, init);
@@ -99,19 +101,19 @@ describe("WORST THING: only the server's count says the scans were added, and on
     await openCamera({ ...fake, ask }, store);
     expect(await screen.findByText("No photo scans left today. More tomorrow.")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    expect(await screen.findByText("100 more photo scans")).toBeTruthy();
-    expect(screen.getByText("₹49")).toBeTruthy();
+    expect(await screen.findByText("150 more photo scans")).toBeTruthy();
+    expect(screen.getByText("₹189")).toBeTruthy();
     expect(screen.getByText("Used after your 3 daily scans")).toBeTruthy();
     expect(screen.getByText("They don’t expire")).toBeTruthy();
     expect(screen.getByText("Up to 15 scans a day in total")).toBeTruthy();
     expect(screen.getByText("Paid through Google Play.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹189" }));
     expect(await screen.findByText("Scans added")).toBeTruthy();
-    expect(screen.getByText("You now have 100 extra photo scans.")).toBeTruthy();
+    expect(screen.getByText("You now have 150 extra photo scans.")).toBeTruthy();
     expect(checked).toBe(1);
-    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id}`, `buyPack ${RAVI.id}`]);
+    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id} kwazo_scans_150`, `buyPack ${RAVI.id}`]);
     await fireEvent.press(screen.getByRole("button", { name: "Scan a meal" }));
-    expect(await screen.findByText("100 extra photo scans left.")).toBeTruthy();
+    expect(await screen.findByText("150 extra photo scans left.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
   });
 
@@ -121,16 +123,16 @@ describe("WORST THING: only the server's count says the scans were added, and on
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
     expect(await screen.findByText("Paid through the App Store.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹189" }));
     const box = within(await screen.findByTestId("scan-pack-waiting"));
     expect(box.getByText("The App Store has your payment. Your scans can take a minute to show here.")).toBeTruthy();
     expect(screen.queryByText("Scans added")).toBeNull();
     expect(screen.queryByText(/Google Play/)).toBeNull();
-    packs.left = 100;
+    packs.left = 150;
     packs.usableToday = 12;
     await fireEvent.press(box.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText("Scans added")).toBeTruthy();
-    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id}`, `buyPack ${RAVI.id}`]);
+    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id} kwazo_scans_150`, `buyPack ${RAVI.id}`]);
   });
 
   it("on an iPhone: an Apple Account the App Store sells nothing to, in Apple's words", async () => {
@@ -144,7 +146,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ apple: true, buy: { kind: "pending" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     expect(within(await screen.findByTestId("scan-pack-waiting")).getByText("Your scans are added once your purchase is approved.")).toBeTruthy();
   });
 
@@ -152,7 +154,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const { fake, packs } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor());
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     expect(await screen.findByText("Payment received")).toBeTruthy();
     const box = within(screen.getByTestId("scan-pack-waiting"));
     expect(box.getByText("Google Play has your payment. Your scans can take a minute to show here.")).toBeTruthy();
@@ -167,17 +169,17 @@ describe("WORST THING: only the server's count says the scans were added, and on
     expect(screen.getByText("Google Play has your payment. Your scans can take a minute to show here.")).toBeTruthy();
     expect(screen.queryByText("No photo scans left today. More tomorrow.")).toBeNull();
     expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
-    packs.left = 100;
+    packs.left = 150;
     packs.usableToday = 12;
     await fireEvent.press(screen.getByRole("button", { name: "Check again" }));
-    expect(await screen.findByText("100 extra photo scans left.")).toBeTruthy();
+    expect(await screen.findByText("150 extra photo scans left.")).toBeTruthy();
   });
 
   it("a payment Google is waiting for (UPI, a bank): said in the box and on the camera after it is closed", async () => {
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ buy: { kind: "pending" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     expect(await screen.findByText("Payment pending")).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
@@ -194,7 +196,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     // The box names the store this copy sells through, never Google Play for the Test Store (21e-ii's round one, L6).
     expect(await screen.findByText("Paid through the Test Store.")).toBeTruthy();
     expect(screen.queryByText("Paid through Google Play.")).toBeNull();
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     expect(await screen.findByText("This was RevenueCat's Test Store, which sells for nothing. No scans are added for it.")).toBeTruthy();
     expect(screen.queryByText("Scans added")).toBeNull();
   });
@@ -206,7 +208,7 @@ describe("the box, as Ravi meets it", () => {
     await openCamera(fake, storeFor());
     await screen.findByRole("button", { name: BUTTON });
     await fireEvent.press(screen.getByRole("button", { name: "Take photo" }));
-    expect(await screen.findByText("100 more photo scans")).toBeTruthy();
+    expect(await screen.findByText("150 more photo scans")).toBeTruthy();
     expect(camera.pictures).toBe(0);
     expect(asked(fake, "/v1/nutrition/analyze-photo")).toEqual([]);
   });
@@ -216,24 +218,24 @@ describe("the box, as Ravi meets it", () => {
     const store = storeFor({ buy: { kind: "cancelled" } });
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     await waitFor(() => {
       expect(store.calls).toContain(`buyPack ${RAVI.id}`);
     });
-    expect(screen.getByText("100 more photo scans")).toBeTruthy();
+    expect(screen.getByText("150 more photo scans")).toBeTruthy();
     expect(asked(fake, "/v1/subscription/check")).toEqual([]);
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => {
-      expect(screen.queryByText("100 more photo scans")).toBeNull();
+      expect(screen.queryByText("150 more photo scans")).toBeNull();
     });
-    expect(screen.getByRole("button", { name: BUTTON })).toBeTruthy();
+    expect(screen.getByRole("button", { name: PRICED })).toBeTruthy();
   });
 
   it("Google still finishing the last purchase: a second one is not made, and it is said", async () => {
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ buy: { kind: "already" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     expect(await screen.findByText("Google Play is still finishing your last purchase. Check again in a minute.")).toBeTruthy();
   });
 
@@ -256,11 +258,34 @@ describe("the box, as Ravi meets it", () => {
 
   it("round one's L3: once the store has said its price, the camera's button says the same one", async () => {
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
-    await openCamera(fake, storeFor({ price: { kind: "ok", priceText: "₹59.00" } }));
-    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    expect(await screen.findByRole("button", { name: "Buy for ₹59" })).toBeTruthy();
+    await openCamera(fake, storeFor({ price: { kind: "ok", priceText: "$1.99" } }));
+    // Before the store has answered: no price at all, never one in another country's money (21l).
+    expect(await screen.findByRole("button", { name: BUTTON })).toBeTruthy();
+    expect(screen.queryByText(/₹|\$/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: BUTTON }));
+    expect(await screen.findByRole("button", { name: "Buy for $1.99" })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
-    expect(await screen.findByRole("button", { name: "Get 100 more photo scans · ₹59" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Get 150 more photo scans · $1.99" })).toBeTruthy();
+  });
+
+  it("WORST THING (21l): what is on sale is the server's word: the number said, and the product the store is asked for", async () => {
+    const { fake } = serverFor({ offered: true, left: 0, usableToday: 0, onSale: { productId: "kwazo_scans_200", scans: 200 } });
+    const store = storeFor();
+    await openCamera(fake, store);
+    await fireEvent.press(await screen.findByRole("button", { name: "Get 200 more photo scans" }));
+    expect(await screen.findByText("200 more photo scans")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Buy for ₹189" })).toBeTruthy();
+    expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id} kwazo_scans_200`]);
+    expect(screen.queryByText(/150|100/)).toBeNull();
+  });
+
+  it("a member of a business outside India, 7 a day used: offered the scans, in dollars (Kd, 2026-12-25)", async () => {
+    const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 }, { scans: { window: "day", limit: 7, left: 0 } });
+    await openCamera(fake, storeFor({ price: { kind: "ok", priceText: "$1.99" } }));
+    await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
+    expect(await screen.findByText("Used after your 7 daily scans")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Buy for $1.99" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See KWAZO Pro" })).toBeNull();
   });
 
   it("round one's H1: a payment Google never finishes never shuts Ravi out: the shutter opens the box on it, with Check again", async () => {
@@ -268,7 +293,7 @@ describe("the box, as Ravi meets it", () => {
     const store = storeFor({ buy: { kind: "pending" } });
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     await fireEvent.press(within(await screen.findByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByTestId("scan-pack-waiting")).toBeNull();
@@ -306,7 +331,7 @@ describe("WORST THING: nobody else is told of Ravi's payment", () => {
         : fake.ask(url, init);
     await openCamera({ ...fake, ask }, storeFor());
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹49" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
     await fireEvent.press(within(await screen.findByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByTestId("scan-pack-waiting")).toBeNull();
@@ -352,7 +377,7 @@ describe("a member of a business on its free trial (4a-i)", () => {
 });
 
 describe("who is never offered the scans", () => {
-  it("a member of a business outside India: no button, and the shutter scans as before", async () => {
+  it("somebody the server offers nothing (their scans set by KWAZO): no button, and the shutter scans as before", async () => {
     const { fake } = serverFor({ offered: false, left: 0, usableToday: 0 }, { scans: { window: "day", limit: 7, left: 0 } });
     await openCamera(fake, storeFor());
     expect(await screen.findByText("No photo scans left today. More tomorrow.")).toBeTruthy();

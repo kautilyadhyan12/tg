@@ -8,7 +8,7 @@
 // Exercises = the full Part 2 §6 catalog (58) from @app/shared's reviewed
 // table; definitions / achievements seeds land with their own tasks.
 import { desc, eq, inArray } from "drizzle-orm";
-import { CATALOG_58, GYM_TRIAL_DAYS, exerciseDefinitionSchema, exerciseNameKey } from "@app/shared";
+import { CATALOG_58, GYM_TRIAL_DAYS, STORE_PRICES, exerciseDefinitionSchema, exerciseNameKey } from "@app/shared";
 import squatDef from "@app/engine/definitions/squat.json" with { type: "json" };
 import jumpSquatDef from "@app/engine/definitions/jump_squat.json" with { type: "json" };
 import chairSquatDef from "@app/engine/definitions/chair_squat.json" with { type: "json" };
@@ -103,10 +103,11 @@ const consumerRows: PlanSeed[] = [
     code: "pro_us_m",
     audience: "consumer",
     nameKey: "plan.pro_us_m",
-    // $7.99 a month in every country, bought through Google Play or the App Store (Kd, 2026-12-05,
-    // rulings/2026-12-05-21e-plan.md: "7.99 monthly is decided"; replaces RULINGS 2026-09-22's $10).
-    // The store charges the person; this row is what the plan is, for our records.
-    priceMinor: 799,
+    // $7.99 a month, bought through Google Play or the App Store (Kd, 2026-12-05,
+    // rulings/2026-12-05-21e-plan.md: "7.99 monthly is decided"); ₹199 in India (Kd, 2026-12-25,
+    // rulings/2026-12-25-india-pro-price-plan.md). The store charges the person, and the server never learns which
+    // price they paid: this row is what the plan is, never read as money somebody paid.
+    priceMinor: STORE_PRICES.proMonthly.usd,
     currency: "USD",
     interval: "month",
     trialDays: CONSUMER_TRIAL_DAYS,
@@ -117,7 +118,7 @@ const consumerRows: PlanSeed[] = [
     code: "pro_us_y",
     audience: "consumer",
     nameKey: "plan.pro_us_y",
-    priceMinor: 6999, // $69.99 a year (Kd, 2026-12-05: "69.99"; replaces 2026-08-25's $110)
+    priceMinor: STORE_PRICES.proYearly.usd, // $69.99 a year (Kd, 2026-12-05: "69.99"); ₹1,499 in India, as above
     currency: "USD",
     interval: "year",
     trialDays: CONSUMER_TRIAL_DAYS,

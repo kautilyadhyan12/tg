@@ -7,6 +7,7 @@
 //
 // An estimate held to a rule, not money handled: nothing here is charged or stored, so the sums are plain numbers.
 import { describe, expect, it } from "vitest";
+import { MOST_SCANS_A_DAY, STORE_PRICES } from "@app/shared";
 import { z } from "zod";
 import { RETIRED_PLAN_CODES, orgRows } from "../src/db/seed.js";
 
@@ -28,6 +29,28 @@ const FEES: Record<string, { rate: number; fixed: number; perUsd: number }> = {
   USD: { rate: 0.05, fixed: 0.5, perUsd: 1 },
   INR: { rate: 0.029 * 1.18, fixed: 0, perUsd: INR_PER_USD },
 };
+
+/** What Google Play and the App Store sell (ROADMAP Stage 5 21l), held to the worst case Kd was shown on 2026-12-25
+ *  (`rulings/2026-12-25-india-pro-price-plan.md`), everything at once: every scan used every day, in a month of 31 days
+ *  and a year of 366, each at four times what it was measured at; tax inside the price; the store's fee; RevenueCat's 1 %. */
+const STORE_FEE = { "Google Play": 0.15, "the App Store": 0.3 } as const;
+type StoreName = keyof typeof STORE_FEE;
+/** India's GST, inside the price and on the store's fee; the highest sales tax of any country, inside the price. */
+const GST = 1.18;
+const HIGHEST_TAX = 1.27;
+const REVENUECAT = 0.01;
+
+/** What is left in India, in rupees, of a thing sold for `price` rupees that gives `scans` scans. */
+const leftInIndia = (price: number, scans: number, store: StoreName): number =>
+  price / GST - price * STORE_FEE[store] * GST - scans * SCAN_COST_USD * SCAN_COST_TIMES * INR_PER_USD - price * REVENUECAT;
+/** What is left outside India, in dollars, of a thing sold for `price` dollars. */
+const leftElsewhere = (price: number, scans: number, store: StoreName): number =>
+  (price / HIGHEST_TAX) * (1 - STORE_FEE[store]) - scans * SCAN_COST_USD * SCAN_COST_TIMES - price * REVENUECAT;
+
+const MONTH_OF_SCANS = MOST_SCANS_A_DAY * 31;
+const YEAR_OF_SCANS = MOST_SCANS_A_DAY * 366;
+const { proMonthly, proYearly, scanPack } = STORE_PRICES;
+const STORES = ["Google Play", "the App Store"] as const;
 
 const memberScans = z.object({ meal_scan: z.object({ window: z.literal("day"), limit: z.number().int().positive() }) });
 
@@ -148,6 +171,41 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
       expect(retired.has(code), `${code} switched off`).toBe(true);
     }
     expect(orgRows.filter((row) => retired.has(row.code)).map((row) => row.code)).toEqual([]);
+  });
+
+  it("the stores charge what Kd decided (2026-12-05 and 2026-12-25)", () => {
+    expect(proMonthly).toEqual({ usd: 799, inr: 19900 }); // $7.99, ₹199
+    expect(proYearly).toEqual({ usd: 6999, inr: 149900 }); // $69.99, ₹1,499
+    expect(scanPack).toEqual({ productId: "kwazo_scans_150", scans: 150, usd: 199, inr: null }); // $1.99, India's converted by the store
+  });
+
+  it.each(STORES)("everything sold through %s leaves money in the worst case, in India and everywhere else", (store) => {
+    const left: Record<string, number> = {
+      "KWAZO Pro in India, a month": leftInIndia(proMonthly.inr / 100, MONTH_OF_SCANS, store),
+      "KWAZO Pro in India, a year": leftInIndia(proYearly.inr / 100, YEAR_OF_SCANS, store),
+      "KWAZO Pro elsewhere, a month": leftElsewhere(proMonthly.usd / 100, MONTH_OF_SCANS, store),
+      "KWAZO Pro elsewhere, a year": leftElsewhere(proYearly.usd / 100, YEAR_OF_SCANS, store),
+      "extra scans in India": leftInIndia((scanPack.usd / 100) * INR_PER_USD, scanPack.scans, store),
+      "extra scans elsewhere": leftElsewhere(scanPack.usd / 100, scanPack.scans, store),
+    };
+    for (const [what, money] of Object.entries(left)) expect(money, what).toBeGreaterThan(0);
+  });
+
+  it("reproduces the eight figures Kd was shown for the stores on 2026-12-25", () => {
+    const shown: [string, (store: StoreName) => number, number, [number, number]][] = [
+      ["₹199 a month", (s) => leftInIndia(proMonthly.inr / 100, MONTH_OF_SCANS, s), 1, [100.4, 65.1]],
+      ["₹1,499 a year", (s) => leftInIndia(proYearly.inr / 100, YEAR_OF_SCANS, s), 0, [623, 358]],
+      ["150 scans in India", (s) => leftInIndia((scanPack.usd / 100) * INR_PER_USD, scanPack.scans, s), 1, [114.7, 81.3]],
+      ["150 scans elsewhere", (s) => leftElsewhere(scanPack.usd / 100, scanPack.scans, s), 2, [1.21, 0.97]],
+    ];
+    for (const [what, left, places, want] of shown) {
+      expect(STORES.map((s) => Number(left(s).toFixed(places))), what).toEqual(want);
+    }
+  });
+
+  it("is a guard that can fail: ₹60 a month in India, or eleven times the scans for $1.99, leaves nothing", () => {
+    expect(leftInIndia(60, MONTH_OF_SCANS, "the App Store")).toBeLessThan(0);
+    expect(leftElsewhere(1.99, 1650, "the App Store")).toBeLessThan(0);
   });
 
   it("refuses a size it cannot price, rather than passing it", () => {

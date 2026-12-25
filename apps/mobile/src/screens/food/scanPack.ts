@@ -3,19 +3,19 @@ import type { Session } from "../../session/session";
 import type { ProNow } from "../pro/ProState";
 import { againWords, trialUsedWords } from "./photo";
 
-// 100 extra photo scans for ₹49 (ROADMAP Stage 5 21i-ii; Kd, rulings/2026-12-09-business-prices-plan.md and
-// rulings/2026-12-15-21i-ii.md): what the camera says under its picture, and when it offers them. The server says who may
-// buy them (`offered`, a member of a business on India's price list) and how many are left; the phone only shows it.
+// Extra photo scans (ROADMAP Stage 5 21i-ii and 21l; Kd, rulings/2026-12-15-21i-ii.md and
+// rulings/2026-12-25-india-pro-price-plan.md): what the camera says under its picture, and when it offers them. The server
+// says who may buy them (`offered`, a member of a paying business), what is on sale and how many it gives (`onSale`), and
+// how many are left; the store says the price. The phone only shows it.
 
-/** The price as Kd set it in the stores, said on the camera's button until the store has been asked; after that the
- *  button says the store's own (`PackPriceAnswer`), which is what is charged, as the box does. */
-export const PACK_PRICE = "₹49";
+/** "Get 150 more photo scans · $1.99": the server's number, and the store's own price once it has been read. Until then no
+ *  price is said: a price written here would be the wrong money for most people. */
+export const buttonWords = (scans: number, price: string | null): string => `Get ${packTitle(scans)}${price === null ? "" : ` · ${price}`}`;
 
-/** "Get 100 more photo scans · ₹49", with the store's price once it has been read. */
-export const buttonWords = (price: string | null): string => `Get 100 more photo scans · ${price ?? PACK_PRICE}`;
+/** "150 more photo scans". */
+export const packTitle = (scans: number): string => `${String(scans)} more photo scans`;
 
 export const PACK_WORDS = {
-  title: "100 more photo scans",
   paidOnce: "paid once",
   noExpiry: "They don’t expire",
   notNow: "Not now",
@@ -50,7 +50,7 @@ export const addedWords = (left: number): string => `You now have ${extraScans(l
  *  laptop's copy, the Test Store). The words that name the store elsewhere are `packStoreWords`' (purchases/words.ts). */
 export const throughWords = (storeName: string): string => `Paid through ${storeName}.`;
 
-/** "₹49.00" as "₹49": a price of whole rupees is said without its paise, as the camera's button says it. */
+/** "₹189.00" as "₹189": a price of whole rupees is said without its paise, as the camera's button says it. */
 export function wholePrice(priceText: string): string {
   return /\d[.,]00$/.test(priceText) ? priceText.slice(0, -3) : priceText;
 }

@@ -3,8 +3,12 @@
 // then the shapes it can hold that the sample does not show: a Test Store purchase, a gift's, another product, a
 // list it cannot be, no list at all.
 import { describe, expect, it } from "vitest";
-import { revenueCatCustomerSchema, SCAN_PACK, type RevenueCatCustomer } from "@app/shared";
+import { revenueCatCustomerSchema, SCAN_PACK_ON_SALE, SCAN_PACK_PRODUCTS, type RevenueCatCustomer } from "@app/shared";
 import { decidePacks, readScanPacks, scansLeft, unusedByPack, usableToday, type HeldPack } from "../src/modules/scanPacks/rule.js";
+
+/** The products by the names the stores hold, written here by hand and never read from the list under test. */
+const NOW = "kwazo_scans_150";
+const BEFORE = "kwazo_scans_100";
 
 /** RevenueCat's sample answer, as its page prints it, with only the product renamed to ours. */
 const SAMPLE = {
@@ -27,38 +31,78 @@ const record = (nonSubscriptions: unknown, at = 1_765_800_000_000): RevenueCatCu
   revenueCatCustomerSchema.parse({ ...SAMPLE, request_date_ms: at, subscriber: { ...SAMPLE.subscriber, non_subscriptions: nonSubscriptions } });
 const purchase = (id: string, store = "play_store", sandbox = false) => ({ id, is_sandbox: sandbox, purchase_date: "2026-12-15T10:00:00Z", store });
 
+describe("WORST THING (21l): a purchase gives its own product's scans, never another's and never none", () => {
+  const given = (list: unknown) => {
+    const read = readScanPacks(record(list));
+    return read.kind === "read" ? read.packs.map((p) => [p.purchaseRef, p.productId, p.scans]) : read.kind;
+  };
+
+  it.each<[string, unknown, unknown[]]>([
+    ["$1.99's product gives 150", { [NOW]: [purchase("a")] }, [["a", NOW, 150]]],
+    ["the one before it still gives 100", { [BEFORE]: [purchase("b")] }, [["b", BEFORE, 100]]],
+    ["both in one record: each its own", { [BEFORE]: [purchase("b")], [NOW]: [purchase("a"), purchase("c", "app_store")] }, [["b", BEFORE, 100], ["a", NOW, 150], ["c", NOW, 150]]],
+    ["with Google Play's purchase option after each", { [`${NOW}:worldwide`]: [purchase("a")], [`${BEFORE}:india`]: [purchase("b")] }, [["a", NOW, 150], ["b", BEFORE, 100]]],
+    ["a name that only begins like ours is another product", { kwazo_scans_1500: [purchase("x")], kwazo_scans_15: [purchase("y")], kwazo_scans_150_india: [purchase("z")] }, []],
+  ])("%s", (_why, list, want) => {
+    expect(given(list)).toEqual(want);
+  });
+
+  it("no product ever leaves the list, and the 150 is the one on sale", () => {
+    // Whoever takes a product off the list leaves everybody who bought it, and is told later, with nothing.
+    expect(Object.fromEntries(SCAN_PACK_PRODUCTS.map((p) => [p.productId, p.scans]))).toMatchObject({ [NOW]: 150, [BEFORE]: 100 });
+    expect(SCAN_PACK_ON_SALE).toEqual({ productId: NOW, scans: 150 });
+  });
+
+  it.each<[string, unknown, { unknownProducts: string[]; listed: string[] }]>([
+    ["a store sold a product we do not know: named, so it is logged", { kwazo_scans_500: [purchase("x")] }, { unknownProducts: ["kwazo_scans_500"], listed: ["x"] }],
+    ["the same from the Test Store, which sells for nothing: not named", { kwazo_scans_500: [purchase("x", "test_store")] }, { unknownProducts: [], listed: ["x"] }],
+    ["a product we do not know, in a shape we cannot read: named", { kwazo_scans_500: [{ id: "x" }, { id: 7 }, null] }, { unknownProducts: ["kwazo_scans_500"], listed: ["x"] }],
+    ["...not even a list: named", { kwazo_scans_500: "x" }, { unknownProducts: ["kwazo_scans_500"], listed: [] }],
+    ["a product we do not know with nothing bought: not named", { kwazo_scans_500: [] }, { unknownProducts: [], listed: [] }],
+    ["beside ours: ours is read, the other named", { kwazo_scans_500: [purchase("x")], [NOW]: [purchase("a")] }, { unknownProducts: ["kwazo_scans_500"], listed: ["a", "x"] }],
+  ])("%s", (_why, list, want) => {
+    const read = readScanPacks(record(list));
+    if (read.kind !== "read") throw new Error("a list we can read was expected");
+    expect(read.unknownProducts).toEqual(want.unknownProducts);
+    expect([...read.listed].sort()).toEqual(want.listed);
+    expect(read.packs.some((p) => p.purchaseRef === "x")).toBe(false); // it gives nothing
+  });
+});
+
 describe("readScanPacks: what RevenueCat's record says was bought", () => {
-  it("RevenueCat's own sample, its product renamed to ours, is one pack of 100", () => {
-    const sample = record({ [SCAN_PACK.productId]: SAMPLE.subscriber.non_subscriptions.onetime });
+  it("RevenueCat's own sample, its product renamed to ours, is one pack of 150", () => {
+    const sample = record({ [NOW]: SAMPLE.subscriber.non_subscriptions.onetime });
     expect(readScanPacks(sample)).toEqual({
       kind: "read",
       answeredAt: new Date(1_765_800_000_000),
-      packs: [{ purchaseRef: "cadba0c81b", productId: SCAN_PACK.productId, store: "app_store", sandbox: true, scans: 100, boughtAt: new Date("2019-04-05T21:52:45Z") }],
+      listed: new Set(["cadba0c81b"]),
+      unknownProducts: [],
+      packs: [{ purchaseRef: "cadba0c81b", productId: NOW, store: "app_store", sandbox: true, scans: 150, boughtAt: new Date("2019-04-05T21:52:45Z") }],
     });
     // As printed, with RevenueCat's own product name, it is no pack of ours.
     expect(readScanPacks(revenueCatCustomerSchema.parse(SAMPLE))).toMatchObject({ kind: "read", packs: [] });
   });
 
   const cases: [string, unknown, { kind: "read"; refs: string[] } | { kind: "unknown" }][] = [
-    ["Google Play, a tester's purchase with Google's test card", { [SCAN_PACK.productId]: [purchase("a", "play_store", true)] }, { kind: "read", refs: ["a"] }],
-    ["Google Play and the App Store, two packs", { [SCAN_PACK.productId]: [purchase("a"), purchase("b", "app_store")] }, { kind: "read", refs: ["a", "b"] }],
-    ["RevenueCat's Test Store: bought for nothing by any copy holding its key", { [SCAN_PACK.productId]: [purchase("t", "test_store")] }, { kind: "read", refs: [] }],
-    ["a gift's store: a gift is an entitlement, never scans", { [SCAN_PACK.productId]: [purchase("p", "promotional")] }, { kind: "read", refs: [] }],
-    ["a store RevenueCat adds later", { [SCAN_PACK.productId]: [purchase("s", "stripe")] }, { kind: "read", refs: [] }],
-    ["the store's name in capitals, as a webhook writes it", { [SCAN_PACK.productId]: [purchase("c", "PLAY_STORE")] }, { kind: "read", refs: [] }],
+    ["Google Play, a tester's purchase with Google's test card", { [NOW]: [purchase("a", "play_store", true)] }, { kind: "read", refs: ["a"] }],
+    ["Google Play and the App Store, two packs", { [NOW]: [purchase("a"), purchase("b", "app_store")] }, { kind: "read", refs: ["a", "b"] }],
+    ["RevenueCat's Test Store: bought for nothing by any copy holding its key", { [NOW]: [purchase("t", "test_store")] }, { kind: "read", refs: [] }],
+    ["a gift's store: a gift is an entitlement, never scans", { [NOW]: [purchase("p", "promotional")] }, { kind: "read", refs: [] }],
+    ["a store RevenueCat adds later", { [NOW]: [purchase("s", "stripe")] }, { kind: "read", refs: [] }],
+    ["the store's name in capitals, as a webhook writes it", { [NOW]: [purchase("c", "PLAY_STORE")] }, { kind: "read", refs: [] }],
     ["another product", { kwazo_scans_1000: [purchase("o")], "kwazo_pro:monthly": [purchase("m")] }, { kind: "read", refs: [] }],
     ["an empty list", {}, { kind: "read", refs: [] }],
     ["no list at all (a record that never bought one)", undefined, { kind: "read", refs: [] }],
     ["null", null, { kind: "read", refs: [] }],
-    ["a purchase with no id", { [SCAN_PACK.productId]: [{ is_sandbox: false, purchase_date: "2026-12-15T10:00:00Z", store: "play_store" }] }, { kind: "unknown" }],
-    ["an id that is a number", { [SCAN_PACK.productId]: [{ ...purchase("x"), id: 42 }] }, { kind: "unknown" }],
-    ["a date that is no date", { [SCAN_PACK.productId]: [{ ...purchase("x"), purchase_date: "yesterday" }] }, { kind: "unknown" }],
-    ["a list that is not a list", { [SCAN_PACK.productId]: purchase("x") }, { kind: "unknown" }],
-    ["a string", "kwazo_scans_100", { kind: "unknown" }],
-    ["a malformed purchase of another product does not stop ours being read", { kwazo_scans_1000: [{ id: null }], [SCAN_PACK.productId]: [purchase("a")] }, { kind: "read", refs: ["a"] }],
-    ["our product with one of Google Play's purchase options after it, as its plans carry a base plan (21e-v)", { "kwazo_scans_100:india": [purchase("a")] }, { kind: "read", refs: ["a"] }],
-    ["...beside the plain name: both", { [SCAN_PACK.productId]: [purchase("a")], "kwazo_scans_100:india": [purchase("b")] }, { kind: "read", refs: ["a", "b"] }],
-    ["...in a shape we cannot read", { "kwazo_scans_100:india": "x" }, { kind: "unknown" }],
+    ["a purchase with no id", { [NOW]: [{ is_sandbox: false, purchase_date: "2026-12-15T10:00:00Z", store: "play_store" }] }, { kind: "unknown" }],
+    ["an id that is a number", { [NOW]: [{ ...purchase("x"), id: 42 }] }, { kind: "unknown" }],
+    ["a date that is no date", { [NOW]: [{ ...purchase("x"), purchase_date: "yesterday" }] }, { kind: "unknown" }],
+    ["a list that is not a list", { [NOW]: purchase("x") }, { kind: "unknown" }],
+    ["a string", "kwazo_scans_150", { kind: "unknown" }],
+    ["a malformed purchase of another product does not stop ours being read", { kwazo_scans_1000: [{ id: null }], [NOW]: [purchase("a")] }, { kind: "read", refs: ["a"] }],
+    ["our product with one of Google Play's purchase options after it, as its plans carry a base plan (21e-v)", { "kwazo_scans_150:worldwide": [purchase("a")] }, { kind: "read", refs: ["a"] }],
+    ["...beside the plain name: both", { [NOW]: [purchase("a")], "kwazo_scans_150:worldwide": [purchase("b")] }, { kind: "read", refs: ["a", "b"] }],
+    ["...in a shape we cannot read", { "kwazo_scans_150:worldwide": "x" }, { kind: "unknown" }],
     ["the whole list an array, not an object", [purchase("a")], { kind: "unknown" }],
   ];
   it.each(cases)("%s", (_why, list, want) => {
@@ -73,10 +117,13 @@ describe("decidePacks: what to give, take back and give back", () => {
   const later = new Date("2026-12-15T10:05:00Z");
   const earlier = new Date("2026-12-15T09:55:00Z");
   const held = (id: string, more: Partial<HeldPack> = {}): HeldPack => ({ id: `row-${id}`, purchaseRef: id, recordId: "rec-priya", scans: 100, takenBack: 0, answeredAt: T0, refunded: null, ...more });
-  const read = (refs: string[], answeredAt = later) => ({
+  /** `also`: purchases the record lists under a product this server does not know. */
+  const read = (refs: string[], answeredAt = later, also: string[] = []) => ({
     kind: "read" as const,
     answeredAt,
-    packs: refs.map((r) => ({ purchaseRef: r, productId: SCAN_PACK.productId, store: "play_store" as const, sandbox: false, scans: 100, boughtAt: T0 })),
+    listed: new Set([...refs, ...also]),
+    unknownProducts: also.length > 0 ? ["kwazo_scans_500"] : [],
+    packs: refs.map((r) => ({ purchaseRef: r, productId: NOW, store: "play_store" as const, sandbox: false, scans: 150, boughtAt: T0 })),
   });
   const refs = (d: ReturnType<typeof decidePacks>) => ({ give: d.give.map((p) => p.purchaseRef), refund: d.refund.map((p) => p.purchaseRef), restore: d.restore.map((p) => p.purchaseRef) });
 
@@ -86,6 +133,10 @@ describe("decidePacks: what to give, take back and give back", () => {
     ["a purchase already held is not given again", [held("a")], read(["a"]), { give: [], refund: [], restore: [] }],
     ["one new beside one held: the new one alone", [held("a")], read(["a", "b"]), { give: ["b"], refund: [], restore: [] }],
     ["gone from a newer answer: refunded", [held("a")], read([]), { give: [], refund: ["a"], restore: [] }],
+    ["WORST THING (21l): listed under a product this server does not know (an older server after a newer one): never refunded", [held("a")], read([], later, ["a"]), { give: [], refund: [], restore: [] }],
+    ["a purchase of a product this server does not know: nothing given", [], read([], later, ["x"]), { give: [], refund: [], restore: [] }],
+    ["...beside a pack really gone: that one is refunded", [held("a")], read([], later, ["x"]), { give: [], refund: ["a"], restore: [] }],
+    ["refunded, then listed only under a product this server does not know: nothing given back", [held("a", { refunded: { answeredAt: T0 }, takenBack: 40 })], read([], later, ["a"]), { give: [], refund: [], restore: [] }],
     ["gone from an OLDER answer than the one that gave it: kept", [held("a")], read([], earlier), { give: [], refund: [], restore: [] }],
     ["gone from an answer at the same instant: kept", [held("a")], read([], T0), { give: [], refund: [], restore: [] }],
     ["gone, but read from another record: not this record's to take back", [held("a", { recordId: "rec-other" })], read([]), { give: [], refund: [], restore: [] }],
@@ -129,6 +180,8 @@ describe("unusedByPack and scansLeft: spent oldest pack first, a refund never mo
     ["two packs, the first part spent", [pack("a"), pack("b")], 30, { a: 70, b: 100 }, 170],
     ["the first refunded with 30 spent: it keeps its 30, the second untouched", [pack("a", 70), pack("b")], 30, { a: 0, b: 100 }, 100],
     ["the first refunded whole when unused", [pack("a", 100), pack("b")], 0, { a: 0, b: 100 }, 100],
+    ["a 100 and a 150, 130 spent: the 100 first, whatever is sold now", [pack("a"), pack("b", 0, 150)], 130, { a: 0, b: 120 }, 120],
+    ["a 150 refunded with 40 spent keeps its 40; the 100 beside it untouched", [pack("a", 110, 150), pack("b")], 40, { a: 0, b: 100 }, 100],
     ["the second refunded: the first's spending stays the first's", [pack("a"), pack("b", 100)], 30, { a: 70, b: 0 }, 70],
     ["a negative count read (no database gives one): taken as none", [pack("a")], -5, { a: 100 }, 100],
   ];
