@@ -71,6 +71,8 @@ import { registerUnsubscribeRoutes } from "./modules/orgs/invites/unsubscribe.js
 import { checkinDeskLimitKey, registerCheckinRoutes } from "./modules/orgs/checkin/routes.js";
 import { createRobotCheck, type RobotCheck } from "./modules/orgs/gymPage/robotCheck.js";
 import { createDiskPhotoStore, type PhotoStore } from "./modules/orgs/gymPage/photoStore.js";
+import type { PhotoCheck } from "./modules/orgs/photoCheck/check.js";
+import { createPhotoCheck } from "./modules/orgs/photoCheck/openai.adapter.js";
 import { registerResendWebhookRoutes } from "./modules/webhooks/resendRoutes.js";
 import type { PaddleApi } from "./modules/billing/paddle.js";
 import type { RazorpayApi } from "./modules/billing/razorpay.js";
@@ -151,6 +153,8 @@ export interface BuildAppOverrides {
   robotCheck?: RobotCheck;
   /** Tests keep a gym page's photos where they can look; unset is `PHOTO_DIR`. */
   photoStore?: PhotoStore;
+  /** Tests answer the check of a member's photo themselves (44e); unset asks OpenAI. */
+  photoCheck?: PhotoCheck;
   /** Tests hold an exercise's pictures and clips in memory; unset is `LIBRARY_MEDIA_DIR`. */
   libraryMedia?: LibraryMediaStore;
   /** Tests hold a password check open to race it against an address's first proof;
@@ -542,6 +546,15 @@ export async function buildApp(
       onlinePayments: { paddle: paddle !== null, razorpay: razorpay !== null },
       robotCheck,
       photos,
+      photoCheck:
+        overrides.photoCheck ??
+        createPhotoCheck(config, {
+          redis,
+          log: app.log,
+          reportError: (err) => {
+            reportError(err, "photo-check");
+          },
+        }),
       supportEmail: config.SUPPORT_EMAIL ?? null,
       // Report this page (Q6): KWAZO's own letter to its own support address, through the same sender as the take-down's.
       reportEmail: (message) => reportSender.send(message),

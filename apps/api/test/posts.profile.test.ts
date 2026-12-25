@@ -28,6 +28,7 @@ import { getPersonPosts } from "../src/modules/orgs/posts/service.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { PHOTOS_FINE } from "./photosFine.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -192,7 +193,7 @@ d("a person's posts on their profile, and the day's photo posts (real Postgres, 
       INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, seat_cap, trial_days, rank, entitlements, member_entitlements)
       VALUES (${LIVE_PLAN}, 'org', ${"plan." + LIVE_PLAN}, 0, 'INR', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)
       ON CONFLICT (code) DO UPDATE SET active = true`;
-    const overrides = { redis: createMemoryRedis(), photoStore: createDiskPhotoStore(folder), orgs: { now: () => new Date(clock) } };
+    const overrides = { redis: createMemoryRedis(), photoStore: createDiskPhotoStore(folder), photoCheck: PHOTOS_FINE, orgs: { now: () => new Date(clock) } };
     app = await buildApp(loadConfig(baseEnv), overrides);
     await api().ready();
     second = await buildApp(loadConfig(baseEnv), overrides);

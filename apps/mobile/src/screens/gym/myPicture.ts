@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { MY_PICTURE_PATH, PERSON_PICTURE_MAX_BYTES, PERSON_PICTURE_SEND_SIDE, myPictureResponseSchema, type MyPictureResponse } from "@app/shared";
+import { ImageManipulator } from "expo-image-manipulator";
+import { MY_PICTURE_PATH, PERSON_PICTURE_MAX_BYTES, PERSON_PICTURE_SEND_SIDE, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF, myPictureResponseSchema, type MyPictureResponse } from "@app/shared";
 import type { Session } from "../../session/session";
 import { useSession } from "../../session/SessionProvider";
 import { askPicturesAgain } from "./personPictures";
-import { POST_PHOTO_QUALITIES, postPhotoToSend, type PostPhotoReading } from "./postDraft";
+import { drawnToSend } from "./drawnPhoto";
+import type { PostPhotoReading } from "./postDraft";
 
 // The person's own photo (44d): what the server holds, told to every page that shows it, and a new one made small and sent.
 
@@ -67,33 +68,37 @@ export function useMyPicture(asking: boolean): Mine {
 export async function drawnForCircle(uri: string): Promise<PostPhotoReading> {
   const upright = await ImageManipulator.manipulate(uri).renderAsync();
   const side = Math.min(upright.width, upright.height);
-  let last: PostPhotoReading = { ok: false, problem: "unreadable" };
-  for (const quality of POST_PHOTO_QUALITIES) {
-    const context = ImageManipulator.manipulate(upright);
-    if (upright.width !== upright.height) context.crop({ originX: Math.floor((upright.width - side) / 2), originY: Math.floor((upright.height - side) / 2), width: side, height: side });
-    const most = Math.min(side, PERSON_PICTURE_SEND_SIDE);
-    context.resize({ width: most, height: most });
-    const small = await context.renderAsync();
-    const saved = await small.saveAsync({ format: SaveFormat.WEBP, compress: quality, base64: true });
-    last = postPhotoToSend(saved.base64 ?? "", PERSON_PICTURE_MAX_BYTES);
-    if (last.ok || last.problem !== "too_big") return last;
-  }
-  return last;
+  const most = Math.min(side, PERSON_PICTURE_SEND_SIDE);
+  return await drawnToSend(
+    upright,
+    (context) => {
+      if (upright.width !== upright.height) context.crop({ originX: Math.floor((upright.width - side) / 2), originY: Math.floor((upright.height - side) / 2), width: side, height: side });
+      context.resize({ width: most, height: most });
+    },
+    PERSON_PICTURE_MAX_BYTES,
+  );
 }
 
-export type PictureSaved = { ok: true } | { ok: false; words: string };
+/** `waiting`: it is with the staff of a business of theirs, who have not allowed it yet (44e). `next`: what the person can do
+ *  about one that did not go: send it again, ask the staff about one the check refused, or only choose another. */
+export type PictureSaved = { ok: true; waiting: boolean } | { ok: false; words: string; next: "again" | "ask" | "another" };
+/** The server checks a photo before it answers, twice where the check blinks. */
+const CHECK_WAIT_MS = 30_000;
 const NOT_SAVED = "Can't connect. Check your internet and try again.";
 
 async function change(session: Session, userId: string, request: { method: "PUT" | "DELETE"; body?: unknown }): Promise<PictureSaved> {
-  const answer = await session.signedIn({ ...request, path: MY_PICTURE_PATH }, myPictureResponseSchema);
-  if (answer.kind !== "ok") return { ok: false, words: answer.kind === "refused" ? answer.message : NOT_SAVED };
+  const answer = await session.signedIn({ ...request, path: MY_PICTURE_PATH, waitMs: CHECK_WAIT_MS }, myPictureResponseSchema);
+  if (answer.kind === "refused") return { ok: false, words: answer.message, next: answer.error === PHOTO_REFUSED ? "ask" : answer.error === PHOTO_REFUSED_NO_STAFF ? "another" : "again" };
+  if (answer.kind !== "ok") return { ok: false, words: NOT_SAVED, next: "again" };
   newest += 1;
   going = null;
   keep(userId, answer.data);
   askPicturesAgain();
-  return { ok: true };
+  return { ok: true, waiting: answer.data.waiting !== null };
 }
 
-/** `pictureKey`: the same for the same photo sent again after a lost answer, which is then one photo. */
-export const sendPicture = (session: Session, userId: string, photo: { pictureKey: string; contentBase64: string }): Promise<PictureSaved> => change(session, userId, { method: "PUT", body: photo });
+/** `pictureKey`: the same for the same photo sent again after a lost answer, which is then one photo. `askStaff`: it goes to
+ *  the staff of their businesses where the check refuses it. */
+export const sendPicture = (session: Session, userId: string, photo: { pictureKey: string; contentBase64: string }, askStaff: boolean): Promise<PictureSaved> =>
+  change(session, userId, { method: "PUT", body: askStaff ? { ...photo, askStaff } : photo });
 export const removeMyPicture = (session: Session, userId: string): Promise<PictureSaved> => change(session, userId, { method: "DELETE" });

@@ -146,7 +146,14 @@ export type GymPost = z.infer<typeof gymPostSchema>;
 
 /** A post as staff holding the tick read it: a member's post also says whether that
  *  person has been stopped from posting. */
-export const staffGymPostSchema = gymPostSchema.extend({ authorStopped: z.boolean() }).strict();
+export const staffGymPostSchema = gymPostSchema
+  .extend({
+    authorStopped: z.boolean(),
+    /** The check refused a photo on it and its writer asked the staff (44e): hidden from members until they allow it, and its
+     *  photos are covered until somebody on the staff chooses to look. */
+    photosAsked: z.boolean(),
+  })
+  .strict();
 export type StaffGymPost = z.infer<typeof staffGymPostSchema>;
 
 /** Where the next page starts, as a list's `next` gave it: the last post's instant, "_",
@@ -222,7 +229,7 @@ const photoBase64 = z
   .max(Math.ceil(GYM_POST_PHOTO_MAX_BYTES / 3) * 4)
   .regex(/^[A-Za-z0-9+/]+={0,2}$/);
 
-export const addGymPostRequestSchema = z
+const newPostShape = z
   .object({
     /** The browser's key for this one post: the same key again is the same post. */
     postKey: z.uuid(),
@@ -234,9 +241,13 @@ export const addGymPostRequestSchema = z
       .custom<unknown[]>((value) => Array.isArray(value) && value.length <= GYM_POST_MAX_PHOTOS, { message: "too many photos" })
       .pipe(z.array(photoBase64)),
   })
-  .strict()
-  .refine((post) => hasCommentWords(post.body) || post.photos.length > 0, { message: "nothing to post", path: ["body"] });
+  .strict();
+const saysSomething = (post: { body: string; photos: readonly string[] }): boolean => hasCommentWords(post.body) || post.photos.length > 0;
+export const addGymPostRequestSchema = newPostShape.refine(saysSomething, { message: "nothing to post", path: ["body"] });
 export type AddGymPostRequest = z.infer<typeof addGymPostRequestSchema>;
+/** A member's own post. `askStaff`: a photo on it that the check refuses goes to the staff, and the post waits for them (44e). */
+export const addMemberGymPostRequestSchema = newPostShape.extend({ askStaff: z.boolean().optional() }).strict().refine(saysSomething, { message: "nothing to post", path: ["body"] });
+export type AddMemberGymPostRequest = z.infer<typeof addMemberGymPostRequestSchema>;
 
 export const gymPostResponseSchema = z.object({ post: gymPostSchema }).strict();
 

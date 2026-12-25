@@ -17,6 +17,8 @@ export const OVERVIEW_BOX = {
   appPayments: 'app-payment-checks',
   appCancels: 'app-cancels',
 };
+/** Updates' photos to check (44e). */
+export const UPDATES_ASKED = 'photos-to-check';
 /** Updates' reported posts, comments and photos. */
 export const UPDATES_REPORTED = { posts: 'reported', comments: 'reported-comments', pictures: 'reported-photos' };
 
@@ -124,6 +126,18 @@ export function attentionLines(attention, orgSlug, privileges, orgType) {
       to: `${base}/at-risk`,
     });
   }
+  if ((a.askedPhotos?.count ?? 0) > 0) {
+    lines.push({
+      key: 'asked-photos',
+      count: a.askedPhotos.count,
+      tone: 'warn',
+      title: plural(a.askedPhotos.count, 'photo to check', 'photos to check'),
+      note: 'Hidden until you allow or remove each one',
+      money: null,
+      button: 'View',
+      to: `${base}/updates#${UPDATES_ASKED}`,
+    });
+  }
   if (a.reported !== null && a.reported.posts + a.reported.comments + a.reported.pictures > 0) {
     const { posts, comments, pictures } = a.reported;
     const parts = [
@@ -196,10 +210,10 @@ function toneOf(lines) {
 export function menuCounts(lines) {
   const counts = {};
   if (lines.length > 0) counts.overview = { count: lines.length, tone: toneOf(lines) };
-  const own = { 'new-leads': 'leads', 'at-risk': 'at-risk', 'failed-payments': 'failed-payments', reported: 'updates' };
+  const own = { 'new-leads': 'leads', 'at-risk': 'at-risk', 'failed-payments': 'failed-payments', 'asked-photos': 'updates', reported: 'updates' };
   for (const line of lines) {
     const page = own[line.key];
-    if (page !== undefined) counts[page] = { count: line.count, tone: line.tone };
+    if (page !== undefined) counts[page] = { count: line.count + (counts[page]?.count ?? 0), tone: line.tone };
   }
   return counts;
 }

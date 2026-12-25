@@ -59,7 +59,7 @@ describe("a challenge's result on its post", () => {
   it("the challenge in it is a challenge as a member is sent one", () => {
     expect(memberGymChallengeSchema.safeParse(challenge).success).toBe(true);
     expect(gymPostSchema.safeParse(post).success).toBe(true);
-    expect(staffGymPostSchema.safeParse({ ...post, authorStopped: false }).success).toBe(true);
+    expect(staffGymPostSchema.safeParse({ ...post, authorStopped: false, photosAsked: false }).success).toBe(true);
     expect(gymPostSchema.safeParse({ ...post, challengeResult: null }).success).toBe(true);
   });
 

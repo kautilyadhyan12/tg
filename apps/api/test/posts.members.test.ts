@@ -30,6 +30,7 @@ import { removeLeftovers, removeListed } from "../src/modules/orgs/posts/photoFi
 import { createIoRedis, createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { PHOTOS_FINE } from "./photosFine.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -285,7 +286,7 @@ d("members post, Report and the staff list (real Postgres, real disk)", () => {
     const real = createDiskPhotoStore(folder);
     disk = real;
     const photoStore: PhotoStore = { ...real, remove: (key) => (storeDown ? Promise.reject(new Error("store is down")) : real.remove(key)) };
-    const overrides = { redis, photoStore, orgs: { now: () => new Date(clock) } };
+    const overrides = { redis, photoStore, photoCheck: PHOTOS_FINE, orgs: { now: () => new Date(clock) } };
     app = await buildApp(loadConfig(baseEnv), overrides);
     await api().ready();
     second = await buildApp(loadConfig(baseEnv), overrides);
