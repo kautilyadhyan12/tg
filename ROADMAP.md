@@ -1175,7 +1175,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b.
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
       number proved or refused on the kept videos. After 65i-c; its place among 65h and job 54 is Kd's to say.
-    - 65g. [ ] **The fast lifts** (14): cleans, the clean and jerk, jerks and push presses, the Sots press, the high pull, thrusters, swings, the kettlebell snatch.
+    - 65g. [x] **The fast lifts in the Library** (14) — merged 2026-12-25 (PR #902).
     - 65h. [ ] **New clips before launch** (Kd, 2026-12-24, `rulings/2026-12-24-65d.md`): the 45-Degree Hip Extension (his back flat), the PVC Snatch-Grip Deadlift (a very wide grip), the Kettlebell Deadlift (from the floor and back to it). Kd makes the three `final` folders; the clip tool does the rest. And a sharper Cable Preacher Curl (65f; his is 640×360).
 
 **The plan of 2026-09-22 and its items, kept as first written. Where they differ from the lists above, the lists win.**
