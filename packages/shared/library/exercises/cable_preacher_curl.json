@@ -1,0 +1,290 @@
+{
+  "id": "cable_preacher_curl",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "biceps",
+      "brachialis"
+    ],
+    "also": [
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "front_delts"
+    ]
+  },
+  "equipment": [
+    "cable_machine",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Cable Preacher Curl",
+      "otherNames": [
+        "Preacher cable curl",
+        "Low pulley preacher curl"
+      ],
+      "about": "You rest your upper arms on a sloped pad and curl a bar on a low cable. The cable keeps pulling on your biceps for the whole rep, even at the top.",
+      "steps": [
+        "Set the cable to its lowest position and clip on a short bar.",
+        "Put the preacher bench facing the machine, about half a metre to a metre back from it.",
+        "Set the seat so your armpits rest at the top of the pad. Pick a light weight.",
+        "Hold the bar with your palms facing up. Lay the backs of your upper arms flat on the pad.",
+        "Start with your arms almost straight and the weight just lifted off the stack.",
+        "Breathe out and curl the bar up toward your shoulders. Only your forearms move.",
+        "Stop when your forearms are close to upright, and squeeze your biceps for about 1 second.",
+        "Breathe in and lower the bar for 2 to 3 seconds. Stop before your elbows lock and before the weight touches the stack."
+      ],
+      "mistakes": [
+        {
+          "id": "arms_pulled_straight",
+          "says": "Cable pulls your arms straight quickly, the biggest injury risk here. Lower the bar slowly."
+        },
+        {
+          "id": "elbows_lift",
+          "says": "Elbows lift off the pad, or you lean back. Keep your upper arms flat on the pad and use less weight."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so the bar jerks out of the bottom. Choose one you can lower slowly."
+        },
+        {
+          "id": "bench_too_close",
+          "says": "Bench too close, so the cable stops pulling at the top. Move it back a little."
+        },
+        {
+          "id": "stack_rests",
+          "says": "Weight rests on the stack between reps, so your biceps rest too. Stop just before it touches."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward or your body twists. Keep your shoulders level and down."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend back under the cable's pull. Keep them straight, in line with your forearms."
+        },
+        {
+          "id": "partial_range",
+          "says": "Stopping short at the bottom. Lower until your arms are almost straight."
+        }
+      ],
+      "cautions": [
+        "Never let the cable pull your arms straight: your elbows and biceps tendons are most at risk there.",
+        "Stop if you feel sharp pain in your elbow or at the front of your shoulder. If you have had a biceps tendon problem, start especially light."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Cable Preacher Curl",
+      "url": "https://exrx.net/WeightExercises/Brachialis/CBPreacherCurl"
+    }
+  ],
+  "clip": {
+    "file": "439a875fd28148b0aa9283400d4097fa678c5dcf9473d2d49bd9cfd1a0c62718.mp4",
+    "width": 640,
+    "height": 360,
+    "bytes": 63481,
+    "seconds": 4,
+    "mark": "right",
+    "wall": {
+      "left": [
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D6D4D7",
+        "#D3D1D4",
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D3D1D4",
+        "#D3D1D4",
+        "#D2D1D2"
+      ],
+      "right": [
+        "#D4D2D5",
+        "#D5D3D6",
+        "#D5D3D6",
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D3D1D4",
+        "#D3D1D4",
+        "#D4D2D5",
+        "#D2D1D2"
+      ]
+    }
+  },
+  "picture": {
+    "file": "3a3c81ae09963cd67c0ba5b02c72fc10e012c1a92753c571507755e0c492368b.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 41856,
+    "ground": "#D4D2D5",
+    "wall": {
+      "left": [
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D4D2D5",
+        "#D3D1D4",
+        "#D3D1D4",
+        "#D2D0D3"
+      ],
+      "right": [
+        "#D4D2D5",
+        "#D5D3D6",
+        "#D5D3D5",
+        "#D5D3D5",
+        "#D5D3D6",
+        "#D4D2D5",
+        "#D3D1D4",
+        "#D4D2D5",
+        "#D2D0D3"
+      ]
+    },
+    "small": {
+      "file": "a172a638c4126409188278207379bb9b4c0fd6c115ae05610354d5473e308d32.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 6720
+    }
+  },
+  "tracked": {
+    "file": "5a7ac0e1624f21a330ba9d41732196a123519dc1802289c02b1c4f239e66ddc4.webp",
+    "width": 640,
+    "height": 360,
+    "bytes": 10468,
+    "points": [
+      [
+        0.577,
+        0.252
+      ],
+      [
+        0.586,
+        0.219
+      ],
+      [
+        0.592,
+        0.215
+      ],
+      [
+        0.598,
+        0.211
+      ],
+      [
+        0.578,
+        0.222
+      ],
+      [
+        0.577,
+        0.222
+      ],
+      [
+        0.576,
+        0.221
+      ],
+      [
+        0.628,
+        0.213
+      ],
+      [
+        0.598,
+        0.22
+      ],
+      [
+        0.593,
+        0.281
+      ],
+      [
+        0.583,
+        0.283
+      ],
+      [
+        0.693,
+        0.398
+      ],
+      [
+        0.593,
+        0.398
+      ],
+      [
+        0.566,
+        0.613
+      ],
+      [
+        0.499,
+        0.582
+      ],
+      [
+        0.447,
+        0.798
+      ],
+      [
+        0.378,
+        0.745
+      ],
+      [
+        0.427,
+        0.832
+      ],
+      [
+        0.342,
+        0.769
+      ],
+      [
+        0.414,
+        0.814
+      ],
+      [
+        0.346,
+        0.767
+      ],
+      [
+        0.415,
+        0.8
+      ],
+      [
+        0.363,
+        0.764
+      ],
+      [
+        0.752,
+        0.84
+      ],
+      [
+        0.661,
+        0.83
+      ],
+      [
+        0.698,
+        0.937
+      ],
+      [
+        0.512,
+        0.845
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

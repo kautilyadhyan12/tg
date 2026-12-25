@@ -1,0 +1,306 @@
+{
+  "id": "dumbbell_preacher_curl",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "biceps",
+      "brachialis"
+    ],
+    "also": [
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "front_delts"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "sidesTakeTurns": true,
+    "start": {
+      "sets": 3,
+      "reps": 20
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Preacher Curl",
+      "otherNames": [
+        "One-arm preacher curl",
+        "One-arm dumbbell preacher curl",
+        "Single-arm preacher curl"
+      ],
+      "about": "You rest one upper arm on a sloped pad and curl a dumbbell with that arm. The pad stops you swinging, and each arm has to do its own work.",
+      "steps": [
+        "Set the seat so your armpit rests at the top of the pad. Pick a dumbbell lighter than your usual curl.",
+        "Lay the whole back of your upper arm flat on the pad, palm facing up. Hold the bench with your other hand.",
+        "Keep your shoulders level, back and down, and tighten your abs.",
+        "Start with your arm almost straight, your elbow not locked.",
+        "Breathe out and curl the dumbbell up toward your shoulder. Only your forearm moves.",
+        "Stop when your forearm is close to upright, and squeeze your biceps for about 1 second.",
+        "Breathe in and lower the dumbbell for 2 to 3 seconds, until your arm is almost straight again.",
+        "Do half of the set's reps with one arm, then change arms for the other half."
+      ],
+      "mistakes": [
+        {
+          "id": "weight_drops",
+          "says": "Dumbbell drops and your elbow snaps straight, the biggest injury risk here. Lower it slowly."
+        },
+        {
+          "id": "elbow_lifts",
+          "says": "Elbow lifts off the pad, or you lean back. Keep your upper arm flat on the pad and use less weight."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbell too heavy, so it bounces out of the bottom. Go lighter than your usual curl."
+        },
+        {
+          "id": "seat_height",
+          "says": "Seat too low or too high, so your upper arm does not lie flat. Set it so your armpit rests at the top of the pad."
+        },
+        {
+          "id": "shoulder_rolls",
+          "says": "Shoulder rolls forward or your body twists. Keep your shoulders level."
+        },
+        {
+          "id": "wrist_bends",
+          "says": "Wrist bends back under the weight. Keep it straight, in line with your forearm."
+        },
+        {
+          "id": "partial_range",
+          "says": "Stopping short at the bottom. Lower until your arm is almost straight."
+        }
+      ],
+      "cautions": [
+        "Never let the dumbbell drop at the bottom: your biceps tendon is most at risk there.",
+        "Stop if you feel sharp pain in your elbow or at the front of your shoulder. If you have had a biceps tendon problem, start especially light."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell One Arm Preacher Curl",
+      "url": "https://exrx.net/WeightExercises/Brachialis/DBPreacherCurl"
+    }
+  ],
+  "clip": {
+    "file": "64238b1ba4965e6ac8a333f681547456c237848b918e2628d028612607c47ce4.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 149628,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C5C4C6",
+        "#CCC8CB",
+        "#CECBCD",
+        "#CFCCCE",
+        "#CECACB",
+        "#CCC7C8",
+        "#C9C5C6",
+        "#C5C2C4",
+        "#B3AFB1"
+      ],
+      "right": [
+        "#C5C4C6",
+        "#CCC8CB",
+        "#CECBCD",
+        "#CFCCCE",
+        "#CECACB",
+        "#CCC7C8",
+        "#C9C5C6",
+        "#C5C2C4",
+        "#B3AFB1"
+      ]
+    }
+  },
+  "picture": {
+    "file": "295288b0aae292faf6c458c2b08b846dc0264eb1c5b20a08d8c6eb1d74cb7cdf.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 54566,
+    "ground": "#C5C4C6",
+    "wall": {
+      "left": [
+        "#C5C4C6",
+        "#CAC9CB",
+        "#CBCACC",
+        "#CAC9CB",
+        "#C7C6C8",
+        "#C7C6C8",
+        "#C6C5C7",
+        "#C6C4C6",
+        "#C5C3C5"
+      ],
+      "right": [
+        "#C5C4C6",
+        "#CAC9CB",
+        "#CBCACC",
+        "#CAC9CB",
+        "#C7C6C8",
+        "#C7C6C8",
+        "#C6C5C7",
+        "#C6C4C6",
+        "#C5C3C5"
+      ]
+    },
+    "small": {
+      "file": "4dfcddddc2edb3659f3427fbaeefd06ba1aef07c024e81588d0870840311bc7b.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 9374
+    }
+  },
+  "tracked": {
+    "file": "55c2491800fde87ffde212def4bfc7e387029921390902ab9fed6a88a11c8677.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 19010,
+    "points": [
+      [
+        0.414,
+        0.415
+      ],
+      [
+        0.423,
+        0.393
+      ],
+      [
+        0.435,
+        0.39
+      ],
+      [
+        0.446,
+        0.388
+      ],
+      [
+        0.399,
+        0.396
+      ],
+      [
+        0.394,
+        0.396
+      ],
+      [
+        0.387,
+        0.397
+      ],
+      [
+        0.479,
+        0.383
+      ],
+      [
+        0.402,
+        0.394
+      ],
+      [
+        0.448,
+        0.427
+      ],
+      [
+        0.416,
+        0.432
+      ],
+      [
+        0.653,
+        0.443
+      ],
+      [
+        0.35,
+        0.485
+      ],
+      [
+        0.789,
+        0.543
+      ],
+      [
+        0.282,
+        0.608
+      ],
+      [
+        0.674,
+        0.535
+      ],
+      [
+        0.197,
+        0.707
+      ],
+      [
+        0.63,
+        0.547
+      ],
+      [
+        0.163,
+        0.738
+      ],
+      [
+        0.61,
+        0.531
+      ],
+      [
+        0.174,
+        0.733
+      ],
+      [
+        0.618,
+        0.525
+      ],
+      [
+        0.188,
+        0.726
+      ],
+      [
+        0.622,
+        0.684
+      ],
+      [
+        0.429,
+        0.682
+      ],
+      [
+        0.777,
+        0.759
+      ],
+      [
+        0.233,
+        0.738
+      ],
+      [
+        0.756,
+        0.937
+      ],
+      [
+        0.236,
+        0.932
+      ],
+      [
+        0.723,
+        0.964
+      ],
+      [
+        0.258,
+        0.952
+      ],
+      [
+        0.828,
+        0.99
+      ],
+      [
+        0.185,
+        0.994
+      ]
+    ]
+  }
+}

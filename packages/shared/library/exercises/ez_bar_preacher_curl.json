@@ -1,0 +1,308 @@
+{
+  "id": "ez_bar_preacher_curl",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "biceps",
+      "brachialis"
+    ],
+    "also": [
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "front_delts"
+    ]
+  },
+  "equipment": [
+    "ez_curl_bar",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "EZ-Bar Preacher Curl",
+      "otherNames": [
+        "Preacher curl",
+        "Scott curl",
+        "EZ-bar Scott curl"
+      ],
+      "about": "You rest your upper arms on a sloped pad and curl a bar with angled grips. The pad stops you swinging, so your biceps do almost all of the work.",
+      "steps": [
+        "Set the seat so your armpits rest at the top of the pad and your chest touches it.",
+        "Hold the angled parts of the bar about shoulder-width apart, palms facing up and thumbs wrapped around it.",
+        "Lay the backs of your upper arms flat on the pad. Keep your feet on the floor and your hips on the seat.",
+        "Start with your arms almost straight and a slight bend in your elbows.",
+        "Breathe out and curl the bar up toward your shoulders. Keep your upper arms on the pad.",
+        "Stop when your forearms are close to upright, and squeeze your biceps.",
+        "Breathe in and lower the bar for 2 to 3 seconds, slowest near the bottom.",
+        "Stop just before your elbows lock, then start the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "drops_at_bottom",
+          "says": "Bar drops at the bottom, the main way people get hurt on this lift. Lower it slowly all the way down."
+        },
+        {
+          "id": "elbows_lift",
+          "says": "Elbows lift off the pad, which turns it into a swing. Keep your upper arms flat on the pad."
+        },
+        {
+          "id": "hips_lift",
+          "says": "Hips lift or you lean back, a sign the bar is too heavy. Stay on the seat and use less weight."
+        },
+        {
+          "id": "locks_out_hard",
+          "says": "Elbows snap straight at the bottom. Stop just before they lock."
+        },
+        {
+          "id": "seat_height",
+          "says": "Seat too low or too high, so your upper arms do not lie flat. Set it so your armpits rest at the top of the pad."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend, which strains them. Keep them straight, in line with your forearms."
+        },
+        {
+          "id": "partial_range",
+          "says": "Curl stops short. Lower until your arms are almost straight, and curl until your forearms are close to upright."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy. Use less weight than you do for a standing curl."
+        }
+      ],
+      "cautions": [
+        "Never let the bar drop at the bottom: your biceps tendon is most at risk there.",
+        "Ask somebody to hand you the bar if it is heavy.",
+        "Stop if you feel sharp pain in your elbow or at the front of your shoulder. If you have had a biceps tendon problem, start especially light."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Preacher Curl",
+      "url": "https://exrx.net/WeightExercises/Brachialis/BBPreacherCurl"
+    },
+    {
+      "name": "Muscle & Strength, Exercises: EZ Bar Preacher Curl",
+      "url": "https://www.muscleandstrength.com/exercises/ez-bar-preacher-curl.html"
+    }
+  ],
+  "clip": {
+    "file": "559d15c5a5ed80de6f99eb7e48fb857f57ab28465d1531c7443b4f2d6dac81bb.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 190342,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E3E2E4",
+        "#E2E1E2",
+        "#DEDEDD",
+        "#E1E4E4",
+        "#E3E9EA",
+        "#CFD5D7",
+        "#D5D4D6"
+      ],
+      "right": [
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E3E2E4",
+        "#E2E1E2",
+        "#DEDEDD",
+        "#E1E4E4",
+        "#E3E9EA",
+        "#CFD5D7",
+        "#D5D4D6"
+      ]
+    }
+  },
+  "picture": {
+    "file": "5fef273ad7e92358f0d211da580ff77edfc7bc0953c9a89a81d677d3d1a752a3.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 57792,
+    "ground": "#E2E1E3",
+    "wall": {
+      "left": [
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E1E0E3",
+        "#E1E0E3",
+        "#E1E0E2",
+        "#E9E8E9",
+        "#E1E0E2"
+      ],
+      "right": [
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E2E1E3",
+        "#E1E0E3",
+        "#E1E0E3",
+        "#E1E0E2",
+        "#E9E8E9",
+        "#E1E0E2"
+      ]
+    },
+    "small": {
+      "file": "6893dc2e361422015e13fc9a3230c67fafb1e2c2554910af0ff3dab2b7904b6f.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 10008
+    }
+  },
+  "tracked": {
+    "file": "829f0127b1b756c4861b8bfe794a77b5716736c2a1e8f3b6ad533cacbf68a760.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 25424,
+    "points": [
+      [
+        0.62,
+        0.2
+      ],
+      [
+        0.649,
+        0.182
+      ],
+      [
+        0.659,
+        0.182
+      ],
+      [
+        0.67,
+        0.184
+      ],
+      [
+        0.635,
+        0.18
+      ],
+      [
+        0.633,
+        0.18
+      ],
+      [
+        0.632,
+        0.18
+      ],
+      [
+        0.718,
+        0.2
+      ],
+      [
+        0.678,
+        0.194
+      ],
+      [
+        0.642,
+        0.227
+      ],
+      [
+        0.625,
+        0.225
+      ],
+      [
+        0.713,
+        0.323
+      ],
+      [
+        0.692,
+        0.303
+      ],
+      [
+        0.458,
+        0.455
+      ],
+      [
+        0.466,
+        0.413
+      ],
+      [
+        0.163,
+        0.46
+      ],
+      [
+        0.22,
+        0.407
+      ],
+      [
+        0.085,
+        0.472
+      ],
+      [
+        0.166,
+        0.405
+      ],
+      [
+        0.098,
+        0.457
+      ],
+      [
+        0.165,
+        0.396
+      ],
+      [
+        0.13,
+        0.451
+      ],
+      [
+        0.175,
+        0.402
+      ],
+      [
+        0.799,
+        0.622
+      ],
+      [
+        0.736,
+        0.59
+      ],
+      [
+        0.48,
+        0.746
+      ],
+      null,
+      [
+        0.576,
+        0.949
+      ],
+      null,
+      [
+        0.627,
+        0.981
+      ],
+      [
+        0.576,
+        0.839
+      ],
+      [
+        0.418,
+        0.995
+      ],
+      [
+        0.416,
+        0.85
+      ]
+    ]
+  }
+}

@@ -1,0 +1,292 @@
+{
+  "id": "lying_ez_bar_triceps_extension",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [],
+    "steady": [
+      "front_delts",
+      "rear_delts",
+      "upper_chest",
+      "lower_chest",
+      "lats",
+      "teres_major",
+      "rotator_cuff",
+      "forearm_flexors",
+      "abs",
+      "glute_max"
+    ]
+  },
+  "equipment": [
+    "ez_curl_bar",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Lying EZ-Bar Triceps Extension",
+      "otherNames": [
+        "Skull crusher",
+        "EZ-bar skull crusher",
+        "Lying triceps extension",
+        "French press"
+      ],
+      "about": "You lie on a flat bench, lower a bar with angled grips to just behind the top of your head and straighten your arms again. It works all of the triceps.",
+      "steps": [
+        "Lie on a flat bench with your feet flat on the floor.",
+        "Hold the inner angled parts of the bar, hands shoulder-width apart or slightly closer, thumbs wrapped around it.",
+        "Have somebody hand you the bar, or sit with it on your thighs and bring it over your chest as you lie back.",
+        "Press the bar up over your shoulders with your arms straight, tilted slightly back toward your head. Point your elbows at the ceiling.",
+        "Squeeze your shoulder blades into the bench, tighten your abs and keep your wrists straight.",
+        "Breathe in and bend only your elbows, lowering the bar slowly to just behind the top of your head.",
+        "Stop when you feel a stretch at the back of your arms.",
+        "Breathe out and straighten your arms, without snapping your elbows, to bring the bar back over your shoulders. Keep your upper arms still."
+      ],
+      "mistakes": [
+        {
+          "id": "flared_elbows",
+          "says": "Elbows spread wide, which strains them. Keep them pointing at the ceiling, no wider than your shoulders."
+        },
+        {
+          "id": "upper_arms_move",
+          "says": "Upper arms swing back and forth, so your triceps rest. Keep them still, so only your forearms move."
+        },
+        {
+          "id": "lowers_fast",
+          "says": "Bar drops toward your face, the main danger of this lift. Lower it slowly on every rep."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy, so your elbows spread and take the strain. Use a moderate weight."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend back, which strains them. Keep them in line with your forearms."
+        },
+        {
+          "id": "back_or_hips_lift",
+          "says": "Back arches or hips lift, a sign the bar is too heavy. Keep your hips on the bench and your feet flat."
+        },
+        {
+          "id": "partial_range",
+          "says": "Stopping short. Lower until you feel the stretch, then straighten your arms fully, without snapping your elbows."
+        }
+      ],
+      "cautions": [
+        "The bar passes over your face. Wrap your thumbs around it, lower it slowly, and have somebody stand by when it is heavy.",
+        "Stop if you feel sharp pain in your elbow. If you have had elbow tendon problems, start light or use a cable instead."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Lying Triceps Extension (shown with an EZ bar)",
+      "url": "https://exrx.net/WeightExercises/Triceps/BBLyingTriExt"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Lying Triceps Extension, \"Skull Crusher\" (to the forehead)",
+      "url": "https://exrx.net/WeightExercises/Triceps/BBLyingTriExtSC"
+    }
+  ],
+  "clip": {
+    "file": "5cd5c38a609bf3a4950b222ef4eeedbd8d72891d1823694adb2f38e833ffd62d.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 125661,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#DBDAE0",
+        "#DCDBE1",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#D2D1D7",
+        "#DCDBE1",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DBDAE0"
+      ],
+      "right": [
+        "#DBDAE0",
+        "#DCDBE1",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#D2D1D7",
+        "#DCDBE1",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DBDAE0"
+      ]
+    }
+  },
+  "picture": {
+    "file": "3863d148e45368c8b160e0fb2e3c063dd98bacdf96661a6741b1585234d45b3f.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 31152,
+    "ground": "#DBDAE0",
+    "wall": {
+      "left": [
+        "#DBDAE0",
+        "#DBDBE1",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DADAE0",
+        "#DAD9E0",
+        "#DADAE0"
+      ],
+      "right": [
+        "#DBDAE0",
+        "#DBDBE1",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DBDAE0",
+        "#DADAE0",
+        "#DAD9E0",
+        "#DADAE0"
+      ]
+    },
+    "small": {
+      "file": "5a1af6230731d8abbf9a176f5d718e495bd241f393e8731c10eadeb19e7b9de4.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 4712
+    }
+  },
+  "tracked": {
+    "file": "3ec90be9ed75275bf6493608587341abce7fbf959ce2f97c3f07cd7e2bc8e2d4.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 12424,
+    "points": [
+      [
+        0.579,
+        0.531
+      ],
+      [
+        0.607,
+        0.539
+      ],
+      [
+        0.608,
+        0.542
+      ],
+      [
+        0.61,
+        0.546
+      ],
+      [
+        0.606,
+        0.536
+      ],
+      [
+        0.607,
+        0.538
+      ],
+      [
+        0.608,
+        0.539
+      ],
+      [
+        0.604,
+        0.574
+      ],
+      [
+        0.606,
+        0.569
+      ],
+      [
+        0.552,
+        0.541
+      ],
+      [
+        0.551,
+        0.538
+      ],
+      [
+        0.435,
+        0.599
+      ],
+      [
+        0.444,
+        0.566
+      ],
+      [
+        0.465,
+        0.46
+      ],
+      [
+        0.468,
+        0.457
+      ],
+      [
+        0.665,
+        0.445
+      ],
+      [
+        0.67,
+        0.455
+      ],
+      [
+        0.705,
+        0.437
+      ],
+      [
+        0.718,
+        0.458
+      ],
+      [
+        0.71,
+        0.455
+      ],
+      [
+        0.712,
+        0.461
+      ],
+      [
+        0.699,
+        0.456
+      ],
+      [
+        0.7,
+        0.461
+      ],
+      [
+        0.048,
+        0.602
+      ],
+      [
+        0.066,
+        0.581
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

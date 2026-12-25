@@ -2,7 +2,7 @@
 // and kind, each choice with its count. Pure, and tested as a table: a choice's count is always exactly what the
 // list then shows.
 import { EXERCISE_EQUIPMENT, EXERCISE_KINDS, EXERCISE_LEVELS, type PhoneLibraryEntry } from "@app/shared";
-import { cameraHere, coaches, type CameraReach } from "../camera/cameraExercises";
+import { cameraHere, coaches, onThisPhone, type CameraReach } from "../camera/cameraExercises";
 import { DEEP_UNDER, type Lit } from "./figure";
 import type { CountedBy } from "./words";
 
@@ -33,13 +33,13 @@ export function roleOf(entry: PhoneLibraryEntry, muscle: string): "Primary" | "S
   return entry.muscles.main.some((m) => drawnMuscle(m) === muscle) ? "Primary" : "Secondary";
 }
 
-/** How an exercise is counted on this phone, for this person (§13.3): read from the one list the workout reads
- *  (`cameraHere`, 64b-ii), so its page, the filter and the workout's question give one answer. `reach`: whether this phone
- *  has the camera, and whether the free plan leaves all but the starters to the hand (21e-iv-b); without the camera every
- *  exercise is counted by hand, as its workout will be. Until the Library's download carries the camera files, that list
- *  rides in the app. */
+/** What this phone's camera does for an exercise (§13.3): read from the one list the workout reads (`cameraHere`, 64b-ii), so
+ *  its page, the filter and the workout's question give one answer. Whatever the person's plan (Kd, 2026-12-25: "people should
+ *  see automatic form check where available whether on pro or not"): that the free plan leaves it to KWAZO Pro is said over
+ *  the page's Start and where the camera is chosen. `reach`: whether this phone has the camera; without it every exercise is
+ *  counted by hand, as its workout will be. Until the Library's download carries the camera files, that list rides in the app. */
 export function countedBy(entry: PhoneLibraryEntry, reach: CameraReach): CountedBy {
-  const camera = cameraHere(reach, entry, entry.set.measuredIn);
+  const camera = cameraHere(onThisPhone(reach), entry, entry.set.measuredIn);
   if (camera === null) return "hand";
   return coaches(camera) ? "camera_coaches" : "camera_counts";
 }

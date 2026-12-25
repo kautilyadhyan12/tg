@@ -207,10 +207,10 @@ describe("62a: each exercise's own picture", () => {
     // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come keeps it too.
     expect(screen.getByTestId("kind-picture-plank")).toBeTruthy();
     expect(screen.getByTestId("kind-picture-squat")).toBeTruthy();
-    // Only what the list's own files name is asked for: the squat's real picture (65a) among them, never a guess; since 53m-i
-    // the small one made for the lists.
-    const squatPicture = (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
-    expect(asked.map((a) => a.url).sort()).toEqual([rdlFile, gobletFile, squatPicture].map((f) => `${extra.apiUrl}/v1/library/media/${f}`).sort());
+    // Only what the list's own files name is asked for: the squat's real picture (65a) and the Barbell Curl's (65f) among them, never a
+    // guess; since 53m-i the small one made for the lists.
+    const smallOf = (id: string): string => (JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
+    expect(asked.map((a) => a.url).sort()).toEqual([rdlFile, gobletFile, smallOf("squat"), smallOf("barbell_curl")].map((f) => `${extra.apiUrl}/v1/library/media/${f}`).sort());
     expect(asked.every((a) => a.auth?.startsWith("Bearer ") === true)).toBe(true);
   });
 
@@ -1391,8 +1391,8 @@ describe("Filters and Find by muscle (63b)", () => {
     expect(screen.getByRole("checkbox", { name: "Barbell, 1 exercise" })).toBeTruthy();
     // Since 54m-i-b the barbell curl's form is checked too (its elbows drifting forward), so no exercise of these is counted
     // by the camera alone, and that choice is not offered.
-    expect(screen.getByRole("checkbox", { name: "Live form check, 2 exercises" })).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: /^Automatic rep counts/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Auto rep count & form check, 2 exercises" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /^Auto rep count,/ })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Manual tracking, 1 exercise" })).toBeTruthy();
     expect(screen.getByRole("checkbox", { name: "Strength, 3 exercises" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show exercises" })).toBeTruthy();
@@ -1565,7 +1565,7 @@ describe("an exercise's page", () => {
     await openLibrary(libraryServer().ask);
     await openExercise(/^Squat,/);
     expect(await screen.findByText("Manual tracking")).toBeTruthy();
-    expect(screen.queryByText("Live form check")).toBeNull();
+    expect(screen.queryByText("Auto rep count & form check")).toBeNull();
   });
 
   it("65d: the page tells the muscle's tag where its box ends: a name wider than the space beside the back figure moves left", async () => {
@@ -1591,7 +1591,7 @@ describe("an exercise's page", () => {
     expect(screen.getByText("Glutes (gluteus medius) · Abs (rectus abdominis) · Transverse abdominis · Obliques · Lower back (erector spinae)")).toBeTruthy();
     for (const row of ["Primary", "Secondary", "Stabilisers"]) expect(screen.getByText(row)).toBeTruthy();
     // The workout's own word for what the camera does for it (64b-ii).
-    expect(screen.getByText("Live form check")).toBeTruthy();
+    expect(screen.getByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.getByLabelText("To start, 3 sets of 12 reps")).toBeTruthy();
     expect(screen.getByLabelText("No equipment")).toBeTruthy();
 
