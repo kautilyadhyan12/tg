@@ -1,0 +1,350 @@
+{
+  "id": "dumbbell_power_clean",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis"
+    ],
+    "also": [
+      "calves",
+      "soleus",
+      "upper_traps",
+      "middle_traps",
+      "front_delts",
+      "side_delts",
+      "biceps",
+      "brachialis"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "dumbbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 5
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Power Clean",
+      "otherNames": [
+        "DB power clean",
+        "Two-dumbbell power clean"
+      ],
+      "about": "You lift two dumbbells from the floor to your shoulders in one fast movement and catch them in a quarter squat. It trains the same power as the barbell clean, and is easier to learn and kinder to your wrists.",
+      "steps": [
+        "Put a dumbbell on the floor just outside each foot. Stand with your feet about hip-width apart, toes slightly out.",
+        "Bend down and hold the middle of each handle, palms facing in. Keep your back flat, chest up, arms straight and hips higher than your knees.",
+        "Push the floor away with your legs, the dumbbells close to your shins. Your hips and shoulders rise together.",
+        "Once they pass your knees, jump: straighten your hips and legs hard and shrug your shoulders, your arms still straight.",
+        "Bend your elbows and turn them quickly under the dumbbells.",
+        "Catch the dumbbells on the front of your shoulders in a quarter squat, elbows forward.",
+        "Stand up tall with the dumbbells steady on your shoulders.",
+        "Lower them under control to your thighs, then to the floor. Set your back flat again before the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your lower back. Let your hips and shoulders rise together."
+        },
+        {
+          "id": "weight_swings_away",
+          "says": "Dumbbells swing away from you and pull you off balance. Keep them brushing your legs."
+        },
+        {
+          "id": "arms_pull_early",
+          "says": "Arms pull too early, which wastes the power of your legs. Keep them straight until your hips and legs are straight."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, which is a serious injury risk. Keep your chest up and your back flat."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish tall, with your glutes squeezed."
+        },
+        {
+          "id": "curls_weights",
+          "says": "Curling the dumbbells up, which wastes the power of your legs. Turn your elbows quickly under them instead."
+        },
+        {
+          "id": "rack_elbows_drop",
+          "says": "Elbows low as you catch, so the dumbbells crash onto you. Keep your elbows forward."
+        },
+        {
+          "id": "catch_too_deep",
+          "says": "Catching in a deep squat. Keep your thighs above parallel in the power version."
+        },
+        {
+          "id": "weight_crashes",
+          "says": "Dumbbells crash onto your collarbone or neck. Bend your knees as you catch them."
+        },
+        {
+          "id": "jumps_away",
+          "says": "Jumping forward or backward. Jump straight up and land in the same place."
+        },
+        {
+          "id": "uneven_pull",
+          "says": "One dumbbell goes up first or drifts wider. Move both together."
+        },
+        {
+          "id": "neck_crank",
+          "says": "Head tilts back. Keep it in line with your back."
+        }
+      ],
+      "cautions": [
+        "Start with light dumbbells, and check that their ends are fixed tightly and cannot roll.",
+        "Keep a clear, flat floor round you. If you lose control, drop the dumbbells to the sides, away from your feet.",
+        "Stop the set when your form breaks down or your lower back rounds.",
+        "If you have had a wrist, shoulder or lower back problem, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Dumbbell Power Clean",
+      "url": "https://www.crossfit.com/essentials/the-dumbbell-power-clean"
+    }
+  ],
+  "clip": {
+    "file": "39c9292238f9184763bba5b3dc0136e62bb14b33dc18b2d6dd363271f0cdaeb7.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 153123,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D0CED1",
+        "#D0CCD1",
+        "#D0CCD1",
+        "#D0CCD1",
+        "#D0CCD1",
+        "#D0CCD1",
+        "#D0CCD1",
+        "#D2CED3",
+        "#D0CCD1"
+      ],
+      "right": [
+        "#D0CED1",
+        "#D0CCD1",
+        "#D0CCD1",
+        "#D2CED3",
+        "#D0CED1",
+        "#D0CCD1",
+        "#CFCED1",
+        "#D0CCD1",
+        "#D0CCD1"
+      ]
+    },
+    "floor": {
+      "at": 596,
+      "colour": "#8D8B8F"
+    }
+  },
+  "picture": {
+    "file": "ea93e5baa6a2496cd2dfdcd8077df8776732d521fb92abde1905dcdb0dd2edc3.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 20006,
+    "ground": "#D0CED1",
+    "wall": {
+      "left": [
+        "#D0CED1",
+        "#D1CFD2",
+        "#D1CFD2",
+        "#D1CFD2",
+        "#D1CFD2",
+        "#D1CED1",
+        "#D1CED2",
+        "#D1CFD2",
+        "#D2CFD2"
+      ],
+      "right": [
+        "#D0CED1",
+        "#D1CED1",
+        "#D0CED1",
+        "#D1CED2",
+        "#D1CED1",
+        "#D1CED2",
+        "#D1CFD2",
+        "#D1CED1",
+        "#D1CED1"
+      ]
+    },
+    "floor": {
+      "at": 600,
+      "colour": "#939091"
+    },
+    "small": {
+      "file": "577e600316b0b1e2113bf2cf7fee23418e3c45597aad64e30eb43fffae5d3ebe.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2822
+    }
+  },
+  "tracked": {
+    "file": "7c33f21625c687cc5d173dbfdf7ccd208f42754feae01cbd73b0dce4f5ed253b.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 15302,
+    "points": [
+      [
+        0.498,
+        0.363
+      ],
+      [
+        0.496,
+        0.35
+      ],
+      [
+        0.497,
+        0.35
+      ],
+      [
+        0.497,
+        0.351
+      ],
+      [
+        0.492,
+        0.352
+      ],
+      [
+        0.489,
+        0.352
+      ],
+      [
+        0.486,
+        0.354
+      ],
+      [
+        0.491,
+        0.359
+      ],
+      [
+        0.475,
+        0.362
+      ],
+      [
+        0.498,
+        0.379
+      ],
+      [
+        0.494,
+        0.38
+      ],
+      [
+        0.507,
+        0.449
+      ],
+      [
+        0.453,
+        0.436
+      ],
+      [
+        0.55,
+        0.516
+      ],
+      [
+        0.472,
+        0.484
+      ],
+      [
+        0.54,
+        0.423
+      ],
+      [
+        0.464,
+        0.412
+      ],
+      [
+        0.536,
+        0.41
+      ],
+      [
+        0.466,
+        0.393
+      ],
+      [
+        0.529,
+        0.408
+      ],
+      [
+        0.465,
+        0.394
+      ],
+      [
+        0.528,
+        0.413
+      ],
+      [
+        0.466,
+        0.398
+      ],
+      [
+        0.483,
+        0.638
+      ],
+      [
+        0.449,
+        0.636
+      ],
+      [
+        0.529,
+        0.766
+      ],
+      [
+        0.488,
+        0.776
+      ],
+      [
+        0.491,
+        0.891
+      ],
+      [
+        0.45,
+        0.913
+      ],
+      [
+        0.483,
+        0.906
+      ],
+      [
+        0.439,
+        0.934
+      ],
+      [
+        0.522,
+        0.924
+      ],
+      [
+        0.478,
+        0.955
+      ]
+    ]
+  },
+  "starter": true
+}

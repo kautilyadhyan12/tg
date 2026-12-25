@@ -18,18 +18,22 @@ const NOT_KNOWN: CameraReach = { here: true, starterOnly: false };
 const FREE: CameraReach = { here: true, starterOnly: true };
 const NO_CAMERA: CameraReach = { here: false, starterOnly: false };
 
-/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, the Dumbbell Step-Up of 65c, 65d's three, 65e's four and 65f's one. */
-const KDS_STARTERS = ["barbell_curl", "barbell_good_morning", "calf_raise", "dumbbell_overhead_triceps_extension", "dumbbell_romanian_deadlift", "dumbbell_shoulder_press", "dumbbell_step_up", "flat_bench_press_medium_grip", "hip_extension_45_degree", "incline_dumbbell_chest_fly", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump", "weight_plate_front_raise", "weight_plate_sit_up"];
+/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, the Dumbbell Step-Up of 65c, 65d's three, 65e's four, 65f's one and 65g's eight. */
+const KDS_STARTERS = ["barbell_clean_and_jerk", "barbell_curl", "barbell_good_morning", "barbell_push_press", "barbell_sots_press", "barbell_sumo_deadlift_high_pull", "calf_raise", "dumbbell_overhead_triceps_extension", "dumbbell_power_clean", "dumbbell_romanian_deadlift", "dumbbell_shoulder_press", "dumbbell_step_up", "flat_bench_press_medium_grip", "hip_extension_45_degree", "incline_dumbbell_chest_fly", "kettlebell_snatch", "kettlebell_thruster", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump", "two_handed_kettlebell_swing", "weight_plate_front_raise", "weight_plate_sit_up"];
 /** The rest the camera counts, by hand on the free plan. */
 const BY_HAND_ON_FREE = [
   "barbell_back_squat",
   "barbell_forward_lunge",
   "barbell_front_squat",
+  "barbell_hang_power_clean",
   "barbell_hip_thrust",
   "barbell_overhead_press",
   "barbell_overhead_squat",
+  "barbell_push_jerk",
   "barbell_rack_pull",
   "barbell_romanian_deadlift",
+  "barbell_split_jerk",
+  "barbell_thruster",
   "barbell_zercher_squat",
   "cable_preacher_curl",
   "close_grip_kettlebell_floor_press",
@@ -53,6 +57,8 @@ const BY_HAND_ON_FREE = [
   "kettlebell_front_squat",
   "kettlebell_goblet_squat",
   "kettlebell_overhead_press",
+  "kettlebell_push_press",
+  "one_handed_kettlebell_swing",
   "prisoner_squat",
   "pvc_front_squat",
   "pvc_overhead_squat",
@@ -154,7 +160,7 @@ describe("the free plan: the camera counts the starters alone", () => {
 });
 
 describe("the marks on the Library's files", () => {
-  it("are Kd's seventeen: his eight of 2026-12-14, the Dumbbell Step-Up, 65d's good morning, hip extension and weighted sit-up, and 65e's shoulder press, plate raise, medium-grip bench press and incline fly, and 65f's overhead triceps extension", () => {
+  it("are Kd's twenty-five: his eight of 2026-12-14, the Dumbbell Step-Up, 65d's good morning, hip extension and weighted sit-up, and 65e's shoulder press, plate raise, medium-grip bench press and incline fly, 65f's overhead triceps extension, and 65g's eight fast lifts", () => {
     expect(LIBRARY.filter((e) => e.starter).map((e) => e.id).sort()).toEqual(KDS_STARTERS);
   });
 

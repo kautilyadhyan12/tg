@@ -1,0 +1,348 @@
+{
+  "id": "kettlebell_push_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max"
+    ],
+    "also": [
+      "side_delts",
+      "calves",
+      "soleus",
+      "upper_traps",
+      "serratus",
+      "upper_chest"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "lats",
+      "obliques",
+      "transverse_abdominis",
+      "abs",
+      "lower_back",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "changeHandsEachSet": true,
+    "start": {
+      "sets": 4,
+      "reps": 6
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Kettlebell Push Press",
+      "otherNames": [
+        "One-arm kettlebell push press",
+        "Single-arm kettlebell push press"
+      ],
+      "about": "You hold one kettlebell at your shoulder, dip your knees a little and drive it overhead with your legs and arm. Your legs start the lift, so you can use a heavier bell than in a strict press.",
+      "steps": [
+        "Hold the bell at your shoulder in one hand. It rests on the outside of your forearm, your wrist straight and your elbow close to your ribs.",
+        "Stand with your feet hip to shoulder-width apart, your free arm out to the side for balance.",
+        "Squeeze your glutes, tighten your abs, keep your ribs down and look straight ahead.",
+        "Dip: bend your knees a little, about 10 to 15 cm, straight down. Keep your body upright and your heels on the floor.",
+        "Drive: without stopping, push the floor away hard until your legs are straight. The bell starts to rise.",
+        "Press: as your legs finish, press the bell straight up, close to your face, with your elbow under it.",
+        "Finish with your arm straight, your upper arm by your ear and the bell over the middle of your feet.",
+        "Lower the bell close to your body, back to your shoulder, bending your knees a little so it lands softly.",
+        "Do the whole set with one hand, then the next set with the other."
+      ],
+      "mistakes": [
+        {
+          "id": "dip_too_deep",
+          "says": "Dipping too low, which turns it into a squat and slows the drive. Keep it short, about a quarter squat."
+        },
+        {
+          "id": "dip_pause",
+          "says": "Stopping at the bottom of the dip, which loses the push from your legs. Drive up right away."
+        },
+        {
+          "id": "presses_early",
+          "says": "Arm pushes before your legs finish, which weakens the lift. Let your legs start the bell, then finish with your arm."
+        },
+        {
+          "id": "dip_lean_forward",
+          "says": "Leaning forward as you dip, which tips you onto your toes. Keep your body upright and your heels down."
+        },
+        {
+          "id": "leans_away",
+          "says": "Leaning back or away from the bell, which strains your lower back. Squeeze your glutes, keep your ribs down and use a lighter bell if you cannot stay tall."
+        },
+        {
+          "id": "forward_arc",
+          "says": "Bell swings forward. Press it straight up, close to your face, with your elbow under it."
+        },
+        {
+          "id": "bell_crash",
+          "says": "Bell bangs onto your forearm or wrist, which bruises it. Keep your forearm upright and bend your knees as it lands."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Bell pulls your wrist back, which strains it. Keep your wrist straight above your forearm."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arm is straight. Finish with your upper arm by your ear."
+        },
+        {
+          "id": "shrugging_top",
+          "says": "Shoulder up by your ear at the top, which makes you less steady. Keep it down."
+        },
+        {
+          "id": "grip",
+          "says": "Holding too loosely, so the bell moves, or squeezing so hard that your forearm tires. Hold it firmly."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bell too heavy, so your body twists. Choose one you can control overhead."
+        }
+      ],
+      "cautions": [
+        "Learn the strict press first. Bring the bell from the floor to your shoulder with a flat back, never curling it up with a round one, and put it down the same way.",
+        "Stop if you feel a pinch at the top of your shoulder. Avoid this lift if you have shoulder impingement or cannot reach straight overhead comfortably.",
+        "Clear the space around and above you. If you lose control, let the bell fall forward and away from you, and step back.",
+        "If you have a shoulder, neck, knee or lower back problem, ask a coach or physiotherapist first and begin light."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Kettlebell Press (the same hold at the shoulder)",
+      "url": "https://exrx.net/WeightExercises/Kettlebell/KBPress"
+    },
+    {
+      "name": "CrossFit, Essentials: The Dumbbell Push Press (the same dip and drive)",
+      "url": "https://www.crossfit.com/essentials/the-dumbbell-push-press"
+    }
+  ],
+  "clip": {
+    "file": "a82117d91a84dab035ceb1ba46fed5c528af9532d1885c7e34bec34adb1c783f.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 201387,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BBBABC",
+        "#BBBABC",
+        "#BCBABC",
+        "#C1BABE",
+        "#C1BABE",
+        "#BBBABC",
+        "#BFBEBF",
+        "#C1BABE",
+        "#BBBABC"
+      ],
+      "right": [
+        "#BBBABC",
+        "#BBBABC",
+        "#BCBABC",
+        "#C0B9BD",
+        "#C1BABE",
+        "#C1BABE",
+        "#BFBEBF",
+        "#C1BABE",
+        "#BBBABC"
+      ]
+    }
+  },
+  "picture": {
+    "file": "3682b07314295cd4a6fef8d4850fd61a46b3d77236eb2792120116022460f5bb.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 21244,
+    "ground": "#BBBABC",
+    "wall": {
+      "left": [
+        "#BBBABC",
+        "#BBBABC",
+        "#BBBABC",
+        "#BBBBBD",
+        "#BBBBBD",
+        "#BDBCBE",
+        "#BEBDBF",
+        "#BCBCBE",
+        "#BCBBBD"
+      ],
+      "right": [
+        "#BBBABC",
+        "#BBBABC",
+        "#BBBABC",
+        "#BABABC",
+        "#BBBBBC",
+        "#BCBCBE",
+        "#BEBEC0",
+        "#BCBBBD",
+        "#BCBBBD"
+      ]
+    },
+    "small": {
+      "file": "111d5631e1353bb7b5f8813e7db392bc5abcd0de6eb3c7524e9f9f7a49ce7003.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3150
+    }
+  },
+  "tracked": {
+    "file": "f1381fb5ca6172c0732ae851b28182d0a74249d533eee29c1937ca526745538d.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 13252,
+    "points": [
+      [
+        0.545,
+        0.296
+      ],
+      [
+        0.543,
+        0.28
+      ],
+      [
+        0.548,
+        0.28
+      ],
+      [
+        0.552,
+        0.279
+      ],
+      [
+        0.524,
+        0.281
+      ],
+      [
+        0.513,
+        0.281
+      ],
+      [
+        0.502,
+        0.282
+      ],
+      [
+        0.541,
+        0.283
+      ],
+      [
+        0.468,
+        0.288
+      ],
+      [
+        0.552,
+        0.308
+      ],
+      [
+        0.528,
+        0.309
+      ],
+      [
+        0.579,
+        0.33
+      ],
+      [
+        0.398,
+        0.363
+      ],
+      [
+        0.605,
+        0.237
+      ],
+      [
+        0.334,
+        0.45
+      ],
+      [
+        0.602,
+        0.153
+      ],
+      [
+        0.403,
+        0.466
+      ],
+      [
+        0.598,
+        0.131
+      ],
+      [
+        0.428,
+        0.482
+      ],
+      [
+        0.589,
+        0.132
+      ],
+      [
+        0.444,
+        0.47
+      ],
+      [
+        0.588,
+        0.136
+      ],
+      [
+        0.438,
+        0.463
+      ],
+      [
+        0.562,
+        0.544
+      ],
+      [
+        0.439,
+        0.541
+      ],
+      [
+        0.566,
+        0.688
+      ],
+      [
+        0.391,
+        0.69
+      ],
+      [
+        0.569,
+        0.811
+      ],
+      [
+        0.35,
+        0.825
+      ],
+      [
+        0.55,
+        0.829
+      ],
+      [
+        0.346,
+        0.84
+      ],
+      [
+        0.637,
+        0.846
+      ],
+      [
+        0.378,
+        0.872
+      ]
+    ]
+  }
+}

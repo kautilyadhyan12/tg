@@ -118,6 +118,9 @@ export function checkLibrary(input: LibraryInput): CheckedLibrary {
     if (ex.set.measuredIn === "reps" && ex.set.eachSide && ex.set.sidesTakeTurns === true) {
       fault("set.sidesTakeTurns", "a set is done for each side, or its sides take turns within it: not both");
     }
+    if (ex.set.measuredIn === "reps" && ex.set.changeHandsEachSet === true && (ex.set.eachSide || ex.set.sidesTakeTurns === true)) {
+      fault("set.changeHandsEachSet", "one hand does the whole set, so it is not also done for each side or by both in turns");
+    }
 
     if (table !== null && !codes.has(ex.energy.compendium)) {
       fault("energy.compendium", `${ex.energy.compendium} is not in the Compendium table (${input.compendium.name}); add its row from the Compendium's own page first`);

@@ -45,10 +45,11 @@ export function eyebrowWords(r: WorkoutRun): string {
   return `Exercise ${String(r.ex + 1)} of ${String(r.exercises.length)} · Set ${String(r.set + 1)} of ${String(exercise.sets.length)}`;
 }
 
-/** A set in one line: "Set 2 of 3 · 10 reps · 35 kg". */
+/** A set in one line: "Set 2 of 3 · 10 reps · 35 kg"; after the first set of a lift done one hand a set, "change hands" too, at the
+ *  moment the hands change (65g's review, L2: said before the workout alone, all four sets could be done with one). */
 export function setLine(r: WorkoutRun, units: Units): string {
   const { exercise, target, weightGrams } = setOf(r);
-  return [`Set ${String(r.set + 1)} of ${String(exercise.sets.length)}`, targetWords(exercise.measuredIn, target), weightGrams === null ? null : weightWords(weightGrams, units)].filter((x) => x !== null).join(" · ");
+  return [`Set ${String(r.set + 1)} of ${String(exercise.sets.length)}`, targetWords(exercise.measuredIn, target), weightGrams === null ? null : weightWords(weightGrams, units), exercise.changeHands === true && r.set > 0 ? "change hands" : null].filter((x) => x !== null).join(" · ");
 }
 
 /** Next up: the next set of this exercise, or the next exercise; the last set says so. */

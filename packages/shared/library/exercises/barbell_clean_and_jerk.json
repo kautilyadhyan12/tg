@@ -1,0 +1,362 @@
+{
+  "id": "barbell_clean_and_jerk",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "calves",
+      "soleus"
+    ],
+    "also": [
+      "upper_traps",
+      "middle_traps",
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "biceps"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "rotator_cuff",
+      "glute_med",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 3
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Clean and Jerk",
+      "otherNames": [
+        "Clean and jerk",
+        "Squat clean and jerk"
+      ],
+      "about": "You lift the bar from the floor to your shoulders, stand up, then drive it overhead. It is one of the two Olympic lifts, and trains power, speed, strength and coordination together.",
+      "steps": [
+        "Stand with your feet hip-width apart, the bar over the middle of your feet. Hold it slightly wider than your shoulders, back flat, chest up, arms straight.",
+        "Push the floor away with your legs, the bar close to your shins. Your hips and shoulders rise together.",
+        "Once it passes your knees, straighten your hips and legs hard and shrug, your arms still straight.",
+        "Pull yourself under the bar and catch it on the front of your shoulders in a full front squat, elbows high.",
+        "Stand up tall. Take a breath and set your feet hip-width apart.",
+        "Dip your knees a little with your body upright, then drive up hard with your legs.",
+        "Push yourself under the bar as you split one foot forward and the other back, and lock your arms with the bar over the back of your head.",
+        "Hold it steady. Step your front foot back first, then bring your back foot up to it.",
+        "Stand tall with the bar overhead, then lower it to your shoulders, your thighs and the floor, with a flat back."
+      ],
+      "mistakes": [
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your lower back. Let your hips and shoulders rise together."
+        },
+        {
+          "id": "weight_swings_away",
+          "says": "Bar drifts away from you and breaks your balance. Keep it brushing your legs."
+        },
+        {
+          "id": "arms_pull_early",
+          "says": "Arms pull too early, which wastes the power of your legs. Keep them straight until your hips and legs are straight."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, which is a serious injury risk. Keep your chest up and your back flat."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish tall, with your glutes squeezed."
+        },
+        {
+          "id": "rack_elbows_drop",
+          "says": "Elbows low as you catch, which strains your wrists and elbows. Keep them high, with the bar on your shoulders."
+        },
+        {
+          "id": "slow_elbows",
+          "says": "Turning under slowly, so the bar crashes onto you. Whip your elbows round quickly and meet the bar."
+        },
+        {
+          "id": "dip_lean_forward",
+          "says": "Leaning forward or lifting your heels as you dip, which sends the bar forward. Drop straight down, heels on the floor."
+        },
+        {
+          "id": "presses_out",
+          "says": "Pressing the bar up slowly with your arms. Drive hard with your legs, then push yourself down under the bar."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Elbows not locked overhead, so the bar is unsteady and can fall. Straighten your arms fully."
+        },
+        {
+          "id": "bar_off_line",
+          "says": "Bar too far forward or behind your head, which costs you your balance. Hold it over the back of your head and the middle of your feet."
+        },
+        {
+          "id": "split_unbalanced",
+          "says": "Split too short or too wide, or your front knee falls inward. Keep your front shin upright and your feet hip-width apart."
+        },
+        {
+          "id": "rushed_recovery",
+          "says": "Moving your feet before the bar is steady. Hold it still first, then step in."
+        }
+      ],
+      "cautions": [
+        "This is a technical lift. Learn it in parts first (hang clean, front squat, push press), and have a coach watch you if you can.",
+        "Use a light bar or a PVC pipe until every rep looks the same, and bumper plates so you can drop the bar safely.",
+        "If you miss a lift, let the bar fall and move away from it. Keep the space above and around you clear.",
+        "If you have had shoulder, wrist, knee or lower back problems, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Clean and Jerk",
+      "url": "https://exrx.net/WeightExercises/OlympicLifts/CleanAndJerk"
+    },
+    {
+      "name": "CrossFit, Essentials: The Clean and Jerk",
+      "url": "https://www.crossfit.com/essentials/the-clean-and-jerk"
+    }
+  ],
+  "clip": {
+    "file": "8931328afb61e3f91f7e58077bc6438f5262631c96e7fa3a0f017aaa6d62ab04.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 252071,
+    "seconds": 10,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CECECE",
+        "#CECECE",
+        "#CCCECD",
+        "#CBCECD",
+        "#CFCFCF",
+        "#CECECE",
+        "#CFCFCF",
+        "#CFCFCF",
+        "#CECFCF"
+      ],
+      "right": [
+        "#CECECE",
+        "#CECECE",
+        "#CCCECD",
+        "#CBCECD",
+        "#CFCFCF",
+        "#CECECE",
+        "#CFCFCF",
+        "#CFCFCF",
+        "#CFCFCF"
+      ]
+    },
+    "floor": {
+      "at": 464,
+      "colour": "#939A9A"
+    }
+  },
+  "picture": {
+    "file": "ce9fd5b254a09195ec0b1c277ad061282732b524feb67039601ae99b8cf6793a.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 16774,
+    "ground": "#CECECE",
+    "wall": {
+      "left": [
+        "#CECECE",
+        "#CECECE",
+        "#CCCECD",
+        "#CCCECD",
+        "#CFCFCF",
+        "#CECECE",
+        "#CFCFCF",
+        "#CFCFCF",
+        "#CDCFCE"
+      ],
+      "right": [
+        "#CECECE",
+        "#CECECE",
+        "#CCCECD",
+        "#CCCECD",
+        "#CFCFCF",
+        "#CECECE",
+        "#CFCFCF",
+        "#CFCFCF",
+        "#CDCFCE"
+      ]
+    },
+    "floor": {
+      "at": 464,
+      "colour": "#93999B"
+    },
+    "small": {
+      "file": "643506a716e32b3f76a719ba9f5a168fb04da662072d0258cd6e3d12c872f999.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2982
+    }
+  },
+  "tracked": {
+    "file": "a1cb9c2afe80be7147cad33f9ff8056de85726fc4e2ad859f9d7135776ad3422.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 11584,
+    "points": [
+      [
+        0.474,
+        0.437
+      ],
+      [
+        0.479,
+        0.427
+      ],
+      [
+        0.48,
+        0.427
+      ],
+      [
+        0.482,
+        0.428
+      ],
+      [
+        0.476,
+        0.426
+      ],
+      [
+        0.476,
+        0.426
+      ],
+      [
+        0.475,
+        0.426
+      ],
+      [
+        0.492,
+        0.435
+      ],
+      [
+        0.481,
+        0.432
+      ],
+      [
+        0.477,
+        0.449
+      ],
+      [
+        0.474,
+        0.447
+      ],
+      [
+        0.509,
+        0.502
+      ],
+      [
+        0.47,
+        0.502
+      ],
+      [
+        0.496,
+        0.546
+      ],
+      [
+        0.431,
+        0.534
+      ],
+      [
+        0.499,
+        0.482
+      ],
+      [
+        0.445,
+        0.483
+      ],
+      [
+        0.501,
+        0.47
+      ],
+      [
+        0.449,
+        0.474
+      ],
+      [
+        0.502,
+        0.468
+      ],
+      [
+        0.454,
+        0.475
+      ],
+      [
+        0.501,
+        0.474
+      ],
+      [
+        0.455,
+        0.48
+      ],
+      [
+        0.523,
+        0.64
+      ],
+      [
+        0.495,
+        0.639
+      ],
+      [
+        0.5,
+        0.682
+      ],
+      [
+        0.444,
+        0.65
+      ],
+      [
+        0.52,
+        0.775
+      ],
+      [
+        0.478,
+        0.738
+      ],
+      [
+        0.527,
+        0.789
+      ],
+      [
+        0.485,
+        0.751
+      ],
+      [
+        0.499,
+        0.804
+      ],
+      [
+        0.452,
+        0.764
+      ]
+    ]
+  },
+  "starter": true
+}

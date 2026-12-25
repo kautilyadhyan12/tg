@@ -1,12 +1,12 @@
 {
   "format": 1,
   "id": "barbell_sumo_deadlift_high_pull",
-  "version": 1,
+  "version": 2,
   "movement": "high-pull",
   "research": "Kd's research file \"Barbell Sumo Deadlift High Pull (SDHP)\" (his folder, crossfit/Barbell Sumo Deadlift High Pull), its eleven common mistakes; its clip is made from Barbell Sumo Deadlift High Pull3.mp4 from 2.70 s, filmed half turned (54t-ii, 2026-12-21).",
   "cue": {
-    "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
-    "source": "Research file, correct procedure: a wide stance and a narrow grip; drive the hips and legs; shrug and pull the elbows up and out, the bar to about chin height."
+    "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your upper chest, elbows at shoulder height.",
+    "source": "Research file, correct procedure: a wide stance and a narrow grip; drive the hips and legs; shrug and pull the elbows up and out, the bar to about chin or upper chest height. The upper chest and no higher than level elbows are 65g's, from Schoenfeld, Kolber and Haimes (2011): the upper arm just below shoulder height, for healthy shoulders too."
   },
   "mistakes": [
     {

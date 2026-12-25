@@ -1,0 +1,354 @@
+{
+  "id": "barbell_push_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "calves",
+      "soleus"
+    ],
+    "also": [
+      "upper_chest",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "steady": [
+      "upper_traps",
+      "lower_traps",
+      "serratus",
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 5
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Push Press",
+      "otherNames": [
+        "Push press",
+        "Standing push press"
+      ],
+      "about": "You dip your knees a little, drive up with your legs and finish by pressing the bar overhead. Your legs start the lift, so you can use more weight than in a strict press. It builds strong shoulders and explosive power.",
+      "steps": [
+        "Set the bar in a rack at the height of your upper chest. Hold it just outside your shoulders.",
+        "Rest it on the front of your shoulders with your elbows slightly in front of it. Lift it out and step back.",
+        "Stand with your feet hip to shoulder-width apart. Take a breath, tighten your abs and keep your ribs down.",
+        "Dip: bend your knees a little and drop straight down, about a quarter squat. Keep your body upright and your heels on the floor.",
+        "Drive: without stopping, push the floor away hard until your legs are straight. The bar lifts off your shoulders.",
+        "Press: as your legs finish, press the bar straight up, moving your head back slightly to let it pass.",
+        "Finish with your arms straight, your head between your arms and the bar over the middle of your feet.",
+        "Lower the bar to your shoulders under control, bending your knees a little as it lands. Breathe and brace before the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "dip_too_deep",
+          "says": "Dipping too low, which turns it into a squat and slows the drive. Keep it short, about a quarter squat."
+        },
+        {
+          "id": "dip_lean_forward",
+          "says": "Leaning forward as you dip, which sends the bar out in front of you. Keep your chest up and drop straight down."
+        },
+        {
+          "id": "dip_pause",
+          "says": "Stopping at the bottom of the dip, which loses the push from your legs. Drive up right away."
+        },
+        {
+          "id": "presses_early",
+          "says": "Arms push before your legs finish, which wastes their power. Legs first, arms second."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift as you dip, which pushes the bar forward. Keep your whole foot down until your legs are straight."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back or arching your lower back, which strains it. Squeeze your glutes, tighten your abs and keep your ribs down."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Bar drifts forward, so you have to chase it. Move your head back, press straight up and finish over the middle of your feet."
+        },
+        {
+          "id": "rack_elbows_drop",
+          "says": "Elbows drop, so the bar rolls off your shoulders. Keep them slightly in front of the bar."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward, which stresses them. Push them out over your toes as you dip and drive."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arms are straight, which leaves the bar unsteady. Straighten them fully and push your shoulders up."
+        },
+        {
+          "id": "drops_to_shoulders",
+          "says": "Bar drops hard onto your shoulders, which can bruise your collarbone and jar your wrists. Bend your knees as it lands."
+        },
+        {
+          "id": "re_dip",
+          "says": "Bending your knees again under the bar, which makes it a push jerk. Keep your legs straight as you press."
+        }
+      ],
+      "cautions": [
+        "Use a rack with safety pins, and bumper plates if you may need to drop the bar. If you fail a rep, bring the bar down to your shoulders and bend your knees to take the weight.",
+        "Make sure the space above and around you is clear.",
+        "If you have had shoulder, knee or lower back problems, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Push Press",
+      "url": "https://exrx.net/WeightExercises/OlympicLifts/PushPress"
+    },
+    {
+      "name": "CrossFit, Essentials: The Push Press",
+      "url": "https://www.crossfit.com/essentials/the-push-press"
+    }
+  ],
+  "clip": {
+    "file": "b8995b1282a53fdf261920f119e1f8e0169c2ceaaf79bd8046e31c9c90b46369.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 98715,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CBC9CB",
+        "#CBC9CB",
+        "#C9CACB",
+        "#CBC9CB",
+        "#CCCACC",
+        "#CCCACC",
+        "#CBC9CB",
+        "#CBC9CB",
+        "#CBC9CB"
+      ],
+      "right": [
+        "#CBC9CB",
+        "#CBC9CB",
+        "#CBCBCC",
+        "#CCCACC",
+        "#CCCACC",
+        "#CDCBCD",
+        "#CCCACC",
+        "#CBC9CB",
+        "#CBC9CB"
+      ]
+    },
+    "floor": {
+      "at": 566,
+      "colour": "#706E70"
+    }
+  },
+  "picture": {
+    "file": "ba21ce9084ac03ba5afd699704d1d8a8110c8e6fcdd1a102d29a455df4eb543f.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 29876,
+    "ground": "#CBC9CB",
+    "wall": {
+      "left": [
+        "#CBC9CB",
+        "#CBCACC",
+        "#CCCACC",
+        "#CDCCCE",
+        "#CCCBCD",
+        "#CCCBCD",
+        "#CCCBCD",
+        "#CBCACC",
+        "#CBCACC"
+      ],
+      "right": [
+        "#CBC9CB",
+        "#CAC9CB",
+        "#CBCACC",
+        "#CCCBCD",
+        "#CCCBCD",
+        "#CCCBCD",
+        "#CCCACC",
+        "#CBC9CC",
+        "#CAC8CA"
+      ]
+    },
+    "floor": {
+      "at": 546,
+      "colour": "#706D6E"
+    },
+    "small": {
+      "file": "dacd4e928e698759a6c3866df1ea813f78ee68df798727281d617b3b26570254.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3970
+    }
+  },
+  "tracked": {
+    "file": "358c32ede9a483019d39a39546f9c7ccd399cc4245c7cab358f367b3ba4795ba.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13624,
+    "points": [
+      [
+        0.475,
+        0.336
+      ],
+      [
+        0.48,
+        0.321
+      ],
+      [
+        0.482,
+        0.32
+      ],
+      [
+        0.485,
+        0.32
+      ],
+      [
+        0.473,
+        0.322
+      ],
+      [
+        0.472,
+        0.322
+      ],
+      [
+        0.471,
+        0.321
+      ],
+      [
+        0.494,
+        0.324
+      ],
+      [
+        0.478,
+        0.324
+      ],
+      [
+        0.481,
+        0.348
+      ],
+      [
+        0.474,
+        0.349
+      ],
+      [
+        0.516,
+        0.39
+      ],
+      [
+        0.471,
+        0.385
+      ],
+      [
+        0.521,
+        0.304
+      ],
+      [
+        0.451,
+        0.307
+      ],
+      [
+        0.525,
+        0.208
+      ],
+      [
+        0.46,
+        0.228
+      ],
+      [
+        0.529,
+        0.189
+      ],
+      [
+        0.463,
+        0.213
+      ],
+      [
+        0.528,
+        0.188
+      ],
+      [
+        0.468,
+        0.213
+      ],
+      [
+        0.526,
+        0.194
+      ],
+      [
+        0.468,
+        0.218
+      ],
+      [
+        0.517,
+        0.602
+      ],
+      [
+        0.484,
+        0.607
+      ],
+      [
+        0.517,
+        0.765
+      ],
+      [
+        0.488,
+        0.764
+      ],
+      [
+        0.523,
+        0.917
+      ],
+      [
+        0.487,
+        0.904
+      ],
+      [
+        0.53,
+        0.938
+      ],
+      [
+        0.494,
+        0.923
+      ],
+      [
+        0.499,
+        0.955
+      ],
+      [
+        0.458,
+        0.94
+      ]
+    ]
+  },
+  "starter": true
+}

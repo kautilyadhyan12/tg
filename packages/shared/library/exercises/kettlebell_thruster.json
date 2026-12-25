@@ -1,0 +1,353 @@
+{
+  "id": "kettlebell_thruster",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "side_delts",
+      "adductor_magnus",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "calves",
+      "soleus",
+      "upper_traps",
+      "serratus"
+    ],
+    "steady": [
+      "glute_med",
+      "rotator_cuff",
+      "lats",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Kettlebell Thruster",
+      "otherNames": [
+        "Goblet thruster",
+        "Kettlebell goblet thruster"
+      ],
+      "about": "You hold one kettlebell at your chest with both hands, squat down, then drive up and press it overhead in one movement. It works almost your whole body and raises your heart rate quickly.",
+      "steps": [
+        "Learn the goblet squat and the overhead press first, and start light. Hold the bell close to your chest with both hands on the sides of its handle, elbows tucked in and pointing down.",
+        "Stand with your feet shoulder-width apart or slightly wider, toes turned a little out.",
+        "Take a big breath, tighten your abs and glutes and look straight ahead.",
+        "Push your hips back slightly and squat down with your chest up, the bell close to you.",
+        "Go down until your thighs are at least parallel to the floor, as far as your back stays flat and your heels stay down.",
+        "Without stopping, push through your whole foot and stand up hard, the bell still against your chest.",
+        "As your legs finish, press the bell straight up, close to your face, until both arms are straight and it is over the middle of your feet.",
+        "Lower the bell close to your body, back to your chest, and go smoothly into the next squat."
+      ],
+      "mistakes": [
+        {
+          "id": "presses_early",
+          "says": "Arms push before your legs finish, which weakens the lift. Let your legs start the bell, then finish with your arms."
+        },
+        {
+          "id": "bottom_pause",
+          "says": "Stopping at the bottom of the squat, which loses the push from your legs. Go down and drive up in one smooth movement."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning forward, so the bell pulls you down. Keep your chest up and your elbows tucked in."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows spread out, so the bell moves away from you and loads your wrists and shoulders. Keep them in."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward, which strains them. Push them out in line with your toes."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift off the floor. Stand a little wider, or put a small plate under each heel."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back at the top, which strains your spine. Squeeze your glutes and keep your ribs down."
+        },
+        {
+          "id": "forward_arc",
+          "says": "Bell swings forward. Press it straight up, close to your face."
+        },
+        {
+          "id": "drops_to_shoulders",
+          "says": "Bell drops back onto your chest. Lower it under control, and bend your knees a little as it lands."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Bell pulls your wrists back, which strains them. Keep them straight above your forearms."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arms are straight. Finish with your upper arms by your ears."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds at the bottom. Go down only as far as it stays flat."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bell too heavy, so your posture breaks. Use a lighter one than for a goblet squat, since you also press it."
+        }
+      ],
+      "cautions": [
+        "Stop if you feel sharp pain in your knee, hip, shoulder or lower back. Avoid this lift if you have shoulder impingement or cannot reach straight overhead comfortably.",
+        "The bell goes over your head. Clear the space around and above you, hold the handle firmly and stop before your grip tires.",
+        "If you lose control, let the bell fall forward and away from your feet, and step back. Pick it up and put it down with a flat back.",
+        "If you have a knee, hip, shoulder or lower back problem, ask a coach or physiotherapist first and begin light."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Thruster (the same lift with a barbell)",
+      "url": "https://www.crossfit.com/essentials/the-thruster"
+    },
+    {
+      "name": "BarBend, 6 Benefits of Kettlebell Thrusters",
+      "url": "https://barbend.com/kettlebell-thrusters-benefits/"
+    }
+  ],
+  "clip": {
+    "file": "591e0a9f763b073d96743e8147cd6a168176c7983bbefa5bcc934c058ae5c000.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 309473,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#B9B5B5",
+        "#BDB8BB",
+        "#C4BFC1",
+        "#C6C3C3",
+        "#C5C2C2",
+        "#C3BEC1",
+        "#C3BEC1",
+        "#BAB7B8",
+        "#C5C0C2"
+      ],
+      "right": [
+        "#B9B5B5",
+        "#BBB5B5",
+        "#BFBAB9",
+        "#C4BEBD",
+        "#BFB9B7",
+        "#BCB6B5",
+        "#BCB9B8",
+        "#BCB8B9",
+        "#C5C0C2"
+      ]
+    }
+  },
+  "picture": {
+    "file": "bd5c7a13fa62046097563911e0d4b21e1a728f1e2dea2c2037d80a8d58284dd2.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 36168,
+    "ground": "#B9B5B5",
+    "wall": {
+      "left": [
+        "#B9B5B5",
+        "#B9B6B7",
+        "#BFBBBC",
+        "#C1BEBE",
+        "#C1BEBF",
+        "#BEBABB",
+        "#B7B4B5",
+        "#B1ADAE",
+        "#C7C2C4"
+      ],
+      "right": [
+        "#B9B5B5",
+        "#C0BCBD",
+        "#C4C1C1",
+        "#C5C1C2",
+        "#C5C1C2",
+        "#C2BEBF",
+        "#BDB9BA",
+        "#BAB6B8",
+        "#C7C2C4"
+      ]
+    },
+    "small": {
+      "file": "f6eb45a9e825cd730af12bfacb00c22821fe841347f934357e7b6ad2bb4685f9.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 5372
+    }
+  },
+  "tracked": {
+    "file": "a5d962c504ddf95e3d190e03e1303dc9c2feb47b379090dd1760f2ade2086daa.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 15380,
+    "points": [
+      [
+        0.615,
+        0.257
+      ],
+      [
+        0.613,
+        0.242
+      ],
+      [
+        0.616,
+        0.242
+      ],
+      [
+        0.62,
+        0.243
+      ],
+      [
+        0.595,
+        0.24
+      ],
+      [
+        0.584,
+        0.24
+      ],
+      [
+        0.572,
+        0.239
+      ],
+      [
+        0.605,
+        0.248
+      ],
+      [
+        0.536,
+        0.245
+      ],
+      [
+        0.617,
+        0.272
+      ],
+      [
+        0.592,
+        0.269
+      ],
+      [
+        0.624,
+        0.316
+      ],
+      [
+        0.456,
+        0.307
+      ],
+      [
+        0.651,
+        0.205
+      ],
+      [
+        0.458,
+        0.18
+      ],
+      [
+        0.614,
+        0.102
+      ],
+      [
+        0.479,
+        0.066
+      ],
+      [
+        0.599,
+        0.08
+      ],
+      [
+        0.479,
+        0.044
+      ],
+      [
+        0.588,
+        0.071
+      ],
+      [
+        0.485,
+        0.042
+      ],
+      [
+        0.59,
+        0.08
+      ],
+      [
+        0.492,
+        0.048
+      ],
+      [
+        0.614,
+        0.551
+      ],
+      [
+        0.497,
+        0.548
+      ],
+      [
+        0.6,
+        0.697
+      ],
+      [
+        0.439,
+        0.706
+      ],
+      [
+        0.594,
+        0.835
+      ],
+      [
+        0.388,
+        0.87
+      ],
+      [
+        0.572,
+        0.852
+      ],
+      [
+        0.378,
+        0.89
+      ],
+      [
+        0.687,
+        0.881
+      ],
+      [
+        0.445,
+        0.935
+      ]
+    ]
+  },
+  "starter": true
+}

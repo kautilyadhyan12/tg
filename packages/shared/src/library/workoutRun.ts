@@ -35,6 +35,9 @@ export const runExerciseSchema = z
      *  choosing the camera says it comes with KWAZO Pro (Kd's click-through). Absent from a workout kept before it: not
      *  known, and the camera counts it as before (round one L1). */
     starter: z.boolean().optional(),
+    /** One hand does the whole set and the other the next (65g, `changeHandsEachSet`): each set after the first says to change
+     *  hands. Absent where it does not, and from a workout kept before it. */
+    changeHands: z.literal(true).optional(),
     /** Its own voice (53k), as the Library named it at Start: the coach says these files and no other for it. Absent where none
      *  is recorded, and from a workout kept before it. */
     voice: exerciseVoiceSchema.optional(),

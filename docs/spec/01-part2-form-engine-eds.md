@@ -4517,7 +4517,7 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
   thruster's brief lockout done twice as slowly).
 - **The high pull's lines,** each from a stated reason (the number tool finds their reps with a step of its own, `MEASURING_HANDS`: with
   the hips' it read a touch-and-go set as one dip): depth 0.6
-  ("Pull the bar up to your chin to count."), the hands at the chin (0.3), the elbows leading (141, half way to a one-handed swing's
+  ("Pull the bar up to your upper chest to count."; it said chin until 65g), the hands at the chin (0.3), the elbows leading (141, half way to a one-handed swing's
   148.64), below overhead (145), no catch (24) and no hips sink (0.17), standing tall, the shoulders shrugging (0.19, half way to a
   standing curl's 0.15) and upright at the top (30).
 - **The clean and jerk's lines:** the press's arms overhead (123, silent: a clean with no jerk is another movement) and arms straight (131,
@@ -5002,18 +5002,18 @@ tests, so GitHub refuses a faulty file.
 | Id word | lower case, never changed, never used again for another exercise; an exercise that continues from the old 58 keeps its row and id |
 | Name, other names | the other names are for search ("press-up" finds Push-up) |
 | Kind | one of: strength · cardio · plyometrics · stretching · mobility · yoga · Pilates (60a, from the old web's 11 categories and the public list's 7: body areas are the muscle filter, "bodyweight" the equipment filter, HIIT and endurance are cardio, powerlifting, Olympic lifting and strongman are strength; "Rehabilitation" is dropped, a health claim for a fitness app) |
-| Muscles | three rows, each from the file's named source: main (what it calls primary), also worked (its other movers), keeps you steady (what it calls stabilisers). ONE fixed list of specific muscles (63a, Kd 2026-11-19: *"accurate specific"*): every muscle seen on the body's surface, each a shape of the phone's figures (front, side and rear deltoid; upper and lower chest; the three visible quadriceps heads; the two hamstrings; gastrocnemius and soleus; and so on), and the deep ones a source names (rotator cuff, transverse abdominis), which light the shape over them. `packages/shared/src/library/words.ts` holds the list and each muscle's plain name and anatomical name |
+| Muscles | three rows, each from the file's named source: main (what it calls primary), also worked (its other movers), keeps you steady (what it calls stabilisers). ONE fixed list of specific muscles (63a, Kd 2026-11-19: *"accurate specific"*): every muscle seen on the body's surface, each a shape of the phone's figures (front, side and rear deltoid; upper and lower chest; the three visible quadriceps heads; the two hamstrings; gastrocnemius and soleus; and so on), and the deep ones a source names (rotator cuff, transverse abdominis), which light the shape over them. `packages/shared/src/library/words.ts` holds the list and each muscle's plain name and anatomical name. At most 12 main and 14 steadying since 65g (a jerk's source names that many) |
 | Equipment | from one fixed list (60a): barbell, dumbbell, kettlebell, EZ curl bar, weight plate, PVC pipe (65c), cable machine, machine, Smith machine, resistance band, pull-up bar, dip bars, gymnastic rings, suspension trainer, bench, box, step, chair, jump rope, medicine ball, exercise ball, foam roller, mat, treadmill, rowing machine, exercise bike; empty means none, and a wall or the floor is not equipment |
 | Level | beginner · intermediate · advanced |
 | A set is measured in | reps or time. This is what a set's target is, said once; it replaces every family-code rule |
 | Weight | a set never takes one · may · usually does |
-| Each side | whether a set is done for each side. Not where the legs take turns within a set (the lunges and the step-up, 65c): their number is for both legs together, as the camera counts it, their steps say to change legs, and their file says `sidesTakeTurns`, so that no one-rep max is estimated from both legs' reps (never with each side; the check refuses both) |
+| Each side | whether a set is done for each side. Not where the legs take turns within a set (the lunges and the step-up, 65c): their number is for both legs together, as the camera counts it, their steps say to change legs, and their file says `sidesTakeTurns`, so that no one-rep max is estimated from both legs' reps (never with each side; the check refuses both). A lift the camera counts only with the weight in the hand nearer the phone (the one-handed swing, the kettlebell snatch; 65g) is one hand a set and the other the next: `changeHandsEachSet`, its number one hand's, its sets even |
 | Starting numbers | the sets and target offered when it is added to a workout; the person changes them |
 | Energy (MET) | the file names a code of the 2024 Adult Compendium of Physical Activities; the MET is read from the Compendium table, copied from the Compendium's own pages, and is never typed in an exercise's file (60a) |
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5323,6 +5323,25 @@ chest flies.
   count & form check" where it checks a mistake of that exercise, "Auto rep count" where it only counts, "Manual tracking" where it does not.
 - **A curl's camera question is a moment before its top** (`--at`): at the top the plate or the dumbbell hides the hand, and the model puts the
   wrist on the shoulder (the Standing EZ-Bar's, the Dumbbell Preacher's) or loses it (the Barbell Curl's).
+
+**As built in 65g (2026-12-25; `rulings/2026-12-25-65g.md`).** The fast lifts, the last of the 63 camera exercises that had no page.
+- **Fourteen pages** (Barbell and Kettlebell Push Press; Barbell Push Jerk and Split Jerk; Barbell and Kettlebell Thruster; Barbell Sots Press;
+  Two-Handed and One-Handed Kettlebell Swing; Kettlebell Snatch; Barbell Hang Power Clean; Dumbbell Power Clean; Barbell Sumo Deadlift High Pull;
+  Barbell Clean and Jerk), from Kd's research files, checked against the pages of ExRx, CrossFit, ACE, PureGym, Catalyst Athletics and BarBend named
+  in each file. Each is joined to its camera file, its mistakes the camera file's in its order. Eight are their movements' starters.
+- **One hand a set** (`changeHandsEachSet`): the camera counts a one-handed swing or snatch only with the bell in the hand nearer the phone (54t-i), so
+  65f's half with each hand would lose its second half. Those two and the kettlebell push press are 4 sets, one hand each; the line beside Start and in
+  My Workout reads "4 × 8 reps · change hands each set", and in the workout every set after the first "Set 2 of 4 · 8 reps · change hands" in the
+  rest before it (`RunExercise.changeHands`); the two counted side on say to turn round when changing hands. The number is one hand's, so a
+  one-rep max may be estimated from it. The check refuses it with each side or with sides that take turns.
+- **The high pull stops at the upper chest, the elbows no higher than the shoulders**, for everybody (Schoenfeld, Kolber and Haimes, 2011: the joint
+  is pinched most with the upper arm between 70 and 120 degrees; those with impingement only as high as is painless, or not at all). The page and
+  the coach say so alike: the coach's how-to and its line to count said "chin" and "elbows high" until this job's review, and were recorded again
+  (`pull_to_chest`, voice lines 27). No number of the movement changed: a pull with the upper arms level counts, drawn and as one of Kd's five
+  people did it (her arm at 75 degrees, her hands 0.19 of a leg below her shoulders).
+- **Energy:** the swings and the snatch, a swing carried on overhead, use the Compendium's kettlebell swings (02058, 9.8 MET); the rest its explosive
+  lifts (02052, 5.0).
+- **A press's camera question shows the arms overhead** (`--at`): with the bar on the shoulders the lines of the arms lie over each other.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
@@ -6304,7 +6323,7 @@ Numbers and the files' own names only: never a body point.
 | **65j** More mistakes checked from the angles (13.10.9) | on more exercises a mistake lowers the score and is named in the report | one job a family, each its own plan; after 65i-c, its place Kd's to say |
 
 65i-b's column and route may be built in the same terminal as 65i-c only if both stay small; the plan of 65i-b says.
-65g (the fast lifts' Library pages) comes after 65i-c, as ruled on 2026-12-25 (65i before 65g), unless Kd says otherwise.
+65g (the fast lifts' Library pages) went first (Kd, 2026-12-25, `rulings/2026-12-25-65g.md`).
 
 #### 13.10.9 Judging form from the angles themselves (Kd's question, 2026-12-25)
 

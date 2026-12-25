@@ -1,0 +1,353 @@
+{
+  "id": "barbell_sumo_deadlift_high_pull",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "upper_traps",
+      "side_delts"
+    ],
+    "also": [
+      "adductors",
+      "adductor_magnus",
+      "calves",
+      "soleus",
+      "front_delts",
+      "biceps",
+      "brachialis"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 6
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Sumo Deadlift High Pull",
+      "otherNames": [
+        "Sumo deadlift high pull",
+        "SDHP",
+        "Sumo high pull"
+      ],
+      "about": "You lift the bar from the floor with a wide stance and a narrow grip, then use the drive of your hips to pull it up to your upper chest. It works your whole body, and is easier to learn than the cleans.",
+      "steps": [
+        "Stand with your feet well outside your shoulders, toes turned out, the bar over the middle of your feet.",
+        "Hold the bar inside your knees, hands 15 to 25 cm apart, palms facing you.",
+        "Sit your hips down and back, chest up, back flat and arms straight, your knees pushed out over your toes.",
+        "Push the floor away with your legs, the bar close to your shins. Your hips and shoulders rise together.",
+        "Once it passes your knees, drive your hips forward and stand up tall, hard and fast.",
+        "As your hips finish, shrug, then pull your elbows up and out until they are level with your shoulders and the bar is at your upper chest.",
+        "Lower the bar under control to your thighs, then push your hips back and lower it to the floor.",
+        "Set your back flat again before the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "arms_pull_early",
+          "says": "Arms pull too early, which wastes the power of your legs. Keep them straight until your hips and legs are straight."
+        },
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your lower back. Let your hips and shoulders rise together."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, which is a serious injury risk. Keep your chest up and your back flat."
+        },
+        {
+          "id": "weight_swings_away",
+          "says": "Bar drifts away from you and pulls you off balance. Keep it brushing your shins and thighs."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward, which stresses them. Push them out over your toes."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish tall, with your glutes squeezed."
+        },
+        {
+          "id": "elbows_low",
+          "says": "Elbows low or pointing down. Lead with them, so they stay above your hands, but no higher than your shoulders."
+        },
+        {
+          "id": "pulls_too_high",
+          "says": "Pulling the bar too high, which makes you lean back and strains your shoulders. Your upper chest is high enough."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift too soon. Keep your weight on the middle of your feet and your heels until your hips are straight."
+        },
+        {
+          "id": "grip_too_wide",
+          "says": "Hands too wide, which makes the pull awkward. Hold the bar with your hands 15 to 25 cm apart."
+        },
+        {
+          "id": "lowers_fast",
+          "says": "Lowering quickly with a round back, a common cause of injury. Go down slowly, back flat."
+        }
+      ],
+      "cautions": [
+        "Keep your elbows no higher than your shoulders: higher can pinch the joint. If you have had shoulder impingement or it hurts, pull only as high as is painless, or leave this lift out.",
+        "Start with a PVC pipe or an empty bar, and stop the set when your form breaks down.",
+        "Do not drop the bar from the top unless you use bumper plates.",
+        "If you have a lower back problem, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Sumo Deadlift High Pull",
+      "url": "https://www.crossfit.com/essentials/the-sumo-deadlift-high-pull"
+    },
+    {
+      "name": "Schoenfeld, Kolber and Haimes (2011), The Upright Row: Implications for Preventing Subacromial Impingement (the pull's height)",
+      "url": "https://www.lookgreatnaked.com/articles/upright_row_implications_for_preventing_subacromial_impingement.pdf"
+    }
+  ],
+  "clip": {
+    "file": "d43f4a31a2a30562cad21cf6dd575c76f5226782d8d13cc858f93395c009f2bd.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 188106,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#AEAEAF",
+        "#AFAFB0",
+        "#B2B4B5",
+        "#B4B5B6",
+        "#B8B8BA",
+        "#B9BABC",
+        "#B9BABC",
+        "#B7B7B9",
+        "#B7B7B8"
+      ],
+      "right": [
+        "#AEAEAF",
+        "#B4B4B5",
+        "#B7B7B9",
+        "#B9BBBD",
+        "#B9BBBD",
+        "#B9BBBC",
+        "#B8B9BB",
+        "#B7B8B9",
+        "#B7B7B8"
+      ]
+    },
+    "floor": {
+      "at": 520,
+      "colour": "#8A8B8D"
+    }
+  },
+  "picture": {
+    "file": "ad7da2dbfb8a3895aac9597001f284db5cd7a8a6eb5b2dbed246e9fa6d4ebd26.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 25618,
+    "ground": "#AEAEAF",
+    "wall": {
+      "left": [
+        "#AEAEAF",
+        "#AFAEAF",
+        "#B2B2B3",
+        "#B3B3B4",
+        "#B5B5B6",
+        "#B6B6B7",
+        "#B7B6B7",
+        "#B5B5B5",
+        "#B6B6B6"
+      ],
+      "right": [
+        "#AEAEAF",
+        "#B1B1B3",
+        "#B5B5B6",
+        "#B7B7B8",
+        "#B8B7B9",
+        "#B7B7B8",
+        "#B6B6B7",
+        "#B6B5B6",
+        "#B6B6B7"
+      ]
+    },
+    "floor": {
+      "at": 516,
+      "colour": "#8A8A8B"
+    },
+    "small": {
+      "file": "56639135c82586b818c3ee6a09dd8a95e903b8957dcf081b659aa017b331e213.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3758
+    }
+  },
+  "tracked": {
+    "file": "0507a62ccfb3d311e82594115feaaa6959a32fa6f273fecf77ac579b82a6d079.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 17528,
+    "points": [
+      [
+        0.468,
+        0.169
+      ],
+      [
+        0.477,
+        0.154
+      ],
+      [
+        0.481,
+        0.154
+      ],
+      [
+        0.486,
+        0.155
+      ],
+      [
+        0.468,
+        0.153
+      ],
+      [
+        0.466,
+        0.154
+      ],
+      [
+        0.464,
+        0.154
+      ],
+      [
+        0.496,
+        0.167
+      ],
+      [
+        0.466,
+        0.163
+      ],
+      [
+        0.477,
+        0.189
+      ],
+      [
+        0.464,
+        0.186
+      ],
+      [
+        0.526,
+        0.245
+      ],
+      [
+        0.445,
+        0.244
+      ],
+      [
+        0.582,
+        0.204
+      ],
+      [
+        0.395,
+        0.222
+      ],
+      [
+        0.532,
+        0.248
+      ],
+      [
+        0.423,
+        0.275
+      ],
+      [
+        0.525,
+        0.276
+      ],
+      [
+        0.426,
+        0.296
+      ],
+      [
+        0.516,
+        0.281
+      ],
+      [
+        0.435,
+        0.299
+      ],
+      [
+        0.516,
+        0.275
+      ],
+      [
+        0.435,
+        0.293
+      ],
+      [
+        0.509,
+        0.501
+      ],
+      [
+        0.456,
+        0.503
+      ],
+      [
+        0.544,
+        0.694
+      ],
+      [
+        0.428,
+        0.691
+      ],
+      [
+        0.581,
+        0.874
+      ],
+      [
+        0.395,
+        0.852
+      ],
+      [
+        0.58,
+        0.891
+      ],
+      [
+        0.4,
+        0.877
+      ],
+      [
+        0.579,
+        0.938
+      ],
+      [
+        0.356,
+        0.888
+      ]
+    ]
+  },
+  "starter": true
+}

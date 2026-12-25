@@ -210,7 +210,7 @@ describe("the lines file and the movement files agree", () => {
       "Press all the way up.",
       "Press the plate straight up from your chest until your arms are straight.",
       "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
-      "Pull the bar up to your chin to count.",
+      "Pull the bar up to your upper chest to count.",
       "Push your hips higher to count.",
       "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
       "Raise the plate to shoulder height.",
@@ -235,7 +235,7 @@ describe("the lines file and the movement files agree", () => {
       "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
       "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
       "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
-      "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+      "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your upper chest, elbows at shoulder height.",
       "Wide stance, toes turned out, hands inside your knees. Push your knees out and stand tall.",
     ]);
   });

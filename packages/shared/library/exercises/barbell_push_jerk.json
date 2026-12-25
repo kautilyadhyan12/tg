@@ -1,0 +1,361 @@
+{
+  "id": "barbell_push_jerk",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "calves",
+      "soleus"
+    ],
+    "also": [],
+    "steady": [
+      "upper_traps",
+      "lower_traps",
+      "serratus",
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "glute_med",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 3
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Push Jerk",
+      "otherNames": [
+        "Push jerk"
+      ],
+      "about": "You drive the bar up with your legs, then drop under it into a quarter squat and catch it on straight arms. You move yourself under the bar, so you can lift more than in a push press. It is fast and technical.",
+      "steps": [
+        "Take the bar from a rack at the height of your upper chest. Rest it on the front of your shoulders, hands just outside them, elbows slightly in front.",
+        "Stand with your feet hip to shoulder-width apart. Take a breath, tighten your abs and keep your ribs down.",
+        "Dip: bend your knees a little and drop straight down, about a quarter squat, with your body upright and your heels on the floor.",
+        "Drive: without stopping, push the floor away hard until your legs are straight. Keep your arms relaxed.",
+        "Drop under: as the bar floats up, punch your arms straight and bend your knees again to get under it.",
+        "Land with your feet about shoulder-width apart, knees bent, arms locked and the bar over the back of your head.",
+        "Hold it steady, then stand up tall with the bar still overhead.",
+        "Lower the bar to your shoulders under control, bending your knees a little as it lands."
+      ],
+      "mistakes": [
+        {
+          "id": "dip_too_deep",
+          "says": "Dipping too low, which turns it into a squat and slows the drive. Keep it short, about a quarter squat."
+        },
+        {
+          "id": "dip_lean_forward",
+          "says": "Leaning forward as you dip, which sends the bar out in front of you. Keep your chest up and drop straight down."
+        },
+        {
+          "id": "dip_pause",
+          "says": "Stopping at the bottom of the dip, which loses the push from your legs. Drive up right away."
+        },
+        {
+          "id": "presses_out",
+          "says": "Pressing the bar up slowly with your arms. Drive hard with your legs, then push yourself down under the bar."
+        },
+        {
+          "id": "soft_catch_elbows",
+          "says": "Elbows bent as you catch the bar, so it can come down on you. Lock them before your feet land, and use less weight until you can."
+        },
+        {
+          "id": "re_dip_early",
+          "says": "Dropping under before your legs finish, which wastes their power. Straighten them fully first, then drop."
+        },
+        {
+          "id": "catch_too_deep",
+          "says": "Catching the bar in a deep squat, which is hard to stand up from. Bend your knees only to a quarter squat."
+        },
+        {
+          "id": "stance_width",
+          "says": "Feet land too narrow or too wide, which makes you unsteady and strains your hips and knees. Land about shoulder-width, toes slightly out."
+        },
+        {
+          "id": "feet_jump_high",
+          "says": "Jumping your feet too far or too high, which costs you your balance. Keep them quick and low, just off the floor."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift as you dip, which pushes the bar forward. Keep your whole foot down until your legs are straight."
+        },
+        {
+          "id": "bar_forward_catch",
+          "says": "Bar lands in front of your head, so your shoulders have to fight it. Finish with it over the back of your head."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back or arching your lower back, which strains it. Squeeze your glutes, tighten your abs and keep your ribs down."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward as you drive or land, which stresses them. Push them out over your toes."
+        },
+        {
+          "id": "stands_before_lockout",
+          "says": "Standing up before your arms are locked, with an unsteady bar overhead. Hold it steady first, then stand."
+        },
+        {
+          "id": "stiff_catch",
+          "says": "Landing on stiff legs, which jolts your shoulders and wrists. Land with your knees bent."
+        }
+      ],
+      "cautions": [
+        "This is a technical lift. Learn the push press first, then this with an empty bar or a PVC pipe, and have a coach watch you if you can.",
+        "If you miss a lift, push the bar forward and step back, or drop it safely on bumper plates. Never fight a heavy bar back to your shoulders.",
+        "Make sure the space above and around you is clear.",
+        "If you have had shoulder, wrist, knee or lower back problems, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Push Jerk",
+      "url": "https://www.crossfit.com/essentials/the-push-jerk"
+    }
+  ],
+  "clip": {
+    "file": "e5bb8ed51fe6f98d39cb8ddb2a7dc5622be25ff53885a46e167139cd7ce55196.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 100075,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D2D1D2",
+        "#D1CFD1",
+        "#D1D0D1",
+        "#D1CFD1",
+        "#D1D0D1",
+        "#D2D0D2",
+        "#D1CFD1",
+        "#D2D0D2",
+        "#D1D0D2"
+      ],
+      "right": [
+        "#D2D1D2",
+        "#D2D3D3",
+        "#D2D1D2",
+        "#D1D1D2",
+        "#D0D3D2",
+        "#D1D1D2",
+        "#D1D1D2",
+        "#D2D1D2",
+        "#D0D1D1"
+      ]
+    },
+    "floor": {
+      "at": 526,
+      "colour": "#A0A1A4"
+    }
+  },
+  "picture": {
+    "file": "8c2a282450fdc1a867bdda528f6c7f1ca922276325db4d446369d141979988b8.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21674,
+    "ground": "#D2D1D2",
+    "wall": {
+      "left": [
+        "#D2D1D2",
+        "#D2D1D2",
+        "#D2D1D2",
+        "#D3D2D3",
+        "#D3D2D3",
+        "#D2D1D2",
+        "#D3D2D3",
+        "#D2D1D3",
+        "#D3D2D3"
+      ],
+      "right": [
+        "#D2D1D2",
+        "#D2D1D2",
+        "#D2D1D3",
+        "#D2D1D2",
+        "#D2D1D2",
+        "#D2D1D2",
+        "#D2D1D2",
+        "#D1D0D2",
+        "#D3D2D3"
+      ]
+    },
+    "floor": {
+      "at": 502,
+      "colour": "#A1A0A2"
+    },
+    "small": {
+      "file": "50925e2ea3c4124cba88891bca262c56e488af2c33be5a2e13ea91c9297657bf.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3202
+    }
+  },
+  "tracked": {
+    "file": "227e61e03310ef0db8a1661dd46b2329d4428c9dfdff38a759a4d8f1eeef051f.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 12502,
+    "points": [
+      [
+        0.498,
+        0.449
+      ],
+      [
+        0.498,
+        0.438
+      ],
+      [
+        0.498,
+        0.438
+      ],
+      [
+        0.499,
+        0.437
+      ],
+      [
+        0.494,
+        0.438
+      ],
+      [
+        0.492,
+        0.438
+      ],
+      [
+        0.49,
+        0.438
+      ],
+      [
+        0.494,
+        0.44
+      ],
+      [
+        0.481,
+        0.438
+      ],
+      [
+        0.497,
+        0.459
+      ],
+      [
+        0.493,
+        0.458
+      ],
+      [
+        0.499,
+        0.48
+      ],
+      [
+        0.459,
+        0.476
+      ],
+      [
+        0.515,
+        0.428
+      ],
+      [
+        0.446,
+        0.423
+      ],
+      [
+        0.518,
+        0.368
+      ],
+      [
+        0.442,
+        0.358
+      ],
+      [
+        0.518,
+        0.354
+      ],
+      [
+        0.439,
+        0.342
+      ],
+      [
+        0.514,
+        0.353
+      ],
+      [
+        0.442,
+        0.34
+      ],
+      [
+        0.513,
+        0.356
+      ],
+      [
+        0.444,
+        0.344
+      ],
+      [
+        0.488,
+        0.622
+      ],
+      [
+        0.466,
+        0.619
+      ],
+      [
+        0.513,
+        0.71
+      ],
+      [
+        0.474,
+        0.717
+      ],
+      [
+        0.492,
+        0.799
+      ],
+      [
+        0.456,
+        0.813
+      ],
+      [
+        0.485,
+        0.815
+      ],
+      [
+        0.451,
+        0.826
+      ],
+      [
+        0.516,
+        0.826
+      ],
+      [
+        0.469,
+        0.836
+      ]
+    ]
+  }
+}

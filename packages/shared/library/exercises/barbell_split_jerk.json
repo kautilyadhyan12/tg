@@ -1,0 +1,377 @@
+{
+  "id": "barbell_split_jerk",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "glute_med",
+      "calves",
+      "soleus"
+    ],
+    "also": [],
+    "steady": [
+      "upper_traps",
+      "lower_traps",
+      "serratus",
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "hip_flexors",
+      "adductors",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 3
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Split Jerk",
+      "otherNames": [
+        "Split jerk",
+        "Jerk"
+      ],
+      "about": "You drive the bar up with your legs, then jump one foot forward and the other back and catch it on straight arms. The split gives you a long, steady base, which is why most weightlifters use it for their heaviest jerks.",
+      "steps": [
+        "Take the bar from a rack at the height of your upper chest. Rest it on the front of your shoulders, hands just outside them, elbows slightly in front.",
+        "Stand with your feet hip-width apart. Take a breath, tighten your abs and keep your ribs down.",
+        "Dip: bend your knees a little and drop straight down, about a quarter squat, with your body upright and your heels on the floor.",
+        "Drive: without stopping, push the floor away hard until your legs are straight.",
+        "Split: punch your arms straight and jump one foot forward and the other back. Land on both at the same time.",
+        "Land with your front foot flat and its shin upright, your back knee slightly bent and that heel up. Keep your feet hip-width apart, like train tracks.",
+        "Hold the bar over the back of your head, arms locked and body upright.",
+        "Step your front foot back first, then bring your back foot up to it. Keep the bar overhead until you stand tall.",
+        "Lower the bar to your shoulders under control, bending your knees a little as it lands.",
+        "Most people put their stronger leg in front. Try both and keep the one that feels steady."
+      ],
+      "mistakes": [
+        {
+          "id": "dip_too_deep",
+          "says": "Dipping too low, which turns it into a squat and slows the drive. Keep it short, about a quarter squat."
+        },
+        {
+          "id": "dip_lean_forward",
+          "says": "Leaning forward as you dip, which sends the bar out in front of you. Keep your chest up and drop straight down."
+        },
+        {
+          "id": "dip_pause",
+          "says": "Stopping at the bottom of the dip, which loses the push from your legs. Drive up right away."
+        },
+        {
+          "id": "presses_out",
+          "says": "Pressing the bar up slowly with your arms. Drive hard with your legs, then push yourself down under the bar."
+        },
+        {
+          "id": "soft_catch_elbows",
+          "says": "Elbows bent as you catch the bar, so it can come down on you. Lock them before your feet land, and use less weight until you can."
+        },
+        {
+          "id": "stance_too_short",
+          "says": "Split too short, which cramps you and strains your front knee. Step far enough that your front shin is upright."
+        },
+        {
+          "id": "stance_too_long",
+          "says": "Split too long, so you land on your front heel and lose power. Shorten it a little."
+        },
+        {
+          "id": "rear_knee_locked",
+          "says": "Back leg locked straight, which stresses your hip and back. Land with that knee slightly bent."
+        },
+        {
+          "id": "feet_in_line",
+          "says": "Feet land in one line, so you wobble sideways. Keep them hip-width apart, like train tracks."
+        },
+        {
+          "id": "split_too_wide",
+          "says": "Feet land too wide apart sideways, which strains your groin and hips. Keep them hip-width apart."
+        },
+        {
+          "id": "front_foot_flat",
+          "says": "Landing on the toes or heel of your front foot, so it slides. Land with the whole foot flat."
+        },
+        {
+          "id": "back_foot_slides",
+          "says": "Back foot slides or its heel drops, which makes you unsteady. Land on the ball of that foot, turned in slightly."
+        },
+        {
+          "id": "bar_forward_catch",
+          "says": "Bar lands in front of your head, so your shoulders have to fight it. Finish with it over the back of your head."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back or arching your lower back, which strains it. Squeeze your glutes, tighten your abs and keep your ribs down."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Front knee falls inward, which stresses it. Push it out over your toes."
+        },
+        {
+          "id": "wrong_foot_first",
+          "says": "Stepping your back foot in first, which upsets your balance. Bring your front foot back first."
+        },
+        {
+          "id": "feet_jump_high",
+          "says": "Jumping your feet too far or too high, which costs you your balance. Keep them quick and low, just off the floor."
+        }
+      ],
+      "cautions": [
+        "This is a technical lift. Learn the push press first, then this with an empty bar or a PVC pipe, and have a coach watch you if you can.",
+        "If you miss a lift, push the bar forward and step back, or drop it safely on bumper plates. Never fight a heavy bar back to your shoulders.",
+        "Make sure the space above and around you is clear.",
+        "If you have had shoulder, wrist, hip, knee or lower back problems, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Split Jerk",
+      "url": "https://exrx.net/WeightExercises/OlympicLifts/SplitJerk"
+    },
+    {
+      "name": "CrossFit, Essentials: The Clean and Jerk (its split jerk)",
+      "url": "https://www.crossfit.com/essentials/the-clean-and-jerk"
+    }
+  ],
+  "clip": {
+    "file": "46e9e2906da49444ebf7b4048f15e89b80f661873a2d678aa93898f0257997e7.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 106308,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CFCED0",
+        "#C3C0C2",
+        "#C4C2C3",
+        "#C7C6C6",
+        "#C8C7C8",
+        "#C8C7C8",
+        "#C7C6C6",
+        "#C7C4C5",
+        "#C5C3C4"
+      ],
+      "right": [
+        "#CFCED0",
+        "#DAD7D9",
+        "#DBD9DA",
+        "#DBD9DA",
+        "#DCDADB",
+        "#DCDADB",
+        "#DBD9DA",
+        "#D8D6D7",
+        "#D6D5D6"
+      ]
+    },
+    "floor": {
+      "at": 448,
+      "colour": "#8B8C90"
+    }
+  },
+  "picture": {
+    "file": "7f454ad02d7fe859575e94d84c92d97ae5463bbb1a8c0bae41a41c502db88b25.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 23420,
+    "ground": "#CFCED0",
+    "wall": {
+      "left": [
+        "#CFCED0",
+        "#D0CFD0",
+        "#CFCED0",
+        "#CECECF",
+        "#CECECF",
+        "#CFCECF",
+        "#CECECF",
+        "#CECECF",
+        "#CFCFD0"
+      ],
+      "right": [
+        "#CFCED0",
+        "#CFCFD0",
+        "#CFCECF",
+        "#CECDCE",
+        "#CECECF",
+        "#CECDCF",
+        "#CECDCF",
+        "#CECDCF",
+        "#CFCECF"
+      ]
+    },
+    "floor": {
+      "at": 440,
+      "colour": "#888586"
+    },
+    "small": {
+      "file": "cde0172d152bb628cd200d0c7c8aafc727b0792119d9ab6773fcb1ec6cef235d.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3478
+    }
+  },
+  "tracked": {
+    "file": "be16b6d1e62d01f204a9119d5bc3b1ddccf72acc3495f0f8514f05632b34a3d4.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13018,
+    "points": [
+      [
+        0.52,
+        0.38
+      ],
+      [
+        0.519,
+        0.369
+      ],
+      [
+        0.519,
+        0.369
+      ],
+      [
+        0.519,
+        0.369
+      ],
+      [
+        0.516,
+        0.369
+      ],
+      [
+        0.514,
+        0.369
+      ],
+      [
+        0.512,
+        0.369
+      ],
+      [
+        0.515,
+        0.374
+      ],
+      [
+        0.504,
+        0.376
+      ],
+      [
+        0.519,
+        0.39
+      ],
+      [
+        0.516,
+        0.39
+      ],
+      [
+        0.521,
+        0.42
+      ],
+      [
+        0.49,
+        0.425
+      ],
+      [
+        0.535,
+        0.356
+      ],
+      [
+        0.484,
+        0.348
+      ],
+      [
+        0.534,
+        0.3
+      ],
+      [
+        0.477,
+        0.279
+      ],
+      [
+        0.535,
+        0.286
+      ],
+      [
+        0.476,
+        0.263
+      ],
+      [
+        0.531,
+        0.285
+      ],
+      [
+        0.478,
+        0.262
+      ],
+      [
+        0.53,
+        0.29
+      ],
+      [
+        0.479,
+        0.267
+      ],
+      [
+        0.515,
+        0.579
+      ],
+      [
+        0.491,
+        0.578
+      ],
+      [
+        0.545,
+        0.673
+      ],
+      [
+        0.463,
+        0.672
+      ],
+      [
+        0.532,
+        0.775
+      ],
+      [
+        0.425,
+        0.736
+      ],
+      [
+        0.524,
+        0.787
+      ],
+      [
+        0.417,
+        0.742
+      ],
+      [
+        0.555,
+        0.799
+      ],
+      [
+        0.437,
+        0.775
+      ]
+    ]
+  }
+}

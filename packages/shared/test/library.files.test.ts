@@ -40,6 +40,12 @@ describe("the Exercise Library's own files", () => {
     // 65f: a one-arm curl's number is for both arms together, since the camera ends a set at it: "each side" would end it after one arm.
     const oneArm = checked.exercises.filter((e) => ["dumbbell_preacher_curl", "dumbbell_hammer_preacher_curl"].includes(e.id));
     expect(oneArm.map((e) => [changing.includes(e), e.set.measuredIn === "reps" && e.set.sidesTakeTurns])).toEqual([[true, true], [true, true]]);
+    // 65g: the camera counts a one-handed swing or snatch only with the weight in the hand nearer the phone, so a set is one hand's and the
+    // next the other's. An even number of sets, so that both hands do the same.
+    const oneHand = checked.exercises.filter((e) => ["kettlebell_push_press", "kettlebell_snatch", "one_handed_kettlebell_swing"].includes(e.id));
+    expect(oneHand.map((e) => [e.set.measuredIn === "reps" && e.set.changeHandsEachSet, e.set.start.sets % 2, e.text.en.steps.some((s) => /\bnext set with the other\b/.test(s))])).toEqual([[true, 0, true], [true, 0, true], [true, 0, true]]);
+    const byTheSet = checked.exercises.filter((e) => e.text.en.steps.some((s) => /\bnext set with the other\b/.test(s)));
+    expect(byTheSet).toEqual(oneHand);
     expect(changing.filter((e) => !(e.set.measuredIn === "reps" && (e.set.sidesTakeTurns === true || e.set.eachSide))).map((e) => e.id)).toEqual([]);
   });
 });
