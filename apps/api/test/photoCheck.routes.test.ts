@@ -332,16 +332,17 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
         () =>
           new Promise<Response>((_resolve, reject) => {
             const signal = calls.at(-1)?.signal;
-            if (signal == null) throw new Error("no way to stop it was given");
-            signal.addEventListener("abort", () => {
+            signal?.addEventListener("abort", () => {
               reject(signal.reason instanceof Error ? signal.reason : new Error("stopped"));
             });
+            // Asked with no way to stop it, this ends too, so that the test can say so below.
+            if (signal == null) reject(new Error("no way to stop it was given"));
           }),
       ];
       const from = Date.now();
       const res = await putOwn(tom);
       expect(res.statusCode).toBe(503);
-      expect(calls).toHaveLength(2);
+      expect(calls.map((call) => call.signal?.aborted)).toEqual([true, true]);
       // Both tries end inside the 15 s the phone waits.
       expect(Date.now() - from).toBeLessThan(15_000);
     });
