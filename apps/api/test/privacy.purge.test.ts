@@ -118,7 +118,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
       await sql`DELETE FROM audit_log WHERE target_id = ANY(${madeUsers})`;
       // The removal keeps a deletion at RevenueCat for each person (21e-ii); a worker started later with the real key would
       // otherwise send it to Kd's project (21e-ii round one's L3).
-      await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ANY(${madeUsers.map((id) => `forget:${id}`)})`;
+      await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ANY(${madeUsers.map((id) => `forget:${storeIdFor(id)}`)})`;
       await sql`DELETE FROM leaderboard_snapshots WHERE board LIKE 'dpdp_test_%'`;
       for (const t of DIRECT_DELETE_TABLES) {
         await sql`DELETE FROM ${sql(t)} WHERE user_id = ANY(${madeUsers})`;
@@ -283,6 +283,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     await sql`INSERT INTO app_workouts (id, user_id, kind, name, started_at, ended_at, moving_s, from_app, from_package)
               VALUES (gen_random_uuid(), ${userId}, 70, 'Strength training', now() - interval '1 hour', now(), 3600, 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
     await sql`INSERT INTO app_workout_removed_ids (id, user_id, started_at, ended_at) VALUES (gen_random_uuid(), ${userId}, now() - interval '1 day', now() - interval '23 hours')`;
+    // The id RevenueCat knows them by (0297, 21e-v): gone with the account, once RevenueCat is asked to forget it.
+    await sql`INSERT INTO store_people (user_id, store_id) VALUES (${userId}, ${storeIdFor(userId)})`;
     await sql`INSERT INTO metered_uses (user_id, feature) VALUES (${userId}, 'meal_scan')`;
     // An extra photo scan bought in the app and used (0280, 21i-i): beside its scan's row, gone with the account.
     await sql`INSERT INTO scan_pack_uses (metered_use_id, user_id) SELECT id, user_id FROM metered_uses WHERE user_id = ${userId}`;
@@ -1142,6 +1144,11 @@ describe("purge shortfall (no database)", () => {
 // (CLAUDE.md §2.1): remove a gym's proof too early — while the person still has an account,
 // while their record is still on the gym's list, or before the six years are up.
 const DOMAIN = "wret-t.example.com";
+/** A fixture person's store id: made from their own, so the clean-up finds the deletion kept for it. */
+function storeIdFor(userId: string): string {
+  return `5708e000${userId.slice(8)}`;
+}
+
 const daysAgo = (n: number): Date => new Date(Date.now() - n * DAY_MS);
 
 const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };

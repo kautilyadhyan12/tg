@@ -3,8 +3,9 @@
 // Google Play on Android and the App Store on an iPhone (41l): RevenueCat's package opens each store's own box.
 //
 // The rules it keeps (rulings/2026-12-13-21e-ii.md):
-// - RevenueCat is started only for a person, by their own id: never with no id, so no purchase is ever made under a
-//   nameless one, which RevenueCat would merge into, or move away from, the person who paid.
+// - RevenueCat is started only for a person, by their own store id (21e-v, `storeId.ts`), never by the KWAZO id others
+//   see, and never with no id, so no purchase is ever made under a nameless one, which RevenueCat would merge into, or
+//   move away from, the person who paid.
 // - It is never signed out. RevenueCat's sign-out makes a nameless id, and with the project's "transfer" setting a
 //   nameless id that restores takes the purchase from the person who paid. The next person to sign in is switched to
 //   by their own id (`logIn`) before anything of theirs is read or bought.
@@ -14,7 +15,7 @@ import { SCAN_PACK } from "@app/shared";
 import Purchases, { PRODUCT_CATEGORY, PURCHASES_ERROR_CODE, type PurchasesPackage, type PurchasesStoreProduct } from "react-native-purchases";
 import type { BuyAnswer, Interval, PackPriceAnswer, PricesAnswer, PurchaseStore, RestoreAnswer, StorePrice } from "./port";
 import type { SellsHere } from "./seller";
-import { noteUsedHere } from "./usedHere";
+import { noteUsedHere, storeIdNoted } from "./usedHere";
 import { sellerName } from "./words";
 
 /** The error's code, as RevenueCat's package rejects with it; null for anything else. */
@@ -49,33 +50,38 @@ function priceOf(pkg: PurchasesPackage, interval: Interval): StorePrice {
 
 /** `sells`: which store the key sells through on this phone (`sellsHere`), never guessed from the key here. */
 export function createPurchaseStore(apiKey: string, sells: SellsHere): PurchaseStore {
-  /** Who RevenueCat holds now, in this run of the app: one package a run, started once. */
+  /** Who RevenueCat holds now, by store id, in this run of the app: one package a run, started once. */
   let holding: string | null = null;
+  /** The store id of each person this run has met. */
+  const storeIds = new Map<string, string>();
   const packages = new Map<Interval, PurchasesPackage>();
   /** The extra scans as read for the person RevenueCat holds; forgotten at a switch, as the plans are. */
   let pack: PurchasesStoreProduct | null = null;
 
   /** One switch at a time: the page and the app's start asking at once never start RevenueCat twice. */
   let turn: Promise<unknown> = Promise.resolve();
-  const hold = (userId: string): Promise<boolean> => {
-    const mine = turn.then(() => holdNow(userId));
+  const hold = (userId: string, ask?: () => Promise<string | null>): Promise<boolean> => {
+    const mine = turn.then(() => holdNow(userId, ask));
     turn = mine;
     return mine;
   };
-  /** RevenueCat holds this person, by their own id, or nothing more is asked. */
-  const holdNow = async (userId: string): Promise<boolean> => {
+  /** RevenueCat holds this person, by their own store id, or nothing more is asked. */
+  const holdNow = async (userId: string, ask?: () => Promise<string | null>): Promise<boolean> => {
     try {
+      const storeId = storeIds.get(userId) ?? storeIdNoted(userId) ?? (ask === undefined ? null : await ask());
+      if (storeId === null) return false;
+      storeIds.set(userId, storeId);
       if (holding === null) {
-        Purchases.configure({ apiKey, appUserID: userId, diagnosticsEnabled: false, automaticDeviceIdentifierCollectionEnabled: false });
-        holding = userId;
-      } else if (holding !== userId) {
+        Purchases.configure({ apiKey, appUserID: storeId, diagnosticsEnabled: false, automaticDeviceIdentifierCollectionEnabled: false });
+        holding = storeId;
+      } else if (holding !== storeId) {
         packages.clear();
         pack = null;
-        await Purchases.logIn(userId);
-        holding = userId;
+        await Purchases.logIn(storeId);
+        holding = storeId;
       }
       // Asked of RevenueCat itself, not of our own memory of it.
-      return (await Purchases.getAppUserID()) === userId;
+      return (await Purchases.getAppUserID()) === storeId;
     } catch {
       return false;
     }
@@ -86,9 +92,10 @@ export function createPurchaseStore(apiKey: string, sells: SellsHere): PurchaseS
     name: test ? "the Test Store" : sellerName(seller),
     seller,
     test,
-    async prepare(userId) {
-      const held = await hold(userId);
-      if (held) noteUsedHere(userId);
+    async prepare(userId, askStoreId) {
+      const held = await hold(userId, askStoreId);
+      const storeId = storeIds.get(userId);
+      if (held && storeId !== undefined) noteUsedHere(userId, storeId);
       return held;
     },
     async prices(userId): Promise<PricesAnswer> {

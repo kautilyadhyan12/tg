@@ -321,8 +321,9 @@ footgun, flagged here so it never happens).
 authoritative) · `CANCELLATION` → `CANCEL_REQUESTED` (auto-renew off;
 access continues) · `UNCANCELLATION` → `UNCANCELED` · `EXPIRATION` →
 `PERIOD_ENDED`/`GRACE_EXPIRED` · `PRODUCT_CHANGE` → `PLAN_CHANGE_APPLIED`
-· `TRANSFER` → move `provider_ref` between our users (RC app-user-id = our
-user uuid — set at login, never anonymous, which is what makes
+· `TRANSFER` → move `provider_ref` between our users (RC app-user-id = the
+person's store id, a random uuid made for RevenueCat alone since 21e-v, never
+their user uuid — set at login, never anonymous, which is what makes
 restore-purchases and transfers deterministic). Store receipts, prices,
 and proration are the stores' problem; we mirror state and never compute
 money for IAP.
@@ -336,7 +337,7 @@ RevenueCat's HMAC (`X-RevenueCat-Webhook-Signature: t=…,v1=…` over
 `<t>.<raw body>`, five minutes either way), keeps the event once by its id
 (`webhook_events`, provider `revenuecat`, only the type and our people),
 answers 200, and drops the dashboard's `TEST` and anything naming nobody of
-ours (an id of ours is our user uuid exactly as Postgres writes it). The
+ours (since 21e-v an id of ours is a person's store id exactly as Postgres writes it). The
 record is read through entitlement `pro`: its product is
 `kwazo_pro:monthly` (`pro_us_m`, $7.99) or `kwazo_pro:yearly` (`pro_us_y`,
 $69.99), or Kd's own dashboard grant `rc_promo_pro_<duration>`; any other
@@ -379,12 +380,29 @@ use. `GET /v1/nutrition/scan-packs` answers `offered`, `left`, `usableToday`, `m
 account is removed for good, as a purchase's record; the uses are deleted with it; both are in Download
 my data.
 
+**As built (ROADMAP Stage 5 21e-v, 2026-12-25; the two extra passes over paying on both phones).**
+*Whom RevenueCat knows.* RevenueCat's public key is inside every copy of the app, and with it anybody who knows a customer's
+id can read and write that customer's record, so a person is never named there by their KWAZO id, which other members of a
+business see. `store_people` (0297) gives each a random store id, made by `POST /v1/subscription/store-id` the first time they
+open something the app sells, told to nobody else, kept on their phone, and deleted with the account once RevenueCat has been
+asked to forget it. Somebody with none is never asked about. *Google's plan.* RevenueCat's messages join the base plan to the
+product (`kwazo_pro:monthly`); its answer, which is what the server reads, sends `kwazo_pro` and `product_plan_identifier`
+apart, and Google's two plans share one entry of `subscriptions`: `storePlanCode` reads them so. *The newest answer.*
+`store_people.answered_at` keeps when RevenueCat answered the newest answer acted on, one that changed nothing included; an
+older one arriving later writes nothing, of the plan or of the scans. *Never given up.* A message waits until RevenueCat
+answers, however long (Sentry hears after 12 tries); until it has answered about a purchase's buyer, nobody else in the record
+may claim it. *An account removed while RevenueCat is asked* is seen under its own lock: nothing is written, and the record is
+deleted again. *A pack restored on another account* moves there with what it has unused, whichever of the two is read first;
+what was spent stays spent. *The scan counter.* Each use's row names the window it was counted in (`metered_uses.counted_in`),
+and the larger of the rows and Redis's count is the count, so a Redis that restarts empty gives no scans again; a failed scan's
+row goes whatever Redis answers, and one of the plan's own given back takes the place of an extra one spent after it.
+
 **As built (ROADMAP Stage 5 21i-ii, 2026-12-15; `apps/mobile/src/screens/food/scanPack.ts`, `ScanPackBox.tsx`): the
 phone.** The meal camera says the day's own scans and the extra ones ("2 of 3 photo scans left today · 100 extra scans.",
 "100 extra photo scans left."); extra scans are named only while usable or offered, so a person Kd set the scans of never
 sees them as usable. Once both are used and the server offers the pack, "Get 100 more photo scans · ₹49" under the line,
 and the shutter, open a box from the bottom: Google Play's own price, what the scans are (used after the day's own, no
-end date, 15 a day in total), Buy, Not now. RevenueCat is started for the person when the box opens, by their own id, as
+end date, 15 a day in total), Buy, Not now. RevenueCat is started for the person when the box opens, by their store id, as
 the KWAZO Pro page does. After Buy the server reads the purchase (`POST /v1/subscription/check`) and only a count of extra
 scans grown past the one before the purchase says "Scans added"; otherwise "Payment received" or "Payment pending" with
 Check again, said on the camera too until the count grows. A free person whose month's scans are used is shown See KWAZO

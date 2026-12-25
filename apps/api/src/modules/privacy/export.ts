@@ -12,6 +12,7 @@ import { EXPORTED_TABLES, type ExportedTable } from "./tables.js";
 import { EXPORT_READERS, selectExportConsents, selectExportMemberComments,
   selectExportMemberPosts, selectExportUser, selectExportWaiverSignatures } from "./exportRepo.js";
 import { exportPacks } from "../scanPacks/repo.js";
+import { exportOwnPlans } from "../subscription/repo.js";
 
 /** Columns stripped from EVERY exported row, whatever table it came from.
  *
@@ -132,6 +133,10 @@ export async function buildUserExport(deps: ExportDeps, userId: string): Promise
 
   // The extra photo scans the person bought in the app: theirs, though kept after a purge as a purchase's record (tables.ts).
   data["scan_packs"] = await exportPacks(deps.sql, userId);
+
+  // The plan the person paid for themselves: theirs, though the table also holds the businesses' plans and is kept after a
+  // purge as a payment's record (tables.ts).
+  data["subscriptions"] = await exportOwnPlans(deps.sql, userId);
 
   const truncated: Record<string, { returned: number; total: number }> = {};
   if (consents.total > consents.rows.length) {

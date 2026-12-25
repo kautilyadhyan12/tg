@@ -23,25 +23,58 @@ export async function lockPerson(tx: TransactionSql, userId: string): Promise<vo
   await tx`SELECT pg_advisory_xact_lock(hashtext(${`store-plan:${userId}`}))`;
 }
 
-/** The person has an account here, or one deleted less than the days it can be brought back in (21e-ii): an
- *  account past them is removed for good, its RevenueCat record with it, and RevenueCat is never asked about it
- *  again (asking makes the record anew). */
-export async function personExists(sql: SqlOrTx, userId: string, now: Date): Promise<boolean> {
+/** An account here, or one deleted less than the days it can be brought back in (21e-ii): one past them is removed for
+ *  good, its RevenueCat record with it, and RevenueCat is never asked about it again (asking makes the record anew). */
+const hereSql = (sql: SqlOrTx, now: Date) => {
   const gone = new Date(now.getTime() - DPDP_RETENTION_DAYS * 24 * 60 * 60 * 1000);
-  const rows = await sql<{ one: number }[]>`
-    SELECT 1 AS one FROM users
-    WHERE id = ${userId} AND (deleted_at IS NULL OR deleted_at > ${gone})
-      AND NOT (deleted_at IS NOT NULL AND email IS NULL AND display_name = ${TOMBSTONE_DISPLAY_NAME})`;
+  return sql`(u.deleted_at IS NULL OR u.deleted_at > ${gone})
+      AND NOT (u.deleted_at IS NOT NULL AND u.email IS NULL AND u.display_name = ${TOMBSTONE_DISPLAY_NAME})`;
+};
+
+/** The person a store id is, when it is one of ours and their account is still here. */
+export async function personOf(sql: SqlOrTx, storeId: string, now: Date): Promise<string | null> {
+  const rows = await sql<{ user_id: string }[]>`
+    SELECT p.user_id FROM store_people p JOIN users u ON u.id = p.user_id
+    WHERE p.store_id = ${storeId} AND ${hereSql(sql, now)}`;
+  return rows[0]?.user_id ?? null;
+}
+
+/** Holds the person's account to the end of the transaction: true while it is here. The purge takes the same row for
+ *  itself, so an account is removed before a plan is written for it, or after, never in between (21e-v). */
+export async function holdAccount(tx: TransactionSql, userId: string, now: Date): Promise<boolean> {
+  const rows = await tx<{ id: string }[]>`SELECT u.id FROM users u WHERE u.id = ${userId} AND ${hereSql(tx, now)} FOR SHARE OF u`;
   return rows.length > 0;
 }
 
-/** The person's account was removed for good: the purge left only its placeholder (no address, the placeholder's
- *  name, a deletion date), or there is no account at all. Only then is their RevenueCat record deleted. */
-export async function personRemoved(sql: SqlOrTx, userId: string): Promise<boolean> {
-  const rows = await sql<{ removed: boolean }[]>`
-    SELECT (deleted_at IS NOT NULL AND email IS NULL AND display_name = ${TOMBSTONE_DISPLAY_NAME}) AS removed
-    FROM users WHERE id = ${userId}`;
-  return rows[0]?.removed ?? true;
+/** The person's store id; null for somebody who never opened anything the app sells, whom RevenueCat does not know. */
+export async function storeIdOf(sql: SqlOrTx, userId: string): Promise<string | null> {
+  const rows = await sql<{ store_id: string }[]>`SELECT store_id FROM store_people WHERE user_id = ${userId}`;
+  return rows[0]?.store_id ?? null;
+}
+
+/** The person's store id, made now if they have none; the same one however often, and however many at once, it is asked. */
+export async function makeStoreId(sql: Sql, userId: string): Promise<string> {
+  await sql`INSERT INTO store_people (user_id) VALUES (${userId}) ON CONFLICT (user_id) DO NOTHING`;
+  const storeId = await storeIdOf(sql, userId);
+  if (storeId === null) throw new Error("the store id was not written");
+  return storeId;
+}
+
+/** Whether a store id is still somebody's: the purge takes its row, and only then is its RevenueCat record deleted. */
+export async function storeIdHeld(sql: SqlOrTx, storeId: string): Promise<boolean> {
+  const rows = await sql<{ one: number }[]>`SELECT 1 AS one FROM store_people WHERE store_id = ${storeId}`;
+  return rows.length > 0;
+}
+
+/** Keeps when RevenueCat answered about this person, in one step: false when an answer given later was acted on
+ *  already, and then nothing of this one may be written. Kept even when the answer changes nothing: a newer "nothing
+ *  here" must still stop an older "paid" that lands after it, or one purchase would be two people's (21e-v). */
+export async function noteAnswer(tx: TransactionSql, userId: string, answeredAt: Date): Promise<boolean> {
+  const rows = await tx<{ one: number }[]>`
+    UPDATE store_people SET answered_at = ${answeredAt}
+    WHERE user_id = ${userId} AND (answered_at IS NULL OR answered_at <= ${answeredAt})
+    RETURNING 1 AS one`;
+  return rows.length > 0;
 }
 
 /** Inside the purge's own transaction, as the account is removed for good: its live store plan ends (the person
@@ -173,26 +206,32 @@ export async function noteChange(
 
 /** Live store plans whose paid time ended more than `slackMs` ago and that RevenueCat has not been
  *  asked about since: each is asked again, so a missed message never leaves a plan on. */
-export async function overdueStorePlans(sql: SqlOrTx, input: { now: Date; slackMs: number; limit: number }): Promise<{ userId: string; periodEnd: Date }[]> {
+export async function overdueStorePlans(sql: SqlOrTx, input: { now: Date; slackMs: number; limit: number }): Promise<{ storeId: string; periodEnd: Date }[]> {
   const cutoff = new Date(input.now.getTime() - input.slackMs);
-  const rows = await sql<{ owner_id: string; current_period_end: Date }[]>`
-    SELECT owner_id, current_period_end FROM subscriptions
-    WHERE provider = 'revenuecat' AND owner_type = 'user'
-      AND status IN ('trialing','active','past_due')
-      AND current_period_end < ${cutoff}
-      AND (provider_updated_at IS NULL OR provider_updated_at < current_period_end + ${`${String(input.slackMs)} milliseconds`}::interval)
-    ORDER BY current_period_end, owner_id
+  const rows = await sql<{ store_id: string; current_period_end: Date }[]>`
+    SELECT p.store_id, s.current_period_end FROM subscriptions s JOIN store_people p ON p.user_id = s.owner_id
+    WHERE s.provider = 'revenuecat' AND s.owner_type = 'user'
+      AND s.status IN ('trialing','active','past_due')
+      AND s.current_period_end < ${cutoff}
+      AND (s.provider_updated_at IS NULL OR s.provider_updated_at < s.current_period_end + ${`${String(input.slackMs)} milliseconds`}::interval)
+    ORDER BY s.current_period_end, s.owner_id
     LIMIT ${input.limit}`;
-  return rows.map((r) => ({ userId: r.owner_id, periodEnd: r.current_period_end }));
+  return rows.map((r) => ({ storeId: r.store_id, periodEnd: r.current_period_end }));
 }
 
 /** The kept event's type for a person removed for good (21e-ii): the worker asks RevenueCat to delete their
  *  record. A type RevenueCat never sends, kept only here, by the purge. */
 export const STORE_FORGET_TYPE = "KWAZO_FORGET";
 
-/** Inside the purge's own transaction: once it commits, the worker deletes the person's RevenueCat record. Kept
- *  for every account removed, since the phone names a person to RevenueCat when they open KWAZO Pro, bought or
- *  not; RevenueCat answers 404 for one it never knew. The same person again is ignored. */
+/** Inside the purge's own transaction, before the person's store id goes: once it commits, the worker deletes their
+ *  RevenueCat record, bought or not. Somebody with no store id was never named to RevenueCat, so nothing is asked. */
 export async function queueStoreForget(tx: TransactionSql, userId: string): Promise<void> {
-  await keepRevenueCatEvent(tx, { eventId: `forget:${userId}`, payload: { type: STORE_FORGET_TYPE, userIds: [userId] } });
+  const storeId = await storeIdOf(tx, userId);
+  if (storeId !== null) await keepRevenueCatEvent(tx, { eventId: `forget:${storeId}`, payload: { type: STORE_FORGET_TYPE, storeIds: [storeId] } });
+}
+
+/** The account was removed while RevenueCat was being asked about it, and asking makes the customer anew: its record is
+ *  deleted once more, as an event of its own, since the first may be done already or half way (21e-v). */
+export async function queueStoreForgetAgain(tx: TransactionSql, storeId: string, answeredAt: Date): Promise<void> {
+  await keepRevenueCatEvent(tx, { eventId: `forget:${storeId}:${String(answeredAt.getTime())}`, payload: { type: STORE_FORGET_TYPE, storeIds: [storeId] } });
 }

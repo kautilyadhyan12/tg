@@ -9,8 +9,12 @@
 // consumed and refunded, on release day before any tester can buy. An answer that does not hold a list we can read gives nothing and
 // takes nothing back. An answer older than the one that gave a pack never takes it back, and one older than the one
 // that found it gone never brings it back (a refund the store reverses comes back with a newer answer).
+//
+// A purchase follows RevenueCat's record, as KWAZO Pro does: restored on another account of ours, what the pack has
+// unused moves there with it, whichever of the two is read first, and what was spent stays spent (21e-v).
 import {
   SCAN_PACK,
+  isScanPackProduct,
   revenueCatOneTimePurchasesSchema,
   revenueCatPackPurchasesSchema,
   scanPackStoreSchema,
@@ -42,8 +46,12 @@ export function readScanPacks(customer: RevenueCatCustomer): PackReading {
   if (raw === undefined || raw === null) return { kind: "read", packs: [], answeredAt };
   const byProduct = revenueCatOneTimePurchasesSchema.safeParse(raw);
   if (!byProduct.success) return { kind: "unknown", answeredAt };
-  const ours = byProduct.data[SCAN_PACK.productId];
-  if (ours === undefined) return { kind: "read", packs: [], answeredAt };
+  const ours: unknown[] = [];
+  for (const [key, list] of Object.entries(byProduct.data)) {
+    if (!isScanPackProduct(key)) continue;
+    if (!Array.isArray(list)) return { kind: "unknown", answeredAt };
+    ours.push(...(list as unknown[]));
+  }
   const parsed = revenueCatPackPurchasesSchema.safeParse(ours);
   if (!parsed.success) return { kind: "unknown", answeredAt };
   const packs: PackPurchase[] = [];
@@ -75,29 +83,41 @@ export interface HeldPack {
   refunded: { answeredAt: Date } | null;
 }
 
+/** A pack another of our people holds, whose purchase the record read now lists. */
+export interface PackElsewhere extends HeldPack {
+  userId: string;
+}
+
 export interface PackDecision {
-  /** Packs the record holds that we do not: each given once (its purchase is unique). */
+  /** Packs the record holds that nobody of ours does: each given once (its purchase is unique). */
   give: PackPurchase[];
+  /** Packs another of our people holds, that the record has now: what each has unused comes here. */
+  move: { from: PackElsewhere; purchase: PackPurchase }[];
   /** Packs of this record that the record no longer holds: refunded. */
   refund: HeldPack[];
   /** Refunded packs the record holds again (a refund the store reversed). */
   restore: HeldPack[];
 }
 
-/** `held`: every pack of the person's. Only packs read from this same record are ever refunded or restored: a
+/** `held`: every pack of the person's; `elsewhere`: other people's packs whose purchases the record lists. Only packs read from this same record are ever refunded or restored: a
  *  person's purchases read from another record (they bought signed in somewhere else first) are not that record's to
  *  take back. */
-export function decidePacks(input: { held: readonly HeldPack[]; reading: PackReading; recordId: string }): PackDecision {
-  const { held, reading, recordId } = input;
-  const none: PackDecision = { give: [], refund: [], restore: [] };
+export function decidePacks(input: { held: readonly HeldPack[]; elsewhere: readonly PackElsewhere[]; reading: PackReading; recordId: string }): PackDecision {
+  const { held, elsewhere, reading, recordId } = input;
+  const none: PackDecision = { give: [], move: [], refund: [], restore: [] };
   if (reading.kind === "unknown") return none;
   const inRecord = new Set(reading.packs.map((p) => p.purchaseRef));
-  const heldRefs = new Set(held.map((p) => p.purchaseRef));
+  const heldRefs = new Set([...held, ...elsewhere].map((p) => p.purchaseRef));
   const after = (a: Date, b: Date): boolean => a.getTime() > b.getTime();
   // One purchase listed twice in one answer is one purchase (round one's L1).
   const listed = [...new Map(reading.packs.map((p) => [p.purchaseRef, p])).values()];
   return {
     give: listed.filter((p) => !heldRefs.has(p.purchaseRef)),
+    // Later than the answer that gave it to them: an older one, from before a purchase came back, never takes it.
+    move: elsewhere.flatMap((from) => {
+      const purchase = listed.find((p) => p.purchaseRef === from.purchaseRef);
+      return purchase !== undefined && after(reading.answeredAt, from.answeredAt) ? [{ from, purchase }] : [];
+    }),
     refund: held.filter((p) => p.recordId === recordId && p.refunded === null && !inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.answeredAt)),
     restore: held.filter((p) => p.recordId === recordId && p.refunded !== null && inRecord.has(p.purchaseRef) && after(reading.answeredAt, p.refunded.answeredAt)),
   };

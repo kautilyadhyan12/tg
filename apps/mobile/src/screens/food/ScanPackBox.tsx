@@ -8,6 +8,7 @@ import { pictures } from "../../look/pictures";
 import { Sheet } from "../../look/Sheet";
 import { Txt } from "../../look/Txt";
 import { usePurchaseStore, type PackPriceAnswer } from "../../purchases/port";
+import { askStoreId } from "../../purchases/storeId";
 import { packStoreWords, sellerName, sellerOfPhone } from "../../purchases/words";
 import { useSession } from "../../session/SessionProvider";
 import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, readPacksAfterPaying, throughWords, wholePrice, type PackWaiting } from "./scanPack";
@@ -78,13 +79,13 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
     setSaid(null);
   }, [open]);
   // Each opening asks the store for the price in the person's own money; RevenueCat is started for them here, by their
-  // own id, and not before (21e-ii's rule: only for a person who opened something it sells).
+  // store id, and not before (21e-ii's rule: only for a person who opened something it sells).
   useEffect(() => {
     if (!open || store === null || me === null) return;
     const mine = ++opened.current;
     setPrice({ kind: "loading" });
     void (async () => {
-      const ready = await store.prepare(me);
+      const ready = await store.prepare(me, () => askStoreId(session, me));
       const answer: PackPriceAnswer = ready ? await store.packPrice(me) : { kind: "offline" };
       if (opened.current !== mine) return;
       setPrice(answer);
@@ -94,7 +95,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
     return () => {
       opened.current += 1;
     };
-  }, [open, store, me, tries]);
+  }, [open, store, session, me, tries]);
 
   /** Still the person who pressed: otherwise nothing more is done or shown, and the box closes. */
   const stillMe = (id: string): boolean => {

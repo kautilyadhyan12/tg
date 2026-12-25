@@ -7,7 +7,7 @@
 // in (on her phone, or anywhere) gets her KWAZO Pro. The first four tests are those.
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { subscriptionCheckSchema, subscriptionViewSchema } from "@app/shared";
+import { storeIdAnswerSchema, subscriptionCheckSchema, subscriptionViewSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { getEntitlements } from "../src/modules/entitlements/service.js";
@@ -16,6 +16,7 @@ import { createRevenueCatApi } from "../src/modules/storePlans/revenuecat.js";
 import { processStoreEvents } from "../src/modules/storePlans/service.js";
 import { CHECK_LIMIT } from "../src/modules/subscription/routes.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { asAnswered, storeIdsOf } from "./storeIds.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -36,6 +37,7 @@ const baseEnv = {
 d("a person's own subscription on the phone (real Postgres, RevenueCat's answers from a map)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   const redis = createMemoryRedis();
+  const ids = storeIdsOf(sql);
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
   let app: Awaited<ReturnType<typeof buildApp>> | undefined;
   let off: Awaited<ReturnType<typeof buildApp>> | undefined;
@@ -51,7 +53,7 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
   let revenueCatDown = false;
   const fetchImpl: typeof fetch = (input, init) => {
     const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const id = decodeURIComponent(href.split("/subscribers/")[1] ?? "");
+    const id = ids.person(decodeURIComponent(href.split("/subscribers/")[1] ?? ""));
     const method = init?.method ?? "GET";
     calls.push(`${method} ${id}`);
     if (revenueCatDown) return Promise.resolve(new Response("{}", { status: 503 }));
@@ -59,22 +61,24 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
       const had = records.delete(id);
       return Promise.resolve(had ? new Response(JSON.stringify({ app_user_id: id, deleted: true }), { status: 200 }) : new Response("{}", { status: 404 }));
     }
-    return Promise.resolve(new Response(JSON.stringify(records.get(id) ?? customer(id, null)), { status: 200 }));
+    return Promise.resolve(new Response(ids.sent(JSON.stringify(records.get(id) ?? customer(id, null))), { status: 200 }));
   };
   const revenueCat = createRevenueCatApi({ secretKey: KEY, fetchImpl });
 
   function customer(id: string, product: string | null, sub: Record<string, unknown> = {}, ends = Date.now() + 30 * DAY) {
     const expires = new Date(ends).toISOString();
+    const named = asAnswered(product ?? "");
     return {
       request_date_ms: Date.now(),
       subscriber: {
         original_app_user_id: id,
-        entitlements: product === null ? {} : { pro: { expires_date: expires, grace_period_expires_date: null, product_identifier: product, purchase_date: new Date(Date.now() - DAY).toISOString() } },
+        entitlements: product === null ? {} : { pro: { expires_date: expires, grace_period_expires_date: null, product_identifier: named.id, ...named.plan, purchase_date: new Date(Date.now() - DAY).toISOString() } },
         subscriptions:
           product === null
             ? {}
             : {
-                [product]: {
+                [named.id]: {
+                  ...named.plan,
                   billing_issues_detected_at: null,
                   expires_date: expires,
                   grace_period_expires_date: null,
@@ -107,7 +111,8 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
       cookies: opts.access === undefined ? {} : { accessToken: opts.access },
       ...(opts.body === undefined ? {} : { payload: JSON.stringify(opts.body) }),
     });
-  const signedIn = async (name: string): Promise<{ id: string; access: string }> => {
+  /** `opened`: they have opened something the app sells, so the phone asked for their store id. */
+  const signedIn = async (name: string, opened = true): Promise<{ id: string; access: string }> => {
     const email = `${PREFIX}${name.toLowerCase()}-${String(seq++)}@example.com`;
     const reg = await inject({ method: "POST", url: "/v1/auth/register", body: { email, password: PASSWORD, displayName: name } });
     if (reg.statusCode !== 201) throw new Error(`register failed: ${reg.body}`);
@@ -115,6 +120,10 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     const access = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
     const id = reg.json<{ userId: string }>().userId;
     made.push(id);
+    if (opened) {
+      const res = await inject({ method: "POST", url: "/v1/subscription/store-id", access });
+      expect(storeIdAnswerSchema.parse(res.json()).storeId).toBe(await ids.give(id));
+    }
     return { id, access };
   };
   /** Deleted 15 days ago and removed for good, for these people alone, in one transaction: the purge suite's own run
@@ -245,6 +254,33 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     expect((await plan(leo.id)).source).toBe("free");
   });
 
+  it("WORST THING (21e-v): a person's store id is a random one of their own, the same every time, and nobody else's to read", async () => {
+    const maya = await signedIn("Maya", false);
+    const leo = await signedIn("Leo", false);
+    const ask = (access: string, body?: unknown) => inject({ method: "POST", url: "/v1/subscription/store-id", access, ...(body === undefined ? {} : { body }) });
+    const answers = await Promise.all(Array.from({ length: 5 }, () => ask(maya.access)));
+    const hers = new Set(answers.map((res) => storeIdAnswerSchema.parse(res.json()).storeId));
+    expect(hers.size).toBe(1);
+    const [storeId] = [...hers];
+    expect(storeId).not.toBe(maya.id);
+    // Leo, naming her any way a request can, gets his own.
+    const his = storeIdAnswerSchema.parse((await ask(leo.access, { userId: maya.id })).json()).storeId;
+    expect(his).not.toBe(storeId);
+    expect((await inject({ method: "POST", url: "/v1/subscription/store-id" })).statusCode).toBe(401);
+    // What she reads of her own subscription, and what she gets, never carry it.
+    for (const url of ["/v1/subscription", "/v1/entitlements/me", "/v1/auth/me"]) expect((await inject({ url, access: maya.access })).body).not.toContain(storeId);
+  });
+
+  it("somebody who never opened anything the app sells is never named to RevenueCat by a check (21e-v)", async () => {
+    const maya = await signedIn("Maya", false);
+    expect(await check(maya.access)).toEqual({ view: { own: null, businesses: [] }, read: "read" });
+    expect(calls).toEqual([]);
+    // Nor by the removal of their account.
+    await removeForGood(maya.id);
+    await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
+    expect(calls.filter((c) => c.endsWith(` ${maya.id}`))).toEqual([]);
+  });
+
   // ---- what the phone is told ----------------------------------------------------------------------
 
   it("says when it renews, when a cancelled plan ends, and when Google could not take a payment", async () => {
@@ -322,20 +358,20 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     const ends = await sql<{ status: string }[]>`SELECT status FROM subscriptions WHERE owner_type = 'user' AND owner_id = ${maya.id}`;
     expect(ends.map((r) => r.status)).toEqual(["expired"]);
     const queued = await sql<{ event_id: string }[]>`SELECT event_id FROM webhook_events WHERE provider = 'revenuecat' AND event_id LIKE 'forget:%'`;
-    expect(queued.map((r) => r.event_id)).toContain(`forget:${maya.id}`);
-    expect(queued.map((r) => r.event_id)).not.toContain(`forget:${live.id}`);
+    expect(queued.map((r) => r.event_id)).toContain(`forget:${ids.of(maya.id)}`);
+    expect(queued.map((r) => r.event_id)).not.toContain(`forget:${ids.of(live.id)}`);
 
     calls.length = 0;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
     expect(calls).toContain(`DELETE ${maya.id}`);
     expect(calls).not.toContain(`DELETE ${live.id}`);
     expect(records.has(maya.id)).toBe(false);
-    const done = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    const done = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${ids.of(maya.id)}`}`;
     expect(done.map((r) => r.status)).toEqual(["done"]);
 
     // A message about her afterwards never asks RevenueCat, which would make her record anew.
     calls.length = 0;
-    await sql`INSERT INTO webhook_events (provider, event_id, payload) VALUES ('revenuecat', ${`evt:late-${maya.id}`}, ${sql.json({ type: "RENEWAL", userIds: [maya.id] })})`;
+    await sql`INSERT INTO webhook_events (provider, event_id, payload) VALUES ('revenuecat', ${`evt:late-${maya.id}`}, ${sql.json({ type: "RENEWAL", storeIds: [ids.of(maya.id)] })})`;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
     // Nothing about her; the run may also take what other suites on the same database queued.
     expect(calls.filter((c) => c.endsWith(` ${maya.id}`))).toEqual([]);
@@ -346,7 +382,7 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     await removeForGood(maya.id);
     revenueCatDown = true;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
-    const waiting = await sql<{ status: string; tries: number }[]>`SELECT status, tries FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    const waiting = await sql<{ status: string; tries: number }[]>`SELECT status, tries FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${ids.of(maya.id)}`}`;
     expect(waiting).toEqual([{ status: "pending", tries: 1 }]);
 
     // A forget kept for somebody whose account is here (never the purge's doing) asks nothing.
@@ -354,7 +390,7 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     pays(leo.id);
     revenueCatDown = false;
     calls.length = 0;
-    await sql`INSERT INTO webhook_events (provider, event_id, payload) VALUES ('revenuecat', ${`forget:${leo.id}`}, ${sql.json({ type: "KWAZO_FORGET", userIds: [leo.id] })})`;
+    await sql`INSERT INTO webhook_events (provider, event_id, payload) VALUES ('revenuecat', ${`forget:${ids.of(leo.id)}`}, ${sql.json({ type: "KWAZO_FORGET", storeIds: [ids.of(leo.id)] })})`;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
     expect(calls).not.toContain(`DELETE ${leo.id}`);
     expect(records.has(leo.id)).toBe(true);
@@ -364,10 +400,10 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     const maya = await signedIn("Maya");
     await removeForGood(maya.id);
     // As if it had already been tried all but once of the times anything else is tried.
-    await sql`UPDATE webhook_events SET tries = 11 WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    await sql`UPDATE webhook_events SET tries = 11 WHERE provider = 'revenuecat' AND event_id = ${`forget:${ids.of(maya.id)}`}`;
     revenueCatDown = true;
     await processStoreEvents({ sql, redis, revenueCat, log: silent, now: () => new Date(Date.now() + 1000) });
-    const still = await sql<{ status: string; tries: number }[]>`SELECT status, tries FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    const still = await sql<{ status: string; tries: number }[]>`SELECT status, tries FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${ids.of(maya.id)}`}`;
     expect(still).toEqual([{ status: "pending", tries: 12 }]);
   });
 
@@ -388,7 +424,7 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     // Only the deletes about Maya's record count: the worker's run also takes deletes other suites queued.
     expect(calls.filter((c) => c === `DELETE ${maya.id}` || c === `DELETE ${shared}`)).toEqual([]);
     expect(calls).toContain(`DELETE ${other.id}`);
-    const done = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${maya.id}`}`;
+    const done = await sql<{ status: string }[]>`SELECT status FROM webhook_events WHERE provider = 'revenuecat' AND event_id = ${`forget:${ids.of(maya.id)}`}`;
     expect(done.map((r) => r.status)).toEqual(["done"]);
   });
 });

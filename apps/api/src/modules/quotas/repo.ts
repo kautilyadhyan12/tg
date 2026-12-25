@@ -1,31 +1,40 @@
 // Each counted use of a metered feature, kept with when (ROADMAP Stage 2 item 14a-ii, migration
 // 0227): the admin page reads a person's meal scans and route plans day by day from here, since the
-// quota's Redis counter forgets each day.
+// quota's Redis counter forgets each day. It is also the count itself when Redis has lost its own (21e-v).
 import type { Sql } from "postgres";
+import { lockPacks, ownInPlaceOfExtra } from "../scanPacks/repo.js";
 import type { MeteredFeatureName } from "./schemas.js";
 
-export async function recordUse(sql: Sql, feature: MeteredFeatureName, userId: string, at: Date): Promise<string> {
+/** `countedIn`: the window the use's limit counts it in (`countedIn` of the service). */
+export async function recordUse(sql: Sql, feature: MeteredFeatureName, userId: string, at: Date, countedIn: string): Promise<string> {
   const rows = await sql<{ id: string }[]>`
-    INSERT INTO metered_uses (user_id, feature, at) VALUES (${userId}, ${feature}, ${at}) RETURNING id`;
+    INSERT INTO metered_uses (user_id, feature, at, counted_in) VALUES (${userId}, ${feature}, ${at}, ${countedIn}) RETURNING id`;
   const row = rows[0];
   if (row === undefined) throw new Error("metered_uses insert returned no row");
   return row.id;
 }
 
-class NotGivenBack extends Error {}
+/** How many uses are written down in one window of a person's limit: what its Redis count holds, unless Redis lost it. */
+export async function usesIn(sql: Sql, feature: MeteredFeatureName, userId: string, countedIn: string): Promise<number> {
+  const rows = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM metered_uses WHERE user_id = ${userId} AND feature = ${feature} AND counted_in = ${countedIn}`;
+  return rows[0]?.n ?? 0;
+}
 
-/** Takes out a use, and only then runs `giveBack`, in one transaction: the row stays unless the
- *  count was given back too, and a use already taken out gives nothing back. The person's own id
- *  keeps it to their row. true = taken out and given back. */
-export async function unrecordUse(sql: Sql, userId: string, useId: string, giveBack: () => Promise<boolean>): Promise<boolean> {
+/** Takes out a use, whatever Redis holds: a use already taken out is null, and gives nothing back. An extra photo scan
+ *  goes back to its pack with it; one of the plan's own gives its place to an extra spent after it in the same window
+ *  (`ownInPlaceOfExtra`). The person's own id keeps it to their row. */
+export async function unrecordUse(sql: Sql, userId: string, useId: string): Promise<"own" | "extra" | null> {
   return await sql.begin(async (tx) => {
-    const gone = await tx`DELETE FROM metered_uses WHERE id = ${useId} AND user_id = ${userId} RETURNING 1`;
-    if (gone.length === 0) return false;
-    if (!(await giveBack())) throw new NotGivenBack();
-    return true;
-  }).catch((err: unknown) => {
-    if (err instanceof NotGivenBack) return false;
-    throw err;
+    await lockPacks(tx, userId);
+    const gone = await tx<{ feature: string; counted_in: string | null; extra: boolean }[]>`
+      DELETE FROM metered_uses m WHERE m.id = ${useId} AND m.user_id = ${userId}
+      RETURNING m.feature, m.counted_in, EXISTS (SELECT 1 FROM scan_pack_uses u WHERE u.metered_use_id = m.id) AS extra`;
+    const use = gone[0];
+    if (use === undefined) return null;
+    if (use.extra) return "extra";
+    if (use.feature === "meal_scan" && use.counted_in !== null) await ownInPlaceOfExtra(tx, { userId, countedIn: use.counted_in });
+    return "own";
   });
 }
 

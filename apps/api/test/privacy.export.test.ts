@@ -231,6 +231,10 @@ d("DPDP data export (real Postgres)", () => {
               VALUES (gen_random_uuid(), ${userId}, 70, 'Strength training', now() - interval '1 hour', now(), 3600, 'Garmin Connect', 'com.garmin.android.apps.connectmobile')`;
     await sql`INSERT INTO app_workout_removed_ids (id, user_id, started_at, ended_at) VALUES (gen_random_uuid(), ${userId}, now() - interval '1 day', now() - interval '23 hours')`;
     await sql`INSERT INTO metered_uses (user_id, feature) VALUES (${userId}, 'meal_scan')`;
+    await sql`INSERT INTO store_people (user_id) VALUES (${userId})`;
+    // KWAZO Pro they paid for themselves (21e-i): theirs, in their file (21e-v).
+    await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, provider_ref, store, current_period_end)
+              SELECT 'user', ${userId}, id, 'active', 'revenuecat', ${`export-${userId}`}, 'play_store', '2027-01-25T10:00:00Z' FROM plans WHERE code = 'pro_us_m'`;
     // An extra photo scan bought in the app and used (0280, 21i-i): beside its scan's row, gone with the account.
     await sql`INSERT INTO scan_pack_uses (metered_use_id, user_id) SELECT id, user_id FROM metered_uses WHERE user_id = ${userId}`;
     await sql`INSERT INTO member_label_foods (id, user_id, name, unit, kcal, protein_g, carbs_g, fat_g) VALUES (${randomUUID()}, ${userId}, ${`Label ${label}`}, 'g', 100, 1, 1, 1)`;
@@ -268,6 +272,11 @@ d("DPDP data export (real Postgres)", () => {
     expect(out.user["date_of_birth"]).toBe("1994-04-21");
     // The notification switches they set in Settings (19d).
     expect(out.user).toMatchObject({ push_gym_messages: true, push_places: true, push_comments: true });
+    // The plan they pay for: which, from which store, until when, and whether it renews; no id of the store's.
+    expect(out.data["subscriptions"]).toEqual([
+      expect.objectContaining({ plan: "pro_us_m", interval: "month", store: "play_store", status: "active", ends_without_renewing: false }),
+    ]);
+    expect(JSON.stringify(out.data["subscriptions"])).not.toContain("export-");
     // The consent log rides beside the PII tables (kept after a purge, still
     // the person's own record) — present, and carrying the words verbatim.
     expect(out.data["consent_log"]).toHaveLength(1);

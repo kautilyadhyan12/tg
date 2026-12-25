@@ -73,10 +73,20 @@ vi.mock("react-native-purchases", () => ({
   },
 }));
 
+/** The notes this phone keeps (`usedHere.ts`): whose, and their store id. */
 const noted: string[] = [];
-vi.mock("../src/purchases/usedHere", () => ({ noteUsedHere: (id: string) => noted.push(id), usedHere: () => false }));
+const notes = new Map<string, string>();
+vi.mock("../src/purchases/usedHere", () => ({
+  noteUsedHere: (userId: string, storeId: string) => {
+    noted.push(userId);
+    notes.set(userId, storeId);
+  },
+  usedHere: (userId: string) => notes.has(userId),
+  storeIdNoted: (userId: string) => notes.get(userId) ?? null,
+}));
 
 const { createPurchaseStore } = await import("../src/purchases/store");
+const { askStoreId } = await import("../src/purchases/storeId");
 
 /** The extra scans as Google Play sells them in India. */
 const PACK = { identifier: "kwazo_scans_100", priceString: "₹49.00" };
@@ -86,12 +96,26 @@ const TEST_STORE = { seller: "google_play", test: true } as const;
 const GOOGLE_PLAY = { seller: "google_play", test: false } as const;
 const APP_STORE = { seller: "app_store", test: false } as const;
 
-const MAYA = "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f";
-const LEO = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
+/** Their KWAZO ids, which other members see, and the store ids the server made for them alone (21e-v). */
+const MAYA = "11111111-6a3b-4f7e-9a51-2d3b4c5d6e7f";
+const LEO = "22222222-4b5c-4d6e-8f70-81a2b3c4d5e6";
+const MAYA_STORE = "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f";
+const LEO_STORE = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
+/** The server's answer to each, and how often it was asked. */
+const askedServer: string[] = [];
+const asks = (userId: string) => () => {
+  askedServer.push(userId);
+  return Promise.resolve(userId === MAYA ? MAYA_STORE : LEO_STORE);
+};
 
 beforeEach(() => {
   calls.length = 0;
   noted.length = 0;
+  askedServer.length = 0;
+  // Both have opened something the app sells on this phone before; the tests of the first time clear these.
+  notes.clear();
+  notes.set(MAYA, MAYA_STORE);
+  notes.set(LEO, LEO_STORE);
   holding = null;
   logInFails = false;
   answerAs = null;
@@ -104,32 +128,32 @@ beforeEach(() => {
 describe("WORST THING: a purchase is only ever made for the person signed in now", () => {
   it("Leo signs in on Maya's phone: RevenueCat is switched to Leo by his id before his prices or his purchase, and never signed out", async () => {
     const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
-    expect(await store.prepare(MAYA)).toBe(true);
+    expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
     await store.prices(MAYA);
     expect(await store.buy(MAYA, "year")).toEqual({ kind: "bought" });
     // Maya signs out; Leo signs in on the same phone and opens KWAZO Pro.
-    expect(await store.prepare(LEO)).toBe(true);
+    expect(await store.prepare(LEO, asks(LEO))).toBe(true);
     await store.prices(LEO);
     expect(await store.buy(LEO, "month")).toEqual({ kind: "bought" });
     expect(await store.restore(LEO)).toEqual({ kind: "restored" });
     expect(calls).toEqual([
       "configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false",
-      `getOfferings as ${MAYA}`,
-      `purchasePackage $rc_annual as ${MAYA}`,
-      `logIn ${LEO}`,
-      `getOfferings as ${LEO}`,
-      `purchasePackage $rc_monthly as ${LEO}`,
-      `restorePurchases as ${LEO}`,
+      `getOfferings as ${MAYA_STORE}`,
+      `purchasePackage $rc_annual as ${MAYA_STORE}`,
+      `logIn ${LEO_STORE}`,
+      `getOfferings as ${LEO_STORE}`,
+      `purchasePackage $rc_monthly as ${LEO_STORE}`,
+      `restorePurchases as ${LEO_STORE}`,
     ]);
     expect(noted).toEqual([MAYA, LEO]);
   });
 
   it("a switch that fails buys nothing and restores nothing: Maya's id is never used for Leo", async () => {
     const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
-    await store.prepare(MAYA);
+    await store.prepare(MAYA, asks(MAYA));
     await store.prices(MAYA);
     logInFails = true;
-    expect(await store.prepare(LEO)).toBe(false);
+    expect(await store.prepare(LEO, asks(LEO))).toBe(false);
     expect(await store.buy(LEO, "year")).toEqual({ kind: "offline" });
     expect(await store.restore(LEO)).toEqual({ kind: "offline" });
     expect(calls.filter((c) => c.startsWith("purchasePackage") || c.startsWith("restorePurchases"))).toEqual([]);
@@ -138,16 +162,16 @@ describe("WORST THING: a purchase is only ever made for the person signed in now
 
   it("RevenueCat holding anybody but the person asked about, at the moment of buying, buys nothing", async () => {
     const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
-    await store.prepare(LEO);
+    await store.prepare(LEO, asks(LEO));
     await store.prices(LEO);
-    answerAs = MAYA;
+    answerAs = MAYA_STORE;
     expect(await store.buy(LEO, "year")).toEqual({ kind: "offline" });
     expect(calls.filter((c) => c.startsWith("purchasePackage"))).toEqual([]);
   });
 
   it("RevenueCat is never started with no id, and started once however many ask at the same moment", async () => {
     const store = createPurchaseStore("test_KeyForTheSuite01", TEST_STORE);
-    await Promise.all([store.prepare(MAYA), store.prepare(MAYA), store.prices(MAYA)]);
+    await Promise.all([store.prepare(MAYA, asks(MAYA)), store.prepare(MAYA, asks(MAYA)), store.prices(MAYA)]);
     expect(calls.filter((c) => c.startsWith("configure"))).toEqual(["configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false"]);
     expect(calls).not.toContain("logOut");
   });
@@ -156,12 +180,12 @@ describe("WORST THING: a purchase is only ever made for the person signed in now
 describe("WORST THING (41l): on an iPhone too, a purchase is only ever made for the person signed in now", () => {
   it("Leo signs in on Maya's iPhone: the App Store's plans and scans are priced, bought and restored only as Leo", async () => {
     const store = createPurchaseStore("appl_KeyForTheSuite01", APP_STORE);
-    expect(await store.prepare(MAYA)).toBe(true);
+    expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
     await store.prices(MAYA);
     expect(await store.buy(MAYA, "month")).toEqual({ kind: "bought" });
     expect(await store.packPrice(MAYA)).toEqual({ kind: "ok", priceText: "₹49.00" });
     // Maya signs out; Leo signs in on the same iPhone. Nothing read for Maya is bought for him.
-    expect(await store.prepare(LEO)).toBe(true);
+    expect(await store.prepare(LEO, asks(LEO))).toBe(true);
     expect(await store.buy(LEO, "year")).toEqual({ kind: "failed" });
     expect(await store.buyPack(LEO)).toEqual({ kind: "failed" });
     await store.prices(LEO);
@@ -169,13 +193,13 @@ describe("WORST THING (41l): on an iPhone too, a purchase is only ever made for 
     expect(await store.restore(LEO)).toEqual({ kind: "restored" });
     expect(calls).toEqual([
       "configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false",
-      `getOfferings as ${MAYA}`,
-      `purchasePackage $rc_monthly as ${MAYA}`,
-      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${MAYA}`,
-      `logIn ${LEO}`,
-      `getOfferings as ${LEO}`,
-      `purchasePackage $rc_annual as ${LEO}`,
-      `restorePurchases as ${LEO}`,
+      `getOfferings as ${MAYA_STORE}`,
+      `purchasePackage $rc_monthly as ${MAYA_STORE}`,
+      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${MAYA_STORE}`,
+      `logIn ${LEO_STORE}`,
+      `getOfferings as ${LEO_STORE}`,
+      `purchasePackage $rc_annual as ${LEO_STORE}`,
+      `restorePurchases as ${LEO_STORE}`,
     ]);
     expect(calls).not.toContain("logOut");
   });
@@ -184,7 +208,7 @@ describe("WORST THING (41l): on an iPhone too, a purchase is only ever made for 
     const store = createPurchaseStore("appl_KeyForTheSuite01", APP_STORE);
     await store.prices(LEO);
     await store.packPrice(LEO);
-    answerAs = MAYA;
+    answerAs = MAYA_STORE;
     expect(await store.buy(LEO, "year")).toEqual({ kind: "offline" });
     expect(await store.buyPack(LEO)).toEqual({ kind: "offline" });
     expect(calls.filter((c) => c.startsWith("purchase"))).toEqual([]);
@@ -201,6 +225,63 @@ describe("WORST THING (41l): on an iPhone too, a purchase is only ever made for 
     await store.prices(MAYA);
     purchaseError = err;
     expect((await store.buy(MAYA, "month")).kind).toBe(kind);
+  });
+});
+
+describe("WORST THING (21e-v): RevenueCat is given the id made for it alone, never the KWAZO id other members see", () => {
+  it("the first time, the server is asked, once; the KWAZO id never reaches RevenueCat, whatever is pressed", async () => {
+    notes.clear();
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
+    expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
+    await store.prices(MAYA);
+    await store.buy(MAYA, "year");
+    await store.packPrice(MAYA);
+    await store.buyPack(MAYA);
+    await store.restore(MAYA);
+    expect(await store.prepare(LEO, asks(LEO))).toBe(true);
+    expect(askedServer).toEqual([MAYA, LEO]);
+    expect(calls[0]).toBe(`configure ${MAYA_STORE} diagnostics:false deviceIds:false`);
+    expect(calls.filter((c) => c.includes(MAYA) || c.includes(LEO))).toEqual([]);
+    expect([...notes]).toEqual([
+      [MAYA, MAYA_STORE],
+      [LEO, LEO_STORE],
+    ]);
+  });
+
+  it("the app started again with no signal names her by the id the phone kept, so a payment Google finished is still hers", async () => {
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
+    expect(await store.prepare(MAYA, () => Promise.reject(new Error("no signal")))).toBe(true);
+    expect(calls[0]).toBe(`configure ${MAYA_STORE} diagnostics:false deviceIds:false`);
+  });
+
+  it.each([
+    ["the server did not answer", () => Promise.resolve(null)],
+    ["the request failed", () => Promise.reject(new Error("?"))],
+  ])("%s the first time: RevenueCat is not started at all, nothing is bought, and it is asked again at the next opening", async (_name, noAnswer) => {
+    notes.clear();
+    const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
+    expect(await store.prepare(MAYA, noAnswer)).toBe(false);
+    expect(await store.buy(MAYA, "year")).toEqual({ kind: "offline" });
+    expect(calls).toEqual([]);
+    expect(notes.size).toBe(0);
+    expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
+  });
+});
+
+describe("askStoreId: one person's id is never taken for another's", () => {
+  const session = (who: string[], storeId: string) => {
+    let i = 0;
+    return {
+      state: () => ({ kind: "in", user: { id: who[Math.min(i++, who.length - 1)] } }),
+      signedIn: () => Promise.resolve({ kind: "ok", data: { storeId } }),
+    } as unknown as Parameters<typeof askStoreId>[0];
+  };
+  it.each([
+    ["signed in before and after", [MAYA], MAYA_STORE],
+    ["Leo signed in while the server was asked", [MAYA, LEO], null],
+    ["Leo signed in before it was asked", [LEO, MAYA], null],
+  ])("%s", async (_name, who, want) => {
+    expect(await askStoreId(session(who, MAYA_STORE), MAYA)).toBe(want);
   });
 });
 
@@ -252,7 +333,7 @@ describe("what the store answers", () => {
 describe("100 extra photo scans (21i-ii)", () => {
   it("WORST THING: Leo signs in on Priya's phone: the scans are priced and bought only as Leo, and Maya's price is forgotten", async () => {
     const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
-    expect(await store.prepare(MAYA)).toBe(true);
+    expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
     expect(await store.packPrice(MAYA)).toEqual({ kind: "ok", priceText: "₹49.00" });
     // Maya signs out; Leo signs in and presses Buy without his own price read: nothing is bought.
     expect(await store.buyPack(LEO)).toEqual({ kind: "failed" });
@@ -260,17 +341,17 @@ describe("100 extra photo scans (21i-ii)", () => {
     expect(await store.buyPack(LEO)).toEqual({ kind: "bought" });
     expect(calls).toEqual([
       "configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false",
-      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${MAYA}`,
-      `logIn ${LEO}`,
-      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${LEO}`,
-      `purchaseStoreProduct kwazo_scans_100 as ${LEO}`,
+      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${MAYA_STORE}`,
+      `logIn ${LEO_STORE}`,
+      `getProducts kwazo_scans_100 NON_SUBSCRIPTION as ${LEO_STORE}`,
+      `purchaseStoreProduct kwazo_scans_100 as ${LEO_STORE}`,
     ]);
   });
 
   it("WORST THING: RevenueCat holding anybody else at the moment of buying buys nothing", async () => {
     const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     await store.packPrice(LEO);
-    answerAs = MAYA;
+    answerAs = MAYA_STORE;
     expect(await store.buyPack(LEO)).toEqual({ kind: "offline" });
     expect(calls.filter((c) => c.startsWith("purchaseStoreProduct"))).toEqual([]);
   });
@@ -293,7 +374,7 @@ describe("100 extra photo scans (21i-ii)", () => {
     products = [{ identifier: "kwazo_scans_100:india", priceString: "₹49.00" }];
     expect(await store.packPrice(MAYA)).toEqual({ kind: "ok", priceText: "₹49.00" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "bought" });
-    expect(calls.filter((c) => c.startsWith("purchaseStoreProduct"))).toEqual([`purchaseStoreProduct kwazo_scans_100:india as ${MAYA}`]);
+    expect(calls.filter((c) => c.startsWith("purchaseStoreProduct"))).toEqual([`purchaseStoreProduct kwazo_scans_100:india as ${MAYA_STORE}`]);
   });
 
   it("no network while reading the price is offline; anything else is a failure", async () => {

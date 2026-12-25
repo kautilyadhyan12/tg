@@ -2,8 +2,9 @@
 // BEFORE review (CLAUDE.md §4: a rule that thresholds). The answers are in RevenueCat's own shape
 // (revenuecat.com/docs/api-v1/customer-info-model, read 2026-12-11), and the first case is that
 // page's own sample, word for word: a customer whose entitlement is another app's grants nothing here.
-import { revenueCatCustomerSchema, storeUsersNamed, revenueCatWebhookBodySchema, type RevenueCatCustomer } from "@app/shared";
+import { revenueCatCustomerSchema, storeIdsNamed, revenueCatWebhookBodySchema, type RevenueCatCustomer } from "@app/shared";
 import { describe, expect, it } from "vitest";
+import { asAnswered } from "./storeIds.js";
 import { decideStoreRow, ownerOf, readStorePlan, type Reading, type StoreRow } from "../src/modules/storePlans/rule.js";
 
 /** RevenueCat's own sample answer (the customer info model page), verbatim. */
@@ -77,13 +78,15 @@ const ME = "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f";
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 24 * 60 * 60 * 1000;
 
-/** One person's answer: entitlement `pro` from `product`, its subscription with these fields. */
+/** One person's answer: entitlement `pro` from `product`, its subscription with these fields; Google Play's base plan,
+ *  written here after a colon, sent apart as RevenueCat's answer sends it (`asAnswered`). */
 function answer(
   product: string | null,
   sub: Record<string, unknown> = {},
   opts: { at?: number; entitlementExpires?: string | null; grace?: string | null; owner?: string } = {},
 ): RevenueCatCustomer {
   const expires = opts.entitlementExpires === undefined ? iso(NOW + 20 * DAY) : opts.entitlementExpires;
+  const named = asAnswered(product ?? "");
   const raw = {
     request_date_ms: opts.at ?? NOW,
     subscriber: {
@@ -91,12 +94,13 @@ function answer(
       entitlements:
         product === null
           ? {}
-          : { pro: { expires_date: expires, grace_period_expires_date: opts.grace ?? null, product_identifier: product, purchase_date: iso(NOW - 10 * DAY) } },
+          : { pro: { expires_date: expires, grace_period_expires_date: opts.grace ?? null, product_identifier: named.id, ...named.plan, purchase_date: iso(NOW - 10 * DAY) } },
       subscriptions:
         product === null
           ? {}
           : {
-              [product]: {
+              [named.id]: {
+                ...named.plan,
                 expires_date: expires,
                 grace_period_expires_date: opts.grace ?? null,
                 billing_issues_detected_at: null,
@@ -134,8 +138,8 @@ describe("what RevenueCat's answer says a person has", () => {
     ["an anonymous record another of ours has", ME, "$RCAnonymousID:87c6049c58069238dce29853916d624c", "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6", true, "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"],
     ["our id in capitals is not ours: as anonymous, its buyer's", ME, ME.toUpperCase(), null, true, ME],
   ])("%s", (_name, askedFor, recordId, claimedBy, mayClaim, owner) => {
-    const recordIsOurs = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(recordId);
-    expect(ownerOf({ recordId, askedFor, claimedBy, recordIsOurs, mayClaim })).toBe(owner);
+    const firstKnownAs = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(recordId) ? recordId : null;
+    expect(ownerOf({ askedFor, firstKnownAs, claimedBy, mayClaim })).toBe(owner);
   });
 
   it.each([
@@ -158,7 +162,9 @@ describe("what RevenueCat's answer says a person has", () => {
     const reading = readStorePlan(customer);
     // "unsold": its dates are read, its plan is none of ours, and the product is named for the error log.
     if (kind === "unsold") {
-      expect(reading.kind === "plan" ? [reading.plan.planCode, reading.plan.unknownProduct] : reading.kind).toEqual([null, customer.subscriber.entitlements["pro"]?.product_identifier]);
+      const entitled = customer.subscriber.entitlements["pro"];
+      const name = [entitled?.product_identifier, entitled?.product_plan_identifier].filter((part) => typeof part === "string").join(":");
+      expect(reading.kind === "plan" ? [reading.plan.planCode, reading.plan.unknownProduct] : reading.kind).toEqual([null, name]);
     } else {
       expect(reading.kind).toBe(kind);
       if (reading.kind === "plan") expect(reading.plan.unknownProduct).toBeNull();
@@ -218,15 +224,19 @@ describe("what RevenueCat's answer says a person has", () => {
  *  points it at the purchase that ends last, whatever store sold it. */
 function several(entitled: string, subs: Record<string, { store: string; ends: number; grace?: number }>): RevenueCatCustomer {
   const end = subs[entitled]?.ends ?? NOW;
+  const named = asAnswered(entitled);
+  // Google Play's two base plans share one entry, "the purchase with the furthest-out expiration date": it comes last here.
+  const inOrder = Object.entries(subs).sort(([, a], [, b]) => Math.max(a.ends, a.grace ?? 0) - Math.max(b.ends, b.grace ?? 0));
   return revenueCatCustomerSchema.parse({
     request_date_ms: NOW,
     subscriber: {
       original_app_user_id: ME,
-      entitlements: { pro: { expires_date: iso(end), grace_period_expires_date: null, product_identifier: entitled, purchase_date: iso(NOW - DAY) } },
+      entitlements: { pro: { expires_date: iso(end), grace_period_expires_date: null, product_identifier: named.id, ...named.plan, purchase_date: iso(NOW - DAY) } },
       subscriptions: Object.fromEntries(
-        Object.entries(subs).map(([product, s]) => [
-          product,
+        inOrder.map(([product, s]) => [
+          asAnswered(product).id,
           {
+            ...asAnswered(product).plan,
             expires_date: iso(s.ends),
             grace_period_expires_date: s.grace === undefined ? null : iso(s.grace),
             billing_issues_detected_at: null,
@@ -284,9 +294,9 @@ describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
   });
 
   it("a Play plan that has ended stays ended beside a live Test Store purchase", () => {
-    const customer = several("kwazo_pro:yearly", {
+    const customer = several("yearly", {
       "kwazo_pro:monthly": { store: "play_store", ends: NOW - DAY },
-      "kwazo_pro:yearly": { store: "test_store", ends: NOW + 300 * DAY },
+      yearly: { store: "test_store", ends: NOW + 300 * DAY },
     });
     expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_m", status: "expired" });
     expect(kindOf(decideStoreRow({ row: live, reading: readStorePlan(customer), otherLive: false }))).toBe("update:ended");
@@ -305,6 +315,47 @@ describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
       monthly: { store: "test_store", ends: NOW + 300 * DAY },
     });
     expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_m", periodEnd: new Date(NOW + 6 * DAY) });
+  });
+});
+
+// WORST THING (21e-v): a real Google Play purchase gives nothing. RevenueCat's answer sends Google's base plan apart from
+// the product, and Google's two plans share one entry of `subscriptions`; its messages join them. Every shape the page
+// names, and what a person does between the two plans.
+describe("WORST THING (21e-v): Google Play's plans as RevenueCat's answer sends them", () => {
+  /** An answer written out in full: what the entitlement says, and what the one subscription entry says. */
+  const google = (entitled: Record<string, unknown>, sub: Record<string, unknown>, key = "kwazo_pro") =>
+    revenueCatCustomerSchema.parse({
+      request_date_ms: NOW,
+      subscriber: {
+        original_app_user_id: ME,
+        entitlements: { pro: { expires_date: iso(NOW + 20 * DAY), grace_period_expires_date: null, product_identifier: "kwazo_pro", purchase_date: iso(NOW - DAY), ...entitled } },
+        subscriptions: {
+          [key]: { expires_date: iso(NOW + 20 * DAY), grace_period_expires_date: null, billing_issues_detected_at: null, unsubscribe_detected_at: null, refunded_at: null, is_sandbox: false, store: "play_store", ...sub },
+        },
+      },
+    });
+  const M = { product_plan_identifier: "monthly" };
+  const Y = { product_plan_identifier: "yearly" };
+  const read = (c: RevenueCatCustomer) => {
+    const r = readStorePlan(c);
+    return r.kind === "plan" ? [r.plan.planCode, r.plan.status] : r.kind;
+  };
+
+  it.each<[string, RevenueCatCustomer, unknown]>([
+    ["the monthly", google(M, M), ["pro_us_m", "active"]],
+    ["the yearly", google(Y, Y), ["pro_us_y", "active"]],
+    ["the plan on the subscription alone", google({}, Y), ["pro_us_y", "active"]],
+    ["the plan on the entitlement alone", google(M, {}), ["pro_us_m", "active"]],
+    ["null where there is no plan identifier: no plan of ours", google({ product_plan_identifier: null }, { product_plan_identifier: null }), [null, "active"]],
+    ["moved up from the monthly: the one entry is the yearly now", google(Y, { ...Y, expires_date: iso(NOW + 365 * DAY) }), ["pro_us_y", "active"]],
+    ["moved down from the yearly: the one entry is the monthly now", google(M, M), ["pro_us_m", "active"]],
+    ["the yearly refunded, nothing after it", google(Y, { ...Y, refunded_at: iso(NOW - 1000) }), ["pro_us_y", "expired"]],
+    ["a base plan we do not sell", google({ product_plan_identifier: "weekly" }, { product_plan_identifier: "weekly" }), [null, "active"]],
+    ["another product's base plan of the same name", google({ ...M, product_identifier: "other_sub" }, M, "other_sub"), [null, "active"]],
+    ["the same shape from the Test Store gives nothing", google(M, { ...M, store: "test_store" }), "none"],
+    ["the App Store's own product is known by its id, whatever stands beside it", google({ product_identifier: "kwazo_pro_yearly", ...M }, { store: "app_store", ...M }, "kwazo_pro_yearly"), ["pro_us_y", "active"]],
+  ])("%s", (_name, customer, want) => {
+    expect(read(customer)).toEqual(want);
   });
 });
 
@@ -491,7 +542,7 @@ describe("what is written", () => {
 describe("the people a webhook names (RevenueCat's own sample events)", () => {
   const ours = "5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f";
   const other = "0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6";
-  const named = (event: Record<string, unknown>) => storeUsersNamed(revenueCatWebhookBodySchema.parse({ api_version: "1.0", event: { id: "x", type: "INITIAL_PURCHASE", ...event } }).event);
+  const named = (event: Record<string, unknown>) => storeIdsNamed(revenueCatWebhookBodySchema.parse({ api_version: "1.0", event: { id: "x", type: "INITIAL_PURCHASE", ...event } }).event);
 
   it.each([
     // RevenueCat's trial sample: a number and anonymous ids, none ours.
