@@ -50,7 +50,9 @@ export function MyPictureBox({ open, has, onClose }: { open: boolean; has: boole
       else onClose();
       return;
     }
-    setUnsent(saved.next === "another" ? null : { photo, next: saved.next });
+    if (saved.next === "another") setUnsent(null);
+    else if (saved.next === "anew") setUnsent({ photo: { ...photo, pictureKey: newRequestKey() }, next: "again" });
+    else setUnsent({ photo, next: saved.next });
     setFailed(saved.words);
   };
   const take = async (uri: string) => {

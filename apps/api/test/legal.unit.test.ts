@@ -349,6 +349,8 @@ describe("the privacy policy against the code", () => {
       "to the members and staff of each participating business you belong to, and to nobody else.",
       "It stops being shown at a business when you leave that business",
       "you cannot add a photo of yourself, or photos to the posts on a business's page;",
+      "the photographs on the posts you published as a member are deleted too, and so is a post that was only photographs or was still waiting for the staff.",
+      "Of a photo that has been removed KWAZO keeps, until your account is deleted, only the random number it was sent with",
     ])
       expect(policy).toContain(line);
   });
@@ -712,7 +714,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
   it("somebody under the app's age is deleted at once and nothing kept, and an under-18 is held to the limits 12.3 names, as the code does (14e-i)", () => {
     expect(repoText("apps/api/src/modules/users/service.ts")).toMatch(/if \(age < appAgeFor\(\[countryOfTimeZone\(body\.timeZone\), countryOfLocale\(body\.locale\)\]\)\) \{\s+await turnAway/);
     expect(repoText("apps/api/src/modules/privacy/repo.ts")).toMatch(/date_of_birth = NULL/);
-    expect(repoText("apps/api/src/modules/orgs/posts/service.ts")).toMatch(/shape\.photos > 0 && \(await personAge\(deps\.sql, userId\)\)\.under18\) throw/);
+    expect(repoText("apps/api/src/modules/orgs/posts/service.ts")).toMatch(/if \(shape\.photos > 0\) await requireMayAddPhotos\(deps\.sql, userId, deps\.now\(\)\);/);
     expect(repoText("apps/api/src/modules/plan/maths.ts")).toMatch(/input\.age < ADULT_AGE \|\| input\.under18 === true\) reasons\.push\("under_18"\)/);
     expect(clauseText(privacyPolicy(), "12.2")).toContain("your account is deleted at once and KWAZO keeps none of your information");
     expect(clauseText(privacyPolicy(), "12.3")).toContain("you cannot add a photo of yourself, or photos to the posts on a business's page");

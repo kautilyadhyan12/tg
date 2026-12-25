@@ -148,6 +148,9 @@ export const DIRECT_DELETE_TABLES = [
   "user_pictures",
   "user_picture_reports",
   "user_picture_holds",
+  // The phone's own number for each picture they have had (migration 0295): says nothing of what it showed, deleted at
+  // Day 14, not exported (below).
+  "user_picture_keys",
   // A member's reactions to comments and reports of them (migration 0179; ROADMAP Stage 5
   // 17e): as for posts, deleted at Day 14 and exported.
   "gym_post_comment_reactions",
@@ -267,6 +270,7 @@ export const EXPORT_EXCLUDED_TABLES = {
   // Only which of OTHER people's comments the phone was told of, and when: their ids, none of
   // the person's own words or choices (the comments themselves are in the export).
   gym_post_comment_notices: "a send queue of other people's comment ids, not the person's content",
+  user_picture_keys: "random numbers the phone gave each photo it sent, not the person's content",
 } as const;
 
 /** Tables whose rows go into the user's export = the delete list minus the

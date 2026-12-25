@@ -58,19 +58,21 @@ import {
   type StoppedGymPostersResponse,
   DISGUISED_WORDS,
   GYM_POST_PHOTO_SEND_SIDE,
+  PERSON_PICTURE_WORDS,
   START_WORDS,
 } from "@app/shared";
-import { personAge } from "../../users/repo.js";
+import { peopleUnder18, personAge } from "../../users/repo.js";
 import { getOrgById, gymHasLivePlan, insertAudit } from "../repo.js";
 import { OrgsError, holdsPrivilege, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import { resultsForPosts } from "../challenges/service.js";
 import { cleanPhoto } from "../gymPage/photoBytes.js";
 import { postPhotoKey, type PhotoStore } from "../gymPage/photoStore.js";
 import { PHOTO_PROBLEM_STATUS, type PhotoFile } from "../gymPage/service.js";
-import { checkPostPhotos, type PhotoCheck } from "../photoCheck/check.js";
+import { checkPostPhotos, type CheckDeps, type PhotoCheck } from "../photoCheck/check.js";
 import { fullName, shownName } from "../leaderboard/rank.js";
 import { markCommentsSeen } from "../../push/commentsRepo.js";
 import { lockGym } from "../memberList/repo.js";
+import { lockPerson } from "../pictures/repo.js";
 import { badWordsIn, hasDisguisedWords } from "./badWords.js";
 import { removeListed } from "./photoFiles.js";
 import * as commentsRepo from "./commentsRepo.js";
@@ -82,6 +84,8 @@ export interface PostsDeps {
   photos: PhotoStore;
   /** What a member's photos are checked by before they are kept (44e). */
   photoCheck: PhotoCheck;
+  /** Counts the photos of one person's that the check refuses. */
+  redis: CheckDeps["redis"];
   /** Where members are told to write for help; null until Kd has set one (`SUPPORT_EMAIL`). */
   supportEmail: string | null;
   /** A file left behind after its row went is said here, never thrown at the person. */
@@ -112,12 +116,25 @@ function countsOf(rows: readonly { postId: string; reaction: string; count: numb
 /** The challenges these posts announce the result of. */
 const challengesOf = (rows: readonly repo.PostRow[]): string[] => rows.flatMap((r) => (r.challengeId === null ? [] : [r.challengeId]));
 
+/** The photos of these posts, less those of a member who is under 18: theirs are for nobody, from the moment the app knows it
+ *  (`removePhotosOf` then takes them away). */
+async function photosFor(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, rows: readonly repo.PostRow[]): Promise<repo.PostPhotoRow[]> {
+  const photos = await repo.photosOf(deps.sql, gymId, rows.map((r) => r.id));
+  const withPhotos = new Set(photos.map((p) => p.postId));
+  const writers = new Map(rows.flatMap((r) => (r.byMember && r.authorId !== null && withPhotos.has(r.id) ? [[r.id, r.authorId] as const] : [])));
+  const under18 = await peopleUnder18(deps.sql, [...new Set(writers.values())], deps.now());
+  return photos.filter((p) => !under18.has(writers.get(p.postId) ?? ""));
+}
+
+/** Not a post of photos alone whose photos are for nobody. */
+const hasSomething = (post: { body: string; photos: readonly unknown[]; challengeResult: unknown }): boolean => post.body !== "" || post.photos.length > 0 || post.challengeResult !== null;
+
 /** Posts as a member reads them: a first name and last initial, the reader's own reaction
  *  beside the counts, and whether the post is theirs or one they reported. */
 async function shaped(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, rows: readonly repo.PostRow[], viewerId: string): Promise<GymPost[]> {
   const ids = rows.map((r) => r.id);
   const [photos, counts, mine, reported, results, comments] = await Promise.all([
-    repo.photosOf(deps.sql, gymId, ids),
+    photosFor(deps, gymId, rows),
     repo.reactionCounts(deps.sql, gymId, ids, viewerId),
     repo.reactionsOf(deps.sql, gymId, ids, viewerId),
     repo.reportedBy(deps.sql, gymId, ids, viewerId),
@@ -155,7 +172,7 @@ export async function staffShaped(deps: Pick<PostsDeps, "sql" | "now">, gymId: s
   const ids = rows.map((r) => r.id);
   const members = rows.flatMap((r) => (r.byMember && r.authorId !== null ? [r.authorId] : []));
   const [photos, counts, mine, stopped, results, comments] = await Promise.all([
-    repo.photosOf(deps.sql, gymId, ids),
+    photosFor(deps, gymId, rows),
     repo.reactionCounts(deps.sql, gymId, ids, null),
     repo.reactionsOf(deps.sql, gymId, ids, staffId),
     repo.stoppedAmong(deps.sql, gymId, members),
@@ -193,7 +210,7 @@ const cursorOf = (row: repo.PostRow): string => `${row.createdAt.toISOString()}_
 /** One page: the pinned posts on the first, then the rest newest first. A result post whose
  *  challenge is not an ended one right now (the gym moved its clock back after it ended)
  *  is left out: its words say "has ended". */
-async function page<P extends { challengeResult: unknown }>(
+async function page<P extends { body: string; photos: readonly unknown[]; challengeResult: unknown }>(
   deps: Pick<PostsDeps, "sql" | "now">,
   gymId: string,
   before: GymPostsCursor | undefined,
@@ -209,7 +226,7 @@ async function page<P extends { challengeResult: unknown }>(
   const last = shown[shown.length - 1];
   const listed = [...pinned, ...shown];
   const all = await shape(listed);
-  const said = (from: number, to: number): P[] => all.slice(from, to).filter((post, i) => listed[from + i]?.challengeId == null || post.challengeResult !== null);
+  const said = (from: number, to: number): P[] => all.slice(from, to).filter((post, i) => (listed[from + i]?.challengeId == null || post.challengeResult !== null) && hasSomething(post));
   return {
     pinned: said(0, pinned.length),
     posts: said(pinned.length, all.length),
@@ -284,7 +301,7 @@ export async function getStaffPosts(
 // The worst thing it could do: send a reader what Updates would not, the posts of somebody
 // they blocked or of somebody who has left. Both reads go through the feed's own `seenBy`.
 
-async function personPage<P>(
+async function personPage<P extends { body: string; photos: readonly unknown[]; challengeResult: unknown }>(
   deps: Pick<PostsDeps, "sql" | "now">,
   gymId: string,
   reader: repo.Reader,
@@ -298,7 +315,7 @@ async function personPage<P>(
   ]);
   const shown = rows.slice(0, GYM_POSTS_PAGE);
   const last = shown[shown.length - 1];
-  return { posts: await shape(shown), next: rows.length > GYM_POSTS_PAGE && last !== undefined ? cursorOf(last) : null, total };
+  return { posts: (await shape(shown)).filter(hasSomething), next: rows.length > GYM_POSTS_PAGE && last !== undefined ? cursorOf(last) : null, total };
 }
 
 /** The posts one person made as a member, for a live app member of a gym on a live plan;
@@ -481,7 +498,7 @@ async function keepPost(
     const id = randomUUID();
     photos.push({ id, storageKey: postPhotoKey(gymId, id, read.type), contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, bytes: read.bytes });
   }
-  const photosAsked = member !== null && (await checkPostPhotos(deps.photoCheck, photos, member.askStaff));
+  const photosAsked = member !== null && (await checkPostPhotos(deps, authorId, photos, member.askStaff));
   const byMember = member !== null;
   const keys = photos.map((p) => p.storageKey);
   const id = randomUUID();
@@ -558,6 +575,14 @@ async function ownByKey(deps: Pick<PostsDeps, "sql" | "now">, gymId: string, use
   return await memberPost(deps, gymId, kept.id, userId);
 }
 
+/** Under 18, words and no photos (Kd, 2026-12-05, 14e-i): nobody sees a photo of theirs. The app's one answer, the date of
+ *  birth or a business's list; nor from somebody whose age the app does not know. */
+async function requireMayAddPhotos(sql: Sql | TransactionSql, userId: string, at: Date): Promise<void> {
+  const age = await personAge(sql, userId, at);
+  if (age.under18) throw new OrgsError(403, "post_photos_under_18", START_WORDS.noPhotos);
+  if (age.dateOfBirth === null) throw new OrgsError(403, "post_photos_need_date_of_birth", PERSON_PICTURE_WORDS.needs_date_of_birth);
+}
+
 /** A new post by a member, where the gym lets its members post. A limit of posts and one of
  *  photos in any 24 hours, counted with the person's membership held so two sent at once are
  *  counted in turn. */
@@ -575,11 +600,15 @@ export async function addMemberPost(deps: PostsDeps, userId: string, gymId: stri
   // A full day is refused before any photo is cleaned or written; the count that decides
   // is made again below, with the person's membership held.
   const shape = { photos: body.photos.length, words: body.body.trim() !== "" };
-  // Under 18, words and no photos (Kd, 2026-12-05, 14e-i): nobody outside the business's staff sees a
-  // photo of theirs. The app's one answer, the date of birth or a business's list.
-  if (shape.photos > 0 && (await personAge(deps.sql, userId)).under18) throw new OrgsError(403, "post_photos_under_18", START_WORDS.noPhotos);
+  if (shape.photos > 0) await requireMayAddPhotos(deps.sql, userId, deps.now());
   await refuseFullDay(deps.sql, gymId, userId, deps.now(), shape);
   const post = await keepPost(deps, gymId, userId, body, { askStaff: askStaff === true }, async (tx, at) => {
+    if (shape.photos > 0) {
+      // Asked again with the person held, as `removePhotosOf` holds them: found under 18 while the photos were being
+      // checked, either this keeps nothing or that takes away what this kept.
+      if (!(await lockPerson(tx, userId))) throw notFound();
+      await requireMayAddPhotos(tx, userId, at);
+    }
     if (!(await repo.lockMember(tx, gymId, userId, true))) throw notFound();
     refusePosting(await postingOf(tx, gymId, userId), gymName);
     // The same key sent twice at once, the first kept while this one waited for the
@@ -623,6 +652,23 @@ async function removeRest(tx: TransactionSql, gymId: string, postId: string, at:
   await repo.closeReports(tx, gymId, postId, "removed", at);
   await commentsRepo.removeAllOnPost(tx, gymId, postId, at);
   return files;
+}
+
+/** Somebody the app now takes to be under 18 keeps no photo on the posts they wrote as a member, at any gym. The words stay; a
+ *  post of photos alone, or one still waiting for the staff, goes whole. In the caller's step, with the person held
+ *  (`lockPerson`). The photos' store keys, listed to remove. */
+export async function removePhotosOf(tx: TransactionSql, userId: string, at: Date): Promise<string[]> {
+  const keys: string[] = [];
+  for (const post of await repo.memberPostsWithPhotos(tx, userId)) {
+    if (post.whole && (await repo.markRemoved(tx, post.gymId, post.id, null, at))) {
+      keys.push(...(await removeRest(tx, post.gymId, post.id, at)));
+      continue;
+    }
+    const files = await repo.deletePhotos(tx, post.gymId, post.id);
+    await repo.queueFiles(tx, files);
+    keys.push(...files);
+  }
+  return keys;
 }
 
 /** Staff remove a post, the gym's or a member's: gone for everyone, its photos and
@@ -766,8 +812,11 @@ export async function keepReported(
       // One that landed after the reports were answered.
       return { kept: true, waiting: now.open };
     }
-    // Answered by somebody else already.
-    if (now.open === 0) return { kept: true, waiting: 0 };
+    // Answered by somebody else already. With none waiting there is nothing left to hide it.
+    if (now.open === 0) {
+      await repo.showAgain(tx, gymId, postId);
+      return { kept: true, waiting: 0 };
+    }
     // No more than staff were shown, and not the same ones (a reporter's account has
     // gone, with or without a new report): the list is read again.
     if (now.all <= allReports) throw new OrgsError(409, "reports_changed", GYM_POST_WORDS.reports_changed);
@@ -872,7 +921,7 @@ export async function unblock(deps: Pick<PostsDeps, "sql" | "now">, userId: stri
  *  `wantBytes` false (the reader's browser already holds it) the same checks run and
  *  "same" is the answer: it is still theirs to show. Null when the limit has answered. */
 export async function getPhoto(
-  deps: Pick<PostsDeps, "sql" | "photos">,
+  deps: Pick<PostsDeps, "sql" | "photos" | "now">,
   userId: string,
   gymId: string,
   postId: string,
@@ -893,7 +942,7 @@ export async function getPhoto(
     staff ??= await holdsPrivilege(deps, gymId, userId, TICK);
     if (staff) photo = await repo.photoOf(deps.sql, gymId, postId, photoId, "staff");
   }
-  if (photo === null) throw new OrgsError(404, "photo_not_found", GYM_POST_WORDS.photo_not_found);
+  if (photo === null || (photo.memberId !== null && (await personAge(deps.sql, photo.memberId, deps.now())).under18)) throw new OrgsError(404, "photo_not_found", GYM_POST_WORDS.photo_not_found);
   if (!wantBytes) return "same";
   const bytes = await deps.photos.get(photo.storageKey);
   if (bytes === null) throw new OrgsError(404, "photo_not_found", GYM_POST_WORDS.photo_not_found);

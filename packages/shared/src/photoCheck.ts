@@ -28,6 +28,8 @@ export const PHOTO_REFUSED_AT = 0.8;
 export const PHOTO_REFUSED = "photo_refused";
 export const PHOTO_REFUSED_NO_STAFF = "photo_refused_no_staff";
 export const PHOTO_NOT_CHECKED = "photo_not_checked";
+/** The check has refused as many of this person's photos today as it will look at. */
+export const PHOTOS_DAY_FULL = "photos_day_full";
 
 const listed = (positions: readonly number[]): string => {
   const all = positions.map(String);
@@ -44,6 +46,7 @@ export const PHOTO_CHECK_WORDS = {
     if (positions.length === 1) return `Photo ${listed(positions)} can't be shown here. It looks like it shows nudity.`;
     return `Photos ${listed(positions)} can't be shown here. They look like they show nudity.`;
   },
+  day_full: "Several of your photos couldn't be shown here today. You can add photos again tomorrow.",
   /** The check could not be reached. */
   not_checked: "Your photo couldn't be checked, so it wasn't added. Try again in a minute.",
   post_not_checked: "Your photos couldn't be checked, so your post isn't up. Try again in a minute.",

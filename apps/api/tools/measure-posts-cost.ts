@@ -39,6 +39,7 @@ import {
   report as reportPost,
 } from "../src/modules/orgs/posts/service.js";
 import { badWordsIn } from "../src/modules/orgs/posts/badWords.js";
+import { createMemoryRedis } from "../src/redis.js";
 import { PHOTOS_FINE } from "../test/photosFine.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
@@ -188,7 +189,7 @@ console.log(
   `one gym: ${String(MEMBERS)} members, ${counts[0]?.posts ?? "?"} posts (${counts[0]?.own ?? "?"} by members, ${String(PROLIFIC)} of them one person's), ${counts[0]?.reactions ?? "?"} reactions, ${counts[0]?.reports ?? "?"} reports, ${counts[0]?.stops ?? "?"} people stopped, ${counts[0]?.blocks ?? "?"} blocked by the reader; cpu ${String(cpus()[0]?.speed ?? 0)} MHz; ${String(RUNS)} runs each`,
 );
 
-const deps = { sql, now: () => new Date(), photos: createDiskPhotoStore(folder), photoCheck: PHOTOS_FINE, supportEmail: null, log: { warn: () => undefined } };
+const deps = { sql, now: () => new Date(), photos: createDiskPhotoStore(folder), photoCheck: PHOTOS_FINE, redis: createMemoryRedis(), supportEmail: null, log: { warn: () => undefined } };
 const allowed = (): Promise<boolean> => Promise.resolve(true);
 
 const feed = async (before?: ReturnType<typeof place>) => {

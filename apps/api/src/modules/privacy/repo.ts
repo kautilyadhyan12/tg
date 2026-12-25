@@ -65,6 +65,13 @@ export async function selectDueUsers(
   return rows.map((r) => ({ id: r.id, deletedAt: r.deleted_at }));
 }
 
+/** Purges take turns, to the end of the transaction. What a person's reports helped hide is shown again when nobody else's report
+ *  of it is waiting: two reporters purged at once would each still see the other's, and it would stay hidden with nothing left
+ *  for the staff to answer. Asked first, with nothing else held. */
+export async function takePurgeTurn(tx: TransactionSql): Promise<void> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext('purge'))`;
+}
+
 /** §5.2's DELETE list. Order is unconstrained — all 38 FK constraints were
  *  parsed (2026-07-22): nothing outside the list references anything inside
  *  it, and the only intra-list links are ON DELETE CASCADE parent→child. The
@@ -165,6 +172,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM gym_post_stops WHERE user_id = ${userId}`;
   // Their own picture (tables.ts, 0291), every report of it and its being hidden, and their reports of others', as above.
   await tx`DELETE FROM user_pictures WHERE user_id = ${userId}`;
+  await tx`DELETE FROM user_picture_keys WHERE user_id = ${userId}`;
   await tx`DELETE FROM user_picture_reports WHERE person_user_id = ${userId}`;
   await tx`DELETE FROM user_picture_holds WHERE user_id = ${userId}`;
   await tx`

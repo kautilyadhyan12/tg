@@ -182,6 +182,7 @@ d("DPDP Day-14 purge (real Postgres)", () => {
       await sql`
         INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height)
         VALUES (gen_random_uuid(), ${who}, gen_random_uuid(), ${"person-picture/" + who + "/" + who + ".webp"}, 'image/webp', 10, 1, 1) ON CONFLICT (user_id) DO NOTHING`;
+    await sql`INSERT INTO user_picture_keys (user_id, picture_key) SELECT user_id, picture_key FROM user_pictures WHERE user_id = ${userId}`;
     await sql`
       INSERT INTO user_picture_reports (gym_id, person_user_id, picture_id, user_id, reason)
       VALUES (${postGymId}, ${postOwnerId}, (SELECT id FROM user_pictures WHERE user_id = ${postOwnerId}), ${userId}, 'spam')`;

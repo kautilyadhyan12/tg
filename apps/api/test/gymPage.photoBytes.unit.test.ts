@@ -343,6 +343,49 @@ describe("a photo that must look the same to every reader (`solid`)", () => {
     expect([...new Set(pngChunks(read.bytes))]).toEqual(["IHDR", "IDAT", "IEND"]);
   });
 
+  /** The JPEG with one of its passes, header and data, put in again just before its end. */
+  const drawnAgain = (name: string, pass: number, change: (header: Uint8Array) => void = () => undefined): Uint8Array => {
+    const b = fixture(name);
+    const starts: number[] = [];
+    let at = 2;
+    const pastData = (from: number): number => {
+      let end = from;
+      while (!(b[end] === 0xff && ![0x00, 0xff, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7].includes(b[end + 1] ?? 0))) end += 1;
+      return end;
+    };
+    const lengthAt = (from: number): number => 2 + (((b[from + 2] ?? 0) << 8) | (b[from + 3] ?? 0));
+    while (b[at + 1] !== 0xd9) {
+      const scan = b[at + 1] === 0xda;
+      if (scan) starts.push(at);
+      at += lengthAt(at);
+      if (scan) at = pastData(at);
+    }
+    const from = starts[pass] ?? 0;
+    const again = b.slice(from, pastData(from + lengthAt(from)));
+    change(again);
+    return Uint8Array.from([...b.subarray(0, at), ...again, ...b.subarray(at)]);
+  };
+
+  it.each([
+    ["an ordinary photo drawn a second time", "pixel7-meta.jpg", 0],
+    ["a photo drawn in passes, its first pass again", "progressive-exif-between-scans.jpg", 0],
+    ["a finer part of one colour again", "progressive-exif-between-scans.jpg", 3],
+    ["a last touch made twice", "progressive-exif-between-scans.jpg", 9],
+  ])("a second picture in one JPEG is refused, since readers may differ on which they draw: %s", (_, name, pass) => {
+    const twice = drawnAgain(name, pass);
+    expect(cleanPhoto(twice, { solid: true })).toEqual({ ok: false, problem: "not_solid" });
+    expect(cleanPhoto(twice).ok).toBe(true);
+  });
+
+  it("nor can its header hide it: an ordinary photo's pass is the whole picture, whatever part it says it is", () => {
+    // The last three bytes of a pass's header: from which part, to which part, and how fine.
+    const twice = drawnAgain("pixel7-meta.jpg", 0, (header) => {
+      const n = header[4] ?? 0;
+      header.set([1, 5, 0x21], 5 + 2 * n);
+    });
+    expect(cleanPhoto(twice, { solid: true })).toEqual({ ok: false, problem: "not_solid" });
+  });
+
   it("real phones' photos are not refused", () => {
     for (const name of ["iphone16.jpg", "samsung-a56-meta.jpg", "pixel7-meta.jpg", "iphone16-exif.webp", "iphone16-exif.png", "progressive-exif-between-scans.jpg"]) expect(solid(name).ok, name).toBe(true);
   });

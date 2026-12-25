@@ -290,8 +290,8 @@ export async function setPinned(tx: TransactionSql, gymId: string, postId: strin
   return rows.length === 1;
 }
 
-/** Marks this gym's post removed; false when it has none, or it was removed already. */
-export async function markRemoved(tx: TransactionSql, gymId: string, postId: string, by: string, at: Date): Promise<boolean> {
+/** Marks this gym's post removed; false when it has none, or it was removed already. `by` null: the app itself. */
+export async function markRemoved(tx: TransactionSql, gymId: string, postId: string, by: string | null, at: Date): Promise<boolean> {
   const rows = await tx<{ id: string }[]>`
     UPDATE gym_posts SET removed_at = ${at}, removed_by_user_id = ${by}, pinned_at = NULL
     WHERE gym_id = ${gymId} AND id = ${postId} AND removed_at IS NULL
@@ -304,6 +304,18 @@ export async function deletePhotos(tx: TransactionSql, gymId: string, postId: st
   const rows = await tx<{ storage_key: string }[]>`
     DELETE FROM gym_post_photos WHERE gym_id = ${gymId} AND post_id = ${postId} RETURNING storage_key`;
   return rows.map((r) => r.storage_key);
+}
+
+/** The posts with photos this person wrote as a member, at every gym, each held to the end of the transaction. `whole`:
+ *  without its photos there is nothing of it to show, no words or not up yet. */
+export async function memberPostsWithPhotos(tx: TransactionSql, userId: string): Promise<{ id: string; gymId: string; whole: boolean }[]> {
+  return await tx<{ id: string; gymId: string; whole: boolean }[]>`
+    SELECT p.id, p.gym_id AS "gymId", p.body = '' OR p.photos_asked_at IS NOT NULL AS whole
+    FROM gym_posts p
+    WHERE p.author_user_id = ${userId} AND p.by_member AND p.removed_at IS NULL
+      AND EXISTS (SELECT 1 FROM gym_post_photos ph WHERE ph.gym_id = p.gym_id AND ph.post_id = p.id)
+    ORDER BY p.gym_id, p.id
+    FOR UPDATE`;
 }
 
 export async function deleteReactions(tx: TransactionSql, gymId: string, postId: string): Promise<void> {
@@ -328,21 +340,21 @@ export async function clearReaction(sql: SqlOrTx, gymId: string, postId: string,
   await sql`DELETE FROM gym_post_reactions WHERE gym_id = ${gymId} AND post_id = ${postId} AND user_id = ${userId}`;
 }
 
-/** A photo of a post of this gym that this reader is sent, or null. */
+/** A photo of a post of this gym that this reader is sent, or null. `memberId`: who wrote the post, where a member did. */
 export async function photoOf(
   sql: SqlOrTx,
   gymId: string,
   postId: string,
   photoId: string,
   reader: Reader,
-): Promise<{ storageKey: string; contentType: string } | null> {
-  const rows = await sql<{ storage_key: string; content_type: string }[]>`
-    SELECT ph.storage_key, ph.content_type
+): Promise<{ storageKey: string; contentType: string; memberId: string | null } | null> {
+  const rows = await sql<{ storage_key: string; content_type: string; member_id: string | null }[]>`
+    SELECT ph.storage_key, ph.content_type, CASE WHEN p.by_member THEN p.author_id END AS member_id
     FROM gym_post_photos ph
     JOIN (${posts(sql, gymId)}) p ON p.id = ph.post_id
     WHERE ph.gym_id = ${gymId} AND ph.post_id = ${postId} AND ph.id = ${photoId} AND ${seenBy(sql, gymId, reader)}`;
   const r = rows[0];
-  return r === undefined ? null : { storageKey: r.storage_key, contentType: r.content_type };
+  return r === undefined ? null : { storageKey: r.storage_key, contentType: r.content_type, memberId: r.member_id };
 }
 
 /** A live app member of the gym: the leaderboard's own rule (`leaderboard/repo.ts`). */

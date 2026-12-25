@@ -2,11 +2,11 @@
 // showing it to this member, or one person's drawn for another.
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState } from "react-native";
-import { File } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MY_PICTURE_PATH, gymPostsResponseSchema, leaderboardProfileResponseSchema, leaderboardResponseSchema, personGymPostsResponseSchema, personPicturesPath, type PersonPicture } from "@app/shared";
+import { MY_PICTURE_PATH, PERSON_PICTURE_WORDS, PICTURE_CHANGED, gymPostsResponseSchema, leaderboardProfileResponseSchema, leaderboardResponseSchema, personGymPostsResponseSchema, personPicturesPath, type PersonPicture } from "@app/shared";
 import { App } from "../../src/App";
 import { forgetPersonPictures } from "../../src/screens/gym/personPictures";
 import type { Ask } from "../../src/session/calls";
@@ -83,11 +83,15 @@ function listenForComeBack(): () => Promise<void> {
     await settle();
   };
 }
+const download = jest.mocked(File.downloadFileAsync);
+const lands = download.getMockImplementation();
 beforeEach(() => {
   forgetPersonPictures();
+  download.mockClear();
 });
 afterEach(() => {
   jest.restoreAllMocks();
+  download.mockImplementation(lands);
   jest.mocked(launchImageLibraryAsync).mockClear();
 });
 
@@ -121,6 +125,30 @@ describe("the worst thing: a photo drawn that this member may not be shown", () 
     });
     expect(card(P1).getByText("T")).toBeTruthy();
     expect(new File(uri).exists).toBe(false);
+  });
+
+  it("one taken away while its file is still on its way leaves no file behind", async () => {
+    const come = listenForComeBack();
+    let land: () => void = () => undefined;
+    download.mockImplementation(async (url, to, options) => {
+      await new Promise<void>((resolve) => { land = resolve; });
+      if (lands === undefined) throw new Error("no download to stand in for");
+      return await lands(url, to, options);
+    });
+    let shown: PersonPicture[] = [picture(TOM, PIC)];
+    const server = fakeServer(routes({ [ASK]: () => ({ status: 200, body: { pictures: shown } }) }));
+    await openTab(server.ask, "Updates");
+    await waitFor(() => {
+      expect(download).toHaveBeenCalledTimes(1);
+    });
+    shown = [];
+    await come();
+    await act(async () => {
+      land();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(new Directory(Paths.cache, "person-pictures").list()).toEqual([]);
   });
 
   it("blocking somebody asks again, and their photo goes from the comments and the page behind", async () => {
@@ -242,6 +270,28 @@ describe("the person's own page", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  it("one sent after theirs was removed or changed is sent again as a new photo, when they press to", async () => {
+    const keys: string[] = [];
+    await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body === undefined || body === null) return { status: 200, body: { pictureId: null, mayAdd: true } };
+        keys.push((body as { pictureKey: string }).pictureKey);
+        return keys.length === 1 ? refusal(409, PICTURE_CHANGED, PERSON_PICTURE_WORDS.changed_meanwhile) : { status: 200, body: { pictureId: MINE, mayAdd: true } };
+      },
+    });
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    expect(await screen.findByText(PERSON_PICTURE_WORDS.changed_meanwhile)).toBeTruthy();
+    expect(keys).toHaveLength(1);
+    await fireEvent.press(within(screen.getByTestId("my-picture-failed")).getByLabelText("Try again"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("my-picture-box")).toBeNull();
+    });
+    // The server never brings back a photo it has kept before; pressed for, this one is another.
+    expect(new Set(keys).size).toBe(2);
+  });
+
   // The worst thing for the check (44e): a photo it refused said to be up, or sent to the staff with no press.
   it("one the check refuses is not theirs to show: it goes to the staff only when they press to ask, as the same photo", async () => {
     let held: string | null = null;
@@ -280,6 +330,7 @@ describe("the person's own page", () => {
   it.each([
     ["photo_not_checked", 503, "Your photo couldn't be checked, so it wasn't added. Try again in a minute.", true],
     ["photo_refused_no_staff", 400, "This photo can't be shown here. It looks like it shows nudity.", false],
+    ["photos_day_full", 429, "Several of your photos couldn't be shown here today. You can add photos again tomorrow.", false],
   ] as const)("%s: never offers staff to ask, and Try again only where it may work", async (error, status, words, again) => {
     await openMine({ [MY_PICTURE_PATH]: (body) => (body === undefined || body === null ? { status: 200, body: { pictureId: null, mayAdd: true } } : refusal(status, error, words)) });
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };

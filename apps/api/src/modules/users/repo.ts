@@ -338,6 +338,19 @@ export async function personAge(
   return { dateOfBirth: row.date_of_birth, age: facts.age, under18: facts.under18 };
 }
 
+/** Those of these people who are under 18 by the same one answer. */
+export async function peopleUnder18(sql: SqlOrTx, userIds: readonly string[], at: Date): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await sql<{ id: string; date_of_birth: string | null; timezone: string | null; list_under_18: boolean }[]>`
+    SELECT u.id, u.date_of_birth::text AS date_of_birth, u.timezone, ${listUnder18Sql(sql, at.toISOString())} AS list_under_18
+    FROM users u WHERE u.id = ANY (${[...userIds]}::uuid[])`;
+  const under = new Set<string>();
+  for (const row of rows) {
+    if ((await ageFacts(sql, { dateOfBirth: row.date_of_birth, timezone: row.timezone, listUnder18: row.list_under_18 }, at)).under18) under.add(row.id);
+  }
+  return under;
+}
+
 /** Whether the person is younger than `years`, the app's age for a business's country (14e-ii, Join): by their own date
  *  of birth on their own day or on the business's day `businessToday`, or by the list of any business they are a live
  *  member of, each on its own day. The younger wins, as in the one under-18 answer. */
