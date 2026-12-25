@@ -36,7 +36,7 @@ What was done, and the plan for the jobs: `handoff/2026-12-09-business-prices-pl
   to ₹899, Fitnexa and Kasratbook ₹999, iGymsoft ₹1,399 with a member app). Told once: it cannot hold above 200, where
   theirs is one price and our scans grow with every member; 500 and 1,000 are ₹1,000 and ₹500 above Fitnexa's bigger
   plans, the only ones found.
-- 2026-12-09 · **A member of an Indian business can buy extra photo scans: 100 scans for ₹49, paid once** (Kd: *"if
+- 2026-12-09 · *(Replaced 2026-12-25: 150 scans for $1.99 in every country, India included, `rulings/2026-12-25-india-pro-price-plan.md`.)* **A member of an Indian business can buy extra photo scans: 100 scans for ₹49, paid once** (Kd: *"if
   memebrs in india wants get extra scans i think there shoul d be a price for that also onl for byung extra scans"*;
   asked one pack of 100 for ₹49 or three sizes, with one pack recommended: *"agree"*, read as the one pack; his to
   correct). *The terminal's own, his to overrule:* the extra scans are used only after the day's own 3, are kept until
