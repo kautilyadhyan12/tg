@@ -1164,9 +1164,17 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65d. [x] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups in the Library** (12) — merged 2026-12-24 (PR #893).
     - 65e. [x] **Shoulder presses, the front raise, bench presses and chest flies in the Library** (14) — merged 2026-12-24 (PR #896).
     - 65f. [x] **Curls and triceps in the Library** (10), and the Barbell Curl's picture and clip — merged 2026-12-25 (PR #897).
-    - 65i. [ ] **A form score at the end of every camera exercise** (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`; before 65g): 23 of the 77 give
-      one today. From what each rep already measures (its range, what stays still); nothing new said during a set; his proper videos score
-      high and his wrong-form ones lower, measured before it is built. Spec Part 2 §12 read whole before its plan.
+    - 65i. **A form score at the end of every camera exercise, and the form report** (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`; planned that day,
+      `rulings/2026-12-25-65i-plan.md`, spec Part 2 §13.10; before 65g). Three jobs, in order, each on Opus 5.6 xhigh; its first line is in `handoff/2026-12-25-65i-plan.md`.
+      - 65i-a. [ ] **The score for every camera exercise** (§13.10.3 and .5): each counted rep scored on Range, Tempo, Stability and, where the camera
+        checks one, Technique, its lowest part; shown in today's screens; all 77 say "Auto rep count & form check". Ordinary; a rule that thresholds:
+        its table and the proof of §13.10.5 before review.
+      - 65i-b. [ ] **The server keeps each rep's numbers** (§13.10.6): one column on a camera set, History sends it, an exercise's last eight scores by
+        a new route; the privacy policy's words; the save's cost measured again. Ordinary, with a migration. Needs 65i-a.
+      - 65i-c. [ ] **The form report** (§13.10.4; Kd's drawing `docs/design/phone/pages/form-report.webp`): the Form box's rows and each exercise's
+        report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b.
+    - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
+      number proved or refused on the kept videos. After 65i-c; its place among 65g, 65h and job 54 is Kd's to say.
     - 65g. [ ] **The fast lifts** (14): cleans, the clean and jerk, jerks and push presses, the Sots press, the high pull, thrusters, swings, the kettlebell snatch.
     - 65h. [ ] **New clips before launch** (Kd, 2026-12-24, `rulings/2026-12-24-65d.md`): the 45-Degree Hip Extension (his back flat), the PVC Snatch-Grip Deadlift (a very wide grip), the Kettlebell Deadlift (from the floor and back to it). Kd makes the three `final` folders; the clip tool does the rest. And a sharper Cable Preacher Curl (65f; his is 640×360).
 
