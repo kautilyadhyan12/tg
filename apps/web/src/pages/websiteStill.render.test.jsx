@@ -5,6 +5,7 @@
 // cheap phone cannot join. So, first, every road to the still picture is walked in every moving design, and a visitor must be
 // given exactly what the same website gives in Clean. A new design is in this list the day it is in MOVING_LOOKS.
 import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';

@@ -18,7 +18,7 @@ const headOf = async (look, kind) => {
 const HEADS = {};
 for (const look of ['showroom', 'drive']) for (const kind of ART_KINDS) HEADS[`${look} ${kind}`] = await headOf(look, kind);
 /** Where a place's file has its signs; which still pictures a name is written in is the page's own (`seen`). */
-const SIGNED = Object.fromEntries(Object.entries({ showroom: HALL_SIGNS, drive: TOWN_SIGNS }).map(([look, signs]) => [look, signs.map(({ seen: _, ...sign }) => sign)]));
+const SIGNED = Object.fromEntries(Object.entries({ showroom: HALL_SIGNS, drive: TOWN_SIGNS }).map(([look, signs]) => [look, signs.map((sign) => Object.fromEntries(Object.entries(sign).filter(([key]) => key !== 'seen')))]));
 const STOPS = ['about', 'memberships', 'facilities', 'visit'];
 const REST = { keys: new Set(), pull: null };
 

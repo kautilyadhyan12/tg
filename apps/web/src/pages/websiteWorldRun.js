@@ -94,7 +94,7 @@ export function runWorld(desk, { files, photos, name, colours, makes, isWide, re
     const ms = last === 0 ? 16.7 : now - last;
     const dt = clamp(ms / 1000, 0.001, 0.05);
     const near = 1 - Math.exp(-dt * 8);
-    let moves = false;
+    let moves;
     if (where === 'first') {
       const gap = desk.at.first - shown.first;
       if (caught || Math.abs(gap) < 0.002) {
