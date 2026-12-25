@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS, GYM_PAGE_WHEEL_LOOK, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords, showsWheel } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { AskSheet, Question } from '../../components/console/ConsoleBoxes';
@@ -198,6 +198,9 @@ function Website({ org }) {
   const [size, setSize] = useState(wide ? 'computer' : 'phone');
   /** Pressed to see a moving design move on a device set to less motion (Q14-b). */
   const [moves, setMoves] = useState(false);
+  /** Whether the design drawn could not be shown moving here, and how often they pressed to try again. */
+  const [gaveUp, setGaveUp] = useState(false);
+  const [tries, setTries] = useState(0);
 
   /** The business's opening hours, which the website shows and Settings holds. */
   const [hours, setHours] = useState({ value: null, failed: false });
@@ -322,6 +325,7 @@ function Website({ org }) {
     forward(back);
   };
 
+  const stillHere = <StillHere look={draft.look} moves={moves} onMoves={setMoves} gaveUp={gaveUp} onAgain={() => setTries(tries + 1)} />;
   const controls = {
     headline: <HeadlineControls g={g} off={off} ideas={ideas.headlines} />,
     logo: <LogoControls g={g} gym={org} off={off} mayChange={mayChange} />,
@@ -361,9 +365,9 @@ function Website({ org }) {
         <div className="c-field">
           <span className="c-label">Look</span>
           <LookPicker value={draft.look} colour={draft.colour} orgType={org.orgType} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
-          <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
+          {stillHere}
         </div>
-        {draft.look === GYM_PAGE_WHEEL_LOOK ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
+        {showsWheel(draft.look) ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
         <div className="c-field">
           <span className="c-label">Colour</span>
           <span className="c-hint">Used for your buttons and highlights.</span>
@@ -378,7 +382,7 @@ function Website({ org }) {
     top: (
       <>
         <HeadlineControls g={g} off={off} ideas={ideas.headlines} />
-        {draft.look === GYM_PAGE_WHEEL_LOOK || photosIn(draft, 'wheel').length > 0 ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
+        {showsWheel(draft.look) || photosIn(draft, 'wheel').length > 0 ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
         <PhotoControls g={g} off={off} mayChange={mayChange} place="main" />
         <LogoControls g={g} gym={org} off={off} mayChange={mayChange} />
         <TopNote gym={org} guard={g.changed} />
@@ -614,7 +618,7 @@ function Website({ org }) {
           <div className="c-field">
             <span className="c-label">Look</span>
             <LookSwitch value={draft.look} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
-            <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
+            {stillHere}
             <WheelLine draft={draft} disabled={off} onOpen={openWheel} />
             <span className="c-label pt-2">Colour</span>
             <ColourPicker value={draft.colour} look={draft.look} disabled={off} onChange={(colour) => g.edit({ ...draft, colour })} />
@@ -691,7 +695,7 @@ function Website({ org }) {
             </div>
           ) : shown !== null ? (
             <div className="c-pged-frame" data-testid="page-frame" data-size={size}>
-              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview moveAnyway={moves} editor={editor} />
+              <GymPageView page={shown} photos={g.photos} logoSrc={g.logoSrc} send={null} preview moveAnyway={moves} moveAgain={tries} onGaveUp={setGaveUp} editor={editor} />
             </div>
           ) : null}
         </div>

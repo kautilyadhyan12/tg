@@ -72,8 +72,9 @@ export function frameJudge(loaded = () => true) {
   };
 }
 
-/** `on`: whether the design moves now. `frame(ms)`: told how long each frame of movement took. Still, unless the page says. */
-const Motion = createContext({ on: false, frame: () => {} });
+/** `on`: whether the design moves now. `frame(ms)`: told how long each frame of movement took. `rest()`: told that the design cannot
+ *  move here after all. Still, unless the page says. */
+const Motion = createContext({ on: false, frame: () => {}, rest: () => {} });
 export const MotionProvider = Motion.Provider;
 export const useMoves = () => useContext(Motion);
 
@@ -168,6 +169,10 @@ function lookingAt(page, tall, pin) {
  *  picture, and the whole of it takes that place only once nobody is looking at it. */
 function motionRule() {
   let state;
+  /** Whether it is still because its design could not be drawn, or stuttered. */
+  let gaveUp = false;
+  /** The look it was last decided for. */
+  let decided;
   let page = null;
   let judge = null;
   /** Where the held screen stood in the window before the page became one screen tall: it is put back there. */
@@ -175,20 +180,39 @@ function motionRule() {
   let waiting = () => {};
   let fingers = 0;
   const told = new Set();
-  const set = (next) => {
-    if (next === state) return;
+  const set = (next, gives = false) => {
+    if (next === state && gives === gaveUp) return;
     state = next;
+    gaveUp = gives;
     for (const tell of told) tell();
+  };
+  /** Still from now on. Never under a finger, moving or resting on the glass: once it is lifted and the page rests. */
+  const rest = () => {
+    judge = null;
+    waiting();
+    waiting = atRest(
+      () => {
+        waiting();
+        if (state !== 'on') return;
+        stood = topOf(heldIn(page)?.firstElementChild);
+        set('off', true);
+      },
+      { now: true, held: () => fingers > 0 },
+    );
   };
   return {
     state: () => state,
+    gaveUp: () => gaveUp,
     subscribe: (tell) => {
       told.add(tell);
       return () => told.delete(tell);
     },
-    decide(root, { moving, preview, anyway }) {
+    decide(root, { look, moving, preview, anyway }) {
       page = root;
       judge = null;
+      // Another look: the rest the last one asked for, and has not had yet, is not this one's.
+      if (look !== decided) waiting();
+      decided = look;
       if (!moving) return set(undefined);
       const tall = heldIn(root);
       const less = lessMotion();
@@ -215,21 +239,10 @@ function motionRule() {
     },
     frame(ms) {
       const said = judge?.(ms) ?? null;
-      if (said === null) return;
-      judge = null;
-      if (said === 'smooth') return;
-      // Never under a finger, moving or resting on the glass: once it is lifted and the page rests.
-      waiting();
-      waiting = atRest(
-        () => {
-          waiting();
-          if (state !== 'on') return;
-          stood = topOf(heldIn(page)?.firstElementChild);
-          set('off');
-        },
-        { now: true, held: () => fingers > 0 },
-      );
+      if (said === 'slow') rest();
+      else if (said === 'smooth') judge = null;
     },
+    rest,
     /** While the page is open: where the visitor is, kept for Back and Reload each time they stop, and whether the browser may put
      *  them back by itself. It may while the page is as tall as it arrives: still, or in a window where nothing is held, or in a
      *  design that holds nothing. While it moves, a window of another shape leaves them at what they were looking at. Returns what
@@ -293,21 +306,25 @@ function motionRule() {
   };
 }
 const notKnown = () => undefined;
+const notYet = () => false;
 
-/** The rule for the page in `root`. `moving`: its look is one that moves. `preview`: Your website, where the owner sees what
- *  most visitors see, so only a device that asks for less motion stands still. `anyway`: the owner pressed to see it move all the
- *  same. Returns `state`, for the page's `data-motion`, and `moves`, for the pieces in it (`MotionProvider`). */
-export function useMotion(root, { moving, preview = false, anyway = false }) {
+/** The rule for the page in `root`. `look`: its look, decided for anew when another is picked; `moving`: that look is one that moves.
+ *  `preview`: Your website, where the owner sees what most visitors see, so only a device that asks for less motion stands still.
+ *  `anyway`: the owner pressed to see it move all the same; `again`: how often they pressed to try once more. Returns `state`, for the
+ *  page's `data-motion`, `gaveUp`, whether it is still because it could not be shown moving, and `moves`, for the pieces in it
+ *  (`MotionProvider`). */
+export function useMotion(root, { look, moving, preview = false, anyway = false, again = 0 }) {
   const [rule] = useState(motionRule);
   const state = useSyncExternalStore(rule.subscribe, rule.state, notKnown);
+  const gaveUp = useSyncExternalStore(rule.subscribe, rule.gaveUp, notYet);
   const less = useLessMotion();
-  useLayoutEffect(() => rule.decide(root.current, { moving, preview, anyway }), [rule, root, moving, preview, anyway, less]);
+  useLayoutEffect(() => rule.decide(root.current, { look, moving, preview, anyway }), [rule, root, look, moving, preview, anyway, again, less]);
   useLayoutEffect(() => {
     if (state === 'off') rule.putBack();
   }, [rule, state]);
   useEffect(() => (state !== undefined && !preview ? rule.watch() : undefined), [rule, state, preview]);
   useEffect(() => rule.stop, [rule]);
-  return { state, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame }), [state, rule]) };
+  return { state, gaveUp, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame, rest: rule.rest }), [state, rule]) };
 }
 
 /** Holds the first screen while `paint(p, moving)` moves it on, 0 to 1, a little behind the scroll so it glides. It starts at 0,

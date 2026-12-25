@@ -7,7 +7,7 @@
 // adds for its story is marked (`data-story`), taken out for that comparison, and held to the words visitors see anyway.
 // That a price and a Join are on the screen and pressable is measured in the browser: this file cannot lay out a page.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { closingWords, comicSay, comicWords } from './websiteStory';
 import { A, B, C, D, E, F, G, KIDS, GOLD, TRIAL, WEEK, WHOLE, given } from './websiteTestPage';
@@ -162,7 +162,11 @@ describe('the worst thing: a Comic website gives a visitor exactly what the same
 
   /** The comic scrolled part way through its held screen; `to` is where. */
   const partWay = async () => {
+    const hears = vi.spyOn(window, 'addEventListener');
     await draw({ ...WHOLE, look: 'comic' });
+    // It listens for the window being left a moment after it is drawn.
+    await waitFor(() => expect(hears.mock.calls.some(([what]) => what === 'blur')).toBe(true));
+    hears.mockRestore();
     const at = { to: 1750 };
     const tall = document.querySelector('.pg-tall');
     const pin = document.querySelector('.pg-pin');

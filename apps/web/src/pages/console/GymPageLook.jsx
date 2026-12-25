@@ -1,6 +1,6 @@
-import { GYM_PAGE_WHEEL_ALONE, GYM_PAGE_WHEEL_LOOK } from '@app/shared';
+import { GYM_PAGE_WHEEL_ALONE, showsWheel } from '@app/shared';
 import { Check, Images, Monitor, Smartphone } from 'lucide-react';
-import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook } from '../gymPageLooks';
+import { COLOUR_CHOICES, FLOW_COLOURS, LOOK_CHOICES, PAGE_COLOURS, PAGE_LOOKS, colourName, movingLook, wheelWords } from '../gymPageLooks';
 import { dotPictures, fieldPictures, styleThumb } from '../websiteArt';
 import { useLessMotion } from '../websiteMotion';
 
@@ -76,12 +76,22 @@ export function LookPicker({ value, colour, orgType, disabled, onChange }) {
   );
 }
 
-/** Under the looks, on a device set to less motion (Q14-b): why a design that moves stands still here, and a button to see it
- *  as most visitors do. `moves`: whether it was pressed. */
-export function StillHere({ look, moves, onMoves }) {
+/** Under the looks: why a design that moves stands still here. On a device set to less motion (Q14-b), with a button to see it as most
+ *  visitors do (`moves`: whether it was pressed); and where it could not be shown moving (`gaveUp`), with one to try again. */
+export function StillHere({ look, moves, onMoves, gaveUp = false, onAgain }) {
   const less = useLessMotion();
-  if (!less || !movingLook(look)) return null;
+  if (!movingLook(look) || (!less && !gaveUp)) return null;
   const { name } = LOOK_CHOICES.find((choice) => choice.key === look);
+  if (gaveUp) {
+    return (
+      <div role="status" data-testid="still-here" className="flex flex-col items-start gap-1">
+        <span className="c-s14 c-t2">{`${name} could not be shown moving on this device, so it stays still here. Most visitors see it move.`}</span>
+        <button type="button" className="c-btn c-btn-link" onClick={onAgain}>
+          Try again
+        </button>
+      </div>
+    );
+  }
   return (
     <div role="status" data-testid="still-here" className="flex flex-col items-start gap-1">
       <span className="c-s14 c-t2">
@@ -94,21 +104,22 @@ export function StillHere({ look, moves, onMoves }) {
   );
 }
 
-/** Under the looks, in 3D gallery: whose pictures are on its wheel, and the button to its photos (Kd, 2026-12-24). */
+/** Under the looks, in 3D gallery, Showroom and Drive: whose pictures it shows, and the button to those photos (Kd, 2026-12-24). */
 export function WheelLine({ draft, disabled, onOpen }) {
-  if (draft.look !== GYM_PAGE_WHEEL_LOOK) return null;
+  if (!showsWheel(draft.look)) return null;
+  const w = wheelWords(draft.look);
   const n = draft.photos.filter((photo) => photo.place === 'wheel').length;
   return (
     <div data-testid="wheel-line" className="flex flex-col items-start gap-1.5">
       <span className="c-s14 c-t2">
         {n === 0
-          ? 'The wheel at the top shows our pictures. Add your own photos to show your place.'
+          ? `${w.at} our pictures. Add your own photos to show your place.`
           : n < GYM_PAGE_WHEEL_ALONE
-            ? `The wheel at the top shows ${n === 1 ? '1 photo' : `${n} photos`} of yours, and our pictures. Add ${GYM_PAGE_WHEEL_ALONE - n} more to show only yours.`
-            : `The wheel at the top shows your ${n} photos.`}
+            ? `${w.at} ${n === 1 ? '1 photo' : `${n} photos`} of yours, and our pictures. Add ${GYM_PAGE_WHEEL_ALONE - n} more to show only yours.`
+            : `${w.at} your ${n} photos.`}
       </span>
       <button type="button" disabled={disabled} onClick={onOpen} className="c-btn c-btn-s c-btn-sm">
-        <Images aria-hidden="true" className="w-4 h-4" /> {n === 0 ? 'Add photos to the wheel' : 'Change the wheel’s photos'}
+        <Images aria-hidden="true" className="w-4 h-4" /> {n === 0 ? `Add photos to ${w.name}` : w.change}
       </button>
     </div>
   );

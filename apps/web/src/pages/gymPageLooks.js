@@ -259,11 +259,58 @@ export const PAGE_LOOKS = {
     plate: '#FFFFFF',
     shadow: 'rgba(0, 0, 0, 0.4)',
   },
+  // The two 3D places (Q13-d), in the colours of the demo Kd passed on 2026-12-25.
+  showroom: {
+    shade: 'light',
+    line: 'A 3D place to walk through, from the front door to the last room. It moves as visitors scroll.',
+    bg: '#F5EEE7',
+    surface: '#FFFFFF',
+    // One sheet of paper, from the top of the page to its foot.
+    band: '#F5EEE7',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#F5EEE7',
+    edge: '#D6D1C6',
+    fieldLine: '#8C877D',
+    ink: '#1A1916',
+    muted: '#3E3A33',
+    bad: '#8E1A12',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(50, 35, 10, 0.12)',
+  },
+  drive: {
+    shade: 'light',
+    line: 'A 3D town where people train, and a small car that goes round its track. It moves as visitors scroll.',
+    bg: '#E8EFEB',
+    surface: '#FFFFFF',
+    // The town stands on one sheet of paper, from the top of the page to its foot.
+    band: '#E8EFEB',
+    plan: '#FFFFFF',
+    field: '#FFFFFF',
+    footer: '#E8EFEB',
+    edge: '#C6D1CB',
+    fieldLine: '#7F8983',
+    ink: '#1A1916',
+    muted: '#3E3A33',
+    bad: '#8E1A12',
+    // The plate behind a logo on a dark look, and a box's soft shadow on Calm: never written into the styles.
+    plate: '#FFFFFF',
+    shadow: 'rgba(20, 40, 30, 0.14)',
+  },
 };
 
 /** The looks that move (Q13): their own first screen, and the layout under it they share (`websiteMoving.css`). */
-export const MOVING_LOOKS = ['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'];
+export const MOVING_LOOKS = ['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', 'showroom', 'drive'];
 export const movingLook = (look) => MOVING_LOOKS.includes(look);
+
+/** What each look that shows the wheel's photos (`GYM_PAGE_WHEEL_LOOKS`) calls the place they are in. */
+export const WHEEL_WORDS = {
+  gallery: { name: 'the wheel', at: 'The wheel at the top shows', do: 'go round', change: 'Change the wheel’s photos' },
+  showroom: { name: 'the walls', at: 'The walls show', do: 'hang on the walls', change: 'Change the photos on the walls' },
+  drive: { name: 'the boards', at: 'The boards along the track show', do: 'stand on the boards', change: 'Change the photos on the boards' },
+};
+export const wheelWords = (look) => WHEEL_WORDS[look] ?? WHEEL_WORDS.gallery;
 
 /** The looks and colours in the order the business picks from, with their names. */
 export const LOOK_CHOICES = GYM_PAGE_LOOKS.map((key) => ({ key, name: GYM_PAGE_LOOK_WORDS[key], line: PAGE_LOOKS[key].line }));

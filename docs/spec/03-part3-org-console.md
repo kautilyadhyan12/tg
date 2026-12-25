@@ -7622,7 +7622,7 @@ screen: the same stops over the picture, the same still page, the same limits, a
 - *The wheel's own photos* (Kd, 2026-12-24): under Look, once 3D gallery is picked, a line says whose pictures are on the wheel, with the button
   **Add photos to the wheel**. Up to 10 (`gym_page_photos.place` = `wheel`), each whole on a card of its own shape, and a press opens it full size.
   Under 5, KWAZO's rooms fill the cards left; from 5 on the wheel is the business's alone. They are sent and served to visitors only while the
-  look is 3D gallery; in another they are kept, and their box says visitors don't see them. Each has a small copy 640 px long.
+  look is one that shows them (3D gallery, and Showroom and Drive since Q13-d); in another they are kept, and their box says visitors don't see them. Each has a small copy 640 px long.
 - *In Your website* a Change button lies over each part and takes the mouse: whatever follows the mouse listens on the part (`hearsMouse`).
 - *Dots:* a figure of the business's kind made of dots, before a sun of dots in the business's colour. They fly apart as the visitor
   scrolls and come together when they stop; a mouse, or a tap, pushes them aside. The device's graphics move them (`websiteGraphics.js`, which
@@ -7631,6 +7631,24 @@ screen: the same stops over the picture, the same still page, the same limits, a
 - *A picture that fades into the page* ends 2 px inside its fade, in every style: cut at one edge with it, a hairline showed on many phones.
 - *A small picture is never packed into the website's code* (`picturesAsFiles`): a visitor downloads the pictures of their own page alone.
 - *The worst thing* and its tests: Q13-b's, for these three too. Reviewed.
+
+**Q13-d, Showroom and Drive.** The last two looks that move, a 3D place each, as Kd passed them in the demo of 2026-12-25, on Q13-b's first
+screen: the same stops, the same still page, the same limits.
+- *Showroom:* scrolling walks in through the front door, past the desk and the photos on the wall, into the room people train in. A mouse, or a
+  finger moved sideways, looks round; up and down scrolls the page as ever.
+- *Drive:* a little town where people train, and a small car that scrolling takes round its track; people come first, the car second (Kd).
+  Nobody drives it by hand: there is no button for it, on a phone or a computer (Kd). The car goes through nobody.
+- *Every kind of business has its own of both* (Kd): the gym, the studio, the CrossFit box, the yoga studio, the Pilates studio and the personal trainer
+  (a clinic has the trainer's), each with its own equipment, exercises, gate and sign. The business's name is over the door and its colour on
+  the equipment.
+- *Its own photos* are the wheel's (`GYM_PAGE_WHEEL_LOOKS`): on Showroom's walls and Drive's boards, each whole, KWAZO's filling the places left, a press
+  opening one full size. They are sent and served to visitors in these two looks and 3D gallery, and in no other.
+- *The still page* has a picture of the place in its colour with its name on the front, and **See our photos** where the business has added any.
+- *How it is made:* no package and nothing downloaded from elsewhere. Each place is one packed file and one picture of its light, worked out
+  beforehand (`apps/web/tools/website-worlds`), drawn by the device's graphics. Its code is fetched only by a page that moves. Where the graphics, the
+  file or the browser fails, or the device takes its graphics back, the still picture stays, with every word and button on it.
+- *At rest* nothing runs: people stop training five seconds after the last scroll, press or move of the mouse.
+- *The worst thing* and its tests: Q13-b's, for these two too, with the place drawn and failing. Reviewed.
 
 **Q14-b, the rule every moving design follows.** A website arrives as a still picture, whole and one screen tall, with the
 business's parts right under it; the movement comes after, for whoever can have it.

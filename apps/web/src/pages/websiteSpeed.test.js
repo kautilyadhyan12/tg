@@ -14,7 +14,7 @@ const MEASURED = MOVING_LOOKS.filter((look) => !SPEED_OWED.includes(look));
 
 describe('every design that moves has been measured', () => {
   it('a speed test is owed only by the designs Kd let in without one, and only until they are measured: then they come off the list', () => {
-    expect(['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots']).toEqual(expect.arrayContaining(SPEED_OWED));
+    expect(['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', 'showroom', 'drive']).toEqual(expect.arrayContaining(SPEED_OWED));
     expect(SPEED_OWED.filter((look) => !MOVING_LOOKS.includes(look))).toEqual([]);
     expect(SPEED_OWED.filter((look) => kept[look]?.mark === designMark(look)), 'measured now: take them out of SPEED_OWED').toEqual([]);
   });
