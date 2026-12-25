@@ -750,7 +750,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 17c-ii. **The Leaderboard, Hide me and a person's profile** (split 2026-11-01: the board first).
         - 17c-ii-a. [x] **The Leaderboard, Hide me and Your Rank** — merged 2026-11-01 (PR #421).
         - 17c-ii-b. [x] **A person's profile** — merged 2026-11-01 (PR #428).
-        - 17c-ii-c. [ ] **Your own profile picture and background picture** (Kd, 2026-11-01, `rulings/2026-11-01-17c-ii-b.md`), shown on the profile. With the member photo (5b-vi); waits for photo storage.
+        - 17c-ii-c. [x] **Your own profile picture** · built as 44d · merged 2026-12-24 · PR #889 · no background picture (Kd, `rulings/2026-12-25-17c-ii-c.md`)
     - 17d. [x] **Challenges** — merged 2026-11-02 (PR #432).
 18. **Inbox, Contact the gym, and phone notifications** (spec Part 3 §16.1; Part 6 §6; split 2026-11-02: the Inbox needs no Firebase). Risky; the two extra passes ran once, after the last of them (2026-11-03, PR #456).
     - 18a. [x] **Inbox and Contact the gym on the phone** — merged 2026-11-02 (PR #440).
