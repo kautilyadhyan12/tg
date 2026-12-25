@@ -1,4 +1,4 @@
-import { checkedOf, parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
+import { parseExercise, parseMovementFile, type CameraCounts } from "@app/movement";
 import barbellCurlCamera from "@app/movement/exercises/barbell_curl.json";
 import barbellBackSquatCamera from "@app/movement/exercises/barbell_back_squat.json";
 import barbellForwardLungeCamera from "@app/movement/exercises/barbell_forward_lunge.json";
@@ -366,11 +366,11 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 
-/** Whether the camera coaches this exercise as well as counting it (spec §12.3's first level, "the camera counts and
- *  coaches"): its camera file checks at least one mistake. A file whose every mistake is marked not checked or cannot see
- *  (the squat jump, 54a; the squat jack, 54b) counts only, as an exercise with no file does. */
+/** Whether the camera gives this exercise a form score as well as counting it (Kd, 2026-12-25: "once an exercise gives a score its
+ *  label is the long one"): since 65i-a every exercise counted in reps with a camera file of its own, whether or not it checks a
+ *  mistake (spec §13.10.3). A hold is timed and has none, nor has an exercise with no file. */
 export function coaches(e: CameraExercise): boolean {
-  return e.camera !== null && checkedOf(e.camera).length > 0;
+  return e.camera !== null && e.measuredIn === "reps";
 }
 
 /** The camera's own reading of a Library exercise in a workout (64b-ii): the one it counts the same way (reps, or time held),

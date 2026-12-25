@@ -180,15 +180,14 @@ describe("the free plan", () => {
     expect(await screen.findByTestId("pro-page")).toBeTruthy();
   });
 
-  it("65f's review, T1: an exercise the camera only counts says Auto rep count, and that it comes with KWAZO Pro, never a form check", async () => {
+  it("65i-a: an exercise with no mistake the camera checks says form check too, since it gives a form score, and that both come with KWAZO Pro", async () => {
     await openWorkout(server("free").ask);
     await openExercise(/^Dumbbell Preacher Curl/);
-    expect(await screen.findByText("Auto rep count")).toBeTruthy();
-    // 65g's review, T2: the space after the words is what keeps "count" in sight on a small phone (measured a hair too narrow, it went to
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
+    // 65g's review, T2: the space after the words is what keeps the last word in sight on a small phone (measured a hair too narrow, it went to
     // a line of its own nobody sees); a search by words ignores it, so the label's own words are read.
-    expect(String(screen.getByText("Auto rep count").props.children)).toBe("Auto rep count ");
-    expect(screen.queryByText(/form check/)).toBeNull();
-    expect(within(await screen.findByTestId("camera-pro-line")).getByText("Auto rep count comes with KWAZO Pro.")).toBeTruthy();
+    expect(String(screen.getByText("Auto rep count & form check").props.children)).toBe("Auto rep count & form check ");
+    expect(within(await screen.findByTestId("camera-pro-line")).getByText("Auto rep count & form check come with KWAZO Pro.")).toBeTruthy();
   });
 
   it.each<[string, Plan, boolean]>([

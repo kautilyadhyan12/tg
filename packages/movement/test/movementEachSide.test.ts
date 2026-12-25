@@ -20,6 +20,7 @@ const CURL: Movement = movementSchema.parse({
     { name: "depth", role: "count", at: "bottom", read: { kind: "drop" }, atLeast: 80, seen: "always", short: "Curl all the way up to count.", unseen: "Keep your whole body in view.", from: "Drawn." },
     { name: "upper arm stays", role: "match", at: "rep", read: { kind: "change", measures: ["upper arms lean"] }, atMost: 40, seen: "when-seen", from: "Drawn." },
   ],
+  quality: { range: { room: 0.1, from: "Drawn." }, tempo: { full: 0.6, none: 0.2, from: "Drawn." }, steady: [] },
 });
 
 const STEP = 1000 / 30;

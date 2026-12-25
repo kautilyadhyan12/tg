@@ -1,7 +1,9 @@
 import { engineSetSummarySchema, type MovementFrame } from "@app/shared";
 import { describe, expect, it } from "vitest";
 import { cameraHolds, heldIn } from "../../../packages/movement/scripts/holdCheck";
-import { cameraRun, countedTimes, proofVideos, readMovement, seedOf, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
+import type { Video } from "../../../packages/movement/scripts/bodyCheck";
+import { cameraRun, countedTimes, proofVideos, readMovement, runMovement, seedOf, withLeadIn, type ProofVideo } from "../../../packages/movement/scripts/movementCheck";
+import { shallower } from "../../../packages/movement/scripts/qualityDrawn";
 import { REPLAYS } from "../../../packages/movement/scripts/replays";
 import { MOVEMENT_VIDEOS } from "../../../packages/movement/scripts/movementVideos";
 import { CAMERA_EXERCISES, type CameraExercise } from "../src/camera/cameraExercises";
@@ -1048,5 +1050,24 @@ describe("the coach's how-to and encouragement (54a)", () => {
     };
     expect(ending(false)).toBe("Set complete. Great form.");
     expect(ending(true)).toBe("Set complete.");
+  });
+
+  it("65i-a: never \"Great form.\" beside a form score the screen grades under Great: four plate goblet squats with no mistake seen, the last two drawn four tenths less deep", () => {
+    const e = exercise("plate-goblet-squat");
+    if (!("movement" in e.counts)) throw new Error("counted in reps");
+    const { movement } = e.counts;
+    const v = video("fresh_goblet_squat_plate").video;
+    const reps = runMovement(movement, v).reps.filter((r) => r.verdict === "counted");
+    const ending = (set: Video) => {
+      const live = new LiveSet(e.counts, e.camera, LATER);
+      for (const f of withLeadIn(set).frames) live.next(eventOf(f), { byHand: 0, target: null });
+      const { reps: n, summary, say } = live.end();
+      return { n, score: summary?.avgFormScore ?? null, mistakes: summary?.faultCounts, words: say?.words };
+    };
+    const as = ending(v);
+    expect(as).toEqual({ n: 4, score: 100, mistakes: {}, words: "Set complete. Great form." });
+    const faded = ending(reps.slice(2).reduce((set, r) => shallower(movement, set, r, 0.6), v));
+    expect([faded.n, faded.mistakes, faded.words]).toEqual([4, {}, "Set complete."]);
+    expect(faded.score).toBeLessThan(80);
   });
 });

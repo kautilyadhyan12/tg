@@ -106,7 +106,7 @@ describe("on the phone's own pictures", () => {
   });
 });
 
-describe("Kd's wrong-form videos, as they are (rulings/2026-12-25-65i-plan.md: they are not the score's test)", () => {
+describe("Kd's wrong-form videos, as they are: they are not the score's test (Kd, 2026-12-25)", () => {
   it("whatever of them the camera counts it reads as proper reps, so it scores as such; in two it counts none, and there is no score", () => {
     const rows = proofList().filter(isWrongForm).map((v) => [v.video.label, setScore(qualityOf(runMovement(movementOf(v), v.video).reps, movementOf(v)))]);
     expect(Object.fromEntries(rows)).toEqual({

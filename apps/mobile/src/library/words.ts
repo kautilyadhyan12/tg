@@ -115,8 +115,8 @@ export function equipmentLine(entry: PhoneLibraryEntry): string {
   return rest.length === 0 ? equipmentWord(first) : `${equipmentWord(first)} +${String(rest.length)}`;
 }
 
-/** How the exercise is counted (§13.3; `countedBy`): by the camera with its form checked, by the camera alone (no form rules
- *  of its own yet), or by hand or timer. Kd's words (2026-12-25; "Live form check", 64b-ii, before):
+/** How the exercise is counted (§13.3; `countedBy`): by the camera with a form score, by the camera alone (none gives none since
+ *  65i-a, but a hold), or by hand or timer. Kd's words (2026-12-25; "Live form check", 64b-ii, before):
  *  one name for one thing. */
 export type CountedBy = "camera_coaches" | "camera_counts" | "hand";
 export const COUNTED_WORDS: Readonly<Record<CountedBy, string>> = {

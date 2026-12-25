@@ -8,8 +8,8 @@ import { formBox, formSetOfHistory, formSetOfSaved, gradeLight, gradeWords, mist
 // The form score after a workout and in History (ROADMAP Stage 5 64b-ii-b, Kd's drawing of 2026-11-29).
 //
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: tell them how their form was in a workout the camera never judged
-// (the old web showed a red "D, Keep practicing" for a workout with no score), or "No form mistakes seen" where the
-// camera's mistakes were never kept. So first: every way a set can be done without the camera judging it gives no score,
+// (the old web showed a red "D, Keep practicing" for a workout with no score), or great form said where the camera's
+// mistakes were never kept. So first: every way a set can be done without the camera judging it gives no score,
 // no grade and no box.
 
 const set = (over: Partial<SavedSet>): SavedSet => ({
@@ -74,8 +74,8 @@ describe("the worst thing first: no score, no grade and no box for a workout the
   });
 
   // Round one, H1: the camera counts a mistake in a rep it refused, and a refused rep has no score. A set whose every rep was
-  // refused for the chest dropping kept its mistakes and no score; beside a clean set the box said "No form mistakes seen".
-  it("a set whose every rep the camera refused for a mistake: its mistakes are said, never \"No form mistakes seen\"", () => {
+  // refused for the chest dropping kept its mistakes and no score; beside a clean set the box said none was seen.
+  it("a set whose every rep the camera refused for a mistake: its mistakes are said, never great form", () => {
     const clean = judged([92, 90, 91, 93, 90, 92, 91, 90, 92, 89], {}, { position: 0 });
     const refused = judged([], { lean_forward: 8 }, { position: 1, done: 8, camera: { done: 0, left: null, engineVersion: "1.0.0", summary: { definitionVersion: 2, repScores: [], faultCounts: { lean_forward: 8 }, watchedMs: 30_000, tempoMsAvg: null, romStats: null, view: "side" } } });
     const box = boxOf([clean, refused]);
@@ -155,14 +155,24 @@ describe("the box after a workout of squats the camera judged", () => {
     expect(mistakeFrom(cameraFileOf("squat"), "knees_cave_in")).toEqual({ name: knees?.name, line: knees?.coach && "words" in knees.coach ? knees.coach.words : null });
   });
 
-  it("a set with no mistake seen: says so, with the reps the camera judged", () => {
+  it("a set with no mistake seen and a full score: great form, with the reps the camera judged", () => {
     expect(boxOf([judged([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100], {})])).toMatchObject({
       score: 100,
       grade: "Grade A+ · Excellent",
       line: "Squat · 1 set with the camera",
-      feedback: { kind: "none", words: "No form mistakes seen in 12 reps." },
+      feedback: { kind: "none", words: "Great form in 12 reps." },
     });
-    expect(boxOf([judged([72], {})])?.feedback).toEqual({ kind: "none", words: "No form mistakes seen in 1 rep." });
+    expect(boxOf([judged([100], {})])?.feedback).toEqual({ kind: "none", words: "Great form in 1 rep." });
+  });
+
+  // Since 65i-a a score falls where a rep was shallower, rushed or less steady than the set's best, with no mistake to name.
+  it("a score under 100 with no mistake seen says why, never great form, and never that there was nothing", () => {
+    const words = { kind: "none", words: "Some reps did not match your best ones." };
+    expect(boxOf([judged([100, 100, 100, 75, 50], {})])).toMatchObject({ score: 85, grade: "Grade A · Great", feedback: words });
+    // One such set of two is enough, and a jump squat, whose mistakes the camera does not check, reads the same.
+    expect(boxOf([judged([100, 100], {}), judged([100, 60], {}, { position: 1, exercise: "squat_jump" })])?.feedback).toEqual(words);
+    // Where a mistake was seen it is the mistake that is named.
+    expect(boxOf([judged([100, 60], { knees_cave_in: 1 })])?.feedback).toMatchObject({ kind: "mistakes" });
   });
 
   it("a mistake in one rep says 1 rep", () => {
