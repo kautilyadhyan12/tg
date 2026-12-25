@@ -100,6 +100,7 @@ export function pickProblem({ unreadable, tooBig, left, place, section = null, p
 function placeFullLine(place, left, section) {
   const were = left === 1 ? '1 photo was' : `${left} photos were`;
   if (place === 'main') return `The top of your website has one big photo, so ${were} not added.`;
+  if (place === 'wheel') return `Your website shows up to ${photosPerSpot(place)} of these photos, so ${were} not added.`;
   const where = GYM_PAGE_PHOTO_PLACE_WORDS[place] ?? (section !== null && section.trim() !== '' ? section.trim() : 'This section');
   return `${where} shows up to ${photosPerSpot(place)} photos, so ${were} not added.`;
 }

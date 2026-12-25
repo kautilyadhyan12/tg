@@ -1,4 +1,4 @@
-// X-ray, Paper cutouts, Liquid and Pull-back (ROADMAP Stage 2 item 29, Q13-b), Flyover, 3D gallery and Dots (Q13-c) on a business's
+// X-ray, Paper cutouts, Liquid and Pull-back (ROADMAP Stage 2 item 29, Q13-b), Flyover, 3D gallery and Dots (Q13-c), Showroom and Drive (Q13-d) on a business's
 // website: the moving designs Kd approved on 2026-12-18 with Comic.
 //
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: a style hides a price or a Join, so nobody can join, or shows a visitor
@@ -8,7 +8,7 @@
 // a Join are on the screen and pressable is measured in the browser (`tools/website-speed.mjs`): this file cannot lay out a page.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { GYM_PAGE_LOOKS } from '@app/shared';
+import { GYM_PAGE_LOOKS, showsWheel } from '@app/shared';
 import { GymPageView } from './GymPublicPage';
 import { LiveDots } from './websiteCanvas';
 import { MotionProvider } from './websiteMotion';
@@ -16,7 +16,9 @@ import { MOVING_LOOKS } from './gymPageLooks';
 import { stageStops, stopsAt } from './websiteStops';
 import { A, B, C, D, E, F, G, GOLD, KIDS, SAM, TRIAL, WEEK, WHOLE, given } from './websiteTestPage';
 
-const STYLES = ['xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'];
+const STYLES = ['xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', 'showroom', 'drive'];
+// No 3D place comes: the still picture stays, and the page moves (`websiteWorld.render.test.jsx` has one that comes).
+vi.mock('./websiteWorldRun', async (real) => ({ ...(await real()), runWorld: () => () => {} }));
 
 let less;
 beforeEach(() => {
@@ -150,7 +152,7 @@ describe('the worst thing: a style gives a visitor exactly what the same website
     expect(document.querySelectorAll('.pg-stop, .pg-scroll-hint')).toHaveLength(0);
     const first = document.querySelector('.pg-pin');
     expect(within(first).getByRole('heading', { level: 1 }).textContent).toBe('Strong starts here');
-    expect(within(first).getByText('Canal Street Gym')).toBeTruthy();
+    expect(within(first.querySelector('.pg-opening')).getByText('Canal Street Gym')).toBeTruthy();
     expect(within(first).getByRole('link', { name: 'See memberships' }).getAttribute('href')).toBe('#pg-memberships');
     expect(within(first).getByRole('link', { name: 'Get in touch' }).getAttribute('href')).toBe('#pg-contact');
   });
@@ -504,7 +506,7 @@ describe('the wheel’s own photos', () => {
     expect(screen.queryByRole('button', { name: 'See our photos' })).toBeNull();
   });
 
-  it.each(GYM_PAGE_LOOKS.filter((look) => look !== 'gallery'))('%s has no wheel: none of them is drawn, or met in the full-size view', (look) => {
+  it.each(GYM_PAGE_LOOKS.filter((look) => !showsWheel(look)))('%s has no wheel: none of them is drawn, or met in the full-size view', (look) => {
     draw(withWheel(7), look);
     expect(document.body.innerHTML).not.toContain('77777777-7777');
     fireEvent.click(screen.getAllByRole('button', { name: /^Open Photo .* full size$/ })[0]);
@@ -605,7 +607,8 @@ describe('the pictures', () => {
       expect(img.closest('button')).toBeNull();
       expect(img.getAttribute('src')).toBeTruthy();
     }
-    if (!['liquid', 'dots'].includes(look)) expect(drawn.length).toBeGreaterThan(2);
+    // Liquid's, Dots', Showroom's and Drive's are in their styles.
+    if (!['liquid', 'dots', 'showroom', 'drive'].includes(look)) expect(drawn.length).toBeGreaterThan(2);
     for (const art of document.querySelectorAll('.pg-stage-art, .pg-band')) expect(art.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 

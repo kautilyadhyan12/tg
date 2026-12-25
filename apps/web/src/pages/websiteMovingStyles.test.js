@@ -34,12 +34,12 @@ describe('one part runs into the next', () => {
     expect(said(':is(.pg-liquid, .pg-dots) .pg-close-words', '--melts')).toBe('var(--pg-fill)');
   });
 
-  it('a picture under a fade ends 2 px inside it, and the fade is whole that far: X-ray, Pull-back and Flyover', () => {
-    const cut = ':is(.pg-scan, .pg-steps, .pg-sky)';
+  it('a picture under a fade ends 2 px inside it, and the fade is whole that far: X-ray, Pull-back, Flyover, Showroom and Drive', () => {
+    const cut = ':is(.pg-scan, .pg-steps, .pg-sky, .pg-world)';
     expect([said(cut, 'inset'), said(cut, 'overflow'), said(`:is(.pg-band, .pg-close) ${cut}`, 'top')]).toEqual(['0 0 2px', 'hidden', '2px']);
     // Nothing else says where they end.
-    expect(rules.filter((r) => /\.pg-(scan|steps|sky)$/.test(r.on) && /(?:^|;)\s*(?:inset|top|bottom|height):/.test(r.what)).map((r) => r.on)).toEqual([]);
-    expect(said(':is(.pg-xray, .pg-pull, .pg-flyover) :is(.pg-band, .pg-close-pic)::after', 'background')).toBe('linear-gradient(var(--pg-page) 2px, transparent 26%, transparent 74%, var(--pg-page) calc(100% - 2px))');
+    expect(rules.filter((r) => /\.pg-(scan|steps|sky|world)$/.test(r.on) && /(?:^|;)\s*(?:inset|top|bottom|height):/.test(r.what)).map((r) => r.on)).toEqual([]);
+    expect(said(':is(.pg-xray, .pg-pull, .pg-flyover, .pg-showroom, .pg-drive) :is(.pg-band, .pg-close-pic)::after', 'background')).toBe('linear-gradient(var(--pg-page) 2px, transparent 26%, transparent 74%, var(--pg-page) calc(100% - 2px))');
     expect(said('.pg-stage-art::after', 'background')).toMatch(/var\(--pg-bg\) calc\(100% - 2px\)\)$/);
     for (const one of ['.pg-stage-art::after', '.pg-flyover .pg-stage-art::after']) expect(said(one, 'background', BESIDE), one).toMatch(/linear-gradient\(0deg, var\(--pg-bg\) 2px, transparent var\(--low/);
   });
@@ -96,6 +96,12 @@ describe('nothing a visitor needs is taken off the screen', () => {
       '@media print .pg-stage .pg-stops',
       '@media print :is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]::after',
       '@media (max-height: 479px) .pg-stage .pg-stops',
+      // Showroom and Drive: the name in the still picture of the other screen; the still picture, once the place is drawn over it; and
+      // on paper the drawn place, which prints empty, and what is pressed.
+      ".pg-shot-name[data-screen='wide']",
+      '.pg-world:has(> [data-live]) .pg-shot',
+      "@media (min-width: 900px), (orientation: landscape) @container (min-width: 760px) .pg-shot-name[data-screen='phone']",
+      '@media print .pg-world-live, .pg-side > .pg-aside',
       // X-ray's lens, until the mouse is over the picture; and the plan over a photo, on paper.
       '.pg-lens',
       '@media print .pg-xray .pg-frames .pg-frame::after',
@@ -126,11 +132,11 @@ describe('nothing a visitor needs is taken off the screen', () => {
     expect(box >= 760 && holds(BESIDE.slice('@media '.length, BESIDE.indexOf(' @container')))).toBe(beside);
     if (box === width) expect(holds(UPRIGHT)).toBe(!beside);
     // Each design says it in the same words.
-    for (const design of ['.pg-stage .pg-stage-art', '.pg-step', '.pg-scan', '.pg-cutouts .pg-stage-art', '.pg-drops', '.pg-spots', '.pg-place', '.pg-ring-room']) expect(rules.some((r) => r.inside === BESIDE && r.on === design), design).toBe(true);
+    for (const design of ['.pg-stage .pg-stage-art', '.pg-step', '.pg-scan', '.pg-cutouts .pg-stage-art', '.pg-drops', '.pg-spots', '.pg-place', '.pg-ring-room', '.pg-shot']) expect(rules.some((r) => r.inside === BESIDE && r.on === design), design).toBe(true);
   });
 
-  it('the seven of Q13-b and Q13-c never hold a screen taller than the window', () => {
-    const own = '.pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull, .pg-flyover, .pg-gallery, .pg-dots)';
+  it('the nine of Q13-b to Q13-d never hold a screen taller than the window', () => {
+    const own = '.pg-moving:is(.pg-xray, .pg-cutouts, .pg-liquid, .pg-pull, .pg-flyover, .pg-gallery, .pg-dots, .pg-showroom, .pg-drive)';
     // It outweighs the least that Comic has, whatever the order of the files.
     const least = rules.filter((r) => r.what.includes('--pg-least:') && r.on !== '.pg-moving');
     expect(least.map((r) => `${r.inside} ${r.on}`.trim())).toEqual([own]);
@@ -157,6 +163,7 @@ describe('nothing a visitor needs is taken off the screen', () => {
       [".pg-comic .pg-frames[data-rise='wait'] .pg-frame img", 'filter: grayscale(1) contrast(1.5);', WIDE],
       [".pg-pull [data-rise='wait']", 'translate: none; scale: 1.1;', ''],
       [".pg-pull [data-rise='wait'] .pg-frame img, .pg-pull .pg-close[data-rise='wait'] .pg-fill", 'scale: 1.55;', ''],
+      [":is(.pg-showroom, .pg-drive) [data-rise='wait']", 'translate: 0 30px; scale: 0.95;', ''],
       [".pg-xray [data-rise='wait']", 'opacity: 1; translate: none;', ''],
       [".pg-xray [data-rise='wait']:not(.pg-frames)::after", 'scale: 1;', ''],
       [".pg-xray .pg-frames[data-rise='wait'] .pg-frame::after", 'scale: 1;', ''],
@@ -297,6 +304,7 @@ describe('a new design keeps the rule too', () => {
       '.pg-comic .pg-track · transform: translateX(calc(8cqw - var(--sp, 0.5) * (100% - 84cqw)))',
       '.pg-comic [data-rise] · transition-delay: calc(var(--i, 0) * 70ms)',
       '.pg-pull [data-rise] · transition-delay: calc(var(--i, 0) * 80ms)',
+      ':is(.pg-showroom, .pg-drive) [data-rise] · transition-delay: calc(var(--i, 0) * 90ms)',
       '.pg-xray [data-rise]:not(.pg-frames)::after · transition-delay: calc(var(--i, 0) * 90ms)',
     ]);
     expect(said('.pg-comic .pg-panel', '--ink')).toBe('1');
@@ -307,7 +315,8 @@ describe('a new design keeps the rule too', () => {
     const byItself = /<(canvas|video)\b|requestAnimationFrame|setInterval|setTimeout|\.animate\(|new Animation\(/;
     // The dots are drawn by `websiteGraphics.js`, for Liquid's flow and Dots' field alone; and each of those is started by the box the two
     // share, which asks before it starts one (and has no canvas until then: `websiteStyles`).
-    const ASKED_FOR = ['websiteDrawn.js', 'websiteGraphics.js'];
+    // Showroom's and Drive's place runs in `websiteWorldRun.js`, which the box round the page alone fetches, once it has asked.
+    const ASKED_FOR = ['websiteDrawn.js', 'websiteGraphics.js', 'websiteWorldDraw.js', 'websiteWorldRun.js'];
     expect(code.filter(([name, text]) => byItself.test(text) && !text.includes('useMoves(') && !ASKED_FOR.includes(name)).map(([name]) => name)).toEqual([]);
     const calls = (what, own) => code.filter(([name, text]) => name !== own && text.includes(what)).map(([name]) => name);
     expect(calls('runDots(', 'websiteGraphics.js')).toEqual(['websiteField.js', 'websiteFlow.js']);
@@ -317,6 +326,10 @@ describe('a new design keeps the rule too', () => {
     expect(textOf('websiteLiquid.jsx').split('startFlow')).toHaveLength(3);
     expect(textOf('websiteDots.jsx')).toMatch(/const start = useCallback\([^\n]*startField\([\s\S]*<LiveDots [^\n]*start=\{start\}/);
     expect(textOf('websiteDots.jsx').split('startField')).toHaveLength(3);
+    expect(calls('websiteWorldRun\'', 'websiteWorldRun.js')).toEqual(['websiteWorld.jsx']);
+    expect(calls('startWorld', 'websiteWorldDraw.js')).toEqual(['websiteWorldRun.js']);
+    expect(textOf('websiteWorld.jsx')).toMatch(/if \(!on\) return undefined;[\s\S]*import\('\.\/websiteWorldRun'\)/);
+    expect(textOf('websiteWorld.jsx').split('websiteWorldRun')).toHaveLength(2);
     expect(textOf('websiteCanvas.jsx')).toMatch(/if \(!on \|\|[^\n]*return undefined;[\s\S]*const going = start\(/);
   });
 });

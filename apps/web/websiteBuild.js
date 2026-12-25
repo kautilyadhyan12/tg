@@ -14,8 +14,8 @@ import { join, resolve } from 'node:path';
 export const DRAWN_MARK = '<!--website-drawn-->';
 
 /** Vite packs a file under 4 KB into the code that names it: every look's and every kind's small pictures, in every visit. Never one of
- *  ours; anything else as Vite would. */
-export const picturesAsFiles = (file) => (file.endsWith('.webp') ? false : undefined);
+ *  ours, nor a 3D world; anything else as Vite would. */
+export const picturesAsFiles = (file) => (/\.(webp|world)$/.test(file) ? false : undefined);
 
 /** The page with each of its stylesheets written into it. `read(href)`: a built stylesheet's words. */
 export async function withStylesInside(html, read) {
