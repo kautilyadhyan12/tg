@@ -22,7 +22,6 @@ import {
   GYM_PAGE_MAX_OWN_FACILITY_CHARS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
   GYM_PAGE_WHEEL_ALONE,
-  GYM_PAGE_WHEEL_LOOK,
   GYM_PAGE_MAX_SECTIONS,
   GYM_PAGE_SECTION_TITLE_CHARS,
   GYM_PAGE_SECTION_WORDS_CHARS,
@@ -35,6 +34,7 @@ import {
   isCoachSpot,
   oneLine,
   photosPerSpot,
+  showsWheel,
 } from '@app/shared';
 import { Question } from '../../components/console/ConsoleBoxes';
 import PhotoViewer from '../../components/common/PhotoViewer';
@@ -46,6 +46,7 @@ import { orgService } from '../../api/orgsApi';
 import { squareSellState } from './membershipTypesView';
 import { closureDateLabel } from './hoursView';
 import { PUBLIC_PAGE_BACKGROUND, PUBLIC_PAGE_INK } from '../gymPublicView';
+import { wheelWords } from '../gymPageLooks';
 import {
   FACILITY_CHOICES,
   addFacility,
@@ -346,7 +347,7 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
   // A section of the business's own is named by its title (Q10), a coach by their name.
   const section = !coach && !Object.hasOwn(GYM_PAGE_PHOTO_PLACE_WORDS, place);
   const named = title !== null && oneLine(title) !== '' ? oneLine(title) : null;
-  const where = coach ? (named ?? 'this person') : section ? (named ?? 'this section') : wheel ? 'the wheel' : GYM_PAGE_PHOTO_PLACE_WORDS[place];
+  const where = coach ? (named ?? 'this person') : section ? (named ?? 'this section') : wheel ? wheelWords(draft.look).name : GYM_PAGE_PHOTO_PLACE_WORDS[place];
   const shown = g.photos.filter((photo) => photo.place === place);
   const pickedHere = (g.pickedFor ?? place) === place;
   const gettingReady = g.preparing && pickedHere;
@@ -359,10 +360,10 @@ export function PhotoControls({ g, off, mayChange, place, title = null }) {
           : coach
             ? 'Optional. A clear photo of their face, which they agreed to. With no photo, their initials are shown.'
             : wheel
-              ? `Optional. Up to ${most} photos that go round at the top of your website. Until you add ${GYM_PAGE_WHEEL_ALONE}, our pictures fill the rest of the wheel.`
+              ? `Optional. Up to ${most} photos that ${wheelWords(draft.look).do} at the top of your website. Until you add ${GYM_PAGE_WHEEL_ALONE}, our pictures fill the rest of ${where}.`
             : `Optional. Up to ${most} photos of ${section ? 'what this section is about' : place === 'about' ? 'your place and your people' : place === 'memberships' ? 'what members get' : place === 'faq' ? 'what people ask about' : 'your facilities'}. No photos? Leave this empty.`}
       </span>
-      {wheel && mine.length > 0 && draft.look !== GYM_PAGE_WHEEL_LOOK ? <span className="c-hint">Visitors don&apos;t see these photos now. They show only when your look is 3D gallery.</span> : null}
+      {wheel && mine.length > 0 && !showsWheel(draft.look) ? <span className="c-hint">Visitors don&apos;t see these photos now. They show only when your look is 3D gallery, Showroom or Drive.</span> : null}
       {mine.length > 0 ? (
         <ul className="flex flex-col gap-3 pt-1" aria-label={top ? 'The big photo' : `Photos for ${where}`}>
           {mine.map((photo, index) => {

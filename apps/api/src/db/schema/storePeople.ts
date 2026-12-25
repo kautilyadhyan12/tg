@@ -1,4 +1,4 @@
-// A person as RevenueCat knows them (ROADMAP Stage 5 21e-v, migration 0296): one row a person, made the first time they
+// A person as RevenueCat knows them (ROADMAP Stage 5 21e-v, migration 0297): one row a person, made the first time they
 // open something the app sells. `store_id` is random and shown to nobody else: with RevenueCat's public key, which is
 // inside every copy of the app, whoever knows a customer's id can read and write that customer's record, and other
 // members of a business see a person's KWAZO id.

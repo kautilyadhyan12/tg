@@ -67,7 +67,7 @@ export const DIRECT_DELETE_TABLES = [
   // Each extra photo scan used, beside its metered_uses row (migration 0280, ROADMAP Stage 5 21i-i): on that row's
   // footing, deleted and exported. The packs bought (`scan_packs`) are kept, below.
   "scan_pack_uses",
-  // The random id RevenueCat knows the person by, and when it last answered about them (migration 0296, ROADMAP Stage 5
+  // The random id RevenueCat knows the person by, and when it last answered about them (migration 0297, ROADMAP Stage 5
   // 21e-v): theirs, deleted and exported. The purge asks RevenueCat to delete its record by it first (`purge.ts`).
   "store_people",
   // The person's steps each day, as Google Health Connect totalled them on their phone (migration 0258, ROADMAP Stage 5

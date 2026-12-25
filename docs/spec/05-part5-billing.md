@@ -383,7 +383,7 @@ my data.
 **As built (ROADMAP Stage 5 21e-v, 2026-12-25; the two extra passes over paying on both phones).**
 *Whom RevenueCat knows.* RevenueCat's public key is inside every copy of the app, and with it anybody who knows a customer's
 id can read and write that customer's record, so a person is never named there by their KWAZO id, which other members of a
-business see. `store_people` (0296) gives each a random store id, made by `POST /v1/subscription/store-id` the first time they
+business see. `store_people` (0297) gives each a random store id, made by `POST /v1/subscription/store-id` the first time they
 open something the app sells, told to nobody else, kept on their phone, and deleted with the account once RevenueCat has been
 asked to forget it. Somebody with none is never asked about. *Google's plan.* RevenueCat's messages join the base plan to the
 product (`kwazo_pro:monthly`); its answer, which is what the server reads, sends `kwazo_pro` and `product_plan_identifier`

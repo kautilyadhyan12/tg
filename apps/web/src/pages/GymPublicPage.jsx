@@ -8,7 +8,7 @@ import {
   GYM_PAGE_LINK_WORDS,
   GYM_PAGE_PART_WORDS,
   GYM_PAGE_PHOTO_PLACE_WORDS,
-  GYM_PAGE_WHEEL_LOOK,
+  showsWheel,
   JOIN_WORDS,
   LEAD_SOURCES,
   WEBSITE_JOIN_PAID_PARAM,
@@ -51,6 +51,7 @@ import './websiteLiquid.css';
 import './websiteFlyover.css';
 import './websiteGallery.css';
 import './websiteDots.css';
+import './websiteWorld.css';
 
 // A gym's own page, `/gyms/{slug}` (ROADMAP 20c-iv-a; spec Part 3 §16.3): a menu bar with the gym's logo (Q2) or name, its
 // headline, name, town and today's hours, its big photo, "About us", the memberships it shows with Join (Q1, §16.11),
@@ -886,15 +887,20 @@ const WIDE_SIZES = '(min-width: 1230px) 1180px, 100vw';
 const PIECES =
   '.pg-sec > .pg-h2, .pg-col > .pg-h2, .pg-visit-head, .pg-row-head, .pg-words, .pg-frames, .pg-main > .pg-frame, .pg-highlight, .pg-plan, .pg-coach, .pg-col > .pg-coach-text, .pg-facilities, .pg-timetable, .pg-qa, .pg-box, .pg-close';
 
-export function GymPageView({ page, photos, logoSrc, send, preview = false, moveAnyway = false, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
+export function GymPageView({ page, photos, logoSrc, send, preview = false, moveAnyway = false, moveAgain = 0, onGaveUp = null, editor = null, report = null, join = null, overlay = null, drawn: serverDrew = null, pressed = null }) {
   const [viewing, setViewing] = useState(null);
   const { look, colour } = lookOf(page);
   const moving = movingLook(look);
   const design = moving ? DESIGNS[look] : null;
   const art = useMemo(() => design?.art(page.orgType), [design, page.orgType]);
   const Tick = design?.Tick ?? Check;
+  const Around = design?.Around ?? null;
   const root = useRef(null);
-  const { state: motion, moves } = useMotion(root, { moving, preview, anyway: moveAnyway });
+  const { state: motion, gaveUp, moves } = useMotion(root, { look, moving, preview, anyway: moveAnyway, again: moveAgain });
+  useEffect(() => {
+    onGaveUp?.(gaveUp);
+    return () => onGaveUp?.(false);
+  }, [onGaveUp, gaveUp]);
   useComingIn(root, moves.on ? PIECES : null);
   const live = useLive();
   /** The clock the page's days are read against: the server's until the page's code has taken over its drawing (Q14-a), then
@@ -908,8 +914,8 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   const hasAbout = (page.about ?? '').trim() !== '';
   const hasWeek = hours !== null && hours.week.length > 0;
   const main = photos.find((photo) => photo.place === 'main');
-  // The business's own photos on 3D gallery's wheel: no other look has one, and the page's code alone would show them in it.
-  const onWheel = look === GYM_PAGE_WHEEL_LOOK ? photos.filter((photo) => photo.place === 'wheel') : [];
+  // The business's own photos for 3D gallery's wheel, Showroom's walls and Drive's boards: no other look has a place for them.
+  const onWheel = showsWheel(look) ? photos.filter((photo) => photo.place === 'wheel') : [];
   const { shape, sized, learn } = useShapes();
   const placed = (place) => photos.filter((photo) => photo.place === place);
   const highlights = shows.includes('highlights') ? (page.highlights ?? []) : [];
@@ -1319,6 +1325,18 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
   let offerBand = page.offer ? <OfferBand offer={page.offer} go={offerGo} reader={reader} /> : null;
   if (editor !== null) offerBand = editor.offer(offerBand ?? <EmptyOffer unseen={page.offerUnseen ?? null} />);
 
+  const inside = (
+    <>
+      {editor === null ? (topMoving ?? top) : editor.top(topMoving ?? top)}
+
+      <main className="pg-wrap">
+        {parts()}
+        {editor === null || hoursBeside ? contact : editor.contact(contact)}
+        {moving ? <design.Close page={page} memberships={lines} art={art} /> : null}
+      </main>
+    </>
+  );
+
   return (
     <div className="pg" style={pageColours(look, colour)}>
       <div ref={root} data-motion={motion} style={design?.rootStyle?.(art)} className={`pg-in pg-${look}${moving ? ' pg-moving' : ''}${preview ? '' : ' pg-full'}${editor !== null ? ' pg-editing' : ''}`}>
@@ -1344,13 +1362,13 @@ export function GymPageView({ page, photos, logoSrc, send, preview = false, move
         </nav>
 
         <MotionProvider value={moves}>
-          {editor === null ? (topMoving ?? top) : editor.top(topMoving ?? top)}
-
-          <main className="pg-wrap">
-            {parts()}
-            {editor === null || hoursBeside ? contact : editor.contact(contact)}
-            {moving ? <design.Close page={page} memberships={lines} art={art} /> : null}
-          </main>
+          {Around === null ? (
+            inside
+          ) : (
+            <Around art={art} page={page} wheel={wheel} stops={stops}>
+              {inside}
+            </Around>
+          )}
         </MotionProvider>
 
         {/* The foot of the page, as a business's own website has it (Kd, 2026-12-11, at Q10's click-through: "not looking
