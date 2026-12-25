@@ -359,7 +359,8 @@ every size, a Samsung Fold or an iPhone Duo opened, the phone's largest text.
   still owed it are listed in `handoff/2026-10-27-31b.md`.
 
 **No job runs the iPhone walk; it runs twice (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`).** No job runs it, before
-or after its merge; the quick check (the iPhone app builds and opens) stays at every phone change. A job that adds or
+or after its merge; the quick check (the iPhone app builds and opens) stays at every phone change, and a change to
+`packages/shared` alone does not start it (Kd, 2026-12-24, `rulings/2026-12-24-iphone-check-phone-only.md`). A job that adds or
 changes an iPhone screen updates the walk's list (`apps/mobile/walk/flows/screens`) and does not run it. The full walk on
 all four iPhones (`gh workflow run iPhone --ref master -f what=walk`) runs twice: after 41k, before friends are invited to
 TestFlight, and after 41l, before anything goes to Apple. No build goes to testers or to Apple until it is green. If one

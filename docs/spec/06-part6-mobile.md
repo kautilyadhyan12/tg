@@ -624,7 +624,7 @@ iPhone from one code, the member's alone. Android first. The iPhone version, wit
 sign-in, is ROADMAP Stage 5 item 41 (Kd, 2026-12-05, `rulings/2026-12-05-iphone-plan.md`): built with no
 iPhone and no Mac, on GitHub's Mac and Apple's simulator, the copy for a real iPhone made in EAS's cloud,
 because his laptop is Windows; a borrowed iPhone proves the rest in one sitting. Since 41a GitHub's Mac builds a folder's
-copy for the simulator at every phone change (`.github/workflows/iphone.yml`), opens it and keeps a picture of its first
+copy for the simulator at every phone change (`.github/workflows/iphone.yml`; not at one to `packages/shared` alone, since 2026-12-24), opens it and keeps a picture of its first
 screen, has Google's pose library read one clip against the laptop's reading, and fails on any sentence before a
 permission that is not the app's own (`IPHONE_ASKS`, `apps/mobile/app.config.ts`). Since 41c a run's voice, its motion,
 its compass and an indoor run's steps have an iPhone half of their own (`modules/run-voice/ios`, `modules/run-motion/ios`)

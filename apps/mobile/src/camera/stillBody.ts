@@ -100,7 +100,9 @@ export interface StillPlace {
  *    (`QuestionPicture`): never the body cut to fill the band.
  *  - a head out beyond the corners at a side (`noseAcross`, 65d) is kept on the phone too: the picture is made smaller, past
  *    `STILL_SHRINK_LEAST` if it must, and moved across, only where the head would be cut off.
- *  `body` is the corners' box in the picture's own pixels; with none, the picture fills the band from its top, centred. */
+ *  `body` is the corners' box in the picture's own pixels; with none, the picture fills the band, centred across, a tall one from its
+ *  top (its head is near it) and a wide one centred down too (65e: the flat bench presses' lifter is at the picture's middle and
+ *  below, and would sink into the darkened foot of an opened folding phone's short band). */
 export function stillPlace(
   band: { width: number; height: number; clearTop: number; clearFoot: number },
   picture: { width: number; height: number },
@@ -127,7 +129,7 @@ export function stillPlace(
   // Down: the body in the middle of its room (at the least size, a body still taller starts at the room's top); its top no lower
   // than the room's top, and where the picture is as tall as the band, its foot no higher than the band's darkened foot.
   const down =
-    body === null ? 0 : (body.bottom - body.top) * scale <= roomHigh ? band.clearTop + roomHigh / 2 - ((body.top + body.bottom) / 2) * scale : band.clearTop - body.top * scale;
+    body === null ? (picture.width > picture.height ? (band.height - height) / 2 : 0) : (body.bottom - body.top) * scale <= roomHigh ? band.clearTop + roomHigh / 2 - ((body.top + body.bottom) / 2) * scale : band.clearTop - body.top * scale;
   const top = height >= band.height ? Math.max(band.height - band.clearFoot - height, Math.min(down, band.clearTop)) : Math.min(down, band.clearTop);
   return { scale, left, top, width, height };
 }

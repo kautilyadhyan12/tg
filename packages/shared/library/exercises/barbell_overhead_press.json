@@ -1,0 +1,341 @@
+{
+  "id": "barbell_overhead_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "upper_chest",
+      "upper_traps",
+      "middle_traps",
+      "lower_traps",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "glute_max",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Overhead Press",
+      "otherNames": [
+        "Overhead press",
+        "Military press",
+        "Strict press",
+        "Barbell shoulder press",
+        "Standing barbell press"
+      ],
+      "about": "You press a barbell from your upper chest to straight above your head, standing, with no help from your legs. It builds strong shoulders and triceps, and your whole body works to keep you steady.",
+      "steps": [
+        "Set the bar in a rack at the height of your upper chest.",
+        "Hold it just wider than your shoulders with your thumbs around it, wrists straight above your elbows.",
+        "Rest the bar on the front of your shoulders, elbows slightly in front of it. Lift it out and take one or two small steps back.",
+        "Stand with your feet hip to shoulder-width apart. Squeeze your glutes, tighten your abs and keep your ribs down.",
+        "Take a big breath, move your head back slightly and press the bar straight up, close to your face.",
+        "Once the bar passes your forehead, bring your head forward between your arms.",
+        "Finish with your arms straight and the bar over the middle of your feet, your shoulders pushed up toward it.",
+        "Lower the bar slowly to your upper chest, moving your head back to let it pass. Breathe and brace again before the next rep."
+      ],
+      "mistakes": [
+        {
+          "id": "lean_back",
+          "says": "Leaning back, which strains your lower back. Squeeze your glutes and keep your ribs down, with less weight if you need it."
+        },
+        {
+          "id": "forward_arc",
+          "says": "Bar swings forward around your face. Move your head back a little and press the bar straight up."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Keep them slightly in front of the bar."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arms are straight. Press all the way up and push your shoulders toward the bar."
+        },
+        {
+          "id": "leg_drive",
+          "says": "Bending your knees to push the weight up, which makes it a push press. Keep your legs still."
+        },
+        {
+          "id": "head_through",
+          "says": "Head stays back at the top, so the bar ends in front of you. Bring your head forward once the bar passes your forehead."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bent back, which strains them. Hold the bar low in your palms, above your forearms."
+        },
+        {
+          "id": "grip_width",
+          "says": "Hands too wide or too close. Hold the bar where your forearms are upright at the bottom."
+        },
+        {
+          "id": "core_loose",
+          "says": "Glutes and abs relaxed, so your lower back arches. Squeeze both before every rep."
+        }
+      ],
+      "cautions": [
+        "Press heavy in a rack with its safety arms set. If you cannot finish a rep, bring the bar back down to your shoulders.",
+        "Stop if you feel sharp shoulder pain. If you have had shoulder impingement, a rotator cuff problem or lower back pain, check with a doctor or physiotherapist first.",
+        "If you cannot reach straight overhead comfortably, press dumbbells instead.",
+        "Make sure the space above and in front of you is clear."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Shoulder Press",
+      "url": "https://www.crossfit.com/essentials/the-shoulder-press"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Military Press",
+      "url": "https://exrx.net/WeightExercises/DeltoidAnterior/BBMilitaryPress"
+    }
+  ],
+  "clip": {
+    "file": "b796aa3ee7458f07696608f190240b5254aa625f3f78c5250a1cff8629bf9780.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 178577,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D9D9D8",
+        "#D9D9D9",
+        "#D9D8D8"
+      ],
+      "right": [
+        "#D9D8D9",
+        "#D9D8D9",
+        "#DAD9DA",
+        "#DAD9DA",
+        "#D9D8D9",
+        "#D9D9D8",
+        "#D9D9D8",
+        "#D9D9D8",
+        "#D9D8D9"
+      ]
+    },
+    "floor": {
+      "at": 856,
+      "colour": "#9C9E9E"
+    }
+  },
+  "picture": {
+    "file": "765ef7651ad0b701fa72d4c90395d512feaaf3c802cf3121bb609e5c08c96a4e.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 34662,
+    "ground": "#D9D8D9",
+    "wall": {
+      "left": [
+        "#D9D8D9",
+        "#D9D9DA",
+        "#D9D8D9",
+        "#D8D8D9",
+        "#D9D8DA",
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D8D8D9",
+        "#D8D7D9"
+      ],
+      "right": [
+        "#D9D8D9",
+        "#D9D9DA",
+        "#D9D8DA",
+        "#D9D8D9",
+        "#D9D8D9",
+        "#D8D8D9",
+        "#D9D8D9",
+        "#D8D7D9",
+        "#D8D8D9"
+      ]
+    },
+    "floor": {
+      "at": 900,
+      "colour": "#9F9FA1"
+    },
+    "small": {
+      "file": "329d7db10c63a3fb177c6aee6ba2cf43f16b6ddee1c3f939abbe8670eca953fb.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 5308
+    }
+  },
+  "tracked": {
+    "file": "5d433af213799bc592a21022216d8adc521b7c55022a2fb63d12515ecde6fe14.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 17226,
+    "points": [
+      [
+        0.425,
+        0.284
+      ],
+      [
+        0.443,
+        0.269
+      ],
+      [
+        0.451,
+        0.27
+      ],
+      [
+        0.46,
+        0.27
+      ],
+      [
+        0.43,
+        0.269
+      ],
+      [
+        0.428,
+        0.269
+      ],
+      [
+        0.426,
+        0.268
+      ],
+      [
+        0.498,
+        0.279
+      ],
+      [
+        0.448,
+        0.276
+      ],
+      [
+        0.439,
+        0.299
+      ],
+      [
+        0.422,
+        0.298
+      ],
+      [
+        0.572,
+        0.362
+      ],
+      [
+        0.367,
+        0.371
+      ],
+      [
+        0.562,
+        0.454
+      ],
+      [
+        0.258,
+        0.456
+      ],
+      [
+        0.568,
+        0.357
+      ],
+      [
+        0.255,
+        0.372
+      ],
+      [
+        0.566,
+        0.335
+      ],
+      [
+        0.263,
+        0.353
+      ],
+      [
+        0.577,
+        0.329
+      ],
+      [
+        0.272,
+        0.347
+      ],
+      [
+        0.571,
+        0.339
+      ],
+      [
+        0.274,
+        0.353
+      ],
+      [
+        0.504,
+        0.569
+      ],
+      [
+        0.384,
+        0.571
+      ],
+      [
+        0.526,
+        0.734
+      ],
+      [
+        0.385,
+        0.73
+      ],
+      [
+        0.577,
+        0.891
+      ],
+      [
+        0.394,
+        0.884
+      ],
+      [
+        0.594,
+        0.91
+      ],
+      [
+        0.417,
+        0.904
+      ],
+      [
+        0.503,
+        0.936
+      ],
+      [
+        0.296,
+        0.927
+      ]
+    ]
+  }
+}
