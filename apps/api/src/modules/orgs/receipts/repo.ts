@@ -11,6 +11,7 @@ import {
   memberPaymentMethodSchema,
   partMinor,
   partPeriod,
+  isMadeUpName,
   receiptAmounts,
   receiptBalance,
   saleTaxSchema,
@@ -19,14 +20,12 @@ import {
   type SaleReceipt,
 } from "@app/shared";
 import { z } from "zod";
-import { displayNameFromEmail } from "../../auth/service.js";
 import { billItemSql } from "../memberships/billsSql.js";
 import { appliedOf, keptTaxes } from "../memberships/taxesSql.js";
 
 /** The staff member as a receipt names them, or nobody: a name the sign-up made from their email ("kd.square1"), or one
  *  that holds an address, is never printed on a customer's receipt (Kd, 2026-12-25). */
-const staffName = (r: { by: string | null; by_email: string | null }): string | null =>
-  r.by === null || r.by.includes("@") || r.by === "New User" || (r.by_email !== null && r.by === displayNameFromEmail(r.by_email)) ? null : r.by;
+const staffName = (r: { by: string | null; by_email: string | null }): string | null => (isMadeUpName(r.by, r.by_email) ? null : r.by);
 
 /** The gym's next receipt number, as the CTE `n` (`number`) of the statement that writes
  *  the payment, refund or sale it is for: the count and the row move together or not at

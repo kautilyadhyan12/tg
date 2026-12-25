@@ -15,7 +15,7 @@ import { MEMBERSHIP_PRICE_MINOR_MAX, SALES_TAX_PCM_MAX, TAX_RATES_MAX } from "./
 import { isRealDay } from "./discounts.js";
 import { saleRefundSchema } from "./saleRefunds.js";
 import { VISIBLE_TEXT } from "./visibleText.js";
-import { supportedCountrySchema, type SupportedCountry } from "./orgs.js";
+import { TAX_NUMBERS_MAX, TAX_NUMBER_MAX, taxNumberSchema } from "./taxNumbers.js";
 
 export const PRODUCT_NAME_MAX = 80;
 /** How many products a gym can have on sale at once. */
@@ -41,28 +41,6 @@ export const TAX_NAME_MAX = 30;
 export function taxIncludedForCountry(country: string | null): boolean {
   const code = country === null ? "" : country.trim().toUpperCase();
   return code !== "US" && code !== "CA";
-}
-
-/** The tax a business in each country charges, by the name its tax office uses (18b-iv):
- *  what the tax box suggests, never a rate. A total Record, so a country added to the list
- *  without its tax name does not compile. */
-const COUNTRY_TAX_NAME: Readonly<Record<SupportedCountry, string>> = {
-  US: "Sales tax",
-  GB: "VAT",
-  IE: "VAT",
-  FR: "VAT",
-  ES: "VAT",
-  IN: "GST",
-  AU: "GST",
-  CA: "GST",
-  JP: "Consumption tax",
-};
-
-/** The tax name a gym in this country is offered; null with no country, or one not served. */
-export function taxNameForCountry(country: string | null): string | null {
-  if (country === null) return null;
-  const parsed = supportedCountrySchema.safeParse(country.trim().toUpperCase());
-  return parsed.success ? COUNTRY_TAX_NAME[parsed.data] : null;
 }
 
 /** A typed rate as thousandths of a percent, or null where it is not plainly a rate:
@@ -273,14 +251,25 @@ export type GymTaxRate = z.infer<typeof gymTaxRateSchema>;
 
 /** The gym's tax: its rates, by name, and whether its prices already hold the tax or it is
  *  added on top. One way for the whole gym, as a country charges it. */
-export const salesTaxSchema = z.object({ included: z.boolean(), rates: z.array(gymTaxRateSchema).max(TAX_RATES_MAX) }).strict();
+export const salesTaxSchema = z
+  .object({
+    included: z.boolean(),
+    rates: z.array(gymTaxRateSchema).max(TAX_RATES_MAX),
+    /** The tax numbers its receipts show (30a-i): `numberOfTax` says which is a rate's. */
+    numbers: z.array(taxNumberSchema).max(TAX_NUMBERS_MAX),
+    /** May add, change and take off a rate's number (`org.manage`). */
+    canNumber: z.boolean(),
+  })
+  .strict();
 export type SalesTax = z.infer<typeof salesTaxSchema>;
 
 /** Whether the gym's prices hold the tax. */
 export const taxModeRequestSchema = z.object({ included: z.boolean() }).strict();
 export type TaxModeRequest = z.infer<typeof taxModeRequestSchema>;
 
-export const saveTaxRateRequestSchema = z.object({ name: taxNameSchema, pcm: ratePcmSchema }).strict();
+/** `number`: the tax's own number on receipts, as typed (30a-i); null or empty takes it off, and left out it stays as it
+ *  is. Only for whoever may change tax numbers. */
+export const saveTaxRateRequestSchema = z.object({ name: taxNameSchema, pcm: ratePcmSchema, number: z.string().max(TAX_NUMBER_MAX * 2).nullable().optional() }).strict();
 export type SaveTaxRateRequest = z.infer<typeof saveTaxRateRequestSchema>;
 
 /** WHAT CHARGES ONE RATE, set in one press (18b-iii): the gym's membership types, or its
@@ -692,6 +681,7 @@ export const REGISTER_WORDS = {
   changed: "This product changed while you had it open, or one was sold. Nothing was saved: check it and try again.",
   no_selling: "Selling isn't part of your role. Ask the owner to turn on \"Record members' payments\" for you.",
   no_managing: "Changing products and tax isn't part of your role. Ask the owner to turn on \"Change membership types and prices\" for you.",
+  no_numbers: "Changing the tax numbers on receipts isn't part of your role. Ask the owner to change them.",
 } as const;
 
 /** A product priced in a money the gym no longer uses (it changed its country): it is

@@ -75,6 +75,7 @@ export * from "./appCancel.js";
 export * from "./myCancel.js";
 export * from "./undoCancel.js";
 export * from "./taxNumbers.js";
+export * from "./personName.js";
 export * from "./receipts.js";
 export * from "./memberBillRules.js";
 export * from "./membershipChange.js";

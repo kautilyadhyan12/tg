@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { orgWords } from '@app/shared';
+import { isMadeUpName, orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
+import AskName from './AskName';
 import ConsoleBanner from './ConsoleBanner';
 import { BusinessTermsLine } from './BusinessTerms';
 import ConsolePageGuard from './ConsolePageGuard';
@@ -324,7 +325,15 @@ function NewButton({ offer }) {
   );
 }
 
+/** Nobody has typed this account's name yet: it is asked before any page opens, once (30a-i). */
 export default function ConsoleLayout({ children }) {
+  const { user } = useAuth();
+  const { search } = useLocation();
+  if (typeof user?.displayName === 'string' && isMadeUpName(user.displayName, user.email)) return <AskName look={consoleLook(search, import.meta.env.DEV)} />;
+  return <ConsoleShell>{children}</ConsoleShell>;
+}
+
+function ConsoleShell({ children }) {
   const { orgSlug } = useParams();
   const { pathname, search, key: visit } = useLocation();
   const { user } = useAuth();

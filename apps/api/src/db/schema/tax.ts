@@ -43,6 +43,6 @@ export const gymTaxDetails = pgTable(
   (t) => [
     unique("gym_tax_details_gym_id_uq").on(t.gymId, t.id),
     check("gym_tax_details_name_check", sql`${t.registeredName} IS NULL OR char_length(${t.registeredName}) BETWEEN 1 AND 120`),
-    check("gym_tax_details_numbers_check", sql`jsonb_typeof(${t.numbers}) = 'array' AND jsonb_array_length(${t.numbers}) <= 3`),
+    check("gym_tax_details_numbers_check", sql`jsonb_typeof(${t.numbers}) = 'array' AND jsonb_array_length(${t.numbers}) <= 20`),
   ],
 );

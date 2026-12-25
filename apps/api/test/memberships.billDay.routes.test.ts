@@ -537,7 +537,7 @@ d("billing everyone on one day of the month (real Postgres)", () => {
       const receiptOf = async (billId: string) =>
         (await sql<{ n: number }[]>`SELECT receipt_number AS n FROM gym_member_payments WHERE gym_id = ${gymId} AND bill_id = ${billId}`)[0]?.n;
       const maysApp = await makeUser("fee-receipt-member");
-      const withTax = await send("PATCH", `/v1/orgs/${gymId}`, owner.cookies, { taxDetails: { registeredName: "Bday Fitness LLC", numbers: [{ kind: "us_tax_id", label: null, value: "94-2404110" }] } });
+      const withTax = await send("PATCH", `/v1/orgs/${gymId}`, owner.cookies, { taxDetails: { registeredName: "Bday Fitness LLC", numbers: [{ kind: "us_tax_id", label: null, value: "94-2404110" }], was: { registeredName: null, numbers: [] } } });
       expect(withTax.statusCode, withTax.body).toBe(200);
       await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${maysApp.userId}, ${maya})`;
 

@@ -770,12 +770,13 @@ export function rateRemoveBlock(rate) {
   return `${rate.name} can't be removed: ${rateUses(rate).replace(/^Charged on /, 'it is charged on ')}${change}${held}`;
 }
 
+/** `number`: the tax's number on receipts as typed (30a-i); null until it is, and the box then shows the one it has. */
 export function emptyRateDraft() {
-  return { id: null, name: '', rate: '' };
+  return { id: null, name: '', rate: '', number: null };
 }
 
 export function draftFromRate(rate) {
-  return { id: rate.id, name: rate.name, rate: pcmToTaxRateText(rate.pcm) };
+  return { id: rate.id, name: rate.name, rate: pcmToTaxRateText(rate.pcm), number: null };
 }
 
 /** What is wrong with a rate form, by box; empty where it can be saved. The name's line
@@ -794,7 +795,7 @@ export function rateProblems(draft, country = null) {
 
 /** The rate form as the server takes it. Call only with no problems. */
 export function rateBody(draft) {
-  return { name: draft.name.trim(), pcm: taxRateToPcm(draft.rate) };
+  return { name: draft.name.trim(), pcm: taxRateToPcm(draft.rate), ...(typeof draft.number === 'string' ? { number: draft.number.trim() } : {}) };
 }
 
 /** A question's sentence split for a box in the middle: "Void this sale?" its title, the rest under it. */

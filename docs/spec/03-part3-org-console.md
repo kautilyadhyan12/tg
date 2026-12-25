@@ -4728,7 +4728,7 @@ of them works out a rate, and no help page of theirs was found that prints a tax
 
 **30a. The business's tax numbers, and India's tax invoice.**
 - **Where.** Settings, in the box that holds the business's postal address (the one a receipt already asks for):
-  **Tax numbers**, up to three. Each is a kind picked from the country's own list, and the number: India **GSTIN** ·
+  **Tax numbers**, up to three (no limit of three since 2026-12-26). Each is a kind picked from the country's own list, and the number: India **GSTIN** ·
   Canada **GST/HST number**, **QST number**, **PST number** · the United Kingdom, Ireland, France and Spain **VAT
   number** · Australia **ABN** · Japan **Registration number** · the United States **Tax ID** · and **Other**, with a
   label of its own of up to 30 characters. Saved by whoever may change the business's details. The job's plan says
@@ -4765,11 +4765,17 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   at 5% with no input tax credit since 22 September 2025, 18% before: the business types its own.
 
 **What 30a-i built** (`rulings/2026-12-25-30a-i.md`).
-- **Settings, business details:** Tax numbers, up to three, and **Registered name**, saved with the form's one Save. A
-  country whose receipts must show a number opens with its box ready; the United States opens with only the button that
-  adds one. Kinds: India GSTIN · Canada GST/HST, QST, PST · the United Kingdom, Ireland and France VAT number · Spain NIF
-  or VAT number · Australia ABN · Japan Registration number · the United States Tax ID · everywhere, another number with
-  a name of its own.
+- **A tax and its number are one thing** (Kd, 2026-12-26). The form that adds or changes a tax on Sell, Memberships, a
+  product or a membership asks its name, its percentage and its number (optional), and each tax's row shows all three.
+  Which number is a tax's is one rule for every page and the server (`numberOfTax`): the country's own where the tax's
+  name goes with it, so CGST and SGST share the GSTIN, else one by the tax's own name ("City tax number"). A tax renamed
+  takes its number with it, and a tax removed takes it off, in the same step on the server (`followTaxes`). Whoever may
+  change prices but not the business's details sees the number and cannot type one.
+- **Settings, business details:** Tax numbers lists every tax charged, by its name and percentage, with the box for its
+  number; the country's own number before there is a tax (none in the United States); and any other number, with a name of
+  its own. Twenty at most. **Registered name** beside them, all saved with the form's one Save. Numbers changed on another
+  page meanwhile: the Save is refused, the boxes show the newest, and what was typed stays. Kinds: India GSTIN · Canada GST/HST, QST, PST · the United Kingdom, Ireland and France VAT number · Spain NIF
+  or VAT number · Australia ABN · Japan Registration number · the United States Tax ID.
 - **What is refused:** anything but letters, digits, spaces, hyphens, full stops and slashes; a GSTIN whose State or
   check character is wrong; the same number twice; another country's kind, but for one it already had; and a **Social
   Security number** (three digits, two and four, or a number called one, anywhere; in the United States also nine digits
@@ -4782,16 +4788,11 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   more than one rate). "Subtotal" before a tax added on top, where something else stands above it; "Before tax" where
   the prices hold it.
 - **Japan:** a rate's tax is rounded once for the whole sale (`basketAmounts`).
-- **A missing number** is asked for on a receipt that charged tax and beside the tax rates, only of whoever may add it,
+- **A missing number** of the country's own is asked for on a receipt that charged tax, only of whoever may add it,
   never in the United States. A receipt already given is said to stay as it was.
-- **The taxes and their numbers are named to each other.** Tax numbers says which taxes are charged, with a button to the tax
-  rates. The country's usual tax goes with the country's number (HST with the GST/HST number, CGST with the GSTIN); a tax
-  nobody has listed gets a type by its own name ("Bottle fee number"), and Add another number opens on the first with no
-  number. The Tax page, on Sell and on Memberships, names the numbers on the receipts and asks after a tax with none.
-  Renaming or removing a tax says its number is still on receipts, with the button to it; three held says to remove one
-  first; staff who may not change them are told the owner can.
-- **"Staff: Sam Desk"** on a receipt is the name that person typed. One made from an email address is left off; **Your
-  name** in Your account is where it is typed.
+- **"What's your name?"** is asked once, before any console page opens, of an owner or staff member whose account still has
+  the name it was made with (the front of their email, or "New User"). **"Staff: Sam Desk"** on a receipt is the name that
+  person typed; one never typed is left off. It is changed in **Your name**, in Your account.
 - **Every owner is emailed** when one changes, and Staff activity says so; neither repeats the number.
 - **The payments download** has a last column, "Tax numbers on receipt".
 - **The member's receipt in the phone app** is sent without any of this until Stage 5 item 16e.

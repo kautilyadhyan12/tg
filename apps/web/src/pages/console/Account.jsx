@@ -18,9 +18,6 @@ import { handOverPath, leavesOnDelete, namesText, ownedForDelete } from '../dele
 // The third look (V11-e; boards `Account`, `PhoneSettingsDesk`): opened from your name at the foot
 // of the menu, or from More on a phone; each step in the one Delete account box.
 
-/** The name the sign-up made from the email, which nobody typed. */
-const madeFromEmail = (name, email) => name !== '' && name === email.split('@')[0];
-
 /** Your name, as staff, members and receipts see it (30a-i): an account made with an email code starts on the front of the
  *  email, and the console had nowhere to change it. */
 function YourName({ user, onSaved }) {
@@ -60,7 +57,6 @@ function YourName({ user, onSaved }) {
           }}
         />
       </label>
-      {madeFromEmail(saved, user?.email || '') ? <p className="c-s14 c-t1 m-0">This came from your email, so it isn&apos;t on receipts. Type the name you go by.</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="c-btn c-btn-p" disabled={!changed || state.busy}>
           {state.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}

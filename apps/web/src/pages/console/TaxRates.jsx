@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
@@ -8,9 +8,10 @@ import SentencePlace from '../../components/console/SentencePlace';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
+import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
 import { placeFor } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
-import { missingTaxNumber, numberLeft, numbersOnReceipts } from './taxNumbersView';
+import { numberRemovedWith, rateNumberHint, rateNumberLine, rateNumberProblem, rateNumberShown } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -30,7 +31,7 @@ import {
   taxModes,
   taxNameHint,
 } from './sellView';
-import { TAX_RATES_MAX } from '@app/shared';
+import { TAX_NUMBER_MAX, TAX_RATES_MAX } from '@app/shared';
 
 // TAX (spec Part 3 §14.3; ROADMAP 18b-iii): the gym's named tax rates and whether its prices
 // hold the tax, one box drawn on Sell and on Memberships, since products and memberships
@@ -40,16 +41,25 @@ import { TAX_RATES_MAX } from '@app/shared';
 // same box on both pages (Kd's click-through of 30a-i: a rate ticked for the products alone read
 // as if the memberships charged it). A rate just added opens that box by itself (his earlier one:
 // a rate added and charged on nothing read as if it were done).
+//
+// A TAX AND ITS NUMBER ARE ONE THING (30a-i; Kd, 2026-12-26): each row shows the number receipts print for it, and the
+// form that asks a tax's name and rate asks its number. Settings shows the same ones, by the same rule.
 
 const LINE = { borderTop: '1px solid var(--line)' };
 const BAD = { color: 'var(--bad)' };
 
 /** `nested`: drawn inside another form, so it is a group, not a form of its own, and Enter
  *  saves the rate rather than the form around it. `country`: the gym's, whose own tax the
- *  name box suggests (18b-iv). */
-function RateForm({ draft, setDraft, busy, error, onSave, onCancel, nested = false, rates = [], country = null }) {
+ *  name box suggests (18b-iv). `tax`: its rates and numbers; the number is asked of whoever may change it.
+ *  `onNumber`: the form was opened to type the number, so the cursor is there. */
+function RateForm({ draft, setDraft, busy, error, onSave, onCancel, tax, nested = false, onNumber = false, country = null }) {
   const problems = draft.pressed ? rateProblems(draft, country) : {};
+  const numberProblem = rateNumberProblem(tax, country, draft);
   const id = useId();
+  const numberRef = useRef(null);
+  useEffect(() => {
+    if (onNumber) numberRef.current?.focus();
+  }, [onNumber]);
   const set = (patch) => setDraft((was) => ({ ...was, ...patch }));
   const Box = nested ? 'div' : 'form';
   const how = nested
@@ -84,7 +94,17 @@ function RateForm({ draft, setDraft, busy, error, onSave, onCancel, nested = fal
         <input id={`${id}-rate`} className="c-input" style={{ maxWidth: 160 }} inputMode="decimal" value={draft.rate} disabled={busy} onChange={(e) => set({ rate: e.target.value })} />
         {problems.rate ? <p className="c-s14 m-0" style={BAD}>{problems.rate}</p> : null}
       </div>
-      <p className="c-hint m-0">{draft.id === null ? RATE_HINT : rateChangeNote(rates.find((r) => r.id === draft.id))}</p>
+      {tax.canNumber ? (
+        <div className="c-field">
+          <label className="c-label" htmlFor={`${id}-number`}>
+            Tax number (optional)
+          </label>
+          <input id={`${id}-number`} ref={numberRef} className="c-input" style={{ maxWidth: 280 }} value={rateNumberShown(tax, country, draft)} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => set({ number: e.target.value })} />
+          <p id={`${id}-number-hint`} className="c-hint m-0">{rateNumberHint(tax, country, draft)}</p>
+          {numberProblem !== null ? <p className="c-s14 m-0" style={BAD} role="alert">{numberProblem}</p> : null}
+        </div>
+      ) : null}
+      <p className="c-hint m-0">{draft.id === null ? RATE_HINT : rateChangeNote(tax.rates.find((r) => r.id === draft.id))}</p>
       <div className="flex flex-wrap gap-2">
         <button type={nested ? 'button' : 'submit'} className="c-btn c-btn-p c-btn-lg" disabled={busy} onClick={nested ? onSave : undefined}>
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
@@ -101,9 +121,10 @@ function RateForm({ draft, setDraft, busy, error, onSave, onCancel, nested = fal
 
 /** A tax rate added from inside another form (a product's, a membership type's): the box
  *  opens where Add a tax rate was pressed, and the new rate is picked there at once.
- *  `onPage` takes the Sell page the server answers with; `onAdded` the new rate. */
+ *  `tax`: the gym's rates and numbers, and whether this person may change a number. `onPage` takes the
+ *  Sell page the server answers with; `onAdded` the new rate. */
 /** `onTyped(true)` once something is typed in it, `onTyped(false)` while it is empty. */
-export function NewRateInline({ gymId, country = null, onPage = null, onAdded, onCancel, onTyped = null }) {
+export function NewRateInline({ gymId, tax, country = null, onPage = null, onAdded, onCancel, onTyped = null }) {
   const [draft, setDraft] = useState(emptyRateDraft);
   const typed = draftKey(draft) !== draftKey(emptyRateDraft());
   useEffect(() => {
@@ -111,7 +132,7 @@ export function NewRateInline({ gymId, country = null, onPage = null, onAdded, o
   }, [typed, onTyped]);
   const [state, setState] = useState({ busy: false, error: null });
   const save = async () => {
-    if (Object.keys(rateProblems(draft, country)).length > 0) {
+    if (Object.keys(rateProblems(draft, country)).length > 0 || rateNumberProblem(tax, country, draft) !== null) {
       setDraft((was) => ({ ...was, pressed: (was.pressed || 0) + 1 }));
       return;
     }
@@ -121,13 +142,15 @@ export function NewRateInline({ gymId, country = null, onPage = null, onAdded, o
       const page = await registerService.addTaxRate(gymId, body);
       const made = page.tax.rates.find((r) => r.name.toLowerCase() === body.name.toLowerCase());
       if (onPage !== null) onPage(page);
+      // Settings shows the business's taxes and their numbers from the console's one read of it.
+      refreshConsoleOrgsAfterChange();
       setState({ busy: false, error: null });
       if (made !== undefined) onAdded(made);
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't add that tax rate. Try again.") });
     }
   };
-  return <RateForm nested country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={onCancel} />;
+  return <RateForm nested tax={tax} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={onCancel} />;
 }
 
 const CHARGE_GROUPS = [
@@ -285,9 +308,6 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
   const canManage = page.canManage;
   const rates = page.tax.rates;
   const full = rates.length >= TAX_RATES_MAX;
-  // A business that charges tax with no tax number on its receipts, for whoever may add one (30a-i).
-  const missing = missingTaxNumber(org);
-  const onReceipts = numbersOnReceipts(org, rates);
   const [draft, setDraft] = useState(null);
   const [state, setState] = useState({ busy: false, error: null, done: null });
   const [asking, setAsking] = useState(null);
@@ -311,14 +331,15 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
     setState({ busy: false, error: null, done: null });
   };
   // `at`: the rate a refusal is said under; `doneAt`: where it is said once done (null: the top).
-  // `left`: a number of the tax's that is still on receipts once it is done.
-  const run = async (work, done, at = null, doneAt = at, left = null) => {
+  const run = async (work, done, at = null, doneAt = at) => {
     setNoteAt(at);
     setState({ busy: true, error: null, done: null });
     try {
       onPage(await work());
+      // Settings shows the business's taxes and their numbers from the console's one read of it.
+      refreshConsoleOrgsAfterChange();
       setNoteAt(doneAt);
-      setState({ busy: false, error: null, done, left });
+      setState({ busy: false, error: null, done });
       return true;
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null });
@@ -328,7 +349,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
   };
   const save = async () => {
     if (draft === null) return;
-    if (Object.keys(rateProblems(draft, country)).length > 0) {
+    if (Object.keys(rateProblems(draft, country)).length > 0 || rateNumberProblem(page.tax, country, draft) !== null) {
       setDraft((was) => ({ ...was, pressed: true }));
       return;
     }
@@ -340,6 +361,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       try {
         const now = await registerService.addTaxRate(gymId, body);
         onPage(now);
+        refreshConsoleOrgsAfterChange();
         const made = now.tax.rates.find((r) => r.name.toLowerCase() === body.name.toLowerCase());
         setState({ busy: false, error: null, done: `${label} added. Now tick what charges it.` });
         setDraft(null);
@@ -351,8 +373,9 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       return;
     }
     const was = rates.find((r) => r.id === draft.id);
-    const left = was === undefined ? null : numberLeft(org, was, rates.map((r) => (r.id === was.id ? { ...r, name: body.name } : r)));
-    const ok = await run(() => registerService.changeTaxRate(gymId, draft.id, body), `${label} saved. ${RATE_CHANGE_NOTE}`, draft.id, draft.id, left);
+    // Only its number was changed: what is said is about receipts, never about a new rate.
+    const onlyNumber = was !== undefined && was.name === body.name && was.pcm === body.pcm;
+    const ok = await run(() => registerService.changeTaxRate(gymId, draft.id, body), onlyNumber ? `Saved. New receipts show it. Receipts you've already given don't change.` : `${label} saved. ${RATE_CHANGE_NOTE}`, draft.id);
     if (ok) setDraft(null);
   };
   const cancel = () => {
@@ -360,17 +383,14 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
     clear();
   };
 
+  // Opens a tax's form: `onNumber` puts the cursor in its number.
+  const edit = (rate, onNumber = false) => {
+    setDraft({ ...draftFromRate(rate), onNumber });
+    setAsking(null);
+    setChoosing(null);
+    clear();
+  };
   const numbersTo = placeFor(org?.slug, viewerPrivileges(org), 'taxNumbers');
-  // Under what was just done, where a number of that tax is still on receipts.
-  const leftNote =
-    state.done !== null && typeof state.left === 'string' ? (
-      <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-left">
-        <span className="c-s14 c-t1">{`Your receipts still show ${state.left}.`}</span>
-        <PlaceLink to={numbersTo} guard={draft !== null}>
-          Open tax numbers
-        </PlaceLink>
-      </span>
-    ) : null;
 
   return (
     <section className="c-card c-touch-44 p-4 md:p-6 flex flex-col gap-4" aria-label="Tax" id="tax">
@@ -378,23 +398,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
         <div className="flex flex-col gap-1 min-w-0">
           <h2 className="c-h2">Tax rates</h2>
           <p className="c-s14 c-t2 m-0">{`${taxLine(page.tax)} Sell and Memberships share these tax rates.`}</p>
-          {otherTo !== null ? <PlaceLink to={otherTo}>{use === 'memberships' ? 'Open Sell' : 'Open Memberships'}</PlaceLink> : null}
-          {onReceipts !== null && rates.length > 0 ? (
-            <span className="flex flex-wrap items-center gap-2" data-testid="tax-numbers-held">
-              <span className="c-s14 c-t1">{onReceipts}</span>
-              <PlaceLink to={numbersTo} guard={draft !== null}>
-                Open tax numbers
-              </PlaceLink>
-            </span>
-          ) : null}
-          {missing !== null && rates.length > 0 ? (
-            <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-missing">
-              <span className="c-s14 c-t1">{missing.line}</span>
-              <PlaceLink to={numbersTo} guard={draft !== null}>
-                {missing.button}
-              </PlaceLink>
-            </span>
-          ) : null}
+          <span className="flex flex-wrap items-start gap-2">
+            {otherTo !== null ? <PlaceLink to={otherTo} guard={draft !== null}>{use === 'memberships' ? 'Open Sell' : 'Open Memberships'}</PlaceLink> : null}
+            <PlaceLink to={numbersTo} guard={draft !== null}>
+              Open tax numbers
+            </PlaceLink>
+          </span>
           {org !== null && numbersTo === null && rates.length > 0 ? <SentencePlace kind="taxNumbers" gym={org} /> : null}
         </div>
         {canManage ? (
@@ -407,24 +416,33 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       {canManage && locked && lockedNote !== null ? <p className="c-s14 c-t2 m-0">{lockedNote}</p> : null}
       {canManage && full ? <p className="c-s14 c-t2 m-0">{TOO_MANY_RATES}</p> : null}
 
-      {draft !== null && draft.id === null ? <RateForm rates={rates} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={cancel} /> : null}
+      {draft !== null && draft.id === null ? <RateForm tax={page.tax} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={cancel} /> : null}
       {state.done !== null && noteHere === null ? <SavedNote>{state.done}</SavedNote> : null}
-      {noteHere === null ? leftNote : null}
       {state.error !== null && draft === null && noteHere === null ? <Refusal>{state.error}</Refusal> : null}
 
       {rates.length > 0 ? (
         <ul className="c-items">
           {rates.map((rate) => {
             const block = rateRemoveBlock(rate);
-            const left = numberLeft(org, rate, rates.filter((r) => r.id !== rate.id));
+            const number = rateNumberLine(page.tax, country, rate);
+            const goes = numberRemovedWith(page.tax, country, rate);
+            const mayNumber = canManage && page.tax.canNumber;
             return (
               <li key={rate.id} className="c-item" data-testid="tax-rate-row">
                 {draft !== null && draft.id === rate.id ? (
-                  <RateForm rates={rates} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={cancel} />
+                  <RateForm tax={page.tax} onNumber={draft.onNumber === true} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={cancel} />
                 ) : (
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-col min-w-0">
                       <p className="c-s15 c-w6 c-t1 m-0">{rateLabel(rate)}</p>
+                      <p className="c-s14 c-t1 m-0 flex flex-wrap items-center gap-2" style={{ overflowWrap: 'anywhere' }} data-testid="tax-rate-number">
+                        {number ?? 'No tax number on your receipts.'}
+                        {number === null && mayNumber ? (
+                          <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => edit(rate, true)} aria-label={`Add the tax number of ${rate.name}`}>
+                            Add tax number
+                          </button>
+                        ) : null}
+                      </p>
                       <p className="c-s14 c-t2 m-0">{[rateUses(rate), rateLeavesOut(rate)].filter((words) => words !== null).join(' ')}</p>
                     </div>
                     {canManage ? (
@@ -432,7 +450,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                         <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setChoosing(rate.id); setAsking(null); clear(); }} aria-label={`Choose what's taxed with ${rate.name}`}>
                           Choose what&apos;s taxed
                         </button>
-                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setDraft(draftFromRate(rate)); setAsking(null); setChoosing(null); clear(); }} aria-label={`Edit ${rate.name}`}>
+                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => edit(rate)} aria-label={`Edit ${rate.name}`}>
                           Edit
                         </button>
                         <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setAsking(rate.id); setChoosing(null); clear(); }} aria-label={`Remove ${rate.name}`}>
@@ -443,7 +461,6 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                   </div>
                 )}
                 {state.done !== null && noteHere === rate.id ? <SavedNote>{state.done}</SavedNote> : null}
-                {noteHere === rate.id ? leftNote : null}
                 {state.error !== null && draft === null && noteHere === rate.id ? <Refusal>{state.error}</Refusal> : null}
                 {choosing === rate.id && canManage && !locked ? (
                   <ChargeBox
@@ -470,12 +487,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                   ) : (
                     <ConfirmInline
                       newLook
-                      question={`Remove ${rate.name}? Nothing charges it now. Sales and bills already made keep it.${left === null ? '' : ` Your receipts will still show ${left} until you remove that too.`}`}
+                      question={`Remove ${rate.name}? Nothing charges it now. Sales and bills already made keep it.${goes === null ? '' : ` ${goes} comes off new receipts too.`}`}
                       confirmLabel="Remove"
                       busy={state.busy}
                       onConfirm={() => {
                         setAsking(null);
-                        void run(() => registerService.removeTaxRate(gymId, rate.id), `${rate.name} removed.`, rate.id, null, left);
+                        void run(() => registerService.removeTaxRate(gymId, rate.id), `${rate.name} removed.`, rate.id, null);
                       }}
                       onCancel={() => setAsking(null)}
                     />

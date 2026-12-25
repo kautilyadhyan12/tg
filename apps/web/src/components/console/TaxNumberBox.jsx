@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { TAX_DETAILS_WORDS, TAX_NUMBER_MAX, readTaxDetails, taxNumberKindLabel } from '@app/shared';
-import { orgService, errorText } from '../../api/orgsApi';
+import { TAX_DETAILS_WORDS, TAX_NUMBER_MAX, readTaxDetails, taxNumberLabel } from '@app/shared';
+import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 
 // THE BUSINESS'S TAX NUMBER, TYPED ON THE RECEIPT THAT IS MISSING IT (spec Part 3 §14.9; ROADMAP 30a-i), as its postal
@@ -17,7 +17,8 @@ export default function TaxNumberBox({ gym, kind, onSaved, onCancel }) {
   const save = async (e) => {
     e.preventDefault();
     if (text.trim() === '' || saving) return;
-    const read = readTaxDetails({ registeredName: gym.taxDetails.registeredName, numbers: [{ kind, label: null, value: text }] }, gym.country, gym.taxDetails);
+    const was = gym.taxDetails;
+    const read = readTaxDetails({ registeredName: null, numbers: [{ kind, label: null, value: text }] }, gym.country);
     if (!read.ok) {
       setError(TAX_DETAILS_WORDS[read.problem]);
       return;
@@ -25,11 +26,12 @@ export default function TaxNumberBox({ gym, kind, onSaved, onCancel }) {
     setSaving(true);
     setError(null);
     try {
-      await orgService.updateOrg(gym.id, { taxDetails: read.details });
+      await orgService.updateOrg(gym.id, { taxDetails: { ...was, numbers: [...was.numbers, ...read.details.numbers], was } });
       // The rest of the console reads the business again, so Settings shows the number too.
       refreshConsoleOrgsAfterChange();
       onSaved();
     } catch (err) {
+      if (errorCode(err) === 'tax_moved_on') refreshConsoleOrgsAfterChange();
       setError(errorText(err, "We couldn't save the number. Please try again."));
       setSaving(false);
     }
@@ -38,7 +40,7 @@ export default function TaxNumberBox({ gym, kind, onSaved, onCancel }) {
   return (
     <form onSubmit={save} className="flex flex-col gap-2 w-full" style={{ maxWidth: 420 }} data-testid="tax-number-box">
       <label className="c-label" htmlFor={id}>
-        {taxNumberKindLabel(kind)}
+        {taxNumberLabel({ kind, label: null, value: '', taxRateId: null })}
       </label>
       <input
         id={id}

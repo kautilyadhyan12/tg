@@ -12,6 +12,7 @@ import {
   gymDetailsDraft,
   gymDetailsPatch,
   gymDetailsProblem,
+  rebaseGymDetails,
   sameGymDetails,
   timezoneChoices,
 } from '../../pages/console/gymDetailsView';
@@ -20,9 +21,7 @@ import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { SETTINGS_SECTION, placeFor } from '../../pages/console/consolePlaces';
 import { detailsLine } from '../../pages/console/settingsView';
 import { taxDraftIn } from '../../pages/console/taxNumbersView';
-import { useTaxRates } from '../../pages/console/useTaxRates';
-import { canOpenSell } from '../../pages/console/sellView';
-import { orgService, errorText } from '../../api/orgsApi';
+import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
 // A GYM CAN FINALLY FIX ITS OWN DETAILS — the web half of `PATCH /v1/orgs/:gymId`.
@@ -133,6 +132,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // read as a refusal of values the owner never sent.
       setSaved(false);
       setError(null);
+    } else {
+      setDraft(rebaseGymDetails(draft, lastOrgSeen, fresh));
     }
   }
 
@@ -159,10 +160,10 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   );
 
   // The side list's line is what the gym holds; Not saved while the boxes differ from it.
-  const unsaved = allowed && gymDetailsPatch(draft, serverOrg) !== null;
+  // The taxes it charges are changed on Sell and Memberships, never here, so they are always the prop's.
+  const server = { ...serverOrg, taxRates: org?.taxRates ?? [] };
+  const unsaved = allowed && gymDetailsPatch(draft, server) !== null;
   useSettingsState({ line: detailsLine(serverOrg), unsaved });
-  // The taxes set on Sell and Memberships: each can have its number here.
-  const rates = useTaxRates(org?.id, allowed && Boolean(serverOrg?.taxDetails) && canOpenSell(privileges));
 
   if (!allowed) return null;
 
@@ -177,7 +178,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
     setError(null);
   };
 
-  const patch = gymDetailsPatch(draft, serverOrg);
+  const patch = gymDetailsPatch(draft, server);
   /** DERIVED, NOT STORED, AND THE FIRST VERSION OF THIS SCREEN GOT IT WRONG.
    *
    *  It was set on submit — which is unreachable for the case it exists for. An
@@ -188,7 +189,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
    *
    *  Derived, the sentence appears the moment the box is emptied and no click is
    *  needed to earn it. */
-  const problem = gymDetailsProblem(draft, org?.orgType, serverOrg);
+  const problem = gymDetailsProblem(draft, org?.orgType, server);
   const canSave = patch !== null && problem === null && !saving && !readOnly;
   // A STRING, not "not null": the sentence below claims the country is missing,
   // and a missing FIELD (an api older than this build) is the same situation as
@@ -253,6 +254,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // control offering to redo the same request would be two buttons for one
       // act — and for the currency lock it would promise something that cannot
       // work however many times it is pressed.
+      // Somebody changed the tax numbers meanwhile: read the gym again, so the boxes show the newest beside what was typed.
+      if (errorCode(err) === 'tax_moved_on') refreshConsoleOrgsAfterChange();
       setError(errorText(err, `We couldn't save your ${words.it}'s details. Please try again.`));
     } finally {
       setSaving(false);
@@ -324,7 +327,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
           />
         </Field>
 
-        {serverOrg?.taxDetails ? <TaxNumbersFields draft={draft.tax} country={draft.country} rates={rates} ratesTo={placeFor(org.slug, privileges, 'sellTax')} guard={unsaved} onChange={(tax) => edit('tax', tax)} /> : null}
+        {serverOrg?.taxDetails ? <TaxNumbersFields draft={draft.tax} country={draft.country} taxes={server.taxRates} ratesTo={placeFor(org.slug, privileges, 'sellTax')} guard={unsaved} onChange={(tax) => edit('tax', tax)} /> : null}
 
         {draft.country === 'IN' && canManageBilling(viewerPrivileges(org)) ? (
           <Field label="Owner's mobile number">

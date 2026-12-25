@@ -26,7 +26,7 @@ import { decideTrialCheck, type TrialCheck } from "./trialFirstPeople.js";
 import { isOwnerAlertAction } from "./ownerAlerts/actions.js";
 import { recordAlerts } from "./ownerAlerts/repo.js";
 import { untickNewDetails } from "./gymPage/repo.js";
-import { saveTaxDetails, taxDetailsNow } from "./taxDetails/repo.js";
+import { saveTaxDetails, taxDetailsNote, taxDetailsNow, taxNames } from "./taxDetails/repo.js";
 import {
   ATTENDANCE_PAGE_LIMIT,
   ATTENDANCE_SUMMARY_LIMIT,
@@ -59,9 +59,9 @@ import {
   orgSubscriptionStatusSchema,
   orgTypeSchema,
   planIntervalSchema,
+  readTaxDetails,
   sameTaxDetails,
   taxDetailsSchema,
-  taxNumberLabel,
 } from "@app/shared";
 import type {
   BusinessAgreed,
@@ -78,6 +78,8 @@ import type {
   OrgType,
   PlanInterval,
   TaxDetails,
+  TaxDetailsProblem,
+  TaxDetailsRequest,
 } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -147,6 +149,8 @@ export interface MyOrgRow extends OrgRow {
   contactEmail: string | null;
   /** What its receipts show of its tax registration (30a-i); the service hands it only to whoever may change it. */
   taxDetails: TaxDetails;
+  /** The taxes it charges, by name; handed over with `taxDetails`. */
+  taxRates: { id: string; name: string; pcm: number }[];
   /** IS THIS GYM'S CONSOLE READ-ONLY — i.e. will every write route refuse it.
    *  Derived from the SAME lateral `subscription` comes out of, so this reader
    *  cannot disagree with itself about what a live plan is. Always a boolean
@@ -637,6 +641,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       contact_phone: string | null;
       contact_email: string | null;
       tax_details: unknown;
+      tax_rates: { id: string; name: string; pcm: number }[] | null;
       cheer_preset: string | null;
       cheer_sent_at: Date | null;
       nudge_preset: string | null;
@@ -662,6 +667,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            g.contact_email,
            (SELECT jsonb_build_object('registeredName', d.registered_name, 'numbers', d.numbers)
               FROM gym_tax_details d WHERE d.gym_id = g.id AND d.id = g.tax_details_id) AS tax_details,
+           (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'pcm', t.rate_pcm) ORDER BY lower(t.name), t.id)
+              FROM gym_tax_rates t WHERE t.gym_id = g.id) AS tax_rates,
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,
            s.privileges,
@@ -938,6 +945,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     contactPhone: r.contact_phone,
     contactEmail: r.contact_email,
     taxDetails: r.tax_details === null ? NO_TAX_DETAILS : taxDetailsSchema.parse(r.tax_details),
+    taxRates: r.tax_rates ?? [],
     // THE CONSOLE IS READ-ONLY EXACTLY WHEN THIS GYM HAS NO LIVE PLAN — Part 3
     // §4.2, and Kd's ruling of 2026-08-29 that it stops every member of staff.
     //
@@ -1095,8 +1103,9 @@ export interface OrgPatch {
   /** How members reach the gym, already read by the service; null clears one. */
   contactPhone?: string | null;
   contactEmail?: string | null;
-  /** What its receipts show from now on (30a-i), already read by the service; all of it, never a part. */
-  taxDetails?: TaxDetails;
+  /** What its receipts show from now on (30a-i), all of it, as it was typed: read here, under the gym's lock, against
+   *  the taxes and the country it has then. */
+  taxDetails?: TaxDetailsRequest;
 }
 
 /** What rides beside the gym on an update's answer: none of it is on the summary members read. */
@@ -1109,6 +1118,10 @@ export interface OrgExtras {
 }
 
 export type UpdateOrgOutcome =
+  /** A tax number that cannot be kept, and which rule says so. */
+  | { kind: "tax_refused"; problem: TaxDetailsProblem }
+  /** The numbers changed after the page read them. */
+  | { kind: "tax_moved_on" }
   | ({ kind: "updated"; org: OrgRow; changed: readonly string[] } & OrgExtras)
   | ({ kind: "unchanged"; org: OrgRow } & OrgExtras)
   /** RENAMED from `country_locked` in the T3 round-1 fix, because the old name
@@ -1311,28 +1324,24 @@ export async function updateOrg(
     const emailAfter = "contactEmail" in input.patch ? (input.patch.contactEmail ?? null) : emailBefore;
     if (emailAfter !== emailBefore) changed.push("contactEmail");
     const taxBefore = await taxDetailsNow(tx, input.gymId);
-    const taxAfter = input.patch.taxDetails ?? taxBefore;
+    const typedTax = input.patch.taxDetails;
+    let taxAfter = taxBefore;
+    if (typedTax !== undefined) {
+      const { was, ...typed } = typedTax;
+      const country = "country" in input.patch ? (input.patch.country ?? null) : before.country;
+      const read = readTaxDetails(typed, country, taxBefore, await taxNames(tx, input.gymId));
+      // The same save sent again after an answer that never arrived is not a change, and is never told it was too late.
+      if (!sameTaxDetails(taxBefore, was) && !(read.ok && sameTaxDetails(taxBefore, read.details))) return { kind: "tax_moved_on" };
+      if (!read.ok) return { kind: "tax_refused", problem: read.problem };
+      taxAfter = read.details;
+    }
     const taxChanged = !sameTaxDetails(taxBefore, taxAfter);
     if (changed.length === 0 && !taxChanged) {
       return { kind: "unchanged", org: before, postalAddress: postalBefore, billingMobile: mobileBefore, contactPhone: phoneBefore, contactEmail: emailBefore, taxDetails: taxBefore };
     }
-    // A note of its own, since every owner is emailed about it (30a-i): a receipt with a wrong number is a paper
-    // somebody else claims tax against. It names the kinds, never a number.
     if (taxChanged) {
       await saveTaxDetails(tx, input.gymId, taxAfter);
-      const same = { ...taxAfter, registeredName: taxBefore.registeredName };
-      await insertAudit(tx, {
-        actorUserId: input.actorUserId,
-        gymId: input.gymId,
-        action: "org.tax_numbers_changed",
-        targetType: "gyms",
-        targetId: input.gymId,
-        meta: {
-          changed: sameTaxDetails(taxBefore, same) ? "registered_name" : "numbers",
-          before: taxBefore.numbers.map(taxNumberLabel),
-          after: taxAfter.numbers.map(taxNumberLabel),
-        },
-      });
+      await insertAudit(tx, taxDetailsNote(input.gymId, input.actorUserId, taxBefore, taxAfter));
     }
 
     // Written out column by column rather than assembled from a loop over the

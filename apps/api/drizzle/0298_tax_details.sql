@@ -12,7 +12,7 @@ CREATE TABLE "gym_tax_details" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "gym_tax_details_gym_id_uq" UNIQUE("gym_id","id"),
 	CONSTRAINT "gym_tax_details_name_check" CHECK ("registered_name" IS NULL OR char_length("registered_name") BETWEEN 1 AND 120),
-	CONSTRAINT "gym_tax_details_numbers_check" CHECK (jsonb_typeof("numbers") = 'array' AND jsonb_array_length("numbers") <= 3),
+	CONSTRAINT "gym_tax_details_numbers_check" CHECK (jsonb_typeof("numbers") = 'array' AND jsonb_array_length("numbers") <= 20),
 	CONSTRAINT "gym_tax_details_gym_id_gyms_id_fk" FOREIGN KEY ("gym_id") REFERENCES "gyms"("id") ON DELETE cascade
 );--> statement-breakpoint
 ALTER TABLE "gyms" ADD COLUMN "tax_details_id" uuid;--> statement-breakpoint

@@ -389,7 +389,7 @@ function SellInAppField({ draft, set, problem, busy, sell }) {
   );
 }
 
-function TypeForm({ gymId, orgType, country, currency, options, taxRates, onRateAdded, draft, setDraft, problems, refused, busy, forWord, error, summary, sell, header, onSave, onCancel }) {
+function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNumbers, onRateAdded, draft, setDraft, problems, refused, busy, forWord, error, summary, sell, header, onSave, onCancel }) {
   const [addingRate, setAddingRate] = useState(false);
   const editing = draft.id !== null;
   const title = typeFormTitle(editing, forWord);
@@ -571,6 +571,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, onRate
         {addingRate ? (
           <NewRateInline
             gymId={gymId}
+            tax={{ rates: taxRates, numbers: taxNumbers?.numbers ?? [], canNumber: Boolean(taxNumbers) }}
             country={country}
             onAdded={(rate) => {
               setAddingRate(false);
@@ -1346,6 +1347,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
       currency={draftCurrency}
       options={classOptions(list, editing)}
       taxRates={list?.taxRates ?? []}
+      taxNumbers={org.taxDetails ?? null}
       onRateAdded={(rate) => setList((was) => (was === null ? was : { ...was, taxRates: [...was.taxRates.filter((r) => r.id !== rate.id), { id: rate.id, name: rate.name, pcm: rate.pcm }] }))}
       draft={draft}
       setDraft={setDraft}

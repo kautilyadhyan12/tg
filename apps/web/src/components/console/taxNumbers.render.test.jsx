@@ -1,20 +1,16 @@
 // The tax numbers box in Settings' business details, and what it sends (ROADMAP 30a-i). Only the network is mocked.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ROLE_PRIVILEGES, TAX_DETAILS_WORDS } from '@app/shared';
 
 const updateOrg = vi.fn();
-const getRegister = vi.fn();
-vi.mock('../../api/registerApi', () => ({ registerService: { get: getRegister } }));
+const refreshed = vi.fn();
 vi.mock('../../api/orgsApi', async (original) => ({ ...(await original()), orgService: { updateOrg } }));
-vi.mock('../../pages/console/consoleOrgs', async (original) => ({ ...(await original()), refreshConsoleOrgsAfterChange: () => undefined }));
+vi.mock('../../pages/console/consoleOrgs', async (original) => ({ ...(await original()), refreshConsoleOrgsAfterChange: refreshed }));
 vi.mock('../../pages/console/useWebsiteShows', async (original) => ({ ...(await original()), useWebsiteShows: () => ({ address: false, phone: false, email: false }) }));
 const GymDetailsPanel = (await import('./GymDetailsPanel')).default;
 
-beforeEach(() => {
-  getRegister.mockResolvedValue({ tax: { included: false, rates: [] } });
-});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -23,7 +19,7 @@ afterEach(() => {
 const none = { registeredName: null, numbers: [] };
 const org = (country, over = {}) => ({
   id: '11111111-1111-4111-8111-111111111111', name: 'Harbour Fitness', slug: 'harbour-fitness', orgType: 'gym', city: 'Toronto', country, timezone: 'America/Toronto', locale: 'en',
-  currencyDisplay: 'CAD', postalAddress: null, contactPhone: null, contactEmail: null, billingMobile: null, role: 'owner', privileges: [...ROLE_PRIVILEGES.owner], taxDetails: none, ...over,
+  currencyDisplay: 'CAD', postalAddress: null, contactPhone: null, contactEmail: null, billingMobile: null, role: 'owner', privileges: [...ROLE_PRIVILEGES.owner], taxDetails: none, taxRates: [], ...over,
 });
 const show = (gym) =>
   render(
@@ -34,74 +30,76 @@ const show = (gym) =>
 const box = () => screen.getByRole('group', { name: 'Tax numbers' });
 const save = () => screen.getByRole('button', { name: /^Save/ });
 
+const boxNamed = (name) => within(box()).getByRole('textbox', { name });
+const type = (el, value) => fireEvent.change(el, { target: { value } });
+
 describe('tax numbers in Settings', () => {
-  it("a Canadian business types its GST/HST number in the box that is there, and Save sends it with the form", async () => {
-    const gym = org('CA');
-    const kept = { registeredName: 'Harbour Fitness Inc.', numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001' }] };
+  it("every tax the business charges is there by its name and rate, with the box for its number, and Save sends each with its tax", async () => {
+    const taxRates = [{ id: 'r1', name: 'HST', pcm: 13000 }, { id: 'r2', name: 'kjgkjhk', pcm: 6000 }];
+    const gym = org('CA', { taxRates });
+    const kept = { registeredName: 'Harbour Fitness Inc.', numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001', taxRateId: null }, { kind: 'other', label: 'kjgkjhk number', value: '555', taxRateId: 'r2' }] };
     updateOrg.mockResolvedValue({ data: { org: gym, postalAddress: null, taxDetails: kept } });
     show(gym);
-    fireEvent.change(within(box()).getByRole('textbox', { name: 'GST/HST number' }), { target: { value: '123456789 RT0001' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Registered name' }), { target: { value: 'Harbour Fitness Inc.' } });
+    expect(within(box()).getAllByTestId('tax-number-row').map((el) => el.textContent)).toEqual(['HST 13%GST/HST number', 'kjgkjhk 6%kjgkjhk number']);
+    type(boxNamed('GST/HST number'), '123456789 RT0001');
+    type(boxNamed('kjgkjhk number'), '555');
+    type(screen.getByRole('textbox', { name: 'Registered name' }), 'Harbour Fitness Inc.');
+    // Leaving now would lose what was typed, so the button to the taxes asks first.
+    fireEvent.click(within(box()).getByRole('button', { name: 'Add or change a tax' }));
+    expect(within(box()).getByRole('group', { name: 'Leave this page?' })).toBeTruthy();
     fireEvent.click(save());
-    await waitFor(() => expect(updateOrg).toHaveBeenCalledWith(gym.id, { taxDetails: kept }));
+    await waitFor(() => expect(updateOrg).toHaveBeenCalledWith(gym.id, { taxDetails: { ...kept, was: none } }));
     // What the server answered stays in the boxes, with nothing left to save.
-    await waitFor(() => expect(within(box()).getByRole('textbox', { name: 'GST/HST number' }).value).toBe('123456789 RT0001'));
-    expect(screen.getByRole('textbox', { name: 'Registered name' }).value).toBe('Harbour Fitness Inc.');
+    await waitFor(() => expect(boxNamed('kjgkjhk number').value).toBe('555'));
+    expect(within(box()).getByRole('link', { name: 'Add or change a tax' }).getAttribute('href')).toBe('/console/harbour-fitness/sell#tax');
   });
 
-  it('a US business sees only the button that adds one, is told it is optional, and cannot save a Social Security number', () => {
-    show(org('US'));
-    expect(within(box()).queryAllByTestId('tax-number-row')).toHaveLength(0);
-    expect(box().textContent).toContain('Optional in the United States. Use your EIN, never your Social Security number.');
-    fireEvent.click(within(box()).getByRole('button', { name: 'Add a tax number' }));
-    fireEvent.change(within(box()).getByRole('textbox', { name: 'Tax ID' }), { target: { value: '078-05-1120' } });
+  it('in the United States every tax has its box too, and a Social Security number is not saved', () => {
+    show(org('US', { taxRates: [{ id: 'r1', name: 'Sales tax', pcm: 8250 }, { id: 'r2', name: 'City tax', pcm: 1000 }] }));
+    expect(box().textContent).toContain('Optional in the United States.');
+    expect(within(box()).getAllByRole('textbox')).toHaveLength(2);
+    expect(boxNamed('City tax number')).toBeTruthy();
+    type(boxNamed('Tax ID'), '078-05-1120');
     fireEvent.click(save());
     expect(updateOrg).not.toHaveBeenCalled();
     expect(screen.getByText(TAX_DETAILS_WORDS.social_security)).toBeTruthy();
   });
 
-  it('up to three, each removed by its own button', () => {
-    show(org('CA'));
-    fireEvent.click(within(box()).getByRole('button', { name: 'Add another number' }));
-    fireEvent.click(within(box()).getByRole('button', { name: 'Add another number' }));
-    expect(within(box()).getAllByTestId('tax-number-row')).toHaveLength(3);
-    expect(within(box()).queryByRole('button', { name: 'Add another number' })).toBeNull();
-    expect(within(box()).getByText('A receipt shows three at most. Remove one to add another.')).toBeTruthy();
-    fireEvent.click(within(box()).getByRole('button', { name: 'Remove QST number' }));
-    expect(within(box()).getAllByRole('textbox').map((el) => el.getAttribute('aria-label'))).toEqual(['GST/HST number', 'PST number']);
+  it('in India CGST and SGST share one box, for the GSTIN', () => {
+    show(org('IN', { taxRates: [{ id: 'r1', name: 'CGST', pcm: 2500 }, { id: 'r2', name: 'SGST', pcm: 2500 }] }));
+    expect(within(box()).getAllByTestId('tax-number-row').map((el) => el.textContent)).toEqual(['CGST 2.5% and SGST 2.5%GSTIN']);
   });
 
-  it('the taxes set on Sell and Memberships are named here with the button to them, and Add another number asks for the number of the one that has none', async () => {
-    getRegister.mockResolvedValue({ tax: { included: false, rates: [{ id: 'r1', name: 'HST', pcm: 13000 }, { id: 'r2', name: 'jhfjhg', pcm: 5000 }] } });
-    const gym = org('CA');
-    const kept = { registeredName: null, numbers: [{ kind: 'other', label: 'jhfjhg number', value: '555' }] };
-    updateOrg.mockResolvedValue({ data: { org: gym, postalAddress: null, taxDetails: kept } });
-    show(gym);
-    expect(await within(box()).findByText('Taxes you charge: HST 13% and jhfjhg 5%.')).toBeTruthy();
-    expect(within(box()).getByRole('link', { name: 'Open tax rates' }).getAttribute('href')).toBe('/console/harbour-fitness/sell#tax');
-    fireEvent.click(within(box()).getByRole('button', { name: 'Add another number' }));
-    // Its name is known, so there is only its number to type.
-    expect(within(box()).queryByLabelText('Name on the receipt')).toBeNull();
-    fireEvent.change(within(box()).getByRole('textbox', { name: 'jhfjhg number' }), { target: { value: '555' } });
-    // Leaving now would lose what was typed, so the button asks first.
-    fireEvent.click(within(box()).getByRole('button', { name: 'Open tax rates' }));
-    expect(within(box()).getByRole('group', { name: 'Leave this page?' })).toBeTruthy();
+  it('with no tax yet: the button that adds one, and a number of any other kind with a name of its own', () => {
+    show(org('CA'));
+    expect(within(box()).getByRole('link', { name: 'Add a tax you charge' })).toBeTruthy();
+    for (let i = 0; i < 5; i += 1) fireEvent.click(within(box()).getByRole('button', { name: 'Add another number' }));
+    expect(within(box()).getAllByTestId('other-number-row')).toHaveLength(5);
+    type(within(box()).getAllByRole('textbox', { name: 'Name on the receipt' })[1], 'Permit');
+    fireEvent.click(within(box()).getByRole('button', { name: 'Remove Permit' }));
+    expect(within(box()).getAllByTestId('other-number-row')).toHaveLength(4);
+  });
+
+  it('the numbers changed on another page meanwhile: the refusal is said, the newest is read, and what was typed stays', async () => {
+    const gym = org('CA', { taxRates: [{ id: 'r1', name: 'HST', pcm: 13000 }, { id: 'r2', name: 'Fee', pcm: 1000 }] });
+    updateOrg.mockRejectedValueOnce(Object.assign(new Error('409'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Somebody changed the tax numbers.' } } }));
+    const page = (g) => <MemoryRouter><GymDetailsPanel org={g} privileges={[...ROLE_PRIVILEGES.owner]} startOpen /></MemoryRouter>;
+    const { rerender } = render(page(gym));
+    type(boxNamed('Fee number'), '77');
     fireEvent.click(save());
-    await waitFor(() => expect(updateOrg).toHaveBeenCalledWith(gym.id, { taxDetails: kept }));
-  });
-
-  it('with no tax set, or where the taxes cannot be read, the boxes are as they were', async () => {
-    getRegister.mockRejectedValue(new Error('offline'));
-    show(org('CA'));
-    await waitFor(() => expect(getRegister).toHaveBeenCalled());
-    expect(within(box()).queryByTestId('taxes-charged')).toBeNull();
-    expect(within(box()).getByRole('textbox', { name: 'GST/HST number' })).toBeTruthy();
+    await waitFor(() => expect(refreshed).toHaveBeenCalled());
+    const now = { registeredName: null, numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001', taxRateId: null }] };
+    rerender(page({ ...gym, taxDetails: now }));
+    await waitFor(() => expect(boxNamed('GST/HST number').value).toBe('123456789 RT0001'));
+    expect(boxNamed('Fee number').value).toBe('77');
+    updateOrg.mockResolvedValue({ data: { org: gym, postalAddress: null, taxDetails: now } });
+    fireEvent.click(save());
+    await waitFor(() => expect(updateOrg).toHaveBeenLastCalledWith(gym.id, { taxDetails: { registeredName: null, numbers: [...now.numbers, { kind: 'other', label: 'Fee number', value: '77', taxRateId: 'r2' }], was: now } }));
   });
 
   it('whoever is not sent them sees no box', () => {
     show(org('CA', { taxDetails: null }));
     expect(screen.queryByRole('group', { name: 'Tax numbers' })).toBeNull();
-    expect(getRegister).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: 'Registered name' })).toBeNull();
   });
 });

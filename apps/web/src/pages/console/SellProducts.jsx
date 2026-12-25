@@ -47,8 +47,9 @@ export function SavedNote({ children }) {
 }
 
 /** `addingRate`: the tax rate box inside the form is open; held by the page, as what is typed in it is not saved either. */
-function ProductForm({ formId, gymId, country, currency, rates, onPage, draft, setDraft, busy, onSave, addingRate, setAddingRate, onRateTyped }) {
+function ProductForm({ formId, gymId, country, currency, tax, onPage, draft, setDraft, busy, onSave, addingRate, setAddingRate, onRateTyped }) {
   const formRef = useRef(null);
+  const rates = tax.rates;
   const problems = draft.pressed ? productProblems(draft, currency, rates) : {};
   useFirstProblem(formRef, draft.pressed);
   const ticked = rates.filter((r) => draft.taxRateIds.includes(r.id));
@@ -104,6 +105,7 @@ function ProductForm({ formId, gymId, country, currency, rates, onPage, draft, s
       {addingRate ? (
         <NewRateInline
           gymId={gymId}
+          tax={tax}
           country={country}
           onPage={onPage}
           onAdded={(rate) => {
@@ -371,7 +373,7 @@ export default function SellProducts({ gymId, country = null, page, locked, lock
             ) : null
           }
         >
-          <ProductForm formId={formId} gymId={gymId} country={country} currency={page.currency} rates={page.tax.rates} onPage={onPage} draft={draft} setDraft={setDraft} busy={state.busy} onSave={() => void save()} addingRate={addingRate} setAddingRate={setAddingRate} onRateTyped={setRateTyped} />
+          <ProductForm formId={formId} gymId={gymId} country={country} currency={page.currency} tax={page.tax} onPage={onPage} draft={draft} setDraft={setDraft} busy={state.busy} onSave={() => void save()} addingRate={addingRate} setAddingRate={setAddingRate} onRateTyped={setRateTyped} />
         </SidePanel>
       ) : null}
     </section>

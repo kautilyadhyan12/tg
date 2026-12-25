@@ -3,7 +3,7 @@
 // goes on showing what the business had that day. Every read carries the gym in its WHERE, and the database's own keys
 // refuse a receipt that points at another gym's row.
 import type { Sql, TransactionSql } from "postgres";
-import { NO_TAX_DETAILS, taxDetailsSchema, type TaxDetails } from "@app/shared";
+import { NO_TAX_DETAILS, sameTaxDetails, taxDetailsSchema, taxNumberLabel, type NamedTax, type TaxDetails } from "@app/shared";
 
 interface RawTaxDetails {
   registered_name: string | null;
@@ -23,6 +23,12 @@ export async function taxDetailsNow(sql: Sql | TransactionSql, gymId: string): P
   return detailsOf(row);
 }
 
+/** The gym's taxes by name, which name their own numbers. */
+export async function taxNames(sql: Sql | TransactionSql, gymId: string): Promise<NamedTax[]> {
+  const rows = await sql<{ id: string; name: string }[]>`SELECT id, name FROM gym_tax_rates WHERE gym_id = ${gymId} ORDER BY lower(name), id`;
+  return rows.map((r) => ({ id: r.id, name: r.name }));
+}
+
 /** What the gym had when this receipt was written; none for one from before it saved any. */
 export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: number): Promise<TaxDetails> {
   const [row] = await sql<RawTaxDetails[]>`
@@ -35,6 +41,21 @@ export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: numbe
       UNION ALL SELECT tax_details_id FROM gym_sale_refunds WHERE gym_id = ${gymId} AND receipt_number = ${number})`;
   return detailsOf(row);
 }
+
+/** The note kept of a change, since every owner is emailed about it: a receipt with a wrong number is a paper somebody
+ *  else claims tax against. It names the kinds, never a number. */
+export const taxDetailsNote = (gymId: string, actorUserId: string, before: TaxDetails, after: TaxDetails) => ({
+  actorUserId,
+  gymId,
+  action: "org.tax_numbers_changed",
+  targetType: "gyms",
+  targetId: gymId,
+  meta: {
+    changed: sameTaxDetails(before, { ...after, registeredName: before.registeredName }) ? "registered_name" : "numbers",
+    before: before.numbers.map(taxNumberLabel),
+    after: after.numbers.map(taxNumberLabel),
+  },
+});
 
 /** Saves them as the gym's own from now on, under the gym's row lock the caller holds: a receipt taken at the same
  *  instant waits for that lock in `nextReceipt`, and has either all of the old ones or all of the new. */

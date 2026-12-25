@@ -49,6 +49,7 @@ import { countUse, lockedDiscount, returnUse, takeUse, usedByMember, type Discou
 import { friendGiftOpen } from "../referrals/friendGiftRepo.js";
 import { friendPaymentGone, giftUseUndone, giveMemberGift, lockedWaitingGift, markUsed } from "../referrals/memberGiftRepo.js";
 import { ratesOf, readRates, taxIncludedOf } from "./taxRepo.js";
+import { taxDetailsNow } from "../taxDetails/repo.js";
 
 export interface ProductRow {
   id: string;
@@ -461,7 +462,8 @@ const saleColumns = (sql: Sql | TransactionSql) => sql`
 
 export interface RegisterRow {
   country: string | null;
-  tax: SalesTax;
+  /** Who may change the numbers is the service's to say. */
+  tax: Omit<SalesTax, "canNumber">;
   products: ProductRow[];
   archived: ProductRow[];
   archivedTotal: number;
@@ -493,10 +495,11 @@ export async function readRegister(
     WHERE p.gym_id = ${gymId} AND (p.archived_at IS NOT NULL) = ${archived}
     ORDER BY ${archived ? sql`p.archived_at DESC, p.id` : sql`lower(p.name), p.id`}
     LIMIT ${limit}`;
-  const [gymRows, included, rates, live, archived, archivedTotal, sales, totals, refunds] = await Promise.all([
+  const [gymRows, included, rates, details, live, archived, archivedTotal, sales, totals, refunds] = await Promise.all([
     sql<{ country: string | null }[]>`SELECT country FROM gyms WHERE id = ${gymId}`,
     taxIncludedOf(sql, gymId),
     readRates(sql, gymId, today),
+    taxDetailsNow(sql, gymId),
     readProducts(false, PRODUCTS_MAX),
     readProducts(true, PRODUCT_ARCHIVED_PAGE),
     sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_products WHERE gym_id = ${gymId} AND archived_at IS NOT NULL`,
@@ -538,7 +541,7 @@ export async function readRegister(
   if (gym === undefined || included === null) return null;
   return {
     country: gym.country,
-    tax: { included, rates },
+    tax: { included, rates, numbers: details.numbers },
     products: live.map(product),
     archived: archived.map(product),
     archivedTotal: archivedTotal[0]?.n ?? 0,
