@@ -339,8 +339,8 @@ RevenueCat's HMAC (`X-RevenueCat-Webhook-Signature: t=…,v1=…` over
 answers 200, and drops the dashboard's `TEST` and anything naming nobody of
 ours (since 21e-v an id of ours is a person's store id exactly as Postgres writes it). The
 record is read through entitlement `pro`: its product is
-`kwazo_pro:monthly` (`pro_us_m`, $7.99) or `kwazo_pro:yearly` (`pro_us_y`,
-$69.99), or Kd's own dashboard grant `rc_promo_pro_<duration>`; any other
+`kwazo_pro:monthly` (`pro_us_m`, $7.99, ₹199 in India) or `kwazo_pro:yearly` (`pro_us_y`,
+$69.99, ₹1,499 in India), or Kd's own dashboard grant `rc_promo_pro_<duration>`; any other
 product, or a plan with no end, changes nothing and is logged as an error.
 The plan ends at the store's date, or at the end of the store's grace
 while a payment is retried (`past_due`); a refund ends it at once; a cancel
@@ -361,13 +361,12 @@ hour with no newer answer is asked about again by itself. The gym plans'
 grant the plan; nothing on our side counts them as money.
 
 **As built (ROADMAP Stage 5 21i-i, 2026-12-15; `apps/api/src/modules/scanPacks`): extra photo scans.**
-100 scans for ₹49, paid once (Kd, 2026-12-09 and 2026-12-15, `rulings/2026-12-15-21i-i.md`): Google Play's
-one-time product `kwazo_scans_100`, offered to a member of a business on India's price list alone (a live
-membership of a business whose live plan is in rupees, with fewer than 15 scans a day of their own). Read
+Paid once (Kd, 2026-12-09 and 2026-12-15, `rulings/2026-12-15-21i-i.md`); what is sold, for how much and to whom is
+21l's, below (as first built: 100 for ₹49, to a member of a business on India's price list alone). Read
 from the same RevenueCat record, in the same locked step as the plan above, from `non_subscriptions`: each
-purchase from Google Play or the App Store gives its 100 scans once, by RevenueCat's own purchase id
-(`scan_packs`, unique); the Test Store and a gift give none; a list that does not parse gives and takes
-nothing, and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
+purchase from Google Play or the App Store gives its product's scans once, by RevenueCat's own purchase id
+(`scan_packs`, unique); the Test Store and a gift give none; a purchase that does not parse gives
+nothing, lets none be taken back (21l), and never stops the plan being read. A purchase gone from a newer answer than the one that gave it
 is refunded: it takes back what that pack has unused, packs spent oldest first, so a refund never reaches
 another pack's scans; one back in a newer answer is given back. That RevenueCat takes a refunded purchase out
 of the list, and keeps a consumed one in it, is UNVERIFIED (its documents do not say): 21i-iii proves both with
@@ -376,7 +375,7 @@ extra scan is spent and no pack offered: what he sets is what they get. Whose a 
 a pack holding a record as a plan does. Spending (`quotas/service.ts`): once the day's own scans are used,
 one extra scan, with its own row beside the scan's `metered_uses` row (`scan_pack_uses`), under the person's
 lock, never past 15 scans in a day (UTC, as the scan counter's day); a failed scan gives it back with its
-use. `GET /v1/nutrition/scan-packs` answers `offered`, `left`, `usableToday`, `mostADay`. Kept after an
+use. `GET /v1/nutrition/scan-packs` answers `offered`, `onSale` (21l), `left`, `usableToday`, `mostADay`. Kept after an
 account is removed for good, as a purchase's record; the uses are deleted with it; both are in Download
 my data.
 
@@ -398,9 +397,9 @@ and the larger of the rows and Redis's count is the count, so a Redis that resta
 row goes whatever Redis answers, and one of the plan's own given back takes the place of an extra one spent after it.
 
 **As built (ROADMAP Stage 5 21i-ii, 2026-12-15; `apps/mobile/src/screens/food/scanPack.ts`, `ScanPackBox.tsx`): the
-phone.** The meal camera says the day's own scans and the extra ones ("2 of 3 photo scans left today · 100 extra scans.",
-"100 extra photo scans left."); extra scans are named only while usable or offered, so a person Kd set the scans of never
-sees them as usable. Once both are used and the server offers the pack, "Get 100 more photo scans · ₹49" under the line,
+phone.** The meal camera says the day's own scans and the extra ones ("2 of 3 photo scans left today · 150 extra scans.",
+"150 extra photo scans left."); extra scans are named only while usable or offered, so a person Kd set the scans of never
+sees them as usable. Once both are used and the server offers the pack, "Get 150 more photo scans" (with the store's price once it is read, 21l) under the line,
 and the shutter, open a box from the bottom: Google Play's own price, what the scans are (used after the day's own, no
 end date, 15 a day in total), Buy, Not now. RevenueCat is started for the person when the box opens, by their store id, as
 the KWAZO Pro page does. After Buy the server reads the purchase (`POST /v1/subscription/check`) and only a count of extra
@@ -415,8 +414,25 @@ plans), Kd's gift `rc_promo_pro_<duration>`. Google's name said to be sold by th
 as the Mac App Store and the Test Store do. Everything else is 21e-i's: the same webhook, record, rule and row, with
 `subscriptions.store` `app_store`; Apple's Billing Grace Period read as `past_due`, its refund ending the plan at once, a
 move to the yearly within the group a plan change. Apple's sandbox (TestFlight's testers, Apple's reviewers) gives the plan,
-as Google's test cards do. The extra scans' `kwazo_scans_100` is the same id in both stores, and the App Store's count as
+as Google's test cards do. The extra scans' product has the same id in both stores, and the App Store's count as
 21i-i's always allowed.
+
+**As built (ROADMAP Stage 5 21l, 2026-12-25; Kd, `rulings/2026-12-25-india-pro-price-plan.md`): what the stores sell, and for
+how much.** KWAZO Pro is $7.99 a month and $69.99 a year, and in India ₹199 and ₹1,499: the same plan, its price the store's
+own by the country of the person's store account, so the server never learns which was paid (`plans.price_minor` of
+`pro_us_m` and `pro_us_y` is the dollar price, and nothing says it to a person or counts it as money). Extra photo scans are
+150 for $1.99, and in India ₹99 (Kd, `rulings/2026-12-25-21l.md`), sold in every country: product `kwazo_scans_150`.
+`SCAN_PACK_PRODUCTS` (`packages/shared/src/scanPacks.ts`) is every product that gives scans with its number; none is ever
+taken off it (`kwazo_scans_100` still gives 100, and is never on sale), and a purchase gives its own product's scans. A held
+pack is refunded only when its purchase is nowhere in the record, under any product; one listed under a product the server
+does not know gives nothing, takes nothing back and is logged (`scan_pack.unknown_product`). Each purchase is read by itself: one
+of ours that does not read is logged (`scan_pack.unreadable`), the others are given, and nothing is taken back on that answer. Offered to a member of any
+business whose plan is live (`trialing`, `active`, `past_due`), in any currency, with fewer than 15 scans a day of their own
+and none set by Kd; never on KWAZO Pro or the free plan. `onSale` (`productId`, `scans`) tells the phone what to ask its
+store for and the number to say, so the phone holds neither; until the store has said its price the camera's button says
+none. A phone from before 21l reads the answer as not read and offers nothing. `STORE_PRICES` (`storePrices.ts`) is the one
+written list of these prices, which both RUNBOOKs are read against, and `priceList.unit.test.ts` holds each to Kd's worst
+case: every scan used every day at four times its measured cost, tax inside the price, the store's fee, RevenueCat's 1 %.
 
 ## 5. Checkout & payment-method flows
 

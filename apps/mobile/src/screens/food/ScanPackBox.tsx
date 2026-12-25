@@ -11,10 +11,10 @@ import { usePurchaseStore, type PackPriceAnswer } from "../../purchases/port";
 import { askStoreId } from "../../purchases/storeId";
 import { packStoreWords, sellerName, sellerOfPhone } from "../../purchases/words";
 import { useSession } from "../../session/SessionProvider";
-import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, readPacksAfterPaying, throughWords, wholePrice, type PackWaiting } from "./scanPack";
+import { PACK_WORDS, addedWords, afterOwnWords, buyWords, mostADayWords, packTitle, readPacksAfterPaying, throughWords, wholePrice, type PackWaiting } from "./scanPack";
 
-// The box that sells 100 extra photo scans (ROADMAP Stage 5 21i-ii; Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md),
-// opened from the camera's "Get 100 more photo scans" or its shutter once the day's scans are used. The store takes the
+// The box that sells extra photo scans (ROADMAP Stage 5 21i-ii; Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md),
+// opened from the camera's "Get 150 more photo scans" or its shutter once the day's scans are used. The store takes the
 // payment (Google Play, or the App Store on an iPhone, 41l); the server asks RevenueCat itself (`POST /v1/subscription/check`) and only its count of extra scans says they were
 // added. The phone's word that it bought is never believed, and nothing is bought, or shown, for anybody but the person
 // signed in when it was pressed.
@@ -29,6 +29,8 @@ interface ScanPackBoxProps {
   /** A member of a business on its free trial (4a-i): the trial's own scans, used before the extra ones. */
   trialScans?: number | null;
   mostADay: number;
+  /** What the server says is on sale; null while not read, when the box opens only on a payment on its way. */
+  onSale: ScanPacksView["onSale"] | null;
   /** The extra scans the person has now: a purchase is told by the server's count growing past it. */
   before: number;
   /** A payment of this person's on its way: the box opens on it, with Check again, never on a second Buy (round one, H1). */
@@ -43,7 +45,7 @@ interface ScanPackBoxProps {
   onUnsold: () => void;
 }
 
-export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before, waiting, onClose, onChanged, onWaiting, onPrice, onUnsold }: ScanPackBoxProps) {
+export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, onSale, before, waiting, onClose, onChanged, onWaiting, onPrice, onUnsold }: ScanPackBoxProps) {
   const store = usePurchaseStore();
   // The words that name the store: this phone's own where nothing is sold here.
   const seller = store?.seller ?? sellerOfPhone(Platform.OS);
@@ -80,13 +82,14 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
   }, [open]);
   // Each opening asks the store for the price in the person's own money; RevenueCat is started for them here, by their
   // store id, and not before (21e-ii's rule: only for a person who opened something it sells).
+  const productId = onSale?.productId ?? null;
   useEffect(() => {
-    if (!open || store === null || me === null) return;
+    if (!open || store === null || me === null || productId === null) return;
     const mine = ++opened.current;
     setPrice({ kind: "loading" });
     void (async () => {
       const ready = await store.prepare(me, () => askStoreId(session, me));
-      const answer: PackPriceAnswer = ready ? await store.packPrice(me) : { kind: "offline" };
+      const answer: PackPriceAnswer = ready ? await store.packPrice(me, productId) : { kind: "offline" };
       if (opened.current !== mine) return;
       setPrice(answer);
       if (answer.kind === "ok") tell.current.onPrice(answer.priceText);
@@ -95,7 +98,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
     return () => {
       opened.current += 1;
     };
-  }, [open, store, session, me, tries]);
+  }, [open, store, session, me, productId, tries]);
 
   /** Still the person who pressed: otherwise nothing more is done or shown, and the box closes. */
   const stillMe = (id: string): boolean => {
@@ -154,7 +157,7 @@ export function ScanPackBox({ open, ownADay, trialScans = null, mostADay, before
   };
 
   const title =
-    stage.kind === "added" ? PACK_WORDS.addedTitle : stage.kind === "received" ? PACK_WORDS.receivedTitle : stage.kind === "pending" ? PACK_WORDS.pendingTitle : stage.kind === "test" ? PACK_WORDS.testTitle : PACK_WORDS.title;
+    stage.kind === "added" ? PACK_WORDS.addedTitle : stage.kind === "received" ? PACK_WORDS.receivedTitle : stage.kind === "pending" ? PACK_WORDS.pendingTitle : stage.kind === "test" ? PACK_WORDS.testTitle : onSale === null ? "Extra photo scans" : packTitle(onSale.scans);
   const shownPrice = price.kind === "ok" ? wholePrice(price.priceText) : null;
   return (
     <Sheet open={open} title={title} onClose={onClose}>

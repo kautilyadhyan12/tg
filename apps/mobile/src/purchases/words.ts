@@ -54,7 +54,7 @@ export function packStoreWords(seller: Seller) {
   const store = STORE_NAME[seller];
   const account = ACCOUNT_NAME[seller];
   return {
-    /** The store sells this account nothing: its country is not India, or the product is not set up. */
+    /** The store sells this account nothing: the product is not set up, or not sold in its country. */
     none: `Extra scans aren’t sold to this ${account}.`,
     receivedText: `${capital(store)} has your payment. Your scans can take a minute to show here.`,
     pendingText: seller === "app_store" ? "Your scans are added once your purchase is approved." : "Your scans are added once Google Play has your payment.",
