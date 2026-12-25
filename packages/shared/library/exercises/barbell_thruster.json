@@ -1,0 +1,350 @@
+{
+  "id": "barbell_thruster",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "biceps_femoris",
+      "inner_hamstrings",
+      "adductors",
+      "adductor_magnus",
+      "calves",
+      "upper_traps"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "rotator_cuff"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 6
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Thruster",
+      "otherNames": [
+        "Thruster",
+        "Front squat to press"
+      ],
+      "about": "You do a front squat, then use the drive of your legs to send the bar straight overhead in one smooth movement. It works your whole body and gets you out of breath quickly.",
+      "steps": [
+        "Take the bar from a rack and rest it on the front of your shoulders, elbows high and in front of it.",
+        "Stand with your feet about shoulder-width apart, toes slightly out. Take a breath and tighten your abs and glutes.",
+        "Sit down between your heels with your chest up, your elbows high and your knees in line with your toes.",
+        "Go down until your thighs are at least parallel to the floor, as far as your back stays flat.",
+        "Drive up hard through your whole foot, keeping the bar on your shoulders until your legs are nearly straight.",
+        "Let the drive lift the bar off your shoulders, then press it straight up, moving your head back slightly to let it pass.",
+        "Finish with your arms straight, your upper arms by your ears and the bar over the middle of your feet.",
+        "Lower the bar to your shoulders under control, then go down into the next squat."
+      ],
+      "mistakes": [
+        {
+          "id": "top_pause",
+          "says": "Stopping between the squat and the press, which loses the push from your legs. Go from one to the other smoothly."
+        },
+        {
+          "id": "rack_elbows_drop",
+          "says": "Elbows drop in the squat, so the bar rolls forward. Keep them high and in front of the bar."
+        },
+        {
+          "id": "lean_forward",
+          "says": "Leaning forward, which loads your lower back and moves the bar away. Keep your chest up."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift, which tips you forward and stresses your knees. Keep your whole foot down."
+        },
+        {
+          "id": "knees_cave_in",
+          "says": "Knees fall inward. Push them out so they stay in line with your toes."
+        },
+        {
+          "id": "squat_shallow",
+          "says": "Squat too shallow, so your legs do less. Lower until your thighs are at least parallel to the floor."
+        },
+        {
+          "id": "presses_early",
+          "says": "Arms push before your legs finish, which wastes their power. Let your legs start the bar moving."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back or arching your lower back, which strains it. Squeeze your glutes, tighten your abs and keep your ribs down."
+        },
+        {
+          "id": "bar_drifts",
+          "says": "Bar drifts forward. Press it close to your face and finish over the middle of your feet."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Stopping before your arms are straight, which leaves the bar unsteady. Straighten them fully before the next squat."
+        },
+        {
+          "id": "drops_to_shoulders",
+          "says": "Bar bangs onto your shoulders. Lower it under control and bend your knees a little as it lands."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds in the squat, which is a serious injury risk. Go down only as far as it stays flat."
+        }
+      ],
+      "cautions": [
+        "Stop the set when your form breaks down. Small faults grow quickly when you are tired.",
+        "Use a rack with safety arms, or bumper plates if you may need to drop the bar.",
+        "Make sure the space above and around you is clear.",
+        "Learn the front squat and the push press first, and start with an empty bar."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Thruster",
+      "url": "https://www.crossfit.com/essentials/the-thruster"
+    }
+  ],
+  "clip": {
+    "file": "774fa6fc65c34c0976e468854f29a59b2a0248d085308f46abdaf980f21b0ef5.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 146526,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BCBBBF",
+        "#BCBBC0",
+        "#BDBCC1",
+        "#BFBEC3",
+        "#BDBCC1",
+        "#BDBCC1",
+        "#BEBDC2",
+        "#BCBBC0",
+        "#BCBBBE"
+      ],
+      "right": [
+        "#BCBBBF",
+        "#BAB9BD",
+        "#BCBBBF",
+        "#BCBBBF",
+        "#BCBBBF",
+        "#BCBBC0",
+        "#BBBABE",
+        "#BBBABD",
+        "#BAB9BC"
+      ]
+    },
+    "floor": {
+      "at": 526,
+      "colour": "#7D7C7E"
+    }
+  },
+  "picture": {
+    "file": "8e36584e5fe37dfa1fedd0591cea3b7ba60170b6e5b3289d4c19d8e31204ea72.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 22722,
+    "ground": "#BCBBBF",
+    "wall": {
+      "left": [
+        "#BCBBBF",
+        "#B9B7BC",
+        "#BDBBC0",
+        "#C0BEC2",
+        "#C0BEC3",
+        "#BEBDC2",
+        "#BEBCC1",
+        "#BDBCC1",
+        "#BDBCC0"
+      ],
+      "right": [
+        "#BCBBBF",
+        "#B7B6BB",
+        "#BBB9BF",
+        "#BCBBC0",
+        "#BDBCC1",
+        "#BFBDC2",
+        "#BDBCC1",
+        "#BCBABF",
+        "#BDBBC0"
+      ]
+    },
+    "floor": {
+      "at": 522,
+      "colour": "#7D7B7E"
+    },
+    "small": {
+      "file": "9ebf62235664fea6e30b074e7ad232f9a05ae723de3bb9289c9715b5d8218c86.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3466
+    }
+  },
+  "tracked": {
+    "file": "6a1df2fdcfe5053fd2ae8e3e8fa0324d7bc56e6e82c1065dadac8010157732ad.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 15106,
+    "points": [
+      [
+        0.516,
+        0.286
+      ],
+      [
+        0.517,
+        0.273
+      ],
+      [
+        0.518,
+        0.273
+      ],
+      [
+        0.519,
+        0.273
+      ],
+      [
+        0.51,
+        0.272
+      ],
+      [
+        0.507,
+        0.272
+      ],
+      [
+        0.504,
+        0.272
+      ],
+      [
+        0.513,
+        0.278
+      ],
+      [
+        0.492,
+        0.275
+      ],
+      [
+        0.516,
+        0.302
+      ],
+      [
+        0.507,
+        0.3
+      ],
+      [
+        0.521,
+        0.335
+      ],
+      [
+        0.469,
+        0.342
+      ],
+      [
+        0.545,
+        0.256
+      ],
+      [
+        0.461,
+        0.256
+      ],
+      [
+        0.545,
+        0.172
+      ],
+      [
+        0.451,
+        0.164
+      ],
+      [
+        0.544,
+        0.157
+      ],
+      [
+        0.449,
+        0.145
+      ],
+      [
+        0.539,
+        0.158
+      ],
+      [
+        0.452,
+        0.145
+      ],
+      [
+        0.539,
+        0.161
+      ],
+      [
+        0.453,
+        0.15
+      ],
+      [
+        0.513,
+        0.561
+      ],
+      [
+        0.474,
+        0.557
+      ],
+      [
+        0.509,
+        0.723
+      ],
+      [
+        0.463,
+        0.729
+      ],
+      [
+        0.512,
+        0.867
+      ],
+      [
+        0.453,
+        0.894
+      ],
+      [
+        0.508,
+        0.888
+      ],
+      [
+        0.449,
+        0.914
+      ],
+      [
+        0.551,
+        0.902
+      ],
+      [
+        0.481,
+        0.944
+      ]
+    ]
+  }
+}

@@ -1,0 +1,332 @@
+{
+  "id": "one_handed_kettlebell_swing",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "also": [
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis"
+    ],
+    "steady": [
+      "obliques",
+      "transverse_abdominis",
+      "abs",
+      "lower_back",
+      "lats",
+      "rear_delts",
+      "glute_med",
+      "adductors",
+      "front_delts",
+      "forearm_flexors",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "changeHandsEachSet": true,
+    "start": {
+      "sets": 4,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02058"
+  },
+  "text": {
+    "en": {
+      "name": "One-Handed Kettlebell Swing",
+      "otherNames": [
+        "One-arm kettlebell swing",
+        "Single-arm kettlebell swing"
+      ],
+      "about": "The kettlebell swing with one hand on the bell. Your hips still do the work, and your core and grip work harder, because the bell tries to twist you to one side.",
+      "steps": [
+        "Learn the two-handed swing first, and use a lighter bell here. Put it on the floor 30 to 45 cm in front of you.",
+        "Stand with your feet about shoulder-width apart. Push your hips back with your back flat and hold the handle with one hand, arm straight.",
+        "Pull that shoulder down and back, keep both shoulders and hips facing forward and tighten your abs.",
+        "Swing the bell back between your legs, high on your inner thighs, your shins nearly upright.",
+        "Snap your hips forward and stand up tall. Your arm stays straight and only guides the bell.",
+        "Let it float to chest height without twisting or leaning. Keep your free arm out to the side or on your hip.",
+        "Let the bell fall, push your hips back again and let it pass between your legs into the next rep.",
+        "After the last rep, let the swing slow down and put the bell on the floor with a flat back.",
+        "Do the whole set with one hand, then the next set with the other.",
+        "With the camera, turn round when you change hands, so the kettlebell is always in the hand nearer your phone."
+      ],
+      "mistakes": [
+        {
+          "id": "torso_twists",
+          "says": "Body twists toward the bell, the main mistake here. Keep your shoulders and hips facing forward."
+        },
+        {
+          "id": "leans_away",
+          "says": "Leaning sideways, away from the bell, a sign it is too heavy. Stand tall and use a lighter one."
+        },
+        {
+          "id": "knees_bend_too_much",
+          "says": "Bending your knees too much, which turns it into a squat. Push your hips back instead."
+        },
+        {
+          "id": "arms_lift",
+          "says": "Lifting the bell with your arm, which tires your shoulder. Let your hips send it up."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish standing tall, ribs down and glutes squeezed."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, the most dangerous mistake here, above all at the bottom. Keep your back flat and your chest up."
+        },
+        {
+          "id": "shoulder_pulled",
+          "says": "Bell pulls your shoulder forward. Keep it down and back for the whole set."
+        },
+        {
+          "id": "swings_too_high",
+          "says": "Swinging the bell overhead, which strains your shoulder. Chest to eye height is plenty."
+        },
+        {
+          "id": "free_arm_flails",
+          "says": "Free arm swings about and pulls you off balance. Keep it out to the side or on your hip."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bell too heavy, which twists your spine and strains your grip. Start light."
+        }
+      ],
+      "cautions": [
+        "Keep the space in front of you empty, and let nobody stand in the bell's path.",
+        "Stop and rest if your grip or your form goes. If you lose control, let the bell go forward or to the side and step back. Never try to catch it.",
+        "If you have a lower back or shoulder problem, ask a coach or physiotherapist first and begin with a light bell."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Kettlebell Swing",
+      "url": "https://exrx.net/WeightExercises/Kettlebell/KBSwing"
+    },
+    {
+      "name": "PureGym, Exercises: One Arm Kettlebell Swings",
+      "url": "https://www.puregym.com/exercises/plyometrics/kettlebells/one-arm-kb-swing/"
+    }
+  ],
+  "clip": {
+    "file": "10205479bae8ff151ffd278a95ee1e15c933ab1c4aed93d9cd67505782e6f0e4.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 280232,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#C1C0C3",
+        "#C3C1C4",
+        "#B8B5BA",
+        "#B5B2B7",
+        "#C2BEC5",
+        "#BEBBC1",
+        "#C0BCC3",
+        "#BCB8BE",
+        "#C9C5CC"
+      ],
+      "right": [
+        "#C1C0C3",
+        "#C1C0C4",
+        "#C3C1C5",
+        "#C4C1C7",
+        "#C3C0C6",
+        "#C3BFC5",
+        "#C2BEC4",
+        "#BBB8BE",
+        "#C9C5CC"
+      ]
+    }
+  },
+  "picture": {
+    "file": "351b75e91e009127b4ba2e0a55d80c67951fb73c79963444d9c9624dbe2bdcbd.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 41164,
+    "ground": "#C1C0C3",
+    "wall": {
+      "left": [
+        "#C1C0C3",
+        "#C2C1C4",
+        "#C2C1C5",
+        "#C2C2C5",
+        "#C2C1C5",
+        "#C2C2C5",
+        "#C2C1C5",
+        "#C2C2C6",
+        "#C2C2C6"
+      ],
+      "right": [
+        "#C1C0C3",
+        "#C1C0C4",
+        "#C1C1C4",
+        "#C1C1C4",
+        "#C1C1C4",
+        "#C1C1C5",
+        "#C0C0C4",
+        "#BFBFC4",
+        "#C2C2C6"
+      ]
+    },
+    "small": {
+      "file": "c1cb3ac542609a20def4686c4d4ecbdd92aaf1f54484dcad6b5af700b691e818.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 6660
+    }
+  },
+  "tracked": {
+    "file": "08b877798c78707d93430608c23913945ec1c4352d274c427b24d7ddf8b4a3b7.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 14568,
+    "points": [
+      [
+        0.552,
+        0.188
+      ],
+      [
+        0.567,
+        0.169
+      ],
+      [
+        0.574,
+        0.169
+      ],
+      [
+        0.582,
+        0.168
+      ],
+      [
+        0.557,
+        0.17
+      ],
+      [
+        0.556,
+        0.17
+      ],
+      [
+        0.556,
+        0.169
+      ],
+      [
+        0.626,
+        0.171
+      ],
+      [
+        0.594,
+        0.174
+      ],
+      [
+        0.573,
+        0.203
+      ],
+      [
+        0.557,
+        0.205
+      ],
+      [
+        0.697,
+        0.248
+      ],
+      [
+        0.588,
+        0.278
+      ],
+      [
+        0.506,
+        0.249
+      ],
+      null,
+      [
+        0.271,
+        0.227
+      ],
+      [
+        0.458,
+        0.493
+      ],
+      [
+        0.215,
+        0.228
+      ],
+      [
+        0.432,
+        0.518
+      ],
+      [
+        0.206,
+        0.226
+      ],
+      [
+        0.426,
+        0.515
+      ],
+      [
+        0.225,
+        0.228
+      ],
+      [
+        0.435,
+        0.508
+      ],
+      [
+        0.674,
+        0.499
+      ],
+      [
+        0.574,
+        0.5
+      ],
+      [
+        0.659,
+        0.694
+      ],
+      [
+        0.557,
+        0.682
+      ],
+      [
+        0.696,
+        0.895
+      ],
+      [
+        0.544,
+        0.86
+      ],
+      [
+        0.736,
+        0.929
+      ],
+      [
+        0.571,
+        0.886
+      ],
+      [
+        0.559,
+        0.946
+      ],
+      [
+        0.408,
+        0.898
+      ]
+    ]
+  }
+}

@@ -91,7 +91,7 @@ describe("the picture sits so the body is seen whole, on every phone (the Librar
   const SHARES = [0.62, 0.5, 0.38];
 
   it("the Library's exercises with a picture each have one, with their points, but for the three flat bench presses, whose legs the model reads on the head", () => {
-    expect(PICTURED.length).toBeGreaterThanOrEqual(63);
+    expect(PICTURED.length).toBeGreaterThanOrEqual(77);
     expect(REAL.map((r) => r.id)).toEqual(PICTURED);
     expect(REAL.filter((r) => r.points === null).map((r) => r.id)).toEqual(["flat_bench_press_close_grip", "flat_bench_press_medium_grip", "flat_bench_press_wide_grip"]);
   });

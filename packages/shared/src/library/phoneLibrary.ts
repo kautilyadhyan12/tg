@@ -70,6 +70,8 @@ export const phoneLibraryEntrySchema = z.object({
     eachSide: z.boolean().catch(false).default(false),
     /** Whether the legs or arms take turns within a set, its number being for both together (65c); one that cannot be read is "no". */
     sidesTakeTurns: z.boolean().catch(false).default(false),
+    /** Whether one hand does the whole set and the other the next (65g); one that cannot be read is "no". */
+    changeHandsEachSet: z.boolean().catch(false).default(false),
     start: z.object({
       sets: z.number().int().min(1).max(50),
       reps: z.number().int().min(1).max(1000).optional(),

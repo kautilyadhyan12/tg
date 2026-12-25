@@ -204,9 +204,10 @@ describe("one press of + or −", () => {
 });
 
 describe("what a row says is what its sets hold", () => {
-  const NONE = { eachSide: false, sidesTakeTurns: false };
-  const EACH = { eachSide: true, sidesTakeTurns: false };
-  const TURNS = { eachSide: false, sidesTakeTurns: true };
+  const NONE = { eachSide: false, sidesTakeTurns: false, changeHandsEachSet: false };
+  const EACH = { ...NONE, eachSide: true };
+  const TURNS = { ...NONE, sidesTakeTurns: true };
+  const HANDS = { ...NONE, changeHandsEachSet: true };
   it.each<[string, Plan, "metric" | "imperial", typeof NONE, string]>([
     ["all the same", reps(S(10, 20_000), S(10, 20_000), S(10, 20_000)), "metric", NONE, "3 × 10 reps · 20 kg · rest 1:00"],
     ["no weight", reps(S(12), S(12), S(12)), "metric", NONE, "3 × 12 reps · rest 1:00"],
@@ -219,6 +220,7 @@ describe("what a row says is what its sets hold", () => {
     ["each side", reps(S(8), S(8)), "metric", EACH, "2 × 8 reps each side · rest 1:00"],
     ["the arms or legs taking turns (65f's review, L4)", reps(S(20), S(20), S(20)), "metric", TURNS, "3 × 20 reps · half each side · rest 1:00"],
     ["the same, its sets differing", reps(S(20), S(12)), "metric", TURNS, "2 sets · 20, 12 reps · half each side · rest 1:00"],
+    ["one hand a set (65g)", reps(S(8), S(8), S(8), S(8)), "metric", HANDS, "4 × 8 reps · change hands each set · rest 1:00"],
     ["in pounds", reps(S(5, Math.round(135 * 453.59237))), "imperial", NONE, "1 × 5 reps · 135 lb · rest 1:00"],
   ])("%s", (_, p, units, sides, want) => {
     expect(planLine(p, units, sides)).toBe(want);
@@ -227,6 +229,11 @@ describe("what a row says is what its sets hold", () => {
   it("65f's review, L4: on the real Library, the one-arm curls, the lunges and the step-up say half each side, and nothing else does", () => {
     const said = realLibrary().filter((e) => planLine(reps(S(20)), "metric", e.set).includes("half each side")).map((e) => e.id).sort();
     expect(said).toEqual(["barbell_forward_lunge", "dumbbell_hammer_preacher_curl", "dumbbell_preacher_curl", "dumbbell_reverse_lunge", "dumbbell_step_up", "kettlebell_forward_lunge", "weight_plate_forward_lunge"]);
+  });
+
+  it("65g: on the real Library, the one-handed swing, the kettlebell snatch and push press say change hands each set, and nothing else does", () => {
+    const said = realLibrary().filter((e) => planLine(reps(S(8)), "metric", e.set).includes("change hands each set")).map((e) => e.id).sort();
+    expect(said).toEqual(["kettlebell_push_press", "kettlebell_snatch", "one_handed_kettlebell_swing"]);
   });
 
   it("'the same' is read field by field", () => {

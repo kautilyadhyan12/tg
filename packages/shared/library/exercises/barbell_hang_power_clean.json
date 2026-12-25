@@ -1,0 +1,321 @@
+{
+  "id": "barbell_hang_power_clean",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis"
+    ],
+    "also": [
+      "upper_traps",
+      "middle_traps",
+      "calves",
+      "soleus",
+      "side_delts",
+      "front_delts",
+      "biceps",
+      "brachialis"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 4,
+      "reps": 3
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Hang Power Clean",
+      "otherNames": [
+        "Hang power clean"
+      ],
+      "about": "You start standing with the bar at your thighs, jump it up with your hips and legs, and catch it on your shoulders in a quarter squat. It builds explosive power in your hips, hamstrings, glutes and upper back.",
+      "steps": [
+        "Stand tall holding the bar at your thighs, hands just outside your legs, feet hip to shoulder-width apart.",
+        "Push your hips back with your back flat and your chest up, and lower the bar to just above your knees. Keep your arms straight.",
+        "Jump: push the floor away and straighten your hips and legs hard, with the bar close to your body.",
+        "As your legs finish, shrug your shoulders hard toward your ears.",
+        "Bend your elbows and pull yourself under the bar, turning your elbows round it quickly.",
+        "Catch the bar on the front of your shoulders in a quarter squat, elbows forward.",
+        "Stand up tall with the bar on your shoulders.",
+        "Lower the bar to your thighs under control, bending your knees a little."
+      ],
+      "mistakes": [
+        {
+          "id": "arms_pull_early",
+          "says": "Arms pull too early, which wastes the power of your legs. Keep them straight until your hips and legs are straight."
+        },
+        {
+          "id": "weight_swings_away",
+          "says": "Bar swings away from you. Keep it close, brushing your thighs."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish tall, with your glutes squeezed."
+        },
+        {
+          "id": "slow_elbows",
+          "says": "Elbows turn slowly, so the bar crashes onto you. Whip them round quickly and bend your knees as you catch it."
+        },
+        {
+          "id": "rack_pain",
+          "says": "Wrists or elbows hurt as you hold the bar on your shoulders. Loosen your grip and let it rest on your fingertips."
+        }
+      ],
+      "cautions": [
+        "Start with a PVC pipe or an empty bar, and add weight only when every rep looks the same.",
+        "Do it early in your workout, while you are fresh, and stop the set when the bar slows down.",
+        "If you miss a rep, let go of the bar and step back. Use bumper plates and keep the floor round you clear.",
+        "If you have had a wrist, shoulder or lower back problem, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Hang Power Clean",
+      "url": "https://exrx.net/WeightExercises/OlympicLifts/HangPowerClean"
+    },
+    {
+      "name": "CrossFit, Essentials: The Hang Power Clean",
+      "url": "https://www.crossfit.com/essentials/the-hang-power-clean"
+    }
+  ],
+  "clip": {
+    "file": "949e35f53ec011c7f4d19f8bf668cead0fb4b76655d1c9aa50b11cd08c8aca42.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 71176,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D2D5D2",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE"
+      ],
+      "right": [
+        "#D2D5D2",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE",
+        "#CED1CE"
+      ]
+    },
+    "floor": {
+      "at": 368,
+      "colour": "#848587"
+    }
+  },
+  "picture": {
+    "file": "18d4bf0b1971c39775ad9b3be91f20ea670ef8b11aa703f01154aaaca95edd66.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14062,
+    "ground": "#D2D5D2",
+    "wall": {
+      "left": [
+        "#D2D5D2",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0"
+      ],
+      "right": [
+        "#D2D5D2",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0",
+        "#D0D3D0"
+      ]
+    },
+    "floor": {
+      "at": 368,
+      "colour": "#848786"
+    },
+    "small": {
+      "file": "a2e65af869fb48e4f114ef173eb6e943675acbd143a36e4938b7d984f88c7270.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2346
+    }
+  },
+  "tracked": {
+    "file": "ab8007b2e2496ba234b6f8a9936eab72deb6d1214294360fac5b2dce6ed7ea05.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 9938,
+    "points": [
+      [
+        0.523,
+        0.277
+      ],
+      [
+        0.52,
+        0.266
+      ],
+      [
+        0.52,
+        0.266
+      ],
+      [
+        0.519,
+        0.266
+      ],
+      [
+        0.518,
+        0.267
+      ],
+      [
+        0.517,
+        0.268
+      ],
+      [
+        0.516,
+        0.268
+      ],
+      [
+        0.514,
+        0.271
+      ],
+      [
+        0.508,
+        0.275
+      ],
+      [
+        0.522,
+        0.288
+      ],
+      [
+        0.52,
+        0.288
+      ],
+      [
+        0.523,
+        0.341
+      ],
+      [
+        0.492,
+        0.331
+      ],
+      [
+        0.547,
+        0.39
+      ],
+      [
+        0.507,
+        0.382
+      ],
+      [
+        0.544,
+        0.34
+      ],
+      [
+        0.52,
+        0.332
+      ],
+      [
+        0.544,
+        0.329
+      ],
+      [
+        0.523,
+        0.317
+      ],
+      [
+        0.542,
+        0.324
+      ],
+      [
+        0.52,
+        0.311
+      ],
+      null,
+      [
+        0.519,
+        0.316
+      ],
+      [
+        0.499,
+        0.467
+      ],
+      [
+        0.479,
+        0.464
+      ],
+      [
+        0.535,
+        0.542
+      ],
+      [
+        0.504,
+        0.548
+      ],
+      [
+        0.512,
+        0.627
+      ],
+      [
+        0.479,
+        0.646
+      ],
+      [
+        0.504,
+        0.641
+      ],
+      [
+        0.473,
+        0.658
+      ],
+      [
+        0.534,
+        0.653
+      ],
+      [
+        0.499,
+        0.667
+      ]
+    ]
+  }
+}

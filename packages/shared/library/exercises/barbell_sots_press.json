@@ -1,0 +1,349 @@
+{
+  "id": "barbell_sots_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "rotator_cuff"
+    ],
+    "steady": [
+      "upper_traps",
+      "middle_traps",
+      "rhomboids",
+      "serratus",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "glute_max",
+      "adductors",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 5
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Sots Press",
+      "otherNames": [
+        "Sots press",
+        "Behind-the-neck Sots press",
+        "Snatch-grip Sots press",
+        "Press in snatch"
+      ],
+      "about": "You sit in a deep squat with the bar on your upper back and press it overhead, legs still. It builds the shoulder strength and balance that the overhead squat and the snatch need. It is hard: most people use an empty bar.",
+      "steps": [
+        "Set low safety bars in the rack. Rest the bar on your upper back, as for a back squat, and take a wide grip.",
+        "Step back, feet about shoulder-width apart, toes turned slightly out.",
+        "Sit down into a deep squat, hips below your knees, heels flat and chest up.",
+        "Tighten your abs and squeeze your shoulder blades together.",
+        "Press the bar straight up without any push from your legs, until it is over the back of your head and the middle of your feet.",
+        "Lock your elbows, your upper arms near your ears, and hold for a moment.",
+        "Lower the bar slowly to your upper back, staying in the squat the whole time.",
+        "After the last rep, stand up and put the bar back in the rack."
+      ],
+      "mistakes": [
+        {
+          "id": "bar_drifts",
+          "says": "Bar goes forward, which pulls you off balance. Keep it over the back of your head and the middle of your feet."
+        },
+        {
+          "id": "leg_drive",
+          "says": "Bouncing or pushing with your legs, which makes it a push press. Keep them still."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Heels lift, which tips you forward. Wear weightlifting shoes or raise your heels a little."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds in the squat, which is a risk under a bar. Sit only as deep as it stays flat."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back or arching your lower back, common with stiff shoulders. Tighten your abs and keep your ribs down."
+        },
+        {
+          "id": "soft_lockout",
+          "says": "Elbows not locked, so the bar is unsteady and stresses your shoulders. Straighten your arms fully."
+        },
+        {
+          "id": "narrow_grip",
+          "says": "Hands too close, which strains your shoulders. Take a wide grip."
+        },
+        {
+          "id": "drops_bar",
+          "says": "Bar drops onto your neck, which can injure it. Lower it slowly onto your upper back."
+        },
+        {
+          "id": "forced_mobility",
+          "says": "Forcing the position with stiff shoulders. Pain at the front of your shoulder means it is too far: press from the front of your shoulders, or use less weight."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy to stay in position. Keep it light, often the empty bar."
+        },
+        {
+          "id": "neck_crank",
+          "says": "Head tilts up or pushes forward. Keep it level, with your chin slightly tucked."
+        }
+      ],
+      "cautions": [
+        "Do this lift only if you can sit in a deep squat and press from behind your neck without any discomfort. If you cannot, it can harm your shoulders.",
+        "Set the safety bars low in the rack so you can get out from under the bar.",
+        "Learn it in stages: first an overhead squat with a PVC pipe, then this press from the front of your shoulders, then from behind your neck.",
+        "Stop if you feel pain in your shoulder, neck or lower back."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "Catalyst Athletics, Exercise Library: Press in Snatch (Sots Press)",
+      "url": "https://www.catalystathletics.com/exercise/95/Press-In-Snatch-Sots-Press/"
+    },
+    {
+      "name": "CrossFit, Essentials: The Sots Press",
+      "url": "https://www.crossfit.com/essentials/the-sots-press"
+    }
+  ],
+  "clip": {
+    "file": "c441acd241003a2af774773f039a9f93f250e2e8e10820a4a0da4f241872a1ed.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 179867,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DBDBDD",
+        "#DBDADC",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DBDBDC",
+        "#DBDBDC",
+        "#DCDBDD"
+      ],
+      "right": [
+        "#DCDBDD",
+        "#DBDBDC",
+        "#DCDBDD",
+        "#DBDBDC",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD"
+      ]
+    },
+    "floor": {
+      "at": 470,
+      "colour": "#9C9C9E"
+    }
+  },
+  "picture": {
+    "file": "838b051f0e0e8ead7c9979c5a384c88a90888380a1e89153ee0d85be5b66721c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 34866,
+    "ground": "#DCDBDD",
+    "wall": {
+      "left": [
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DBDBDC"
+      ],
+      "right": [
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDCDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DCDBDD",
+        "#DBDBDD",
+        "#DCDBDD"
+      ]
+    },
+    "floor": {
+      "at": 468,
+      "colour": "#9E9DA0"
+    },
+    "small": {
+      "file": "5f3ffe08e7173ffd9be96abd4a942e41183cb24401d2a7c372014a39598ef567.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 5444
+    }
+  },
+  "tracked": {
+    "file": "f8e5f5948a5ba5852c03c8f465f821bc1780c8e93f676fec418ceba9f731fc8c.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 23694,
+    "points": [
+      [
+        0.558,
+        0.416
+      ],
+      [
+        0.562,
+        0.39
+      ],
+      [
+        0.564,
+        0.389
+      ],
+      [
+        0.566,
+        0.389
+      ],
+      [
+        0.55,
+        0.385
+      ],
+      [
+        0.543,
+        0.381
+      ],
+      [
+        0.536,
+        0.379
+      ],
+      [
+        0.558,
+        0.385
+      ],
+      [
+        0.518,
+        0.377
+      ],
+      [
+        0.558,
+        0.434
+      ],
+      [
+        0.545,
+        0.43
+      ],
+      [
+        0.575,
+        0.461
+      ],
+      [
+        0.459,
+        0.459
+      ],
+      [
+        0.617,
+        0.367
+      ],
+      [
+        0.393,
+        0.355
+      ],
+      [
+        0.649,
+        0.237
+      ],
+      [
+        0.362,
+        0.216
+      ],
+      [
+        0.656,
+        0.199
+      ],
+      [
+        0.354,
+        0.181
+      ],
+      [
+        0.651,
+        0.192
+      ],
+      [
+        0.363,
+        0.177
+      ],
+      [
+        0.647,
+        0.204
+      ],
+      [
+        0.368,
+        0.185
+      ],
+      [
+        0.535,
+        0.762
+      ],
+      [
+        0.463,
+        0.76
+      ],
+      [
+        0.639,
+        0.682
+      ],
+      [
+        0.396,
+        0.684
+      ],
+      [
+        0.58,
+        0.876
+      ],
+      [
+        0.386,
+        0.892
+      ],
+      [
+        0.558,
+        0.92
+      ],
+      [
+        0.397,
+        0.925
+      ],
+      [
+        0.635,
+        0.923
+      ],
+      [
+        0.378,
+        0.952
+      ]
+    ]
+  },
+  "starter": true
+}

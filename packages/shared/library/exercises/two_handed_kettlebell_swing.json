@@ -1,0 +1,326 @@
+{
+  "id": "two_handed_kettlebell_swing",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings"
+    ],
+    "also": [
+      "adductor_magnus",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis"
+    ],
+    "steady": [
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "lower_back",
+      "lats",
+      "rear_delts",
+      "front_delts",
+      "forearm_flexors",
+      "calves"
+    ]
+  },
+  "equipment": [
+    "kettlebell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 4,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02058"
+  },
+  "text": {
+    "en": {
+      "name": "Two-Handed Kettlebell Swing",
+      "otherNames": [
+        "Kettlebell swing",
+        "Russian kettlebell swing",
+        "Two-arm kettlebell swing",
+        "KB swing"
+      ],
+      "about": "You swing a kettlebell back between your legs, then snap your hips forward so it floats up to your chest. Your hips do the work, not your arms. It builds strong glutes and hamstrings and raises your heart rate.",
+      "steps": [
+        "Put the bell on the floor 30 to 45 cm in front of you. Stand with your feet about shoulder-width apart, toes slightly out.",
+        "Push your hips back with your back flat and hold the handle with both hands, arms straight.",
+        "Pull your shoulders down and back, tighten your abs and look at a spot a few metres ahead.",
+        "Swing the bell back between your legs, high on your inner thighs, your hips back and your shins nearly upright.",
+        "Snap your hips forward and stand up tall. Your arms stay straight and only guide the bell.",
+        "Let it float to chest height, your glutes and abs tight. Do not lean back.",
+        "Let the bell fall, push your hips back again and let it pass between your legs into the next rep.",
+        "Breathe out sharply as your hips snap forward, and in as the bell comes down.",
+        "After the last rep, let the swing slow down and put the bell on the floor with a flat back."
+      ],
+      "mistakes": [
+        {
+          "id": "knees_bend_too_much",
+          "says": "Bending your knees too much, which turns it into a squat. Push your hips back instead."
+        },
+        {
+          "id": "arms_lift",
+          "says": "Lifting the bell with your arms, which tires your shoulders. Let your hips send it up."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish standing tall, ribs down and glutes squeezed."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, the most dangerous mistake here, above all at the bottom. Keep your back flat and your chest up."
+        },
+        {
+          "id": "heels_lift",
+          "says": "Bell pulls you onto your toes. Keep your weight on the middle of your feet and your heels."
+        },
+        {
+          "id": "swings_too_high",
+          "says": "Swinging the bell overhead, which strains your shoulders. Chest to eye height is plenty."
+        },
+        {
+          "id": "no_hike",
+          "says": "Bell hangs low or far from you on the way back, which pulls your back out of place. Keep it high between your legs."
+        },
+        {
+          "id": "head_drops",
+          "says": "Looking down, which rounds your upper back. Look at a spot a few metres ahead."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bell too heavy, which pulls you out of position and loads your lower back. Start light."
+        }
+      ],
+      "cautions": [
+        "Keep the space in front of you empty, and let nobody stand in the bell's path.",
+        "Stop and rest if your grip or your form goes. If you lose control, let the bell go forward or to the side and step back. Never try to catch it.",
+        "Learn to bend at your hips with a flat back first, with a kettlebell deadlift.",
+        "If you have a lower back problem, ask a coach or physiotherapist first and begin with a light bell."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), The ACE Do it Better Series: The Two-handed Kettlebell Swing",
+      "url": "https://www.acefitness.org/continuing-education/certified/january-2025/8788/the-ace-do-it-better-series-the-two-handed-kettlebell-swing/"
+    },
+    {
+      "name": "PureGym, Exercises: Two Handed Kettlebell Swings",
+      "url": "https://www.puregym.com/exercises/plyometrics/kettlebells/two-hand-kb-swing/"
+    }
+  ],
+  "clip": {
+    "file": "d455947e3baeae231936aa7559d15130e5d494b49f89bc0c60e883c91def526a.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 240482,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#A7A7A7",
+        "#B3B3B3",
+        "#BDBEBD",
+        "#C2C2C2",
+        "#C4C4C4",
+        "#C6C6C6",
+        "#C1C3C2",
+        "#D3D6D5",
+        "#D8DADB"
+      ],
+      "right": [
+        "#A7A7A7",
+        "#B0B0B0",
+        "#BBBBBB",
+        "#C1C1C1",
+        "#C3C3C3",
+        "#C0C0C0",
+        "#B1B1B1",
+        "#CDD0CF",
+        "#D8DADB"
+      ]
+    }
+  },
+  "picture": {
+    "file": "f81d5d61b156693958b10369e6521ca45315786bff4ebed9595c3a1092e5ddc9.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 22922,
+    "ground": "#D7D7D9",
+    "wall": {
+      "left": [
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D8D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9"
+      ],
+      "right": [
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D9",
+        "#D7D7D8",
+        "#D7D7D9",
+        "#D7D7D9"
+      ]
+    },
+    "small": {
+      "file": "1512ccf3ac1e0b7400c5b0ba58f3b85020f3f375fa7cfc503eb1754380924dde.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 3390
+    }
+  },
+  "tracked": {
+    "file": "4663464a960e3a68ac08461909c0477ee65cf85f98469c919534bcb27bd1d459.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 12116,
+    "points": [
+      [
+        0.556,
+        0.209
+      ],
+      [
+        0.575,
+        0.194
+      ],
+      [
+        0.579,
+        0.193
+      ],
+      [
+        0.584,
+        0.193
+      ],
+      [
+        0.572,
+        0.194
+      ],
+      [
+        0.575,
+        0.193
+      ],
+      [
+        0.578,
+        0.193
+      ],
+      [
+        0.619,
+        0.2
+      ],
+      [
+        0.61,
+        0.199
+      ],
+      [
+        0.568,
+        0.224
+      ],
+      [
+        0.563,
+        0.224
+      ],
+      [
+        0.659,
+        0.262
+      ],
+      [
+        0.611,
+        0.272
+      ],
+      [
+        0.494,
+        0.207
+      ],
+      null,
+      [
+        0.328,
+        0.138
+      ],
+      [
+        0.337,
+        0.154
+      ],
+      [
+        0.283,
+        0.127
+      ],
+      [
+        0.291,
+        0.142
+      ],
+      [
+        0.287,
+        0.125
+      ],
+      [
+        0.296,
+        0.141
+      ],
+      [
+        0.3,
+        0.13
+      ],
+      [
+        0.307,
+        0.145
+      ],
+      [
+        0.62,
+        0.491
+      ],
+      [
+        0.581,
+        0.49
+      ],
+      [
+        0.622,
+        0.67
+      ],
+      null,
+      [
+        0.634,
+        0.845
+      ],
+      [
+        0.609,
+        0.808
+      ],
+      [
+        0.665,
+        0.878
+      ],
+      [
+        0.629,
+        0.832
+      ],
+      [
+        0.492,
+        0.887
+      ],
+      [
+        0.485,
+        0.84
+      ]
+    ]
+  },
+  "starter": true
+}

@@ -291,6 +291,13 @@ describe("a missing fact, or a misspelt one, is refused", () => {
     expect(faultsOf([file(lunge(true))]).map((f) => f.at)).toEqual(["set.sidesTakeTurns"]);
   });
 
+  it("one hand a set, the other the next (65g): never with a set done for each side, nor with sides that take turns within it", () => {
+    const swing = (more: object) => ({ ...squat(), set: { measuredIn: "reps", weight: "usually", eachSide: false, changeHandsEachSet: true, start: { sets: 4, reps: 8 }, ...more } });
+    expect(faultsOf([file(swing({}))])).toEqual([]);
+    expect(faultsOf([file(swing({ eachSide: true }))]).map((f) => f.at)).toEqual(["set.changeHandsEachSet"]);
+    expect(faultsOf([file(swing({ sidesTakeTurns: true }))]).map((f) => f.at)).toEqual(["set.changeHandsEachSet"]);
+  });
+
   it.each(["kind", "level", "equipment", "status", "energy", "sources", "clip", "set.eachSide", "text.en.steps", "text.en.mistakes", "text.en.cautions"])("missing %s", (at) => {
     const faults = faultsOf([file(changed(at, undefined))]);
     expect(faults.map((f) => f.at)).toContain(at);

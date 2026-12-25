@@ -66,6 +66,9 @@ const setSchema = z.discriminatedUnion("measuredIn", [
       /** The legs (or arms) take turns within a set, so its number is both sides' together (65c): no one-rep max is estimated
        *  from it. Never with `eachSide`, whose number is one side's. */
       sidesTakeTurns: z.boolean().optional(),
+      /** One hand does the whole set and the other the next (65g): the camera counts a one-handed swing or snatch only with the
+       *  weight in the hand nearer the phone, so hands never change within a set. Its number is one hand's; never with the two above. */
+      changeHandsEachSet: z.boolean().optional(),
       start: z.object({ sets: setsSchema, reps: z.number().int().min(1).max(100) }).strict(),
     })
     .strict(),
@@ -192,9 +195,11 @@ export const exerciseFileSchema = z
      *  keeps you steady (stabilisers). A muscle is named once in all three. */
     muscles: z
       .object({
-        main: z.array(muscleSchema).min(1).max(6),
+        /** Twelve and fourteen since 65g: a jerk's or a clean's source names its shoulders, triceps, thighs, glutes and calves all as
+         *  main. A copy of the app already installed reads 20 and 30. */
+        main: z.array(muscleSchema).min(1).max(12),
         also: z.array(muscleSchema).max(10),
-        steady: z.array(muscleSchema).max(10),
+        steady: z.array(muscleSchema).max(14),
       })
       .strict(),
     /** Empty means no equipment. */

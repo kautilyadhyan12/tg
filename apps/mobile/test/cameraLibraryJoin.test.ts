@@ -326,21 +326,78 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(ten.filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["dumbbell_overhead_triceps_extension"]);
   });
 
+  // 65g: the fast lifts. Four presses from the rack are one movement, told apart by what the feet and knees do after the drive; the two swings by
+  // one hand or two; the two cleans by the weight. A mixed-up join would still look right on the page and still count something.
+  const SIXTY_FIVE_G = [
+    ["barbell_clean_and_jerk", "barbell-clean-and-jerk", "Barbell Clean and Jerk", "clean-and-jerk"],
+    ["barbell_hang_power_clean", "barbell-hang-power-clean", "Barbell Hang Power Clean", "clean"],
+    ["barbell_push_jerk", "barbell-push-jerk", "Barbell Push Jerk", "push-press"],
+    ["barbell_push_press", "barbell-push-press", "Barbell Push Press", "push-press"],
+    ["barbell_sots_press", "barbell-sots-press", "Barbell Sots Press", "sots-press"],
+    ["barbell_split_jerk", "barbell-split-jerk", "Barbell Split Jerk", "push-press"],
+    ["barbell_sumo_deadlift_high_pull", "barbell-sumo-deadlift-high-pull", "Barbell Sumo Deadlift High Pull", "high-pull"],
+    ["barbell_thruster", "barbell-thruster", "Barbell Thruster", "thruster"],
+    ["dumbbell_power_clean", "dumbbell-power-clean", "Dumbbell Power Clean", "clean"],
+    ["kettlebell_push_press", "kettlebell-push-press", "Kettlebell Push Press", "push-press"],
+    ["kettlebell_snatch", "kettlebell-snatch", "Kettlebell Snatch", "kettlebell-snatch"],
+    ["kettlebell_thruster", "kettlebell-thruster", "Kettlebell Thruster", "thruster"],
+    ["one_handed_kettlebell_swing", "one-handed-kettlebell-swing", "One-Handed Kettlebell Swing", "swing"],
+    ["two_handed_kettlebell_swing", "two-handed-kettlebell-swing", "Two-Handed Kettlebell Swing", "swing"],
+  ] as const;
+
+  it.each(SIXTY_FIVE_G)("65g, the worst thing: %s opens its own camera file on its own movement, never a twin's", (libraryId, key, name, movement) => {
+    const page = LIBRARY.find((l) => l.id === libraryId);
+    expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id]).toEqual([key, name, libraryId, libraryId]);
+    expect(e !== null && "movement" in e.counts ? e.counts.movement.name : null).toBe(movement);
+  });
+
+  it("65g: one starter for each of the eight movements it brings (the plan Kd said go to, 2026-12-25)", () => {
+    expect(SIXTY_FIVE_G.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual([
+      "barbell_clean_and_jerk",
+      "barbell_push_press",
+      "barbell_sots_press",
+      "barbell_sumo_deadlift_high_pull",
+      "dumbbell_power_clean",
+      "kettlebell_snatch",
+      "kettlebell_thruster",
+      "two_handed_kettlebell_swing",
+    ]);
+  });
+
+  it("65g: a lift the camera counts only with the weight in the hand nearer the phone is one hand a set, never half each side within one", () => {
+    const nearHand = CAMERA_EXERCISES.filter((e) => e.side === "near hand" && e.libraryId !== null);
+    expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["kettlebell_snatch", "one_handed_kettlebell_swing"]);
+    for (const e of nearHand) {
+      const set = LIBRARY.find((l) => l.id === e.libraryId)?.set;
+      expect([set?.changeHandsEachSet, set?.eachSide, set?.sidesTakeTurns], String(e.libraryId)).toEqual([true, false, false]);
+    }
+  });
+
   // The first characters of the names of each exercise's clip, picture, small picture and question picture, written here once they were looked
   // at beside its name (the three flat bench presses' questions have no lines, so nothing else tells a twin's apart)
   // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
   // again is looked at and written here again.
   const LOOKED_AT: readonly (readonly [string, string, string, string, string])[] = [
     ["barbell_back_squat", "48dd2dde", "fa91a86a", "415bf002", "667a84b6"],
+    ["barbell_clean_and_jerk", "8931328a", "ce9fd5b2", "643506a7", "a1cb9c2a"],
     ["barbell_curl", "fdd63094", "10877f0c", "c0864ff9", "37072b58"],
     ["barbell_forward_lunge", "be424aa6", "509760ab", "9e4705e1", "aa8bf96c"],
     ["barbell_front_squat", "484b58f1", "ea6c8b39", "18e0cf71", "ce6dd6d8"],
     ["barbell_good_morning", "3f86290c", "42e2d497", "d3cf4a53", "0b863a74"],
+    ["barbell_hang_power_clean", "949e35f5", "18d4bf0b", "a2e65af8", "ab8007b2"],
     ["barbell_hip_thrust", "30cfba3e", "aa372a20", "5da844f4", "569fecc1"],
     ["barbell_overhead_press", "b796aa3e", "765ef765", "329d7db1", "5d433af2"],
     ["barbell_overhead_squat", "0614360d", "c7675ae6", "ee04248b", "037262b8"],
+    ["barbell_push_jerk", "e5bb8ed5", "8c2a2824", "50925e2e", "227e61e0"],
+    ["barbell_push_press", "b8995b12", "ba21ce90", "dacd4e92", "358c32ed"],
     ["barbell_rack_pull", "a9141265", "bfe512c9", "16590e85", "473c960c"],
     ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8", "4599dee3", "6fce57ca"],
+    ["barbell_sots_press", "c441acd2", "838b051f", "5f3ffe08", "f8e5f594"],
+    ["barbell_split_jerk", "46e9e290", "7f454ad0", "cde0172d", "be16b6d1"],
+    ["barbell_sumo_deadlift_high_pull", "d43f4a31", "ad7da2db", "56639135", "0507a62c"],
+    ["barbell_thruster", "774fa6fc", "8e36584e", "9ebf6223", "6a1df2fd"],
     ["barbell_zercher_squat", "59ec41a7", "8b9144c5", "816553b9", "1e14fda8"],
     ["cable_preacher_curl", "439a875f", "3a3c81ae", "a172a638", "5a7ac0e1"],
     ["calf_raise", "c27ed331", "178e6f4d", "50d51734", "1d733d20"],
@@ -353,6 +410,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["dumbbell_hammer_preacher_curl", "8bd83b43", "da618afc", "95978b88", "f4d545ef"],
     ["dumbbell_hip_thrust", "7d6af662", "23f4c6d8", "2a6706a2", "a491c2b1"],
     ["dumbbell_overhead_triceps_extension", "c860946c", "53a41e6c", "170ce6b6", "3b93a61d"],
+    ["dumbbell_power_clean", "39c92922", "ea93e5ba", "577e6003", "7c33f216"],
     ["dumbbell_preacher_curl", "64238b1b", "295288b0", "4dfcdddd", "55c24918"],
     ["dumbbell_reverse_lunge", "05ede055", "48a23224", "581b8598", "509a492e"],
     ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473", "cd9f24fc", "a81312af"],
@@ -372,7 +430,11 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["kettlebell_front_squat", "45b89d45", "027a48e7", "f536fb78", "f6624f73"],
     ["kettlebell_goblet_squat", "468659ba", "4ca91617", "d113d698", "3bbaaa29"],
     ["kettlebell_overhead_press", "f4f24154", "03f00f80", "89ff42f2", "7331b2b9"],
+    ["kettlebell_push_press", "a82117d9", "3682b073", "111d5631", "f1381fb5"],
+    ["kettlebell_snatch", "1854b754", "9f039864", "4bfff646", "c35b5368"],
+    ["kettlebell_thruster", "591e0a9f", "bd5c7a13", "f6eb45a9", "a5d962c5"],
     ["lying_ez_bar_triceps_extension", "5cd5c38a", "3863d148", "5a1af623", "3ec90be9"],
+    ["one_handed_kettlebell_swing", "10205479", "351b75e9", "c1cb3ac5", "08b87779"],
     ["prisoner_squat", "d563ad5a", "894897f8", "a7bbdf7e", "377a0d79"],
     ["pvc_front_squat", "11dfe689", "e685105c", "6bf8df17", "88239c2f"],
     ["pvc_overhead_squat", "762a89f7", "986f2b2a", "f1d9aec6", "bc3973e9"],
@@ -389,6 +451,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["standing_ez_bar_curl", "71af841d", "573855f9", "06799415", "31300a20"],
     ["sumo_barbell_deadlift", "438d97b0", "19281468", "d7369207", "7d82d3ac"],
     ["sumo_squat", "bb864771", "f9aec100", "5381de9d", "44fdc8dc"],
+    ["two_handed_kettlebell_swing", "d455947e", "f81d5d61", "1512ccf3", "4663464a"],
     ["weight_plate_forward_lunge", "55112e94", "675878d1", "7a12a155", "344e3701"],
     ["weight_plate_front_raise", "14c2540e", "4c7ae9e0", "c8865aa1", "4c0a80e0"],
     ["weight_plate_goblet_squat", "1529031d", "78e82261", "c4177745", "9c468c9d"],
