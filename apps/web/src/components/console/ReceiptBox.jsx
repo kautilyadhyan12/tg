@@ -5,9 +5,11 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { canManageOrg } from '../../pages/console/gymDetailsView';
-import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptPrintHtml, receiptTitle } from '../../pages/console/receiptView';
+import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptChargesTax, receiptPrintHtml, receiptRegisteredName, receiptTaxNumbers, receiptTitle } from '../../pages/console/receiptView';
+import { missingTaxNumber, taxNumberSavedLine } from '../../pages/console/taxNumbersView';
 import { printHtml } from './receiptPrint';
 import PostalAddressBox from './PostalAddressBox';
+import TaxNumberBox from './TaxNumberBox';
 import SentencePlace from './SentencePlace';
 import { MiddleBox } from './ConsoleBoxes';
 
@@ -15,7 +17,8 @@ import { MiddleBox } from './ConsoleBoxes';
 // 18g-i). It is read from the server each time it opens, so it says what the gym's notebook
 // says now: a payment voided since reads Voided. Print prints the receipt alone, laid
 // out as a page of its own (`receiptPrintHtml`).
-// A gym with no postal address is asked for it here, by whoever may add it. `inMiddle`: it opens in the middle of the
+// A gym with no postal address is asked for it here, by whoever may add it, and one with no tax number on a receipt that
+// charged tax (30a-i): this receipt keeps none, and the ones after it have it. `inMiddle`: it opens in the middle of the
 // screen instead (a member's page, V2b-ii); Escape and pressing outside are its Close.
 
 export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = false }) {
@@ -23,6 +26,12 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
   const [asked, setAsked] = useState(0);
   const words = orgWords(gym?.orgType);
   const mayAddAddress = canManageOrg(viewerPrivileges(gym));
+  // The number this business's receipts are missing. `open` is which box is open under the receipt, `saved` the name of
+  // the number just saved.
+  const missing = missingTaxNumber(gym);
+  const [added, setAdded] = useState({ number, open: null, saved: null });
+  const { open, saved } = added.number === number ? added : { open: null, saved: null };
+  const openBox = (which) => setAdded({ number, open: which, saved });
 
   useEffect(() => {
     let live = true;
@@ -40,6 +49,7 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
   // already on screen stays there while it is read again (its address just added).
   const loading = state.number !== number || (state.receipt === null && state.asked !== asked);
   const receipt = loading ? null : state.receipt;
+  const asksTax = receipt !== null && saved === null && missing !== null && receiptChargesTax(receipt);
 
   const box = (
     <div className="flex flex-col gap-3" data-testid="receipt-box">
@@ -55,11 +65,17 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
       ) : (
         <div className="c-receipt flex flex-col gap-1" data-testid="receipt">
           <p className="c-s16 c-w7 c-t1 m-0">{receipt.gym.name}</p>
+          {receiptRegisteredName(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptRegisteredName(receipt)}</p> : null}
           {receipt.gym.address !== null ? (
             <p className="c-s14 c-t2 m-0" style={{ whiteSpace: 'pre-line' }}>
               {receipt.gym.address}
             </p>
           ) : null}
+          {receiptTaxNumbers(receipt).map((line) => (
+            <p key={line} className="c-s14 c-t1 m-0" style={{ overflowWrap: 'anywhere' }} data-testid="receipt-tax-number">
+              {line}
+            </p>
+          ))}
           <p className="c-s15 c-w7 c-t1 m-0 pt-3">{receiptTitle(receipt)}</p>
           <p className="c-s14 c-t2 m-0">{receiptDay(receipt)}</p>
           <p className="c-s14 c-t1 m-0">{`For: ${receiptPerson(receipt)}`}</p>
@@ -74,7 +90,10 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
           <div className="flex flex-col pt-2" data-testid="receipt-lines">
             {receiptLines(receipt).map((line, i) => (
               <div key={`${String(i)}-${line.label}`} className={`c-receipt-line c-s14${line.total ? ' c-receipt-total' : ''}${line.strong ? ' c-w7' : ''}`}>
-                <span>{line.label}</span>
+                <span>
+                  {line.label}
+                  {line.mark !== undefined ? <span className="c-s14 c-t2 block">{line.mark}</span> : null}
+                </span>
                 {line.amount !== null ? <span className="c-num whitespace-nowrap">{line.amount}</span> : null}
               </div>
             ))}
@@ -89,10 +108,35 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
       {receipt !== null && receipt.gym.address === null ? (
         <div className="flex flex-col gap-2" data-testid="receipt-no-address">
           <p className="c-s14 c-t1 m-0">{noAddressLine(words)}</p>
-          {mayAddAddress ? <PostalAddressBox gymId={gymId} onSaved={again} /> : <SentencePlace kind="postalAddress" gym={gym} />}
+          {!mayAddAddress ? (
+            <SentencePlace kind="postalAddress" gym={gym} />
+          ) : asksTax && open !== 'address' ? (
+            // Two things to add: each is a line and its button, so both are in sight above Print and Close.
+            <button type="button" className="c-btn c-btn-s c-btn-sm self-start" onClick={() => openBox('address')}>
+              Add your address
+            </button>
+          ) : (
+            <PostalAddressBox gymId={gymId} onSaved={again} />
+          )}
         </div>
       ) : null}
-      <div className="c-inbox-a">
+      {saved !== null ? (
+        <p className="c-s14 c-t1 m-0" role="status">
+          {taxNumberSavedLine(saved)}
+        </p>
+      ) : asksTax ? (
+        <div className="flex flex-col gap-2" data-testid="receipt-no-tax-number">
+          <p className="c-s14 c-t1 m-0">{missing.line}</p>
+          {open === 'tax' ? (
+            <TaxNumberBox gym={gym} kind={missing.kind} onSaved={() => setAdded({ number, open: null, saved: missing.name })} onCancel={() => openBox(null)} />
+          ) : (
+            <button type="button" className="c-btn c-btn-s c-btn-sm self-start" onClick={() => openBox('tax')}>
+              {missing.button}
+            </button>
+          )}
+        </div>
+      ) : null}
+      <div className={inMiddle ? 'c-inbox-a c-ask-foot c-receipt-foot' : 'c-inbox-a'}>
         {receipt !== null ? (
           <button type="button" className="c-btn c-btn-p c-btn-sm" onClick={() => printHtml(receiptPrintHtml(receipt))}>
             <Printer aria-hidden="true" className="w-4 h-4" />

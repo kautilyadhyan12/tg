@@ -126,6 +126,7 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   // The gym and its staff
   "org.created": (s) => `Set up the ${s.words.it} in the app`,
   "org.updated": (s) => `Changed the ${s.words.it}'s details`,
+  "org.tax_numbers_changed": (s) => (text(s, "changed") === "registered_name" ? "Changed the registered name on receipts" : "Changed the tax numbers on receipts"),
   "org.trial_started": () => "Started the free trial",
   "org.staff_added": (s) => `Added ${person(s)} to the staff${asRole(s, "roleName", "role")}`,
   "org.staff_removed": (s) => (text(s, "removedWith") === "account_deleted" ? "Left the staff by deleting their account" : `Removed ${person(s)} from the staff`),

@@ -1906,6 +1906,14 @@
   .c-ask .c-inbox-a { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
   .c-ask .c-inbox-a .c-btn { width: auto; min-height: 40px; }
 }
+/* A receipt with something to add under it (its address, a tax number) is longer than a laptop's window: Print and Close
+   stay at the box's foot, side by side on a phone too. */
+.c-ask .c-receipt-foot.c-inbox-a { flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; }
+.c-ask .c-receipt-foot.c-inbox-a .c-btn { width: auto; }
+/* A tax number in Settings: its boxes sit side by side where each has 200 px, and go under one another where not (a
+   tablet with the menu open has less room than a phone turned sideways). */
+.c-tax-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.c-tax-row > .c-field { flex: 1 1 200px; min-width: 0; }
 /* On a touch screen, a tablet or an opened folding phone too, every button in the middle is 44 px. */
 @media (pointer: coarse) {
   .c-ask .c-btn,

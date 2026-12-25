@@ -4696,7 +4696,8 @@ were read for later launches. The page Kd read: https://claude.ai/artifact/LozrQ
 
 ### 14.9 Tax numbers on receipts (ROADMAP Stage 2 item 30; `rulings/2026-12-25-web-jobs-plan.md`)
 
-*(ADDED 2026-12-25 as a plan; nothing is built. 30a then 30b in the web folder, 30c in feature folder 1 as Stage 5
+*(ADDED 2026-12-25 as a plan. 30a is two jobs since that day: 30a-i, described under "What 30a-i built" below, and
+30a-ii, everything here that is India's own. Where that part and the plan differ, that part stands. 30b in the web folder, 30c in feature folder 1 as Stage 5
 item 16e, 30d the two extra passes. Each job's own plan reads the tax office's page again before any code.)*
 
 Kd asked for "GST billing" and "GST-compliant invoices for india", then what the United States and Canada need. A
@@ -4760,6 +4761,32 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   missing address.
 - **The app never picks a rate**, as today (18b-iii). Tax sites report India's rate for gyms, fitness centres and yoga
   at 5% with no input tax credit since 22 September 2025, 18% before: the business types its own.
+
+**What 30a-i built** (`rulings/2026-12-25-30a-i.md`).
+- **Settings, business details:** Tax numbers, up to three, and **Registered name**, saved with the form's one Save. A
+  country whose receipts must show a number opens with its box ready; the United States opens with only the button that
+  adds one. Kinds: India GSTIN · Canada GST/HST, QST, PST · the United Kingdom, Ireland and France VAT number · Spain NIF
+  or VAT number · Australia ABN · Japan Registration number · the United States Tax ID · everywhere, another number with
+  a name of its own.
+- **What is refused:** anything but letters, digits, spaces, hyphens, full stops and slashes; a GSTIN whose State or
+  check character is wrong; the same number twice; another country's kind, but for one it already had; and a **Social
+  Security number** (three digits, two and four, or a number called one, anywhere; in the United States also nine digits
+  with no hyphen, which are asked for as 12-3456789). One rule for the page and the server: `readTaxDetails`.
+- **Kept by the day.** A save writes a new row of `gym_tax_details` and never changes one; each payment, refund and sale
+  keeps the row its business had when it took its number, under the same lock. The database refuses another business's.
+- **The receipt:** the registered name, the address, each number under its label. "Tax invoice" in Australia, where GST
+  was charged and the ABN was held; a bill paid in parts has it on the receipt that finishes it. In a sale of several
+  products where any was taxed, each says its taxes or "No tax" (New York's rule; the United Kingdom's and Japan's for
+  more than one rate). "Subtotal" before a tax added on top, where something else stands above it; "Before tax" where
+  the prices hold it.
+- **Japan:** a rate's tax is rounded once for the whole sale (`basketAmounts`).
+- **A missing number** is asked for on a receipt that charged tax and beside the tax rates, only of whoever may add it,
+  never in the United States. A receipt already given is said to stay as it was.
+- **Every owner is emailed** when one changes, and Staff activity says so; neither repeats the number.
+- **The payments download** has a last column, "Tax numbers on receipt".
+- **The member's receipt in the phone app** is sent without any of this until Stage 5 item 16e.
+- **Business Terms version 3**, Section 4.4: the business is responsible for its tax names, rates and numbers, and KWAZO
+  gives no tax advice.
 
 **30b. A buyer's company tax number, and tax for the accountant.**
 - On a person's page, with their details: **Their company's tax number**, optional, with the same list of kinds. It is

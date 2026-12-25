@@ -24,6 +24,7 @@ const SETTING_NEEDS = {
   'settings#gym-details': 'org.manage',
   'settings#country': 'org.manage',
   'settings#postal-address': 'org.manage',
+  'settings#tax-numbers': 'org.manage',
   'settings#payments': 'org.manage',
   'settings#opening-hours': 'org.manage',
   'settings#member-contact': 'org.manage',

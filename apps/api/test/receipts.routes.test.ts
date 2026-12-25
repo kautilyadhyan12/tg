@@ -8,12 +8,17 @@
 // own; and payments and sales taken at one instant are numbered one after the other,
 // never twice.
 //
+// The worst thing 30a-i could do: print a wrong tax number, or another business's, on somebody's receipt, where it is
+// proof for their own taxes. Its first test: two businesses with numbers of their own, and every one of their receipts.
+//
 // Every number is checked by reading the tables, not only the reply.
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
+  TAX_DETAILS_WORDS,
   heldMembershipsResponseSchema,
+  myOrgsResponseSchema,
   receiptSchema,
   sellPageResponseSchema,
   type GymMembershipTypesResponse,
@@ -21,11 +26,14 @@ import {
   type HeldMembershipsResponse,
   type Receipt,
   type SellPageResponse,
+  type TaxDetails,
+  type TaxDetailsRequest,
 } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { nextReceipt } from "../src/modules/orgs/receipts/repo.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { saveTaxDetails } from "../src/modules/orgs/taxDetails/repo.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
@@ -100,7 +108,7 @@ d("receipts (real Postgres)", () => {
     await sql`DELETE FROM plans WHERE code = ${LIVE_PLAN}`;
   };
 
-  const send = (method: "GET" | "POST" | "DELETE", path: string, cookies: Cookies, payload?: unknown) =>
+  const send = (method: "GET" | "POST" | "PATCH" | "DELETE", path: string, cookies: Cookies, payload?: unknown) =>
     api().inject({
       method,
       url: path,
@@ -125,8 +133,8 @@ d("receipts (real Postgres)", () => {
     expect(login.statusCode, login.body).toBe(200);
     return { userId, cookies: cookieMap(login) };
   };
-  const makeGym = async (owner: Person, name: string): Promise<string> => {
-    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, city: "Austin", country: "US", timezone: "America/Chicago" }, owner.cookies);
+  const makeGym = async (owner: Person, name: string, place = { city: "Austin", country: "US", timezone: "America/Chicago" }): Promise<string> => {
+    const res = await post("/v1/orgs", { ...AGREED_TERMS, trainsHere: false, name, ...place }, owner.cookies);
     expect(res.statusCode, res.body).toBe(201);
     const id = (JSON.parse(res.body) as { org: { id: string } }).org.id;
     await sql`DELETE FROM subscriptions WHERE owner_type = 'gym' AND owner_id = ${id}`;
@@ -292,7 +300,8 @@ d("receipts (real Postgres)", () => {
       expect(await receipt(gymId, 1, owner.cookies)).toEqual({
         kind: "payment",
         number: 1,
-        gym: { name: "Rcp Worst Gym", address: "12 High Street, Austin TX 78701" },
+        gym: { name: "Rcp Worst Gym", address: "12 High Street, Austin TX 78701", registeredName: null, taxNumbers: [] },
+        document: "receipt",
         on: "2026-10-15",
         person: "Maya Patel",
         personDeleted: false,
@@ -324,6 +333,237 @@ d("receipts (real Postgres)", () => {
       expect((await get(receiptUrl(gymId, 1))).statusCode).toBe(401);
       // Staff who may record payments read it.
       expect((await receipt(gymId, 1, desk.cookies)).person).toBe("Maya Patel");
+    },
+    T,
+  );
+
+  // ── Tax numbers (30a-i) ──
+
+  const TORONTO = { city: "Toronto", country: "CA", timezone: "America/Toronto" };
+  const saveTax = async (gymId: string, cookies: Cookies, taxDetails: TaxDetailsRequest) => await send("PATCH", `/v1/orgs/${gymId}`, cookies, { taxDetails });
+  const savedTax = async (gymId: string, cookies: Cookies, taxDetails: TaxDetailsRequest): Promise<void> => {
+    const res = await saveTax(gymId, cookies, taxDetails);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((JSON.parse(res.body) as { taxDetails: TaxDetails }).taxDetails).toEqual(taxDetails);
+  };
+  const gst = (value: string) => ({ kind: "gst_hst" as const, label: null, value });
+  const OURS: TaxDetails = { registeredName: "Iron House Fitness Inc.", numbers: [gst("123456789 RT0001"), { kind: "qst", label: null, value: "1234567890 TQ0001" }] };
+  const THEIRS: TaxDetails = { registeredName: "Next Door Yoga Ltd.", numbers: [gst("987654321 RT0001")] };
+  const heads = async (gymId: string, number: number, cookies: Cookies) => {
+    const { gym } = await receipt(gymId, number, cookies);
+    return [gym.registeredName, ...gym.taxNumbers.map((n) => `${n.label} ${n.value}`)];
+  };
+  const OUR_HEAD = ["Iron House Fitness Inc.", "GST/HST number 123456789 RT0001", "QST number 1234567890 TQ0001"];
+  const detailsOf = async (person: Person, gymId: string) =>
+    myOrgsResponseSchema.parse(JSON.parse((await get("/v1/orgs/mine", person.cookies)).body)).orgs.find((o) => o.id === gymId)?.taxDetails;
+  /** A sale, a membership payment, and money given back on each: every kind of receipt, its number in that order. */
+  const everyKind = async (gymId: string, owner: Person): Promise<number[]> => {
+    const before = (await issuedOf(gymId)) ?? 0;
+    const tag = String(++formCounter);
+    const item = await addProduct(gymId, owner.cookies, `Towel ${tag}`, 1000);
+    const saleId = await sold(gymId, owner.cookies, item.id, 1000);
+    const type = await addType(gymId, owner.cookies, monthly({ name: `Gold ${tag}` }));
+    const entryId = await addPerson(gymId, owner.cookies, `Member ${tag}`);
+    await give(gymId, entryId, owner.cookies, type, 5000, 5000);
+    const membership = (await held(gymId, entryId, owner.cookies)).memberships[0];
+    const payment = membership?.billing?.bills[0]?.payments[0];
+    if (membership === undefined || payment === undefined) throw new Error("no payment to refund");
+    const back = { amountMinor: 100, method: "cash" };
+    const paidBack = await post(`${heldUrl(gymId, entryId)}/${membership.id}/payments/${payment.id}/refunds`, { ...back, requestKey: nextForm(), reason: "other" }, owner.cookies);
+    expect(paidBack.statusCode, paidBack.body).toBe(200);
+    const saleBack = await post(`${register(gymId)}/sales/${saleId}/refunds`, { ...back, requestKey: nextForm(), reason: "faulty", restock: 0 }, owner.cookies);
+    expect(saleBack.statusCode, saleBack.body).toBe(201);
+    expect(await issuedOf(gymId)).toBe(before + 4);
+    return [1, 2, 3, 4].map((n) => before + n);
+  };
+
+  it(
+    "a receipt shows the tax numbers its own business had when it was given: never next door's, never later ones, on a sale, a payment and a refund of each; and only its owner reads or changes them",
+    async () => {
+      const owner = await makeUser("tax-owner");
+      const nextDoor = await makeUser("tax-nextdoor");
+      const stranger = await makeUser("tax-stranger");
+      const manager = await makeUser("tax-manager");
+      const desk = await makeUser("tax-desk");
+      const gymId = await makeGym(owner, "Rcp Tax Gym", TORONTO);
+      const theirGym = await makeGym(nextDoor, "Rcp Tax Next Door", TORONTO);
+      await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges) VALUES
+        (${gymId}, ${manager.userId}, 'manager', ${["members.read", "billing.members", "memberships.manage"]}),
+        (${gymId}, ${desk.userId}, 'trainer', ${["members.read", "billing.members"]})`;
+
+      // Before either has saved any, a receipt shows none.
+      const old = await everyKind(gymId, owner);
+      expect(old).toEqual([1, 2, 3, 4]);
+
+      await savedTax(gymId, owner.cookies, OURS);
+      await savedTax(theirGym, nextDoor.cookies, THEIRS);
+      const ours = await everyKind(gymId, owner);
+      const theirs = await everyKind(theirGym, nextDoor);
+      const kinds = await Promise.all(ours.map(async (n) => (await receipt(gymId, n, owner.cookies)).kind));
+      expect(kinds).toEqual(["sale", "payment", "refund", "refund"]);
+
+      // Ours changes a number and drops the other; then takes them all away.
+      await savedTax(gymId, owner.cookies, { registeredName: null, numbers: [gst("555555555 RT0002")] });
+      const later = await everyKind(gymId, owner);
+      await savedTax(gymId, owner.cookies, { registeredName: null, numbers: [] });
+      const none = await everyKind(gymId, owner);
+
+      for (const n of old) expect(await heads(gymId, n, owner.cookies), `old ${String(n)}`).toEqual([null]);
+      for (const n of ours) expect(await heads(gymId, n, owner.cookies), `ours ${String(n)}`).toEqual(OUR_HEAD);
+      for (const n of later) expect(await heads(gymId, n, owner.cookies), `later ${String(n)}`).toEqual([null, "GST/HST number 555555555 RT0002"]);
+      for (const n of none) expect(await heads(gymId, n, owner.cookies), `none ${String(n)}`).toEqual([null]);
+      for (const n of theirs) expect(await heads(theirGym, n, nextDoor.cookies), `theirs ${String(n)}`).toEqual(["Next Door Yoga Ltd.", "GST/HST number 987654321 RT0001"]);
+
+      // The database itself refuses a receipt, or a business, that points at another business's numbers.
+      const [foreign] = await sql<{ id: string }[]>`SELECT tax_details_id AS id FROM gyms WHERE id = ${theirGym}`;
+      if (foreign === undefined) throw new Error("next door has no numbers");
+      for (const table of ["gym_sales", "gym_member_payments", "gym_member_refunds", "gym_sale_refunds"]) {
+        await expect(sql`UPDATE ${sql(table)} SET tax_details_id = ${foreign.id} WHERE gym_id = ${gymId}`, table).rejects.toMatchObject({ code: "23503" });
+      }
+      await expect(sql`UPDATE gyms SET tax_details_id = ${foreign.id} WHERE id = ${gymId}`).rejects.toMatchObject({ code: "23503" });
+
+      // Nobody else changes them: a stranger and next door's owner are told the business was not found, its own staff
+      // that they may not, and nobody signed in is asked to sign in. Nothing of theirs is said back.
+      await savedTax(gymId, owner.cookies, OURS);
+      for (const [who, status] of [[stranger, 404], [nextDoor, 404], [manager, 403], [desk, 403]] as const) {
+        const res = await saveTax(gymId, who.cookies, THEIRS);
+        expect(res.statusCode, res.body).toBe(status);
+        expect(res.body).not.toMatch(/123456789|Iron House/);
+        // And only whoever may change them is sent them.
+        expect(await detailsOf(who, gymId)).toBe(who === stranger || who === nextDoor ? undefined : null);
+      }
+      expect((await saveTax(gymId, {}, THEIRS)).statusCode).toBe(401);
+      expect(await detailsOf(owner, gymId)).toEqual(OURS);
+      expect(await detailsOf(nextDoor, theirGym)).toEqual(THEIRS);
+      // Desk staff read the receipt they gave, with what it shows.
+      expect(await heads(gymId, 5, desk.cookies)).toEqual(OUR_HEAD);
+    },
+    T,
+  );
+
+  it(
+    "numbers saved while sales are being taken: every receipt has all of the old ones or all of the new, and each one after the save has the new",
+    async () => {
+      const owner = await makeUser("tax-race");
+      const gymId = await makeGym(owner, "Rcp Tax Race Gym", TORONTO);
+      const water = await addProduct(gymId, owner.cookies, "Water", 250);
+      await savedTax(gymId, owner.cookies, OURS);
+      const NEW: TaxDetails = { registeredName: "New Name Inc.", numbers: [gst("555555555 RT0002")] };
+      const [save, ...sales] = await Promise.all([
+        saveTax(gymId, owner.cookies, NEW),
+        ...Array.from({ length: 12 }, () => sell(gymId, owner.cookies, water.id, 250)),
+      ]);
+      expect(save.statusCode, save.body).toBe(200);
+      for (const res of sales) expect(res.statusCode, res.body).toBe(201);
+      await sold(gymId, owner.cookies, water.id, 250);
+      const NEW_HEAD = ["New Name Inc.", "GST/HST number 555555555 RT0002"];
+      let changed = false;
+      for (let n = 1; n <= 13; n += 1) {
+        const got = JSON.stringify(await heads(gymId, n, owner.cookies));
+        // Once one receipt has the new ones, no later number goes back to the old.
+        if (got === JSON.stringify(NEW_HEAD)) changed = true;
+        expect(got, String(n)).toBe(JSON.stringify(changed ? NEW_HEAD : OUR_HEAD));
+      }
+      expect(changed).toBe(true);
+
+      // The save itself holds the gym until it is done: a sale's number waits for it, and has what it saved.
+      let saved = false;
+      const slow = sql.begin(async (tx) => {
+        await tx`SELECT id FROM gyms WHERE id = ${gymId} FOR UPDATE`;
+        await saveTaxDetails(tx, gymId, OURS);
+        await tx`SELECT pg_sleep(0.4)`;
+        saved = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const during = sold(gymId, owner.cookies, water.id, 250).then(() => saved);
+      await slow;
+      expect(await during).toBe(true);
+      expect(await heads(gymId, 14, owner.cookies)).toEqual(OUR_HEAD);
+    },
+    T,
+  );
+
+  it(
+    "a Social Security number is refused and nothing is kept; a change is noted once, for every owner, without the number; the same again is no change",
+    async () => {
+      const owner = await makeUser("tax-ssn");
+      const gymId = await makeGym(owner, "Rcp Tax Notes Gym");
+      const usId = (value: string): TaxDetailsRequest => ({ registeredName: null, numbers: [{ kind: "us_tax_id", label: null, value }] });
+      const rows = async () => (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_tax_details WHERE gym_id = ${gymId}`)[0]?.n;
+      const notes = async () =>
+        await sql<{ action: string; meta: Record<string, unknown>; alerts: number }[]>`
+          SELECT a.action, a.meta, (SELECT count(*)::int FROM owner_alerts o WHERE o.audit_id = a.id) AS alerts
+          FROM audit_log a WHERE a.gym_id = ${gymId} AND a.action IN ('org.updated', 'org.tax_numbers_changed') ORDER BY a.id`;
+
+      for (const [value, problem] of [["078-05-1120", "social_security"], ["078051120", "nine_digits"]] as const) {
+        const res = await saveTax(gymId, owner.cookies, usId(value));
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toContain(TAX_DETAILS_WORDS[problem]);
+        expect(res.body).not.toContain(value);
+      }
+      // Four numbers, a kind nobody has, and a field that is not one of its own.
+      for (const bad of [
+        { registeredName: null, numbers: Array.from({ length: 4 }, (_, i) => ({ kind: "us_tax_id", label: null, value: `12-345678${String(i)}` })) },
+        { registeredName: null, numbers: [{ kind: "ssn", label: null, value: "1" }] },
+        { registeredName: null, numbers: [], gymId },
+      ]) {
+        expect((await send("PATCH", `/v1/orgs/${gymId}`, owner.cookies, { taxDetails: bad })).statusCode).toBe(400);
+      }
+      expect(await rows()).toBe(0);
+      expect(await notes()).toEqual([]);
+
+      await savedTax(gymId, owner.cookies, usId("94-2404110"));
+      await savedTax(gymId, owner.cookies, usId("94-2404110"));
+      expect(await rows()).toBe(1);
+      expect(await notes()).toEqual([{ action: "org.tax_numbers_changed", meta: { changed: "numbers", before: [], after: ["Tax ID"] }, alerts: 1 }]);
+
+      // The registered name alone, and another detail alone: each is noted as what it was.
+      await savedTax(gymId, owner.cookies, { ...usId("94-2404110"), registeredName: "Notes Fitness LLC" });
+      expect((await send("PATCH", `/v1/orgs/${gymId}`, owner.cookies, { city: "Dallas" })).statusCode).toBe(200);
+      expect((await notes()).map((n) => [n.action, n.meta["changed"], n.alerts])).toEqual([
+        ["org.tax_numbers_changed", "numbers", 1],
+        ["org.tax_numbers_changed", "registered_name", 1],
+        ["org.updated", expect.anything(), 0],
+      ]);
+      expect(JSON.stringify(await notes())).not.toContain("2404110");
+      expect(await detailsOf(owner, gymId)).toEqual({ ...usId("94-2404110"), registeredName: "Notes Fitness LLC" });
+    },
+    T,
+  );
+
+  it(
+    "in Australia a receipt that charges GST is a tax invoice once the business has its ABN; in Japan a sale's tax is rounded once for the rate, and three roundings are refused",
+    async () => {
+      const owner = await makeUser("tax-places");
+      const sydney = await makeGym(owner, "Rcp Sydney Gym", { city: "Sydney", country: "AU", timezone: "Australia/Sydney" });
+      const gstRate = await addRate(sydney, owner.cookies, "GST", 10_000);
+      const towel = await addProduct(sydney, owner.cookies, "Towel", 1100, gstRate);
+      const plain = await addProduct(sydney, owner.cookies, "Water", 300);
+      await sold(sydney, owner.cookies, towel.id, 1100);
+      await savedTax(sydney, owner.cookies, { registeredName: null, numbers: [{ kind: "abn", label: null, value: "51 824 753 556" }] });
+      await sold(sydney, owner.cookies, towel.id, 1100);
+      await sold(sydney, owner.cookies, plain.id, 300);
+      expect((await Promise.all([1, 2, 3].map((n) => receipt(sydney, n, owner.cookies)))).map((r) => r.document)).toEqual(["receipt", "tax_invoice", "receipt"]);
+
+      const tokyo = await makeGym(owner, "Rcp Tokyo Gym", { city: "Tokyo", country: "JP", timezone: "Asia/Tokyo" });
+      const tax = await addRate(tokyo, owner.cookies, "Consumption tax", 10_000);
+      const items: GymProduct[] = [];
+      for (const name of ["Towel", "Socks", "Bottle"]) items.push(await addProduct(tokyo, owner.cookies, name, 105, tax));
+      const basket = async (totals: number[]) =>
+        await post(`${register(tokyo)}/sales`, { requestKey: nextForm(), entryId: null, method: "cash", totalMinor: totals.reduce((a, b) => a + b, 0), lines: items.map((p, i) => ({ productId: p.id, quantity: 1, discountId: null, totalMinor: totals[i] })) }, owner.cookies);
+      // The price holds the tax, so what is paid never moves: ¥315, of which ¥28.6 is tax.
+      const res = await basket([105, 105, 105]);
+      expect(res.statusCode, res.body).toBe(201);
+      const slip = await receipt(tokyo, 1, owner.cookies);
+      if (slip.kind !== "sale") throw new Error("not a sale");
+      expect(slip.lines.map((l) => l.amounts.taxes[0]?.minor)).toEqual([10, 9, 10]);
+
+      // Tax added on top: 10% of ¥105 three times is ¥31.5, so ¥32, and never ¥33.
+      await sql`UPDATE gyms SET sales_tax_included = false WHERE id = ${tokyo}`;
+      expect((await basket([116, 116, 116])).statusCode).toBe(409);
+      const onTop = await basket([116, 115, 116]);
+      expect(onTop.statusCode, onTop.body).toBe(201);
+      expect((await receipt(tokyo, 2, owner.cookies)).kind).toBe("sale");
     },
     T,
   );
@@ -479,7 +719,8 @@ d("receipts (real Postgres)", () => {
       expect(await receipt(gymId, 3, owner.cookies)).toEqual({
         kind: "refund",
         number: 3,
-        gym: { name: "Rcp Parts Gym", address: null },
+        gym: { name: "Rcp Parts Gym", address: null, registeredName: null, taxNumbers: [] },
+        document: "receipt",
         on: "2026-10-15",
         person: "Lena Ortiz",
         personDeleted: false,

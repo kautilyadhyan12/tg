@@ -102,6 +102,10 @@ export interface TaxApplied {
   included: boolean;
 }
 
+/** One rate's tax on an amount, or inside it, to the nearest minor unit (a half goes up). */
+const taxOn = (listed: number, pcm: number, included: boolean): number =>
+  included ? Math.floor((2 * listed * pcm + (PCM_WHOLE + pcm)) / (2 * (PCM_WHOLE + pcm))) : Math.floor((listed * pcm + PCM_WHOLE / 2) / PCM_WHOLE);
+
 /** WHAT ONE SALE COMES TO. Whole-number arithmetic throughout, each tax rounded to the
  *  nearest minor unit (a half goes up).
  *
@@ -143,7 +147,7 @@ export function saleAmounts(input: {
   if (together === 0) {
     amounts = { netMinor: listed, taxMinor: 0, taxParts: [], totalMinor: listed };
   } else if (input.taxIncluded && taxPcms.length === 1) {
-    const taxMinor = Math.floor((2 * listed * together + (PCM_WHOLE + together)) / (2 * (PCM_WHOLE + together)));
+    const taxMinor = taxOn(listed, together, true);
     amounts = { netMinor: listed - taxMinor, taxMinor, taxParts: [taxMinor], totalMinor: listed };
   } else if (input.taxIncluded) {
     const before = Math.floor((2 * listed * PCM_WHOLE + (PCM_WHOLE + together)) / (2 * (PCM_WHOLE + together)));
@@ -151,12 +155,46 @@ export function saleAmounts(input: {
     const taxMinor = taxParts.reduce((n, m) => n + m, 0);
     amounts = { netMinor: listed - taxMinor, taxMinor, taxParts, totalMinor: listed };
   } else {
-    const taxParts = taxPcms.map((p) => Math.floor((listed * p + PCM_WHOLE / 2) / PCM_WHOLE));
+    const taxParts = taxPcms.map((p) => taxOn(listed, p, false));
     const taxMinor = taxParts.reduce((n, m) => n + m, 0);
     amounts = { netMinor: listed, taxMinor, taxParts, totalMinor: listed + taxMinor };
   }
   if (amounts.totalMinor > MEMBERSHIP_PRICE_MINOR_MAX) return { ok: false, reason: "too_much" };
   return { ok: true, ...amounts };
+}
+
+/** Whether a country has a sale's tax rounded once for each rate, never line by line: Japan's qualified invoice (the
+ *  National Tax Agency's "simplified qualified invoice", read 2026-12-25). */
+export const taxRoundedOnceIn = (country: string | null | undefined): boolean => country?.trim().toUpperCase() === "JP";
+
+/** WHAT EACH LINE OF ONE SALE COMES TO: `saleAmounts` for each, by itself. With `roundedOnce`, the lines that charge
+ *  one same rate share one rounding: each line's tax is what the tax on the lines so far grows by with it, so they add
+ *  up to that rate's tax on all of them together, to the yen, and no line is more than one unit from its own. A line
+ *  with several rates, which Japan does not have, keeps its own rounding. The page and the server both price a sale here. */
+export function basketAmounts(
+  lines: readonly { unitPriceMinor: number; quantity: number; taxes: readonly { name: string; pcm: number }[]; discountMinor?: number }[],
+  how: { taxIncluded: boolean; roundedOnce: boolean },
+): SaleAmountsResult[] {
+  const soFar = new Map<string, number>();
+  return lines.map((line) => {
+    const own = saleAmounts({
+      unitPriceMinor: line.unitPriceMinor,
+      quantity: line.quantity,
+      taxPcms: line.taxes.map((t) => t.pcm),
+      taxIncluded: how.taxIncluded,
+      discountMinor: line.discountMinor ?? 0,
+    });
+    const [rate] = line.taxes;
+    if (!own.ok || !how.roundedOnce || rate === undefined || line.taxes.length !== 1) return own;
+    const listed = how.taxIncluded ? own.totalMinor : own.netMinor;
+    const key = `${String(rate.pcm)} ${rate.name}`;
+    const before = soFar.get(key) ?? 0;
+    soFar.set(key, before + listed);
+    const taxMinor = taxOn(before + listed, rate.pcm, how.taxIncluded) - taxOn(before, rate.pcm, how.taxIncluded);
+    const totalMinor = how.taxIncluded ? listed : listed + taxMinor;
+    if (totalMinor > MEMBERSHIP_PRICE_MINOR_MAX) return { ok: false, reason: "too_much" };
+    return { ok: true, netMinor: totalMinor - taxMinor, taxMinor, taxParts: [taxMinor], totalMinor };
+  });
 }
 
 /** WHAT ONE MEMBERSHIP BILL COMES TO (18b-iii; 18b-v-b): its price, after any discount, with

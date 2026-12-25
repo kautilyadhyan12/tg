@@ -110,6 +110,7 @@ describe('where each place is', () => {
     expect(SETTINGS_SECTION).toEqual({
       details: 'gym-details',
       postalAddress: 'postal-address',
+      taxNumbers: 'tax-numbers',
       country: 'country',
       hours: 'opening-hours',
       memberContact: 'member-contact',
@@ -126,8 +127,8 @@ describe('where each place is', () => {
       payments: 'payments',
       businessTerms: 'kwazo-business-terms',
     });
-    // The postal address and the country are boxes inside the details: a link to either opens them.
-    expect(DETAILS_SECTIONS).toEqual(['gym-details', 'postal-address', 'country']);
+    // The postal address, the tax numbers and the country are boxes inside the details: a link to any opens them.
+    expect(DETAILS_SECTIONS).toEqual(['gym-details', 'postal-address', 'tax-numbers', 'country']);
     expect(PLAN_SECTION).toBe('plan');
   });
 

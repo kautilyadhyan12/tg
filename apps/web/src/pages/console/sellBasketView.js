@@ -1,11 +1,11 @@
-import { MEMBER_GIFT_SALE_NAME, SALE_LINES_MAX, formatMinor, memberGiftOff } from '@app/shared';
+import { MEMBER_GIFT_SALE_NAME, SALE_LINES_MAX, basketAmounts, formatMinor, memberGiftOff, taxRoundedOnceIn } from '@app/shared';
 import { applyPromoCode, discountsFor, promoCodeNote } from './sellDiscountsView';
-import { discountMinorFor, productAmounts, quantityMax, rateLabel, saleProblem, saleSummary } from './sellView';
+import { discountMinorFor, productRates, quantityMax, rateLabel, saleProblem, saleSummary } from './sellView';
 
 // A BASKET AT SELL (spec Part 3 §14.3; ROADMAP 18q): several products rung up as one sale, with
 // one payment and one receipt, as Square, Mindbody and Gymdesk do. Each line keeps its own
 // discount. What the basket comes to is worked out here line by line with the server's own
-// rule (`saleAmounts`), and the server works every line out again and refuses a sale that no
+// rule (`basketAmounts`), and the server works every line out again and refuses a sale that no
 // longer comes to it.
 
 /** Said on a line whose product was archived or removed while the sale was open (round one, L1). */
@@ -108,7 +108,7 @@ export function basketCodeNote(page, rows, code) {
  *  yet, the line the buyer's own gift goes on, the lines above the button, and why the button
  *  is off. `memberGift` is the buyer's own Refer a friend gift where they have one waiting,
  *  `giftRemoved` whether staff took it off. */
-export function basketView({ page, lines, who, person, memberGift = null, giftRemoved = false }) {
+export function basketView({ page, lines, who, person, memberGift = null, giftRemoved = false, country = null }) {
   // The buyer's own gift goes on the dearest line it takes something off that has no discount.
   const giftAt =
     memberGift === null
@@ -116,7 +116,7 @@ export function basketView({ page, lines, who, person, memberGift = null, giftRe
       : dearest(page, lines, (line, product, quantity) => line.discountId === '' && memberGiftOff(memberGift, product.priceMinor * quantity, product.currency) > 0);
   const giftUsed = memberGift !== null && giftAt !== -1 && !giftRemoved;
 
-  const rows = lines.map((line, index) => {
+  const alone = lines.map((line, index) => {
     const product = page.products.find((p) => p.id === line.productId) ?? null;
     const quantity = quantityOf(line);
     const usable = discountsFor(page, product);
@@ -144,6 +144,8 @@ export function basketView({ page, lines, who, person, memberGift = null, giftRe
     };
   });
 
+  const rows = pricedTogether(page, alone, country);
+
   let problem = rows.length === 0 ? 'Add a product.' : (rows.find((r) => r.problem !== null)?.problem ?? null);
   if (problem === null && who === 'member' && (person === null || person === undefined)) problem = 'Find and pick the member, or choose Walk-in.';
   if (problem === null && rows.length > SALE_LINES_MAX) problem = `One sale can hold up to ${String(SALE_LINES_MAX)} products.`;
@@ -151,6 +153,17 @@ export function basketView({ page, lines, who, person, memberGift = null, giftRe
   const summary = basketSummary(page, rows);
   if (problem === null && summary === null) problem = 'This sale comes to more than one sale can hold. Sell it in two.';
   return { rows, giftAt: giftUsed ? giftAt : -1, giftFits: giftAt !== -1, summary, problem };
+}
+
+/** Each line with what it comes to in this sale, by the rule the server prices it by (`basketAmounts`): Japan rounds a
+ *  rate's tax once for the whole sale, so a line there can come to a yen more or less than it would alone (30a-i). */
+function pricedTogether(page, rows, country) {
+  if (rows.some((r) => r.summary === null)) return rows.map((row) => ({ ...row, amounts: null }));
+  const amounts = basketAmounts(
+    rows.map((row) => ({ unitPriceMinor: row.product.priceMinor, quantity: row.quantity, taxes: productRates(page.tax, row.product), discountMinor: row.offMinor })),
+    { taxIncluded: page.tax.included, roundedOnce: taxRoundedOnceIn(country) },
+  );
+  return rows.map((row, i) => ({ ...row, amounts: amounts[i] }));
 }
 
 /** The lines above Take payment. One product reads as the one-product form always did; several
@@ -166,8 +179,9 @@ function basketSummary(page, rows) {
   let net = 0;
   let total = 0;
   for (const row of rows) {
-    const { rates, amounts } = productAmounts(row.product, row.quantity, page.tax, row.offMinor);
+    const { amounts } = row;
     if (!amounts.ok) return null;
+    const rates = productRates(page.tax, row.product);
     net += amounts.netMinor;
     total += amounts.totalMinor;
     rates.forEach((rate, i) => {
@@ -197,7 +211,7 @@ export function basketBody(view, { requestKey, entryId, method }) {
       productId: row.product.id,
       quantity: row.quantity,
       discountId: row.discount === null ? null : row.discount.id,
-      totalMinor: row.summary.totalMinor,
+      totalMinor: row.amounts.totalMinor,
       ...(row.gift === null ? {} : { memberGift: { id: row.gift.id, offMinor: row.offMinor } }),
     })),
   };

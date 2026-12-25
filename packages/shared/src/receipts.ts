@@ -10,6 +10,7 @@ import { z } from "zod";
 import { memberRefundMethodSchema, memberPaymentMethodSchema, receiptNumberSchema, salePaymentMethodSchema } from "./memberBills.js";
 import { MEMBERSHIP_PRICE_MINOR_MAX, SALES_TAX_PCM_MAX } from "./memberships.js";
 import { SALE_LINES_MAX, SALE_QUANTITY_MAX } from "./register.js";
+import { REGISTERED_NAME_MAX, TAX_NUMBERS_MAX, taxNumberLabel, type TaxDetails } from "./taxNumbers.js";
 
 const daySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const minorSchema = z.number().int().min(0).max(99_999_999);
@@ -42,8 +43,14 @@ const receiptCommon = {
       name: z.string(),
       /** Null where the gym has not typed one: the receipt asks for it. */
       address: z.string().nullable(),
+      /** The name it was registered under on the receipt's day, and its tax numbers then (30a-i), each as a receipt
+       *  prints it; none for a receipt from before it saved any. */
+      registeredName: z.string().max(REGISTERED_NAME_MAX).nullable().default(null),
+      taxNumbers: z.array(z.object({ label: z.string(), value: z.string() }).strict()).max(TAX_NUMBERS_MAX).default([]),
     })
     .strict(),
+  /** What the paper is called: a tax invoice only where the country's law gives it that name (`receiptDocument`). */
+  document: z.enum(["receipt", "tax_invoice"]).default("receipt"),
   /** The gym's own day it was taken, or given back. */
   on: daySchema,
   /** Who it is for, by the name on their record; null for a walk-in, or for somebody whose
@@ -128,6 +135,37 @@ export type Receipt = z.infer<typeof receiptSchema>;
 export type SaleReceipt = z.infer<typeof saleReceiptSchema>;
 export type PaymentReceipt = z.infer<typeof paymentReceiptSchema>;
 export type RefundReceipt = z.infer<typeof refundReceiptSchema>;
+
+/** A tax by a name Australia's GST goes by: "GST", "G.S.T. 10", "Goods and services tax". */
+const isGst = (name: string | null): boolean => name !== null && /\b(?:gst|goods (?:and|&) services tax)\b/i.test(name.replace(/\./g, ""));
+
+/** WHAT THE PAPER IS CALLED (spec Part 3 §14.9). In Australia, a sale or a payment that charges GST, at a business that
+ *  had its ABN on that day, is a tax invoice. A bill paid in parts has one, the receipt that finished paying it: each
+ *  part's receipt prints the whole bill's GST, and two tax invoices would let it be claimed twice. A refund never is. */
+export function receiptDocument(
+  receipt: Pick<SaleReceipt, "kind" | "lines"> | Pick<PaymentReceipt, "kind" | "amounts" | "balance"> | Pick<RefundReceipt, "kind">,
+  tax: TaxDetails,
+): Receipt["document"] {
+  if (receipt.kind === "refund" || !tax.numbers.some((n) => n.kind === "abn")) return "receipt";
+  if (receipt.kind === "payment" && receipt.balance !== null && receipt.balance.leftMinor > 0) return "receipt";
+  const amounts = receipt.kind === "sale" ? receipt.lines.map((line) => line.amounts) : [receipt.amounts];
+  return amounts.some((a) => a.taxes.some((t) => t.minor > 0 && isGst(t.name))) ? "tax_invoice" : "receipt";
+}
+
+/** The business's tax details as its receipt heads itself with them. */
+export const taxOnReceipt = (tax: TaxDetails): Pick<Receipt["gym"], "registeredName" | "taxNumbers"> => ({
+  registeredName: tax.registeredName,
+  taxNumbers: tax.numbers.map((n) => ({ label: taxNumberLabel(n), value: n.value })),
+});
+
+/** A receipt as the member's app reads it. A build already on a phone refuses a receipt holding a field it does not
+ *  know, so what 30a-i added is left out until the app shows it (Stage 5 item 16e). */
+export type ReceiptForPhone = Omit<Receipt, "document" | "gym"> & { gym: Pick<Receipt["gym"], "name" | "address"> };
+export function receiptForPhone(receipt: Receipt): ReceiptForPhone {
+  const sent: Omit<Receipt, "document"> & { document?: Receipt["document"] } = { ...receipt };
+  delete sent.document;
+  return { ...sent, gym: { name: receipt.gym.name, address: receipt.gym.address } };
+}
 
 /** A receipt's number as a path segment: digits only, no leading 0. */
 export const receiptParamsSchema = z

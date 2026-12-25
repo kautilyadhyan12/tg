@@ -76,6 +76,7 @@ export default function MembershipDiscounts({ org, readOnly, typesKey, onTaxChan
         'tax',
         <TaxRates
         gymId={gymId}
+        org={org}
         country={org.country ?? null}
         page={mine.page}
         locked={readOnly}

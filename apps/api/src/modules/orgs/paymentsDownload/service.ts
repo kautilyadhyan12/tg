@@ -58,7 +58,7 @@ export async function summary(deps: PaymentsDownloadDeps, gymId: string, days: D
   return paymentsDownloadSummarySchema.parse({ from: days.from, to: days.to, lines, transactions, totals: shownTotals(days, totals) });
 }
 
-const WIDTHS = [13, 10, 21, 26, 26, 36, 11, 20, 18, 14, 12, 18, 30, 20];
+const WIDTHS = [13, 10, 21, 26, 26, 36, 11, 20, 18, 14, 12, 18, 30, 20, 34];
 const MONEY_HEADINGS = new Set(["Amount", "Tax", "Amount counted"]);
 
 /** What Totals says of Reports: Reports counts the gym's own currency only, so a file with
@@ -139,6 +139,7 @@ export async function file(deps: PaymentsDownloadDeps, userId: string, gymId: st
           { kind: "money", minor: line.countedMinor, currency: row.currency },
           { kind: "text", value: line.status },
           { kind: "text", value: line.by },
+          { kind: "text", value: line.taxNumbers },
           ...currency,
         ];
       });

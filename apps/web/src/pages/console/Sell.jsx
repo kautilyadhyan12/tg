@@ -393,7 +393,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const setup = tillSetupView(till, org.name);
   const buyerName = who === 'member' && person !== null ? person.name : null;
 
-  const view = basketView({ page, lines: shownLines, who, person, memberGift, giftRemoved });
+  const view = basketView({ page, lines: shownLines, who, person, memberGift, giftRemoved, country: org.country ?? null });
   const offered = offeredDiscounts(page).length > 0;
   const hasCodes = offeredDiscounts(page).some((d) => d.code !== null);
   const codeNote = basketCodeNote(page, view.rows, code);
@@ -1584,7 +1584,7 @@ export default function Sell() {
             <SellProducts key={`products-${gymId}`} gymId={gymId} country={org.country ?? null} page={page} locked={readOnly} lockedNote={readOnlyNote(org.orgType)} countryTo={placeFor(orgSlug, privileges, 'country')} addAsk={addAsk} changeAsk={changeAsk} onPage={setPage} />
           </div>
           <div role="tabpanel" id={`${tabsId}-tax-panel`} aria-labelledby={`${tabsId}-tax`} hidden={tab !== 'tax'}>
-            <TaxRates key={`tax-${gymId}`} gymId={gymId} country={org.country ?? null} page={page} locked={readOnly} lockedNote={readOnlyNote(org.orgType)} otherTo={placeFor(orgSlug, privileges, 'membershipTax')} onPage={setPage} />
+            <TaxRates key={`tax-${gymId}`} gymId={gymId} org={org} country={org.country ?? null} page={page} locked={readOnly} lockedNote={readOnlyNote(org.orgType)} otherTo={placeFor(orgSlug, privileges, 'membershipTax')} onPage={setPage} />
           </div>
           <div role="tabpanel" id={`${tabsId}-discounts-panel`} aria-labelledby={`${tabsId}-discounts`} hidden={tab !== 'discounts'}>
             <SellDiscounts

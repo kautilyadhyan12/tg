@@ -91,7 +91,7 @@ describe('a receipt', () => {
     expect(paper.textContent).toContain('15 Oct 2026');
     expect(paper.textContent).toContain('For: Maya Patel');
     expect(screen.getByTestId('receipt-lines').textContent).toBe(
-      '2 × Water at $2.50 each$5.00Discount: Staff 20−$1.00Sales tax 8.25%$0.33Total$4.33Paid by cash$4.33',
+      '2 × Water at $2.50 each$5.00Discount: Staff 20−$1.00Subtotal$4.00Sales tax 8.25%$0.33Total$4.33Paid by cash$4.33',
     );
     expect(paper.textContent).toContain('Taken by Sam Desk.');
     expect(screen.queryByTestId('receipt-no-address')).toBeNull();
@@ -110,6 +110,78 @@ describe('a receipt', () => {
     const html = printHtml.mock.calls[0][0];
     for (const words of ['Iron House', '12 High Street', 'Receipt no.', '>7<', '15 Oct 2026', 'Maya Patel', '2 × Water at $2.50 each', '$4.33', 'Paid by cash', 'Thank you.']) expect(html).toContain(words);
     for (const console of ['View receipt', 'Purchases', 'Close', 'c-btn']) expect(html).not.toContain(console);
+  });
+
+  // A business in Canada with no number saved (30a-i): this receipt charged tax.
+  const CANADA = { ...OWNER, country: 'CA', taxDetails: { registeredName: null, numbers: [] } };
+
+  it('a receipt that charged tax with no number on it: the owner adds it there, and is told this one stays as it was', async () => {
+    svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
+    svc.receipt.mockResolvedValue(receipt());
+    updateOrg.mockResolvedValue({});
+    open(CANADA);
+    await pressReceipt();
+    const ask = await screen.findByTestId('receipt-no-tax-number');
+    expect(ask.textContent).toContain("Your GST/HST number isn't on your receipts yet.");
+    fireEvent.click(within(ask).getByRole('button', { name: 'Add your GST/HST number' }));
+    const field = within(ask).getByRole('textbox', { name: 'GST/HST number' });
+    // A person's Social Security number is refused here too, before anything is sent.
+    fireEvent.change(field, { target: { value: '078-05-1120' } });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Save' }));
+    expect(within(ask).getByRole('alert').textContent).toContain('Social Security number');
+    expect(updateOrg).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: '123456789 RT0001' } });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved. Your receipts show your GST/HST number from now on. This one was given before, so it stays as it was.')).toBeTruthy();
+    expect(updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { registeredName: null, numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001' }] } });
+    expect(screen.queryByTestId('receipt-no-tax-number')).toBeNull();
+  });
+
+  it('a new business lacks both its address and its number: each is a line and a button, and one box is open at a time', async () => {
+    svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
+    svc.receipt.mockResolvedValue(receipt({ gym: { name: 'Iron House', address: null } }));
+    updateOrg.mockResolvedValue({});
+    open(CANADA);
+    await pressReceipt();
+    await screen.findByTestId('receipt-no-tax-number');
+    expect(screen.queryByLabelText('Postal address')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add your GST/HST number' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add your address' }));
+    expect(screen.getByLabelText('Postal address')).toBeTruthy();
+    expect(screen.queryByTestId('tax-number-box')).toBeNull();
+    // The number saved, only the address is left to add, and its box is open.
+    fireEvent.click(screen.getByRole('button', { name: 'Add your GST/HST number' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'GST/HST number' }), { target: { value: '123456789 RT0001' } });
+    fireEvent.click(within(screen.getByTestId('tax-number-box')).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/^Saved\. Your receipts show/)).toBeTruthy();
+    expect(screen.getByLabelText('Postal address')).toBeTruthy();
+    // Print and Close stay at the foot of the box, whatever is open above them.
+    expect(screen.getByTestId('receipt-box').querySelector('.c-ask-foot').contains(screen.getByRole('button', { name: 'Print' }))).toBe(true);
+  });
+
+  it('nobody is asked who may not add it, where no tax was charged, in the United States, or once there is one', async () => {
+    const untaxed = receipt({ lines: [{ name: 'Water', quantity: 2, unitPriceMinor: 250, amounts: { listedMinor: 500, discount: null, taxes: [], totalMinor: 500 } }], totalMinor: 500 });
+    const saved = { registeredName: null, numbers: [{ kind: 'gst_hst', label: null, value: '1' }] };
+    for (const [gym, paper] of [[{ ...DESK, country: 'CA', taxDetails: null }, receipt()], [CANADA, untaxed], [{ ...CANADA, country: 'US' }, receipt()], [{ ...CANADA, taxDetails: saved }, receipt()]]) {
+      svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
+      svc.receipt.mockResolvedValue(paper);
+      open(gym);
+      await pressReceipt();
+      await screen.findByTestId('receipt');
+      expect(screen.queryByTestId('receipt-no-tax-number')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("shows the business's registered name and tax numbers of that day", async () => {
+    svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
+    svc.receipt.mockResolvedValue(receipt({ document: 'tax_invoice', gym: { name: 'Iron House', address: null, registeredName: 'Iron House Pty Ltd', taxNumbers: [{ label: 'ABN', value: '51 824 753 556' }] } }));
+    open(DESK);
+    await pressReceipt();
+    const paper = await screen.findByTestId('receipt');
+    expect(paper.textContent).toContain('Iron House Pty Ltd');
+    expect(screen.getByTestId('receipt-tax-number').textContent).toBe('ABN 51 824 753 556');
+    expect(paper.textContent).toContain('Tax invoice #7');
   });
 
   it('a sale voided reads Voided on its receipt', async () => {

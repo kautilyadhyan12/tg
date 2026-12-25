@@ -3,7 +3,7 @@
 // Every read carries the gym in its WHERE, in each of the four tables.
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { memberPaymentMethodSchema, type PaymentLineRow, type PaymentsTotals } from "@app/shared";
+import { memberPaymentMethodSchema, taxNumberSchema, type PaymentLineRow, type PaymentsTotals } from "@app/shared";
 import { billItemSql } from "../memberships/billsSql.js";
 
 /** How many lines one read takes. */
@@ -34,6 +34,7 @@ const lineSchema = z.object({
   refund_reason: z.string().nullable(),
   refunded_minor: z.coerce.number().int(),
   by: z.string().nullable(),
+  tax_numbers: z.array(taxNumberSchema).nullable(),
 });
 
 /** `line` is a sale's line number (18q), 0 for anything else: the lines of one sale share its receipt. */
@@ -49,7 +50,7 @@ function lines(sql: Sql, gymId: string, from: string, to: string) {
            (p.undone_at IS NOT NULL) AS voided, p.void_reason, NULL::int AS for_receipt, NULL::text AS refund_reason,
            COALESCE((SELECT sum(r.amount_minor) FROM gym_member_refunds r
                      WHERE r.gym_id = p.gym_id AND r.payment_id = p.id AND r.undone_at IS NULL), 0) AS refunded_minor,
-           u.display_name AS by
+           u.display_name AS by, p.tax_details_id
     FROM gym_member_payments p
     JOIN gym_member_bills b ON b.gym_id = p.gym_id AND b.id = p.bill_id
     JOIN gym_held_memberships h ON h.gym_id = b.gym_id AND h.id = b.held_membership_id
@@ -63,7 +64,7 @@ function lines(sql: Sql, gymId: string, from: string, to: string) {
            b.covers_from::text, b.covers_to::text,
            r.amount_minor, b.amount_minor, b.tax_minor, r.method, r.currency,
            (r.undone_at IS NOT NULL OR p.undone_at IS NOT NULL), r.void_reason, p.receipt_number, r.reason,
-           0, u.display_name
+           0, u.display_name, r.tax_details_id
     FROM gym_member_refunds r
     JOIN gym_member_payments p ON p.gym_id = r.gym_id AND p.id = r.payment_id
     JOIN gym_member_bills b ON b.gym_id = p.gym_id AND b.id = p.bill_id
@@ -80,7 +81,7 @@ function lines(sql: Sql, gymId: string, from: string, to: string) {
            (s.undone_at IS NOT NULL), s.void_reason, NULL::int, NULL::text,
            COALESCE((SELECT sum(f.amount_minor) FROM gym_sale_refunds f
                      WHERE f.gym_id = s.gym_id AND f.sale_id = s.id AND f.undone_at IS NULL), 0),
-           u.display_name
+           u.display_name, s.tax_details_id
     FROM gym_sales s
     LEFT JOIN gym_member_list_entries e ON e.gym_id = s.gym_id AND e.id = s.entry_id
     LEFT JOIN users u ON u.id = s.recorded_by
@@ -91,7 +92,7 @@ function lines(sql: Sql, gymId: string, from: string, to: string) {
            NULL::text, NULL::text,
            f.amount_minor, s.total_minor, s.tax_minor, f.method, f.currency,
            (f.undone_at IS NOT NULL OR s.undone_at IS NOT NULL), f.void_reason, s.receipt_number, f.reason,
-           0, u.display_name
+           0, u.display_name, f.tax_details_id
     FROM gym_sale_refunds f
     JOIN gym_sales s ON s.gym_id = f.gym_id AND s.id = f.sale_id
     LEFT JOIN gym_member_list_entries e ON e.gym_id = s.gym_id AND e.id = s.entry_id
@@ -111,7 +112,8 @@ export async function linesPage(
   after: { on: string; receipt: number; line: number } | null,
 ): Promise<LineRow[]> {
   const rows = await sql`
-    SELECT * FROM (${lines(sql, gymId, from, to)}) x
+    SELECT x.*, d.numbers AS tax_numbers FROM (${lines(sql, gymId, from, to)}) x
+    LEFT JOIN gym_tax_details d ON d.gym_id = ${gymId} AND d.id = x.tax_details_id
     WHERE x.receipt <= ${upTo}::int
       AND ${after === null ? sql`true` : sql`(x.day, x.receipt, x.line) > (${after.on}::text, ${after.receipt}::int, ${after.line}::int)`}
     ORDER BY x.day, x.receipt, x.line
@@ -142,6 +144,7 @@ export async function linesPage(
       refundReason: r.refund_reason,
       refundedMinor: r.refunded_minor,
       by: r.by,
+      taxNumbers: r.tax_numbers ?? [],
       currency: r.currency,
     };
   });

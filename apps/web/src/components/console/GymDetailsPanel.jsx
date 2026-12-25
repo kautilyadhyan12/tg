@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import Select from '../common/Select';
 import { ConsoleFailed } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
+import TaxNumbersFields from './TaxNumbersFields';
 import { useSettingsState } from './settingsSectionState';
 import { closedCountryLine, countryOptions, detectTimezone, viewerPrivileges } from '../../pages/console/consoleView';
 import {
@@ -18,6 +19,7 @@ import { canManageBilling, readOnlyNote } from '../../pages/console/billingView'
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
 import { detailsLine } from '../../pages/console/settingsView';
+import { taxDraftIn } from '../../pages/console/taxNumbersView';
 import { orgService, errorText } from '../../api/orgsApi';
 import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
@@ -164,7 +166,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
    *  screen, and a refusal left standing beside a corrected field reads as the
    *  correction being refused too. */
   const edit = (field, value) => {
-    setDraft((prev) => ({ ...prev, [field]: value }));
+    // Another country's receipts ask for another number: an empty box follows the country picked.
+    setDraft((prev) => ({ ...prev, [field]: value, ...(field === 'country' ? { tax: taxDraftIn(prev.tax, value) } : {}) }));
     setSaved(false);
     setError(null);
   };
@@ -223,7 +226,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // that follows will bring it level. Moving it here is what made the first
       // version of this fix revert the boxes to the pre-save row.
       // The postal address rides beside the gym on this answer, as members never read it.
-      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null };
+      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null, taxDetails: res.data?.taxDetails ?? null };
       setServerOrg(answered);
       setDraft(gymDetailsDraft(answered));
       setSaved(true);
@@ -252,7 +255,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   };
 
   return (
-    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations show.`}>
+    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, the postal address your invitations show, and the tax numbers on your receipts.`}>
       <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
         {/* ABOVE THE BOXES, so it is read before somebody types rather than after they have
             found Save dead. The boxes stay live (the shared `Select` has no disabled state);
@@ -318,6 +321,8 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
             className="c-area"
           />
         </Field>
+
+        {serverOrg?.taxDetails ? <TaxNumbersFields draft={draft.tax} country={draft.country} onChange={(tax) => edit('tax', tax)} /> : null}
 
         {draft.country === 'IN' && canManageBilling(viewerPrivileges(org)) ? (
           <Field label="Owner's mobile number">

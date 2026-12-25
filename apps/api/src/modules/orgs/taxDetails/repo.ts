@@ -1,0 +1,52 @@
+// A business's registered name and tax numbers (spec Part 3 §14.9; ROADMAP Stage 2 item 30a-i): the only file that
+// reads or writes `gym_tax_details`. A save adds a row and never changes one, so a receipt that keeps an earlier row
+// goes on showing what the business had that day. Every read carries the gym in its WHERE, and the database's own keys
+// refuse a receipt that points at another gym's row.
+import type { Sql, TransactionSql } from "postgres";
+import { NO_TAX_DETAILS, taxDetailsSchema, type TaxDetails } from "@app/shared";
+
+interface RawTaxDetails {
+  registered_name: string | null;
+  numbers: unknown;
+}
+
+/** Kept JSON, parsed as any outside value is. */
+const detailsOf = (row: RawTaxDetails | undefined): TaxDetails =>
+  row === undefined ? NO_TAX_DETAILS : taxDetailsSchema.parse({ registeredName: row.registered_name, numbers: row.numbers });
+
+/** What the gym's next receipt will show; none until it saves some. */
+export async function taxDetailsNow(sql: Sql | TransactionSql, gymId: string): Promise<TaxDetails> {
+  const [row] = await sql<RawTaxDetails[]>`
+    SELECT d.registered_name, d.numbers
+    FROM gyms g JOIN gym_tax_details d ON d.gym_id = g.id AND d.id = g.tax_details_id
+    WHERE g.id = ${gymId}`;
+  return detailsOf(row);
+}
+
+/** What the gym had when this receipt was written; none for one from before it saved any. */
+export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: number): Promise<TaxDetails> {
+  const [row] = await sql<RawTaxDetails[]>`
+    SELECT d.registered_name, d.numbers
+    FROM gym_tax_details d
+    WHERE d.gym_id = ${gymId} AND d.id IN (
+      SELECT tax_details_id FROM gym_sales WHERE gym_id = ${gymId} AND receipt_number = ${number}
+      UNION ALL SELECT tax_details_id FROM gym_member_payments WHERE gym_id = ${gymId} AND receipt_number = ${number}
+      UNION ALL SELECT tax_details_id FROM gym_member_refunds WHERE gym_id = ${gymId} AND receipt_number = ${number}
+      UNION ALL SELECT tax_details_id FROM gym_sale_refunds WHERE gym_id = ${gymId} AND receipt_number = ${number})`;
+  return detailsOf(row);
+}
+
+/** Saves them as the gym's own from now on, under the gym's row lock the caller holds: a receipt taken at the same
+ *  instant waits for that lock in `nextReceipt`, and has either all of the old ones or all of the new. */
+export async function saveTaxDetails(tx: TransactionSql, gymId: string, details: TaxDetails): Promise<void> {
+  if (details.registeredName === null && details.numbers.length === 0) {
+    await tx`UPDATE gyms SET tax_details_id = NULL WHERE id = ${gymId}`;
+    return;
+  }
+  await tx`
+    WITH d AS (
+      INSERT INTO gym_tax_details (gym_id, registered_name, numbers)
+      VALUES (${gymId}, ${details.registeredName}, ${tx.json(details.numbers)})
+      RETURNING id)
+    UPDATE gyms SET tax_details_id = d.id FROM d WHERE gyms.id = ${gymId}`;
+}

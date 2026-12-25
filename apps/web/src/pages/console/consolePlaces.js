@@ -17,10 +17,12 @@ import { canReadReports } from './reportsView';
 // address, and nobody is sent to a place their role cannot open.
 
 /** The parts of Settings a button opens: the `id` each has on that page. The postal
- *  address and the country are boxes inside the gym's details. */
+ *  address, the tax numbers and the country are boxes inside the gym's details. */
 export const SETTINGS_SECTION = {
   details: 'gym-details',
   postalAddress: 'postal-address',
+  // What its receipts show of its tax registration (30a-i).
+  taxNumbers: 'tax-numbers',
   country: 'country',
   hours: 'opening-hours',
   memberContact: 'member-contact',
@@ -42,7 +44,7 @@ export const SETTINGS_SECTION = {
 };
 
 /** The sections of Settings that the gym's details box holds. */
-export const DETAILS_SECTIONS = [SETTINGS_SECTION.details, SETTINGS_SECTION.postalAddress, SETTINGS_SECTION.country];
+export const DETAILS_SECTIONS = [SETTINGS_SECTION.details, SETTINGS_SECTION.postalAddress, SETTINGS_SECTION.taxNumbers, SETTINGS_SECTION.country];
 
 /** Where the plan is on Overview. */
 export const PLAN_SECTION = 'plan';
@@ -55,6 +57,7 @@ const onStaff = (privileges) => Array.isArray(privileges);
 const PLACES = {
   gymDetails: { path: `/settings#${SETTINGS_SECTION.details}`, may: canManageOrg },
   postalAddress: { path: `/settings#${SETTINGS_SECTION.postalAddress}`, may: canManageOrg },
+  taxNumbers: { path: `/settings#${SETTINGS_SECTION.taxNumbers}`, may: canManageOrg },
   country: { path: `/settings#${SETTINGS_SECTION.country}`, may: canManageOrg },
   openingHours: { path: `/settings#${SETTINGS_SECTION.hours}`, may: canManageOrg },
   memberContact: { path: `/settings#${SETTINGS_SECTION.memberContact}`, may: canManageOrg },

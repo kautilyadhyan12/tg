@@ -26,6 +26,7 @@ import { decideTrialCheck, type TrialCheck } from "./trialFirstPeople.js";
 import { isOwnerAlertAction } from "./ownerAlerts/actions.js";
 import { recordAlerts } from "./ownerAlerts/repo.js";
 import { untickNewDetails } from "./gymPage/repo.js";
+import { saveTaxDetails, taxDetailsNow } from "./taxDetails/repo.js";
 import {
   ATTENDANCE_PAGE_LIMIT,
   ATTENDANCE_SUMMARY_LIMIT,
@@ -40,6 +41,7 @@ import {
   gymNudgePresetSchema,
   GYM_TRIAL_SCANS,
   LEADERBOARD_CHECKIN_DAYS,
+  NO_TAX_DETAILS,
   ON_A_ROLL_LIMIT,
   ON_A_ROLL_MIN_SPAN_DAYS,
   ON_A_ROLL_MIN_WEEKS,
@@ -57,6 +59,9 @@ import {
   orgSubscriptionStatusSchema,
   orgTypeSchema,
   planIntervalSchema,
+  sameTaxDetails,
+  taxDetailsSchema,
+  taxNumberLabel,
 } from "@app/shared";
 import type {
   BusinessAgreed,
@@ -72,6 +77,7 @@ import type {
   OrgSubscriptionStatus,
   OrgType,
   PlanInterval,
+  TaxDetails,
 } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -139,6 +145,8 @@ export interface MyOrgRow extends OrgRow {
   /** How members reach the gym; the service withholds them from a caller who is not staff. */
   contactPhone: string | null;
   contactEmail: string | null;
+  /** What its receipts show of its tax registration (30a-i); the service hands it only to whoever may change it. */
+  taxDetails: TaxDetails;
   /** IS THIS GYM'S CONSOLE READ-ONLY — i.e. will every write route refuse it.
    *  Derived from the SAME lateral `subscription` comes out of, so this reader
    *  cannot disagree with itself about what a live plan is. Always a boolean
@@ -628,6 +636,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       postal_address: string | null;
       contact_phone: string | null;
       contact_email: string | null;
+      tax_details: unknown;
       cheer_preset: string | null;
       cheer_sent_at: Date | null;
       nudge_preset: string | null;
@@ -651,6 +660,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            g.billing_mobile,
            g.contact_phone,
            g.contact_email,
+           (SELECT jsonb_build_object('registeredName', d.registered_name, 'numbers', d.numbers)
+              FROM gym_tax_details d WHERE d.gym_id = g.id AND d.id = g.tax_details_id) AS tax_details,
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,
            s.privileges,
@@ -926,6 +937,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     billingMobile: r.billing_mobile,
     contactPhone: r.contact_phone,
     contactEmail: r.contact_email,
+    taxDetails: r.tax_details === null ? NO_TAX_DETAILS : taxDetailsSchema.parse(r.tax_details),
     // THE CONSOLE IS READ-ONLY EXACTLY WHEN THIS GYM HAS NO LIVE PLAN — Part 3
     // §4.2, and Kd's ruling of 2026-08-29 that it stops every member of staff.
     //
@@ -1083,6 +1095,8 @@ export interface OrgPatch {
   /** How members reach the gym, already read by the service; null clears one. */
   contactPhone?: string | null;
   contactEmail?: string | null;
+  /** What its receipts show from now on (30a-i), already read by the service; all of it, never a part. */
+  taxDetails?: TaxDetails;
 }
 
 /** What rides beside the gym on an update's answer: none of it is on the summary members read. */
@@ -1091,6 +1105,7 @@ export interface OrgExtras {
   billingMobile: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
+  taxDetails: TaxDetails;
 }
 
 export type UpdateOrgOutcome =
@@ -1295,8 +1310,29 @@ export async function updateOrg(
     const emailBefore = extras?.contact_email ?? null;
     const emailAfter = "contactEmail" in input.patch ? (input.patch.contactEmail ?? null) : emailBefore;
     if (emailAfter !== emailBefore) changed.push("contactEmail");
-    if (changed.length === 0) {
-      return { kind: "unchanged", org: before, postalAddress: postalBefore, billingMobile: mobileBefore, contactPhone: phoneBefore, contactEmail: emailBefore };
+    const taxBefore = await taxDetailsNow(tx, input.gymId);
+    const taxAfter = input.patch.taxDetails ?? taxBefore;
+    const taxChanged = !sameTaxDetails(taxBefore, taxAfter);
+    if (changed.length === 0 && !taxChanged) {
+      return { kind: "unchanged", org: before, postalAddress: postalBefore, billingMobile: mobileBefore, contactPhone: phoneBefore, contactEmail: emailBefore, taxDetails: taxBefore };
+    }
+    // A note of its own, since every owner is emailed about it (30a-i): a receipt with a wrong number is a paper
+    // somebody else claims tax against. It names the kinds, never a number.
+    if (taxChanged) {
+      await saveTaxDetails(tx, input.gymId, taxAfter);
+      const same = { ...taxAfter, registeredName: taxBefore.registeredName };
+      await insertAudit(tx, {
+        actorUserId: input.actorUserId,
+        gymId: input.gymId,
+        action: "org.tax_numbers_changed",
+        targetType: "gyms",
+        targetId: input.gymId,
+        meta: {
+          changed: sameTaxDetails(taxBefore, same) ? "registered_name" : "numbers",
+          before: taxBefore.numbers.map(taxNumberLabel),
+          after: taxAfter.numbers.map(taxNumberLabel),
+        },
+      });
     }
 
     // Written out column by column rather than assembled from a loop over the
@@ -1359,7 +1395,7 @@ export async function updateOrg(
       await reworkTimeOffInstants(tx, input.gymId);
     }
 
-    await insertAudit(tx, {
+    if (changed.length > 0) await insertAudit(tx, {
       actorUserId: input.actorUserId,
       gymId: input.gymId,
       action: "org.updated",
@@ -1386,6 +1422,7 @@ export async function updateOrg(
       billingMobile: mobileAfter,
       contactPhone: phoneAfter,
       contactEmail: emailAfter,
+      taxDetails: taxAfter,
       changed,
     };
   });

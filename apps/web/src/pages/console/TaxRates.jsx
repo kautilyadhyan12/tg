@@ -7,6 +7,9 @@ import PlaceLink from '../../components/console/PlaceLink';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
+import { placeFor } from './consolePlaces';
+import { viewerPrivileges } from './consoleView';
+import { missingTaxNumber } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -257,10 +260,12 @@ function TaxMode({ gymId, page, locked, onPage }) {
 }
 
 /** `otherTo`: the other page that charges these same rates (Memberships from Sell, Sell from Memberships), for whoever may open it; null for anybody else. */
-export default function TaxRates({ gymId, country = null, page, locked, lockedNote = null, addAsk = 0, use = 'products', otherTo = null, onPage }) {
+export default function TaxRates({ gymId, org = null, country = null, page, locked, lockedNote = null, addAsk = 0, use = 'products', otherTo = null, onPage }) {
   const canManage = page.canManage;
   const rates = page.tax.rates;
   const full = rates.length >= TAX_RATES_MAX;
+  // A business that charges tax with no tax number on its receipts, for whoever may add one (30a-i).
+  const missing = missingTaxNumber(org);
   const [draft, setDraft] = useState(null);
   const [state, setState] = useState({ busy: false, error: null, done: null });
   const [asking, setAsking] = useState(null);
@@ -338,6 +343,14 @@ export default function TaxRates({ gymId, country = null, page, locked, lockedNo
           <h2 className="c-h2">Tax rates</h2>
           <p className="c-s14 c-t2 m-0">{`${taxLine(page.tax)} ${use === 'memberships' ? 'Products on the Sell page use these same tax rates.' : 'Memberships use these same tax rates, on the Memberships page.'}`}</p>
           {otherTo !== null ? <PlaceLink to={otherTo}>{use === 'memberships' ? 'Open Sell' : 'Open Memberships'}</PlaceLink> : null}
+          {missing !== null && rates.length > 0 ? (
+            <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-missing">
+              <span className="c-s14 c-t1">{missing.line}</span>
+              <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'taxNumbers')} guard={draft !== null}>
+                {missing.button}
+              </PlaceLink>
+            </span>
+          ) : null}
         </div>
         {canManage ? (
           <button type="button" className="c-btn c-btn-p" disabled={locked || full || state.busy || draft !== null} onClick={() => { setDraft(emptyRateDraft()); setAsking(null); clear(); }}>

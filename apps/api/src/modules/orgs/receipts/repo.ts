@@ -1,6 +1,6 @@
 // RECEIPTS (spec Part 3 §14.3; ROADMAP 18g-i): the gym's own numbers, and one receipt read
 // from the row it is for. Every read carries the gym in its WHERE.
-import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+import type { PendingQuery, Sql, TransactionSql } from "postgres";
 import {
   billAmounts,
   saleRefundMethodSchema,
@@ -26,17 +26,19 @@ import { appliedOf, keptTaxes } from "../memberships/taxesSql.js";
  *  the payment, refund or sale it is for: the count and the row move together or not at
  *  all, and the gym's row lock takes two at one instant one after the other. THE ONE DOOR:
  *  the database keeps a number once in each of the four tables, not across them, so every
- *  writer of a payment, a refund or a sale takes its number here. */
-export function nextReceipt(tx: TransactionSql, gymId: string): PendingQuery<Row[]> {
-  return tx`UPDATE gyms SET receipts_issued = receipts_issued + 1 WHERE id = ${gymId} RETURNING receipts_issued AS number`;
+ *  writer of a payment, a refund or a sale takes its number here. `tax_details_id` is the
+ *  gym's registered name and tax numbers at that moment (30a-i), read under the same lock:
+ *  the writer keeps it on its row, and the receipt shows those and no later ones. */
+export function nextReceipt(tx: TransactionSql, gymId: string): PendingQuery<{ number: number; tax_details_id: string | null }[]> {
+  return tx<{ number: number; tax_details_id: string | null }[]>`UPDATE gyms SET receipts_issued = receipts_issued + 1 WHERE id = ${gymId} RETURNING receipts_issued AS number, tax_details_id`;
 }
 
 /** A record with no name typed is still somebody: the receipt says so. */
 const NO_NAME = "No name on their record";
 const personName = (name: string | null): string => (name === null || name.trim() === "" ? NO_NAME : name);
 
-/** A receipt as its row holds it: the gym's name and address are the caller's. */
-export type ReceiptRow = Omit<SaleReceipt, "gym"> | Omit<PaymentReceipt, "gym"> | Omit<RefundReceipt, "gym">;
+/** A receipt as its row holds it: the gym it is headed with, and what the paper is called, are the caller's. */
+export type ReceiptRow = Omit<SaleReceipt, "gym" | "document"> | Omit<PaymentReceipt, "gym" | "document"> | Omit<RefundReceipt, "gym" | "document">;
 
 /** A sale line's taxes (18b-v-a), each as it was sold: parsed, as a column of kept JSON. */
 const saleTaxesOf = (r: { taxes: unknown; tax_included: boolean }) =>

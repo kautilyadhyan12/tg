@@ -64,6 +64,7 @@ describe('the boxes the form opens with', () => {
       timezone: 'America/Chicago',
       postalAddress: '',
       billingMobile: '',
+      tax: { registeredName: '', rows: [] },
     });
   });
 

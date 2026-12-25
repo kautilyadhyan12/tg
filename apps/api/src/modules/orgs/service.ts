@@ -27,6 +27,8 @@ import {
   isBusinessAgreedCurrent,
   orgPrivilegeSchema,
   orgWords,
+  readTaxDetails,
+  TAX_DETAILS_WORDS,
 } from "@app/shared";
 import * as billingRepo from "../billing/repo.js";
 import * as coOwnerRepo from "./coOwners/repo.js";
@@ -51,6 +53,7 @@ import { isThrowawayEmail } from "./throwaway.js";
 import { myWaiverStates } from "./waiver/repo.js";
 import { agreementsToSign } from "./agreement/toSign.js";
 import { placeLogosOf } from "./placeLogo/repo.js";
+import { taxDetailsNow } from "./taxDetails/repo.js";
 import {
   ORG_PRIVILEGES,
   OWNER_ONLY_PRIVILEGES,
@@ -504,6 +507,14 @@ export async function updateOrg(
     }
   }
 
+  // The registered name and tax numbers on its receipts (30a-i): read by the rule the page asks first, against the
+  // country this same save leaves the business in. A number of a country it has since left may stay as it is.
+  if (req.taxDetails !== undefined) {
+    const read = readTaxDetails(req.taxDetails, patch.country ?? org.country, await taxDetailsNow(deps.sql, gymId));
+    if (!read.ok) throw new OrgsError(400, `tax_${read.problem}`, TAX_DETAILS_WORDS[read.problem]);
+    patch.taxDetails = read.details;
+  }
+
   const outcome = await repo.updateOrg(deps.sql, { gymId, patch, actorUserId: userId, paymentsEnvironment: deps.paymentsEnvironment ?? null });
 
   switch (outcome.kind) {
@@ -519,6 +530,7 @@ export async function updateOrg(
         billingMobile: seesMobile ? outcome.billingMobile : null,
         contactPhone: outcome.contactPhone,
         contactEmail: outcome.contactEmail,
+        taxDetails: outcome.taxDetails,
       });
     case "currency_locked":
       // KD RULING 2026-08-26. The sentence names the reason and the way out,
@@ -700,6 +712,8 @@ export async function listMyOrgs(
       // For the Settings box. A member reads them with the inbox, while they are a member.
       contactPhone: r.staffRole === null ? null : r.contactPhone,
       contactEmail: r.staffRole === null ? null : r.contactEmail,
+      // What its receipts show (30a-i): only for whoever may change it, who alone is asked for one that is missing.
+      taxDetails: r.staffRole !== null && privileges.includes("org.manage") ? r.taxDetails : null,
       // THE NEWEST CHEER THIS GYM SENT **THIS CALLER** — and it is the one field
       // on this response that is NOT withheld from a plain member.
       //

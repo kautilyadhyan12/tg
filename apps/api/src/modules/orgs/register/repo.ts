@@ -15,6 +15,7 @@ import { z } from "zod";
 import {
   PRODUCTS_MAX,
   SALE_LINES_MAX,
+  basketAmounts,
   PRODUCT_ARCHIVED_PAGE,
   discountFits,
   discountOff,
@@ -23,13 +24,13 @@ import {
   memberCurrencyForCountry,
   refundSale as refundSaleCheck,
   refundVoidKeptSchema,
-  saleAmounts,
   saleTaxSchema,
   SALES_TAX_PCM_MAX,
   saleRefundMethodSchema,
   saleRefundReasonKeptSchema,
   saleVoidReasonSchema,
   salePaymentMethodSchema,
+  taxRoundedOnceIn,
   type DiscountRefusal,
   type RefundVoidKept,
   type RefundVoidReason,
@@ -893,7 +894,7 @@ export async function priceBasket(
   const selling = memberCurrencyForCountry(gym.country);
   // Each discount is this gym's own, read once under its lock, and judged on the gym's own day.
   const discountOf = new Map<string, DiscountRow | null>();
-  const priced: PricedSaleLine[] = [];
+  const wanted: { line: SellLineInput; item: RawProduct; used: PricedSaleLine["used"]; gift: PricedSaleLine["gift"]; rates: { name: string; pcm: number }[] }[] = [];
   for (const line of input.lines) {
     const item = itemOf.get(line.productId);
     if (item === undefined) return { kind: "product_not_found" };
@@ -937,14 +938,18 @@ export async function priceBasket(
       gift = { id: found.id, offMinor: off };
     }
 
-    const rates = ratesOfProduct(item.id);
-    const amounts = saleAmounts({
-      unitPriceMinor: item.price_minor,
-      quantity: line.quantity,
-      taxPcms: rates.map((r) => r.pcm),
-      taxIncluded: included,
-      discountMinor: used?.offMinor ?? gift?.offMinor ?? 0,
-    });
+    wanted.push({ line, item, used, gift, rates: ratesOfProduct(item.id) });
+  }
+
+  // Priced together, by the rule the page priced them by: Japan rounds a rate's tax once for the whole sale (30a-i).
+  const came = basketAmounts(
+    wanted.map((w) => ({ unitPriceMinor: w.item.price_minor, quantity: w.line.quantity, taxes: w.rates, discountMinor: w.used?.offMinor ?? w.gift?.offMinor ?? 0 })),
+    { taxIncluded: included, roundedOnce: taxRoundedOnceIn(gym.country) },
+  );
+  const priced: PricedSaleLine[] = [];
+  for (const [i, { line, item, used, gift, rates }] of wanted.entries()) {
+    const amounts = came[i];
+    if (amounts === undefined) throw new Error("a sale's line was not priced");
     if (!amounts.ok && amounts.reason === "nothing_to_pay") return { kind: "nothing_to_pay" };
     if (!amounts.ok || amounts.totalMinor !== line.totalMinor) return { kind: "price_changed" };
     if (item.stock !== null && item.stock < line.quantity) return { kind: "out_of_stock", name: item.name, left: item.stock };
@@ -956,7 +961,7 @@ export async function priceBasket(
       quantity: line.quantity,
       used,
       gift,
-      taxes: rates.map((r, i) => ({ name: r.name, pcm: r.pcm, minor: amounts.taxParts[i] ?? 0 })),
+      taxes: rates.map((r, n) => ({ name: r.name, pcm: r.pcm, minor: amounts.taxParts[n] ?? 0 })),
       netMinor: amounts.netMinor,
       taxMinor: amounts.taxMinor,
       totalMinor: amounts.totalMinor,
@@ -1065,10 +1070,11 @@ async function writeSale(
   },
 ): Promise<{ saleId: string; receiptNumber: number }> {
   const { sale } = input;
-  // The sale takes the gym's next receipt number, and every line of it carries that number (18g-i).
+  // The sale takes the gym's next receipt number, and every line of it carries that number (18g-i) and the
+  // business's tax numbers of that moment (30a-i).
   const [numbered] = await nextReceipt(tx, input.gymId);
   if (numbered === undefined) throw new Error("receipt number returned no row");
-  const receiptNumber = Number(numbered.number);
+  const receiptNumber = numbered.number;
   const ids: string[] = [];
   for (const [i, p] of sale.lines.entries()) {
     // A product whose stock is counted: down by what was sold, never below none.
@@ -1083,13 +1089,13 @@ async function writeSale(
       INSERT INTO gym_sales
         (gym_id, request_key, product_id, entry_id, item_name, quantity, unit_price_minor, net_minor, tax_minor, total_minor,
          tax_pcm, tax_name, taxes, tax_included, currency, method, square_payment_id, sold_on, recorded_by, stock_counted, created_at,
-         discount_id, discount_name, discount_minor, receipt_number, for_member, member_gift, line_no)
+         discount_id, discount_name, discount_minor, receipt_number, tax_details_id, for_member, member_gift, line_no)
       VALUES (${input.gymId}, ${input.requestKey}, ${p.productId}, ${input.entryId}, ${p.name}, ${p.quantity}, ${p.unitPriceMinor},
               ${p.netMinor}, ${p.taxMinor}, ${p.totalMinor}, ${p.taxes.reduce((n, t) => n + t.pcm, 0)}, ${p.taxes.length === 1 ? (p.taxes[0]?.name ?? null) : null},
               ${tx.json(p.taxes)}, ${sale.included}, ${p.currency},
               ${input.method}, ${input.squarePaymentId}, ${input.today}::date, ${input.actorUserId}, ${counted.length === 1}, ${input.now},
               ${p.used?.id ?? null}, ${p.used?.name ?? (p.gift === null ? null : MEMBER_GIFT_SALE_NAME)}, ${p.used?.offMinor ?? p.gift?.offMinor ?? 0},
-              ${receiptNumber}, ${input.forMember}, ${p.gift !== null}, ${i + 1})
+              ${receiptNumber}, ${numbered.tax_details_id}, ${input.forMember}, ${p.gift !== null}, ${i + 1})
       RETURNING id`;
     if (created === undefined) throw new Error("sale insert returned no row");
     ids.push(created.id);
@@ -1417,9 +1423,9 @@ export async function writeSaleRefund(
   const [created] = await tx<{ id: string; receipt_number: number }[]>`
     WITH n AS (${nextReceipt(tx, input.gymId)})
     INSERT INTO gym_sale_refunds
-      (gym_id, sale_id, amount_minor, currency, method, reason, restocked, request_key, refunded_on, recorded_by, receipt_number, press_id, created_at)
+      (gym_id, sale_id, amount_minor, currency, method, reason, restocked, request_key, refunded_on, recorded_by, receipt_number, tax_details_id, press_id, created_at)
     SELECT ${input.gymId}, ${input.saleId}, ${input.amountMinor}, ${input.currency}, ${input.method}, ${input.reason}, ${input.restock},
-           ${input.requestKey}, ${input.today}::date, ${input.actorUserId}, n.number, ${input.pressId}, ${input.now}
+           ${input.requestKey}, ${input.today}::date, ${input.actorUserId}, n.number, n.tax_details_id, ${input.pressId}, ${input.now}
     FROM n
     RETURNING id, receipt_number`;
   if (created === undefined) throw new Error("sale refund insert returned no row");
