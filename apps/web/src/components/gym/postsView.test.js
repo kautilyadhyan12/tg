@@ -220,7 +220,11 @@ describe('the box before a post is removed', () => {
     [3, "The post and its 3 photos will disappear for every one of your members and for your staff. This can't be undone."],
   ])('with %i photos', (n, line) => {
     const box = removeBox(post({ photos: Array.from({ length: n }, (_, i) => ({ id: `ph${i}`, width: 1, height: 1 })) }), WORDS);
-    expect(box).toEqual({ title: 'Remove this post?', line, confirm: 'Remove post', cancel: 'Keep post' });
+    expect(box).toEqual({ title: 'Remove this post?', line, confirm: 'Remove post', cancel: 'Keep post', done: 'Post removed. Your members no longer see it.' });
+  });
+  it('one whose photo waits for the staff: its members never saw it, so nothing says they stop seeing it', () => {
+    const box = removeBox(post({ photosAsked: true, author: { name: 'Leo Hart', initials: 'LH' }, photos: [{ id: 'a' }] }), { people: 'clients' });
+    expect(box).toEqual({ title: 'Remove this post?', line: "The post and its photo will be deleted. Your clients never saw it. This can't be undone, and Leo Hart isn't emailed.", confirm: 'Remove post', cancel: 'Cancel', done: 'Post removed.' });
   });
 
   it('uses the organisation’s own word for its people', () => {

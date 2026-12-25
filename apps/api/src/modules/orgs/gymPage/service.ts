@@ -713,6 +713,7 @@ export const PHOTO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message:
   not_a_photo: { code: "photo_not_a_photo", message: GYM_PAGE_PHOTO_WORDS.not_a_photo },
   damaged: { code: "photo_damaged", message: GYM_PAGE_PHOTO_WORDS.damaged },
   too_many_pixels: { code: "photo_too_large", message: GYM_PAGE_PHOTO_WORDS.too_many_pixels },
+  not_solid: { code: "photo_not_solid", message: GYM_PAGE_PHOTO_WORDS.not_solid },
 };
 
 /** Removes files whose rows are gone. A file that will not go is left and said in the
@@ -940,6 +941,8 @@ const LOGO_PROBLEM_STATUS: Record<PhotoProblem, { code: string; message: string 
   not_a_photo: { code: "photo_not_a_photo", message: GYM_PAGE_LOGO_WORDS.not_a_photo },
   damaged: { code: "photo_damaged", message: GYM_PAGE_LOGO_WORDS.damaged },
   too_many_pixels: { code: "photo_too_large", message: GYM_PAGE_LOGO_WORDS.too_many_pixels },
+  // Only a photo that is checked is asked to be solid; a logo may be see-through.
+  not_solid: PHOTO_PROBLEM_STATUS.not_solid,
 };
 
 /** The logo as the page's readers see it: its id and whether it has a small copy (Q6), nothing else. */

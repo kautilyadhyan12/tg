@@ -13,6 +13,7 @@
 //   wantToJoin      Leads' Join chip      `members.confirm`
 //   atRisk          At risk               `members.read`
 //   reported        Updates               `posts.manage`
+//   askedPhotos     Updates               `posts.manage`
 import type { Sql } from "postgres";
 import { attentionResponseSchema, type Attention, type AttentionResponse, type OrgPrivilege } from "@app/shared";
 import { dayInTz } from "../../gamification/streak.js";
@@ -24,9 +25,9 @@ import { recentCancels } from "../myMembership/cancelRepo.js";
 import { chargebacksToAnswer } from "../payments/chargebacksRepo.js";
 import { failedTotals } from "../payments/failedPaymentsRepo.js";
 import { refundsToReview } from "../payments/refundsToReviewRepo.js";
-import { countReported } from "../posts/repo.js";
+import { countAskedPosts, countReported } from "../posts/repo.js";
 import { reportedComments } from "../posts/commentsRepo.js";
-import { countReportedPictures } from "../pictures/repo.js";
+import { countAskedPictures, countReportedPictures } from "../pictures/repo.js";
 import { requireStaff } from "../service.js";
 import { READ_SCOPE } from "../payments/chargebacks.js";
 import { readConnection, readGym } from "../payments/repo.js";
@@ -69,7 +70,7 @@ export async function getAttention(deps: AttentionDeps, gymId: string, userId: s
   const may = (...ticks: OrgPrivilege[]): boolean => ticks.every((t) => reader.privileges.includes(t));
   const members = may("members.confirm");
 
-  const [chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, atRisk, reported] = await Promise.all([
+  const [chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, atRisk, reported, askedPhotos] = await Promise.all([
     may("billing.members") ? readChargebacksPart(deps, gymId, userId, members, now) : null,
     may("members.confirm", "billing.members") ? failedTotals(deps.sql, gymId) : null,
     members
@@ -93,8 +94,9 @@ export async function getAttention(deps: AttentionDeps, gymId: string, userId: s
           pictures,
         }))
       : null,
+    may("posts.manage") ? Promise.all([countAskedPosts(deps.sql, gymId), countAskedPictures(deps.sql, gymId, now)]).then(([posts, own]) => ({ count: posts + own })) : null,
   ]);
 
-  const attention: Attention = { chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, atRisk, reported };
+  const attention: Attention = { chargebacks, failedPayments, paymentDue, refunds, appPayments, appCancels, newLeads, wantToJoin, atRisk, reported, askedPhotos };
   return attentionResponseSchema.parse({ attention });
 }

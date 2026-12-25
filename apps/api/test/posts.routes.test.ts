@@ -19,6 +19,7 @@ import { createDiskPhotoStore } from "../src/modules/orgs/gymPage/photoStore.js"
 import { createIoRedis, createMemoryRedis, type RedisLike } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
+import { PHOTOS_FINE } from "./photosFine.js";
 
 const url = process.env["DATABASE_URL"];
 const d = describe.skipIf(url === undefined || url === "");
@@ -213,7 +214,7 @@ d("a gym's Updates (real Postgres, real disk)", () => {
       if (tries === 100) throw new Error("the Redis at TEST_REDIS_URL never connected");
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const overrides = { redis, photoStore: createDiskPhotoStore(folder), orgs: { now: () => new Date(clock) } };
+    const overrides = { redis, photoStore: createDiskPhotoStore(folder), photoCheck: PHOTOS_FINE, orgs: { now: () => new Date(clock) } };
     app = await buildApp(loadConfig(baseEnv), overrides);
     await api().ready();
     second = await buildApp(loadConfig(baseEnv), overrides);

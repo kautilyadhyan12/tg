@@ -11,12 +11,15 @@ type SqlOrTx = Sql | TransactionSql;
 /** Who is asking: a member, who is shown nothing hidden, stopped or blocked but their own; or staff holding the tick. */
 export type Reader = { member: string } | "staff";
 
-/** The pictures that may be shown at this business, one row a person, with what stands in the way of each here. */
+/** The pictures that may be shown at this business, one row a person, with what stands in the way of each here: `held` while
+ *  enough of its members have reported the person's, `stopped` while its staff have stopped them posting, and `asked` while a
+ *  picture the check refused waits for these staff to allow it (44e). */
 function shownHere(sql: SqlOrTx, gymId: string, at: Date) {
   return sql`
     SELECT p.id, p.user_id, p.storage_key, p.content_type,
            EXISTS (SELECT 1 FROM user_picture_holds h WHERE h.gym_id = ${gymId} AND h.user_id = p.user_id) AS held,
            EXISTS (SELECT 1 FROM gym_post_stops s WHERE s.gym_id = ${gymId} AND s.user_id = p.user_id) AS stopped,
+           p.asked_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM user_picture_allows w WHERE w.gym_id = ${gymId} AND w.picture_id = p.id) AS asked, p.asked_at,
            u.display_name, u.email::text AS email, nullif(btrim(e.full_name), '') AS record_name
     FROM user_pictures p
     JOIN users u ON u.id = p.user_id AND u.status = 'active'
@@ -29,7 +32,7 @@ function shownHere(sql: SqlOrTx, gymId: string, at: Date) {
 function seenBy(sql: SqlOrTx, gymId: string, reader: Reader) {
   if (reader === "staff") return sql`true`;
   return sql`(p.user_id = ${reader.member} OR (
-    NOT p.held AND NOT p.stopped
+    NOT p.held AND NOT p.stopped AND NOT p.asked
     AND NOT EXISTS (
       SELECT 1 FROM gym_post_blocks b
       WHERE b.gym_id = ${gymId} AND b.user_id = ${reader.member} AND b.blocked_user_id = p.user_id)))`;
@@ -38,6 +41,7 @@ function seenBy(sql: SqlOrTx, gymId: string, reader: Reader) {
 export interface ShownPicture {
   userId: string;
   pictureId: string;
+  /** Hidden here until the staff decide: reported, or refused by the check. */
   held: boolean;
   stopped: boolean;
   /** This member has reported it here. */
@@ -48,7 +52,7 @@ export interface ShownPicture {
 export async function picturesOf(sql: SqlOrTx, gymId: string, viewerId: string, userIds: readonly string[], at: Date): Promise<ShownPicture[]> {
   if (userIds.length === 0) return [];
   const rows = await sql<{ id: string; user_id: string; held: boolean; stopped: boolean; reported: boolean }[]>`
-    SELECT p.id, p.user_id, p.held, p.stopped,
+    SELECT p.id, p.user_id, p.held OR p.asked AS held, p.stopped,
            EXISTS (SELECT 1 FROM user_picture_reports r WHERE r.gym_id = ${gymId} AND r.picture_id = p.id AND r.user_id = ${viewerId}) AS reported
     FROM (${shownHere(sql, gymId, at)}) p
     WHERE p.user_id = ANY (${[...new Set(userIds)]}::uuid[]) AND ${seenBy(sql, gymId, { member: viewerId })}`;
@@ -59,21 +63,64 @@ export interface PictureFileRow {
   userId: string;
   storageKey: string;
   contentType: string;
+  /** It waits for this business's staff to allow it (44e). */
+  asked: boolean;
+  /** Enough members here have reported the person's picture; the staff have stopped them posting. */
+  held: boolean;
+  stopped: boolean;
 }
 
 /** One picture, for a reader who may be shown it here; null otherwise, whatever the reason. */
 export async function pictureHere(sql: SqlOrTx, gymId: string, pictureId: string, reader: Reader, at: Date): Promise<PictureFileRow | null> {
-  const rows = await sql<{ user_id: string; storage_key: string; content_type: string }[]>`
-    SELECT p.user_id, p.storage_key, p.content_type FROM (${shownHere(sql, gymId, at)}) p
+  const rows = await sql<{ user_id: string; storage_key: string; content_type: string; asked: boolean; held: boolean; stopped: boolean }[]>`
+    SELECT p.user_id, p.storage_key, p.content_type, p.asked, p.held, p.stopped FROM (${shownHere(sql, gymId, at)}) p
     WHERE p.id = ${pictureId} AND ${seenBy(sql, gymId, reader)}`;
   const r = rows[0];
-  return r === undefined ? null : { userId: r.user_id, storageKey: r.storage_key, contentType: r.content_type };
+  return r === undefined ? null : { userId: r.user_id, storageKey: r.storage_key, contentType: r.content_type, asked: r.asked, held: r.held, stopped: r.stopped };
 }
 
 /** One of this business's people's picture, for its staff. */
-export async function pictureIdOf(sql: SqlOrTx, gymId: string, userId: string, at: Date): Promise<string | null> {
-  const rows = await sql<{ id: string }[]>`SELECT p.id FROM (${shownHere(sql, gymId, at)}) p WHERE p.user_id = ${userId}`;
-  return rows[0]?.id ?? null;
+export async function pictureIdOf(sql: SqlOrTx, gymId: string, userId: string, at: Date): Promise<{ pictureId: string; asked: boolean; stopped: boolean } | null> {
+  const rows = await sql<{ id: string; asked: boolean; stopped: boolean }[]>`SELECT p.id, p.asked, p.stopped FROM (${shownHere(sql, gymId, at)}) p WHERE p.user_id = ${userId}`;
+  const r = rows[0];
+  return r === undefined ? null : { pictureId: r.id, asked: r.asked, stopped: r.stopped };
+}
+
+// ── PICTURES THE CHECK REFUSED, WAITING FOR THE STAFF (44e) ──
+
+export interface AskedPictureRow {
+  pictureId: string;
+  userId: string;
+  displayName: string;
+  email: string | null;
+  recordName: string | null;
+  askedAt: Date;
+  total: number;
+}
+
+/** The pictures waiting for this business's staff, longest waiting first. Somebody stopped from posting is shown by letters
+ *  whatever is chosen, so theirs waits until they are let back. */
+export async function askedPictures(sql: SqlOrTx, gymId: string, at: Date, limit: number): Promise<AskedPictureRow[]> {
+  const rows = await sql<{ id: string; user_id: string; display_name: string; email: string | null; record_name: string | null; asked_at: Date; total: number }[]>`
+    SELECT p.id, p.user_id, p.display_name, p.email, p.record_name, p.asked_at, count(*) OVER ()::int AS total
+    FROM (${shownHere(sql, gymId, at)}) p
+    WHERE p.asked AND NOT p.stopped
+    ORDER BY p.asked_at, p.id
+    LIMIT ${limit}`;
+  return rows.map((r) => ({ pictureId: r.id, userId: r.user_id, displayName: r.display_name, email: r.email, recordName: r.record_name, askedAt: r.asked_at, total: r.total }));
+}
+
+export async function countAskedPictures(sql: SqlOrTx, gymId: string, at: Date): Promise<number> {
+  const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM (${shownHere(sql, gymId, at)}) p WHERE p.asked AND NOT p.stopped`;
+  return rows[0]?.n ?? 0;
+}
+
+/** This business's staff allow the picture for its own members; false when they had already. */
+export async function allowPicture(tx: TransactionSql, gymId: string, pictureId: string, at: Date): Promise<boolean> {
+  const rows = await tx<{ picture_id: string }[]>`
+    INSERT INTO user_picture_allows (gym_id, picture_id, created_at) VALUES (${gymId}, ${pictureId}, ${at})
+    ON CONFLICT (gym_id, picture_id) DO NOTHING RETURNING picture_id`;
+  return rows.length === 1;
 }
 
 // ── THE PERSON'S OWN ──
@@ -83,13 +130,36 @@ export interface OwnPicture {
   pictureKey: string;
   storageKey: string;
   contentType: string;
+  /** Asked of the staff (44e) and not allowed: at "all" the businesses that can answer, or at "some". */
+  waiting: "all" | "some" | null;
+}
+
+/** The businesses whose staff can answer for this person's picture: they are a member, it is open and on a live plan (a
+ *  lapsed one's staff can change nothing), and it has not stopped them posting (it shows their letters whatever is chosen). */
+const canAnswer = (sql: SqlOrTx, userId: string) => sql`
+  SELECT m.gym_id FROM gym_members m
+  JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
+  WHERE m.user_id = ${userId} AND m.removed_at IS NULL
+    AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due'))
+    AND NOT EXISTS (SELECT 1 FROM gym_post_stops t WHERE t.gym_id = m.gym_id AND t.user_id = m.user_id)`;
+
+/** Whether there is anybody to ask about a picture the check refused. */
+export async function hasStaffToAsk(sql: SqlOrTx, userId: string): Promise<boolean> {
+  const rows = await sql<{ ok: boolean }[]>`SELECT EXISTS (${canAnswer(sql, userId)}) AS ok`;
+  return rows[0]?.ok ?? false;
 }
 
 export async function ownPicture(sql: SqlOrTx, userId: string): Promise<OwnPicture | null> {
-  const rows = await sql<{ id: string; picture_key: string; storage_key: string; content_type: string }[]>`
-    SELECT id, picture_key, storage_key, content_type FROM user_pictures WHERE user_id = ${userId}`;
+  const rows = await sql<{ id: string; picture_key: string; storage_key: string; content_type: string; waiting: "all" | "some" | null }[]>`
+    SELECT p.id, p.picture_key, p.storage_key, p.content_type,
+           CASE WHEN p.asked_at IS NULL OR a.places = a.allowed THEN NULL WHEN a.allowed = 0 THEN 'all' ELSE 'some' END AS waiting
+    FROM user_pictures p
+    CROSS JOIN LATERAL (
+      SELECT count(*) AS places, count(w.gym_id) AS allowed
+      FROM (${canAnswer(sql, userId)}) c LEFT JOIN user_picture_allows w ON w.gym_id = c.gym_id AND w.picture_id = p.id) a
+    WHERE p.user_id = ${userId}`;
   const r = rows[0];
-  return r === undefined ? null : { id: r.id, pictureKey: r.picture_key, storageKey: r.storage_key, contentType: r.content_type };
+  return r === undefined ? null : { id: r.id, pictureKey: r.picture_key, storageKey: r.storage_key, contentType: r.content_type, waiting: r.waiting };
 }
 
 /** Holds the person's account to the end of the transaction, so their picture is changed one request at a time and never
@@ -108,12 +178,14 @@ export interface NewPicture {
   byteSize: number;
   width: number;
   height: number;
+  /** The check refused it and its person asked the staff. */
+  asked: boolean;
 }
 
 export async function insertPicture(tx: TransactionSql, userId: string, p: NewPicture, at: Date): Promise<void> {
   await tx`
-    INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height, created_at)
-    VALUES (${p.id}, ${userId}, ${p.pictureKey}, ${p.storageKey}, ${p.contentType}, ${p.byteSize}, ${p.width}, ${p.height}, ${at})`;
+    INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height, asked_at, created_at)
+    VALUES (${p.id}, ${userId}, ${p.pictureKey}, ${p.storageKey}, ${p.contentType}, ${p.byteSize}, ${p.width}, ${p.height}, ${p.asked ? at : null}, ${at})`;
 }
 
 /** Takes the person's picture away everywhere; its file's key, or null when they had none. The reports of it stand until each
@@ -233,7 +305,8 @@ const waitingHere = (sql: SqlOrTx, gymId: string) => sql`
   FROM user_picture_reports a WHERE a.gym_id = ${gymId} AND a.closed_at IS NULL
   GROUP BY a.person_user_id`;
 
-/** The pictures of people with a report here nobody has answered, longest waiting first. */
+/** The pictures of people with a report here nobody has answered, longest waiting first. One the check refused is on the
+ *  list of those alone until the staff allow it, where it is covered. */
 export async function reportedPictures(sql: SqlOrTx, gymId: string, at: Date, limit: number): Promise<ReportedPictureRow[]> {
   const rows = await sql<
     { id: string; user_id: string; display_name: string; email: string | null; record_name: string | null; held: boolean; stopped: boolean; changed: boolean; reports: number; reports_mark: string; first_at: Date; last_at: Date; total: number }[]
@@ -241,7 +314,7 @@ export async function reportedPictures(sql: SqlOrTx, gymId: string, at: Date, li
     SELECT p.id, p.user_id, p.display_name, p.email, p.record_name, p.held, p.stopped, p.id <> ANY (r.pictures) AS changed,
            r.reports, r.reports_mark, r.first_at, r.last_at, count(*) OVER ()::int AS total
     FROM (${waitingHere(sql, gymId)}) r
-    JOIN (${shownHere(sql, gymId, at)}) p ON p.user_id = r.person_user_id
+    JOIN (${shownHere(sql, gymId, at)}) p ON p.user_id = r.person_user_id AND NOT p.asked
     ORDER BY r.first_at, p.id
     LIMIT ${limit}`;
   return rows.map((r) => ({
@@ -264,7 +337,7 @@ export async function reportedPictures(sql: SqlOrTx, gymId: string, at: Date, li
 /** How many people's pictures have a report here nobody has answered. */
 export async function countReportedPictures(sql: SqlOrTx, gymId: string, at: Date): Promise<number> {
   const rows = await sql<{ n: number }[]>`
-    SELECT count(*)::int AS n FROM (${waitingHere(sql, gymId)}) r JOIN (${shownHere(sql, gymId, at)}) p ON p.user_id = r.person_user_id`;
+    SELECT count(*)::int AS n FROM (${waitingHere(sql, gymId)}) r JOIN (${shownHere(sql, gymId, at)}) p ON p.user_id = r.person_user_id AND NOT p.asked`;
   return rows[0]?.n ?? 0;
 }
 

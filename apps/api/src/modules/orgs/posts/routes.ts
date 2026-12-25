@@ -6,6 +6,7 @@ import {
   GYM_POST_PHOTO_MAX_BYTES,
   GYM_POST_MAX_PHOTOS,
   addGymPostRequestSchema,
+  addMemberGymPostRequestSchema,
   gymPostBlockParamsSchema,
   gymPostParamsSchema,
   gymPostPhotoParamsSchema,
@@ -55,7 +56,7 @@ export function requireUserId(req: FastifyRequest): string {
 const POST_BODY_LIMIT = GYM_POST_MAX_PHOTOS * (Math.ceil(GYM_POST_PHOTO_MAX_BYTES / 3) * 4 + 8) + 16 * 1024;
 
 export function registerPostRoutes(app: FastifyInstance, deps: Omit<service.PostsDeps, "log"> & { redis: RedisLike }): void {
-  const postsDeps: service.PostsDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, supportEmail: deps.supportEmail, log: app.log };
+  const postsDeps: service.PostsDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, photoCheck: deps.photoCheck, supportEmail: deps.supportEmail, log: app.log };
   const limiter = (name: string, max: number, ipMax: number) =>
     createDualRateLimit({
       name,
@@ -154,7 +155,7 @@ export function registerPostRoutes(app: FastifyInstance, deps: Omit<service.Post
   app.post("/v1/orgs/:gymId/posts/mine", { bodyLimit: POST_BODY_LIMIT, onRequest: [app.authenticate, mayPostAsMember] }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
-    const body = parseOr400(addGymPostRequestSchema, req.body, req, reply);
+    const body = parseOr400(addMemberGymPostRequestSchema, req.body, req, reply);
     if (body === null) return;
     return reply.status(201).send(await service.addMemberPost(postsDeps, requireUserId(req), params.gymId, body));
   });
