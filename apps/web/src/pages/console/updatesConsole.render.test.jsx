@@ -1044,8 +1044,8 @@ describe('photos to check (44e)', () => {
     asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel'), askedPost('c', 'Sam Walker')));
     asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
     asks.list.mockResolvedValue(list(askedPost('a', 'Tom Baker')));
-    asks.allowPost.mockResolvedValue({ allowed: true, shown: true });
-    asks.allowPicture.mockResolvedValue({ allowed: true, shown: false });
+    asks.allowPost.mockResolvedValue({ allowed: true, hidden: null });
+    asks.allowPicture.mockResolvedValue({ allowed: true, hidden: 'reported' });
     open();
     await screen.findByText('3 photos to check');
     const sam = within(part().getAllByTestId('asked-post')[1]);
@@ -1066,7 +1066,7 @@ describe('photos to check (44e)', () => {
   it('a photo looked at stays shown when the one above it is answered and leaves', async () => {
     asks.list.mockResolvedValueOnce(list(askedPost('a', 'Tom Baker'), askedOwn('p1', 'Maya Patel')));
     asks.list.mockResolvedValue(list(askedOwn('p1', 'Maya Patel')));
-    asks.allowPost.mockResolvedValue({ allowed: true, shown: true });
+    asks.allowPost.mockResolvedValue({ allowed: true, hidden: null });
     open();
     await screen.findByText('2 photos to check');
     for (const button of part().getAllByRole('button', { name: 'Show photo' })) fireEvent.click(button);
@@ -1116,8 +1116,8 @@ describe('photos to check (44e)', () => {
     svc.list.mockResolvedValue(feed({ posts: [post('x', 'Hello', { fromMember: true, authorId: 'u-a', author: { name: 'Tom Baker', initials: 'TB' } })] }));
     svc.person.mockResolvedValue({ posts: [askedPost('a', 'Tom Baker').post], next: null, total: 1 });
     pics.person.mockResolvedValue({ pictureId: 'p9', asked: true });
-    asks.allowPicture.mockResolvedValue({ allowed: true, shown: true });
-    asks.allowPost.mockResolvedValue({ allowed: true, shown: true });
+    asks.allowPicture.mockResolvedValue({ allowed: true, hidden: null });
+    asks.allowPost.mockResolvedValue({ allowed: true, hidden: null });
     open();
     fireEvent.click(await screen.findByRole('button', { name: /Tom Baker/ }));
     const box = within(await screen.findByTestId('person-posts'));
@@ -1134,6 +1134,20 @@ describe('photos to check (44e)', () => {
     expect(await box.findByText('Allowed. Your members can see the post now.')).toBeTruthy();
     expect([asks.allowPicture.mock.calls, asks.allowPost.mock.calls]).toEqual([[['g1', 'p9']], [['g1', 'a']]]);
     expect(box.queryByTestId('hidden-note')).toBeNull();
+  });
+
+  it('somebody stopped from posting: never "until you allow it", nor that anybody reported them', async () => {
+    svc.list.mockResolvedValue(feed({ posts: [post('x', 'Hello', { fromMember: true, authorId: 'u-a', author: { name: 'Kim Lee', initials: 'KL' } })] }));
+    svc.person.mockResolvedValue({ posts: [], next: null, total: 0 });
+    pics.person.mockResolvedValue({ pictureId: 'p9', asked: true, stopped: true });
+    asks.allowPicture.mockResolvedValue({ allowed: true, hidden: 'stopped' });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: /Kim Lee/ }));
+    const own = within(await screen.findByTestId('person-photo-row'));
+    expect(own.getByText("Your members see their initials, because you've stopped them posting and commenting. Look at the photo before you allow it.")).toBeTruthy();
+    fireEvent.click(own.getByRole('button', { name: 'Show photo' }));
+    fireEvent.click(own.getByRole('button', { name: 'Allow photo' }));
+    expect(await own.findByText('Allowed. Their initials still show here until you let them post and comment again.')).toBeTruthy();
   });
 
   it('fifty waiting show three, then View all; a business with no plan can look and change nothing', async () => {

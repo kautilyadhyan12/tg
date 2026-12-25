@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { ImageManipulator } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { GYM_POST_DRAFT_MOST, GYM_POST_MAX_PHOTOS, GYM_POST_PHONE_PHOTO_SIDE, PHOTO_REFUSED, START_WORDS, addedGymPostResponseSchema, userProfileResponseSchema, type GymPost } from "@app/shared";
+import { GYM_POST_DRAFT_MOST, GYM_POST_MAX_PHOTOS, GYM_POST_PHONE_PHOTO_MAX_BYTES, GYM_POST_PHONE_PHOTO_SIDE, PHOTO_REFUSED, START_WORDS, addedGymPostResponseSchema, userProfileResponseSchema, type GymPost } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours, sizes } from "../../look/colours";
 import { Field } from "../../look/Field";
@@ -13,7 +13,8 @@ import { Txt } from "../../look/Txt";
 import { useSession } from "../../session/SessionProvider";
 import { fitWithin } from "../food/photo";
 import { newRequestKey } from "./classesView";
-import { POST_PHOTO_QUALITIES, draftFileText, hasWork, photoTrouble, photosLine, postHint, postPhotoToSend, differsFromKept, FIRST_POST_UP, POST_MAY_BE_UP, POST_UP, postAsked, postAsking, readDraftFile, removedAndKept, type DraftPost, type PostPhotoReading } from "./postDraft";
+import { drawnToSend } from "./drawnPhoto";
+import { draftFileText, hasWork, photoTrouble, photosLine, postHint, differsFromKept, FIRST_POST_UP, POST_MAY_BE_UP, POST_UP, postAsked, postAsking, readDraftFile, removedAndKept, type DraftPost, type PostPhotoReading } from "./postDraft";
 import { PhotoPages } from "./PhotoPages";
 import { draftFolder, removeSourcePhoto } from "./postDraftFiles";
 import { PostCamera } from "./PostCamera";
@@ -31,16 +32,13 @@ const SEND_WAIT_MS = 120_000;
 async function drawnForPost(uri: string): Promise<PostPhotoReading> {
   const upright = await ImageManipulator.manipulate(uri).renderAsync();
   const size = fitWithin(upright.width, upright.height, GYM_POST_PHONE_PHOTO_SIDE);
-  let last: PostPhotoReading = { ok: false, problem: "unreadable" };
-  for (const quality of POST_PHOTO_QUALITIES) {
-    const context = ImageManipulator.manipulate(upright);
-    if (size.width !== upright.width || size.height !== upright.height) context.resize(size);
-    const small = await context.renderAsync();
-    const saved = await small.saveAsync({ format: SaveFormat.WEBP, compress: quality, base64: true });
-    last = postPhotoToSend(saved.base64 ?? "");
-    if (last.ok || last.problem !== "too_big") return last;
-  }
-  return last;
+  return await drawnToSend(
+    upright,
+    (context) => {
+      if (size.width !== upright.width || size.height !== upright.height) context.resize(size);
+    },
+    GYM_POST_PHONE_PHOTO_MAX_BYTES,
+  );
 }
 
 export interface KeptPost {

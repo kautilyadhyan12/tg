@@ -54,7 +54,7 @@ export async function allowPost(deps: AskedPhotosDeps, staffId: string, gymId: s
     }
     const post = await postsRepo.postById(tx, gymId, postId, "staff");
     if (post === null) throw new OrgsError(404, "post_not_found", GYM_POST_WORDS.not_found);
-    return allowedPhotoResponseSchema.parse({ allowed: true, shown: !post.hidden });
+    return allowedPhotoResponseSchema.parse({ allowed: true, hidden: post.hidden ? "reported" : null });
   });
 }
 
@@ -70,6 +70,6 @@ export async function allowPicture(deps: AskedPhotosDeps, staffId: string, gymId
     if (picture.asked && (await picturesRepo.allowPicture(tx, gymId, pictureId, at))) {
       await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.picture_allowed", targetType: "user", targetId: picture.userId, meta: {} });
     }
-    return allowedPhotoResponseSchema.parse({ allowed: true, shown: !picture.held && !picture.stopped });
+    return allowedPhotoResponseSchema.parse({ allowed: true, hidden: picture.stopped ? "stopped" : picture.held ? "reported" : null });
   });
 }

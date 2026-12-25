@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
   MY_PICTURE_PATH,
+  PERSON_PICTURE_WORDS,
   PHOTO_CHECK_WORDS,
   PHOTO_REFUSED_AT,
   allowPersonPicturePath,
@@ -54,6 +55,8 @@ const fixture = (name: string): string => readFileSync(new URL(`./fixtures/photo
 /** Real phones' photos, each carrying the place it was taken. */
 const FACE = fixture("iphone16-exif.webp");
 const PHONE_PHOTO = fixture("pixel7-meta.jpg");
+/** Every colour white, the picture in how see-through each point is: blank to a reader on white, plain on the app's page. */
+const SEE_THROUGH = ["see-through.png", "see-through-palette.png", "see-through.webp", "see-through-lossless.webp"].map((name) => ({ name, base64: fixture(name) }));
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Cookies = Record<string, string>;
@@ -91,10 +94,10 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
   };
   /** What OpenAI answers next, call by call; the last one again after that. */
   let answers: (() => Response | Promise<Response>)[] = [FINE];
-  let calls: { url: string; headers: string[]; body: string }[] = [];
+  let calls: { url: string; headers: string[]; body: string; signal: AbortSignal | null }[] = [];
   let told: string[] = [];
   const openAi: typeof fetch = async (input, init) => {
-    calls.push({ url: input instanceof Request ? input.url : String(input), headers: Object.keys(init?.headers ?? {}).sort(), body: typeof init?.body === "string" ? init.body : "" });
+    calls.push({ url: input instanceof Request ? input.url : String(input), headers: Object.keys(init?.headers ?? {}).sort(), body: typeof init?.body === "string" ? init.body : "", signal: init?.signal ?? null });
     const next = answers.length > 1 ? answers.shift() : answers[0];
     if (next === undefined) throw new Error("no answer set");
     return await next();
@@ -283,6 +286,65 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       expect((await send(gym, tom, [], {}, keyless)).statusCode).toBe(201);
     });
 
+    it("a see-through picture, which the check would see as blank, never reaches it nor anybody", { timeout: T }, async () => {
+      const gym = await makeGym("See Through");
+      const tom = await member(gym, "Tom Baker");
+      const sam = await member(gym, "Sam Walker");
+      for (const { name, base64 } of SEE_THROUGH) {
+        for (const more of [{}, { askStaff: true }]) {
+          const own = await putOwn(tom, { contentBase64: base64, ...more });
+          expect(own.statusCode, name).toBe(400);
+          expect(saidBy(own), name).toMatchObject({ error: "photo_not_solid", message: PHOTO_CHECK_WORDS.not_solid });
+          const post = await send(gym, tom, [PHONE_PHOTO, base64], more);
+          expect(post.statusCode, name).toBe(400);
+          expect(saidBy(post), name).toMatchObject({ error: "photo_not_solid", message: `Photo 2: ${PHOTO_CHECK_WORDS.not_solid}` });
+        }
+      }
+      expect(calls).toEqual([]);
+      expect(await picturesOf(gym, sam, tom)).toEqual([]);
+      expect(await feed(gym, sam)).toEqual([]);
+      // What the staff post for the business is as it was.
+      expect((await inject("POST", `/v1/orgs/${gym.id}/posts`, gym.owner.cookies, { postKey: randomUUID(), body: "Our logo", photos: [SEE_THROUGH[0]?.base64 ?? ""] })).statusCode).toBe(201);
+    });
+
+    it("what is checked is what is kept, with no colour profile one reader follows and another does not", { timeout: T }, async () => {
+      const gym = await makeGym("Profiles");
+      const tom = await member(gym, "Tom Baker");
+      for (const name of ["profile.jpg", "profile.png", "profile.webp"]) {
+        calls = [];
+        const res = await send(gym, tom, [fixture(name)]);
+        expect(res.statusCode, res.body).toBe(201);
+        const sent = Buffer.from(calls[0]?.body.split("base64,")[1]?.split('"')[0] ?? "", "base64").toString("latin1");
+        expect(sent.length, name).toBeGreaterThan(100);
+        expect(sent, name).not.toMatch(/ICC_PROFILE|iCCP|ICCP|acsp/);
+        const photoId = (JSON.parse(res.body) as { post: GymPost }).post.photos[0]?.id ?? "";
+        const kept = (await filesUnder("gym-post", gym.id)).find((file) => file.startsWith(photoId)) ?? "";
+        expect((await readFile(join(folder, "gym-post", gym.id, kept))).toString("latin1"), name).toBe(sent);
+      }
+    });
+
+    it("OpenAI that takes the photo and never says anything is given up on, and the photo is not shown", { timeout: T }, async () => {
+      const gym = await makeGym("Silent");
+      const tom = await member(gym, "Tom Baker");
+      // Answers only when it is told to stop, as a real connection does.
+      answers = [
+        () =>
+          new Promise<Response>((_resolve, reject) => {
+            const signal = calls.at(-1)?.signal;
+            if (signal == null) throw new Error("no way to stop it was given");
+            signal.addEventListener("abort", () => {
+              reject(signal.reason instanceof Error ? signal.reason : new Error("stopped"));
+            });
+          }),
+      ];
+      const from = Date.now();
+      const res = await putOwn(tom);
+      expect(res.statusCode).toBe(503);
+      expect(calls).toHaveLength(2);
+      // Both tries end inside the 15 s the phone waits.
+      expect(Date.now() - from).toBeLessThan(15_000);
+    });
+
     it("one nude photo among a post's four keeps the whole post back, and says which", { timeout: T }, async () => {
       const gym = await makeGym("One Of Four");
       const tom = await member(gym, "Tom Baker");
@@ -308,7 +370,7 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       const own = await putOwn(tom, { askStaff: true });
       expect(own.statusCode, own.body).toBe(200);
       const { pictureId, waiting } = myPictureResponseSchema.parse(JSON.parse(own.body));
-      expect(waiting).toBe(true);
+      expect(waiting).toBe("all");
       const post = await send(gym, tom, [PHONE_PHOTO], { askStaff: true });
       expect(post.statusCode, post.body).toBe(201);
       const kept = (JSON.parse(post.body) as { post: GymPost }).post;
@@ -350,6 +412,12 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
         expect([403, 404]).toContain((await inject("POST", allowPostPhotosPath(gym.id, kept.id), who.cookies)).statusCode);
         expect([403, 404]).toContain((await inject("POST", allowPersonPicturePath(gym.id, pictureId ?? ""), who.cookies)).statusCode);
       }
+      // Nor one of its own staff who may not manage posts.
+      const trainer = await signedIn("Trina Coach");
+      await sql`INSERT INTO gym_staff (gym_id, user_id, role, privileges) VALUES (${gym.id}, ${trainer.userId}, 'trainer', ${["members.read"]})`;
+      expect((await inject("GET", askedPhotosPath(gym.id), trainer.cookies)).statusCode).toBe(403);
+      expect((await inject("POST", allowPostPhotosPath(gym.id, kept.id), trainer.cookies)).statusCode).toBe(403);
+      expect((await inject("POST", allowPersonPicturePath(gym.id, pictureId ?? ""), trainer.cookies)).statusCode).toBe(403);
       expect(await membersSee()).toEqual(HIDDEN);
 
       // Another business he belongs to is asked for itself: allowed there, it is still hidden here.
@@ -359,7 +427,7 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
 
       expect((await inject("POST", allowPersonPicturePath(gym.id, pictureId ?? ""), gym.owner.cookies)).statusCode).toBe(200);
       const allowed = await inject("POST", allowPostPhotosPath(gym.id, kept.id), gym.owner.cookies);
-      expect([allowed.statusCode, JSON.parse(allowed.body)]).toEqual([200, { allowed: true, shown: true }]);
+      expect([allowed.statusCode, JSON.parse(allowed.body)]).toEqual([200, { allowed: true, hidden: null }]);
       expect(await membersSee()).toEqual({ picture: 1, pictureFile: 200, feed: 1, post: 200, photo: 200, onTheirPage: 1, comments: 200 });
       expect((await feed(gym, tom)).map((p) => p.hidden)).toEqual([false]);
 
@@ -468,6 +536,78 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       expect((await asked(gym)).total).toBe(0);
     });
 
+    it("says who is still being waited for: all of them, some of them, and nobody", { timeout: T }, async () => {
+      const alpha = await makeGym("Alpha");
+      const beta = await makeGym("Beta");
+      const tom = await member(alpha, "Tom Baker");
+      await joins(beta, tom);
+      const waiting = async () => myPictureResponseSchema.parse(JSON.parse((await inject("GET", MY_PICTURE_PATH, tom.cookies)).body)).waiting;
+      expect(await waiting()).toBeNull();
+      expect((await putOwn(tom)).statusCode).toBe(200);
+      expect(await waiting()).toBeNull();
+      answers = [NUDE];
+      const id = myPictureResponseSchema.parse(JSON.parse((await putOwn(tom, { askStaff: true })).body)).pictureId ?? "";
+      expect(await waiting()).toBe("all");
+      expect((await inject("POST", allowPersonPicturePath(alpha.id, id), alpha.owner.cookies)).statusCode).toBe(200);
+      expect(await waiting()).toBe("some");
+      // Beta's plan ends: its staff can answer nothing, and nobody is waited for. Then it is back, and answers.
+      await sql`UPDATE subscriptions SET status = 'canceled' WHERE owner_type = 'gym' AND owner_id = ${beta.id}`;
+      expect(await waiting()).toBeNull();
+      await sql`UPDATE subscriptions SET status = 'trialing' WHERE owner_type = 'gym' AND owner_id = ${beta.id}`;
+      expect((await inject("POST", allowPersonPicturePath(beta.id, id), beta.owner.cookies)).statusCode).toBe(200);
+      expect(await waiting()).toBeNull();
+    });
+
+    it("somebody stopped from posting, or at a business with no plan, is not sent to staff who cannot answer", { timeout: T }, async () => {
+      const gym = await makeGym("Stopped Here");
+      const kim = await member(gym, "Kim Lee");
+      const stop = (method: "PUT" | "DELETE") => inject(method, `/v1/orgs/${gym.id}/posts/stopped/${kim.userId}`, gym.owner.cookies);
+      answers = [NUDE];
+      expect((await stop("PUT")).statusCode).toBe(200);
+      expect(saidBy(await putOwn(kim, { askStaff: true })).error).toBe("photo_refused_no_staff");
+      expect((await stop("DELETE")).statusCode).toBe(200);
+      await sql`UPDATE subscriptions SET status = 'canceled' WHERE owner_type = 'gym' AND owner_id = ${gym.id}`;
+      expect(saidBy(await putOwn(kim, { askStaff: true })).error).toBe("photo_refused_no_staff");
+      await sql`UPDATE subscriptions SET status = 'trialing' WHERE owner_type = 'gym' AND owner_id = ${gym.id}`;
+
+      // Stopped once it was asked: nobody is waited for, and Allow says why it still does not show, never "reported".
+      const id = myPictureResponseSchema.parse(JSON.parse((await putOwn(kim, { askStaff: true })).body)).pictureId ?? "";
+      expect((await stop("PUT")).statusCode).toBe(200);
+      expect(myPictureResponseSchema.parse(JSON.parse((await inject("GET", MY_PICTURE_PATH, kim.cookies)).body)).waiting).toBeNull();
+      expect((await asked(gym)).total).toBe(0);
+      const box = await inject("GET", `${personPicturesPath(gym.id)}/staff/people/${kim.userId}`, gym.owner.cookies);
+      expect(JSON.parse(box.body)).toEqual({ pictureId: id, asked: true, stopped: true });
+      expect(JSON.parse((await inject("POST", allowPersonPicturePath(gym.id, id), gym.owner.cookies)).body)).toEqual({ allowed: true, hidden: "stopped" });
+    });
+
+    it("a photo removed or changed while another is being checked is not brought back by it", { timeout: T }, async () => {
+      const gym = await makeGym("Meanwhile");
+      const maya = await member(gym, "Maya Patel");
+      const sam = await member(gym, "Sam Walker");
+      const pressedWhileChecking = async (press: () => Promise<{ statusCode: number }>) => {
+        answers = [
+          async () => {
+            answers = [FINE];
+            expect((await press()).statusCode).toBe(200);
+            return FINE();
+          },
+        ];
+        return await putOwn(maya, { pictureKey: late });
+      };
+      const late = randomUUID();
+      expect((await putOwn(maya)).statusCode).toBe(200);
+      const afterRemove = await pressedWhileChecking(() => inject("DELETE", MY_PICTURE_PATH, maya.cookies));
+      expect(afterRemove.statusCode).toBe(409);
+      expect(saidBy(afterRemove)).toMatchObject({ error: "picture_changed", message: PERSON_PICTURE_WORDS.changed_meanwhile });
+      expect(await picturesOf(gym, sam, maya)).toEqual([]);
+      expect(await filesUnder("person-picture", maya.userId)).toEqual([]);
+      const afterChange = await pressedWhileChecking(() => putOwn(maya));
+      expect(afterChange.statusCode).toBe(409);
+      expect(await filesUnder("person-picture", maya.userId)).toHaveLength(1);
+      // Tried again, as she is told she may, it goes.
+      expect((await putOwn(maya, { pictureKey: late })).statusCode).toBe(200);
+    });
+
     it("somebody at no business is not offered staff who are not there", { timeout: T }, async () => {
       const gym = await makeGym("Left It");
       const lone = await member(gym, "Lone Runner");
@@ -504,7 +644,7 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
 
       // In a person's own box and among the posts the staff are told as well, so it is covered there too.
       const byPerson = await inject("GET", `${personPicturesPath(gym.id)}/staff/people/${tom.userId}`, gym.owner.cookies);
-      expect(JSON.parse(byPerson.body)).toEqual({ pictureId: own, asked: true });
+      expect(JSON.parse(byPerson.body)).toEqual({ pictureId: own, asked: true, stopped: false });
       const staffFeed = JSON.parse((await inject("GET", `/v1/orgs/${gym.id}/posts/staff`, gym.owner.cookies)).body) as StaffGymPostsResponse;
       expect(staffFeed.posts.map((p) => p.photosAsked)).toEqual([true, true]);
 
@@ -533,7 +673,7 @@ d("a member's photo is checked before anybody sees it (real Postgres, real disk)
       // One list at a time: covered among the asked ones first, never uncovered among the reported.
       expect([(await asked(gym)).total, await reported()]).toEqual([1, 0]);
       const allowed = await inject("POST", allowPersonPicturePath(gym.id, id), gym.owner.cookies);
-      expect(JSON.parse(allowed.body)).toEqual({ allowed: true, shown: false });
+      expect(JSON.parse(allowed.body)).toEqual({ allowed: true, hidden: "reported" });
       expect(await picturesOf(gym, sam, tom)).toEqual([]);
       expect([(await asked(gym)).total, await reported()]).toEqual([0, 1]);
     });

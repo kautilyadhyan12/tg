@@ -80,10 +80,10 @@ export async function pictureHere(sql: SqlOrTx, gymId: string, pictureId: string
 }
 
 /** One of this business's people's picture, for its staff. */
-export async function pictureIdOf(sql: SqlOrTx, gymId: string, userId: string, at: Date): Promise<{ pictureId: string; asked: boolean } | null> {
-  const rows = await sql<{ id: string; asked: boolean }[]>`SELECT p.id, p.asked FROM (${shownHere(sql, gymId, at)}) p WHERE p.user_id = ${userId}`;
+export async function pictureIdOf(sql: SqlOrTx, gymId: string, userId: string, at: Date): Promise<{ pictureId: string; asked: boolean; stopped: boolean } | null> {
+  const rows = await sql<{ id: string; asked: boolean; stopped: boolean }[]>`SELECT p.id, p.asked, p.stopped FROM (${shownHere(sql, gymId, at)}) p WHERE p.user_id = ${userId}`;
   const r = rows[0];
-  return r === undefined ? null : { pictureId: r.id, asked: r.asked };
+  return r === undefined ? null : { pictureId: r.id, asked: r.asked, stopped: r.stopped };
 }
 
 // ── PICTURES THE CHECK REFUSED, WAITING FOR THE STAFF (44e) ──
@@ -130,27 +130,34 @@ export interface OwnPicture {
   pictureKey: string;
   storageKey: string;
   contentType: string;
-  /** The staff of a business they belong to have been asked about it and have not answered (44e). */
-  waiting: boolean;
+  /** Asked of the staff (44e) and not allowed: at "all" the businesses that can answer, or at "some". */
+  waiting: "all" | "some" | null;
 }
 
-/** They belong to a business whose staff could be asked about a picture. */
+/** The businesses whose staff can answer for this person's picture: they are a member, it is open and on a live plan (a
+ *  lapsed one's staff can change nothing), and it has not stopped them posting (it shows their letters whatever is chosen). */
+const canAnswer = (sql: SqlOrTx, userId: string) => sql`
+  SELECT m.gym_id FROM gym_members m
+  JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
+  WHERE m.user_id = ${userId} AND m.removed_at IS NULL
+    AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due'))
+    AND NOT EXISTS (SELECT 1 FROM gym_post_stops t WHERE t.gym_id = m.gym_id AND t.user_id = m.user_id)`;
+
+/** Whether there is anybody to ask about a picture the check refused. */
 export async function hasStaffToAsk(sql: SqlOrTx, userId: string): Promise<boolean> {
-  const rows = await sql<{ ok: boolean }[]>`
-    SELECT EXISTS (
-      SELECT 1 FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active' WHERE m.user_id = ${userId} AND m.removed_at IS NULL
-    ) AS ok`;
+  const rows = await sql<{ ok: boolean }[]>`SELECT EXISTS (${canAnswer(sql, userId)}) AS ok`;
   return rows[0]?.ok ?? false;
 }
 
 export async function ownPicture(sql: SqlOrTx, userId: string): Promise<OwnPicture | null> {
-  const rows = await sql<{ id: string; picture_key: string; storage_key: string; content_type: string; waiting: boolean }[]>`
+  const rows = await sql<{ id: string; picture_key: string; storage_key: string; content_type: string; waiting: "all" | "some" | null }[]>`
     SELECT p.id, p.picture_key, p.storage_key, p.content_type,
-           p.asked_at IS NOT NULL AND EXISTS (
-             SELECT 1 FROM gym_members m JOIN gyms g ON g.id = m.gym_id AND g.status = 'active'
-             WHERE m.user_id = p.user_id AND m.removed_at IS NULL
-               AND NOT EXISTS (SELECT 1 FROM user_picture_allows w WHERE w.gym_id = m.gym_id AND w.picture_id = p.id)) AS waiting
-    FROM user_pictures p WHERE p.user_id = ${userId}`;
+           CASE WHEN p.asked_at IS NULL OR a.places = a.allowed THEN NULL WHEN a.allowed = 0 THEN 'all' ELSE 'some' END AS waiting
+    FROM user_pictures p
+    CROSS JOIN LATERAL (
+      SELECT count(*) AS places, count(w.gym_id) AS allowed
+      FROM (${canAnswer(sql, userId)}) c LEFT JOIN user_picture_allows w ON w.gym_id = c.gym_id AND w.picture_id = p.id) a
+    WHERE p.user_id = ${userId}`;
   const r = rows[0];
   return r === undefined ? null : { id: r.id, pictureKey: r.picture_key, storageKey: r.storage_key, contentType: r.content_type, waiting: r.waiting };
 }

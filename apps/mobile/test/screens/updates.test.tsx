@@ -1578,6 +1578,27 @@ describe("how a photo is drawn", () => {
     expect(taken.exists).toBe(false);
   });
 
+  it("a see-through picture is made solid by way of a JPEG, and then goes as any other (44e)", async () => {
+    const small = drawing.base64;
+    // The first drawing is see-through; the JPEG's own reply is not read; the drawing of the JPEG is an ordinary photo.
+    drawing.queue = [realPhoto("see-through.webp").toString("base64"), "unread", small];
+    const server = serverOf({ [postsOf(IRON)]: on(IRON), [minePath(IRON)]: () => ({ status: 201, body: { post: SENT, firstKept: true } }) });
+    await openUpdates(server.ask, IRON);
+    await fireEvent.press(await page().findByRole("button", { name: "Write a post" }));
+    picker.next = manyShots(1);
+    await fireEvent.press(await screen.findByRole("button", { name: "Add photos" }));
+    await screen.findByTestId("draft-photo-1");
+    expect(drawing.saves).toEqual([
+      { format: "webp", compress: 0.75 },
+      { format: "jpeg", compress: 1 },
+      { format: "webp", compress: 0.75 },
+    ]);
+    await pressPost();
+    const sent = Buffer.from((sendsTo(server, IRON)[0]?.body as { photos: string[] }).photos[0] ?? "", "base64").toString("latin1");
+    expect(sent.length).toBeGreaterThan(1000);
+    expect(sent).not.toContain("ALPH");
+  });
+
   it("a photo that is not the app's own copy is never deleted", async () => {
     const server = serverOf({ [postsOf(IRON)]: on(IRON) });
     await openUpdates(server.ask, IRON);

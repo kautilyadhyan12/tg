@@ -5,7 +5,7 @@ import { askedPhotosService, personPhotoUrl, staffPicturesService, staffPostsSer
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import { intoView } from '../../components/console/intoView';
-import { LOOK_FIRST, allowedPhotoNote, changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
+import { LOOK_FIRST, allowedPhotoNote, askedPhotoHidden, changedPhotoNote, hiddenPhotoNote, keptPhotoNote, photoPersonName, removePhotoBox, reportedPhotosHelp, reportedPhotosMore, reportedPhotosTitle } from '../../components/gym/picturesView';
 import { postedText, reportNotesTitle, reportedLine, stopBox } from '../../components/gym/postsView';
 import CoveredPhoto from './CoveredPhoto';
 import SaidHere from './SaidHere';
@@ -218,6 +218,7 @@ export function ReportedPhotos({ gymId, reported, words, readOnly, onAnswered, o
 export function PersonPhotoRow({ gymId, person, words, readOnly, onChanged }) {
   const [pictureId, setPictureId] = useState(null);
   const [asked, setAsked] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const [looked, setLooked] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -228,6 +229,7 @@ export function PersonPhotoRow({ gymId, person, words, readOnly, onChanged }) {
         (found) => {
           setPictureId(found.pictureId);
           setAsked(found.asked === true);
+          setStopped(found.stopped === true);
           setLooked(false);
         },
         // Their posts are the box's own matter; without an answer there is no photo to act on.
@@ -288,7 +290,7 @@ export function PersonPhotoRow({ gymId, person, words, readOnly, onChanged }) {
               </button>
             </div>
           )}
-          {asked ? <p className="c-s14 c-t2 w-full">{`Hidden from your ${words.people} until you allow it.${readOnly || looked ? '' : ` ${LOOK_FIRST}`}`}</p> : null}
+          {asked ? <p className="c-s14 c-t2 w-full">{`${askedPhotoHidden(stopped, words)}${readOnly || looked ? '' : ` ${LOOK_FIRST}`}`}</p> : null}
         </div>
       )}
       {asking && pictureId !== null ? <RemoveAsk name={person.name} busy={busy} onConfirm={remove} onCancel={() => setAsking(false)} /> : null}

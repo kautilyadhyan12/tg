@@ -25,7 +25,7 @@ export function askedPhotosTitle(total) {
 
 /** Under the heading: why they are here, and who sees them meanwhile. */
 export function askedPhotosHelp(words) {
-  return `KWAZO checks the photos your ${words.people} add. These may show nudity, but the check can be wrong, so you've been asked to look. Nobody else sees a photo until you allow it.`;
+  return `KWAZO checks the photos your ${words.people} add. These may show nudity, but the check can be wrong, so you've been asked to look. Your ${words.people} don't see a photo until you allow it.`;
 }
 
 /** On one of them. */
@@ -34,9 +34,14 @@ export const askedPhotoLine = (name) => `${name ?? 'This person'} asked you to c
 /** Beside the buttons until the photo has been looked at. */
 export const LOOK_FIRST = 'Look at the photo before you allow it.';
 
+/** Why a person's own photo that waits for the staff does not show here. */
+export const askedPhotoHidden = (stopped, words) =>
+  stopped ? `Your ${words.people} see their initials, because you've stopped them posting and commenting.` : `Hidden from your ${words.people} until you allow it.`;
+
 /** What Allow did. */
 export function allowedPhotoNote(answer, words, kind) {
-  if (answer.shown) return `Allowed. Your ${words.people} can see ${kind === 'post' ? 'the post' : 'the photo'} now.`;
+  if (answer.hidden === null) return `Allowed. Your ${words.people} can see ${kind === 'post' ? 'the post' : 'the photo'} now.`;
+  if (answer.hidden === 'stopped') return 'Allowed. Their initials still show here until you let them post and comment again.';
   return `Allowed, but your ${words.people} still can't see it: ${GYM_POST_REPORTS_TO_HIDE} or more people reported it. Answer the reports to show it.`;
 }
 

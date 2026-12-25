@@ -7,15 +7,16 @@ import { fromBase64, toBase64 } from "../food/photo";
 /** The qualities a photo is tried at until it fits. */
 export const POST_PHOTO_QUALITIES = [0.75, 0.6, 0.45] as const;
 
-export type PostPhotoReading = { ok: true; base64: string } | { ok: false; problem: "too_big" | "unreadable" };
+export type PostPhotoReading = { ok: true; base64: string } | { ok: false; problem: "too_big" | "unreadable" | "see_through" };
 
 /** The photo as it goes up: the picture the phone drew, rebuilt by the shared cleaner from the parts that draw the
- *  picture, so no tag of the camera's (where and when it was taken) can go with it, whatever the drawing kept. */
+ *  picture, so no tag of the camera's (where and when it was taken) can go with it, whatever the drawing kept. A see-through
+ *  picture is not one to send (44e): the server checks a photo, and would see another than the app shows. */
 export function postPhotoToSend(base64: string, maxBytes: number = GYM_POST_PHONE_PHOTO_MAX_BYTES): PostPhotoReading {
   const bytes = fromBase64(base64);
   if (bytes === null) return { ok: false, problem: "unreadable" };
-  const cleaned = cleanPhoto(bytes, { maxBytes });
-  if (!cleaned.ok) return { ok: false, problem: cleaned.problem === "too_big" ? "too_big" : "unreadable" };
+  const cleaned = cleanPhoto(bytes, { maxBytes, solid: true });
+  if (!cleaned.ok) return { ok: false, problem: cleaned.problem === "too_big" ? "too_big" : cleaned.problem === "not_solid" ? "see_through" : "unreadable" };
   return { ok: true, base64: toBase64(cleaned.bytes) };
 }
 

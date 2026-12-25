@@ -458,7 +458,8 @@ export async function requireMemberPoster(deps: Pick<PostsDeps, "sql" | "now">, 
 /** Keeps a new post and its photos. `guard` runs first inside the same step and refuses by
  *  throwing. False when the gym already keeps a post under this key. A member's photos are
  *  checked before a file is written (44e): what the check refuses is kept only where they
- *  ask the staff, and the post then waits for them. */
+ *  ask the staff, and the post then waits for them. They are `solid`, so that the check and
+ *  every phone see the same picture. */
 async function keepPost(
   deps: PostsDeps,
   gymId: string,
@@ -471,7 +472,7 @@ async function keepPost(
   for (const [i, base64] of body.photos.entries()) {
     // One photo at a time, with the thread free for other requests between them.
     if (i > 0) await new Promise((resolve) => setImmediate(resolve));
-    const read = cleanPhoto(new Uint8Array(Buffer.from(base64, "base64")), { maxBytes: GYM_POST_PHOTO_MAX_BYTES, maxSide: GYM_POST_PHOTO_SEND_SIDE, still: true });
+    const read = cleanPhoto(new Uint8Array(Buffer.from(base64, "base64")), { maxBytes: GYM_POST_PHOTO_MAX_BYTES, maxSide: GYM_POST_PHOTO_SEND_SIDE, still: true, solid: member !== null });
     if (!read.ok) {
       const problem = PHOTO_PROBLEM_STATUS[read.problem];
       const why = read.problem === "too_big" ? GYM_POST_WORDS.photo_too_big : problem.message;

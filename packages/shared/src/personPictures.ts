@@ -31,8 +31,9 @@ export type AddPersonPictureRequest = z.infer<typeof addPersonPictureRequestSche
 // What the phone reads is not strict, so a field added later never makes an older copy refuse the reply.
 
 /** The person's own picture, and whether they may add one: not under 18, and not before their date of birth is known.
- *  `waiting`: the staff of a business they belong to have been asked about it and have not answered (44e). */
-export const myPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), mayAdd: z.boolean(), waiting: z.boolean().default(false) });
+ *  `waiting`: the staff they asked about it (44e) who have not allowed it: at "all" of the businesses that can answer, or at
+ *  "some" while the members of another already see it; null with nobody left to answer. */
+export const myPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), mayAdd: z.boolean(), waiting: z.enum(["all", "some"]).nullable().default(null) });
 export type MyPictureResponse = z.infer<typeof myPictureResponseSchema>;
 
 export const personPicturesRequestSchema = z.object({ people: z.array(z.uuid()).min(1).max(PERSON_PICTURES_ASKED) }).strict();
@@ -108,8 +109,9 @@ export const keepPersonPictureRequestSchema = z.object({ reportsMark: gymPostRep
 export const keptPersonPictureResponseSchema = z.object({ kept: z.literal(true) }).strict();
 
 /** One of the business's people, for its staff: their picture's id, or null. `asked`: the check refused it and these staff
- *  have not allowed it (44e), so it is covered until one of them chooses to look. */
-export const staffPersonPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), asked: z.boolean() }).strict();
+ *  have not allowed it (44e), so it is covered until one of them chooses to look. `stopped`: these staff have stopped the
+ *  person posting, so their initials show here whatever is chosen. */
+export const staffPersonPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), asked: z.boolean(), stopped: z.boolean() }).strict();
 
 export const PERSON_PICTURE_WORDS = {
   not_found: "This photo has been removed.",
@@ -118,6 +120,7 @@ export const PERSON_PICTURE_WORDS = {
   too_big: "This photo is too large. Choose a smaller one.",
   own_report: "This is your own photo. You can remove it instead.",
   reports_changed: "The reports on this photo have changed. Read them again, then choose.",
+  changed_meanwhile: "Your photo was changed or removed while this one was being added. Try again if you still want it.",
   hidden: {
     checking: (gymName: string): string => `Your photo is hidden from other members while the staff at ${gymName} check it.`,
     stopped: (gymName: string): string => `The staff at ${gymName} have stopped you posting, so your photo isn't shown here.`,

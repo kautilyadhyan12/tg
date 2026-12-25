@@ -4,6 +4,7 @@
 // nobody, and is not kept, unless its person asks the staff: then it waits, hidden, until the staff of the business allow it
 // or remove it. What a business's staff post for it is never checked.
 import { z } from "zod";
+import { GYM_PAGE_PHOTO_WORDS } from "./gymPage.js";
 import { GYM_POST_REPORTS_SHOWN, staffGymPostSchema } from "./posts.js";
 
 /** OpenAI's answer about one photo (its moderation endpoint). Only one that says it looked at a picture is an answer: a
@@ -46,6 +47,8 @@ export const PHOTO_CHECK_WORDS = {
   /** The check could not be reached. */
   not_checked: "Your photo couldn't be checked, so it wasn't added. Try again in a minute.",
   post_not_checked: "Your photos couldn't be checked, so your post isn't up. Try again in a minute.",
+  /** A see-through picture (`PhotoLimits.solid`). The app makes one solid before it sends it; an older copy of it does not. */
+  not_solid: GYM_PAGE_PHOTO_WORDS.not_solid,
   /** The check could not open the photo, though the app could. */
   unreadable: "This photo couldn't be opened. Choose another one.",
 } as const;
@@ -76,8 +79,9 @@ export const askedPhotosResponseSchema = z
 export type AskedPhotosResponse = z.infer<typeof askedPhotosResponseSchema>;
 export type AskedPhoto = AskedPhotosResponse["items"][number];
 
-/** `shown`: the business's members see it now; false where enough of them have reported it, which its staff answer apart. */
-export const allowedPhotoResponseSchema = z.object({ allowed: z.literal(true), shown: z.boolean() }).strict();
+/** `hidden`: why the business's members still do not see it: enough of them have reported it, which its staff answer apart,
+ *  or its person is stopped from posting there; null where they see it now. */
+export const allowedPhotoResponseSchema = z.object({ allowed: z.literal(true), hidden: z.enum(["reported", "stopped"]).nullable() }).strict();
 export type AllowedPhotoResponse = z.infer<typeof allowedPhotoResponseSchema>;
 
 export const askedPhotosPath = (gymId: string): string => `/v1/orgs/${encodeURIComponent(gymId)}/photo-checks`;

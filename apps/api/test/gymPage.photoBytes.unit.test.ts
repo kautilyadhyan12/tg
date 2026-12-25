@@ -300,6 +300,54 @@ describe("what is refused", () => {
   });
 });
 
+// The worst thing for a photo that is checked before it is shown (44e): a file the check sees as blank or as noise, and a
+// phone shows as the photo.
+describe("a photo that must look the same to every reader (`solid`)", () => {
+  const solid = (name: string) => cleanPhoto(fixture(name), { solid: true });
+  it.each(["see-through.png", "see-through-palette.png", "see-through.webp", "see-through-lossless.webp"])("%s is refused, and is an ordinary photo anywhere else", (name) => {
+    expect(solid(name)).toEqual({ ok: false, problem: "not_solid" });
+    expect(cleanPhoto(fixture(name)).ok).toBe(true);
+  });
+
+  it("a second picture in one WebP is refused: one reader draws the first and another the last", () => {
+    const one = fixture("profile.webp");
+    const at = text(one).indexOf("VP8 ");
+    const twice = new Uint8Array([...one, ...one.subarray(at)]);
+    new DataView(twice.buffer).setUint32(4, twice.length - 8, true);
+    expect(cleanPhoto(twice, { solid: true })).toEqual({ ok: false, problem: "not_solid" });
+  });
+
+  it.each([
+    ["profile.jpg", "ICC_PROFILE"],
+    ["profile.png", "iCCP"],
+    ["profile.webp", "ICCP"],
+  ])("%s goes without its colour profile, its points as they were", (name, mark) => {
+    const original = fixture(name);
+    expect(text(original)).toContain(mark);
+    const read = solid(name);
+    if (!read.ok) throw new Error(read.problem);
+    expect(text(read.bytes)).not.toContain(mark);
+    expect([read.width, read.height]).toEqual([64, 64]);
+    const points = (b: Uint8Array): string => {
+      const all = text(b);
+      return name.endsWith("jpg") ? all.slice(all.indexOf("\u00ff\u00da")) : name.endsWith("png") ? all.slice(all.indexOf("IDAT")) : all.slice(all.indexOf("VP8 "));
+    };
+    expect(points(read.bytes)).toBe(points(original));
+    // Cleaned again, it is the same file.
+    expect(cleanPhoto(read.bytes, { solid: true })).toEqual(read);
+  });
+
+  it("a PNG goes with its points and colours and nothing that says how to show them", () => {
+    const read = solid("iphone16-exif.png");
+    if (!read.ok) throw new Error(read.problem);
+    expect([...new Set(pngChunks(read.bytes))]).toEqual(["IHDR", "IDAT", "IEND"]);
+  });
+
+  it("real phones' photos are not refused", () => {
+    for (const name of ["iphone16.jpg", "samsung-a56-meta.jpg", "pixel7-meta.jpg", "iphone16-exif.webp", "iphone16-exif.png", "progressive-exif-between-scans.jpg"]) expect(solid(name).ok, name).toBe(true);
+  });
+});
+
 describe("where the photos are kept", () => {
   const prod = {
     DATABASE_URL: "postgres://u:p@localhost:5432/db",

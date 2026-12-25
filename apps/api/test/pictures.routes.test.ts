@@ -241,7 +241,7 @@ d("people's own pictures (real Postgres, real disk)", () => {
         // Members, the staff, and the person themselves, at either address.
         for (const viewer of [sam, gym.owner, who]) expect((await file(gym, viewer, id)).statusCode).toBe(404);
         expect((await inject("GET", myPictureFilePath(id), who.cookies)).statusCode).toBe(404);
-        expect(await mine(who)).toEqual({ pictureId: null, mayAdd: false, waiting: false });
+        expect(await mine(who)).toEqual({ pictureId: null, mayAdd: false, waiting: null });
         const refused = await put(who);
         expect(refused.statusCode).toBe(403);
         expect(JSON.parse(refused.body)).toMatchObject({ error: "picture_under_18", message: PERSON_PICTURE_WORDS.under_18 });
@@ -254,7 +254,7 @@ d("people's own pictures (real Postgres, real disk)", () => {
       expect(await ask(elsewhere, omar, byList)).toEqual([]);
       for (const viewer of [omar, elsewhere.owner]) expect((await file(elsewhere, viewer, ids[1] ?? "")).statusCode).toBe(404);
       const byPerson = await inject("GET", `${personPicturesPath(elsewhere.id)}/staff/people/${byList.userId}`, elsewhere.owner.cookies);
-      expect(JSON.parse(byPerson.body)).toEqual({ pictureId: null, asked: false });
+      expect(JSON.parse(byPerson.body)).toEqual({ pictureId: null, asked: false, stopped: false });
       // Nor one whose age the app does not know.
       const unknown = await member(gym, "No Birthday", null);
       expect((await put(unknown)).statusCode).toBe(403);
@@ -305,7 +305,7 @@ d("people's own pictures (real Postgres, real disk)", () => {
       expect((await file(gym, sam, next)).statusCode).toBe(200);
       expect(await filesOf(maya)).toEqual([`${next}.jpg`]);
 
-      expect(mineOf(await inject("DELETE", MY_PICTURE_PATH, maya.cookies))).toEqual({ pictureId: null, mayAdd: true, waiting: false });
+      expect(mineOf(await inject("DELETE", MY_PICTURE_PATH, maya.cookies))).toEqual({ pictureId: null, mayAdd: true, waiting: null });
       // The reader's phone holds it already: it is not told "the one you have".
       expect((await file(gym, sam, next, { "if-none-match": `"${next}"` })).statusCode).toBe(404);
       expect(await ask(gym, sam, maya)).toEqual([]);
@@ -346,7 +346,7 @@ d("people's own pictures (real Postgres, real disk)", () => {
       expect((await inject("DELETE", path, gym.owner.cookies)).statusCode).toBe(200);
       expect((await file(gym, sam, pictureId)).statusCode).toBe(404);
       expect((await file(elsewhere, omar, pictureId)).statusCode).toBe(404);
-      expect(await mine(maya)).toEqual({ pictureId: null, mayAdd: true, waiting: false });
+      expect(await mine(maya)).toEqual({ pictureId: null, mayAdd: true, waiting: null });
       expect(await filesOf(maya)).toEqual([]);
       const said = await sql<{ action: string; target_id: string }[]>`SELECT action, target_id FROM audit_log WHERE gym_id = ${gym.id} AND action LIKE 'org.picture%'`;
       expect(said.map((r) => ({ ...r }))).toEqual([{ action: "org.picture_removed", target_id: maya.userId }]);
@@ -386,7 +386,10 @@ d("people's own pictures (real Postgres, real disk)", () => {
       for (let i = 0; i < 4; i++) {
         const same = randomUUID();
         const answers = await Promise.all([put(maya, FACE, same), put(maya, FACE, same, other), put(maya, OTHER_FACE, randomUUID(), other)]);
-        expect(answers.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+        // One that finds the picture changed since it was sent is told so (44e), and never lands over the newer one unasked.
+        const codes = answers.map((r) => r.statusCode);
+        expect(codes).toContain(200);
+        for (const [n, code] of codes.entries()) if (code !== 200) expect([code, (JSON.parse(answers[n]?.body ?? "{}") as { error?: string }).error]).toEqual([409, "picture_changed"]);
         const kept = await mine(maya);
         const files = await filesOf(maya);
         expect(files).toHaveLength(1);
@@ -647,15 +650,15 @@ d("people's own pictures (real Postgres, real disk)", () => {
       const sam = await member(gym, "Sam Walker");
       const pictureId = await addPicture(maya);
       const path = (who: Person) => `${personPicturesPath(gym.id)}/staff/people/${who.userId}`;
-      expect(JSON.parse((await inject("GET", path(maya), gym.owner.cookies)).body)).toEqual({ pictureId, asked: false });
-      expect(JSON.parse((await inject("GET", path(sam), gym.owner.cookies)).body)).toEqual({ pictureId: null, asked: false });
+      expect(JSON.parse((await inject("GET", path(maya), gym.owner.cookies)).body)).toEqual({ pictureId, asked: false, stopped: false });
+      expect(JSON.parse((await inject("GET", path(sam), gym.owner.cookies)).body)).toEqual({ pictureId: null, asked: false, stopped: false });
       // Somebody with a photo who is not at this business, and one who has left it.
       const elsewhere = await makeGym("Not Here");
       const omar = await member(elsewhere, "Omar Haddad");
       const left = await member(gym, "Lena Kim");
       for (const who of [omar, left]) await addPicture(who);
       await sql`UPDATE gym_members SET removed_at = now() WHERE gym_id = ${gym.id} AND user_id = ${left.userId}`;
-      for (const who of [omar, left]) expect(JSON.parse((await inject("GET", path(who), gym.owner.cookies)).body)).toEqual({ pictureId: null, asked: false });
+      for (const who of [omar, left]) expect(JSON.parse((await inject("GET", path(who), gym.owner.cookies)).body)).toEqual({ pictureId: null, asked: false, stopped: false });
       expect((await inject("GET", path(maya), sam.cookies)).statusCode).toBe(404);
     });
   });

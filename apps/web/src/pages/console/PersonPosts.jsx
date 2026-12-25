@@ -98,7 +98,7 @@ export default function PersonPosts({ gymId, gymName, person, words, readOnly, h
               readOnly={readOnly}
               busy={busy === post.id}
               said={where.inRow === post.id ? said : null}
-              onAllow={(p) => act(p, () => askedPhotosService.allowPost(gymId, p.id), (answer) => allowedPhotoNote(answer, words, 'post'), (shown, answer) => withAllowed(shown, p.id, answer.shown), true)}
+              onAllow={(p) => act(p, () => askedPhotosService.allowPost(gymId, p.id), (answer) => allowedPhotoNote(answer, words, 'post'), (shown, answer) => withAllowed(shown, p.id, answer.hidden === null), true)}
               onRemove={(p) => act(p, () => staffPostsService.remove(gymId, p.id), removeBox(p, words).done, (shown) => withoutPost(shown, p.id), false)}
               onStop={(p, stopped) =>
                 act(

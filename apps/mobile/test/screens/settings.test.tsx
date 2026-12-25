@@ -400,12 +400,17 @@ describe("Account", () => {
     expect(screen.getByText("You’re under 18, so you’re hidden until you switch this off.")).toBeTruthy();
   });
 
-  it.each([true, false])("Your photo says when the staff are checking it: %s (44e)", async (waiting) => {
+  // At "some", the members of another place see it already: "other members see your initials" would be false.
+  it.each([
+    ["all", "The staff are checking your photo. Other members see your initials until they allow it."],
+    ["some", "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it."],
+    [null, null],
+  ])("Your photo says whose staff are still checking it: %s (44e)", async (waiting, words) => {
     const server = fakeServer(routes({ [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: IRON.id, mayAdd: true, waiting } }) }));
     await openSettings(server.ask);
     const page = within(await screen.findByTestId("settings-page"));
     expect(await page.findByLabelText("Change photo")).toBeTruthy();
-    expect(page.queryByText("The staff are checking your photo. Other members see your initials until they allow it.") !== null).toBe(waiting);
+    expect(page.queryAllByText(/checking your photo/).map((line) => line.props.children as string)).toEqual(words === null ? [] : [words]);
   });
 
   it("saved under 18, Your photo and its button go from the same page: they may have none (44d)", async () => {

@@ -55,7 +55,7 @@ const notThere = (): OrgsError => new OrgsError(404, "picture_not_found", PERSON
 /** The person's own picture and whether they may add one. Under 18 they have none to show, not even to themselves. */
 export async function getMine(deps: Reads, userId: string): Promise<MyPictureResponse> {
   const [age, picture] = await Promise.all([personAge(deps.sql, userId, deps.now()), repo.ownPicture(deps.sql, userId)]);
-  return myPictureResponseSchema.parse({ pictureId: age.under18 ? null : (picture?.id ?? null), mayAdd: !age.under18 && age.dateOfBirth !== null, waiting: !age.under18 && picture?.waiting === true });
+  return myPictureResponseSchema.parse({ pictureId: age.under18 ? null : (picture?.id ?? null), mayAdd: !age.under18 && age.dateOfBirth !== null, waiting: age.under18 ? null : (picture?.waiting ?? null) });
 }
 
 /** Asked before a picture's body is read, and again as it is kept: nobody under 18 adds one, nor anybody whose age the app
@@ -69,8 +69,9 @@ export async function requireMayAdd(deps: { sql: Sql | TransactionSql; now: () =
 /** The person's picture, in place of any they had. Sent twice under one key, it is one picture. */
 export async function putMine(deps: PicturesDeps, userId: string, body: AddPersonPictureRequest): Promise<MyPictureResponse> {
   await requireMayAdd(deps, userId);
-  if ((await repo.ownPicture(deps.sql, userId))?.pictureKey === body.pictureKey) return await getMine(deps, userId);
-  const read = cleanPhoto(new Uint8Array(Buffer.from(body.contentBase64, "base64")), { maxBytes: PERSON_PICTURE_MAX_BYTES, maxSide: PERSON_PICTURE_MAX_SIDE, still: true });
+  const before = await repo.ownPicture(deps.sql, userId);
+  if (before?.pictureKey === body.pictureKey) return await getMine(deps, userId);
+  const read = cleanPhoto(new Uint8Array(Buffer.from(body.contentBase64, "base64")), { maxBytes: PERSON_PICTURE_MAX_BYTES, maxSide: PERSON_PICTURE_MAX_SIDE, still: true, solid: true });
   if (!read.ok) {
     const problem = PHOTO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, read.problem === "too_big" || read.problem === "too_many_pixels" ? PERSON_PICTURE_WORDS.too_big : problem.message);
@@ -88,7 +89,10 @@ export async function putMine(deps: PicturesDeps, userId: string, body: AddPerso
       if (!(await repo.lockPerson(tx, userId))) throw notThere();
       await requireMayAdd({ sql: tx, now: deps.now }, userId);
       // The same key sent twice at once: the second finds the first's and keeps nothing.
-      if ((await repo.ownPicture(tx, userId))?.pictureKey === body.pictureKey) return [storageKey];
+      const now = await repo.ownPicture(tx, userId);
+      if (now?.pictureKey === body.pictureKey) return [storageKey];
+      // Removed or changed while this one was being checked, which is what they last asked for: it stands.
+      if (now?.id !== before?.id) throw new OrgsError(409, "picture_changed", PERSON_PICTURE_WORDS.changed_meanwhile);
       const old = await repo.deletePicture(tx, userId);
       await repo.insertPicture(tx, userId, { id, pictureKey: body.pictureKey, storageKey, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, asked }, deps.now());
       await unqueueFiles(tx, [storageKey]);
@@ -249,10 +253,10 @@ export async function getReported(deps: Reads, staffId: string, gymId: string, l
 }
 
 /** One of the business's people's picture, for staff holding the tick. */
-export async function getStaffPicture(deps: Reads, staffId: string, gymId: string, userId: string, limit: Limit): Promise<{ pictureId: string | null; asked: boolean } | null> {
+export async function getStaffPicture(deps: Reads, staffId: string, gymId: string, userId: string, limit: Limit): Promise<{ pictureId: string | null; asked: boolean; stopped: boolean } | null> {
   await requirePrivilege(deps, gymId, staffId, TICK);
   if (!(await limit())) return null;
-  return staffPersonPictureResponseSchema.parse((await repo.pictureIdOf(deps.sql, gymId, userId, deps.now())) ?? { pictureId: null, asked: false });
+  return staffPersonPictureResponseSchema.parse((await repo.pictureIdOf(deps.sql, gymId, userId, deps.now())) ?? { pictureId: null, asked: false, stopped: false });
 }
 
 /** Staff keep a person's reported picture: the reports here are answered, but only while they are exactly the ones they

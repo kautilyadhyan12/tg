@@ -30,14 +30,16 @@ describe('what staff are told about a reported photo', () => {
 describe('photos to check (44e)', () => {
   it('says why they are here in the business’s own word for its people', () => {
     expect([askedPhotosTitle(1), askedPhotosTitle(1200)]).toEqual(['1 photo to check', '1,200 photos to check']);
-    expect(askedPhotosHelp({ people: 'clients', person: 'client' })).toBe("KWAZO checks the photos your clients add. These may show nudity, but the check can be wrong, so you've been asked to look. Nobody else sees a photo until you allow it.");
+    expect(askedPhotosHelp({ people: 'clients', person: 'client' })).toBe("KWAZO checks the photos your clients add. These may show nudity, but the check can be wrong, so you've been asked to look. Your clients don't see a photo until you allow it.");
   });
 
   it('Allow never says members see what they do not', () => {
     const words = { people: 'members' };
-    expect(allowedPhotoNote({ shown: true }, words, 'post')).toBe('Allowed. Your members can see the post now.');
-    expect(allowedPhotoNote({ shown: true }, words, 'own')).toBe('Allowed. Your members can see the photo now.');
-    expect(allowedPhotoNote({ shown: false }, words, 'own')).not.toMatch(/can see/);
+    expect(allowedPhotoNote({ hidden: null }, words, 'post')).toBe('Allowed. Your members can see the post now.');
+    expect(allowedPhotoNote({ hidden: null }, words, 'own')).toBe('Allowed. Your members can see the photo now.');
+    for (const hidden of ['reported', 'stopped']) expect(allowedPhotoNote({ hidden }, words, 'own')).not.toMatch(/can see/);
+    // Each for its own reason.
+    expect(allowedPhotoNote({ hidden: 'stopped' }, words, 'own')).not.toMatch(/report/);
   });
 
   it('somebody with no name is still spoken of', () => {

@@ -407,7 +407,7 @@ export default function Updates() {
         p,
         () => askedPhotosService.allowPost(gymId, p.id),
         (answer) => allowedPhotoNote(answer, words, 'post'),
-        (shown, answer) => withAllowed(shown, p.id, answer.shown),
+        (shown, answer) => withAllowed(shown, p.id, answer.hidden === null),
         list,
       ),
     onStop: (p, stopped) =>

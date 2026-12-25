@@ -248,12 +248,12 @@ describe("the person's own page", () => {
     const bodies: { pictureKey: string; askStaff?: boolean }[] = [];
     const server = await openMine({
       [MY_PICTURE_PATH]: (body) => {
-        if (body === undefined || body === null) return { status: 200, body: { pictureId: held, mayAdd: true, waiting: held !== null } };
+        if (body === undefined || body === null) return { status: 200, body: { pictureId: held, mayAdd: true, waiting: held === null ? null : "all" } };
         const sent = body as { pictureKey: string; askStaff?: boolean };
         bodies.push(sent);
         if (sent.askStaff !== true) return refusal(400, "photo_refused", "This photo can't be shown here. It looks like it shows nudity.");
         held = MINE;
-        return { status: 200, body: { pictureId: held, mayAdd: true, waiting: true } };
+        return { status: 200, body: { pictureId: held, mayAdd: true, waiting: "all" } };
       },
       [ASK]: () => ({ status: 200, body: { pictures: held === null ? [] : [picture(RAVI.id, held, { hidden: "checking" })] } }),
     });

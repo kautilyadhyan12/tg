@@ -271,6 +271,12 @@ function Said({ words, bad }: { words: string | null; bad: boolean }) {
   );
 }
 
+/** A photo the check refused, with the staff (44e). Each place's staff answer for their own members. */
+const PHOTO_WAITS = {
+  all: "The staff are checking your photo. Other members see your initials until they allow it.",
+  some: "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it.",
+} as const;
+
 /** Your photo (44d). Under 18 there is none to add, and nothing here. */
 function PhotoPart() {
   const { state } = useSession();
@@ -284,7 +290,7 @@ function PhotoPart() {
         <MyAvatar name={state.user.displayName} size={56} />
         <Button label={has ? "Change photo" : "Add a photo"} kind="plain" small onPress={() => { setOpen(true); }} />
       </View>
-      {mine.waiting ? <Txt kind="small">The staff are checking your photo. Other members see your initials until they allow it.</Txt> : null}
+      {mine.waiting === null ? null : <Txt kind="small">{PHOTO_WAITS[mine.waiting]}</Txt>}
       <MyPictureBox open={open} has={has} onClose={() => { setOpen(false); }} />
     </Part>
   );
