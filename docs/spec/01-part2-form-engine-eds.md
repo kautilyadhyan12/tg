@@ -4517,7 +4517,7 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
   thruster's brief lockout done twice as slowly).
 - **The high pull's lines,** each from a stated reason (the number tool finds their reps with a step of its own, `MEASURING_HANDS`: with
   the hips' it read a touch-and-go set as one dip): depth 0.6
-  ("Pull the bar up to your chin to count."), the hands at the chin (0.3), the elbows leading (141, half way to a one-handed swing's
+  ("Pull the bar up to your upper chest to count."; it said chin until 65g), the hands at the chin (0.3), the elbows leading (141, half way to a one-handed swing's
   148.64), below overhead (145), no catch (24) and no hips sink (0.17), standing tall, the shoulders shrugging (0.19, half way to a
   standing curl's 0.15) and upright at the top (30).
 - **The clean and jerk's lines:** the press's arms overhead (123, silent: a clean with no jerk is another movement) and arms straight (131,

@@ -423,7 +423,7 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
           {run.phase !== "rest" && !run.paused ? (
             <View style={styles.next}>
               <Txt kind="eyebrow">Next up</Txt>
-              <Txt kind="body" colour="text" numberOfLines={1} style={styles.grow}>
+              <Txt kind="body" colour="text" numberOfLines={2} style={styles.grow}>
                 {nextWords(run, units)}
               </Txt>
             </View>

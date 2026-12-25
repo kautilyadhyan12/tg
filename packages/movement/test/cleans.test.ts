@@ -364,7 +364,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   it.each([
     ["barbell_hang_power_clean", "clean", 1, "107f9ee73091ac4c2bcb9ce237a835dd89cb0d44f8cfeb52d9351ec3a6882a88"],
     ["dumbbell_power_clean", "clean", 1, "65a83738e362b2587f8ad6a8c513d22585c2e8a7c58ebda437097d266aca4087"],
-    ["barbell_sumo_deadlift_high_pull", "high-pull", 1, "ce25db7bbd63f51820de0827ff651bfa05b65be950000da23551fbd2ba8f6682"],
+    ["barbell_sumo_deadlift_high_pull", "high-pull", 2, "b74ea3237f65a373a626b82d7d6daceb9c0eeea6d4ee4a50bfd8b98d6a7c8132"],
     ["barbell_clean_and_jerk", "clean-and-jerk", 1, "77c53e2330d1ac44c96664b5186d4f3dbb2594d51b12575b1dfd0fe93cd5d625"],
   ] as const)("%s on the %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
