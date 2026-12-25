@@ -348,7 +348,7 @@ export const GYM_PAGE_PHOTO_WORDS = {
   not_a_photo: "Choose a photo saved as JPEG, PNG or WebP.",
   damaged: "We couldn't read this photo. Choose another, or save it again and add it.",
   too_many_pixels: "This photo is too large. Choose a smaller one.",
-  not_solid: "This picture has see-through parts, so it can't be used here. Choose another photo.",
+  not_solid: "This kind of picture can't be used here. Choose another photo.",
   full: "This part of your website has as many photos as it can show. Remove one to add another.",
   changed: "Your photos were changed somewhere else. Press Cancel changes and make your change again.",
   not_found: "This photo has already been removed.",

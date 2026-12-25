@@ -304,7 +304,7 @@ describe("what is refused", () => {
 // phone shows as the photo.
 describe("a photo that must look the same to every reader (`solid`)", () => {
   const solid = (name: string) => cleanPhoto(fixture(name), { solid: true });
-  it.each(["see-through.png", "see-through-palette.png", "see-through.webp", "see-through-lossless.webp"])("%s is refused, and is an ordinary photo anywhere else", (name) => {
+  it.each(["see-through.png", "see-through-palette.png", "see-through.webp", "see-through-lossless.webp", "four-colour.jpg"])("%s is refused, and is an ordinary photo anywhere else", (name) => {
     expect(solid(name)).toEqual({ ok: false, problem: "not_solid" });
     expect(cleanPhoto(fixture(name)).ok).toBe(true);
   });

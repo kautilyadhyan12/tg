@@ -47,7 +47,7 @@ export const PHOTO_CHECK_WORDS = {
   /** The check could not be reached. */
   not_checked: "Your photo couldn't be checked, so it wasn't added. Try again in a minute.",
   post_not_checked: "Your photos couldn't be checked, so your post isn't up. Try again in a minute.",
-  /** A see-through picture (`PhotoLimits.solid`). The app makes one solid before it sends it; an older copy of it does not. */
+  /** A see-through picture, or one in a printer's colours (`PhotoLimits.solid`). The app makes one solid before it sends it; an older copy of it does not. */
   not_solid: GYM_PAGE_PHOTO_WORDS.not_solid,
   /** The check could not open the photo, though the app could. */
   unreadable: "This photo couldn't be opened. Choose another one.",

@@ -172,6 +172,9 @@ function cleanJpeg(b: Uint8Array, solid: boolean): { width: number; height: numb
       const width = u16be(segment, 7);
       if (width === 0 || height === 0) throw new Damaged();
       if (size !== null) throw new Damaged();
+      // A printer's four colours are turned into the screen's three in each reader's own way.
+      const colours = byteAt(segment, 9);
+      if (solid && colours !== 1 && colours !== 3) throw new NotSolid();
       size = { width, height };
       out.push(segment);
       continue;
