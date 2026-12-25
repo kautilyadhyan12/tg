@@ -33,8 +33,8 @@ export interface RepQuality {
   readonly stability: number | null;
   readonly technique: number | null;
   readonly score: number;
-  /** How far the rep went as a share of the set's own best, 0 to 1. */
-  readonly depth: number;
+  /** How far the rep went as a share of the set's own best, 0 to 1; null where the camera did not see how far. */
+  readonly depth: number | null;
 }
 
 export interface SetQuality {
@@ -42,6 +42,30 @@ export interface SetQuality {
   readonly reps: readonly RepQuality[];
   /** The "stays still" rule that cost the set's reps the most, by its name in the movement's file; null where none cost any. */
   readonly moved: string | null;
+}
+
+/** What is kept of a set's reps for the form report (spec §13.10.6; ROADMAP 65i-b): one list a part, each holding every counted
+ *  rep in order, in whole numbers, and two facts of the whole set. `setQualitySchema` in @app/shared is the server's own check. */
+export interface SetNumbers {
+  /** The parts of each rep's score. `stability` null where the movement has nothing that stays still to compare; `technique` null
+   *  where the camera checked no mistake in any rep, and null at a rep where it saw none it could check. */
+  range: number[];
+  tempo: number[];
+  stability: number[] | null;
+  technique: (number | null)[] | null;
+  /** How far each rep went as a share of the set's own best, out of 100; null at a rep whose furthest the camera did not see
+   *  (`RepDrive.furthestSeen`): its range lost nothing, and nobody knows how far it went. */
+  depth: (number | null)[];
+  /** When each rep began, ms from the set's first picture. */
+  at: number[];
+  /** How long each took to its furthest point, and back; null where that was not measured: both at a rep whose furthest was not
+   *  seen, and the way back of one that never came back (`RepDrive.cameBack`). */
+  outMs: (number | null)[];
+  backMs: (number | null)[];
+  /** The "stays still" rule that cost the set's reps the most, by its name; null where none cost any. */
+  steadyRule: string | null;
+  /** Reps that tried and fell short, so were not counted: how many, by the rule they fell short of. */
+  short: Record<string, number>;
 }
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
@@ -81,12 +105,12 @@ export function techniqueOf(rep: RepResult): number | null {
  *  where it started, and how far it got to, measured from the tallest start. A set's first rep often starts part way (the arms
  *  not yet down, the hips not yet low) and gets as far as every other; a person who has stepped nearer starts and ends
  *  elsewhere on the picture and goes as far.
- *  A rep whose furthest the camera did not see (`RepDrive.furthestSeen`) is not compared, and is no mark for the others.
+ *  A rep whose furthest the camera did not see (`RepDrive.furthestSeen`) is not compared, and is no mark for the others: null.
  */
-function depthsOf(reps: readonly RepResult[], depth: string): number[] {
+function depthsOf(reps: readonly RepResult[], depth: string): (number | null)[] {
   const went = reps.map((r) => (r.drive.furthestSeen ? (r.readings[depth] ?? null) : null));
   const seen = went.filter((v) => v !== null);
-  if (seen.length === 0) return reps.map(() => 1);
+  if (seen.length === 0) return reps.map(() => null);
   const top = best(reps.filter((_, k) => (went[k] ?? null) !== null).map((r) => r.drive.stood));
   const reached = reps.map((r, k) => (went[k] ?? 0) + top - r.drive.stood);
   const bestWent = best(seen);
@@ -94,7 +118,7 @@ function depthsOf(reps: readonly RepResult[], depth: string): number[] {
   const share = (v: number, of: number): number => (of > 0 ? v / of : 1);
   return reps.map((_, k) => {
     const v = went[k] ?? null;
-    return v === null ? 1 : clamp(Math.max(share(v, bestWent), share(reached[k] ?? v, bestReached)));
+    return v === null ? null : clamp(Math.max(share(v, bestWent), share(reached[k] ?? v, bestReached)));
   });
 }
 
@@ -121,14 +145,14 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   const reps = judged.filter((r) => r.verdict === "counted");
   const depthRule = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
 
-  const depths = new Map<RepResult, number>();
+  const depths = new Map<RepResult, number | null>();
   const moved = new Map<RepResult, Map<string, number>>();
   for (const key of new Set(reps.map(alike))) {
     const same = reps.filter((r) => alike(r) === key);
     const shares = depthsOf(same, depthRule);
     const still = movedOf(same, movement, steady);
     same.forEach((r, k) => {
-      depths.set(r, shares[k] ?? 1);
+      depths.set(r, shares[k] ?? null);
       moved.set(r, still[k] ?? new Map<string, number>());
     });
   }
@@ -141,14 +165,14 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   const pace = whole.length < PACE_FROM ? null : Math.min(middle(whole), middle(whole.slice(0, FIRST_REPS)));
   const lost = new Map<string, number>();
   const out = reps.map((r): RepQuality => {
-    const depth = depths.get(r) ?? 1;
+    const depth = depths.get(r) ?? null;
     const stillness = steady.map((s) => {
       const part = falling(moved.get(r)?.get(s.rule) ?? 0, s.room, 1);
       lost.set(s.rule, (lost.get(s.rule) ?? 0) + 100 - part);
       return part;
     });
     const parts = {
-      range: falling(depth, 1 - range.room, RANGE_NONE),
+      range: depth === null ? 100 : falling(depth, 1 - range.room, RANGE_NONE),
       tempo: pace === null || !(pace > 0) || !timed(r) ? 100 : falling((r.end - r.start) / pace, tempo.full, tempo.none),
       stability: stillness.length === 0 ? null : Math.min(...stillness),
       technique: techniqueOf(r),
@@ -157,4 +181,32 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   });
   const most = [...lost].reduce<[string, number] | null>((a, x) => (x[1] > (a?.[1] ?? 0) ? x : a), null);
   return { reps: out, moved: most?.[0] ?? null };
+}
+
+/** A set's numbers for the form report, from every rep judged in it (`SetNumbers`); `from`, when its first picture was. The parts
+ *  are the very ones its score is made of, so the report can never say another thing than the score; and what the camera did not
+ *  measure is null, never a number the report could draw. */
+export function numbersOf(judged: readonly RepResult[], movement: Movement, from: number): SetNumbers {
+  const counted = judged.filter((r) => r.verdict === "counted");
+  const { reps, moved } = qualityOf(judged, movement);
+  const ms = (v: number): number => Math.max(0, Math.round(v));
+  const stability = reps.flatMap((q) => q.stability ?? []);
+  const technique = reps.map((q) => q.technique);
+  /** When the rep was at its furthest, where the camera saw it: about one counted rep in a hundred counts without. */
+  const furthest = (r: RepResult): number | null => (r.drive.furthestSeen ? r.bottom : null);
+  const between = (a: number | null, b: number | null): number | null => (a === null || b === null ? null : ms(b - a));
+  const short = new Map<string, number>();
+  for (const r of judged) if (r.verdict === "short" && r.rule !== null) short.set(r.rule, (short.get(r.rule) ?? 0) + 1);
+  return {
+    range: reps.map((q) => q.range),
+    tempo: reps.map((q) => q.tempo),
+    stability: movement.quality.steady.length === 0 ? null : stability,
+    technique: technique.some((v) => v !== null) ? technique : null,
+    depth: reps.map((q) => (q.depth === null ? null : Math.round(100 * q.depth))),
+    at: counted.map((r) => ms(r.start - from)),
+    outMs: counted.map((r) => between(r.start, furthest(r))),
+    backMs: counted.map((r) => between(furthest(r), r.drive.cameBack ? r.end : null)),
+    steadyRule: moved,
+    short: Object.fromEntries(short),
+  };
 }

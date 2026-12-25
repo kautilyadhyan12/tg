@@ -243,6 +243,7 @@ describe("the box in History", () => {
     counted: "camera",
     formScore: 88,
     formCheck: { repsJudged: 12, mistakes: { lean_forward: 5 } },
+    quality: null,
     ...over,
   });
 

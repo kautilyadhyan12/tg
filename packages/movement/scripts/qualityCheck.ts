@@ -81,7 +81,7 @@ export function fitQuality(movement: Movement, runs: readonly QualityRun[]): Qua
   const setting = runs.filter((r) => r.sets && (r.replay === null || r.replay.fits));
   const sets = (used: readonly QualityRun[]): number => new Set(used.map((r) => r.label)).size;
   // A set of one rep has nothing to be compared with.
-  const ranged = setting.map((r) => ({ r, short: qualityOf(r.reps, movement).reps.map((q) => 1 - q.depth) })).filter((x) => x.short.length > 1);
+  const ranged = setting.map((r) => ({ r, short: qualityOf(r.reps, movement).reps.map((q) => 1 - (q.depth ?? 1)) })).filter((x) => x.short.length > 1);
   const short = ranged.flatMap((x) => x.short);
   const seen = within(short, RANGE_SHARE);
   const steady = stillRules(movement).map((rule) => {

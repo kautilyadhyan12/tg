@@ -17,6 +17,7 @@ import {
   SERVER_LOG_MOST_MEGABYTES,
   WEBSITE_COOKIES,
   privacyPolicy,
+  setQualitySchema,
   termsOfUse,
   washingtonHealthDataPolicy,
   type KeptAfterDeletionId,
@@ -678,6 +679,26 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(sent.filter((f) => lineOf(f) === undefined)).toEqual([]);
     const said = clauseText(privacyPolicy(), "8.5");
     expect([...new Set(sent.map(lineOf))].filter((l): l is string => typeof l === "string" && !said.includes(l))).toEqual([]);
+  });
+
+  it("each rep's numbers: every one a phone may send of a set the camera counted is named in 3.6 (65i-b)", () => {
+    const policy = JSON.stringify(privacyPolicy());
+    const WORDS: Record<string, string> = {
+      at: "when in the set it began",
+      outMs: "how long it took",
+      backMs: "how long it took",
+      range: "how far it went",
+      depth: "how far it went",
+      tempo: "how its pace and steadiness compared with your other repetitions",
+      stability: "how its pace and steadiness compared with your other repetitions",
+      technique: "how many of the form errors checked in it were not made",
+      steadyRule: "what moved most when it should have stayed still",
+      short: "how many repetitions did not go far enough to count",
+    };
+    const section = policy.slice(policy.indexOf("3.6. Camera-Based Exercise Analysis"), policy.indexOf("3.7. Nutrition"));
+    expect(section.length).toBeGreaterThan(500);
+    for (const field of Object.keys(setQualitySchema.shape)) expect(section, field).toContain(WORDS[field] ?? `(no words for ${field})`);
+    expect(Object.keys(WORDS).sort()).toEqual(Object.keys(setQualitySchema.shape).sort());
   });
 
   it("notifications: each kind starts on and has its own switch on the phone, and reminders to train start off, as 4.5 says", () => {

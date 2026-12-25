@@ -2,7 +2,7 @@
 // touches the database. A workout is the person's own: it is read and written with its owner in the
 // WHERE, and a set is written only by the request that made its workout.
 import type { Sql, TransactionSql } from "postgres";
-import { setFormScore, type CameraSetFacts, type SetCounted } from "@app/shared";
+import { setFormScore, type CameraSetFacts, type SetCounted, type SetQualityNumbers } from "@app/shared";
 
 /** The posted workout id is somebody else's. Answered 404, as an id that does not exist is. */
 export class ForeignWorkoutError extends Error {
@@ -101,7 +101,7 @@ export interface SetRow {
 /** A set's columns as they are written: by hand or by timer 'log_only' with nothing of a camera, by the camera 'engine'
  *  with the camera's facts. Its form score is the server's own, from the reps' scores (`setFormScore`); the time the
  *  camera watched is kept no longer than the set lasted, as the old route keeps it. */
-export function setColumns(s: SetRow): Record<string, string | number | number[] | Record<string, number> | null> {
+export function setColumns(s: SetRow): Record<string, string | number | number[] | Record<string, number> | SetQualityNumbers | null> {
   const own = {
     exercise_id: s.exerciseId,
     set_index: s.position,
@@ -116,7 +116,7 @@ export function setColumns(s: SetRow): Record<string, string | number | number[]
   };
   const camera = s.counted === "camera" ? s.camera : undefined;
   if (camera === undefined) {
-    return { ...own, mode: "log_only", camera_done: null, left_camera: null, engine_version: null, definition_version: null, view: null, watched_ms: null, avg_form_score: null, rep_scores: null, fault_counts: {}, tempo_ms_avg: null, rom_stats: null };
+    return { ...own, mode: "log_only", camera_done: null, left_camera: null, engine_version: null, definition_version: null, view: null, watched_ms: null, avg_form_score: null, rep_scores: null, fault_counts: {}, tempo_ms_avg: null, rom_stats: null, quality: null };
   }
   const f = camera.summary;
   return {
@@ -133,6 +133,7 @@ export function setColumns(s: SetRow): Record<string, string | number | number[]
     fault_counts: f?.faultCounts ?? {},
     tempo_ms_avg: f?.tempoMsAvg ?? null,
     rom_stats: f?.romStats ?? null,
+    quality: f?.quality ?? null,
   };
 }
 
@@ -142,17 +143,17 @@ export async function insertSets(tx: TransactionSql, workoutId: string, userId: 
     INSERT INTO workout_sets (workout_id, user_id, exercise_id, started_at, set_index, mode, reps, hold_ms,
                               duration_ms, counted, measured_in, target, weight_grams, rest_seconds,
                               camera_done, left_camera, engine_version, definition_version, view, watched_ms,
-                              avg_form_score, rep_scores, fault_counts, tempo_ms_avg, rom_stats)
+                              avg_form_score, rep_scores, fault_counts, tempo_ms_avg, rom_stats, quality)
     SELECT ${workoutId}, ${userId}, x.exercise_id, ${startedAt}, x.set_index, x.mode, x.reps, x.hold_ms,
            x.duration_ms, x.counted, x.measured_in, x.target, x.weight_grams, x.rest_seconds,
            x.camera_done, x.left_camera, x.engine_version, x.definition_version, x.view, x.watched_ms,
-           x.avg_form_score, x.rep_scores, x.fault_counts, x.tempo_ms_avg, x.rom_stats
+           x.avg_form_score, x.rep_scores, x.fault_counts, x.tempo_ms_avg, x.rom_stats, x.quality
     FROM jsonb_to_recordset(${tx.json(sets.map(setColumns))}::jsonb)
       AS x(exercise_id uuid, set_index smallint, mode text, reps smallint, hold_ms integer, duration_ms integer,
            counted text, measured_in text, target integer, weight_grams integer, rest_seconds integer,
            camera_done integer, left_camera text, engine_version text, definition_version integer, view text,
            watched_ms integer, avg_form_score smallint, rep_scores smallint[], fault_counts jsonb, tempo_ms_avg integer,
-           rom_stats jsonb)`;
+           rom_stats jsonb, quality json)`;
 }
 
 /** The effort stars of the person's own workout (job 64a-iii), given after it was saved; false where the workout

@@ -6,7 +6,7 @@ import type { EngineSetSummary, ExerciseCamera, HoldMovement, Movement, View } f
 import { SIDE_ON } from "./form.js";
 import type { HoldFrame } from "./hold.js";
 import { MATCH_LIMITS, type MatchFrame, type RepResult } from "./matcher.js";
-import { qualityOf } from "./quality.js";
+import { numbersOf, qualityOf, type SetNumbers } from "./quality.js";
 
 /** The movement engine's version, beside the old engine's 1.x (`packages/engine`): a set's summary names it. 2.1.0
  *  (52c-ii) reads floor work and holds, and gives a hold's set its time held; a set of a movement 2.0.0 had is counted
@@ -65,6 +65,11 @@ export class SetRecord {
   /** Every rep judged so far, counted or not, in order. */
   judged(): readonly RepResult[] {
     return this.reps;
+  }
+
+  /** Each counted rep's numbers, for the form report (§13.10.6): kept with the set beside its summary. */
+  quality(): SetNumbers {
+    return numbersOf(this.reps, this.movement, this.first ?? 0);
   }
 
   /**

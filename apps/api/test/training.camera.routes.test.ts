@@ -9,7 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { historyWorkoutSchema, type CameraSetFacts, type SavedSet } from "@app/shared";
+import { historyWorkoutSchema, type CameraSetFacts, type SavedSet, type SetQualityNumbers } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
@@ -60,6 +60,22 @@ const summary = (over: Partial<NonNullable<CameraSetFacts["summary"]>> = {}): No
   tempoMsAvg: 2_100,
   romStats: { depth: 0.42, "knees bent": 96.5 },
   view: "front",
+  ...over,
+});
+
+/** Each scored rep's numbers for the form report (65i-b), ten of them, as the movement engine makes them. */
+const numbers = (over: Partial<SetQualityNumbers> = {}): SetQualityNumbers => ({
+  range: [100, 92, 100, 100, 61, 100, 100, 100, 100, 100],
+  tempo: [100, 100, 100, 100, 100, 100, 100, 88, 100, 100],
+  stability: [100, 100, 100, 100, 100, 100, 75, 100, 100, 100],
+  technique: [100, 75, 100, 50, null, 100, 100, 100, 100, 100],
+  // The ninth rep's furthest point was not seen, and the tenth never came back: not measured, so null (round one, L1).
+  depth: [100, 88, 100, 97, 71, 99, 98, 100, null, 100],
+  at: [1_200, 4_300, 7_400, 10_500, 13_600, 16_700, 19_800, 22_900, 26_000, 29_100],
+  outMs: [1_100, 1_000, 1_100, 1_050, 700, 1_100, 1_200, 500, null, 1_100],
+  backMs: [900, 950, 900, 900, 600, 900, 1_000, 480, null, null],
+  steadyRule: "trunk still",
+  short: { depth: 2 },
   ...over,
 });
 
@@ -179,6 +195,7 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
         { ...cameraSet(), points: POINTS },
         cameraSet({}, { summary: { ...summary(), points: POINTS } as NonNullable<CameraSetFacts["summary"]> }),
         cameraSet({}, { summary: { ...summary(), calibration: { standing: POINTS } } as NonNullable<CameraSetFacts["summary"]> }),
+        cameraSet({}, { summary: summary({ quality: { ...numbers(), points: POINTS } as SetQualityNumbers }) }),
         cameraSet({}, { summary: summary({ romStats: Object.fromEntries(POINTS.map(([x], i) => [`point ${String(i)}`, x ?? 0])) }) }),
       ];
       for (const s of smuggled) {
@@ -227,12 +244,12 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
       });
 
       /** One set row at place 9, its columns named. */
-      const insert = (c: { counted: string | null; mode: string | null; cameraDone?: number | null; left?: string | null; avg?: number | null; scores?: number[] | null; faults?: Record<string, number>; engine?: string | null; definition?: number | null }) => sql`
+      const insert = (c: { counted: string | null; mode: string | null; cameraDone?: number | null; left?: string | null; avg?: number | null; scores?: number[] | null; faults?: Record<string, number>; engine?: string | null; definition?: number | null; quality?: SetQualityNumbers }) => sql`
         INSERT INTO workout_sets (workout_id, user_id, exercise_id, started_at, set_index, mode, reps, duration_ms, counted,
-                                  camera_done, left_camera, avg_form_score, rep_scores, fault_counts, engine_version, definition_version)
+                                  camera_done, left_camera, avg_form_score, rep_scores, fault_counts, engine_version, definition_version, quality)
         VALUES (${workoutId}, ${userId}, ${exerciseId}, now(), 9, ${c.mode}, 10, 1000, ${c.counted},
                 ${c.cameraDone ?? null}, ${c.left ?? null}, ${c.avg ?? null}, ${c.scores ?? null}::smallint[], ${sql.json(c.faults ?? {})},
-                ${c.engine ?? null}, ${c.definition ?? null})`;
+                ${c.engine ?? null}, ${c.definition ?? null}, ${c.quality === undefined ? null : sql.json({ ...c.quality })})`;
       const rejects = (p: Promise<unknown>, constraint: string) => expect(p).rejects.toMatchObject({ code: "23514", constraint_name: constraint });
 
       it.each<[string, Parameters<typeof insert>[0], string]>([
@@ -247,6 +264,9 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
         ["a camera set with no camera file, carrying faults", { counted: "camera", mode: "engine", cameraDone: 10, engine: "2.1.0", faults: { lean_forward: 1 } }, "workout_sets_engine_provenance_check"],
         ["a way of leaving the camera the database does not know", { counted: "camera", mode: "engine", cameraDone: 10, engine: "2.1.0", left: "gave_up" }, "workout_sets_left_camera_check"],
         ["the camera counting below nothing", { counted: "camera", mode: "engine", cameraDone: -1, engine: "2.1.0" }, "workout_sets_camera_done_check"],
+        ["a set by hand with each rep's numbers", { counted: "hand", mode: "log_only", quality: numbers() }, "workout_sets_quality_check"],
+        ["an old row that says nothing of how it was counted, with each rep's numbers", { counted: null, mode: "engine", avg: 90, scores: [90], engine: "1.0.0", definition: 1, quality: numbers() }, "workout_sets_quality_check"],
+        ["a camera set with each rep's numbers and no rep scored", { counted: "camera", mode: "engine", cameraDone: 10, engine: "2.2.0", quality: numbers() }, "workout_sets_quality_check"],
       ])("%s", async (_name, c, constraint) => {
         await rejects(insert(c), constraint);
       });
@@ -255,6 +275,8 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
         await insert({ counted: "camera", mode: "engine", cameraDone: 10, engine: "2.1.0" });
         await sql`DELETE FROM workout_sets WHERE workout_id = ${workoutId} AND set_index = 9`;
         await insert({ counted: "camera", mode: "engine", cameraDone: 10, left: "camera_stopped", avg: 90, scores: [90], faults: { lean_forward: 1 }, engine: "2.1.0", definition: 2 });
+        await sql`DELETE FROM workout_sets WHERE workout_id = ${workoutId} AND set_index = 9`;
+        await insert({ counted: "camera", mode: "engine", cameraDone: 10, avg: 90, scores: [90], engine: "2.2.0", definition: 8, quality: numbers() });
         await sql`DELETE FROM workout_sets WHERE workout_id = ${workoutId} AND set_index = 9`;
       });
     });
@@ -344,6 +366,88 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
         const res = await get(a, `/v1/training/workouts/${body.workoutId}/summary`);
         expect(res.json<{ xp: { forWorkout: number; forForm: number } }>().xp).toMatchObject({ forWorkout: XP_REWARDS.workout_completed, forForm: 0 });
       }
+    });
+  });
+
+  describe("each scored rep's numbers, for the form report (65i-b)", () => {
+    const quality = async (workoutId: string) => (await sql<{ quality: unknown }[]>`SELECT quality FROM workout_sets WHERE workout_id = ${workoutId} ORDER BY set_index`).map((r) => r.quality);
+    /** A squat set with its numbers, one from a phone of before them, and a plank by timer. */
+    const three = () => workout([cameraSet({}, { summary: summary({ quality: numbers() }) }), cameraSet({ position: 1 }), handSet({ exercise: "plank", position: 2, measuredIn: "time", target: 30, done: 30, restSeconds: null, durationMs: 30_500, counted: "timer" })]);
+
+    it("are kept as sent and read back in History, whole, and only on the set that sent them", async () => {
+      const a = await person();
+      const body = three();
+      expect((await save(a, body)).statusCode).toBe(201);
+      expect(await quality(body.workoutId)).toEqual([numbers(), null, null]);
+      const w = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${body.workoutId}`)).json());
+      expect(w.sets.map((s) => s.quality)).toEqual([numbers(), null, null]);
+      // They change no score: the set's is its reps' mean, as before.
+      expect(w.sets.map((s) => s.formScore)).toEqual([90, 90, null]);
+    });
+
+    it("the longest workout a phone may send is saved, never refused for its size", async () => {
+      const a = await person();
+      const reps = 50;
+      const all = (v: number) => Array.from({ length: reps }, () => v);
+      const longest = (position: number): SavedSet =>
+        cameraSet({ position, target: reps, done: reps, restSeconds: null, durationMs: 200_000 }, {
+          done: reps,
+          summary: summary({
+            repScores: all(100),
+            faultCounts: Object.fromEntries(Array.from({ length: 32 }, (_, k) => [`m${"x".repeat(35)}${String(k).padStart(4, "0")}`, 50])),
+            romStats: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`R${"x".repeat(57)}${String(k).padStart(2, "0")}`, -999.123456789])),
+            quality: { range: all(100), tempo: all(100), stability: all(100), technique: all(100), depth: all(100), at: all(43_200_000), outMs: all(600_000), backMs: all(600_000), steadyRule: "R".repeat(60), short: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`S${"x".repeat(57)}${String(k).padStart(2, "0")}`, 1000])) },
+          }),
+        });
+      const lengthMs = 12 * 3_600_000;
+      const body = workout(Array.from({ length: 200 }, (_, i) => longest(i)), {
+        startedAt: at(-lengthMs), endedAt: at(0), trainedMs: lengthMs, heart: Array.from({ length: 43_200 }, (_, i) => [i * 1000, 140]),
+      });
+      const res = await save(a, body);
+      expect(res.statusCode, res.body).toBe(201);
+      expect((await quality(body.workoutId)).every((q) => q !== null)).toBe(true);
+      const w = historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${body.workoutId}`)).json());
+      expect(w.sets).toHaveLength(200);
+      expect(w.sets[199]?.quality?.outMs).toEqual(all(600_000));
+    });
+
+    it("what the column holds that the reply's shape refuses, or that is not of the set's own reps, is none, and the workout still opens", async () => {
+      const a = await person();
+      const body = three();
+      expect((await save(a, body)).statusCode).toBe(201);
+      for (const held of [{ range: "all" }, [1, 2, 3], { ...numbers(), points: POINTS }, { ...numbers(), tempo: [100] }, "words"]) {
+        await sql`UPDATE workout_sets SET quality = ${sql.json(held)} WHERE workout_id = ${body.workoutId} AND set_index = 0`;
+        const res = await get(a, `/v1/training/workouts/${body.workoutId}`);
+        expect(res.statusCode).toBe(200);
+        const [first] = historyWorkoutSchema.parse(res.json()).sets;
+        expect([first?.quality, first?.formScore]).toEqual([null, 90]);
+      }
+      // Ten reps' numbers beside nine scores: another set's, as far as anybody can tell.
+      await sql`UPDATE workout_sets SET quality = ${sql.json({ ...numbers() })}, rep_scores = rep_scores[1:9] WHERE workout_id = ${body.workoutId} AND set_index = 0`;
+      expect(historyWorkoutSchema.parse((await get(a, `/v1/training/workouts/${body.workoutId}`)).json()).sets[0]?.quality).toBeNull();
+    });
+
+    it("sent twice, they stay as first kept", async () => {
+      const a = await person();
+      const body = three();
+      expect((await save(a, body)).statusCode).toBe(201);
+      const again = workout([cameraSet({}, { summary: summary({ quality: numbers({ steadyRule: null }) }) })], { workoutId: body.workoutId });
+      expect((await save(a, again)).statusCode).toBe(200);
+      expect(await quality(body.workoutId)).toEqual([numbers(), null, null]);
+    });
+
+    it("are in the person's own download and nobody else's, and go with the account", async () => {
+      const [a, b] = [await person(), await person()];
+      const body = three();
+      expect((await save(a, body)).statusCode).toBe(201);
+      const theirs = workout([cameraSet({}, { summary: summary({ quality: numbers({ steadyRule: "elbows still" }) }) })]);
+      expect((await save(b, theirs)).statusCode).toBe(201);
+      const out = await buildUserExport({ sql }, a.id);
+      expect((out.data["workout_sets"] ?? []).flatMap((s) => (s["quality"] === null ? [] : [s["quality"]]))).toEqual([numbers()]);
+      expect(JSON.stringify(out)).not.toContain("elbows still");
+      await sql.begin((tx) => deleteUserOwnedRows(tx, a.id));
+      expect(await quality(body.workoutId)).toEqual([]);
+      expect(await quality(theirs.workoutId)).toEqual([numbers({ steadyRule: "elbows still" })]);
     });
   });
 
