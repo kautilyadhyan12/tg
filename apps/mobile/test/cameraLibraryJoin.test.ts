@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CAMERA_EXERCISES, cameraFileOf, cameraFor, coaches } from "../src/camera/cameraExercises";
 import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLines";
+import { checkedOf } from "@app/movement";
 import { NAME, exerciseVoiceOf } from "@app/shared";
 import { tryClipOf } from "../src/camera/tryHowTos";
 import { VOICE, fileOf } from "../src/camera/voice";
+import { countedBy } from "../src/library/filters";
+import { COUNTED_WORDS } from "../src/library/words";
 import { realLibrary } from "./realLibrary";
 
 // Where the Library meets the camera (ROADMAP Stage 5 65a; spec Part 2 §13.3): the squat's family in the Library, each
@@ -306,6 +309,16 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   it("65f: the Lying EZ-Bar Triceps Extension is in the Library and counted by hand (Kd, 2026-12-12): no camera opens for it, a twin's least of all", () => {
     expect(LIBRARY.find((l) => l.id === "lying_ez_bar_triceps_extension")?.text.en.name).toBe("Lying EZ-Bar Triceps Extension");
     expect([cameraFor("lying_ez_bar_triceps_extension", "reps"), cameraFileOf("lying_ez_bar_triceps_extension")]).toEqual([null, null]);
+  });
+
+  it("65f: a page says form check only where the camera checks a mistake of that very exercise, and gives a form score (Kd, 2026-12-25)", () => {
+    const camera = LIBRARY.flatMap((l) => {
+      const e = cameraFor(l.id, l.set.measuredIn);
+      return e === null ? [] : [{ id: l.id, said: COUNTED_WORDS[countedBy(l, { here: true, starterOnly: true })], checks: checkedOf(cameraFileOf(l.id)).length > 0 }];
+    });
+    expect(camera.length).toBeGreaterThanOrEqual(62);
+    expect(camera.filter((c) => c.checks).length).toBeGreaterThanOrEqual(23);
+    expect(camera.filter((c) => c.said !== (c.checks ? "Auto rep count & form check" : "Auto rep count"))).toEqual([]);
   });
 
   it("65f: the overhead triceps extension is the starter of its movement, and no other of the ten is one (the curl's is the Barbell Curl)", () => {

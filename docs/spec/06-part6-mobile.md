@@ -462,9 +462,10 @@ exercises (Part 2 §13.5, "As built in 21e-iv-b"): the line under Start workout,
 KWAZO Pro (`SeeProButton`), and a longer workout is still started. The camera counts each movement's starter exercise alone on the
 free plan (`starter` on the Library file, Part 2 §13.2): `useCameraReach` (the same `GET /v1/entitlements/me`) gives `cameraHere`
 the plan. Since 65f (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`) an exercise's page and the Library's filter say what the camera does for
-it on every plan ("Live form check", "Automatic rep counts"), "Manual tracking" only where the camera does not count it; on an exercise the
-free plan leaves to KWAZO Pro, over Start and Add to workout one row says so in the tag's own words ("Live
-form check comes with KWAZO Pro.", or "Automatic rep counts come with KWAZO Pro.") beside See KWAZO Pro. Its workout still asks
+it on every plan ("Auto rep count & form check" where it checks a mistake of that exercise and gives a form score, "Auto rep count" where it
+only counts), "Manual tracking" only where the camera does not count it; on an exercise the
+free plan leaves to KWAZO Pro, over Start and Add to workout one row says so in the tag's own words ("Auto
+rep count & form check come with KWAZO Pro.", or "Auto rep count comes with KWAZO Pro.") beside See KWAZO Pro. Its workout still asks
 Start with camera or Count manually (Kd's click-through); choosing the camera says the same line in that box with See KWAZO Pro,
 and Start with camera during a set counted by hand says it under the set's links. Pressed into, the Library's search scrolls its
 bar to the top of the screen (`Page`'s `barUp`), so what it finds shows over the keyboard as it is typed. While the plan is not known (no signal, an older server) the camera counts every exercise it counts, so nobody who pays

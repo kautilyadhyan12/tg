@@ -143,7 +143,7 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
   ])("%s, Sumo Squat is counted by the camera and says nothing of KWAZO Pro", async (_, plan) => {
     await openWorkout(server(plan).ask);
     await openExercise(/^Sumo Squat/);
-    expect(await screen.findByText("Live form check")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByTestId("camera-pro-line")).toBeNull();
     expect(screen.queryByText("Manual tracking")).toBeNull();
   });
@@ -165,17 +165,17 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
 });
 
 describe("the free plan", () => {
-  it("Squat, a starter, is counted by the camera; Sumo Squat's page says Live form check too, and that it comes with KWAZO Pro (Kd, 2026-12-25)", async () => {
+  it("Squat, a starter, is counted by the camera; Sumo Squat's page says Auto rep count & form check too, and that it comes with KWAZO Pro (Kd, 2026-12-25)", async () => {
     await openWorkout(server("free").ask);
     await openExercise(/^Squat,|^Squat$/);
-    expect(await screen.findByText("Live form check")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByTestId("camera-pro-line")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await openExercise(/^Sumo Squat/);
-    expect(await screen.findByText("Live form check")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByText("Manual tracking")).toBeNull();
     const line = await screen.findByTestId("camera-pro-line");
-    expect(within(line).getByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(within(line).getByText("Auto rep count & form check come with KWAZO Pro.")).toBeTruthy();
     await fireEvent.press(within(line).getByRole("button", { name: SEE_PRO }));
     expect(await screen.findByTestId("pro-page")).toBeTruthy();
   });
