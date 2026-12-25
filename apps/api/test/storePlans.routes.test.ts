@@ -51,11 +51,13 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
   /** Every person RevenueCat was asked about, in order. */
   const asked: string[] = [];
   let revenueCatDown = false;
+  /** People RevenueCat fails with a 500 about, and nobody else. */
+  const downFor = new Set<string>();
   const fetchImpl: typeof fetch = (input) => {
     const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const id = ids.person(decodeURIComponent(href.split("/subscribers/")[1] ?? ""));
     asked.push(id);
-    if (revenueCatDown) return Promise.resolve(new Response("{}", { status: 503 }));
+    if (revenueCatDown || downFor.has(id)) return Promise.resolve(new Response("{}", { status: 503 }));
     const body = records.get(id)?.() ?? customer(id, null);
     return Promise.resolve(new Response(ids.sent(JSON.stringify(body)), { status: 200 }));
   };
@@ -189,6 +191,7 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     asked.length = 0;
     revenueCatDown = false;
     throwFor.clear();
+    downFor.clear();
     await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat'`;
   });
 
@@ -737,6 +740,24 @@ d("a plan bought on Google Play reaches the server (real Postgres, RevenueCat's 
     await runWorker(20 * 60 * 1000);
     expect(await storeRows(anon)).toEqual([{ owner_id: ana, status: "active" }]);
     expect((await plan(ben)).source).toBe("free");
+  });
+
+  it("a restore RevenueCat will not answer about for the account it left still reaches the one it came to, in the first minute (21e-v)", async () => {
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    pays(ben);
+    downFor.add(ana);
+    await send(event("TRANSFER", { transferred_from: [ana], transferred_to: [ben] }));
+    expect(await runWorker()).toMatchObject({ deferred: 1 });
+    expect((await plan(ben)).source).toBe("own_subscription");
+    // Down for everybody, a message naming ten people asks about two and waits: it never holds the minute up for all ten.
+    const many = await Promise.all(Array.from({ length: 10 }, (_, i) => person(`Many ${String(i)}`)));
+    await sql`DELETE FROM webhook_events WHERE provider = 'revenuecat'`;
+    revenueCatDown = true;
+    asked.length = 0;
+    await send(event("TRANSFER", { transferred_from: many, transferred_to: [] }));
+    await runWorker();
+    expect(asked).toHaveLength(2);
   });
 
   it("an account removed for good while RevenueCat is being asked: no plan is left on it, and its record is deleted again (21e-v)", async () => {

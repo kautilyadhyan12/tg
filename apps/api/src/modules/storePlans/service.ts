@@ -243,6 +243,7 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
     const { storeIds, buyer } = event.payload;
     const inTurn = [...storeIds.filter((id) => id === buyer), ...storeIds.filter((id) => id !== buyer)];
     let buyerUnanswered = false;
+    let unreachableInARow = 0;
     try {
       for (const storeId of inTurn) {
         if (forget) {
@@ -253,9 +254,11 @@ export async function processStoreEvents(deps: StorePlanDeps): Promise<StoreEven
         if (outcome === "unreachable" || outcome === "unreadable") {
           retry = true;
           if (storeId === buyer) buyerUnanswered = true;
-          // It would not answer about the others either: they are asked about on the next try, all of them.
-          if (outcome === "unreachable") break;
         }
+        // One person it will not answer about never holds up the others the message names; two in a row, and it would not
+        // answer about the rest either: they are asked about on the next try.
+        unreachableInARow = outcome === "unreachable" ? unreachableInARow + 1 : 0;
+        if (unreachableInARow === 2) break;
         if (outcome === "wait") wait = true;
         if (outcome === "applied") applied = true;
         if (outcome === "beside_other") {

@@ -496,6 +496,26 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await counter.close();
   });
 
+  it.each([
+    ["for a moment: the scan is given back", 2, true, 200],
+    ["and goes on not answering: it stays counted, and that is said", 9, false, 429],
+  ])("the database does not answer as a failed scan is given back, %s (21e-v)", async (_name, fails, givenBack, next) => {
+    const leo = await signedIn("Leo");
+    const quotaRedis = createMemoryRedis();
+    const counter = await counterFor(leo.id, quotaRedis);
+    for (let i = 0; i < 3; i++) expect(await counter.scan()).toBe(200);
+    const last = counter.counted.at(-1);
+    if (last === undefined) throw new Error("no use counted");
+    let left = fails;
+    const flaky = new Proxy(sql, {
+      get: (target, key, receiver) => (key === "begin" && left-- > 0 ? () => Promise.reject(new Error("the database did not answer")) : Reflect.get(target, key, receiver) as unknown),
+    });
+    expect(await refundUse({ sql: flaky, redis: quotaRedis, log: silent }, leo.id, last)).toBe(givenBack);
+    expect((await quotaLeft("meal_scan", { sql, redis: quotaRedis }, leo.id)).left).toBe(givenBack ? 1 : 0); // what the camera says is what happens
+    expect(await counter.scan()).toBe(next);
+    await counter.close();
+  });
+
   it("a Redis that restarts empty gives nobody the month's scans again, and the camera says so (21e-v)", async () => {
     const leo = await signedIn("Leo");
     const quotaRedis = createMemoryRedis();

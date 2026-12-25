@@ -192,23 +192,35 @@ export async function refundQuota(redis: RedisLike, key: string): Promise<boolea
   return (await redis.decrIfPositive(key)) === true;
 }
 
+/** A use's row that would not go is tried again this long after each failure. */
+const UNRECORD_AGAIN_MS = [250, 750] as const;
+
 /** Takes a counted use's row out of metered_uses, then gives the use back (refundQuota): the admin page counts what the
  *  person's limit counts, and the same use given back twice gives back one. The row goes first, whatever Redis answers:
  *  it is what an extra scan somebody paid for is counted by, and what a count Redis has lost is read from, so a scan
- *  that failed while Redis was down is not lost with it (21e-v). When the database does not answer, the use is still
- *  given back in Redis (a failed scan costs the person nothing, Part 8 §5.3) and its row is logged as left, never a
- *  failed scan's own answer turned into a fault. False: nothing was given back. */
+ *  that failed while Redis was down is not lost with it (21e-v). A database that does not answer is asked again twice,
+ *  about a second in all; when it still does not, the row stays and goes on counting, so the use is NOT given back, which
+ *  is said (false) and logged: never a failed scan's own answer turned into a fault. */
 export async function refundUse(
   deps: { sql: Sql; redis: RedisLike; log: { warn: (obj: object, msg: string) => void } },
   userId: string,
   use: CountedUse,
 ): Promise<boolean> {
   let was: "own" | "extra" | null;
-  try {
-    was = await unrecordUse(deps.sql, userId, use.useId);
-  } catch (err) {
-    deps.log.warn({ event: "quota.unrecord_failed", userId, err }, "a use given back is still written down");
-    return await refundQuota(deps.redis, use.key);
+  for (let tried = 0; ; tried++) {
+    try {
+      was = await unrecordUse(deps.sql, userId, use.useId);
+      break;
+    } catch (err) {
+      const waitMs = UNRECORD_AGAIN_MS[tried];
+      if (waitMs === undefined) {
+        deps.log.warn({ event: "quota.unrecord_failed", userId, err }, "a use to give back is still written down, and counted");
+        // The delete may have been done and only its answer lost: Redis's count then has to come down as well.
+        await refundQuota(deps.redis, use.key);
+        return false;
+      }
+      await new Promise((next) => setTimeout(next, waitMs));
+    }
   }
   if (was === null) return false;
   // False: Redis had lost the count, and the row was all there was of it. Null: Redis is down, and holds one too many
