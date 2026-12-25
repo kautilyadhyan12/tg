@@ -1,0 +1,131 @@
+// The form score sees what it is for (spec Part 2 §13.10.5; ROADMAP 65i-a): Kd's proper videos hold no long set and no tiring
+// rep, so a rep done too shallow, too fast or unsteady is made from the person's own pictures (scripts/qualityDrawn.ts), and
+// each must cost its own part and leave every other rep and part as it was. Then a long set of proper reps, the phone's own
+// pictures, and Kd's wrong-form videos as they are.
+import { describe, expect, it } from "vitest";
+import type { Movement } from "@app/shared/movement";
+import { qualityOf, type RepQuality, type RepResult } from "../src/index.js";
+import type { Video } from "../scripts/bodyCheck.js";
+import { elbowsForward, perRep } from "../scripts/mistakes.js";
+import { proofList, readExercise, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
+import { phoneTable } from "../scripts/phoneCounts.js";
+import { isProper, isWrongForm, setScore } from "../scripts/qualityCheck.js";
+import { faster, over, shallower, whenOf } from "../scripts/qualityDrawn.js";
+
+const MOVEMENTS = new Map<string, Movement>();
+const movementOf = (v: ProofVideo): Movement => {
+  const name = v.entry.movement ?? "";
+  const m = MOVEMENTS.get(name) ?? readMovement(name);
+  MOVEMENTS.set(name, m);
+  return m;
+};
+/** The reps counted, played from a copy of the video's pictures: what a run keeps by its pictures is let go with them, where
+ *  kept for every long set at once it filled a test's 4 GB. */
+const repsOf = (movement: Movement, video: Video): RepResult[] => runMovement(movement, { ...video, frames: [...video.frames] }).reps.filter((r) => r.verdict === "counted");
+const PROPER = proofList().filter(isProper);
+const FILMED = PROPER.map((v) => ({ v, movement: movementOf(v), reps: repsOf(movementOf(v), v.video) }));
+
+type Part = "range" | "tempo" | "stability";
+const PARTS: readonly Part[] = ["range", "tempo", "stability"];
+const lost = (was: RepQuality | undefined, now: RepQuality | undefined, part: Part): number => (was?.[part] ?? 100) - (now?.[part] ?? 100);
+
+/** Each proper set of `least` reps or more done `times` over, where the camera counts exactly those reps: where a video begins or
+ *  ends part way through a rep, its joined copies make another rep between them, not the person's. */
+const longSets = (least: number, times: number, of: (movement: string) => boolean = () => true) =>
+  FILMED.filter((f) => f.reps.length >= least && of(f.movement.name)).flatMap(({ v, movement, reps }) => {
+    const video = over(v.video, times);
+    const run = repsOf(movement, video);
+    return run.length === times * reps.length ? [{ label: v.video.label, movement, video, reps: run }] : [];
+  });
+type Long = ReturnType<typeof longSets>[number];
+
+describe("one rep of a set done badly costs that rep its own part, and nobody else's", () => {
+  const LONG = longSets(3, 2);
+
+  it.each([
+    ["three tenths less deep", "range", (f: Long, last: RepResult) => shallower(f.movement, f.video, last, 0.7)],
+    ["two and a half times as fast", "tempo", (f: Long, last: RepResult) => faster(f.video, last, 2.5)],
+  ] as const)("the last rep of six or more done %s: its %s falls, in 85 sets of 100 or more", (_name, part, draw) => {
+    const sets = LONG.flatMap((f) => {
+      const last = f.reps[f.reps.length - 1];
+      const run = last === undefined ? [] : repsOf(f.movement, draw(f, last));
+      // Drawn past its movement's own line it is no rep of it, and has no score.
+      return run.length !== f.reps.length ? [] : [{ label: f.label, was: qualityOf(f.reps, f.movement).reps, now: qualityOf(run, f.movement).reps }];
+    });
+    expect(sets.length).toBeGreaterThanOrEqual(55);
+    const seen = sets.filter((s) => lost(s.was.at(-1), s.now.at(-1), part) >= 10);
+    expect(seen.length / sets.length).toBeGreaterThanOrEqual(0.85);
+    // Its other parts, and every part of the reps before it, stay what they were.
+    const others = sets.flatMap((s) =>
+      s.now.flatMap((q, k) => PARTS.flatMap((p) => (k === s.now.length - 1 && p === part ? [] : [{ at: `${s.label}, rep ${String(k + 1)}, ${p}`, by: lost(s.was[k], q, p) }]))),
+    );
+    expect(others.filter((o) => o.by > 5).length / others.length).toBeLessThan(0.01);
+  });
+
+  it("the elbows swinging forward in the second half of a set of curls or triceps extensions: the strict reps before lose nothing, and where the swing goes far enough stability falls, named by its rule", () => {
+    const runs = longSets(2, 3, (m) => m === "curl" || m === "triceps-extension").flatMap((f) => {
+      const late = f.reps.slice(Math.ceil(f.reps.length / 2));
+      return [28, 44].flatMap((size) => {
+        const video = { ...f.video, frames: elbowsForward(perRep(late.map((r) => ({ ...whenOf(r), size }))))(f.video.frames) };
+        const run = repsOf(f.movement, video);
+        return run.length !== f.reps.length ? [] : [{ label: f.label, from: f.reps.length - late.length, was: qualityOf(f.reps, f.movement), now: qualityOf(run, f.movement) }];
+      });
+    });
+    expect(runs.length).toBeGreaterThanOrEqual(12);
+    // Held against the set's best alone, the strict reps before the swing scored as little as 34.
+    expect(runs.flatMap((s) => s.now.reps.slice(0, s.from).flatMap((q, k) => (PARTS.some((p) => lost(s.was.reps[k], q, p) > 0) ? [`${s.label}, rep ${String(k + 1)}`] : [])))).toEqual([]);
+    const falls = runs.filter((s) => s.now.reps.slice(s.from).some((q) => (q.stability ?? 100) <= 93));
+    expect(new Set(falls.map((s) => s.label)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(falls.map((s) => s.now.moved))).toEqual(new Set(["upper arm stays"]));
+  });
+});
+
+describe("a long set of a person's own proper reps scores as a short one", () => {
+  it("every proper set done four times over, two seconds' stand between: none under 90 but the video that jumps, and 95 or more in 98 sets of 100", () => {
+    const sets = longSets(1, 4).map((f) => ({ label: f.label, reps: f.reps.length, score: setScore(qualityOf(f.reps, f.movement)) ?? 0 }));
+    expect(sets.length).toBeGreaterThanOrEqual(155);
+    expect(sets.filter((s) => s.reps >= 8).length).toBeGreaterThanOrEqual(90);
+    expect(sets.filter((s) => s.score < 90).map((s) => s.label)).toEqual(["front_raise_plate_3 1.65-7 s"]);
+    expect(sets.filter((s) => s.score >= 95).length / sets.length).toBeGreaterThan(0.98);
+  });
+});
+
+describe("on the phone's own pictures", () => {
+  it("every proper set the phone read scores within 5 points of the laptop's, 98 in 100, and none but one under 80", () => {
+    const rows = [...MOVEMENTS.values()].flatMap((movement) => {
+      return phoneTable(movement, PROPER.filter((v) => v.entry.movement === movement.name).map((v) => v.entry)).flatMap((r) => {
+        if (r.phone === null) return [];
+        const [laptop, phone] = [setScore(qualityOf(r.laptop.reps, movement)), setScore(qualityOf(r.phone.reps, movement))];
+        return laptop === null || phone === null ? [] : [{ label: r.label, laptop, phone }];
+      });
+    });
+    expect(rows.length).toBeGreaterThanOrEqual(200);
+    // The video that begins in the middle of a step (test/helpers/qualityProofs.ts).
+    expect(rows.filter((r) => r.phone < 80).map((r) => r.label)).toEqual(["fresh_lunge_forward_kettlebell_2"]);
+    expect(rows.filter((r) => Math.abs(r.phone - r.laptop) <= 5).length / rows.length).toBeGreaterThan(0.98);
+  });
+});
+
+describe("Kd's wrong-form videos, as they are (rulings/2026-12-25-65i-plan.md: they are not the score's test)", () => {
+  it("whatever of them the camera counts it reads as proper reps, so it scores as such; in two it counts none, and there is no score", () => {
+    const rows = proofList().filter(isWrongForm).map((v) => [v.video.label, setScore(qualityOf(runMovement(movementOf(v), v.video).reps, movementOf(v)))]);
+    expect(Object.fromEntries(rows)).toEqual({
+      curl_seated_dumbbell_wrong: 100,
+      curl_incline_dumbbell_wrong: null,
+      triceps_lying_ez_wrong: 100,
+      triceps_lying_ez_wrong_1: null,
+      "fly_incline_wrong 6.47-13.6 s": 100,
+    });
+  });
+
+  it("the hip extension that leans back too far at the top loses for the mistake the camera checks", () => {
+    const [wrong] = proofList().filter((v) => v.entry.movement === "hip-extension" && (v.entry.shows ?? []).length > 0);
+    if (wrong === undefined) throw new Error("no video shows a hip extension's mistake");
+    const movement = movementOf(wrong);
+    const exercise = readExercise("hip_extension_45_degree", movement);
+    const q = qualityOf(runMovement(movement, wrong.video, exercise).reps, movement);
+    expect(q.reps.length).toBeGreaterThan(0);
+    for (const r of q.reps) expect([r.technique !== null && r.technique < 60, r.score]).toEqual([true, r.technique]);
+    expect(setScore(qualityOf(runMovement(movement, wrong.video).reps, movement))).toBe(100);
+  });
+});

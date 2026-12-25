@@ -232,6 +232,35 @@ export const movementReadySchema = z
   .refine((r) => r.read.kind === "value" || r.read.kind === "most" || r.read.kind === "least" || r.read.kind === "gap" || r.read.kind === "apart", { message: "standing ready reads a body measure" })
   .refine((r) => (r.atLeast === undefined) !== (r.atMost === undefined), { message: "a condition has exactly one bound" });
 
+/** A few words for something that began to move ("Feet shifted"): two or three words, no full stop. */
+const said = z
+  .string()
+  .min(2)
+  .max(30)
+  .regex(/^[A-Z][^\n.!]*$/);
+
+/** How a counted rep of the movement is scored against the person's own other reps of the same set (spec §13.10.3; the engine's
+ *  quality.ts says how each is read). Never against one fixed mark: the same press read 49 and 95 degrees of range from two
+ *  phone places, and proper people's reps span a fivefold range of time. */
+export const movementQualitySchema = z
+  .object({
+    /** A rep that went at least 1 less `room` of the set's own best way loses nothing. */
+    range: z.object({ room: z.number().positive().max(0.4), from }).strict(),
+    /** A rep that took at least `full` of the set's own middle time loses nothing; at `none` of it, everything. */
+    tempo: z
+      .object({ full: z.number().positive().max(1), none: z.number().positive().max(1), from })
+      .strict()
+      .refine((t) => t.none < t.full, { message: "a rep loses nothing at a longer time than it loses everything" }),
+    /** Each of the movement's "stays still" rules the camera reads steadily enough to compare rep with rep: a rep whose reading
+     *  passes the first reps' own by no more than `room` of the rule's line loses nothing. `said` and `next`: what began to move,
+     *  and what to do about it. */
+    steady: z
+      .array(z.object({ rule: z.string().min(1).max(60), room: z.number().positive().max(0.9), said, next: words, from }).strict())
+      .max(8)
+      .refine((s) => new Set(s.map((x) => x.rule)).size === s.length, { message: "each rule is compared once" }),
+  })
+  .strict();
+
 /** The kinds of counting by reps (spec §12.3; ROADMAP 52c-i and 52c-ii):
  *   - "rep": from the start position held still, along the drive, and back (the squat from standing; the sit-up from
  *     lying, the hip thrust from its hips low: floor work, 52c-ii);
@@ -310,8 +339,12 @@ export const movementSchema = z
       .strict(),
     ready: z.array(movementReadySchema).min(1).max(8),
     rules: z.array(movementRuleSchema).min(1).max(24),
+    quality: movementQualitySchema,
   })
   .strict()
+  .refine((m) => m.quality.steady.every((s) => m.rules.some((r) => r.name === s.rule && r.role === "match" && r.at === "rep" && r.atMost !== undefined && ["change", "travel", "lift"].includes(r.read.kind))), {
+    message: "what is compared for staying still is one of the movement's own rules on what stays still over the whole rep",
+  })
   .refine((m) => (m.counting === "one side at a time") === (m.side !== undefined), { message: "a movement counted one side at a time, and only it, says how a rep's side is told" })
   .refine((m) => (m.counting === "jump") === m.rules.some((r) => r.read.kind === "lift" && r.atLeast !== undefined), {
     message: "a jump movement, and only it, asks that the feet leave the floor",
@@ -360,6 +393,7 @@ export const movementFileSchema = z.union([movementSchema, holdMovementSchema, t
 
 export type MovementRead = z.infer<typeof movementReadSchema>;
 export type MovementRule = z.infer<typeof movementRuleSchema>;
+export type MovementQuality = z.infer<typeof movementQualitySchema>;
 export type MovementReady = z.infer<typeof movementReadySchema>;
 export type Movement = z.infer<typeof movementSchema>;
 export type HoldMovement = z.infer<typeof holdMovementSchema>;

@@ -180,5 +180,17 @@
         "source": "The arms hang through a deadlift: after its bottom the hands stay at least 0.27 of a leg below the shoulders. Half way from the highest a deadlift's hands come, 0.38 below them (a wide snatch grip from a phone on the floor, PVC Snatch-Grip Deadlift2; every deadlift as filmed and from the floor), to a dumbbell clean's on their way up, 0.15 (Dumbbell Power Clean2) (54t-ii, round one L2)."
       }
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.04 of their set's own best (324 reps of 14 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
 }

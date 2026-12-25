@@ -317,10 +317,10 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_push_press", 2, "c9f66965522ee46c1fb527d7284edd1f8874b64c73fe490c6ec5fe220f1ef3ba"],
-    ["kettlebell_push_press", 2, "2e43f2111180233a30796bebf5cf39569eebdd6718df522dda51ede9cb5d19d1"],
-    ["barbell_push_jerk", 2, "2e258fb2a2ab1a3c2259247f692990c983e7191789c32ca647ef5ebbdb484abd"],
-    ["barbell_split_jerk", 2, "3d6599319b36ff2aeefd7528f75574498822c6a0cb3cd7784dcf2d87c097576a"],
+    ["barbell_push_press", 3, "aa4f7ea57c83197fbf218cf3287b98aaf02aeee6167a67c984a23afd09a4895e"],
+    ["kettlebell_push_press", 3, "7184097cb0690125f9fac616083c78ac73738a32d127e1249762096137cd0e6a"],
+    ["barbell_push_jerk", 3, "86c1c991301d953b01677b6107fb459df591f6e7b0f7cb0870fe27b9b1d7eb0d"],
+    ["barbell_split_jerk", 3, "051ed89ba75e079e26566d44d776801d1dfd91378293d415abe6a28a7bec4965"],
   ] as const)("%s on the push press: its file and its movement's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/push-press.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

@@ -173,5 +173,25 @@
         "source": "A swing's bell floats on straight arms. Half way from the most a swing bends its arm at the elbow after its bottom, the forearms 64.58 degrees past the upper arms (Kd's six swingers, as filmed, under the replays that set numbers and from the floor), to the least a dumbbell power clean does as it racks them, 93.26 (Dumbbell Power Clean1) (54t-ii)."
       }
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.14,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.13 of their set's own best (120 reps of 5 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "hips sink little",
+        "room": 0.45,
+        "said": "Hips dropped",
+        "next": "Bend at your hips, not your knees.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.1 of the rule's line or less (60 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
 }

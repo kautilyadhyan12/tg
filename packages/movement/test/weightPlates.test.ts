@@ -176,9 +176,9 @@ describe("every mistake of each research file is in its camera file, each marked
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["weight_plate_goblet_squat", "squat", 2, "333c658585713366a954e3dc4644d211aa305c9fd4074da2d9685bd12f5d313d"],
-    ["weight_plate_forward_lunge", "lunge", 5, "e97eaba5a947fbee48793c4d1fa7bf3a00e13a8fef980628b1087e8b0005cb29"],
-    ["weight_plate_sit_up", "sit-up", 1, "d11bd2c79712f8e54e8170f6491312a9cb211ea3b21f821a58f9fa8230f1c888"],
+    ["weight_plate_goblet_squat", "squat", 3, "f1ed1cd3c16db7b5cc251a22d69adcbf6439ec89dd4fb10ebc37c5adb6a39db2"],
+    ["weight_plate_forward_lunge", "lunge", 6, "e28ad0dde9df070d0e41fc1f983196dc72a78ab118dbf4f92cc5a2e214222459"],
+    ["weight_plate_sit_up", "sit-up", 2, "c1d7aaaf65390d3888e2ed5da7121bb751e8781cea6564bfc2cf9af852b67197"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([fileOf(id).version, made]).toEqual([version, sha]);

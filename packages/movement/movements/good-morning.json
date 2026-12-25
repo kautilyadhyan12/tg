@@ -152,5 +152,25 @@
       },
       "from": "Set by movement-check from its standard, 75 (its source beside it), used as it is. The people's furthest rep reads 42.62."
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0 of their set's own best (50 reps of 2 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "legs stay still",
+        "room": 0.45,
+        "said": "Legs moved",
+        "next": "Keep your legs still and bend at your hips.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.06 of the rule's line or less (30 reps of 1 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
 }

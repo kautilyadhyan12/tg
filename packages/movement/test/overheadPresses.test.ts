@@ -322,9 +322,9 @@ describe("a movement's own stillness is bound in its drive's unit", () => {
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_overhead_press", 1, "53111db9cd3c8c8bb78803b06d344bdfcd77600c15cdba54ed5a85d6bd21f177"],
-    ["kettlebell_overhead_press", 1, "8168db5a82a39f44f5ac6574d542189604ba22caf1d7b8c0cb6d0a0b4b350b10"],
-    ["dumbbell_shoulder_press", 1, "77e9670e23bb481e8d4dc4c0229610e72980dc90021c45d8078fe9e230eaf636"],
+    ["barbell_overhead_press", 2, "15f0af828533253619f997051f8d6b9da805de41c08c95148fff3dd034918657"],
+    ["kettlebell_overhead_press", 2, "c511bc43977e8251e4afa286825e4e008cb0abb44b710e265e4667c87d9816e8"],
+    ["dumbbell_shoulder_press", 2, "3e8b1a2ab95a6ae3dc0577263dd7546f6c1244749406123c85a91caaafc70298"],
   ] as const)("%s: its file and the press's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/overhead-press.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

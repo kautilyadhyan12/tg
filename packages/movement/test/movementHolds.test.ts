@@ -200,7 +200,7 @@ describe("a hold's set summary: the time held, no reps, no form score yet", () =
     if (last !== null) record.add(last);
     const s = record.summary();
     expect(engineSetSummarySchema.safeParse(s).success).toBe(true);
-    expect([s.reps, s.repScores, s.avgFormScore, s.engineVersion]).toEqual([0, [], null, "2.1.0"]);
+    expect([s.reps, s.repScores, s.avgFormScore, s.engineVersion]).toEqual([0, [], null, "2.2.0"]);
     // Read without the held first picture, the body is learned in its first half second: the clock then runs from 0.50 s.
     expect(Math.abs((s.holdMs ?? 0) - 2600) <= HOLD_ROOM).toBe(true);
     // Watched from 0.50 s, when the body is learned: the whole set but its first half second.

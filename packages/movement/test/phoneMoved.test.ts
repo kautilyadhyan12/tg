@@ -209,6 +209,16 @@ describe("the worst thing, round one's C1: after a Pause, a stranger beside the 
   });
 });
 
+describe("a rep seen from where the phone stood before is never held against one seen from where it stands now (65i-a, the form score)", () => {
+  it.each([["sumo_squat_2a"], ["sumo_squat_2b"]] as const)("%s's phone picked up and laid down again after the first rep: every rep after it is of another place, and the same set with the phone left alone is of one", (member) => {
+    const movement = readMovement("squat");
+    const places = (frames: readonly MovementFrame[]): number[] => played(movement, frames).run.reps.filter((r) => r.verdict === "counted").map((r) => r.drive.place);
+    const left = places(withLeadIn(furtherBack(videoOf(member))).frames);
+    expect(left).toEqual(left.map(() => 0));
+    expect(places(pickedUp(member, nobodyFor("prisoner_squat_2"), movement).frames)).toEqual(left.map((_, k) => (k === 0 ? 0 : 1)));
+  });
+});
+
 describe("the worst thing, round one's H1: once the phone stands again, a stranger beside the member's place counts nothing", () => {
   const cases = PAIRS.slice(0, 2).flatMap(([name, member, stranger]) => BESIDE.map(([across, k]) => [name, member, stranger, across, k] as const));
   it.each(cases)("%s: %s's phone picked up and laid back where it was, then %s does their reps %s picture heights across (outside the lock's room) at %s times the member's size: counted and told as with nobody there", (name, member, stranger, across, k) => {

@@ -286,7 +286,7 @@ describe("the set's summary of the rep made by hand passes the server's own chec
 
   it("a good rep, side on: one rep scored 100, nothing made, the whole 5 s watched", () => {
     const s = summaryOf();
-    expect(s).toMatchObject({ exercise: "squat", setIndex: 1, reps: 1, repScores: [100], avgFormScore: 100, view: "side", mode: "engine", engineVersion: "2.1.0", definitionVersion: EXERCISE.version });
+    expect(s).toMatchObject({ exercise: "squat", setIndex: 1, reps: 1, repScores: [100], avgFormScore: 100, view: "side", mode: "engine", engineVersion: "2.2.0", definitionVersion: EXERCISE.version });
     // A partial match takes {} for any faults: compared whole.
     expect(s.faultCounts).toEqual({});
     expect([s.durationMs, s.watchedMs]).toEqual([5000, 5000]);
@@ -312,9 +312,9 @@ describe("the set's summary of the rep made by hand passes the server's own chec
     expect(s.faultCounts).toEqual({});
   });
 
-  it("facing the phone, the camera seeing none of the mistakes: the rep counts and has no score, never a good one", () => {
+  it("facing the phone, the camera seeing none of the mistakes: the rep counts and is scored on the rest", () => {
     const s = summaryOf((_t, _p, b) => (b.turn = 1));
-    expect(s).toMatchObject({ reps: 1, repScores: [], avgFormScore: null, view: "front" });
+    expect(s).toMatchObject({ reps: 1, repScores: [100], avgFormScore: 100, view: "front" });
     expect(s.faultCounts).toEqual({});
   });
 
