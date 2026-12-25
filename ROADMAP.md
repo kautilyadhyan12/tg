@@ -838,7 +838,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_150` at $1.99, ₹99 in India, and KWAZO Pro's ₹199 and ₹1,499 in India, once 21l is merged (Kd, 2026-12-25, `rulings/2026-12-25-india-pro-price-plan.md`, `rulings/2026-12-25-21l.md`; was `kwazo_scans_100` at ₹49, India only); a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); KWAZO Pro's Monthly and Yearly bought too, and the pack restored on a second account (21e-v); only then to testers (`RUNBOOK/google-play.md`). Risky.
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
     - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
-    - 21l. [ ] **India's own price for KWAZO Pro, and extra photo scans in every country** (Kd, 2026-12-25, `rulings/2026-12-25-india-pro-price-plan.md`; the plan in `handoff/2026-12-25-india-pro-price-plan.md`): KWAZO Pro ₹199 a month and ₹1,499 a year in India, set in the stores, the same plan; 150 extra scans for $1.99, ₹99 in India (`rulings/2026-12-25-21l.md`), for a member of any paying business, in place of 100 for ₹49. One terminal, by name, before 21i-iii. Risky.
+    - 21l. [x] **India's own price for KWAZO Pro, and 150 extra photo scans for $1.99 (₹99 in India) in every country** · merged 2026-12-26 · PR #906
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
