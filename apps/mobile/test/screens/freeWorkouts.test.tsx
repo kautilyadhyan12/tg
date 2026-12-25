@@ -184,6 +184,9 @@ describe("the free plan", () => {
     await openWorkout(server("free").ask);
     await openExercise(/^Dumbbell Preacher Curl/);
     expect(await screen.findByText("Auto rep count")).toBeTruthy();
+    // 65g's review, T2: the space after the words is what keeps "count" in sight on a small phone (measured a hair too narrow, it went to
+    // a line of its own nobody sees); a search by words ignores it, so the label's own words are read.
+    expect(String(screen.getByText("Auto rep count").props.children)).toBe("Auto rep count ");
     expect(screen.queryByText(/form check/)).toBeNull();
     expect(within(await screen.findByTestId("camera-pro-line")).getByText("Auto rep count comes with KWAZO Pro.")).toBeTruthy();
   });

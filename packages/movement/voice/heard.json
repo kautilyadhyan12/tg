@@ -1,5 +1,5 @@
 {
-  "version": 26,
+  "version": 27,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -725,11 +725,11 @@
     },
     {
       "file": "how_barbell_sumo_deadlift_high_pull_1.m4a",
-      "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
-      "heard": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your chin, elbows high.",
+      "words": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your upper chest, elbows at shoulder height.",
+      "heard": "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your upper chest. Elbows at shoulder height.",
       "by": "ggml-base.en",
-      "sha256": "d0dbef663a36821b9b594f721e6ed891ce766f4f54f682fed631d508b0ecdc5d",
-      "seconds": 6.2,
+      "sha256": "7e5ed9aad2925f3efc09a491d76512c13cafeb1e7d3cb6e0a1d25d6abfbf3829",
+      "seconds": 7.5,
       "lufs": -16.2
     },
     {
@@ -2947,22 +2947,22 @@
       "lufs": -16.1
     },
     {
-      "file": "pull_to_chin_1.m4a",
-      "words": "Pull the bar up to your chin to count.",
-      "heard": "Pull the bar up to your chin to count.",
+      "file": "pull_to_chest_1.m4a",
+      "words": "Pull the bar up to your upper chest to count.",
+      "heard": "Pull the bar up to your upper chest to count.",
       "by": "ggml-base.en",
-      "sha256": "df651080c9185963c9ccfcb91bc90eb6b660d1a27c6bfd163ae4da367cad841d",
-      "seconds": 2.44,
-      "lufs": -16.1
+      "sha256": "1cc6d63ea304a31834f691a43c65396848fbf71a72ba60dfdf6bdee286c03257",
+      "seconds": 2.59,
+      "lufs": -16.2
     },
     {
-      "file": "pull_to_chin_2.m4a",
-      "words": "Pull it up to your chin to count.",
-      "heard": "Pull it up to your chin to count.",
+      "file": "pull_to_chest_2.m4a",
+      "words": "Pull it up to your upper chest to count.",
+      "heard": "Pull it up to your upper chest to count.",
       "by": "ggml-base.en",
-      "sha256": "18453a75ba78b565ebc424e966c8edf92aa02fec823db32dd37d1f8d133a7fc1",
-      "seconds": 2.04,
-      "lufs": -16.2
+      "sha256": "42d4e2afc4afedccdf098847c9704ab180c989afa363f1e0372851241f7cd137",
+      "seconds": 2.41,
+      "lufs": -16.1
     },
     {
       "file": "name_plank_1.m4a",

@@ -5331,10 +5331,14 @@ chest flies.
   in each file. Each is joined to its camera file, its mistakes the camera file's in its order. Eight are their movements' starters.
 - **One hand a set** (`changeHandsEachSet`): the camera counts a one-handed swing or snatch only with the bell in the hand nearer the phone (54t-i), so
   65f's half with each hand would lose its second half. Those two and the kettlebell push press are 4 sets, one hand each; the line beside Start and in
-  My Workout reads "4 × 8 reps · change hands each set"; the two counted side on say to turn round when changing hands. The number is one hand's, so a
+  My Workout reads "4 × 8 reps · change hands each set", and in the workout every set after the first "Set 2 of 4 · 8 reps · change hands" in the
+  rest before it (`RunExercise.changeHands`); the two counted side on say to turn round when changing hands. The number is one hand's, so a
   one-rep max may be estimated from it. The check refuses it with each side or with sides that take turns.
-- **The high pull's shoulder caution** is from Schoenfeld, Kolber and Haimes (2011): the joint is pinched most with the upper arm between 70 and 120
-  degrees, so those with impingement pull only as high as is painless or leave the lift out. The page pulls to the upper chest, below the chin.
+- **The high pull stops at the upper chest, the elbows no higher than the shoulders**, for everybody (Schoenfeld, Kolber and Haimes, 2011: the joint
+  is pinched most with the upper arm between 70 and 120 degrees; those with impingement only as high as is painless, or not at all). The page and
+  the coach say so alike: the coach's how-to and its line to count said "chin" and "elbows high" until this job's review, and were recorded again
+  (`pull_to_chest`, voice lines 27). No number of the movement changed: a pull with the upper arms level counts, drawn and as one of Kd's five
+  people did it (her arm at 75 degrees, her hands 0.19 of a leg below her shoulders).
 - **Energy:** the swings and the snatch, a swing carried on overhead, use the Compendium's kettlebell swings (02058, 9.8 MET); the rest its explosive
   lifts (02052, 5.0).
 - **A press's camera question shows the arms overhead** (`--at`): with the bar on the shoulders the lines of the arms lie over each other.

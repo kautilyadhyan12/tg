@@ -159,8 +159,9 @@ interface Pull {
   /** How far the knees bend again as the weight is caught, degrees, and how far the hips and shoulders sink then, legs. */
   catchKnees: number;
   catchSink: number;
-  /** Where the arms finish: the rack (the forearms up, the elbows bent) or the chin with the elbows high and the forearms level. */
-  top: "rack" | "chin";
+  /** Where the arms finish: the rack (the forearms up, the elbows bent), the chin with the elbows high and the forearms level, or the
+   *  upper chest with the upper arms level, the elbows no higher than the shoulders, as the coach and the Library's page say (65g). */
+  top: "rack" | "chin" | "chest";
   /** The knees bend a little below where the pull began before the rep begins (the scoop), degrees. */
   scoop?: number;
   /** The arm thrown overhead for one picture after the bottom (a 3D throw). */
@@ -183,10 +184,11 @@ const pull =
     const drive = ramp(t, 1800, 2000);
     const shrug = ramp(t, 1900, 2200) * (1 - ramp(t, 3600, 4100));
     const rack = p.top === "rack";
-    const arm = between(8, rack ? 75 : 105, up);
+    const arm = between(8, rack ? 75 : p.top === "chest" ? 90 : 105, up);
     const hang = p.hang ?? 166;
     return {
-      wrists: between(1.0, 1.95, up) - p.catchSink * caught,
+      // At the chest the hands are a quarter of a leg below the shoulders, risen to 2.1.
+      wrists: between(1.0, p.top === "chest" ? 1.85 : 1.95, up) - p.catchSink * caught,
       shoulders: 1.85 + 0.25 * shrug - p.catchSink * caught - 0.05 * dip,
       forearm: between(8, rack ? 140 : 80, up),
       arm: p.throwAt !== undefined && Math.abs(t - p.throwAt) < STEP / 2 ? 165 : arm,
@@ -261,6 +263,14 @@ describe("the catch: how far the knees sink below their highest since the hands 
   it("a high pull drawn, the bar to the chin and the knees straight: the high pull counts it; the clean, which needs a catch, does not", () => {
     expect(reps(pull(PULLED), HIGH_PULL)).toEqual(COUNTED);
     expect(reps(pull(PULLED), CLEAN)).toEqual(otherBy("catch"));
+  });
+
+  it("65g: a high pull to the upper chest with the elbows no higher than the shoulders counts, drawn and as a woman of Kd's did one", () => {
+    // The page and the coach ask for no more (Schoenfeld, Kolber and Haimes, 2011: higher can pinch the shoulder), so no more may be needed.
+    expect(reps(pull({ ...PULLED, top: "chest" }), HIGH_PULL)).toEqual(COUNTED);
+    const hers = VIDEOS.filter((v) => v.video.label.startsWith("sumo_deadlift_high_pull_7"));
+    const level = hers.flatMap((v) => runMovement(HIGH_PULL, v.video, null).reps).filter((r) => (r.readings["below overhead"] ?? 180) <= 90);
+    expect(level.map((r) => [r.verdict, (r.readings["hands at the chin"] ?? 0) < 0])).toEqual([["counted", true]]);
   });
 
   it("the knees' dip before the hips' drive is no catch: a clean with no catch after it is another movement", () => {

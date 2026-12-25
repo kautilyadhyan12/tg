@@ -366,6 +366,17 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ]);
   });
 
+  it("65g's review, H1 and T1: the high pull's page, its coach's how-to and its line to count all stop at the upper chest, the elbows at the shoulders", () => {
+    // Pulled to the chin the elbows go over the shoulders, which can pinch the joint (Schoenfeld, Kolber and Haimes, 2011).
+    const e = cameraFor("barbell_sumo_deadlift_high_pull", "reps");
+    const page = LIBRARY.find((l) => l.id === "barbell_sumo_deadlift_high_pull")?.text.en;
+    const counts = e !== null && "movement" in e.counts ? e.counts.movement.rules.flatMap((r) => ("short" in r && typeof r.short === "string" ? [r.short] : [])) : [];
+    const said = [e?.camera?.cue?.words ?? "", ...counts, ...VOICE.lines.filter((l) => l.id === "pull_to_chest").flatMap((l) => l.wordings)];
+    expect(said.filter((w) => /upper chest/.test(w)).length).toBeGreaterThanOrEqual(4);
+    expect([...said, ...(page?.steps ?? []), ...(page?.mistakes ?? []).map((m) => m.says)].filter((w) => /\bchin\b|elbows high/i.test(w))).toEqual([]);
+    expect(page?.cautions[0]).toMatch(/^Keep your elbows no higher than your shoulders/);
+  });
+
   it("65g: a lift the camera counts only with the weight in the hand nearer the phone is one hand a set, never half each side within one", () => {
     const nearHand = CAMERA_EXERCISES.filter((e) => e.side === "near hand" && e.libraryId !== null);
     expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["kettlebell_snatch", "one_handed_kettlebell_swing"]);

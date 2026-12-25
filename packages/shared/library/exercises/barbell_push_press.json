@@ -12,11 +12,11 @@
       "rectus_femoris",
       "vastus_lateralis",
       "vastus_medialis",
-      "glute_max"
+      "glute_max",
+      "calves",
+      "soleus"
     ],
     "also": [
-      "calves",
-      "soleus",
       "upper_chest",
       "biceps_femoris",
       "inner_hamstrings"
@@ -117,7 +117,7 @@
         }
       ],
       "cautions": [
-        "Use a rack with safety pins. If you fail a rep, bring the bar down to your shoulders and bend your knees to take the weight.",
+        "Use a rack with safety pins, and bumper plates if you may need to drop the bar. If you fail a rep, bring the bar down to your shoulders and bend your knees to take the weight.",
         "Make sure the space above and around you is clear.",
         "If you have had shoulder, knee or lower back problems, check with a doctor or physiotherapist first."
       ]

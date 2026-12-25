@@ -6,6 +6,8 @@ import { LIBRARY_ENTRY_STATUSES, RUN_SETS_MOST, type PhoneLibraryEntry } from "@
 import { describe, expect, it } from "vitest";
 import { addPress, MY_WORKOUT_MOST, NAME_MOST } from "../src/library/myWorkout";
 import { oneExercise, REST_START, runExerciseOf, startPlan } from "../src/library/workoutSetup";
+import { startRun } from "../src/library/workoutRun";
+import { nextWords, setLine } from "../src/screens/workout/words";
 import { realLibrary } from "./realLibrary";
 
 const LIBRARY = realLibrary();
@@ -98,6 +100,32 @@ describe("the camera's question: asked only where the camera counts it on this p
     expect(ex.camera).toBe(true);
     expect(ex.sets).toHaveLength(RUN_SETS_MOST);
     expect(ex.sets[0]).toEqual({ target: 5, weightGrams: 40_000, restSeconds: 90 });
+  });
+});
+
+describe("65g's review, L2: a lift done one hand a set says so when the hands change, never only before the workout", () => {
+  const runOf = (id: string) => {
+    const one = oneExercise(entryOf(id), NO_CAMERA);
+    const run = one === null ? null : startRun({ workoutId: "3d6f0a52-7d5b-4c39-9d0e-0f6f2c1f7a10", name: one.name, now: 1_800_000_000_000, timeZone: "UTC", exercises: one.exercises });
+    if (run === null) throw new Error(`${id} does not start`);
+    return run;
+  };
+
+  it("every set after the first, in the rest before it and as what is next; the first set never", () => {
+    const run = runOf("one_handed_kettlebell_swing");
+    expect([0, 1, 2, 3].map((set) => setLine({ ...run, set }, "metric"))).toEqual([
+      "Set 1 of 4 · 8 reps",
+      "Set 2 of 4 · 8 reps · change hands",
+      "Set 3 of 4 · 8 reps · change hands",
+      "Set 4 of 4 · 8 reps · change hands",
+    ]);
+    expect(nextWords(run, "metric")).toBe("Set 2 of 4 · 8 reps · change hands");
+  });
+
+  it("the three lifts done one hand a set, and no other of the Library's", () => {
+    const says = LIBRARY.filter((e) => oneExercise(e, NO_CAMERA)?.exercises[0]?.changeHands === true).map((e) => e.id).sort();
+    expect(says).toEqual(["kettlebell_push_press", "kettlebell_snatch", "one_handed_kettlebell_swing"]);
+    expect(setLine({ ...runOf("two_handed_kettlebell_swing"), set: 1 }, "metric")).toBe("Set 2 of 4 · 10 reps");
   });
 });
 
