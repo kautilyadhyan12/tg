@@ -1099,7 +1099,7 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 4, camera: { summary: { repScores: [100, 100, 100, 100], faultCounts: {} } } });
     const box = within(screen.getByTestId("form-box"));
     expect(box.getByLabelText("Form score 100, Grade A+ · Excellent, Squat Jump · 1 set with the camera")).toBeTruthy();
-    expect(box.getByText("Great form in 4 reps.")).toBeTruthy();
+    expect(box.getByText("Every rep matched your best one.")).toBeTruthy();
     await openSets();
     expect(await screen.findByText("1 set · Form score 100")).toBeTruthy();
   });
@@ -1121,7 +1121,7 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(box.getByText("Form score")).toBeTruthy();
     expect(box.getByLabelText(`Form score ${String(score)}, Grade ${grade?.grade ?? ""} · ${grade?.word ?? ""}, Squat · 1 set with the camera`)).toBeTruthy();
     const seen = Object.entries(summary?.faultCounts ?? {});
-    if (seen.length === 0) expect(box.getByText(score === 100 ? "Great form in 3 reps." : "Some reps did not match your best ones.")).toBeTruthy();
+    if (seen.length === 0) expect(box.getByText(score === 100 ? "Every rep matched your best one." : "Some reps did not match your best ones.")).toBeTruthy();
     else expect(box.getByText("Feedback")).toBeTruthy();
     await openSets();
     expect(await screen.findByText(`1 set · Form score ${String(score)}`)).toBeTruthy();

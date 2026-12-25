@@ -40,6 +40,23 @@ export function shallower(movement: Movement, video: Video, rep: RepResult, shar
   return { ...video, frames: video.frames.map((f, k) => (k >= first && k <= last && stop !== undefined ? { ...stop, t: f.t } : f)) };
 }
 
+/** Each of these reps held at its furthest for `ms` more, the rest of the set coming later: the bar rested on the floor between two
+ *  deadlifts, a squat paused at its bottom. */
+export function held(video: Video, reps: readonly RepResult[], ms: number): Video {
+  const step = (video.frames[1]?.t ?? 0) - (video.frames[0]?.t ?? 0);
+  const more = Math.round(ms / step);
+  const at = new Set(
+    reps.flatMap((r) => {
+      const bottom = (r.bottom ?? Number.NaN) - LEAD_IN;
+      const k = video.frames.findIndex((f) => f.t >= bottom - step / 2);
+      return k < 0 ? [] : [k];
+    }),
+  );
+  const list = video.frames.flatMap((f, k) => (at.has(k) ? Array.from({ length: more + 1 }, () => f) : [f]));
+  const t0 = video.frames[0]?.t ?? 0;
+  return { ...video, frames: list.map((f, k) => ({ ...f, t: Math.round((t0 + k * step) * 10) / 10 })) };
+}
+
 /** The rep done `times` as fast: that many fewer of its pictures, as a phone sees a faster rep, and everything after it sooner. */
 export function faster(video: Video, rep: RepResult, times: number): Video {
   const { start, end } = whenOf(rep);

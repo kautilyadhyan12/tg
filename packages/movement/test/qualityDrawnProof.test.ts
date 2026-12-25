@@ -10,7 +10,7 @@ import { elbowsForward, perRep } from "../scripts/mistakes.js";
 import { proofList, readExercise, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { phoneTable } from "../scripts/phoneCounts.js";
 import { isProper, isWrongForm, setScore } from "../scripts/qualityCheck.js";
-import { faster, over, shallower, whenOf } from "../scripts/qualityDrawn.js";
+import { faster, held, over, shallower, whenOf } from "../scripts/qualityDrawn.js";
 
 const MOVEMENTS = new Map<string, Movement>();
 const movementOf = (v: ProofVideo): Movement => {
@@ -38,10 +38,10 @@ const longSets = (least: number, times: number, of: (movement: string) => boolea
     return run.length === times * reps.length ? [{ label: v.video.label, movement, video, reps: run }] : [];
   });
 type Long = ReturnType<typeof longSets>[number];
+/** Every proper set of three reps or more, done twice over. */
+const LONG = longSets(3, 2);
 
 describe("one rep of a set done badly costs that rep its own part, and nobody else's", () => {
-  const LONG = longSets(3, 2);
-
   it.each([
     ["three tenths less deep", "range", (f: Long, last: RepResult) => shallower(f.movement, f.video, last, 0.7)],
     ["two and a half times as fast", "tempo", (f: Long, last: RepResult) => faster(f.video, last, 2.5)],
@@ -77,6 +77,21 @@ describe("one rep of a set done badly costs that rep its own part, and nobody el
     const falls = runs.filter((s) => s.now.reps.slice(s.from).some((q) => (q.stability ?? 100) <= 93));
     expect(new Set(falls.map((s) => s.label)).size).toBeGreaterThanOrEqual(4);
     expect(new Set(falls.map((s) => s.now.moved))).toEqual(new Set(["upper arm stays"]));
+  });
+});
+
+describe("the first reps of a set are never made poor by how the later ones were done", () => {
+  it("every rep from the fourth on held at its furthest for 2 s (the bar rested on the floor, a squat paused): no first rep loses more than a point or two at the edge of its room, and no set scores under 90", () => {
+    const sets = LONG.flatMap((f) => {
+      const run = repsOf(f.movement, held(f.video, f.reps.slice(3), 2000));
+      // Held for longer than a rep of its movement may take, or past one of its lines, it is no rep of it.
+      return run.length !== f.reps.length ? [] : [{ label: f.label, was: qualityOf(f.reps, f.movement), now: qualityOf(run, f.movement), slower: (run[4]?.end ?? 0) - (run[4]?.start ?? 0) - ((f.reps[4]?.end ?? 0) - (f.reps[4]?.start ?? 0)) }];
+    });
+    expect(sets.length).toBeGreaterThanOrEqual(60);
+    // They really were held.
+    expect(sets.filter((s) => s.slower > 1500).length / sets.length).toBeGreaterThan(0.9);
+    expect(sets.flatMap((s) => s.now.reps.slice(0, 3).flatMap((q, k) => (PARTS.some((p) => lost(s.was.reps[k], q, p) > 2) ? [`${s.label}, rep ${String(k + 1)}`] : [])))).toEqual([]);
+    expect(sets.filter((s) => (setScore(s.now) ?? 0) < 90).map((s) => `${s.label} ${String(setScore(s.now))}`)).toEqual([]);
   });
 });
 

@@ -5,7 +5,7 @@
 // 95 degrees of range from two phone places, and proper people's reps span a fivefold range of time. Four parts, and a rep's
 // score is its lowest:
 //   - range: did it go as far as the person's best reps of the set, its first ones above all;
-//   - tempo: was it rushed against the set's own pace (a slow rep never loses anything);
+//   - tempo: was it rushed against the set's own pace, its first reps' above all (a slow rep never loses anything);
 //   - stability: did what stays still stay as still as in the first reps; no part of it where the camera reads nothing of the
 //     movement that stays still steadily enough to compare;
 //   - technique: of the mistakes the camera checks and could see in the rep, the share that were fine; no part of it where the
@@ -22,7 +22,8 @@ const RANGE_NONE = 0.5;
 const BEST_FROM = 0.4;
 /** With fewer whole reps than this there is no pace to be rushed against. */
 const PACE_FROM = 3;
-/** The set's first reps, this many: what stays still is compared with them, and no rep is asked to go further than they did. */
+/** The set's first reps, this many: what stays still is compared with them, and no rep is asked to go further or slower than they
+ *  did. */
 const FIRST_REPS = 3;
 
 export interface RepQuality {
@@ -135,7 +136,9 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   // A rep not seen whole, or still out as the set ended, has no time of its own.
   const timed = (r: RepResult): boolean => r.drive.furthestSeen && r.drive.cameBack;
   const whole = reps.filter(timed).map((r) => r.end - r.start);
-  const pace = whole.length < PACE_FROM ? null : middle(whole);
+  // The set's own pace, and never a slower one than the first reps': the bar rested on the floor between later deadlifts, or later
+  // squats held at the bottom, is time inside the rep, and had marked the proper first reps as rushed.
+  const pace = whole.length < PACE_FROM ? null : Math.min(middle(whole), middle(whole.slice(0, FIRST_REPS)));
   const lost = new Map<string, number>();
   const out = reps.map((r): RepQuality => {
     const depth = depths.get(r) ?? 1;

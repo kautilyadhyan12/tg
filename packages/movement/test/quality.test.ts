@@ -56,6 +56,7 @@ describe("range: as far as the person's own best reps of the set", () => {
     ["a set swung further once it was under way: its strict first reps lose nothing", [...times(4), ...times(8, { went: 0.7 })], times(12).map(() => 100)],
     ["nor a strict one after the swung ones", [...times(3), ...times(5, { went: 0.7 }), {}], times(9).map(() => 100)],
     ["more than half a set faded: the reps still held against the first", [...times(5), ...times(4, { went: 0.4 })], [100, 100, 100, 100, 100, 75, 75, 75, 75]],
+    ["what two reps in ten did, or the second deepest alone, is no mark", [{ went: 0.7 }, {}, { went: 0.7 }, {}, {}, { went: 0.7 }, {}, {}, {}, {}, {}], times(11).map(() => 100)],
     ["one rep the camera misread as far too deep is no mark for the others (Kd's kettlebell lunge)", [{}, {}, { went: 0.9 }, {}, {}], [100, 100, 100, 100, 100]],
     ["a first rep begun part way down that got as low as the others (his Zercher squat, a kettlebell press)", [{ went: 0.35, stood: 0.85 }, {}, {}], [100, 100, 100]],
     ["a person who stepped back and now stands lower on the picture, and goes as far", [{}, {}, { stood: 0.8 }, { stood: 0.8 }], [100, 100, 100, 100]],
@@ -87,6 +88,10 @@ describe("tempo: not rushed against the set's own pace", () => {
     ["six tenths of the pace loses nothing; four tenths half; a fifth all", [2000, 2000, 2000, 2000, 1200, 800, 400], [100, 100, 100, 100, 100, 50, 0]],
     ["a whole set done fast is its own pace, never a stranger's", [600, 600, 600], [100, 100, 100]],
     ["two reps have no pace", [6700, 2100], [100, 100]],
+    // The bar rested on the floor between later deadlifts, or later squats paused at the bottom.
+    ["the first reps are never rushed because the later ones were held", [2000, 2000, 2000, 5000, 5000, 5000, 5000, 5000], [100, 100, 100, 100, 100, 100, 100, 100]],
+    ["nor are the later ones, held at first and not since, against anything but the set's own pace", [5000, 5000, 5000, 2000, 2000, 2000, 2000, 2000], [100, 100, 100, 100, 100, 100, 100, 100]],
+    ["one slow first rep sets no pace", [6000, 2000, 2000, 2000, 2000], [100, 100, 100, 100, 100]],
   ] as const)("%s", (_name, ms, scores) => {
     const q = of(ms.map((m) => ({ ms: m })));
     expect(q.reps.map((r) => r.tempo)).toEqual(scores);
@@ -105,6 +110,7 @@ describe("stability: what stays still, against the set's first three reps", () =
     ["as still as the first", [0.01, 0.01, 0.01, 0.01, 0.01], [100, 100, 100, 100, 100], null],
     ["half the rule's line past the first reps loses nothing; three quarters, half; stiller, nothing", [0.01, 0.01, 0.01, 0.06, 0.085, 0], [100, 100, 100, 100, 50, 100], "feet stay in place"],
     ["the first three reps are never marked, and one of them alone moves no mark", [0.01, 0.09, 0.01, 0.085], [100, 100, 100, 50], "feet stay in place"],
+    ["nor where the odd one is the very first", [0.09, 0.01, 0.01, 0.085], [100, 100, 100, 50], "feet stay in place"],
     ["not seen in a rep, or in the first ones", [null, null, null, 0.09, null], [100, 100, 100, 100, 100], null],
     ["seen in one of the first three alone", [null, 0.01, null, 0.085], [100, 100, 100, 50], "feet stay in place"],
   ] as const)("%s", (_name, feet, scores, moved) => {
@@ -127,6 +133,16 @@ describe("stability: what stays still, against the set's first three reps", () =
     });
     const q = qualityOf(made, two);
     expect([q.reps.map((r) => r.stability), q.moved]).toEqual([[100, 100, 100, 50, 50], "feet stay down"]);
+  });
+
+  it("the rule named is the one that cost the whole set most, not the one that cost one rep most", () => {
+    const two: Movement = { ...SQUAT, rules: SQUAT.rules.map((r) => (r.name === "feet stay down" ? { ...r, atMost: 0.1 } : r)), quality: { ...SQUAT.quality, steady: [...SQUAT.quality.steady, { rule: "feet stay down", room: 0.5, said: "Feet lifted", next: "Keep your feet flat on the floor.", from: "here" }] } };
+    const down = [0.01, 0.01, 0.01, 0.01, 0.08, 0.08, 0.08];
+    const made = down.map((v, k) => {
+      const r = rep({ feet: k === 3 ? 0.095 : 0.01 });
+      return { ...r, readings: { ...r.readings, "feet stay down": v } };
+    });
+    expect(qualityOf(made, two).moved).toBe("feet stay down");
   });
 
   it("a movement with nothing the camera can compare for staying still has no such part, never a good one", () => {
