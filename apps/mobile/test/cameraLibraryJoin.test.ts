@@ -319,7 +319,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   // again is looked at and written here again.
   const LOOKED_AT: readonly (readonly [string, string, string, string, string])[] = [
     ["barbell_back_squat", "48dd2dde", "fa91a86a", "415bf002", "667a84b6"],
-    ["barbell_curl", "669b1113", "20bbc5b7", "0abd80e3", "37072b58"],
+    ["barbell_curl", "fdd63094", "10877f0c", "c0864ff9", "37072b58"],
     ["barbell_forward_lunge", "be424aa6", "509760ab", "9e4705e1", "aa8bf96c"],
     ["barbell_front_squat", "484b58f1", "ea6c8b39", "18e0cf71", "ce6dd6d8"],
     ["barbell_good_morning", "3f86290c", "42e2d497", "d3cf4a53", "0b863a74"],
@@ -345,7 +345,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473", "cd9f24fc", "a81312af"],
     ["dumbbell_shoulder_press", "40fea0ab", "30df5c67", "b9dced67", "ffe9b540"],
     ["dumbbell_step_up", "6028b8fe", "95da88e6", "99dfed9f", "d09833dd"],
-    ["ez_bar_preacher_curl", "6912f4bc", "58056f3c", "3d9e628e", "829f0127"],
+    ["ez_bar_preacher_curl", "559d15c5", "5fef273a", "6893dc2e", "829f0127"],
     ["flat_bench_press_close_grip", "9cde281e", "9802e063", "74afe1ee", "37d33db1"],
     ["flat_bench_press_medium_grip", "7d26524f", "378e6eec", "1be52031", "d0b52e9b"],
     ["flat_bench_press_wide_grip", "a0dd8ba9", "664cfcf3", "81a38d1e", "0a0780fd"],
