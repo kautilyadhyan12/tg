@@ -11,7 +11,6 @@ import {
   memberPaymentMethodSchema,
   partMinor,
   partPeriod,
-  isMadeUpName,
   receiptAmounts,
   receiptBalance,
   saleTaxSchema,
@@ -22,10 +21,6 @@ import {
 import { z } from "zod";
 import { billItemSql } from "../memberships/billsSql.js";
 import { appliedOf, keptTaxes } from "../memberships/taxesSql.js";
-
-/** The staff member as a receipt names them, or nobody: a name the sign-up made from their email ("kd.square1"), or one
- *  that holds an address, is never printed on a customer's receipt (Kd, 2026-12-25). */
-const staffName = (r: { by: string | null; by_email: string | null }): string | null => (isMadeUpName(r.by, r.by_email) ? null : r.by);
 
 /** The gym's next receipt number, as the CTE `n` (`number`) of the statement that writes
  *  the payment, refund or sale it is for: the count and the row move together or not at
@@ -42,8 +37,8 @@ export function nextReceipt(tx: TransactionSql, gymId: string): PendingQuery<{ n
 const NO_NAME = "No name on their record";
 const personName = (name: string | null): string => (name === null || name.trim() === "" ? NO_NAME : name);
 
-/** A receipt as its row holds it: the gym it is headed with, and what the paper is called, are the caller's. */
-export type ReceiptRow = Omit<SaleReceipt, "gym" | "document"> | Omit<PaymentReceipt, "gym" | "document"> | Omit<RefundReceipt, "gym" | "document">;
+/** A receipt as its row holds it: the gym it is headed with, what the paper is called and `by` are the caller's. */
+export type ReceiptRow = Omit<SaleReceipt, "gym" | "document" | "by"> | Omit<PaymentReceipt, "gym" | "document" | "by"> | Omit<RefundReceipt, "gym" | "document" | "by">;
 
 /** A sale line's taxes (18b-v-a), each as it was sold: parsed, as a column of kept JSON. */
 const saleTaxesOf = (r: { taxes: unknown; tax_included: boolean }) =>
@@ -68,8 +63,6 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
       currency: string;
       method: string;
       sold_on: string;
-      by: string | null;
-      by_email: string | null;
       entry_id: string | null;
       full_name: string | null;
       for_member: boolean;
@@ -77,11 +70,10 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
     }[]
   >`
     SELECT s.id, s.for_member, s.item_name, s.quantity, s.unit_price_minor, s.total_minor, s.taxes, s.tax_included,
-           s.discount_name, s.discount_minor, s.currency, s.method, s.sold_on::text AS sold_on, u.display_name AS by, u.email AS by_email,
+           s.discount_name, s.discount_minor, s.currency, s.method, s.sold_on::text AS sold_on,
            s.entry_id, e.full_name, s.undone_at IS NOT NULL AS cancelled
     FROM gym_sales s
     LEFT JOIN gym_member_list_entries e ON e.gym_id = s.gym_id AND e.id = s.entry_id
-    LEFT JOIN users u ON u.id = s.recorded_by
     WHERE s.gym_id = ${gymId} AND s.receipt_number = ${number}
     ORDER BY s.line_no`;
   const r = rows[0];
@@ -101,7 +93,6 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
     personDeleted: r.entry_id === null && r.for_member,
     paidBy: null,
     paidByDeleted: false,
-    by: staffName(r),
     currency: r.currency,
     cancelled: r.cancelled,
     lines: rows.map((line) => ({
@@ -131,8 +122,6 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
       method: string;
       refunded_on: string;
       cancelled: boolean;
-      by: string | null;
-      by_email: string | null;
       entry_id: string | null;
       full_name: string | null;
       for_member: boolean;
@@ -142,11 +131,10 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
   >`
     SELECT f.amount_minor, f.currency, f.method, f.refunded_on::text AS refunded_on,
            (f.undone_at IS NOT NULL OR s.undone_at IS NOT NULL) AS cancelled,
-           u.display_name AS by, u.email AS by_email, s.entry_id, e.full_name, s.for_member, s.item_name, s.receipt_number AS for_receipt
+           s.entry_id, e.full_name, s.for_member, s.item_name, s.receipt_number AS for_receipt
     FROM gym_sale_refunds f
     JOIN gym_sales s ON s.gym_id = f.gym_id AND s.id = f.sale_id
     LEFT JOIN gym_member_list_entries e ON e.gym_id = s.gym_id AND e.id = s.entry_id
-    LEFT JOIN users u ON u.id = f.recorded_by
     WHERE f.gym_id = ${gymId} AND f.receipt_number = ${number}`;
   if (r === undefined) return null;
   return {
@@ -157,7 +145,6 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
     personDeleted: r.entry_id === null && r.for_member,
     paidBy: null,
     paidByDeleted: false,
-    by: staffName(r),
     currency: r.currency,
     cancelled: r.cancelled,
     forReceipt: r.for_receipt,
@@ -215,8 +202,6 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
       method: string;
       paid_on: string;
       cancelled: boolean;
-      by: string | null;
-      by_email: string | null;
       full_name: string | null;
       person_deleted: boolean;
       paid_by_name: string | null;
@@ -244,7 +229,7 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
     }[]
   >`
     SELECT CASE WHEN rz.from_period IS NOT NULL AND b.fee IS NULL AND b.period_index >= rz.from_period THEN rz.price_minor ELSE h.price_minor END AS held_price, CASE WHEN b.fee IS NULL THEN h.discount_name END AS discount_name, h.discount_minor, h.discount_payments, p.id, p.amount_minor, p.currency, p.method, p.paid_on::text AS paid_on, p.undone_at IS NOT NULL AS cancelled,
-           u.display_name AS by, u.email AS by_email, e.full_name, (h.entry_id IS NULL) AS person_deleted, p.paid_by_name, p.paid_by_deleted, ${billItemSql(sql)} AS type_name,
+           e.full_name, (h.entry_id IS NULL) AS person_deleted, p.paid_by_name, p.paid_by_deleted, ${billItemSql(sql)} AS type_name,
            b.amount_minor AS bill_minor, b.joining_fee_minor AS joining_fee, b.change_credit_minor AS change_credit,
            (SELECT ot.name FROM gym_held_memberships o JOIN gym_membership_types ot ON ot.gym_id = o.gym_id AND ot.id = o.membership_type_id
             WHERE o.gym_id = h.gym_id AND o.id = h.replaces_id) AS change_from,
@@ -260,7 +245,6 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
     -- A bill at a raised price (18w) prints its discount from that price.
     LEFT JOIN gym_price_raises rz ON rz.gym_id = h.gym_id AND rz.held_membership_id = h.id
     LEFT JOIN gym_member_list_entries e ON e.gym_id = h.gym_id AND e.id = h.entry_id
-    LEFT JOIN users u ON u.id = p.recorded_by
     WHERE p.gym_id = ${gymId} AND p.receipt_number = ${number}`;
   if (r === undefined) return null;
   const refunds = await sql<{ receipt_number: number; refunded_on: string; amount_minor: number }[]>`
@@ -276,7 +260,6 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
     personDeleted: r.person_deleted,
     paidBy: r.paid_by_name,
     paidByDeleted: r.paid_by_deleted,
-    by: staffName(r),
     currency: r.currency,
     cancelled: r.cancelled,
     item: { name: r.type_name, covers: coversOf(r), part: r.part },
@@ -299,8 +282,6 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
       method: string;
       refunded_on: string;
       cancelled: boolean;
-      by: string | null;
-      by_email: string | null;
       full_name: string | null;
       person_deleted: boolean;
       paid_by_name: string | null;
@@ -313,7 +294,7 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
   >`
     SELECT r.amount_minor, r.currency, r.method, r.refunded_on::text AS refunded_on,
            (r.undone_at IS NOT NULL OR p.undone_at IS NOT NULL) AS cancelled,
-           u.display_name AS by, u.email AS by_email, e.full_name, (h.entry_id IS NULL) AS person_deleted, p.paid_by_name, p.paid_by_deleted, ${billItemSql(sql)} AS type_name,
+           e.full_name, (h.entry_id IS NULL) AS person_deleted, p.paid_by_name, p.paid_by_deleted, ${billItemSql(sql)} AS type_name,
            b.covers_from::text AS covers_from, b.covers_to::text AS covers_to, p.receipt_number AS for_receipt
     FROM gym_member_refunds r
     JOIN gym_member_payments p ON p.gym_id = r.gym_id AND p.id = r.payment_id
@@ -321,7 +302,6 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
     JOIN gym_held_memberships h ON h.gym_id = b.gym_id AND h.id = b.held_membership_id
     JOIN gym_membership_types t ON t.gym_id = h.gym_id AND t.id = h.membership_type_id
     LEFT JOIN gym_member_list_entries e ON e.gym_id = h.gym_id AND e.id = h.entry_id
-    LEFT JOIN users u ON u.id = r.recorded_by
     WHERE r.gym_id = ${gymId} AND r.receipt_number = ${number}`;
   if (r === undefined) return null;
   return {
@@ -333,7 +313,6 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
     // Given back to whoever paid it.
     paidBy: r.paid_by_name,
     paidByDeleted: r.paid_by_deleted,
-    by: staffName(r),
     currency: r.currency,
     cancelled: r.cancelled,
     forReceipt: r.for_receipt,

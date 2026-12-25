@@ -93,7 +93,7 @@ describe('a receipt', () => {
     expect(screen.getByTestId('receipt-lines').textContent).toBe(
       '2 × Water at $2.50 each$5.00Discount: Staff 20−$1.00Subtotal$4.00Sales tax 8.25%$0.33Total$4.33Paid by cash$4.33',
     );
-    expect(within(paper).getByText('Staff: Sam Desk')).toBeTruthy();
+    expect(paper.textContent).not.toMatch(/Staff:|Sam Desk/);
     expect(screen.queryByTestId('receipt-no-address')).toBeNull();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Receipt #7' })).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('receipt-box')).toBeNull();
@@ -133,7 +133,7 @@ describe('a receipt', () => {
     fireEvent.change(field, { target: { value: '123456789 RT0001' } });
     fireEvent.click(within(ask).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved. Your receipts show your GST/HST number from now on. This one was given before, so it stays as it was.')).toBeTruthy();
-    expect(updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { registeredName: null, numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001' }] } });
+    expect(updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { registeredName: null, numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001', taxRateId: null }], was: { registeredName: null, numbers: [] } } });
     expect(screen.queryByTestId('receipt-no-tax-number')).toBeNull();
   });
 

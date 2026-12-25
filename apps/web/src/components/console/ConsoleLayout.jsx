@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { isMadeUpName, orgWords } from '@app/shared';
+import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
 import { Bell, Search, Building2, ChevronDown, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
 import AskName from './AskName';
@@ -14,6 +14,7 @@ import { railScroller, scrollToShow } from './railScroll';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from '../../pages/console/useConsoleOrg';
 import { useConsoleSignOut } from '../../pages/console/consoleSignOut';
+import { needsName } from '../../pages/console/useOwnName';
 import { consoleLook, consoleMenu, menuGroups, moreIsCurrent, readFolded, writeFolded } from '../../pages/console/consoleMenu';
 import { newMenu } from '../../pages/console/consoleNew';
 import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPart } from '../../pages/console/attentionView';
@@ -325,11 +326,13 @@ function NewButton({ offer }) {
   );
 }
 
-/** Nobody has typed this account's name yet: it is asked before any page opens, once (30a-i). */
+/** Nobody has typed this account's name yet: it is asked before a business opens, once (30a-i). The front page and Create
+ *  your organisation open without it: an invitation and that form ask it themselves. */
 export default function ConsoleLayout({ children }) {
   const { user } = useAuth();
   const { search } = useLocation();
-  if (typeof user?.displayName === 'string' && isMadeUpName(user.displayName, user.email)) return <AskName look={consoleLook(search, import.meta.env.DEV)} />;
+  const { orgSlug } = useParams();
+  if (orgSlug !== undefined && needsName(user)) return <AskName look={consoleLook(search, import.meta.env.DEV)} />;
   return <ConsoleShell>{children}</ConsoleShell>;
 }
 

@@ -23,5 +23,5 @@ export async function getReceipt(deps: ReceiptDeps, gymId: string, number: numbe
     taxDetailsOnReceipt(deps.sql, gymId, number),
   ]);
   if (row === null || gym === null) throw new OrgsError(404, "receipt_not_found", RECEIPT_WORDS.receipt_not_found);
-  return receiptSchema.parse({ ...row, gym: { ...gym, ...taxOnReceipt(tax) }, document: receiptDocument(row, tax) });
+  return receiptSchema.parse({ ...row, by: null, gym: { ...gym, ...taxOnReceipt(tax) }, document: receiptDocument(row, tax) });
 }

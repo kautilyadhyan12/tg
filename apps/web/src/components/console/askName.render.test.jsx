@@ -1,7 +1,7 @@
 // The name asked once before the console opens (30a-i; Kd, 2026-12-26). Only the network and the router's page are mocked.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { isMadeUpName, nameAsTyped } from '@app/shared';
 
 const updateProfile = vi.fn();
@@ -16,7 +16,17 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
-const open = () => render(<MemoryRouter initialEntries={['/console']}><ConsoleLayout><p>The page</p></ConsoleLayout></MemoryRouter>);
+const page = <ConsoleLayout><p>The page</p></ConsoleLayout>;
+const open = (path = '/console/iron-house') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/console" element={page} />
+        <Route path="/console/new" element={page} />
+        <Route path="/console/:orgSlug" element={page} />
+      </Routes>
+    </MemoryRouter>,
+  );
 const typeName = (value) => fireEvent.change(screen.getByRole('textbox', { name: /^Your name/ }), { target: { value } });
 const go = () => screen.getByRole('button', { name: 'Continue' });
 
@@ -38,6 +48,15 @@ describe('the name is asked, never guessed from the email', () => {
     open();
     expect(screen.getByText('The page')).toBeTruthy();
     user = { ...user, displayName: 'kd.square1' };
+  });
+
+  it('the front page and Create your organisation open without it: an invitation and that form ask it themselves', () => {
+    for (const path of ['/console', '/console/new']) {
+      open(path);
+      expect(screen.getByText('The page')).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: "What's your name?" })).toBeNull();
+      cleanup();
+    }
   });
 
   it('an email address is not a name, and a failed save says so and keeps what was typed', async () => {

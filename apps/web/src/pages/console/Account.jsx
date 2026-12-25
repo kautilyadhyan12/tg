@@ -18,8 +18,8 @@ import { handOverPath, leavesOnDelete, namesText, ownedForDelete } from '../dele
 // The third look (V11-e; boards `Account`, `PhoneSettingsDesk`): opened from your name at the foot
 // of the menu, or from More on a phone; each step in the one Delete account box.
 
-/** Your name, as staff, members and receipts see it (30a-i). The console asks it once before it opens (`AskName.jsx`); this is
- *  where it is changed. */
+/** Your name, as staff and members see it (30a-i). It is asked once, in the first form that needs it (`useOwnName.js`); this
+ *  is where it is changed. */
 function YourName({ user, onSaved }) {
   const saved = user?.displayName || '';
   const [typed, setTyped] = useState(null);
@@ -48,7 +48,7 @@ function YourName({ user, onSaved }) {
     <form className="c-card c-acct" aria-label="Your name" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => void save(e)}>
       <label className="c-field">
         <span className="c-h2">Your name</span>
-        <span className="c-hint">Your team and your members see it, and it is on receipts for the payments you take.</span>
+        <span className="c-hint">Your team and your members see it.</span>
         <input
           type="text"
           className="c-input"

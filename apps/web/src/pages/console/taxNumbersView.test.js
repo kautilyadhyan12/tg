@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SUPPORTED_COUNTRIES, TAX_DETAILS_WORDS } from '@app/shared';
+import { SUPPORTED_COUNTRIES, TAX_DETAILS_WORDS, TAX_NUMBERS_MOVED_ON } from '@app/shared';
 import { gymDetailsDraft, gymDetailsPatch, gymDetailsProblem, rebaseGymDetails, sameGymDetails } from './gymDetailsView';
 import {
   TAX_NUMBERS_HINT,
@@ -7,6 +7,8 @@ import {
   changeOtherNumber,
   missingTaxNumber,
   numberRemovedWith,
+  numbersWithNoTax,
+  otherNumberPatch,
   rateNumberHint,
   rateNumberLine,
   rateNumberProblem,
@@ -171,7 +173,35 @@ describe('Sell and Memberships show and ask for the same number', () => {
     expect(rateNumberShown(india, 'IN', form({ name: 'SGST', number: '' }))).toBe('');
     expect(rateNumberShown(tax, 'CA', form())).toBe('');
     expect(rateNumberHint(tax, 'CA', form())).toBe('Shown on your receipts from the day you save.');
-    expect(rateNumberHint({ rates: [], numbers: [] }, 'US', form({ name: 'Sales tax' }))).toBe('Your receipts call it "Tax ID". Never a Social Security number.');
+    expect(rateNumberHint({ rates: [], numbers: [] }, 'US', form({ name: 'Sales tax', number: '94-2404110' }))).toBe('Your receipts call it "Tax ID". Never a Social Security number.');
+  });
+
+  it('an empty number box says whether receipts need it: the country\'s own do, a tax of the business\'s own and the United States do not', () => {
+    const none = { rates: [], numbers: [], canNumber: true };
+    const NEEDED = 'Receipts that charge this tax should show it. No number yet? Save without it and add it later.';
+    const said = (country, name) => rateNumberHint(none, country, form({ name }));
+    for (const [country, name] of [['IN', 'CGST'], ['IN', 'IGST'], ['CA', 'HST'], ['CA', 'GST'], ['CA', 'QST'], ['GB', 'VAT'], ['IE', 'VAT'], ['FR', 'VAT'], ['ES', 'IVA'], ['AU', 'GST'], ['JP', 'Consumption tax']]) expect([country, name, said(country, name)]).toEqual([country, name, NEEDED]);
+    for (const [country, name] of [['IN', 'Cess'], ['CA', 'kjgkjhk'], ['CA', 'PST'], ['GB', 'Levy']]) expect([country, name, said(country, name)]).toEqual([country, name, 'Leave it empty if this tax has no number.']);
+    for (const name of ['Sales tax', 'gst', 'City tax']) expect([name, said('US', name)]).toEqual([name, 'Leave it empty if this tax has no number. Never a Social Security number.']);
+  });
+
+  it('with the taxes, every number a receipt shows is on the page: one no tax has is listed after them', () => {
+    const plain = num('other', '789789', { label: 'KNLKNLKN' });
+    const numbers = [num('gst_hst', '123456789 RT0001'), plain, own(FEE.name, '555')];
+    expect(numbersWithNoTax({ rates: [HST, FEE], numbers }, 'CA')).toEqual([plain]);
+    // Before there is a tax it goes with, the country's own is one of them.
+    expect(numbersWithNoTax({ rates: [], numbers: [numbers[0]] }, 'CA')).toEqual([numbers[0]]);
+    expect(numbersWithNoTax({ rates: [HST] }, 'CA')).toEqual([]);
+  });
+
+  it('changing or removing one sends every number, the registered name and what they were; one gone meanwhile is said', () => {
+    const plain = num('other', '789789', { label: 'KNLKNLKN' });
+    const held = { registeredName: 'Harbour Inc.', numbers: [num('gst_hst', '123456789 RT0001'), plain] };
+    const patch = (number, next) => otherNumberPatch(held, 'CA', [HST], number, next);
+    expect(patch(plain, { label: 'License', value: ' 42 ' })).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [held.numbers[0], num('other', '42', { label: 'License' })], was: held }, problem: null });
+    expect(patch(plain, null)).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [held.numbers[0]], was: held }, problem: null });
+    expect(patch(plain, { label: ' ', value: '1' })).toEqual({ body: null, problem: TAX_DETAILS_WORDS.label_missing });
+    expect(patch(num('other', '1', { label: 'Gone' }), null)).toEqual({ body: null, problem: TAX_NUMBERS_MOVED_ON });
   });
 
   it('a wrong number is said while it is typed, and only what was typed is judged', () => {

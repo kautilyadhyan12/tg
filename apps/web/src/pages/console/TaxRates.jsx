@@ -4,6 +4,7 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import PlaceLink from '../../components/console/PlaceLink';
+import OtherNumbers from './OtherNumbers';
 import SentencePlace from '../../components/console/SentencePlace';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
@@ -97,7 +98,7 @@ function RateForm({ draft, setDraft, busy, error, onSave, onCancel, tax, nested 
       {tax.canNumber ? (
         <div className="c-field">
           <label className="c-label" htmlFor={`${id}-number`}>
-            Tax number (optional)
+            Tax number
           </label>
           <input id={`${id}-number`} ref={numberRef} className="c-input" style={{ maxWidth: 280 }} value={rateNumberShown(tax, country, draft)} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => set({ number: e.target.value })} />
           <p id={`${id}-number-hint`} className="c-hint m-0">{rateNumberHint(tax, country, draft)}</p>
@@ -503,6 +504,8 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
           })}
         </ul>
       ) : null}
+
+      <OtherNumbers gymId={gymId} org={org} country={country} page={page} locked={locked || draft !== null} onPage={onPage} />
 
       {canManage ? <TaxMode gymId={gymId} page={page} locked={locked} onPage={onPage} /> : null}
     </section>

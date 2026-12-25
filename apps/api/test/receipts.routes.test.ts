@@ -308,7 +308,7 @@ d("receipts (real Postgres)", () => {
         personDeleted: false,
         paidBy: null,
         paidByDeleted: false,
-        by: "Rcp worst-owner",
+        by: null,
         currency: "USD",
         cancelled: false,
         item: { name: "Gold Monthly", covers: { from: "2026-10-15", to: "2026-11-14" }, part: false },
@@ -381,24 +381,21 @@ d("receipts (real Postgres)", () => {
   };
 
   it(
-    "a receipt names the staff member who took it by the name they typed, and never by the front of their email: on a sale, a payment and a refund of each",
+    "no receipt names the staff member who took it, by their name or their email: a sale, a payment and a refund of each; Sell's list still says who",
     async () => {
       const owner = await makeUser("tax-named");
       const gymId = await makeGym(owner, "Rcp Named Gym", TORONTO);
       const numbers = await everyKind(gymId, owner);
-      const named = async () => await Promise.all(numbers.map(async (n) => (await receipt(gymId, n, owner.cookies)).by));
-      // As an account made with an email code starts, and as other sign-ups have left one.
-      for (const made of ["rcp-t-tax-named", "New User", "rcp-t-tax-named@example.com"]) {
-        await sql`UPDATE users SET display_name = ${made} WHERE id = ${owner.userId}`;
-        expect(await named(), made).toEqual([null, null, null, null]);
-        for (const n of numbers) expect((await get(receiptUrl(gymId, n), owner.cookies)).body).not.toContain("rcp-t-tax-named");
+      const saved = await send("PATCH", "/v1/users/me", owner.cookies, { displayName: "Sam Desk" });
+      expect(saved.statusCode, saved.body).toBe(200);
+      for (const n of numbers) {
+        const res = await get(receiptUrl(gymId, n), owner.cookies);
+        expect(res.statusCode, res.body).toBe(200);
+        expect(res.body).not.toContain("Sam Desk");
+        expect(res.body).not.toContain("rcp-t-tax-named");
+        expect((await receipt(gymId, n, owner.cookies)).by).toBeNull();
       }
-      // Typed in Your account, it is on every one of them; the email's own word with a capital is a name typed.
-      for (const typed of ["Sam Desk", "Rcp-t-tax-named"]) {
-        const saved = await send("PATCH", "/v1/users/me", owner.cookies, { displayName: typed });
-        expect(saved.statusCode, saved.body).toBe(200);
-        expect(await named()).toEqual([typed, typed, typed, typed]);
-      }
+      expect((await get(`/v1/orgs/${gymId}/register`, owner.cookies)).body).toContain("Sam Desk");
     },
     T,
   );
@@ -911,7 +908,7 @@ d("receipts (real Postgres)", () => {
         personDeleted: false,
         paidBy: null,
         paidByDeleted: false,
-        by: "Rcp parts-owner",
+        by: null,
         currency: "USD",
         cancelled: false,
         forReceipt: 2,

@@ -5,6 +5,7 @@ import {
   NO_TAX_DETAILS,
   TAX_DETAILS_WORDS,
   TAX_NUMBERS_MAX,
+  TAX_NUMBERS_MOVED_ON,
   followTaxes,
   numberKindOfTax,
   numberOfTax,
@@ -48,12 +49,20 @@ export function rateNumberShown(tax, country, draft) {
   return numberOfTax(numbers, country, mine)?.value ?? '';
 }
 
-/** Under the box: what it is called on a receipt, and which other taxes it is the number of. */
+/** Whether receipts that charge a tax should show this number of it: the country's own, and Quebec's beside Canada's. */
+const isWanted = (kind, country) => kind === 'qst' || oneOf(kind) === oneOf(taxNumberAskedIn(country));
+
+/** Under the box. Empty: whether this tax needs one, since it is never held back for want of it (a business may be waiting
+ *  for its number). Filled: what a receipt calls it, and which other taxes it is the number of. */
 export function rateNumberHint(tax, country, draft) {
   const care = inUS(country) ? ' Never a Social Security number.' : '';
   if (draft.name.trim() === '') return `Shown on your receipts from the day you save.${care}`;
   const { mine, after } = withForm(tax, country, draft);
   const kind = numberKindOfTax(country, mine.name);
+  if (rateNumberShown(tax, country, draft).trim() === '') {
+    if (isWanted(kind, country)) return 'Receipts that charge this tax should show it. No number yet? Save without it and add it later.';
+    return `Leave it empty if this tax has no number.${care}`;
+  }
   const shared = kind === 'other' ? [] : after.filter((r) => r.id !== mine.id && oneOf(numberKindOfTax(country, r.name)) === oneOf(kind));
   const also = shared.length === 0 ? '' : ` ${ratesLabel(shared)} ${shared.length === 1 ? 'uses' : 'use'} the same number.`;
   return `Your receipts call it "${taxNumberNameFor(country, mine.name)}".${also}${care}`;
@@ -73,6 +82,23 @@ export function numberRemovedWith(tax, country, rate) {
   if (held === null) return null;
   const left = followTaxes(tax.numbers, country, tax.rates, tax.rates.filter((r) => r.id !== rate.id));
   return left.includes(held) ? null : `${taxNumberLabel(held)} ${held.value}`;
+}
+
+/** The numbers receipts show that no tax on the page has: one typed in Settings by a name of its own, or the country's own
+ *  before there is a tax it goes with. With the taxes' rows, the page shows every number a receipt does. */
+export function numbersWithNoTax(tax, country) {
+  const numbers = tax.numbers ?? [];
+  const used = tax.rates.map((rate) => numberOfTax(numbers, country, rate));
+  return numbers.filter((n) => !used.includes(n));
+}
+
+/** What changing one of those sends, or what is wrong with it: `next` is what was typed over it, null to take it off. */
+export function otherNumberPatch(held, country, rates, number, next) {
+  const at = held.numbers.findIndex((n) => n.kind === number.kind && n.label === number.label && n.value === number.value);
+  if (at === -1) return { body: null, problem: TAX_NUMBERS_MOVED_ON };
+  const numbers = next === null ? held.numbers.filter((_, i) => i !== at) : held.numbers.map((n, i) => (i === at ? { ...n, ...next } : n));
+  const read = readTaxDetails({ registeredName: held.registeredName, numbers }, country, held, rates);
+  return read.ok ? { body: { ...read.details, was: held }, problem: null } : { body: null, problem: TAX_DETAILS_WORDS[read.problem] };
 }
 
 // ── In Settings ──────────────────────────────────────────────────────────────

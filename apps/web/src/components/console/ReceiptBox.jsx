@@ -5,7 +5,7 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { canManageOrg } from '../../pages/console/gymDetailsView';
-import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptChargesTax, receiptPrintHtml, receiptRegisteredName, receiptStaff, receiptTaxNumbers, receiptTitle } from '../../pages/console/receiptView';
+import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptChargesTax, receiptPrintHtml, receiptRegisteredName, receiptTaxNumbers, receiptTitle } from '../../pages/console/receiptView';
 import { missingTaxNumber, taxNumberSavedLine } from '../../pages/console/taxNumbersView';
 import { printHtml } from './receiptPrint';
 import PostalAddressBox from './PostalAddressBox';
@@ -82,7 +82,6 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
           {receiptPayer(receipt) !== null ? (
             <p className="c-s14 c-t1 m-0" data-testid="receipt-paid-by">{`${receiptPayer(receipt).label}: ${receiptPayer(receipt).name}`}</p>
           ) : null}
-          {receiptStaff(receipt) !== null ? <p className="c-s14 c-t1 m-0">{`Staff: ${receiptStaff(receipt)}`}</p> : null}
           {receipt.cancelled ? (
             <p className="c-s14 c-w6 m-0 pt-1" style={{ color: 'var(--bad)' }} data-testid="receipt-cancelled">
               {cancelledLine(receipt)}

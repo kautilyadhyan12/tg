@@ -4766,11 +4766,14 @@ of them works out a rate, and no help page of theirs was found that prints a tax
 
 **What 30a-i built** (`rulings/2026-12-25-30a-i.md`).
 - **A tax and its number are one thing** (Kd, 2026-12-26). The form that adds or changes a tax on Sell, Memberships, a
-  product or a membership asks its name, its percentage and its number (optional), and each tax's row shows all three.
+  product or a membership asks its name, its percentage and its number, and each tax's row shows all three. An empty
+  number is never a reason a tax cannot be saved: a line under the box says whether receipts that charge it should show one.
   Which number is a tax's is one rule for every page and the server (`numberOfTax`): the country's own where the tax's
   name goes with it, so CGST and SGST share the GSTIN, else one by the tax's own name ("City tax number"). A tax renamed
   takes its number with it, and a tax removed takes it off, in the same step on the server (`followTaxes`). Whoever may
-  change prices but not the business's details sees the number and cannot type one.
+  change prices but not the business's details sees the number and cannot type one. **A number no tax uses** (a licence) is
+  listed under the taxes on both pages, "Other numbers on your receipts", with Edit and Remove; one added by a tax's own
+  name is that tax's, whichever was typed first.
 - **Settings, business details:** Tax numbers lists every tax charged, by its name and percentage, with the box for its
   number; the country's own number before there is a tax (none in the United States); and any other number, with a name of
   its own. Twenty at most. **Registered name** beside them, all saved with the form's one Save. Numbers changed on another
@@ -4790,9 +4793,10 @@ of them works out a rate, and no help page of theirs was found that prints a tax
 - **Japan:** a rate's tax is rounded once for the whole sale (`basketAmounts`).
 - **A missing number** of the country's own is asked for on a receipt that charged tax, only of whoever may add it,
   never in the United States. A receipt already given is said to stay as it was.
-- **"What's your name?"** is asked once, before any console page opens, of an owner or staff member whose account still has
-  the name it was made with (the front of their email, or "New User"). **"Staff: Sam Desk"** on a receipt is the name that
-  person typed; one never typed is left off. It is changed in **Your name**, in Your account.
+- **A person's own name** is asked of whoever's account still has the name it was made with (the front of their email, or
+  "New User"): of an owner in Create your organisation, of staff on their invitation, and of anybody else once, as they open
+  a business ("What's your name?"). It is changed in **Your name**, in Your account. **A receipt names nobody who works
+  there**; Sell's list and the payments download say who took each payment.
 - **Every owner is emailed** when one changes, and Staff activity says so; neither repeats the number.
 - **The payments download** has a last column, "Tax numbers on receipt".
 - **The member's receipt in the phone app** is sent without any of this until Stage 5 item 16e.

@@ -64,7 +64,8 @@ const receiptCommon = {
   paidBy: z.string().nullable().default(null),
   /** Somebody else paid, whose record was deleted for good since: "A deleted member". */
   paidByDeleted: z.boolean().default(false),
-  /** The member of staff who took it; null where they have since left the app. */
+  /** Always null: no receipt names the member of staff (Kd, 2026-12-26); Sell's list and the payments download do. Kept
+   *  because an app already on a phone refuses a receipt without it. */
   by: z.string().nullable(),
   currency: currencySchema,
   /** Staff took it back: the number stands, and the receipt says so. */

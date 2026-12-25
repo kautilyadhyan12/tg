@@ -214,7 +214,7 @@ export function readNumberOfTax(
   return { ok: true, numbers: next.flatMap((n) => (n === mine ? read.details.numbers : [n])) };
 }
 
-/** THE NUMBERS AFTER A TAX WAS RENAMED OR REMOVED: each goes on with the taxes it was the number of, by their new names,
+/** THE NUMBERS AFTER A TAX WAS ADDED, RENAMED OR REMOVED: each goes on with the taxes it was the number of, by their new names,
  *  and one whose taxes are all gone goes with them. A number that was no tax's stays. Where a renamed tax comes to share
  *  a number the business already has ("HST" beside its GST/HST number), that one stands. */
 export function followTaxes(numbers: readonly TaxNumber[], country: string | null | undefined, before: readonly NamedTax[], after: readonly NamedTax[]): TaxNumber[] {
@@ -240,7 +240,20 @@ export function followTaxes(numbers: readonly TaxNumber[], country: string | nul
     kept.splice(at + added, 0, number);
     added += 1;
   }
-  return kept;
+  return joinTaxes(kept, country, after);
+}
+
+/** A number added by a tax's own name ("City tax", or "City tax number") is that tax's number, where it has none: one
+ *  thing, whichever was typed first and on whichever page. */
+function joinTaxes(numbers: readonly TaxNumber[], country: string | null | undefined, taxes: readonly NamedTax[]): TaxNumber[] {
+  let joined = [...numbers];
+  for (const tax of taxes) {
+    if (numberKindOfTax(country, tax.name) !== "other" || numberOfTax(joined, country, tax) !== null) continue;
+    const called = [tax.name, ownNumberLabel(tax.name)].map((name) => lower(oneLine(name)));
+    const its = joined.find((n) => n.kind === "other" && n.taxRateId === null && called.includes(lower(n.label ?? "")));
+    if (its !== undefined) joined = joined.map((n) => (n === its ? numberFor(country, tax, n.value) : n));
+  }
+  return joined;
 }
 const sameTarget = (a: TaxNumber, b: TaxNumber): boolean => oneOf(a.kind) === oneOf(b.kind) && a.taxRateId === b.taxRateId && (a.kind !== "other" || a.label === b.label);
 
@@ -373,7 +386,7 @@ export function readTaxDetails(
     if (numbers.some((other) => sameNumber(other, kept) || (kind !== "other" ? other.kind === kind : kept.taxRateId !== null && other.taxRateId === kept.taxRateId))) return wrong("number_twice");
     numbers.push(kept);
   }
-  return { ok: true, details: { registeredName: registeredName === "" ? null : registeredName, numbers } };
+  return { ok: true, details: { registeredName: registeredName === "" ? null : registeredName, numbers: joinTaxes(numbers, country, taxes) } };
 }
 
 const sameNumber = (a: TaxNumber, b: TaxNumber): boolean => a.kind === b.kind && a.label === b.label && a.value === b.value && a.taxRateId === b.taxRateId;

@@ -204,6 +204,7 @@ const idOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const tax = (n: number, name: string): NamedTax => ({ id: idOf(n), name });
 const of = (kind: TaxNumberKind, value: string): TaxNumber => ({ kind, label: null, value, taxRateId: null });
 const own = (t: NamedTax, value: string): TaxNumber => ({ kind: "other", label: `${t.name} number`, value, taxRateId: t.id });
+const plain = (label: string, value: string): TaxNumber => ({ kind: "other", label, value, taxRateId: null });
 const license: TaxNumber = { kind: "other", label: "Business license", value: "4411", taxRateId: null };
 
 describe("which number is a tax's", () => {
@@ -285,6 +286,10 @@ describe("a tax renamed or removed takes its number with it", () => {
     ["renamed within one registration", [GST], [hst], [tax(1, "GST 5")], [GST]],
     ["a registration with no tax yet stays, whatever happens to another", [of("qst", "9"), own(fee, "5")], [fee], [], [of("qst", "9")]],
     ["a tax added changes nothing", [GST], [hst], [hst, levy], [GST]],
+    ["a tax added by the name a number already has: it is that tax's", [license, plain("city LEVY", "7")], [], [levy], [license, own(levy, "7")]],
+    ["the same, the number called \"City levy number\"", [plain("City levy number", "7")], [], [levy], [own(levy, "7")]],
+    ["a tax that has its own number does not take another of its name", [own(levy, "7"), plain("City levy", "8")], [levy], [levy], [own(levy, "7"), plain("City levy", "8")]],
+    ["a name that only starts the same is another number", [plain("City levy exemption", "7")], [], [levy], [plain("City levy exemption", "7")]],
     ["the numbers of two removed at once", [GST, of("qst", "9"), own(levy, "7")], [hst, qst, levy], [qst], [of("qst", "9")]],
   ])("%s", (_what, numbers, before, after, want) => {
     expect(followTaxes(numbers, "CA", before, after)).toEqual(want);
@@ -317,6 +322,11 @@ describe("a tax renamed or removed takes its number with it", () => {
 
 describe("a tax's own number, as it is kept", () => {
   const fee = tax(4, "Bottle fee");
+  it("one typed in Settings by a tax's name is that tax's, and one by any other name is nobody's", () => {
+    const typedAs = (label: string) => readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value: "555", taxRateId: null }] }, "CA", undefined, [fee]);
+    for (const label of ["Bottle fee", "bottle  FEE", "Bottle fee number"]) expect([label, typedAs(label)]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [own(fee, "555")] } }]);
+    for (const label of ["Bottle", "TEST", "Fee number"]) expect([label, typedAs(label)]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [plain(label, "555")] } }]);
+  });
   const typed = (over: Partial<TaxNumber>) => ({ registeredName: null, numbers: [{ ...own(fee, "555"), ...over }] });
   it("is called by the tax's name, whatever was sent, however long the name; one whose tax is gone is refused", () => {
     expect(readTaxDetails(typed({ label: "GSTIN" }), "CA", undefined, [fee])).toEqual({ ok: true, details: { registeredName: null, numbers: [own(fee, "555")] } });
