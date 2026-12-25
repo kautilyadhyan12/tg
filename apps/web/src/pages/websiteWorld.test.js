@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ART_KINDS } from './websiteArt';
 import { EXERCISES, PACE } from './websitePeople';
 import { styleRules, styleSaid } from './websiteTestPage';
-import { pushOut, townOf } from './websiteTown';
+import { townOf } from './websiteTown';
 import { showroom } from './websiteWalk';
 import { openWorld } from './websiteWorldFile';
 import { MATERIALS } from './websiteWorldShaders';
@@ -20,7 +20,6 @@ for (const look of ['showroom', 'drive']) for (const kind of ART_KINDS) HEADS[`$
 /** Where a place's file has its signs; which still pictures a name is written in is the page's own (`seen`). */
 const SIGNED = Object.fromEntries(Object.entries({ showroom: HALL_SIGNS, drive: TOWN_SIGNS }).map(([look, signs]) => [look, signs.map((sign) => Object.fromEntries(Object.entries(sign).filter(([key]) => key !== 'seen')))]));
 const STOPS = ['about', 'memberships', 'facilities', 'visit'];
-const REST = { keys: new Set(), pull: null };
 
 describe('the places’ files', () => {
   it.each(Object.keys(HEADS))('%s: ten photos hang, the name goes where the page says, and no more materials than a phone keeps', (which) => {
@@ -84,23 +83,11 @@ describe('the still picture stands where the place starts', () => {
 });
 
 describe('a finger on the picture', () => {
-  /** How much a selector weighs: its classes and attributes, then its tags; of an `:is`, the heaviest it holds. */
-  const weight = (selector) => {
-    const [plain, held] = [selector.replace(/:is\(([^()]*)\)/g, ''), [...selector.matchAll(/:is\(([^()]*)\)/g)].map((m) => Math.max(...m[1].split(/,\s*/).map(weight)))];
-    const names = plain.replace(/\.[\w-]+|\[[^\]]*\]/g, ' # ');
-    return names.split('#').length - 1 + (names.match(/\b[a-z]+\b/g) ?? []).length / 100 + held.reduce((sum, w) => sum + w, 0);
-  };
-
-  // Found with a real finger on 2026-12-25: the page scrolled under the thumb, and the car was given back at once.
-  it('drives while the visitor drives: what lets the page scroll never outweighs it', () => {
-    const css = readFileSync(new URL('websiteWorld.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*touch-action[^{}]*)\}/g)].flatMap(([, on, what]) => on.trim().split(/,(?![^()]*\))/).map((one) => ({ on: one.trim(), what })));
-    const driving = rules.filter(({ on }) => on.includes('[data-driving]'));
-    expect(driving.map(({ what }) => /touch-action: (\w+)/.exec(what)[1])).toEqual(['none']);
-    const scrolls = rules.filter(({ on, what }) => on.endsWith('.pg-pin') && what.includes('pan-y'));
-    expect(scrolls).toHaveLength(1);
-    expect(weight(":is(.a, .b)[c='d'] :is(.e, [f='g'][h] > button)")).toBeCloseTo(4.01, 5);
-    expect(weight(driving[0].on)).toBeGreaterThan(weight(scrolls[0].on));
+  it('always scrolls the page up and down, and two zoom it: neither style takes that from it', () => {
+    const css = readFileSync(new URL('websiteWorld.css', import.meta.url), 'utf8');
+    const taken = [...css.matchAll(/touch-action: ([^;]+);/g)].map(([, what]) => what);
+    expect(taken.length).toBeGreaterThan(0);
+    expect(new Set(taken)).toEqual(new Set(['pan-y pinch-zoom']));
   });
 });
 
@@ -153,41 +140,17 @@ describe('the walk through Showroom', () => {
 describe('Drive’s town', () => {
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-  it.each(ART_KINDS)('%s: driven every way for a minute, the car goes through nobody and nothing, and never out of the town', (kind) => {
-    const head = HEADS[`drive ${kind}`];
-    const { blocks } = head.marks.more;
-    const town = townOf(head);
-    // The same ways each time: a line of numbers with no pattern the town could follow.
-    let seed = 7;
-    const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    let way = 0;
-    for (const p of [0, 0.25, 0.5, 1]) {
-      town.take(p, STOPS);
-      for (let i = 0; i < 900; i += 1) {
-        if (i % 45 === 0) way = next() * Math.PI * 2;
-        town.step(1 / 60, { keys: new Set(), pull: [Math.sin(way) * 120, Math.cos(way) * 120] });
-        const car = town.car();
-        expect(car.x).toBeGreaterThan(-34);
-        expect(car.x).toBeLessThan(36);
-        expect(car.z).toBeGreaterThan(-37);
-        expect(car.z).toBeLessThan(48);
-        const ends = [0.74, -0.74].map((end) => ({ x: car.x + Math.sin(car.turn) * end, z: car.z + Math.cos(car.turn) * end }));
-        for (const end of ends) {
-          const out = { ...end };
-          pushOut(out, 0.7, blocks, () => {});
-          expect(far(out, end), JSON.stringify(car)).toBeLessThan(0.45);
-        }
-      }
-    }
-  });
-
-  it.each(ART_KINDS)('%s: scrolled from end to end, slowly and at a run, the car goes through nobody', (kind) => {
+  it.each(ART_KINDS)('%s: scrolled from end to end, slowly and at a run, the car goes through nobody and nothing', (kind) => {
+    const { blocks } = HEADS[`drive ${kind}`].marks.more;
+    /** How far a point is from what stands there: round (`[x, z, r]`) or square (`[x0, z0, x1, z1]`). */
+    const off = (at, block) => (block.length === 3 ? Math.hypot(at.x - block[0], at.z - block[1]) - block[2] : Math.hypot(Math.max(block[0] - at.x, 0, at.x - block[2]), Math.max(block[1] - at.z, 0, at.z - block[3])));
+    let hits = Infinity;
     const town = townOf(HEADS[`drive ${kind}`]);
     let nearest = Infinity;
     for (const speed of [0.0004, 0.002, 0.02]) {
       for (let p = 0; p <= 1; p += speed) {
         town.wake();
-        town.step(1 / 60, REST);
+        town.step(1 / 60);
         const { moves, under } = town.first({ p, stops: STOPS, wide: true });
         if (moves.car === undefined) continue;
         const [x, , z] = moves.car.by;
@@ -196,42 +159,13 @@ describe('Drive’s town', () => {
         for (const end of [0.74, 0, -0.74]) {
           const at = { x: x + Math.sin(moves.car.turn) * end, z: z + Math.cos(moves.car.turn) * end };
           for (const one of people) nearest = Math.min(nearest, far(at, one));
+          for (const block of blocks) hits = Math.min(hits, off(at, block));
         }
       }
     }
     // The car is 0.7 to each side of its middle, a person 0.35.
     expect(nearest).toBeGreaterThan(1.05);
-  });
-
-  it('the arrow keys drive it on, back and round', () => {
-    const town = townOf(HEADS['drive gym']);
-    const drive = (keys, frames) => {
-      for (let i = 0; i < frames; i += 1) town.step(1 / 60, { keys: new Set(keys), pull: null });
-      return town.car();
-    };
-    town.take(0, STOPS);
-    const from = town.car();
-    const on = drive(['on'], 40);
-    const ahead = (a, b) => (b.x - a.x) * Math.sin(a.turn) + (b.z - a.z) * Math.cos(a.turn);
-    expect(ahead(from, on)).toBeGreaterThan(1);
-    const stops = drive([], 200);
-    expect(ahead(stops, drive(['back'], 40))).toBeLessThan(-0.5);
-    drive([], 200);
-    const before = town.car().turn;
-    drive(['on', 'left'], 30);
-    expect(town.car().turn).toBeGreaterThan(before);
-  });
-
-  it('by a place of the page’s it says which; a business with fewer stops is told of its own alone', () => {
-    const town = townOf(HEADS['drive gym']);
-    for (const stops of [STOPS, ['memberships', 'touch']]) {
-      stops.forEach((stop, i) => {
-        town.take((i + 1) / stops.length, stops);
-        expect(town.nearStop(stops), stop).toBe(i);
-      });
-      town.take(0, stops);
-      expect(town.nearStop(stops)).toBeNull();
-    }
+    expect(hits).toBeGreaterThan(0.7);
   });
 
   it.each(ART_KINDS)('%s: at every stop the car stands on its track, the gate up for it, and people are what is seen first', (kind) => {
@@ -247,22 +181,18 @@ describe('Drive’s town', () => {
   });
 
   // A page nobody touches asks nothing of a phone's battery.
-  it('a few seconds after the last scroll or press it rests, and trains on when somebody is back', () => {
+  it('a few seconds after the last scroll it rests, and trains on when somebody is back', () => {
     const town = townOf(HEADS['drive gym']);
     const runs = () => {
       let frames = 0;
-      while (town.step(1 / 60, REST) && frames < 2000) frames += 1;
+      while (town.step(1 / 60) && frames < 2000) frames += 1;
       return frames;
     };
     const first = runs();
     expect(first).toBeGreaterThan(200);
     expect(first).toBeLessThan(500);
-    expect(town.step(1 / 60, REST)).toBe(false);
+    expect(town.step(1 / 60)).toBe(false);
     town.wake();
-    expect(town.step(1 / 60, REST)).toBe(true);
-    // Given back the wheel, it settles too.
-    town.take(0, STOPS);
-    town.give();
-    expect(runs()).toBeLessThan(500);
+    expect(town.step(1 / 60)).toBe(true);
   });
 });

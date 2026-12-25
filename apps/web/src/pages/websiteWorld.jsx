@@ -92,8 +92,8 @@ const A_PRESS = 6;
 /** How far a finger drawn all the way across turns the head: against the way it goes, as if the place were pulled along. */
 const DRAWN = -1.1;
 
-/** Looking round by the mouse or a finger, and a press on one of the business's photos (`open`). `driving`: the pointer drives instead. */
-function useLookingRound(at, open, driving) {
+/** Looking round by the mouse or a finger, and a press on one of the business's photos (`open`). */
+function useLookingRound(at, open) {
   const { desk, run } = useWorld();
   const opens = useRef(open);
   useEffect(() => {
@@ -101,7 +101,7 @@ function useLookingRound(at, open, driving) {
   });
   useEffect(() => {
     const pin = at.current;
-    if (run === null || driving || pin === null) return undefined;
+    if (run === null || pin === null) return undefined;
     const heard = hearsMouse(pin);
     const covered = heard !== pin;
     let press = null;
@@ -148,16 +148,17 @@ function useLookingRound(at, open, driving) {
       pin.style.cursor = '';
       look(0, 0);
     };
-  }, [at, run, driving, desk]);
+  }, [at, run, desk]);
 }
 
-/** The first screen. `longer`, `says` and `aside`: `StageFirst`'s; `driving`: the visitor drives; `stage`: the ref its held screen is given to. */
-export function WorldFirst({ art, page, wheel, longer, says, aside = null, driving = false, stage, ...first }) {
+/** The first screen. `longer`: `StageFirst`'s. */
+export function WorldFirst({ art, page, wheel, longer, ...first }) {
+  const stage = useRef(null);
   const { desk } = useWorld();
   const { on } = useMoves();
   const live = useLive();
   const paint = useCallback((_box, p) => desk.tell('first', p ?? 0), [desk]);
-  useLookingRound(stage, wheel.open, driving);
+  useLookingRound(stage, wheel.open);
   const see = wheel.photos.length === 0 ? null : () => wheel.open(wheel.photos[0]);
   return (
     <StageFirst
@@ -165,7 +166,6 @@ export function WorldFirst({ art, page, wheel, longer, says, aside = null, drivi
       page={page}
       paint={paint}
       longer={longer}
-      says={says}
       pin={stage}
       more={
         see !== null && on ? (
@@ -180,9 +180,7 @@ export function WorldFirst({ art, page, wheel, longer, says, aside = null, drivi
           <button type="button" className="pg-btn pg-btn-2 pg-aside" onClick={see}>
             See our photos
           </button>
-        ) : (
-          aside
-        )
+        ) : null
       }
     >
       <WorldBox name="first" art={art} page={page} />

@@ -22,12 +22,11 @@
 [data-motion='on'] .pg-world-comes { animation: pg-world-comes 0.5s ease-out; }
 @keyframes pg-world-comes { from { opacity: 0; } }
 
-/* A finger drawn sideways looks round; up and down the page scrolls, and two fingers zoom it, as ever. While they drive, a thumb is the wheel. */
+/* A finger drawn sideways looks round; up and down the page scrolls, and two fingers zoom it, as ever. */
 :is(.pg-showroom, .pg-drive)[data-motion='on'] .pg-pin,
 :is(.pg-showroom, .pg-drive)[data-motion='on'] [data-part='top'][data-covered] > button { touch-action: pan-y pinch-zoom; }
-.pg-drive[data-motion='on'] .pg-pin[data-driving] { touch-action: none; user-select: none; }
 
-/* Drive it yourself, and on a still page See our photos: over the picture, out of the words' way. */
+/* See our photos, on a still page: over the picture, out of the words' way. */
 .pg-stage > .pg-aside { position: absolute; z-index: 8; top: 14px; left: var(--pg-pad); box-shadow: 0 6px 20px var(--pg-shadow); }
 /* However long the words are, they start under it; and a folded phone's narrow cover has the longest a little smaller, to hold them all. */
 .pg-stage:has(> .pg-aside) .pg-side::before { min-height: 66px; }
@@ -37,12 +36,6 @@
 }
 /* The offer over the page puts the foot of the first screen under the window's. */
 .pg-in:has(.pg-offer) .pg-stage > .pg-aside { --up: 72px; }
-.pg-pin[data-near='yes'] .pg-steer { visibility: hidden; }
-.pg-steer-thumb { display: none; }
-@media (pointer: coarse) {
-  .pg-steer-keys { display: none; }
-  .pg-steer-thumb { display: block; }
-}
 
 :is(.pg-showroom, .pg-drive) .pg-band { height: clamp(250px, 30cqw, 430px); }
 
@@ -65,6 +58,6 @@
   }
 }
 @media print {
-  .pg-world-live, .pg-stage > .pg-aside, .pg-steer { display: none; }
+  .pg-world-live, .pg-stage > .pg-aside { display: none; }
   .pg-world .pg-shot { visibility: visible !important; }
 }

@@ -96,16 +96,12 @@ describe('nothing a visitor needs is taken off the screen', () => {
       '@media print .pg-stage .pg-stops',
       '@media print :is(.pg-xray, .pg-liquid, .pg-dots) [data-rise]::after',
       '@media (max-height: 479px) .pg-stage .pg-stops',
-      // Showroom and Drive: the name in the still picture of the other screen; the still picture, once the place is drawn over it; how to
-      // drive, by a stop, whose words stand there then, and the half of it that is not for this hand; and on paper the drawn place, which
-      // prints empty, and what is pressed.
+      // Showroom and Drive: the name in the still picture of the other screen; the still picture, once the place is drawn over it; and
+      // on paper the drawn place, which prints empty, and what is pressed.
       ".pg-shot-name[data-screen='wide']",
       '.pg-world:has(> [data-live]) .pg-shot',
-      ".pg-pin[data-near='yes'] .pg-steer",
-      '.pg-steer-thumb',
-      '@media (pointer: coarse) .pg-steer-keys',
       "@media (min-width: 900px), (orientation: landscape) @container (min-width: 760px) .pg-shot-name[data-screen='phone']",
-      '@media print .pg-world-live, .pg-stage > .pg-aside, .pg-steer',
+      '@media print .pg-world-live, .pg-stage > .pg-aside',
       // X-ray's lens, until the mouse is over the picture; and the plan over a photo, on paper.
       '.pg-lens',
       '@media print .pg-xray .pg-frames .pg-frame::after',

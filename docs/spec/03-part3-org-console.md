@@ -7627,9 +7627,8 @@ screen: the same stops over the picture, the same still page, the same limits, a
 screen: the same stops, the same still page, the same limits.
 - *Showroom:* scrolling walks in through the front door, past the desk and the photos on the wall, into the room people train in. A mouse, or a
   finger moved sideways, looks round; up and down scrolls the page as ever.
-- *Drive:* a little town where people train, and a small car that scrolling takes round its track; people come first, the car second (Kd). **Drive
-  it yourself** gives the visitor the car: the arrow keys, the mouse button held, or a thumb. By a place of the page's the words of that stop
-  stand beside it. Scrolling, Escape or **Stop driving** gives it back. The car goes through nobody.
+- *Drive:* a little town where people train, and a small car that scrolling takes round its track; people come first, the car second (Kd).
+  Nobody drives it by hand: there is no button for it, on a phone or a computer (Kd). The car goes through nobody.
 - *Every kind of business has its own of both* (Kd): the gym, the studio, the CrossFit box, the yoga studio, the Pilates studio and the personal trainer
   (a clinic has the trainer's), each with its own equipment, exercises, gate and sign. The business's name is over the door and its colour on
   the equipment.

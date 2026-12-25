@@ -82,9 +82,8 @@ function Stop({ stop, n, of, picture }) {
 
 /** The first screen. `more` stands after the buttons. `children` is the design's picture and `paint(picture, p, n)` moves it past its `n` stops, 0 to 1, null for the still one.
  *  `today`: today's hours, as the top of every look says them; `stops`: `stageStops`; `pictures`: a drawing for each, by its key. `longer`: how
- *  many screens more than its stops it takes to scroll through; `says(pin, p)` shows its words; `aside` stands over the picture; `pin`: a ref for the screen
- *  that is held. */
-export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, more = null, longer = 0, says = paintWords, aside = null, pin = null, children }) {
+ *  many screens more than its stops it takes to scroll through; `aside` stands over the picture; `pin`: a ref for the screen that is held. */
+export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, more = null, longer = 0, aside = null, pin = null, children }) {
   const tall = useRef(null);
   const { on } = useMoves();
   const move = useCallback(
@@ -94,9 +93,9 @@ export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, 
       // The picture first: it may ask how wide it is, which costs nothing while nobody has written yet.
       // At rest at the very top it is the still picture; at rest anywhere else it stays as it is.
       paint(held.firstElementChild, p === 0 && !moving ? null : p, stops.length);
-      says(held, p);
+      paintWords(held, p);
     },
-    [paint, says, stops.length],
+    [paint, stops.length],
   );
   useHeldScreen(tall, move);
   const toStart = useBackToStart(tall);

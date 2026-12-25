@@ -6,15 +6,13 @@ import { createContext, useContext } from 'react';
 /** How far the page is past the band and the last picture before it has said so: half way, as their still pictures are. */
 export const HALF = 0.5;
 
-/** `boxes` by name, how far past each the page is (`at`), how far the visitor looks round (`head`), what they drive with (`hand`), the keys of the
- *  page's stops (`stops`) and the business's photo in each place one hangs, null where it is one of ours (`photos`). `run`: the place, while there
- *  is one. */
+/** `boxes` by name, how far past each the page is (`at`), how far the visitor looks round (`head`), the keys of the page's stops (`stops`)
+ *  and the business's photo in each place one hangs, null where it is one of ours (`photos`). `run`: the place, while there is one. */
 export function worldDesk() {
   const desk = {
     boxes: new Map(),
     at: { first: 0, band: HALF, close: HALF },
     head: [0, 0],
-    hand: { keys: new Set(), pull: null },
     stops: [],
     photos: [],
     run: null,
@@ -37,20 +35,6 @@ export function worldDesk() {
     look(across, up) {
       desk.head = [across, up];
       desk.wake();
-    },
-    /** What the visitor drives with: a key's way pressed or let go, and how far from the car they pull, null for not at all. */
-    press(way) {
-      desk.hand.keys.add(way);
-      desk.wake();
-    },
-    lift: (way) => desk.hand.keys.delete(way),
-    pull(by) {
-      desk.hand.pull = by;
-      desk.wake();
-    },
-    letGo() {
-      desk.hand.keys.clear();
-      desk.pull(null);
     },
     wake: () => desk.run?.wake(),
   };

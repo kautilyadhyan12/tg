@@ -109,20 +109,18 @@ export function runWorld(desk, { files, photos, name, colours, makes, isWide, re
       const turned = 1 - Math.exp(-dt * 5);
       shown.head = shown.head.map((v, i) => v + (desk.head[i] - v) * turned);
       moves ||= shown.head.some((v, i) => Math.abs(v - desk.head[i]) > 0.001);
-      moves = style.step?.(dt, desk.hand) === true || moves;
+      moves = style.step?.(dt) === true || moves;
     } else {
       const gap = desk.at[where] - shown[where];
       shown[where] += gap * near;
       moves = Math.abs(gap) > 0.0001;
-      moves = style.step?.(dt, desk.hand) === true || moves;
+      moves = style.step?.(dt) === true || moves;
     }
     world.draw(viewNow());
-    told?.();
     if (last !== 0) frame(ms);
     last = moves ? now : 0;
     if (moves) want();
   };
-  let told = null;
   const want = () => {
     if (turn === 0 && going && world !== null) turn = requestAnimationFrame(tick);
   };
@@ -161,10 +159,6 @@ export function runWorld(desk, { files, photos, name, colours, makes, isWide, re
       const { left, top, width, height } = canvas.getBoundingClientRect();
       const [across, down] = [(x - left) / width, (y - top) / height];
       return across < 0 || across > 1 || down < 0 || down > 1 ? null : world.photoAt(across, down);
-    },
-    /** `tell` is called after every picture, for whoever says words beside it; null for nobody. */
-    onDrawn(tell) {
-      told = tell;
     },
   };
   const begin = async () => {

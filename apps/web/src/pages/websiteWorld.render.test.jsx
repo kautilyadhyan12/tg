@@ -1,7 +1,7 @@
 // Showroom and Drive with their 3D place on the page (ROADMAP Stage 2 item 29, Q13-d).
 //
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: hide a price or a Join behind a picture that moves, or show something the business
-// chose to hide. `websiteStyles.render.test.jsx` holds the two to Clean before the place has come; here it has come, is driven, fails, and is
+// chose to hide. `websiteStyles.render.test.jsx` holds the two to Clean before the place has come; here it has come, fails, and is
 // made again, and a visitor is still given exactly what the same website gives in Clean.
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -21,7 +21,7 @@ vi.mock('./websiteWorldRun', () => ({
       return () => {};
     }
     const style = told.makes(place.head);
-    desk.run = { wake: () => {}, style: () => style, photoAt: () => place.under, onDrawn: (tell) => (place.told = tell) };
+    desk.run = { wake: () => {}, style: () => style, photoAt: () => place.under };
     told.ready();
     return () => {
       one.stopped = true;
@@ -73,21 +73,19 @@ const clean = (page) => {
 };
 
 describe('the worst thing: with the place on the page a visitor is given what the same website gives in Clean', () => {
+  // No button of their own: Kd, 2026-12-25, of "Drive it yourself": "not needed", on a phone and then on a computer.
   it.each([
-    ['showroom', 'the whole website', WHOLE, []],
-    ['drive', 'the whole website', WHOLE, ['Drive it yourself']],
-    ['showroom', 'with memberships hidden', { ...WHOLE, parts: WHOLE.parts.filter((one) => one !== 'memberships') }, []],
-    ['drive', 'with memberships hidden', { ...WHOLE, parts: WHOLE.parts.filter((one) => one !== 'memberships') }, ['Drive it yourself']],
-    ['showroom', 'with every part hidden', { ...WHOLE, coaches: [], parts: [] }, []],
-    ['drive', 'with every part hidden', { ...WHOLE, coaches: [], parts: [] }, ['Drive it yourself']],
-  ])('%s, %s: every word, photo, link and button, and its own one button', async (look, _, page, own) => {
+    ['showroom', 'the whole website', WHOLE],
+    ['drive', 'the whole website', WHOLE],
+    ['showroom', 'with memberships hidden', { ...WHOLE, parts: WHOLE.parts.filter((one) => one !== 'memberships') }],
+    ['drive', 'with memberships hidden', { ...WHOLE, parts: WHOLE.parts.filter((one) => one !== 'memberships') }],
+    ['showroom', 'with every part hidden', { ...WHOLE, coaches: [], parts: [] }],
+    ['drive', 'with every part hidden', { ...WHOLE, coaches: [], parts: [] }],
+  ])('%s, %s: every word, photo, link and button, and not one more', async (look, _, page) => {
     const want = clean(page);
     await come(page, look);
     expect(root().dataset.motion).toBe('on');
-    const got = given();
-    expect(got.buttons).toEqual([...want.buttons, ...own].sort());
-    expect(got.words).toEqual([...want.words, ...own].sort());
-    expect({ ...got, buttons: [], words: [] }).toEqual({ ...want, buttons: [], words: [] });
+    expect(given()).toEqual(want);
   });
 
   it.each(['showroom', 'drive'])('%s, where the place cannot be drawn: the still page, whole, and nothing waits', async (look) => {
@@ -109,116 +107,6 @@ describe('the worst thing: with the place on the page a visitor is given what th
     await act(async () => {});
     expect(place.runs).toHaveLength(0);
     expect(document.querySelectorAll('canvas')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Drive it yourself' })).toBeNull();
-  });
-});
-
-describe('driving', () => {
-  const start = async (page = WHOLE) => {
-    const drawn = await come(page, 'drive');
-    fireEvent.click(screen.getByRole('button', { name: 'Drive it yourself' }));
-    return { ...drawn, desk: place.runs.at(-1).desk };
-  };
-  const seen = (el) => el.style.visibility === 'visible' && el.style.opacity === '1';
-  const stops = () => [...document.querySelectorAll('.pg-stop')];
-
-  it('says how, in words for keys and for a thumb, and the same button stops it', async () => {
-    const { desk } = await start();
-    expect(screen.getByRole('status').textContent).toContain('You are driving');
-    expect(screen.getByText(/arrow keys/)).toBeTruthy();
-    expect(screen.getByText(/thumb/)).toBeTruthy();
-    expect(desk.run.style().driving()).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Stop driving' }));
-    expect(desk.run.style().driving()).toBe(false);
-    expect(screen.queryByRole('status')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Drive it yourself' })).toBeTruthy();
-  });
-
-  it('by the cards it shows the memberships, each price with its own, and further off none', async () => {
-    const { desk } = await start();
-    expect(stops().some(seen)).toBe(false);
-    expect(pin().dataset.near).toBe('no');
-    desk.run.style().take(0.5, desk.stops);
-    act(() => place.told());
-    expect(stops().map(seen)).toEqual([false, true, false, false]);
-    expect([...stops()[1].querySelectorAll('li')].map((li) => [...li.children].map((one) => one.textContent))).toEqual([['Gold Monthly', '£45.00 every month'], ['Free week', 'Free']]);
-    expect(pin().dataset.near).toBe('yes');
-    desk.run.style().take(0, desk.stops);
-    act(() => place.told());
-    expect(stops().some(seen)).toBe(false);
-  });
-
-  it('memberships hidden by the business: driving never shows a price', async () => {
-    const { desk } = await start({ ...WHOLE, parts: WHOLE.parts.filter((one) => one !== 'memberships') });
-    for (let i = 0; i <= 20; i += 1) {
-      desk.run.style().take(i / 20, desk.stops);
-      act(() => place.told());
-    }
-    expect(document.body.textContent).not.toContain('£45.00');
-  });
-
-  it('the arrow keys drive and do not scroll; a letter typed in the form, or a shortcut, is left alone', async () => {
-    const { desk } = await start();
-    const { keys } = desk.hand;
-    // `fireEvent` answers false where the page kept the key for itself.
-    expect(fireEvent.keyDown(window, { key: 'ArrowUp' })).toBe(false);
-    expect([...keys]).toEqual(['on']);
-    fireEvent.keyUp(window, { key: 'ArrowUp' });
-    expect([...keys]).toEqual([]);
-    expect(fireEvent.keyDown(window, { key: 'a', ctrlKey: true })).toBe(true);
-    const field = document.querySelector('#pg-contact input, #pg-contact textarea');
-    expect(fireEvent.keyDown(field, { key: 'w' })).toBe(true);
-    expect(fireEvent.keyDown(window, { key: 'Tab' })).toBe(true);
-    expect([...keys]).toEqual([]);
-    // The window left with a key down: nobody drives on.
-    fireEvent.keyDown(window, { key: 'd' });
-    fireEvent.blur(window);
-    expect([...keys]).toEqual([]);
-  });
-
-  it.each([
-    ['a scroll', () => fireEvent.scroll(document)],
-    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
-  ])('%s gives the car back, the name stands there again, and the keys are the page’s', async (_, stop) => {
-    const { desk } = await start();
-    fireEvent.keyDown(window, { key: 'ArrowUp' });
-    act(() => stop());
-    expect(desk.run.style().driving()).toBe(false);
-    expect(document.querySelector('.pg-opening').style.visibility).toBe('');
-    expect(document.querySelector('.pg-opening').style.pointerEvents).toBe('');
-    expect(desk.hand.keys.size).toBe(0);
-    expect(fireEvent.keyDown(window, { key: 'ArrowUp' })).toBe(true);
-    expect(pin().dataset.driving).toBeUndefined();
-  });
-
-  it('a thumb pulls from where it is put down, the mouse from the car; let go, nothing pulls', async () => {
-    const { desk } = await start();
-    press(pin(), 'pointerdown', 300, 400, { pointerType: 'touch' });
-    expect(desk.hand.pull).toEqual([0, 0]);
-    press(pin(), 'pointermove', 340, 380, { pointerType: 'touch' });
-    expect(desk.hand.pull).toEqual([40, -20]);
-    press(pin(), 'pointerup', 340, 380, { pointerType: 'touch' });
-    expect(desk.hand.pull).toBeNull();
-    press(pin(), 'pointerdown', 840, 400);
-    expect(desk.hand.pull).toEqual([200, 100]);
-    press(pin(), 'pointercancel', 840, 400);
-    expect(desk.hand.pull).toBeNull();
-  });
-
-  it('a link in the words is still a link: pressed, it is not a pull', async () => {
-    const { desk } = await start();
-    press(document.querySelector('.pg-stop a'), 'pointerdown', 100, 400);
-    expect(desk.hand.pull).toBeNull();
-  });
-
-  it('the place is made again while they drive (Your website): nobody is left driving in the old one', async () => {
-    const { again } = await start();
-    again({ ...WHOLE, name: 'Canal Street Strength' });
-    await waitFor(() => expect(place.runs).toHaveLength(2));
-    await act(async () => {});
-    expect(place.runs[0].stopped).toBe(true);
-    expect(screen.getByRole('button', { name: 'Drive it yourself' })).toBeTruthy();
-    expect(pin().dataset.driving).toBeUndefined();
   });
 });
 

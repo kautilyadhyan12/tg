@@ -1,4 +1,3 @@
-import { useRef } from 'react';
 import { WorldAround, WorldBand, WorldClose, WorldFirst } from './websiteWorld';
 import { HALL_SIGNS, hallStills } from './websiteWorldStills';
 
@@ -9,10 +8,6 @@ import { HALL_SIGNS, hallStills } from './websiteWorldStills';
 const SHOWROOM = { code: () => import('./websiteWalk').then(({ showroom }) => () => showroom), signs: HALL_SIGNS, stills: { ...hallStills, band: null } };
 
 export const ShowroomAround = (props) => <WorldAround {...props} style={SHOWROOM} />;
-
-export function ShowroomFirst(props) {
-  const stage = useRef(null);
-  return <WorldFirst {...props} stage={stage} longer={1} />;
-}
+export const ShowroomFirst = (props) => <WorldFirst {...props} longer={1} />;
 export const ShowroomBand = WorldBand;
 export const ShowroomClose = WorldClose;
