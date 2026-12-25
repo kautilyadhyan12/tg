@@ -4694,6 +4694,110 @@ Business Practices and Consumer Protection Act. India: RBI's e-mandate framework
 tokenisation circulars, NPCI's UPI AutoPay rules (through a news report). The UK and Australia
 were read for later launches. The page Kd read: https://claude.ai/artifact/LozrQsQoCoRHpR9iEu32nz.
 
+### 14.9 Tax numbers on receipts (ROADMAP Stage 2 item 30; `rulings/2026-12-25-web-jobs-plan.md`)
+
+*(ADDED 2026-12-25 as a plan; nothing is built. 30a then 30b in the web folder, 30c in feature folder 1 as Stage 5
+item 16e, 30d the two extra passes. Each job's own plan reads the tax office's page again before any code.)*
+
+Kd asked for "GST billing" and "GST-compliant invoices for india", then what the United States and Canada need. A
+receipt already holds nearly all that the tax offices ask for (14.3, 18g-i and 18b-iii to 18b-v): its number, the day,
+who it is for, each thing sold, the discount, each tax by its name, percentage and amount, the total and how it was
+paid. What it lacks is **the business's own tax number**, and for India the document's name, the place of supply and
+the service code. No outside service and no cost.
+
+**The worst thing it could do to a real person.** 30a: a receipt printed with a tax number that is wrong, or another
+business's, which a member's employer then claims tax against. 30b: a person's own government identity number typed into
+the box and kept, which 11.2 says is never kept. Each is its job's first test.
+
+**What a receipt must show, by country** (sources at the end).
+
+| Country | What its tax office asks for | Missing today |
+|---|---|---|
+| India | Rule 46: the business's name, address and GSTIN · a serial number of at most 16 characters, unique in a financial year · the day · the buyer's name, and GSTIN where the buyer is registered · the HSN or SAC code · the value taxed · each tax's rate and amount (CGST and SGST, or IGST) · the place of supply with the State's name and code. No signature on an electronic invoice. | the GSTIN · the code · the place of supply · the name "Tax invoice" · a buyer's GSTIN |
+| Canada | Under $100: the business's name, the day, the total. $100 to $499.99: also its GST/HST registration number, and the tax or that the price holds it. $500 or more: also the buyer's name, a description, the terms of payment. | the registration number |
+| United States | No national sales tax and no national number. New York, Texas, Florida and California each ask for the tax as its own line with its amount (Texas and California also allow a price that holds it, said in writing). | nothing: the box below stays optional |
+| Australia | The words "Tax invoice", the ABN, the day, a description, the GST. | "Tax invoice" and the ABN |
+| United Kingdom, Ireland, France, Spain, Japan | The business's VAT or registration number. | the number |
+
+What other apps do for a United States business is what KWAZO does: the business types its own named rates and picks
+them for a membership or a product, and the receipt shows the tax (PushPress, Mindbody, Gymdesk, Glofox, Wodify). None
+of them works out a rate, and no help page of theirs was found that prints a tax number on a US receipt.
+
+**30a. The business's tax numbers, and India's tax invoice.**
+- **Where.** Settings, in the box that holds the business's postal address (the one a receipt already asks for):
+  **Tax numbers**, up to three. Each is a kind picked from the country's own list, and the number: India **GSTIN** ·
+  Canada **GST/HST number**, **QST number**, **PST number** · the United Kingdom, Ireland, France and Spain **VAT
+  number** · Australia **ABN** · Japan **Registration number** · the United States **Tax ID** · and **Other**, with a
+  label of its own of up to 30 characters. Saved by whoever may change the business's details. The job's plan says
+  whether a changed tax number is one of the risky changes an owner is told of (Stage 4 item 26).
+- **What is checked.** A number is 1 to 30 letters, digits, spaces and hyphens. India's GSTIN alone is judged, by ONE
+  pure rule in `packages/shared` with a table test of real published numbers and wrong ones: 15 characters, the first
+  two a State's code; its last, check character too, once the published rule has been read on the government's own
+  page. Every other country's number is kept as typed: a rule nobody verified would refuse a real number.
+- **On the receipt.** Under the business's name and address, each number with its label ("GSTIN 18ABCDE1234F1Z5"): on
+  the desk's receipt, its print, the payments download (18n) and the receipt a member reads in the app (30c).
+- **A receipt says what was true on its day.** It shows the tax numbers, and the name below, that the business held on
+  the day it was taken, as a membership keeps the rate it was sold with (18b-iii). A number saved later is never put
+  on an earlier receipt, and a changed number leaves earlier receipts with the old one.
+- **India only.**
+  - Beside the GSTIN, one pick: **Registered, charges GST** · **Composition scheme** · **Not registered**. It names
+    the document. A registered business's receipt that charges tax reads **Tax invoice**. A composition business's
+    reads **Bill of supply**, with "Composition taxable person, not eligible to collect tax on supplies" at its top.
+    Everything else stays **Receipt**. A refund of a tax invoice reads **Credit note** and names that invoice's
+    number and day, as a refund's receipt already names the receipt it gives back for.
+  - **Place of supply**: the State's name and code, read from the GSTIN's first two digits ("Place of supply: Assam
+    (18)"), from a table taken from the government's own list.
+  - **HSN or SAC code**: an optional box on a line of the price list and on a product, printed beside that line. The
+    app suggests none.
+  - CGST and SGST are two tax rates on one line, as 18b-v built; the receipt already prints each.
+  - **Open for 30a's plan:** one count numbers payments, sales and refunds together (18g-i), so a business's tax
+    invoices have gaps where a refund took a number. The plan reads Rule 46(b), Rule 53 and how Tally and Zoho number
+    credit notes, and says whether an Indian business's refunds need a series of their own. Whatever it decides
+    starts the day a GSTIN is saved: a number already given is never changed.
+- **Australia.** A receipt that charges GST at a business with an ABN reads **Tax invoice**.
+- **Nothing hidden.** On a receipt that charges tax, at a business with no tax number, whoever may add one reads a
+  button in the country's own word ("Add your GSTIN") that opens that box; nobody else reads anything, as with the
+  missing address.
+- **The app never picks a rate**, as today (18b-iii). Tax sites report India's rate for gyms, fitness centres and yoga
+  at 5% with no input tax credit since 22 September 2025, 18% before: the business types its own.
+
+**30b. A buyer's company tax number, and tax for the accountant.**
+- On a person's page, with their details: **Their company's tax number**, optional, with the same list of kinds. It is
+  printed on receipts that name them as the buyer ("Buyer's GSTIN …"), and where somebody else pays (18i) the
+  payer's is. Never asked for, and never shown to another member. India's is judged by 30a's rule.
+- **A person's own identity number is refused**, by 11.2's never-keep rule run on the box, with a sentence saying
+  that only a company's tax number goes here. Its table test uses real shapes of personal numbers from several
+  countries, and shapes the list has never met.
+- A receipt keeps the buyer's number of its day, as 30a's.
+- **Tax for the accountant.** The job first reads what Reports' money figures (16.5) and the payments download (18n)
+  already show. It adds only what is missing of: for a period, each tax by its name and rate, the value it was
+  charged on and the tax, with a download.
+
+**30c. The member's receipt in the phone app** (Stage 5 item 16e; feature folder 1): the receipt in My membership
+shows the same name, tax numbers, place of supply and codes, read from the one shared shape.
+
+**30d. The two extra passes** (CLAUDE.md §6), once, over 30a and 30b, before a business uses it.
+
+**Not built:** tax worked out by the app · a tax return filed · India's e-invoicing through the government's
+portal · a number put on a receipt taken before it was saved.
+
+**The privacy policy** (`packages/shared/src/legal.ts`) changes in 30b's pull request: a buyer's company tax number is
+a new thing kept about a person.
+
+**Where the facts came from (read 2026-12-25).** India: Rule 46 of the CGST Rules on CBIC's site
+(taxinformation.cbic.gov.in, chapter 6) and GST Council Circular 242/36/2024, for what an invoice holds and the
+buyer's details under ₹50,000; CBIC's composition rules for a bill of supply's words. NOT read on the government's
+own page: the notice of the 5% rate (reported as Notification 15/2025-Central Tax (Rate), SAC 999723, by a2ztaxcorp
+and taxscan), Rule 53 for a credit note, how many digits of an HSN code a small business must print, and whether a
+service business under the composition scheme prints the same words. Canada: the Canada Revenue Agency's chart on its
+"Input tax credits" page and guide RC4022 (the $100 and $500 steps since 20 April 2021). Quebec: Revenu Québec's
+"Preparing invoices" page has the same three steps; its row for the QST number was not read. United States: New
+York's bulletins TB-ST-770 and TB-ST-860, the Texas Comptroller's sales tax questions, Florida Statutes 212.07,
+California's Regulation 1700; not every State was read. Australia, the United Kingdom, the European countries and
+Japan: Stripe's guides only, not the tax offices' pages. The other apps: PushPress "Sales tax set-up and reporting",
+Mindbody "Point of Sale screen" and "Staff permissions: Settings", Gymdesk "Set up billing and payment processing",
+Glofox's sales tax pages for the United States and Canada, Wodify "Charging sales tax".
+
 ## 15. The gym's shared page
 
 *(ADDED 2026-09-22, the same planning chat: Part 6 of Kd's planning document — his
@@ -7819,6 +7923,71 @@ menu bar gains a link to it.
 - A member who pays the business from their own bank is recorded by staff as today: Record payment, Bank
   transfer.
 
+### 16.12 Send on WhatsApp (ROADMAP Stage 2 item 31; `rulings/2026-12-25-web-jobs-plan.md`)
+
+*(ADDED 2026-12-25 as a plan; nothing is built. 31a, then 31b, then 31c the two extra passes, in the second web
+folder.)*
+
+Kd asked for "Automatic WhatsApp reminders". The automatic messages (16.2) reach only somebody who has the app, and
+16.1 sends nothing outside it. WhatsApp sent by the app itself is Meta's paid service: a charge for every message
+(reported for India at about ₹0.115 for a reminder and ₹0.86 for an offer) and a registered company that Meta has
+verified, which KWAZO is not yet. Kd took the free way (*"your way of free is i agree"*): **staff press a button,
+WhatsApp opens on their own phone or computer with the words already written, and staff press Send.** The app sends
+nothing, pays nothing and needs nobody's approval. It is WhatsApp's own link, "click to chat", the one a business's
+website already uses (16.11, `packages/shared/src/gymPage.ts`), and it is how lead follow-ups by hand already work
+(16.3: the app says who is due, staff send from their own mailbox).
+
+**The worst thing it could do to a real person (31a):** WhatsApp opens on the wrong person's number, or with words
+that name the wrong day or the wrong amount, and staff send it. So ONE pure rule in `packages/shared` builds the
+link from one person's own row, and its table test is written first.
+
+**31a. The link's one rule, and a person's page.**
+- **The rule.** From one person, one occasion and the business: the link `https://wa.me/<digits>?text=<words>`,
+  or the reason there is none. The digits are the person's own phone with its country code and nothing else: a
+  number kept with its code (the member list's, 9.5) is used as it is, and one without is read with the business's
+  country by the rule the website's WhatsApp link uses. A number that cannot be read gives no link and the words
+  "Add the country code to this number", with a button that opens the box where the phone is changed. The words
+  are percent-encoded whole, so an "&" or a new line in them cannot cut the message short or add to the link.
+- **The words** are the ones the app already has for that occasion, exactly, filled in for that person: the
+  automatic message's words (16.10's table) for Welcome, Trial check-in, Trial ending, Membership ending, Payment
+  overdue, Birthday and We miss you; the come-back line staff pick (16.4); a lead's follow-up email's lines for its
+  step, without the subject (16.3). One wording for one thing. **Message on WhatsApp** opens an empty chat.
+- **Which occasions are offered** for a person is read from the same rules that decide the automatic messages and
+  the lists (a membership ending, a payment overdue, a trial ending, somebody At risk), never worked out a second
+  time in the screen.
+- **A person's page.** Beside the phone number, **Send on WhatsApp**: a box under the button lists what is true of
+  them now ("Membership ends on 2 Jan", "Payment overdue") and Message on WhatsApp, each showing its words before
+  the press. With no phone number the button is not drawn, and the line "No phone number" has **Add phone**, which
+  opens that box.
+- **After the press** the page says, in that place, "WhatsApp opened · 25 Dec · Maya". The app knows the press and
+  never that the message was sent, so it never says "Sent". The press is kept (the business, the person or lead,
+  the occasion, who, when) and is in Staff activity (4d). A second press the same day shows the first before it
+  opens, so two staff do not write to one person twice.
+- **Who may press it:** whoever may send that person a message today (16.8), and for a lead whoever may send its
+  follow-up (16.3). A stranger's request for a link is refused, and its test is written first.
+- Nothing leaves the app until staff press, and then only that person's number and those words go to WhatsApp, in
+  the staff member's own browser. The privacy policy's words are read against that in 31a's pull request.
+
+**31b. Every list where somebody is due.** The same button, by the same rule, on every console list that names a
+person with something due: Overview's cards, Members' rows, At risk (16.4) and Leads (16.3, each follow-up step
+beside "send from your own email"). The job's plan lists every such place from the code first. One press for each
+person: WhatsApp's link opens one chat, so nothing is sent to many at once, and a list of more than one says so in a
+line ("WhatsApp opens one chat at a time."). A list never grows the page (CLAUDE.md §4, a busy day).
+
+**31c. The two extra passes** (CLAUDE.md §6), once, over 31a and 31b: it sends a person's number and words out.
+
+**Not built, and kept in ROADMAP's After launch:** WhatsApp sent by the app itself. The usual way is that each
+business connects its own WhatsApp number and pays Meta for its own messages. Its plan starts with Meta's price a
+message that day, the sum at the launch size, and the company registration Meta asks for.
+
+**Where the facts came from (read 2026-12-25).** WhatsApp's help page "How to use click to chat"
+(faq.whatsapp.com/5913398998672934): `wa.me/<number>` with the number in full international format, digits only, and
+`?text=` with the words URL-encoded; without a number WhatsApp asks which contact. Meta's prices: its pricing page for
+the WhatsApp Business Platform was not opened; the figures are AiSensy's and the Free Press Journal's. Indian gym
+software sells the paid way (WATI, AiSensy, Interakt and the apps built on them); no page was found that documents a
+one-press send from the business's own number, so this design rests on WhatsApp's own link and on 16.3, not on what
+another gym app does.
+
 ## 17. The console's look
 
 Kd, 2026-09-26: the LOOK of every console page redesigned — layout, sizes, fonts, text
@@ -8929,6 +9098,116 @@ renaming or deleting one of the gym's tags.
   from the three dots). Gymdesk, "Tag management" (tags are "visible only to managers and
   staff"; added on a profile by picking one or making a new one; managed on one screen that
   counts each tag's people).
+
+## 19. Staff hours and pay (ROADMAP Stage 2 item 32; `rulings/2026-12-25-web-jobs-plan.md`)
+
+*(ADDED 2026-12-25 as a plan; nothing is built. 32a, 32b, 32c, then 32d the two extra passes, in the second web
+folder. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
+
+Kd asked for "Staff and trainer management", "salaries" and "Staff timesheets". Managing staff is built: staff are
+invited by email with a role (10.3), an owner removes them, Staff activity says who did what (4d), a class names its
+coach (13.3), personal training is booked by trainer (13.5), and Reports says what each staff member took in (16.5).
+What is missing is **the hours they worked and what they are owed**: 16.5 says "the value of sessions a coach ran is
+payroll and is not built".
+
+**What real gym software does** (their own help pages, read 2026-12-25; sources at the end). A rate for each staff
+member, and a report of what each earned for chosen dates, to download for the accountant or the payroll program.
+None of them sends the money or works out tax.
+
+| | Hours | Pay |
+|---|---|---|
+| Mindbody | A time clock: staff clock in and out; one permission to see and change clock-ins, another to see pay | A class paid flat, by each client or as a share of its income; appointment and hourly rates; each line opens its roster |
+| Gymdesk | Hourly staff log their own hours; an owner, or a manager with the payroll permission, logs and changes anybody's | An hourly rate and a session rate; "estimated gross pay"; a download; it "doesn't run payroll, withhold taxes, or file forms" |
+| PushPress | None | A flat rate a class coached, an extra rate each member who checks in, a rate for an assistant coach; an appointment a fixed amount or a share of its price; a download |
+| Exercise.com | Staff clock in and out; an admin can clock somebody in; a report to download | A rate for each kind of work |
+| Indian gym software | Staff attendance, with leave, late and half-day marks | A monthly salary, advances and deductions, a commission a session, a payslip |
+
+KWAZO builds the same core: staff clock themselves in, a manager can correct, an owner sets rates, the app works out
+the sum, the owner marks it paid, and there is a statement to print and a download. **It never sends money and never
+works out tax, provident fund, insurance or overtime**, and its pages say so.
+
+**The worst thing it could do to a real person.** Somebody reads another person's pay, or changes another person's
+hours; or a sum is wrong and somebody is underpaid on the app's word. Each job's first test is the first of these for
+its own routes: a trainer, a manager without the tick, and a stranger from another business each get 403 or 404.
+
+**Who sees what** (32a to 32c; the server decides, the screen only hides).
+- The owner and co-owners: everyone's hours and pay, and every setting.
+- A manager: only where the owner ticked **Can manage staff hours** or **Can see and manage staff pay** for them,
+  two ticks, off at the start, as Mindbody and Gymdesk keep them apart.
+- Every staff member: their own hours and their own pay statements, and nobody else's.
+
+**32a. Staff hours.**
+- **Switched on for a person** by the owner, on that staff member's row: **Records hours**. Only they get the button.
+- **Clock in, Clock out**: one button in the console, on a computer or in a phone's browser (the phone app has no
+  console, RULINGS 2026-09-21). It shows "Clocked in since 9:02 am". A break is a clock out and a clock in.
+- **A missed clock-out is never guessed.** An entry left open counts no hours. The next time that person opens the
+  console it asks, before anything else can be clocked: "You did not clock out on 24 Dec. When did you finish?" What
+  they type is kept and marked "added later". An owner or a ticked manager can set it instead.
+- **Corrections.** An owner or a ticked manager adds, changes or removes anybody's entry, with a reason that is
+  asked for; the staff member changes nothing once it is closed. Every change is in Staff activity (4d) with who,
+  when, the old and new times and the reason.
+- **The page, Hours and pay**, its own line in the menu (it is used every week): for a chosen period, each person
+  with their days, each day's hours and each week's total; a person's own page for themselves. The week starts on
+  the day the business picks, in the business's time zone, and a shift that passes midnight belongs to the day it
+  began. A period's list scrolls inside its box (CLAUDE.md §4, a busy day).
+- **Download** the period as a file.
+- **Kept** as the business's payments are kept, and never purged sooner: the United States asks an employer to keep
+  time records two years and pay records three.
+- **Not built in 32a, kept for later:** clocking in by scanning a pass at the front desk · leave, late and half-day
+  marks. A business that pays a monthly salary takes unpaid days off with a deduction in 32c.
+
+**32b. Staff pay: the rates and the sum.**
+- **A person's rates**, set by the owner on that staff member's row, any of them together: a **monthly salary** · an
+  **hourly rate** (times 32a's hours) · a rate for **each class taught** · a rate for **each person who came** to
+  their class, alone or on top of the class rate · a rate for **each personal training session**. Amounts are in the
+  business's currency, in whole minor units.
+- **The pay period** is the business's pick: a month (where it starts), two weeks, twice a month or a week.
+- **What counts**, each read from the one place that already decides it:
+  - A class: one that took place with them as that day's coach (13.3); a cancelled class counts nothing.
+  - A person who came: somebody marked as there for that class (13.6), never somebody only booked.
+  - A session: one marked done; and a late cancel or a no-show that took a session from the member, by the same
+    statuses the membership's limit already counts (13.5), while the owner's switch **Pay for a late cancel or a
+    no-show** is on, as it starts.
+  - Hours: closed entries only.
+  - A monthly salary in a period shorter than a month is that share of it by days; the plan fixes the rounding
+    (half up to the minor unit, as bills are) with a table test over every period and month length.
+- **The Pay page**, for a period: each person, their lines with the count and the rate ("12 classes × ₹300", "86
+  hours × ₹120", "20 sessions × ₹200") and a total. Each line opens what is behind it: those classes, those
+  sessions, those hours. Above the list: "Estimated pay before tax. KWAZO does not pay staff or work out tax."
+- A rate changed later moves nothing already marked paid (32c); an open period is worked out with each rate as it
+  was on each day.
+- Reports' "money by staff" (16.5) stays what each person took in; the two pages each link to the other.
+- **Cost at full size** is measured and said: a period of a business's classes, sessions and hours read for every
+  staff member at the biggest size the app allows, and how long the server answers nobody while it does.
+- **Not built in 32b, kept for later:** a trainer's pay as a share of what the member paid for a session (a
+  session's price is not always one number) · rates in steps by how many came.
+
+**32c. Staff pay: adjustments, paid, the statement, the download.**
+- **Adjustments** on a person's period: **Bonus**, **Advance** (money already given, taken off) and **Deduction**,
+  each an amount and a note.
+- **Mark as paid**: the day, how (cash, bank transfer, UPI, cheque, other) and a note. It keeps the figures as they
+  stood and locks that person's period: its hours, lines and adjustments can no longer change. The owner's **Undo
+  paid** opens it again and is in Staff activity. The request is safe to send twice.
+- **A pay statement** to print, laid out for paper as a receipt is: the business, the person, the period, each
+  line, the adjustments, the total, when and how it was paid, and "A summary of pay. Not a tax document."
+- Each staff member reads their own statements under their own hours.
+- **Download** a period for the accountant or a payroll program: a row a person a line.
+- A staff member who is removed keeps their past hours and statements, for the owner.
+
+**32d. The two extra passes** (CLAUDE.md §6), once, over 32a to 32c, before a business uses it: money and other
+people's data.
+
+**The privacy policy** (`packages/shared/src/legal.ts`) changes in 32a's and 32b's pull requests: hours worked, pay
+rates and pay are new things kept about a person.
+
+**Where the facts came from (read 2026-12-25).** Mindbody "Time Clock report" and "Payroll report"; Gymdesk "Staff
+payroll" (docs.gymdesk.com/help/payroll); PushPress "Payroll report: set up, view and export staff compensation",
+and its own comparison page for "no time clock"; Exercise.com "Time tracking overview"; Glofox "Managing multiple
+instructors and pay rates"; for India, Easy Gym Software's staff page and Petpooja's guide to payroll for gyms
+(vendors' own pages, not checked against the products). The United States Department of Labor's Fact Sheet 21: hours
+worked each day and the total each workweek are kept, by any method that is complete and accurate, time cards two
+years and pay records three. Zen Planner's and Wodify's pages were not found. Whether Mindbody pays staff for a late
+cancel or a no-show was not read: 32b's plan reads it before the switch's starting value is fixed.
 
 
 Database DDL & Mongo→PG migration** (now carrying: §2.1 columns, Part 2B's
