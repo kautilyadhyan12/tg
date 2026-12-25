@@ -44,6 +44,27 @@ export interface SetQuality {
   readonly moved: string | null;
 }
 
+/** What is kept of a set's reps for the form report (spec §13.10.6; ROADMAP 65i-b): one list a part, each holding every counted
+ *  rep in order, in whole numbers, and two facts of the whole set. `setQualitySchema` in @app/shared is the server's own check. */
+export interface SetNumbers {
+  /** The parts of each rep's score. `stability` null where the movement has nothing that stays still to compare; `technique` null
+   *  where the camera checked no mistake in any rep, and null at a rep where it saw none it could check. */
+  range: number[];
+  tempo: number[];
+  stability: number[] | null;
+  technique: (number | null)[] | null;
+  /** How far each rep went as a share of the set's own best, out of 100. */
+  depth: number[];
+  /** When each rep began, ms from the set's first picture, and how long it took to its furthest point, and back. */
+  at: number[];
+  outMs: number[];
+  backMs: number[];
+  /** The "stays still" rule that cost the set's reps the most, by its name; null where none cost any. */
+  steadyRule: string | null;
+  /** Reps that tried and fell short, so were not counted: how many, by the rule they fell short of. */
+  short: Record<string, number>;
+}
+
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 /** 100 at `full` or past it, 0 at `none` or past it, and a straight line between. */
 const falling = (v: number, full: number, none: number): number => Math.round(100 * clamp((v - none) / (full - none)));
@@ -157,4 +178,30 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   });
   const most = [...lost].reduce<[string, number] | null>((a, x) => (x[1] > (a?.[1] ?? 0) ? x : a), null);
   return { reps: out, moved: most?.[0] ?? null };
+}
+
+/** A set's numbers for the form report, from every rep judged in it (`SetNumbers`); `from`, when its first picture was. The parts
+ *  are the very ones its score is made of, so the report can never say another thing than the score. */
+export function numbersOf(judged: readonly RepResult[], movement: Movement, from: number): SetNumbers {
+  const counted = judged.filter((r) => r.verdict === "counted");
+  const { reps, moved } = qualityOf(judged, movement);
+  const ms = (v: number): number => Math.max(0, Math.round(v));
+  const stability = reps.flatMap((q) => q.stability ?? []);
+  const technique = reps.map((q) => q.technique);
+  // A counted rep's furthest point was read, or it would not have counted; were it not, the rep is all way back.
+  const bottom = (r: RepResult): number => r.bottom ?? r.start;
+  const short = new Map<string, number>();
+  for (const r of judged) if (r.verdict === "short" && r.rule !== null) short.set(r.rule, (short.get(r.rule) ?? 0) + 1);
+  return {
+    range: reps.map((q) => q.range),
+    tempo: reps.map((q) => q.tempo),
+    stability: movement.quality.steady.length === 0 ? null : stability,
+    technique: technique.some((v) => v !== null) ? technique : null,
+    depth: reps.map((q) => Math.round(100 * q.depth)),
+    at: counted.map((r) => ms(r.start - from)),
+    outMs: counted.map((r) => ms(bottom(r) - r.start)),
+    backMs: counted.map((r) => ms(r.end - bottom(r))),
+    steadyRule: moved,
+    short: Object.fromEntries(short),
+  };
 }

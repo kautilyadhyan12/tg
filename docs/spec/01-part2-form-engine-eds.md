@@ -6281,6 +6281,8 @@ with a table test, and none is written by an AI model at run time.
 
 #### 13.10.6 What is kept, and the rules that read it (jobs 65i-b and 65i-c)
 
+**As built in 65i-b, 13.10.13 wins where it differs.**
+
 **A camera set's summary gains `quality`** (optional and strict in `cameraSummarySchema`; an older phone sends none):
 for each counted rep, in order, as plain arrays of whole numbers of one length (the reps scored): `range`, `tempo`,
 `stability` (0 to 100), `technique` (0 to 100, or none), `depth` (its share of the set's best, 0 to 100), `at` (ms from
@@ -6322,6 +6324,7 @@ Numbers and the files' own names only: never a body point.
 |---|---|---|
 | **65i-a** The score for every camera exercise | every camera set ends with a form score, on the rest screen, after the workout and in History, in today's screens; all 77 say "Auto rep count & form check" | Ordinary (a rule that thresholds: its table and the proof before review) · Opus 5.6 xhigh |
 | **65i-b** The server keeps each rep's numbers | nothing new on a screen; a workout's saved numbers and an exercise's past scores are there for the report | Ordinary, with a migration and a new route (the stranger's test) · Opus 5.6 xhigh |
+| **65k** How far each rep comes back (13.10.12) | a rep that never comes all the way back no longer scores 100 | Ordinary · before the form report (Kd, 2026-12-26: *"put 65k before the form report"*) |
 | **65i-c** The form report | the Form box, each exercise's report, and it in History | a screen with the person's own numbers: one review · Opus 5.6 xhigh · built from the drawing Kd passed, every difference told to him before his click-through |
 | **65j** More mistakes checked from the angles (13.10.9) | on more exercises a mistake lowers the score and is named in the report | one job a family, each its own plan; after 65i-c, its place Kd's to say |
 
@@ -6362,7 +6365,7 @@ judge form form those measurement are we doing that here or should we even do it
 #### 13.10.11 Not measured yet
 
 A real person tiring through a set of ten reps or more (Kd's videos hold 0 to 5) · the score on the phone's own pictures
-against the laptop's (measured since: 13.10.12) · the save's size and time with each rep's numbers in it (65i-b) · the
+against the laptop's (measured since: 13.10.12) · the save's size and time with each rep's numbers in it (measured since: 13.10.13) · the
 report on an iPhone (the walk's list, 65i-c) · whether a first rep read shallow is the person or an unsettled standing
 (the ten proper videos under 90, looked at by eye in 65i-a: 13.10.12).
 
@@ -6423,6 +6426,35 @@ now means "gives a form score".
 **For 65i-b:** a rep's `bottom`, `start` and `end` give `at`, `outMs` and `backMs`; `RepQuality.depth` its share of the best; `SetQuality.moved`
 is `steadyRule`. `stability` may be null, as `technique` may. The table of body parts for the picture's tags (13.10.5) is left to 65i-c, which
 draws them.
+
+#### 13.10.13 As built in 65i-b (2026-12-26)
+
+No screen changed. The engine works the numbers out (`numbersOf` in `quality.ts`, `SetRecord.quality()`), the phone sends them with the set
+(`cameraSummaryOf`), the server keeps them, History sends them back.
+
+- **The shape** (`setQualitySchema` in `packages/shared/src/library/workoutSave.ts`): `range`, `tempo`, `stability`, `technique`, `depth`, `at`,
+  `outMs`, `backMs`, `steadyRule` and `short`, as 13.10.6 says. `stability` is null for the whole set where the movement has nothing that stays still;
+  `technique` is null for the whole set where no rep had a mistake checked, and null at a rep where the camera saw none it could check.
+  Every list holds the same reps, and as many as `repScores`; else the save is refused (400).
+- **A workout is never lost for its numbers:** the phone checks them by the save's own schema first and leaves out any the server would refuse; the
+  set keeps its score. The biggest save grew from 1.13 MB to 1.78 MB, so the route takes 2 MB (1.5 before), 18,000 keys (15,000) and
+  nine list items a scored rep (one). A test builds that save and sends it.
+- **`at`, `outMs` and `backMs` are the camera's own clock**, which runs on through a pause, so they are never held against how long the set lasted.
+  `outMs` is 0 for a rep the camera first saw already at its furthest (`RepDrive.furthestSeen`): the report draws every wave with a least width.
+- **Kept** (migration 0298): `workout_sets.quality`, `json` rather than the plan's `jsonb`: it is only read whole, and 10 real squat reps take 459 bytes
+  as json, 1,176 as jsonb. The database refuses it on any set the camera did not count and score. It joins the privacy download and delete with its
+  set, and the policy's 3.6 (`legal.unit.test.ts` holds each number to its words).
+- **History's set** gains `quality`, null for a set kept without it or holding anything outside its shape; a phone older than a number the server
+  learns later reads the ones it knows.
+- **`GET /v1/training/exercises/:exercise/form`:** the person's latest 8 workouts that scored the exercise, the earliest first: id, start, day (as
+  History tells a day) and score, the mean of its camera sets of that exercise. Within a free plan's days, as the records are, and says so
+  (`limitedToDays`). Only workouts whose reps' numbers were kept: an earlier score is another rule's, and a line through both would show a
+  change that never was. An exercise the server never had is 404; the reads' own limit, 120 a minute for the person.
+- **Every kept video** (one run on the laptop): 259 sets, 550 counted reps, none refused by the schema.
+- **Measured** (on the charger, local database): a usual save (20 sets, 7 by the camera, 57 KB) holds the server 9.0 to 10.1 ms, against 4.6 to 9.2 without
+  the numbers; the biggest the schema takes, 76 to 83 ms to check (53 to 59), answering nobody for at most 107 ms (89); 199 people saving at once, at most
+  15.8 ms. Broken bodies within the limits are refused in at most 18 ms. For a person of 1,561 workouts and 47,000 sets the form scores took 10 ms on
+  a free plan and 22 ms over five years, answering nobody for at most 16.1 ms; an exercise never scored, 17 ms; the other reads as before.
 
 ---
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOVEMENT_ENGINE_VERSION } from "@app/movement";
+import { MOVEMENT_ENGINE_VERSION, type SetNumbers } from "@app/movement";
 import { setFormScore, WORKOUT_SAVE_LIMITS, workoutRunSchema, workoutSaveSchema, type CameraSummary, type EngineSetSummary, type RunExercise, type SavedSet, type WorkoutRun } from "@app/shared";
 import { CAMERA_EXERCISES, cameraFor, coaches } from "../src/camera/cameraExercises";
 import { cameraEndOf, cameraSummaryOf, firstCameraSet, sayHowTo } from "../src/camera/workoutCamera";
@@ -603,8 +603,38 @@ describe("the engine's judgement in the save's shape", () => {
     exercise: "squat", setIndex: 1, reps: 3, durationMs: 9000, tempoMsAvg: 2500, romStats: { depth: 95 }, view: "front", holdMs: null, calibration: null,
     mode: "engine", watchedMs: 8800, avgFormScore: 80, repScores: [70, 80, 90], faultCounts: { knees_cave_in: 1 }, engineVersion: MOVEMENT_ENGINE_VERSION, definitionVersion: 3, ...more,
   });
-  it("keeps the camera's own facts, and none of the set's own fields", () => {
-    expect(cameraSummaryOf(engine())).toEqual({ definitionVersion: 3, repScores: [70, 80, 90], faultCounts: { knees_cave_in: 1 }, watchedMs: 8800, tempoMsAvg: 2500, romStats: { depth: 95 }, view: "front" });
+  /** Each counted rep's numbers beside it (65i-b; `SetRecord.quality`). */
+  const numbers = (more: Partial<SetNumbers> = {}): SetNumbers => ({
+    range: [70, 100, 100], tempo: [100, 80, 100], stability: [100, 100, 90], technique: [null, 100, 100], depth: [82, 100, 99], at: [400, 3400, 6400], outMs: [1200, 700, 1200], backMs: [900, 600, 900], steadyRule: "feet stay in place", short: { depth: 1 }, ...more,
+  });
+  const own = { definitionVersion: 3, repScores: [70, 80, 90], faultCounts: { knees_cave_in: 1 }, watchedMs: 8800, tempoMsAvg: 2500, romStats: { depth: 95 }, view: "front" };
+
+  it("keeps the camera's own facts with each rep's numbers, and none of the set's own fields", () => {
+    expect(cameraSummaryOf(engine(), numbers())).toEqual({ ...own, quality: numbers() });
+    expect(cameraSummaryOf(engine(), null)).toEqual(own);
+  });
+  // THE WORST THING 65i-b COULD DO: a finished workout the server refuses, and so lost, for numbers nobody asked for. Each row
+  // is numbers the save would refuse; the set keeps its score without them, and the whole workout is one the server takes.
+  it.each<[string, Partial<SetNumbers>]>([
+    ["a rep's way to its furthest point longer than any", { outMs: [1200, L.repPartMsMost + 1, 1200] }],
+    ["a rep begun after the longest workout", { at: [400, 3400, L.lengthMostMs + 1] }],
+    ["a list a rep short", { depth: [82, 100] }],
+    ["every list a rep more than the scores", { range: [1, 1, 1, 1], tempo: [1, 1, 1, 1], stability: null, technique: null, depth: [1, 1, 1, 1], at: [1, 1, 1, 1], outMs: [1, 1, 1, 1], backMs: [1, 1, 1, 1] }],
+    ["a number that is none", { range: [Number.NaN, 100, 100] }],
+    ["half a millisecond", { backMs: [900, 600.5, 900] }],
+    ["below nothing", { at: [-1, 3400, 6400] }],
+    ["over all of the best", { depth: [82, 101, 99] }],
+    ["a rule named outside the movement's own", { steadyRule: "x;drop" }],
+    ["more rules than a movement has", { short: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`rule ${String(i)}`, 1])) }],
+  ])("%s: the numbers are left out, the score stays, and the workout is saved", (_, more) => {
+    const summary = cameraSummaryOf(engine(), numbers(more));
+    expect(summary).toEqual(own);
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [40, { kind: "cameraDone", of: NOW, end: { reps: 3, heldMs: 0, summary } }]]);
+    expect(score(saved(run)[0])).toBe(80);
+  });
+  it("a workout's camera sets carry their reps' numbers to the save, whole", () => {
+    const run = play([squat], [[2, { kind: "way", way: "camera" }], ...counts(5, 3), [40, { kind: "cameraDone", of: NOW, end: cameraEndOf({ reps: 3, summary: engine(), numbers: numbers() }) }]]);
+    expect(saved(run)[0]?.camera?.summary?.quality).toEqual(numbers());
   });
   it.each<[string, Partial<EngineSetSummary>]>([
     ["a mistake named outside the files' own rule", { faultCounts: { "Knees In!": 1 } }],
@@ -612,11 +642,12 @@ describe("the engine's judgement in the save's shape", () => {
     ["a reading past ±1000", { romStats: { depth: 5000 } }],
     ["more mistakes than the save takes", { faultCounts: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`m${String(i)}`, 1])) }],
   ])("%s: no judgement at all", (_, more) => {
-    expect(cameraSummaryOf(engine(more))).toBeNull();
+    expect(cameraSummaryOf(engine(more), null)).toBeNull();
+    expect(cameraSummaryOf(engine(more), numbers())).toBeNull();
   });
   it("an exercise with no form rules has none, and a hold's time is its summary's", () => {
-    expect(cameraEndOf({ reps: 4, summary: null })).toEqual({ reps: 4, heldMs: 0, summary: null });
-    expect(cameraEndOf({ reps: 0, summary: engine({ holdMs: 21_000, repScores: [] }) }).heldMs).toBe(21_000);
+    expect(cameraEndOf({ reps: 4, summary: null, numbers: null })).toEqual({ reps: 4, heldMs: 0, summary: null });
+    expect(cameraEndOf({ reps: 0, summary: engine({ holdMs: 21_000, repScores: [] }), numbers: null }).heldMs).toBe(21_000);
   });
 });
 

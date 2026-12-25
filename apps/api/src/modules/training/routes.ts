@@ -33,7 +33,7 @@ import {
   type WorkoutSaveRefusal,
 } from "@app/shared";
 import { z } from "zod";
-import { historyDay, historyMonth, historyRange, historyWorkout, recordsOf } from "./history.js";
+import { formOf, historyDay, historyMonth, historyRange, historyWorkout, recordsOf } from "./history.js";
 import type { RedisLike } from "../../redis.js";
 import { createDualRateLimit } from "../auth/rateLimit.js";
 import { tellMembersLeaderboards, type LiveNewsSender } from "../live/news.js";
@@ -44,12 +44,14 @@ import { ForeignSavedError, FutureEditError, SavedFullError, SavedTooLongError, 
 import { listOwnSets, writeOwnSets } from "./ownSets.js";
 
 /** Twelve hours of heart rate at one a second, as text, is about 0.6 MB; the biggest save the schema takes, with 200
- *  camera sets at their longest (job 64b-i), 1.2 MB, measured under it in `training.camera.unit.test.ts`. */
-export const BODY_MOST_BYTES = 1.5 * 1024 * 1024;
-export const LIST_ITEMS_FOR_SAVE = LIST_ITEMS_MOST + WORKOUT_SAVE_LIMITS.heartMost * 3 + WORKOUT_SAVE_LIMITS.repScoresMost;
-/** The most object keys in a save: the biggest the schema takes holds 12,412 (200 camera sets of 62 keys each, at their
+ *  camera sets at their longest and each rep's numbers (jobs 64b-i and 65i-b), 1.78 MB, measured under it in
+ *  `training.camera.unit.test.ts`. A save over any of these three limits is a finished workout lost. */
+export const BODY_MOST_BYTES = 2 * 1024 * 1024;
+/** Each scored rep is in nine lists: its score, and its eight numbers. */
+export const LIST_ITEMS_FOR_SAVE = LIST_ITEMS_MOST + WORKOUT_SAVE_LIMITS.heartMost * 3 + WORKOUT_SAVE_LIMITS.repScoresMost * 9;
+/** The most object keys in a save: the biggest the schema takes holds 16,012 (200 camera sets of 80 keys each, at their
  *  most, and the workout's own 12), measured in `training.camera.unit.test.ts` (round one, H1). */
-export const OBJECT_MEMBERS_FOR_SAVE = 15_000;
+export const OBJECT_MEMBERS_FOR_SAVE = 18_000;
 
 const validationError = (req: FastifyRequest, reply: FastifyReply, message: string) =>
   reply.status(400).send({ error: "validation_error", message, requestId: req.id });
@@ -204,6 +206,14 @@ export function registerTrainingRoutes(
     const parsed = exerciseIdSchema.safeParse(req.params.exercise);
     if (!parsed.success) return notFound(req, reply, "exercise");
     const found = await recordsOf(readDeps, owner(req), parsed.data);
+    return found === null ? notFound(req, reply, "exercise") : reply.status(200).send(found);
+  });
+
+  // The exercise's form score in the person's latest workouts that scored it (job 65i-b), for the form report's line.
+  app.get<{ Params: { exercise: string } }>("/v1/training/exercises/:exercise/form", { onRequest: [app.authenticate, readLimit] }, async (req, reply) => {
+    const parsed = exerciseIdSchema.safeParse(req.params.exercise);
+    if (!parsed.success) return notFound(req, reply, "exercise");
+    const found = await formOf(readDeps, owner(req), parsed.data);
     return found === null ? notFound(req, reply, "exercise") : reply.status(200).send(found);
   });
 

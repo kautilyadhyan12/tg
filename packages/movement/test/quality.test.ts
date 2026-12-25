@@ -3,7 +3,7 @@
 // scores as one is the proof's (quality*Proof.test.ts); here is the rule itself, on reps made by hand.
 import { describe, expect, it } from "vitest";
 import { movementSchema, type Movement } from "@app/shared/movement";
-import { qualityOf, type FormStatus, type RepDrive, type RepResult } from "../src/index.js";
+import { numbersOf, qualityOf, type FormStatus, type RepDrive, type RepResult } from "../src/index.js";
 import { readMovement } from "../scripts/movementCheck.js";
 
 const FILE = readMovement("squat");
@@ -183,6 +183,46 @@ describe("a rep's score is its lowest part, and only counted reps have one", () 
     for (const reps of [odd, odd.slice(0, 2), times(4, { went: 0, ms: 0, feet: 0 }), times(3, { went: -1 })]) {
       for (const r of of(reps).reps) for (const v of [r.range, r.tempo, r.stability ?? 0, r.score]) expect([Number.isInteger(v), v >= 0, v <= 100]).toEqual([true, true, true]);
     }
+  });
+});
+
+describe("each rep's numbers, kept for the form report (65i-b)", () => {
+  /** A rep begun at `start`, at its furthest `out` ms later and back `back` ms after that. */
+  const timed = (start: number, out: number, back: number, m: Made = {}): RepResult => ({ ...rep({ ...m, ms: out + back }), start, bottom: start + out, end: start + out + back });
+  const short = (rule: string | null): RepResult => ({ ...rep({ verdict: "short" }), rule });
+
+  it("one of every number for each counted rep, in order: its parts, how far it went, when it began, down and back", () => {
+    const reps = [timed(1000, 1200, 800), timed(4000, 1200, 800), timed(7000, 1200, 800), timed(10_000, 500, 300, { went: 0.4, feet: 0.085, form: ["made", "fine"] })];
+    expect(numbersOf(reps, SQUAT, 400)).toEqual({
+      range: [100, 100, 100, 75], tempo: [100, 100, 100, 50], stability: [100, 100, 100, 50], technique: [null, null, null, 50], depth: [100, 100, 100, 80],
+      at: [600, 3600, 6600, 9600], outMs: [1200, 1200, 1200, 500], backMs: [800, 800, 800, 300], steadyRule: "feet stay in place", short: {},
+    });
+  });
+
+  it("the parts are the score's own: the lowest of a rep's parts is its score, whatever the reps", () => {
+    const reps = [{}, {}, {}, { went: 0.4 }, { ms: 900 }, { feet: 0.08 }, { form: ["made"] }, { went: 0.3, ms: 700, feet: 0.09, form: ["fine", "made"] }].map((m) => rep(m as Made));
+    const n = numbersOf(reps, SQUAT, 0);
+    const lowest = n.range.map((r, k) => Math.min(r, n.tempo[k] ?? 0, n.stability?.[k] ?? 100, n.technique?.[k] ?? 100));
+    expect(lowest).toEqual(qualityOf(reps, SQUAT).reps.map((q) => q.score));
+    expect(new Set(lowest).size).toBeGreaterThan(3);
+  });
+
+  it("reps that did not count have no numbers; those that tried and fell short are counted by their rule", () => {
+    const n = numbersOf([rep({}), short("depth"), rep({ verdict: "other" }), short("depth"), short("knees bent"), rep({ verdict: "refused", form: ["made"] }), short(null), rep({ verdict: "unseen" })], SQUAT, 0);
+    expect([n.range.length, n.at.length, n.short]).toEqual([1, 1, { depth: 2, "knees bent": 1 }]);
+  });
+
+  it("no rep counted: empty lists, never a made-up rep", () => {
+    expect(numbersOf([short("depth")], SQUAT, 0)).toEqual({ range: [], tempo: [], stability: [], technique: null, depth: [], at: [], outMs: [], backMs: [], steadyRule: null, short: { depth: 1 } });
+  });
+
+  it("a movement with nothing that stays still says so for the whole set, never a list of good marks", () => {
+    expect(numbersOf(times(3).map(rep), { ...SQUAT, quality: { ...SQUAT.quality, steady: [] } }, 0).stability).toBeNull();
+  });
+
+  it("whole numbers only, never below nothing, a rep whose furthest point was not read included", () => {
+    const n = numbersOf([{ ...timed(1000.4, 1200.3, 800.6), bottom: null }, timed(100, 50.5, 20.2)], SQUAT, 500);
+    expect([n.at, n.outMs, n.backMs]).toEqual([[500, 0], [0, 51], [2001, 20]]);
   });
 });
 

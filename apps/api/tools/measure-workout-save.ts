@@ -5,12 +5,13 @@
 //     biggest the server takes (200 camera sets at their most, job 64b-i, and 12 hours of heart rate a second);
 //   - 200 people saving at the same instant: the whole time, each save's own time, and the longest the
 //     server's process went without answering anybody meanwhile.
+// Each scored rep carries its numbers for the form report (job 65i-b); with `--without-numbers` none does, as before it.
 // The people it makes are removed after. Run from apps/api:
 //   $env:DATABASE_URL='postgres://aihg:aihg@localhost:5433/aihg_ex2'; corepack pnpm exec tsx tools/measure-workout-save.ts
 import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import postgres from "postgres";
-import { heartSums, workoutSaveSchema, WORKOUT_SAVE_LIMITS, type CameraSetFacts, type SavedSet, type WorkoutSave } from "@app/shared";
+import { heartSums, workoutSaveSchema, WORKOUT_SAVE_LIMITS, type CameraSetFacts, type SavedSet, type SetQualityNumbers, type WorkoutSave } from "@app/shared";
 import { saveWorkout } from "../src/modules/training/service.js";
 
 const PEOPLE = 200;
@@ -28,12 +29,25 @@ const iso = (ms: number) => new Date(START + ms).toISOString();
  *  32 mistakes and 8 count readings with the longest names. */
 type Camera = "usual" | "most";
 
+const NUMBERS = !process.argv.includes("--without-numbers");
+/** Each scored rep's numbers, `reps` of them: as a set's are, or every one at its longest. */
+function numbersOf(reps: number, most: boolean): SetQualityNumbers {
+  const all = (usual: number, longest: number) => Array.from({ length: reps }, () => (most ? longest : usual));
+  return {
+    range: all(96, 100), tempo: all(100, 100), stability: all(100, 100), technique: all(75, 100), depth: all(97, 100),
+    at: Array.from({ length: reps }, (_, k) => (most ? WORKOUT_SAVE_LIMITS.lengthMostMs : 2_000 + k * 3_100)),
+    outMs: all(1_150, WORKOUT_SAVE_LIMITS.repPartMsMost), backMs: all(930, WORKOUT_SAVE_LIMITS.repPartMsMost),
+    steadyRule: most ? "R".repeat(60) : "feet stay in place",
+    short: most ? Object.fromEntries(Array.from({ length: WORKOUT_SAVE_LIMITS.romStatsMost }, (_, k) => [`S${"x".repeat(57)}${String(k).padStart(2, "0")}`, 1000])) : { depth: 1 },
+  };
+}
+
 function cameraOf(camera: Camera): CameraSetFacts {
   const most = camera === "most";
   return {
     done: most ? 50 : 10,
     left: null,
-    engineVersion: "2.1.0",
+    engineVersion: "2.2.0",
     summary: {
       definitionVersion: 2,
       repScores: Array.from({ length: most ? 50 : 10 }, (_, k) => (k % 4 === 0 ? 75 : 100)),
@@ -46,6 +60,7 @@ function cameraOf(camera: Camera): CameraSetFacts {
         ? Object.fromEntries(Array.from({ length: WORKOUT_SAVE_LIMITS.romStatsMost }, (_, k) => [`R${"x".repeat(57)}${String(k).padStart(2, "0")}`, -999.123456789]))
         : { depth: 0.42, "knees bent": 96.5 },
       view: "front",
+      ...(NUMBERS ? { quality: numbersOf(most ? 50 : 10, most) } : {}),
     },
   };
 }

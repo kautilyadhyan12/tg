@@ -150,12 +150,14 @@ export interface WorkoutSetRow extends SetRow {
   /** The mistakes the camera saw made, by its camera file's id word; `{}` for none. Unchecked: the old import kept the old
    *  app's own. */
   fault_counts: unknown;
+  /** Each scored rep's numbers, for the form report (65i-b); null for a set kept without them. */
+  quality: unknown;
 }
 
 /** One workout's sets, in their places. */
 export async function workoutSets(sql: Sql, userId: string, workoutId: string): Promise<WorkoutSetRow[]> {
   return sql<WorkoutSetRow[]>`
-    SELECT ${setColumns(sql)}, s.definition_version, cardinality(s.rep_scores) AS reps_judged, s.fault_counts
+    SELECT ${setColumns(sql)}, s.definition_version, cardinality(s.rep_scores) AS reps_judged, s.fault_counts, s.quality
     FROM workout_sets s
       JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${userId}
       JOIN exercises e ON e.id = s.exercise_id
@@ -256,6 +258,34 @@ export async function recentSets(sql: Sql, userId: string, exerciseId: string, f
       JOIN workout_sets s ON s.workout_id = latest.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
       JOIN exercises e ON e.id = s.exercise_id
       LEFT JOIN library_exercises l ON l.exercise_id = e.id`;
+}
+
+export interface FormRow {
+  workout_id: string;
+  started_at: Date;
+  avg_form_score: number;
+}
+
+/** The form score of every camera set of one exercise in the person's latest `most` workouts that kept its reps' numbers (65i-b):
+ *  a set kept before them was scored by another rule, and so was its whole workout. */
+export async function formSets(sql: Sql, userId: string, exerciseId: string, floor: Date | null, most: number): Promise<FormRow[]> {
+  return sql<FormRow[]>`
+    WITH latest AS (
+      SELECT w.id, w.started_at
+      FROM workouts w
+      WHERE w.user_id = ${userId}
+        AND (${floor === null} OR w.started_at >= ${floor})
+        AND EXISTS (
+          SELECT 1 FROM workout_sets s
+          WHERE s.workout_id = w.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
+            AND s.quality IS NOT NULL AND s.avg_form_score IS NOT NULL)
+      ORDER BY w.started_at DESC, w.id DESC
+      LIMIT ${most})
+    SELECT s.workout_id, latest.started_at, s.avg_form_score
+    FROM latest
+      JOIN workout_sets s ON s.workout_id = latest.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
+    WHERE s.counted = 'camera' AND s.avg_form_score IS NOT NULL
+    ORDER BY latest.started_at, latest.id`;
 }
 
 /** The day of each of the person's own workouts asked for, in the zone it was done in, or `fallbackZone`. */

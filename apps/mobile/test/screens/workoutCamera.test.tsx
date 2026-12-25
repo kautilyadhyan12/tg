@@ -7,7 +7,7 @@
 // manually keeps no camera facts and never turns the camera on; in a rest, after Count this set myself, after the camera
 // stops and with the workout put away, there is no camera at all; and a real set of squats saves its numbers and nothing of
 // the body.
-import { exerciseVoiceOf, formGrade, setFormScore, voiceHeardSchema, type MovementFrame } from "@app/shared";
+import { exerciseVoiceOf, formGrade, setFormScore, setQualitySchema, voiceHeardSchema, workoutSaveSchema, type MovementFrame } from "@app/shared";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -271,10 +271,19 @@ describe("the worst thing first", () => {
     // Nothing of the body: the camera's facts are exactly these fields, numbers and the files' own words, and no other,
     // whatever it might be called.
     expect(Object.keys(first?.camera ?? {}).sort()).toEqual(["done", "engineVersion", "left", "summary"]);
-    expect(Object.keys(first?.camera?.summary ?? {}).sort()).toEqual(["definitionVersion", "faultCounts", "repScores", "romStats", "tempoMsAvg", "view", "watchedMs"]);
+    expect(Object.keys(first?.camera?.summary ?? {}).sort()).toEqual(["definitionVersion", "faultCounts", "quality", "repScores", "romStats", "tempoMsAvg", "view", "watchedMs"]);
+    // Each rep's numbers for the form report (65i-b), three of each: her three squats, one after another, each down and up again.
+    const { quality, ...summary } = (first?.camera?.summary ?? {}) as Record<string, unknown>;
+    expect(setQualitySchema.safeParse(quality).success).toBe(true);
+    const q = setQualitySchema.parse(quality);
+    expect(Object.keys(q).sort()).toEqual(["at", "backMs", "depth", "outMs", "range", "short", "steadyRule", "stability", "technique", "tempo"].sort());
+    expect([q.range, q.tempo, q.depth, q.at, q.outMs, q.backMs].map((list) => list.length)).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(q.at).toEqual([...q.at].sort((a, b) => a - b));
+    expect([...q.outMs, ...q.backMs].every((v) => v > 200 && v < 5_000)).toBe(true);
+    // The whole workout is one the server takes.
+    expect(workoutSaveSchema.safeParse(JSON.parse(s.bodies[0] ?? "")).success).toBe(true);
     // And inside each list or table of them, numbers only.
-    const summary: Record<string, unknown> = first?.camera?.summary ?? {};
-    for (const v of Object.values(summary)) {
+    for (const v of [...Object.values(summary), ...Object.values(q)]) {
       const inside: unknown[] = Array.isArray(v) ? v : typeof v === "object" && v !== null ? Object.values(v) : [];
       for (const one of inside) expect(typeof one).toBe("number");
     }

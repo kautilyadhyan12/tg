@@ -4,15 +4,19 @@
 //     Library exercises (46,800 sets), weighted;
 //   - beside them, the rest of the launch shape (20 gyms of 200): 3,999 people of 20 workouts of 10 sets,
 //     so the database chooses its way as it would with everybody's sets in the table.
+// Every squat set of the heavy person's is the camera's, 10 reps scored with their numbers (65i-b), and one more workout is the longest a
+// phone may send: 200 camera sets of 50 reps, every number at its longest.
 // For each read the heavy person makes (a month, the calendar's year (64a-v), a day, their newest workout with its new records against
-// everything before it, and one exercise's records with its last seven times (63c)), it measures the median time of a read and the
+// everything before it, the longest workout's page (65i-b), one exercise's records with its last seven times (63c), and an exercise's form
+// scores (65i-b), one scored in every workout and one never scored, which looks through them all), it measures the median time of a read and the
 // longest the server's process went without answering anybody while it ran. Everybody it makes is
-// removed after. Run from apps/api:
+// removed after. With `--without-numbers` those squat sets carry none, as before 65i-b. Run from apps/api:
 //   $env:DATABASE_URL='postgres://aihg:aihg@localhost:5433/aihg_ex2'; corepack pnpm exec tsx tools/measure-training-history.ts
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import postgres from "postgres";
 import { createMemoryRedis } from "../src/redis.js";
-import { historyDay, historyMonth, historyRange, historyWorkout, recordsOf } from "../src/modules/training/history.js";
+import { WORKOUT_SAVE_LIMITS, type SetQualityNumbers } from "@app/shared";
+import { formOf, historyDay, historyMonth, historyRange, historyWorkout, recordsOf } from "../src/modules/training/history.js";
 import * as repo from "../src/modules/training/historyRepo.js";
 import { exerciseRecords, recentBests, unitAndDone } from "../src/modules/training/records.js";
 
@@ -64,6 +68,41 @@ async function make(from: number, people: number, workouts: number, sets: number
     JOIN exercises x ON x.slug = (ARRAY['squat', 'barbell_curl', 'plank'])[g % 3 + 1]`;
 }
 
+/** Each scored rep's numbers, `reps` of them: as a set's are, or every one at its longest. */
+function numbersOf(reps: number, longest: boolean): SetQualityNumbers {
+  const L = WORKOUT_SAVE_LIMITS;
+  const all = (usual: number, most: number) => Array.from({ length: reps }, (_, k) => (longest ? most : usual - (k % 4)));
+  return {
+    range: all(100, 100), tempo: all(100, 100), stability: all(100, 100), technique: all(100, 100), depth: all(100, 100),
+    at: Array.from({ length: reps }, (_, k) => (longest ? L.lengthMostMs : 2_000 + k * 3_113)), outMs: all(1_157, L.repPartMsMost), backMs: all(934, L.repPartMsMost),
+    steadyRule: longest ? "R".repeat(60) : "feet stay in place", short: { depth: 1 },
+  };
+}
+
+/** The heavy person's squat sets become the camera's, and their longest workout is made; that workout's id. */
+async function byCamera(userId: string): Promise<string> {
+  const ten = process.argv.includes("--without-numbers") ? null : sql.json({ ...numbersOf(10, false) });
+  await sql`
+    UPDATE workout_sets SET mode = 'engine', counted = 'camera', camera_done = 10, reps = 10, engine_version = '2.2.0', definition_version = 8,
+           avg_form_score = 80 + set_index % 20, rep_scores = array_fill(98::smallint, ARRAY[10]), quality = ${ten}
+    WHERE user_id = ${userId} AND exercise_id = (SELECT id FROM exercises WHERE slug = 'squat')`;
+  const [longest] = await sql<{ id: string }[]>`
+    INSERT INTO workouts (id, user_id, started_at, ended_at, platform, engine_version, sets_count, total_reps, duration_ms, name, time_zone, started_from)
+    VALUES (gen_random_uuid(), ${userId}, now() - interval '6 years', now() - interval '6 years' + interval '12 hours', 'android', '1.0.0', 200, 10000, 43200000, 'Longest', 'Asia/Kolkata', 'none') RETURNING id`;
+  if (longest === undefined) throw new Error("no longest workout");
+  await sql`
+    INSERT INTO workout_sets (workout_id, user_id, exercise_id, started_at, set_index, mode, reps, duration_ms, engine_version, definition_version, counted, camera_done,
+                              measured_in, target, rest_seconds, avg_form_score, rep_scores, quality)
+    SELECT ${longest.id}, ${userId}, (SELECT id FROM exercises WHERE slug = 'squat'), now() - interval '6 years', g, 'engine', 50, 200000, '2.2.0', 8, 'camera', 50,
+           'reps', 50, 15, 100, array_fill(100::smallint, ARRAY[50]), ${sql.json({ ...numbersOf(50, true) })}
+    FROM generate_series(0, 199) g`;
+  const [size] = await sql<{ ten: number; fifty: number }[]>`
+    SELECT avg(pg_column_size(quality)) FILTER (WHERE cardinality(rep_scores) = 10)::int AS ten, avg(pg_column_size(quality)) FILTER (WHERE cardinality(rep_scores) = 50)::int AS fifty
+    FROM workout_sets WHERE user_id = ${userId}`;
+  console.log(`a set's numbers take ${String(size?.ten)} bytes of the database for 10 reps, ${String(size?.fifty)} for 50 at their longest`);
+  return longest.id;
+}
+
 async function measure(name: string, read: () => Promise<unknown>): Promise<void> {
   await read(); // warm
   const times: number[] = [];
@@ -87,10 +126,11 @@ async function main(): Promise<void> {
   const t0 = performance.now();
   await make(0, 1, 1560, 30);
   for (let from = 1; from <= OTHERS; from += 1000) await make(from, Math.min(1000, OTHERS - from + 1), 20, 10);
-  await sql`ANALYZE workouts`;
-  await sql`ANALYZE workout_sets`;
   const [heavy] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${`${TAG}0@example.com`}`;
   if (heavy === undefined) throw new Error("no heavy person");
+  const longest = await byCamera(heavy.id);
+  await sql`ANALYZE workouts`;
+  await sql`ANALYZE workout_sets`;
   const counts = await sql<{ workouts: number; sets: number }[]>`
     SELECT (SELECT count(*)::int FROM workouts WHERE user_id = ${heavy.id}) AS workouts,
            (SELECT count(*)::int FROM workout_sets WHERE user_id = ${heavy.id}) AS sets`;
@@ -107,6 +147,7 @@ async function main(): Promise<void> {
   await measure("the calendar's year, all 365 days", () => repo.rangeDays(sql, heavy.id, yearFrom, newest.day, "UTC", null));
   await measure("a day", () => historyDay(deps, heavy.id, newest.day));
   await measure("the newest workout, new records vs 5 years", () => historyWorkout(deps, heavy.id, newest.id));
+  await measure("the longest workout a phone may send", () => historyWorkout(deps, heavy.id, longest));
   await measure("squat's records, a free plan's 90 days", () => recordsOf(deps, heavy.id, "squat"));
   // A plan with no limit reads all five years: the same reads, with no floor.
   const [squat] = await sql<{ id: string }[]>`SELECT id FROM exercises WHERE slug = 'squat'`;
@@ -122,6 +163,11 @@ async function main(): Promise<void> {
     const records = exerciseRecords(rows.map(fact), sums.map((s) => ({ workoutId: s.workout_id, startedAt: s.started_at.toISOString(), exercise: s.slug, grams: s.grams })));
     return { ...records, recent: recentBests(latest.map(fact)) };
   });
+  await measure("squat's form scores, a free plan's days", () => formOf(deps, heavy.id, "squat"));
+  await measure("squat's form scores, all five years", () => repo.formSets(sql, heavy.id, squat.id, null, 8));
+  const [curl] = await sql<{ id: string }[]>`SELECT id FROM exercises WHERE slug = 'barbell_curl'`;
+  if (curl === undefined) throw new Error("no barbell curl");
+  await measure("one never scored, all five years looked through", () => repo.formSets(sql, heavy.id, curl.id, null, 8));
 
   const explain = await sql<{ "QUERY PLAN": string }[]>`
     EXPLAIN (ANALYZE, BUFFERS) SELECT s.weight_grams FROM workout_sets s JOIN workouts w ON w.id = s.workout_id AND w.user_id = ${heavy.id}

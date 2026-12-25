@@ -27,6 +27,21 @@ const summary = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** Each scored rep's numbers for the form report (65i-b), of `n` reps, as the movement engine makes them (`SetRecord.quality`). */
+const quality = (n: number, over: Record<string, unknown> = {}) => ({
+  range: Array.from({ length: n }, () => 100),
+  tempo: Array.from({ length: n }, () => 100),
+  stability: Array.from({ length: n }, () => 100),
+  technique: Array.from({ length: n }, () => 100),
+  depth: Array.from({ length: n }, () => 100),
+  at: Array.from({ length: n }, (_, k) => k * 3000),
+  outMs: Array.from({ length: n }, () => 1200),
+  backMs: Array.from({ length: n }, () => 900),
+  steadyRule: null,
+  short: {},
+  ...over,
+});
+
 const camera = (over: Record<string, unknown> = {}): CameraSetFacts => ({ done: 10, left: null, engineVersion: "2.1.0", summary: summary(), ...over }) as CameraSetFacts;
 
 const set = (over: Partial<SavedSet> = {}): SavedSet => ({
@@ -170,6 +185,37 @@ describe("what a phone may send about a set the camera counted", () => {
   });
 });
 
+describe("each scored rep's numbers, for the form report (65i-b)", () => {
+  const with_ = (over: Record<string, unknown>, summaryOver: Record<string, unknown> = {}) => workout([set({ camera: camera({ summary: summary({ quality: quality(10, over), ...summaryOver }) }) })]);
+  const at0 = "sets.0.camera.summary.quality";
+  it.each<[string, unknown, string]>([
+    ["ten reps' numbers beside their ten scores", with_({}), "ok"],
+    ["a movement with nothing that stays still, an exercise with no mistake to check", with_({ stability: null, technique: null }), "ok"],
+    ["a rep in which the camera could check no mistake", with_({ technique: [100, null, 50, 100, 100, 100, 100, 100, 100, 100] }), "ok"],
+    ["what moved most, and the reps that fell short", with_({ steadyRule: "trunk still", short: { depth: 2, "knees bent": 1 } }), "ok"],
+    ["no rep scored: every list empty", workout([set({ camera: camera({ done: 0, left: "chosen", summary: summary({ repScores: [], faultCounts: {}, tempoMsAvg: null, romStats: null, quality: quality(0, { stability: null, technique: null, short: { depth: 3 } }) }) }) })]), "ok"],
+    ["a rep begun later than the set lasted, the workout paused in it", with_({ at: Array.from({ length: 10 }, (_, k) => 60_000 + k) }), "ok"],
+    ["ten minutes to a rep's furthest point", with_({ outMs: Array.from({ length: 10 }, () => L.repPartMsMost) }), "ok"],
+    ["a millisecond more", with_({ outMs: Array.from({ length: 10 }, () => L.repPartMsMost + 1) }), `${at0}.outMs.0`],
+    ["nine reps' numbers beside ten scores", workout([set({ camera: camera({ summary: summary({ quality: quality(9) }) }) })]), at0],
+    ["eleven reps' numbers beside ten scores", workout([set({ camera: camera({ summary: summary({ quality: quality(11) }) }) })]), at0],
+    ...(["range", "tempo", "stability", "technique", "depth", "at", "outMs", "backMs"] as const).flatMap((list): [string, unknown, string][] => [
+      [`${list} a rep short of the others`, with_({ [list]: Array.from({ length: 9 }, () => 1) }), at0],
+      [`${list} of half a number`, with_({ [list]: Array.from({ length: 10 }, () => 0.5) }), `${at0}.${list}.0`],
+      [`${list} below nothing`, with_({ [list]: Array.from({ length: 10 }, () => -1) }), `${at0}.${list}.0`],
+    ]),
+    ...(["range", "tempo", "stability", "technique", "depth"] as const).map((list): [string, unknown, string] => [`${list} of 101`, with_({ [list]: Array.from({ length: 10 }, () => 101) }), `${at0}.${list}.0`]),
+    ...(["range", "tempo", "depth", "at", "outMs", "backMs"] as const).map((list): [string, unknown, string] => [`${list} missing for the whole set`, with_({ [list]: null }), `${at0}.${list}`]),
+    ["body points beside them", with_({ points: POINTS }), at0],
+    ["body points in place of a list", with_({ depth: POINTS }), `${at0}.depth.0`],
+    ["what moved most named as a point is", with_({ steadyRule: "left_knee_x" }), `${at0}.steadyRule`],
+    ["nine rules fallen short of", with_({ short: Object.fromEntries(Array.from({ length: 9 }, (_, k) => [`rule ${String(k)}`, 1])) }), `${at0}.short`],
+    ["a rule fallen short of by no rep", with_({ short: { depth: 0 } }), `${at0}.short.depth`],
+  ])("%s", (_name, body, expected) => {
+    expect(verdict(body)).toBe(expected);
+  });
+});
+
 describe("how a set the camera counted is written", () => {
   const row = (over: Partial<SavedSet> = {}): SetRow => ({ ...set(over), exerciseId: "00000000-0000-4000-8000-000000000001" });
 
@@ -198,7 +244,15 @@ describe("how a set the camera counted is written", () => {
       fault_counts: { knees_cave_in: 2, lean_forward: 1 },
       tempo_ms_avg: 2_100,
       rom_stats: { depth: 0.42, "knees bent": 96.5 },
+      quality: null,
     });
+  });
+
+  it("each rep's numbers as the phone sent them, and none on a set by hand whatever it carried (65i-b)", () => {
+    const numbers = quality(10, { steadyRule: "trunk still", short: { depth: 2 } });
+    const judged = camera({ summary: summary({ quality: numbers }) });
+    expect(setColumns(row({ camera: judged }))["quality"]).toEqual(numbers);
+    expect(setColumns({ ...handSet(), camera: judged, exerciseId: "00000000-0000-4000-8000-000000000001" })["quality"]).toBeNull();
   });
 
   it("with no summary: the engine's, counted, never judged", () => {
@@ -216,6 +270,7 @@ describe("how a set the camera counted is written", () => {
       fault_counts: {},
       tempo_ms_avg: null,
       rom_stats: null,
+      quality: null,
     });
   });
 
@@ -267,7 +322,7 @@ describe("a body of many keys is refused at its count, before anything reads the
 });
 
 describe("the biggest save the schema takes fits the route's own limits", () => {
-  it("200 camera sets, 10,000 rep scores, 12 hours of heart rate, every field at its longest", () => {
+  it("200 camera sets, 10,000 rep scores with each rep's numbers, 12 hours of heart rate, every field at its longest", () => {
     const longest = (i: number) =>
       set({
         exercise: `a${"b".repeat(58)}${String(i % 10)}`,
@@ -288,6 +343,14 @@ describe("the biggest save the schema takes fits the route's own limits", () => 
             watchedMs: 1000,
             tempoMsAvg: L.lengthMostMs,
             romStats: Object.fromEntries(Array.from({ length: L.romStatsMost }, (_, k) => [`R${"x".repeat(57)}${String(k).padStart(2, "0")}`, -999.123456789])),
+            quality: quality(50, {
+              technique: Array.from({ length: 50 }, () => null),
+              at: Array.from({ length: 50 }, () => L.lengthMostMs),
+              outMs: Array.from({ length: 50 }, () => L.repPartMsMost),
+              backMs: Array.from({ length: 50 }, () => L.repPartMsMost),
+              steadyRule: "R".repeat(60),
+              short: Object.fromEntries(Array.from({ length: L.romStatsMost }, (_, k) => [`S${"x".repeat(57)}${String(k).padStart(2, "0")}`, L.repsMost])),
+            }),
           }),
         }),
       });
