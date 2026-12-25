@@ -50,7 +50,7 @@ export const addedWords = (left: number): string => `You now have ${extraScans(l
  *  laptop's copy, the Test Store). The words that name the store elsewhere are `packStoreWords`' (purchases/words.ts). */
 export const throughWords = (storeName: string): string => `Paid through ${storeName}.`;
 
-/** "₹189.00" as "₹189": a price of whole rupees is said without its paise, as the camera's button says it. */
+/** "₹99.00" as "₹99": a price of whole rupees is said without its paise, as the camera's button says it. */
 export function wholePrice(priceText: string): string {
   return /\d[.,]00$/.test(priceText) ? priceText.slice(0, -3) : priceText;
 }

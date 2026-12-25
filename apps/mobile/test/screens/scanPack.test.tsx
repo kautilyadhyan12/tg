@@ -56,7 +56,7 @@ function storeFor(answers: { price?: PackPriceAnswer; buy?: BuyAnswer; test?: bo
     restore: () => Promise.resolve({ kind: "restored" }),
     packPrice: (userId, productId) => {
       calls.push(`packPrice ${userId} ${productId}`);
-      return Promise.resolve(answers.price ?? { kind: "ok", priceText: "₹189.00" });
+      return Promise.resolve(answers.price ?? { kind: "ok", priceText: "₹99.00" });
     },
     buyPack: (userId) => {
       calls.push(`buyPack ${userId}`);
@@ -74,7 +74,7 @@ async function openCamera(fake: ReturnType<typeof fakeServer>, store: PurchaseSt
 
 /** The camera's button before the store has said its price, and after. */
 const BUTTON = "Get 150 more photo scans";
-const PRICED = "Get 150 more photo scans · ₹189";
+const PRICED = "Get 150 more photo scans · ₹99";
 const asked = (fake: ReturnType<typeof fakeServer>, path: string) => fake.asked.filter((a) => a.path === path);
 
 beforeEach(() => {
@@ -102,12 +102,12 @@ describe("WORST THING: only the server's count says the scans were added, and on
     expect(await screen.findByText("No photo scans left today. More tomorrow.")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
     expect(await screen.findByText("150 more photo scans")).toBeTruthy();
-    expect(screen.getByText("₹189")).toBeTruthy();
+    expect(screen.getByText("₹99")).toBeTruthy();
     expect(screen.getByText("Used after your 3 daily scans")).toBeTruthy();
     expect(screen.getByText("They don’t expire")).toBeTruthy();
     expect(screen.getByText("Up to 15 scans a day in total")).toBeTruthy();
     expect(screen.getByText("Paid through Google Play.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹99" }));
     expect(await screen.findByText("Scans added")).toBeTruthy();
     expect(screen.getByText("You now have 150 extra photo scans.")).toBeTruthy();
     expect(checked).toBe(1);
@@ -123,7 +123,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
     expect(await screen.findByText("Paid through the App Store.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Buy for ₹99" }));
     const box = within(await screen.findByTestId("scan-pack-waiting"));
     expect(box.getByText("The App Store has your payment. Your scans can take a minute to show here.")).toBeTruthy();
     expect(screen.queryByText("Scans added")).toBeNull();
@@ -146,7 +146,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ apple: true, buy: { kind: "pending" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     expect(within(await screen.findByTestId("scan-pack-waiting")).getByText("Your scans are added once your purchase is approved.")).toBeTruthy();
   });
 
@@ -154,7 +154,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const { fake, packs } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor());
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     expect(await screen.findByText("Payment received")).toBeTruthy();
     const box = within(screen.getByTestId("scan-pack-waiting"));
     expect(box.getByText("Google Play has your payment. Your scans can take a minute to show here.")).toBeTruthy();
@@ -179,7 +179,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ buy: { kind: "pending" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     expect(await screen.findByText("Payment pending")).toBeTruthy();
     await fireEvent.press(within(screen.getByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
@@ -196,7 +196,7 @@ describe("WORST THING: only the server's count says the scans were added, and on
     // The box names the store this copy sells through, never Google Play for the Test Store (21e-ii's round one, L6).
     expect(await screen.findByText("Paid through the Test Store.")).toBeTruthy();
     expect(screen.queryByText("Paid through Google Play.")).toBeNull();
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     expect(await screen.findByText("This was RevenueCat's Test Store, which sells for nothing. No scans are added for it.")).toBeTruthy();
     expect(screen.queryByText("Scans added")).toBeNull();
   });
@@ -218,7 +218,7 @@ describe("the box, as Ravi meets it", () => {
     const store = storeFor({ buy: { kind: "cancelled" } });
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     await waitFor(() => {
       expect(store.calls).toContain(`buyPack ${RAVI.id}`);
     });
@@ -235,7 +235,7 @@ describe("the box, as Ravi meets it", () => {
     const { fake } = serverFor({ offered: true, left: 0, usableToday: 0 });
     await openCamera(fake, storeFor({ buy: { kind: "already" } }));
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     expect(await screen.findByText("Google Play is still finishing your last purchase. Check again in a minute.")).toBeTruthy();
   });
 
@@ -274,7 +274,7 @@ describe("the box, as Ravi meets it", () => {
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: "Get 200 more photo scans" }));
     expect(await screen.findByText("200 more photo scans")).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Buy for ₹189" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Buy for ₹99" })).toBeTruthy();
     expect(store.calls).toEqual([`prepare ${RAVI.id}`, `packPrice ${RAVI.id} kwazo_scans_200`]);
     expect(screen.queryByText(/150|100/)).toBeNull();
   });
@@ -293,7 +293,7 @@ describe("the box, as Ravi meets it", () => {
     const store = storeFor({ buy: { kind: "pending" } });
     await openCamera(fake, store);
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     await fireEvent.press(within(await screen.findByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByTestId("scan-pack-waiting")).toBeNull();
@@ -331,7 +331,7 @@ describe("WORST THING: nobody else is told of Ravi's payment", () => {
         : fake.ask(url, init);
     await openCamera({ ...fake, ask }, storeFor());
     await fireEvent.press(await screen.findByRole("button", { name: BUTTON }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹189" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Buy for ₹99" }));
     await fireEvent.press(within(await screen.findByTestId("scan-pack-waiting")).getByRole("button", { name: "Close" }));
     await waitFor(() => {
       expect(screen.queryByTestId("scan-pack-waiting")).toBeNull();

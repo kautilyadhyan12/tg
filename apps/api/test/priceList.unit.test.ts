@@ -176,7 +176,7 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
   it("the stores charge what Kd decided (2026-12-05 and 2026-12-25)", () => {
     expect(proMonthly).toEqual({ usd: 799, inr: 19900 }); // $7.99, ₹199
     expect(proYearly).toEqual({ usd: 6999, inr: 149900 }); // $69.99, ₹1,499
-    expect(scanPack).toEqual({ productId: "kwazo_scans_150", scans: 150, usd: 199, inr: null }); // $1.99, India's converted by the store
+    expect(scanPack).toEqual({ productId: "kwazo_scans_150", scans: 150, usd: 199, inr: 9900 }); // $1.99, ₹99
   });
 
   it.each(STORES)("everything sold through %s leaves money in the worst case, in India and everywhere else", (store) => {
@@ -185,17 +185,18 @@ describe("the business price list leaves money in the worst month (Kd, 2026-12-0
       "KWAZO Pro in India, a year": leftInIndia(proYearly.inr / 100, YEAR_OF_SCANS, store),
       "KWAZO Pro elsewhere, a month": leftElsewhere(proMonthly.usd / 100, MONTH_OF_SCANS, store),
       "KWAZO Pro elsewhere, a year": leftElsewhere(proYearly.usd / 100, YEAR_OF_SCANS, store),
-      "extra scans in India": leftInIndia((scanPack.usd / 100) * INR_PER_USD, scanPack.scans, store),
+      "extra scans in India": leftInIndia(scanPack.inr / 100, scanPack.scans, store),
       "extra scans elsewhere": leftElsewhere(scanPack.usd / 100, scanPack.scans, store),
     };
     for (const [what, money] of Object.entries(left)) expect(money, what).toBeGreaterThan(0);
   });
 
-  it("reproduces the eight figures Kd was shown for the stores on 2026-12-25", () => {
+  it("reproduces the figures Kd was shown for the stores on 2026-12-25, the scans' ₹99 in India among them", () => {
     const shown: [string, (store: StoreName) => number, number, [number, number]][] = [
       ["₹199 a month", (s) => leftInIndia(proMonthly.inr / 100, MONTH_OF_SCANS, s), 1, [100.4, 65.1]],
       ["₹1,499 a year", (s) => leftInIndia(proYearly.inr / 100, YEAR_OF_SCANS, s), 0, [623, 358]],
-      ["150 scans in India", (s) => leftInIndia((scanPack.usd / 100) * INR_PER_USD, scanPack.scans, s), 1, [114.7, 81.3]],
+      ["150 scans in India at ₹99", (s) => leftInIndia(scanPack.inr / 100, scanPack.scans, s), 0, [55, 38]],
+      ["150 scans in India at $1.99's ₹189, which ₹99 replaced", (s) => leftInIndia(1.99 * INR_PER_USD, scanPack.scans, s), 1, [114.7, 81.3]],
       ["150 scans elsewhere", (s) => leftElsewhere(scanPack.usd / 100, scanPack.scans, s), 2, [1.21, 0.97]],
     ];
     for (const [what, left, places, want] of shown) {

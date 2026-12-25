@@ -90,7 +90,7 @@ const { askStoreId } = await import("../src/purchases/storeId");
 
 /** The extra scans the server says are on sale (21l), as Google Play sells them in India. */
 const ON_SALE = "kwazo_scans_150";
-const PACK = { identifier: ON_SALE, priceString: "₹189.00" };
+const PACK = { identifier: ON_SALE, priceString: "₹99.00" };
 
 /** Which store each key sells through, as `sellsHere` says on each phone. */
 const TEST_STORE = { seller: "google_play", test: true } as const;
@@ -184,7 +184,7 @@ describe("WORST THING (41l): on an iPhone too, a purchase is only ever made for 
     expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
     await store.prices(MAYA);
     expect(await store.buy(MAYA, "month")).toEqual({ kind: "bought" });
-    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹189.00" });
+    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹99.00" });
     // Maya signs out; Leo signs in on the same iPhone. Nothing read for Maya is bought for him.
     expect(await store.prepare(LEO, asks(LEO))).toBe(true);
     expect(await store.buy(LEO, "year")).toEqual({ kind: "failed" });
@@ -336,7 +336,7 @@ describe("extra photo scans (21i-ii)", () => {
     const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     // The store still holds the one before it, first in its answer: it is never the one sold.
     products = [{ identifier: "kwazo_scans_100", priceString: "₹49.00" }, PACK];
-    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹189.00" });
+    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹99.00" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "bought" });
     // The server puts another on sale that this store does not hold: nothing is sold, and never the one priced before.
     expect(await store.packPrice(MAYA, "kwazo_scans_200")).toEqual({ kind: "none" });
@@ -356,10 +356,10 @@ describe("extra photo scans (21i-ii)", () => {
   it("WORST THING: Leo signs in on Priya's phone: the scans are priced and bought only as Leo, and Maya's price is forgotten", async () => {
     const store = createPurchaseStore("goog_KeyForTheSuite01", GOOGLE_PLAY);
     expect(await store.prepare(MAYA, asks(MAYA))).toBe(true);
-    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹189.00" });
+    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹99.00" });
     // Maya signs out; Leo signs in and presses Buy without his own price read: nothing is bought.
     expect(await store.buyPack(LEO)).toEqual({ kind: "failed" });
-    expect(await store.packPrice(LEO, ON_SALE)).toEqual({ kind: "ok", priceText: "₹189.00" });
+    expect(await store.packPrice(LEO, ON_SALE)).toEqual({ kind: "ok", priceText: "₹99.00" });
     expect(await store.buyPack(LEO)).toEqual({ kind: "bought" });
     expect(calls).toEqual([
       "configure 5f0c7c0e-6a3b-4f7e-9a51-2d3b4c5d6e7f diagnostics:false deviceIds:false",
@@ -393,8 +393,8 @@ describe("extra photo scans (21i-ii)", () => {
     expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "none" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "failed" });
     // Google Play's one-time product with a purchase option after its id is ours.
-    products = [{ identifier: "kwazo_scans_150:worldwide", priceString: "₹189.00" }];
-    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹189.00" });
+    products = [{ identifier: "kwazo_scans_150:worldwide", priceString: "₹99.00" }];
+    expect(await store.packPrice(MAYA, ON_SALE)).toEqual({ kind: "ok", priceText: "₹99.00" });
     expect(await store.buyPack(MAYA)).toEqual({ kind: "bought" });
     expect(calls.filter((c) => c.startsWith("purchaseStoreProduct"))).toEqual([`purchaseStoreProduct kwazo_scans_150:worldwide as ${MAYA_STORE}`]);
   });

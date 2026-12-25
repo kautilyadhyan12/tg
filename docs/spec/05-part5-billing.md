@@ -421,7 +421,7 @@ as Google's test cards do. The extra scans' product has the same id in both stor
 how much.** KWAZO Pro is $7.99 a month and $69.99 a year, and in India ₹199 and ₹1,499: the same plan, its price the store's
 own by the country of the person's store account, so the server never learns which was paid (`plans.price_minor` of
 `pro_us_m` and `pro_us_y` is the dollar price, and nothing says it to a person or counts it as money). Extra photo scans are
-150 for $1.99 in every country, India included, each store saying it in its own country's money: product `kwazo_scans_150`.
+150 for $1.99, and in India ₹99 (Kd, `rulings/2026-12-25-21l.md`), sold in every country: product `kwazo_scans_150`.
 `SCAN_PACK_PRODUCTS` (`packages/shared/src/scanPacks.ts`) is every product that gives scans with its number; none is ever
 taken off it (`kwazo_scans_100` still gives 100, and is never on sale), and a purchase gives its own product's scans. A held
 pack is refunded only when its purchase is nowhere in the record, under any product; one listed under a product the server

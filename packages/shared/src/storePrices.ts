@@ -6,10 +6,10 @@
 import { SCAN_PACK_ON_SALE } from "./scanPacks.js";
 
 /** Whole numbers of the smallest coin. `usd` is the price in the United States, from which each store sets every other
- *  country's; `inr` is India's own, typed in by hand, null where India's is the store's own conversion too. */
+ *  country's but India's; `inr` is India's own, typed in by hand (Kd, 2026-12-25, the scans' in rulings/2026-12-25-21l.md). */
 export const STORE_PRICES = {
   proMonthly: { usd: 799, inr: 19_900 },
   proYearly: { usd: 6_999, inr: 149_900 },
-  /** `SCAN_PACK_ON_SALE`'s product: $1.99 the whole world over, each store saying it in its country's money. */
-  scanPack: { productId: SCAN_PACK_ON_SALE.productId, scans: SCAN_PACK_ON_SALE.scans, usd: 199, inr: null },
+  /** `SCAN_PACK_ON_SALE`'s product. */
+  scanPack: { productId: SCAN_PACK_ON_SALE.productId, scans: SCAN_PACK_ON_SALE.scans, usd: 199, inr: 9_900 },
 } as const;

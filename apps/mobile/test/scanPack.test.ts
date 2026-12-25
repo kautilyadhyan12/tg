@@ -121,10 +121,10 @@ describe("whether a photo can be scanned now, and what a label's photo costs", (
 describe("the store's price, said as the camera's button says it", () => {
   it.each([
     // As the two stores write prices in the countries they sell in.
-    ["₹189.00", "₹189"],
-    ["₹189", "₹189"],
+    ["₹99.00", "₹99"],
+    ["₹99", "₹99"],
     ["₹1,499.00", "₹1,499"],
-    ["₹189.50", "₹189.50"],
+    ["₹99.50", "₹99.50"],
     ["$1.99", "$1.99"],
     ["US$1.99", "US$1.99"],
     ["1,99 €", "1,99 €"],
@@ -151,7 +151,7 @@ describe("the store's price, said as the camera's button says it", () => {
 describe("the camera's button says the server's number of scans, and the store's price once it is read (round one, L3; 21l)", () => {
   it.each([
     ["WORST THING: before the store has answered, no price is said: never one in the wrong money", 150, null, "Get 150 more photo scans"],
-    ["in India", 150, "₹189", "Get 150 more photo scans · ₹189"],
+    ["in India", 150, "₹99", "Get 150 more photo scans · ₹99"],
     ["in the United States", 150, "$1.99", "Get 150 more photo scans · $1.99"],
     ["another number on sale one day: said as the server says it", 200, "$2.49", "Get 200 more photo scans · $2.49"],
   ])("%s", (_name, scans, price, words) => {

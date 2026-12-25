@@ -1,5 +1,5 @@
-// Extra photo scans: 150 for $1.99, paid once through the store, in every country (ROADMAP Stage 5 21i and 21l; Kd,
-// 2026-12-25, rulings/2026-12-25-india-pro-price-plan.md). Sold to a member of a paying business: a person on KWAZO
+// Extra photo scans: 150 for $1.99, ₹99 in India, paid once through the store (ROADMAP Stage 5 21i and 21l; Kd,
+// 2026-12-25, rulings/2026-12-25-india-pro-price-plan.md and rulings/2026-12-25-21l.md). Sold to a member of a paying business: a person on KWAZO
 // Pro already has the most scans a day, and a person with neither is offered KWAZO Pro. The extra scans are used after
 // the day's own, are kept until they are used, and nobody scans more than `MOST_SCANS_A_DAY` photos in a day.
 // RevenueCat reads the store for us, as for KWAZO Pro (`storePlans.ts`); the server asks RevenueCat for the person's
