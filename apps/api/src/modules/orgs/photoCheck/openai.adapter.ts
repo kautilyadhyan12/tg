@@ -21,9 +21,9 @@ export interface PhotoCheckDeps {
   reportError: (err: Error) => void;
 }
 
-/** `again`: an outage, which a second try may find over. `told`: nothing mends it by itself (a key OpenAI refuses, a model
+/** `again`: an outage, which a second try may find over. `busy`: it is asked too much, and asking again at once adds to it. `told`: nothing mends it by itself (a key OpenAI refuses, a model
  *  that has gone, an answer in a new shape). */
-type Tried = { answer: "fine" | "refused" | "unreadable" } | { problem: string; kind: "again" | "told" };
+type Tried = { answer: "fine" | "refused" | "unreadable" } | { problem: string; kind: "again" | "busy" | "told" };
 
 const errorSchema = z.object({ error: z.object({ code: z.string() }) });
 
@@ -46,7 +46,7 @@ async function ask(apiKey: string, photo: { bytes: Uint8Array; contentType: stri
     const code = errorSchema.safeParse(raw);
     // "image_parse_error" and "invalid_image_format", as it answered broken photos on 2026-12-24.
     if (status === 400 && code.success && code.data.error.code.includes("image")) return { answer: "unreadable" };
-    return { problem: `HTTP ${String(status)}`, kind: status === 408 || status === 429 || status >= 500 ? "again" : "told" };
+    return { problem: `HTTP ${String(status)}`, kind: status === 429 ? "busy" : status === 408 || status >= 500 ? "again" : "told" };
   }
   if (raw === null) return { problem: "no JSON", kind: "again" };
   const read = openAiModerationSchema.safeParse(raw);
@@ -62,7 +62,7 @@ export function createOpenAiPhotoCheck(apiKey: string, deps: PhotoCheckDeps, fet
         if ("answer" in tried) return tried.answer;
         if (tried.kind === "again" && go < TRIES) continue;
         const found = { event: "photo_check.failed", reason: tried.problem };
-        if (tried.kind === "again") {
+        if (tried.kind !== "told") {
           deps.log.warn(found, "a member's photo could not be checked");
         } else {
           deps.log.error(found, "OpenAI refused to check a member's photo");

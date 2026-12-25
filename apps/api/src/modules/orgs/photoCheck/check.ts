@@ -2,8 +2,9 @@
 //
 // The one place that says what a photo is checked by: OpenAI's free check now, KWAZO's own once there is revenue. Whatever
 // answers, only "fine" lets a photo be shown; anything else, and no answer at all, keeps it back.
+import { GYM_POST_WORDS, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS, PHOTO_NOT_CHECKED, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF } from "@app/shared";
+import type { RedisLike } from "../../../redis.js";
 import { OrgsError } from "../service.js";
-import { GYM_POST_WORDS, PHOTO_CHECK_WORDS, PHOTO_NOT_CHECKED, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF } from "@app/shared";
 
 /** The photo as it is to be kept: cleaned, so nothing of where or when it was taken is in it. */
 export interface PhotoToCheck {
@@ -19,10 +20,38 @@ export interface PhotoCheck {
   check(photo: PhotoToCheck): Promise<PhotoAnswer>;
 }
 
+export interface CheckDeps {
+  photoCheck: PhotoCheck;
+  redis: Pick<RedisLike, "incrWithTtl" | "decrIfPositive">;
+}
+
+/** How many photos of one person's the check refuses or cannot open in a day, their own and their posts' together, before it
+ *  looks at no more: neither costs its sender anything, and all of KWAZO asks OpenAI through one key. */
+export const PHOTOS_REFUSED_A_DAY = 20;
+const DAY_SECONDS = 24 * 60 * 60;
+
+/** The answer about each photo. Each is counted before it is asked about and given back where it is fine or could not be
+ *  asked about, so that many sent at once are held to the day's too. */
+async function ask({ photoCheck, redis }: CheckDeps, userId: string, photos: readonly PhotoToCheck[]): Promise<PhotoAnswer[]> {
+  const key = `photo-check-refused:${userId}`;
+  const giveBack = async (n: number): Promise<void> => {
+    for (let i = 0; i < n; i++) await redis.decrIfPositive(key);
+  };
+  const counts = await Promise.all(photos.map(() => redis.incrWithTtl(key, DAY_SECONDS)));
+  // Redis down counts nobody, as every limit here.
+  if (counts.some((n) => n !== null && n > PHOTOS_REFUSED_A_DAY)) {
+    await giveBack(photos.length);
+    throw new OrgsError(429, PHOTOS_DAY_FULL, PHOTO_CHECK_WORDS.day_full);
+  }
+  const answers = await Promise.all(photos.map((photo) => photoCheck.check(photo)));
+  await giveBack(answers.filter((answer) => answer === "fine" || answer === "unavailable").length);
+  return answers;
+}
+
 /** Checks the person's own photo. True: it was refused, and is to wait for the staff they asked. Throws where it is not to be
  *  kept. `hasStaff`: they belong to a business whose staff can be asked. */
-export async function checkOwnPhoto(check: PhotoCheck, photo: PhotoToCheck, askStaff: boolean, hasStaff: () => Promise<boolean>): Promise<boolean> {
-  const answer = await check.check(photo);
+export async function checkOwnPhoto(deps: CheckDeps, userId: string, photo: PhotoToCheck, askStaff: boolean, hasStaff: () => Promise<boolean>): Promise<boolean> {
+  const [answer] = await ask(deps, userId, [photo]);
   if (answer === "fine") return false;
   if (answer === "unreadable") throw new OrgsError(400, "photo_unreadable", PHOTO_CHECK_WORDS.unreadable);
   const staff = await hasStaff();
@@ -33,8 +62,8 @@ export async function checkOwnPhoto(check: PhotoCheck, photo: PhotoToCheck, askS
 }
 
 /** The same for the photos of a member's post, which goes up whole or not at all. */
-export async function checkPostPhotos(check: PhotoCheck, photos: readonly PhotoToCheck[], askStaff: boolean): Promise<boolean> {
-  const answers = await Promise.all(photos.map((photo) => check.check(photo)));
+export async function checkPostPhotos(deps: CheckDeps, userId: string, photos: readonly PhotoToCheck[], askStaff: boolean): Promise<boolean> {
+  const answers = await ask(deps, userId, photos);
   if (answers.every((answer) => answer === "fine")) return false;
   const unopened = answers.indexOf("unreadable");
   if (unopened !== -1) throw new OrgsError(400, "photo_unreadable", GYM_POST_WORDS.photo(unopened + 1, PHOTO_CHECK_WORDS.unreadable));

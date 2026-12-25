@@ -1,0 +1,287 @@
+{
+  "id": "standing_ez_bar_curl",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "biceps"
+    ],
+    "also": [
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "front_delts",
+      "upper_traps",
+      "middle_traps",
+      "abs",
+      "lower_back",
+      "glute_max"
+    ]
+  },
+  "equipment": [
+    "ez_curl_bar"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Standing EZ-Bar Curl",
+      "otherNames": [
+        "EZ-bar curl",
+        "EZ-bar biceps curl",
+        "Standing EZ-bar biceps curl",
+        "Curl bar curl"
+      ],
+      "about": "You stand and curl a bar with angled grips from your thighs to your upper chest. It builds the biceps, and the angled grips are easier on your wrists and elbows than a straight bar.",
+      "steps": [
+        "Hold the angled parts of the bar with your palms facing up and forward and your thumbs wrapped around it.",
+        "Stand with your feet hip to shoulder-width apart and your knees slightly soft.",
+        "Let the bar hang in front of your thighs. Keep your elbows close to your sides and your shoulders back and down.",
+        "Tighten your abs and glutes, lift your chest and look straight ahead.",
+        "Breathe out and bend only your elbows to curl the bar up. Keep your upper arms still.",
+        "Stop when the bar is near your upper chest, and squeeze your biceps for a moment.",
+        "Breathe in and lower the bar slowly, for 2 to 3 seconds.",
+        "Straighten your arms fully, without resting the bar on your thighs."
+      ],
+      "mistakes": [
+        {
+          "id": "body_swings",
+          "says": "Leaning back to swing the bar up. Use less weight and keep your body still."
+        },
+        {
+          "id": "elbows_drift",
+          "says": "Elbows drift forward, so your shoulders help. Keep them close to your sides."
+        },
+        {
+          "id": "partial_range",
+          "says": "Curl stops short. Go from straight arms all the way up to your upper chest."
+        },
+        {
+          "id": "bar_drops",
+          "says": "Bar drops quickly. Take 2 to 3 seconds to lower it."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend, which strains them. Keep them straight, in line with your forearms."
+        },
+        {
+          "id": "grip_too_wide",
+          "says": "Hands too wide, which twists your wrists. Hold the angled parts of the bar."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy, which strains your lower back and elbows. Choose a weight you can curl without swinging."
+        }
+      ],
+      "cautions": [
+        "Stop if you feel sharp pain in your elbow or wrist.",
+        "If your lower back gets sore, check that you are not leaning back, and use less weight."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Curl (shown with an EZ bar)",
+      "url": "https://exrx.net/WeightExercises/Biceps/BBCurl"
+    },
+    {
+      "name": "Muscle & Strength, Exercises: EZ Bar Curl",
+      "url": "https://www.muscleandstrength.com/exercises/ez-bar-curl.html"
+    }
+  ],
+  "clip": {
+    "file": "71af841db23f921fa68961aaa2735cc71a4842ed51898d375b59fe9c6ef6a3ec.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 133485,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0"
+      ],
+      "right": [
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0"
+      ]
+    }
+  },
+  "picture": {
+    "file": "573855f97dc04717d484151bdd1c73e373144eb29b7470ef1d71b9ee55684c1c.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 30018,
+    "ground": "#E0DFE0",
+    "wall": {
+      "left": [
+        "#E0DFE0",
+        "#E0E0E1",
+        "#E0E0E1",
+        "#E0E0E1",
+        "#E0E0E1",
+        "#E0E0E1",
+        "#E0E0E1",
+        "#E0E0E1",
+        "#E0DFE0"
+      ],
+      "right": [
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE1",
+        "#E0DFE1",
+        "#DFDFE0",
+        "#E0E0E1",
+        "#E0DFE0",
+        "#E0DFE0",
+        "#E0DFE0"
+      ]
+    },
+    "small": {
+      "file": "0679941513017886c7c1602c2a51ad67c970ce2bd18e88af0ded74df032c9611.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 4414
+    }
+  },
+  "tracked": {
+    "file": "31300a206905260099954b798d2150311d5bf89fcaa0e5148e208a2d9c6ebd22.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 12800,
+    "points": [
+      [
+        0.497,
+        0.15
+      ],
+      [
+        0.511,
+        0.13
+      ],
+      [
+        0.517,
+        0.13
+      ],
+      [
+        0.523,
+        0.129
+      ],
+      [
+        0.505,
+        0.13
+      ],
+      [
+        0.506,
+        0.129
+      ],
+      [
+        0.508,
+        0.128
+      ],
+      [
+        0.57,
+        0.135
+      ],
+      [
+        0.551,
+        0.135
+      ],
+      [
+        0.516,
+        0.167
+      ],
+      [
+        0.507,
+        0.168
+      ],
+      [
+        0.618,
+        0.226
+      ],
+      [
+        0.594,
+        0.231
+      ],
+      [
+        0.497,
+        0.361
+      ],
+      null,
+      [
+        0.375,
+        0.303
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      [
+        0.566,
+        0.488
+      ],
+      [
+        0.561,
+        0.488
+      ],
+      [
+        0.562,
+        0.705
+      ],
+      null,
+      [
+        0.582,
+        0.917
+      ],
+      [
+        0.586,
+        0.901
+      ],
+      [
+        0.618,
+        0.951
+      ],
+      [
+        0.62,
+        0.933
+      ],
+      [
+        0.422,
+        0.952
+      ],
+      [
+        0.434,
+        0.934
+      ]
+    ]
+  }
+}

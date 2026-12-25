@@ -143,7 +143,7 @@ export function ExercisePage({
     <View style={styles.tagRow}>
       <View style={styles.tag}>
         <Icon name={countedWay === "hand" ? "timer" : "camera"} size={13} colour="textSoft" />
-        <Txt kind="tiny" colour="textSoft">
+        <Txt kind="tiny" colour="textSoft" style={styles.tagWords}>
           {counted}
         </Txt>
       </View>
@@ -207,7 +207,7 @@ export function ExercisePage({
               ownSets === null || numbers === null
                 ? null
                 : {
-                    line: planLine(numbers, units, entry.set.eachSide),
+                    line: planLine(numbers, units, entry.set),
                     said: yours !== null && (start === null || !samePlan(yours, start)) ? "Your sets" : ownSets.view.known ? "Suggested" : "To start",
                     onChange: openSets,
                   }
@@ -401,7 +401,8 @@ function Foot({
   // The workout asks how it is counted wherever the phone's camera counts it; on the free plan, choosing the camera for one
   // that is not a starter says it comes with KWAZO Pro (Kd's click-through).
   const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(onThisPhone(reach), { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
-  // The free plan's camera counts each movement's starter alone (21e-iv-b): on another it counts by hand, and says so.
+  // The free plan's camera counts each movement's starter alone (21e-iv-b): another is counted by hand, and a line over Start says
+  // that the camera comes with KWAZO Pro. The page's label says what the camera can do on every plan (65f).
   const withPro = cameraWithPro(reach, entry, numbers?.measuredIn ?? entry.set.measuredIn);
   return (
     <View style={styles.foot}>
@@ -690,7 +691,9 @@ const styles = StyleSheet.create({
   footLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   // The line and its button side by side: one row less in the foot, which stays on screen (21e-iv-b's walk, a small phone).
   proLine: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
-  tagRow: { alignItems: "flex-end" },
+  // Clear of the close button beside it (44 and a gap of 8): on a closed folding phone's narrow front the words take two lines (65f).
+  tagRow: { alignItems: "flex-end", paddingLeft: 52 },
+  tagWords: { flexShrink: 1 },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 12, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overPicture },
   titles: { gap: 4 },
   // Over the app's picture the strip comes up over the picture's foot, under the name.

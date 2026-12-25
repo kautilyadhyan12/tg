@@ -118,29 +118,30 @@ export async function postsPage(sql: SqlOrTx, gymId: string, reader: Reader, bef
 }
 
 /** The posts one person made as a member that this reader is sent, newest first, a pinned
- *  one in its own place, from `before` on. */
+ *  one in its own place, from `before` on. `wordsOnly`: their photos are for nobody, so a post of photos alone is not one. */
 export async function memberPostsPage(
   sql: SqlOrTx,
   gymId: string,
   reader: Reader,
   authorId: string,
+  wordsOnly: boolean,
   before: { at: string; id: string } | null,
   limit: number,
 ): Promise<PostRow[]> {
   const from = before === null ? sql`` : sql`AND (p.created_at, p.id) < (${before.at}::timestamptz, ${before.id}::uuid)`;
   const rows = await sql<RawPost[]>`
     SELECT * FROM (${posts(sql, gymId)}) p
-    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId} ${from}
+    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId} ${wordsOnly ? sql`AND p.body <> ''` : sql``} ${from}
     ORDER BY p.created_at DESC, p.id DESC
     LIMIT ${limit}`;
   return rows.map(toPost);
 }
 
-/** How many posts one person made as a member that this reader is sent. */
-export async function countMemberPosts(sql: SqlOrTx, gymId: string, reader: Reader, authorId: string): Promise<number> {
+/** How many posts one person made as a member that this reader is sent, as `memberPostsPage` sends them. */
+export async function countMemberPosts(sql: SqlOrTx, gymId: string, reader: Reader, authorId: string, wordsOnly: boolean): Promise<number> {
   const rows = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM (${posts(sql, gymId)}) p
-    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId}`;
+    WHERE ${seenBy(sql, gymId, reader)} AND p.by_member AND p.author_id = ${authorId} ${wordsOnly ? sql`AND p.body <> ''` : sql``}`;
   return rows[0]?.n ?? 0;
 }
 
@@ -290,8 +291,8 @@ export async function setPinned(tx: TransactionSql, gymId: string, postId: strin
   return rows.length === 1;
 }
 
-/** Marks this gym's post removed; false when it has none, or it was removed already. */
-export async function markRemoved(tx: TransactionSql, gymId: string, postId: string, by: string, at: Date): Promise<boolean> {
+/** Marks this gym's post removed; false when it has none, or it was removed already. `by` null: the app itself. */
+export async function markRemoved(tx: TransactionSql, gymId: string, postId: string, by: string | null, at: Date): Promise<boolean> {
   const rows = await tx<{ id: string }[]>`
     UPDATE gym_posts SET removed_at = ${at}, removed_by_user_id = ${by}, pinned_at = NULL
     WHERE gym_id = ${gymId} AND id = ${postId} AND removed_at IS NULL
@@ -304,6 +305,18 @@ export async function deletePhotos(tx: TransactionSql, gymId: string, postId: st
   const rows = await tx<{ storage_key: string }[]>`
     DELETE FROM gym_post_photos WHERE gym_id = ${gymId} AND post_id = ${postId} RETURNING storage_key`;
   return rows.map((r) => r.storage_key);
+}
+
+/** The posts with photos this person wrote as a member, at every gym, each held to the end of the transaction. `whole`:
+ *  without its photos there is nothing of it to show, no words or not up yet. */
+export async function memberPostsWithPhotos(tx: TransactionSql, userId: string): Promise<{ id: string; gymId: string; whole: boolean }[]> {
+  return await tx<{ id: string; gymId: string; whole: boolean }[]>`
+    SELECT p.id, p.gym_id AS "gymId", p.body = '' OR p.photos_asked_at IS NOT NULL AS whole
+    FROM gym_posts p
+    WHERE p.author_user_id = ${userId} AND p.by_member AND p.removed_at IS NULL
+      AND EXISTS (SELECT 1 FROM gym_post_photos ph WHERE ph.gym_id = p.gym_id AND ph.post_id = p.id)
+    ORDER BY p.gym_id, p.id
+    FOR UPDATE`;
 }
 
 export async function deleteReactions(tx: TransactionSql, gymId: string, postId: string): Promise<void> {
@@ -328,21 +341,21 @@ export async function clearReaction(sql: SqlOrTx, gymId: string, postId: string,
   await sql`DELETE FROM gym_post_reactions WHERE gym_id = ${gymId} AND post_id = ${postId} AND user_id = ${userId}`;
 }
 
-/** A photo of a post of this gym that this reader is sent, or null. */
+/** A photo of a post of this gym that this reader is sent, or null. `memberId`: who wrote the post, where a member did. */
 export async function photoOf(
   sql: SqlOrTx,
   gymId: string,
   postId: string,
   photoId: string,
   reader: Reader,
-): Promise<{ storageKey: string; contentType: string } | null> {
-  const rows = await sql<{ storage_key: string; content_type: string }[]>`
-    SELECT ph.storage_key, ph.content_type
+): Promise<{ storageKey: string; contentType: string; memberId: string | null } | null> {
+  const rows = await sql<{ storage_key: string; content_type: string; member_id: string | null }[]>`
+    SELECT ph.storage_key, ph.content_type, CASE WHEN p.by_member THEN p.author_id END AS member_id
     FROM gym_post_photos ph
     JOIN (${posts(sql, gymId)}) p ON p.id = ph.post_id
     WHERE ph.gym_id = ${gymId} AND ph.post_id = ${postId} AND ph.id = ${photoId} AND ${seenBy(sql, gymId, reader)}`;
   const r = rows[0];
-  return r === undefined ? null : { storageKey: r.storage_key, contentType: r.content_type };
+  return r === undefined ? null : { storageKey: r.storage_key, contentType: r.content_type, memberId: r.member_id };
 }
 
 /** A live app member of the gym: the leaderboard's own rule (`leaderboard/repo.ts`). */
@@ -383,6 +396,11 @@ export async function stoppedAmong(sql: SqlOrTx, gymId: string, userIds: readonl
   const rows = await sql<{ user_id: string }[]>`
     SELECT user_id FROM gym_post_stops WHERE gym_id = ${gymId} AND user_id = ANY (${[...userIds]}::uuid[])`;
   return new Set(rows.map((r) => r.user_id));
+}
+
+/** Holds the gym as a row that names it does. Asked before the person: adding staff and Delete account take the two in that order. */
+export async function holdGym(tx: TransactionSql, gymId: string): Promise<void> {
+  await tx`SELECT 1 FROM gyms WHERE id = ${gymId} FOR KEY SHARE`;
 }
 
 /** Holds the person's membership of this gym, so their posts are counted, and a stop on

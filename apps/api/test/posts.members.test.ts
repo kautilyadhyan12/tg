@@ -125,6 +125,8 @@ d("members post, Report and the staff list (real Postgres, real disk)", () => {
     await proveAddress(sql, email);
     const login = await inject("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     expect(login.statusCode).toBe(200);
+    // A member adds photos only once the app knows they are 18.
+    await sql`UPDATE users SET date_of_birth = '1990-05-05' WHERE id = ${userId}`;
     return { userId, cookies: cookieMap(login) };
   };
 
@@ -921,11 +923,11 @@ d("members post, Report and the staff list (real Postgres, real disk)", () => {
       await seedPosts(gym, writer, GYM_MEMBER_POSTS_A_DAY - 1);
       clock += 1000;
       const body = { postKey: randomUUID(), body: "The last", photos: [PHONE_PHOTO] };
-      // Both are held at the person's membership, past the first look for the key.
-      const release = await hold((tx) => tx`SELECT 1 FROM gym_members WHERE gym_id = ${gym.id} AND user_id = ${writer.userId} FOR UPDATE`);
+      // Both are held at the person, whose age is asked again there, past the first look for the key.
+      const release = await hold((tx) => tx`SELECT 1 FROM users WHERE id = ${writer.userId} FOR NO KEY UPDATE`);
       const both = [0, 1].map((n) => inject("POST", `${posts(gym.id)}/mine`, writer.cookies, body, nextIp(), either(n)));
       try {
-        await waitingFor("%FROM gym_members WHERE gym_id%FOR UPDATE%", 2);
+        await waitingFor("%FROM users WHERE id%FOR NO KEY UPDATE%", 2);
       } finally {
         await release();
       }

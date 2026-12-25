@@ -250,7 +250,7 @@ const barbellCleanAndJerkWithCamera = withCamera(cleanAndJerk, barbellCleanAndJe
 
 // The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
 // bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
-// arms or one. The Barbell Curl is the Library's own exercise of the same id.
+// arms or one. Each is the Library's own exercise of the same id (65f).
 const barbellCurlWithCamera = withCamera(curl, barbellCurlCamera);
 const standingEzBarCurlWithCamera = withCamera(curl, standingEzBarCurlCamera);
 const seatedDumbbellCurlWithCamera = withCamera(curl, seatedDumbbellCurlCamera);
@@ -331,15 +331,15 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "good-morning", name: "Barbell Good Morning", ...goodMorningWithCamera, libraryId: "barbell_good_morning", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "hip-extension", name: "45-Degree Hip Extension", ...hipExtensionWithCamera, libraryId: "hip_extension_45_degree", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "barbell-curl", name: "Barbell Curl", ...barbellCurlWithCamera, libraryId: "barbell_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
-  { key: "standing-ez-bar-curl", name: "Standing EZ-Bar Curl", ...standingEzBarCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
-  { key: "seated-dumbbell-curl", name: "Seated Dumbbell Curl", ...seatedDumbbellCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "incline-dumbbell-curl", name: "Incline Dumbbell Curl", ...inclineDumbbellCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "ez-bar-preacher-curl", name: "EZ-Bar Preacher Curl", ...ezBarPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "dumbbell-preacher-curl", name: "Dumbbell Preacher Curl", ...dumbbellPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "hammer-preacher-curl", name: "Dumbbell Hammer Preacher Curl", ...dumbbellHammerPreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "cable-preacher-curl", name: "Cable Preacher Curl", ...cablePreacherCurlWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
-  { key: "overhead-triceps-extension", name: "Dumbbell Overhead Triceps Extension", ...dumbbellOverheadTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
-  { key: "incline-triceps-extension", name: "Incline Dumbbell Triceps Extension", ...inclineDumbbellTricepsWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "standing-ez-bar-curl", name: "Standing EZ-Bar Curl", ...standingEzBarCurlWithCamera, libraryId: "standing_ez_bar_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
+  { key: "seated-dumbbell-curl", name: "Seated Dumbbell Curl", ...seatedDumbbellCurlWithCamera, libraryId: "seated_dumbbell_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "incline-dumbbell-curl", name: "Incline Dumbbell Curl", ...inclineDumbbellCurlWithCamera, libraryId: "incline_dumbbell_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "ez-bar-preacher-curl", name: "EZ-Bar Preacher Curl", ...ezBarPreacherCurlWithCamera, libraryId: "ez_bar_preacher_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "dumbbell-preacher-curl", name: "Dumbbell Preacher Curl", ...dumbbellPreacherCurlWithCamera, libraryId: "dumbbell_preacher_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "hammer-preacher-curl", name: "Dumbbell Hammer Preacher Curl", ...dumbbellHammerPreacherCurlWithCamera, libraryId: "dumbbell_hammer_preacher_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "cable-preacher-curl", name: "Cable Preacher Curl", ...cablePreacherCurlWithCamera, libraryId: "cable_preacher_curl", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "overhead-triceps-extension", name: "Dumbbell Overhead Triceps Extension", ...dumbbellOverheadTricepsWithCamera, libraryId: "dumbbell_overhead_triceps_extension", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "free" },
+  { key: "incline-triceps-extension", name: "Incline Dumbbell Triceps Extension", ...inclineDumbbellTricepsWithCamera, libraryId: "incline_dumbbell_triceps_extension", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "flat-bench-press-close-grip", name: "Flat Bench Press, Close Grip", ...flatBenchPressCloseGripWithCamera, libraryId: "flat_bench_press_close_grip", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "flat-bench-press-medium-grip", name: "Flat Bench Press, Medium Grip", ...flatBenchPressMediumGripWithCamera, libraryId: "flat_bench_press_medium_grip", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "flat-bench-press-wide-grip", name: "Flat Bench Press, Wide Grip", ...flatBenchPressWideGripWithCamera, libraryId: "flat_bench_press_wide_grip", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
@@ -396,8 +396,8 @@ export interface CameraReach {
 }
 
 /** The camera's reading of a Library exercise for this person, on this phone: none where the phone has no camera module,
- *  or where the free plan leaves it to the hand (not its movement's starter), whatever the list holds. The one answer the
- *  Library's page, its filter and the workout's question all read. */
+ *  or where the free plan leaves it to the hand (not its movement's starter), whatever the list holds. The page's label
+ *  and the Library's filter ask it past the plan (`countedBy`, 65f). */
 export function cameraHere(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
   if (!reach.here || (reach.starterOnly && !entry.starter)) return null;
   return cameraFor(entry.id, measuredIn);

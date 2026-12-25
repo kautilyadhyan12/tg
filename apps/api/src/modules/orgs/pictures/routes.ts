@@ -32,12 +32,14 @@ const PICTURE_BODY_LIMIT = Math.ceil(PERSON_PICTURE_MAX_BYTES / 3) * 4 + 4 * 102
 const HOUR_MS = 60 * 60 * 1000;
 
 export function registerPictureRoutes(app: FastifyInstance, deps: { sql: Sql; redis: RedisLike; photos: PhotoStore; photoCheck: PhotoCheck; now: () => Date }): void {
-  const pictureDeps: service.PicturesDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, photoCheck: deps.photoCheck, log: app.log };
+  const pictureDeps: service.PicturesDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, photoCheck: deps.photoCheck, redis: deps.redis, log: app.log };
   // A whole business's members share one address on its wi-fi, hence each `ipMax`.
-  const limiter = (name: string, max: number, ipMax: number, ipScope?: typeof gymInPath) =>
+  const limiter = (name: string, max: number, ipMax: number | null, ipScope?: typeof gymInPath) =>
     createDualRateLimit({ name, max, ipMax, windowMs: HOUR_MS, identifier: (req) => req.authUser?.id ?? null, redis: deps.redis, ...(ipScope === undefined ? {} : { ipScope }) });
   const mineRead = limiter("picture_mine_read", 600, 12_000);
-  const mineWrite = limiter("picture_mine_write", 20, 600);
+  const mineWrite = limiter("picture_mine_write", 20, 3000);
+  // Of its own, and not counted by address: nobody's tries at adding a photo, nor anybody else's, keep one of theirs up.
+  const mineRemove = limiter("picture_mine_remove", 60, null);
   const askLimit = limiter("orgs_pictures_ask", 1200, 24_000, gymInPath);
   // A board is up to a hundred people, each picture asked for once by a phone that then keeps it.
   const fileLimit = limiter("orgs_pictures_file", 6000, 60_000, gymInPath);
@@ -63,7 +65,7 @@ export function registerPictureRoutes(app: FastifyInstance, deps: { sql: Sql; re
     return reply.status(200).send(await service.putMine(pictureDeps, requireUserId(req), body));
   });
 
-  app.delete("/v1/users/me/picture", { preHandler: [app.authenticate, mineWrite] }, async (req, reply) => reply.status(200).send(await service.removeMine(pictureDeps, requireUserId(req))));
+  app.delete("/v1/users/me/picture", { preHandler: [app.authenticate, mineRemove] }, async (req, reply) => reply.status(200).send(await service.removeMine(pictureDeps, requireUserId(req))));
 
   app.get("/v1/users/me/picture/:pictureId", { preHandler: [app.authenticate, mineRead] }, async (req, reply) => {
     const params = parseOr400(myPictureParamsSchema, req.params, req, reply);

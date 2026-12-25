@@ -13,6 +13,7 @@ import {
   PERSON_PICTURE_MAX_BYTES,
   PERSON_PICTURE_MAX_SIDE,
   PERSON_PICTURE_WORDS,
+  PICTURE_CHANGED,
   myPictureResponseSchema,
   personPicturesResponseSchema,
   reportedPersonPicturesResponseSchema,
@@ -29,10 +30,10 @@ import { cleanPhoto } from "../gymPage/photoBytes.js";
 import { personPictureKey, type PhotoStore } from "../gymPage/photoStore.js";
 import { PHOTO_PROBLEM_STATUS, type PhotoFile } from "../gymPage/service.js";
 import { fullName } from "../leaderboard/rank.js";
-import { checkOwnPhoto, type PhotoCheck } from "../photoCheck/check.js";
+import { checkOwnPhoto, type CheckDeps, type PhotoCheck } from "../photoCheck/check.js";
 import { removeListed } from "../posts/photoFiles.js";
 import { queueFiles, unqueueFiles } from "../posts/repo.js";
-import { removeFiles, requireMember, type Limit } from "../posts/service.js";
+import { removeFiles, removePhotosOf, requireMember, type Limit } from "../posts/service.js";
 import { insertAudit } from "../repo.js";
 import { OrgsError, holdsPrivilege, requirePrivilege, requireWritablePrivilege } from "../service.js";
 import * as repo from "./repo.js";
@@ -43,12 +44,15 @@ export interface PicturesDeps {
   photos: PhotoStore;
   /** What a person's own photo is checked by before it is kept (44e). */
   photoCheck: PhotoCheck;
+  /** Counts the photos of one person's that the check refuses. */
+  redis: CheckDeps["redis"];
   log: { warn: (obj: object, msg: string) => void };
 }
 type Reads = Pick<PicturesDeps, "sql" | "now">;
 
 const TICK = "posts.manage";
 const notThere = (): OrgsError => new OrgsError(404, "picture_not_found", PERSON_PICTURE_WORDS.not_found);
+const changedMeanwhile = (): OrgsError => new OrgsError(409, PICTURE_CHANGED, PERSON_PICTURE_WORDS.changed_meanwhile);
 
 // ── THE PERSON'S OWN ──
 
@@ -66,17 +70,19 @@ export async function requireMayAdd(deps: { sql: Sql | TransactionSql; now: () =
   if (age.dateOfBirth === null) throw new OrgsError(403, "picture_needs_date_of_birth", PERSON_PICTURE_WORDS.needs_date_of_birth);
 }
 
-/** The person's picture, in place of any they had. Sent twice under one key, it is one picture. */
+/** The person's picture, in place of any they had. Sent twice under one key, it is one picture; and one that was kept and has
+ *  gone, by whoever took it away, is not brought back by a late copy of the request that added it. */
 export async function putMine(deps: PicturesDeps, userId: string, body: AddPersonPictureRequest): Promise<MyPictureResponse> {
   await requireMayAdd(deps, userId);
-  const before = await repo.ownPicture(deps.sql, userId);
-  if (before?.pictureKey === body.pictureKey) return await getMine(deps, userId);
+  const before = await repo.pictureState(deps.sql, userId, body.pictureKey);
+  if (before.pictureKey === body.pictureKey) return await getMine(deps, userId);
+  if (before.again) throw changedMeanwhile();
   const read = cleanPhoto(new Uint8Array(Buffer.from(body.contentBase64, "base64")), { maxBytes: PERSON_PICTURE_MAX_BYTES, maxSide: PERSON_PICTURE_MAX_SIDE, still: true, solid: true });
   if (!read.ok) {
     const problem = PHOTO_PROBLEM_STATUS[read.problem];
     throw new OrgsError(400, problem.code, read.problem === "too_big" || read.problem === "too_many_pixels" ? PERSON_PICTURE_WORDS.too_big : problem.message);
   }
-  const asked = await checkOwnPhoto(deps.photoCheck, { bytes: read.bytes, contentType: read.type }, body.askStaff === true, () => repo.hasStaffToAsk(deps.sql, userId));
+  const asked = await checkOwnPhoto(deps, userId, { bytes: read.bytes, contentType: read.type }, body.askStaff === true, () => repo.hasStaffToAsk(deps.sql, userId));
   const id = randomUUID();
   const storageKey = personPictureKey(userId, id, read.type);
   // Listed to remove before the file is written, and taken off the list in the step that keeps it: whatever stops in
@@ -89,10 +95,10 @@ export async function putMine(deps: PicturesDeps, userId: string, body: AddPerso
       if (!(await repo.lockPerson(tx, userId))) throw notThere();
       await requireMayAdd({ sql: tx, now: deps.now }, userId);
       // The same key sent twice at once: the second finds the first's and keeps nothing.
-      const now = await repo.ownPicture(tx, userId);
-      if (now?.pictureKey === body.pictureKey) return [storageKey];
-      // Removed or changed while this one was being checked, which is what they last asked for: it stands.
-      if (now?.id !== before?.id) throw new OrgsError(409, "picture_changed", PERSON_PICTURE_WORDS.changed_meanwhile);
+      const now = await repo.pictureState(tx, userId, body.pictureKey);
+      if (now.pictureKey === body.pictureKey) return [storageKey];
+      // Added, removed or changed while this one was being checked, which is what they last asked for: it stands.
+      if (now.id !== before.id || now.kept !== before.kept) throw changedMeanwhile();
       const old = await repo.deletePicture(tx, userId);
       await repo.insertPicture(tx, userId, { id, pictureKey: body.pictureKey, storageKey, contentType: read.type, byteSize: read.bytes.length, width: read.width, height: read.height, asked }, deps.now());
       await unqueueFiles(tx, [storageKey]);
@@ -122,31 +128,27 @@ export async function removeMine(deps: PicturesDeps, userId: string): Promise<My
 
 type Removes = Pick<PicturesDeps, "sql" | "photos" | "log">;
 
-/** Somebody the app now takes to be under 18 keeps no picture: its row goes and its file is listed to remove, so that it
- *  is not shown again on their 18th birthday. The file's key, or null where there was none to take. */
-async function takeIfUnder18(sql: Sql, userId: string, at: Date): Promise<string | null> {
+/** Somebody the app now takes to be under 18 keeps no picture, nor any photo on a post of theirs: the rows go and their files
+ *  are listed to remove, so that none is shown again on their 18th birthday. The files' keys. */
+async function takeIfUnder18(sql: Sql, userId: string, at: Date): Promise<string[]> {
   return await sql.begin(async (tx) => {
-    if (!(await repo.lockPerson(tx, userId)) || !(await personAge(tx, userId, at)).under18) return null;
-    const gone = await repo.deletePicture(tx, userId);
-    if (gone !== null) await queueFiles(tx, [gone]);
-    return gone;
+    if (!(await repo.lockPerson(tx, userId)) || !(await personAge(tx, userId, at)).under18) return [];
+    const own = await repo.deletePicture(tx, userId);
+    if (own !== null) await queueFiles(tx, [own]);
+    return [...(own === null ? [] : [own]), ...(await removePhotosOf(tx, userId, at))];
   });
 }
 
 /** Asked in the same press as a change of their date of birth. */
 export async function removeIfUnder18(deps: Removes, userId: string, at: Date): Promise<void> {
-  const key = await takeIfUnder18(deps.sql, userId, at);
-  if (key !== null) await removeFiles(deps, [key]);
+  await removeFiles(deps, await takeIfUnder18(deps.sql, userId, at));
 }
 
 /** The worker's, each hour, for everybody: a business's member list can say it at any time. How many went. A file this
  *  store does not hold stays listed and is tried again each night: only the api may say a missing file has gone. */
-export async function removePicturesUnder18(deps: Removes, at: Date): Promise<number> {
+export async function removePhotosUnder18(deps: Removes, at: Date): Promise<number> {
   const keys: string[] = [];
-  for (const userId of await repo.pictureOwnersUnder18(deps.sql, at)) {
-    const key = await takeIfUnder18(deps.sql, userId, at);
-    if (key !== null) keys.push(key);
-  }
+  for (const userId of await repo.photoOwnersUnder18(deps.sql, at)) keys.push(...(await takeIfUnder18(deps.sql, userId, at)));
   if (keys.length === 0) return 0;
   const left = await removeListed(deps, keys, false);
   if (left > 0) deps.log.warn({ event: "picture.under_18_file_left", count: left }, "the file of an under-18's photo was not removed; the nightly run tries again");
@@ -208,7 +210,7 @@ export async function report(deps: Reads, userId: string, gymId: string, picture
   }
   if (picture.userId === userId) throw new OrgsError(400, "own_picture", PERSON_PICTURE_WORDS.own_report);
   await deps.sql.begin(async (tx) => {
-    if (!(await repo.holdPicture(tx, pictureId))) throw notThere();
+    if (!(await repo.holdAccount(tx, picture.userId)) || !(await repo.holdPicture(tx, pictureId))) throw notThere();
     await repo.insertReport(tx, gymId, { id: pictureId, userId: picture.userId }, userId, reason, note === undefined || note === "" ? null : note, at);
     await repo.hideIfReported(tx, gymId, picture.userId, at);
   });
@@ -271,6 +273,8 @@ export async function keepReported(deps: Reads, staffId: string, gymId: string, 
     if ((await repo.closeReports(tx, gymId, picture.userId, at, reportsMark)) === 0) {
       // Answered by somebody else already, or another report has arrived that was never read.
       if ((await repo.openReports(tx, gymId, picture.userId)) > 0) throw new OrgsError(409, "reports_changed", PERSON_PICTURE_WORDS.reports_changed);
+      // With none waiting there is nothing left to hide it.
+      await repo.endHold(tx, gymId, picture.userId);
       return;
     }
     await repo.endHold(tx, gymId, picture.userId);
@@ -286,8 +290,10 @@ export async function removePicture(deps: PicturesDeps, staffId: string, gymId: 
   if (!(await limit())) return null;
   const key = await deps.sql.begin(async (tx) => {
     const picture = await repo.pictureHere(tx, gymId, pictureId, "staff", deps.now());
-    const gone = picture === null ? null : await repo.deletePicture(tx, picture.userId, pictureId);
-    if (picture === null || gone === null) throw notThere();
+    // In turn with the person's own change of it, so that one being added now sees this one go.
+    if (picture === null || !(await repo.lockPerson(tx, picture.userId))) throw notThere();
+    const gone = await repo.deletePicture(tx, picture.userId, pictureId);
+    if (gone === null) throw notThere();
     await queueFiles(tx, [gone]);
     await repo.closeReports(tx, gymId, picture.userId, deps.now());
     await repo.endHold(tx, gymId, picture.userId);

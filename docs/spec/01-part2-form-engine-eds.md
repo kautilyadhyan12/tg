@@ -5013,7 +5013,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5310,6 +5310,19 @@ chest flies.
 - **A picture whose person nearly touches its top** is made from a working copy in `media/staging/` with its plain wall carried up (the Dumbbell
   Shoulder Press: 72 of 1152 rows; its dumbbells stood 5 rows from the top, and its wall is 8 shades darker at its corners). The Decline
   Dumbbell Bench Press has no `final` folder: its square picture's plain wall is carried out at both sides to its clip's shape.
+
+**As built in 65f (2026-12-25; `rulings/2026-12-25-65f.md`).** The curls and the triceps extensions.
+- **Ten pages** (Standing EZ-Bar, Seated Dumbbell, Incline Dumbbell, EZ-Bar Preacher, Dumbbell Preacher, Dumbbell Hammer Preacher and Cable
+  Preacher Curl; Dumbbell Overhead, Incline Dumbbell and Lying EZ-Bar Triceps Extension), from Kd's research files, checked against the pages of
+  ExRx, ACE and Muscle & Strength named in each file, and the Barbell Curl's clip and picture, its words as they were. Nine are joined to their
+  camera files, their mistakes the camera file's in its order. The Lying EZ-Bar is counted by hand (Kd, 2026-12-12), its mistakes its file's.
+- **The Dumbbell Overhead Triceps Extension shows Kd's standing clip** (his word) and is its movement's starter; its page says to stand or sit.
+- **A one-arm preacher curl's number is for both arms** (`sidesTakeTurns`, 65c's step-up): the camera ends a set at it, so its page says to do half
+  with one arm, then change arms, its sets read "3 × 20 reps · half each side" (as the lunges' and the step-up's), and no one-rep max is estimated.
+- **The page's label and the Library's filter say what the camera can do on every plan** (`countedBy`, `COUNTED_WORDS`; Kd, 2026-12-25): "Auto rep
+  count & form check" where it checks a mistake of that exercise, "Auto rep count" where it only counts, "Manual tracking" where it does not.
+- **A curl's camera question is a moment before its top** (`--at`): at the top the plate or the dumbbell hides the hand, and the model puts the
+  wrist on the shoulder (the Standing EZ-Bar's, the Dumbbell Preacher's) or loses it (the Barbell Curl's).
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
@@ -5979,8 +5992,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   The coach says "Set complete." as a camera set ends, "Workout complete." at the workout's last.
 - **One answer on every page** (found on Kd's phone, 64b-ii's walk): an exercise's page and the Library's filter said "Manual
   tracking" for every exercise while the workout offered the camera. Both now read the same list (`countedBy` from
-  `cameraFor`): "Live form check" (the Squat), "Automatic rep counts" (the Kettlebell Goblet Squat, Kd's own words for what the camera
-  does), "Manual tracking" for the rest. The question's main button keeps its words on one line; on a small phone or at the largest text
+  `cameraFor`): "Auto rep count & form check" where the camera checks a mistake (the Squat), "Auto rep count" where it only counts, Kd's words
+  since 65f ("Live form check" and "Automatic rep counts" before), "Manual tracking" for the rest. The question's main button keeps its words on one line; on a small phone or at the largest text
   Count manually goes under it.
 - **The worst thing first:** a form score kept for a set no camera watched, or the camera on while the screen says it is off.
   `test/workoutCamera.test.ts`'s first block (seven ways to do a set without the camera, the camera saying all along that it
@@ -6096,6 +6109,240 @@ once (measured in 61a, §13.5) · history and records for five years (measured i
 (Stage 4 item 4: about 52 MB for 200 exercises, measured in 62a's plan; R2's free allowance not yet read). Where they are
 kept is the server's own disk (62a). Kd's hand time: about 30 minutes between his finished clips while he works (the middle of
 the gaps under 90 minutes between the saved times of his 45 `final` clips, 62a), so about 75 hours for the 150 still to make.
+
+### 13.10 The form score for every camera exercise, and the form report (planned 2026-12-25; ROADMAP 65i-a, 65i-b, 65i-c, 65j)
+
+Written by a planning terminal in exercise folder 2 (Fable 5.2, xhigh) at Kd's ask, for building terminals on Opus 5.6
+xhigh; no code. Kd, 2026-12-25: *"a form score for evry exercises that works with camera , and after a exercises or workout
+is complete it needs to give soem analysis (just like a docotor analses report ans tells patient ...) so that user can
+improve and see progress ... these analysis needs to be acurate and shold be helpful to the users also needs to be visually
+impressive"*. His decisions: `rulings/2026-12-25-65i-plan.md`. **Where 13.3, 13.5 or 13.6 say an exercise with no checked
+mistake has no form score, this section wins once 65i-a is built.** The scripts that measured 13.10.1 and their saved
+numbers are in exercise folder 2, outside git: `reviews/65i-plan/` (`measure.ts`, `reps.json`, `reps-replays.json`,
+`look1.mjs` to `look3.mjs`, `score2.mjs`, `census.mjs`, `angles.mjs`), with the drawing's own page (`drawing/index.html`).
+
+#### 13.10.1 What was measured before designing (all by commands run on 2026-12-25)
+
+| Question | Answer |
+|---|---|
+| How many camera exercises, and how many give a score today | 77 exercise files on 25 rep movements; 23 have a mistake the camera checks and so a score; 54 have none (`census.mjs`) |
+| What a counted rep already carries | every rule's reading (`RepResult.readings`), its standing, its start and end; every movement has a count rule named "depth" (the drive's own range) |
+| The proof videos | 276 kept files play under their own movement, 550 counted reps; 239 proper videos count at least one rep (212 people). A video holds 0 to 5 counted reps: 59 hold one, 88 two, 73 three, 19 four, 4 five. There is no long set |
+| Reps that tried and fell short ("short") in all of them | 1 |
+| How far proper reps go past the line where a rep counts | the middle rep goes 1.5 to 5 times the line's distance from standing (squat depth: 3.4 times; the shallowest proper squat 1.4 times) |
+| **Is range the same from every phone place?** | **No.** One decline bench press filmed from two places at once reads 48 to 50 degrees from the head end and 92 to 97 from the side (`bench_decline_barbell_3_head`, `_3_side`). The same man's squats read 0.46 to 0.66 of a leg from five places |
+| The same rep under the nine camera replays (nearer, farther, tilted both ways, 15 and 8 a second, uneven, shaky, the chip's gap) | its depth changes by under 1 in 100 for nearer, farther and tilted; at 8 a second by up to 17 in 100 (95 of 100 reps) |
+| The same rep's depth **as a share of the deepest rep of its own set**, under those replays | 95 of 100 change by 0.01 to 0.15, by movement (squat 0.06, deadlift 0.04, curl 0.04, bench press 0.03, lunge 0.15, step-up 0.15, squat jack 0.15) |
+| The same rep's time under those replays | 95 of 100 within 67 to 200 ms; the step-up 700, the clean 733, the push press 367 |
+| A "stays still" rule's reading (trunk still, upper arm stays, feet stay in place ...) under those replays | 95 of 100 within 0.01 to 0.20 of the rule's own line (one, the high pull's "shoulders rise", 1.35: not used) |
+| Proper people's rep time | a squat 0.73 to 3.67 s, a curl 1.0 to 3.1 s, a bench press 0.57 to 2.9 s: no line parts "too fast" from proper |
+| Kd's wrong-form videos | six files. The camera counts four of them as proper reps, as their own jobs wrote (54m-i-b: "proper curls move the upper arm as far as Kd's wrong-form curls"); one is another movement (no count); one, the hip extension, fires its checked mistake |
+| The score of 13.10.3, tried on every proper video (`score2.mjs`) | 239 videos: 195 score 100, 216 score 95 or more, 229 score 90 or more, 9 score 80 to 89, 1 scores 47 (a kettlebell lunge whose three reps read 0.32, 0.40, 0.69) |
+| That score for the same video under the nine replays | 2,064 runs: 1,838 unchanged, 1,951 within 2 points, 1,999 within 5; 95 of 100 within 3; the most 50 (a rep misread at 8 a second) |
+| That score on the wrong-form videos, with no mistake checked | 100, 100, 100 and 94: they are not told apart |
+
+#### 13.10.2 What follows from the numbers (the design's reasons)
+
+1. **A score cannot grade range against one fixed "full range" mark.** The reading doubles with the phone's place. So the
+   score compares each rep with **the person's own best reps of the same set**: the phone, the body and the model's own
+   habits are the same for every rep of a set, and the measured error of that comparison is small (2 to 15 in 100).
+2. **A score cannot grade speed against one fixed pace.** Proper people span a fivefold range. So pace is compared with
+   the set's own pace, and shown as a number, never judged against a stranger's.
+3. **A counted rep has already passed the exercise's rules.** The line where a rep counts is the form standard's own
+   (the squat: knees to 115 degrees or deeper, from a published source), and a rep counts only inside every "match" rule
+   (chest up, feet in place, trunk still). The score is about what lies inside those lines: did every rep hold the form
+   of the person's best reps.
+4. **Kd's wrong-form videos cannot be the test** (ROADMAP's line of 2026-12-25 said "his wrong-form ones lower"): there
+   are six over 77 exercises and the camera reads four as proper. This is said to Kd once, with the test that replaces
+   it (13.10.7). Where the camera checks a mistake (23 exercises) the score falls as it does today.
+5. **What the camera does not check is not listed in the report** (Kd, 2026-12-25, of the first drawing: *"Not checked by
+   the camera not needed i think we do not need to over expose our weaknesses"*). It is not hidden either: the
+   exercise's own Library page already marks every mistake "Checked by the camera" or "Not checked by the camera"
+   (`MISTAKE_MARKS`), and the report's "How to do it" opens that page.
+
+#### 13.10.3 The score
+
+One score for each counted rep, 0 to 100; a set's score is the mean of its reps' (the server's `setFormScore`, unchanged);
+a workout's the mean of its sets' (`workoutFormScore`, unchanged). So History, XP, the badges, the gym's numbers and the
+rest screen keep working with no change of rule. What changes is how a rep's score is made.
+
+**A rep is scored on four parts, and its score is its lowest part** (a rep is as good as its weakest point):
+
+| Part | What it asks | How it is read | When it is 100 | How it falls |
+|---|---|---|---|---|
+| **Range** | Did this rep go as far as the person's best reps of this set? | the rep's "depth" reading as a share of the set's own best (the deepest for a set of 3 or fewer; the reading 80 in 100 of its reps lie under, for more; for a movement counted one side at a time, each side against its own side's best) | the share is within the movement's `room` of 1 | in a straight line to 0 at half the best depth |
+| **Tempo** | Was this rep rushed against the set's own pace? | the rep's time as a share of the set's middle rep time | 0.6 of the pace or slower | in a straight line to 0 at 0.2 of the pace. A slow rep never loses points |
+| **Stability** | Did what stays still stay as still as in the first reps? | for each of the movement's "stays still" rules named in its file, the rep's reading less the middle of the set's first three reps', as a share of the rule's line; the largest of them | within `room` (reps 1 to 3 are always 100) | in a straight line to 0 at the rule's own line |
+| **Technique** | Did the rep make a mistake the camera checks? | today's rule, unchanged: of the exercise's checked mistakes seen in the rep, the share that were fine | none made | as today. Not there at all for an exercise with no checked mistake, or a rep in which none was seen |
+
+- Every counted rep now has a score (Range and Tempo are always read). A rep not counted has none, as today, and never
+  lowers the score: *a properly done rep the counter refuses is the counter's fault*.
+- A set of one rep scores 100 unless a checked mistake was made: there is nothing to compare it with. Said in the spec.
+- Every number (`room` for each part, which rules are "stays still") lives in the movement's file with where it came
+  from, set by a tool from the kept videos, as every other number is (13.10.5). The numbers used in 13.10.1's trial: Range's room
+  twice the measured 95-in-100 change and never under 0.10; Tempo 0.6 and 0.2; Stability 0.30.
+- **Not built, and why:** grading depth against a published mark (phone place, 13.10.2, point 1); left against right (side on, the
+  near and far leg read differently); pace against a standard (13.10.2, point 2); comparing a set with the set before (a person
+  moves the phone between sets); a hold (no reps; its own job). Each can be added as a part later without changing the
+  rule "the lowest part".
+
+#### 13.10.4 The report (what a member sees)
+
+**After each camera set** (the rest screen that exists): its reps and score in lit digits, as today. The only change:
+every camera exercise shows one. Nothing new is said aloud.
+
+**After the workout, Results** (and the same on the workout's page in History): the Form box becomes the way in.
+The workout's score in lit digits with its grade (the ladder of `formGrade`, unchanged), then one row for each exercise
+the camera scored: its picture, name, "3 sets · 36 reps", its score. Pressing a row opens that exercise's report.
+
+**An exercise's report** (a page of its own; Kd's drawing `docs/design/phone/pages/form-report.webp`, its three pictures):
+1. **The picture with the camera's lines**: the exercise's own tracked picture (the one the camera's question uses,
+   `tracked` in its Library file) with the body's lines and three small tags where the camera looked (Range at the part that moves, Stability at the part that stays
+   still, the checked mistake's own part), each with a green or amber dot; under it the exercise's name, the score in lit
+   digits, the grade, and "5 more than last time" where there is a last time.
+2. **Your reps**: one trace for each set, like a heart monitor's strip. Each rep is a wave: as tall as it went against
+   the person's best (a dashed line), as wide as it took. A wave is green, amber or red by its score (`gradeLight`'s
+   bands). It is drawn from four numbers a rep (13.10.6), nothing invented.
+3. **How your 34 reps held**: four counts in the wall timer's own lit digits, as Results shows Time, Kcal and Sets:
+   RANGE, TEMPO, STABILITY, TECHNIQUE, each the reps that held that part, "of 34" under it, green when every rep did
+   and amber when not. Three counts, no Technique, for an exercise with no mistake the camera checks.
+4. **What stood out**: at most three rows, never sentences: a few words and where, the worst first (13.10.6's rules). A
+   checked mistake ("Knees came in" · "5 reps"); reps short of the person's best ("19% less deep" · "Set 2, reps 8 to
+   12"); rushed reps ("Rushed" · "Set 3, rep 4"); what began to move, in the stability rule's own two words ("Feet
+   shifted" · "Set 3, from rep 8"). Only where fewer than three stood out, and never lowering anything: a slower finish
+   ("Slower finish" · "2.9 s, from 2.2 s") and reps that did not count ("Not counted" · "2 reps"). With nothing to say,
+   one row: "Every rep matched your best one."
+5. **Next time**: one line. The checked mistake's own coaching words where one was made; else the weakest part's line
+   ("Take every rep as deep as your first ones." · "Keep the same pace on every rep." · the stability rule's own words
+   from the movement's file).
+6. **Your last workouts**: this exercise's score in the person's last workouts that scored it (up to 8), as one line.
+7. At the foot: "How to do it" (the exercise's own Library page) beside Done.
+
+Kd passed pictures 1 and 2 of the drawing as drawn (*"pic 1 , pic 2 perfect"*) and asked for picture 3 with fewer words
+(*"curentlooking like to be too much text"*); it was drawn again as above the same day.
+
+Words are the terminal's own judgement against CLAUDE.md §4's screen rules; every sentence is built from a pure function
+with a table test, and none is written by an AI model at run time.
+
+#### 13.10.5 The engine (job 65i-a) — `packages/movement`, `packages/shared`
+
+- `RepResult` gains `bottom`: the time of the rep's deepest frame (the matcher already holds the rep's frames with how
+  far down each was). Counting is untouched: the proof table's counts must come out the same, shown by running it.
+- New pure file `src/movement/quality.ts`: `qualityOf(reps, movement, exercise)` gives, for each counted rep, its four
+  parts and its score, and the set's facts (13.10.6). `SetRecord.summary()` uses it; `repScore` goes. Engine version 2.2.0.
+- A movement's file gains `quality` (schema in `packages/shared/src/movementDefinition.ts`, strict; it comes in by
+  `@app/shared/movement`): Range's room; Tempo's two shares; and each "stays still" rule used, with its room and its words
+  (what stood out, and next time), each number with its `from`. Where a tag stands on the picture is never written in
+  a file: one table in the engine says which part of the body each of the 38 measures is about (`hips`, `knees`,
+  `trunk`, `elbows`, `shoulders`, `feet`, `hands`), and the drive's, the rule's or the mistake's own measures give it. A rule is used for Stability only when it is read over
+  the whole rep, has an "at most" line, and its measured change under the replays is under its room (13.10.1).
+- New tool `quality-check` (beside `form-check`): measures each room from every proper video as filmed against each
+  replay that changes only how the camera reads a body, with each person left out in turn where a number is set from
+  people; writes the numbers with `--write`; prints the proof rows.
+- **The proof** (a part of the proof run, and its table in the spec):
+  1. every proper video's set score as filmed is 90 or more, each lower one named in plain sight with what its pictures
+     show (the 10 of 13.10.1 are looked at by eye first: a first rep read shallow from an unsettled standing is the engine's
+     fault and is mended there, not hidden);
+  2. under every replay that must hold, a video's score stays within 5 points in at least 95 of 100, the number shown;
+  3. changes drawn on real proper videos lower the right part and no other: a rep made shallower (its bottom frames
+     cut), a rep made faster (its own frames' times squeezed), a lean growing rep by rep (`mistakes.ts` `leanForward`
+     with `perRep`);
+  4. a long set made by playing a video's own reps four times over scores as the video does;
+  5. the six wrong-form videos' scores are printed as they are; the hip extension's is lowered by its checked mistake;
+  6. on the phone's own pictures of the kept videos (`phone-counts`), the score is within the same 5 points.
+- The 23 exercises that score today: their scores can only stay or fall (more is looked at). Shown in the table.
+- The label: every exercise the camera counts in reps now gives a score, so each says "Auto rep count & form check"
+  (Kd, 2026-12-25: "once an exercise gives a score its label is the long one"); `coaches()` reads "gives a score".
+- Tests that pin "no score for an exercise with no form rules" change to "a score, and no Technique part".
+- **Worst thing:** a member told that good reps were poor. First test: every proper video, as filmed and under each
+  replay, never under 80.
+
+#### 13.10.6 What is kept, and the rules that read it (jobs 65i-b and 65i-c)
+
+**A camera set's summary gains `quality`** (optional and strict in `cameraSummarySchema`; an older phone sends none):
+for each counted rep, in order, as plain arrays of whole numbers of one length (the reps scored): `range`, `tempo`,
+`stability` (0 to 100), `technique` (0 to 100, or none), `depth` (its share of the set's best, 0 to 100), `at` (ms from
+the set's first picture), `outMs` and `backMs` (to the bottom, and back); and for the set: `steadyRule` (the "stays
+still" rule that moved most, by its file's name, or none) and `short` (reps that tried and fell short, by rule name).
+Numbers and the files' own names only: never a body point.
+
+- **Server (65i-b):** one new column on `workout_sets` (`quality jsonb`, null on every other set, a CHECK that only a
+  camera set carries it); the save keeps it as checked; History's set gains it (anything outside its shape is sent as
+  none); one new route, `GET /v1/training/exercises/:exercise/form`: the signed-in person's last 8 workouts that scored
+  this exercise (date, score), owner in the WHERE, the stranger's test, the read limit. The privacy download and the
+  delete carry the column; `legal.ts` names "each rep's range and time". Cost measured with
+  `tools/measure-workout-save.ts` at the biggest save the schema takes (today 1.19 MB under a 1.5 MB limit: eight
+  arrays a set add to it, so the limits are measured again and the arrays capped if they must be).
+- **The report's rules (65i-c), pure, in `packages/shared/src/library/formReport.ts`:** `formReport(sets, files)` gives
+  the parts' counts, what stood out (codes with their numbers, in the order of 13.10.4, point 4, at most three) and next time. One
+  function for the workout just done and for History, so both say the same. A table test over every class of case
+  before review: no quality kept (an old workout: today's box, unchanged), one rep, every rep perfect, a fade, uneven
+  reps, rushed reps, a slow finish, each stability rule, a mistake with and without words, reps not counted, several
+  sets, several exercises.
+- **Phone (65i-c):** the Form box and the exercise's report (13.10.4), built from the drawing Kd passes; the trace and the
+  capsules drawn with the look's own pieces; motion by `look/Motion.tsx` (the score counts up, the trace draws once),
+  off under Reduce motion; four shapes; a walk on Kd's phone with a recorded person in the camera's place; the iPhone
+  walk's list. A workout saved before 65i shows today's box.
+
+#### 13.10.7 What "accurate" means here, in one place
+
+- The score is the camera's own readings, compared inside one set. Its error is measured: the same video scores within
+  3 points in 95 of 100 camera changes (13.10.1), and that number is printed in the spec's table and kept true by the proof.
+- It is proven on 239 proper videos of 212 people (high), on drawn changes (the right part falls), and on a long set
+  made from real reps. It is **not** proven on a real person tiring through a long set: Kd's videos hold 1 to 5 reps.
+  After launch the kept numbers of real sets (no pictures) show how real sets score, and the rooms are set again.
+- It does not judge what the camera does not check. The exercise's own Library page marks those things; the report
+  does not list them (Kd, 13.10.2, point 5).
+
+#### 13.10.8 The jobs
+
+| Job | What a member sees after it | Size, model |
+|---|---|---|
+| **65i-a** The score for every camera exercise | every camera set ends with a form score, on the rest screen, after the workout and in History, in today's screens; all 77 say "Auto rep count & form check" | Ordinary (a rule that thresholds: its table and the proof before review) · Opus 5.6 xhigh |
+| **65i-b** The server keeps each rep's numbers | nothing new on a screen; a workout's saved numbers and an exercise's past scores are there for the report | Ordinary, with a migration and a new route (the stranger's test) · Opus 5.6 xhigh |
+| **65i-c** The form report | the Form box, each exercise's report, and it in History | a screen with the person's own numbers: one review · Opus 5.6 xhigh · built from the drawing Kd passed, every difference told to him before his click-through |
+| **65j** More mistakes checked from the angles (13.10.9) | on more exercises a mistake lowers the score and is named in the report | one job a family, each its own plan; after 65i-c, its place Kd's to say |
+
+65i-b's column and route may be built in the same terminal as 65i-c only if both stay small; the plan of 65i-b says.
+65g (the fast lifts' Library pages) comes after 65i-c, as ruled on 2026-12-25 (65i before 65g), unless Kd says otherwise.
+
+#### 13.10.9 Judging form from the angles themselves (Kd's question, 2026-12-25)
+
+Kd: *"each exercises does some movement and those movment creates angels etc we already have them is it possiblwe to
+judge form form those measurement are we doing that here or should we even do it ?"* Measured that day (`angles.mjs`):
+
+- **The angles already judge form in three places.** A rep counts only inside every rule of its movement, 3 to 10 of
+  them, 6.4 in the middle (depth, knees bent, chest up, elbows, feet ...). 35 named mistakes are checked by their own
+  angle on 23 exercises, and 40 more are enforced by the count itself. The new score compares the same angles rep
+  against rep.
+- **What is not done: marking an angle against one ideal number.** The same man's squats, filmed from five places,
+  bend his knees to 49 to 68 degrees; the same bench press reads 49 and 95 degrees of range from two places; the
+  squat's chest lean reads 35 degrees side on and 11 from the front. A line with room each side survives that (a rep
+  counts or not); a mark out of 100 for the angle would not.
+- **Where more is possible: more checked mistakes.** The 77 files name 750 mistakes: 35 checked, 40 enforced by the
+  count, 349 "not checked", 326 "cannot see". Of the 349, 121 say no video shows the mistake and 116 say proper reps
+  read the same as the mistake. The first kind can be opened the way the squat's two were: a published number, the
+  mistake drawn onto proper videos, proper videos never marked. Each one added lowers the score through Technique by
+  itself, with no change to the report.
+- **Job 65j** (Kd's go, 2026-12-25): after 65i-c, one job for each family that goes back over its "not checked"
+  mistakes that have a published number, and proves or refuses each on the kept videos. Not part of 65i.
+
+#### 13.10.10 Kd's decisions (2026-12-25; `rulings/2026-12-25-65i-plan.md`)
+
+1. The score is made of Range, Tempo, Stability and, where the camera checks one, Technique; his wrong-form videos are
+   not its test (13.10.2, point 4).
+2. With every camera workout scored, every camera workout can earn the form XP (20 from a score of 80, 50 at 100) and
+   count for the Form Master medal; before, only 23 exercises could. The XP rule stays as it is.
+3. The drawing: pictures 1 and 2 as first drawn, picture 3 as drawn again with fewer words; no list of what the camera
+   does not check.
+4. Three jobs, in the order of 13.10.8, each on Opus 5.6 xhigh; then 65j, a job a family.
+
+#### 13.10.11 Not measured yet
+
+A real person tiring through a set of ten reps or more (Kd's videos hold 0 to 5) · the score on the phone's own pictures
+against the laptop's (13.10.5's proof, step 6) · the save's size and time with each rep's numbers in it (65i-b) · the
+report on an iPhone (the walk's list, 65i-c) · whether a first rep read shallow is the person or an unsettled standing
+(the ten proper videos under 90, looked at by eye in 65i-a).
 
 ---
 

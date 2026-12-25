@@ -65,6 +65,29 @@ export async function selectDueUsers(
   return rows.map((r) => ({ id: r.id, deletedAt: r.deleted_at }));
 }
 
+/** Purges take turns, to the end of the transaction. What a person's reports helped hide is shown again when nobody else's report
+ *  of it is waiting: two reporters purged at once would each still see the other's, and it would stay hidden with nothing left
+ *  for the staff to answer. Asked first, with nothing else held. */
+export async function takePurgeTurn(tx: TransactionSql): Promise<void> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext('purge'))`;
+}
+
+/** Holds the posts and comments this person wrote as a member or reported, and the posts those comments are on, before what
+ *  hangs on them is deleted. A removal or a Keep takes the post or the comment first too, so one waits for the other and
+ *  neither waits for good. */
+async function holdPostsAndComments(tx: TransactionSql, userId: string): Promise<void> {
+  const comments = tx`
+    SELECT id FROM gym_post_comments WHERE author_user_id = ${userId} AND by_member
+    UNION SELECT comment_id FROM gym_post_comment_reports WHERE user_id = ${userId}`;
+  await tx`
+    SELECT 1 FROM gym_posts WHERE id IN (
+      SELECT id FROM gym_posts WHERE author_user_id = ${userId} AND by_member
+      UNION SELECT post_id FROM gym_post_reports WHERE user_id = ${userId}
+      UNION SELECT post_id FROM gym_post_comments WHERE id IN (${comments}))
+    ORDER BY gym_id, id FOR UPDATE`;
+  await tx`SELECT 1 FROM gym_post_comments WHERE id IN (${comments}) ORDER BY gym_id, id FOR UPDATE`;
+}
+
 /** §5.2's DELETE list. Order is unconstrained — all 38 FK constraints were
  *  parsed (2026-07-22): nothing outside the list references anything inside
  *  it, and the only intra-list links are ON DELETE CASCADE parent→child. The
@@ -149,6 +172,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM food_day_targets WHERE user_id = ${userId}`;
   // The weekly challenges picked for the person (tables.ts, 0111).
   await tx`DELETE FROM weekly_challenges WHERE user_id = ${userId}`;
+  await holdPostsAndComments(tx, userId);
   // The person's reactions to their gym's posts (tables.ts, 0071).
   await tx`DELETE FROM gym_post_reactions WHERE user_id = ${userId}`;
   // Their reports of posts and a gym's stop on their posting (tables.ts, 0072).
@@ -165,6 +189,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM gym_post_stops WHERE user_id = ${userId}`;
   // Their own picture (tables.ts, 0291), every report of it and its being hidden, and their reports of others', as above.
   await tx`DELETE FROM user_pictures WHERE user_id = ${userId}`;
+  await tx`DELETE FROM user_picture_keys WHERE user_id = ${userId}`;
   await tx`DELETE FROM user_picture_reports WHERE person_user_id = ${userId}`;
   await tx`DELETE FROM user_picture_holds WHERE user_id = ${userId}`;
   await tx`

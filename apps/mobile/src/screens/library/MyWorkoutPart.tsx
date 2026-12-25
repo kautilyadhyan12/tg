@@ -380,7 +380,7 @@ function Row({ item, entry, units, reorder, first, last, onOpen, onRemove, onMov
   const name = entry?.text.en.name ?? item.id;
   const live = entry !== null && entry.status === "live";
   const plan = live ? planOf(item, entry) : null;
-  const line = plan === null || entry === null ? "No longer in the Library" : planLine(plan, units, entry.set.eachSide);
+  const line = plan === null || entry === null ? "No longer in the Library" : planLine(plan, units, entry.set);
   return (
     <View style={styles.row}>
       <Pressable
