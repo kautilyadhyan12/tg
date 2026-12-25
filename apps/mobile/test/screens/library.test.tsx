@@ -207,10 +207,10 @@ describe("62a: each exercise's own picture", () => {
     // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come keeps it too.
     expect(screen.getByTestId("kind-picture-plank")).toBeTruthy();
     expect(screen.getByTestId("kind-picture-squat")).toBeTruthy();
-    // Only what the list's own files name is asked for: the squat's real picture (65a) among them, never a guess; since 53m-i
-    // the small one made for the lists.
-    const squatPicture = (JSON.parse(readFileSync(`${FOLDER}squat.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
-    expect(asked.map((a) => a.url).sort()).toEqual([rdlFile, gobletFile, squatPicture].map((f) => `${extra.apiUrl}/v1/library/media/${f}`).sort());
+    // Only what the list's own files name is asked for: the squat's real picture (65a) and the Barbell Curl's (65f) among them, never a
+    // guess; since 53m-i the small one made for the lists.
+    const smallOf = (id: string): string => (JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
+    expect(asked.map((a) => a.url).sort()).toEqual([rdlFile, gobletFile, smallOf("squat"), smallOf("barbell_curl")].map((f) => `${extra.apiUrl}/v1/library/media/${f}`).sort());
     expect(asked.every((a) => a.auth?.startsWith("Bearer ") === true)).toBe(true);
   });
 

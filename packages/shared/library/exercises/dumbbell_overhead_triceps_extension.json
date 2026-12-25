@@ -1,0 +1,318 @@
+{
+  "id": "dumbbell_overhead_triceps_extension",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [],
+    "steady": [
+      "front_delts",
+      "side_delts",
+      "upper_chest",
+      "upper_traps",
+      "lower_traps",
+      "serratus",
+      "rotator_cuff",
+      "forearm_flexors",
+      "abs",
+      "lower_back"
+    ]
+  },
+  "equipment": [
+    "dumbbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Overhead Triceps Extension",
+      "otherNames": [
+        "Overhead triceps extension",
+        "Overhead tricep extension",
+        "Two-hand dumbbell triceps extension",
+        "Standing dumbbell triceps extension",
+        "Seated dumbbell triceps extension"
+      ],
+      "about": "You hold one dumbbell overhead in both hands, lower it behind your head and straighten your arms again. It works the back of your upper arms, most of all the long part of the triceps.",
+      "steps": [
+        "Stand tall with your feet hip-width apart and your knees slightly bent. You can also sit on a bench with an upright back, which is easier when you are new to it.",
+        "Cup both hands under the top end of one dumbbell, thumbs and fingers around the handle, and lift it overhead.",
+        "Keep your ribs down, your abs and glutes tight, and your head level.",
+        "Start with your arms almost straight, upper arms close to your ears and elbows pointing forward.",
+        "Breathe in and bend only your elbows, lowering the dumbbell behind your head for 2 to 3 seconds.",
+        "Stop when your elbows are bent about 90 degrees or a little more, and you feel a stretch at the back of your arms.",
+        "Breathe out and straighten your arms to lift the dumbbell back up. Keep your upper arms still.",
+        "After the last rep, bring the dumbbell down in front of you to your thighs."
+      ],
+      "mistakes": [
+        {
+          "id": "flared_elbows",
+          "says": "Elbows spread wide, which strains your elbows and shoulders. Keep them pointing forward, close to your head."
+        },
+        {
+          "id": "upper_arms_move",
+          "says": "Upper arms swing back and forth. Keep them still by your ears, so only your forearms move."
+        },
+        {
+          "id": "rib_flare",
+          "says": "Lower back arches and ribs push out, which strains your back. Tighten your abs and keep your ribs down."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbell too heavy, so your elbows and shoulders take the strain. Start lighter than you think."
+        },
+        {
+          "id": "lowers_too_deep",
+          "says": "Lowering too far, which overstretches your elbows. Stop when they are bent a little past 90 degrees."
+        },
+        {
+          "id": "locks_out_hard_top",
+          "says": "Snapping your elbows straight at the top, which jolts the joint. Stop just before they lock."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom, which strains your elbows. Slow down and stay in control."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend, which can hurt them. Keep them in line with your forearms."
+        },
+        {
+          "id": "leans_back_legs",
+          "says": "Leaning back or pushing with your legs. Stand still and use less weight."
+        },
+        {
+          "id": "head_drops",
+          "says": "Head drops or pushes forward, which strains your neck. Look straight ahead."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulders lift toward your ears. Keep them down."
+        },
+        {
+          "id": "holds_breath",
+          "says": "Holding your breath for long, which raises the pressure in your head. Breathe on every rep."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Take 2 to 3 seconds to lower the weight."
+        },
+        {
+          "id": "struggles_into_place",
+          "says": "Swinging the dumbbell up from the floor, which strains your shoulders. Rest it on your thigh first, then lift it with both hands."
+        }
+      ],
+      "cautions": [
+        "Make sure the space above and behind you is clear.",
+        "Stop if you feel sharp pain in your elbow or a pinch in your shoulder.",
+        "If you have elbow tendon problems, shoulder impingement, lower back pain or cannot reach straight overhead comfortably, go very light, sit with your back supported, or choose another exercise."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Triceps Extension",
+      "url": "https://exrx.net/WeightExercises/Triceps/DBTriExt"
+    }
+  ],
+  "clip": {
+    "file": "c860946c9f71511e9481a1b728dcdd8f757e3fc35a2fff4a76be56747e2681dd.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 159668,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D3D2D2",
+        "#D4D4D3",
+        "#D2D1D1",
+        "#D2D1D1",
+        "#D2D1D1",
+        "#D2D1D1",
+        "#D2D1D1",
+        "#D2D2D1",
+        "#D4D4D3"
+      ],
+      "right": [
+        "#D3D2D2",
+        "#D3D3D2",
+        "#D2D1D1",
+        "#D2D2D1",
+        "#D2D1D1",
+        "#D2D1D1",
+        "#D2D2D1",
+        "#D4D4D3",
+        "#D4D4D3"
+      ]
+    }
+  },
+  "picture": {
+    "file": "53a41e6ce101b78e574832e79837719be9fc06f35ae271393b9ff885b752f76e.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 30736,
+    "ground": "#D3D2D2",
+    "wall": {
+      "left": [
+        "#D3D2D2",
+        "#D3D2D2",
+        "#D3D3D3",
+        "#D3D3D3",
+        "#D3D2D2",
+        "#D3D2D2",
+        "#D3D3D3",
+        "#D3D3D3",
+        "#D3D3D3"
+      ],
+      "right": [
+        "#D3D2D2",
+        "#D3D2D2",
+        "#D3D3D3",
+        "#D3D3D3",
+        "#D3D3D3",
+        "#D3D2D2",
+        "#D3D3D3",
+        "#D3D3D3",
+        "#D3D3D3"
+      ]
+    },
+    "small": {
+      "file": "170ce6b6616ad398ea772a099fd5d366ba31cd41b4ee13231d5db27d43b246ba.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 4668
+    }
+  },
+  "tracked": {
+    "file": "3b93a61de62c6aa0d648bdc07c4e70e33fe775c4874101c0781134d91f70903a.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 14474,
+    "points": [
+      [
+        0.351,
+        0.324
+      ],
+      [
+        0.376,
+        0.302
+      ],
+      [
+        0.382,
+        0.302
+      ],
+      [
+        0.389,
+        0.302
+      ],
+      [
+        0.373,
+        0.302
+      ],
+      [
+        0.376,
+        0.301
+      ],
+      [
+        0.381,
+        0.3
+      ],
+      [
+        0.458,
+        0.311
+      ],
+      [
+        0.44,
+        0.311
+      ],
+      [
+        0.371,
+        0.344
+      ],
+      [
+        0.365,
+        0.345
+      ],
+      [
+        0.531,
+        0.397
+      ],
+      [
+        0.475,
+        0.4
+      ],
+      [
+        0.452,
+        0.242
+      ],
+      [
+        0.412,
+        0.259
+      ],
+      [
+        0.646,
+        0.208
+      ],
+      [
+        0.618,
+        0.214
+      ],
+      [
+        0.703,
+        0.2
+      ],
+      [
+        0.669,
+        0.211
+      ],
+      [
+        0.713,
+        0.215
+      ],
+      [
+        0.691,
+        0.222
+      ],
+      [
+        0.687,
+        0.227
+      ],
+      [
+        0.667,
+        0.235
+      ],
+      [
+        0.523,
+        0.743
+      ],
+      [
+        0.487,
+        0.737
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "starter": true
+}

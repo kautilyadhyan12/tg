@@ -37,6 +37,9 @@ describe("the Exercise Library's own files", () => {
     expect(changing.map((e) => e.id)).toEqual(
       expect.arrayContaining(["barbell_forward_lunge", "dumbbell_reverse_lunge", "kettlebell_forward_lunge", "weight_plate_forward_lunge", "dumbbell_step_up"]),
     );
+    // 65f: a one-arm curl's number is for both arms together, since the camera ends a set at it: "each side" would end it after one arm.
+    const oneArm = checked.exercises.filter((e) => ["dumbbell_preacher_curl", "dumbbell_hammer_preacher_curl"].includes(e.id));
+    expect(oneArm.map((e) => [changing.includes(e), e.set.measuredIn === "reps" && e.set.sidesTakeTurns])).toEqual([[true, true], [true, true]]);
     expect(changing.filter((e) => !(e.set.measuredIn === "reps" && (e.set.sidesTakeTurns === true || e.set.eachSide))).map((e) => e.id)).toEqual([]);
   });
 });

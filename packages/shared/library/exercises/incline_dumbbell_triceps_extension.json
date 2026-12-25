@@ -1,0 +1,339 @@
+{
+  "id": "incline_dumbbell_triceps_extension",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [],
+    "steady": [
+      "front_delts",
+      "rear_delts",
+      "upper_chest",
+      "lower_chest",
+      "lats",
+      "rotator_cuff",
+      "serratus",
+      "forearm_flexors",
+      "abs"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Incline Dumbbell Triceps Extension",
+      "otherNames": [
+        "Incline triceps extension",
+        "Incline dumbbell tricep extension",
+        "Incline dumbbell skull crusher"
+      ],
+      "about": "You lie back on a sloped bench with two dumbbells above you, lower them beside your head and straighten your arms again. It works the triceps in a stretched position.",
+      "steps": [
+        "Set the bench to 30 to 45 degrees. The lower setting is easier to control, so start there with light dumbbells.",
+        "Sit with the dumbbells on your thighs, then lie back and bring them up one at a time.",
+        "Keep your head, upper back and hips on the bench and your feet flat on the floor. Pull your shoulder blades back and down.",
+        "Start with your arms straight up above you, palms facing each other and elbows shoulder-width apart.",
+        "Breathe in and bend only your elbows, lowering the dumbbells to the sides of your head for 2 to 3 seconds.",
+        "Stop when your elbows are bent about 90 degrees or a little more, and you feel a stretch at the back of your arms.",
+        "Breathe out and straighten your arms along the same path. Keep your upper arms still.",
+        "After the last rep, bring the dumbbells back to your thighs, then sit up."
+      ],
+      "mistakes": [
+        {
+          "id": "flared_elbows",
+          "says": "Elbows spread wide, which strains your elbows and shoulders. Keep them shoulder-width apart."
+        },
+        {
+          "id": "upper_arms_move",
+          "says": "Upper arms move, which turns it into a press. Keep them still, so only your forearms move."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbells too heavy, so your elbows and shoulders take the strain. Start light."
+        },
+        {
+          "id": "weights_near_face",
+          "says": "Dumbbells come down toward your face. Lower them beside your head, never over it."
+        },
+        {
+          "id": "lowers_too_deep",
+          "says": "Lowering too far, which overstretches your elbows. Stop when they are bent a little past 90 degrees."
+        },
+        {
+          "id": "locks_out_hard_top",
+          "says": "Snapping your elbows straight at the top, which jolts the joint. Stop just before they lock."
+        },
+        {
+          "id": "bounce",
+          "says": "Bouncing out of the bottom, which strains your elbows. Slow down and stay in control."
+        },
+        {
+          "id": "bench_too_upright",
+          "says": "Bench too upright, which strains your shoulders. Set it no steeper than 45 degrees."
+        },
+        {
+          "id": "bench_too_flat",
+          "says": "Bench too flat, so you lose some of the stretch. Set it to at least 30 degrees."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend back, which can hurt them. Keep them straight, palms facing each other."
+        },
+        {
+          "id": "head_lifts",
+          "says": "Head lifts or back arches, which strains your neck and lower back. Keep your head and hips on the bench."
+        },
+        {
+          "id": "holds_breath",
+          "says": "Holding your breath for long, which raises the pressure in your head. Breathe on every rep."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Take 2 to 3 seconds to lower the weight."
+        },
+        {
+          "id": "struggles_into_place",
+          "says": "Struggling to lift the dumbbells into place alone, a common cause of shoulder and elbow strain. Ask somebody to hand them to you."
+        }
+      ],
+      "cautions": [
+        "You lift weights beside your head. Stop the set before your arms tire, or have somebody stand by.",
+        "Stop if you feel sharp pain in your elbow. If you have elbow tendon problems, shoulder impingement or an unstable shoulder, go very light and do not lower into a deep stretch.",
+        "Never swing the dumbbells up from the floor, and never drop them from above you."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "Muscle & Strength, Exercises: Incline Dumbbell Tricep Extension",
+      "url": "https://www.muscleandstrength.com/exercises/incline-two-arm-dumbbell-extension.html"
+    }
+  ],
+  "clip": {
+    "file": "79f4e73cd19f9aed7767b5feafb381d0eeac060e7e669d871ca376e13ccba146.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 91377,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BFBFC3",
+        "#C2C1C7",
+        "#C2C1C7",
+        "#C2C1C7",
+        "#C1C0C5",
+        "#C3C2C8",
+        "#BCBBC1",
+        "#C2C1C7",
+        "#C0BFC5"
+      ],
+      "right": [
+        "#BFBFC3",
+        "#B9BEC1",
+        "#BFBEC3",
+        "#BCBDC1",
+        "#BFBEC3",
+        "#C9C8CB",
+        "#C1C0C3",
+        "#B9B8BD",
+        "#C0BFC5"
+      ]
+    }
+  },
+  "picture": {
+    "file": "690d0beb621573617676ec4c388e79269f2e7f6328f55961d8940d89cb22ed13.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 22810,
+    "ground": "#BFBFC3",
+    "wall": {
+      "left": [
+        "#BFBFC3",
+        "#C2C1C6",
+        "#C2C1C6",
+        "#C1C0C5",
+        "#C0C0C4",
+        "#C1C1C6",
+        "#C3C2C6",
+        "#C2C1C6",
+        "#C1C1C5"
+      ],
+      "right": [
+        "#BFBFC3",
+        "#BCBCC0",
+        "#BFBFC3",
+        "#BEBEC2",
+        "#BFBEC2",
+        "#BFBFC3",
+        "#C0C0C4",
+        "#BFBFC3",
+        "#C1C1C5"
+      ]
+    },
+    "small": {
+      "file": "81685c885d76b6c0677854ce3c9c40bb16df46f9a7c5585bd3835b3e561a5d7e.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3688
+    }
+  },
+  "tracked": {
+    "file": "0967b7f8c65431195b8fbd067e46a41840f7e83d2623a29e0f0af381cb07fe22.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 18044,
+    "points": [
+      [
+        0.454,
+        0.383
+      ],
+      [
+        0.45,
+        0.374
+      ],
+      [
+        0.45,
+        0.373
+      ],
+      [
+        0.451,
+        0.373
+      ],
+      [
+        0.446,
+        0.378
+      ],
+      [
+        0.444,
+        0.38
+      ],
+      [
+        0.443,
+        0.383
+      ],
+      [
+        0.449,
+        0.385
+      ],
+      [
+        0.437,
+        0.404
+      ],
+      [
+        0.459,
+        0.394
+      ],
+      [
+        0.455,
+        0.399
+      ],
+      [
+        0.496,
+        0.422
+      ],
+      [
+        0.44,
+        0.461
+      ],
+      [
+        0.516,
+        0.327
+      ],
+      [
+        0.432,
+        0.375
+      ],
+      [
+        0.47,
+        0.265
+      ],
+      [
+        0.399,
+        0.282
+      ],
+      [
+        0.46,
+        0.253
+      ],
+      [
+        0.39,
+        0.265
+      ],
+      [
+        0.456,
+        0.257
+      ],
+      [
+        0.387,
+        0.269
+      ],
+      [
+        0.459,
+        0.263
+      ],
+      [
+        0.392,
+        0.275
+      ],
+      [
+        0.563,
+        0.6
+      ],
+      [
+        0.527,
+        0.63
+      ],
+      [
+        0.659,
+        0.627
+      ],
+      [
+        0.603,
+        0.696
+      ],
+      [
+        0.64,
+        0.803
+      ],
+      [
+        0.571,
+        0.885
+      ],
+      [
+        0.628,
+        0.833
+      ],
+      [
+        0.555,
+        0.918
+      ],
+      [
+        0.678,
+        0.847
+      ],
+      [
+        0.61,
+        0.955
+      ]
+    ]
+  }
+}
