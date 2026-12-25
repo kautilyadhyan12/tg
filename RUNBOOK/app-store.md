@@ -99,7 +99,8 @@ as of 2026-12-16.
 **Before anybody pays, on the TestFlight build that carries the key** (Apple's sandbox takes no money; TestFlight's
 purchases are sandbox too, and the server gives KWAZO Pro for them, as for Google's test cards): a Sandbox Apple Account
 (App Store Connect → Users and Access → Sandbox) buys Monthly; RevenueCat's record of the person (`GET
-https://api.revenuecat.com/v1/subscribers/<user id>`, the secret key in `~/.kwazo/revenuecat-secret.txt`, never printed)
+https://api.revenuecat.com/v1/subscribers/<store id>`, their `store_id` in the live database's `store_people`, the secret key
+in `~/.kwazo/revenuecat-secret.txt`, never printed)
 shows `store` `app_store` and `is_sandbox` true, and `GET /v1/subscription` says `from` `app_store`; Settings says "Manage in
 the App Store"; Restore purchases on the same phone brings it back after a reinstall. Then auto-renew turned off in the
 sandbox account's subscriptions reaches the server by itself, within a minute and with nobody pressing Check again: the

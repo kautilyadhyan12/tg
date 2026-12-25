@@ -52,21 +52,21 @@ const at = (iso: string | null | undefined): Date | null => (iso === null || iso
 
 /** Which of our people a RevenueCat record belongs to (21e-i round one's H1 and its re-check's H5, both
  *  run on Kd's project). RevenueCat answers an id it holds as an alias with the record of the customer it
- *  was first known as, `original_app_user_id`; that first id is one of ours when the person was signed in
+ *  was first known as, `original_app_user_id`; that first id is a person's store id when the person was signed in
  *  from the start, or RevenueCat's own anonymous id when the phone used RevenueCat before sign-in. So:
- *  a record first known by one of our ids is that person's; any other record is the first of our people
+ *  a record first known by one of our people is that person's; any other record is the first of our people
  *  it was read for (`claimedBy`, kept on the row as `provider_ref`, unique), or the person asking when
  *  nobody has it yet. One purchase is one person's. */
 export function ownerOf(input: {
-  recordId: string;
   askedFor: string;
+  /** The person whose store id the record was first known by, when it is one of ours. */
+  firstKnownAs: string | null;
   claimedBy: string | null;
-  recordIsOurs: boolean;
   /** The person asked about may claim a record nobody holds: the buyer a purchase's message names, or anybody
    *  once the wait for the buyer is over (the re-check's L6: two of ours in one anonymous record). */
   mayClaim: boolean;
 }): string | null {
-  if (input.recordIsOurs) return input.recordId;
+  if (input.firstKnownAs !== null) return input.firstKnownAs;
   if (input.claimedBy !== null) return input.claimedBy;
   // Null: nobody holds it yet, and this person waits for its buyer to claim it.
   return input.mayClaim ? input.askedFor : null;
@@ -94,6 +94,7 @@ export function readStorePlan(customer: RevenueCatCustomer): Reading {
   if (subscription === undefined || !COUNTED.has(subscription.store)) return readCountedOnly(customer, answeredAt);
   return readPlan({
     productId: entitlement.product_identifier,
+    basePlan: entitlement.product_plan_identifier ?? subscription.product_plan_identifier,
     expiresDate: entitlement.expires_date,
     graceDate: entitlement.grace_period_expires_date ?? subscription.grace_period_expires_date,
     subscription,
@@ -106,7 +107,7 @@ function readCountedOnly(customer: RevenueCatCustomer, answeredAt: Date): Readin
   let best: { productId: string; end: number } | null = null;
   for (const [productId, subscription] of Object.entries(customer.subscriber.subscriptions)) {
     if (!COUNTED.has(subscription.store)) continue;
-    if (storePlanCode(subscription.store, productId) === null) continue;
+    if (storePlanCode(subscription.store, productId, subscription.product_plan_identifier) === null) continue;
     const expires = at(subscription.expires_date);
     if (expires === null) continue;
     const end = later(expires, at(subscription.grace_period_expires_date)).getTime();
@@ -116,6 +117,7 @@ function readCountedOnly(customer: RevenueCatCustomer, answeredAt: Date): Readin
   const subscription = customer.subscriber.subscriptions[best.productId];
   return readPlan({
     productId: best.productId,
+    basePlan: subscription?.product_plan_identifier,
     expiresDate: subscription?.expires_date ?? null,
     graceDate: subscription?.grace_period_expires_date,
     subscription,
@@ -125,6 +127,8 @@ function readCountedOnly(customer: RevenueCatCustomer, answeredAt: Date): Readin
 
 function readPlan(input: {
   productId: string;
+  /** Google Play's base plan, sent apart from the product (`storePlanCode`). */
+  basePlan: string | null | undefined;
   expiresDate: string | null;
   graceDate: string | null | undefined;
   subscription: RevenueCatCustomer["subscriber"]["subscriptions"][string] | undefined;
@@ -132,7 +136,7 @@ function readPlan(input: {
 }): Reading {
   const { productId, subscription, answeredAt } = input;
   // By the name its own store sells it under (41l): Google's name said to be sold by the App Store is no product of ours.
-  const planCode = storePlanCode(subscription?.store, productId);
+  const planCode = storePlanCode(subscription?.store, productId, input.basePlan);
   const expires = at(input.expiresDate);
   if (expires === null) return { kind: "unknown", why: "no_end", productId, answeredAt };
   const grace = at(input.graceDate);
@@ -145,7 +149,7 @@ function readPlan(input: {
     kind: "plan",
     plan: {
       planCode,
-      unknownProduct: planCode === null ? productId : null,
+      unknownProduct: planCode === null ? (input.basePlan === null || input.basePlan === undefined ? productId : `${productId}:${input.basePlan}`) : null,
       status,
       periodEnd,
       cancelAtPeriodEnd: status !== "expired" && at(subscription?.unsubscribe_detected_at) !== null,

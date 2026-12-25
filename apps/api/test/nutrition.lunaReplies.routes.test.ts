@@ -56,6 +56,8 @@ d("a badly formed scanner reply (real route, real adapter, real Postgres)", () =
     if (app === undefined) throw new Error("beforeAll did not run");
     next = evidence;
     redisNow += 2 * 24 * 60 * 60 * 1000;
+    // The scans written down are the count too (21e-v), and they are dated by the server's own clock.
+    await sql`DELETE FROM metered_uses WHERE user_id IN (SELECT id FROM users WHERE email=${EMAIL})`;
     const res = await app.inject({
       method: "POST", url: "/v1/nutrition/analyze-photo", cookies: { accessToken: access },
       headers: { "content-type": "application/json" }, payload: JSON.stringify({ imageBase64: MEAL_PHOTO, mimeType: "image/jpeg" }),

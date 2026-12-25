@@ -13,9 +13,8 @@ export const STORE_ENTITLEMENT = "pro";
 export type StorePlanCode = "pro_us_m" | "pro_us_y";
 
 /** Each store's products, each with the plan it is (the codes `db/seed.ts` writes), by the name that
- *  store sells it under. Google Play names a subscription's base plan after a colon ("premium_sub:p1m",
- *  RevenueCat's event fields page); Play Console holds one subscription, `kwazo_pro`, with the two base
- *  plans. The App Store (41l) has no base plans: App Store Connect holds two subscriptions in one group,
+ *  store sells it under. Play Console holds one subscription, `kwazo_pro`, with the two base plans, written
+ *  here with the plan after a colon; RevenueCat's answer sends the two apart (`storePlanCode`). The App Store (41l) has no base plans: App Store Connect holds two subscriptions in one group,
  *  KWAZO Pro, each named by its own product id. A product counts only from the store that sells it, and
  *  a product not here grants nothing. */
 export const STORE_PLAN_PRODUCTS = {
@@ -30,9 +29,14 @@ export const STORE_PLAN_PRODUCTS = {
 } as const;
 
 /** The plan a store's product is: one that store sells, or Kd's gift from RevenueCat's dashboard; null
- *  for anything else, whatever its name. */
-export function storePlanCode(store: string | null | undefined, productId: string): StorePlanCode | null {
-  if (store === "play_store" || store === "app_store") return STORE_PLAN_PRODUCTS[store].get(productId) ?? null;
+ *  for anything else, whatever its name. `basePlan`: Google Play's base plan, which RevenueCat's messages
+ *  join to the product ("premium_sub:p1m") and its answer sends apart ("the identifier without the suffix
+ *  (e.g. premium_sub), and the plan is returned separately in product_plan_identifier (e.g. p1m)", its event
+ *  fields page, read 2026-12-25). The answer is what the server reads, so a Google purchase read without it
+ *  is no plan at all (21e-v). An App Store product is known by its id alone. */
+export function storePlanCode(store: string | null | undefined, productId: string, basePlan?: string | null): StorePlanCode | null {
+  if (store === "play_store") return STORE_PLAN_PRODUCTS.play_store.get(basePlan === null || basePlan === undefined ? productId : `${productId}:${basePlan}`) ?? null;
+  if (store === "app_store") return STORE_PLAN_PRODUCTS.app_store.get(productId) ?? null;
   if (store === "promotional") return promotionalPlanCode(productId);
   return null;
 }
@@ -47,10 +51,12 @@ export function promotionalPlanCode(productId: string): StorePlanCode | null {
   return duration === "yearly" ? "pro_us_y" : "pro_us_m";
 }
 
-/** Our app user id at RevenueCat: the person's own id, as Postgres writes it (the phone logs in
- *  with it, 21e-ii). RevenueCat's ids are case-sensitive, so an id in capitals, or RevenueCat's
- *  own `$RCAnonymousID:…`, is never ours. */
-export const storeUserIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+/** The id a person is known by at RevenueCat: their own store id, a random one the server makes for this alone
+ *  (`store_people`, 21e-v), as Postgres writes it, and never their KWAZO id. RevenueCat's public key is inside every
+ *  copy of the app, and with it anybody who knows an id can read and write that customer's record; a KWAZO id is
+ *  shown to other members (a board, a post), a store id to its own person alone. RevenueCat's ids are
+ *  case-sensitive, so an id in capitals, or RevenueCat's own `$RCAnonymousID:…`, is never ours. */
+export const storeIdSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 
 const appUserIds = z.array(z.string().max(200)).max(100).nullish();
 
@@ -74,10 +80,10 @@ export const revenueCatWebhookBodySchema = z
   .loose();
 export type RevenueCatWebhookBody = z.infer<typeof revenueCatWebhookBodySchema>;
 
-/** Our people an event names: every id of ours among the event's own, its first, its aliases and
+/** Our people an event names, by their store ids: every one among the event's own, its first, its aliases and
  *  a transfer's both sides (RevenueCat: "search both the original_app_user_id and the aliases
  *  array"), each once. */
-export function storeUsersNamed(event: RevenueCatWebhookBody["event"]): string[] {
+export function storeIdsNamed(event: RevenueCatWebhookBody["event"]): string[] {
   const ids = [
     event.app_user_id,
     event.original_app_user_id,
@@ -85,7 +91,7 @@ export function storeUsersNamed(event: RevenueCatWebhookBody["event"]): string[]
     ...(event.transferred_from ?? []),
     ...(event.transferred_to ?? []),
   ];
-  const ours = ids.filter((id): id is string => typeof id === "string" && storeUserIdSchema.safeParse(id).success);
+  const ours = ids.filter((id): id is string => typeof id === "string" && storeIdSchema.safeParse(id).success);
   return [...new Set(ours)];
 }
 
@@ -97,13 +103,16 @@ const entitlementSchema = z
     expires_date: date.nullable(),
     grace_period_expires_date: date.nullish(),
     product_identifier: z.string().min(1).max(200),
+    /** Google Play's base plan ("monthly"), apart from the product (`storePlanCode`). */
+    product_plan_identifier: z.string().min(1).max(200).nullish(),
     purchase_date: date,
   })
   .loose();
 
-/** One subscription in the answer, keyed by its product. */
+/** One subscription in the answer, keyed by its product: Google Play's two base plans share one entry. */
 const subscriptionSchema = z
   .object({
+    product_plan_identifier: z.string().min(1).max(200).nullish(),
     expires_date: date.nullable(),
     grace_period_expires_date: date.nullish(),
     billing_issues_detected_at: date.nullish(),

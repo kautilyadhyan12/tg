@@ -42,3 +42,4 @@ export * from "./appWorkouts.js";
 export * from "./ownerAlerts.js";
 export * from "./signInAlerts.js";
 export * from "./scanPacks.js";
+export * from "./storePeople.js";

@@ -750,7 +750,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 17c-ii. **The Leaderboard, Hide me and a person's profile** (split 2026-11-01: the board first).
         - 17c-ii-a. [x] **The Leaderboard, Hide me and Your Rank** — merged 2026-11-01 (PR #421).
         - 17c-ii-b. [x] **A person's profile** — merged 2026-11-01 (PR #428).
-        - 17c-ii-c. [ ] **Your own profile picture and background picture** (Kd, 2026-11-01, `rulings/2026-11-01-17c-ii-b.md`), shown on the profile. With the member photo (5b-vi); waits for photo storage.
+        - 17c-ii-c. [x] **Your own profile picture** · built as 44d · merged 2026-12-24 · PR #889 · no background picture (Kd, `rulings/2026-12-25-17c-ii-c.md`)
     - 17d. [x] **Challenges** — merged 2026-11-02 (PR #432).
 18. **Inbox, Contact the gym, and phone notifications** (spec Part 3 §16.1; Part 6 §6; split 2026-11-02: the Inbox needs no Firebase). Risky; the two extra passes ran once, after the last of them (2026-11-03, PR #456).
     - 18a. [x] **Inbox and Contact the gym on the phone** — merged 2026-11-02 (PR #440).
@@ -806,7 +806,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21e-iv. **The free plan's limits** (split 2026-12-14 in two: the history alone touches as many places as 21e-iii; the other two are the Workout section's; the line as first written is in `handoff/2026-12-14-21e-iv-a.md`).
         - 21e-iv-a. [x] **7 days of history** · merged 2026-12-14 · PR #825
         - 21e-iv-b. [x] **2 saved workouts of 5 exercises, and the camera on the starter exercises** · merged 2026-12-15 · PR #829
-      - 21e-v. [ ] **The two extra passes over paying in the app**, once, after 41l-i, over paying on both phones: 21e-i to 21e-iv and 41l-i (Kd, 2026-12-16, `rulings/2026-12-16-41l.md`); before anybody outside the testers has it, and before 41m.
+      - 21e-v. [x] **The two extra passes over paying in the app** · merged 2026-12-25 · PR #901
       - 21e-vi. [ ] **Production**: Stage 4 item 22 first; the store page's words and pictures with workouts and the camera; a business address; then published, on the free plans until the first paying customer, AWS's credit nearly used or sign-ins near Resend's free limit (`rulings/2026-12-05-release-487003.md`). The iPhone version is feature folder 2's item 41 since 2026-12-05 and no longer waits for this.
     - 21f. [x] **Minutes in the app** · merged 2026-11-09 · PR #512
     - 21g. [x] **The KWAZO wizard: the app's icon, opening screen and store pictures** · merged 2026-11-15 · PR #556
@@ -820,7 +820,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
       - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
-      - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_100` at ₹49, India only; a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); only then to testers (`RUNBOOK/google-play.md`). Risky.
+      - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_100` at ₹49, India only; a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); KWAZO Pro's Monthly and Yearly bought too, and the pack restored on a second account (21e-v); only then to testers (`RUNBOOK/google-play.md`). Risky.
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
     - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
 

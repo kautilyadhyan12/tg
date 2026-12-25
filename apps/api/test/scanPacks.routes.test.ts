@@ -14,14 +14,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SCAN_PACK, scanPacksViewSchema, type VisionEvidence } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { requireQuota, refundUse, type CountedUse } from "../src/modules/quotas/service.js";
+import { quotaLeft, requireQuota, refundUse, type CountedUse } from "../src/modules/quotas/service.js";
 import { VisionProviderError, type VisionProvider } from "../src/modules/nutrition/vision.adapter.js";
 import { takeExtraScan } from "../src/modules/scanPacks/service.js";
 import { createRevenueCatApi } from "../src/modules/storePlans/revenuecat.js";
-import { applyStorePlan, type StorePlanDeps } from "../src/modules/storePlans/service.js";
+import { applyStorePlan as applyByStoreId, type StorePlanDeps } from "../src/modules/storePlans/service.js";
 import { purgeUser } from "../src/modules/privacy/purge.js";
 import { buildUserExport } from "../src/modules/privacy/export.js";
 import { bustEntitlements } from "../src/modules/entitlements/service.js";
+import { asAnswered, storeIdsOf } from "./storeIds.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 import { MEAL_PHOTO } from "./fixtures/mealPhoto.js";
 
@@ -61,14 +62,18 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
   const errors: string[] = [];
   const log = { info: () => undefined, warn: () => undefined, error: (obj: object) => void errors.push(String((obj as { event?: unknown }).event)) };
   const redis = createMemoryRedis();
+  const ids = storeIdsOf(sql);
+  const applyStorePlan = (d: StorePlanDeps, userId: string) => applyByStoreId(d, ids.of(userId));
+  /** The window a free person's scans are counted in now. */
+  const thisMonth = () => new Date().toISOString().slice(0, 7).replace("-", "");
 
   /** What RevenueCat answers about each person, in its own shape; a person not here has nothing. */
   const records = new Map<string, () => object>();
   const fetchImpl: typeof fetch = (input) => {
     const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const id = decodeURIComponent(href.split("/subscribers/")[1] ?? "");
+    const id = ids.person(decodeURIComponent(href.split("/subscribers/")[1] ?? ""));
     const body = records.get(id)?.() ?? customer(id, {});
-    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    return Promise.resolve(new Response(ids.sent(JSON.stringify(body)), { status: 200 }));
   };
   const revenueCat = createRevenueCatApi({ secretKey: KEY, fetchImpl });
   const deps = (at: () => Date = () => new Date()): StorePlanDeps => ({ sql, redis, revenueCat, log, now: at });
@@ -87,9 +92,9 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
         management_url: null,
         non_subscriptions: oneTime,
         other_purchases: {},
-        entitlements: pro ? { pro: { expires_date: expires, grace_period_expires_date: null, product_identifier: "kwazo_pro:monthly", purchase_date: new Date().toISOString() } } : {},
+        entitlements: pro ? { pro: { expires_date: expires, grace_period_expires_date: null, product_identifier: "kwazo_pro", ...asAnswered("kwazo_pro:monthly").plan, purchase_date: new Date().toISOString() } } : {},
         subscriptions: pro
-          ? { "kwazo_pro:monthly": { billing_issues_detected_at: null, expires_date: expires, grace_period_expires_date: null, is_sandbox: true, refunded_at: null, store: "play_store", unsubscribe_detected_at: null } }
+          ? { kwazo_pro: { ...asAnswered("kwazo_pro:monthly").plan, billing_issues_detected_at: null, expires_date: expires, grace_period_expires_date: null, is_sandbox: true, refunded_at: null, store: "play_store", unsubscribe_detected_at: null } }
           : {},
       },
     };
@@ -126,6 +131,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     const access = login.cookies.find((c) => c.name === "accessToken")?.value ?? "";
     const id = reg.json<{ userId: string }>().userId;
     made.push(id);
+    await ids.give(id); // they opened the box that sells the scans
     return { id, access };
   };
   /** A business with a live plan of this code, and the person a member of it. */
@@ -241,7 +247,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await applyStorePlan(deps(), priya.id);
     await usedEarlier(priya.id, 99);
     // Straight at the spending, five at once.
-    const spent = await Promise.all(Array.from({ length: 5 }, () => takeExtraScan(sql, { userId: priya.id, now: new Date(), scannedBefore: null })));
+    const spent = await Promise.all(Array.from({ length: 5 }, () => takeExtraScan(sql, { userId: priya.id, now: new Date(), scannedBefore: null, countedIn: thisMonth() })));
     expect(spent.filter((s) => s !== null)).toHaveLength(1);
     expect((await view(priya.access)).left).toBe(0);
   });
@@ -373,11 +379,161 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     );
     expect(await applyStorePlan(deps(), priya.id)).toBe("unchanged");
     expect(await packs(priya.id)).toEqual([]);
-    // Leo's purchase id told again in Priya's own record (no store does this): still Leo's alone.
-    holds(priya.id, [bought("rc-tx-leos")]);
+    expect(errors).toEqual(["store_plan.record_of_another"]); // the first read, of his record
+  });
+
+  it.each([["the account it left is read first", true], ["the account it came to is read first", false]])(
+    "WORST THING (21e-v): a pack restored on another account goes there with what it has unused, never to both and never to neither: %s",
+    async (_name, leftFirst) => {
+      const ana = await signedIn("Ana");
+      const ben = await signedIn("Ben");
+      const ref = `rc-tx-moves-${String(leftFirst)}`;
+      holds(ana.id, [bought(ref), bought(`${ref}-stays`)]);
+      await applyStorePlan(deps(), ana.id);
+      await usedEarlier(ana.id, 30);
+      const [spentFrom] = (await packs(ana.id)).map((p) => p.purchase_ref);
+      const usedOfIt = spentFrom === ref ? 30 : 0;
+      holds(ana.id, [bought(`${ref}-stays`)]);
+      holds(ben.id, [bought(ref)]);
+      for (const who of leftFirst ? [ana, ben] : [ben, ana]) await applyStorePlan(deps(), who.id);
+      expect((await view(ben.access)).left).toBe(100 - usedOfIt);
+      expect((await view(ana.access)).left).toBe(100 - (30 - usedOfIt));
+      // Read again and again, at once: the same.
+      await Promise.all([ana, ben, ana, ben].map((who) => applyStorePlan(deps(), who.id)));
+      expect((await view(ben.access)).left + (await view(ana.access)).left).toBe(170);
+      // Restored back: what Ben had not spent comes back to her.
+      await usedEarlier(ben.id, 10);
+      holds(ben.id, []);
+      holds(ana.id, [bought(ref), bought(`${ref}-stays`)]);
+      for (const who of leftFirst ? [ben, ana] : [ana, ben]) await applyStorePlan(deps(), who.id);
+      expect((await view(ben.access)).left).toBe(0);
+      expect((await view(ana.access)).left).toBe(160);
+      expect(errors).toEqual([]);
+    },
+  );
+
+  it("an answer about Ben from before the pack came back to Ana never takes it from her (21e-v)", async () => {
+    const ana = await signedIn("Ana");
+    const ben = await signedIn("Ben");
+    holds(ana.id, [bought("rc-tx-back")]);
+    await applyStorePlan(deps(), ana.id);
+    records.set(ben.id, () => customer(ben.id, { [SCAN_PACK.productId]: [bought("rc-tx-back")] }, Date.now() - 60_000));
+    await applyStorePlan(deps(), ben.id);
+    expect([(await view(ana.access)).left, (await view(ben.access)).left]).toEqual([100, 0]);
+  });
+
+  it("WORST THING (21e-v): a pack bought and refunded before it was written gives nothing when the older answer lands last, and a refund's reversal is not undone by one", async () => {
+    const priya = await signedIn("Priya");
+    holds(priya.id, []); // the newest: refunded, gone from her list
     await applyStorePlan(deps(), priya.id);
-    expect(await packs(priya.id)).toEqual([]);
-    expect(errors).toContain("scan_pack.held_by_another");
+    records.set(priya.id, () => customer(priya.id, { [SCAN_PACK.productId]: [bought("rc-tx-older")] }, Date.now() - 60_000));
+    await applyStorePlan(deps(), priya.id);
+    expect((await view(priya.access)).left).toBe(0);
+    // Bought, refunded, the refund reversed; then the answer from between the last two.
+    holds(priya.id, [bought("rc-tx-reversed")]);
+    await applyStorePlan(deps(), priya.id);
+    holds(priya.id, []);
+    await applyStorePlan(deps(), priya.id);
+    const between = Date.now();
+    await new Promise((r) => setTimeout(r, 20));
+    holds(priya.id, [bought("rc-tx-reversed")]);
+    await applyStorePlan(deps(), priya.id);
+    records.set(priya.id, () => customer(priya.id, {}, between + 5));
+    await applyStorePlan(deps(), priya.id);
+    expect((await view(priya.access)).left).toBe(100);
+  });
+
+  /** The counter alone, as one person, on this Redis; `counted` hears each use. */
+  const counterFor = async (userId: string, quotaRedis: ReturnType<typeof createMemoryRedis>) => {
+    const counter = Fastify();
+    const counted: CountedUse[] = [];
+    counter.post("/scan", {
+      preHandler: [
+        (req, _reply, done) => {
+          req.authUser = { id: userId, familyId: null };
+          done();
+        },
+        requireQuota("meal_scan", { sql, redis: quotaRedis }, (_req, use) => void counted.push(use)),
+      ],
+    }, (_req, reply) => reply.send({ ok: true }));
+    await counter.ready();
+    return { scan: async () => (await counter.inject({ method: "POST", url: "/scan" })).statusCode, counted, close: () => counter.close() };
+  };
+
+  it.each([["Redis lost its count", "lost"], ["Redis does not answer", "down"]])("WORST THING (21e-v): a paid scan that failed goes back to her pack though %s", async (_name, how) => {
+    const priya = await signedIn("Priya");
+    holds(priya.id, [bought(`rc-tx-redis-${how}`)]);
+    await applyStorePlan(deps(), priya.id);
+    const quotaRedis = createMemoryRedis();
+    const counter = await counterFor(priya.id, quotaRedis);
+    for (let i = 0; i < 4; i++) expect(await counter.scan()).toBe(200);
+    expect((await view(priya.access)).left).toBe(99);
+    const last = counter.counted.at(-1);
+    if (last === undefined) throw new Error("no use counted");
+    if (how === "lost") await quotaRedis.del(last.key);
+    else quotaRedis.down = true;
+    expect(await refundUse({ sql, redis: quotaRedis, log: silent }, priya.id, last)).toBe(true);
+    expect((await view(priya.access)).left).toBe(100);
+    expect(await refundUse({ sql, redis: quotaRedis, log: silent }, priya.id, last)).toBe(false); // once
+    expect((await view(priya.access)).left).toBe(100);
+    await counter.close();
+  });
+
+  it("one of the plan's own scans fails after an extra one was used: the extra one is hers again, and three own ones are used, not two (21e-v)", async () => {
+    const priya = await signedIn("Priya");
+    holds(priya.id, [bought("rc-tx-own-first")]);
+    await applyStorePlan(deps(), priya.id);
+    const quotaRedis = createMemoryRedis();
+    const counter = await counterFor(priya.id, quotaRedis);
+    for (let i = 0; i < 5; i++) expect(await counter.scan()).toBe(200); // 3 of the month's own, 2 extra
+    expect((await view(priya.access)).left).toBe(98);
+    const third = counter.counted[2];
+    if (third === undefined) throw new Error("no third use");
+    expect(await refundUse({ sql, redis: quotaRedis, log: silent }, priya.id, third)).toBe(true);
+    expect((await view(priya.access)).left).toBe(99);
+    expect(await counter.scan()).toBe(200);
+    expect((await view(priya.access)).left).toBe(98); // four used of the month and extra: three own, two extra again
+    await counter.close();
+  });
+
+  it.each([
+    ["for a moment: the scan is given back", 2, true, 200],
+    ["and goes on not answering: it stays counted, and that is said", 9, false, 429],
+  ])("the database does not answer as a failed scan is given back, %s (21e-v)", async (_name, fails, givenBack, next) => {
+    const leo = await signedIn("Leo");
+    const quotaRedis = createMemoryRedis();
+    const counter = await counterFor(leo.id, quotaRedis);
+    for (let i = 0; i < 3; i++) expect(await counter.scan()).toBe(200);
+    const last = counter.counted.at(-1);
+    if (last === undefined) throw new Error("no use counted");
+    let left = fails;
+    const flaky = new Proxy(sql, {
+      get: (target, key, receiver) => (key === "begin" && left-- > 0 ? () => Promise.reject(new Error("the database did not answer")) : Reflect.get(target, key, receiver) as unknown),
+    });
+    expect(await refundUse({ sql: flaky, redis: quotaRedis, log: silent }, leo.id, last)).toBe(givenBack);
+    expect((await quotaLeft("meal_scan", { sql, redis: quotaRedis }, leo.id)).left).toBe(givenBack ? 1 : 0); // what the camera says is what happens
+    expect(await counter.scan()).toBe(next);
+    await counter.close();
+  });
+
+  it("a Redis that restarts empty gives nobody the month's scans again, and the camera says so (21e-v)", async () => {
+    const leo = await signedIn("Leo");
+    const quotaRedis = createMemoryRedis();
+    const counter = await counterFor(leo.id, quotaRedis);
+    for (let i = 0; i < 3; i++) expect(await counter.scan()).toBe(200);
+    const key = counter.counted[0]?.key ?? "";
+    await quotaRedis.del(key);
+    expect((await quotaLeft("meal_scan", { sql, redis: quotaRedis }, leo.id)).left).toBe(0);
+    expect(await counter.scan()).toBe(429);
+    expect(await sql`SELECT 1 FROM metered_uses WHERE user_id = ${leo.id}`).toHaveLength(3);
+    // One given back is one more to use, once.
+    const last = counter.counted.at(-1);
+    if (last === undefined) throw new Error("no use counted");
+    expect(await refundUse({ sql, redis: quotaRedis, log: silent }, leo.id, last)).toBe(true);
+    expect((await quotaLeft("meal_scan", { sql, redis: quotaRedis }, leo.id)).left).toBe(1);
+    expect(await counter.scan()).toBe(200);
+    expect(await counter.scan()).toBe(429);
+    await counter.close();
   });
 
   // ---- spending, and what the phone is told -------------------------------------------------------
@@ -418,7 +574,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await applyStorePlan(deps(), priya.id);
     const now = new Date();
     await sql`INSERT INTO metered_uses (user_id, feature, at) SELECT ${priya.id}, 'meal_scan', ${now} FROM generate_series(1, ${rows})`;
-    expect((await takeExtraScan(sql, { userId: priya.id, now, scannedBefore: counter })) !== null).toBe(spends);
+    expect((await takeExtraScan(sql, { userId: priya.id, now, scannedBefore: counter, countedIn: "day" })) !== null).toBe(spends);
     expect((await view(priya.access)).left).toBe(spends ? 99 : 100);
   });
 
@@ -434,7 +590,7 @@ d("extra photo scans bought in the app (real Postgres, RevenueCat's answers from
     await own(zero.id, 0);
     expect(await view(zero.access)).toEqual({ offered: false, left: 100, usableToday: 0, mostADay: 15 });
     expect((await scan(zero.access)).statusCode).toBe(429);
-    expect(await takeExtraScan(sql, { userId: zero.id, now: new Date(), scannedBefore: null })).toBeNull();
+    expect(await takeExtraScan(sql, { userId: zero.id, now: new Date(), scannedBefore: null, countedIn: thisMonth() })).toBeNull();
     const three = await signedIn("Meera");
     await memberOf(three.id, "org_s200_in_m");
     holds(three.id, [bought("rc-tx-kd-three")]);

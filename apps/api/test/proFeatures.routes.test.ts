@@ -15,6 +15,7 @@ import { loadConfig } from "../src/config.js";
 import { insertRun } from "../src/modules/geo/repo.js";
 import { createRevenueCatApi } from "../src/modules/storePlans/revenuecat.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { asAnswered, storeIdsOf } from "./storeIds.js";
 import { ageFirst } from "./setAge.js";
 
 const url = process.env["DATABASE_URL"];
@@ -63,6 +64,7 @@ const LOCKED: readonly { method: "GET" | "POST" | "PUT"; url: string; body?: unk
 d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   const redis = createMemoryRedis();
+  const ids = storeIdsOf(sql);
   let app: Awaited<ReturnType<typeof buildApp>> | undefined;
   const api = () => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
@@ -73,21 +75,22 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
   const records = new Map<string, object>();
   const fetchImpl: typeof fetch = (input) => {
     const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const id = decodeURIComponent(href.split("/subscribers/")[1] ?? "");
-    return Promise.resolve(new Response(JSON.stringify(records.get(id) ?? customer(id, null)), { status: 200 }));
+    const id = ids.person(decodeURIComponent(href.split("/subscribers/")[1] ?? ""));
+    return Promise.resolve(new Response(ids.sent(JSON.stringify(records.get(id) ?? customer(id, null))), { status: 200 }));
   };
   const revenueCat = createRevenueCatApi({ secretKey: KEY, fetchImpl });
   function customer(id: string, product: string | null) {
     const expires = new Date(Date.now() + 30 * DAY).toISOString();
+    const named = asAnswered(product ?? "");
     return {
       request_date_ms: Date.now(),
       subscriber: {
         original_app_user_id: id,
-        entitlements: product === null ? {} : { pro: { expires_date: expires, grace_period_expires_date: null, product_identifier: product, purchase_date: new Date(Date.now() - DAY).toISOString() } },
+        entitlements: product === null ? {} : { pro: { expires_date: expires, grace_period_expires_date: null, product_identifier: named.id, ...named.plan, purchase_date: new Date(Date.now() - DAY).toISOString() } },
         subscriptions:
           product === null
             ? {}
-            : { [product]: { billing_issues_detected_at: null, expires_date: expires, grace_period_expires_date: null, is_sandbox: true, refunded_at: null, store: "play_store", unsubscribe_detected_at: null } },
+            : { [named.id]: { ...named.plan, billing_issues_detected_at: null, expires_date: expires, grace_period_expires_date: null, is_sandbox: true, refunded_at: null, store: "play_store", unsubscribe_detected_at: null } },
       },
     };
   }
@@ -184,6 +187,7 @@ d("what only KWAZO Pro has (real Postgres, RevenueCat's answers from a map)", ()
       expect(await hasPro(ravi.access)).toBe(false);
       expect(await answers(ravi.access)).toEqual(allLocked);
       records.set(ravi.id, customer(ravi.id, "kwazo_pro:monthly"));
+      await ids.give(ravi.id); // he opened KWAZO Pro
       const check = await inject({ method: "POST", url: "/v1/subscription/check", access: ravi.access });
       expect(check.statusCode, check.body).toBe(200);
       expect(await hasPro(ravi.access)).toBe(true);

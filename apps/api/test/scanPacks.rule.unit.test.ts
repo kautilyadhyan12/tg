@@ -56,6 +56,9 @@ describe("readScanPacks: what RevenueCat's record says was bought", () => {
     ["a list that is not a list", { [SCAN_PACK.productId]: purchase("x") }, { kind: "unknown" }],
     ["a string", "kwazo_scans_100", { kind: "unknown" }],
     ["a malformed purchase of another product does not stop ours being read", { kwazo_scans_1000: [{ id: null }], [SCAN_PACK.productId]: [purchase("a")] }, { kind: "read", refs: ["a"] }],
+    ["our product with one of Google Play's purchase options after it, as its plans carry a base plan (21e-v)", { "kwazo_scans_100:india": [purchase("a")] }, { kind: "read", refs: ["a"] }],
+    ["...beside the plain name: both", { [SCAN_PACK.productId]: [purchase("a")], "kwazo_scans_100:india": [purchase("b")] }, { kind: "read", refs: ["a", "b"] }],
+    ["...in a shape we cannot read", { "kwazo_scans_100:india": "x" }, { kind: "unknown" }],
     ["the whole list an array, not an object", [purchase("a")], { kind: "unknown" }],
   ];
   it.each(cases)("%s", (_why, list, want) => {
@@ -93,11 +96,25 @@ describe("decidePacks: what to give, take back and give back", () => {
     ["refunded from another record, back in this one: not this record's", [held("a", { recordId: "rec-other", refunded: { answeredAt: T0 } })], read(["a"]), { give: [], refund: [], restore: [] }],
   ];
   it.each(cases)("%s", (_why, have, reading, want) => {
-    expect(refs(decidePacks({ held: have, reading, recordId: "rec-priya" }))).toEqual(want);
+    expect(refs(decidePacks({ held: have, elsewhere: [], reading, recordId: "rec-priya" }))).toEqual(want);
+  });
+
+  // RevenueCat's restore on another account moves the purchase: "transfer" (its restore behaviour page).
+  const elsewhere = (id: string, more: Partial<HeldPack> = {}) => ({ ...held(id, { recordId: "rec-leo", ...more }), userId: "leo" });
+  it.each<[string, ReturnType<typeof elsewhere>[], ReturnType<typeof read>, string[]]>([
+    ["Leo's purchase in Priya's record now, Leo's own not read yet: it comes to her", [elsewhere("a")], read(["a"]), ["a"]],
+    ["...Leo's read first, so it looked refunded there: it comes to her still", [elsewhere("a", { refunded: { answeredAt: later }, takenBack: 100 })], read(["a"]), ["a"]],
+    ["in an answer older than the one that gave it to Leo: his", [elsewhere("a")], read(["a"], earlier), []],
+    ["in an answer at the same instant: his", [elsewhere("a")], read(["a"], T0), []],
+    ["not in her record: nothing to do with her", [elsewhere("a")], read([]), []],
+  ])("%s", (_why, theirs, reading, moved) => {
+    const decided = decidePacks({ held: [], elsewhere: theirs, reading, recordId: "rec-priya" });
+    expect(decided.move.map((m) => m.from.purchaseRef)).toEqual(moved);
+    expect(decided.give).toEqual([]); // one purchase is never given twice
   });
 
   it("a list it cannot read gives, takes back and gives back nothing", () => {
-    expect(decidePacks({ held: [held("a"), held("b", { refunded: { answeredAt: T0 } })], reading: { kind: "unknown", answeredAt: later }, recordId: "rec-priya" })).toEqual({ give: [], refund: [], restore: [] });
+    expect(decidePacks({ held: [held("a"), held("b", { refunded: { answeredAt: T0 } })], elsewhere: [elsewhere("c")], reading: { kind: "unknown", answeredAt: later }, recordId: "rec-priya" })).toEqual({ give: [], move: [], refund: [], restore: [] });
   });
 });
 

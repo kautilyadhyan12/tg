@@ -41,6 +41,9 @@ export const revenueCatOneTimePurchaseSchema = z
  *  as unknown), and only our own product's list is read whole: a shape this does not know gives no scans and takes
  *  none back, and never stops KWAZO Pro, or another product's, being read. */
 export const revenueCatOneTimePurchasesSchema = z.record(z.string().max(200), z.unknown());
+/** Whether a key of `non_subscriptions` is the extra scans': the product's id, alone or with one of Google Play's
+ *  purchase options after a colon, as its subscriptions carry a base plan (21e-v). */
+export const isScanPackProduct = (key: string): boolean => key === SCAN_PACK.productId || key.startsWith(`${SCAN_PACK.productId}:`);
 export const revenueCatPackPurchasesSchema = z.array(revenueCatOneTimePurchaseSchema).max(10_000);
 
 /** `GET /v1/nutrition/scan-packs`: the signed-in person's extra scans. */
