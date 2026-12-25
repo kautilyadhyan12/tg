@@ -153,7 +153,7 @@ export function receiptNotes(receipt) {
       notes.push(`${money(r.amountMinor)} given back${what} on ${shortDay(r.on)} (refund receipt #${String(r.number)}).`);
     }
   }
-  if (receipt.by !== null) notes.push(`${receipt.kind === 'refund' ? 'Given back' : 'Taken'} by ${receipt.by}.`);
+  if (receipt.by !== null) notes.push(`${receipt.kind === 'refund' ? 'Refunded' : 'Served'} by ${receipt.by}.`);
   return notes;
 }
 

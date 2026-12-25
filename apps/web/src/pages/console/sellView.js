@@ -719,10 +719,9 @@ export function chargeChoices(page, rate, use) {
 }
 
 /** Said once a rate's list is saved, in the box it was saved in. */
-export function chargedWords(rate, names, use) {
+export function chargedWords(rate, names) {
   const label = rateLabel(rate);
-  const what = use === 'memberships' ? 'membership' : 'product';
-  if (names.length === 0) return `${label} is now charged on no ${what}s.`;
+  if (names.length === 0) return `${label} is not charged on anything now.`;
   const shown = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${String(names.length - 3)} more`;
   return `${label} is now charged on ${shown}.`;
 }
@@ -747,6 +746,15 @@ export function rateUses(rate) {
   if (parts.length === 0) return 'Not charged on anything yet.';
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   return `Charged on ${list}.`;
+}
+
+/** The half a rate is not charged on, said beside the half it is (30a-i): a rate set for the products reads as if the
+ *  memberships charged it too. Null where both do, or neither. */
+export function rateLeavesOut(rate) {
+  // Members sold it before it was unticked still pay it, so only the new ones are left out.
+  if (rate.products > 0 && rate.membershipTypes === 0) return rate.memberships > 0 ? 'Not charged on new memberships.' : 'Not charged on any membership.';
+  if (rate.products === 0 && rate.membershipTypes > 0) return 'Not charged on any product.';
+  return null;
 }
 
 /** What to do first, where products or membership types charge a rate: untick it on them (18b-v-b). */

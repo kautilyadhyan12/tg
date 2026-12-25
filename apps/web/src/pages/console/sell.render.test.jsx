@@ -212,7 +212,7 @@ describe('the till (V4a-i)', () => {
     open();
     await screen.findByRole('region', { name: 'New sale' });
     expect(within(newSale()).getByText('Nothing in this sale yet. Press a product to add it.')).toBeTruthy();
-    // Who is buying comes first, so a long sale never pushes it down (Kd's click-through); More below shows only for more than fits.
+    // Who is buying comes first, so a long sale never pushes it down (Kd's click-through), and nothing scrolls inside the box, so there is no More below.
     expect(within(newSale()).getByText('Who is buying?').compareDocumentPosition(within(newSale()).getByText('Nothing in this sale yet. Press a product to add it.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(newSale()).queryByRole('button', { name: 'More below' })).toBeNull();
     pick('Add a product', 'p-water');
@@ -1063,7 +1063,7 @@ describe('products and tax', () => {
     svc.changeTaxRate.mockResolvedValue(page({ tax: { included: false, rates: [{ ...GST, pcm: 12000 }, RATE] } }));
     open();
     await screen.findByRole('tab', { name: /^Tax/ });
-    expect(within(taxBox()).getByText(/^Tax is added on top of the price of each product and membership that charges it. Memberships use these same tax rates, on the Memberships page.$/)).toBeTruthy();
+    expect(within(taxBox()).getByText(/^Tax is added on top of the price of each product and membership that charges it. Sell and Memberships share these tax rates.$/)).toBeTruthy();
     expect(within(taxBox()).getAllByTestId('tax-rate-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Sales tax 8.25%Charged on 2 products.')]);
     fireEvent.click(within(taxBox()).getByRole('button', { name: 'Add a tax rate' }));
     const form = within(within(taxBox()).getByRole('form', { name: 'Add a tax rate' }));
@@ -1112,13 +1112,13 @@ describe('products and tax', () => {
     expect(await within(taxBox()).findByText('Spare removed.')).toBeTruthy();
   });
 
-  it('the Tax box: Choose products ticks what charges a rate, sends every one ticked, and says it in the same place', async () => {
+  it("the Tax box: Choose what's taxed ticks what charges a rate, sends every one ticked, and says it in the same place", async () => {
     svc.chargeTaxRate.mockResolvedValue(page({ products: [TOWEL, product({ taxRateIds: [] })] }));
     open();
     await screen.findByRole('tab', { name: /^Tax/ });
-    fireEvent.click(within(taxBox()).getByRole('button', { name: 'Choose products for Sales tax' }));
+    fireEvent.click(within(taxBox()).getByRole('button', { name: "Choose what's taxed with Sales tax" }));
     const box = within(within(taxBox()).getByRole('group', { name: 'What charges Sales tax 8.25%' }));
-    expect(box.getByText('Which products charge Sales tax 8.25%?')).toBeTruthy();
+    expect(box.getByText('What do you charge Sales tax 8.25% on?')).toBeTruthy();
     expect(box.getByRole('checkbox', { name: 'Towel' }).checked).toBe(true);
     expect(box.getByRole('checkbox', { name: 'Water' }).checked).toBe(true);
     fireEvent.click(box.getByRole('checkbox', { name: 'Water' }));
@@ -1126,6 +1126,33 @@ describe('products and tax', () => {
     await waitFor(() => expect(svc.chargeTaxRate).toHaveBeenCalledWith('g1', 'r1', { use: 'products', ids: ['p-towel'] }));
     expect(await within(taxBox()).findByText('Sales tax 8.25% is now charged on Towel.')).toBeTruthy();
     expect(within(taxBox()).queryByRole('group', { name: 'What charges Sales tax 8.25%' })).toBeNull();
+  });
+
+  it('the Tax box: products and memberships are ticked in one box, and Save pressed again after a failure sends only the half not saved', async () => {
+    const GOLD = { id: 'mt-gold', name: 'Gold Monthly', taxRateIds: [] };
+    const productsSaved = page({ products: [TOWEL, product({ taxRateIds: [] })], membershipTypes: [GOLD] });
+    svc.get.mockResolvedValue(page({ membershipTypes: [GOLD] }));
+    svc.chargeTaxRate.mockResolvedValueOnce(productsSaved).mockRejectedValueOnce(new Error('offline'));
+    open();
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(within(taxBox()).getByRole('button', { name: "Choose what's taxed with Sales tax" }));
+    const box = () => within(within(taxBox()).getByRole('group', { name: 'What charges Sales tax 8.25%' }));
+    expect(within(box().getByRole('group', { name: 'Products' })).getAllByRole('checkbox')).toHaveLength(2);
+    expect(within(box().getByRole('group', { name: 'Memberships' })).getAllByRole('checkbox')).toHaveLength(1);
+    fireEvent.click(box().getByRole('checkbox', { name: 'Water' }));
+    fireEvent.click(box().getByRole('checkbox', { name: 'Gold Monthly' }));
+    fireEvent.click(box().getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(svc.chargeTaxRate).toHaveBeenCalledTimes(2));
+    expect(await box().findByRole('alert')).toBeTruthy();
+    expect(box().getByRole('checkbox', { name: 'Gold Monthly' }).checked).toBe(true);
+    svc.chargeTaxRate.mockResolvedValueOnce({ ...productsSaved, membershipTypes: [{ ...GOLD, taxRateIds: ['r1'] }] });
+    fireEvent.click(box().getByRole('button', { name: 'Save' }));
+    expect(await within(taxBox()).findByText('Sales tax 8.25% is now charged on Towel, Gold Monthly.')).toBeTruthy();
+    expect(svc.chargeTaxRate.mock.calls).toEqual([
+      ['g1', 'r1', { use: 'products', ids: ['p-towel'] }],
+      ['g1', 'r1', { use: 'memberships', ids: ['mt-gold'] }],
+      ['g1', 'r1', { use: 'memberships', ids: ['mt-gold'] }],
+    ]);
   });
 
   it('the Tax box: how the tax is charged is saved on its own, and says it is saved', async () => {
@@ -1223,7 +1250,7 @@ describe('who sees what', () => {
     expect(within(products()).getByText('The owner, or staff who can change membership types and prices, can add and change products and tax.')).toBeTruthy();
     expect(within(products()).queryByRole('button', { name: 'Add a product' })).toBeNull();
     // The tax is read, never changed.
-    expect(within(taxBox()).getByText(/^Tax is added on top of the price of each product and membership that charges it. Memberships use these same tax rates, on the Memberships page.$/)).toBeTruthy();
+    expect(within(taxBox()).getByText(/^Tax is added on top of the price of each product and membership that charges it. Sell and Memberships share these tax rates.$/)).toBeTruthy();
     expect(within(taxBox()).getByText('Sales tax 8.25%')).toBeTruthy();
     expect(within(taxBox()).queryByRole('button', { name: 'Add a tax rate' })).toBeNull();
     expect(within(taxBox()).queryByRole('button', { name: 'Edit Sales tax' })).toBeNull();
@@ -1817,11 +1844,11 @@ describe('Products and Tax in the third look (V4a-iii)', () => {
     expect((await within(water()).findByRole('alert')).textContent).toBe('This product changed while you had it open, or one was sold. Nothing was saved: check it and try again.');
   });
 
-  it("a rate's Choose products keeps Save on screen at its foot and says what is not saved; how the tax is charged is two choices", async () => {
+  it("a rate's Choose what's taxed keeps Save on screen at its foot and says what is not saved; how the tax is charged is two choices", async () => {
     open();
     await screen.findByRole('tab', { name: /^Tax/ });
     expect(within(taxBox()).getByRole('heading', { name: 'Tax rates' })).toBeTruthy();
-    fireEvent.click(within(taxBox()).getByRole('button', { name: 'Choose products for Sales tax' }));
+    fireEvent.click(within(taxBox()).getByRole('button', { name: "Choose what's taxed with Sales tax" }));
     const choose = within(within(taxBox()).getByRole('group', { name: 'What charges Sales tax 8.25%' }));
     const save = choose.getByRole('button', { name: 'Save' });
     expect(save.parentElement.className).toContain('c-box-foot');
@@ -1845,7 +1872,7 @@ describe('V4a-iii round one', () => {
     open();
     await screen.findByRole('tab', { name: /^Tax/ });
     expect(within(taxBox()).queryByText(/Tax tab/)).toBeNull();
-    expect(within(taxBox()).getByText(/Memberships use these same tax rates, on the Memberships page\.$/)).toBeTruthy();
+    expect(within(taxBox()).getByText(/Sell and Memberships share these tax rates\.$/)).toBeTruthy();
     expect(within(taxBox()).getByRole('link', { name: 'Open Memberships' }).getAttribute('href')).toBe('/console/iron-house/memberships#tax');
   });
 

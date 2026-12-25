@@ -65,7 +65,7 @@ export function taxNumberAskedIn(country: string | null | undefined): Exclude<Ta
   return first === undefined || first === "other" ? null : first;
 }
 
-export const taxNumberKindLabel = (kind: TaxNumberKind): string => (kind === "other" ? "Another number" : KIND_LABELS[kind]);
+export const taxNumberKindLabel = (kind: TaxNumberKind): string => (kind === "other" ? "Other" : KIND_LABELS[kind]);
 
 /** "your GSTIN", "your registration number": a kind inside a sentence. */
 export const taxNumberInSentence = (kind: Exclude<TaxNumberKind, "other">): string =>

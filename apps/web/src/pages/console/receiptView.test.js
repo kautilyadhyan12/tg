@@ -139,8 +139,8 @@ describe('the rest of a receipt', () => {
   });
 
   it('the notes: refunds against a payment, and who took it', () => {
-    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000 }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (refund receipt #13).', 'Taken by Sam.']);
-    expect(receiptNotes(refund())).toEqual(['Given back by Sam.']);
+    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000 }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (refund receipt #13).', 'Served by Sam.']);
+    expect(receiptNotes(refund())).toEqual(['Refunded by Sam.']);
     expect(receiptNotes(sale({ by: null }))).toEqual([]);
     expect(receiptNotes(sale({ by: null, refunds: [{ number: 44, on: '2026-10-16', amountMinor: 250 }] }))).toEqual(['$2.50 given back on 16 Oct 2026 (refund receipt #44).']);
   });
@@ -162,7 +162,7 @@ describe('the receipt on paper', () => {
     expect(html).toContain(
       '<tbody><tr><td>Gold Monthly, 15 Oct – 14 Nov 2026</td><td class="amt">$50.00</td></tr><tr><td>Sales tax 8.25%</td><td class="amt">$4.13</td></tr><tr class="total"><td>Total</td><td class="amt">$54.13</td></tr><tr class="strong"><td>Paid by cash</td><td class="amt">$54.13</td></tr></tbody>',
     );
-    expect(html).toContain('<div class="notes"><p>$10.00 given back on 16 Oct 2026 (refund receipt #13).</p><p>Taken by Sam.</p></div>');
+    expect(html).toContain('<div class="notes"><p>$10.00 given back on 16 Oct 2026 (refund receipt #13).</p><p>Served by Sam.</p></div>');
     expect(html).not.toContain('class="cancel"');
   });
 

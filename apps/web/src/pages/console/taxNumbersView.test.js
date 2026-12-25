@@ -65,7 +65,7 @@ describe('the boxes Settings opens', () => {
     expect(taxDraftProblem(moved, 'GB', org('CA'))).toBe(TAX_DETAILS_WORDS.kind_not_here);
     // Its own kind stays among the choices, or the box would be blank.
     expect(taxKindOptions('GB', moved.rows[0]).map((o) => o.value)).toEqual(['gst_hst', 'vat', 'other']);
-    expect(taxKindOptions('GB', { kind: 'vat' }).map((o) => o.label)).toEqual(['VAT number', 'Another number']);
+    expect(taxKindOptions('GB', { kind: 'vat' }).map((o) => o.label)).toEqual(['VAT number', 'Other']);
   });
 });
 

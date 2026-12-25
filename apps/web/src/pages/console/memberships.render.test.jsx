@@ -260,7 +260,7 @@ describe('tax on memberships (18b-iii)', () => {
     fireEvent.click(form.getByRole('button', { name: 'Add tax rate' }));
     expect(await within(box).findByText('GST 18% added. Now tick what charges it.')).toBeTruthy();
     const choose = within(within(box).getByRole('group', { name: 'What charges GST 18%' }));
-    expect(choose.getByText('Which memberships charge GST 18%?')).toBeTruthy();
+    expect(choose.getByText('What do you charge GST 18% on?')).toBeTruthy();
     expect(choose.getByText('Members who already hold a membership keep the tax it was sold with. New memberships charge what you tick here.')).toBeTruthy();
     fireEvent.click(choose.getByRole('checkbox', { name: 'Gold Monthly' }));
     fireEvent.click(choose.getByRole('button', { name: 'Save' }));

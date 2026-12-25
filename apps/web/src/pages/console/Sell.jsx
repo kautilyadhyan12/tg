@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Check, ChevronDown, Info, Loader2, Plus, ReceiptText, Search, TriangleAlert } from 'lucide-react';
+import { Check, Info, Loader2, Plus, ReceiptText, Search, TriangleAlert } from 'lucide-react';
 import { registerService } from '../../api/registerApi';
 import { orgService, errorStatus, errorText } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
@@ -85,7 +85,7 @@ function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, 
     <fieldset className="flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="c-label">{mustPick ? 'Who is it for?' : 'Who is buying?'}</legend>
       {!mustPick ? (
-        <div className="flex flex-col">
+        <div className="flex flex-wrap gap-x-6">
           <label className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
             <input type="radio" name={group} checked={who === 'walkin'} disabled={disabled} onChange={() => setWho('walkin')} />
             Walk-in (not on your list)
@@ -205,27 +205,22 @@ function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, 
   const each = formatMinor(product.priceMinor, product.currency);
   return (
     <li className="flex flex-col gap-2 py-3" style={LINE} data-testid="basket-line">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col min-w-0">
-          <p className="c-s15 c-w6 c-t1 m-0">{product.name}</p>
-          <p className="c-s14 c-t2 m-0">{`${each} each`}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          {row.amount !== null ? <span className="c-s15 c-w6 c-t1 c-num">{row.amount}</span> : null}
-          <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={disabled} aria-label={`Remove ${product.name}`} onClick={onRemove}>
-            Remove
-          </button>
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <p className="m-0 min-w-0 flex flex-wrap items-baseline gap-x-2">
+          <span className="c-s15 c-w6 c-t1">{product.name}</span>
+          <span className="c-s14 c-t2">{`${each} each`}</span>
+        </p>
+        {row.amount !== null ? <span className="c-s15 c-w6 c-t1 c-num whitespace-nowrap">{row.amount}</span> : null}
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="c-field">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2">
           <label className="c-label" htmlFor={quantityId}>
             How many
           </label>
           <input
             id={quantityId}
             className="c-input"
-            style={{ maxWidth: 120 }}
+            style={{ width: 76 }}
             type="number"
             inputMode="numeric"
             min={1}
@@ -235,8 +230,11 @@ function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, 
             onChange={(e) => onQuantity(e.target.value)}
           />
         </div>
+        <button type="button" className="c-btn c-btn-s c-btn-sm ml-auto" disabled={disabled} aria-label={`Remove ${product.name}`} onClick={onRemove}>
+          Remove
+        </button>
         {offered && row.gift === null ? (
-          <div className="c-field">
+          <div className="c-field w-full">
             <label className="c-label" htmlFor={discountId}>
               Discount
             </label>
@@ -319,54 +317,24 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const codeId = useId();
   const terminalPickId = useId();
   const saleBox = useRef(null);
-  const saleBody = useRef(null);
-  const moreButton = useRef(null);
-  /** More below shows while the sale's box has more under what is in view. */
-  const showMore = useCallback(() => {
-    const body = saleBody.current;
-    const button = moreButton.current;
-    if (body === null || button === null) return;
-    button.hidden = body.scrollHeight - body.scrollTop - body.clientHeight <= 8;
-  }, []);
-  // After every change to the sale, and as the box is fitted to the screen.
-  useEffect(showMore);
   const noProducts = gymPage.products.length === 0;
   const saleOpen = state.done === null;
-  // From 1101 px the sale is no taller than the screen left under it, so Take payment is on the
-  // first screen however many lines it holds, and stays on screen once the page is scrolled.
+  // Beside the products, the sale stays in view as they are scrolled: from its top where it fits the window, and where it
+  // is longer, from its end, so no line of it is ever out of reach and nothing scrolls inside it.
   useEffect(() => {
     const el = saleBox.current;
-    if (el === null || typeof window.matchMedia !== 'function') return undefined;
-    const wide = window.matchMedia('(min-width: 1101px)');
-    let frame = 0;
-    const fit = () => {
-      frame = 0;
-      if (!wide.matches) {
-        el.style.maxHeight = '';
-        return;
-      }
-      const top = Math.max(16, el.getBoundingClientRect().top);
-      el.style.maxHeight = `${String(Math.max(320, Math.floor(window.innerHeight - top - 16)))}px`;
-      showMore();
+    if (el === null || typeof ResizeObserver !== 'function') return undefined;
+    const place = () => {
+      el.style.top = `${String(Math.min(16, window.innerHeight - el.offsetHeight - 16))}px`;
     };
-    const ask = () => {
-      if (frame === 0) frame = window.requestAnimationFrame(fit);
-    };
-    fit();
-    // What is drawn above it can still grow (a banner, the products loading): measured again then.
-    const grows = typeof ResizeObserver === 'function' ? new ResizeObserver(ask) : null;
-    grows?.observe(document.body);
-    window.addEventListener('scroll', ask, { passive: true });
-    window.addEventListener('resize', ask);
-    wide.addEventListener('change', ask);
+    const grows = new ResizeObserver(place);
+    grows.observe(el);
+    window.addEventListener('resize', place);
     return () => {
-      if (frame !== 0) window.cancelAnimationFrame(frame);
-      grows?.disconnect();
-      window.removeEventListener('scroll', ask);
-      window.removeEventListener('resize', ask);
-      wide.removeEventListener('change', ask);
+      grows.disconnect();
+      window.removeEventListener('resize', place);
     };
-  }, [noProducts, saleOpen, showMore]);
+  }, [noProducts, saleOpen]);
 
   useEffect(() => {
     let live = true;
@@ -620,7 +588,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
           </div>
         ) : (
           <>
-            <div className="c-sale-b" ref={saleBody} onScroll={showMore}>
+            <div className="c-sale-b">
               <h2 className="c-h2">New sale</h2>
               <WhoPicker
                 gymId={gymId}
@@ -643,7 +611,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
               ))}
               {view.rows.length > 0 ? (
                 <div className="flex flex-col">
-                  <h3 className="c-label m-0">In this sale</h3>
+                  <h3 className="c-label m-0 mb-2">In this sale</h3>
                   <ul className="list-none m-0 p-0 flex flex-col" aria-label="In this sale">
                     {view.rows.map((row) => (
                       <BasketLine
@@ -731,19 +699,6 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                   )}
                 </div>
               ) : null}
-              {/* Kd's click-through: a sale longer than its box says so, and one press goes down it. */}
-              <div className="c-sale-more-at">
-                <button
-                  type="button"
-                  ref={moreButton}
-                  hidden
-                  className="c-btn c-btn-s c-sale-more"
-                  onClick={() => saleBody.current?.scrollBy?.({ top: Math.round(saleBody.current.clientHeight * 0.8), behavior: 'smooth' })}
-                >
-                  More below
-                  <ChevronDown aria-hidden="true" className="w-4 h-4" />
-                </button>
-              </div>
             </div>
 
             <div className="c-sale-f" data-testid="sale-foot">
@@ -794,7 +749,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                 </dl>
               ) : null}
 
-              {/* Under 1100 px this alone stays at the bottom of the screen while the sale is in view. */}
+              {/* This alone stays at the bottom of the screen while the sale is in view. */}
               <div className="c-sale-take">
                 <button type="button" className="c-btn c-btn-p c-btn-lg c-btn-take" disabled={still || view.problem !== null || view.summary === null} onClick={() => void sell()}>
                   {state.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}

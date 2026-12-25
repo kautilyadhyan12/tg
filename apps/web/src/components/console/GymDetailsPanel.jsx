@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GYM_POSTAL_ADDRESS_MAX_CHARS, orgWords } from '@app/shared';
+import { GYM_POSTAL_ADDRESS_MAX_CHARS, memberCurrencyForCountry, orgWords } from '@app/shared';
 import { Loader2 } from 'lucide-react';
 import Select from '../common/Select';
 import { ConsoleFailed } from './ConsoleStates';
@@ -60,6 +60,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // The words this panel speaks (roadmap 2b) — a studio owner edits a
   // studio's details, not a gym's.
   const words = orgWords(org?.orgType);
+  const memberCurrency = memberCurrencyForCountry(org?.country ?? null);
 
   // `countryOptions` walks the shared supported list through `Intl` and depends
   // on nothing, so it is computed once.
@@ -277,7 +278,9 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
             is right even on a gym whose country was never stored. */}
         <div className="c-callout c-callout-info c-stack-xs">
           <p className="c-s14 c-t1">
-            Your {words.it} is billed in {org.currencyDisplay}. We work that out from your country — you can&apos;t set it here.
+            {memberCurrency === null
+              ? `KWAZO bills you in ${org.currencyDisplay}.`
+              : `KWAZO bills you in ${org.currencyDisplay}. Your prices for ${words.people} are in ${memberCurrency}. Both follow your country.`}
           </p>
           {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
           {countryOnRecord ? null : (
@@ -310,7 +313,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         <Field
           label="Postal address"
           id={SETTINGS_SECTION.postalAddress}
-          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.${website.address ? ` ${SHOWN_ON_WEBSITE}` : ''}`}
+          hint={`Shown on your receipts, and at the foot of every invitation email as the law asks. You can't invite ${words.people} until it's here.${website.address ? ` ${SHOWN_ON_WEBSITE}` : ''}`}
         >
           <textarea
             value={draft.postalAddress}

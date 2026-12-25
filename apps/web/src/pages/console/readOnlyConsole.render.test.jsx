@@ -748,7 +748,7 @@ describe('the gym’s details', () => {
     await openSection('gym details');
     expect((await screen.findByLabelText(/gym name/i)).value).toBe('Iron House');
     expect(screen.getByLabelText(/city/i).value).toBe('Austin');
-    expect(screen.getByText(/billed in USD/i)).toBeTruthy();
+    expect(screen.getByText(/^KWAZO bills you in USD\. /)).toBeTruthy();
   });
 
   it('saves normally on a paying gym once something changes — the positive control', async () => {

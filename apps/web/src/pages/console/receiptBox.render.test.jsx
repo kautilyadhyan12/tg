@@ -93,7 +93,7 @@ describe('a receipt', () => {
     expect(screen.getByTestId('receipt-lines').textContent).toBe(
       '2 × Water at $2.50 each$5.00Discount: Staff 20−$1.00Subtotal$4.00Sales tax 8.25%$0.33Total$4.33Paid by cash$4.33',
     );
-    expect(paper.textContent).toContain('Taken by Sam Desk.');
+    expect(paper.textContent).toContain('Served by Sam Desk.');
     expect(screen.queryByTestId('receipt-no-address')).toBeNull();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Receipt #7' })).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('receipt-box')).toBeNull();

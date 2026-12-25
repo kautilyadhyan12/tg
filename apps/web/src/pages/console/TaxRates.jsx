@@ -21,6 +21,7 @@ import {
   emptyRateDraft,
   rateBody,
   rateLabel,
+  rateLeavesOut,
   rateProblems,
   rateRemoveBlock,
   rateUses,
@@ -33,10 +34,11 @@ import { TAX_RATES_MAX } from '@app/shared';
 // TAX (spec Part 3 §14.3; ROADMAP 18b-iii): the gym's named tax rates and whether its prices
 // hold the tax, one box drawn on Sell and on Memberships, since products and memberships
 // both charge them. Changed by staff who may change prices; everybody else reads it.
-// `addAsk` is a number a button elsewhere raises to open the Add form. `use` is what this
-// page sells, and what each rate's Choose box ticks: the products on Sell, the membership
-// types on Memberships. A rate just added opens that box by itself (Kd's click-through: a
-// rate added and charged on nothing read as if it were done).
+// `addAsk` is a number a button elsewhere raises to open the Add form. `use` is the page it is
+// drawn on. Each rate's Choose box ticks the products and the memberships that charge it, the
+// same box on both pages (Kd's click-through of 30a-i: a rate ticked for the products alone read
+// as if the memberships charged it). A rate just added opens that box by itself (his earlier one:
+// a rate added and charged on nothing read as if it were done).
 
 const LINE = { borderTop: '1px solid var(--line)' };
 const BAD = { color: 'var(--bad)' };
@@ -127,12 +129,22 @@ export function NewRateInline({ gymId, country = null, onPage = null, onAdded, o
   return <RateForm nested country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={onCancel} />;
 }
 
-/** Tick what charges one rate: the gym's membership types, or its products. */
-function ChargeBox({ gymId, page, rate, use, onPage, onDone, onCancel }) {
-  const choices = chargeChoices(page, rate, use);
+const CHARGE_GROUPS = [
+  { use: 'products', title: 'Products', none: 'You have no products yet. Add them on the Sell page.', note: null },
+  {
+    use: 'memberships',
+    title: 'Memberships',
+    none: 'You have no membership types yet. Add them on the Memberships page.',
+    note: 'Members who already hold a membership keep the tax it was sold with. New memberships charge what you tick here.',
+  },
+];
+
+/** Tick what charges one rate: the gym's products and its membership types, in one box. */
+function ChargeBox({ gymId, page, rate, onPage, onDone, onCancel }) {
+  const groups = CHARGE_GROUPS.map((g) => ({ ...g, choices: chargeChoices(page, rate, g.use) }));
+  const choices = groups.flatMap((g) => g.choices);
   const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.on).map((c) => c.id)));
   const [state, setState] = useState({ busy: false, error: null });
-  const what = use === 'memberships' ? 'memberships' : 'products';
   const changedTicks = choices.some((c) => c.on !== ticked.has(c.id));
   const toggle = (id) =>
     setTicked((was) => {
@@ -144,35 +156,43 @@ function ChargeBox({ gymId, page, rate, use, onPage, onDone, onCancel }) {
   const save = async () => {
     setState({ busy: true, error: null });
     try {
-      const ids = choices.filter((c) => ticked.has(c.id)).map((c) => c.id);
-      const now = await registerService.chargeTaxRate(gymId, rate.id, { use, ids });
-      onPage(now);
-      onDone(chargedWords(rate, choices.filter((c) => ticked.has(c.id)).map((c) => c.name), use));
+      // Each group is sent whole, and only where a tick in it changed: pressed again after a failure, the half that
+      // was saved is not sent twice.
+      for (const g of groups) {
+        if (!g.choices.some((c) => c.on !== ticked.has(c.id))) continue;
+        onPage(await registerService.chargeTaxRate(gymId, rate.id, { use: g.use, ids: g.choices.filter((c) => ticked.has(c.id)).map((c) => c.id) }));
+      }
+      onDone(chargedWords(rate, choices.filter((c) => ticked.has(c.id)).map((c) => c.name)));
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again.") });
     }
   };
   return (
     <div className="c-item gap-3" style={{ background: 'var(--raise)', paddingBottom: 0 }} role="group" aria-label={`What charges ${rateLabel(rate)}`}>
-      <p className="c-s15 c-w6 c-t1 m-0">{`Which ${what} charge ${rateLabel(rate)}?`}</p>
-      {choices.length === 0 ? (
-        <p className="c-s14 c-t2 m-0">{use === 'memberships' ? 'You have no membership types yet. Add one to the price list above first.' : 'You have no products yet. Add one under Products first.'}</p>
-      ) : (
-        <ul className="list-none m-0 p-0 flex flex-col">
-          {choices.map((c) => (
-            <li key={c.id}>
-              <label className="flex items-start gap-3 c-s15 c-t1 py-2" style={{ minHeight: 44 }}>
-                <input type="checkbox" className="mt-1" checked={ticked.has(c.id)} disabled={state.busy} onChange={() => toggle(c.id)} />
-                <span className="flex flex-col">
-                  {c.name}
-                  {c.note !== null ? <span className="c-hint">{c.note}</span> : null}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-      {use === 'memberships' ? <p className="c-hint m-0">Members who already hold a membership keep the tax it was sold with. New memberships charge what you tick here.</p> : null}
+      <p className="c-s15 c-w6 c-t1 m-0">{`What do you charge ${rateLabel(rate)} on?`}</p>
+      {groups.map((g) => (
+        <div key={g.use} role="group" aria-label={g.title} className="flex flex-col">
+          <p className="c-label m-0">{g.title}</p>
+          {g.choices.length === 0 ? (
+            <p className="c-s14 c-t2 m-0 py-2">{g.none}</p>
+          ) : (
+            <ul className="list-none m-0 p-0 flex flex-col">
+              {g.choices.map((c) => (
+                <li key={c.id}>
+                  <label className="flex items-start gap-3 c-s15 c-t1 py-2" style={{ minHeight: 44 }}>
+                    <input type="checkbox" className="mt-1" checked={ticked.has(c.id)} disabled={state.busy} onChange={() => toggle(c.id)} />
+                    <span className="flex flex-col">
+                      {c.name}
+                      {c.note !== null ? <span className="c-hint">{c.note}</span> : null}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          {g.note !== null && g.choices.length > 0 ? <p className="c-hint m-0">{g.note}</p> : null}
+        </div>
+      ))}
       {/* A long list keeps Save and Cancel on screen at its foot. */}
       <div className="c-box-foot" style={{ background: 'var(--raise)' }}>
         <button type="button" className="c-btn c-btn-p c-btn-lg" disabled={state.busy || choices.length === 0} onClick={() => void save()}>
@@ -216,7 +236,7 @@ function TaxMode({ gymId, page, locked, onPage }) {
   return (
     <div className="flex flex-col gap-3 pt-4" style={LINE}>
       <fieldset className="flex flex-col gap-3" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="c-h3 mb-3">How the tax is charged</legend>
+        <legend className="c-h3" style={{ marginBottom: 12 }}>How the tax is charged</legend>
         <div className="c-choices">
         {taxModes(page.currency, page.tax.rates[0] ?? null).map((m) => (
           <label key={m.value} className={`c-choice c-s15${mode === m.value ? ' c-choice-on' : ''}`}>
@@ -276,7 +296,6 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
   if (draft !== null && draft.id !== null && !state.busy && !rates.some((r) => r.id === draft.id)) setDraft(null);
   // A rate the list no longer has is spoken of at the top.
   const noteHere = noteAt !== null && rates.some((r) => r.id === noteAt) ? noteAt : null;
-  const chooseWord = use === 'memberships' ? 'Choose memberships' : 'Choose products';
 
   // A button elsewhere on the page asked for the Add form: open it once for each ask.
   const [asked, setAsked] = useState(0);
@@ -341,7 +360,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1 min-w-0">
           <h2 className="c-h2">Tax rates</h2>
-          <p className="c-s14 c-t2 m-0">{`${taxLine(page.tax)} ${use === 'memberships' ? 'Products on the Sell page use these same tax rates.' : 'Memberships use these same tax rates, on the Memberships page.'}`}</p>
+          <p className="c-s14 c-t2 m-0">{`${taxLine(page.tax)} Sell and Memberships share these tax rates.`}</p>
           {otherTo !== null ? <PlaceLink to={otherTo}>{use === 'memberships' ? 'Open Sell' : 'Open Memberships'}</PlaceLink> : null}
           {missing !== null && rates.length > 0 ? (
             <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-missing">
@@ -378,12 +397,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                   <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div className="flex flex-col min-w-0">
                       <p className="c-s15 c-w6 c-t1 m-0">{rateLabel(rate)}</p>
-                      <p className="c-s14 c-t2 m-0">{rateUses(rate)}</p>
+                      <p className="c-s14 c-t2 m-0">{[rateUses(rate), rateLeavesOut(rate)].filter((words) => words !== null).join(' ')}</p>
                     </div>
                     {canManage ? (
                       <div className="flex flex-wrap gap-2 flex-shrink-0">
-                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setChoosing(rate.id); setAsking(null); clear(); }} aria-label={`${chooseWord} for ${rate.name}`}>
-                          {chooseWord}
+                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setChoosing(rate.id); setAsking(null); clear(); }} aria-label={`Choose what's taxed with ${rate.name}`}>
+                          Choose what&apos;s taxed
                         </button>
                         <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setDraft(draftFromRate(rate)); setAsking(null); setChoosing(null); clear(); }} aria-label={`Edit ${rate.name}`}>
                           Edit
@@ -402,7 +421,6 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                     gymId={gymId}
                     page={page}
                     rate={rate}
-                    use={use}
                     onPage={onPage}
                     onDone={(words) => {
                       setChoosing(null);

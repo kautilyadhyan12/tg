@@ -15,27 +15,29 @@ export default function TaxNumbersFields({ draft, country, onChange }) {
         <span className="c-hint">{taxNumbersHint(country)}</span>
         {draft.rows.map((row) => {
           const kinds = taxKindOptions(country, row);
-          const name = row.kind === 'other' && row.label.trim() !== '' ? row.label.trim() : taxNumberKindLabel(row.kind);
+          const name = row.kind !== 'other' ? taxNumberKindLabel(row.kind) : row.label.trim() !== '' ? row.label.trim() : 'Other number';
           return (
             <div key={row.id} className="c-item" data-testid="tax-number-row">
               <div className="c-tax-row">
                 <div className="c-field">
-                  <span className="c-label">Kind</span>
-                  <Select newLook value={row.kind} onChange={(kind) => onChange(changeTaxRow(draft, row.id, { kind }))} options={kinds} ariaLabel="Kind of tax number" />
+                  <span className="c-label">Type</span>
+                  <Select newLook value={row.kind} onChange={(kind) => onChange(changeTaxRow(draft, row.id, { kind }))} options={kinds} ariaLabel="Type of tax number" />
                 </div>
                 {row.kind === 'other' ? (
                   <label className="c-field">
-                    <span className="c-label">What it is called</span>
+                    <span className="c-label">Name on the receipt</span>
                     <input type="text" value={row.label} onChange={(e) => onChange(changeTaxRow(draft, row.id, { label: e.target.value }))} maxLength={TAX_NUMBER_LABEL_MAX} placeholder="Business license" className="c-input" />
                   </label>
                 ) : null}
-                <label className="c-field">
-                  <span className="c-label">Number</span>
-                  <input type="text" value={row.value} onChange={(e) => onChange(changeTaxRow(draft, row.id, { value: e.target.value }))} maxLength={TAX_NUMBER_MAX} autoComplete="off" spellCheck={false} aria-label={name} className="c-input" />
-                </label>
-                <button type="button" className="c-btn c-btn-s" onClick={() => onChange(removeTaxRow(draft, row.id))} aria-label={`Remove ${name}`}>
-                  Remove
-                </button>
+                <div className="c-tax-num">
+                  <label className="c-field">
+                    <span className="c-label">Number</span>
+                    <input type="text" value={row.value} onChange={(e) => onChange(changeTaxRow(draft, row.id, { value: e.target.value }))} maxLength={TAX_NUMBER_MAX} autoComplete="off" spellCheck={false} aria-label={name} className="c-input" />
+                  </label>
+                  <button type="button" className="c-btn c-btn-s" onClick={() => onChange(removeTaxRow(draft, row.id))} aria-label={`Remove ${name}`}>
+                    Remove
+                  </button>
+                </div>
               </div>
             </div>
           );
