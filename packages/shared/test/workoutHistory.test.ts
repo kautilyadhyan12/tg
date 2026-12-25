@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { estimatedOneRepMaxGrams, historyRangeQuerySchema, historySetSchema, recordValues, setQualitySchema, type HistoryWorkout } from "../src/index.js";
 
 describe("each scored rep's numbers in History (65i-b): a workout opens on a phone older or newer than the server", () => {
-  const numbers = { range: [100, 60], tempo: [100, 100], stability: null, technique: null, depth: [100, 71], at: [900, 4_000], outMs: [1_100, 700], backMs: [900, 600], steadyRule: null, short: {} };
+  const numbers = { range: [100, 60], tempo: [100, 100], stability: null, technique: null, depth: [100, null], at: [900, 4_000], outMs: [1_100, null], backMs: [900, null], steadyRule: null, short: {} };
   const kept = (over: Record<string, unknown>) =>
     historySetSchema.safeParse({ position: 0, exercise: "squat", exerciseName: "Squat", measuredIn: "reps", target: 2, done: 2, weightGrams: null, restSeconds: null, durationMs: 9_000, counted: "camera", formScore: 80, formCheck: null, ...over });
 
@@ -17,8 +17,14 @@ describe("each scored rep's numbers in History (65i-b): a workout opens on a pho
     // Sent to the server, the same is refused: nothing is kept that nobody checked.
     expect(setQualitySchema.safeParse({ ...numbers, back: [100, 40] }).success).toBe(false);
   });
-  it("lists of different lengths are never read as one set's reps", () => {
-    expect(kept({ quality: { ...numbers, depth: [100] } }).success).toBe(false);
+  it.each<[string, Record<string, unknown>]>([
+    ["lists of different lengths are never read as one set's reps", { depth: [100] }],
+    ["a list the server has come to leave a rep out of", { at: [900, null] }],
+    ["a time longer than this phone knows of", { outMs: [1_100, 600_001] }],
+    ["a rule named in a way it does not know", { steadyRule: "feet-stay" }],
+  ])("numbers this phone cannot read are none, and the set still opens (round one, L3): %s", (_name, over) => {
+    const read = kept({ quality: { ...numbers, ...over } });
+    expect([read.success, read.data?.quality, read.data?.formScore]).toEqual([true, null, 80]);
   });
 });
 

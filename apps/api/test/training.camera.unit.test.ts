@@ -192,6 +192,8 @@ describe("each scored rep's numbers, for the form report (65i-b)", () => {
     ["ten reps' numbers beside their ten scores", with_({}), "ok"],
     ["a movement with nothing that stays still, an exercise with no mistake to check", with_({ stability: null, technique: null }), "ok"],
     ["a rep in which the camera could check no mistake", with_({ technique: [100, null, 50, 100, 100, 100, 100, 100, 100, 100] }), "ok"],
+    ["a rep whose furthest point the camera did not see, and one that never came back", with_({ depth: [...Array.from({ length: 8 }, () => 100), null, 97], outMs: [...Array.from({ length: 8 }, () => 1200), null, 1100], backMs: [...Array.from({ length: 8 }, () => 900), null, null] }), "ok"],
+    ...(["range", "tempo", "stability", "at"] as const).map((list): [string, unknown, string] => [`${list} left out at one rep, which every rep has`, with_({ [list]: [null, ...Array.from({ length: 9 }, () => 1)] }), `${at0}.${list}.0`]),
     ["what moved most, and the reps that fell short", with_({ steadyRule: "trunk still", short: { depth: 2, "knees bent": 1 } }), "ok"],
     ["no rep scored: every list empty", workout([set({ camera: camera({ done: 0, left: "chosen", summary: summary({ repScores: [], faultCounts: {}, tempoMsAvg: null, romStats: null, quality: quality(0, { stability: null, technique: null, short: { depth: 3 } }) }) }) })]), "ok"],
     ["a rep begun later than the set lasted, the workout paused in it", with_({ at: Array.from({ length: 10 }, (_, k) => 60_000 + k) }), "ok"],
@@ -345,6 +347,7 @@ describe("the biggest save the schema takes fits the route's own limits", () => 
             romStats: Object.fromEntries(Array.from({ length: L.romStatsMost }, (_, k) => [`R${"x".repeat(57)}${String(k).padStart(2, "0")}`, -999.123456789])),
             quality: quality(50, {
               technique: Array.from({ length: 50 }, () => null),
+              depth: Array.from({ length: 50 }, () => null),
               at: Array.from({ length: 50 }, () => L.lengthMostMs),
               outMs: Array.from({ length: 50 }, () => L.repPartMsMost),
               backMs: Array.from({ length: 50 }, () => L.repPartMsMost),

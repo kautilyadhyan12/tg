@@ -605,7 +605,7 @@ describe("the engine's judgement in the save's shape", () => {
   });
   /** Each counted rep's numbers beside it (65i-b; `SetRecord.quality`). */
   const numbers = (more: Partial<SetNumbers> = {}): SetNumbers => ({
-    range: [70, 100, 100], tempo: [100, 80, 100], stability: [100, 100, 90], technique: [null, 100, 100], depth: [82, 100, 99], at: [400, 3400, 6400], outMs: [1200, 700, 1200], backMs: [900, 600, 900], steadyRule: "feet stay in place", short: { depth: 1 }, ...more,
+    range: [70, 100, 100], tempo: [100, 80, 100], stability: [100, 100, 90], technique: [null, 100, 100], depth: [82, null, 99], at: [400, 3400, 6400], outMs: [1200, null, 1200], backMs: [900, null, null], steadyRule: "feet stay in place", short: { depth: 1 }, ...more,
   });
   const own = { definitionVersion: 3, repScores: [70, 80, 90], faultCounts: { knees_cave_in: 1 }, watchedMs: 8800, tempoMsAvg: 2500, romStats: { depth: 95 }, view: "front" };
 
@@ -621,6 +621,7 @@ describe("the engine's judgement in the save's shape", () => {
     ["a list a rep short", { depth: [82, 100] }],
     ["every list a rep more than the scores", { range: [1, 1, 1, 1], tempo: [1, 1, 1, 1], stability: null, technique: null, depth: [1, 1, 1, 1], at: [1, 1, 1, 1], outMs: [1, 1, 1, 1], backMs: [1, 1, 1, 1] }],
     ["a number that is none", { range: [Number.NaN, 100, 100] }],
+    ["a rep with no beginning", { at: [400, null as unknown as number, 6400] }],
     ["half a millisecond", { backMs: [900, 600.5, 900] }],
     ["below nothing", { at: [-1, 3400, 6400] }],
     ["over all of the best", { depth: [82, 101, 99] }],

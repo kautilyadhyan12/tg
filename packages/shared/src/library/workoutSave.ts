@@ -38,7 +38,7 @@ export const WORKOUT_SAVE_LIMITS = {
   /** The furthest a count rule's reading can be, either way: a reading is degrees or a share of a body length. */
   romStatMost: 1000,
   /** The longest way to a rep's furthest point, or back from it, a phone may report: ten minutes. The engine judges a rep of
-   *  15 seconds at the most. */
+   *  30 seconds at the most (the clean and jerk's; 15 for the others). */
   repPartMsMost: 600_000,
 } as const;
 
@@ -88,13 +88,14 @@ const repNumbers = z.object({
   tempo: z.array(outOf100).max(L.repsMost),
   stability: z.array(outOf100).max(L.repsMost).nullable(),
   technique: z.array(outOf100.nullable()).max(L.repsMost).nullable(),
-  /** How far the rep went, as a share of the set's own best. */
-  depth: z.array(outOf100).max(L.repsMost),
-  /** When the rep began, from the set's first picture; and how long it took to its furthest point, and back. The camera's own
-   *  clock, which runs on through a pause, so never held against how long the set lasted. */
+  /** How far the rep went, as a share of the set's own best; null at a rep whose furthest point the camera did not see. */
+  depth: z.array(outOf100.nullable()).max(L.repsMost),
+  /** When the rep began, from the set's first picture; and how long it took to its furthest point, and back, each null where the
+   *  camera did not measure it. The camera's own clock, which runs on through a pause, so never held against how long the set
+   *  lasted. */
   at: z.array(msTo(L.lengthMostMs)).max(L.repsMost),
-  outMs: z.array(msTo(L.repPartMsMost)).max(L.repsMost),
-  backMs: z.array(msTo(L.repPartMsMost)).max(L.repsMost),
+  outMs: z.array(msTo(L.repPartMsMost).nullable()).max(L.repsMost),
+  backMs: z.array(msTo(L.repPartMsMost).nullable()).max(L.repsMost),
   /** The "stays still" rule that cost the set's reps the most, by its movement file's name; null where none cost any. */
   steadyRule: ruleNameSchema.nullable(),
   /** Reps that tried and fell short, so were not counted: how many, by the rule they fell short of. */
@@ -108,7 +109,7 @@ const SAME_REPS = { message: "every list holds the same reps" };
 
 /** As a phone sends them: a field the server does not know refuses them. */
 export const setQualitySchema = repNumbers.strict().refine(sameReps, SAME_REPS);
-/** As History sends them back: a phone older than a field the server has learnt reads the rest, and still opens the workout. */
+/** As History sends them back: a phone older than a field the server has learnt reads the rest. */
 export const historyQualitySchema = repNumbers.refine(sameReps, SAME_REPS);
 export type SetQualityNumbers = z.infer<typeof setQualitySchema>;
 

@@ -556,6 +556,28 @@ d("history and records for each exercise (real Postgres)", () => {
       expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 91]]);
     });
 
+    // Round one, T1: each of these stayed green with its own rule taken out of the "latest eight".
+    it("eight newer workouts the camera scored another exercise in never push this one's scores out, nor does a squat by hand beside them count", async () => {
+      const a = await person();
+      const id = await save(a, workout(daysAgo(20), [scored([77])]));
+      for (let w = 0; w < 8; w++) await save(a, workout(daysAgo(15 - w), [scored([90], { exercise: "barbell_curl" }), set({ position: 1 })]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 77]]);
+    });
+
+    it("a squat scored before its numbers were kept is not brought in by another exercise's numbers beside it", async () => {
+      const a = await person();
+      await save(a, workout(daysAgo(3), [scored([90], { exercise: "barbell_curl" }), scored([60], { position: 1 }, false)]));
+      expect((await form(a)).workouts).toEqual([]);
+      expect((await form(a, "barbell_curl")).workouts.map((w) => w.score)).toEqual([90]);
+    });
+
+    it("a newer workout with no rep scored takes none of the eight places", async () => {
+      const a = await person();
+      for (let w = 0; w < 9; w++) await save(a, workout(daysAgo(20 - w), [scored([80 + w])]));
+      await save(a, workout(daysAgo(2), [scored([], { done: 5 })]));
+      expect((await form(a)).workouts.map((w) => w.score)).toEqual([81, 82, 83, 84, 85, 86, 87, 88]);
+    });
+
     it("each workout's day is the day in the zone it was done in, as History tells it", async () => {
       const a = await person();
       // 20:00 UTC is already the next day in Kolkata (01:30).

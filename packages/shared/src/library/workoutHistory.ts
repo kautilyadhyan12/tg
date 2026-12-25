@@ -125,8 +125,8 @@ export const historySetSchema = z.object({
    *  mistakes, never that there were none. */
   formCheck: historyFormCheckSchema.nullable(),
   /** Each scored rep's numbers, for the form report (job 65i-b); null for a set kept without them, and read as null from a
-   *  server from before it. */
-  quality: historyQualitySchema.nullable().default(null),
+   *  server from before it, or from one whose numbers this phone does not know how to read: the workout always opens. */
+  quality: historyQualitySchema.nullable().default(null).catch(null),
 });
 export type HistorySet = z.infer<typeof historySetSchema>;
 

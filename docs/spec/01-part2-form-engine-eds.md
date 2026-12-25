@@ -6435,17 +6435,19 @@ No screen changed. The engine works the numbers out (`numbersOf` in `quality.ts`
 - **The shape** (`setQualitySchema` in `packages/shared/src/library/workoutSave.ts`): `range`, `tempo`, `stability`, `technique`, `depth`, `at`,
   `outMs`, `backMs`, `steadyRule` and `short`, as 13.10.6 says. `stability` is null for the whole set where the movement has nothing that stays still;
   `technique` is null for the whole set where no rep had a mistake checked, and null at a rep where the camera saw none it could check.
+  **What the camera did not measure is null, never a number** (round one): at a rep whose furthest point it did not see (`RepDrive.furthestSeen`), `depth`,
+  `outMs` and `backMs`; at one that never came back (`cameBack`), `backMs`. Such a rep loses nothing in the score, so `range` or `tempo` is 100 there all the
+  same: the report draws no height or time for it and leaves it out of what stood out. Of the kept videos' 550 counted reps, 17.
   Every list holds the same reps, and as many as `repScores`; else the save is refused (400).
 - **A workout is never lost for its numbers:** the phone checks them by the save's own schema first and leaves out any the server would refuse; the
   set keeps its score. The biggest save grew from 1.13 MB to 1.78 MB, so the route takes 2 MB (1.5 before), 18,000 keys (15,000) and
   nine list items a scored rep (one). A test builds that save and sends it.
 - **`at`, `outMs` and `backMs` are the camera's own clock**, which runs on through a pause, so they are never held against how long the set lasted.
-  `outMs` is 0 for a rep the camera first saw already at its furthest (`RepDrive.furthestSeen`): the report draws every wave with a least width.
 - **Kept** (migration 0298): `workout_sets.quality`, `json` rather than the plan's `jsonb`: it is only read whole, and 10 real squat reps take 459 bytes
   as json, 1,176 as jsonb. The database refuses it on any set the camera did not count and score. It joins the privacy download and delete with its
   set, and the policy's 3.6 (`legal.unit.test.ts` holds each number to its words).
-- **History's set** gains `quality`, null for a set kept without it or holding anything outside its shape; a phone older than a number the server
-  learns later reads the ones it knows.
+- **History's set** gains `quality`, null for a set kept without it or holding anything outside its shape. A phone older than a number the server
+  learns later reads the ones it knows; one that cannot read them at all reads none, and the workout still opens.
 - **`GET /v1/training/exercises/:exercise/form`:** the person's latest 8 workouts that scored the exercise, the earliest first: id, start, day (as
   History tells a day) and score, the mean of its camera sets of that exercise. Within a free plan's days, as the records are, and says so
   (`limitedToDays`). Only workouts whose reps' numbers were kept: an earlier score is another rule's, and a line through both would show a

@@ -279,7 +279,7 @@ describe("the worst thing first", () => {
     expect(Object.keys(q).sort()).toEqual(["at", "backMs", "depth", "outMs", "range", "short", "steadyRule", "stability", "technique", "tempo"].sort());
     expect([q.range, q.tempo, q.depth, q.at, q.outMs, q.backMs].map((list) => list.length)).toEqual([3, 3, 3, 3, 3, 3]);
     expect(q.at).toEqual([...q.at].sort((a, b) => a - b));
-    expect([...q.outMs, ...q.backMs].every((v) => v > 200 && v < 5_000)).toBe(true);
+    expect([...q.outMs, ...q.backMs].every((v) => v !== null && v > 200 && v < 5_000)).toBe(true);
     // The whole workout is one the server takes.
     expect(workoutSaveSchema.safeParse(JSON.parse(s.bodies[0] ?? "")).success).toBe(true);
     // And inside each list or table of them, numbers only.

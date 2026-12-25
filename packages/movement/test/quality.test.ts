@@ -3,7 +3,7 @@
 // scores as one is the proof's (quality*Proof.test.ts); here is the rule itself, on reps made by hand.
 import { describe, expect, it } from "vitest";
 import { movementSchema, type Movement } from "@app/shared/movement";
-import { numbersOf, qualityOf, type FormStatus, type RepDrive, type RepResult } from "../src/index.js";
+import { numbersOf, qualityOf, type FormStatus, type RepDrive, type RepResult, type SetNumbers } from "../src/index.js";
 import { readMovement } from "../scripts/movementCheck.js";
 
 const FILE = readMovement("squat");
@@ -220,9 +220,31 @@ describe("each rep's numbers, kept for the form report (65i-b)", () => {
     expect(numbersOf(times(3).map(rep), { ...SQUAT, quality: { ...SQUAT.quality, steady: [] } }, 0).stability).toBeNull();
   });
 
-  it("whole numbers only, never below nothing, a rep whose furthest point was not read included", () => {
-    const n = numbersOf([{ ...timed(1000.4, 1200.3, 800.6), bottom: null }, timed(100, 50.5, 20.2)], SQUAT, 500);
-    expect([n.at, n.outMs, n.backMs]).toEqual([[500, 0], [0, 51], [2001, 20]]);
+  it("whole numbers only, never below nothing", () => {
+    const n = numbersOf([timed(1000.4, 1200.3, 800.6), timed(100, 50.5, 20.2)], SQUAT, 500);
+    expect([n.at, n.outMs, n.backMs]).toEqual([[500, 0], [1200, 51], [801, 20]]);
+  });
+
+  // Round one, L1: kept as measured, such a rep would be drawn as tall as the best and timed to the end of the set. Kept numbers
+  // cannot be mended afterwards.
+  it.each<[string, Partial<RepDrive>, Pick<SetNumbers, "depth" | "outMs" | "backMs">]>([
+    ["seen whole", {}, { depth: [100, 100, 100, 80], outMs: [1200, 1200, 1200, 500], backMs: [800, 800, 800, 2300] }],
+    ["its furthest not seen: how far it went and both its times", { furthestSeen: false }, { depth: [100, 100, 100, null], outMs: [1200, 1200, 1200, null], backMs: [800, 800, 800, null] }],
+    ["never came back: its way back alone", { cameBack: false }, { depth: [100, 100, 100, 80], outMs: [1200, 1200, 1200, 500], backMs: [800, 800, 800, null] }],
+    ["neither", { furthestSeen: false, cameBack: false }, { depth: [100, 100, 100, null], outMs: [1200, 1200, 1200, null], backMs: [800, 800, 800, null] }],
+  ])("what the camera did not measure is null, never a number: %s", (_name, drive, want) => {
+    const last = timed(10_000, 500, 2300, { went: 0.4 });
+    const n = numbersOf([timed(1000, 1200, 800), timed(4000, 1200, 800), timed(7000, 1200, 800), { ...last, drive: { ...last.drive, ...drive } }], SQUAT, 0);
+    expect({ depth: n.depth, outMs: n.outMs, backMs: n.backMs }).toEqual(want);
+    // When it began is known all the same, and it loses nothing it was not seen to lose.
+    expect([n.at[3], n.range[3], n.tempo[3]]).toEqual([10_000, drive.furthestSeen === false ? 100 : 75, 100]);
+  });
+
+  it("no rep's furthest seen, or how far it went not read: no rep has a depth, and none loses for it", () => {
+    for (const reps of [times(3, { furthestSeen: false }), times(3, { went: null })]) {
+      const n = numbersOf(reps.map(rep), SQUAT, 0);
+      expect([n.depth, n.range]).toEqual([[null, null, null], [100, 100, 100]]);
+    }
   });
 });
 
