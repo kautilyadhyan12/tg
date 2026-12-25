@@ -4788,6 +4788,8 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   rates. The country's usual tax goes with the country's number (HST with the GST/HST number, CGST with the GSTIN); a tax
   nobody has listed gets a type by its own name ("Bottle fee number"), and Add another number opens on the first with no
   number. The Tax page, on Sell and on Memberships, names the numbers on the receipts and asks after a tax with none.
+  Renaming or removing a tax says its number is still on receipts, with the button to it; three held says to remove one
+  first; staff who may not change them are told the owner can.
 - **"Staff: Sam Desk"** on a receipt is the name that person typed. One made from an email address is left off; **Your
   name** in Your account is where it is typed.
 - **Every owner is emailed** when one changes, and Staff activity says so; neither repeats the number.

@@ -4,12 +4,13 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import PlaceLink from '../../components/console/PlaceLink';
+import SentencePlace from '../../components/console/SentencePlace';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
 import { placeFor } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
-import { missingTaxNumber, numbersOnReceipts } from './taxNumbersView';
+import { missingTaxNumber, numberLeft, numbersOnReceipts } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -310,13 +311,14 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
     setState({ busy: false, error: null, done: null });
   };
   // `at`: the rate a refusal is said under; `doneAt`: where it is said once done (null: the top).
-  const run = async (work, done, at = null, doneAt = at) => {
+  // `left`: a number of the tax's that is still on receipts once it is done.
+  const run = async (work, done, at = null, doneAt = at, left = null) => {
     setNoteAt(at);
     setState({ busy: true, error: null, done: null });
     try {
       onPage(await work());
       setNoteAt(doneAt);
-      setState({ busy: false, error: null, done });
+      setState({ busy: false, error: null, done, left });
       return true;
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null });
@@ -348,13 +350,27 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       }
       return;
     }
-    const ok = await run(() => registerService.changeTaxRate(gymId, draft.id, body), `${label} saved. ${RATE_CHANGE_NOTE}`, draft.id);
+    const was = rates.find((r) => r.id === draft.id);
+    const left = was === undefined ? null : numberLeft(org, was, rates.map((r) => (r.id === was.id ? { ...r, name: body.name } : r)));
+    const ok = await run(() => registerService.changeTaxRate(gymId, draft.id, body), `${label} saved. ${RATE_CHANGE_NOTE}`, draft.id, draft.id, left);
     if (ok) setDraft(null);
   };
   const cancel = () => {
     setDraft(null);
     clear();
   };
+
+  const numbersTo = placeFor(org?.slug, viewerPrivileges(org), 'taxNumbers');
+  // Under what was just done, where a number of that tax is still on receipts.
+  const leftNote =
+    state.done !== null && typeof state.left === 'string' ? (
+      <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-left">
+        <span className="c-s14 c-t1">{`Your receipts still show ${state.left}.`}</span>
+        <PlaceLink to={numbersTo} guard={draft !== null}>
+          Open tax numbers
+        </PlaceLink>
+      </span>
+    ) : null;
 
   return (
     <section className="c-card c-touch-44 p-4 md:p-6 flex flex-col gap-4" aria-label="Tax" id="tax">
@@ -366,7 +382,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
           {onReceipts !== null && rates.length > 0 ? (
             <span className="flex flex-wrap items-center gap-2" data-testid="tax-numbers-held">
               <span className="c-s14 c-t1">{onReceipts}</span>
-              <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'taxNumbers')} guard={draft !== null}>
+              <PlaceLink to={numbersTo} guard={draft !== null}>
                 Open tax numbers
               </PlaceLink>
             </span>
@@ -374,11 +390,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
           {missing !== null && rates.length > 0 ? (
             <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-missing">
               <span className="c-s14 c-t1">{missing.line}</span>
-              <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'taxNumbers')} guard={draft !== null}>
+              <PlaceLink to={numbersTo} guard={draft !== null}>
                 {missing.button}
               </PlaceLink>
             </span>
           ) : null}
+          {org !== null && numbersTo === null && rates.length > 0 ? <SentencePlace kind="taxNumbers" gym={org} /> : null}
         </div>
         {canManage ? (
           <button type="button" className="c-btn c-btn-p" disabled={locked || full || state.busy || draft !== null} onClick={() => { setDraft(emptyRateDraft()); setAsking(null); clear(); }}>
@@ -392,12 +409,14 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
 
       {draft !== null && draft.id === null ? <RateForm rates={rates} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={cancel} /> : null}
       {state.done !== null && noteHere === null ? <SavedNote>{state.done}</SavedNote> : null}
+      {noteHere === null ? leftNote : null}
       {state.error !== null && draft === null && noteHere === null ? <Refusal>{state.error}</Refusal> : null}
 
       {rates.length > 0 ? (
         <ul className="c-items">
           {rates.map((rate) => {
             const block = rateRemoveBlock(rate);
+            const left = numberLeft(org, rate, rates.filter((r) => r.id !== rate.id));
             return (
               <li key={rate.id} className="c-item" data-testid="tax-rate-row">
                 {draft !== null && draft.id === rate.id ? (
@@ -424,6 +443,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                   </div>
                 )}
                 {state.done !== null && noteHere === rate.id ? <SavedNote>{state.done}</SavedNote> : null}
+                {noteHere === rate.id ? leftNote : null}
                 {state.error !== null && draft === null && noteHere === rate.id ? <Refusal>{state.error}</Refusal> : null}
                 {choosing === rate.id && canManage && !locked ? (
                   <ChargeBox
@@ -450,12 +470,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                   ) : (
                     <ConfirmInline
                       newLook
-                      question={`Remove ${rate.name}? Nothing charges it now. Sales and bills already made keep it.`}
+                      question={`Remove ${rate.name}? Nothing charges it now. Sales and bills already made keep it.${left === null ? '' : ` Your receipts will still show ${left} until you remove that too.`}`}
                       confirmLabel="Remove"
                       busy={state.busy}
                       onConfirm={() => {
                         setAsking(null);
-                        void run(() => registerService.removeTaxRate(gymId, rate.id), `${rate.name} removed.`, rate.id, null);
+                        void run(() => registerService.removeTaxRate(gymId, rate.id), `${rate.name} removed.`, rate.id, null, left);
                       }}
                       onCancel={() => setAsking(null)}
                     />

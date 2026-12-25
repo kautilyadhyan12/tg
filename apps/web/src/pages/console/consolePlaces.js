@@ -207,6 +207,7 @@ export function placeFor(orgSlug, privileges, place) {
 const SENTENCE_PLACES = {
   gymName: { place: 'gymDetails', button: (details) => `Open ${details}`, ask: (details) => `The owner can change the name in ${details}.` },
   postalAddress: { place: 'postalAddress', button: () => 'Add your postal address', ask: (details) => `The owner can add it in ${details}.` },
+  taxNumbers: { place: 'taxNumbers', button: () => 'Open tax numbers', ask: (details) => `The owner can change the tax numbers on receipts in ${details}.` },
   country: { place: 'country', button: () => 'Set your country', ask: (details) => `The owner can set the country in ${details}.` },
   staff: { place: 'staff', button: () => 'Open the Staff tab', ask: () => 'The owner can change their access.' },
 };

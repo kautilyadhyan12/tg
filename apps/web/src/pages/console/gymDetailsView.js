@@ -6,7 +6,7 @@
 // agreed to. It is a small form and it can do two large things wrong: move a
 // gym's day boundary by accident, and turn a rename into a refusal for a gym
 // that is paying us.
-import { memberCurrencyForCountry, normaliseIndianMobile, orgWords } from '@app/shared';
+import { normaliseIndianMobile, orgWords } from '@app/shared';
 import { cityNeededWords, timezoneOptions } from './consoleView';
 import { sameTaxDraft, taxDraft, taxDraftProblem, taxPatch } from './taxNumbersView';
 
@@ -251,17 +251,4 @@ export function gymDetailsPatch(draft, org) {
   }
 
   return Object.keys(patch).length === 0 ? null : patch;
-}
-
-/** Each currency as people say it, with the letters a price list shows. */
-const CURRENCY_WORDS = { USD: 'US dollars', CAD: 'Canadian dollars', INR: 'Indian rupees', GBP: 'British pounds', EUR: 'euros', AUD: 'Australian dollars', JPY: 'Japanese yen' };
-const currencyWords = (code) => (CURRENCY_WORDS[code] === undefined ? code : `${CURRENCY_WORDS[code]} (${code})`);
-
-/** What the members pay the business in, and what the business pays KWAZO in (Kd, 2026-12-25: "your gym is billed in USD" was
- *  read as what members pay). A business with no country has no price list currency yet. */
-export function currencyLine(org, words) {
-  const kwazo = currencyWords(org.currencyDisplay);
-  const members = memberCurrencyForCountry(org.country ?? null);
-  if (members === null) return `You pay KWAZO in ${kwazo}.`;
-  return `Your ${words.people} pay you in ${currencyWords(members)}. You pay KWAZO in ${members === org.currencyDisplay ? `${CURRENCY_WORDS[members] ?? members} too` : kwazo}.`;
 }

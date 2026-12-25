@@ -741,14 +741,14 @@ describe('the gym’s details', () => {
     });
   });
 
-  it('is still readable — the name, the city and the currency are all on screen', async () => {
+  it('is still readable — the name, the city and the country are all on screen', async () => {
     orgService.getMine.mockResolvedValue(mineIs(LAPSED));
     renderConsole(Settings, '/console/iron-house/settings');
 
     await openSection('gym details');
     expect((await screen.findByLabelText(/gym name/i)).value).toBe('Iron House');
     expect(screen.getByLabelText(/city/i).value).toBe('Austin');
-    expect(screen.getByText('Your members pay you in US dollars (USD). You pay KWAZO in US dollars too.')).toBeTruthy();
+    expect(screen.getByLabelText('Country').textContent).toContain('United States');
   });
 
   it('saves normally on a paying gym once something changes — the positive control', async () => {

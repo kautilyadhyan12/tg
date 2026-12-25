@@ -129,6 +129,10 @@ export function missingTaxNumber(org) {
   return { kind, name, line: `Your ${name} isn't on your receipts yet.`, button: `Add your ${name}` };
 }
 
+const THREE_AT_MOST = 'A receipt shows three at most';
+/** Said in Settings where the button that adds one was. */
+export const TAX_NUMBERS_FULL = `${THREE_AT_MOST}. Remove one to add another.`;
+
 const listed = (words) => (words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 /** Said beside the tax rates, for whoever may change the numbers: which are on the receipts, and the taxes that have none,
  *  since such a tax may have a number of its own. Null for a business with no number at all (`missingTaxNumber` speaks
@@ -138,7 +142,19 @@ export function numbersOnReceipts(org, rates) {
   if (held.length === 0) return null;
   const without = org.country === 'US' ? [] : rates.filter((rate) => !held.some((n) => sameNumber(numberOfTax(org.country, rate), n))).map((rate) => rate.name);
   const line = `On your receipts: ${listed(held.map((n) => `${taxNumberLabel(n)} ${n.value}`))}.`;
-  return without.length === 0 || held.length >= TAX_NUMBERS_MAX ? line : `${line} If ${listed(without)} ${without.length === 1 ? 'has a tax number of its own' : 'have tax numbers of their own'}, add ${without.length === 1 ? 'it' : 'them'} too.`;
+  if (without.length === 0) return line;
+  const one = without.length === 1;
+  const next = held.length >= TAX_NUMBERS_MAX ? `remove one of these first. ${THREE_AT_MOST}.` : `add ${one ? 'it' : 'them'} too.`;
+  return `${line} If ${listed(without)} ${one ? 'has a tax number of its own' : 'have tax numbers of their own'}, ${next}`;
+}
+
+/** The number a tax leaves on the receipts once it is renamed or removed, or null: the number is a thing of its own, and
+ *  nothing else takes it off. `after` is the taxes charged from then on; one that shares the number still speaks for it. */
+export function numberLeft(org, rate, after) {
+  const own = numberOfTax(org?.country, rate);
+  if (after.some((r) => sameNumber(numberOfTax(org?.country, r), own))) return null;
+  const held = (org?.taxDetails?.numbers ?? []).find((n) => sameNumber(own, n));
+  return held === undefined ? null : `${taxNumberLabel(held)} ${held.value}`;
 }
 
 /** What is said once it is saved from a receipt given before it. */

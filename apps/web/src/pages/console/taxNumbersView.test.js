@@ -8,6 +8,7 @@ import {
   changeTaxRow,
   isOwnTax,
   missingTaxNumber,
+  numberLeft,
   numbersOnReceipts,
   ownTaxLabels,
   pickTaxKind,
@@ -138,10 +139,30 @@ describe('a tax set on Sell or Memberships, and its number (Kd, 2026-12-25)', ()
     expect(numbersOnReceipts(held(GST), rates)).toBe('On your receipts: GST/HST number 123456789 RT0001. If jhfjhg has a tax number of its own, add it too.');
     expect(numbersOnReceipts(held(GST), [...rates, rate('PST')])).toBe('On your receipts: GST/HST number 123456789 RT0001. If jhfjhg and PST have tax numbers of their own, add them too.');
     expect(numbersOnReceipts(held(GST, own), rates)).toBe('On your receipts: GST/HST number 123456789 RT0001 and jhfjhg number 555.');
+    // Three held is the most, so a fourth has no button in Settings: the line says what to do about it.
+    expect(numbersOnReceipts(held(GST, { kind: 'other', label: 'a', value: '1' }, { kind: 'other', label: 'b', value: '2' }), rates)).toBe('On your receipts: GST/HST number 123456789 RT0001, a 1 and b 2. If jhfjhg has a tax number of its own, remove one of these first. A receipt shows three at most.');
     // India's one GSTIN is for each part of its GST, Spain's NIF and VAT number are one, and the United States asks for none.
     expect(numbersOnReceipts({ ...org('IN'), taxDetails: { registeredName: null, numbers: [{ kind: 'gstin', label: null, value: '18AABCU9603R1ZM' }] } }, [rate('CGST'), rate('SGST')])).toBe('On your receipts: GSTIN 18AABCU9603R1ZM.');
     expect(numbersOnReceipts({ ...org('ES'), taxDetails: { registeredName: null, numbers: [{ kind: 'nif', label: null, value: 'B12345678' }] } }, [rate('IVA', 21000)])).toBe('On your receipts: NIF B12345678.');
     expect(numbersOnReceipts({ ...org('US'), taxDetails: { registeredName: null, numbers: [{ kind: 'us_tax_id', label: null, value: '12-3456789' }] } }, [rate('City tax')])).toBe('On your receipts: Tax ID 12-3456789.');
+  });
+});
+
+describe('the number a tax leaves on receipts once it is renamed or removed', () => {
+  const rate = (name) => ({ id: name, name, pcm: 5000 });
+  const own = { kind: 'other', label: 'jhfjhg number', value: '555' };
+  const ca = org('CA', { registeredName: null, numbers: [GST, own] });
+
+  it('is said while no tax left goes with it, and never where another still does, it has none, or it may not be read', () => {
+    expect(numberLeft(ca, rate('jhfjhg'), [rate('HST')])).toBe('jhfjhg number 555');
+    expect(numberLeft(ca, rate('jhfjhg'), [rate('HST'), rate('City tax')])).toBe('jhfjhg number 555');
+    expect(numberLeft(ca, rate('jhfjhg'), [rate('JHFJHG')])).toBeNull();
+    // GST and HST share one number: it is left only once neither is charged.
+    expect(numberLeft(ca, rate('HST'), [rate('GST')])).toBeNull();
+    expect(numberLeft(ca, rate('HST'), [])).toBe('GST/HST number 123456789 RT0001');
+    expect(numberLeft(ca, rate('PST'), [])).toBeNull();
+    expect(numberLeft(org('CA', null), rate('jhfjhg'), [])).toBeNull();
+    expect(numberLeft(null, rate('jhfjhg'), [])).toBeNull();
   });
 });
 

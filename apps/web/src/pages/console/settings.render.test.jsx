@@ -427,9 +427,9 @@ describe('the gym’s own details', () => {
     expect(screen.getByText('Type the city your gym is in.')).toBeTruthy();
   });
 
-  it('says what members pay in, and what the business pays KWAZO in', async () => {
+  it('says nothing of currencies: prices show theirs, and KWAZO its own beside its plans (Kd, 2026-12-26)', async () => {
     await openSettings();
-    expect(screen.getByText('Your members pay you in US dollars (USD). You pay KWAZO in US dollars too.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/dollars|billed in|bills you|You pay KWAZO/);
   });
 
   it('asks the server NOTHING until something actually changes', async () => {
@@ -619,9 +619,6 @@ describe('the gym’s own details', () => {
     fireEvent.click(screen.getByText('India'));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByText('Saved.');
-    // The money line follows the row the server sent back, so an owner sees the
-    // consequence of the change they just made.
-    await waitFor(() => expect(screen.getByText('Your members pay you in Indian rupees (INR). You pay KWAZO in Indian rupees too.')).toBeTruthy());
   });
 
   /** Without this the shell's gym name, "Your gyms" and the Overview header all
@@ -719,12 +716,11 @@ describe('a gym with no country on record', () => {
   /** Every gym created before migration `0014` — the wizard asked, the server
    *  turned the answer into a currency and did not keep it. An empty box is TRUE
    *  here; what would be wrong is leaving it looking like something failed. */
-  it('says so, names the money it IS billed in, and starts the box empty', async () => {
+  it('says so, and starts the box empty', async () => {
     orgService.getMine.mockResolvedValue({ data: { orgs: [OLDER] } });
     await drawGym();
     await screen.findByLabelText('Gym name');
     expect(screen.getByText(/don't have your country on record/i)).toBeTruthy();
-    expect(screen.getByText('You pay KWAZO in US dollars (USD).')).toBeTruthy();
     expect(screen.getByLabelText('Country').textContent).toContain('Choose a country');
   });
 

@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { REGISTERED_NAME_MAX, TAX_NUMBER_LABEL_MAX, TAX_NUMBER_MAX, taxNumberKindLabel } from '@app/shared';
 import Select from '../common/Select';
 import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
-import { REGISTERED_NAME_HINT, addTaxRow, canAddTaxRow, changeTaxRow, isOwnTax, ownTaxLabels, pickTaxKind, removeTaxRow, taxKindOptions, taxKindPicked, taxNumbersHint, taxesChargedLine } from '../../pages/console/taxNumbersView';
+import { REGISTERED_NAME_HINT, TAX_NUMBERS_FULL, addTaxRow, canAddTaxRow, changeTaxRow, isOwnTax, ownTaxLabels, pickTaxKind, removeTaxRow, taxKindOptions, taxKindPicked, taxNumbersHint, taxesChargedLine } from '../../pages/console/taxNumbersView';
 import PlaceLink from './PlaceLink';
 
 // THE TAX NUMBERS AND THE REGISTERED NAME ON A BUSINESS'S RECEIPTS, inside Settings' details form and saved with it
@@ -59,7 +59,9 @@ export default function TaxNumbersFields({ draft, country, rates = [], ratesTo =
             <Plus aria-hidden="true" className="w-4 h-4" />
             {draft.rows.length === 0 ? 'Add a tax number' : 'Add another number'}
           </button>
-        ) : null}
+        ) : (
+          <span className="c-hint">{TAX_NUMBERS_FULL}</span>
+        )}
       </div>
 
       <label className="c-field">

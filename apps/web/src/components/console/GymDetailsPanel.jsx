@@ -8,7 +8,6 @@ import TaxNumbersFields from './TaxNumbersFields';
 import { useSettingsState } from './settingsSectionState';
 import { closedCountryLine, countryOptions, detectTimezone, viewerPrivileges } from '../../pages/console/consoleView';
 import {
-  currencyLine,
   canManageOrg,
   gymDetailsDraft,
   gymDetailsPatch,
@@ -279,21 +278,18 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         <Field label="Country" id={SETTINGS_SECTION.country}>
           <Select newLook value={draft.country} onChange={(value) => edit('country', value)} options={countries} ariaLabel="Country" placeholder="Choose a country" />
         </Field>
-        {/* WHAT THE GYM IS BILLED IN, ALWAYS: the server derives it and every row has one, so it
-            is right even on a gym whose country was never stored. */}
-        <div className="c-callout c-callout-info c-stack-xs">
-          <p className="c-s14 c-t1">
-            {currencyLine(org, words)}
-          </p>
-          {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
-          {countryOnRecord ? null : (
-            /* TRUE, AND NOT A DEFECT: gyms created before the country column existed have
-               none, and the fix is one save away. */
-            <p className="c-s14 c-t1">
-              We don&apos;t have your country on record — this {words.it} was set up before we started keeping it. Choose it here and we&apos;ll remember it.
-            </p>
-          )}
-        </div>
+        {closedCountry === null && countryOnRecord ? null : (
+          <div className="c-callout c-callout-info c-stack-xs">
+            {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
+            {countryOnRecord ? null : (
+              /* TRUE, AND NOT A DEFECT: gyms created before the country column existed have
+                 none, and the fix is one save away. */
+              <p className="c-s14 c-t1">
+                We don&apos;t have your country on record — this {words.it} was set up before we started keeping it. Choose it here and we&apos;ll remember it.
+              </p>
+            )}
+          </div>
+        )}
 
         <Field label="Time zone">
           {zones.length > 0 ? (

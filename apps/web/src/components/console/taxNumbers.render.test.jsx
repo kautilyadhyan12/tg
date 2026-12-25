@@ -66,6 +66,7 @@ describe('tax numbers in Settings', () => {
     fireEvent.click(within(box()).getByRole('button', { name: 'Add another number' }));
     expect(within(box()).getAllByTestId('tax-number-row')).toHaveLength(3);
     expect(within(box()).queryByRole('button', { name: 'Add another number' })).toBeNull();
+    expect(within(box()).getByText('A receipt shows three at most. Remove one to add another.')).toBeTruthy();
     fireEvent.click(within(box()).getByRole('button', { name: 'Remove QST number' }));
     expect(within(box()).getAllByRole('textbox').map((el) => el.getAttribute('aria-label'))).toEqual(['GST/HST number', 'PST number']);
   });
