@@ -547,8 +547,12 @@ describe('products and tax', () => {
     expect(productRow(water(), NO_TAX, 'GBP')).toBe('$1.99 · priced in USD: save its price in GBP to sell it · stock not counted');
   });
   it('a tax rate form', () => {
-    expect(emptyRateDraft()).toEqual({ id: null, name: '', rate: '' });
-    expect(draftFromRate(rate())).toEqual({ id: 'r1', name: 'Sales tax', rate: '8.25' });
+    expect(emptyRateDraft()).toEqual({ id: null, name: '', rate: '', number: null });
+    expect(draftFromRate(rate())).toEqual({ id: 'r1', name: 'Sales tax', rate: '8.25', number: null });
+    // Its number is sent only once somebody has typed in its box; emptied, it is taken off (30a-i).
+    expect(rateBody({ name: 'GST', rate: '5', number: null })).toEqual({ name: 'GST', pcm: 5000 });
+    expect(rateBody({ name: 'GST', rate: '5', number: ' 555 ' })).toEqual({ name: 'GST', pcm: 5000, number: '555' });
+    expect(rateBody({ name: 'GST', rate: '5', number: '' })).toEqual({ name: 'GST', pcm: 5000, number: '' });
     expect(rateProblems({ name: ' GST ', rate: '18' })).toEqual({});
     expect(rateBody({ name: ' GST ', rate: ' 18 ' })).toEqual({ name: 'GST', pcm: 18000 });
     expect(rateBody({ name: 'Sales tax', rate: '8.25' })).toEqual({ name: 'Sales tax', pcm: 8250 });

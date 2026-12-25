@@ -14,6 +14,7 @@ import {
   isGstin,
   numberKindOfTax,
   numberOfTax,
+  readNumberOfTax,
   readTaxDetails,
   receiptDocument,
   receiptForPhone,
@@ -398,6 +399,37 @@ describe("what the paper is called", () => {
   it("a number is printed under its own name", () => {
     expect(taxNumberLabel({ kind: "other", label: "Licence", value: "4411", taxRateId: null })).toBe("Licence");
     expect(taxOnReceipt(abn)).toEqual({ registeredName: "Harbour Fitness Pty Ltd", taxNumbers: [{ label: "ABN", value: "51 824 753 556" }] });
+  });
+});
+
+describe("a number typed beside its tax, on Sell or Memberships", () => {
+  const tax = (name: string): NamedTax => ({ id: `id-${name}`, name });
+  const kept = (kind: TaxNumber["kind"], value: string, over: Partial<TaxNumber> = {}): TaxNumber => ({ kind, label: null, value, taxRateId: null, ...over });
+  const own = (name: string, value: string) => kept("other", value, { label: `${name} number`, taxRateId: `id-${name}` });
+  const license = kept("other", "4411", { label: "Business license" });
+
+  it.each<[string, string, string, TaxNumber[], string | null, TaxNumber[]]>([
+    ["the first, tidied", "CA", "HST", [license], " 123456789  RT0001 ", [license, kept("gst_hst", "123456789 RT0001")]],
+    ["a tax of its own name", "US", "City tax", [], "TX-5512", [own("City tax", "TX-5512")]],
+    ["changed for every tax that shares it", "IN", "SGST", [kept("gstin", "27AAACI4798L3ZW")], "18aabcu9603r1zm", [kept("gstin", "18AABCU9603R1ZM")]],
+    ["emptied", "CA", "Levy", [license, own("Levy", "5")], "  ", [license]],
+    ["taken off", "CA", "Levy", [own("Levy", "5"), license], null, [license]],
+  ])("%s", (_, country, name, held, typed, after) => {
+    expect(readNumberOfTax(held, country, tax(name), typed)).toEqual({ ok: true, numbers: after });
+  });
+
+  it("a wrong one is refused by the rule Settings uses, and one saved before that rule never stops another", () => {
+    const refused = (country: string, name: string, typed: string) => {
+      const read = readNumberOfTax([], country, tax(name), typed);
+      return read.ok ? null : read.problem;
+    };
+    expect(refused("US", "Sales tax", "078-05-1120")).toBe("social_security");
+    expect(refused("US", "City tax", "078-05-1120")).toBe("social_security");
+    expect(refused("IN", "CGST", "27AAACI4798L3ZX")).toBe("gstin_wrong");
+    const old = kept("gstin", "NOT-A-GSTIN");
+    expect(readNumberOfTax([old], "IN", tax("Cess"), "C-1")).toEqual({ ok: true, numbers: [old, own("Cess", "C-1")] });
+    const full = Array.from({ length: TAX_NUMBERS_MAX }, (_, i) => kept("other", String(i), { label: `Permit ${String(i)}` }));
+    expect(readNumberOfTax(full, "CA", tax("Levy"), "5")).toEqual({ ok: false, problem: "too_many_numbers" });
   });
 });
 

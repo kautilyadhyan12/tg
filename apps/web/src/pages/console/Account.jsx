@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { ACCOUNT_UNDO_DAYS, ownedGymLine } from '@app/shared';
+import { ACCOUNT_UNDO_DAYS, NOT_A_NAME, nameAsTyped, ownedGymLine } from '@app/shared';
 import { authService } from '../../api/authApi';
 import { userService } from '../../api/userApi';
 import { errorCode, errorText } from '../../api/orgsApi';
@@ -18,8 +18,8 @@ import { handOverPath, leavesOnDelete, namesText, ownedForDelete } from '../dele
 // The third look (V11-e; boards `Account`, `PhoneSettingsDesk`): opened from your name at the foot
 // of the menu, or from More on a phone; each step in the one Delete account box.
 
-/** Your name, as staff, members and receipts see it (30a-i): an account made with an email code starts on the front of the
- *  email, and the console had nowhere to change it. */
+/** Your name, as staff, members and receipts see it (30a-i). The console asks it once before it opens (`AskName.jsx`); this is
+ *  where it is changed. */
 function YourName({ user, onSaved }) {
   const saved = user?.displayName || '';
   const [typed, setTyped] = useState(null);
@@ -29,10 +29,15 @@ function YourName({ user, onSaved }) {
   const save = async (e) => {
     e.preventDefault();
     if (state.busy || !changed) return;
+    const name = nameAsTyped(value, user?.email);
+    if (name === null) {
+      setState({ busy: false, error: NOT_A_NAME, done: false });
+      return;
+    }
     setState({ busy: true, error: null, done: false });
     try {
-      const res = await userService.updateProfile({ displayName: value.trim() });
-      onSaved({ displayName: res.data?.user?.displayName ?? value.trim() });
+      const res = await userService.updateProfile({ displayName: name });
+      onSaved({ displayName: res.data?.user?.displayName ?? name });
       setTyped(null);
       setState({ busy: false, error: null, done: true });
     } catch (err) {

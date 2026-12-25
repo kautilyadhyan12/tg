@@ -80,13 +80,16 @@ describe('Your account → Your name (30a-i)', () => {
     auth.user = named;
   });
 
-  it('a name taken from the email says it is not on receipts; the one typed is saved, and the console shows it at once', async () => {
-    auth.user = { ...named, displayName: 'odette' };
+  it('the name typed is saved, and the console shows it at once; an email address is never taken for one', async () => {
+    auth.user = { ...named, displayName: 'Odette' };
     users.updateProfile.mockResolvedValue({ data: { user: { displayName: 'Odette Owner' } } });
     draw([OWNED]);
     const form = within(screen.getByRole('form', { name: 'Your name' }));
-    expect(form.getByText("This came from your email, so it isn't on receipts. Type the name you go by.")).toBeTruthy();
     expect(form.getByRole('button', { name: 'Save name' }).disabled).toBe(true);
+    fireEvent.change(form.getByRole('textbox', { name: 'Your name' }), { target: { value: named.email } });
+    fireEvent.click(form.getByRole('button', { name: 'Save name' }));
+    expect(form.getByRole('alert').textContent).toBe('Type your name, not your email address.');
+    expect(users.updateProfile).not.toHaveBeenCalled();
     fireEvent.change(form.getByRole('textbox', { name: 'Your name' }), { target: { value: '  Odette Owner ' } });
     fireEvent.click(form.getByRole('button', { name: 'Save name' }));
     await waitFor(() => expect(users.updateProfile).toHaveBeenCalledWith({ displayName: 'Odette Owner' }));
@@ -98,7 +101,6 @@ describe('Your account → Your name (30a-i)', () => {
     users.updateProfile.mockRejectedValue(new Error('offline'));
     draw([OWNED]);
     const form = within(screen.getByRole('form', { name: 'Your name' }));
-    expect(form.queryByText(/This came from your email/)).toBeNull();
     const name = form.getByRole('textbox', { name: 'Your name' });
     fireEvent.change(name, { target: { value: '   ' } });
     expect(form.getByRole('button', { name: 'Save name' }).disabled).toBe(true);

@@ -24,6 +24,8 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       updateMembershipType: vi.fn(),
       archiveMembershipType: vi.fn(),
       restoreMembershipType: vi.fn(),
+      // Asked 400 ms after a price is typed, so a slow machine reaches it here; it has its own tests (`membershipTypesPanel`).
+      previewPriceRaise: vi.fn(() => new Promise(() => undefined)),
       // Sell in the app reads the Payments box (18k-i); not answered here, so nothing is said of Square.
       getGymPayments: vi.fn(() => new Promise(() => undefined)),
     },
@@ -239,7 +241,7 @@ describe('tax on memberships (18b-iii)', () => {
     expect(await screen.findByText('Plus GST 18% on each payment')).toBeTruthy();
     fireEvent.click(await screen.findByRole('tab', { name: 'Tax' }));
     const box = await screen.findByRole('region', { name: 'Tax' });
-    expect(within(box).getAllByTestId('tax-rate-row').map((r) => r.textContent)).toEqual([expect.stringContaining("GST 18%Charged on 1 membership type and 12 members' memberships.")]);
+    expect(within(box).getAllByTestId('tax-rate-row').map((r) => r.textContent)).toEqual([expect.stringContaining("GST 18%No tax number on your receipts.Charged on 1 membership type and 12 members' memberships.")]);
   });
 
   it('a rate added in the Tax box opens what charges it: Gold Monthly ticked and saved is charged, and its row says so (Kd’s click-through)', async () => {

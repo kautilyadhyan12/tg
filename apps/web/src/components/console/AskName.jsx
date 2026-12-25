@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { nameAsTyped } from '@app/shared';
+import { NOT_A_NAME, nameAsTyped } from '@app/shared';
 import { userService } from '../../api/userApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
@@ -21,7 +21,7 @@ export default function AskName({ look }) {
     if (state.busy || typed.trim() === '') return;
     const name = nameAsTyped(typed, user?.email);
     if (name === null) {
-      setState({ busy: false, error: 'Type your name, not your email address.' });
+      setState({ busy: false, error: NOT_A_NAME });
       return;
     }
     setState({ busy: true, error: null });

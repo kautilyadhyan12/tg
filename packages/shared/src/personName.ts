@@ -9,6 +9,9 @@ export function isMadeUpName(name: string | null | undefined, email: string | nu
   return held === "" || held === "New User" || held.includes("@") || (front !== "" && held === front);
 }
 
+/** Said where a name is typed, of one that is not. */
+export const NOT_A_NAME = "Type your name, not your email address.";
+
 /** A name as it is kept: one that is the front of the email in small letters gets its capital ("ravi", typed by
  *  ravi@…, is Ravi). Null where it still names nobody: empty, or an email address. */
 export function nameAsTyped(typed: string, email: string | null | undefined): string | null {
