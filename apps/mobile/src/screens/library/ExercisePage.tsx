@@ -207,7 +207,7 @@ export function ExercisePage({
               ownSets === null || numbers === null
                 ? null
                 : {
-                    line: planLine(numbers, units, entry.set.eachSide),
+                    line: planLine(numbers, units, entry.set),
                     said: yours !== null && (start === null || !samePlan(yours, start)) ? "Your sets" : ownSets.view.known ? "Suggested" : "To start",
                     onChange: openSets,
                   }
@@ -401,7 +401,8 @@ function Foot({
   // The workout asks how it is counted wherever the phone's camera counts it; on the free plan, choosing the camera for one
   // that is not a starter says it comes with KWAZO Pro (Kd's click-through).
   const one = layer === null ? null : oneExercise(entry, (x, measuredIn) => cameraHere(onThisPhone(reach), { id: x, starter: entry.starter }, measuredIn) !== null, numbers);
-  // The free plan's camera counts each movement's starter alone (21e-iv-b): on another it counts by hand, and says so.
+  // The free plan's camera counts each movement's starter alone (21e-iv-b): another is counted by hand, and a line over Start says
+  // that the camera comes with KWAZO Pro. The page's label says what the camera can do on every plan (65f).
   const withPro = cameraWithPro(reach, entry, numbers?.measuredIn ?? entry.set.measuredIn);
   return (
     <View style={styles.foot}>

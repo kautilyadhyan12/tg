@@ -396,8 +396,8 @@ export interface CameraReach {
 }
 
 /** The camera's reading of a Library exercise for this person, on this phone: none where the phone has no camera module,
- *  or where the free plan leaves it to the hand (not its movement's starter), whatever the list holds. The one answer the
- *  Library's page, its filter and the workout's question all read. */
+ *  or where the free plan leaves it to the hand (not its movement's starter), whatever the list holds. The page's label
+ *  and the Library's filter ask it past the plan (`countedBy`, 65f). */
 export function cameraHere(reach: CameraReach, entry: { readonly id: string; readonly starter: boolean }, measuredIn: string): CameraExercise | null {
   if (!reach.here || (reach.starterOnly && !entry.starter)) return null;
   return cameraFor(entry.id, measuredIn);

@@ -56,7 +56,7 @@
         "Squeeze your shoulder blades into the bench, tighten your abs and keep your wrists straight.",
         "Breathe in and bend only your elbows, lowering the bar slowly to just behind the top of your head.",
         "Stop when you feel a stretch at the back of your arms.",
-        "Breathe out and straighten your arms to bring the bar back over your shoulders. Keep your upper arms still."
+        "Breathe out and straighten your arms, without snapping your elbows, to bring the bar back over your shoulders. Keep your upper arms still."
       ],
       "mistakes": [
         {
@@ -85,7 +85,7 @@
         },
         {
           "id": "partial_range",
-          "says": "Stopping short. Lower until you feel the stretch, then straighten your arms fully."
+          "says": "Stopping short. Lower until you feel the stretch, then straighten your arms fully, without snapping your elbows."
         }
       ],
       "cautions": [

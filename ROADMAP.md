@@ -1163,7 +1163,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
     - 65d. [x] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups in the Library** (12) — merged 2026-12-24 (PR #893).
     - 65e. [x] **Shoulder presses, the front raise, bench presses and chest flies in the Library** (14) — merged 2026-12-24 (PR #896).
-    - 65f. [ ] **Curls and triceps** (10), and the Barbell Curl's picture and clip; the Cable Preacher Curl has no `final` folder.
+    - 65f. [x] **Curls and triceps in the Library** (10), and the Barbell Curl's picture and clip — merged 2026-12-25 (PR #897).
     - 65i. [ ] **A form score at the end of every camera exercise** (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`; before 65g): 23 of the 77 give
       one today. From what each rep already measures (its range, what stays still); nothing new said during a set; his proper videos score
       high and his wrong-form ones lower, measured before it is built. Spec Part 2 §12 read whole before its plan.

@@ -5318,7 +5318,9 @@ chest flies.
   camera files, their mistakes the camera file's in its order. The Lying EZ-Bar is counted by hand (Kd, 2026-12-12), its mistakes its file's.
 - **The Dumbbell Overhead Triceps Extension shows Kd's standing clip** (his word) and is its movement's starter; its page says to stand or sit.
 - **A one-arm preacher curl's number is for both arms** (`sidesTakeTurns`, 65c's step-up): the camera ends a set at it, so its page says to do half
-  with one arm, then change arms, and no one-rep max is estimated from it.
+  with one arm, then change arms, its sets read "3 × 20 reps · half each side" (as the lunges' and the step-up's), and no one-rep max is estimated.
+- **The page's label and the Library's filter say what the camera can do on every plan** (`countedBy`, `COUNTED_WORDS`; Kd, 2026-12-25): "Auto rep
+  count & form check" where it checks a mistake of that exercise, "Auto rep count" where it only counts, "Manual tracking" where it does not.
 - **A curl's camera question is a moment before its top** (`--at`): at the top the plate or the dumbbell hides the hand, and the model puts the
   wrist on the shoulder (the Standing EZ-Bar's, the Dumbbell Preacher's) or loses it (the Barbell Curl's).
 
@@ -5990,8 +5992,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   The coach says "Set complete." as a camera set ends, "Workout complete." at the workout's last.
 - **One answer on every page** (found on Kd's phone, 64b-ii's walk): an exercise's page and the Library's filter said "Manual
   tracking" for every exercise while the workout offered the camera. Both now read the same list (`countedBy` from
-  `cameraFor`): "Live form check" (the Squat), "Automatic rep counts" (the Kettlebell Goblet Squat, Kd's own words for what the camera
-  does), "Manual tracking" for the rest. The question's main button keeps its words on one line; on a small phone or at the largest text
+  `cameraFor`): "Auto rep count & form check" where the camera checks a mistake (the Squat), "Auto rep count" where it only counts, Kd's words
+  since 65f ("Live form check" and "Automatic rep counts" before), "Manual tracking" for the rest. The question's main button keeps its words on one line; on a small phone or at the largest text
   Count manually goes under it.
 - **The worst thing first:** a form score kept for a set no camera watched, or the camera on while the screen says it is off.
   `test/workoutCamera.test.ts`'s first block (seven ways to do a set without the camera, the camera saying all along that it

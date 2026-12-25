@@ -12,11 +12,11 @@
     "steady": [
       "front_delts",
       "side_delts",
-      "upper_chest",
       "upper_traps",
       "lower_traps",
       "serratus",
       "rotator_cuff",
+      "lats",
       "forearm_flexors",
       "abs",
       "lower_back"
@@ -117,6 +117,7 @@
         }
       ],
       "cautions": [
+        "Keep the dumbbell clear of your head and neck as you lower it. Use a light one until you know the path.",
         "Make sure the space above and behind you is clear.",
         "Stop if you feel sharp pain in your elbow or a pinch in your shoulder.",
         "If you have elbow tendon problems, shoulder impingement, lower back pain or cannot reach straight overhead comfortably, go very light, sit with your back supported, or choose another exercise."
