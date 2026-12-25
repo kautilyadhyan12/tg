@@ -143,7 +143,7 @@ export function ExercisePage({
     <View style={styles.tagRow}>
       <View style={styles.tag}>
         <Icon name={countedWay === "hand" ? "timer" : "camera"} size={13} colour="textSoft" />
-        <Txt kind="tiny" colour="textSoft">
+        <Txt kind="tiny" colour="textSoft" style={styles.tagWords}>
           {counted}
         </Txt>
       </View>
@@ -690,7 +690,9 @@ const styles = StyleSheet.create({
   footLine: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   // The line and its button side by side: one row less in the foot, which stays on screen (21e-iv-b's walk, a small phone).
   proLine: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 4 },
-  tagRow: { alignItems: "flex-end" },
+  // Clear of the close button beside it (44 and a gap of 8): on a closed folding phone's narrow front the words take two lines (65f).
+  tagRow: { alignItems: "flex-end", paddingLeft: 52 },
+  tagWords: { flexShrink: 1 },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30, paddingHorizontal: 12, borderRadius: sizes.round, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.overPicture },
   titles: { gap: 4 },
   // Over the app's picture the strip comes up over the picture's foot, under the name.
