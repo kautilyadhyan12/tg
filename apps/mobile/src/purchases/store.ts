@@ -11,7 +11,6 @@
 //   by their own id (`logIn`) before anything of theirs is read or bought.
 // - Right before the store's box opens, RevenueCat must hold this person's id; otherwise nothing is bought.
 // - Nothing is sent to RevenueCat that it does not need: no diagnostics, no device ids for advertising partners.
-import { SCAN_PACK } from "@app/shared";
 import Purchases, { PRODUCT_CATEGORY, PURCHASES_ERROR_CODE, type PurchasesPackage, type PurchasesStoreProduct } from "react-native-purchases";
 import type { BuyAnswer, Interval, PackPriceAnswer, PricesAnswer, PurchaseStore, RestoreAnswer, StorePrice } from "./port";
 import type { SellsHere } from "./seller";
@@ -37,10 +36,9 @@ function buyAnswerOf(err: unknown): BuyAnswer {
   return { kind: "failed" };
 }
 
-/** The extra scans among what the store answered: our product, by its id, or the id with a purchase option after it
- *  (Google Play's one-time products may carry one). */
-function packAmong(products: readonly PurchasesStoreProduct[]): PurchasesStoreProduct | null {
-  const id = SCAN_PACK.productId;
+/** The extra scans among what the store answered: the product asked for, by its id, or the id with a purchase option
+ *  after it (Google Play's one-time products may carry one). */
+function packAmong(products: readonly PurchasesStoreProduct[], id: string): PurchasesStoreProduct | null {
   return products.find((p) => p.identifier === id || p.identifier.startsWith(`${id}:`)) ?? null;
 }
 
@@ -126,10 +124,11 @@ export function createPurchaseStore(apiKey: string, sells: SellsHere): PurchaseS
         return buyAnswerOf(err);
       }
     },
-    async packPrice(userId): Promise<PackPriceAnswer> {
+    async packPrice(userId, productId): Promise<PackPriceAnswer> {
       if (!(await hold(userId))) return { kind: "offline" };
       try {
-        const found = packAmong(await Purchases.getProducts([SCAN_PACK.productId], PRODUCT_CATEGORY.NON_SUBSCRIPTION));
+        pack = null; // never one priced earlier, should this one not be read
+        const found = packAmong(await Purchases.getProducts([productId], PRODUCT_CATEGORY.NON_SUBSCRIPTION), productId);
         pack = found;
         return found === null ? { kind: "none" } : { kind: "ok", priceText: found.priceString };
       } catch (err) {

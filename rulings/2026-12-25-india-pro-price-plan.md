@@ -17,7 +17,7 @@ What was done, and the plan for the job: `handoff/2026-12-25-india-pro-price-pla
 - 2026-12-25 · **Who pays India's price is the store's own rule** (told: the country of the person's Google or Apple
   account and its payment method, as "the price follows the payment" of 2026-12-09; part of what his *"yes"* was to).
   The server never learns a person's country and never works out this money.
-- 2026-12-25 · **Extra photo scans are one thing sold in the whole world, India included: 150 scans for $1.99, paid
+- 2026-12-25 · *(Replaced the same day for India's price: ₹99 there, `rulings/2026-12-25-21l.md`.)* **Extra photo scans are one thing sold in the whole world, India included: 150 scans for $1.99, paid
   once, each store showing $1.99 in its own country's money** (Kd: *"what about we keep $1.99 universal price mmebrs
   buys it through teh stores and also in the app of theri country price is shown equivalent to $1.99"*; then, of the
   terminal's reading that India would keep ₹49: *"no 1.99 universal mean the whole world inclusing india and scans
@@ -45,7 +45,7 @@ What was done, and the plan for the job: `handoff/2026-12-25-india-pro-price-pla
 
   A price lowered, a number of scans raised or a new thing sold through the stores is checked against this first.
 - 2026-12-25 · *The terminal's own, Kd's to overrule:*
-  - The rupee figure for the extra scans is each store's own conversion of $1.99 (about ₹189 at ₹94.9), never typed by
+  - *(Replaced the same day: ₹99, typed by hand, `rulings/2026-12-25-21l.md`.)* The rupee figure for the extra scans is each store's own conversion of $1.99 (about ₹189 at ₹94.9), never typed by
     hand; the stores are read on release day and what they show is written down.
   - The 150 scans are a new product in the stores, `kwazo_scans_150`. `kwazo_scans_100` was never on sale in either
     store; the server goes on knowing it, so that a test purchase already read is never taken for a refund.

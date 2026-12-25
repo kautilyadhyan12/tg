@@ -87,6 +87,7 @@ export * from "./billing.js";
 export * from "./razorpay.js";
 export * from "./storePlans.js";
 export * from "./scanPacks.js";
+export * from "./storePrices.js";
 export * from "./subscription.js";
 export * from "./leads.js";
 export * from "./leadImport.js";
