@@ -6,13 +6,19 @@ import {
   addTaxRow,
   canAddTaxRow,
   changeTaxRow,
+  isOwnTax,
   missingTaxNumber,
+  numbersOnReceipts,
+  ownTaxLabels,
+  pickTaxKind,
   removeTaxRow,
   sameTaxDraft,
   taxDraft,
   taxDraftIn,
   taxDraftProblem,
   taxKindOptions,
+  taxKindPicked,
+  taxesChargedLine,
   taxNumbersHint,
   taxPatch,
 } from './taxNumbersView';
@@ -66,6 +72,76 @@ describe('the boxes Settings opens', () => {
     // Its own kind stays among the choices, or the box would be blank.
     expect(taxKindOptions('GB', moved.rows[0]).map((o) => o.value)).toEqual(['gst_hst', 'vat', 'other']);
     expect(taxKindOptions('GB', { kind: 'vat' }).map((o) => o.label)).toEqual(['VAT number', 'Other']);
+  });
+});
+
+describe('a tax set on Sell or Memberships, and its number (Kd, 2026-12-25)', () => {
+  const rate = (name, pcm = 5000) => ({ id: name, name, pcm });
+  const goesWith = (country, name) => {
+    const row = addTaxRow({ registeredName: '', rows: [] }, country, [rate(name)]).rows[0];
+    return row.kind === 'other' ? row.label : row.kind;
+  };
+
+  it("each country's real taxes go with that country's own number, and one nobody has listed with a number by its own name", () => {
+    for (const [country, name, number] of [
+      ['US', 'Sales tax', 'us_tax_id'], ['US', 'State sales tax', 'us_tax_id'], ['US', 'City tax', 'City tax number'],
+      ['CA', 'GST', 'gst_hst'], ['CA', 'HST', 'gst_hst'], ['CA', 'hst 13', 'gst_hst'], ['CA', 'GST/HST', 'gst_hst'], ['CA', 'TPS', 'gst_hst'],
+      ['CA', 'QST', 'qst'], ['CA', 'TVQ', 'qst'], ['CA', 'PST', 'pst'], ['CA', 'PST (BC)', 'pst'], ['CA', 'RST', 'pst'],
+      ['CA', 'Bottle fee', 'Bottle fee number'], ['CA', 'jhfjhg', 'jhfjhg number'],
+      ['GB', 'VAT', 'vat'], ['GB', 'VAT 20', 'vat'], ['GB', 'Reduced VAT', 'vat'], ['GB', 'Private levy', 'Private levy number'], ['IE', 'VAT', 'vat'],
+      ['FR', 'TVA', 'vat'], ['FR', 'TVA 5.5', 'vat'], ['ES', 'VAT', 'nif'], ['ES', 'IVA', 'vat'], ['ES', 'IGIC', 'IGIC number'],
+      ['AU', 'GST', 'abn'], ['JP', 'Consumption tax', 'jp_registration'], ['JP', 'Consumption tax 8', 'jp_registration'], ['JP', '消費税', '消費税 number'],
+      ['IN', 'GST', 'gstin'], ['IN', 'CGST', 'gstin'], ['IN', 'SGST', 'gstin'], ['IN', 'IGST', 'gstin'], ['IN', 'UTGST', 'gstin'], ['IN', 'Cess', 'Cess number'],
+      // A name with no room left for "number" keeps to its own.
+      ['CA', 'Municipal amusement surcharge', 'Municipal amusement surcharge'],
+    ]) expect([country, name, goesWith(country, name)]).toEqual([country, name, number]);
+  });
+
+  it('is a choice of its own in the Type list, before Other, and Add another number opens on it; a tax of the country is not said twice', () => {
+    const rates = [rate('HST', 13000), rate('jhfjhg')];
+    const own = ownTaxLabels('CA', rates);
+    expect(own).toEqual(['jhfjhg number']);
+    expect(taxKindOptions('CA', { kind: 'gst_hst' }, own).map((o) => o.label)).toEqual(['GST/HST number', 'QST number', 'PST number', 'jhfjhg number', 'Other']);
+    const opened = taxDraft(org('CA'));
+    const draft = addTaxRow(opened, 'CA', rates);
+    expect(taxKindPicked(draft.rows[1], own)).toBe('own:jhfjhg number');
+    // Nothing is unsaved, and nothing is wrong, until its number is typed; then it is sent by its name.
+    expect(sameTaxDraft(opened, draft)).toBe(true);
+    expect(taxPatch(draft, 'CA', org('CA'))).toBeNull();
+    const typed = changeTaxRow(draft, 2, { value: '555' });
+    expect(taxPatch(typed, 'CA', org('CA'))).toEqual({ registeredName: null, numbers: [{ kind: 'other', label: 'jhfjhg number', value: '555' }] });
+    // Once every tax has its box, the next is a kind of the country, as before.
+    expect(addTaxRow(draft, 'CA', rates).rows[2].kind).toBe('qst');
+  });
+
+  it('another type picked, and back: Other starts with no name, a name being typed keeps its box, and a saved one is known again', () => {
+    const own = ['jhfjhg number'];
+    const row = { id: 1, kind: 'gst_hst', label: '', value: '555' };
+    const picked = { ...row, ...pickTaxKind(row, 'own:jhfjhg number', own) };
+    expect([picked.kind, picked.label, isOwnTax(picked, own)]).toEqual(['other', 'jhfjhg number', true]);
+    const other = { ...picked, ...pickTaxKind(picked, 'other', own) };
+    expect([other.kind, other.label, isOwnTax(other, own)]).toEqual(['other', '', false]);
+    expect(isOwnTax({ ...other, label: 'jhfjhg number', typing: true }, own)).toBe(false);
+    expect(isOwnTax(taxDraft(org('CA', { registeredName: null, numbers: [{ kind: 'other', label: 'jhfjhg number', value: '555' }] })).rows[0], own)).toBe(true);
+    // The tax was removed, or its name changed: the number stays, under the name it was saved with.
+    expect(isOwnTax({ id: 1, kind: 'other', label: 'jhfjhg number', value: '555' }, [])).toBe(false);
+  });
+
+  it('Settings names the taxes charged, and Sell and Memberships name the numbers on the receipts and the taxes with none', () => {
+    const rates = [rate('HST', 13000), rate('jhfjhg')];
+    expect(taxesChargedLine([])).toBeNull();
+    expect(taxesChargedLine(rates)).toBe('Taxes you charge: HST 13% and jhfjhg 5%.');
+    const held = (...numbers) => org('CA', { registeredName: null, numbers });
+    const own = { kind: 'other', label: 'jhfjhg number', value: '555' };
+    expect(numbersOnReceipts(held(), rates)).toBeNull();
+    expect(numbersOnReceipts(org('CA', null), rates)).toBeNull();
+    expect(numbersOnReceipts(held(GST), rates)).toBe('On your receipts: GST/HST number 123456789 RT0001. If jhfjhg has a tax number of its own, add it too.');
+    expect(numbersOnReceipts(held(GST), [...rates, rate('PST')])).toBe('On your receipts: GST/HST number 123456789 RT0001. If jhfjhg and PST have tax numbers of their own, add them too.');
+    expect(numbersOnReceipts(held(GST, own), rates)).toBe('On your receipts: GST/HST number 123456789 RT0001 and jhfjhg number 555.');
+    // India's one GSTIN is for each part of its GST, Spain's NIF and VAT number are one, and the United States asks for none.
+    expect(numbersOnReceipts({ ...org('IN'), taxDetails: { registeredName: null, numbers: [{ kind: 'gstin', label: null, value: '18AABCU9603R1ZM' }] } }, [rate('CGST'), rate('SGST')])).toBe('On your receipts: GSTIN 18AABCU9603R1ZM.');
+    expect(numbersOnReceipts({ ...org('ES'), taxDetails: { registeredName: null, numbers: [{ kind: 'nif', label: null, value: 'B12345678' }] } }, [rate('IVA', 21000)])).toBe('On your receipts: NIF B12345678.');
+    expect(numbersOnReceipts({ ...org('US'), taxDetails: { registeredName: null, numbers: [{ kind: 'us_tax_id', label: null, value: '12-3456789' }] } }, [rate('City tax')])).toBe('On your receipts: Tax ID 12-3456789.');
   });
 });
 

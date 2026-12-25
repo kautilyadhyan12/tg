@@ -1,15 +1,20 @@
 // The tax numbers box in Settings' business details, and what it sends (ROADMAP 30a-i). Only the network is mocked.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ROLE_PRIVILEGES, TAX_DETAILS_WORDS } from '@app/shared';
 
 const updateOrg = vi.fn();
+const getRegister = vi.fn();
+vi.mock('../../api/registerApi', () => ({ registerService: { get: getRegister } }));
 vi.mock('../../api/orgsApi', async (original) => ({ ...(await original()), orgService: { updateOrg } }));
 vi.mock('../../pages/console/consoleOrgs', async (original) => ({ ...(await original()), refreshConsoleOrgsAfterChange: () => undefined }));
 vi.mock('../../pages/console/useWebsiteShows', async (original) => ({ ...(await original()), useWebsiteShows: () => ({ address: false, phone: false, email: false }) }));
 const GymDetailsPanel = (await import('./GymDetailsPanel')).default;
 
+beforeEach(() => {
+  getRegister.mockResolvedValue({ tax: { included: false, rates: [] } });
+});
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -65,9 +70,37 @@ describe('tax numbers in Settings', () => {
     expect(within(box()).getAllByRole('textbox').map((el) => el.getAttribute('aria-label'))).toEqual(['GST/HST number', 'PST number']);
   });
 
+  it('the taxes set on Sell and Memberships are named here with the button to them, and Add another number asks for the number of the one that has none', async () => {
+    getRegister.mockResolvedValue({ tax: { included: false, rates: [{ id: 'r1', name: 'HST', pcm: 13000 }, { id: 'r2', name: 'jhfjhg', pcm: 5000 }] } });
+    const gym = org('CA');
+    const kept = { registeredName: null, numbers: [{ kind: 'other', label: 'jhfjhg number', value: '555' }] };
+    updateOrg.mockResolvedValue({ data: { org: gym, postalAddress: null, taxDetails: kept } });
+    show(gym);
+    expect(await within(box()).findByText('Taxes you charge: HST 13% and jhfjhg 5%.')).toBeTruthy();
+    expect(within(box()).getByRole('link', { name: 'Open tax rates' }).getAttribute('href')).toBe('/console/harbour-fitness/sell#tax');
+    fireEvent.click(within(box()).getByRole('button', { name: 'Add another number' }));
+    // Its name is known, so there is only its number to type.
+    expect(within(box()).queryByLabelText('Name on the receipt')).toBeNull();
+    fireEvent.change(within(box()).getByRole('textbox', { name: 'jhfjhg number' }), { target: { value: '555' } });
+    // Leaving now would lose what was typed, so the button asks first.
+    fireEvent.click(within(box()).getByRole('button', { name: 'Open tax rates' }));
+    expect(within(box()).getByRole('group', { name: 'Leave this page?' })).toBeTruthy();
+    fireEvent.click(save());
+    await waitFor(() => expect(updateOrg).toHaveBeenCalledWith(gym.id, { taxDetails: kept }));
+  });
+
+  it('with no tax set, or where the taxes cannot be read, the boxes are as they were', async () => {
+    getRegister.mockRejectedValue(new Error('offline'));
+    show(org('CA'));
+    await waitFor(() => expect(getRegister).toHaveBeenCalled());
+    expect(within(box()).queryByTestId('taxes-charged')).toBeNull();
+    expect(within(box()).getByRole('textbox', { name: 'GST/HST number' })).toBeTruthy();
+  });
+
   it('whoever is not sent them sees no box', () => {
     show(org('CA', { taxDetails: null }));
     expect(screen.queryByRole('group', { name: 'Tax numbers' })).toBeNull();
+    expect(getRegister).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: 'Registered name' })).toBeNull();
   });
 });

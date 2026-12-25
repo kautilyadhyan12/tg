@@ -378,6 +378,29 @@ d("receipts (real Postgres)", () => {
   };
 
   it(
+    "a receipt names the staff member who took it by the name they typed, and never by the front of their email: on a sale, a payment and a refund of each",
+    async () => {
+      const owner = await makeUser("tax-named");
+      const gymId = await makeGym(owner, "Rcp Named Gym", TORONTO);
+      const numbers = await everyKind(gymId, owner);
+      const named = async () => await Promise.all(numbers.map(async (n) => (await receipt(gymId, n, owner.cookies)).by));
+      // As an account made with an email code starts, and as other sign-ups have left one.
+      for (const made of ["rcp-t-tax-named", "New User", "rcp-t-tax-named@example.com"]) {
+        await sql`UPDATE users SET display_name = ${made} WHERE id = ${owner.userId}`;
+        expect(await named(), made).toEqual([null, null, null, null]);
+        for (const n of numbers) expect((await get(receiptUrl(gymId, n), owner.cookies)).body).not.toContain("rcp-t-tax-named");
+      }
+      // Typed in Your account, it is on every one of them; the email's own word with a capital is a name typed.
+      for (const typed of ["Sam Desk", "Rcp-t-tax-named"]) {
+        const saved = await send("PATCH", "/v1/users/me", owner.cookies, { displayName: typed });
+        expect(saved.statusCode, saved.body).toBe(200);
+        expect(await named()).toEqual([typed, typed, typed, typed]);
+      }
+    },
+    T,
+  );
+
+  it(
     "a receipt shows the tax numbers its own business had when it was given: never next door's, never later ones, on a sale, a payment and a refund of each; and only its owner reads or changes them",
     async () => {
       const owner = await makeUser("tax-owner");

@@ -5,7 +5,9 @@
 // gym's day boundary the moment it is drawn — and `gymDetailsPatch` is what
 // stops a rename putting a paying gym's currency on the table.
 import { describe, expect, it, vi, afterEach } from 'vitest';
+import { SUPPORTED_COUNTRIES, orgWords } from '@app/shared';
 import {
+  currencyLine,
   canManageOrg,
   gymDetailsDraft,
   gymDetailsPatch,
@@ -365,5 +367,16 @@ describe("an Indian gym's mobile for payments in Settings (1d-i)", () => {
   it('a number that is not an Indian mobile stops Save and says why', () => {
     expect(gymDetailsProblem({ ...gymDetailsDraft(gym), billingMobile: '020 2612 3456' }, 'gym')).toBe("This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.");
     expect(gymDetailsProblem({ ...gymDetailsDraft(gym), billingMobile: '' }, 'gym')).toBeNull();
+  });
+});
+
+describe('the two currencies, as a person reads them (Kd, 2026-12-25)', () => {
+  it('what members pay in and what the business pays KWAZO in, in every country, with no code left on its own', () => {
+    const line = (country, currencyDisplay, orgType = 'gym') => currencyLine({ country, currencyDisplay }, orgWords(orgType));
+    expect(line('CA', 'USD')).toBe('Your members pay you in Canadian dollars (CAD). You pay KWAZO in US dollars (USD).');
+    expect(line('US', 'USD')).toBe('Your members pay you in US dollars (USD). You pay KWAZO in US dollars too.');
+    expect(line('IN', 'INR')).toBe('Your members pay you in Indian rupees (INR). You pay KWAZO in Indian rupees too.');
+    expect(line(null, 'USD')).toBe('You pay KWAZO in US dollars (USD).');
+    for (const country of SUPPORTED_COUNTRIES) expect(line(country, 'USD'), country).toMatch(/^Your members pay you in [A-Za-z ]+ \([A-Z]{3}\)\. You pay KWAZO in US dollars( \(USD\)| too)\.$/);
   });
 });

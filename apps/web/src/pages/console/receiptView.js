@@ -143,7 +143,7 @@ function basketLines(receipt, money, taxDetail) {
   return lines;
 }
 
-/** The notes under the lines: the refunds noted against a payment or a sale (18p), and who took it. */
+/** The notes under the lines: the refunds noted against a payment or a sale (18p). */
 export function receiptNotes(receipt) {
   const money = (minor) => formatMinor(minor, receipt.currency);
   const notes = [];
@@ -153,7 +153,6 @@ export function receiptNotes(receipt) {
       notes.push(`${money(r.amountMinor)} given back${what} on ${shortDay(r.on)} (refund receipt #${String(r.number)}).`);
     }
   }
-  if (receipt.by !== null) notes.push(`${receipt.kind === 'refund' ? 'Refunded' : 'Served'} by ${receipt.by}.`);
   return notes;
 }
 
@@ -161,6 +160,11 @@ export function receiptNotes(receipt) {
 export function receiptPerson(receipt) {
   if (receipt.person !== null) return receipt.person;
   return receipt.personDeleted ? 'A deleted member' : 'Walk-in';
+}
+
+/** The staff member who took it, or gave the refund; null for one paid online, and for staff who have not typed a name. */
+export function receiptStaff(receipt) {
+  return receipt.by ?? null;
 }
 
 /** Who paid, where somebody else on the gym's list pays for this person (18i): "Paid by
@@ -240,7 +244,7 @@ export function receiptPrintHtml(receipt) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(`${receiptTitle(receipt)} · ${receipt.gym.name}`)}</title><style>${PAPER_CSS}</style></head><body><div class="r">
 <div class="head"><div class="gym">${e(receipt.gym.name)}</div>${registered === null ? '' : legal(registered)}${receipt.gym.address === null ? '' : `<div class="addr">${e(receipt.gym.address)}</div>`}${receiptTaxNumbers(receipt).map(legal).join('')}<div class="kind">${paperName(receipt)}</div></div>
 ${cancelled === null ? '' : `<div class="cancel">${e(cancelled)}</div>`}
-<table class="meta"><tr><td>${receipt.document === 'tax_invoice' ? 'Invoice no.' : 'Receipt no.'}</td><td>${e(String(receipt.number))}</td></tr><tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr><tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}</table>
+<table class="meta"><tr><td>${receipt.document === 'tax_invoice' ? 'Invoice no.' : 'Receipt no.'}</td><td>${e(String(receipt.number))}</td></tr><tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr><tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}${receiptStaff(receipt) === null ? '' : `<tr><td>Staff</td><td>${e(receiptStaff(receipt))}</td></tr>`}</table>
 <table class="items"><thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead><tbody>${rows}</tbody></table>
 ${notes.length === 0 ? '' : `<div class="notes">${notes.map((n) => `<p>${e(n)}</p>`).join('')}</div>`}
 <div class="foot">Thank you.</div>

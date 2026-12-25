@@ -427,9 +427,9 @@ describe('the gym’s own details', () => {
     expect(screen.getByText('Type the city your gym is in.')).toBeTruthy();
   });
 
-  it('says what KWAZO bills in, what members pay in, and that both follow the country', async () => {
+  it('says what members pay in, and what the business pays KWAZO in', async () => {
     await openSettings();
-    expect(screen.getByText('KWAZO bills you in USD. Your prices for members are in USD. Both follow your country.')).toBeTruthy();
+    expect(screen.getByText('Your members pay you in US dollars (USD). You pay KWAZO in US dollars too.')).toBeTruthy();
   });
 
   it('asks the server NOTHING until something actually changes', async () => {
@@ -621,7 +621,7 @@ describe('the gym’s own details', () => {
     await screen.findByText('Saved.');
     // The money line follows the row the server sent back, so an owner sees the
     // consequence of the change they just made.
-    await waitFor(() => expect(screen.getByText('KWAZO bills you in INR. Your prices for members are in INR. Both follow your country.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Your members pay you in Indian rupees (INR). You pay KWAZO in Indian rupees too.')).toBeTruthy());
   });
 
   /** Without this the shell's gym name, "Your gyms" and the Overview header all
@@ -724,7 +724,7 @@ describe('a gym with no country on record', () => {
     await drawGym();
     await screen.findByLabelText('Gym name');
     expect(screen.getByText(/don't have your country on record/i)).toBeTruthy();
-    expect(screen.getByText('KWAZO bills you in USD.')).toBeTruthy();
+    expect(screen.getByText('You pay KWAZO in US dollars (USD).')).toBeTruthy();
     expect(screen.getByLabelText('Country').textContent).toContain('Choose a country');
   });
 

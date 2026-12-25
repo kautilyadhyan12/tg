@@ -138,9 +138,9 @@ describe('the rest of a receipt', () => {
     expect(cancelledLine(refund({ cancelled: true }))).toBe('Voided. This refund no longer counts.');
   });
 
-  it('the notes: refunds against a payment, and who took it', () => {
-    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000 }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (refund receipt #13).', 'Served by Sam.']);
-    expect(receiptNotes(refund())).toEqual(['Refunded by Sam.']);
+  it('the notes: refunds against a payment', () => {
+    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000 }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (refund receipt #13).']);
+    expect(receiptNotes(refund())).toEqual([]);
     expect(receiptNotes(sale({ by: null }))).toEqual([]);
     expect(receiptNotes(sale({ by: null, refunds: [{ number: 44, on: '2026-10-16', amountMinor: 250 }] }))).toEqual(['$2.50 given back on 16 Oct 2026 (refund receipt #44).']);
   });
@@ -158,11 +158,14 @@ describe('the receipt on paper', () => {
     expect(html.startsWith('<!doctype html>')).toBe(true);
     expect(html).toContain('<title>Receipt #12 · Iron Works</title>');
     expect(html).toContain('<div class="gym">Iron Works</div><div class="addr">12 High Street</div><div class="kind">Receipt</div>');
-    expect(html).toContain('<tr><td>Receipt no.</td><td>12</td></tr><tr><td>Date</td><td>15 Oct 2026</td></tr><tr><td>For</td><td>Maya Patel</td></tr>');
+    expect(html).toContain('<tr><td>Receipt no.</td><td>12</td></tr><tr><td>Date</td><td>15 Oct 2026</td></tr><tr><td>For</td><td>Maya Patel</td></tr><tr><td>Staff</td><td>Sam</td></tr></table>');
+    // Paid online, or taken by staff who typed no name: nobody is named, on paper as on screen.
+    expect(receiptPrintHtml(payment({ by: null }))).not.toContain('Staff');
+    expect(receiptPrintHtml(payment({ by: '<b>Sam</b>' }))).toContain('<td>Staff</td><td>&lt;b&gt;Sam&lt;/b&gt;</td>');
     expect(html).toContain(
       '<tbody><tr><td>Gold Monthly, 15 Oct – 14 Nov 2026</td><td class="amt">$50.00</td></tr><tr><td>Sales tax 8.25%</td><td class="amt">$4.13</td></tr><tr class="total"><td>Total</td><td class="amt">$54.13</td></tr><tr class="strong"><td>Paid by cash</td><td class="amt">$54.13</td></tr></tbody>',
     );
-    expect(html).toContain('<div class="notes"><p>$10.00 given back on 16 Oct 2026 (refund receipt #13).</p><p>Served by Sam.</p></div>');
+    expect(html).toContain('<div class="notes"><p>$10.00 given back on 16 Oct 2026 (refund receipt #13).</p></div>');
     expect(html).not.toContain('class="cancel"');
   });
 
@@ -297,7 +300,7 @@ describe('who paid, where somebody else pays for the person (18i)', () => {
 
   it('the paper names the payer under who it is for, as words', () => {
     const html = receiptPrintHtml(payment({ paidBy: '<b>Priya</b>' }));
-    expect(html).toContain('<tr><td>For</td><td>Maya Patel</td></tr><tr><td>Paid by</td><td>&lt;b&gt;Priya&lt;/b&gt;</td></tr></table>');
+    expect(html).toContain('<tr><td>For</td><td>Maya Patel</td></tr><tr><td>Paid by</td><td>&lt;b&gt;Priya&lt;/b&gt;</td></tr><tr><td>Staff</td><td>Sam</td></tr></table>');
     expect(receiptPrintHtml(payment())).not.toContain('Paid by</td>');
   });
 });

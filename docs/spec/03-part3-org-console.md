@@ -4784,6 +4784,12 @@ of them works out a rate, and no help page of theirs was found that prints a tax
 - **Japan:** a rate's tax is rounded once for the whole sale (`basketAmounts`).
 - **A missing number** is asked for on a receipt that charged tax and beside the tax rates, only of whoever may add it,
   never in the United States. A receipt already given is said to stay as it was.
+- **The taxes and their numbers are named to each other.** Tax numbers says which taxes are charged, with a button to the tax
+  rates. The country's usual tax goes with the country's number (HST with the GST/HST number, CGST with the GSTIN); a tax
+  nobody has listed gets a type by its own name ("Bottle fee number"), and Add another number opens on the first with no
+  number. The Tax page, on Sell and on Memberships, names the numbers on the receipts and asks after a tax with none.
+- **"Staff: Sam Desk"** on a receipt is the name that person typed. One made from an email address is left off; **Your
+  name** in Your account is where it is typed.
 - **Every owner is emailed** when one changes, and Staff activity says so; neither repeats the number.
 - **The payments download** has a last column, "Tax numbers on receipt".
 - **The member's receipt in the phone app** is sent without any of this until Stage 5 item 16e.

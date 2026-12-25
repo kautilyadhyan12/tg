@@ -9,7 +9,7 @@ import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
 import { placeFor } from './consolePlaces';
 import { viewerPrivileges } from './consoleView';
-import { missingTaxNumber } from './taxNumbersView';
+import { missingTaxNumber, numbersOnReceipts } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -286,6 +286,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
   const full = rates.length >= TAX_RATES_MAX;
   // A business that charges tax with no tax number on its receipts, for whoever may add one (30a-i).
   const missing = missingTaxNumber(org);
+  const onReceipts = numbersOnReceipts(org, rates);
   const [draft, setDraft] = useState(null);
   const [state, setState] = useState({ busy: false, error: null, done: null });
   const [asking, setAsking] = useState(null);
@@ -362,6 +363,14 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
           <h2 className="c-h2">Tax rates</h2>
           <p className="c-s14 c-t2 m-0">{`${taxLine(page.tax)} Sell and Memberships share these tax rates.`}</p>
           {otherTo !== null ? <PlaceLink to={otherTo}>{use === 'memberships' ? 'Open Sell' : 'Open Memberships'}</PlaceLink> : null}
+          {onReceipts !== null && rates.length > 0 ? (
+            <span className="flex flex-wrap items-center gap-2" data-testid="tax-numbers-held">
+              <span className="c-s14 c-t1">{onReceipts}</span>
+              <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'taxNumbers')} guard={draft !== null}>
+                Open tax numbers
+              </PlaceLink>
+            </span>
+          ) : null}
           {missing !== null && rates.length > 0 ? (
             <span className="flex flex-wrap items-center gap-2" data-testid="tax-number-missing">
               <span className="c-s14 c-t1">{missing.line}</span>

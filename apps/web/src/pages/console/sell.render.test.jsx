@@ -1128,6 +1128,23 @@ describe('products and tax', () => {
     expect(within(taxBox()).queryByRole('group', { name: 'What charges Sales tax 8.25%' })).toBeNull();
   });
 
+  it("the Tax box: whoever may change the business's tax numbers reads which are on its receipts, and that a tax with none may have its own", async () => {
+    const rates = [{ ...RATE, name: 'HST', pcm: 13000 }, { ...RATE, id: 'r2', name: 'jhfjhg', pcm: 5000 }];
+    svc.get.mockResolvedValue(page({ tax: { included: false, rates } }));
+    const taxDetails = { registeredName: null, numbers: [{ kind: 'gst_hst', label: null, value: '123456789 RT0001' }] };
+    open({ ...ORG, country: 'CA', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    const line = within(taxBox()).getByTestId('tax-numbers-held');
+    expect(within(line).getByText('On your receipts: GST/HST number 123456789 RT0001. If jhfjhg has a tax number of its own, add it too.')).toBeTruthy();
+    expect(within(line).getByRole('link', { name: 'Open tax numbers' }).getAttribute('href')).toMatch(/\/settings#tax-numbers$/);
+  });
+
+  it('the Tax box: nobody else is told of the tax numbers', async () => {
+    open({ ...ORG, country: 'CA', taxDetails: null });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    expect(within(taxBox()).queryByTestId('tax-numbers-held')).toBeNull();
+  });
+
   it('the Tax box: products and memberships are ticked in one box, and Save pressed again after a failure sends only the half not saved', async () => {
     const GOLD = { id: 'mt-gold', name: 'Gold Monthly', taxRateIds: [] };
     const productsSaved = page({ products: [TOWEL, product({ taxRateIds: [] })], membershipTypes: [GOLD] });

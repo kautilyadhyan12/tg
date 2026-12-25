@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GYM_POSTAL_ADDRESS_MAX_CHARS, memberCurrencyForCountry, orgWords } from '@app/shared';
+import { GYM_POSTAL_ADDRESS_MAX_CHARS, orgWords } from '@app/shared';
 import { Loader2 } from 'lucide-react';
 import Select from '../common/Select';
 import { ConsoleFailed } from './ConsoleStates';
@@ -8,6 +8,7 @@ import TaxNumbersFields from './TaxNumbersFields';
 import { useSettingsState } from './settingsSectionState';
 import { closedCountryLine, countryOptions, detectTimezone, viewerPrivileges } from '../../pages/console/consoleView';
 import {
+  currencyLine,
   canManageOrg,
   gymDetailsDraft,
   gymDetailsPatch,
@@ -17,9 +18,11 @@ import {
 } from '../../pages/console/gymDetailsView';
 import { canManageBilling, readOnlyNote } from '../../pages/console/billingView';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
-import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
+import { SETTINGS_SECTION, placeFor } from '../../pages/console/consolePlaces';
 import { detailsLine } from '../../pages/console/settingsView';
 import { taxDraftIn } from '../../pages/console/taxNumbersView';
+import { useTaxRates } from '../../pages/console/useTaxRates';
+import { canOpenSell } from '../../pages/console/sellView';
 import { orgService, errorText } from '../../api/orgsApi';
 import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
@@ -60,7 +63,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   // The words this panel speaks (roadmap 2b) — a studio owner edits a
   // studio's details, not a gym's.
   const words = orgWords(org?.orgType);
-  const memberCurrency = memberCurrencyForCountry(org?.country ?? null);
 
   // `countryOptions` walks the shared supported list through `Intl` and depends
   // on nothing, so it is computed once.
@@ -158,7 +160,10 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   );
 
   // The side list's line is what the gym holds; Not saved while the boxes differ from it.
-  useSettingsState({ line: detailsLine(serverOrg), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
+  const unsaved = allowed && gymDetailsPatch(draft, serverOrg) !== null;
+  useSettingsState({ line: detailsLine(serverOrg), unsaved });
+  // The taxes set on Sell and Memberships: each can have its number here.
+  const rates = useTaxRates(org?.id, allowed && Boolean(serverOrg?.taxDetails) && canOpenSell(privileges));
 
   if (!allowed) return null;
 
@@ -278,9 +283,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
             is right even on a gym whose country was never stored. */}
         <div className="c-callout c-callout-info c-stack-xs">
           <p className="c-s14 c-t1">
-            {memberCurrency === null
-              ? `KWAZO bills you in ${org.currencyDisplay}.`
-              : `KWAZO bills you in ${org.currencyDisplay}. Your prices for ${words.people} are in ${memberCurrency}. Both follow your country.`}
+            {currencyLine(org, words)}
           </p>
           {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
           {countryOnRecord ? null : (
@@ -325,7 +328,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
           />
         </Field>
 
-        {serverOrg?.taxDetails ? <TaxNumbersFields draft={draft.tax} country={draft.country} onChange={(tax) => edit('tax', tax)} /> : null}
+        {serverOrg?.taxDetails ? <TaxNumbersFields draft={draft.tax} country={draft.country} rates={rates} ratesTo={placeFor(org.slug, privileges, 'sellTax')} guard={unsaved} onChange={(tax) => edit('tax', tax)} /> : null}
 
         {draft.country === 'IN' && canManageBilling(viewerPrivileges(org)) ? (
           <Field label="Owner's mobile number">

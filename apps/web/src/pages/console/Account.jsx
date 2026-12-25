@@ -1,9 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { ACCOUNT_UNDO_DAYS, ownedGymLine } from '@app/shared';
 import { authService } from '../../api/authApi';
+import { userService } from '../../api/userApi';
 import { errorCode, errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
 import { consoleOrgsSnapshot, ensureConsoleOrgs, refreshConsoleOrgsAfterChange, subscribeConsoleOrgs } from './consoleOrgs';
@@ -17,8 +18,71 @@ import { handOverPath, leavesOnDelete, namesText, ownedForDelete } from '../dele
 // The third look (V11-e; boards `Account`, `PhoneSettingsDesk`): opened from your name at the foot
 // of the menu, or from More on a phone; each step in the one Delete account box.
 
+/** The name the sign-up made from the email, which nobody typed. */
+const madeFromEmail = (name, email) => name !== '' && name === email.split('@')[0];
+
+/** Your name, as staff, members and receipts see it (30a-i): an account made with an email code starts on the front of the
+ *  email, and the console had nowhere to change it. */
+function YourName({ user, onSaved }) {
+  const saved = user?.displayName || '';
+  const [typed, setTyped] = useState(null);
+  const [state, setState] = useState({ busy: false, error: null, done: false });
+  const value = typed ?? saved;
+  const changed = value.trim() !== '' && value.trim() !== saved;
+  const save = async (e) => {
+    e.preventDefault();
+    if (state.busy || !changed) return;
+    setState({ busy: true, error: null, done: false });
+    try {
+      const res = await userService.updateProfile({ displayName: value.trim() });
+      onSaved({ displayName: res.data?.user?.displayName ?? value.trim() });
+      setTyped(null);
+      setState({ busy: false, error: null, done: true });
+    } catch (err) {
+      setState({ busy: false, error: errorText(err, "We couldn't save your name. Try again."), done: false });
+    }
+  };
+  return (
+    <form className="c-card c-acct" aria-label="Your name" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={(e) => void save(e)}>
+      <label className="c-field">
+        <span className="c-h2">Your name</span>
+        <span className="c-hint">Your team and your members see it, and it is on receipts for the payments you take.</span>
+        <input
+          type="text"
+          className="c-input"
+          autoComplete="name"
+          maxLength={100}
+          aria-label="Your name"
+          value={value}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setState({ busy: false, error: null, done: false });
+          }}
+        />
+      </label>
+      {madeFromEmail(saved, user?.email || '') ? <p className="c-s14 c-t1 m-0">This came from your email, so it isn&apos;t on receipts. Type the name you go by.</p> : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="c-btn c-btn-p" disabled={!changed || state.busy}>
+          {state.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+          {state.busy ? 'Saving…' : 'Save name'}
+        </button>
+        {state.done ? (
+          <p className="c-s14 c-t1 m-0" role="status">
+            Saved.
+          </p>
+        ) : null}
+      </div>
+      {state.error !== null ? (
+        <p className="c-s14 m-0" style={{ color: 'var(--bad)' }} role="alert">
+          {state.error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
 export default function Account() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   // The console's one read of the person's places, every one: those they run and those they train at.
   const kept = useSyncExternalStore(subscribeConsoleOrgs, consoleOrgsSnapshot);
@@ -102,6 +166,8 @@ export default function Account() {
           {email}
         </p>
       ) : null}
+
+      <YourName user={user} onSaved={updateUser} />
 
       <section className="c-card c-acct" aria-label="Delete account" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <h2 className="c-h2 m-0">Delete account</h2>
