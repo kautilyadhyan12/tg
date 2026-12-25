@@ -1,0 +1,194 @@
+{
+  "id": "flat_bench_press_wide_grip",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_chest",
+      "upper_chest"
+    ],
+    "also": [
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Flat Bench Press, Wide Grip",
+      "otherNames": [
+        "Wide-grip bench press",
+        "Wide-grip barbell bench press"
+      ],
+      "about": "A bench press with your hands wider than usual. It moves more of the work to your chest and less to your triceps, and puts more load on your shoulders.",
+      "steps": [
+        "Lie on the bench with your eyes under the bar and your feet flat on the floor.",
+        "Pull your shoulder blades back and down. Keep your head, upper back and hips on the bench, with a small natural arch in your back.",
+        "Hold the bar wider than one and a half times your shoulders, often near the rings marked on it. Wrap your thumbs around it and keep your wrists straight.",
+        "Breathe in, tighten your body and lift the bar off the rack with straight arms, until it is over your shoulders.",
+        "Lower the bar slowly, for about 2 seconds, to the middle or lower part of your chest. Do not let your elbows go straight out to the sides.",
+        "Touch your chest lightly, without bouncing.",
+        "Push your feet into the floor and press the bar up and slightly back, until your arms are straight over your shoulders.",
+        "After the last rep, move the bar back until it touches the rack, then lower it into the hooks."
+      ],
+      "mistakes": [
+        {
+          "id": "bar_bounces",
+          "says": "Bouncing the bar off your chest, which risks injury. Lower it slowly and touch your chest lightly."
+        },
+        {
+          "id": "hips_off_bench",
+          "says": "Hips lift off the bench, so you lose your balance. Keep them down and push your feet into the floor."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Bring them in to about 45 to 75 degrees from your body."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bent back. Hold the bar low in your palms, with your wrists straight above your elbows."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades pulled back and down for the whole set."
+        },
+        {
+          "id": "uneven",
+          "says": "One side goes up first. Use less weight, and press both hands up at the same speed."
+        }
+      ],
+      "cautions": [
+        "A wide grip puts more load on your shoulders and chest tendons. Widen it a little at a time, with less weight.",
+        "Lift heavy only with a spotter, or in a rack with its safety arms set just below your chest.",
+        "Always wrap your thumbs around the bar. Without them it can roll out of your hands onto your chest or face.",
+        "If your shoulders hurt, go back to a medium grip."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "Frontiers in Physiology, 2024: bench press technique and shoulder loads (grip width)",
+      "url": "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2024.1393235/full"
+    },
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Bench Press",
+      "url": "https://exrx.net/WeightExercises/PectoralSternal/BBBenchPress"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Bench Press",
+      "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bench-press"
+    }
+  ],
+  "clip": {
+    "file": "a0dd8ba9311e6d4176794fa381be1c08f8443c0ba57b251c3e87c4f92d9d633d.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 82923,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CECDD2",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CECDD2",
+        "#CBCACE"
+      ],
+      "right": [
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CDCCD1",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0"
+      ]
+    },
+    "floor": {
+      "at": 516,
+      "colour": "#7F807F"
+    }
+  },
+  "picture": {
+    "file": "664cfcf3e01b633c34c277462c4afa02db5b6b9b782905088d34faa20a253da9.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 23496,
+    "ground": "#CCCBD0",
+    "wall": {
+      "left": [
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CECDD2",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CECDD2",
+        "#CBCACF"
+      ],
+      "right": [
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCCD1",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0",
+        "#CCCBD0"
+      ]
+    },
+    "floor": {
+      "at": 516,
+      "colour": "#7E8180"
+    },
+    "small": {
+      "file": "81a38d1e6e2b221c28551d08611b2bdf5ee88b07f566dbecbbb8ae2bdd43e426.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 4038
+    }
+  },
+  "tracked": {
+    "file": "0a0780fda54924c71dfe51747a2a9420a85326a07df534d2964a505d85aeced3.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 15586,
+    "points": null
+  }
+}

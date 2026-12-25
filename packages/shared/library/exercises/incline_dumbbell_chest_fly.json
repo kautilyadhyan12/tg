@@ -1,0 +1,330 @@
+{
+  "id": "incline_dumbbell_chest_fly",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "upper_chest"
+    ],
+    "also": [
+      "lower_chest",
+      "front_delts",
+      "biceps",
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "brachialis",
+      "triceps_long",
+      "triceps_lateral",
+      "forearm_flexors",
+      "lats",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Incline Dumbbell Chest Fly",
+      "otherNames": [
+        "Incline dumbbell fly",
+        "Incline fly"
+      ],
+      "about": "You lie back on a bench that slopes up and open your arms wide with a dumbbell in each hand, then bring them back together. It works the upper chest.",
+      "steps": [
+        "Set the bench to about 30 degrees. Pick light dumbbells, much lighter than you would press.",
+        "Sit with your feet flat and the dumbbells on your thighs, then bring them up one at a time as you lie back.",
+        "Pull your shoulder blades back and down. Keep your head, upper back and hips on the bench.",
+        "Hold the dumbbells over your upper chest, palms facing each other and elbows slightly bent. Keep that same bend for the whole set.",
+        "Breathe in and open your arms wide and down, as if hugging a barrel, for 2 to 3 seconds.",
+        "Stop when you feel a stretch across your chest, with the dumbbells about level with it.",
+        "Breathe out and bring your arms back together the same way, squeezing your chest. Stop before the dumbbells touch.",
+        "After the last rep, bring the dumbbells back to your thighs, then sit up. Do not drop them."
+      ],
+      "mistakes": [
+        {
+          "id": "bends_into_press",
+          "says": "Elbows bend and straighten, which turns it into a press. Keep the same small bend for the whole rep."
+        },
+        {
+          "id": "elbows_too_straight",
+          "says": "Arms locked straight, which strains your elbows and biceps. Keep them slightly bent."
+        },
+        {
+          "id": "lowers_too_deep",
+          "says": "Elbows go far below the bench, which can hurt the front of your shoulders. Stop when you feel the stretch."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbells too heavy, so your shoulders take the strain. Go much lighter than you press."
+        },
+        {
+          "id": "bench_steep",
+          "says": "Bench too steep, so your shoulders do the work. Set it to about 30 degrees, and never above 45."
+        },
+        {
+          "id": "weights_drop",
+          "says": "Dropping the dumbbells fast, a common cause of chest and shoulder injury. Take 2 to 3 seconds to lower them."
+        },
+        {
+          "id": "shoulders_roll_or_shrug",
+          "says": "Shoulders roll forward or lift, so they do the work. Keep them back and down."
+        },
+        {
+          "id": "arches_back",
+          "says": "Back arches or hips lift, which strains your lower back. Keep your hips on the bench."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend. Keep them straight above your forearms."
+        },
+        {
+          "id": "clangs",
+          "says": "Dumbbells knock together at the top. Stop about 10 to 15 cm apart."
+        },
+        {
+          "id": "uses_momentum",
+          "says": "Swinging the dumbbells up. Move slowly and let your chest do the work."
+        }
+      ],
+      "cautions": [
+        "If you have a shoulder injury or an unstable shoulder, or have torn a chest muscle before, start very light or do not lower into a deep stretch.",
+        "Never swing the dumbbells up from the floor, and never drop them from the bottom."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Incline Fly",
+      "url": "https://exrx.net/WeightExercises/PectoralClavicular/DBInclineFly"
+    }
+  ],
+  "clip": {
+    "file": "ade47cc4723ad734132c0406be374e45bd88acb984ca2a5044f28533b1ecb81c.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 172153,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#BEBCBE",
+        "#C5C3C5",
+        "#C8C4C4",
+        "#CAC5C2",
+        "#C7C5C7",
+        "#B6B4B5",
+        "#A6A5A4",
+        "#A2A19F",
+        "#989796"
+      ],
+      "right": [
+        "#BEBCBE",
+        "#C6C4C6",
+        "#C9C5C4",
+        "#CCC5C1",
+        "#C7C5C7",
+        "#B8B6B8",
+        "#A7A5A4",
+        "#A09F9F",
+        "#989796"
+      ]
+    }
+  },
+  "picture": {
+    "file": "2158fb44ace6ea3b00ae5c7303f85699c23dffab6c4b6b1771ebe8c609ac7df5.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 37908,
+    "ground": "#BEBCBE",
+    "wall": {
+      "left": [
+        "#BEBCBE",
+        "#C5C4C4",
+        "#CAC8C9",
+        "#CAC8C9",
+        "#C6C4C6",
+        "#B5B3B4",
+        "#B1AFB0",
+        "#ACABAB",
+        "#A4A3A4"
+      ],
+      "right": [
+        "#BEBCBE",
+        "#C5C3C4",
+        "#CBC9CB",
+        "#CAC9CA",
+        "#C6C4C6",
+        "#B4B3B4",
+        "#ACABAB",
+        "#AAA8A9",
+        "#A4A3A4"
+      ]
+    },
+    "small": {
+      "file": "2b5a2e5036475edaf3449e1ce5916a4d609704f42115c1a8c4154bd717c201ce.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 5978
+    }
+  },
+  "tracked": {
+    "file": "a25e49cbd363e06761ef6a723d297a142ad539159031c88201c9dfe0153605f2.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 17028,
+    "points": [
+      [
+        0.515,
+        0.35
+      ],
+      [
+        0.499,
+        0.347
+      ],
+      [
+        0.489,
+        0.349
+      ],
+      [
+        0.477,
+        0.35
+      ],
+      [
+        0.529,
+        0.35
+      ],
+      [
+        0.539,
+        0.352
+      ],
+      [
+        0.549,
+        0.355
+      ],
+      [
+        0.457,
+        0.368
+      ],
+      [
+        0.567,
+        0.374
+      ],
+      [
+        0.495,
+        0.365
+      ],
+      [
+        0.531,
+        0.368
+      ],
+      [
+        0.345,
+        0.432
+      ],
+      [
+        0.664,
+        0.433
+      ],
+      [
+        0.174,
+        0.365
+      ],
+      [
+        0.83,
+        0.374
+      ],
+      [
+        0.12,
+        0.261
+      ],
+      [
+        0.916,
+        0.263
+      ],
+      [
+        0.094,
+        0.236
+      ],
+      [
+        0.939,
+        0.239
+      ],
+      [
+        0.121,
+        0.231
+      ],
+      [
+        0.915,
+        0.231
+      ],
+      [
+        0.133,
+        0.241
+      ],
+      [
+        0.903,
+        0.243
+      ],
+      [
+        0.409,
+        0.603
+      ],
+      [
+        0.599,
+        0.587
+      ],
+      [
+        0.23,
+        0.52
+      ],
+      [
+        0.785,
+        0.523
+      ],
+      [
+        0.265,
+        0.689
+      ],
+      [
+        0.732,
+        0.688
+      ],
+      [
+        0.277,
+        0.716
+      ],
+      [
+        0.704,
+        0.719
+      ],
+      [
+        0.174,
+        0.705
+      ],
+      [
+        0.786,
+        0.704
+      ]
+    ]
+  },
+  "starter": true
+}

@@ -1,0 +1,195 @@
+{
+  "id": "flat_bench_press_medium_grip",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_chest",
+      "upper_chest",
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "also": [
+      "serratus"
+    ],
+    "steady": [
+      "rotator_cuff",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Flat Bench Press, Medium Grip",
+      "otherNames": [
+        "Bench press",
+        "Barbell bench press",
+        "Flat barbell bench press"
+      ],
+      "about": "You lie on a flat bench, lower a barbell to your chest and press it back up. The medium grip shares the work between the chest, shoulders and triceps, and suits most people best.",
+      "steps": [
+        "Lie on the bench with your eyes under the bar and your feet flat on the floor.",
+        "Pull your shoulder blades back and down. Keep your head, upper back and hips on the bench, with a small natural arch in your back.",
+        "Hold the bar about one and a half times as wide as your shoulders, thumbs around it, wrists straight above your elbows.",
+        "Breathe in, tighten your body and lift the bar off the rack with straight arms, until it is over your shoulders.",
+        "Lower the bar slowly, for about 2 seconds, to the middle or lower part of your chest. Keep your elbows about 45 to 75 degrees from your body.",
+        "Touch your chest lightly, without bouncing.",
+        "Push your feet into the floor and press the bar up and slightly back, until your arms are straight over your shoulders.",
+        "After the last rep, move the bar back until it touches the rack, then lower it into the hooks."
+      ],
+      "mistakes": [
+        {
+          "id": "bar_bounces",
+          "says": "Bouncing the bar off your chest, which risks injury. Lower it slowly and touch your chest lightly."
+        },
+        {
+          "id": "hips_off_bench",
+          "says": "Hips lift off the bench, so you lose your balance. Keep them down and push your feet into the floor."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Bring them in to about 45 to 75 degrees from your body."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bent back. Hold the bar low in your palms, with your wrists straight above your elbows."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades pulled back and down for the whole set."
+        },
+        {
+          "id": "uneven",
+          "says": "One side goes up first. Use less weight, and press both hands up at the same speed."
+        }
+      ],
+      "cautions": [
+        "Lift heavy only with a spotter, or in a rack with its safety arms set just below your chest.",
+        "Always wrap your thumbs around the bar. Without them it can roll out of your hands onto your chest or face.",
+        "If your shoulders hurt, bring your hands a little closer and your elbows nearer to your body, or use dumbbells. Stop if it still hurts, and see a doctor or physiotherapist."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Bench Press",
+      "url": "https://exrx.net/WeightExercises/PectoralSternal/BBBenchPress"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Bench Press",
+      "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bench-press"
+    },
+    {
+      "name": "Frontiers in Physiology, 2024: bench press technique and shoulder loads (grip width)",
+      "url": "https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2024.1393235/full"
+    }
+  ],
+  "clip": {
+    "file": "7d26524f053c1d0b11162231c457966cbbf568dcf2c91f265d50a4a655589774.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 86832,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#C8CACE",
+        "#C8CACE",
+        "#CBCACE"
+      ],
+      "right": [
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#C8CACE",
+        "#C8CACC"
+      ]
+    },
+    "floor": {
+      "at": 516,
+      "colour": "#7D7D7E"
+    }
+  },
+  "picture": {
+    "file": "378e6eec40d3e487583d19c1d2c6782e432197f1505e9587a698378a66d4acfc.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 22564,
+    "ground": "#CBCACF",
+    "wall": {
+      "left": [
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACE",
+        "#CBCACF",
+        "#C8CACC",
+        "#C8CACC",
+        "#CBCACD"
+      ],
+      "right": [
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#CBCACF",
+        "#C8CACD",
+        "#C8CACB"
+      ]
+    },
+    "floor": {
+      "at": 516,
+      "colour": "#7D7E7E"
+    },
+    "small": {
+      "file": "1be52031b9926cb572b08ce857cc089a91cb7012680b73857ba86a6ae4e8656a.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3890
+    }
+  },
+  "tracked": {
+    "file": "d0b52e9b3f44886d163572998e436fbd31e36e30c53525f9a26f26d50a5822ad.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 14836,
+    "points": null
+  },
+  "starter": true
+}

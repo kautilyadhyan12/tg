@@ -1,0 +1,289 @@
+{
+  "id": "decline_dumbbell_bench_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_chest"
+    ],
+    "also": [
+      "triceps_long",
+      "triceps_lateral",
+      "front_delts",
+      "upper_chest"
+    ],
+    "steady": [
+      "serratus",
+      "biceps",
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Decline Dumbbell Bench Press",
+      "otherNames": [
+        "Decline dumbbell press"
+      ],
+      "about": "You press two dumbbells on a bench that slopes down, with your feet held under pads. It works the lower chest most, and each arm does its own share.",
+      "steps": [
+        "Set the bench to a low slope, about 15 to 30 degrees.",
+        "Sit at the high end with the dumbbells on your thighs, and hook your feet firmly under the pads.",
+        "Lie back, using your thighs to help bring the dumbbells to your chest one at a time.",
+        "Pull your shoulder blades back and down. Keep your head, upper back and hips on the bench and your wrists straight.",
+        "Press the dumbbells up until your arms are nearly straight over your chest.",
+        "Lower them slowly, for 2 to 3 seconds, to the sides of your lower chest. Keep your elbows about 45 to 60 degrees from your body.",
+        "Stop when your upper arms are about level with the floor and your forearms are upright.",
+        "Press the dumbbells up and slightly inward, without knocking them together.",
+        "After the last rep, bring the dumbbells back to your thighs. Do not drop them."
+      ],
+      "mistakes": [
+        {
+          "id": "bench_steep",
+          "says": "Bench too steep, which raises the pressure in your head and adds nothing. Stay between 15 and 30 degrees."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Bring them in a little."
+        },
+        {
+          "id": "bounce",
+          "says": "Dropping the dumbbells and bouncing back up. Lower them slowly."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades pulled back and down for the whole set."
+        },
+        {
+          "id": "struggles_into_place",
+          "says": "Struggling to lift the dumbbells into place. Use your thighs to help, and bring the dumbbells back to them when you finish."
+        },
+        {
+          "id": "no_spotter",
+          "says": "Lifting heavy with nobody near. Have a spotter, or know how to put the dumbbells down safely."
+        }
+      ],
+      "cautions": [
+        "Your head is lower than your hips. If you have high blood pressure, a heart condition, glaucoma or other eye pressure problems, or bad acid reflux, check with a doctor first.",
+        "Have a spotter when you lift heavy dumbbells here. They are hard to bring into place, and hard to put down.",
+        "If you have a hiatal hernia, check with a doctor first, or press on a flat or slightly raised bench."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Decline Bench Press",
+      "url": "https://exrx.net/WeightExercises/PectoralSternal/DBDeclineBenchPress"
+    }
+  ],
+  "clip": {
+    "file": "6069237c1cab8c0c03afc6674da4e7934b68bcba75f03ea7480b6934dd6752c9.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 183700,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7"
+      ],
+      "right": [
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7",
+        "#D5D4D7"
+      ]
+    }
+  },
+  "picture": {
+    "file": "8cc21d81faee07f27b04823ca8e0f8f9bc24c4335f038854b0e9a1ad4f9002a6.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 33258,
+    "ground": "#D5D4D7",
+    "wall": {
+      "left": [
+        "#D5D4D7",
+        "#D4D4D6",
+        "#D5D5D8",
+        "#D5D5D8",
+        "#D5D5D9",
+        "#D5D5D9",
+        "#D4D4D8",
+        "#D4D4D8",
+        "#D6D6D9"
+      ],
+      "right": [
+        "#D5D4D7",
+        "#D5D5D7",
+        "#D5D5D7",
+        "#D5D5D7",
+        "#D5D5D8",
+        "#D5D5D8",
+        "#D5D5D8",
+        "#D4D4D8",
+        "#D6D6D9"
+      ]
+    },
+    "small": {
+      "file": "6b16d51f9c5a3d71c7d7d70d09d74c9a1d66d754daf903f3eeec7235d4741cb1.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 5650
+    }
+  },
+  "tracked": {
+    "file": "94d69547e3cd2e80000d08cc4e0926352851afe2e27e971f2a467011f17d6944.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 17154,
+    "points": [
+      [
+        0.485,
+        0.661
+      ],
+      [
+        0.473,
+        0.691
+      ],
+      [
+        0.464,
+        0.697
+      ],
+      [
+        0.458,
+        0.702
+      ],
+      [
+        0.491,
+        0.688
+      ],
+      [
+        0.5,
+        0.692
+      ],
+      [
+        0.506,
+        0.697
+      ],
+      [
+        0.447,
+        0.742
+      ],
+      [
+        0.529,
+        0.737
+      ],
+      [
+        0.474,
+        0.664
+      ],
+      [
+        0.497,
+        0.663
+      ],
+      [
+        0.368,
+        0.73
+      ],
+      [
+        0.603,
+        0.726
+      ],
+      [
+        0.281,
+        0.741
+      ],
+      [
+        0.709,
+        0.743
+      ],
+      [
+        0.254,
+        0.527
+      ],
+      [
+        0.732,
+        0.523
+      ],
+      [
+        0.233,
+        0.484
+      ],
+      [
+        0.75,
+        0.474
+      ],
+      [
+        0.254,
+        0.478
+      ],
+      [
+        0.725,
+        0.472
+      ],
+      [
+        0.266,
+        0.489
+      ],
+      [
+        0.715,
+        0.485
+      ],
+      [
+        0.441,
+        0.415
+      ],
+      [
+        0.538,
+        0.406
+      ],
+      [
+        0.446,
+        0.288
+      ],
+      [
+        0.56,
+        0.282
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

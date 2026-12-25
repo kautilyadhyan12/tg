@@ -1,0 +1,319 @@
+{
+  "id": "decline_barbell_bench_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "lower_chest"
+    ],
+    "also": [
+      "triceps_long",
+      "triceps_lateral",
+      "front_delts",
+      "upper_chest"
+    ],
+    "steady": [
+      "serratus",
+      "biceps",
+      "lats",
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "barbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 8
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Decline Barbell Bench Press",
+      "otherNames": [
+        "Decline bench press",
+        "Decline barbell press"
+      ],
+      "about": "A bench press on a bench that slopes down, with your ankles held under pads. It works the lower chest most, with help from your triceps.",
+      "steps": [
+        "Set the bench to a low slope, about 15 to 20 degrees, on a bench with a rack and ankle pads.",
+        "Sit down, hook your ankles under the pads, then lie back until your eyes are under the bar.",
+        "Pull your shoulder blades back and down, and press your upper back into the bench.",
+        "Hold the bar slightly wider than your shoulders, thumbs around it, wrists straight above your elbows.",
+        "Have a spotter help you lift the bar out, until it is over your lower chest with your arms straight. Breathe in and tighten your body.",
+        "Lower it slowly, for about 2 seconds, to your lower chest. Keep your elbows about 45 to 60 degrees from your body.",
+        "Breathe out and press the bar up and slightly back, over your shoulders. Do not snap your elbows straight.",
+        "After the last rep, guide the bar back into the hooks with your spotter's help."
+      ],
+      "mistakes": [
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Bring them in to about 45 to 60 degrees from your body."
+        },
+        {
+          "id": "bar_bounces",
+          "says": "Bouncing the bar off your chest, which can hurt your ribs. Lower it slowly and touch lightly."
+        },
+        {
+          "id": "bench_steep",
+          "says": "Bench too steep, so blood rushes to your head and your shoulders strain. Stay between 15 and 30 degrees."
+        },
+        {
+          "id": "no_spotter",
+          "says": "Lifting with no spotter or safety arms. It is very hard to get out from under the bar here, so always have one of them."
+        },
+        {
+          "id": "thumbless_grip",
+          "says": "Thumbs not around the bar, so it can roll out of your hands. Wrap them around it."
+        },
+        {
+          "id": "bent_wrists",
+          "says": "Wrists bent back. Hold the bar low in your palms, with your wrists straight above your elbows."
+        },
+        {
+          "id": "uneven",
+          "says": "One side goes up first. Use less weight, and press both hands up at the same speed."
+        },
+        {
+          "id": "head_lifts_breath",
+          "says": "Lifting your head, or holding your breath for long, which raises the pressure in your head. Keep your head down and breathe on every rep."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades pulled back and down for the whole set."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Bar too heavy. Form breaks down quickly on this bench, so use a weight you can control for the whole set."
+        }
+      ],
+      "cautions": [
+        "Your head is lower than your hips. If you have high blood pressure, a heart condition, glaucoma or other eye pressure problems, or bad acid reflux, check with a doctor first.",
+        "Always use a spotter or safety arms when you lift heavy. A stuck bar is much harder to escape here than on a flat bench.",
+        "Keep your ankles locked under the pads, or you will slide toward your head.",
+        "If you have a shoulder problem, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Barbell Decline Bench Press",
+      "url": "https://exrx.net/WeightExercises/PectoralSternal/BBDeclineBenchPress"
+    },
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Barbell Bench Press (the same press on a flat bench)",
+      "url": "https://www.nasm.org/resource-center/exercise-library/barbell-bench-press"
+    }
+  ],
+  "clip": {
+    "file": "3ec9d9d5fe73281e28d13225dd7c7f3da94485a3f7f151cab482ffb7aa26d15d.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 114915,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CFCFCF",
+        "#CFCFCF",
+        "#D0D0D0",
+        "#D0D0D0",
+        "#D0D0D0",
+        "#CFCFCF",
+        "#D0D0D0",
+        "#D0D0D0",
+        "#CFD0D0"
+      ],
+      "right": [
+        "#CFCFCF",
+        "#CFD0D0",
+        "#CFD0CF",
+        "#CED0CF",
+        "#D0D0D0",
+        "#D0D0D0",
+        "#D0D0D0",
+        "#D0D0D0",
+        "#CFCFCF"
+      ]
+    },
+    "floor": {
+      "at": 468,
+      "colour": "#959896"
+    }
+  },
+  "picture": {
+    "file": "4f24d4c08eed81b3363695ee6db5f74fd729ac38307ab64add9b40ea72dac0d8.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 24040,
+    "ground": "#CFCFCF",
+    "wall": {
+      "left": [
+        "#CFCFCF",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D1D0D1"
+      ],
+      "right": [
+        "#CFCFCF",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0CFD0",
+        "#D0D0D0",
+        "#CFCECF",
+        "#CFCECF",
+        "#CFCECF",
+        "#D0D0D0"
+      ]
+    },
+    "floor": {
+      "at": 466,
+      "colour": "#969596"
+    },
+    "small": {
+      "file": "4d50c09b9f6bc18043e499968f4448a5c70cd147687e1244c4589cc73721784b.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3622
+    }
+  },
+  "tracked": {
+    "file": "dee082bdf45eff001d5ac315991c0732e00b904dfa7d2606a30b2a7e5326fa47.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13166,
+    "points": [
+      [
+        0.495,
+        0.612
+      ],
+      [
+        0.49,
+        0.627
+      ],
+      [
+        0.485,
+        0.63
+      ],
+      [
+        0.482,
+        0.635
+      ],
+      [
+        0.501,
+        0.625
+      ],
+      [
+        0.505,
+        0.627
+      ],
+      [
+        0.509,
+        0.629
+      ],
+      [
+        0.476,
+        0.656
+      ],
+      [
+        0.519,
+        0.651
+      ],
+      [
+        0.489,
+        0.61
+      ],
+      [
+        0.501,
+        0.609
+      ],
+      [
+        0.446,
+        0.636
+      ],
+      [
+        0.553,
+        0.639
+      ],
+      [
+        0.386,
+        0.638
+      ],
+      [
+        0.611,
+        0.639
+      ],
+      [
+        0.379,
+        0.525
+      ],
+      [
+        0.617,
+        0.526
+      ],
+      [
+        0.375,
+        0.497
+      ],
+      [
+        0.624,
+        0.499
+      ],
+      [
+        0.386,
+        0.498
+      ],
+      [
+        0.611,
+        0.499
+      ],
+      [
+        0.391,
+        0.505
+      ],
+      [
+        0.607,
+        0.505
+      ],
+      [
+        0.47,
+        0.481
+      ],
+      [
+        0.522,
+        0.479
+      ],
+      [
+        0.462,
+        0.38
+      ],
+      [
+        0.532,
+        0.393
+      ],
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

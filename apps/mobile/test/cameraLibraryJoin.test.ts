@@ -246,48 +246,98 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(SIXTY_FIVE_D.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["barbell_good_morning", "hip_extension_45_degree", "weight_plate_sit_up"]);
   });
 
-  // The first characters of each exercise's clip's and picture's names, written here once both were looked at beside its name
+  // 65e: four overhead presses are one movement with other equipment, seven bench and floor presses another (three of them the same bar and
+  // bench, told apart by the hands alone) and two flies a third, so a mixed-up join would still look right on the page and count.
+  const SIXTY_FIVE_E = [
+    ["barbell_overhead_press", "barbell-overhead-press", "Barbell Overhead Press", "counts"],
+    ["close_grip_kettlebell_floor_press", "kettlebell-floor-press", "Close-Grip Kettlebell Floor Press", "counts"],
+    ["decline_barbell_bench_press", "decline-barbell-bench-press", "Decline Barbell Bench Press", "counts"],
+    ["decline_dumbbell_bench_press", "decline-dumbbell-bench-press", "Decline Dumbbell Bench Press", "counts"],
+    ["decline_dumbbell_chest_fly", "decline-dumbbell-chest-fly", "Decline Dumbbell Chest Fly", "counts"],
+    ["dumbbell_shoulder_press", "dumbbell-shoulder-press", "Dumbbell Shoulder Press", "counts"],
+    ["flat_bench_press_close_grip", "flat-bench-press-close-grip", "Flat Bench Press, Close Grip", "counts"],
+    ["flat_bench_press_medium_grip", "flat-bench-press-medium-grip", "Flat Bench Press, Medium Grip", "counts"],
+    ["flat_bench_press_wide_grip", "flat-bench-press-wide-grip", "Flat Bench Press, Wide Grip", "counts"],
+    ["incline_barbell_bench_press", "incline-barbell-bench-press", "Incline Barbell Bench Press", "counts"],
+    ["incline_dumbbell_chest_fly", "incline-dumbbell-chest-fly", "Incline Dumbbell Chest Fly", "counts"],
+    ["kettlebell_overhead_press", "kettlebell-overhead-press", "Kettlebell Overhead Press", "counts"],
+    ["weight_plate_front_raise", "plate-front-raise", "Plate Front Raise", "counts"],
+    ["weight_plate_overhead_press", "plate-overhead-press", "Plate Overhead Press", "counts"],
+  ] as const;
+
+  it.each(SIXTY_FIVE_E)("65e, the worst thing: %s opens its own camera file, never a twin's with other equipment or another grip", (libraryId, key, name, level) => {
+    const page = LIBRARY.find((l) => l.id === libraryId);
+    expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+  });
+
+  it("65e: one starter for each of the four movements it brings, the shoulder press, the plate raise, the medium-grip bench press and the incline fly", () => {
+    expect(SIXTY_FIVE_E.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual([
+      "dumbbell_shoulder_press",
+      "flat_bench_press_medium_grip",
+      "incline_dumbbell_chest_fly",
+      "weight_plate_front_raise",
+    ]);
+  });
+
+  // The first characters of the names of each exercise's clip, picture, small picture and question picture, written here once they were looked
+  // at beside its name (the three flat bench presses' questions have no lines, so nothing else tells a twin's apart)
   // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
   // again is looked at and written here again.
-  const LOOKED_AT: readonly (readonly [string, string, string])[] = [
-    ["barbell_back_squat", "48dd2dde", "fa91a86a"],
-    ["barbell_forward_lunge", "be424aa6", "509760ab"],
-    ["barbell_front_squat", "484b58f1", "ea6c8b39"],
-    ["barbell_good_morning", "3f86290c", "42e2d497"],
-    ["barbell_hip_thrust", "30cfba3e", "aa372a20"],
-    ["barbell_overhead_squat", "0614360d", "c7675ae6"],
-    ["barbell_rack_pull", "a9141265", "bfe512c9"],
-    ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8"],
-    ["barbell_zercher_squat", "59ec41a7", "8b9144c5"],
-    ["calf_raise", "c27ed331", "178e6f4d"],
-    ["conventional_barbell_deadlift", "252e7af0", "550a335d"],
-    ["decline_sit_up", "945eff84", "ddf3e56d"],
-    ["dumbbell_hip_thrust", "7d6af662", "23f4c6d8"],
-    ["dumbbell_reverse_lunge", "05ede055", "48a23224"],
-    ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473"],
-    ["dumbbell_step_up", "6028b8fe", "95da88e6"],
-    ["hip_extension_45_degree", "24980eee", "3e2c87cc"],
-    ["kettlebell_deadlift", "dbcf4e0f", "0cc978c1"],
-    ["kettlebell_forward_lunge", "7f011eda", "6f6c3796"],
-    ["kettlebell_front_squat", "45b89d45", "027a48e7"],
-    ["kettlebell_goblet_squat", "468659ba", "4ca91617"],
-    ["prisoner_squat", "d563ad5a", "894897f8"],
-    ["pvc_front_squat", "11dfe689", "e685105c"],
-    ["pvc_overhead_squat", "762a89f7", "986f2b2a"],
-    ["pvc_snatch_grip_deadlift", "451c769c", "04a4377a"],
-    ["smith_machine_hip_thrust", "d4185819", "e2aebde1"],
-    ["smith_machine_split_squat", "82777de5", "35e35967"],
-    ["smith_machine_squat", "5bb9c289", "cd7a34ea"],
-    ["smith_machine_standing_calf_raise", "09d74c68", "ae9d58a2"],
-    ["squat", "3bf8c46d", "1b9cf02c"],
-    ["squat_jack", "4fd0fc13", "b74a75eb"],
-    ["squat_jump", "64f5369d", "18bc95b8"],
-    ["standing_dumbbell_calf_raise", "5a623201", "c2cbb513"],
-    ["sumo_barbell_deadlift", "438d97b0", "19281468"],
-    ["sumo_squat", "bb864771", "f9aec100"],
-    ["weight_plate_forward_lunge", "55112e94", "675878d1"],
-    ["weight_plate_goblet_squat", "1529031d", "78e82261"],
-    ["weight_plate_sit_up", "3594ce82", "32760d4d"],
+  const LOOKED_AT: readonly (readonly [string, string, string, string, string])[] = [
+    ["barbell_back_squat", "48dd2dde", "fa91a86a", "415bf002", "667a84b6"],
+    ["barbell_forward_lunge", "be424aa6", "509760ab", "9e4705e1", "aa8bf96c"],
+    ["barbell_front_squat", "484b58f1", "ea6c8b39", "18e0cf71", "ce6dd6d8"],
+    ["barbell_good_morning", "3f86290c", "42e2d497", "d3cf4a53", "0b863a74"],
+    ["barbell_hip_thrust", "30cfba3e", "aa372a20", "5da844f4", "569fecc1"],
+    ["barbell_overhead_press", "b796aa3e", "765ef765", "329d7db1", "5d433af2"],
+    ["barbell_overhead_squat", "0614360d", "c7675ae6", "ee04248b", "037262b8"],
+    ["barbell_rack_pull", "a9141265", "bfe512c9", "16590e85", "473c960c"],
+    ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8", "4599dee3", "6fce57ca"],
+    ["barbell_zercher_squat", "59ec41a7", "8b9144c5", "816553b9", "1e14fda8"],
+    ["calf_raise", "c27ed331", "178e6f4d", "50d51734", "1d733d20"],
+    ["close_grip_kettlebell_floor_press", "16239f5a", "36ad44a1", "0d48b948", "dc445046"],
+    ["conventional_barbell_deadlift", "252e7af0", "550a335d", "2fd07f57", "c2bcc0a3"],
+    ["decline_barbell_bench_press", "3ec9d9d5", "4f24d4c0", "4d50c09b", "dee082bd"],
+    ["decline_dumbbell_bench_press", "6069237c", "8cc21d81", "6b16d51f", "94d69547"],
+    ["decline_dumbbell_chest_fly", "12c6442f", "7c8e1e89", "657dd899", "1a67acad"],
+    ["decline_sit_up", "945eff84", "ddf3e56d", "1bba4b62", "39f82131"],
+    ["dumbbell_hip_thrust", "7d6af662", "23f4c6d8", "2a6706a2", "a491c2b1"],
+    ["dumbbell_reverse_lunge", "05ede055", "48a23224", "581b8598", "509a492e"],
+    ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473", "cd9f24fc", "a81312af"],
+    ["dumbbell_shoulder_press", "40fea0ab", "30df5c67", "b9dced67", "ffe9b540"],
+    ["dumbbell_step_up", "6028b8fe", "95da88e6", "99dfed9f", "d09833dd"],
+    ["flat_bench_press_close_grip", "9cde281e", "9802e063", "74afe1ee", "37d33db1"],
+    ["flat_bench_press_medium_grip", "7d26524f", "378e6eec", "1be52031", "d0b52e9b"],
+    ["flat_bench_press_wide_grip", "a0dd8ba9", "664cfcf3", "81a38d1e", "0a0780fd"],
+    ["hip_extension_45_degree", "24980eee", "3e2c87cc", "6bc4d3ac", "42cb7ce1"],
+    ["incline_barbell_bench_press", "a53f7cbb", "d1196d99", "f66328fe", "8f24b2b3"],
+    ["incline_dumbbell_chest_fly", "ade47cc4", "2158fb44", "2b5a2e50", "a25e49cb"],
+    ["kettlebell_deadlift", "dbcf4e0f", "0cc978c1", "90175759", "d6b6edc6"],
+    ["kettlebell_forward_lunge", "7f011eda", "6f6c3796", "aca42722", "ab2cfb2c"],
+    ["kettlebell_front_squat", "45b89d45", "027a48e7", "f536fb78", "f6624f73"],
+    ["kettlebell_goblet_squat", "468659ba", "4ca91617", "d113d698", "3bbaaa29"],
+    ["kettlebell_overhead_press", "f4f24154", "03f00f80", "89ff42f2", "7331b2b9"],
+    ["prisoner_squat", "d563ad5a", "894897f8", "a7bbdf7e", "377a0d79"],
+    ["pvc_front_squat", "11dfe689", "e685105c", "6bf8df17", "88239c2f"],
+    ["pvc_overhead_squat", "762a89f7", "986f2b2a", "f1d9aec6", "bc3973e9"],
+    ["pvc_snatch_grip_deadlift", "451c769c", "04a4377a", "48b853a7", "02e81c67"],
+    ["smith_machine_hip_thrust", "d4185819", "e2aebde1", "96f395b7", "6409ffea"],
+    ["smith_machine_split_squat", "82777de5", "35e35967", "cc668859", "5404a9d5"],
+    ["smith_machine_squat", "5bb9c289", "cd7a34ea", "bf5a7563", "53535548"],
+    ["smith_machine_standing_calf_raise", "09d74c68", "ae9d58a2", "4bbfad32", "349b49dc"],
+    ["squat", "3bf8c46d", "1b9cf02c", "2ecb7005", "3f39425c"],
+    ["squat_jack", "4fd0fc13", "b74a75eb", "0c6cfae3", "8083df72"],
+    ["squat_jump", "64f5369d", "18bc95b8", "c3db66ea", "70ddcb65"],
+    ["standing_dumbbell_calf_raise", "5a623201", "c2cbb513", "e9183ac8", "84ffbc71"],
+    ["sumo_barbell_deadlift", "438d97b0", "19281468", "d7369207", "7d82d3ac"],
+    ["sumo_squat", "bb864771", "f9aec100", "5381de9d", "44fdc8dc"],
+    ["weight_plate_forward_lunge", "55112e94", "675878d1", "7a12a155", "344e3701"],
+    ["weight_plate_front_raise", "14c2540e", "4c7ae9e0", "c8865aa1", "4c0a80e0"],
+    ["weight_plate_goblet_squat", "1529031d", "78e82261", "c4177745", "9c468c9d"],
+    ["weight_plate_overhead_press", "86f03f64", "984bfece", "0b2c740a", "1edc59a5"],
+    ["weight_plate_sit_up", "3594ce82", "32760d4d", "71d78473", "96e95054"],
   ];
 
   it("the worst thing: every exercise with a clip shows its own clip, picture, small picture and question picture, no two the same", () => {
@@ -296,7 +346,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(files.filter((f) => typeof f !== "string")).toEqual([]);
     expect(new Set(files).size).toBe(4 * LOOKED_AT.length);
     const byId = (a: readonly string[], b: readonly string[]) => (a[0] ?? "").localeCompare(b[0] ?? "");
-    expect(shown.map((e) => [e.id, e.clip?.file.slice(0, 8) ?? "", e.picture?.file.slice(0, 8) ?? ""]).sort(byId)).toEqual(LOOKED_AT.map((row) => [...row]).sort(byId));
+    expect(shown.map((e) => [e.id, e.clip?.file.slice(0, 8) ?? "", e.picture?.file.slice(0, 8) ?? "", e.picture?.small?.file.slice(0, 8) ?? "", e.tracked?.file.slice(0, 8) ?? ""]).sort(byId)).toEqual(LOOKED_AT.map((row) => [...row]).sort(byId));
   });
 
   it("65c: the Dumbbell Step-Up is the starter of its movement, and no other of the thirteen is one (their movements have theirs)", () => {
