@@ -141,5 +141,17 @@
         "source": "The hands climb little: at most 1.1 of a leg over the rep. Half way from the most a lunge's hands climb, 0.84 (9 people, as filmed and replayed), to a sumo deadlift high pull's, 1.36 (Barbell Sumo Deadlift High Pull3, shaken), its bar from the floor to the chin, rounded (54t-ii)."
       }
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.15,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.15 of their set's own best (244 reps of 9 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
 }

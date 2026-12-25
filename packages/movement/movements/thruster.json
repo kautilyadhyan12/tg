@@ -202,5 +202,25 @@
       "seen": "when-seen",
       "from": "Set by movement-check from 7 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 584 reps: beyond the furthest rep by half its distance from the middle rep (32.88; standing 3.38)."
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.04 of their set's own best (230 reps of 7 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "stance holds",
+        "room": 0.45,
+        "said": "Stance changed",
+        "next": "Keep your feet the same width apart.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.22 of the rule's line or less (55 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
 }

@@ -195,5 +195,39 @@
       "seen": "when-seen",
       "from": "Set by movement-check from 9 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 375 reps: beyond the furthest rep by half its distance from the middle rep (31; standing 3.22)."
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.07 of their set's own best (412 reps of 16 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "feet stay down",
+        "room": 0.45,
+        "said": "Feet lifted",
+        "next": "Keep your feet flat on the floor.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.43 of the rule's line or less (254 reps of 8 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      },
+      {
+        "rule": "feet stay in place",
+        "room": 0.45,
+        "said": "Feet shifted",
+        "next": "Keep your feet in one place.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.44 of the rule's line or less (254 reps of 8 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      },
+      {
+        "rule": "stance holds",
+        "room": 0.45,
+        "said": "Stance changed",
+        "next": "Keep your feet the same width apart.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.41 of the rule's line or less (153 reps of 6 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
 }

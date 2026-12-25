@@ -86,8 +86,9 @@ export class CameraSet {
   private readonly settings: CameraSettings;
   private readonly phone: PhoneMotion;
   private stages: Stages;
-  /** What the stages before the newest started afresh had counted and held: carried into everything given out. */
-  private carried = { reps: 0, heldMs: 0 };
+  /** What the stages before the newest started afresh had counted and held, and how many places the person was read from in them
+   *  (`RepDrive.place`): carried into everything given out. */
+  private carried = { reps: 0, heldMs: 0, places: 0 };
   /** The count and the time held as last given out. */
   private given = { reps: 0, heldMs: 0 };
 
@@ -118,7 +119,7 @@ export class CameraSet {
     const phone = this.phone.next(frame.t, frame.spin, frame.down);
     if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false, waiting: false }, match: null, hold: null, phone, others: null };
     if (phone.again) {
-      this.carried = { ...this.given };
+      this.carried = { ...this.given, places: this.carried.places + (this.stages.matcher?.place ?? 0) + 1 };
       const lock = this.stages.lock;
       this.stages = new Stages(this.counts, this.settings, lock.confirmed ? lock : null, this.carried.reps > 0);
     }
@@ -147,7 +148,9 @@ export class CameraSet {
 
   private carry(match: MatchFrame | null): MatchFrame | null {
     if (match === null) return null;
-    const out = this.carried.reps === 0 ? match : { ...match, count: match.count + this.carried.reps };
+    const { reps, places } = this.carried;
+    const rep = match.rep === null || places === 0 ? match.rep : { ...match.rep, drive: { ...match.rep.drive, place: match.rep.drive.place + places } };
+    const out = reps === 0 && rep === match.rep ? match : { ...match, count: match.count + reps, rep };
     this.given = { ...this.given, reps: out.count };
     return out;
   }

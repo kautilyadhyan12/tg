@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { readPhoneLibrary, type PhoneLibraryEntry } from "@app/shared";
 import { describe, expect, it } from "vitest";
+import { checkedOf } from "@app/movement";
 import { CAMERA_EXERCISES, coaches, type CameraReach } from "../src/camera/cameraExercises";
 import {
   applyFilters,
@@ -131,8 +132,13 @@ describe("the rule, case by case", () => {
     expect(countedBy(real("squat"), PHONE)).toBe("camera_coaches");
   });
 
-  it("the camera coaches only where its file checks a mistake: a file whose every mistake is marked not checked counts only (54a, the squat jump)", () => {
-    const level = Object.fromEntries(CAMERA_EXERCISES.map((e) => [e.key, coaches(e) ? "coaches" : "counts"]));
+  it("the camera gives a form score to every exercise it counts in reps by a camera file of its own (65i-a), and to no other: a hold, or one with no file", () => {
+    expect(CAMERA_EXERCISES.filter((e) => !coaches(e)).map((e) => e.key)).toEqual(["lunge", "sit-up", "hip-thrust", "l-sit"]);
+    expect(CAMERA_EXERCISES.filter(coaches).length).toBe(CAMERA_EXERCISES.length - 4);
+  });
+
+  it("the camera corrects only where its file checks a mistake: a file whose every mistake is marked not checked never does (54a, the squat jump)", () => {
+    const level = Object.fromEntries(CAMERA_EXERCISES.map((e) => [e.key, checkedOf(e.camera).length > 0 ? "coaches" : "counts"]));
     expect(level).toEqual({
       squat: "coaches",
       // 54k-i: the kettlebell goblet squat and the six other squats with a weight check what the squat checks.
