@@ -5013,7 +5013,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5310,6 +5310,19 @@ chest flies.
 - **A picture whose person nearly touches its top** is made from a working copy in `media/staging/` with its plain wall carried up (the Dumbbell
   Shoulder Press: 72 of 1152 rows; its dumbbells stood 5 rows from the top, and its wall is 8 shades darker at its corners). The Decline
   Dumbbell Bench Press has no `final` folder: its square picture's plain wall is carried out at both sides to its clip's shape.
+
+**As built in 65f (2026-12-25; `rulings/2026-12-25-65f.md`).** The curls and the triceps extensions.
+- **Ten pages** (Standing EZ-Bar, Seated Dumbbell, Incline Dumbbell, EZ-Bar Preacher, Dumbbell Preacher, Dumbbell Hammer Preacher and Cable
+  Preacher Curl; Dumbbell Overhead, Incline Dumbbell and Lying EZ-Bar Triceps Extension), from Kd's research files, checked against the pages of
+  ExRx, ACE and Muscle & Strength named in each file, and the Barbell Curl's clip and picture, its words as they were. Nine are joined to their
+  camera files, their mistakes the camera file's in its order. The Lying EZ-Bar is counted by hand (Kd, 2026-12-12), its mistakes its file's.
+- **The Dumbbell Overhead Triceps Extension shows Kd's standing clip** (his word) and is its movement's starter; its page says to stand or sit.
+- **A one-arm preacher curl's number is for both arms** (`sidesTakeTurns`, 65c's step-up): the camera ends a set at it, so its page says to do half
+  with one arm, then change arms, its sets read "3 × 20 reps · half each side" (as the lunges' and the step-up's), and no one-rep max is estimated.
+- **The page's label and the Library's filter say what the camera can do on every plan** (`countedBy`, `COUNTED_WORDS`; Kd, 2026-12-25): "Auto rep
+  count & form check" where it checks a mistake of that exercise, "Auto rep count" where it only counts, "Manual tracking" where it does not.
+- **A curl's camera question is a moment before its top** (`--at`): at the top the plate or the dumbbell hides the hand, and the model puts the
+  wrist on the shoulder (the Standing EZ-Bar's, the Dumbbell Preacher's) or loses it (the Barbell Curl's).
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
@@ -5979,8 +5992,8 @@ The camera in the workout (§11.8 steps 3 to 6):
   The coach says "Set complete." as a camera set ends, "Workout complete." at the workout's last.
 - **One answer on every page** (found on Kd's phone, 64b-ii's walk): an exercise's page and the Library's filter said "Manual
   tracking" for every exercise while the workout offered the camera. Both now read the same list (`countedBy` from
-  `cameraFor`): "Live form check" (the Squat), "Automatic rep counts" (the Kettlebell Goblet Squat, Kd's own words for what the camera
-  does), "Manual tracking" for the rest. The question's main button keeps its words on one line; on a small phone or at the largest text
+  `cameraFor`): "Auto rep count & form check" where the camera checks a mistake (the Squat), "Auto rep count" where it only counts, Kd's words
+  since 65f ("Live form check" and "Automatic rep counts" before), "Manual tracking" for the rest. The question's main button keeps its words on one line; on a small phone or at the largest text
   Count manually goes under it.
 - **The worst thing first:** a form score kept for a set no camera watched, or the camera on while the screen says it is off.
   `test/workoutCamera.test.ts`'s first block (seven ways to do a set without the camera, the camera saying all along that it

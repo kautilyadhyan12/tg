@@ -170,11 +170,12 @@ export const targetWords = (plan: Plan, s: PlannedSet): string => (plan.measured
 export const restWords = (seconds: number | null): string => (seconds === null || seconds === 0 ? "no rest" : `rest ${clockWords(seconds)}`);
 
 /** A row's line: "3 × 10 reps · 20 kg · rest 1:00"; sets that differ are named each: "3 sets · 10, 10, 6 reps · 20 to
- *  25 kg · rest varies". "each side" where the exercise is done for each side. */
-export function planLine(plan: Plan, units: Units, eachSide: boolean): string {
+ *  25 kg · rest varies". "each side" where the exercise is done for each side; "half each side" where the arms or legs take turns
+ *  within the set, so that nobody does its whole number with each (65f's review). */
+export function planLine(plan: Plan, units: Units, set: { readonly eachSide: boolean; readonly sidesTakeTurns: boolean }): string {
   const first = plan.sets[0];
   if (first === undefined) return "";
-  const side = eachSide ? " each side" : "";
+  const side = set.eachSide ? " each side" : set.sidesTakeTurns ? " · half each side" : "";
   const n = plan.sets.length;
   let head: string;
   if (same(plan, "target")) head = `${String(n)} × ${targetWords(plan, first)}${side}`;

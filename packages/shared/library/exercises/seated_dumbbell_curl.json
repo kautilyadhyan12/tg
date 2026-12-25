@@ -1,0 +1,280 @@
+{
+  "id": "seated_dumbbell_curl",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "biceps"
+    ],
+    "also": [
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "front_delts",
+      "upper_traps",
+      "middle_traps",
+      "abs"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Seated Dumbbell Curl",
+      "otherNames": [
+        "Seated dumbbell biceps curl",
+        "Seated biceps curl",
+        "Sitting dumbbell curl"
+      ],
+      "about": "You sit against an upright bench and curl two dumbbells to your shoulders. It builds the biceps, and sitting makes it harder to swing the weight.",
+      "steps": [
+        "Set the bench's back upright, at about 80 to 90 degrees. Pick a weight lighter than you think you need.",
+        "Sit with your back against the pad and your feet flat on the floor, shoulder-width apart.",
+        "Hold a dumbbell in each hand with your arms hanging at your sides, palms facing forward.",
+        "Lift your chest, keep your shoulders back and down, and tighten your abs.",
+        "Breathe out and bend your elbows to lift both dumbbells toward your shoulders. Keep your upper arms still.",
+        "Stop when your forearms are close to upright, and squeeze your biceps for about 1 second.",
+        "Breathe in and lower the dumbbells for 2 to 3 seconds, until your arms are straight again."
+      ],
+      "mistakes": [
+        {
+          "id": "body_swings",
+          "says": "Leaning or swinging to lift the dumbbells, a sign they are too heavy. Keep your back against the pad."
+        },
+        {
+          "id": "elbows_drift",
+          "says": "Elbows drift forward, so your shoulders do the work. Keep them close to your sides."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulders lift toward your ears. Keep them down for the whole set."
+        },
+        {
+          "id": "weights_drop",
+          "says": "Dumbbells drop quickly. Take 2 to 3 seconds to lower them."
+        },
+        {
+          "id": "partial_range",
+          "says": "Curl stops short, most often at the bottom. Straighten your arms before the next rep."
+        }
+      ],
+      "cautions": [
+        "If you have had elbow, wrist or shoulder pain, use less weight, and stop if it hurts."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "American Council on Exercise (ACE), Exercise Library: Seated Biceps Curl",
+      "url": "https://www.acefitness.org/resources/everyone/exercise-library/44/seated-biceps-curl/"
+    }
+  ],
+  "clip": {
+    "file": "6be5d2f14863cefba932d8cb476e4166544be7900069e086c91f08b7fd142c28.mp4",
+    "width": 720,
+    "height": 1280,
+    "bytes": 184126,
+    "seconds": 4,
+    "mark": "right",
+    "wall": {
+      "left": [
+        "#BDBDBF",
+        "#BDBDBF",
+        "#BFBFC2",
+        "#C0C0C2",
+        "#BFBFC2",
+        "#BFBFC2",
+        "#C0C0C3",
+        "#BFC0BF",
+        "#B6B7B6"
+      ],
+      "right": [
+        "#BDBDBF",
+        "#BDBDC0",
+        "#BEBFC0",
+        "#BDBEBE",
+        "#BCBDBB",
+        "#BDBEBD",
+        "#B6B7B6",
+        "#AFB0AE",
+        "#B6B7B6"
+      ]
+    }
+  },
+  "picture": {
+    "file": "96d9d67158a5714d24f4304859327b109b5a85c5f9ed09a9be0ac1e99d5bd6db.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 42000,
+    "ground": "#BDBDBF",
+    "wall": {
+      "left": [
+        "#BDBDBF",
+        "#BEBDBE",
+        "#BEBDBF",
+        "#BEBDBF",
+        "#BDBCBF",
+        "#BDBCBE",
+        "#BDBCBF",
+        "#BDBCBE",
+        "#BDBCBE"
+      ],
+      "right": [
+        "#BDBDBF",
+        "#BCBBBD",
+        "#BCBBBD",
+        "#BCBBBD",
+        "#BCBBBD",
+        "#BCBABC",
+        "#BDBCBE",
+        "#BBBABC",
+        "#BDBCBE"
+      ]
+    },
+    "small": {
+      "file": "3846229155c4bcda84b6c0b6b0ea107172707d80ba59a8530171d0a95a6b29f1.webp",
+      "width": 244,
+      "height": 432,
+      "bytes": 6572
+    }
+  },
+  "tracked": {
+    "file": "3e67a75baf42088659f10075ac8f04c2dbfcc9a8777501b0f0f77f2e3a11a03e.webp",
+    "width": 720,
+    "height": 1280,
+    "bytes": 20496,
+    "points": [
+      [
+        0.628,
+        0.276
+      ],
+      [
+        0.648,
+        0.257
+      ],
+      [
+        0.654,
+        0.257
+      ],
+      [
+        0.66,
+        0.257
+      ],
+      [
+        0.645,
+        0.256
+      ],
+      [
+        0.647,
+        0.256
+      ],
+      [
+        0.65,
+        0.255
+      ],
+      [
+        0.707,
+        0.264
+      ],
+      [
+        0.697,
+        0.263
+      ],
+      [
+        0.643,
+        0.294
+      ],
+      [
+        0.637,
+        0.294
+      ],
+      [
+        0.759,
+        0.381
+      ],
+      [
+        0.696,
+        0.375
+      ],
+      [
+        0.742,
+        0.533
+      ],
+      null,
+      [
+        0.561,
+        0.617
+      ],
+      null,
+      [
+        0.522,
+        0.64
+      ],
+      null,
+      [
+        0.495,
+        0.627
+      ],
+      null,
+      [
+        0.512,
+        0.617
+      ],
+      null,
+      [
+        0.633,
+        0.648
+      ],
+      [
+        0.617,
+        0.638
+      ],
+      [
+        0.216,
+        0.672
+      ],
+      null,
+      [
+        0.222,
+        0.889
+      ],
+      [
+        0.292,
+        0.868
+      ],
+      [
+        0.262,
+        0.926
+      ],
+      [
+        0.395,
+        0.887
+      ],
+      [
+        0.069,
+        0.936
+      ],
+      [
+        0.228,
+        0.935
+      ]
+    ]
+  }
+}

@@ -288,7 +288,7 @@ describe("the question", () => {
     await start(server().ask);
     // Headed by the exercise's own name alone (Kd, 2026-12-17: "simplyy be the exercoise name not live form check").
     expect(within(await screen.findByTestId("camera-ask")).getByText("Squat")).toBeTruthy();
-    expect(screen.queryByText(/^(SQUAT|Live form check)$/)).toBeNull();
+    expect(screen.queryByText(/^(SQUAT|Auto rep count & form check)$/)).toBeNull();
     expect(screen.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     // What stays private is no small print (Kd, 2026-12-17: "very gloomy like it has no importance"): as bright as the box's own
     // words and no smaller, with its lock.
@@ -411,7 +411,7 @@ describe("the question with the exercise's own picture (53m-i, Kd's drawing)", (
     expect(page.getByTestId("camera-ask-picture")).toBeTruthy();
     expect(page.getByTestId("camera-ask-body")).toBeTruthy();
     expect(page.getByText("Squat")).toBeTruthy();
-    expect(screen.queryByText(/^(SQUAT|Live form check)$/)).toBeNull();
+    expect(screen.queryByText(/^(SQUAT|Auto rep count & form check)$/)).toBeNull();
     expect(page.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     expect(within(page.getByTestId("camera-privacy")).getByText(CAMERA_PRIVACY)).toBeTruthy();
     expect(page.getByText(ASK_ONCE)).toBeTruthy();
@@ -1221,13 +1221,13 @@ describe("the camera's corner picture (65a)", () => {
 });
 
 describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should as before when tap camera option shows see kwazo pro\")", () => {
-  it("Kettlebell Goblet Squat, not a starter, is still asked; Start with camera says Live form check comes with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
+  it("Kettlebell Goblet Squat, not a starter, is still asked; Start with camera says Auto rep count & form check come with KWAZO Pro, the camera never comes on, and Count manually counts it", async () => {
     keptWorkout([{ id: "kettlebell_goblet_squat", sets: 2, reps: 3, rest: null }]);
     await start(server(download(), true).ask);
     const box = within(await screen.findByTestId("camera-ask"));
     await settle(50);
     await fireEvent.press(box.getByRole("button", { name: "Start with camera" }));
-    expect(await box.findByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(await box.findByText("Auto rep count & form check come with KWAZO Pro.")).toBeTruthy();
     expect(box.getByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
     expect(box.queryByRole("button", { name: "Start with camera" })).toBeNull();
     expect(cameraOn()).toBe(false);
@@ -1243,7 +1243,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await settle(50);
     await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Count manually" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Start with camera" }));
-    expect(await screen.findByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check come with KWAZO Pro.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "See KWAZO Pro" })).toBeTruthy();
     expect(cameraOn()).toBe(false);
   });
@@ -1255,7 +1255,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
     await play(SQUATS);
     expect(await screen.findByTestId("camera-pro-said")).toBeTruthy();
-    expect(screen.getByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(screen.getByText("Auto rep count & form check come with KWAZO Pro.")).toBeTruthy();
     expect(screen.queryByTestId("camera-ask")).toBeNull();
     expect(cameraOn()).toBe(false);
     // Said once, on its first set.
@@ -1380,7 +1380,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await settle(50);
     await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
     await settle(50);
-    expect(screen.queryByText("Live form check comes with KWAZO Pro.")).toBeNull();
+    expect(screen.queryByText("Auto rep count & form check come with KWAZO Pro.")).toBeNull();
     expect(cameraOn()).toBe(true);
   });
 
@@ -1390,7 +1390,7 @@ describe("the free plan's camera (21e-iv-b; Kd's click-through: \"option should 
     await settle(50);
     await fireEvent.press(within(await screen.findByTestId("camera-ask")).getByRole("button", { name: "Start with camera" }));
     await settle(50);
-    expect(screen.queryByText("Live form check comes with KWAZO Pro.")).toBeNull();
+    expect(screen.queryByText("Auto rep count & form check come with KWAZO Pro.")).toBeNull();
     expect(cameraOn()).toBe(true);
   });
 });

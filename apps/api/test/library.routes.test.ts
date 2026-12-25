@@ -48,12 +48,13 @@ const cookieMap = (res: { cookies: { name: string; value: string }[] }) => Objec
 
 class RolledBack extends Error {}
 
-/** The real folder, with one more exercise: the barbell curl's file under another id and name. */
+/** The real folder, with one more exercise: the barbell curl's file under another id and name, without its clip and pictures
+ *  (each belongs to one exercise). */
 function withExtra(input: LibraryInput, id: string, name: string): LibraryInput {
   const curl = input.exerciseFiles.find((f) => f.name === "barbell_curl.json");
   if (curl === undefined) throw new Error("the real folder has no barbell_curl.json");
   const file = exerciseFileSchema.parse(JSON.parse(curl.text));
-  const text = JSON.stringify({ ...file, id, text: { en: { ...file.text.en, name, otherNames: [] } } });
+  const text = JSON.stringify({ ...file, clip: null, picture: null, tracked: undefined, id, text: { en: { ...file.text.en, name, otherNames: [] } } });
   return { ...input, exerciseFiles: [...input.exerciseFiles, { name: `${id}.json`, text }] };
 }
 

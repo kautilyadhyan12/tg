@@ -143,7 +143,7 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
   ])("%s, Sumo Squat is counted by the camera and says nothing of KWAZO Pro", async (_, plan) => {
     await openWorkout(server(plan).ask);
     await openExercise(/^Sumo Squat/);
-    expect(await screen.findByText("Live form check")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByTestId("camera-pro-line")).toBeNull();
     expect(screen.queryByText("Manual tracking")).toBeNull();
   });
@@ -165,18 +165,40 @@ describe("THE WORST THING: a person who pays, or whose plan cannot be read, lose
 });
 
 describe("the free plan", () => {
-  it("Squat, a starter, is counted by the camera; Sumo Squat by hand, saying its Live form check comes with KWAZO Pro", async () => {
+  it("Squat, a starter, is counted by the camera; Sumo Squat's page says Auto rep count & form check too, and that it comes with KWAZO Pro (Kd, 2026-12-25)", async () => {
     await openWorkout(server("free").ask);
     await openExercise(/^Squat,|^Squat$/);
-    expect(await screen.findByText("Live form check")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
     expect(screen.queryByTestId("camera-pro-line")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await openExercise(/^Sumo Squat/);
-    expect(await screen.findByText("Manual tracking")).toBeTruthy();
+    expect(await screen.findByText("Auto rep count & form check")).toBeTruthy();
+    expect(screen.queryByText("Manual tracking")).toBeNull();
     const line = await screen.findByTestId("camera-pro-line");
-    expect(within(line).getByText("Live form check comes with KWAZO Pro.")).toBeTruthy();
+    expect(within(line).getByText("Auto rep count & form check come with KWAZO Pro.")).toBeTruthy();
     await fireEvent.press(within(line).getByRole("button", { name: SEE_PRO }));
     expect(await screen.findByTestId("pro-page")).toBeTruthy();
+  });
+
+  it("65f's review, T1: an exercise the camera only counts says Auto rep count, and that it comes with KWAZO Pro, never a form check", async () => {
+    await openWorkout(server("free").ask);
+    await openExercise(/^Dumbbell Preacher Curl/);
+    expect(await screen.findByText("Auto rep count")).toBeTruthy();
+    expect(screen.queryByText(/form check/)).toBeNull();
+    expect(within(await screen.findByTestId("camera-pro-line")).getByText("Auto rep count comes with KWAZO Pro.")).toBeTruthy();
+  });
+
+  it.each<[string, Plan, boolean]>([
+    ["on the free plan", "free", true],
+    ["on KWAZO Pro", "pro", false],
+    ["with no answer about the plan", "unknown", false],
+  ])("65f's review, L5: %s, the Library's filter says the camera counts some of them, or says nothing", async (_, plan, said) => {
+    await openWorkout(server(plan).ask);
+    await fireEvent.press(await screen.findByRole("button", { name: /^Filters/ }));
+    expect(await screen.findByText("How it is counted")).toBeTruthy();
+    const line = "On the free plan the camera counts some of these. The rest come with KWAZO Pro.";
+    if (said) expect(await screen.findByText(line)).toBeTruthy();
+    else expect(screen.queryByText(line)).toBeNull();
   });
 
   it("a workout of 6 exercises is not saved: the line says why and that it can still be started, with See KWAZO Pro", async () => {

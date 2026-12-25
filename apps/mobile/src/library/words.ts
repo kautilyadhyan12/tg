@@ -116,18 +116,18 @@ export function equipmentLine(entry: PhoneLibraryEntry): string {
 }
 
 /** How the exercise is counted (§13.3; `countedBy`): by the camera with its form checked, by the camera alone (no form rules
- *  of its own yet), or by hand or timer. Kd's "Live form check" (64b-ii):
+ *  of its own yet), or by hand or timer. Kd's words (2026-12-25; "Live form check", 64b-ii, before):
  *  one name for one thing. */
 export type CountedBy = "camera_coaches" | "camera_counts" | "hand";
 export const COUNTED_WORDS: Readonly<Record<CountedBy, string>> = {
-  camera_coaches: "Live form check",
-  camera_counts: "Automatic rep counts",
+  camera_coaches: "Auto rep count & form check",
+  camera_counts: "Auto rep count",
   hand: "Manual tracking",
 };
 /** What KWAZO Pro adds to an exercise the free plan counts by hand (21e-iv-b): the camera's own name for how it would count
  *  it, the one the page's tag then shows. */
 export function cameraWithProWords(level: Exclude<CountedBy, "hand">): string {
-  return `${COUNTED_WORDS[level]} ${level === "camera_counts" ? "come" : "comes"} with KWAZO Pro.`;
+  return `${COUNTED_WORDS[level]} ${level === "camera_counts" ? "comes" : "come"} with KWAZO Pro.`;
 }
 export const countedWord = (counted: string): string => (has(COUNTED_WORDS, counted) ? COUNTED_WORDS[counted] : plainWord(counted));
 

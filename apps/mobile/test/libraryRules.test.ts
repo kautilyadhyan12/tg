@@ -7,7 +7,7 @@ import { DEEP_UNDER, DRAWN_MUSCLES, litMuscles, sideFor } from "../src/library/f
 import { FIGURES } from "../src/library/figures";
 import { normalise, searchExercises } from "../src/library/search";
 import { forgetHeldCopy, keptText, LIBRARY_PATH, offered, readCopy, readKept, refreshLibrary, SLICE_MS, slices, type LibraryFile } from "../src/library/store";
-import { effortOf, equipmentLine, muscleLine, muscleNames, plainWord, splitMistake, targetLine } from "../src/library/words";
+import { cameraWithProWords, effortOf, equipmentLine, muscleLine, muscleNames, plainWord, splitMistake, targetLine } from "../src/library/words";
 import type { Answer, Request, Shape } from "../src/session/calls";
 
 const FOLDER = new URL("../../../packages/shared/library/exercises/", import.meta.url);
@@ -137,7 +137,7 @@ describe("the words an exercise is shown with", () => {
     expect(equipmentLine(real("plank"))).toBe("No equipment");
     expect(equipmentLine(real("barbell_curl"))).toBe("Barbell");
     expect(equipmentLine({ ...real("barbell_curl"), equipment: ["barbell", "bench"] })).toBe("Barbell +1");
-    expect(targetLine({ ...real("plank"), set: { measuredIn: "distance", eachSide: false, start: { sets: 3 } } })).toBeNull();
+    expect(targetLine({ ...real("plank"), set: { measuredIn: "distance", eachSide: false, sidesTakeTurns: false, start: { sets: 3 } } })).toBeNull();
   });
 
   it("a word the phone does not know is shown plainly", () => {
@@ -488,5 +488,14 @@ describe("53m-iii: the copy kept on the phone, read once and a slice at a time",
     const lines = (await keptText(realDownload())).split("\n");
     await expect(readCopy([...lines.slice(0, -1), "{broken"].join("\n"))).resolves.toBeNull();
     await expect(readCopy("{broken")).resolves.toBeNull();
+  });
+});
+
+describe("what KWAZO Pro adds, in the label's own words (65f's review, T1)", () => {
+  it.each([
+    ["camera_coaches", "Auto rep count & form check come with KWAZO Pro."],
+    ["camera_counts", "Auto rep count comes with KWAZO Pro."],
+  ] as const)("%s", (level, want) => {
+    expect(cameraWithProWords(level)).toBe(want);
   });
 });

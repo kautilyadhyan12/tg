@@ -123,6 +123,8 @@ export function FiltersPage({
       {GROUPS.map(({ group, title }) => (
         <View key={group} style={styles.group}>
           <Txt kind="eyebrow">{title}</Txt>
+          {/* What the camera can do is said on every plan (65f), so the free plan's own reach is said here. */}
+          {group === "counted" && reach.here && reach.starterOnly ? <Txt kind="small">On the free plan the camera counts some of these. The rest come with KWAZO Pro.</Txt> : null}
           <View style={styles.chips}>
             {choicesOf(list, group, reach, draft[group]).map((v) => {
               const on = draft[group].includes(v);

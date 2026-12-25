@@ -8,9 +8,11 @@ describe("naming a workout's exercises", () => {
   const named = namedFrom(realLibrary());
 
   it("names an exercise the Library holds by its own name and kind", () => {
-    // The curl has no clip, so no picture for the camera's question either (53m-i).
-    expect(named("barbell_curl")).toEqual({ name: "Barbell Curl", kind: "strength", picture: null, clip: null, tracked: null });
-    expect(named("plank").name).toBe("Plank");
+    // The plank has no clip, so no picture for the camera's question either (53m-i).
+    expect(named("plank")).toEqual({ name: "Plank", kind: "strength", picture: null, clip: null, tracked: null });
+    const curl = realLibrary().find((e) => e.id === "barbell_curl");
+    expect(curl?.clip).toBeTruthy();
+    expect(named("barbell_curl")).toEqual({ name: "Barbell Curl", kind: "strength", picture: curl?.picture, clip: curl?.clip, tracked: curl?.tracked });
   });
 
   it.each([

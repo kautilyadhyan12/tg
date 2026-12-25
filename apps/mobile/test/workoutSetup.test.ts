@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { KCAL_REST_MET, readPhoneLibrary, WORKOUT_SAVE_LIMITS, type PhoneLibraryEntry, type PlannedSet } from "@app/shared";
 import { describe, expect, it } from "vitest";
+import { realLibrary } from "./realLibrary";
 import { SETS_MOST, type Item, type Plan } from "../src/library/myWorkout";
 import {
   BAR_LB,
@@ -203,19 +204,29 @@ describe("one press of + or −", () => {
 });
 
 describe("what a row says is what its sets hold", () => {
-  it.each<[string, Plan, "metric" | "imperial", boolean, string]>([
-    ["all the same", reps(S(10, 20_000), S(10, 20_000), S(10, 20_000)), "metric", false, "3 × 10 reps · 20 kg · rest 1:00"],
-    ["no weight", reps(S(12), S(12), S(12)), "metric", false, "3 × 12 reps · rest 1:00"],
-    ["reps that differ", reps(S(10, 20_000), S(10, 20_000), S(6, 25_000, 90)), "metric", false, "3 sets · 10, 10, 6 reps · 20 to 25 kg · rest varies"],
-    ["a weight on some sets only", reps(S(10), S(10, 5_000)), "metric", false, "2 × 10 reps · 5 kg on some sets · rest 1:00"],
-    ["weights that differ, and a set with none (review L4)", reps(S(10), S(10, 20_000), S(10, 25_000)), "metric", false, "3 × 10 reps · 20 to 25 kg on some sets · rest 1:00"],
-    ["one set, one rep", reps(S(1, null, 0)), "metric", false, "1 × 1 rep · no rest"],
-    ["time", time(S(30, null, 45), S(30, null, 45)), "metric", false, "2 × 30 s · rest 0:45"],
-    ["times that differ", time(S(30), S(75)), "metric", false, "2 sets · 30 s, 1:15 · rest 1:00"],
-    ["each side", reps(S(8), S(8)), "metric", true, "2 × 8 reps each side · rest 1:00"],
-    ["in pounds", reps(S(5, Math.round(135 * 453.59237))), "imperial", false, "1 × 5 reps · 135 lb · rest 1:00"],
-  ])("%s", (_, p, units, eachSide, want) => {
-    expect(planLine(p, units, eachSide)).toBe(want);
+  const NONE = { eachSide: false, sidesTakeTurns: false };
+  const EACH = { eachSide: true, sidesTakeTurns: false };
+  const TURNS = { eachSide: false, sidesTakeTurns: true };
+  it.each<[string, Plan, "metric" | "imperial", typeof NONE, string]>([
+    ["all the same", reps(S(10, 20_000), S(10, 20_000), S(10, 20_000)), "metric", NONE, "3 × 10 reps · 20 kg · rest 1:00"],
+    ["no weight", reps(S(12), S(12), S(12)), "metric", NONE, "3 × 12 reps · rest 1:00"],
+    ["reps that differ", reps(S(10, 20_000), S(10, 20_000), S(6, 25_000, 90)), "metric", NONE, "3 sets · 10, 10, 6 reps · 20 to 25 kg · rest varies"],
+    ["a weight on some sets only", reps(S(10), S(10, 5_000)), "metric", NONE, "2 × 10 reps · 5 kg on some sets · rest 1:00"],
+    ["weights that differ, and a set with none (review L4)", reps(S(10), S(10, 20_000), S(10, 25_000)), "metric", NONE, "3 × 10 reps · 20 to 25 kg on some sets · rest 1:00"],
+    ["one set, one rep", reps(S(1, null, 0)), "metric", NONE, "1 × 1 rep · no rest"],
+    ["time", time(S(30, null, 45), S(30, null, 45)), "metric", NONE, "2 × 30 s · rest 0:45"],
+    ["times that differ", time(S(30), S(75)), "metric", NONE, "2 sets · 30 s, 1:15 · rest 1:00"],
+    ["each side", reps(S(8), S(8)), "metric", EACH, "2 × 8 reps each side · rest 1:00"],
+    ["the arms or legs taking turns (65f's review, L4)", reps(S(20), S(20), S(20)), "metric", TURNS, "3 × 20 reps · half each side · rest 1:00"],
+    ["the same, its sets differing", reps(S(20), S(12)), "metric", TURNS, "2 sets · 20, 12 reps · half each side · rest 1:00"],
+    ["in pounds", reps(S(5, Math.round(135 * 453.59237))), "imperial", NONE, "1 × 5 reps · 135 lb · rest 1:00"],
+  ])("%s", (_, p, units, sides, want) => {
+    expect(planLine(p, units, sides)).toBe(want);
+  });
+
+  it("65f's review, L4: on the real Library, the one-arm curls, the lunges and the step-up say half each side, and nothing else does", () => {
+    const said = realLibrary().filter((e) => planLine(reps(S(20)), "metric", e.set).includes("half each side")).map((e) => e.id).sort();
+    expect(said).toEqual(["barbell_forward_lunge", "dumbbell_hammer_preacher_curl", "dumbbell_preacher_curl", "dumbbell_reverse_lunge", "dumbbell_step_up", "kettlebell_forward_lunge", "weight_plate_forward_lunge"]);
   });
 
   it("'the same' is read field by field", () => {

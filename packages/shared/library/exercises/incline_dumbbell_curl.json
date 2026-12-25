@@ -1,0 +1,305 @@
+{
+  "id": "incline_dumbbell_curl",
+  "status": "live",
+  "kind": "strength",
+  "level": "intermediate",
+  "muscles": {
+    "main": [
+      "biceps"
+    ],
+    "also": [
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "front_delts",
+      "rotator_cuff",
+      "serratus",
+      "lower_traps",
+      "forearm_extensors"
+    ]
+  },
+  "equipment": [
+    "dumbbell",
+    "bench"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 10
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Incline Dumbbell Curl",
+      "otherNames": [
+        "Incline dumbbell biceps curl",
+        "Incline curl",
+        "Incline biceps curl"
+      ],
+      "about": "You lie back on a sloped bench with your arms hanging down and curl two dumbbells up. Your arms start behind your body, which stretches the biceps more than other curls.",
+      "steps": [
+        "Set the bench to 45 to 60 degrees. The steeper setting is easier on your shoulders, so start there.",
+        "Pick dumbbells lighter than you use for a standing curl, about 60 to 80 percent of that weight.",
+        "Sit down, then lean back so your head, upper back and hips are on the bench. Keep your feet flat on the floor.",
+        "Pull your shoulder blades back and down against the bench, and keep them there for the whole set.",
+        "Let your arms hang straight down, palms facing forward. You should feel a stretch at the front of your upper arms.",
+        "Breathe out and curl the dumbbells up toward your shoulders. Keep your upper arms still, pointing at the floor.",
+        "Squeeze your biceps for about 1 second at the top.",
+        "Lower the dumbbells for 2 to 3 seconds, until your arms are straight again."
+      ],
+      "mistakes": [
+        {
+          "id": "elbows_drift",
+          "says": "Elbows drift forward, so your shoulders help and the stretch is lost. Keep them pointing at the floor."
+        },
+        {
+          "id": "body_swings",
+          "says": "Swinging or leaning forward to lift. Stay on the bench and use less weight."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Dumbbells too heavy, which strains your shoulders and biceps. Go lighter than for a standing curl."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward, which puts them at risk. Keep your shoulder blades against the bench."
+        },
+        {
+          "id": "bench_too_flat",
+          "says": "Bench too flat, which overstretches your shoulders. Never set it below 45 degrees."
+        },
+        {
+          "id": "bench_too_upright",
+          "says": "Bench too upright, so you lose the stretch. Set it no steeper than 60 degrees."
+        },
+        {
+          "id": "partial_range",
+          "says": "Stopping short at the bottom. Straighten your arms fully on every rep."
+        },
+        {
+          "id": "weights_drop",
+          "says": "Dumbbells drop quickly, which can strain your biceps or shoulders. Take 2 to 3 seconds to lower them."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend, which strains them. Keep them straight, in line with your forearms."
+        },
+        {
+          "id": "head_lifts",
+          "says": "Head lifts or back arches, which strains your neck and lower back. Keep your head and hips on the bench."
+        },
+        {
+          "id": "locks_out_hard",
+          "says": "Snapping your elbows straight at the bottom. Straighten them slowly."
+        },
+        {
+          "id": "rushing",
+          "says": "Rushing the reps. Lower slowly and pause at the top."
+        }
+      ],
+      "cautions": [
+        "If you have a shoulder injury, an unstable shoulder or a past biceps tendon problem, use light dumbbells and a 60 degree bench, or choose another curl.",
+        "Bring the dumbbells to your sides and sit up when you finish. Do not drop them."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "ExRx.net, Exercise Directory: Dumbbell Alternating Incline Curl",
+      "url": "https://exrx.net/WeightExercises/Biceps/DBInclineCurl"
+    }
+  ],
+  "clip": {
+    "file": "23d66ecd6245643fac00590eecd08aa8fb4304932f1bfb8ceb210e6a25e25ff8.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 150259,
+    "seconds": 4,
+    "mark": "right",
+    "wall": {
+      "left": [
+        "#D0CED0",
+        "#CFCDD1",
+        "#CFCDD1",
+        "#D0CED3",
+        "#CFCDD1",
+        "#CECCD0",
+        "#CFCDD1",
+        "#CAC6CB",
+        "#C0BDC1"
+      ],
+      "right": [
+        "#D0CED0",
+        "#CBCACA",
+        "#CECCD0",
+        "#CECCD0",
+        "#CECCD0",
+        "#CECCD0",
+        "#CDCBCE",
+        "#CAC6CB",
+        "#C0BDC1"
+      ]
+    }
+  },
+  "picture": {
+    "file": "147c311f3d18d713f0d263cf51c29f3793cea98e23923f0f8bfd38e4445ad00a.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 51046,
+    "ground": "#D0CED0",
+    "wall": {
+      "left": [
+        "#D0CED0",
+        "#CFCCCE",
+        "#CFCDCF",
+        "#D0CDCF",
+        "#CECBCE",
+        "#CECCCE",
+        "#CFCCCF",
+        "#CDCBCD",
+        "#CCC9CC"
+      ],
+      "right": [
+        "#D0CED0",
+        "#CECBCD",
+        "#CFCCCF",
+        "#D0CED0",
+        "#D0CDCF",
+        "#CFCDCF",
+        "#CFCCCF",
+        "#CBC8CA",
+        "#CCC9CC"
+      ]
+    },
+    "small": {
+      "file": "5948f6ffc2d42c966dae8bc2661f0b8e7359aba62a539260bac95d6d3ec547aa.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 7892
+    }
+  },
+  "tracked": {
+    "file": "16aa0524cc9f6622ef65091fb0f3f96115f0a940fb422036d272ac4f10a3e2a1.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21032,
+    "points": [
+      [
+        0.682,
+        0.142
+      ],
+      [
+        0.703,
+        0.133
+      ],
+      [
+        0.705,
+        0.137
+      ],
+      [
+        0.707,
+        0.141
+      ],
+      [
+        0.702,
+        0.131
+      ],
+      [
+        0.704,
+        0.133
+      ],
+      [
+        0.705,
+        0.135
+      ],
+      [
+        0.717,
+        0.187
+      ],
+      [
+        0.716,
+        0.18
+      ],
+      [
+        0.674,
+        0.172
+      ],
+      [
+        0.673,
+        0.17
+      ],
+      [
+        0.663,
+        0.338
+      ],
+      [
+        0.65,
+        0.321
+      ],
+      [
+        0.599,
+        0.549
+      ],
+      null,
+      [
+        0.533,
+        0.386
+      ],
+      null,
+      [
+        0.522,
+        0.356
+      ],
+      null,
+      [
+        0.534,
+        0.341
+      ],
+      null,
+      [
+        0.54,
+        0.353
+      ],
+      null,
+      [
+        0.452,
+        0.616
+      ],
+      [
+        0.449,
+        0.592
+      ],
+      [
+        0.218,
+        0.563
+      ],
+      null,
+      [
+        0.253,
+        0.929
+      ],
+      null,
+      [
+        0.277,
+        0.967
+      ],
+      [
+        0.291,
+        0.937
+      ],
+      null,
+      [
+        0.209,
+        0.98
+      ]
+    ]
+  }
+}
