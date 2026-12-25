@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ImageManipulator } from "expo-image-manipulator";
-import { MY_PICTURE_PATH, PERSON_PICTURE_MAX_BYTES, PERSON_PICTURE_SEND_SIDE, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF, myPictureResponseSchema, type MyPictureResponse } from "@app/shared";
+import { MY_PICTURE_PATH, PERSON_PICTURE_MAX_BYTES, PERSON_PICTURE_SEND_SIDE, PHOTOS_DAY_FULL, PHOTO_REFUSED, PHOTO_REFUSED_NO_STAFF, PICTURE_CHANGED, myPictureResponseSchema, type MyPictureResponse } from "@app/shared";
 import type { Session } from "../../session/session";
 import { useSession } from "../../session/SessionProvider";
 import { askPicturesAgain } from "./personPictures";
@@ -80,15 +80,18 @@ export async function drawnForCircle(uri: string): Promise<PostPhotoReading> {
 }
 
 /** `waiting`: it is with the staff of a business of theirs, who have not allowed it yet (44e). `next`: what the person can do
- *  about one that did not go: send it again, ask the staff about one the check refused, or only choose another. */
-export type PictureSaved = { ok: true; waiting: boolean } | { ok: false; words: string; next: "again" | "ask" | "another" };
+ *  about one that did not go: send it again (`anew`: as a new photo, their own having been removed or changed since this one was
+ *  first sent), ask the staff about one the check refused, or only choose another. */
+export type PictureSaved = { ok: true; waiting: boolean } | { ok: false; words: string; next: Next };
+type Next = "again" | "anew" | "ask" | "another";
+const NEXT: Partial<Record<string, Next>> = { [PHOTO_REFUSED]: "ask", [PHOTO_REFUSED_NO_STAFF]: "another", [PHOTOS_DAY_FULL]: "another", [PICTURE_CHANGED]: "anew" };
 /** The server checks a photo before it answers, twice where the check blinks. */
 const CHECK_WAIT_MS = 30_000;
 const NOT_SAVED = "Can't connect. Check your internet and try again.";
 
 async function change(session: Session, userId: string, request: { method: "PUT" | "DELETE"; body?: unknown }): Promise<PictureSaved> {
   const answer = await session.signedIn({ ...request, path: MY_PICTURE_PATH, waitMs: CHECK_WAIT_MS }, myPictureResponseSchema);
-  if (answer.kind === "refused") return { ok: false, words: answer.message, next: answer.error === PHOTO_REFUSED ? "ask" : answer.error === PHOTO_REFUSED_NO_STAFF ? "another" : "again" };
+  if (answer.kind === "refused") return { ok: false, words: answer.message, next: NEXT[answer.error] ?? "again" };
   if (answer.kind !== "ok") return { ok: false, words: NOT_SAVED, next: "again" };
   newest += 1;
   going = null;

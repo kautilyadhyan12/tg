@@ -113,6 +113,10 @@ export const keptPersonPictureResponseSchema = z.object({ kept: z.literal(true) 
  *  person posting, so their initials show here whatever is chosen. */
 export const staffPersonPictureResponseSchema = z.object({ pictureId: z.uuid().nullable(), asked: z.boolean(), stopped: z.boolean() }).strict();
 
+/** A photo sent is not kept: the person's own was removed or changed since this one was first sent. Sent again under the same
+ *  key it is refused again where it had been kept before, so whoever still wants it sends it as a new one. */
+export const PICTURE_CHANGED = "picture_changed";
+
 export const PERSON_PICTURE_WORDS = {
   not_found: "This photo has been removed.",
   under_18: "You can add a photo once you're 18.",

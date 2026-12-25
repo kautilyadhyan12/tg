@@ -98,6 +98,8 @@ d("block, the bad-words check and the support address (real Postgres, real disk)
     await proveAddress(sql, email);
     const login = await inject("POST", "/v1/auth/login", {}, { email, password: PASSWORD });
     expect(login.statusCode).toBe(200);
+    // A member adds photos only once the app knows they are 18.
+    await sql`UPDATE users SET date_of_birth = '1990-05-05' WHERE id = ${userId}`;
     return { userId, cookies: cookieMap(login) };
   };
 

@@ -162,11 +162,36 @@ export async function ownPicture(sql: SqlOrTx, userId: string): Promise<OwnPictu
   return r === undefined ? null : { id: r.id, pictureKey: r.picture_key, storageKey: r.storage_key, contentType: r.content_type, waiting: r.waiting };
 }
 
+/** What a photo being sent under `pictureKey` finds: the person's picture now, how many they have ever had, and whether one of
+ *  those was this very one. Any added or taken away since is a different answer, even where they had none before and none now. */
+export interface PictureState {
+  id: string | null;
+  pictureKey: string | null;
+  kept: number;
+  again: boolean;
+}
+
+export async function pictureState(sql: SqlOrTx, userId: string, pictureKey: string): Promise<PictureState> {
+  const rows = await sql<{ id: string | null; picture_key: string | null; kept: number; again: boolean }[]>`
+    SELECT p.id, p.picture_key, k.kept, k.again
+    FROM (SELECT count(*)::int AS kept, coalesce(bool_or(picture_key = ${pictureKey}), false) AS again FROM user_picture_keys WHERE user_id = ${userId}) k
+    LEFT JOIN user_pictures p ON p.user_id = ${userId}`;
+  const r = rows[0];
+  return r === undefined ? { id: null, pictureKey: null, kept: 0, again: false } : { id: r.id, pictureKey: r.picture_key, kept: r.kept, again: r.again };
+}
+
 /** Holds the person's account to the end of the transaction, so their picture is changed one request at a time and never
  *  added to an account being deleted. A report of their picture names their account and does not wait for this. False when
  *  the account is not active. */
 export async function lockPerson(tx: TransactionSql, userId: string): Promise<boolean> {
   const rows = await tx<{ ok: number }[]>`SELECT 1 AS ok FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`;
+  return rows.length > 0;
+}
+
+/** Holds the person's account as a row that names it does, so that it is not purged under a report of their picture. Asked
+ *  before the picture: the purge takes them in that order too. False when the account is not active. */
+export async function holdAccount(tx: TransactionSql, userId: string): Promise<boolean> {
+  const rows = await tx<{ ok: number }[]>`SELECT 1 AS ok FROM users WHERE id = ${userId} AND status = 'active' FOR KEY SHARE`;
   return rows.length > 0;
 }
 
@@ -186,6 +211,7 @@ export async function insertPicture(tx: TransactionSql, userId: string, p: NewPi
   await tx`
     INSERT INTO user_pictures (id, user_id, picture_key, storage_key, content_type, byte_size, width, height, asked_at, created_at)
     VALUES (${p.id}, ${userId}, ${p.pictureKey}, ${p.storageKey}, ${p.contentType}, ${p.byteSize}, ${p.width}, ${p.height}, ${p.asked ? at : null}, ${at})`;
+  await tx`INSERT INTO user_picture_keys (user_id, picture_key, created_at) VALUES (${userId}, ${p.pictureKey}, ${at})`;
 }
 
 /** Takes the person's picture away everywhere; its file's key, or null when they had none. The reports of it stand until each
@@ -202,10 +228,17 @@ export async function newestPictureKeys(sql: SqlOrTx, limit: number): Promise<st
   return rows.map((r) => r.storage_key);
 }
 
-/** The people with a picture who look under 18 now, a day on the side of asking again (`boardUnder18Sql`). */
-export async function pictureOwnersUnder18(sql: SqlOrTx, at: Date): Promise<string[]> {
+/** The people with a picture, or a photo on a post they wrote as a member, who look under 18 now, a day on the side of asking
+ *  again (`boardUnder18Sql`). */
+export async function photoOwnersUnder18(sql: SqlOrTx, at: Date): Promise<string[]> {
   const rows = await sql<{ user_id: string }[]>`
-    SELECT p.user_id FROM user_pictures p JOIN users u ON u.id = p.user_id AND u.status = 'active' WHERE ${boardUnder18Sql(sql, at.toISOString())}`;
+    SELECT p.user_id
+    FROM (
+      SELECT user_id FROM user_pictures
+      UNION
+      SELECT g.author_user_id FROM gym_post_photos ph JOIN gym_posts g ON g.gym_id = ph.gym_id AND g.id = ph.post_id WHERE g.by_member) p
+    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    WHERE ${boardUnder18Sql(sql, at.toISOString())}`;
   return rows.map((r) => r.user_id);
 }
 

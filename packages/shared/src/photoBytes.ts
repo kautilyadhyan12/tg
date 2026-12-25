@@ -73,6 +73,8 @@ function join(parts: readonly Uint8Array[]): Uint8Array {
 
 /** Markers a picture is drawn from: tables, frame headers, restart interval. */
 const SOF = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+/** Those of them whose picture is drawn in passes. */
+const PROGRESSIVE = new Set([0xc2, 0xc6, 0xca, 0xce]);
 const JPEG_TABLES = new Set([0xdb, 0xc4, 0xcc, 0xdd, 0xdc]);
 
 /** The orientation (2–8) in an EXIF block, or null: the only fact kept from it. */
@@ -110,10 +112,36 @@ function orientationApp1(orientation: number): Uint8Array {
   return Uint8Array.from([0xff, 0xe1, length >> 8, length & 0xff, ...body]);
 }
 
+/** Follows a JPEG's passes and throws `NotSolid` at one that draws again what an earlier one drew: a second picture in the same
+ *  file, which readers may differ on. Each colour is drawn in 64 parts, each of them once, and in a photo drawn in passes then
+ *  made finer one step at a time. */
+function passesOf(progressive: boolean): (header: Uint8Array) => void {
+  const fineness = new Map<number, (number | undefined)[]>();
+  return (header) => {
+    const colours = byteAt(header, 4);
+    const tail = 5 + 2 * colours;
+    // An ordinary photo's pass is the whole of its colours, whatever its header says.
+    const [first, last] = progressive ? [byteAt(header, tail), byteAt(header, tail + 1)] : [0, 63];
+    const step = progressive ? byteAt(header, tail + 2) : 0;
+    const [from, to] = [step >> 4, step & 0x0f];
+    if (last > 63 || first > last) throw new Damaged();
+    for (let c = 0; c < colours; c++) {
+      const colour = byteAt(header, 5 + 2 * c);
+      const parts = fineness.get(colour) ?? Array.from({ length: 64 }, () => undefined);
+      fineness.set(colour, parts);
+      for (let part = first; part <= last; part++) {
+        if (from === 0 ? parts[part] !== undefined : parts[part] !== from || to !== from - 1) throw new NotSolid();
+        parts[part] = to;
+      }
+    }
+  };
+}
+
 function cleanJpeg(b: Uint8Array, solid: boolean): { width: number; height: number; bytes: Uint8Array } {
   const out: Uint8Array[] = [Uint8Array.from([0xff, 0xd8])];
   let at = 2;
   let size: { width: number; height: number } | null = null;
+  let drawn: ((header: Uint8Array) => void) | null = null;
   let orientationDone = false;
   /** Whether the colour profile's first part was one. */
   let profile = false;
@@ -148,6 +176,7 @@ function cleanJpeg(b: Uint8Array, solid: boolean): { width: number; height: numb
       // A scan: its header, then compressed data up to the next real marker. In the data
       // an 0xFF is followed by 0x00 (a stuffed byte) or a restart marker.
       if (size === null) throw new Damaged();
+      drawn?.(segment);
       let end = at;
       for (;;) {
         if (byteAt(b, end) !== 0xff) {
@@ -175,6 +204,7 @@ function cleanJpeg(b: Uint8Array, solid: boolean): { width: number; height: numb
       // A printer's four colours are turned into the screen's three in each reader's own way.
       const colours = byteAt(segment, 9);
       if (solid && colours !== 1 && colours !== 3) throw new NotSolid();
+      if (solid) drawn = passesOf(PROGRESSIVE.has(marker));
       size = { width, height };
       out.push(segment);
       continue;

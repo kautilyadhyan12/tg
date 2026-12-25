@@ -16,6 +16,7 @@ import postgres from "postgres";
 import { addComment, getComments, getReplies, reactToComment } from "../src/modules/orgs/posts/commentsService.js";
 import * as staff from "../src/modules/orgs/posts/commentsStaffService.js";
 import { getPosts, getStaffPosts, removePost } from "../src/modules/orgs/posts/service.js";
+import { createMemoryRedis } from "../src/redis.js";
 import { PHOTOS_FINE } from "../test/photosFine.js";
 
 const url = process.env["DATABASE_URL"] ?? "";
@@ -117,7 +118,7 @@ const log = { warn: () => undefined };
 try {
   await cleanup();
   const { gymId, viewer, owner, firstPost, busyComment, lastPost } = await seed();
-  const deps = { sql, now: () => new Date(), supportEmail: null, photoCheck: PHOTOS_FINE };
+  const deps = { sql, now: () => new Date(), redis: createMemoryRedis(), supportEmail: null, photoCheck: PHOTOS_FINE };
   const rows = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_post_comments WHERE gym_id = ${gymId}`;
   console.log(`one gym: ${String(MEMBERS)} members, ${String(POSTS)} posts of ${String(PER_POST)} comments, ${String(rows[0]?.n)} rows; cpu ${String(cpus()[0]?.speed ?? 0)} MHz; ${String(RUNS)} runs each`);
   const reads: [string, () => Promise<unknown>][] = [

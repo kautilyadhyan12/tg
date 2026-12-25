@@ -56,7 +56,7 @@ export function requireUserId(req: FastifyRequest): string {
 const POST_BODY_LIMIT = GYM_POST_MAX_PHOTOS * (Math.ceil(GYM_POST_PHOTO_MAX_BYTES / 3) * 4 + 8) + 16 * 1024;
 
 export function registerPostRoutes(app: FastifyInstance, deps: Omit<service.PostsDeps, "log"> & { redis: RedisLike }): void {
-  const postsDeps: service.PostsDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, photoCheck: deps.photoCheck, supportEmail: deps.supportEmail, log: app.log };
+  const postsDeps: service.PostsDeps = { sql: deps.sql, now: deps.now, photos: deps.photos, photoCheck: deps.photoCheck, redis: deps.redis, supportEmail: deps.supportEmail, log: app.log };
   const limiter = (name: string, max: number, ipMax: number) =>
     createDualRateLimit({
       name,

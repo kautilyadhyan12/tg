@@ -172,9 +172,15 @@ export function pictureFile(url: string, pictureId: string, signIn: FileSignIn):
   if (had !== undefined) return had;
   const next = inTurn(() => read(url, pictureId, signIn));
   files.set(pictureId, next);
-  next.catch(() => {
-    if (files.get(pictureId) === next) files.delete(pictureId);
-  });
+  next.then(
+    () => {
+      // Taken away, or signed out, while it was on its way: its file goes too. One asked for again since is that one's.
+      if (!files.has(pictureId)) dropFile(pictureId);
+    },
+    () => {
+      if (files.get(pictureId) === next) files.delete(pictureId);
+    },
+  );
   return next;
 }
 

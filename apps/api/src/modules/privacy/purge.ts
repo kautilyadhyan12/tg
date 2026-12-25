@@ -127,7 +127,7 @@ async function removePhotoFiles(deps: PurgeDeps, userId: string, keys: readonly 
 }
 
 /** One user's cascade, inside the caller's transaction (§5.2 "in one
- *  transaction per user"). Takes the concurrency lock FIRST (returns "skipped"
+ *  transaction per user"). Waits its turn, then takes the concurrency lock (returns "skipped"
  *  if a racer already did it / the user was restored), then destroys every
  *  table, scrubs the leaderboard, and tombstones the row. The purge MARKER is
  *  written by the caller, not here — it is withheld when the run detected a
@@ -138,6 +138,7 @@ export async function purgeUser(
   userId: string,
   cutoff: Date,
 ): Promise<PurgeUserStatus> {
+  await repo.takePurgeTurn(tx);
   const proceed = await repo.lockDueUserForPurge(tx, userId, cutoff);
   if (!proceed) return "skipped";
   // Before the rows go: the files are found by them.

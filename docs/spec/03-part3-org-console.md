@@ -4870,6 +4870,15 @@ waited for (open, on a live plan, and the person not stopped from posting there)
 `user_picture_holds`, which end with their reports. Staff holding `posts.manage` see **Photos to check** first on Updates
 (`GET …/photo-checks`, `POST …/photo-checks/posts/:postId/allow`, `…/pictures/:pictureId/allow`), each covered until Show
 photo is pressed, and Allow only after that; the bell counts them. What a business's staff post for it is never checked.
+Twenty photos of one person's refused, or not to be opened, in a day, their own and their posts' together, and no more are looked at until the next
+(429 `photos_day_full`).
+
+**As mended by the feature's two passes (2026-12-25): a photo that must not be shown stays gone.** Under 18, nobody sees a
+photo on a post the person wrote as a member, from the moment the app knows it (`posts/service.ts` `photosFor`), and it is
+then taken away with their own: in the same press as a change of their date of birth, or by the hourly run where a business's
+list says it. The words stay; a post of photos alone, or one still waiting for the staff, goes whole. Somebody whose date of
+birth is not known adds words only. The key of every picture a person has had is kept (`user_picture_keys`, migration 0295),
+so a late copy of the request that added one is answered 409 `picture_changed` and never brings it back.
 
 **As built in 19b-vi (2026-10-05): a post five people have reported is hidden until staff
 decide** (RULINGS 2026-10-05). A post with five reports nobody has answered

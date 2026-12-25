@@ -244,7 +244,10 @@ export async function keepReported(deps: CommentsDeps, staffId: string, gymId: s
       await insertAudit(tx, { actorUserId: staffId, gymId, action: "org.comment_kept", targetType: "post_comment", targetId: commentId, meta: { reports: String(closed) } });
       return { kept: true, waiting: now.open };
     }
-    if (now.open === 0) return { kept: true, waiting: 0 };
+    if (now.open === 0) {
+      await repo.showAgain(tx, gymId, commentId);
+      return { kept: true, waiting: 0 };
+    }
     if (now.all <= shown.allReports) throw new OrgsError(409, "reports_changed", GYM_POST_COMMENT_WORDS.reports_changed);
     return { kept: false, waiting: Math.min(now.open, now.all - shown.allReports) };
   });

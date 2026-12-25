@@ -1,5 +1,5 @@
-// A PERSON'S OWN PICTURE (ROADMAP Stage 5 items 44d, 44e). Mirrors `0291_person_pictures.sql` and `0294_photo_check.sql`,
-// which are the record.
+// A PERSON'S OWN PICTURE (ROADMAP Stage 5 items 44d, 44e). Mirrors `0291_person_pictures.sql`, `0294_photo_check.sql` and
+// `0295_picture_keys.sql`, which are the record.
 //
 // The picture is the person's, one each, and is shown at every business they belong to. A report of it, and its being
 // hidden while the staff decide, are one business's: another's members go on seeing it.
@@ -36,6 +36,20 @@ export const userPictures = pgTable(
     check("user_pictures_width_check", sql`${t.width} BETWEEN 1 AND 512`),
     check("user_pictures_height_check", sql`${t.height} BETWEEN 1 AND 512`),
   ],
+);
+
+/** The phone's key of every picture a person has had, one since removed too: a late copy of the request that added it does not
+ *  bring it back. */
+export const userPictureKeys = pgTable(
+  "user_picture_keys",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    pictureKey: uuid("picture_key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ name: "user_picture_keys_pk", columns: [t.userId, t.pictureKey] })],
 );
 
 /** One report a person a picture at one business: open until its staff keep the picture or remove it. Kept by whose picture it
