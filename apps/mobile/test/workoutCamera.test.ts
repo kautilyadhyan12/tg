@@ -640,7 +640,7 @@ describe("which exercises the camera counts in a workout", () => {
 
 // Kd, 2026-12-17: "your camera checks your form countsyour reps and gives feedback".
 describe("what the question says the camera does", () => {
-  it("a form check is promised for exactly the exercises whose form the camera checks, and every other one is said without it", () => {
+  it("a form check is promised for exactly the exercises the camera gives a form score, and every other one is said without it", () => {
     const told = CAMERA_EXERCISES.map((e) => ({ e, line: askLine(e.measuredIn, coaches(e)) }));
     const promised = told.filter(({ line }) => /form/i.test(line)).map(({ e }) => e.key);
     expect(promised).toEqual(CAMERA_EXERCISES.filter(coaches).map((e) => e.key));

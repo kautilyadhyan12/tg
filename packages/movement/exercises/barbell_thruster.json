@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "barbell_thruster",
-  "version": 1,
+  "version": 2,
   "movement": "thruster",
   "research": "Kd's research file \"Barbell Thruster\"; its clip is made from Barbell Thruster1.mp4, filmed from the front and half turned (54s-ii).",
   "cue": {

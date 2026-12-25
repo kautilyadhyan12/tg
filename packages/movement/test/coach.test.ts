@@ -47,6 +47,8 @@ function rep(verdict: RepResult["verdict"], form: { lean?: FormStatus; knees?: F
     form: verdict === "counted" ? checks.flatMap(([mistake, status]) => (status === undefined ? [] : [{ mistake, reading: status === "unseen" ? null : 1, status }])) : [],
     turn: 0.5,
     side: null,
+    bottom: null,
+    drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true },
   };
 }
 

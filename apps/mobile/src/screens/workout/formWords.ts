@@ -6,9 +6,12 @@ import { idWords, namesLine } from "./pastWords";
 // on its page in History, and each set's own score. Pure.
 //
 // THE WORST THING HERE: a score or a grade for a workout the camera never judged (the old web showed a red "D, Keep
-// practicing" for one), or "No form mistakes seen" where the camera saw some. A workout with no scored set has no box at
-// all. The camera counts a mistake in a rep it refused too, and a refused rep has no score (round one, H1): so the mistakes
-// are read from every set the camera judged, scored or not, and feedback is said only where every such set kept them.
+// practicing" for one), or good form said where the camera saw a mistake. A workout with no scored set has no box at all. The
+// camera counts a mistake in a rep it refused too, and a refused rep has no score (round one, H1): so the mistakes are read
+// from every set the camera judged, scored or not, and feedback is said only where every such set kept them. Since 65i-a an
+// exercise with no mistake the camera checks has a score too, from how its reps held against the set's best: 100 is reps
+// alike, not form a coach would praise (Kd's own wrong-form videos score it). So with no mistake seen the box says only that,
+// never "great form", nor that the camera looked for mistakes and found none.
 
 /** A set as the form box reads it: its exercise, its form score (null where no rep of it was scored), and what the camera
  *  saw (null where the camera did not judge it, or where that was not kept: nothing is then said of mistakes). */
@@ -67,7 +70,8 @@ export interface FormBoxWords {
   grade: string;
   /** "Squat · 3 sets with the camera", every set the camera judged; null where no set says so (an old import). */
   line: string | null;
-  /** What the camera saw; null where it was not kept for every scored set, so nothing is said of mistakes. */
+  /** What the camera saw; null where it was not kept for every scored set, so nothing is said of mistakes, and where no set
+   *  held two reps to compare. */
   feedback: { kind: "mistakes"; rows: MistakeRow[] } | { kind: "none"; words: string } | null;
 }
 
@@ -102,8 +106,9 @@ function feedbackOf(judged: readonly FormSet[], several: boolean, nameOf: (exerc
     }
   });
   if (seen.size === 0) {
-    const judged = checks.reduce((n, c) => n + c.repsJudged, 0);
-    return { kind: "none", words: `No form mistakes seen in ${count(judged)} ${judged === 1 ? "rep" : "reps"}.` };
+    if (judged.some((s) => s.score !== null && s.score < 100)) return { kind: "none", words: "Some reps did not match your best ones." };
+    // One rep has no other to match. Never "every rep": a set's score is rounded, and one lower rep of a long set is lost in it.
+    return checks.some((c) => c.repsJudged > 1) ? { kind: "none", words: "Your reps matched your best ones." } : null;
   }
   const rows = [...seen.entries()]
     .sort(([, a], [, b]) => b.reps - a.reps || a.first - b.first)

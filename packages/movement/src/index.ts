@@ -55,6 +55,7 @@ export {
   type MatchFrame,
   type MatchLimits,
   type MatchState,
+  type RepDrive,
   type RepResult,
   type Verdict,
 } from "./movement/matcher.js";
@@ -64,5 +65,6 @@ export { parseExercise, parseHold, parseMovement, parseMovementFile } from "./mo
 export { CAMERA_SETTINGS, CameraSet, type CameraCounts, type CameraFrame, type CameraSettings } from "./movement/camera.js";
 export { REPEAT_LIMITS, RepeatedMovement, type RepeatLimits } from "./movement/repeated.js";
 export { PHONE_LIMITS, PhoneMotion, type PhoneFrame, type PhoneLimits } from "./movement/phone.js";
-export { HoldRecord, MOVEMENT_ENGINE_VERSION, SetRecord, WATCHED_GAP, repScore } from "./movement/summary.js";
+export { HoldRecord, MOVEMENT_ENGINE_VERSION, SetRecord, WATCHED_GAP } from "./movement/summary.js";
+export { qualityOf, techniqueOf, type RepQuality, type SetQuality } from "./movement/quality.js";
 export { COACH_LIMITS, Coach, coachWords, type CoachLimits, type CoachWords, type Say, type SayKind } from "./coach/coach.js";

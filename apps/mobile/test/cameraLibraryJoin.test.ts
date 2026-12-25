@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAMERA_EXERCISES, cameraFileOf, cameraFor, coaches } from "../src/camera/cameraExercises";
+import { CAMERA_EXERCISES, cameraFileOf, cameraFor, type CameraExercise } from "../src/camera/cameraExercises";
 import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLines";
 import { checkedOf } from "@app/movement";
 import { NAME, exerciseVoiceOf } from "@app/shared";
@@ -18,6 +18,8 @@ import { realLibrary } from "./realLibrary";
 
 const LIBRARY = realLibrary();
 const libraryIds = new Set(LIBRARY.map((e) => e.id));
+/** Whether the exercise's own camera file checks a mistake (a form score it gives either way, 65i-a). */
+const checks = (e: CameraExercise): boolean => checkedOf(e.camera).length > 0;
 
 describe("65a, the worst thing: each Library exercise opens its own camera rules, never another's", () => {
   it.each([
@@ -150,7 +152,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   it("the camera coaches the prisoner and sumo squats and only counts the two jumps, as their camera files say", () => {
     const level = (id: string) => {
       const e = cameraFor(id, "reps");
-      return e === null ? "hand" : coaches(e) ? "coaches" : "counts";
+      return e === null ? "hand" : checks(e) ? "coaches" : "counts";
     };
     expect(["prisoner_squat", "sumo_squat", "squat_jump", "squat_jack"].map(level)).toEqual(["coaches", "coaches", "counts", "counts"]);
   });
@@ -173,7 +175,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   it("65b: the Smith machine squat and split squat are coached, the hip thrust and the three calf raises only counted, as their camera files say", () => {
     const level = (id: string) => {
       const e = cameraFor(id, "reps");
-      return e === null ? "hand" : coaches(e) ? "coaches" : "counts";
+      return e === null ? "hand" : checks(e) ? "coaches" : "counts";
     };
     const ids = ["smith_machine_squat", "smith_machine_split_squat", "smith_machine_hip_thrust", "smith_machine_standing_calf_raise", "calf_raise", "standing_dumbbell_calf_raise"];
     expect(ids.map(level)).toEqual(["coaches", "coaches", "counts", "counts", "counts", "counts"]);
@@ -219,7 +221,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     const page = LIBRARY.find((l) => l.id === libraryId);
     expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
     const e = cameraFor(libraryId, "reps");
-    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : checks(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
   });
 
   // 65d: seven deadlifts are one movement with other equipment, three hip thrusts another and two sit-ups a third, so a mixed-up join
@@ -243,7 +245,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     const page = LIBRARY.find((l) => l.id === libraryId);
     expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
     const e = cameraFor(libraryId, "reps");
-    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : checks(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
   });
 
   it("65d: the good morning, the hip extension and the weighted sit-up are the starters of their movements, and no other of the twelve is one", () => {
@@ -273,7 +275,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     const page = LIBRARY.find((l) => l.id === libraryId);
     expect(page?.text.en.name, `${libraryId} is in the Library`).toBe(name);
     const e = cameraFor(libraryId, "reps");
-    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id, e === null ? "hand" : checks(e) ? "coaches" : "counts"]).toEqual([key, name, libraryId, libraryId, level]);
   });
 
   it("65e: one starter for each of the four movements it brings, the shoulder press, the plate raise, the medium-grip bench press and the incline fly", () => {
@@ -311,14 +313,16 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect([cameraFor("lying_ez_bar_triceps_extension", "reps"), cameraFileOf("lying_ez_bar_triceps_extension")]).toEqual([null, null]);
   });
 
-  it("65f: a page says form check only where the camera checks a mistake of that very exercise, and gives a form score (Kd, 2026-12-25)", () => {
+  it("65i-a: every page whose reps the camera counts says form check, since each now gives a form score (Kd, 2026-12-25), and no other page does", () => {
     const camera = LIBRARY.flatMap((l) => {
       const e = cameraFor(l.id, l.set.measuredIn);
-      return e === null ? [] : [{ id: l.id, said: COUNTED_WORDS[countedBy(l, { here: true, starterOnly: true })], checks: checkedOf(cameraFileOf(l.id)).length > 0 }];
+      return e === null ? [] : [{ id: l.id, said: COUNTED_WORDS[countedBy(l, { here: true, starterOnly: true })] }];
     });
-    expect(camera.length).toBeGreaterThanOrEqual(62);
-    expect(camera.filter((c) => c.checks).length).toBeGreaterThanOrEqual(23);
-    expect(camera.filter((c) => c.said !== (c.checks ? "Auto rep count & form check" : "Auto rep count"))).toEqual([]);
+    expect(camera.length).toBeGreaterThanOrEqual(76);
+    expect(camera.filter((c) => c.said !== "Auto rep count & form check")).toEqual([]);
+    const byHand = LIBRARY.filter((l) => cameraFor(l.id, l.set.measuredIn) === null);
+    expect(byHand.length).toBeGreaterThan(0);
+    expect(byHand.map((l) => COUNTED_WORDS[countedBy(l, { here: true, starterOnly: true })]).filter((w) => w !== "Manual tracking")).toEqual([]);
   });
 
   it("65f: the overhead triceps extension is the starter of its movement, and no other of the ten is one (the curl's is the Barbell Curl)", () => {
@@ -485,21 +489,21 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
 
   it("54m-i: the Library's Barbell Curl opens its own camera file, which coaches since 54m-i-b (its elbows), its page showing that file's six mistakes", () => {
     const e = cameraFor("barbell_curl", "reps");
-    expect([e?.key, e?.camera?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["barbell-curl", "barbell_curl", "coaches"]);
+    expect([e?.key, e?.camera?.id, e === null ? "hand" : checks(e) ? "coaches" : "counts"]).toEqual(["barbell-curl", "barbell_curl", "coaches"]);
     expect(LIBRARY.find((l) => l.id === "barbell_curl")?.text.en.mistakes.map((m) => m.id)).toEqual(e?.camera?.mistakes.map((m) => m.id));
     expect(e?.camera?.mistakes).toHaveLength(6);
   });
 
   it("54l: the Library's Dumbbell Romanian Deadlift opens its own camera file, which counts, its page showing that file's seven mistakes", () => {
     const e = cameraFor("dumbbell_romanian_deadlift", "reps");
-    expect([e?.key, e?.camera?.id, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["dumbbell-romanian-deadlift", "dumbbell_romanian_deadlift", "counts"]);
+    expect([e?.key, e?.camera?.id, e === null ? "hand" : checks(e) ? "coaches" : "counts"]).toEqual(["dumbbell-romanian-deadlift", "dumbbell_romanian_deadlift", "counts"]);
     expect(LIBRARY.find((l) => l.id === "dumbbell_romanian_deadlift")?.text.en.mistakes.map((m) => m.id)).toEqual(e?.camera?.mistakes.map((m) => m.id));
     expect(e?.camera?.mistakes).toHaveLength(7);
   });
 
   it("the Library's Standing Dumbbell Calf Raise opens its camera, which counts (54h's review, H2): never only in Try the camera", () => {
     const e = cameraFor("standing_dumbbell_calf_raise", "reps");
-    expect([e?.key, e === null ? "hand" : coaches(e) ? "coaches" : "counts"]).toEqual(["dumbbell-calf-raise", "counts"]);
+    expect([e?.key, e === null ? "hand" : checks(e) ? "coaches" : "counts"]).toEqual(["dumbbell-calf-raise", "counts"]);
     expect(LIBRARY.find((l) => l.id === "standing_dumbbell_calf_raise")?.text.en.mistakes.map((m) => m.id)).toEqual(e?.camera?.mistakes.map((m) => m.id));
   });
 });

@@ -1,33 +1,21 @@
-// Each rep's score and the set's summary (spec Part 2 §2.4, §13.3; ROADMAP 52b-ii-b): the one thing about a set that
-// leaves the phone, in the shape the workout save, calories, XP and the boards already read (`engineSetSummarySchema` in
-// @app/shared, the server's own check). Pure: it is told every frame's result and keeps only what the summary needs.
-//
-// A rep's score comes from its form checks alone (form.ts): of the mistakes the camera could see in that rep, the share
-// that were fine, out of 100. A mistake the camera could not see from where the phone stands counts neither way: it is
-// never taken as good form, and never as bad. A rep in which the camera could see none of them has no score, so the set's
-// scores hold only the reps that were judged; a set with none has no form score at all (null), never a good one.
+// The set's summary (spec Part 2 §2.4, §13.3; ROADMAP 52b-ii-b): the one thing about a set that leaves the phone, in the
+// shape the workout save, calories, XP and the boards already read (`engineSetSummarySchema` in @app/shared, the server's
+// own check). Pure: it is told every frame's result and keeps only what the summary needs. Every counted rep has a form
+// score (quality.ts); a set with none counted has none (null), never a good one.
 import type { EngineSetSummary, ExerciseCamera, HoldMovement, Movement, View } from "@app/shared/movement";
 import { SIDE_ON } from "./form.js";
 import type { HoldFrame } from "./hold.js";
 import { MATCH_LIMITS, type MatchFrame, type RepResult } from "./matcher.js";
+import { qualityOf } from "./quality.js";
 
 /** The movement engine's version, beside the old engine's 1.x (`packages/engine`): a set's summary names it. 2.1.0
  *  (52c-ii) reads floor work and holds, and gives a hold's set its time held; a set of a movement 2.0.0 had is counted
- *  as 2.0.0 counted it. */
-export const MOVEMENT_ENGINE_VERSION = "2.1.0";
+ *  as 2.0.0 counted it. 2.2.0 (65i-a) gives every counted rep a form score; it counts as 2.1.0 did. */
+export const MOVEMENT_ENGINE_VERSION = "2.2.0";
 
 /** The longest time between two pictures that counts as watched, ms: the matcher's own `lost`, half a second; a longer
  *  gap is the person gone from view, or the phone stopped. */
 export const WATCHED_GAP = MATCH_LIMITS.lost;
-
-/** A counted rep's form score, 0 to 100: of its form checks the camera could see, the share that were fine. Null for a
- *  rep not counted, and for one in which the camera could see none of its exercise's mistakes. */
-export function repScore(rep: RepResult): number | null {
-  if (rep.verdict !== "counted") return null;
-  const seen = rep.form.filter((f) => f.status !== "unseen");
-  if (seen.length === 0) return null;
-  return Math.round((100 * seen.filter((f) => f.status === "fine").length) / seen.length);
-}
 
 const mean = (values: readonly number[]): number | null => (values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length);
 const median = (values: readonly number[]): number | null => {
@@ -81,8 +69,8 @@ export class SetRecord {
 
   /**
    * The set's summary (§2.4):
-   *   - `reps`: the reps counted; `repScores`, each counted rep's score where it has one (`repScore`), in order;
-   *     `avgFormScore`, their mean, null when none has a score;
+   *   - `reps`: the reps counted; `repScores`, each counted rep's score (`qualityOf`), in order; `avgFormScore`, their
+   *     mean, null when none counted;
    *   - `faultCounts`: for each of the exercise's mistakes, how many reps the camera saw it made in: a counted rep's form
    *     check, or a rep refused for it (the squat's chest past "chest up"); a mistake never seen made is not listed;
    *   - `durationMs`, from the first picture to the last; `watchedMs`, the time the camera read the person, each gap
@@ -97,10 +85,7 @@ export class SetRecord {
    */
   summary(): EngineSetSummary {
     const counted = this.reps.filter((r) => r.verdict === "counted");
-    const scores = counted.flatMap((r) => {
-      const s = repScore(r);
-      return s === null ? [] : [s];
-    });
+    const scores = qualityOf(counted, this.movement).reps.map((q) => q.score);
     const avg = mean(scores);
     const faults = new Map<string, number>();
     for (const r of this.reps) {

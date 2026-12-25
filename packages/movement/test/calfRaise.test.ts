@@ -282,10 +282,10 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   const made = (id: string): string => createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/calf-raise.json")).digest("hex");
   it.each([
-    ["smith_machine_standing_calf_raise", SMITH, "176b791a3b56fa7c828977f60b1e926d654c3252962c5ce08ae6554bc523b9a7"],
-    ["calf_raise", PLAIN, "bd37fda439bc1b78f7264624c0fc5a9f21f4d2fd21957a72e4e28d033c762fb9"],
-    ["standing_dumbbell_calf_raise", DUMBBELL, "451312d1d33a73d868127c85bc820e9bc530da39826c19a4a4e88efb255fc5f4"],
-  ] as const)("%s, on the calf raise: its file and its movement's are what version 1 was made from", (id, file, pin) => {
-    expect([file.version, made(id)]).toEqual([1, pin]);
+    ["smith_machine_standing_calf_raise", SMITH, "56e5a6ea4e2701a21e3c36b4b564360755615dc55aacf332cc658f180ec8378d"],
+    ["calf_raise", PLAIN, "bfbc422d8e868deb701d6827d52c5b08c823933de3d370a3132850c5710c18a9"],
+    ["standing_dumbbell_calf_raise", DUMBBELL, "4f78ca1bb7b2d13972f2a96c61add9f31d8f2869f71c1dcc0c037180632279e3"],
+  ] as const)("%s, on the calf raise: its file and its movement's are what version 2 was made from", (id, file, pin) => {
+    expect([file.version, made(id)]).toEqual([2, pin]);
   });
 });

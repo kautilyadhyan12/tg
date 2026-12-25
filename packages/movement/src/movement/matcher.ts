@@ -203,6 +203,27 @@ export interface RepResult {
   /** For a movement counted one side at a time, the side the rep was (`sideOf`: a lunge's front leg), in the pose model's
    *  own left and right; null for any other movement, or where the camera could not tell. */
   readonly side: "left" | "right" | null;
+  /** When the rep was at its furthest, ms: the first of its deepest frames; null where its drive was never read. */
+  readonly bottom: number | null;
+  readonly drive: RepDrive;
+}
+
+/** What a rep's range was read from (65i-a, quality.ts): two reps are compared only where `place` and `arm` are the same. */
+export interface RepDrive {
+  /** The drive's reading where the person stood ready before the rep, turned so that a rep is always its fall: less how far it
+   *  went (its "drop" rule), it is where the rep got to. */
+  readonly stood: number;
+  /** For a movement driven by each side (`Movement.drive.sides`), the arm it was read on; null for any other. */
+  readonly arm: "left" | "right" | null;
+  /** Which of the set's places the person was read from: another once they have turned and stand facing another way
+   *  (`MatchLimits.turned`), and once the phone has been moved and stands again (`CameraSet`). */
+  readonly place: number;
+  /** Whether the camera saw how far the rep went. False where the drive's readings break off beside its deepest frame for longer
+   *  than a break may be (somebody walked past at the bottom of a kettlebell swing), and for a rep first read already out there
+   *  (a sumo deadlift at 8 pictures a second, its way down refused by the picture): it may have gone further, and taken longer. */
+  readonly furthestSeen: boolean;
+  /** Whether the drive came back; false for a rep judged still out as its set ended (`Movement.lastRep`), or lost on its way. */
+  readonly cameBack: boolean;
 }
 
 export type MatchState = "waiting" | "ready" | "rep";
@@ -807,6 +828,8 @@ export class MovementMatcher {
   private readonly leadFor: number;
   private rep: Rep | null = null;
   private count = 0;
+  /** How many times the person has turned and been read standing another way (`RepDrive.place`). */
+  private turns = 0;
   private lastT: number | null = null;
   private lastDrive: number | null = null;
   /** Whether this frame's drive was read (`MatchFrame.seen`). */
@@ -963,6 +986,11 @@ export class MovementMatcher {
   /** Where the rep in progress came back, ms; null while it is still out or when there is none (`BothSides`). */
   get repBack(): number | null {
     return this.rep?.back ?? null;
+  }
+
+  /** The place the person is read from now (`RepDrive.place`). */
+  get place(): number {
+    return this.sides?.place ?? this.turns;
   }
 
   /** The set has counted a rep of this movement on its other side (`BothSides`): from now on, as `countedBefore`. */
@@ -1393,6 +1421,7 @@ export class MovementMatcher {
    *  is taken as it is; the count, the frames of the last moment and the feet of the last moment at the top (`tops`, all
    *  from the way they face now) are kept. */
   private turnedAway(): void {
+    this.turns++;
     this.anchor = null;
     this.anchorFacing = null;
     this.held = [];
@@ -1404,6 +1433,7 @@ export class MovementMatcher {
   /** A clock that went back is a new stream of frames: nothing of the old one is carried, its count included. */
   private reset(): void {
     this.count = 0;
+    this.turns = 0;
     this.countedBefore = false;
     this.tops = [];
     this.lastTop = [];
@@ -2334,12 +2364,24 @@ export class MovementMatcher {
     return readings;
   }
 
+  /** When the rep was at its furthest and what its range was read from (`RepResult.bottom`, `RepDrive`). */
+  private wentFrom(rep: Rep): Pick<RepResult, "bottom" | "drive"> {
+    const read = this.formFrames(rep).flatMap((s) => (s.drop === null ? [] : [{ t: s.t, drop: s.drop }]));
+    const at = read.reduce((a, s, k) => (s.drop > (read[a]?.drop ?? Number.NEGATIVE_INFINITY) ? k : a), 0);
+    const deepest = read[at];
+    const first = read[0];
+    const longest = this.longestBreak(rep);
+    const beside = [read[at - 1], read[at + 1]].flatMap((s) => (s === undefined || deepest === undefined ? [] : [Math.abs(s.t - deepest.t)]));
+    const furthestSeen = first !== undefined && deepest !== undefined && first.drop < deepest.drop * (1 - this.limits.bottomBand) && beside.every((gap) => gap <= longest);
+    return { bottom: deepest?.t ?? null, drive: { stood: rep.standing.drive, arm: null, place: this.turns, furthestSeen, cameBack: rep.back !== null } };
+  }
+
   private judge(rep: Rep): RepResult {
     const readings = this.readingsOf(rep);
     const end = rep.back ?? rep.samples[rep.samples.length - 1]?.t ?? rep.start;
     const unseen = (r: MovementRule): boolean => r.seen === "always" && (readings[r.name] ?? null) === null;
     const verdict = this.verdictOf(rep, readings, unseen);
-    const base = { start: rep.start, end, readings, standing: rep.standing.reads, turn: this.turnAtBottom(rep), side: this.sideOf(rep) };
+    const base = { start: rep.start, end, readings, standing: rep.standing.reads, turn: this.turnAtBottom(rep), side: this.sideOf(rep), ...this.wentFrom(rep) };
     const refused = verdict.verdict === "other" ? this.refusedOf(rep, readings, unseen) : null;
     if (refused !== null) return { ...base, verdict: "refused", rule: refused.rule, reason: refused.words, form: [refused.check] };
     return { ...base, ...verdict, form: verdict.verdict === "counted" ? this.formOf(rep) : [] };
@@ -2455,13 +2497,13 @@ export class MovementMatcher {
     // for the rep; once it is over, the camera screen tells them to turn a little (`MatchFrame.heelsHidden`; the re-check
     // of 54h's review, Low 1).
     const said = this.hiddenNow ? { ...verdict, reason: null } : verdict;
-    return { start: rep.start, end: t, readings, standing: rep.standing.reads, ...said, form: [], turn: this.turnAtBottom(rep), side: null };
+    return { start: rep.start, end: t, readings, standing: rep.standing.reads, ...said, form: [], turn: this.turnAtBottom(rep), side: null, ...this.wentFrom(rep) };
   }
 
   /** A rep longer than any rep of its kind is not one: no count and no word. */
   private judgeLong(rep: Rep, t: number): RepResult {
     const readings = this.readingsOf(rep);
-    return { start: rep.start, end: t, verdict: "other", rule: null, reason: null, readings, standing: rep.standing.reads, form: [], turn: this.turnAtBottom(rep), side: null };
+    return { start: rep.start, end: t, verdict: "other", rule: null, reason: null, readings, standing: rep.standing.reads, form: [], turn: this.turnAtBottom(rep), side: null, ...this.wentFrom(rep) };
   }
 }
 
@@ -2520,6 +2562,11 @@ class BothSides {
     ];
   }
 
+  /** The place the person is read from now: whichever arm has seen them turn the more often. */
+  get place(): number {
+    return Math.max(this.matchers[0].place, this.matchers[1].place);
+  }
+
   next(body: SteadyBody, measured: MeasuredBody): MatchFrame {
     const t = measured.t;
     // As each side does (`MovementMatcher.next`): a new person, or a clock that went back, is a new stream.
@@ -2561,9 +2608,9 @@ class BothSides {
    *  rep judged in this frame, held while the other side is in a rep that could still be one with it, or else told. */
   private take(left: RepResult | null, right: RepResult | null, t: number): void {
     const judged = [
-      { rep: left, side: 0 as const },
-      { rep: right, side: 1 as const },
-    ].flatMap(({ rep, side }) => (rep === null ? [] : [{ rep, side }]));
+      { rep: left, side: 0 as const, arm: "left" as const },
+      { rep: right, side: 1 as const, arm: "right" as const },
+    ].flatMap(({ rep, side, arm }) => (rep === null ? [] : [{ rep: { ...rep, drive: { ...rep.drive, arm } }, side }]));
     const rest = judged.filter(({ rep, side }) => {
       const pair = this.held.findIndex((h) => h.side !== side && this.together(h.rep, rep));
       const held = this.held[pair];

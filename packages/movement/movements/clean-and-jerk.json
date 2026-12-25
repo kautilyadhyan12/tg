@@ -145,5 +145,17 @@
       "before": 1500,
       "from": "Set by movement-check from its standard, 24 (its source beside it), used as it is. The people's furthest rep reads 64.93."
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: no proper set of two reps or more, so the least room, 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
 }
