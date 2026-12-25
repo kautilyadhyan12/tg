@@ -103,9 +103,10 @@ describe("the free plan: the camera counts the starters alone", () => {
     expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)).toBeNull();
   });
 
-  it.each(BY_HAND_ON_FREE)("%s is counted by hand, and its page says the camera counts it with KWAZO Pro", (id) => {
+  it.each(BY_HAND_ON_FREE)("%s is counted by hand, and its page says what the camera does for it, as on KWAZO Pro, and that it comes with KWAZO Pro (Kd, 2026-12-25)", (id) => {
     expect(counted(entry(id), FREE)).toBe(false);
-    expect(countedBy(entry(id), FREE)).toBe("hand");
+    expect(countedBy(entry(id), FREE)).toBe(countedBy(entry(id), PRO));
+    expect(countedBy(entry(id), FREE)).not.toBe("hand");
     expect(cameraWithPro(FREE, entry(id), entry(id).set.measuredIn)?.libraryId).toBe(id);
   });
 
