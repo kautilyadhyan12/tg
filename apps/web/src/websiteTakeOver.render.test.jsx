@@ -105,7 +105,7 @@ afterEach(() => {
 });
 
 describe('the page’s code takes over what is on the screen', () => {
-  it.each(['clean', 'bold', 'photo', 'calm', 'comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
+  it.each(['clean', 'bold', 'photo', 'calm', 'comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', 'showroom', 'drive'])('the worst thing: nothing is drawn again and no price changes, in the look %s', async (look) => {
     arrive({ page: { ...PAGE, look } });
     const prices = () => [...document.querySelectorAll('.pg-price')].map((el) => el.textContent);
     const before = { prices: prices(), heading: screen.getByRole('heading', { level: 1 }), card: card('Gold'), field: document.getElementById('enq-email') };
@@ -117,8 +117,8 @@ describe('the page’s code takes over what is on the screen', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBe(before.heading);
     expect(card('Gold')).toBe(before.card);
     expect(document.getElementById('enq-email')).toBe(before.field);
-    // And nothing of the page asked for a second time.
-    expect(globalThis.fetch.mock.calls.map(([url]) => String(url)).filter((url) => !url.endsWith('/visits'))).toEqual([]);
+    // And nothing of the page asked for a second time: a 3D place's own file is no more of it than a picture is.
+    expect(globalThis.fetch.mock.calls.map(([url]) => String(url)).filter((url) => !url.endsWith('/visits') && !/\/assets\/website\/(showroom|drive)\/\w+\/place\.world$/.test(url))).toEqual([]);
   });
 
   // The review of Q13-a: with more than four, the rest had no price and no Join until the code came, and a press was lost.

@@ -701,7 +701,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 **Feature folder 1 — `D:\Projects\ai-home-gym`: getting into the app, and the member's gym.**
 
 10. [x] **The empty app, on Kd's phone** — merged 2026-10-13 (PR #237; ticked with 11b, on Kd's look at the phone).
-    - 10a. [ ] **The website styles' speed test** (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md`): the eight website styles that move, measured on this laptop and Kd's Android phone; the steps are at the end of `handoff/2026-12-23-q13b.md`. Before the live server is next updated. Risk: none to a person; Opus high.
+    - 10a. [ ] **The website styles' speed test** (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md`, `rulings/2026-12-25-q13d.md`): the ten website styles that move, measured on this laptop and Kd's Android phone; the steps are at the end of `handoff/2026-12-23-q13b.md`. Before the live server is next updated. Risk: none to a person; Opus high.
 11. **The look, and five tabs**: Dashboard · Workout · Food · Gym · Me (the first was "Today" until Kd's word on 2026-10-13; split 2026-10-13: the pictures first, as the console's were). The look is the MEMBER WEB's own, fitted to a phone, dark only (`rulings/2026-10-13-stage5-11a-phone-look-pictures.md`).
     - 11a. [x] **The look as pictures** — merged 2026-10-13 (PR #246).
     - 11b. [x] **The look in the app** — merged 2026-10-13 (PR #250).

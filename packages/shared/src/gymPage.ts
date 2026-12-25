@@ -98,7 +98,7 @@ export const GYM_ENQUIRIES_KEPT_PER_LEAD = 20;
 /** Where a photo sits on the page (Q3; Kd, 2026-12-09: "photos for a relevant section not like photos stack together
  *  somewhere ... like 2 3 photo for each section"): the big one at the top, or one of a part's own. */
 /** `wheel`: the photos a business adds for 3D gallery's wheel (Kd, 2026-12-24: "the business should have a option to upload their
- *  picture specifically for the wheel"), shown only while the page is in that look. */
+ *  picture specifically for the wheel"), which Showroom hangs on its walls and Drive on its boards (Q13-d): shown only in a look of `GYM_PAGE_WHEEL_LOOKS`. */
 export const GYM_PAGE_PHOTO_PLACES = ["main", "about", "memberships", "facilities", "faq", "wheel"] as const;
 export const gymPagePhotoPlaceSchema = z.enum(GYM_PAGE_PHOTO_PLACES);
 export type GymPagePhotoPlace = z.infer<typeof gymPagePhotoPlaceSchema>;
@@ -251,8 +251,10 @@ export const GYM_PAGE_PHOTO_PLACE_WORDS: Record<GymPagePhotoPlace, string> = {
   wheel: "The wheel",
 };
 
-/** The look whose first screen is the wheel: visitors are sent the wheel's photos in no other. */
-export const GYM_PAGE_WHEEL_LOOK = "gallery" satisfies GymPageLook;
+/** The looks that show the wheel's photos: visitors are sent them in no other. */
+export const GYM_PAGE_WHEEL_LOOKS = ["gallery", "showroom", "drive"] as const satisfies readonly GymPageLook[];
+export type GymPageWheelLook = (typeof GYM_PAGE_WHEEL_LOOKS)[number];
+export const showsWheel = (look: string): look is GymPageWheelLook => (GYM_PAGE_WHEEL_LOOKS as readonly string[]).includes(look);
 /** With this many photos of its own the wheel shows only those; with fewer, KWAZO's pictures stand in the places left. */
 export const GYM_PAGE_WHEEL_ALONE = 5;
 
@@ -359,6 +361,8 @@ export const photoPlaceFullWords = (place: GymPagePhotoSpot, sectionTitle = "Thi
     ? "Your website already has a big photo at the top. Remove it to add another."
     : isCoachSpot(place)
       ? `${sectionTitle} already has a photo. Remove it to add another.`
+      : place === "wheel"
+        ? `Your website shows up to ${String(photosPerSpot(place))} of these photos. Remove one to add another.`
       : `${isPhotoPlace(place) ? GYM_PAGE_PHOTO_PLACE_WORDS[place] : sectionTitle} shows up to ${String(photosPerSpot(place))} photos. Remove one to add another.`;
 
 // ── THE BUSINESS'S LOGO (ROADMAP Stage 2 item 29, Q2; spec Part 3 §16.11) ──
@@ -455,9 +459,9 @@ export const GYM_PAGE_MEMBERSHIP_WORDS = {
 // The business picks one look and one colour. Every colour reads at 7 to 1 or more in every look: the shades themselves are
 // the web's (`apps/web/src/pages/gymPageLooks.js`), measured by its test. More looks are added here as data. The four still
 // looks came with Q3; the styles of Kd's video come after them (Q13, `rulings/2026-12-09-q3.md`), each drawn with KWAZO's
-// pictures for the business's kind: the first, Comic, with Q13-a; the next four with Q13-b; the three with depth with Q13-c.
+// pictures for the business's kind: the first, Comic, with Q13-a; the next four with Q13-b; the three with depth with Q13-c; the 3D worlds with Q13-d.
 
-export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull", "flyover", "gallery", "dots"] as const;
+export const GYM_PAGE_LOOKS = ["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull", "flyover", "gallery", "dots", "showroom", "drive"] as const;
 export const gymPageLookSchema = z.enum(GYM_PAGE_LOOKS);
 export type GymPageLook = z.infer<typeof gymPageLookSchema>;
 export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = {
@@ -473,6 +477,8 @@ export const GYM_PAGE_LOOK_WORDS: Record<GymPageLook, string> = {
   flyover: "Flyover",
   gallery: "3D gallery",
   dots: "Dots",
+  showroom: "Showroom",
+  drive: "Drive",
 };
 
 export const GYM_PAGE_COLOURS = ["orange", "red", "pink", "purple", "blue", "teal", "green", "yellow", "black"] as const;

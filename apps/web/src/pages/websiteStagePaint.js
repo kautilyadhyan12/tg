@@ -32,6 +32,14 @@ export function paintWords(pin, p) {
   if (hint !== null) put(hint, { opacity: p > 0.02 ? '0' : '' });
 }
 
+/** The words while a visitor drives through the picture by hand: only those of the stop they are by, `near`, null for none. */
+export function paintNear(pin, near) {
+  const opening = pin.querySelector('.pg-opening');
+  put(opening, { opacity: '0', visibility: 'hidden' });
+  opening.style.pointerEvents = 'none';
+  pin.querySelectorAll('.pg-stop').forEach((el, j) => put(el, j === near ? { opacity: '1', visibility: 'visible' } : {}));
+}
+
 /** Pull-back, `k` of the way from the first picture to the last: each is half the size it was by the time the next, which shows
  *  twice as much, has taken its place. */
 export function paintSteps(box, k) {

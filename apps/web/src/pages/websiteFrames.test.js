@@ -156,6 +156,8 @@ describe('a price is whole in its box', () => {
     pull: INTER,
     flyover: INTER,
     gallery: INTER,
+    showroom: INTER,
+    drive: INTER,
     dots: INTER,
   };
   const LOOKS = LOOK_CHOICES.map((look) => look.key);

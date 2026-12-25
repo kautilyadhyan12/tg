@@ -283,7 +283,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   );
 
   it(
-    "the wheel's photos reach a visitor only while the look is 3D gallery; in every other they are neither sent nor served, and the business keeps them",
+    "the wheel's photos reach a visitor only in a look that shows them, 3D gallery, Showroom or Drive; in every other they are neither sent nor served, and the business keeps them",
     async () => {
       const owner = await makeUser("wheel-owner");
       const rival = await makeUser("wheel-rival");
@@ -303,7 +303,7 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       }
       const eleventh = await add(owner.cookies);
       expect(eleventh.statusCode).toBe(409);
-      expect(JSON.parse(eleventh.body)).toMatchObject({ error: "photos_full", message: "The wheel shows up to 10 photos. Remove one to add another." });
+      expect(JSON.parse(eleventh.body)).toMatchObject({ error: "photos_full", message: "Your website shows up to 10 of these photos. Remove one to add another." });
 
       const served = async () => {
         const codes = new Set<number>();
@@ -317,7 +317,14 @@ d("a business's page in a look and a colour (real Postgres)", () => {
       expect((await put(pageUrl(gym.org.id), { ...PAGE, parts: ["hours"] }, owner.cookies)).statusCode).toBe(200);
       expect(await sent()).toHaveLength(10);
 
-      const others = GYM_PAGE_LOOKS.filter((look) => look !== "gallery");
+      // Showroom hangs the same ten on its walls and Drive on its boards (Q13-d): nobody adds them twice.
+      for (const look of ["showroom", "drive"]) {
+        expect((await put(pageUrl(gym.org.id), { ...PAGE, look }, owner.cookies)).statusCode, look).toBe(200);
+        expect(await sent(), look).toEqual(ids.map((id) => [id, "wheel"]));
+        expect(await served(), look).toEqual([200]);
+      }
+
+      const others = GYM_PAGE_LOOKS.filter((look) => !["gallery", "showroom", "drive"].includes(look));
       expect(others).toHaveLength(11);
       for (const look of others) {
         expect((await put(pageUrl(gym.org.id), { ...PAGE, look }, owner.cookies)).statusCode, look).toBe(200);
@@ -434,11 +441,11 @@ d("a business's page in a look and a colour (real Postgres)", () => {
   );
 
   it(
-    "every look on the list is kept, the eight that move (Q13) among them: saved by the owner, read back in Your website and by visitors",
+    "every look on the list is kept, those that move (Q13) among them: saved by the owner, read back in Your website and by visitors",
     async () => {
       const owner = await makeUser("every-look-owner");
       const gym = await makeOrg(owner.cookies, "Every Look Gym");
-      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull", "flyover", "gallery", "dots"]);
+      expect(GYM_PAGE_LOOKS).toEqual(["clean", "bold", "photo", "calm", "comic", "xray", "cutouts", "liquid", "pull", "flyover", "gallery", "dots", "showroom", "drive"]);
       for (const look of [...GYM_PAGE_LOOKS].reverse()) {
         expect((await put(pageUrl(gym.org.id), { ...PAGE, look, colour: "purple" }, owner.cookies)).statusCode, look).toBe(200);
         expect(await stored(gym.org.id), look).toEqual({ look, colour: "purple", parts: EVERY_PART });

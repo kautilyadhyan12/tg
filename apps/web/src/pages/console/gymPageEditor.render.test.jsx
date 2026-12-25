@@ -1290,7 +1290,7 @@ describe('the look and colour (Q3)', () => {
     api.setGymPage.mockImplementation((_gym, body) => Promise.resolve({ data: { page: { ...PAGE, ...body } } }));
     drawPage({ orgType: 'yoga_studio' });
     await screen.findByRole('radiogroup', { name: 'Look' });
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']);
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots', 'Showroom', 'Drive']);
     expect(within(frame()).queryAllByTestId('comic-panel')).toEqual([]);
     fireEvent.click(look('Comic'));
     expect(frame().querySelector('.pg-in').className).toContain('pg-comic');
@@ -1627,7 +1627,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     drawPage();
     const box = await open('top');
     pick(box, 'Choose photos for the wheel', 'ten.jpg', 'eleven.jpg');
-    await waitFor(() => expect(within(box).getAllByRole('alert').map((el) => el.textContent)).toEqual(['The wheel shows up to 10 photos, so 1 photo was not added.']));
+    await waitFor(() => expect(within(box).getAllByRole('alert').map((el) => el.textContent)).toEqual(['Your website shows up to 10 of these photos, so 1 photo was not added.']));
     expect(within(box).getByText('10 of 10 photos')).toBeTruthy();
     expect(within(box).getByRole('button', { name: 'Add photos' }).disabled).toBe(true);
   });
@@ -1640,7 +1640,7 @@ describe('photos, each in its own part (20c-iv-b; Q3)', () => {
     expect(screen.queryByTestId('wheel-line')).toBeNull();
     expect(frame().innerHTML).not.toContain(B);
     const box = await open('top');
-    expect(within(box).getByText('Visitors don\'t see these photos now. They show only when your look is 3D gallery.')).toBeTruthy();
+    expect(within(box).getByText('Visitors don\'t see these photos now. They show only when your look is 3D gallery, Showroom or Drive.')).toBeTruthy();
     save();
     await screen.findByText(SAVED_OFF);
     expect(api.removeGymPagePhoto).not.toHaveBeenCalled();

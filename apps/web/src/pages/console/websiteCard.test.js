@@ -74,7 +74,7 @@ describe('the card’s size and design', () => {
 
   it('starts on the website’s own look where it is one of the three, otherwise Big photo', () => {
     for (const look of CARD_DESIGNS) expect(firstDesign(look)).toBe(look);
-    for (const look of ['bold', 'comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', undefined, 'nonsense']) expect(firstDesign(look)).toBe('photo');
+    for (const look of ['bold', 'comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', 'showroom', 'drive', undefined, 'nonsense']) expect(firstDesign(look)).toBe('photo');
   });
 });
 

@@ -2,7 +2,7 @@
 // colour picked, and each style shown by its own first drawing for the business's kind.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { GYM_PAGE_LOOKS } from '@app/shared';
+import { GYM_PAGE_LOOKS, showsWheel } from '@app/shared';
 import { ColourPicker, LookPicker, StillHere, WheelLine } from './GymPageLook';
 
 afterEach(cleanup);
@@ -33,17 +33,37 @@ describe('under 3D gallery: whose pictures are on its wheel', () => {
     fireEvent.click(screen.getByRole('button', { name: button }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
-  it.each(GYM_PAGE_LOOKS.filter((look) => look !== 'gallery'))('%s has no wheel, and no line about one', (look) => {
+  it.each([
+    [0, 'The walls show our pictures. Add your own photos to show your place.', 'Add photos to the walls'],
+    [3, 'The walls show 3 photos of yours, and our pictures. Add 2 more to show only yours.', 'Change the photos on the walls'],
+    [5, 'The walls show your 5 photos.', 'Change the photos on the walls'],
+  ])('Showroom, %i of its own: the same photos, on its walls', (n, words, button) => {
+    const onOpen = line(n, 'showroom');
+    expect(screen.getByText(words)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    [0, 'The boards along the track show our pictures. Add your own photos to show your place.', 'Add photos to the boards'],
+    [2, 'The boards along the track show 2 photos of yours, and our pictures. Add 3 more to show only yours.', 'Change the photos on the boards'],
+    [7, 'The boards along the track show your 7 photos.', 'Change the photos on the boards'],
+  ])('Drive, %i of its own: the same photos, on its boards', (n, words, button) => {
+    const onOpen = line(n, 'drive');
+    expect(screen.getByText(words)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+  it.each(GYM_PAGE_LOOKS.filter((look) => !showsWheel(look)))('%s has no wheel, and no line about one', (look) => {
     line(3, look);
     expect(screen.queryByTestId('wheel-line')).toBeNull();
   });
 });
 
 describe('the looks to pick from', () => {
-  it('the four still looks, then the eight that move, each with the line that says what it is', () => {
+  it('the four still looks, then the ten that move, each with the line that says what it is', () => {
     pick();
-    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']);
-    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
+    expect(within(screen.getByRole('radiogroup', { name: 'Look' })).getAllByRole('radio').map((r) => r.querySelector('.c-w6').textContent)).toEqual(['Clean', 'Bold', 'Big photo', 'Calm', 'Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots', 'Showroom', 'Drive']);
+    for (const name of ['Comic', 'X-ray', 'Paper cutouts', 'Liquid', 'Pull-back', 'Flyover', '3D gallery', 'Dots', 'Showroom', 'Drive']) expect(choice(name).textContent, name).toMatch(/It moves as visitors scroll\.$/);
   });
 
   it.each([
@@ -59,6 +79,8 @@ describe('the looks to pick from', () => {
       ['Pull-back', 'pull'],
       ['Flyover', 'flyover'],
       ['3D gallery', 'gallery'],
+      ['Showroom', 'showroom'],
+      ['Drive', 'drive'],
     ]) {
       const img = choice(name).querySelector('img');
       expect(img.getAttribute('src')).toMatch(new RegExp(`/${look}/${kind}/thumb\\.webp$`));

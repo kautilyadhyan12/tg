@@ -1,0 +1,70 @@
+/* SHOWROOM AND DRIVE (ROADMAP Stage 2 item 29, Q13-d; spec Part 3 §16.11), as Kd passed them in the demo of 2026-12-25: a 3D place, in the first
+   screen, in the band and in the last picture. The page comes with a still picture of it (`websiteWorldStill.jsx`); once the page moves the place
+   itself is drawn over that. Colours are named, never written (`gymPageLooks.js`). */
+:is(.pg-showroom, .pg-drive) { --fades: 74%; --low: 9%; }
+.pg-world { position: absolute; container-type: size; }
+.pg-world-live { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+/* The still picture: as tall as its box, so that the place drawn over it lies exactly on it, and wider than its box; wider where the box is wider
+   still. `--shape` is how wide it is for its height and `--at` where across the box, and across the picture, its middle is (`SHOTS`). */
+.pg-shot { --shape: calc(1000 / 720); --middle: 50; position: absolute; top: 50%; left: calc(var(--middle) * 1cqw); height: max(100cqh, 100cqw / var(--shape)); aspect-ratio: var(--shape); transform: translate(calc(var(--middle) * -1%), -50%); }
+.pg-shot[data-of='band'] { --shape: calc(800 / 500); }
+.pg-shot[data-of='close'] { --shape: calc(760 / 520); }
+.pg-shot > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pg-shot-pic { background: var(--pic-phone) center / 100% 100% no-repeat; }
+/* The business's colour, laid over what the picture has white for it. */
+.pg-shot-own { background: linear-gradient(var(--pg-fill), var(--pg-fill)), var(--pic-phone) center / 100% 100% no-repeat; background-blend-mode: multiply; -webkit-mask: var(--own-phone) center / 100% 100% no-repeat; mask: var(--own-phone) center / 100% 100% no-repeat; }
+.pg-shot-name { font-family: 'PG Inter', system-ui, sans-serif; font-size: 100px; font-weight: 800; letter-spacing: -0.02em; text-anchor: middle; text-rendering: geometricPrecision; }
+.pg-shot-name[data-screen='wide'] { display: none; }
+/* The place is drawn: nothing of the picture under it is seen, and a browser need not lay it down at every frame. */
+.pg-world:has(> [data-live]) .pg-shot { visibility: hidden; }
+.pg-world:has(> [data-live] > .pg-world-comes) .pg-shot { visibility: visible; }
+[data-motion='on'] .pg-world-comes { animation: pg-world-comes 0.5s ease-out; }
+@keyframes pg-world-comes { from { opacity: 0; } }
+
+/* A finger drawn sideways looks round; up and down the page scrolls, and two fingers zoom it, as ever. While they drive, a thumb is the wheel. */
+:is(.pg-showroom, .pg-drive)[data-motion='on'] .pg-pin,
+:is(.pg-showroom, .pg-drive)[data-motion='on'] [data-part='top'][data-covered] > button { touch-action: pan-y pinch-zoom; }
+.pg-drive[data-motion='on'] .pg-pin[data-driving] { touch-action: none; user-select: none; }
+
+/* Drive it yourself, and on a still page See our photos: over the picture, out of the words' way. */
+.pg-stage > .pg-aside { position: absolute; z-index: 8; top: 14px; left: var(--pg-pad); box-shadow: 0 6px 20px var(--pg-shadow); }
+/* However long the words are, they start under it; and a folded phone's narrow cover has the longest a little smaller, to hold them all. */
+.pg-stage:has(> .pg-aside) .pg-side::before { min-height: 66px; }
+@container (max-width: 300px) {
+  :is(.pg-showroom, .pg-drive) [data-long='longer'] :is(.pg-name, .pg-kicker) { font-size: 17px; line-height: 1.15; }
+  :is(.pg-showroom, .pg-drive) .pg-opening[data-long='longer'] { gap: 8px; }
+}
+/* The offer over the page puts the foot of the first screen under the window's. */
+.pg-in:has(.pg-offer) .pg-stage > .pg-aside { --up: 72px; }
+.pg-pin[data-near='yes'] .pg-steer { visibility: hidden; }
+.pg-steer-thumb { display: none; }
+@media (pointer: coarse) {
+  .pg-steer-keys { display: none; }
+  .pg-steer-thumb { display: block; }
+}
+
+:is(.pg-showroom, .pg-drive) .pg-band { height: clamp(250px, 30cqw, 430px); }
+
+/* A piece comes a little nearer as it is reached, as a thing walked up to. */
+:is(.pg-showroom, .pg-drive) [data-rise] { transition: opacity 0.45s ease-out, translate 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), scale 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: calc(var(--i, 0) * 90ms); }
+:is(.pg-showroom, .pg-drive) [data-rise='wait'] { translate: 0 30px; scale: 0.95; }
+
+@media (min-width: 900px), (orientation: landscape) {
+  @container (min-width: 760px) {
+    .pg-shot { --shape: calc(2100 / 1000); }
+    .pg-shot[data-of='band'] { --shape: calc(1700 / 520); }
+    .pg-shot[data-of='close'] { --shape: calc(1200 / 820); }
+    .pg-showroom .pg-shot[data-of='first'] { --middle: 65; }
+    .pg-drive .pg-shot[data-of='first'] { --middle: 64; }
+    .pg-shot-pic { background-image: var(--pic-wide); }
+    .pg-shot-own { background-image: linear-gradient(var(--pg-fill), var(--pg-fill)), var(--pic-wide); -webkit-mask-image: var(--own-wide); mask-image: var(--own-wide); }
+    .pg-shot-name[data-screen='phone'] { display: none; }
+    .pg-shot-name[data-screen='wide'] { display: block; }
+    .pg-stage > .pg-aside { top: auto; left: auto; right: 34px; bottom: calc(26px + var(--up, 0px)); }
+  }
+}
+@media print {
+  .pg-world-live, .pg-stage > .pg-aside, .pg-steer { display: none; }
+  .pg-world .pg-shot { visibility: visible !important; }
+}

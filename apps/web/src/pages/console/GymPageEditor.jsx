@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Loader2, Pencil } from 'lucide-react';
-import { GYM_PAGE_PART_WORDS, GYM_PAGE_WHEEL_LOOK, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords } from '@app/shared';
+import { GYM_PAGE_PART_WORDS, WEBSITE_TAKEN_DOWN_WORDS, coachesWords, gymPageSectionIdSchema, isCoachSpot, isPhotoPlace, partWords, showsWheel } from '@app/shared';
 import { orgService } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { AskSheet, Question } from '../../components/console/ConsoleBoxes';
@@ -363,7 +363,7 @@ function Website({ org }) {
           <LookPicker value={draft.look} colour={draft.colour} orgType={org.orgType} disabled={off} onChange={(look) => g.edit({ ...draft, look })} />
           <StillHere look={draft.look} moves={moves} onMoves={setMoves} />
         </div>
-        {draft.look === GYM_PAGE_WHEEL_LOOK ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
+        {showsWheel(draft.look) ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
         <div className="c-field">
           <span className="c-label">Colour</span>
           <span className="c-hint">Used for your buttons and highlights.</span>
@@ -378,7 +378,7 @@ function Website({ org }) {
     top: (
       <>
         <HeadlineControls g={g} off={off} ideas={ideas.headlines} />
-        {draft.look === GYM_PAGE_WHEEL_LOOK || photosIn(draft, 'wheel').length > 0 ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
+        {showsWheel(draft.look) || photosIn(draft, 'wheel').length > 0 ? <PhotoControls g={g} off={off} mayChange={mayChange} place="wheel" /> : null}
         <PhotoControls g={g} off={off} mayChange={mayChange} place="main" />
         <LogoControls g={g} gym={org} off={off} mayChange={mayChange} />
         <TopNote gym={org} guard={g.changed} />

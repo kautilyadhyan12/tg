@@ -4,11 +4,30 @@
 // THE WORST THING THIS JOB COULD DO TO A REAL PERSON: the still picture leaves out a price or a Join, so somebody with a
 // cheap phone cannot join. So, first, every road to the still picture is walked in every moving design, and a visitor must be
 // given exactly what the same website gives in Clean. A new design is in this list the day it is in MOVING_LOOKS.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { GymPageView } from './GymPublicPage';
 import { MOVING_LOOKS } from './gymPageLooks';
 import { GOLD, TRIAL, WHOLE, given, placed } from './websiteTestPage';
+
+/** Showroom and Drive are judged by their 3D place's own frames: all of it is here but its drawing, which this browser cannot do. */
+vi.mock('./websiteWorldDraw', () => ({ startWorld: async (_, { bytes }) => ({ head: bytes.head, draw: () => {}, photoAt: () => null, stop: () => {} }) }));
+const heads = new Map();
+const headOf = (src) => {
+  if (!heads.has(src)) {
+    const file = gunzipSync(readFileSync(`.${src}`));
+    heads.set(src, JSON.parse(file.subarray(4, 4 + file.readUInt32LE(0)).toString()));
+  }
+  return heads.get(src);
+};
+/** The place is on the page, in a design that has one. The page's timers are run by hand here, never this one. */
+const comes = async (look) => {
+  if (!['showroom', 'drive'].includes(look)) return;
+  for (let i = 0; i < 200 && document.querySelector('.pg-stage [data-live]') === null; i += 1) await act(() => new Promise((done) => setImmediate(done)));
+  expect(document.querySelector('.pg-stage [data-live]')).not.toBeNull();
+};
 
 /** What the browser says of the device, and the frames of the page run by hand, `ms` apart. */
 let device;
@@ -23,6 +42,9 @@ beforeEach(() => {
   }));
   vi.stubGlobal('requestAnimationFrame', (go) => device.frames.push(go));
   vi.stubGlobal('cancelAnimationFrame', (n) => (n > 0 ? (device.frames[n - 1] = null) : undefined));
+  vi.stubGlobal('fetch', (src) => Promise.resolve({ ok: true, arrayBuffer: () => ({ head: headOf(src) }) }));
+  vi.stubGlobal('DecompressionStream', class {});
+  HTMLImageElement.prototype.decode = () => Promise.resolve();
   vi.stubGlobal('IntersectionObserver', class {
     observe() {}
     unobserve() {}
@@ -38,7 +60,8 @@ beforeEach(() => {
     const top = 67 - device.scrolled;
     const at = (y, height) => ({ top: y, bottom: y + height, left: 0, right: 390, width: 390, height });
     if (this.className === 'pg-tall') return at(top, this.offsetHeight);
-    if (this.classList.contains('pg-pin')) return at(Math.max(top, Math.min(67, top + (moves(this) ? 3500 : 0))), 700);
+    // The pin, and a 3D place's box, which fills it.
+    if (this.classList.contains('pg-pin') || this.closest('.pg-stage .pg-world') !== null) return at(Math.max(top, Math.min(67, top + (moves(this) ? 3500 : 0))), 700);
     // The parts under the first screen, one after the other: 600 high each, and 400 in a phone on its side.
     const parts = [...document.querySelectorAll('.pg-main, .pg-wrap > *, .pg-footer')];
     const n = parts.indexOf(this);
@@ -52,6 +75,7 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup();
   delete document.scrollingElement;
+  delete HTMLImageElement.prototype.decode;
   delete navigator.deviceMemory;
   delete navigator.userActivation;
   delete document.readyState;
@@ -100,9 +124,10 @@ const ROADS = {
     device.scrolled = 900;
     draw(page);
   },
-  'the first moments of movement stutter': (page) => {
+  'the first moments of movement stutter': async (page) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     draw(page);
+    await comes(page.look);
     expect(motion()).toBe('on');
     scrolling(40);
     act(() => vi.advanceTimersByTime(1000));
@@ -116,11 +141,11 @@ const ROADS = {
 };
 
 describe.each(MOVING_LOOKS)('the worst thing, in %s: the still picture leaves out a price or a Join', (look) => {
-  it.each(Object.keys(ROADS))('%s: exactly what the same website gives in Clean, every price and Join there', (road) => {
+  it.each(Object.keys(ROADS))('%s: exactly what the same website gives in Clean, every price and Join there', async (road) => {
     draw({ ...WHOLE, look: 'clean' });
     const clean = given();
     cleanup();
-    ROADS[road]({ ...WHOLE, look });
+    await ROADS[road]({ ...WHOLE, look });
     expect(still()).toBe(true);
     expect(given()).toEqual(clean);
     expect(given().words).toEqual(expect.arrayContaining(['£45.00', 'Free']));
@@ -166,16 +191,18 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(device.scrolled).toBe(scrolled);
   });
 
-  it('smooth from its first frames, it goes on moving, whatever comes after', () => {
+  it('smooth from its first frames, it goes on moving, whatever comes after', async () => {
     draw(page);
+    await comes(look);
     scrolling(17);
     scrolling(60);
     rests();
     expect(motion()).toBe('on');
   });
 
-  it('stutters under a finger that keeps moving: it stays as it is until the page rests, and only then stands still', () => {
+  it('stutters under a finger that keeps moving: it stays as it is until the page rests, and only then stands still', async () => {
     draw(page);
+    await comes(look);
     scrolling(40);
     for (let i = 0; i < 20; i += 1) {
       act(() => vi.advanceTimersByTime(100));
@@ -186,8 +213,9 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(motion()).toBe('off');
   });
 
-  it('the stutter shows only once the finger has stopped, while the page still glides: it stands still all the same', () => {
+  it('the stutter shows only once the finger has stopped, while the page still glides: it stands still all the same', async () => {
     draw(page);
+    await comes(look);
     scrollTo(1500);
     // No scroll any more, only the frames of the glide.
     for (let i = 0; i < 60; i += 1) {
@@ -203,8 +231,9 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     ['part way through the held screen', 2000, 67],
     ['at its end', 3500, 67],
     ['past it, reading the prices', 4200, -633],
-  ])('it stands still with the visitor %s: what they look at does not move', (_, scrolled, stood) => {
+  ])('it stands still with the visitor %s: what they look at does not move', async (_, scrolled, stood) => {
     draw(page);
+    await comes(look);
     scrolling(40);
     scrollTo(scrolled);
     expect(top('.pg-pin')).toBe(stood);
@@ -425,8 +454,9 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(motion()).toBe('off');
   });
 
-  it('a finger that rests on the glass is still a finger: it stands still only once that is lifted', () => {
+  it('a finger that rests on the glass is still a finger: it stands still only once that is lifted', async () => {
     draw(page);
+    await comes(look);
     const finger = (type, touches) => document.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches }));
     finger('touchstart', [{}]);
     scrolling(40);
@@ -438,9 +468,10 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     expect(motion()).toBe('off');
   });
 
-  it('a stutter while the page itself is still loading is forgiven once, and not once it has loaded', () => {
+  it('a stutter while the page itself is still loading is forgiven once, and not once it has loaded', async () => {
     Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'interactive' });
     draw(page);
+    await comes(look);
     scrolling(50, 26);
     scrolling(17, 60);
     rests();
@@ -450,6 +481,7 @@ describe.each(MOVING_LOOKS)('when %s moves', (look) => {
     window.history.replaceState(null, '');
     Object.defineProperty(document, 'readyState', { configurable: true, get: () => 'complete' });
     draw(page);
+    await comes(look);
     scrolling(50, 26);
     scrolling(17, 60);
     rests();

@@ -72,8 +72,9 @@ export function frameJudge(loaded = () => true) {
   };
 }
 
-/** `on`: whether the design moves now. `frame(ms)`: told how long each frame of movement took. Still, unless the page says. */
-const Motion = createContext({ on: false, frame: () => {} });
+/** `on`: whether the design moves now. `frame(ms)`: told how long each frame of movement took. `rest()`: told that the design cannot
+ *  move here after all. Still, unless the page says. */
+const Motion = createContext({ on: false, frame: () => {}, rest: () => {} });
 export const MotionProvider = Motion.Provider;
 export const useMoves = () => useContext(Motion);
 
@@ -180,6 +181,20 @@ function motionRule() {
     state = next;
     for (const tell of told) tell();
   };
+  /** Still from now on. Never under a finger, moving or resting on the glass: once it is lifted and the page rests. */
+  const rest = () => {
+    judge = null;
+    waiting();
+    waiting = atRest(
+      () => {
+        waiting();
+        if (state !== 'on') return;
+        stood = topOf(heldIn(page)?.firstElementChild);
+        set('off');
+      },
+      { now: true, held: () => fingers > 0 },
+    );
+  };
   return {
     state: () => state,
     subscribe: (tell) => {
@@ -215,21 +230,10 @@ function motionRule() {
     },
     frame(ms) {
       const said = judge?.(ms) ?? null;
-      if (said === null) return;
-      judge = null;
-      if (said === 'smooth') return;
-      // Never under a finger, moving or resting on the glass: once it is lifted and the page rests.
-      waiting();
-      waiting = atRest(
-        () => {
-          waiting();
-          if (state !== 'on') return;
-          stood = topOf(heldIn(page)?.firstElementChild);
-          set('off');
-        },
-        { now: true, held: () => fingers > 0 },
-      );
+      if (said === 'slow') rest();
+      else if (said === 'smooth') judge = null;
     },
+    rest,
     /** While the page is open: where the visitor is, kept for Back and Reload each time they stop, and whether the browser may put
      *  them back by itself. It may while the page is as tall as it arrives: still, or in a window where nothing is held, or in a
      *  design that holds nothing. While it moves, a window of another shape leaves them at what they were looking at. Returns what
@@ -307,7 +311,7 @@ export function useMotion(root, { moving, preview = false, anyway = false }) {
   }, [rule, state]);
   useEffect(() => (state !== undefined && !preview ? rule.watch() : undefined), [rule, state, preview]);
   useEffect(() => rule.stop, [rule]);
-  return { state, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame }), [state, rule]) };
+  return { state, moves: useMemo(() => ({ on: state === 'on', frame: rule.frame, rest: rule.rest }), [state, rule]) };
 }
 
 /** Holds the first screen while `paint(p, moving)` moves it on, 0 to 1, a little behind the scroll so it glides. It starts at 0,

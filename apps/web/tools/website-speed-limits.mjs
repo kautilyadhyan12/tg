@@ -33,9 +33,9 @@ export const SPEED_LIMITS = {
   real: { name: 'a real phone', fps: 45, late: 10, kb: 450 },
 };
 
-/** The designs merged before their speed test (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md` and `rulings/2026-12-24-q13c.md`). It is run on his own laptop, ROADMAP Stage 5
- *  item 10a, before the live server is given them; each comes off this list then. Any other design is measured before it is merged. */
-export const SPEED_OWED = ['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots'];
+/** The designs merged before their speed test (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md` and `rulings/2026-12-25-q13d.md`). It is run on his own laptop,
+ *  ROADMAP Stage 5 item 10a, before the live server is given them; each comes off this list then. Any other design is measured before it is merged. */
+export const SPEED_OWED = ['comic', 'xray', 'cutouts', 'liquid', 'pull', 'flyover', 'gallery', 'dots', 'showroom', 'drive'];
 
 /** How far from its foot a page may be left and still count as scrolled through: a page that never moved is always smooth. */
 const FOOT_PX = 100;

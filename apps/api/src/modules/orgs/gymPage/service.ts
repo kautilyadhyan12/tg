@@ -64,7 +64,7 @@ import {
   GYM_LOGO_SMALL_SIDE,
   GYM_PAGE_SMALL_MAX_BYTES,
   GYM_PAGE_SMALL_SIDE,
-  GYM_PAGE_WHEEL_LOOK,
+  showsWheel,
   paymentDetailWords,
   websitePaymentDetails,
   COACH_WORDS,
@@ -490,10 +490,10 @@ const publicPhotos = (rows: readonly repo.PhotoRow[]): GymPagePlacedPhoto[] =>
 
 /** Whether visitors see a photo in this place: the top's always, a part's or a section's only while the page shows it (Q3,
  *  Q10), a coach's only while the Coaches part shows and the coach is one of `coaches`, those visitors see (Q11), and the wheel's
- *  only while the page is in the look that has one (Q13-c). */
+ *  only while the page is in a look that shows them (Q13-c, Q13-d). */
 export function placeShown(place: GymPagePhotoSpot, { look, parts }: { look: GymPageLook; parts: readonly string[] }, coaches: readonly string[]): boolean {
   if (place === "main") return true;
-  if (place === "wheel") return look === GYM_PAGE_WHEEL_LOOK;
+  if (place === "wheel") return showsWheel(look);
   const coach = coachOfSpot(place);
   return coach === null ? parts.includes(place) : parts.includes("coaches") && coaches.includes(coach);
 }

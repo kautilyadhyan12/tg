@@ -81,27 +81,29 @@ function Stop({ stop, n, of, picture }) {
 }
 
 /** The first screen. `more` stands after the buttons. `children` is the design's picture and `paint(picture, p, n)` moves it past its `n` stops, 0 to 1, null for the still one.
- *  `today`: today's hours, as the top of every look says them; `stops`: `stageStops`; `pictures`: a drawing for each, by its key. */
-export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, more = null, children }) {
+ *  `today`: today's hours, as the top of every look says them; `stops`: `stageStops`; `pictures`: a drawing for each, by its key. `longer`: how
+ *  many screens more than its stops it takes to scroll through; `says(pin, p)` shows its words; `aside` stands over the picture; `pin`: a ref for the screen
+ *  that is held. */
+export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, more = null, longer = 0, says = paintWords, aside = null, pin = null, children }) {
   const tall = useRef(null);
   const { on } = useMoves();
   const move = useCallback(
     (p, moving) => {
-      const pin = tall.current?.firstElementChild ?? null;
-      if (pin === null) return;
+      const held = tall.current?.firstElementChild ?? null;
+      if (held === null) return;
       // The picture first: it may ask how wide it is, which costs nothing while nobody has written yet.
       // At rest at the very top it is the still picture; at rest anywhere else it stays as it is.
-      paint(pin.firstElementChild, p === 0 && !moving ? null : p, stops.length);
-      paintWords(pin, p);
+      paint(held.firstElementChild, p === 0 && !moving ? null : p, stops.length);
+      says(held, p);
     },
-    [paint, stops.length],
+    [paint, says, stops.length],
   );
   useHeldScreen(tall, move);
   const toStart = useBackToStart(tall);
   const size = (page.headline ?? '') !== '' ? page.headline.length : page.name.length;
   return (
-    <div className="pg-tall" ref={tall} style={{ '--pg-screens': stops.length + 2 }}>
-      <div className="pg-pin pg-stage" data-testid="stage">
+    <div className="pg-tall" ref={tall} style={{ '--pg-screens': stops.length + 2 + longer }}>
+      <div className="pg-pin pg-stage" ref={pin} data-testid="stage">
         <div className="pg-stage-art" aria-hidden="true">
           {children}
         </div>
@@ -122,6 +124,7 @@ export function StageFirst({ page, today, stops, buttons, paint, pictures = {}, 
             ))}
           </div>
         ) : null}
+        {aside}
       </div>
     </div>
   );

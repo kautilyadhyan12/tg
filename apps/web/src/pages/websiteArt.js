@@ -8,7 +8,7 @@ import { CARDS } from './websiteRing';
 
 /** Every drawing in the folder, by its own path there: `comic/gym/1-720`. */
 const FILES = Object.fromEntries(
-  Object.entries(import.meta.glob('../assets/website/*/*/*.webp', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [
+  Object.entries(import.meta.glob(['../assets/website/*/*/*.webp', '../assets/website/*/*/*.world'], { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [
     path.slice(path.indexOf('/website/') + '/website/'.length, path.lastIndexOf('.')),
     url,
   ]),
@@ -101,3 +101,20 @@ export function fieldPictures(orgType) {
   const kind = artKind(orgType);
   return { low: LIES.includes(kind), ...Object.fromEntries(['wide', 'phone', 'row', 'rowphone'].map((name) => [name, Object.fromEntries(['light', 'figure', 'sun'].map((part) => [part, file('dots', kind, `${name}-${part}`)]))])) };
 }
+
+/** A 3D world's (Showroom's or Drive's): the world itself and the light in it, the still pictures of it (`own`: where the business's colour goes), and
+ *  KWAZO's pictures for the places where the business has no photos: 3D gallery's, a phone's copies small enough for a wall. */
+const worldOf = (style, orgType) => {
+  const kind = artKind(orgType);
+  const still = (name) => ({ phone: file(style, kind, `${name}-phone`), wide: file(style, kind, `${name}-wide`), ownPhone: file(style, kind, `${name}-own-phone`), ownWide: file(style, kind, `${name}-own-wide`) });
+  return {
+    world: file(style, kind, 'place'),
+    light: file(style, kind, 'light'),
+    stills: { first: still('first'), band: still('band'), close: still('close') },
+    photos: HUNG.map((n) => ({ phone: file('showroom', kind, `wall${n}`), src: file('gallery', kind, `${n}-wide`) })),
+  };
+};
+/** 3D gallery's pictures in the order they hang, the whole rooms first. */
+const HUNG = [2, 5, 7, 8, 10, 4, 6, 1, 9, 3];
+export const showroomPlace = (orgType) => worldOf('showroom', orgType);
+export const townPlace = (orgType) => worldOf('drive', orgType);

@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { orgTypeSchema } from '@app/shared';
 import { MOVING_LOOKS } from './gymPageLooks';
-import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, dotPictures, fieldPictures, flyoverPlace, galleryCards, paperPieces, pullSteps, styleThumb, xrayRoom } from './websiteArt';
+import { ART_KINDS, ART_WIDTHS, COMIC_PANELS, artKind, comicPanels, dotPictures, fieldPictures, flyoverPlace, galleryCards, paperPieces, pullSteps, showroomPlace, styleThumb, townPlace, xrayRoom } from './websiteArt';
 import { FIELDS } from './websiteDotGrids';
 import { GRIDS } from './websiteFlow';
 import { CARDS } from './websiteRing';
+import { SHOTS } from './websiteWorldStills';
 
 const ART = fileURLToPath(new URL('../assets/website/', import.meta.url));
 const FONTS = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
@@ -20,7 +21,7 @@ const FONTS = fileURLToPath(new URL('../assets/fonts/', import.meta.url));
  *  pick; and the design's own lettering (the Latin letters a page in English needs), named here for each. */
 const LIMITS = { phone: 450_000, computer: 900_000 };
 const INTER = ['inter/inter-latin.woff2'];
-const LETTERING = { comic: ['website/patrick-hand-400-latin.woff2', 'website/plus-jakarta-sans-400-800-latin.woff2'], xray: INTER, cutouts: INTER, liquid: INTER, pull: INTER, flyover: INTER, gallery: INTER, dots: INTER };
+const LETTERING = { comic: ['website/patrick-hand-400-latin.woff2', 'website/plus-jakarta-sans-400-800-latin.woff2'], xray: INTER, cutouts: INTER, liquid: INTER, pull: INTER, flyover: INTER, gallery: INTER, dots: INTER, showroom: INTER, drive: INTER };
 /** The files of a design that only a computer, or only a phone, is sent; a file that neither names is sent to both. The small one
  *  beside the look's name is the console's. Liquid's and Dots' last picture is the computer's grid on a phone too; the drawings over
  *  Flyover's stops are a computer's alone. */
@@ -33,6 +34,13 @@ const SENT = {
   flyover: { phone: /-phone\.webp$/, computer: /-wide\.webp$|^(about|memberships|facilities|visit)\.webp$/ },
   gallery: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
   dots: { phone: /^(phone|rowphone)-/, computer: /^row-/ },
+  showroom: { phone: /-phone\.webp$|^wall\d+\.webp$/, computer: /-wide\.webp$/ },
+  drive: { phone: /-phone\.webp$/, computer: /-wide\.webp$/ },
+};
+/** What a design is sent from another's folder: KWAZO's pictures hang in the two 3D places, a phone's small copies from Showroom's own. */
+const BORROWED = {
+  showroom: { phone: [], computer: ['gallery', /^\d+-wide\.webp$/] },
+  drive: { phone: ['showroom', /^wall\d+\.webp$/], computer: ['gallery', /^\d+-wide\.webp$/] },
 };
 
 /** A WebP picture's width and height, from its header: the plain lossy kind (`VP8 `), lossless (`VP8L`) or extended (`VP8X`). */
@@ -65,7 +73,8 @@ describe('what a visit to a moving design weighs', () => {
       const files = readdirSync(`${ART}${look}/${kind}`);
       // The other screen's copies are not fetched, nor the small one beside the look's name; any other file is.
       const weighs = (other) => files.filter((f) => !other.test(f) && f !== 'thumb.webp').reduce((sum, f) => sum + bytes(`${ART}${look}/${kind}/${f}`), font);
-      const [phone, computer] = [weighs(SENT[look].computer), weighs(SENT[look].phone)];
+      const borrowed = ([from, which] = []) => (from === undefined ? 0 : readdirSync(`${ART}${from}/${kind}`).filter((f) => which.test(f)).reduce((sum, f) => sum + bytes(`${ART}${from}/${kind}/${f}`), 0));
+      const [phone, computer] = [weighs(SENT[look].computer) + borrowed(BORROWED[look]?.phone), weighs(SENT[look].phone) + borrowed(BORROWED[look]?.computer)];
       if (phone > LIMITS.phone) over.push(`${kind} on a phone: ${phone} bytes`);
       if (computer > LIMITS.computer) over.push(`${kind} on a computer: ${computer} bytes`);
       if (files.includes('thumb.webp') && bytes(`${ART}${look}/${kind}/thumb.webp`) > 15_000) over.push(`${kind}'s small one`);
@@ -197,9 +206,27 @@ describe('the pictures of the other styles (Q13-b and Q13-c)', () => {
     expect([FIELDS.close.w, FIELDS.close.h, FIELDS.close.foot]).toEqual([FIELDS.wide.w, FIELDS.wide.h, FIELDS.wide.foot]);
   });
 
+  it.each(ART_KINDS.flatMap((kind) => [['showroom', kind], ['drive', kind]]))('%s, %s: the place, its light and its three still pictures at both sizes, each in the shape the page lays it out in', (look, kind) => {
+    const walls = look === 'showroom' ? Array.from({ length: 10 }, (_, i) => `wall${String(i + 1)}.webp`) : [];
+    const shots = Object.keys(SHOTS).flatMap((of) => ['', '-own'].flatMap((own) => ['phone', 'wide'].map((screen) => [`${of}${own}-${screen}.webp`, SHOTS[of][screen]])));
+    expect(readdirSync(`${ART}${look}/${kind}`).sort()).toEqual([...shots.map(([file]) => file), ...walls, 'light.webp', 'place.world', 'thumb.webp'].sort());
+    for (const [file, [w, h]] of shots) {
+      const { width, height } = webpSize(`${ART}${look}/${kind}/${file}`);
+      expect(Math.abs(width / height - w / h), file).toBeLessThan(0.02);
+    }
+    // The files the page asks for are those, and KWAZO's own ten pictures hang there, each once.
+    const place = { showroom: showroomPlace, drive: townPlace }[look](kind);
+    for (const src of [place.world, place.light, ...Object.values(place.stills).flatMap((still) => Object.values(still))]) expect(src).toContain(`/website/${look}/${kind}/`);
+    for (const size of ['phone', 'src']) expect(new Set(place.photos.map((one) => one[size])).size).toBe(10);
+    for (const one of place.photos) {
+      expect(one.src).toContain(`/website/gallery/${kind}/`);
+      expect(one.phone).toContain(`/website/showroom/${kind}/wall`);
+    }
+  });
+
   it('the small one beside a look’s name is 240 wide, and Liquid and Dots have none: the console draws their dots', () => {
     for (const kind of ART_KINDS) {
-      for (const look of ['xray', 'cutouts', 'pull', 'flyover', 'gallery']) {
+      for (const look of ['xray', 'cutouts', 'pull', 'flyover', 'gallery', 'showroom', 'drive']) {
         expect(named(styleThumb(look, kind))).toBe(`${look}/${kind}/thumb.webp`);
         expect(size(look, kind, 'thumb')[0]).toBe(240);
       }
