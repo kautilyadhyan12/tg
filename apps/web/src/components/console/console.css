@@ -608,6 +608,11 @@
 /* Switch person and Sign out in a phone's top bar, where there is no business yet. On a narrow phone they take the
    bar, and the page's own heading says where this is: the console's name cut to "Gym ..." would say nothing. */
 .c-topbar-btn { height: 44px; padding: 0 10px; color: var(--rail-t2); }
+/* On a folded phone (280 pixels) both buttons fit by their words alone: Sign out was cut at the edge. */
+@media (max-width: 319px) {
+  .c-topbar-btn { padding: 0 6px; }
+  .c-topbar-btn svg { display: none; }
+}
 @media (max-width: 479px) {
   .c-topbar-name { display: none; }
   .c-topbar-name + .c-topbar-end { margin-left: auto; }
