@@ -1189,8 +1189,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 65i-a. [x] **The score for every camera exercise** — merged 2026-12-26 (PR #905).
       - 65i-b. [x] **The server keeps each rep's numbers** — merged 2026-12-26 (PR #910).
       - 65k. [x] **How far each rep comes back** — merged 2026-12-26 (PR #912).
-      - 65i-c. [ ] **The form report** (§13.10.4; Kd's drawing `docs/design/phone/pages/form-report.webp`): the Form box's rows and each exercise's
-        report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b and 65k.
+      - 65i-c. [x] **The form report** — merged 2026-12-26 (PR #915).
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
       number proved or refused on the kept videos. After 65i-c; its place among 65h and job 54 is Kd's to say.
     - 65g. [x] **The fast lifts in the Library** (14) — merged 2026-12-25 (PR #902).

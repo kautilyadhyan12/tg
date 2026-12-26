@@ -101,7 +101,7 @@ import tricepsExtension from "@app/movement/movements/triceps-extension.json";
 import stepUp from "@app/movement/movements/step-up.json";
 import swing from "@app/movement/movements/swing.json";
 import squat from "@app/movement/movements/squat.json";
-import type { ExerciseCamera } from "@app/shared";
+import type { ExerciseCamera, Movement } from "@app/shared";
 import type { PictureName } from "../look/pictures";
 import type { Place } from "./setUpGuide";
 
@@ -421,4 +421,11 @@ export function cameraWithPro(reach: CameraReach, entry: { readonly id: string; 
  *  names (64b-ii-b). Read whether or not this phone has the camera, so History names them on every phone. */
 export function cameraFileOf(libraryId: string): ExerciseCamera | null {
   return CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.camera !== null)?.camera ?? null;
+}
+
+/** The rep movement a Library exercise is counted on, where the camera scores it: how its reps are compared and what is said of
+ *  them (the form report, 65i-c). Read on every phone, as its mistakes' names are. */
+export function movementOf(libraryId: string): Movement | null {
+  const counts = CAMERA_EXERCISES.find((e) => e.libraryId === libraryId && e.camera !== null)?.counts;
+  return counts !== undefined && "movement" in counts ? counts.movement : null;
 }

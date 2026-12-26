@@ -55,6 +55,12 @@ export function useOwnClip(clip: OwnClip | null): string | null {
   return useKeptFile(clip?.file ?? null);
 }
 
+/** The exercise's own picture as the camera sees it, on this phone (53m-i; the form report's, 65i-c); null until it has come, and for
+ *  an exercise with none. */
+export function useTrackedPicture(tracked: PhoneLibraryEntry["tracked"]): string | null {
+  return useKeptFile(tracked?.file ?? null);
+}
+
 /** Asks for every one of these files that the phone does not keep yet, once (a workout's pictures, clips and voice, when it
  *  opens, so none is missing mid-workout with no internet). One that does not come is asked for again when shown, or when
  *  `again` changes. */

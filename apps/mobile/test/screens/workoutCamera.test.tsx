@@ -1109,8 +1109,16 @@ describe("the form score after the workout (64b-ii-b)", () => {
     await settle(50);
     expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 4, camera: { summary: { repScores: [100, 100, 100, 100], faultCounts: {} } } });
     const box = within(screen.getByTestId("form-box"));
-    expect(box.getByLabelText("Form score 100, Grade A+ · Excellent, Squat Jump · 1 set with the camera")).toBeTruthy();
-    expect(box.getByText("Your reps matched your best ones.")).toBeTruthy();
+    expect(box.getByLabelText("Form score 100, Grade A+ · Excellent, 1 set with the camera")).toBeTruthy();
+    // Its report (65i-c), from the numbers the phone holds: it checks no mistake, so no Technique.
+    await fireEvent.press(box.getByRole("button", { name: "Squat Jump, 1 set · 4 reps, form score 100. Open its form report" }));
+    expect(await screen.findByText("Every rep matched your best one.")).toBeTruthy();
+    expect(screen.getByLabelText("Range, held in 4 of 4 reps")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Technique/)).toBeNull();
+    // This test's server gives no last scores: said, and the rest stays.
+    expect(await screen.findByText("Your last scores couldn’t load.")).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Done" }).at(-1) ?? screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByText("Every rep matched your best one.")).toBeNull();
     await openSets();
     expect(await screen.findByText("1 set · Form score 100")).toBeTruthy();
   });
@@ -1130,10 +1138,9 @@ describe("the form score after the workout (64b-ii-b)", () => {
     const grade = formGrade(score);
     const box = within(screen.getByTestId("form-box"));
     expect(box.getByText("Form score")).toBeTruthy();
-    expect(box.getByLabelText(`Form score ${String(score)}, Grade ${grade?.grade ?? ""} · ${grade?.word ?? ""}, Squat · 1 set with the camera`)).toBeTruthy();
-    const seen = Object.entries(summary?.faultCounts ?? {});
-    if (seen.length === 0) expect(box.getByText(score === 100 ? "Your reps matched your best ones." : "Some reps did not match your best ones.")).toBeTruthy();
-    else expect(box.getByText("Feedback")).toBeTruthy();
+    expect(box.getByLabelText(`Form score ${String(score)}, Grade ${grade?.grade ?? ""} · ${grade?.word ?? ""}, 1 set with the camera`)).toBeTruthy();
+    expect(box.getByRole("button", { name: `Squat, 1 set · 3 reps, form score ${String(score)}. Open its form report` })).toBeTruthy();
+    expect(summary?.faultCounts).toEqual({});
     await openSets();
     expect(await screen.findByText(`1 set · Form score ${String(score)}`)).toBeTruthy();
     expect(screen.getByLabelText(`Set 1, 3 reps  , form score ${String(score)}`)).toBeTruthy();

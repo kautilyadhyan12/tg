@@ -2413,11 +2413,15 @@ describe("doing a workout (64a-ii)", () => {
     expect(screen.getByText("About 118 kcal for you, at 82 kg")).toBeTruthy();
     expect(screen.getByLabelText("Kcal, about 118 calories")).toBeTruthy();
     expect(screen.getByText("New records · 1")).toBeTruthy();
+    // What its gold PR stands for, beside it (Kd at 65i-c's click-through).
+    expect(screen.getByText("PR · your personal record")).toBeTruthy();
     expect(screen.getByLabelText("New record, Most reps, Squat · set 1, 2 reps")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Sets" }));
     // The summary's own line, and Legs's saved row on My Workout under it, which saved itself (64c).
     expect(await screen.findAllByText("1 exercise · 1 set")).toHaveLength(2);
     expect(screen.getByLabelText(/^Set 1, 2 reps .*a new record$/)).toBeTruthy();
+    // On the Sets tab the PR stands alone, so it is said there too.
+    expect(screen.getByText("PR · your personal record")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Recover" }));
     expect(await screen.findByText("Hip flexor stretch")).toBeTruthy();
     expect(screen.getByText("30 seconds each side")).toBeTruthy();
@@ -2509,6 +2513,16 @@ describe("doing a workout (64a-ii)", () => {
     expect(await screen.findByText("About 118 kcal, at 70 kg")).toBeTruthy();
     expect(await screen.findByText("Your weight is saved. Your next workouts use it.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add your weight" })).toBeNull();
+  });
+
+  it("after it, Add your weight opens Progress over the workout's screen, which lies in no tab, and it reads the person's entries (65i-c)", async () => {
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { weightKg: null }) })).ask);
+    expect(await screen.findByText("About 118 kcal, at 70 kg")).toBeTruthy();
+    // My Workout, under it, has a button of the same words.
+    const own = screen.getAllByRole("button", { name: "Add your weight" }).at(-1);
+    if (own === undefined) throw new Error("no button");
+    await fireEvent.press(own);
+    expect(await screen.findByRole("button", { name: "Log measurements" })).toBeTruthy();
   });
 
   it("after it, round one L5: a workout the server refused says on Results why it earns nothing", async () => {

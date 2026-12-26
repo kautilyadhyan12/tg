@@ -535,6 +535,8 @@ export const shadows = {
   /** A strip lifted off the picture under it (an exercise's facts, 63a). */
   lift: "0 12px 30px rgba(0,0,0,0.45)",
   button: "0 6px 22px rgba(255,138,31,0.38), inset 0 1px 0 rgba(255,255,255,0.22)",
+  /** Round a row that opens something, while it glimmers (the Form box's, 65i-c). */
+  rowGlow: "0 0 16px rgba(255,138,31,0.35)",
   /** A main button whose page asks for little glow: a workout's last screen (Kd, 64a-iii: "orange glowing too much"). */
   buttonSoft: "0 3px 10px rgba(255,138,31,0.18), inset 0 1px 0 rgba(255,255,255,0.22)",
   /** The raised main button (sign-in, 12e): its glow, a warm rim, the light along its top and a shade at its foot. */

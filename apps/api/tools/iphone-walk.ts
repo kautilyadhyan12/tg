@@ -133,6 +133,36 @@ async function onItsList(gymId: string, userId: string): Promise<void> {
   });
 }
 
+/** What the camera would have kept of a set of ten squats, the last three less deep: numbers made up for the walk, so that the workout
+ *  has a form score and the form report (65i-c) something to show. */
+const CAMERA_TEN = {
+  done: 10,
+  left: null,
+  engineVersion: "2.3.0",
+  summary: {
+    definitionVersion: 1,
+    repScores: [100, 100, 100, 100, 100, 100, 100, 88, 78, 65],
+    faultCounts: { lean_forward: 1 },
+    watchedMs: 29_000,
+    tempoMsAvg: 2_200,
+    romStats: null,
+    view: "side" as const,
+    quality: {
+      range: [100, 100, 100, 100, 100, 100, 100, 88, 78, 65],
+      tempo: Array.from({ length: 10 }, () => 100),
+      stability: Array.from({ length: 10 }, () => 100),
+      technique: Array.from({ length: 10 }, () => 100),
+      depth: [100, 98, 100, 99, 97, 96, 95, 85, 81, 76],
+      back: [100, 100, 99, 100, 100, 98, 100, 99, 100, null],
+      at: Array.from({ length: 10 }, (_, i) => 1_000 + i * 2_800),
+      outMs: Array.from({ length: 10 }, () => 1_100),
+      backMs: Array.from({ length: 10 }, () => 1_100),
+      steadyRule: null,
+      short: {},
+    },
+  },
+};
+
 /** A business the walker trains at, with the walker on its member list, and a workout of yesterday's. */
 async function gym({ id, token }: { id: string; token: string }): Promise<void> {
   const org = createOrgRequestSchema.parse({
@@ -164,7 +194,8 @@ async function gym({ id, token }: { id: string; token: string }): Promise<void> 
       weightGrams: kg === null ? null : kg * 1000,
       restSeconds: 60,
       durationMs,
-      counted: "hand",
+      // The first two by the camera, so the workout has a form score and the report of it (65i-c).
+      ...(sets.length < 2 ? { counted: "camera" as const, camera: CAMERA_TEN } : { counted: "hand" as const }),
     });
     at += durationMs + 60_000;
   }

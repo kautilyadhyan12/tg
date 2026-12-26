@@ -9,6 +9,9 @@ export const recordsPath = (exercise: string): string => `/v1/training/exercises
 
 export type Units = "metric" | "imperial";
 
+/** What the gold PR on a set, a record and a bar stands for: said wherever one is shown, in the same words (Kd, 2026-12-26). */
+export const PR_WORDS = "PR · your personal record";
+
 const KG_PER_LB = 0.45359237;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
