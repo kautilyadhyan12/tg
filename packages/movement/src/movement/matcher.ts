@@ -224,6 +224,20 @@ export interface RepDrive {
   readonly furthestSeen: boolean;
   /** Whether the drive came back; false for a rep judged still out as its set ended (`Movement.lastRep`), or lost on its way. */
   readonly cameBack: boolean;
+  /** How far the rep BEFORE this one came back (65k), which only this rep's beginning tells: until then the person may still be
+   *  straightening their arms or standing up. Empty for the first rep since the camera last began to read the person; for two
+   *  arms' reps joined in one, each arm's own. */
+  readonly before: readonly WayBack[];
+}
+
+/** A rep's way back (`RepDrive.before`). */
+export interface WayBack {
+  /** The rep it is of: the arm it was read on (`RepDrive.arm`) and when it began (`RepResult.start`). */
+  readonly arm: "left" | "right" | null;
+  readonly start: number;
+  /** The highest the drive was read between that rep's furthest point and the next rep's beginning, as `stood` is; null where
+   *  its readings broke off on the way for longer than a break may be: it may have come back further. */
+  readonly to: number | null;
 }
 
 export type MatchState = "waiting" | "ready" | "rep";
@@ -768,6 +782,19 @@ interface Rep {
   leadFrom: number;
   /** Each checked mistake read at the top (`at` "top"), from this rep's own top (`topReading`); null for every other. */
   readonly top: readonly ({ readonly reading: number; readonly turn: number | null } | null)[];
+  /** How far the rep before it came back (`RepDrive.before`). */
+  readonly wayBack: readonly WayBack[];
+}
+
+/** The way back of the rep under way, or of the last one, followed until the next begins (`RepDrive.before`). */
+interface Returning {
+  readonly start: number;
+  /** The drive at the rep's furthest point so far, the highest it was read since, and when it was last read. */
+  readonly low: number;
+  readonly high: number;
+  readonly at: number;
+  /** Whether it has been read all the way since, with no break longer than a break may be. */
+  readonly whole: boolean;
 }
 
 /** One frame before a rep, as a change over the moment before it reads it (`MovementRule.before`). */
@@ -827,6 +854,7 @@ export class MovementMatcher {
   /** The longest moment before a rep any of the movement's rules reads, ms; 0 for none (`MovementRule.before`). */
   private readonly leadFor: number;
   private rep: Rep | null = null;
+  private returning: Returning | null = null;
   private count = 0;
   /** How many times the person has turned and been read standing another way (`RepDrive.place`). */
   private turns = 0;
@@ -1103,6 +1131,7 @@ export class MovementMatcher {
 
     if (this.rep === null || this.rep.back !== null) this.atTop(t, feet, this.alongDown(raw));
     this.keepSpread(t, feet, turnOf(measured));
+    this.followBack(t, drive);
     let judged: RepResult | null = null;
     const rep = this.rep;
     if (rep !== null) {
@@ -1143,7 +1172,7 @@ export class MovementMatcher {
         }
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
-        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive) };
+        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
         this.tops = [];
         this.spreads = [];
         const fromOrigin = drive === null ? null : origin.drive - drive;
@@ -1205,7 +1234,7 @@ export class MovementMatcher {
     // that reads lower than the one first taken, never a rep begun (52b-i).
     if (standing !== null && drive !== null && onPicture !== null && standing.drive - onPicture >= L.startShare * this.depth && !this.standsTall() && this.beginsHere(t)) {
       const origin = this.originOf(standing);
-      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive) };
+      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
       this.tops = [];
       this.spreads = [];
@@ -1404,6 +1433,22 @@ export class MovementMatcher {
     return { t, state, count: this.count, progress: null, rep: null, seen: false, turned: null, poised: this.poisedNow, sideOn: this.sideOnNow && this.rep === null, heelsHidden: this.heelsHiddenNow && this.rep === null, unjudged: this.unjudgedNow, early: this.earlyNow };
   }
 
+  /** Follows the drive back from the rep's furthest point (`RepDrive.before`), the rep's own moment after and the rest before the
+   *  next one included: a person locks out, or stands all the way up, after the rep has been judged as well as before. */
+  private followBack(t: number, drive: number | null): void {
+    const w = this.returning;
+    if (w === null || drive === null) return;
+    const out = this.rep !== null && this.rep.back === null;
+    this.returning = out && drive < w.low ? { ...w, low: drive, high: drive, at: t, whole: true } : { ...w, high: Math.max(w.high, drive), at: t, whole: w.whole && t - w.at <= this.breakNow() };
+  }
+
+  /** A rep begins at `t`: how far the one before it came back, and from now on this one's own way back is followed. */
+  private beganAfter(t: number, drive: number | null): readonly WayBack[] {
+    const w = this.returning;
+    this.returning = drive === null ? null : { start: t, low: drive, high: drive, at: t, whole: true };
+    return w === null ? [] : [{ arm: null, start: w.start, to: w.whole ? w.high : null }];
+  }
+
   private deepest(rep: Rep): number {
     return Math.max(0, ...rep.samples.map((s) => s.drop ?? 0));
   }
@@ -1455,6 +1500,7 @@ export class MovementMatcher {
     this.lastMoving = null;
     this.frameTimes = [];
     this.rep = null;
+    this.returning = null;
     this.lastDrive = null;
     this.turnedNow = null;
     this.poisedNow = false;
@@ -1695,7 +1741,15 @@ export class MovementMatcher {
    *  first, past the plain 0.1 s break; 52c-i). */
   private longestBreak(rep: Rep): number {
     const own = rep.samples.slice(-10).map((s) => s.t);
-    const times = own.length >= 2 ? own : this.frameTimes;
+    return this.breakIn(own.length >= 2 ? own : this.frameTimes);
+  }
+
+  /** The same between reps, by the newest frames' own step. */
+  private breakNow(): number {
+    return this.breakIn(this.frameTimes);
+  }
+
+  private breakIn(times: readonly number[]): number {
     const steps = times.slice(1).map((x, k) => x - (times[k] ?? x));
     return Math.max(this.gap, 1.5 * (median(steps) ?? 0));
   }
@@ -2373,7 +2427,7 @@ export class MovementMatcher {
     const longest = this.longestBreak(rep);
     const beside = [read[at - 1], read[at + 1]].flatMap((s) => (s === undefined || deepest === undefined ? [] : [Math.abs(s.t - deepest.t)]));
     const furthestSeen = first !== undefined && deepest !== undefined && first.drop < deepest.drop * (1 - this.limits.bottomBand) && beside.every((gap) => gap <= longest);
-    return { bottom: deepest?.t ?? null, drive: { stood: rep.standing.drive, arm: null, place: this.turns, furthestSeen, cameBack: rep.back !== null } };
+    return { bottom: deepest?.t ?? null, drive: { stood: rep.standing.drive, arm: null, place: this.turns, furthestSeen, cameBack: rep.back !== null, before: rep.wayBack } };
   }
 
   private judge(rep: Rep): RepResult {
@@ -2526,6 +2580,13 @@ function furthest(a: RepResult, b: RepResult, depth: string): RepResult {
   return seen(b) > seen(a) ? b : a;
 }
 
+/** Two arms' reps as one: the one judged furthest along (`furthest`), which also tells how far each arm's own rep before came back:
+ *  the arm a joined rep is told as may change from one to the next, and each rep is held against its own arm's. */
+function joinedRep(a: RepResult, b: RepResult, depth: string): RepResult {
+  const told = furthest(a, b, depth);
+  return { ...told, drive: { ...told.drive, before: [...a.drive.before, ...b.drive.before] } };
+}
+
 /** How long two reps lie at the same time, each from where its drive passed half its depth to where it came back, ms. */
 const overlapOf = (a: RepResult, b: RepResult): number => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 
@@ -2610,18 +2671,18 @@ class BothSides {
     const judged = [
       { rep: left, side: 0 as const, arm: "left" as const },
       { rep: right, side: 1 as const, arm: "right" as const },
-    ].flatMap(({ rep, side, arm }) => (rep === null ? [] : [{ rep: { ...rep, drive: { ...rep.drive, arm } }, side }]));
+    ].flatMap(({ rep, side, arm }) => (rep === null ? [] : [{ rep: { ...rep, drive: { ...rep.drive, arm, before: rep.drive.before.map((b) => ({ ...b, arm })) } }, side }]));
     const rest = judged.filter(({ rep, side }) => {
       const pair = this.held.findIndex((h) => h.side !== side && this.together(h.rep, rep));
       const held = this.held[pair];
       if (held === undefined) return true;
       this.held.splice(pair, 1);
-      this.told.push(furthest(held.rep, rep, this.depth));
+      this.told.push(joinedRep(held.rep, rep, this.depth));
       return false;
     });
     const [a, b] = rest;
     if (a !== undefined && b !== undefined && this.together(a.rep, b.rep)) {
-      this.told.push(furthest(a.rep, b.rep, this.depth));
+      this.told.push(joinedRep(a.rep, b.rep, this.depth));
       return;
     }
     for (const r of rest) {

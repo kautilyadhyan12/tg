@@ -266,8 +266,14 @@ export interface FormRow {
   avg_form_score: number;
 }
 
-/** The form score of every camera set of one exercise in the person's latest `most` workouts that kept its reps' numbers (65i-b):
- *  a set kept before them was scored by another rule, and so was its whole workout. */
+/** The movement engines that sent each rep's numbers with a score worked out by an earlier rule: 2.2.0's knew nothing of how far a rep
+ *  came back (65k). By the engine's version, never by looking inside each set's numbers: that took 141 ms over five years of
+ *  workouts, where this takes 43. */
+const SCORED_BY_ANOTHER_RULE = ["2.2.0"];
+
+/** The form score of every camera set of one exercise in the person's latest `most` workouts scored by today's rule. A set kept before
+ *  its numbers were, or with another rule's, was scored otherwise, and so was its whole workout: a line through both would show a
+ *  change that never was. */
 export async function formSets(sql: Sql, userId: string, exerciseId: string, floor: Date | null, most: number): Promise<FormRow[]> {
   return sql<FormRow[]>`
     WITH latest AS (
@@ -278,7 +284,7 @@ export async function formSets(sql: Sql, userId: string, exerciseId: string, flo
         AND EXISTS (
           SELECT 1 FROM workout_sets s
           WHERE s.workout_id = w.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
-            AND s.quality IS NOT NULL AND s.avg_form_score IS NOT NULL)
+            AND s.quality IS NOT NULL AND s.avg_form_score IS NOT NULL AND s.engine_version <> ALL(${SCORED_BY_ANOTHER_RULE}::text[]))
       ORDER BY w.started_at DESC, w.id DESC
       LIMIT ${most})
     SELECT s.workout_id, latest.started_at, s.avg_form_score

@@ -58,6 +58,31 @@ describe("a rep whose furthest the camera did not see says so, and loses nothing
   });
 });
 
+describe("how far each rep came back (65k)", () => {
+  it("a rep's way back goes on past a wobble taken for another movement: Kd's incline curler, twice as slow, his arm caught at half way for a picture", () => {
+    const movement = readMovement("curl");
+    const { reps } = played(movement, videoOf("curl_incline_dumbbell_5"), replayOf("twice as slow"));
+    expect(reps.map((r) => r.verdict)).toEqual(["counted", "counted", "counted", "other", "counted"]);
+    const [, , third, wobble, last] = reps;
+    // The third curl's arm was 52 degrees from hanging as the wobble began, and hanging before the next curl did.
+    expect([wobble?.drive.before[0]?.start === third?.start, (wobble?.drive.before[0]?.to ?? 0) < -45, (last?.drive.before[0]?.to ?? -90) > -20]).toEqual([true, true, true]);
+    expect(qualityOf(reps, movement).reps.map((r) => r.back === null || r.back > 0.95)).toEqual([true, true, true, true]);
+    expect(setScore(qualityOf(reps, movement))).toBe(100);
+  });
+
+  it("on every setting video of the squat, each squat but the last says how far it came back, and the proper ones all stood up as the first did", () => {
+    const movement = readMovement("squat");
+    const sets = proofVideos(MOVEMENT_VIDEOS.filter((v) => v.movement === "squat" && v.sets)).map((v) => counted(runMovement(movement, v.video).reps)).filter((reps) => reps.length > 1);
+    expect(sets.length).toBeGreaterThan(5);
+    const backs = sets.map((reps) => qualityOf(reps, movement).reps.map((q) => q.back));
+    expect(backs.map((b) => b.at(-1))).toEqual(backs.map(() => null));
+    const before = backs.flatMap((b) => b.slice(0, -1));
+    // One man's hips are lost for a moment on each of his ways up: nothing is said of his.
+    expect(before.filter((b) => b !== null).length / before.length).toBeGreaterThan(0.7);
+    expect(before.filter((b) => b !== null && b < 0.9)).toEqual([]);
+  });
+});
+
 describe("the rest of what a rep says", () => {
   it("a sit-up held sat up as the set ends did not come back; every one before it did", () => {
     const movement = readMovement("sit-up");

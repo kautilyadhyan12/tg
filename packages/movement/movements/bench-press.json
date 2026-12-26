@@ -188,6 +188,12 @@
       "room": 0.1,
       "from": "Set by quality-check: 95 in 100 proper reps lie within 0.05 of their set's own best (193 reps of 6 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
     },
+    "back": {
+      "room": 0.1,
+      "said": "Arms not straightened",
+      "next": "Press until your arms are straight every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (125 reps of 5 sets), never under 0.1."
+    },
     "tempo": {
       "full": 0.6,
       "none": 0.2,

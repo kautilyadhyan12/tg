@@ -90,6 +90,10 @@ const repNumbers = z.object({
   technique: z.array(outOf100.nullable()).max(L.repsMost).nullable(),
   /** How far the rep went, as a share of the set's own best; null at a rep whose furthest point the camera did not see. */
   depth: z.array(outOf100.nullable()).max(L.repsMost),
+  /** How far it came back as the set's first reps did (job 65k: the arms straightened, the person stood up); null at a rep where that
+   *  was not compared, as the set's last never is, and for the whole set where the movement asks nothing of it. Absent from a set
+   *  scored before it, whose `range` knew nothing of the way back. */
+  back: z.array(outOf100.nullable()).max(L.repsMost).nullable().optional(),
   /** When the rep began, from the set's first picture; and how long it took to its furthest point, and back, each null where the
    *  camera did not measure it. The camera's own clock, which runs on through a pause, so never held against how long the set
    *  lasted. */
@@ -104,7 +108,7 @@ const repNumbers = z.object({
 type RepNumbers = z.infer<typeof repNumbers>;
 
 /** Every list of a set's numbers holds the same reps, so one list's third is the others' third. */
-const sameReps = (q: RepNumbers): boolean => [q.tempo, q.stability, q.technique, q.depth, q.at, q.outMs, q.backMs].every((list) => list === null || list.length === q.range.length);
+const sameReps = (q: RepNumbers): boolean => [q.tempo, q.stability, q.technique, q.depth, q.back ?? null, q.at, q.outMs, q.backMs].every((list) => list === null || list.length === q.range.length);
 const SAME_REPS = { message: "every list holds the same reps" };
 
 /** As a phone sends them: a field the server does not know refuses them. */

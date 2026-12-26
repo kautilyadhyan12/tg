@@ -215,7 +215,11 @@ describe("a rep seen from where the phone stood before is never held against one
     const places = (frames: readonly MovementFrame[]): number[] => played(movement, frames).run.reps.filter((r) => r.verdict === "counted").map((r) => r.drive.place);
     const left = places(withLeadIn(furtherBack(videoOf(member))).frames);
     expect(left).toEqual(left.map(() => 0));
-    expect(places(pickedUp(member, nobodyFor("prisoner_squat_2"), movement).frames)).toEqual(left.map((_, k) => (k === 0 ? 0 : 1)));
+    const picked = pickedUp(member, nobodyFor("prisoner_squat_2"), movement).frames;
+    expect(places(picked)).toEqual(left.map((_, k) => (k === 0 ? 0 : 1)));
+    // Nor does the first rep from the new place tell how far the one before the phone moved came back (65k).
+    const before = played(movement, picked).run.reps.map((r) => r.drive.before.length);
+    expect(before).toEqual(before.map((_, k) => (k < 2 ? 0 : 1)));
   });
 });
 

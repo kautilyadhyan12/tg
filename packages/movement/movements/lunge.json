@@ -147,6 +147,12 @@
       "room": 0.15,
       "from": "Set by quality-check: 95 in 100 proper reps lie within 0.15 of their set's own best (244 reps of 9 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
     },
+    "back": {
+      "room": 0.1,
+      "said": "Not stood all the way up",
+      "next": "Stand all the way up between lunges.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.03 of where their set's first ones did, as a share of how far they go (102 reps of 6 sets), never under 0.1."
+    },
     "tempo": {
       "full": 0.6,
       "none": 0.2,

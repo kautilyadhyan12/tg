@@ -10,8 +10,9 @@ import { numbersOf, qualityOf, type SetNumbers } from "./quality.js";
 
 /** The movement engine's version, beside the old engine's 1.x (`packages/engine`): a set's summary names it. 2.1.0
  *  (52c-ii) reads floor work and holds, and gives a hold's set its time held; a set of a movement 2.0.0 had is counted
- *  as 2.0.0 counted it. 2.2.0 (65i-a) gives every counted rep a form score; it counts as 2.1.0 did. */
-export const MOVEMENT_ENGINE_VERSION = "2.2.0";
+ *  as 2.0.0 counted it. 2.2.0 (65i-a) gives every counted rep a form score, and 2.3.0 (65k) scores how far each came back too, and
+ *  holds a tiring set to its first reps; both count as 2.1.0 did. */
+export const MOVEMENT_ENGINE_VERSION = "2.3.0";
 
 /** The longest time between two pictures that counts as watched, ms: the matcher's own `lost`, half a second; a longer
  *  gap is the person gone from view, or the phone stopped. */
@@ -90,7 +91,8 @@ export class SetRecord {
    */
   summary(): EngineSetSummary {
     const counted = this.reps.filter((r) => r.verdict === "counted");
-    const scores = qualityOf(counted, this.movement).reps.map((q) => q.score);
+    // Every rep judged, not the counted alone: how far one came back is told by the next to begin, counted or not.
+    const scores = qualityOf(this.reps, this.movement).reps.map((q) => q.score);
     const avg = mean(scores);
     const faults = new Map<string, number>();
     for (const r of this.reps) {

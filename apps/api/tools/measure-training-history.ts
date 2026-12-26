@@ -73,7 +73,7 @@ function numbersOf(reps: number, longest: boolean): SetQualityNumbers {
   const L = WORKOUT_SAVE_LIMITS;
   const all = (usual: number, most: number) => Array.from({ length: reps }, (_, k) => (longest ? most : usual - (k % 4)));
   return {
-    range: all(100, 100), tempo: all(100, 100), stability: all(100, 100), technique: all(100, 100), depth: all(100, 100),
+    range: all(100, 100), tempo: all(100, 100), stability: all(100, 100), technique: all(100, 100), depth: all(100, 100), back: all(100, 100),
     at: Array.from({ length: reps }, (_, k) => (longest ? L.lengthMostMs : 2_000 + k * 3_113)), outMs: all(1_157, L.repPartMsMost), backMs: all(934, L.repPartMsMost),
     steadyRule: longest ? "R".repeat(60) : "feet stay in place", short: { depth: 1 },
   };
@@ -83,7 +83,7 @@ function numbersOf(reps: number, longest: boolean): SetQualityNumbers {
 async function byCamera(userId: string): Promise<string> {
   const ten = process.argv.includes("--without-numbers") ? null : sql.json({ ...numbersOf(10, false) });
   await sql`
-    UPDATE workout_sets SET mode = 'engine', counted = 'camera', camera_done = 10, reps = 10, engine_version = '2.2.0', definition_version = 8,
+    UPDATE workout_sets SET mode = 'engine', counted = 'camera', camera_done = 10, reps = 10, engine_version = '2.3.0', definition_version = 8,
            avg_form_score = 80 + set_index % 20, rep_scores = array_fill(98::smallint, ARRAY[10]), quality = ${ten}
     WHERE user_id = ${userId} AND exercise_id = (SELECT id FROM exercises WHERE slug = 'squat')`;
   const [longest] = await sql<{ id: string }[]>`
@@ -93,7 +93,7 @@ async function byCamera(userId: string): Promise<string> {
   await sql`
     INSERT INTO workout_sets (workout_id, user_id, exercise_id, started_at, set_index, mode, reps, duration_ms, engine_version, definition_version, counted, camera_done,
                               measured_in, target, rest_seconds, avg_form_score, rep_scores, quality)
-    SELECT ${longest.id}, ${userId}, (SELECT id FROM exercises WHERE slug = 'squat'), now() - interval '6 years', g, 'engine', 50, 200000, '2.2.0', 8, 'camera', 50,
+    SELECT ${longest.id}, ${userId}, (SELECT id FROM exercises WHERE slug = 'squat'), now() - interval '6 years', g, 'engine', 50, 200000, '2.3.0', 8, 'camera', 50,
            'reps', 50, 15, 100, array_fill(100::smallint, ARRAY[50]), ${sql.json({ ...numbersOf(50, true) })}
     FROM generate_series(0, 199) g`;
   const [size] = await sql<{ ten: number; fifty: number }[]>`

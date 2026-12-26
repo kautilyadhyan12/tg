@@ -4,7 +4,7 @@
 // on a small movement of its own, so that no curl number moves these.
 import { describe, expect, it } from "vitest";
 import { KP, movementSchema, type ExerciseCamera, type Movement } from "@app/shared/movement";
-import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkMovement, movementOnSide, parseExercise, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
+import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkMovement, movementOnSide, parseExercise, type MeasureName, type MeasuredBody, type Reading, type RepResult, type SteadyBody, type SteadyPoint } from "../src/index.js";
 
 const CURL: Movement = movementSchema.parse({
   format: 1,
@@ -20,7 +20,7 @@ const CURL: Movement = movementSchema.parse({
     { name: "depth", role: "count", at: "bottom", read: { kind: "drop" }, atLeast: 80, seen: "always", short: "Curl all the way up to count.", unseen: "Keep your whole body in view.", from: "Drawn." },
     { name: "upper arm stays", role: "match", at: "rep", read: { kind: "change", measures: ["upper arms lean"] }, atMost: 40, seen: "when-seen", from: "Drawn." },
   ],
-  quality: { range: { room: 0.1, from: "Drawn." }, tempo: { full: 0.6, none: 0.2, from: "Drawn." }, steady: [] },
+  quality: { range: { room: 0.1, from: "Drawn." }, back: null, tempo: { full: 0.6, none: 0.2, from: "Drawn." }, steady: [] },
 });
 
 const STEP = 1000 / 30;
@@ -48,6 +48,8 @@ interface Played {
   late: number[];
   /** Each rep's checked mistakes, as the camera judged them. */
   form: string[][];
+  /** Each rep whole, in the order told. */
+  judged: RepResult[];
 }
 
 /** `fresh`: the frame at which a new person is in the picture; `clock`: the time each frame is given at, from the drawn
@@ -57,6 +59,7 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
   const reps: Rep[] = [];
   const late: number[] = [];
   const form: string[][] = [];
+  const judged: RepResult[] = [];
   let count = 0;
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
   for (let n = 0; n * STEP <= until; n++) {
@@ -84,6 +87,7 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
     const measured: MeasuredBody = { t, leg: 0.9, trunk: 0.5, onFloor: true, readings, fresh };
     const f = m.next(body, measured);
     if (f.rep !== null) {
+      judged.push(f.rep);
       reps.push({ verdict: f.rep.verdict, reason: f.rep.reason });
       late.push(t - f.rep.end);
       form.push(f.rep.form.map((x) => `${x.mistake} ${x.status}`));
@@ -95,7 +99,7 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
     if (last.rep !== null) reps.push({ verdict: last.rep.verdict, reason: last.rep.reason });
     count = last.count;
   }
-  return { reps, count, late, form };
+  return { reps, count, late, form, judged };
 }
 
 /** What a played set gives, but how late each rep was told and its mistakes. */
@@ -151,6 +155,52 @@ describe("the worst thing: two arms together count once, and one arm alone count
 
   it("the arms one after the other (alternating curls): each its own curl", () => {
     expect(given(play((t) => ({ left: curl(1500)(t), right: curl(3700)(t) })))).toEqual({ reps: [COUNTED, COUNTED], count: 2 });
+  });
+});
+
+describe("each rep tells how far its own arm's rep before it came back (65k, `RepDrive.before`)", () => {
+  /** An arm's forearm: up and down again from `at`, and between two curls as far down as `rest` says, 20 degrees straight. */
+  const arm = (ats: readonly number[], rests: readonly number[]) => (t: number): number => {
+    const k = ats.filter((at) => t >= at).length - 1;
+    const [from, to] = [rests[k - 1] ?? 20, rests[k] ?? 20];
+    const up = upAt(t, ats[k] ?? Number.POSITIVE_INFINITY);
+    const out = t < (ats[k] ?? 0) + 950;
+    return k < 0 ? 20 : (out ? from : to) + (150 - (out ? from : to)) * up;
+  };
+  const told = (p: Played) => p.judged.map((r) => [r.drive.arm, [...r.drive.before].sort((a, b) => String(a.arm).localeCompare(String(b.arm))).map((b) => [b.arm, p.judged.findIndex((x) => Math.abs(x.start - b.start) < 300 && x !== r), b.to === null ? null : Math.round(b.to)])]);
+
+  it("both arms together: each arm's own way back, whichever arm the curl is told as; the first curl tells none", () => {
+    const ats = [1500, 4000, 6500, 9000];
+    const p = play((t) => ({ left: arm(ats, [20, 45, 20, 20])(t), right: arm(ats, [20, 20, 30, 20])(t) }), 12_000);
+    expect(p.count).toBe(4);
+    expect(told(p).map(([, before]) => before)).toEqual([[], [["left", 0, -20], ["right", 0, -20]], [["left", 1, -45], ["right", 1, -20]], [["left", 2, -20], ["right", 2, -30]]]);
+  });
+
+  it("the arms taking turns: each curl tells of its own arm's last one, never the other's", () => {
+    const p = play((t) => ({ left: arm([1500, 5900, 10_300], [20, 40, 20])(t), right: arm([3700, 8100], [30, 20])(t) }), 13_500);
+    expect(told(p)).toEqual([["left", []], ["right", []], ["left", [["left", 0, -20]]], ["right", [["right", 1, -30]]], ["left", [["left", 2, -40]]]]);
+  });
+
+  it("the way back goes on after the curl was judged: arms bent a while and straightened late are straightened", () => {
+    const slow = (t: number): number => Math.max(20, arm([1500, 7000], [45, 20])(t) - (t > 4500 && t < 7000 ? (t - 4500) / 40 : 0));
+    const p = play((t) => ({ left: t < 7000 ? slow(t) : curl(7000)(t), right: null }), 10_000);
+    expect(p.late[0]).toBeLessThan(MATCH_LIMITS.after + 2 * STEP);
+    expect(told(p)).toEqual([["left", []], ["left", [["left", 0, -20]]]]);
+  });
+
+  it("lost on the way back for longer than a break may be, the arm may have come further: nothing is said of it; a flicker loses nothing", () => {
+    const ats = [1500, 4500];
+    const lost = (from: number, ms: number) => play((t) => ({ left: t >= from && t < from + ms ? null : arm(ats, [45, 20])(t), right: null }), 7500);
+    expect(told(lost(3600, 400))).toEqual([["left", []], ["left", [["left", 0, null]]]]);
+    expect(told(lost(3600, 100))).toEqual([["left", []], ["left", [["left", 0, -45]]]]);
+  });
+
+  it("a new person, or a clock that went back, has no rep before", () => {
+    const ats = [1500, 5000];
+    const arms = (t: number): Arms => ({ left: arm(ats, [20, 20])(t), right: null });
+    expect(told(play(arms, 8000))).toEqual([["left", []], ["left", [["left", 0, -20]]]]);
+    expect(play(arms, 8000, { fresh: 4200 }).judged.map((r) => r.drive.before)).toEqual([[], []]);
+    expect(play(arms, 8000, { clock: (t) => (t < 4200 ? t + 20_000 : t) }).judged.map((r) => r.drive.before)).toEqual([[], []]);
   });
 });
 

@@ -10,7 +10,7 @@ import { elbowsForward, perRep } from "../scripts/mistakes.js";
 import { proofList, readExercise, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { phoneTable } from "../scripts/phoneCounts.js";
 import { isProper, isWrongForm, setScore } from "../scripts/qualityCheck.js";
-import { faster, held, over, shallower, whenOf } from "../scripts/qualityDrawn.js";
+import { faster, held, over, shallower, shortOfTheTop, whenOf } from "../scripts/qualityDrawn.js";
 
 const MOVEMENTS = new Map<string, Movement>();
 const movementOf = (v: ProofVideo): Movement => {
@@ -21,7 +21,8 @@ const movementOf = (v: ProofVideo): Movement => {
 };
 /** The reps counted, played from a copy of the video's pictures: what a run keeps by its pictures is let go with them, where
  *  kept for every long set at once it filled a test's 4 GB. */
-const repsOf = (movement: Movement, video: Video): RepResult[] => runMovement(movement, { ...video, frames: [...video.frames] }).reps.filter((r) => r.verdict === "counted");
+const judgedOf = (movement: Movement, video: Video): readonly RepResult[] => runMovement(movement, { ...video, frames: [...video.frames] }).reps;
+const repsOf = (movement: Movement, video: Video): RepResult[] => judgedOf(movement, video).filter((r) => r.verdict === "counted");
 const PROPER = proofList().filter(isProper);
 const FILMED = PROPER.map((v) => ({ v, movement: movementOf(v), reps: repsOf(movementOf(v), v.video) }));
 
@@ -34,8 +35,9 @@ const lost = (was: RepQuality | undefined, now: RepQuality | undefined, part: Pa
 const longSets = (least: number, times: number, of: (movement: string) => boolean = () => true) =>
   FILMED.filter((f) => f.reps.length >= least && of(f.movement.name)).flatMap(({ v, movement, reps }) => {
     const video = over(v.video, times);
-    const run = repsOf(movement, video);
-    return run.length === times * reps.length ? [{ label: v.video.label, movement, video, reps: run }] : [];
+    const all = judgedOf(movement, video);
+    const run = all.filter((r) => r.verdict === "counted");
+    return run.length === times * reps.length ? [{ label: v.video.label, movement, video, reps: run, all }] : [];
   });
 type Long = ReturnType<typeof longSets>[number];
 /** Every proper set of three reps or more, done twice over. */
@@ -43,7 +45,7 @@ const LONG = longSets(3, 2);
 
 describe("one rep of a set done badly costs that rep its own part, and nobody else's", () => {
   it.each([
-    ["three tenths less deep", "range", (f: Long, last: RepResult) => shallower(f.movement, f.video, last, 0.7)],
+    ["three tenths less deep", "range", (f: Long, last: RepResult) => shallower(f.movement, f.video, [last], 0.7)],
     ["two and a half times as fast", "tempo", (f: Long, last: RepResult) => faster(f.video, last, 2.5)],
   ] as const)("the last rep of six or more done %s: its %s falls, in 85 sets of 100 or more", (_name, part, draw) => {
     const sets = LONG.flatMap((f) => {
@@ -80,6 +82,39 @@ describe("one rep of a set done badly costs that rep its own part, and nobody el
   });
 });
 
+describe("a set that gets worse from its fourth rep on is held to its first three, however many the later ones are (65k)", () => {
+  /** At most four of a movement's long sets, so that the squat's do not decide it alone and the proof stays short. */
+  const FEW = LONG.filter((f, k) => LONG.slice(0, k).filter((x) => x.movement.name === f.movement.name).length < 4);
+  /** What the later reps of each of these sets, drawn worse, now score for range, and what its first three lost by it. */
+  const worse = (sets: readonly Long[], draw: (f: Long, late: readonly RepResult[]) => Video) =>
+    sets.flatMap((f) => {
+      const run = runMovement(f.movement, draw(f, f.reps.slice(3))).reps;
+      // Stopped too far short of the top the next is no rep of its own, nor is one drawn past its movement's line.
+      if (run.filter((r) => r.verdict === "counted").length !== f.reps.length) return [];
+      const [was, now] = [qualityOf(f.reps, f.movement).reps, qualityOf(run, f.movement).reps];
+      return [{ label: f.label, late: now.slice(3), first: now.slice(0, 3).flatMap((q, k) => (PARTS.some((p) => lost(was[k], q, p) > 2) ? [`${f.label}, rep ${String(k + 1)}`] : [])) }];
+    });
+
+  it("every later rep three tenths less deep: seven in ten of them lose 10 points or more (415 of 487 lost nothing before), the first three nothing", () => {
+    const sets = worse(FEW, (f, late) => shallower(f.movement, f.video, late, 0.7));
+    expect(sets.length).toBeGreaterThanOrEqual(25);
+    const late = sets.flatMap((s) => s.late);
+    expect(late.filter((q) => q.range <= 90).length / late.length).toBeGreaterThan(0.7);
+    expect(sets.flatMap((s) => s.first)).toEqual([]);
+  });
+
+  it.each([
+    ["passed in three tenths of a second, as somebody hurrying does", 300, FEW, 40],
+    ["held there as long as they had been above it, the lifts of the arms", null, FEW.filter((f) => ["curl", "triceps-extension", "bench-press", "overhead-press"].includes(f.movement.name)), 20],
+  ] as const)("every later rep stopping a quarter short of the top on its way back, %s: seven in ten of those followed by another lose 10 points or more, the first three nothing", (_name, quick, of, least) => {
+    const sets = worse(of, (f, late) => shortOfTheTop(f.movement, f.video, late, 0.25, f.all, quick));
+    const late = sets.flatMap((s) => s.late.filter((q) => q.back !== null));
+    expect(late.length).toBeGreaterThanOrEqual(least);
+    expect(late.filter((q) => q.range <= 90).length / late.length).toBeGreaterThan(0.7);
+    expect(sets.flatMap((s) => s.first)).toEqual([]);
+  });
+});
+
 describe("the first reps of a set are never made poor by how the later ones were done", () => {
   it("every rep from the fourth on held at its furthest for 2 s (the bar rested on the floor, a squat paused): no first rep loses more than a point or two at the edge of its room, and no set scores under 90", () => {
     const sets = LONG.flatMap((f) => {
@@ -96,11 +131,13 @@ describe("the first reps of a set are never made poor by how the later ones were
 });
 
 describe("a long set of a person's own proper reps scores as a short one", () => {
-  it("every proper set done four times over, two seconds' stand between: none under 90 but the video that jumps, and 95 or more in 98 sets of 100", () => {
+  it("every proper set done four times over, two seconds' stand between: none under 90 but the video that jumps and one cut short, and 95 or more in 98 sets of 100", () => {
     const sets = longSets(1, 4).map((f) => ({ label: f.label, reps: f.reps.length, score: setScore(qualityOf(f.reps, f.movement)) ?? 0 }));
     expect(sets.length).toBeGreaterThanOrEqual(155);
     expect(sets.filter((s) => s.reps >= 8).length).toBeGreaterThanOrEqual(90);
-    expect(sets.filter((s) => s.score < 90).map((s) => s.label)).toEqual(["front_raise_plate_3 1.65-7 s"]);
+    // The hip thrust's video is cut before her hips are all the way down from the second thrust (106 degrees at its last picture, 84
+    // between her two): done over and over, every second thrust does stop a quarter short of the way back (65k).
+    expect(sets.filter((s) => s.score < 90).map((s) => s.label)).toEqual(["hip_thrust_smith_1 0-8.2 s", "front_raise_plate_3 1.65-7 s"]);
     expect(sets.filter((s) => s.score >= 95).length / sets.length).toBeGreaterThan(0.98);
   });
 });

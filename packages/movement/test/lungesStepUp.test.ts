@@ -295,10 +295,10 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["kettlebell_forward_lunge", "lunge", 4, "478f600c99099544fbacb2637791e40c6413d9eb7258a7c4c01f7f6045dcdce1"],
-    ["barbell_forward_lunge", "lunge", 4, "98101eebde1c15c7e3288fffcbf45dd27c7358f28b53c5b47ea8ef542331ea53"],
-    ["dumbbell_reverse_lunge", "lunge", 4, "3e1c5a519dcce6223c68e4031ed7ff27c6f40f9820a6ed987864b55f7acfcdfe"],
-    ["dumbbell_step_up", "step-up", 2, "5da7ff353577af558b0378014754c2187768fe191dbc93655fe87c9d6a98811b"],
+    ["kettlebell_forward_lunge", "lunge", 5, "05882e22c83ce22bc24c13d18d9118252086398ba28b539a1d7640b6f6ff8bc0"],
+    ["barbell_forward_lunge", "lunge", 5, "302fb876913c2c36e6cd6fe503034ac4c9b77d75fb1cbac9f20f41a04ad73d5f"],
+    ["dumbbell_reverse_lunge", "lunge", 5, "9d882295943d1ce4b65fa510debb8eb358b6c21b259cc11aa489195b438bba4d"],
+    ["dumbbell_step_up", "step-up", 3, "7559901bcd4707bd235f15d7ecb6d883898d2eee11264f452f153ad181ffab14"],
   ] as const)("%s: its file and the %s's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

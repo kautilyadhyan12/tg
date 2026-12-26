@@ -689,6 +689,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
       backMs: "how long it took",
       range: "how far it went",
       depth: "how far it went",
+      back: "how far it came back",
       tempo: "how its pace and steadiness compared with your other repetitions",
       stability: "how its pace and steadiness compared with your other repetitions",
       technique: "how many of the form errors checked in it were not made",

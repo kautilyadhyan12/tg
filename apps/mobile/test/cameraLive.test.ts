@@ -1066,7 +1066,7 @@ describe("the coach's how-to and encouragement (54a)", () => {
     };
     const as = ending(v);
     expect(as).toEqual({ n: 4, score: 100, mistakes: {}, words: "Set complete. Great form." });
-    const fading = (share: number) => ending(reps.slice(2).reduce((set, r) => shallower(movement, set, r, share), v));
+    const fading = (share: number) => ending(reps.slice(2).reduce((set, r) => shallower(movement, set, [r], share), v));
     const faded = fading(0.6);
     expect([faded.n, faded.mistakes, faded.words]).toEqual([4, {}, "Set complete."]);
     expect(faded.score).toBeLessThan(80);
