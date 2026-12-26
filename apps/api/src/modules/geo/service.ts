@@ -936,3 +936,9 @@ export async function setOwnRunPlan(deps: ReadDeps & { now: () => Date }, userId
   await repo.putOwnWeek(deps.sql, userId, days, deps.now());
   return runPlan(deps, userId, canShow);
 }
+
+/** The metres a person has run, all time, for their profile (38b): a sum and nothing else of a run, so the business's
+ *  own code, which shows it to other members, never reads the runs table itself. */
+export async function metresRunAllTime(sql: Sql, userId: string): Promise<number> {
+  return (await repo.getRunCount(sql, userId, null)).distanceM;
+}

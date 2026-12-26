@@ -8,6 +8,7 @@
 import { personTrainingSchema, type PersonTraining } from "@app/shared";
 import { medalOthersMaySee } from "../../gamification/badges.js";
 import { getMe } from "../../gamification/service.js";
+import { metresRunAllTime } from "../../geo/service.js";
 import { getUserSyncContext } from "../../users/service.js";
 import { hiddenReason } from "./rank.js";
 import * as repo from "./repo.js";
@@ -17,12 +18,13 @@ type Limit = () => Promise<boolean>;
 
 async function trainingOf(deps: LeaderboardDeps, userId: string, reader: "self" | "other"): Promise<PersonTraining> {
   const { timezone } = await getUserSyncContext(deps.sql, userId);
-  const [totals, me] = await Promise.all([repo.trainingTotals(deps.sql, userId), getMe({ sql: deps.sql }, userId, timezone)]);
+  const [totals, runMetres, me] = await Promise.all([repo.trainingTotals(deps.sql, userId), metresRunAllTime(deps.sql, userId), getMe({ sql: deps.sql }, userId, timezone)]);
   const medals = me.achievements
     .filter((a) => reader === "self" || medalOthersMaySee(a.code))
     .sort((a, b) => (a.earnedAt === b.earnedAt ? a.code.localeCompare(b.code) : b.earnedAt.localeCompare(a.earnedAt)));
   return personTrainingSchema.parse({
     ...totals,
+    runMetres,
     dayStreak: me.streak.current,
     medals: medals.map((a) => a.code),
   });

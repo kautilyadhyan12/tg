@@ -480,21 +480,19 @@ export async function setBoardOff(
 export interface TrainingTotals {
   workouts: number;
   reps: number;
-  runMetres: number;
 }
 
 /** All time. A rep is the camera's: a set the engine watched, in reps; a set kept with the camera's own count gives
- *  that count, never what the person added by hand after it. */
+ *  that count, never what the person added by hand after it. The distance run is the running module's to give. */
 export async function trainingTotals(sql: SqlOrTx, userId: string): Promise<TrainingTotals> {
-  const rows = await sql<{ workouts: string; reps: string; run_m: string }[]>`
+  const rows = await sql<{ workouts: string; reps: string }[]>`
     SELECT (SELECT count(*) FROM workouts WHERE user_id = ${userId}) AS workouts,
            (SELECT coalesce(sum(CASE WHEN counted = 'camera' THEN camera_done ELSE reps END), 0)
             FROM workout_sets
             WHERE user_id = ${userId} AND mode = 'engine' AND measured_in IS DISTINCT FROM 'time'
-              AND (counted IS NULL OR counted = 'camera')) AS reps,
-           (SELECT coalesce(sum(distance_m), 0) FROM runs WHERE user_id = ${userId}) AS run_m`;
+              AND (counted IS NULL OR counted = 'camera')) AS reps`;
   const row = rows[0];
-  return { workouts: Number(row?.workouts ?? 0), reps: Number(row?.reps ?? 0), runMetres: Number(row?.run_m ?? 0) };
+  return { workouts: Number(row?.workouts ?? 0), reps: Number(row?.reps ?? 0) };
 }
 
 /** Either has blocked the other, at any business. A block is made on a post or a comment at one business, but these
