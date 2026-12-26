@@ -184,11 +184,15 @@ jest.mock("expo-file-system", () => {
       const inside = (uri) => uri.startsWith(`${this.uri}/`) && !uri.slice(this.uri.length + 1).includes("/");
       return [...[...folders].filter(inside).map((uri) => new Directory({ uri })), ...[...files.keys()].filter(inside).map((uri) => new File(uri))];
     }
-    create() {
+    /** As on the phone: the folders above it are made too only where that is asked for (`intermediates`). */
+    create(options) {
+      if (options?.intermediates) for (let at = this.uri.indexOf("/"); at > 0; at = this.uri.indexOf("/", at + 1)) folders.add(this.uri.slice(0, at));
       folders.add(this.uri);
     }
+    /** With everything in it, folders and files. */
     delete() {
       folders.delete(this.uri);
+      for (const uri of [...folders]) if (uri.startsWith(`${this.uri}/`)) folders.delete(uri);
       for (const uri of [...files.keys()]) if (uri.startsWith(`${this.uri}/`)) files.delete(uri);
     }
   }
@@ -230,11 +234,15 @@ jest.mock("expo-camera", () => {
   const { createElement, forwardRef, useCallback, useEffect, useImperativeHandle, useState } = require("react");
   const { View } = require("react-native");
   const granted = { granted: true, canAskAgain: true, status: "granted", expires: "never" };
-  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false };
+  const camera = { permission: granted, afterAsk: granted, asked: 0, pictures: 0, fails: false, late: false, held: null };
   const CameraView = forwardRef(function CameraView(props, ref) {
     useImperativeHandle(ref, () => ({
       takePictureAsync: () => {
         camera.pictures += 1;
+        // A photo the phone takes its time over (`held`, once): the test says when it comes (39e).
+        const { held } = camera;
+        camera.held = null;
+        if (held !== null) return held;
         return camera.fails ? Promise.reject(new Error("camera")) : Promise.resolve({ uri: "file:///camera/photo.jpg", width: 4000, height: 3000 });
       },
     }));
