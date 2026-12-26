@@ -5,12 +5,13 @@
 // app recorded count, the longest run from 200 m, and a run's own page.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import postgres from "postgres";
+import postgres, { type Sql, type TransactionSql } from "postgres";
 import { runDetailResponseSchema, runRecordsSchema, type RunBests, type SaveRunRequest } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { insertRun } from "../src/modules/geo/repo.js";
+import { changeRun, getRun } from "../src/modules/geo/service.js";
 import { givePro, removePlans } from "./givePro.js";
 
 const url = process.env["DATABASE_URL"];
@@ -247,6 +248,69 @@ d("running records (real Postgres)", () => {
       expect([...pageA.records].sort()).toEqual(["k5", "longest"]);
       const pageB = runDetailResponseSchema.parse(JSON.parse((await open(me.cookies, b)).body)).run;
       expect([...pageB.records].sort()).toEqual(["k1", "mile"]);
+    });
+
+    // Share's integrity pass, L8 (ROADMAP Stage 5 39e): 150 of 328 reads raced against a change had one from before and one
+    // from after. Here the change lands between the two reads every time: just before the records are asked for.
+    describe("a run's numbers and its records are of one moment", () => {
+      /** The api's own connection, with `between` run once, on another, just before the records are read. */
+      const landing = (between: () => Promise<unknown>): Sql => {
+        let done = false;
+        const wrap = <T extends Sql | TransactionSql>(on: T): T =>
+          new Proxy(on, {
+            apply: (target, self, args: unknown[]) => {
+              const words = Array.isArray(args[0]) ? args[0].join("?") : "";
+              if (done || !words.includes("WITH mine AS")) return Reflect.apply(target, self, args) as unknown;
+              done = true;
+              return between().then(() => Reflect.apply(target, self, args) as unknown);
+            },
+            get: (target, key, self) => {
+              if (key !== "begin") return Reflect.get(target, key, self) as unknown;
+              return (...args: unknown[]) => {
+                const work = args.at(-1) as (tx: TransactionSql) => Promise<unknown>;
+                return Reflect.apply(Reflect.get(target, "begin") as (...all: unknown[]) => unknown, target, [...args.slice(0, -1), (tx: TransactionSql) => work(wrap(tx))]);
+              };
+            },
+          });
+        return wrap(sql);
+      };
+
+      it("read as its best 5K is taken away: both from before", async () => {
+        const me = await makeUser("moment");
+        const id = await keep(me.id, "2026-10-01T01:00:00.000Z", 5200, { k5: 1700 });
+        const deps = { sql: landing(() => sql`UPDATE runs SET best_5k_s = NULL, distance_m = 150 WHERE id = ${id}`) };
+        const page = await getRun(deps, me.id, id);
+        expect(page).toMatchObject({ distanceM: 5200, bests: { k5: 1700 } });
+        expect([...(page?.records ?? [])].sort()).toEqual(["k5", "longest"]);
+        const after = await getRun({ sql }, me.id, id);
+        expect(after).toMatchObject({ distanceM: 150, bests: { k5: null }, records: [] });
+      });
+
+      it("read as it is deleted: the run with the records it held, never the run with none", async () => {
+        const me = await makeUser("momentgone");
+        const id = await keep(me.id, "2026-10-01T01:00:00.000Z", 5200, { k5: 1700 });
+        const page = await getRun({ sql: landing(() => sql`DELETE FROM runs WHERE id = ${id}`) }, me.id, id);
+        expect([...(page?.records ?? [])].sort()).toEqual(["k5", "longest"]);
+        expect(await getRun({ sql }, me.id, id)).toBeNull();
+      });
+
+      it("renamed as its best 5K is taken away: the change waits its turn, and the answer is of one moment", async () => {
+        const me = await makeUser("momentname");
+        const id = await keep(me.id, "2026-10-01T01:00:00.000Z", 5200, { k5: 1700 });
+        let taken: Promise<unknown> = Promise.resolve();
+        const deps = {
+          sql: landing(async () => {
+            // Asked for now; it can only happen once the rename is done.
+            taken = sql`UPDATE runs SET best_5k_s = NULL WHERE id = ${id}`.execute();
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }),
+        };
+        const page = await changeRun(deps, me.id, id, { name: "Riverside" });
+        expect(page).toMatchObject({ name: "Riverside", bests: { k5: 1700 } });
+        expect([...(page?.records ?? [])].sort()).toEqual(["k5", "longest"]);
+        await taken;
+        expect(await getRun({ sql }, me.id, id)).toMatchObject({ name: "Riverside", bests: { k5: null }, records: ["longest"] });
+      });
     });
   });
 });

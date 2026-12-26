@@ -1,18 +1,20 @@
 // A share card made into a picture, and sent or kept (ROADMAP Stage 5 39a): made on the phone from the card drawn off
 // the screen at the picture's own size, sent through the phone's own share list, put in the phone's Photos, or handed to
-// Instagram's own story screen (39d). Nothing goes to KWAZO's server, and nothing is kept by the app: the picture is the
-// phone's cache's until the phone clears it. The phone's packages are known here alone.
+// Instagram's own story screen (39d). Nothing goes to KWAZO's server. The picture waits in the app's cache, where
+// `shareFiles.ts` says how long. The phone's packages are known here alone.
 import type { RefObject } from "react";
 import { Platform, type View } from "react-native";
-import { Directory, File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
 import { colours } from "../../look/colours";
+import { removeSourcePhoto } from "../gym/postDraftFiles";
 import { PICTURE, type CardKind, type PictureKind } from "./cardParts";
 import { instagramStoryNative } from "./instagramNative";
+import { newPress, pressFolder } from "./shareFiles";
 
 /** KWAZO's Meta App ID (Kd's, made 2026-12-07 for 39d), which Instagram asks for with every story an app sends it since
  *  January 2023. Not a secret: every app that sends stories carries its own. */
@@ -24,8 +26,12 @@ export interface SharePicture {
   /** A photo the phone could not draw as it is, made a JPEG turned the way up the camera said, no bigger than the card
    *  needs. */
   fit: (uri: string) => Promise<string>;
-  /** The card drawn off the screen, made into a picture file: a PNG for the see-through sticker, else a JPEG; `press` the
-   *  press it is made for (its time), whose pictures share one folder. */
+  /** The app's own copy of a photo that is on no card any more, removed: the full-size one may say where it was taken. */
+  forget: (uri: string) => void;
+  /** A press of Share, Save to phone or Add to Instagram story begins: its number, with its own folder ready. */
+  begin: () => number;
+  /** The card drawn off the screen, made into a picture file in its press's folder: a PNG for the see-through sticker, else
+   *  a JPEG. */
   make: (card: RefObject<View | null>, kind: PictureKind, name: string, press: number) => Promise<string>;
   /** The phone's own share list. Resolves once it closes, whether or not the person sent it. */
   share: (uri: string, kind: CardKind, title: string) => Promise<void>;
@@ -63,26 +69,19 @@ export const phonePicture: SharePicture = {
     const saved = await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.92 });
     return saved.uri;
   },
+  forget: removeSourcePhoto,
+  begin: newPress,
   make: async (card, kind, name, press) => {
-    // The pictures made before are let go first, but the newest press's: each press makes new ones (round one, L4), and an
-    // app still reading what was sent last (a slow upload, an Instagram story still open) keeps them (the re-check's Low b;
-    // 39d's round one, L2: a story's two pictures are one press's folder). One that will not go is left for the phone to
-    // clear with the rest of the cache.
-    try {
-      const made = new Directory(Paths.cache).list().filter((old): old is Directory => old instanceof Directory && old.name.startsWith("share-"));
-      // `share-<time>`: the newest is the one with the biggest time.
-      made.sort((a, b) => Number(a.name.slice(6)) - Number(b.name.slice(6)));
-      for (const old of made.slice(0, -1)) old.delete();
-    } catch {
-      // Nothing is lost: it is the phone's cache.
-    }
-    const made = await captureRef(card, { format: kind === "sticker" ? "png" : "jpg", quality: 0.92, result: "tmpfile", width: PICTURE.w, height: PICTURE.h });
+    const made = new File(await captureRef(card, { format: kind === "sticker" ? "png" : "jpg", quality: 0.92, result: "tmpfile", width: PICTURE.w, height: PICTURE.h }));
     // Under its own name, so Photos and the app it is sent to show "KWAZO Morning Run", never the package's own; in its
     // press's folder, so two pictures of one title never meet.
-    const folder = new Directory(Paths.cache, `share-${String(press)}`);
-    if (!folder.exists) folder.create();
-    const named = new File(folder, name);
-    await new File(made).move(named);
+    const named = new File(pressFolder(press), name);
+    try {
+      await made.move(named);
+    } catch (failure) {
+      if (made.exists) made.delete();
+      throw failure;
+    }
     return named.uri;
   },
   share: async (uri, kind, title) => {

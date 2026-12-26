@@ -503,8 +503,30 @@ describe("the privacy policy against the code", () => {
       expect(privacy).toContain(words);
       expect(washington).toContain(words);
     }
-    expect(privacy).toContain("KWAZO does not send the card to its servers or keep a copy of it.");
+    expect(privacy).toContain("KWAZO does not send the card, or the photo you put on it, to its servers.");
     expect(washington).toContain("goes from your device only to the application or person you choose; KWAZO does not send it.");
+  });
+
+  it("where a card waits on the phone, and on an iPhone's clipboard, is said in both policies as the phone does it (39e)", () => {
+    const phone = (rel: string) => readFileSync(new URL(`../../mobile/${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const files = phone("src/screens/share/shareFiles.ts");
+    // Two at most: a new press keeps the newest of the older ones, and nothing stays once nobody is signed in.
+    expect(files).toContain("for (const one of older.slice(0, -1)) letGo(one);");
+    expect(files).toContain('empty(["share", ...PHOTO_FOLDERS]);');
+    expect(phone("src/App.tsx")).toMatch(/if \(state\.kind !== "out"\) return;[\s\S]{0,300}forgetShares\(\);/);
+    // The app's own copy of the photo goes as the page closes, or as the app starts where it was closed with the page open.
+    expect(phone("src/App.tsx")).toContain("forgetPhotoCopies();");
+    expect(phone("src/screens/share/SharePage.tsx")).toContain("for (const copy of copies) picture.forget(copy);");
+    // An iPhone's clipboard: this device alone, five minutes at most, and off it when the person is back.
+    const handOff = phone("modules/instagram-story/ios/StoryHandOff.swift");
+    expect(handOff).toContain("let STORY_SECONDS: TimeInterval = 300");
+    expect(handOff).not.toContain("localOnly: false");
+    expect(phone("modules/instagram-story/ios/InstagramStoryModule.swift")).toMatch(/OnAppEntersForeground \{\n\s+self\.takeOff\(\)/);
+    for (const page of [JSON.stringify(privacyPolicy()), JSON.stringify(washingtonHealthDataPolicy())]) {
+      expect(page).toContain("On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes.");
+      expect(page).toContain("Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account");
+    }
+    expect(JSON.stringify(privacyPolicy())).toContain("the Application's copy of the photo is removed when you close the card");
   });
 
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {

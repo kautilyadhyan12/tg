@@ -184,11 +184,15 @@ jest.mock("expo-file-system", () => {
       const inside = (uri) => uri.startsWith(`${this.uri}/`) && !uri.slice(this.uri.length + 1).includes("/");
       return [...[...folders].filter(inside).map((uri) => new Directory({ uri })), ...[...files.keys()].filter(inside).map((uri) => new File(uri))];
     }
-    create() {
+    /** As on the phone: the folders above it are made too only where that is asked for (`intermediates`). */
+    create(options) {
+      if (options?.intermediates) for (let at = this.uri.indexOf("/"); at > 0; at = this.uri.indexOf("/", at + 1)) folders.add(this.uri.slice(0, at));
       folders.add(this.uri);
     }
+    /** With everything in it, folders and files. */
     delete() {
       folders.delete(this.uri);
+      for (const uri of [...folders]) if (uri.startsWith(`${this.uri}/`)) folders.delete(uri);
       for (const uri of [...files.keys()]) if (uri.startsWith(`${this.uri}/`)) files.delete(uri);
     }
   }

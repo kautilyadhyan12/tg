@@ -50,6 +50,7 @@ import { forgetNotifications, type GymTapped, type Tapped } from "./notification
 import { emptyPhotoFolder } from "./screens/gym/photoFiles";
 import { forgetPersonPictures } from "./screens/gym/personPictures";
 import { forgetPlaceLogos } from "./screens/gym/placeLogos";
+import { forgetPhotoCopies, forgetShares } from "./screens/share/shareFiles";
 import { forgetExports, rememberPerson } from "./session/personFiles";
 import { PlacesProvider, usePlaces } from "./screens/places";
 import { ProStateProvider } from "./screens/pro/ProState";
@@ -149,6 +150,9 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
   useEffect(() => {
     if (holder !== undefined) void handOverOthersRun(holder, (who) => keepRunFor(who, runStore));
   }, [holder, runStore]);
+  useEffect(() => {
+    forgetPhotoCopies();
+  }, []);
   // With nobody signed in, nothing of the last person's stays: an app killed with Updates open left its photos.
   useEffect(() => {
     if (state.kind !== "out") return;
@@ -156,6 +160,7 @@ function SignedInOrOut({ mealStore, bodyStore, runStore, minutesStore, lookMs, w
     forgetPlaceLogos();
     forgetPersonPictures();
     forgetExports();
+    forgetShares();
     // Nobody's notifications stay on the phone, and none on its way reaches it; asked again on each return.
     void forgetNotifications();
     const heard = AppState.addEventListener("change", (next) => {

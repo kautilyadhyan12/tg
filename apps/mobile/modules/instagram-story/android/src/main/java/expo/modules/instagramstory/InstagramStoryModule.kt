@@ -20,7 +20,7 @@ import expo.modules.kotlin.records.Record
 // Meta App ID with it. The pictures are only ever handed to Instagram itself, each readable by it alone.
 
 /** What Instagram is handed: the app's Meta App ID, the sticker (a see-through PNG) and, for a photo card, the photo
- *  behind it (a JPEG); each a `file://` address in the app's cache. */
+ *  behind it (a JPEG); each a `file://` address in the cards' folder of the app's cache. */
 class StoryPictures : Record {
   @Field
   val appId: String = ""
@@ -56,8 +56,8 @@ class InstagramStoryModule : Module() {
     }
 
     /** Opens Instagram's story screen with the pictures. False only when Instagram is not there to open; refused when the
-     *  app cannot open it now (no screen of its own in front, no App ID) or a picture is not the app's own (outside its
-     *  cache, or gone), so the page says to try again rather than that Instagram is gone (round one's re-check, L3a). */
+     *  app cannot open it now (no screen of its own in front, no App ID) or a picture is not a card's (outside the cards'
+     *  folder, or gone), so the page says to try again rather than that Instagram is gone (round one's re-check, L3a). */
     AsyncFunction("open") { pictures: StoryPictures, promise: Promise ->
       val ctx = context
       val activity = appContext.currentActivity
@@ -111,7 +111,7 @@ class InstagramStoryModule : Module() {
       false
     }
 
-  /** The content address Instagram may read a picture at: only a file that is in the app's cache, and there (`cardFile`). */
+  /** The content address Instagram may read a picture at: only a file in the cards' folder, and there (`cardFile`). */
   private fun address(ctx: Context, fileUri: String): Uri? {
     val file = cardFile(fileUri, ctx.cacheDir) ?: return null
     return try {
