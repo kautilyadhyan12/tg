@@ -4,7 +4,7 @@ import type { Server } from "./calls";
 import type { AskApple } from "./apple";
 import type { AskGoogle } from "./google";
 import { phoneDeviceKey, phoneOwedStore } from "./keyStore";
-import { createSession, type KeyStore, type Session, type SessionState } from "./session";
+import { createSession, type KeyStore, type Session, type SessionState, type ThisInstall } from "./session";
 
 const SessionContext = createContext<{ session: Session; state: SessionState } | null>(null);
 
@@ -16,7 +16,7 @@ export function SessionProvider({
   deviceKey = phoneDeviceKey,
   google,
   apple,
-  firstOpen,
+  install,
   wait,
   children,
 }: {
@@ -29,8 +29,8 @@ export function SessionProvider({
   google: AskGoogle;
   /** Apple's own box (41k-i); none: Apple's sign-in is broken on this phone. */
   apple?: AskApple | undefined;
-  /** The first open of this install (41k-i); none: never. */
-  firstOpen?: (() => Promise<boolean>) | undefined;
+  /** Whether this install has been marked as opened (41k-i); none: always. */
+  install?: ThisInstall | undefined;
   /** A test's stand-in for the pause between two tries of a refresh. */
   wait?: ((ms: number) => Promise<void>) | undefined;
   children: ReactNode;
@@ -46,10 +46,10 @@ export function SessionProvider({
         deviceKey,
         onChange: setState,
         ...(apple === undefined ? {} : { apple }),
-        ...(firstOpen === undefined ? {} : { firstOpen }),
+        ...(install === undefined ? {} : { install }),
         ...(wait === undefined ? {} : { wait }),
       }),
-    [server, store, owedStore, google, apple, firstOpen, deviceKey, wait],
+    [server, store, owedStore, google, apple, install, deviceKey, wait],
   );
 
   useEffect(() => {

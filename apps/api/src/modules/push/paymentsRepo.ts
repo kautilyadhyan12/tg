@@ -5,6 +5,8 @@
 import type { Sql, TransactionSql } from "postgres";
 import { memberFeeKindSchema, type PaymentPaidFor } from "@app/shared";
 import { boughtOf } from "../orgs/payments/appPurchasesRepo.js";
+import { inRunFor } from "./repo.js";
+import type { PhoneKind } from "./sender.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -32,9 +34,9 @@ export interface DuePaymentMark {
 /** One page of the payments owed a notification and not taken by a run still sending, oldest first, after `after`. */
 export async function duePayments(
   sql: SqlOrTx,
-  input: { since: Date; claimedBefore: Date; limit: number; after: DuePaymentMark | null; gymIds?: readonly string[] | undefined },
+  input: { now: Date; since: Date; claimedBefore: Date; limit: number; after: DuePaymentMark | null; phones?: PhoneKind | undefined; gymIds?: readonly string[] | undefined },
 ): Promise<DuePayment[]> {
-  const { since, claimedBefore, limit, after, gymIds } = input;
+  const { now, since, claimedBefore, limit, after, phones, gymIds } = input;
   const gyms = gymIds === undefined ? null : [...gymIds];
   const rows = await sql<
     {
@@ -64,6 +66,7 @@ export async function duePayments(
     JOIN gyms g ON g.id = a.gym_id
     WHERE a.push_due_at IS NOT NULL AND (a.push_claimed_at IS NULL OR a.push_claimed_at < ${claimedBefore})
       AND (${gyms}::uuid[] IS NULL OR a.gym_id = ANY(${gyms}::uuid[]))
+      AND ${inRunFor(sql, sql`a.opened_by`, phones, now)}
       ${after === null ? sql`` : sql`AND (a.push_due_at, a.id) > (${after.at}::timestamptz, ${after.id}::uuid)`}
     ORDER BY a.push_due_at, a.id
     LIMIT ${limit}`;

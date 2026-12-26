@@ -15,6 +15,8 @@ import { createAppleVerifier, type AppleExchange, type AppleRevoke, type AppleTo
 import { sendAppleForgets } from "../src/modules/auth/appleForgets.js";
 import { createAppleTokenBox } from "../src/modules/auth/appleTokenBox.js";
 import { mintGoogleWord } from "../src/modules/auth/googleWord.js";
+import { moveEmail, undoEmailChange } from "../src/modules/auth/repo.js";
+import * as authService from "../src/modules/auth/service.js";
 import { softDeleteUser } from "../src/modules/users/repo.js";
 import { createIoRedis, createMemoryRedis } from "../src/redis.js";
 
@@ -449,7 +451,7 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       await sql`DELETE FROM sign_in_revokes`;
       await softDeleteUser(sql, userId);
       const { keepAppleToken } = await import("../src/modules/auth/repo.js");
-      expect(await keepAppleToken(sql, { userId, subject: sub, sealed: box.lock("arrived-late") })).toBe("owed");
+      expect(await keepAppleToken(sql, { userId, subject: sub, sealed: box.lock("arrived-late"), signedInAt: new Date() })).toBe("owed");
       const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
       expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["arrived-late"]);
       const [link] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
@@ -472,7 +474,6 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
       VALUES (gen_random_uuid(), ${userId}, ${maya}, ${thief}, ${tokenHash}, now() + interval '14 days')`;
     await sql`UPDATE users SET email = ${thief} WHERE id = ${userId}`;
     await sql`INSERT INTO auth_identities (user_id, provider, subject, sealed_refresh_token) VALUES (${userId}, 'apple', ${appleSub(41)}, ${box.lock("thiefs-refresh")})`;
-    const { undoEmailChange } = await import("../src/modules/auth/repo.js");
     expect(await undoEmailChange(sql, tokenHash)).toMatchObject({ kind: "done", oldEmail: maya });
     expect(await linksOf(userId)).toEqual([`apple:${appleSub(40)}`]);
     const owed = await sql<{ sealed_token: string }[]>`SELECT sealed_token FROM sign_in_revokes`;
@@ -484,7 +485,6 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
   // own link, made before, stays.
   describe("Change email and the Apple links (round one, H1)", () => {
     const move = async (userId: string, from: string, to: string) => {
-      const { moveEmail } = await import("../src/modules/auth/repo.js");
       return await moveEmail(sql, { userId, from, to, nameFrom: null, nameTo: "", change: { id: randomUUID(), tokenHash: randomBytes(32).toString("hex") } });
     };
 
@@ -613,10 +613,10 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
     const made = verifyCodePhoneResponseSchema.parse(JSON.parse((await signIn(identityToken(claimsFor(sub, email, await nonce())))).body));
     await sql`DELETE FROM sign_in_revokes`;
     const { keepAppleToken } = await import("../src/modules/auth/repo.js");
-    const keeping: { run: Promise<"kept" | "owed"> | null } = { run: null };
+    const keeping: { run: Promise<"kept" | "older" | "owed"> | null } = { run: null };
     await sql.begin(async (tx) => {
       await tx`SELECT 1 FROM users WHERE id = ${made.user.id} FOR UPDATE`;
-      keeping.run = keepAppleToken(sql, { userId: made.user.id, subject: sub, sealed: box.lock("raced-refresh-80") });
+      keeping.run = keepAppleToken(sql, { userId: made.user.id, subject: sub, sealed: box.lock("raced-refresh-80"), signedInAt: new Date() });
       await expect
         .poll(
           async () =>
@@ -633,6 +633,195 @@ d("Sign in with Apple on the iPhone (real Postgres)", () => {
     expect(owed.map((o) => box.open(o.sealed_token))).toEqual(["raced-refresh-80"]);
     const [link] = await sql<{ sealed: string | null }[]>`SELECT sealed_refresh_token AS sealed FROM auth_identities WHERE subject = ${sub}`;
     expect(link?.sealed).toBeNull();
+  });
+
+  // ── The two extra passes over sign-in and notifications on iPhone (41k-iii) ──
+
+  /** The same database, with `then` run once the first statement holding `words` has answered and before its reader goes
+   *  on: another request committed between two of the sign-in's own statements. */
+  const between = (words: string, then: () => Promise<void>): typeof sql => {
+    let done = false;
+    return new Proxy(sql, {
+      apply(target, self, args: unknown[]) {
+        const asked: unknown = Reflect.apply(target, self, args);
+        const text = Array.isArray(args[0]) ? args[0].join("?") : "";
+        if (done || !text.includes(words)) return asked;
+        done = true;
+        return Promise.resolve(asked).then(async (rows) => {
+          await then();
+          return rows;
+        });
+      },
+    });
+  };
+  const depsWith = (through: typeof sql) => ({ sql: through, config: loadConfig(baseEnv), emailSender: {} as never, hasher: {} as never, log: api().log });
+  const meta = { ip: null, userAgent: null };
+
+  // THE WORST THING of the data-integrity pass (H1): a stranger moved Maya's address to theirs and linked their own Apple
+  // or Google account. Maya presses Undo at the very moment they sign in again: they must not stay in her account.
+  describe("a sign-in by a link that goes while it is being made (H1)", () => {
+    const { appleSignIn, googleSignIn } = authService;
+    it.each<["apple" | "google", "Undo this change" | "Change email"]>([
+      ["apple", "Undo this change"],
+      ["google", "Undo this change"],
+      ["apple", "Change email"],
+      ["google", "Change email"],
+    ])("%s, crossing %s: nobody is let into the account by the link just dropped", async (provider, how) => {
+      const tag = `${provider}-${how === "Change email" ? "move" : "undo"}`;
+      const [maya, thief] = [`aphone41k-x-${tag}-maya@example.com`, `aphone41k-x-${tag}-thief@example.com`];
+      const [made] = await sql<{ id: string }[]>`INSERT INTO users (email, display_name) VALUES (${maya}, 'Maya') RETURNING id`;
+      if (made === undefined) throw new Error("no account");
+      await sql`INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at, used_at) VALUES (${made.id}, 'verify_email', ${randomBytes(32).toString("hex")}, now(), now())`;
+      const tokenHash = randomBytes(32).toString("hex");
+      const move = (from: string, to: string, hash: string) => moveEmail(sql, { userId: made.id, from, to, nameFrom: null, nameTo: "", change: { id: randomUUID(), tokenHash: hash } });
+      expect(await move(maya, thief, tokenHash)).toMatchObject({ kind: "moved" });
+      const subject = `x-${tag}-thief`;
+      await sql`INSERT INTO auth_identities (user_id, provider, subject) VALUES (${made.id}, ${provider}, ${subject})`;
+      const sessionsBefore = await liveSessions(made.id);
+
+      const crossing = between("SELECT user_id FROM auth_identities", async () => {
+        if (how === "Undo this change") expect(await undoEmailChange(sql, tokenHash)).toMatchObject({ kind: "done" });
+        else expect(await move(thief, maya, randomBytes(32).toString("hex"))).toMatchObject({ kind: "moved" });
+      });
+      const deps = depsWith(crossing);
+      const signedIn = await (provider === "apple"
+        ? appleSignIn(deps, { subject, email: thief }, null, meta, null)
+        : googleSignIn(deps, { subject, email: thief, name: null }, meta, "phone")
+      ).then(
+        (got) => got.user.id,
+        (err: unknown) => (err instanceof Error && "code" in err ? String(err.code) : String(err)),
+      );
+      expect(signedIn).not.toBe(made.id);
+      expect(await liveSessions(made.id)).toBe(how === "Undo this change" ? 0 : sessionsBefore);
+      expect(await linksOf(made.id)).toEqual([]);
+    });
+
+    it("a sign-in nothing crosses is let in as ever, Apple's and Google's", async () => {
+      for (const provider of ["apple", "google"] as const) {
+        const email = `aphone41k-x-plain-${provider}@example.com`;
+        const identity = { subject: `x-plain-${provider}`, email };
+        const run = () =>
+          provider === "apple" ? appleSignIn(depsWith(sql), identity, null, meta, null) : googleSignIn(depsWith(sql), { ...identity, name: null }, meta, "phone");
+        const first = await run();
+        expect(first.isNewAccount).toBe(true);
+        const second = await run();
+        expect([second.user.id, second.isNewAccount]).toEqual([first.user.id, false]);
+        expect(await liveSessions(first.user.id)).toBe(1);
+      }
+    });
+  });
+
+  // L6: one Apple id signing in twice at once with two addresses (changed at Apple in between) made two accounts.
+  it("one Apple id with two addresses at one instant ends on one account, its link, and both sign-ins in it", { timeout: 60_000 }, async () => {
+    for (let i = 0; i < 12; i += 1) {
+      const sub = appleSub(200 + i);
+      const emails = [`aphone41k-l6-${String(i)}-a@example.com`, `aphone41k-l6-${String(i)}-b@example.com`];
+      const words = [await nonce(), await nonce()];
+      const got = await Promise.all(emails.map((email, n) => signIn(identityToken(claimsFor(sub, email, words[n] ?? "")))));
+      const ids = got.map((res) => verifyCodePhoneResponseSchema.parse(JSON.parse(res.body)).user.id);
+      expect(new Set(ids).size).toBe(1);
+      const made = await sql<{ id: string }[]>`SELECT id FROM users WHERE email IN ${sql(emails)}`;
+      expect(made.map((u) => u.id)).toEqual([ids[0]]);
+      expect(await linksOf(ids[0] ?? "")).toEqual([`apple:${sub}`]);
+    }
+  });
+
+  it("an account found by its address is not signed in by an Apple id another account took meanwhile (L6)", async () => {
+    const [a, b] = ["aphone41k-l6-found-a@example.com", "aphone41k-l6-found-b@example.com"];
+    const ids: string[] = [];
+    for (const email of [a, b]) ids.push((await sql<{ id: string }[]>`INSERT INTO users (email, display_name) VALUES (${email}, 'Kept') RETURNING id`)[0]?.id ?? "");
+    const sub = appleSub(230);
+    const crossing = between("SELECT user_id FROM auth_identities", async () => {
+      await sql`INSERT INTO auth_identities (user_id, provider, subject) VALUES (${ids[1] ?? ""}, 'apple', ${sub})`;
+    });
+    const got = await authService.appleSignIn(depsWith(crossing), { subject: sub, email: a }, null, meta, null);
+    expect(got.user.id).toBe(ids[1]);
+    expect(await liveSessions(ids[0] ?? "")).toBe(0);
+  });
+
+  // L2: Apple answered the first sign-in's code after the second's, and the newest token was the one given back.
+  it("Apple answering two sign-ins in the other order keeps the newest one's token, and gives neither back", async () => {
+    const email = "aphone41k-l2-order@example.com";
+    const sub = appleSub(240);
+    const made = verifyCodePhoneResponseSchema.parse(JSON.parse((await signIn(identityToken(claimsFor(sub, email, await nonce())))).body));
+    await sql`DELETE FROM sign_in_revokes`;
+    let answerFirst: () => void = () => undefined;
+    const firstWaits = new Promise<void>((done) => {
+      answerFirst = done;
+    });
+    const tokens: AppleTokenService = {
+      exchange: async (code) => {
+        if (code === "first") await firstWaits;
+        return { kind: "token", refreshToken: `${code}-refresh-240` };
+      },
+      revoke: () => Promise.resolve("done"),
+    };
+    const keep = (code: string, second: number, fresh: boolean) =>
+      authService.keepAppleToken({ sql, log: api().log }, { tokens, box }, { userId: made.user.id, subject: sub, code, fresh, signedInAt: new Date(Date.UTC(2026, 11, 26, 6, 0, second)) });
+    const first = keep("first", 0, true);
+    await keep("second", 30, false);
+    expect(await keptToken(sub)).toBe("second-refresh-240");
+    answerFirst();
+    await first;
+    expect(await keptToken(sub)).toBe("second-refresh-240");
+    expect(await sql`SELECT 1 FROM sign_in_revokes`).toHaveLength(0);
+    // A later sign-in's still replaces it.
+    await keep("third", 59, false);
+    expect(await keptToken(sub)).toBe("third-refresh-240");
+  });
+
+  describe("Apple's forgets under a wrong key, and two workers at once", () => {
+    const owe = async (n: number) => {
+      await sql`DELETE FROM sign_in_revokes`;
+      for (let i = 0; i < n; i += 1) await sql`INSERT INTO sign_in_revokes (provider, sealed_token, not_before) VALUES ('apple', ${box.lock(`owed-${String(i)}`)}, now() - interval '1 minute')`;
+    };
+
+    // Integrity L3, security L1: one run with a mistyped setting deleted every token owed to Apple.
+    it("a wrong APPLE_SIGN_IN_TOKENS_KEY deletes nothing, says so once a run, and the right one put back sends them all", async () => {
+      await owe(3);
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const run = (key: string, at: Date) => sendAppleForgets({ sql, apple: { tokens: apple.tokens, box: createAppleTokenBox(key) }, log: log as never, now: () => at });
+      const other = Buffer.alloc(32, 9).toString("base64");
+      const start = new Date();
+      expect(await run(other, start)).toEqual({ forgotten: 0, later: 3, givenUp: 0 });
+      expect(log.error).toHaveBeenCalledTimes(1);
+      expect(log.error.mock.calls[0]?.[0]).toMatchObject({ event: "auth.apple.forget_unreadable", count: 3 });
+      // Not asked again every minute, and still there a month later.
+      expect(await run(other, new Date(start.getTime() + 60 * 60_000))).toEqual({ forgotten: 0, later: 0, givenUp: 0 });
+      for (let day = 1; day <= 30; day += 1) await run(other, new Date(start.getTime() + day * 86_400_000 + 60_000 * day));
+      expect(await sql`SELECT 1 FROM sign_in_revokes`).toHaveLength(3);
+      expect(await run(BOX_KEY, new Date(start.getTime() + 33 * 86_400_000))).toEqual({ forgotten: 3, later: 0, givenUp: 0 });
+      expect(apple.revoked).toEqual(expect.arrayContaining(["owed-0", "owed-1", "owed-2"]));
+    });
+
+    it("one nothing ever opens is let go after 40 tries", async () => {
+      await sql`DELETE FROM sign_in_revokes`;
+      await sql`INSERT INTO sign_in_revokes (provider, sealed_token, tries, not_before) VALUES ('apple', 'v1.not.a.token', 39, now() - interval '1 minute')`;
+      const deps = { sql, apple: { tokens: apple.tokens, box }, log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, now: () => new Date() };
+      expect(await sendAppleForgets(deps)).toEqual({ forgotten: 0, later: 0, givenUp: 1 });
+      expect(await sql`SELECT 1 FROM sign_in_revokes`).toHaveLength(0);
+    });
+
+    // Integrity L4: fifty answers of five seconds are 250 s, past a two-minute hold.
+    it("a second worker starting while a full run waits on Apple's slowest answers sends none of them again", async () => {
+      await owe(50);
+      const start = Date.now();
+      const clock = { at: start };
+      const askedOf: string[] = [];
+      const slow: AppleTokenService = {
+        exchange: () => Promise.resolve({ kind: "refused", reason: "unreachable" }),
+        revoke: async (token) => {
+          askedOf.push(token);
+          clock.at += 5_000;
+          // At four minutes in, another worker's run.
+          if (askedOf.length === 48) await sendAppleForgets({ ...deps, apple: { tokens: { ...slow, revoke: (t) => (askedOf.push(t), Promise.resolve("done")) }, box } });
+          return "done";
+        },
+      };
+      const deps = { sql, apple: { tokens: slow, box }, log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, now: () => new Date(clock.at) };
+      expect(await sendAppleForgets(deps)).toEqual({ forgotten: 50, later: 0, givenUp: 0 });
+      expect(askedOf).toHaveLength(50);
+    });
   });
 
   // THE LOG NEVER HOLDS THE PERSON: a refusal is one fixed word.

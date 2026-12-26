@@ -3,6 +3,8 @@
 // write it as places change hands (`owePlaceFree`, `moveIn`); the worker sends it here.
 import type { Sql, TransactionSql } from "postgres";
 import type { PlaceNotice } from "@app/shared";
+import { inRunFor } from "./repo.js";
+import type { PhoneKind } from "./sender.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -38,9 +40,9 @@ export interface DueMark {
  *  for the morning, so they never hold up the rest. */
 export async function duePlaces(
   sql: SqlOrTx,
-  input: { since: Date; toldSince: Date; claimedBefore: Date; limit: number; after: DueMark | null; gymIds?: readonly string[] | undefined },
+  input: { now: Date; since: Date; toldSince: Date; claimedBefore: Date; limit: number; after: DueMark | null; phones?: PhoneKind | undefined; gymIds?: readonly string[] | undefined },
 ): Promise<DuePlace[]> {
-  const { since, toldSince, claimedBefore, limit, after, gymIds } = input;
+  const { now, since, toldSince, claimedBefore, limit, after, phones, gymIds } = input;
   const gyms = gymIds === undefined ? null : [...gymIds];
   const rows = await sql<
     { what: PlaceWhat; row_id: string; gym_id: string; user_id: string; subject_id: string; due: PlaceNotice; due_at: string; gym_name: string; gym_zone: string; clock_format: string; user_zone: string | null; stale: boolean; told_lately: boolean }[]
@@ -62,7 +64,8 @@ export async function duePlaces(
     ) x
     JOIN gyms g ON g.id = x.gym_id
     JOIN users u ON u.id = x.user_id
-    ${after === null ? sql`` : sql`WHERE (x.due_at_raw, x.row_id) > (${after.at}::timestamptz, ${after.rowId}::uuid)`}
+    WHERE ${inRunFor(sql, sql`x.user_id`, phones, now)}
+      ${after === null ? sql`` : sql`AND (x.due_at_raw, x.row_id) > (${after.at}::timestamptz, ${after.rowId}::uuid)`}
     ORDER BY x.due_at_raw, x.row_id
     LIMIT ${limit}`;
   return rows.map((r) => ({
