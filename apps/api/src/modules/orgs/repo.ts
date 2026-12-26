@@ -115,6 +115,8 @@ export interface MyOrgRow extends OrgRow {
   /** The caller is this open gym's own owner, so their account is not deleted until they hand
    *  it over (19b-ii), and the co-owner they asked to take it over, if one is waiting. */
   handOver: { askedName: string | null } | null;
+  /** Their own clock here (32a-i): `clocks`, `kept` (past hours only), or null. */
+  ownHours: "clocks" | "kept" | null;
   /** THE STORED TICKS ON THE CALLER'S OWN STAFF ROW, raw. `null` means either no
    *  staff row at all (a plain member) or a row written before the column
    *  existed — the service's `privilegesFor` is the one place that tells those
@@ -601,6 +603,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       owns_open: boolean;
       hand_over_asked: string | null;
       privileges: string[] | null;
+      own_hours: "clocks" | "kept" | null;
       is_member: boolean;
       joined_at: Date | null;
       sub_status: string | null;
@@ -667,6 +670,11 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,
            s.privileges,
+           CASE WHEN s.user_id IS NULL THEN NULL
+                WHEN s.records_hours OR EXISTS (SELECT 1 FROM gym_staff_hours h
+                       WHERE h.gym_id = g.id AND h.user_id = s.user_id AND h.clocked_out_at IS NULL) THEN 'clocks'
+                WHEN EXISTS (SELECT 1 FROM gym_staff_hours h WHERE h.gym_id = g.id AND h.user_id = s.user_id) THEN 'kept'
+           END AS own_hours,
            (m.id IS NOT NULL) AS is_member,
            m.joined_at,
            sub.status AS sub_status,
@@ -899,6 +907,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     staffRole: r.staff_role === null ? null : toOrgRole(r.staff_role),
     coOwner: r.co_owner,
     handOver: r.owns_open ? { askedName: r.hand_over_asked } : null,
+    ownHours: r.own_hours,
     privileges: r.privileges,
     subscription:
       r.sub_status === null
@@ -3946,6 +3955,8 @@ export interface StaffRow {
   roleName: string | null;
   /** An owner's row that is not the gym's own owner (ROADMAP 4b-i). */
   coOwner: boolean;
+  /** They clock in and out in the console (32a-i). */
+  recordsHours: boolean;
 }
 
 /** Everyone who runs this gym, the owner first, then co-owners, then oldest appointment first.
@@ -3982,9 +3993,10 @@ export async function listStaff(sql: Sql, gymId: string): Promise<StaffRow[]> {
       is_member: boolean;
       role_name: string | null;
       co_owner: boolean;
+      records_hours: boolean;
     }[]
   >`
-    SELECT s.user_id, u.display_name, u.email, s.role, s.privileges, s.created_at AS since, s.role_name,
+    SELECT s.user_id, u.display_name, u.email, s.role, s.privileges, s.created_at AS since, s.role_name, s.records_hours,
            EXISTS (SELECT 1 FROM gym_members lm
                    WHERE lm.gym_id = s.gym_id AND lm.user_id = s.user_id AND lm.removed_at IS NULL) AS is_member,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) AS co_owner
@@ -4004,6 +4016,7 @@ export async function listStaff(sql: Sql, gymId: string): Promise<StaffRow[]> {
     isMember: r.is_member,
     roleName: r.role_name,
     coOwner: r.co_owner,
+    recordsHours: r.records_hours,
   }));
 }
 
@@ -4026,9 +4039,10 @@ async function readStaffRow(
       is_member: boolean;
       role_name: string | null;
       co_owner: boolean;
+      records_hours: boolean;
     }[]
   >`
-    SELECT s.user_id, u.display_name, u.email, s.role, s.privileges, s.created_at AS since, s.role_name,
+    SELECT s.user_id, u.display_name, u.email, s.role, s.privileges, s.created_at AS since, s.role_name, s.records_hours,
            EXISTS (SELECT 1 FROM gym_members lm
                    WHERE lm.gym_id = s.gym_id AND lm.user_id = s.user_id AND lm.removed_at IS NULL) AS is_member,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) AS co_owner
@@ -4049,6 +4063,7 @@ async function readStaffRow(
         isMember: row.is_member,
         roleName: row.role_name,
         coOwner: row.co_owner,
+        recordsHours: row.records_hours,
       };
 }
 

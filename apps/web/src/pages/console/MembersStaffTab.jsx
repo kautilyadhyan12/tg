@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { withArticle } from '@app/shared';
 import { Check, ChevronRight, History, UserPlus } from 'lucide-react';
 import { orgService, errorCode, errorText, isRetryable } from '../../api/orgsApi';
+import { staffHoursService } from '../../api/staffHoursApi';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { PtSessionsEndDialog } from '../../components/console/PtSessionsEnding';
 import SentencePlace from '../../components/console/SentencePlace';
 import { ptSessionsAsked } from './ptSessionsEndView';
 import { initialsOf } from './memberListPeople';
+import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
 import { staffRoleText } from './consoleView';
 import { StaffInvitePanel, StaffPersonPanel } from './MembersStaffPanels';
 import { handOverNote, privilegesDiffer, sentAgainNotice, staffCountLabel, staffInviteView, staffSeatsNote, viewerIsGymOwner } from './staffView';
@@ -133,7 +135,7 @@ function InvitedList({ invites, gym, orgType, viewerIsOwner, busyId, readOnly, n
 
 // `inviting`: whether the Invite staff form is open. The Members page keeps it, because
 // an address can ask for the form (Overview's Start here list); `onInviting` sets it.
-export default function MembersStaffTab({ gymId, gym = null, orgType, words, readOnly = false, inviting = false, onInviting = () => undefined, onChanged, onSeeActivity = null, onOpenActivity = null, handingOver = false, startOpen = null, onStartOpenTaken = () => undefined }) {
+export default function MembersStaffTab({ gymId, gym = null, orgType, words, readOnly = false, inviting = false, onInviting = () => undefined, onChanged, onSeeActivity = null, onOpenActivity = null, onSeeHours = null, handingOver = false, startOpen = null, onStartOpenTaken = () => undefined }) {
   // `paidPlan`: the gym's plan stops a hand-over for now, `paidPlanNote` says why (4b-ii);
   // `planStops`: a Paddle plan that stops renewing on a hand-over, and until when (4b-iii-a).
   const [staff, setStaff] = useState({ loading: true, error: null, list: [], paidPlan: false, paidPlanNote: null, planStops: null, squareConnected: false });
@@ -241,6 +243,23 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
     await read();
     setBusyId(null);
     onChanged?.();
+  };
+
+  /** Records hours, on or off for one person (32a-i). */
+  const recordHours = async (person, on) => {
+    setBusyId(person.userId);
+    setPanelError(null);
+    try {
+      await staffHoursService.setRecords(gymId, person.userId, on);
+    } catch (err) {
+      setPanelError({ at: 'hours', who: person.userId, message: errorText(err, "We couldn't change that. Please try again."), retryable: false });
+      setBusyId(null);
+      return;
+    }
+    // Your own: the console's shell shows or takes away Clock in.
+    if (person.isYou === true) refreshConsoleOrgsAfterChange();
+    await read();
+    setBusyId(null);
   };
 
   /** Save one person's ticks: the whole set. Answers by `kind`: 'refused' (the server's sentence is
@@ -624,6 +643,8 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
           onSavePrivileges={(privileges) => savePrivileges(open, privileges)}
           onRemove={(options) => remove(open, options)}
           onSeeActivity={onSeeActivity === null ? null : () => onSeeActivity(open.userId)}
+          onRecordsHours={(on) => void recordHours(open, on)}
+          onSeeHours={onSeeHours === null ? null : () => onSeeHours(open.userId)}
         />
       ) : null}
       {ready && inviting ? (

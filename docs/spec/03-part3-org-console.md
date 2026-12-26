@@ -9238,8 +9238,8 @@ renaming or deleting one of the gym's tags.
 
 ## 19. Staff hours and pay (ROADMAP Stage 2 item 32; `rulings/2026-12-25-web-jobs-plan.md`)
 
-*(ADDED 2026-12-25 as a plan; nothing is built. 32a, 32b, 32c, then 32d the two extra passes, in the second web
-folder. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
+*(ADDED 2026-12-25 as a plan. 32a was split on 2026-12-27: 32a-i, then 32a-ii, 32b, 32c, and 32d the two extra
+passes, in the second web folder, all before item 31. Built: 32a-i. It takes "staff pay" out of ROADMAP's After launch list, where RULINGS 2026-10-08 had put it.)*
 
 Kd asked for "Staff and trainer management", "salaries" and "Staff timesheets". Managing staff is built: staff are
 invited by email with a role (10.3), an owner removes them, Staff activity says who did what (4d), a class names its
@@ -9273,7 +9273,13 @@ its own routes: a trainer, a manager without the tick, and a stranger from anoth
   two ticks, off at the start, as Mindbody and Gymdesk keep them apart.
 - Every staff member: their own hours and their own pay statements, and nobody else's.
 
-**32a. Staff hours.**
+**32a. Staff hours.** Built in two halves (Kd, 2026-12-27, `rulings/2026-12-27-32a-i.md`). 32a-i: Records hours, Clock in
+and Clock out, the missed clock-out, and the page, read by the owner and co-owners and by each person for themselves.
+32a-ii: the manager's tick, corrections, their lines in Staff activity, and the download.
+- **When a finish is asked for** (32a-i). Open more than 14 hours, an entry is a missed clock-out: only a typed finish
+  closes it. From 10 hours, or on a later day than it began, Clock out first asks "Did you finish just now?". A typed
+  finish is after the clock-in, not in the future, and within 24 hours of the clock-in. Minutes are the difference
+  between the two times as shown, so a day adds up to what the screen says. A period is 62 days at most.
 - **Switched on for a person** by the owner, on that staff member's row: **Records hours**. Only they get the button.
 - **Clock in, Clock out**: one button in the console, on a computer or in a phone's browser (the phone app has no
   console, RULINGS 2026-09-21). It shows "Clocked in since 9:02 am". A break is a clock out and a clock in.

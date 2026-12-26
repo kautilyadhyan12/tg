@@ -81,6 +81,7 @@ import { registerBusinessTermsRoutes } from "./businessTerms/routes.js";
 import { registerReportsRoutes } from "./reports/routes.js";
 import { registerAtRiskRoutes } from "./atRisk/routes.js";
 import { registerStaffActivityRoutes } from "./staffActivity/routes.js";
+import { registerStaffHoursRoutes } from "./staffHours/routes.js";
 import { registerRegisterRoutes } from "./register/routes.js";
 import { registerReceiptRoutes } from "./receipts/routes.js";
 import { registerPayerRoutes } from "./payers/routes.js";
@@ -305,6 +306,8 @@ export function registerOrgRoutes(
   registerAtRiskRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
   // Staff activity: which worker did what, for the owner (ROADMAP 4d).
   registerStaffActivityRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
+  // Clock in, Clock out and the hours each member of staff worked (ROADMAP 32a-i).
+  registerStaffHoursRoutes(app, { sql: deps.sql, redis: deps.redis, news: deps.news, now: overrides.now ?? (() => new Date()) });
   // The desk's Sell page: products, sales and the gym's tax (ROADMAP 18b-i).
   registerRegisterRoutes(app, { sql: deps.sql, redis: deps.redis, now: overrides.now ?? (() => new Date()) });
   registerReceiptRoutes(app, { sql: deps.sql, redis: deps.redis });

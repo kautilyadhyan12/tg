@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, Loader2, Search, Upload, UserMinus, UserPlus } from 'lucide-react';
 import { PtSessionsEndDialog } from '../../components/console/PtSessionsEnding';
 import { ptSessionsAsked } from './ptSessionsEndView';
@@ -9,6 +9,7 @@ import { orgService, errorText } from '../../api/orgsApi';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useAuth } from '../../context/AuthContext';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
+import { placeTo } from './consolePlaces';
 import MemberListPanel, { Tick } from './MemberListPanel';
 import MemberListPerson from './MemberListPerson';
 import MemberListRemove from './MemberListRemove';
@@ -321,6 +322,7 @@ export default function Members() {
   const canSeeList = keepsMemberList(viewerPrivileges(org));
   // Which tab, kept in the address so a reload stays on it.
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   // Removing staff or the owner from the app, and the Staff tab, are the owner's (4a-ii).
   const managesStaff = canManageStaff(viewerPrivileges(org));
   const view = searchParams.get('view');
@@ -789,6 +791,7 @@ export default function Members() {
           onChanged={reloadRoster}
           onSeeActivity={(userId) => showTab('activity', { worker: userId })}
           onOpenActivity={() => showTab('activity', {})}
+          onSeeHours={(userId) => navigate(`${placeTo(orgSlug, 'staffHours')}?person=${encodeURIComponent(userId)}`)}
           handingOver={searchParams.get('handOver') === '1'}
           startOpen={startStaff}
           onStartOpenTaken={() => setStartStaff(null)}

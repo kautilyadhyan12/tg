@@ -705,6 +705,7 @@ export async function listMyOrgs(
       // Why it is read-only, for staff alike: an overdue payment, paid on Paddle's page.
       paymentOverdue: r.staffRole === null ? null : r.paymentOverdue,
       membersNeedReview: privileges.includes("members.confirm") ? (needReview.get(r.id) ?? 0) : 0,
+      ownHours: r.ownHours,
       paymentOverdueThrough: r.staffRole === null ? null : r.paymentOverdueThrough,
       // A fact about the gym for its staff (the Settings box and the Invite screen).
       postalAddress: r.staffRole === null ? null : r.postalAddress,
@@ -2221,6 +2222,7 @@ export function toOrgStaff(row: repo.StaffRow, viewerUserId: string): OrgStaff {
     isMember: row.isMember,
     roleName: row.roleName,
     coOwner: row.coOwner,
+    recordsHours: row.recordsHours,
   };
 }
 

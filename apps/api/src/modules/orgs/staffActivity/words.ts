@@ -50,6 +50,7 @@ const cardOf = (s: Said, brandKey: string, last4Key: string): string | null => {
   const last4 = text(s, last4Key);
   return brand === null || last4 === null || !/^[0-9]{4}$/.test(last4) ? null : cardName({ brand, last4 });
 };
+const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-10-13" → "13 Oct 2026". */
 export function dayWords(day: string | null): string | null {
@@ -156,6 +157,12 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
     return to === null ? `Changed ${whose(s, "role")}` : `Changed ${whose(s, "role")} to ${to}`;
   },
   "org.staff_privileges_changed": (s) => `Changed what ${person(s)} can do`,
+  "org.staff_hours_on": (s) => `Switched on Records hours for ${person(s)}`,
+  "org.staff_hours_off": (s) => `Switched off Records hours for ${person(s)}`,
+  "org.staff_hours_week_start": (s) => {
+    const day = WEEKDAY_NAMES[(count(s, "weekStart") ?? 0) - 1];
+    return day === undefined ? "Changed the day the week starts for staff hours" : `Changed the day the week starts for staff hours to ${day}`;
+  },
   // An owner pressed the button in an owner alert's email (owner alerts, 2026-12-05).
   "org.owner_alert_signed_out": (s) => `Signed ${s.about ?? "a person no longer on your staff"} out of KWAZO everywhere from a security email`,
   "org.co_owner_requested": (s) => `Asked ${person(s)} to be a co-owner`,

@@ -1,0 +1,380 @@
+// CLOCK IN, CLOCK OUT, AND HOURS AND PAY, drawn (ROADMAP 32a-i; spec Part 3 §19). Only the network is mocked.
+//
+// The worst thing these screens could do: show one member of staff another's hours, or close a
+// shift nobody finished as of now. So what each person's page ASKS the server is checked, and a
+// missed clock-out is never sent without the time somebody typed.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { ROLE_PRIVILEGES } from '@app/shared';
+
+const svc = {
+  clock: vi.fn(),
+  clockIn: vi.fn(),
+  clockOut: vi.fn(),
+  mine: vi.fn(),
+  all: vi.fn(),
+  person: vi.fn(),
+  setRecords: vi.fn(),
+  setWeekStart: vi.fn(),
+};
+const orgApi = { getMine: vi.fn() };
+const live = vi.hoisted(() => ({ listeners: new Set() }));
+vi.mock('./liveNews', async (importOriginal) => {
+  const actual = await importOriginal();
+  const { useEffect, useRef } = await import('react');
+  return {
+    ...actual,
+    useLiveNews: (gymId, onMessage, active = true) => {
+      const latest = useRef(onMessage);
+      latest.current = onMessage;
+      useEffect(() => {
+        if (!active || !gymId) return undefined;
+        const listener = { fn: (message) => latest.current(message) };
+        live.listeners.add(listener);
+        return () => live.listeners.delete(listener);
+      }, [gymId, active]);
+    },
+  };
+});
+const tell = (message) =>
+  act(() => {
+    for (const listener of live.listeners) listener.fn(message);
+  });
+vi.mock('../../api/staffHoursApi', () => ({ staffHoursService: svc }));
+vi.mock('../../api/orgsApi', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, orgService: orgApi };
+});
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u-owner', displayName: 'Kd Owner' } }) }));
+
+const StaffHours = (await import('./StaffHours')).default;
+const StaffClock = (await import('../../components/console/StaffClock')).default;
+const { StaffPersonPanel } = await import('./MembersStaffPanels');
+const { resetConsoleOrgs } = await import('./consoleOrgs');
+const { orgWords } = await import('./consoleView');
+
+const org = (over = {}) => ({
+  id: 'g1',
+  slug: 'iron-house',
+  name: 'Iron House',
+  staffRole: 'owner',
+  privileges: [...ROLE_PRIVILEGES.owner],
+  timezone: 'Asia/Kolkata',
+  clockFormat: '12h',
+  orgType: 'gym',
+  ownHours: null,
+  subscription: { status: 'trialing', trialEndsAt: '2099-01-01T00:00:00.000Z' },
+  ...over,
+});
+const TRAINER = { staffRole: 'trainer', privileges: [...ROLE_PRIVILEGES.trainer] };
+const person = (userId, name, minutes, over = {}) => ({ userId, name, role: 'trainer', roleName: null, coOwner: false, onStaff: true, recordsHours: true, open: null, minutes, ...over });
+const WEEK = { from: '2026-12-21', to: '2026-12-27', today: '2026-12-23', weekStart: 1 };
+const ALL = {
+  ...WEEK,
+  people: [
+    person('u-arjun', 'Arjun Das', [480, 0, 507, 0, 0, 0, 0]),
+    person('u-maya', 'Maya Roy', [0, 0, 0, 0, 0, 0, 0], { role: 'manager', open: { clockedInAt: '2026-12-22T03:32:00.000Z', workDay: '2026-12-22', missed: true } }),
+  ],
+};
+const ARJUN = {
+  ...WEEK,
+  userId: 'u-arjun',
+  name: 'Arjun Das',
+  recordsHours: true,
+  open: null,
+  days: [
+    { day: '2026-12-21', minutes: 480, entries: [{ id: 'e1', clockedInAt: '2026-12-21T03:30:00.000Z', clockedOutAt: '2026-12-21T11:30:00.000Z', addedLater: false, minutes: 480 }] },
+    { day: '2026-12-23', minutes: 507, entries: [{ id: 'e2', clockedInAt: '2026-12-23T03:32:00.000Z', clockedOutAt: '2026-12-23T11:59:00.000Z', addedLater: true, minutes: 507 }] },
+  ],
+};
+const refusal = (status, error, message) => Object.assign(new Error('refused'), { response: { status, data: { error, message } } });
+
+let where;
+const Where = () => {
+  where = useLocation();
+  return null;
+};
+const openPage = (row = org(), at = '/console/iron-house/hours') => {
+  orgApi.getMine.mockResolvedValue({ data: { orgs: [row], formerOrgs: [] } });
+  render(
+    <MemoryRouter initialEntries={[at]}>
+      <Where />
+      <Routes>
+        <Route path="/console/:orgSlug/hours" element={<StaffHours />} />
+        <Route path="*" element={null} />
+      </Routes>
+    </MemoryRouter>,
+  );
+};
+const openClock = (row = org({ ...TRAINER, ownHours: 'clocks' }), props = {}) =>
+  render(
+    <MemoryRouter>
+      <StaffClock org={row} {...props} />
+    </MemoryRouter>,
+  );
+
+const IDLE = { recordsHours: true, open: null, today: '2026-12-23' };
+const running = (clockedInAt = '2026-12-23T03:32:00.000Z', workDay = '2026-12-23') => ({ recordsHours: true, open: { entryId: 'e9', clockedInAt, workDay, state: 'running' }, today: '2026-12-23' });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-23T06:00:00Z')); // 11:30 am in Kolkata
+  for (const f of Object.values(svc)) f.mockReset();
+  orgApi.getMine.mockReset();
+  resetConsoleOrgs();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('Hours and pay', () => {
+  it("a member of staff's page asks for their own hours and never for anybody else's", async () => {
+    svc.mine.mockResolvedValue(ARJUN);
+    openPage(org({ ...TRAINER, ownHours: 'clocks' }), '/console/iron-house/hours?person=u-maya');
+    expect(await screen.findByTestId('own-hours')).toBeTruthy();
+    expect(svc.mine).toHaveBeenCalledWith('g1', { period: 'this-week' });
+    expect(svc.all).not.toHaveBeenCalled();
+    expect(svc.person).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Week starts on')).toBeNull();
+    const day = screen.getAllByTestId('hours-day')[1];
+    expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded later8 h 27 min');
+    expect(screen.getByTestId('hours-week').textContent).toContain('Mon 21 to Sun 27 Dec16 h 27 min');
+  });
+
+  it('somebody with no hours here is told who can switch them on, and nothing is asked', async () => {
+    openPage(org({ ...TRAINER }));
+    expect(await screen.findByText("Your hours aren't recorded here. The owner can switch on Records hours for you.")).toBeTruthy();
+    expect(svc.mine).not.toHaveBeenCalled();
+    expect(svc.all).not.toHaveBeenCalled();
+  });
+
+  it("the owner reads everybody's total and days, and opens one person's entries", async () => {
+    svc.all.mockResolvedValue(ALL);
+    svc.person.mockResolvedValue(ARJUN);
+    openPage();
+    const row = await screen.findByTestId('hours-row-u-arjun');
+    expect(row.textContent).toBe('Arjun DasTrainerMon 21 Dec: 8 hTue 22 Dec: –Wed 23 Dec: 8 h 27 minThu 24 Dec: –Fri 25 Dec: –Sat 26 Dec: –Sun 27 Dec: –Total: 16 h 27 min');
+    expect(screen.getByTestId('hours-row-u-maya').textContent).toContain('No clock-out on Tue 22 Dec');
+    expect(screen.getByText('All staff:').textContent).toBe('All staff: 16 h 27 min');
+    fireEvent.click(within(row).getByRole('button'));
+    const panel = within(await screen.findByRole('dialog', { name: 'Arjun Das' }));
+    expect(svc.person).toHaveBeenCalledWith('g1', 'u-arjun', { period: 'this-week' });
+    expect((await panel.findAllByTestId('hours-day')).length).toBe(2);
+    expect(where.search).toBe('?person=u-arjun');
+    fireEvent.click(panel.getAllByRole('button', { name: 'Close' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('nobody recording hours yet: the button opens the staff list', async () => {
+    svc.all.mockResolvedValue({ ...ALL, people: [] });
+    openPage();
+    fireEvent.click(await screen.findByRole('link', { name: 'Open staff list' }));
+    expect(where.pathname + where.search).toBe('/console/iron-house/members?view=staff');
+  });
+
+  it('a chosen period is asked for once both days are in, and kept in the address', async () => {
+    svc.all.mockResolvedValue(ALL);
+    openPage();
+    await screen.findByTestId('hours-row-u-arjun');
+    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'last-month' } });
+    await waitFor(() => expect(svc.all).toHaveBeenLastCalledWith('g1', { period: 'last-month' }));
+    expect(where.search).toBe('?when=last-month');
+    const before = svc.all.mock.calls.length;
+    fireEvent.change(await screen.findByLabelText('Period'), { target: { value: 'dates' } });
+    expect(await screen.findByText('Choose the first and the last day.')).toBeTruthy();
+    expect(svc.all.mock.calls.length).toBe(before);
+  });
+
+  it('an answer for the last period arriving late never replaces the one asked for', async () => {
+    let late;
+    svc.all.mockReturnValueOnce(new Promise((resolve) => { late = resolve; }));
+    svc.all.mockResolvedValue({ ...ALL, from: '2026-12-14', to: '2026-12-20', people: [person('u-arjun', 'Arjun Das', [60, 0, 0, 0, 0, 0, 0])] });
+    openPage();
+    fireEvent.change(await screen.findByLabelText('Period'), { target: { value: 'last-week' } });
+    expect(await screen.findByText('Mon 14 to Sun 20 Dec')).toBeTruthy();
+    await act(async () => late(ALL));
+    expect(screen.getByText('All staff:').textContent).toBe('All staff: 1 h');
+  });
+
+  it('the week starts on the day the owner picks, saved at once, and the hours are read again', async () => {
+    svc.all.mockResolvedValue(ALL);
+    svc.setWeekStart.mockResolvedValue({ weekStart: 7 });
+    openPage();
+    const pick = await screen.findByLabelText(/Week starts on/);
+    svc.all.mockResolvedValue({ ...ALL, weekStart: 7 });
+    fireEvent.change(pick, { target: { value: '7' } });
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(svc.setWeekStart).toHaveBeenCalledWith('g1', 7);
+    await waitFor(() => expect(screen.getByLabelText(/Week starts on/).value).toBe('7'));
+  });
+
+  it('is read again when somebody clocks, the open person with it', async () => {
+    svc.all.mockResolvedValue(ALL);
+    svc.person.mockResolvedValue(ARJUN);
+    openPage(org(), '/console/iron-house/hours?person=u-arjun');
+    await screen.findByRole('dialog', { name: 'Arjun Das' });
+    const [all, one] = [svc.all.mock.calls.length, svc.person.mock.calls.length];
+    tell({ what: 'staffHours', change: 'clocked' });
+    await waitFor(() => expect([svc.all.mock.calls.length, svc.person.mock.calls.length]).toEqual([all + 1, one + 1]));
+    tell({ what: 'people' });
+    expect(svc.all.mock.calls.length).toBe(all + 1);
+  });
+
+  it('a read that fails says so with Try again', async () => {
+    svc.all.mockRejectedValueOnce(refusal(500, 'internal', undefined));
+    openPage();
+    svc.all.mockResolvedValue(ALL);
+    fireEvent.click(await screen.findByRole('button', { name: /Try again/ }));
+    expect(await screen.findByTestId('hours-row-u-arjun')).toBeTruthy();
+  });
+
+  it('a long list shows ten people and a View all button on a phone', async () => {
+    svc.all.mockResolvedValue({ ...ALL, people: Array.from({ length: 14 }, (_, i) => person(`u-${i}`, `Person ${i}`, [0, 0, 0, 0, 0, 0, 0])) });
+    openPage();
+    const later = () => screen.getAllByTestId(/^hours-row-/).filter((r) => r.className.includes('c-hours-later')).length;
+    fireEvent.click(await screen.findByRole('button', { name: 'View all 14' }));
+    expect(later()).toBe(0);
+    expect(screen.queryByRole('button', { name: 'View all 14' })).toBeNull();
+  });
+});
+
+describe('the clock', () => {
+  it('nothing is drawn or asked for somebody whose hours are not recorded', () => {
+    for (const ownHours of [null, 'kept', undefined]) openClock(org({ ownHours }));
+    expect(screen.queryByTestId('staff-clock')).toBeNull();
+    expect(svc.clock).not.toHaveBeenCalled();
+  });
+
+  it('Clock in, then since when, then Clock out', async () => {
+    svc.clock.mockResolvedValue(IDLE);
+    svc.clockIn.mockResolvedValue(running());
+    svc.clockOut.mockResolvedValue(IDLE);
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clock in' }));
+    expect(await screen.findByText('Clocked in since 9:02 AM')).toBeTruthy();
+    expect(svc.clockIn).toHaveBeenCalledWith('g1', expect.stringMatching(/^[0-9a-f-]{36}$/));
+    fireEvent.click(screen.getByRole('button', { name: 'Clock out' }));
+    expect(await screen.findByText("You're clocked out")).toBeTruthy();
+    expect(svc.clockOut).toHaveBeenCalledWith('g1', 'e9', null);
+    expect(screen.getByRole('link', { name: 'Your hours' }).getAttribute('href')).toBe('/console/iron-house/hours');
+  });
+
+  it('a long shift is asked about first: now, or the time they finished', async () => {
+    vi.setSystemTime(new Date('2026-12-23T14:00:00Z')); // 10 h 28 min after they clocked in
+    svc.clock.mockResolvedValue(running());
+    svc.clockOut.mockResolvedValue(IDLE);
+    openClock();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clock out' }));
+    const box = within(await screen.findByRole('dialog', { name: 'Clock out' }));
+    expect(box.getByText('You clocked in at 9:02 AM on Wed 23 Dec.')).toBeTruthy();
+    expect(svc.clockOut).not.toHaveBeenCalled();
+    fireEvent.click(box.getByRole('button', { name: 'Yes, clock out now' }));
+    await waitFor(() => expect(svc.clockOut).toHaveBeenCalledWith('g1', 'e9', null));
+  });
+
+  it('a missed clock-out is asked for by its day, and sent only with the time they typed', async () => {
+    vi.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+    svc.clock.mockResolvedValue({ ...running(), today: '2026-12-24' });
+    svc.clockOut.mockRejectedValueOnce(refusal(409, 'finish_in_future', 'That time has not come yet.'));
+    svc.clockOut.mockResolvedValue({ ...IDLE, today: '2026-12-24' });
+    openClock();
+    expect(await screen.findByText('You did not clock out on Wed 23 Dec. When did you finish?')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Clock (in|out)/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add finish time' }));
+    const box = within(await screen.findByRole('dialog', { name: 'When did you finish?' }));
+    expect(box.getByRole('button', { name: 'Save finish time' }).disabled).toBe(true);
+    const [day, hour, minute, half] = box.getAllByRole('combobox');
+    expect([...day.options].map((o) => o.textContent)).toEqual(['Wed 23 Dec', 'Thu 24 Dec']);
+    fireEvent.change(hour, { target: { value: '5' } });
+    fireEvent.change(minute, { target: { value: '30' } });
+    fireEvent.change(half, { target: { value: 'PM' } });
+    fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+    expect(await box.findByText('That time has not come yet.')).toBeTruthy();
+    fireEvent.click(box.getByRole('button', { name: 'Save finish time' }));
+    expect(await screen.findByText('Finish time saved')).toBeTruthy();
+    for (const call of svc.clockOut.mock.calls) expect(call).toEqual(['g1', 'e9', { day: '2026-12-23', time: '17:30' }]);
+    expect(screen.getByRole('button', { name: 'Clock in' })).toBeTruthy();
+  });
+
+  it('a press whose answer was lost keeps its key; a new press after it was used up gets another', async () => {
+    svc.clock.mockResolvedValue(IDLE);
+    svc.clockIn.mockRejectedValueOnce(new Error('Network Error'));
+    openClock();
+    const press = async () => {
+      const button = await screen.findByRole('button', { name: 'Clock in' });
+      await waitFor(() => expect(button.disabled).toBe(false));
+      fireEvent.click(button);
+    };
+    await press();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    // That press did reach the server, and they clocked out on their phone since: its key starts nothing.
+    svc.clockIn.mockResolvedValueOnce(IDLE).mockResolvedValueOnce(running());
+    await press();
+    expect(await screen.findByText('Clocked in since 9:02 AM')).toBeTruthy();
+    const keys = svc.clockIn.mock.calls.map((c) => c[1]);
+    expect(keys).toHaveLength(3);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("the owner switching Records hours on or off is heard at once: the person's businesses are read again", async () => {
+    orgApi.getMine.mockResolvedValue({ data: { orgs: [org({ ...TRAINER })], formerOrgs: [] } });
+    openClock(org({ ...TRAINER }));
+    const before = orgApi.getMine.mock.calls.length;
+    tell({ what: 'staffHours', change: 'clocked' });
+    expect(orgApi.getMine.mock.calls.length).toBe(before);
+    tell({ what: 'staffHours', change: 'setup' });
+    await waitFor(() => expect(orgApi.getMine.mock.calls.length).toBe(before + 1));
+  });
+
+  it('a business that can change nothing shows the clock and presses nothing', async () => {
+    svc.clock.mockResolvedValue(running());
+    openClock(undefined, { readOnly: true });
+    expect((await screen.findByRole('button', { name: 'Clock out' })).disabled).toBe(true);
+  });
+});
+
+describe("Records hours on a person's page", () => {
+  const draw = (over = {}, props = {}) => {
+    const onRecordsHours = vi.fn();
+    const onSeeHours = vi.fn();
+    render(
+      <MemoryRouter>
+        <StaffPersonPanel
+          person={{ userId: 'u-arjun', displayName: 'Arjun Das', email: 'a@gmail.com', role: 'trainer', privileges: [], since: '2026-12-01T00:00:00.000Z', isMember: false, recordsHours: false, ...over }}
+          roles={[]}
+          orgType="gym"
+          words={orgWords('gym')}
+          viewerIsOwner
+          busy={false}
+          error={null}
+          onClose={vi.fn()}
+          onRecordsHours={onRecordsHours}
+          onSeeHours={onSeeHours}
+          {...props}
+        />
+      </MemoryRouter>,
+    );
+    return { part: within(screen.getByTestId('staff-hours')), onRecordsHours, onSeeHours };
+  };
+
+  it('off: one button switches it on', () => {
+    const { part, onRecordsHours } = draw();
+    expect(part.getByText('Switch it on so they can clock in and out at the top of the console.')).toBeTruthy();
+    expect(part.queryByRole('button', { name: 'See hours' })).toBeNull();
+    fireEvent.click(part.getByRole('button', { name: 'Switch on Records hours' }));
+    expect(onRecordsHours).toHaveBeenCalledWith(true);
+  });
+
+  it('on: what it does, See hours, and the way off; a refusal is said there', () => {
+    const { part, onRecordsHours, onSeeHours } = draw({ recordsHours: true }, { error: { at: 'hours', message: 'Something went wrong.' } });
+    expect(part.getByText('They clock in and out at the top of the console, and their hours are in Hours and pay.')).toBeTruthy();
+    expect(part.getByText('Something went wrong.')).toBeTruthy();
+    fireEvent.click(part.getByRole('button', { name: 'See hours' }));
+    expect(onSeeHours).toHaveBeenCalled();
+    fireEvent.click(part.getByRole('button', { name: 'Switch off Records hours' }));
+    expect(onRecordsHours).toHaveBeenCalledWith(false);
+  });
+});

@@ -18,7 +18,7 @@ describe('the menu in five groups', () => {
         ['People', ['members', 'leads', 'page', 'at-risk']],
         ['Money', ['payments', 'sell', 'memberships', 'failed-payments']],
         ['Community', ['updates', 'events', 'plans', 'challenges', 'leaderboard']],
-        ['Manage', ['reports', 'settings']],
+        ['Manage', ['reports', 'hours', 'settings']],
       ],
     ],
     [
@@ -78,9 +78,9 @@ describe('the menu in five groups', () => {
 describe('where each page sits on a phone', () => {
   it('an owner: four tabs; Memberships, Leads, Personal training, Updates, Leaderboard and Settings under More', () => {
     const menu = consoleMenu('iron-house', ROLE_PRIVILEGES.owner, 'gym');
-    expect(keys(menu.pages)).toEqual(['overview', 'attendance', 'classes', 'training', 'members', 'leads', 'page', 'at-risk', 'payments', 'sell', 'memberships', 'failed-payments', 'updates', 'events', 'plans', 'challenges', 'leaderboard', 'reports', 'settings']);
+    expect(keys(menu.pages)).toEqual(['overview', 'attendance', 'classes', 'training', 'members', 'leads', 'page', 'at-risk', 'payments', 'sell', 'memberships', 'failed-payments', 'updates', 'events', 'plans', 'challenges', 'leaderboard', 'reports', 'hours', 'settings']);
     expect(keys(menu.tabs)).toEqual(['overview', 'members', 'attendance', 'classes']);
-    expect(keys(menu.more)).toEqual(['training', 'leads', 'page', 'at-risk', 'payments', 'sell', 'memberships', 'failed-payments', 'updates', 'events', 'plans', 'challenges', 'leaderboard', 'reports', 'settings']);
+    expect(keys(menu.more)).toEqual(['training', 'leads', 'page', 'at-risk', 'payments', 'sell', 'memberships', 'failed-payments', 'updates', 'events', 'plans', 'challenges', 'leaderboard', 'reports', 'hours', 'settings']);
   });
 
   // A manager's usual permissions hold the price list (17a-i): Memberships, a page of its

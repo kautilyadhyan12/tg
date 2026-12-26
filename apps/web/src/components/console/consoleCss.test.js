@@ -370,6 +370,9 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   // own files here.
   const REDESIGNED = [
     '../../pages/console/PaymentsOverview.jsx',
+    // 32a-i: the clock under the bar, and Hours and pay.
+    './StaffClock.jsx',
+    '../../pages/console/StaffHours.jsx',
     './ConsoleLayout.jsx',
     './ConsolePageGuard.jsx',
     './ConsoleSearch.jsx',

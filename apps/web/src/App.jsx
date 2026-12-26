@@ -46,6 +46,7 @@ import ConsoleChallenges from './pages/console/Challenges';
 import ConsoleMealPlans from './pages/console/MealPlans';
 import ConsoleRunPlans from './pages/console/RunPlans';
 import ConsoleReports  from './pages/console/Reports';
+import ConsoleStaffHours from './pages/console/StaffHours';
 import ConsoleAtRisk   from './pages/console/AtRisk';
 import ConsoleFailedPayments from './pages/console/FailedPayments';
 import ConsolePaymentsOverview from './pages/console/PaymentsOverview';
@@ -202,6 +203,13 @@ export function AppRoutes() {
             <Route path="/console/:orgSlug/personal-training" element={
               <ProtectedRoute>
                 <ConsoleLayout><ConsolePersonalTraining /></ConsoleLayout>
+              </ProtectedRoute>
+            } />
+            {/* HOURS AND PAY (32a-i). The owner reads everybody's hours, anybody else their own; the
+                server is the enforcement. */}
+            <Route path="/console/:orgSlug/hours" element={
+              <ProtectedRoute>
+                <ConsoleLayout><ConsoleStaffHours /></ConsoleLayout>
               </ProtectedRoute>
             } />
             {/* THE LEADERBOARD FOR STAFF (19a-iii). The nav draws it for `leaderboard.manage`;

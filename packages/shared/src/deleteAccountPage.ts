@@ -33,6 +33,10 @@ export const DELETE_PAGE_KEPT: Record<KeptAfterDeletionId, readonly [what: strin
     "Business-controlled records, including memberships, visits, bookings, payments, bills, notes, and the last four digits of a payment card",
     "Retained until the participating business deletes the information or the records are removed through KWAZO's cleanup process for businesses that have discontinued use of the Services.",
   ],
+  staff_hours: [
+    "The hours recorded as a member of a business's staff: each clock-in and clock-out",
+    "Retained for as long as the participating business continues to maintain its record of the hours its staff worked.",
+  ],
   business_content: [
     "Information created or configured while acting as business staff, including posts, events, classes, challenges, meal plans, and run plans",
     "Retained for as long as the participating business continues to maintain the relevant information.",

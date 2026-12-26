@@ -21,12 +21,14 @@ import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPar
 import { AttentionContext, useAttentionRead } from '../../pages/console/useAttention';
 import MenuCount from './MenuCount';
 import SetupTag from './SetupTag';
+import StaffClock from './StaffClock';
 import { usePaymentSetup } from '../../pages/console/usePaymentSetup';
 import SearchField from './ConsoleSearch';
 import { opensSearch, searchCatalogue, searchKeysLabel } from '../../pages/console/searchPlaces';
 import { searchFindsPeople, searchPlaceholder } from '../../pages/console/searchPeople';
 import { initialsOf } from '../../pages/console/memberListPeople';
 import { orgTypeLabel, roleLabel, viewerPrivileges } from '../../pages/console/consoleView';
+import { consoleIsReadOnly } from '../../pages/console/billingView';
 import { PageOverContext, pageLabelFor, usePageOverShell } from './pageOver';
 import './console.css';
 
@@ -347,7 +349,7 @@ function ConsoleShell({ children }) {
 
   const words = orgWords(org?.orgType);
   const consoleName = `${words.itCap} console`;
-  const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType) : null;
+  const menu = orgSlug ? consoleMenu(orgSlug, viewerPrivileges(org), org?.orgType, org?.ownHours) : null;
   // Members glows while an import left anybody to review (5b-v-d-iv; Kd: "if gym dont see
   // them they will forget"). The server counts it only for staff who may see the list.
   const toReview = org?.membersNeedReview ?? 0;
@@ -549,6 +551,9 @@ function ConsoleShell({ children }) {
           <SignedInAs name={name} role={role} />
           <SwitchPersonButton className="c-btn c-btn-s c-switch-person" onPress={switchPerson} busy={signingOut} />
         </div>
+
+        {/* Clock in and Clock out (32a-i), for whoever records hours here. */}
+        {menu ? <StaffClock key={`clock-${org?.id ?? 'no-gym'}`} org={org} readOnly={consoleIsReadOnly(org)} /> : null}
 
         {/* Keyed on the slug so every screen starts fresh on another gym, and never shows
             the last gym's answers under the new gym's name (Kd, 2026-08-28). `screen:` keeps

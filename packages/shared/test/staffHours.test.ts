@@ -1,0 +1,82 @@
+// The rules of staff hours (32a-i): when an open entry is a missed clock-out, and how a period is cut into weeks.
+import { describe, expect, it } from "vitest";
+import { STAFF_HOURS_DAYS_MAX, daysInPeriod, hoursWords, openClockState, periodOf, staffHoursQuerySchema, weekStartOf, weeksOfPeriod } from "../src/index.js";
+
+describe("an open entry", () => {
+  const inAt = "2026-12-23T03:30:00Z"; // 9:00 am in Kolkata
+  const state = (now: string, today: string, workDay = "2026-12-23", clockedInAt = inAt) =>
+    openClockState({ clockedInAt: new Date(clockedInAt), now: new Date(now), workDay, today });
+
+  it.each([
+    ["a minute later", "2026-12-23T03:31:00Z", "2026-12-23", "running"],
+    ["9 h 59 min later", "2026-12-23T13:29:00Z", "2026-12-23", "running"],
+    ["10 hours later", "2026-12-23T13:30:00Z", "2026-12-23", "asks"],
+    ["exactly 14 hours later", "2026-12-23T17:30:00Z", "2026-12-23", "asks"],
+    ["a second past 14 hours", "2026-12-23T17:30:01Z", "2026-12-23", "missed"],
+    ["the next morning", "2026-12-24T03:30:00Z", "2026-12-24", "missed"],
+    ["three weeks later", "2027-01-13T03:30:00Z", "2027-01-13", "missed"],
+  ])("%s", (_what, now, today, expected) => {
+    expect(state(now, today)).toBe(expected);
+  });
+
+  it("a night shift is asked once it is another day, and not called missed", () => {
+    // 10:00 pm; 11:30 pm; 12:30 am; 6:00 am; 12:01 pm.
+    const night = (now: string, today: string) => state(now, today, "2026-12-23", "2026-12-23T16:30:00Z");
+    expect(night("2026-12-23T18:00:00Z", "2026-12-23")).toBe("running");
+    expect(night("2026-12-23T19:00:00Z", "2026-12-24")).toBe("asks");
+    expect(night("2026-12-24T00:30:00Z", "2026-12-24")).toBe("asks");
+    expect(night("2026-12-24T06:31:00Z", "2026-12-24")).toBe("missed");
+  });
+});
+
+describe("a period's weeks", () => {
+  const spans = (from: string, to: string, start: number) => weeksOfPeriod(from, to, start).map((w) => `${w.from}>${w.to}:${String(w.days.length)}`);
+
+  it("starts each week on the business's own day, and cuts the first and last at the period's edges", () => {
+    // 1 December 2026 is a Tuesday.
+    expect(spans("2026-12-01", "2026-12-31", 1)).toEqual(["2026-12-01>2026-12-06:6", "2026-12-07>2026-12-13:7", "2026-12-14>2026-12-20:7", "2026-12-21>2026-12-27:7", "2026-12-28>2026-12-31:4"]);
+    expect(spans("2026-12-01", "2026-12-31", 7)[0]).toBe("2026-12-01>2026-12-05:5");
+    expect(spans("2026-12-01", "2026-12-14", 2)).toEqual(["2026-12-01>2026-12-07:7", "2026-12-08>2026-12-14:7"]);
+  });
+
+  it("holds every day of the period once, for every first day, across a year's end and a leap day", () => {
+    for (const [from, to] of [["2026-12-29", "2027-01-05"], ["2028-02-25", "2028-03-03"], ["2026-12-23", "2026-12-23"], ["2026-11-01", "2027-01-01"]] as const) {
+      for (let start = 1; start <= 7; start += 1) {
+        const weeks = weeksOfPeriod(from, to, start);
+        const days = weeks.flatMap((w) => w.days);
+        expect(days).toHaveLength(daysInPeriod(from, to));
+        expect(new Set(days).size).toBe(days.length);
+        expect([days[0], days.at(-1)]).toEqual([from, to]);
+        // Every week but the first begins on the chosen day, read from the calendar itself.
+        for (const w of weeks.slice(1)) expect(new Date(`${w.from}T12:00:00Z`).getUTCDay() || 7).toBe(start);
+        expect(weekStartOf(from, start) <= from && daysInPeriod(weekStartOf(from, start), from) <= 7).toBe(true);
+      }
+    }
+  });
+
+  it("the longest period is two whole months, and one day more is refused", () => {
+    expect(staffHoursQuerySchema.safeParse({ from: "2026-07-01", to: "2026-08-31" }).success).toBe(true);
+    expect(daysInPeriod("2026-07-01", "2026-08-31")).toBe(STAFF_HOURS_DAYS_MAX);
+    expect(staffHoursQuerySchema.safeParse({ from: "2026-07-01", to: "2026-09-01" }).success).toBe(false);
+  });
+});
+
+it("a named period is the business's own week and month", () => {
+  const of = (period: "this-week" | "last-week" | "this-month" | "last-month", today: string, start = 1) => Object.values(periodOf({ period }, today, start)).join(">");
+  expect(of("this-week", "2026-12-27")).toBe("2026-12-21>2026-12-27");
+  expect(of("this-week", "2026-12-27", 7)).toBe("2026-12-27>2027-01-02");
+  expect(of("last-week", "2027-01-01")).toBe("2026-12-21>2026-12-27");
+  expect(of("last-month", "2027-01-31")).toBe("2026-12-01>2026-12-31");
+  expect(of("last-month", "2028-03-31")).toBe("2028-02-01>2028-02-29");
+  // Every month's own last day, from its first and its last.
+  for (let m = 1; m <= 12; m += 1) {
+    const mm = String(m).padStart(2, "0");
+    const last = new Date(Date.UTC(2027, m, 0)).toISOString().slice(0, 10);
+    expect([of("this-month", `2027-${mm}-01`), of("this-month", last)]).toEqual([`2027-${mm}-01>${last}`, `2027-${mm}-01>${last}`]);
+  }
+  expect(periodOf({ from: "2026-12-05", to: "2026-12-09" }, "2026-12-27", 1)).toEqual({ from: "2026-12-05", to: "2026-12-09" });
+});
+
+it("says hours as a person does", () => {
+  expect([0, 45, 60, 65, 480, 507, 2715].map(hoursWords)).toEqual(["0 min", "45 min", "1 h", "1 h 05 min", "8 h", "8 h 27 min", "45 h 15 min"]);
+});

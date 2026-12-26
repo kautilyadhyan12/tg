@@ -39,6 +39,7 @@ const PAGE_WORDS = {
   challenges: { note: () => 'Challenges in the app', words: ['competition', 'goals', 'contest'] },
   leaderboard: { note: () => 'Who leads this month', words: ['ranking', 'rankings', 'top', 'scores'] },
   reports: { note: () => 'Revenue and attendance figures', words: ['analytics', 'figures', 'statistics', 'stats', 'export', 'insights', ...MONEY] },
+  hours: { note: () => 'Hours staff worked', words: ['staff hours', 'timesheet', 'timesheets', 'time clock', 'clock in', 'clock out', 'payroll', 'wages', 'pay', 'shifts'] },
   settings: { note: () => 'What is set once', words: ['preferences', 'setup', 'configuration', 'options'] },
 };
 
@@ -125,7 +126,7 @@ export function searchCatalogue(orgSlug, privileges, org, waiting = []) {
   if (typeof orgSlug !== 'string' || orgSlug === '') return [];
   const orgType = org?.orgType;
   const w = orgWords(orgType);
-  const menu = consoleMenu(orgSlug, privileges, orgType);
+  const menu = consoleMenu(orgSlug, privileges, orgType, org?.ownHours);
   const membersName = menu.pages.find((p) => p.key === 'members')?.label ?? w.peopleCap;
   const lines = [];
 

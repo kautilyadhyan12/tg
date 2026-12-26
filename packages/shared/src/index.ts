@@ -136,6 +136,7 @@ export * from "./gymGroupMessages.js";
 export * from "./readyMadeMessages.js";
 export * from "./atRisk.js";
 export * from "./staffActivity.js";
+export * from "./staffHours.js";
 export * from "./register.js";
 export * from "./saleRefunds.js";
 export * from "./discounts.js";

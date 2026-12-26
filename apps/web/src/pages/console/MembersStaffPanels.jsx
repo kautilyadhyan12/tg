@@ -359,6 +359,37 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
 /** A person's role, and a button for each other role they can be given: manager, trainer
  *  and the gym's own roles (`roleTargets`). A change asks first, because it replaces their
  *  ticks with the new role's: the question is the target's own. */
+/** Records hours (32a-i): on, they clock in and out at the top of the console and their hours are on Hours and pay.
+ *  Switched by its button at once, never with Save permissions. */
+function HoursSection({ person, off, error, onSwitch, onSeeHours }) {
+  const on = person.recordsHours;
+  const you = person.isYou === true;
+  return (
+    <section className="flex flex-col gap-3 pt-5 border-t" style={LINE} data-testid="staff-hours">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="c-h3">Records hours</h3>
+        <span className={`c-tag ${on ? 'c-tag-good' : 'c-tag-plain'}`}>{on ? 'On' : 'Off'}</span>
+      </div>
+      <p className="c-s14 c-t2 m-0" role="status">
+        {on
+          ? `${you ? 'You' : 'They'} clock in and out at the top of the console, and ${you ? 'your' : 'their'} hours are in Hours and pay.`
+          : `Switch it on so ${you ? 'you' : 'they'} can clock in and out at the top of the console.`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => onSwitch(!on)} disabled={off} className="c-btn c-btn-s c-btn-sm">
+          {on ? 'Switch off Records hours' : 'Switch on Records hours'}
+        </button>
+        {on && onSeeHours !== null ? (
+          <button type="button" onClick={onSeeHours} className="c-btn c-btn-s c-btn-sm">
+            See hours
+          </button>
+        ) : null}
+      </div>
+      <Refusal error={error} />
+    </section>
+  );
+}
+
 function RoleSection({ person, roles, orgType, words, viewerIsOwner, off, error, onRetry, onChange }) {
   const [asking, setAsking] = useState(null);
   const targets = roleTargets(person, roles, orgType, viewerIsOwner);
@@ -728,7 +759,7 @@ function OwnerSection({ person, gymName, words, view, paidPlanNote = null, planS
   );
 }
 
-export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null }) {
+export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', viewerIsOwner = false, staff = [], paidPlan = false, paidPlanNote = null, planStops = null, squareConnected = false, readOnly, busy, error, coOwnerNote = null, ownerNote = null, onRetry, onClose, onChangeRole, onSavePrivileges, onRemove, onAskCoOwner = () => undefined, onCancelCoOwner = () => undefined, onAskOwner = () => undefined, onCancelOwner = () => undefined, onOpenPerson = () => undefined, onSeeActivity = null, onRecordsHours = () => undefined, onSeeHours = null }) {
   const coOwner = coOwnerView(person, viewerIsOwner);
   const owner = ownerView(person, viewerIsOwner, staff, paidPlan);
   const off = busy || readOnly;
@@ -804,6 +835,15 @@ export function StaffPersonPanel({ person, roles, orgType, words, gymName = '', 
           onAsk={onAskOwner}
           onCancel={onCancelOwner}
           onOpen={() => (owner.kind === 'other' ? leave(() => onOpenPerson(owner.person.userId)) : undefined)}
+        />
+      ) : null}
+      {typeof person.recordsHours === 'boolean' ? (
+        <HoursSection
+          person={person}
+          off={off}
+          error={error?.at === 'hours' ? error : null}
+          onSwitch={onRecordsHours}
+          onSeeHours={onSeeHours === null ? null : () => leave(onSeeHours)}
         />
       ) : null}
       <RoleSection person={person} roles={roles} orgType={orgType} words={words} viewerIsOwner={viewerIsOwner} off={off} error={error?.at === 'role' ? error : null} onRetry={onRetry} onChange={onChangeRole} />
