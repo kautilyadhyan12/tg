@@ -561,9 +561,9 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNum
           {problems?.tax ? <p className="c-s14 m-0" style={BAD}>{problems.tax}</p> : null}
           {addingRate ? null : (
             <p className="c-s14 c-t3 m-0 flex flex-wrap items-center gap-2">
-              {[taxRates.length === 0 ? 'You have no tax rates yet.' : null, editing ? 'Members who already hold it keep the taxes they were sold with.' : null].filter((line) => line !== null).join(' ') || null}
+              {[taxRates.length === 0 ? 'You have no taxes yet.' : null, editing ? 'Members who already hold it keep the taxes they were sold with.' : null].filter((line) => line !== null).join(' ') || null}
               <button type="button" className="c-btn-link c-s14 c-w6" style={{ minHeight: 44 }} disabled={busy} onClick={() => setAddingRate(true)}>
-                Add a tax rate
+                Add a tax
               </button>
             </p>
           )}

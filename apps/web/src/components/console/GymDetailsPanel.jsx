@@ -4,7 +4,6 @@ import { Loader2 } from 'lucide-react';
 import Select from '../common/Select';
 import { ConsoleFailed } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
-import TaxNumbersFields from './TaxNumbersFields';
 import { useSettingsState } from './settingsSectionState';
 import { closedCountryLine, countryOptions, detectTimezone, viewerPrivileges } from '../../pages/console/consoleView';
 import {
@@ -12,16 +11,14 @@ import {
   gymDetailsDraft,
   gymDetailsPatch,
   gymDetailsProblem,
-  rebaseGymDetails,
   sameGymDetails,
   timezoneChoices,
 } from '../../pages/console/gymDetailsView';
 import { canManageBilling, readOnlyNote } from '../../pages/console/billingView';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
-import { SETTINGS_SECTION, placeFor } from '../../pages/console/consolePlaces';
+import { SETTINGS_SECTION } from '../../pages/console/consolePlaces';
 import { detailsLine } from '../../pages/console/settingsView';
-import { taxDraftIn } from '../../pages/console/taxNumbersView';
-import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import { orgService, errorText } from '../../api/orgsApi';
 import { SHOWN_ON_WEBSITE, useWebsiteShows } from '../../pages/console/useWebsiteShows';
 
 // A GYM CAN FINALLY FIX ITS OWN DETAILS — the web half of `PATCH /v1/orgs/:gymId`.
@@ -132,8 +129,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // read as a refusal of values the owner never sent.
       setSaved(false);
       setError(null);
-    } else {
-      setDraft(rebaseGymDetails(draft, lastOrgSeen, fresh));
     }
   }
 
@@ -160,10 +155,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   );
 
   // The side list's line is what the gym holds; Not saved while the boxes differ from it.
-  // The taxes it charges are changed on Sell and Memberships, never here, so they are always the prop's.
-  const server = { ...serverOrg, taxRates: org?.taxRates ?? [] };
-  const unsaved = allowed && gymDetailsPatch(draft, server) !== null;
-  useSettingsState({ line: detailsLine(serverOrg), unsaved });
+  useSettingsState({ line: detailsLine(serverOrg), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
 
   if (!allowed) return null;
 
@@ -172,13 +164,12 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
    *  screen, and a refusal left standing beside a corrected field reads as the
    *  correction being refused too. */
   const edit = (field, value) => {
-    // Another country's receipts ask for another number: an empty box follows the country picked.
-    setDraft((prev) => ({ ...prev, [field]: value, ...(field === 'country' ? { tax: taxDraftIn(prev.tax, value) } : {}) }));
+    setDraft((prev) => ({ ...prev, [field]: value }));
     setSaved(false);
     setError(null);
   };
 
-  const patch = gymDetailsPatch(draft, server);
+  const patch = gymDetailsPatch(draft, serverOrg);
   /** DERIVED, NOT STORED, AND THE FIRST VERSION OF THIS SCREEN GOT IT WRONG.
    *
    *  It was set on submit — which is unreachable for the case it exists for. An
@@ -189,7 +180,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
    *
    *  Derived, the sentence appears the moment the box is emptied and no click is
    *  needed to earn it. */
-  const problem = gymDetailsProblem(draft, org?.orgType, server);
+  const problem = gymDetailsProblem(draft, org?.orgType, serverOrg);
   const canSave = patch !== null && problem === null && !saving && !readOnly;
   // A STRING, not "not null": the sentence below claims the country is missing,
   // and a missing FIELD (an api older than this build) is the same situation as
@@ -254,8 +245,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // control offering to redo the same request would be two buttons for one
       // act — and for the currency lock it would promise something that cannot
       // work however many times it is pressed.
-      // Somebody changed the tax numbers meanwhile: read the gym again, so the boxes show the newest beside what was typed.
-      if (errorCode(err) === 'tax_moved_on') refreshConsoleOrgsAfterChange();
       setError(errorText(err, `We couldn't save your ${words.it}'s details. Please try again.`));
     } finally {
       setSaving(false);
@@ -263,7 +252,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   };
 
   return (
-    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, the postal address your invitations show, and the tax numbers on your receipts.`}>
+    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations and receipts show.`}>
       <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
         {/* ABOVE THE BOXES, so it is read before somebody types rather than after they have
             found Save dead. The boxes stay live (the shared `Select` has no disabled state);
@@ -326,8 +315,6 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
             className="c-area"
           />
         </Field>
-
-        {serverOrg?.taxDetails ? <TaxNumbersFields draft={draft.tax} country={draft.country} taxes={server.taxRates} ratesTo={placeFor(org.slug, privileges, 'sellTax')} guard={unsaved} onChange={(tax) => edit('tax', tax)} /> : null}
 
         {draft.country === 'IN' && canManageBilling(viewerPrivileges(org)) ? (
           <Field label="Owner's mobile number">

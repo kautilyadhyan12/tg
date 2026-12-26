@@ -128,13 +128,13 @@ export const OWNER_ALERT_WORDS = {
   nextTitle: "What to do next",
   putRight: {
     payments: "Check Square in Settings, under Payments. Connect your own Square account again, or disconnect one you don't recognise.",
-    details: "Check your registered name and tax numbers in Settings. Correct or remove anything you don't recognise.",
+    details: "Check your registered name and the numbers on your receipts on the Sell page, under Tax. Correct or remove anything you don't recognise.",
     staff: "Check your owners and staff on the Staff tab. Change or remove anyone you don't recognise.",
     activity: "A downloaded list can't be taken back. Check what else was done in Staff activity.",
   } satisfies Record<OwnerAlertPutBack, string>,
   putRightButton: {
     payments: "Open Payments",
-    details: "Open tax numbers",
+    details: "Open Taxes",
     staff: "Open the Staff tab",
     activity: "Open Staff activity",
   } satisfies Record<OwnerAlertPutBack, string>,

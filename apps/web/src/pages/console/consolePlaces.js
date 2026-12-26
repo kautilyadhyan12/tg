@@ -22,7 +22,6 @@ export const SETTINGS_SECTION = {
   details: 'gym-details',
   postalAddress: 'postal-address',
   // What its receipts show of its tax registration (30a-i).
-  taxNumbers: 'tax-numbers',
   country: 'country',
   hours: 'opening-hours',
   memberContact: 'member-contact',
@@ -44,7 +43,7 @@ export const SETTINGS_SECTION = {
 };
 
 /** The sections of Settings that the gym's details box holds. */
-export const DETAILS_SECTIONS = [SETTINGS_SECTION.details, SETTINGS_SECTION.postalAddress, SETTINGS_SECTION.taxNumbers, SETTINGS_SECTION.country];
+export const DETAILS_SECTIONS = [SETTINGS_SECTION.details, SETTINGS_SECTION.postalAddress, SETTINGS_SECTION.country];
 
 /** Where the plan is on Overview. */
 export const PLAN_SECTION = 'plan';
@@ -57,7 +56,6 @@ const onStaff = (privileges) => Array.isArray(privileges);
 const PLACES = {
   gymDetails: { path: `/settings#${SETTINGS_SECTION.details}`, may: canManageOrg },
   postalAddress: { path: `/settings#${SETTINGS_SECTION.postalAddress}`, may: canManageOrg },
-  taxNumbers: { path: `/settings#${SETTINGS_SECTION.taxNumbers}`, may: canManageOrg },
   country: { path: `/settings#${SETTINGS_SECTION.country}`, may: canManageOrg },
   openingHours: { path: `/settings#${SETTINGS_SECTION.hours}`, may: canManageOrg },
   memberContact: { path: `/settings#${SETTINGS_SECTION.memberContact}`, may: canManageOrg },
@@ -90,6 +88,8 @@ const PLACES = {
   sellDiscounts: { path: '/sell#discounts', may: canOpenSell },
   // Sell's Tax tab, from the Tax box on Memberships (V4a-iii).
   sellTax: { path: '/sell#tax', may: canOpenSell },
+  // The business's own tax number and its licence numbers, at the top of that same box (30a-i).
+  taxNumbers: { path: '/sell#tax', may: (privileges) => canManageOrg(privileges) && canOpenSell(privileges) },
   failedPayments: { path: '/failed-payments', may: canSeeFailedPayments },
   members: { path: '/members', may: onStaff },
   // Possible duplicates (5b-iv-a): two records of one person, joined there.
@@ -207,7 +207,6 @@ export function placeFor(orgSlug, privileges, place) {
 const SENTENCE_PLACES = {
   gymName: { place: 'gymDetails', button: (details) => `Open ${details}`, ask: (details) => `The owner can change the name in ${details}.` },
   postalAddress: { place: 'postalAddress', button: () => 'Add your postal address', ask: (details) => `The owner can add it in ${details}.` },
-  taxNumbers: { place: 'taxNumbers', button: () => 'Open tax numbers', ask: (details) => `The owner can change the tax numbers on receipts in ${details}.` },
   country: { place: 'country', button: () => 'Set your country', ask: (details) => `The owner can set the country in ${details}.` },
   staff: { place: 'staff', button: () => 'Open the Staff tab', ask: () => 'The owner can change their access.' },
 };

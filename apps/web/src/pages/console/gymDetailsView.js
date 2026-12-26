@@ -8,7 +8,6 @@
 // that is paying us.
 import { normaliseIndianMobile, orgWords } from '@app/shared';
 import { cityNeededWords, timezoneOptions } from './consoleView';
-import { rebaseTaxDraft, sameTaxDraft, taxDraft, taxDraftProblem, taxPatch } from './taxNumbersView';
 
 /** MAY THIS PERSON EDIT THE GYM'S DETAILS?
  *
@@ -54,8 +53,6 @@ export function gymDetailsDraft(org) {
     postalAddress: text(org?.postalAddress),
     // An Indian gym's owner's mobile for payments (1d-i); only billing staff are sent it.
     billingMobile: text(org?.billingMobile),
-    // The registered name and tax numbers on its receipts (30a-i).
-    tax: taxDraft(org),
   };
 }
 
@@ -83,14 +80,9 @@ export function sameGymDetails(a, b) {
     a.country === b.country &&
     a.timezone === b.timezone &&
     (a.postalAddress ?? '') === (b.postalAddress ?? '') &&
-    (a.billingMobile ?? '') === (b.billingMobile ?? '') &&
-    (a.tax === undefined || b.tax === undefined ? a.tax === b.tax : sameTaxDraft(a.tax, b.tax))
+    (a.billingMobile ?? '') === (b.billingMobile ?? '')
   );
 }
-
-/** The boxes somebody is typing in, after the gym changed elsewhere (`last`: as they were filled; `fresh`: as they would
- *  be now). Tax numbers are typed on Sell and Memberships too, so those nobody touched here show the newest (30a-i). */
-export const rebaseGymDetails = (draft, last, fresh) => ({ ...draft, tax: rebaseTaxDraft(draft.tax, last.tax, fresh.tax) });
 
 /** THE TIME-ZONE PICKER, WITH THE GYM'S OWN ZONE GUARANTEED TO BE IN IT.
  *
@@ -176,7 +168,7 @@ export function gymDetailsProblem(draft, orgType, held = null) {
   if (mobile !== '' && normaliseIndianMobile(mobile) === null) {
     return "This isn't a mobile number. Type your 10-digit mobile number, for example 98765 43210.";
   }
-  return draft?.tax === undefined ? null : taxDraftProblem(draft.tax, draft.country, held?.taxRates ?? []);
+  return null;
 }
 
 /** WHAT TO SEND — only the boxes that actually moved, or `null` for nothing.
@@ -246,13 +238,6 @@ export function gymDetailsPatch(draft, org) {
   const nextMobile = typedMobile === '' ? null : (normaliseIndianMobile(typedMobile) ?? typedMobile);
   const storedMobile = typeof org?.billingMobile === 'string' ? org.billingMobile : null;
   if (nextMobile !== storedMobile) patch.billingMobile = nextMobile;
-
-  // The registered name and tax numbers go together, all of them as they are to be. Only somebody who may change them
-  // is sent them, and an api too old to send them is never asked to save them.
-  if (draft?.tax !== undefined && org?.taxDetails) {
-    const tax = taxPatch(draft.tax, draft.country, org.taxRates ?? []);
-    if (tax !== null) patch.taxDetails = tax;
-  }
 
   return Object.keys(patch).length === 0 ? null : patch;
 }

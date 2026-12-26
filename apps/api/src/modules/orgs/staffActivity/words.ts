@@ -446,10 +446,10 @@ export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
     const amount = money(s, "amountMinor");
     return `Undid a refund${amount === null ? "" : ` of ${amount}`} for ${text(s, "product") ?? "a product"}`;
   },
-  "org.tax_rate_created": (s) => `Added the tax rate${quoted(text(s, "name"))}`,
-  "org.tax_rate_updated": (s) => `Changed the tax rate${quoted(text(s, "after") ?? text(s, "before"))}`,
-  "org.tax_rate_removed": (s) => `Removed the tax rate${quoted(text(s, "name"))}`,
-  "org.tax_rate_charged_on": (s) => `Changed what the tax rate${quoted(text(s, "name"))} is charged on`,
+  "org.tax_rate_created": (s) => `Added the tax${quoted(text(s, "name"))}`,
+  "org.tax_rate_updated": (s) => `Changed the tax${quoted(text(s, "after") ?? text(s, "before"))}`,
+  "org.tax_rate_removed": (s) => `Removed the tax${quoted(text(s, "name"))}`,
+  "org.tax_rate_charged_on": (s) => `Changed what the tax${quoted(text(s, "name"))} is charged on`,
   "org.sales_tax_changed": () => "Changed whether prices include tax",
   "org.discount_created": (s) => `Added the discount${quoted(text(s, "name"))}`,
   "org.discount_updated": (s) => `Changed the discount${quoted(text(s, "name") ?? text(s, "before"))}`,

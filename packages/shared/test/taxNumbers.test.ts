@@ -9,8 +9,13 @@ import {
   NO_TAX_DETAILS,
   SUPPORTED_COUNTRIES,
   TAX_DETAILS_WORDS,
+  LICENCE_NUMBERS_MAX,
   TAX_NUMBERS_MAX,
   followTaxes,
+  licenceNumbersOf,
+  numbersOfNoTax,
+  ownNumberKind,
+  ownNumberOf,
   isGstin,
   numberKindOfTax,
   numberOfTax,
@@ -270,32 +275,33 @@ describe("which number is a tax's", () => {
   });
 });
 
-describe("a tax renamed or removed takes its number with it", () => {
+describe("a tax renamed or removed takes its own number with it, and never the business's or a licence's", () => {
   const [hst, gst, qst, fee, levy] = [tax(1, "HST"), tax(2, "GST"), tax(3, "QST"), tax(4, "Bottle fee"), tax(5, "City levy")];
   const GST = of("gst_hst", "123456789 RT0001");
   it.each<[string, TaxNumber[], NamedTax[], NamedTax[], TaxNumber[]]>([
     ["nothing changed", [GST, own(fee, "5"), license], [hst, fee], [hst, fee], [GST, own(fee, "5"), license]],
     ["its own name follows it", [own(fee, "5"), license], [fee], [tax(4, "Can fee")], [own(tax(4, "Can fee"), "5"), license]],
     ["removed: its number goes, and the license stays", [own(fee, "5"), license], [fee], [], [license]],
-    ["the last of a registration removed", [GST, license], [hst], [], [license]],
+    ["the last tax of the business's registration removed: its number stays", [GST, license], [hst], [], [GST, license]],
     ["one of two that share it removed", [GST, license], [hst, gst], [hst], [GST, license]],
-    ["a country's tax renamed to one of its own", [GST, license], [hst], [tax(1, "City tax")], [own(tax(1, "City tax"), "123456789 RT0001"), license]],
-    ["one of two that share it renamed: both keep it", [GST, license], [hst, gst], [tax(1, "City tax"), gst], [GST, own(tax(1, "City tax"), "123456789 RT0001"), license]],
-    ["renamed to the country's tax", [license, own(fee, "123456789 RT0001")], [fee], [tax(4, "GST")], [license, GST]],
+    ["a country's tax renamed to one of its own: the business's number stays where it is", [GST, license], [hst], [tax(1, "City tax")], [GST, license]],
+    ["one of two that share it renamed: the other keeps it", [GST, license], [hst, gst], [tax(1, "City tax"), gst], [GST, license]],
+    ["renamed to the country's tax: its old number is never made the business's", [license, own(fee, "123456789 RT0001")], [fee], [tax(4, "GST")], [license]],
     ["renamed to one whose number is held already: that one stands", [own(fee, "5"), GST], [fee, hst], [tax(4, "GST"), hst], [GST]],
     ["renamed within one registration", [GST], [hst], [tax(1, "GST 5")], [GST]],
     ["a registration with no tax yet stays, whatever happens to another", [of("qst", "9"), own(fee, "5")], [fee], [], [of("qst", "9")]],
     ["a tax added changes nothing", [GST], [hst], [hst, levy], [GST]],
-    ["a tax added by the name a number already has: it is that tax's", [license, plain("city LEVY", "7")], [], [levy], [license, own(levy, "7")]],
-    ["the same, the number called \"City levy number\"", [plain("City levy number", "7")], [], [levy], [own(levy, "7")]],
+    ["a tax added by the name a licence number has: the licence stays a licence", [license, plain("city LEVY", "7")], [], [levy], [license, plain("city LEVY", "7")]],
+    ["the same, the licence called \"City levy number\"", [plain("City levy number", "7")], [], [levy], [plain("City levy number", "7")]],
     ["a tax that has its own number does not take another of its name", [own(levy, "7"), plain("City levy", "8")], [levy], [levy], [own(levy, "7"), plain("City levy", "8")]],
     ["a name that only starts the same is another number", [plain("City levy exemption", "7")], [], [levy], [plain("City levy exemption", "7")]],
-    ["the numbers of two removed at once", [GST, of("qst", "9"), own(levy, "7")], [hst, qst, levy], [qst], [of("qst", "9")]],
+    ["the numbers of two removed at once", [GST, of("qst", "9"), own(levy, "7")], [hst, qst, levy], [qst], [GST, of("qst", "9")]],
+    ["every tax removed: the second registration's number goes with its last tax", [GST, of("qst", "9"), license], [hst, qst], [], [GST, license]],
   ])("%s", (_what, numbers, before, after, want) => {
     expect(followTaxes(numbers, "CA", before, after)).toEqual(want);
   });
 
-  it("no number is ever on a receipt for a tax that is gone, whichever of the taxes are renamed and removed", () => {
+  it("every number kept is the business's own, a tax's or a licence's, whichever of the taxes are renamed and removed", () => {
     const names = ["HST", "GST", "QST", "PST", "Bottle fee", "City levy"];
     let tried = 0;
     for (const a of names) {
@@ -310,8 +316,10 @@ describe("a tax renamed or removed takes its number with it", () => {
           const held = followTaxes(start, "CA", before, after);
           const what = `${a}, ${b} -> ${String(next)}: ${JSON.stringify(held)}`;
           expect(held.includes(license), what).toBe(true);
-          for (const n of held) if (n !== license) expect(after.some((t) => numberOfTax(held, "CA", t) === n), what).toBe(true);
-          for (const t of after) expect(numberOfTax(held, "CA", t), what).not.toBeNull();
+          for (const n of held) if (n !== license && n !== ownNumberOf(held, "CA")) expect(after.some((t) => numberOfTax(held, "CA", t) === n), what).toBe(true);
+          // The business's own number is never changed by what happens to a tax.
+          expect(ownNumberOf(held, "CA"), what).toEqual(ownNumberOf(start, "CA"));
+          expect(numbersOfNoTax(held, "CA", after), what).toEqual([license]);
           expect(readTaxDetails({ registeredName: null, numbers: held }, "CA", undefined, after), what).toMatchObject({ ok: true, details: { numbers: held } });
         }
       }
@@ -322,10 +330,13 @@ describe("a tax renamed or removed takes its number with it", () => {
 
 describe("a tax's own number, as it is kept", () => {
   const fee = tax(4, "Bottle fee");
-  it("one typed in Settings by a tax's name is that tax's, and one by any other name is nobody's", () => {
+  it("a licence number is nobody's tax number, whatever it is called", () => {
     const typedAs = (label: string) => readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value: "555", taxRateId: null }] }, "CA", undefined, [fee]);
-    for (const label of ["Bottle fee", "bottle  FEE", "Bottle fee number"]) expect([label, typedAs(label)]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [own(fee, "555")] } }]);
-    for (const label of ["Bottle", "TEST", "Fee number"]) expect([label, typedAs(label)]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [plain(label, "555")] } }]);
+    for (const label of ["Bottle fee", "Bottle fee number", "Bottle", "TEST", "Fee number", "FSSAI Licence No.", "Udyam Registration No.", "KNLKNLKN"]) {
+      const got = typedAs(label);
+      expect([label, got]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [plain(label, "555")] } }]);
+      if (got.ok) expect(numberOfTax(got.details.numbers, "CA", fee), label).toBeNull();
+    }
   });
   const typed = (over: Partial<TaxNumber>) => ({ registeredName: null, numbers: [{ ...own(fee, "555"), ...over }] });
   it("is called by the tax's name, whatever was sent, however long the name; one whose tax is gone is refused", () => {
@@ -344,35 +355,69 @@ describe("a tax's own number, as it is kept", () => {
     expect(numbers(license, { ...license, value: "4412" })).toMatchObject({ ok: true });
   });
 
-  it.each<[string, string, string, TaxNumberKind]>([
-    ["IN", "GSTIN", "27AAACI4798L3ZW", "gstin"],
-    ["IN", "GST number", "27aaaci4798l3zw", "gstin"],
-    ["IN", "GST No.", "27AAACI4798L3ZW", "gstin"],
-    ["IN", "gst", "27AAACI4798L3ZW", "gstin"],
-    ["CA", "HST number", "123456789 RT0001", "gst_hst"],
-    ["CA", "QST number", "1234567890 TQ0001", "qst"],
-    ["GB", "VAT", "GB 123 4567 89", "vat"],
-    ["AU", "ABN number", "51 824 753 556", "abn"],
-    ["US", "Tax ID", "94-2404110", "us_tax_id"],
-    ["US", "Sales tax number", "102-345678", "other"],
-    ["CA", "HST exemption number", "77", "other"],
-    ["IN", "Shop Act license", "MH/12", "other"],
-    ["IN", "PAN", "AAACI4798L", "other"],
-  ])("in %s a number typed as %s", (country, label, value, kind) => {
-    const got = readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value }] }, country);
-    expect(got).toMatchObject({ ok: true, details: { numbers: [{ kind, label: kind === "other" ? label : null }] } });
+  it.each<[string, string, string]>([
+    ["US", "Sales tax number", "102-345678"],
+    ["CA", "HST exemption number", "77"],
+    ["IN", "Shop Act license", "MH/12"],
+    ["IN", "PAN", "AAACI4798L"],
+    ["IN", "FSSAI Licence No.", "10019011001234"],
+    ["IN", "Udyam Registration No.", "UDYAM-AS-03-0012345"],
+    ["US", "Business license", "2024-118345"],
+  ])("in %s a licence number called %s is kept as typed", (country, label, value) => {
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value }] }, country)).toMatchObject({ ok: true, details: { numbers: [{ kind: "other", label, value, taxRateId: null }] } });
   });
 
-  it("so a wrong GSTIN is refused under any of its names", () => {
-    for (const label of ["GSTIN", "GST number", "GST no", "GST"]) expect(problem("IN", "other", "27AAACI4798L3ZX", label), label).toBe("gstin_wrong");
+  it.each<[string, string, string]>([
+    ["IN", "GSTIN", "27AAACI4798L3ZW"],
+    ["IN", "GST number", "27aaaci4798l3zw"],
+    ["IN", "GST No.", "27AAACI4798L3ZX"],
+    ["IN", "gst", "not a gstin"],
+    ["CA", "HST number", "123456789 RT0001"],
+    ["CA", "QST number", "1234567890 TQ0001"],
+    ["GB", "VAT", "GB 123 4567 89"],
+    ["AU", "ABN number", "51 824 753 556"],
+    ["US", "Tax ID", "94-2404110"],
+  ])("in %s a tax number typed as a licence called %s is refused, so none is printed unchecked", (country, label, value) => {
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value }] }, country)).toMatchObject({ ok: false, index: 0, problem: "label_is_tax_number" });
   });
 
-  it("each of ten taxes can have its own, with ten more that are no tax's", () => {
+  it("one kept from before under such a name stays as it is", () => {
+    const old = plain("GST number", "789789");
+    expect(readTaxDetails({ registeredName: "Shakti Fitness Private Limited", numbers: [old] }, "IN", { registeredName: null, numbers: [old] })).toMatchObject({ ok: true, details: { numbers: [old] } });
+  });
+
+  it("each of ten taxes can have its own, with five licence numbers and no sixth", () => {
     const taxes = Array.from({ length: 10 }, (_, i) => tax(i, `Levy ${String(i)}`));
-    const numbers = [...taxes.map((t, i) => own(t, String(i))), ...taxes.map((_, i) => ({ ...license, value: `L${String(i)}` }))];
-    expect(numbers).toHaveLength(TAX_NUMBERS_MAX);
+    const licences = Array.from({ length: LICENCE_NUMBERS_MAX }, (_, i) => ({ ...license, value: `L${String(i)}` }));
+    const numbers = [...taxes.map((t, i) => own(t, String(i))), ...licences];
     expect(readTaxDetails({ registeredName: null, numbers }, "US", undefined, taxes)).toEqual({ ok: true, details: { registeredName: null, numbers } });
+    expect(readTaxDetails({ registeredName: null, numbers: [...numbers, { ...license, value: "L9" }] }, "US", undefined, taxes)).toMatchObject({ ok: false, problem: "too_many_licences" });
+    // One who had more before the limit keeps them, and can add no more.
+    const six = [...licences, { ...license, value: "L9" }];
+    expect(readTaxDetails({ registeredName: null, numbers: six }, "US", { registeredName: null, numbers: six })).toMatchObject({ ok: true });
+    expect(readTaxDetails({ registeredName: null, numbers: [...six, { ...license, value: "L10" }] }, "US", { registeredName: null, numbers: six })).toMatchObject({ ok: false, problem: "too_many_licences" });
     expect(numberKindOfTax("US", "Levy 1")).toBe("other");
+  });
+});
+
+describe("the business's own number, the taxes' and the licences' are told apart", () => {
+  const gstin = of("gstin", "27AAACI4798L3ZW");
+  it("the own number is the country's first kind, with or without a tax", () => {
+    expect(ownNumberOf([license, gstin], "IN")).toBe(gstin);
+    expect(ownNumberOf([license], "IN")).toBeNull();
+    expect(ownNumberOf([of("qst", "9")], "CA")).toBeNull();
+    expect(ownNumberOf([of("vat", "ESB1")], "ES")?.value).toBe("ESB1");
+    expect(ownNumberOf([of("us_tax_id", "74-1234567")], "US")?.value).toBe("74-1234567");
+    expect(ownNumberOf([gstin], null)).toBeNull();
+    expect(ownNumberKind("JP")).toBe("jp_registration");
+  });
+  it("what is left over is listed, so no number a receipt prints is missing from the page", () => {
+    const [cgst, cess] = [tax(1, "CGST"), tax(2, "Cess")];
+    const numbers = [gstin, own(cess, "C-9"), license, of("qst", "9")];
+    expect(numbersOfNoTax(numbers, "IN", [cgst, cess])).toEqual([license, of("qst", "9")]);
+    expect(licenceNumbersOf(numbers)).toEqual([license]);
+    const shown = [ownNumberOf(numbers, "IN"), numberOfTax(numbers, "IN", cgst), numberOfTax(numbers, "IN", cess), ...numbersOfNoTax(numbers, "IN", [cgst, cess])];
+    for (const n of numbers) expect(shown).toContain(n);
   });
 });
 

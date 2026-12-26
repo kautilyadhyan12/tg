@@ -78,7 +78,7 @@ const SETTINGS = [
   { place: 'gymDetails', title: (w) => `${w.itCap} details`, where: () => 'Settings', words: ['name', 'business', 'profile', 'logo', 'details', 'kind of business'] },
   { place: 'country', title: () => 'Country', where: (w) => `Settings · ${w.itCap} details`, words: ['currency', 'region', 'tax', 'location', 'money', 'prices'] },
   { place: 'postalAddress', title: () => 'Postal address', where: (w) => `Settings · ${w.itCap} details`, words: ['address', 'location', 'street'] },
-  { place: 'taxNumbers', title: () => 'Tax numbers', where: (w) => `Settings · ${w.itCap} details`, words: ['tax id', 'ein', 'gst number', 'gstin', 'hst', 'qst', 'vat number', 'nif', 'abn', 'registered name', 'receipt', 'receipts', 'invoice'] },
+  { place: 'taxNumbers', title: () => 'Tax numbers', where: () => 'Sell · Tax', words: ['money', 'licence', 'license', 'licence number', 'tax id', 'ein', 'gst number', 'gstin', 'hst', 'qst', 'vat number', 'nif', 'abn', 'registered name', 'receipt', 'receipts', 'invoice'] },
   { place: 'payments', title: () => 'Payments', where: () => 'Settings', words: ['square', 'connect', 'card reader', 'terminal', 'payouts', 'stripe', 'razorpay', ...MONEY] },
   { place: 'openingHours', title: () => "When we're open", where: () => 'Settings', words: ['hours', 'opening hours', 'opening times', 'closed', 'holidays'] },
   { place: 'memberContact', title: (w, orgType) => memberContactTitle(orgType), where: () => 'Settings', words: ['contact', 'phone', 'email', 'whatsapp', 'reach'] },

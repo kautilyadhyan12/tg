@@ -1,10 +1,11 @@
 // A BUSINESS'S OWN TAX NUMBERS ON ITS RECEIPTS (spec Part 3 §14.9; ROADMAP Stage 2 item 30a-i).
 //
-// A TAX AND ITS NUMBER ARE ONE THING (Kd, 2026-12-26): each tax rate has its number, typed beside its name and rate on
-// Sell, on Memberships or in Settings, and `numberOfTax` is the one answer to which it is. Taxes a country puts under
-// one registration share it (India's CGST and SGST have one GSTIN); any other tax has one by its own name. Renaming or
-// removing a tax takes its number with it (`followTaxes`). A business can also have numbers that are no tax's (a
-// business license), and the name it is registered under where that is not the name on its door. A receipt keeps the
+// THREE KINDS OF NUMBER, AND NO OTHER (Kd, 2026-12-26). The business's own tax number (`ownNumberOf`): one, of its
+// country's kind, with or without a tax, at the top of every receipt. A tax's number (`numberOfTax`): the business's own
+// where the country puts the tax under that registration (India's CGST and SGST have one GSTIN), else one by the tax's
+// own name, which goes with the tax when it is renamed or removed (`followTaxes`). A licence number
+// (`licenceNumbersOf`): a name and a number that are no tax's and stay so whatever they are called. Beside them, the
+// name the business is registered under where that is not the name on its door. A receipt keeps the
 // ones the business had on its day (`gym_tax_details`). A number is printed as it was typed: only India's GSTIN is
 // judged, by its State and its check character, since a rule nobody has verified would refuse a real number. A person's
 // Social Security number is refused, so it is never printed on a receipt (Kd, 2026-12-25).
@@ -12,8 +13,9 @@ import { z } from "zod";
 import type { SupportedCountry } from "./orgs.js";
 import { VISIBLE_TEXT } from "./visibleText.js";
 
-/** How many a business can have: one for each of its ten taxes, and as many again that are no tax's. */
+/** How many a business can keep in all: more than its own, one for each of its ten taxes and its licence numbers. */
 export const TAX_NUMBERS_MAX = 20;
+export const LICENCE_NUMBERS_MAX = 5;
 export const TAX_NUMBER_MAX = 30;
 /** The longest name typed for a number. A tax's own is its name and " number", so one kept can be longer. */
 export const TAX_NUMBER_LABEL_MAX = 30;
@@ -183,6 +185,30 @@ const goesWith = (n: TaxNumber, country: string | null | undefined, tax: NamedTa
 export const numberOfTax = (numbers: readonly TaxNumber[], country: string | null | undefined, tax: NamedTax): TaxNumber | null =>
   numbers.find((n) => n.taxRateId === tax.id) ?? numbers.find((n) => goesWith(n, country, tax)) ?? null;
 
+const isLicence = (n: TaxNumber): boolean => n.kind === "other" && n.taxRateId === null;
+/** A business's licence numbers: each a name and a number of its own, never a tax's. */
+export const licenceNumbersOf = (numbers: readonly TaxNumber[]): TaxNumber[] => numbers.filter(isLicence);
+
+/** The kind of the business's own tax number in this country ("gstin"), or null where the country is not served. */
+export function ownNumberKind(country: string | null | undefined): Exclude<TaxNumberKind, "other"> | null {
+  const [first] = taxNumberKindsFor(country);
+  return first === undefined || first === "other" ? null : first;
+}
+const isOwn = (n: TaxNumber, country: string | null | undefined): boolean => {
+  const own = ownNumberKind(country);
+  return own !== null && n.taxRateId === null && n.kind !== "other" && oneOf(n.kind) === oneOf(own);
+};
+/** THE BUSINESS'S OWN TAX NUMBER, or null where it has none. */
+export const ownNumberOf = (numbers: readonly TaxNumber[], country: string | null | undefined): TaxNumber | null => numbers.find((n) => isOwn(n, country)) ?? null;
+
+/** Every number kept that is neither the business's own nor a tax's: its licence numbers, and one of a kind no tax here
+ *  uses (kept from before the business changed country). With the own number and the taxes' rows, a page that lists these
+ *  shows every number a receipt does. */
+export function numbersOfNoTax(numbers: readonly TaxNumber[], country: string | null | undefined, taxes: readonly NamedTax[]): TaxNumber[] {
+  const used = taxes.map((tax) => numberOfTax(numbers, country, tax));
+  return numbers.filter((n) => !isOwn(n, country) && !used.includes(n));
+}
+
 /** A tax's number as it is to be kept, before its value is read. */
 const numberFor = (country: string | null | undefined, tax: NamedTax, value: string): TaxNumber => {
   const kind = numberKindOfTax(country, tax.name);
@@ -215,13 +241,14 @@ export function readNumberOfTax(
 }
 
 /** THE NUMBERS AFTER A TAX WAS ADDED, RENAMED OR REMOVED: each goes on with the taxes it was the number of, by their new names,
- *  and one whose taxes are all gone goes with them. A number that was no tax's stays. Where a renamed tax comes to share
- *  a number the business already has ("HST" beside its GST/HST number), that one stands. */
+ *  and one whose taxes are all gone goes with them. The business's own number and its licence numbers never move and never
+ *  go: they are no tax's to take. Where a renamed tax comes to share a number the business already has ("HST" beside its
+ *  GST/HST number), that one stands. */
 export function followTaxes(numbers: readonly TaxNumber[], country: string | null | undefined, before: readonly NamedTax[], after: readonly NamedTax[]): TaxNumber[] {
   const kept: TaxNumber[] = [];
   const moved: { at: number; number: TaxNumber }[] = [];
   for (const n of numbers) {
-    const owners = before.filter((tax) => goesWith(n, country, tax));
+    const owners = isOwn(n, country) ? [] : before.filter((tax) => goesWith(n, country, tax));
     if (owners.length === 0) {
       kept.push(n);
       continue;
@@ -236,25 +263,15 @@ export function followTaxes(numbers: readonly TaxNumber[], country: string | nul
   // Put where the number they came from was, so a receipt's lines keep their order.
   let added = 0;
   for (const { at, number } of moved) {
+    // A tax renamed into the business's own registration shows that number; its old one is not put in its place.
+    if (isOwn(number, country)) continue;
     if (kept.some((n) => (number.kind === "other" ? n.taxRateId === number.taxRateId : oneOf(n.kind) === oneOf(number.kind)))) continue;
     kept.splice(at + added, 0, number);
     added += 1;
   }
-  return joinTaxes(kept, country, after);
+  return kept;
 }
 
-/** A number added by a tax's own name ("City tax", or "City tax number") is that tax's number, where it has none: one
- *  thing, whichever was typed first and on whichever page. */
-function joinTaxes(numbers: readonly TaxNumber[], country: string | null | undefined, taxes: readonly NamedTax[]): TaxNumber[] {
-  let joined = [...numbers];
-  for (const tax of taxes) {
-    if (numberKindOfTax(country, tax.name) !== "other" || numberOfTax(joined, country, tax) !== null) continue;
-    const called = [tax.name, ownNumberLabel(tax.name)].map((name) => lower(oneLine(name)));
-    const its = joined.find((n) => n.kind === "other" && n.taxRateId === null && called.includes(lower(n.label ?? "")));
-    if (its !== undefined) joined = joined.map((n) => (n === its ? numberFor(country, tax, n.value) : n));
-  }
-  return joined;
-}
 const sameTarget = (a: TaxNumber, b: TaxNumber): boolean => oneOf(a.kind) === oneOf(b.kind) && a.taxRateId === b.taxRateId && (a.kind !== "other" || a.label === b.label);
 
 // ── What is refused ─────────────────────────────────────────────────────────
@@ -317,6 +334,8 @@ export type TaxDetailsProblem =
   | "social_security"
   | "nine_digits"
   | "number_twice"
+  | "label_is_tax_number"
+  | "too_many_licences"
   | "kind_not_here"
   | "tax_gone"
   | "too_many_numbers";
@@ -324,22 +343,25 @@ export type TaxDetailsProblem =
 export const TAX_DETAILS_WORDS: Readonly<Record<TaxDetailsProblem, string>> = {
   registered_name: `Your registered name can have up to ${String(REGISTERED_NAME_MAX)} characters.`,
   number_missing: "Type the number, or remove it.",
-  label_missing: "Type what this number is called, for example Business license.",
+  label_missing: "Type the name your receipts should show for this number, for example Business license.",
   label_too_long: `The name of a number can have up to ${String(TAX_NUMBER_LABEL_MAX)} characters.`,
   number_characters: `A tax number can have up to ${String(TAX_NUMBER_MAX)} letters and numbers. Spaces, hyphens, full stops and slashes are fine.`,
   gstin_wrong: "This GSTIN isn't right. Check all 15 letters and numbers against your GST certificate.",
   social_security: "This looks like a Social Security number. It must never be on a receipt. Use your EIN, for example 12-3456789, or leave this out.",
   nine_digits: "Nine digits with no hyphen could be a Social Security number. Type your EIN with its hyphen, for example 12-3456789, or leave this out.",
   number_twice: "You've added this number twice. Remove one of them.",
+  label_is_tax_number: "That is a tax number, not a licence number. Add it as your business's tax number, or with the tax it belongs to.",
+  too_many_licences: `Your receipts can show ${String(LICENCE_NUMBERS_MAX)} licence numbers. Remove one first.`,
   kind_not_here: "That kind of number isn't used in your country. Remove it, or add it under another name.",
   tax_gone: "One of your taxes was removed while this page was open. Reload the page and try again.",
-  too_many_numbers: `Your receipts can show ${String(TAX_NUMBERS_MAX)} numbers. Remove one in Settings first.`,
+  too_many_numbers: `Your receipts can show ${String(TAX_NUMBERS_MAX)} numbers. Remove one first.`,
 };
 /** Said where the numbers changed on another page after this one was opened: this one now shows the newest. */
 export const TAX_NUMBERS_MOVED_ON = "Your tax numbers were changed on another page. Check them here, then save again.";
 
-/** A name typed for a number that is one of the country's own ("GST number" in India is a GSTIN), or null. In the United
- *  States "Sales tax number" stays as the business wrote it: its own kind there is only "Tax ID". */
+/** A name typed for a licence number that is one of the country's own tax numbers ("GST number" in India is a GSTIN), or
+ *  null. Such a name is refused: a tax number is typed where it is checked, never as a licence. In the United States
+ *  "Sales tax number" stays as the business wrote it: its own kind there is only "Tax ID". */
 function kindCalled(country: string | null | undefined, label: string): TaxNumberKind | null {
   const same = taxNumberKindsFor(country).find((kind) => kind !== "other" && lower(KIND_LABELS[kind]) === lower(label));
   if (same !== undefined) return same;
@@ -370,7 +392,10 @@ export function readTaxDetails(
     const tax = taxRateId === null ? null : taxes.find((t) => t.id === taxRateId);
     if (tax === undefined) return wrong("tax_gone");
     const label = n.kind !== "other" ? "" : tax !== null ? ownNumberLabel(tax.name) : oneLine(n.label ?? "");
-    const kind = n.kind === "other" && tax === null ? (kindCalled(country, label) ?? "other") : n.kind;
+    const kind = n.kind;
+    const kept0 = held.numbers.some((h) => h.kind === "other" && h.taxRateId === null && h.label === label && h.value === oneLine(n.value));
+    // One kept from before this rule stays as it is; a new one called by a tax number's name is refused.
+    if (kind === "other" && tax === null && !kept0 && kindCalled(country, label) !== null) return wrong("label_is_tax_number");
     // A GSTIN is one word, in capitals: a space or a hyphen in it was only for reading.
     const value = kind === "gstin" ? oneLine(n.value).replace(/[ -]/g, "").toUpperCase() : oneLine(n.value);
     if (kind === "other" && label === "") return wrong("label_missing");
@@ -385,8 +410,9 @@ export function readTaxDetails(
     // One registration has one number, and a tax has one of its own.
     if (numbers.some((other) => sameNumber(other, kept) || (kind !== "other" ? other.kind === kind : kept.taxRateId !== null && other.taxRateId === kept.taxRateId))) return wrong("number_twice");
     numbers.push(kept);
+    if (numbers.filter(isLicence).length > Math.max(LICENCE_NUMBERS_MAX, held.numbers.filter(isLicence).length)) return wrong("too_many_licences");
   }
-  return { ok: true, details: { registeredName: registeredName === "" ? null : registeredName, numbers: joinTaxes(numbers, country, taxes) } };
+  return { ok: true, details: { registeredName: registeredName === "" ? null : registeredName, numbers } };
 }
 
 const sameNumber = (a: TaxNumber, b: TaxNumber): boolean => a.kind === b.kind && a.label === b.label && a.value === b.value && a.taxRateId === b.taxRateId;

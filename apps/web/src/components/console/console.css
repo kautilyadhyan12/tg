@@ -1917,14 +1917,8 @@
 .c-ask .c-receipt { max-width: none; }
 .c-ask .c-receipt-foot.c-inbox-a { flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; }
 .c-ask .c-receipt-foot.c-inbox-a .c-btn { width: auto; }
-/* A tax number in Settings: its boxes sit side by side where there is room, and go under one another where not (a
-   tablet with the menu open has less room than a phone turned sideways). Remove stays beside its number. */
-.c-tax-row,
-.c-tax-num { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.c-tax-row > .c-field { flex: 1 1 176px; min-width: 0; }
-.c-tax-num { flex: 1 1 250px; min-width: 0; }
-.c-tax-num > .c-field { flex: 1 1 140px; min-width: 0; }
-.c-tax-num > .c-btn { height: 44px; }
+/* A heading over a group of lines inside a box (the Taxes box's two parts): orange small capitals, as Settings' groups. */
+.c-grp-t { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--link); }
 /* On a touch screen, a tablet or an opened folding phone too, every button in the middle is 44 px. */
 @media (pointer: coarse) {
   .c-ask .c-btn,

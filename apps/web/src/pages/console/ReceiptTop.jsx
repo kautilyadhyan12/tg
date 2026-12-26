@@ -1,0 +1,279 @@
+import { useId, useState } from 'react';
+import { Loader2, Plus } from 'lucide-react';
+import { REGISTERED_NAME_MAX, TAX_NUMBER_LABEL_MAX, TAX_NUMBER_MAX, taxNumberLabel } from '@app/shared';
+import { registerService } from '../../api/registerApi';
+import { errorCode, errorText, orgService } from '../../api/orgsApi';
+import { ConfirmInline } from '../../components/console/ConsoleStates';
+import { Refusal } from './MemberListTags';
+import { SavedNote } from './SellProducts';
+import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
+import {
+  LICENCES_FULL,
+  LICENCE_ABOUT,
+  NUMBERS_NOT_YOURS,
+  NUMBER_SAVED,
+  RECEIPTS_FROM_NOW,
+  REGISTERED_NAME_HINT,
+  canAddLicence,
+  heldDetails,
+  isLicenceNumber,
+  licencePatch,
+  noTaxNumbers,
+  ownNumberHint,
+  ownNumberLine,
+  ownNumberMissing,
+  ownNumberPatch,
+} from './taxNumbersView';
+
+// AT THE TOP OF EVERY RECEIPT (30a-i; Kd, 2026-12-26): the first part of the Taxes box on Sell and on Memberships. The
+// business's own tax number with its registered name, typed once and shown by every tax that shares it; then its licence
+// numbers, each said to be no tax. Each is saved by itself, by whoever may change the business's details; everybody else
+// reads them. With the taxes' rows under it, the box shows every number a receipt does.
+
+const keyOf = (n) => `${n.kind}:${n.label ?? ''}:${n.value}`;
+const ROW = 'flex flex-col gap-2 md:flex-row md:items-center md:justify-between';
+
+function Buttons({ busy, same = false, save = 'Save', onCancel }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button type="submit" className="c-btn c-btn-p c-btn-lg" disabled={busy || same}>
+        {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+        {busy ? 'Saving…' : save}
+      </button>
+      <button type="button" className="c-btn c-btn-s c-btn-lg" disabled={busy} onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+/** The business's own number and its registered name. Emptying a number it has asks first. */
+function OwnForm({ own, registeredName, country, busy, error, onSave, onCancel }) {
+  const id = useId();
+  const [number, setNumber] = useState(own.value ?? '');
+  const [name, setName] = useState(registeredName ?? '');
+  const [asking, setAsking] = useState(false);
+  const same = number.trim() === (own.value ?? '') && name.trim() === (registeredName ?? '');
+  const takesOff = own.value !== null && number.trim() === '';
+  return (
+    <form
+      className="flex flex-col gap-3"
+      aria-label={own.name === null ? 'Registered name' : `${own.name} and registered name`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (same || busy) return;
+        if (takesOff && !asking) setAsking(true);
+        else onSave({ number, registeredName: name });
+      }}
+    >
+      {own.name !== null ? (
+        <div className="c-field">
+          <label className="c-label" htmlFor={`${id}-number`}>
+            {own.name}
+          </label>
+          <input id={`${id}-number`} className="c-input" style={{ maxWidth: 280 }} value={number} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => { setNumber(e.target.value); setAsking(false); }} />
+          <p id={`${id}-number-hint`} className="c-hint m-0">{ownNumberHint(country)}</p>
+        </div>
+      ) : null}
+      <div className="c-field">
+        <label className="c-label" htmlFor={`${id}-name`}>
+          Registered name
+        </label>
+        <input id={`${id}-name`} className="c-input" style={{ maxWidth: 420 }} value={name} maxLength={REGISTERED_NAME_MAX} disabled={busy} aria-describedby={`${id}-name-hint`} onChange={(e) => setName(e.target.value)} />
+        <p id={`${id}-name-hint`} className="c-hint m-0">{REGISTERED_NAME_HINT}</p>
+      </div>
+      <p className="c-hint m-0">{RECEIPTS_FROM_NOW}</p>
+      {error !== null ? <Refusal>{error}</Refusal> : null}
+      {asking ? (
+        <ConfirmInline
+          newLook
+          question={`Remove ${own.name} ${own.value} from your receipts? Every tax that shows it will show no number. Receipts you've already given keep it.`}
+          confirmLabel="Remove"
+          busy={busy}
+          onConfirm={() => onSave({ number, registeredName: name })}
+          onCancel={() => setAsking(false)}
+        />
+      ) : (
+        <Buttons busy={busy} same={same} onCancel={onCancel} />
+      )}
+    </form>
+  );
+}
+
+/** A licence number: its name on the receipt and the number. `number` null adds one. */
+function LicenceForm({ number, busy, error, onSave, onCancel }) {
+  const id = useId();
+  const adding = number === null;
+  const named = adding || isLicenceNumber(number);
+  const [label, setLabel] = useState(number?.label ?? '');
+  const [value, setValue] = useState(number?.value ?? '');
+  const same = !adding && value.trim() === number.value && (!named || label.trim() === number.label);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      aria-label={adding ? 'Add a licence number' : `Change ${taxNumberLabel(number)}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!same && !busy) onSave(named ? { label, value } : { value });
+      }}
+    >
+      {adding ? <p className="c-s15 c-w6 c-t1 m-0">Add a licence number</p> : null}
+      {named ? <p className="c-s14 c-t1 m-0">{LICENCE_ABOUT}</p> : null}
+      {named ? (
+        <div className="c-field">
+          <label className="c-label" htmlFor={`${id}-label`}>
+            Name on the receipt
+          </label>
+          <input id={`${id}-label`} className="c-input" style={{ maxWidth: 280 }} value={label} maxLength={TAX_NUMBER_LABEL_MAX} disabled={busy} placeholder="Business license" onChange={(e) => setLabel(e.target.value)} />
+        </div>
+      ) : null}
+      <div className="c-field">
+        <label className="c-label" htmlFor={`${id}-value`}>
+          {named ? 'Number' : taxNumberLabel(number)}
+        </label>
+        <input id={`${id}-value`} className="c-input" style={{ maxWidth: 280 }} value={value} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      {error !== null ? <Refusal>{error}</Refusal> : null}
+      <Buttons busy={busy} same={same} save={adding ? 'Add licence number' : 'Save'} onCancel={onCancel} />
+    </form>
+  );
+}
+
+/** `org`: the business as the console holds it; its `taxDetails` is sent only to whoever may change them. `locked`: the
+ *  page is read only, or a tax's own form is open. */
+export default function ReceiptTop({ gymId, org, country, page, locked, onPage }) {
+  const [open, setOpen] = useState(null);
+  const [state, setState] = useState({ busy: false, error: null, done: null, at: null });
+  // What the last save here answered, until the console has read the business again.
+  const [saved, setSaved] = useState(null);
+  const known = org?.taxDetails ?? null;
+  const held = heldDetails(page.tax, saved !== null && saved.over === known ? saved.now : known);
+  const may = page.canManage && page.tax.canNumber && held !== null;
+  const own = ownNumberLine(page.tax, country);
+  const missing = ownNumberMissing(country);
+  const list = noTaxNumbers(page.tax, country);
+  const registeredName = held?.registeredName ?? null;
+  const off = locked || state.busy || open !== null;
+
+  const show = (what) => {
+    setOpen(what);
+    setState({ busy: false, error: null, done: null, at: null });
+  };
+  const save = async (patch, done, at) => {
+    if (patch.problem !== null) {
+      setState({ busy: false, error: patch.problem, done: null, at });
+      return;
+    }
+    setState({ busy: true, error: null, done: null, at });
+    try {
+      const res = await orgService.updateOrg(gymId, { taxDetails: patch.body });
+      setSaved({ over: known, now: res.data.taxDetails });
+      refreshConsoleOrgsAfterChange();
+      await registerService.get(gymId).then(onPage, () => undefined);
+      setOpen(null);
+      // A licence number changed is another line now: what happened is said under the list.
+      setState({ busy: false, error: null, done, at: at === 'own' ? 'own' : 'list' });
+    } catch (err) {
+      // Changed on another page meanwhile: the box shows the newest, and what was typed stays in its form.
+      if (errorCode(err) === 'tax_moved_on') {
+        refreshConsoleOrgsAfterChange();
+        registerService.get(gymId).then(onPage, () => undefined);
+      }
+      setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null, at });
+    }
+  };
+  const errorAt = (at) => (state.at === at ? state.error : null);
+  const doneAt = (at) => (state.done !== null && state.at === at ? <SavedNote>{state.done}</SavedNote> : null);
+
+  // Nothing to read and nothing this person may add.
+  if (!may && own.value === null && list.length === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-2" role="group" aria-label="At the top of every receipt">
+      <h3 className="c-grp-t m-0">At the top of every receipt</h3>
+      {own.name !== null || may ? (
+        <div className="c-item" data-testid="own-tax-number">
+          {open?.what === 'own' ? (
+            <OwnForm own={own} registeredName={registeredName} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(held, country, page.tax.rates, typed), NUMBER_SAVED, 'own')} onCancel={() => show(null)} />
+          ) : (
+            <div className={ROW}>
+              <div className="flex flex-col min-w-0">
+                <p className="c-s15 c-w6 c-t1 m-0" style={{ overflowWrap: 'anywhere' }}>
+                  {own.value !== null ? `${own.name} ${own.value}` : (missing?.title ?? 'Registered name')}
+                </p>
+                {registeredName !== null ? <p className="c-s14 c-t1 m-0" style={{ overflowWrap: 'anywhere' }}>{`Registered name: ${registeredName}`}</p> : null}
+                {own.value === null && missing !== null ? <p className="c-s14 c-t2 m-0">{missing.line}</p> : null}
+              </div>
+              {may ? (
+                <div className="flex flex-wrap gap-2 flex-shrink-0">
+                  <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ what: 'own' })} aria-label={own.value === null && missing !== null ? undefined : `Edit ${own.name ?? 'registered name'}`}>
+                    {own.value === null && missing !== null ? missing.button : 'Edit'}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          )}
+          {doneAt('own')}
+        </div>
+      ) : null}
+
+      {list.length > 0 ? (
+        <ul className="c-items">
+          {list.map((number) => {
+            const key = keyOf(number);
+            const name = taxNumberLabel(number);
+            const mine = open?.key === key ? open.what : null;
+            return (
+              <li key={key} className="c-item" data-testid="number-with-no-tax">
+                {mine === 'edit' ? (
+                  <LicenceForm number={number} busy={state.busy} error={errorAt(key)} onSave={(next) => void save(licencePatch(held, country, page.tax.rates, number, next), NUMBER_SAVED, key)} onCancel={() => show(null)} />
+                ) : (
+                  <div className={ROW}>
+                    <div className="flex flex-col min-w-0">
+                      <p className="c-s15 c-w6 c-t1 m-0" style={{ overflowWrap: 'anywhere' }}>{`${name} ${number.value}`}</p>
+                      <p className="c-s14 c-t2 m-0">{isLicenceNumber(number) ? 'A licence number. Not a tax.' : 'None of your taxes uses this number.'}</p>
+                    </div>
+                    {may ? (
+                      <div className="flex flex-wrap gap-2 flex-shrink-0">
+                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ key, what: 'edit' })} aria-label={`Edit ${name}`}>
+                          Edit
+                        </button>
+                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ key, what: 'remove' })} aria-label={`Remove ${name}`}>
+                          Remove
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
+                {mine === 'remove' ? (
+                  <>
+                    <ConfirmInline newLook question={`Remove ${name} ${number.value}? New receipts won't show it. Receipts you've already given keep it.`} confirmLabel="Remove" busy={state.busy} onConfirm={() => void save(licencePatch(held, country, page.tax.rates, number, null), `${name} removed.`, 'list')} onCancel={() => show(null)} />
+                    {errorAt('list') !== null ? <Refusal>{errorAt('list')}</Refusal> : null}
+                  </>
+                ) : null}
+                {doneAt(key)}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {doneAt('list')}
+
+      {!may && page.canManage ? <p className="c-s14 c-t2 m-0">{NUMBERS_NOT_YOURS}</p> : null}
+      {may && open?.what === 'add' ? (
+        <div className="c-item" style={{ background: 'var(--raise)' }}>
+          <LicenceForm number={null} busy={state.busy} error={errorAt('list')} onSave={(next) => void save(licencePatch(held, country, page.tax.rates, null, next), `${next.label.trim()} added. New receipts show it.`, 'list')} onCancel={() => show(null)} />
+        </div>
+      ) : null}
+      {may && open?.what !== 'add' ? (
+        <div className="flex flex-col gap-1">
+          <button type="button" className="c-btn c-btn-s self-start" disabled={off || !canAddLicence(page.tax)} onClick={() => show({ what: 'add' })}>
+            <Plus aria-hidden="true" className="w-4 h-4" />
+            Add a licence number
+          </button>
+          {canAddLicence(page.tax) ? null : <p className="c-s14 c-t2 m-0">{LICENCES_FULL}</p>}
+        </div>
+      ) : null}
+    </div>
+  );
+}

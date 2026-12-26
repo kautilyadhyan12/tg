@@ -587,7 +587,7 @@ d("receipts (real Postgres)", () => {
   );
 
   it(
-    "India: CGST and SGST show one GSTIN, a wrong one is refused on any page, and it stays while either tax does",
+    "India: CGST and SGST show one GSTIN, a wrong one is refused on any page, and it is the business's own: it stays when every tax is removed",
     async () => {
       const owner = await makeUser("tax-india");
       const gymId = await makeGym(owner, "Rcp Guwahati Gym", { city: "Guwahati", country: "IN", timezone: "Asia/Kolkata" });
@@ -616,7 +616,64 @@ d("receipts (real Postgres)", () => {
       expect(off.statusCode, off.body).toBe(200);
       expect(page(await send("DELETE", `${rates(gymId)}/${String(ids["CGST"])}`, owner.cookies)).tax.numbers).toEqual([gstin]);
       expect((await send("PUT", `${rates(gymId)}/${String(ids["SGST"])}/charged-on`, owner.cookies, { use: "products", ids: [] })).statusCode).toBe(200);
-      expect(page(await send("DELETE", `${rates(gymId)}/${String(ids["SGST"])}`, owner.cookies)).tax.numbers).toEqual([]);
+      expect(page(await send("DELETE", `${rates(gymId)}/${String(ids["SGST"])}`, owner.cookies)).tax.numbers).toEqual([gstin]);
+      // With no tax left it is still on the next receipt, and the next tax that shares it shows it untyped.
+      await sold(gymId, owner.cookies, product.id, 21_000);
+      expect((await heads(gymId, (await issuedOf(gymId)) ?? 0, owner.cookies)).slice(1)).toEqual([`GSTIN ${GSTIN}`]);
+      const igst = page(await post(rates(gymId), { name: "IGST", pcm: 5000 }, owner.cookies)).tax;
+      expect(igst.numbers).toEqual([gstin]);
+      // Renamed to a tax of its own, the tax leaves the GSTIN where it is and has no number until one is typed.
+      const igstId = igst.rates.find((r) => r.name === "IGST")?.id ?? "";
+      expect(page(await send("PUT", `${rates(gymId)}/${igstId}`, owner.cookies, { name: "City tax", pcm: 5000 })).tax.numbers).toEqual([gstin]);
+      expect(page(await send("PUT", `${rates(gymId)}/${igstId}`, owner.cookies, { name: "City tax", pcm: 5000, number: "CT-1" })).tax.numbers).toEqual([gstin, ownOf(igstId, "City tax", "CT-1")]);
+    },
+    T,
+  );
+
+  it(
+    "a licence number is never a tax's: a tax of the same name does not take it, removing every tax leaves it, there are five at most, a tax number is not added as one, and next door changes none",
+    async () => {
+      const owner = await makeUser("tax-licence");
+      const nextDoor = await makeUser("tax-licence-nextdoor");
+      const gymId = await makeGym(owner, "Rcp Licence Gym", { city: "Austin", country: "US", timezone: "America/Chicago" });
+      await makeGym(nextDoor, "Rcp Licence Next Door", TORONTO);
+      const licence = (label: string, value: string): TaxNumber => ({ kind: "other", label, value, taxRateId: null });
+      const taxId: TaxNumber = { kind: "us_tax_id", label: null, value: "74-1234567", taxRateId: null };
+      const held: TaxDetails = { registeredName: "Austin Lift LLC", numbers: [taxId, licence("City tax", "CT-0042118"), licence("Business license", "2024-118345")] };
+      await savedTax(gymId, owner.cookies, held);
+      const water = await addProduct(gymId, owner.cookies, "Water", 250);
+      const nextHead = async () => {
+        await sold(gymId, owner.cookies, water.id, 250);
+        return (await heads(gymId, (await issuedOf(gymId)) ?? 0, owner.cookies)).slice(1);
+      };
+      const top = ["Tax ID 74-1234567", "City tax CT-0042118", "Business license 2024-118345"];
+      expect(await nextHead()).toEqual(top);
+
+      // A tax named as the licence is, added, renamed and removed: the licence is where it was, word for word.
+      const city = page(await post(rates(gymId), { name: "City tax", pcm: 2000 }, owner.cookies)).tax;
+      const cityId = city.rates.find((r) => r.name === "City tax")?.id ?? "";
+      expect(city.numbers).toEqual(held.numbers);
+      expect(page(await send("PUT", `${rates(gymId)}/${cityId}`, owner.cookies, { name: "Business license", pcm: 2000 })).tax.numbers).toEqual(held.numbers);
+      expect(page(await send("PUT", `${rates(gymId)}/${cityId}`, owner.cookies, { name: "City tax", pcm: 2000, number: "88" })).tax.numbers).toEqual([...held.numbers, ownOf(cityId, "City tax", "88")]);
+      expect(await nextHead()).toEqual([...top, "City tax number 88"]);
+      expect(page(await send("DELETE", `${rates(gymId)}/${cityId}`, owner.cookies)).tax.numbers).toEqual(held.numbers);
+      expect(await nextHead()).toEqual(top);
+
+      // Five at most; a sixth is refused and nothing is kept of it.
+      const five: TaxDetails = { ...held, numbers: [taxId, ...["A", "B", "C", "D", "E"].map((l) => licence(`Licence ${l}`, l))] };
+      await savedTax(gymId, owner.cookies, five);
+      const six = await saveTax(gymId, owner.cookies, { ...five, numbers: [...five.numbers, licence("Licence F", "F")] }, five);
+      expect([six.statusCode, six.body.includes(TAX_DETAILS_WORDS.too_many_licences)]).toEqual([400, true]);
+      // A tax number's name, or a Social Security number, is not added as a licence.
+      for (const [label, value, words] of [["Tax ID", "12-3456789", TAX_DETAILS_WORDS.label_is_tax_number], ["Licence E", "078-05-1120", TAX_DETAILS_WORDS.social_security]] as const) {
+        const res = await saveTax(gymId, owner.cookies, { ...five, numbers: [...five.numbers.slice(0, 5), licence(label, value)] }, five);
+        expect([label, res.statusCode, res.body.includes(words)]).toEqual([label, 400, true]);
+      }
+      expect(await taxDetailsNow(sql, gymId)).toEqual(five);
+      // Next door's owner is told the business was not found, and changes nothing.
+      const stranger = await saveTax(gymId, nextDoor.cookies, { registeredName: "Theirs", numbers: [] }, five);
+      expect(stranger.statusCode).toBe(404);
+      expect(await taxDetailsNow(sql, gymId)).toEqual(five);
     },
     T,
   );

@@ -95,9 +95,9 @@ function ProductForm({ formId, gymId, country, currency, tax, onPage, draft, set
         {problems.tax ? <p className="c-s14 m-0" style={BAD}>{problems.tax}</p> : null}
         {addingRate ? null : (
           <p className="c-s14 c-t2 m-0 flex flex-wrap items-center gap-2">
-            {rates.length === 0 ? 'You have no tax rates yet.' : null}
+            {rates.length === 0 ? 'You have no taxes yet.' : null}
             <button type="button" className="c-btn-link c-s14 c-w6" style={{ minHeight: 44 }} disabled={busy} onClick={() => setAddingRate(true)}>
-              Add a tax rate
+              Add a tax
             </button>
           </p>
         )}

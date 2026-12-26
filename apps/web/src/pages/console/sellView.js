@@ -658,7 +658,7 @@ export function productRow(product, tax, currency) {
 
 // ── Tax ─────────────────────────────────────────────────────────────────────
 
-export const TOO_MANY_RATES = `You can have ${String(TAX_RATES_MAX)} tax rates. Remove one you no longer charge first.`;
+export const TOO_MANY_RATES = `You can have ${String(TAX_RATES_MAX)} taxes. Remove one you no longer charge first.`;
 export const RATE_HINT = 'Use the tax name and rate registered with your tax authority.';
 
 /** What the tax name box shows in grey: the gym country's own tax, never a rate (18b-iv). */
@@ -728,7 +728,7 @@ export function chargedWords(rate, names) {
 
 /** What the gym's tax is, in one sentence. */
 export function taxLine(tax) {
-  if (tax.rates.length === 0) return 'You charge no tax. Add a tax rate if you need to charge one.';
+  if (tax.rates.length === 0) return 'You charge no tax yet. Press Add a tax if you need to charge one.';
   return tax.included
     ? 'Your prices include the tax. Each sale and each bill shows how much of it is tax.'
     : 'Tax is added on top of the price of each product and membership that charges it.';

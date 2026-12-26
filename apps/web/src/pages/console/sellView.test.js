@@ -639,7 +639,7 @@ describe('products and tax', () => {
     );
   });
   it('what the gym’s tax is, in one sentence', () => {
-    expect(taxLine(NO_TAX)).toBe('You charge no tax. Add a tax rate if you need to charge one.');
+    expect(taxLine(NO_TAX)).toBe('You charge no tax yet. Press Add a tax if you need to charge one.');
     expect(taxLine(TEXAS)).toBe('Tax is added on top of the price of each product and membership that charges it.');
     expect(taxLine(UK)).toBe('Your prices include the tax. Each sale and each bill shows how much of it is tax.');
   });
