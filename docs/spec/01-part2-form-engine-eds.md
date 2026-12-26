@@ -6522,22 +6522,31 @@ else reads them, and the movement's proof does not run for a change of words.
 - **The Form box** has a row for each exercise the camera judged, pressed for its report ("See report", and the row glows softly three times as the box comes up, each
   fainter, then never again: Kd at the click-through; no glow with the phone's Remove animations on); what it said of mistakes is in the report. A workout kept without its
   reps' numbers has the box it had, with nothing to open. An exercise whose every rep was refused has its row with no score.
+- **A part of a rep holds from 95 of 100 up** (round one): a loss under that is inside what the camera itself misreads (3,000 of 3,010 runs of proper sets under its replays stayed
+  within 5 points, §13.10.12), so the rep is not told of, not counted out and not lit amber. A lunger's first rep that lost 2 points was told "16% less deep" under a score of 99.
 - **What stood out**, at most three: the mistakes, most reps first; then what cost the reps' scores the most over the workout, told of the set it cost the most in;
   then, lowering nothing, "Too short to count" (with the coach's own words as Next time) and "Slower finish". A rep that lost range is told by the end that
   fell shorter against its room (`quality.range`, `quality.back`). A slower finish: the middle of a set's last three whole reps a quarter and half a second
   longer than its first three's, from six whole reps on.
+- **What stays still:** a set keeps the ONE rule that moved the most, not each rep's own. Where a movement has more than one (the squat, sit-up, front raise, curl and triceps
+  extension) and several reps moved, the row names the set alone ("Feet shifted · Set 3"), never the reps, which may have lost it by another rule. **For the next change of the kept
+  numbers:** the rule of each rep, and the mistakes' view.
 - **How far a rep went, in its movement's own words** (`RANGE_WORDS`: "19% less deep", "Curled 19% less"), each read beside every exercise's own steps. They say "your best
   ones", never "your first ones": of the 243 kept sets two begin with a short rep, and were being sent back to it. A test is red for a movement without its words.
-- **The four counts** are of the reps that were compared, never of one nobody measured: Range from two measured reps in a set, Tempo from three whole ones, Stability
-  from the fourth on; so a tile may say "of 33" beside "of 34", and one with nothing to compare is left out.
-- **With nothing to say**: "Every rep matched your best one.", only where every rep was compared and lost nothing; with one rep a set, "Do 2 or more reps in a set to compare
-  them."; and no Next time.
-- **The waves:** as wide as `outMs` and `backMs`, as tall as `depth`, down only as far as `back`; the pause between two reps is drawn short; at most 20 on a
+- **The four counts** leave out a rep nobody measured and a set too short to compare: Range from two measured reps in a set, Tempo from three whole ones, Stability from four (the
+  first three are what the others are held to, and count as held); where reps may be of two sides, each compared with its own side's alone, Range from four and Stability from seven, since which was whose is not
+  kept. So a tile may say "of 33" beside "of 34", and one with nothing to compare is left out.
+- **With nothing to say**: "Every rep matched your best one.", only where every rep was compared and lost nothing; "Your reps came close to your best ones." where some lost a point or
+  a few; with one rep a set, "Do 2 or more reps in a set to compare them."; and no Next time.
+- **The waves:** as wide as `outMs` and `backMs`, as tall as `depth`, down only as far as `back` where that is short of its movement's room; the pause between two reps is drawn short; at most 20 on a
   strip. A rep the camera did not see in full is a grey mark, said under the waves.
 - **The picture** is the camera question's own (`tracked`), its clip's wall and floor run to the phone's edges, so that a tall picture is never a column on black. The tags
+  are Range at the part that moves, Stability at the part that stays still, and a mistake's own part: the one made most, in amber, else the one the exercise checks, in green. The twelve
+  squats that check one mistake from the front and one from the side have none until one is made: from one place the camera sees one of the two, and which is not kept. They
   are placed by rule on each picture (`placeTags`): off the head, the joints, Back and each other. Tried on all 74 pictures with the body's lines and four shapes of phone; on
   a folding phone's cover (280 wide, the largest text) four of them touch one joint. The three flat bench presses, whose lines read wrong, have none.
-- **Your last workouts:** the line of 13.10.13's route; "5 more than last time" only against the workout the server gives before this one. Not saved yet, it says so.
+- **Your last workouts:** the line of 13.10.13's route; "5 more than last time" only against the workout the server gives before this one, and only where its score for this workout is the
+  one shown. Not saved yet, it says so.
 - **How to do it** opens the exercise's page on its instructions with nothing to start or add. Pages that read the server (`useRead`) now work over the workout's own
   screen, which lies in none of the tabs: "Add your weight" there had closed the app.
 - **The iPhone walk's list** has the report (`34-form-report.yaml`), its workout two sets with the camera's numbers.

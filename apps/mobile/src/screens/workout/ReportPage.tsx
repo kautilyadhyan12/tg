@@ -63,7 +63,7 @@ function OneReport({ open, exercise, sets, named, units, workoutId, onServer, on
   const own = named(exercise);
   const report = useMemo(() => reportOf(exercise, sets, { movement: movementOf(exercise), camera: cameraFileOf(exercise) }), [exercise, sets]);
   const { read, again } = useRead(exerciseFormPath(exercise), exerciseFormSchema, 0, !open || onServer !== "saved");
-  const past = read.kind === "ok" ? pastScores(read.data, workoutId, dayKeyOf(new Date()), dayWords) : null;
+  const past = read.kind === "ok" ? pastScores(read.data, workoutId, report?.score ?? null, dayKeyOf(new Date()), dayWords) : null;
   const [howTo, setHowTo] = useState(false);
   const entry = useKeptEntries(open)?.find((e) => e.id === exercise) ?? null;
   if (report === null) return null;
@@ -232,7 +232,7 @@ function Score({ report, past }: { report: FormReport; past: PastScores | null }
 
 // ── The reps ───────────────────────────────────────────────────────────────────────────
 
-const LEGEND = "Each wave is one rep: as tall as you went, as wide as it took. The dashed line is your best rep of the set.";
+const LEGEND = "Each wave is one rep: as tall as you went, as wide as it took. The dashed line is as far as your best reps went.";
 const LEGEND_UNSEEN = "A grey mark is a rep the camera did not see in full.";
 
 function Reps({ report }: { report: FormReport }) {
@@ -332,10 +332,12 @@ function Held({ report }: { report: FormReport }) {
   );
 }
 
+const TONES: Readonly<Record<StoodRow["tone"], ColourName>> = { fault: "ledAmber", note: "textSoft", good: "ledGreen" };
+
 function Stood({ row, first }: { row: StoodRow; first: boolean }) {
   return (
     <View testID={`report-stood-${row.key}`} style={[styles.stoodRow, first ? null : styles.rule]} accessible accessibilityLabel={row.where === "" ? row.what : `${row.what}, ${row.where}`}>
-      <View style={[styles.dot, { backgroundColor: row.good ? colours.ledGreen : colours.ledAmber }]} />
+      <View style={[styles.dot, { backgroundColor: colours[TONES[row.tone]] }]} />
       <Txt kind="strong" style={styles.grow}>
         {row.what}
       </Txt>

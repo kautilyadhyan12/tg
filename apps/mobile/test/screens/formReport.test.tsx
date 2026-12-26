@@ -203,6 +203,12 @@ describe("after a workout the server does not have yet", () => {
 });
 
 describe("its picture and How to do it", () => {
+  const light = (key: string) => {
+    const dot = screen.getByTestId(`report-tag-${key}`).children[0];
+    if (dot === undefined || typeof dot === "string") throw new Error("no dot");
+    return ([] as { backgroundColor?: string }[]).concat(dot.props["style"] as { backgroundColor?: string }[]).at(-1)?.backgroundColor;
+  };
+
   it("the exercise's own picture with the body's lines and a tag at each part the camera looked at, each in its light", async () => {
     keepLibrary();
     const q = numbers(12);
@@ -214,14 +220,21 @@ describe("its picture and How to do it", () => {
     // Its own wall and floor run to the phone's edges, never the page's black beside a tall picture.
     expect(top.getByTestId("picture-room")).toBeTruthy();
     expect(top.queryByTestId("camera-ask-side")).toBeNull();
-    const light = (key: string) => {
-      const dot = screen.getByTestId(`report-tag-${key}`).children[0];
-      if (dot === undefined || typeof dot === "string") throw new Error("no dot");
-      return ([] as { backgroundColor?: string }[]).concat(dot.props["style"] as { backgroundColor?: string }[]).at(-1)?.backgroundColor;
-    };
     expect(light("range")).toBe(colours.ledAmber);
     expect(light("stability")).toBe(colours.ledGreen);
+    // It checks one mistake from the front and one from the side, and the camera saw one of them: none made, so neither is lit.
+    expect(screen.queryByTestId("report-tag-mistake")).toBeNull();
+  });
+
+  it("a mistake the camera saw made: its own part, in amber", async () => {
+    keepLibrary();
+    const q = numbers(12);
+    await open(workout([set(0, { ...q, technique: all(12, 100).map((v, i) => (i > 9 ? 50 : v)) }, 92, { knees_cave_in: 2 })], 92)).drawn;
+    await openReport();
+    await screen.findByTestId("report-top");
     expect(within(screen.getByTestId("report-tag-mistake")).getByText("Knees")).toBeTruthy();
+    expect(light("mistake")).toBe(colours.ledAmber);
+    expect(light("range")).toBe(colours.ledGreen);
   });
 
   it("How to do it opens the exercise's page on its instructions, with nothing to start; closed, the report is still there", async () => {

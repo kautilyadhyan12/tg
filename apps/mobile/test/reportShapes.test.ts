@@ -47,8 +47,8 @@ describe("each set's reps as waves", () => {
     const foot = ends(strip[0]?.path ?? "").at(-1)?.[1] ?? 0;
     expect(foot).toBe(STRIP.floor - (STRIP.floor - STRIP.best) * 0.4);
     expect(ends(strip[1]?.path ?? "")[0]?.[1]).toBe(foot);
-    // Within what good reps differ by, it is drawn back at the floor.
-    expect(ends(stripsOf(set(2, () => ({ back: 96 })), 360)[0]?.[0]?.path ?? "").at(-1)?.[1]).toBe(STRIP.floor);
+    // All the way back, or not compared (a set's last rep), it ends at the floor.
+    for (const back of [100, null]) expect(ends(stripsOf(set(2, () => ({ back })), 360)[0]?.[0]?.path ?? "").at(-1)?.[1]).toBe(STRIP.floor);
   });
 
   it.each([1, 2, 12, 20, 21, 45, 200])("%i reps: every one once, in order, inside the strip and apart, none wider than a thumb", (n) => {

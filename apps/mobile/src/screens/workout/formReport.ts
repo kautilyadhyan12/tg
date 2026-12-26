@@ -44,12 +44,13 @@ export interface Held {
   readonly of: number;
 }
 
-/** A line of "What stood out": a few words and where. `good`: nothing did. */
+/** A line of "What stood out": a few words and where. "good": nothing did; "note": it lowered nothing and is nothing to put right (a slower
+ *  finish, as of reps paused on purpose; round one, L7). */
 export interface StoodRow {
   readonly key: string;
   readonly what: string;
   readonly where: string;
-  readonly good: boolean;
+  readonly tone: "fault" | "note" | "good";
 }
 
 /** A tag on the exercise's picture: what the camera looked at, and whether every rep held it. */
@@ -132,6 +133,11 @@ const RUSHED = { said: "Rushed", next: "Keep the same pace on every rep." };
 const MOVED = { said: "Moved more", next: "Keep the rest of your body still." };
 const NOT_BACK = { said: "Not all the way back", next: "Come back as far as in your best reps every time." };
 
+/** A part of a rep holds from this up. Under it a rep is told of; over it the loss is inside what the camera itself misreads: of 3,010 runs
+ *  of proper sets under its replays 10 moved the score by more than 5 points (§13.10.12), and a lunger's first rep that lost 2 was being
+ *  told "16% less deep" under a score of 99 (round one, H1). */
+export const HOLDS = 95;
+
 /** At most this many lines of what stood out. */
 export const STOOD_MOST = 3;
 /** A slower finish is told from the set's first and last three reps, both whole, never the same ones: by a quarter and by half a
@@ -186,6 +192,10 @@ export function whereWords(set: number | null, reps: readonly number[], last: nu
 const secondsWords = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 const repsWords = (n: number): string => `${count(n)} ${n === 1 ? "rep" : "reps"}`;
 
+/** How far a rep is drawn to come back: all the way wherever its movement asks no more of it (`quality.back`'s room, which proper reps
+ *  differ by), so that a wave is drawn stopping short only where the score found it so (round one, L5). */
+const backShown = (back: number | null, files: ReportFiles): number | null => (back !== null && back >= 100 * (1 - (files.movement?.quality.back?.room ?? 0.1)) ? 100 : back);
+
 /** What the exercise's reps lost in one way, over the workout: where, and what it cost them. */
 interface Loss {
   readonly key: string;
@@ -210,10 +220,10 @@ export function reportOf(exercise: string, workout: readonly FormSet[], files: R
       n: s.n,
       reps: s.check?.repsJudged ?? q?.range.length ?? 0,
       score: s.score,
-      waves: q === null || q.range.length === 0 ? null : repsOf(q).map((i) => ({ score: scoreAt(q, i), depth: q.depth[i] ?? null, back: q.back?.[i] ?? null, at: q.at[i] ?? 0, outMs: q.outMs[i] ?? null, backMs: q.backMs[i] ?? null })),
+      waves: q === null || q.range.length === 0 ? null : repsOf(q).map((i) => ({ score: scoreAt(q, i), depth: q.depth[i] ?? null, back: backShown(q.back?.[i] ?? null, files), at: q.at[i] ?? 0, outMs: q.outMs[i] ?? null, backMs: q.backMs[i] ?? null })),
     };
   });
-  const held = heldOf(judged.flatMap((s) => s.numbers ?? []));
+  const held = heldOf(judged.flatMap((s) => s.numbers ?? []), files);
   const told = toldOf(judged, own.length > 1, files);
   const shown = told.slice(0, STOOD_MOST);
   const quiet = shown.length > 0 ? null : quietRow(judged);
@@ -224,7 +234,7 @@ export function reportOf(exercise: string, workout: readonly FormSet[], files: R
     sets,
     reps: judged.reduce((n, s) => n + (s.numbers?.range.length ?? 0), 0),
     held,
-    stood: quiet === null ? shown.map(({ key, what, where, good }) => ({ key, what, where, good })) : [quiet],
+    stood: quiet === null ? shown.map(({ key, what, where, tone }) => ({ key, what, where, tone })) : [quiet],
     next: shown.find((t) => t.next !== null)?.next ?? null,
     tags: tagsOf(judged, held, files),
     unseen: sets.some((s) => s.waves?.some((w) => w.depth === null) === true),
@@ -232,21 +242,24 @@ export function reportOf(exercise: string, workout: readonly FormSet[], files: R
 }
 
 /** Each part's reps held, of those that were compared with others: never a rep the camera did not measure, nor a set too short to
- *  compare. A part with none is left out, and Technique where the camera checked no mistake. */
-function heldOf(sets: readonly RepNumbers[]): Held[] {
+ *  compare. A part with none is left out, and Technique where the camera checked no mistake. Where each rep may be one side's (a lunge's
+ *  front leg, a curl's arm) a rep is compared with its own side's alone, and which was whose is not kept: a set is then compared only once
+ *  it has reps enough for both sides taking turns (round one, L2). */
+function heldOf(sets: readonly RepNumbers[], files: ReportFiles): Held[] {
+  const sides = files.movement?.counting === "one side at a time" || files.movement?.drive.sides !== undefined ? 2 : 1;
   const parts: Record<ReportPart, { held: number; of: number }> = { range: { held: 0, of: 0 }, tempo: { held: 0, of: 0 }, stability: { held: 0, of: 0 }, technique: { held: 0, of: 0 } };
   const add = (part: ReportPart, value: number | null | undefined): void => {
     if (value === null || value === undefined) return;
     parts[part].of += 1;
-    if (value === 100) parts[part].held += 1;
+    if (value >= HOLDS) parts[part].held += 1;
   };
   for (const q of sets) {
     const reps = repsOf(q);
     const went = reps.filter((i) => (q.depth[i] ?? null) !== null || (q.back?.[i] ?? null) !== null);
     const whole = reps.filter((i) => timeAt(q, i) !== null);
-    if (went.length > 1) for (const i of went) add("range", q.range[i]);
+    if (went.length > 2 * sides - 1) for (const i of went) add("range", q.range[i]);
     if (whole.length >= COMPARED_FROM) for (const i of whole) add("tempo", q.tempo[i]);
-    if (reps.length > COMPARED_FROM) for (const i of reps) add("stability", q.stability?.[i]);
+    if (reps.length > COMPARED_FROM * sides) for (const i of reps) add("stability", q.stability?.[i]);
     for (const i of reps) add("technique", q.technique?.[i]);
   }
   return (["range", "tempo", "stability", "technique"] as const).flatMap((part) => (parts[part].of === 0 ? [] : [{ part, ...parts[part] }]));
@@ -277,21 +290,25 @@ function toldOf(judged: readonly Judged[], several: boolean, files: ReportFiles)
     for (const [rule, reps] of Object.entries(q.short)) short.set(rule, (short.get(rule) ?? 0) + reps);
     for (const i of repsOf(q)) {
       const [range, tempo, still] = [q.range[i] ?? 100, q.tempo[i] ?? 100, q.stability?.[i] ?? 100];
-      const end = range < 100 ? shortEnd(q, i, files) : null;
+      const end = range < HOLDS ? shortEnd(q, i, files) : null;
       if (end !== null) lose(end, s.n, i, 100 - range, end === "out" ? (q.depth[i] ?? null) : null);
-      if (tempo < 100) lose("rushed", s.n, i, 100 - tempo, null);
-      if (still < 100) lose(`moved ${q.steadyRule ?? ""}`, s.n, i, 100 - still, null);
+      if (tempo < HOLDS) lose("rushed", s.n, i, 100 - tempo, null);
+      if (still < HOLDS) lose(`moved ${q.steadyRule ?? ""}`, s.n, i, 100 - still, null);
     }
   }
   const mistakes = [...seen].sort(([, a], [, b]) => b - a).map(([id, reps]): Told => {
     const own = mistakeFrom(files.camera, id);
-    return { key: id, what: own?.name ?? idWords(id), where: repsWords(reps), good: false, next: own?.line ?? null };
+    return { key: id, what: own?.name ?? idWords(id), where: repsWords(reps), tone: "fault", next: own?.line ?? null };
   });
   const lost = [...losses.values()].sort((a, b) => b.cost - a.cost).map((loss): Told => {
     const [set, worst] = [...loss.inSet].reduce((a, b) => (b[1].cost > a[1].cost ? b : a));
     const last = judged.find((s) => s.n === set)?.numbers?.range.length ?? 0;
     const { said, next } = lossWords(loss.key, worst, files);
-    return { key: loss.key, what: said, where: whereWords(several ? set : null, worst.reps, last, loss.key.startsWith("moved")), good: false, next };
+    const moved = loss.key.startsWith("moved");
+    // The set keeps the one rule that moved the most, not each rep's own: with more than one rule to a movement (the curl's upper arm, body
+    // and hips) which of its reps moved by it is not known, so the set alone is named (round one, H3).
+    const where = moved && worst.reps.length > 1 && (files.movement?.quality.steady.length ?? 0) > 1 ? (several ? `Set ${String(set)}` : "") : whereWords(several ? set : null, worst.reps, last, moved);
+    return { key: loss.key, what: said, where, tone: "fault", next };
   });
   return [...mistakes, ...lost, ...tooShort(short, files), ...slowerFinish(judged, several)];
 }
@@ -315,7 +332,7 @@ function tooShort(short: ReadonlyMap<string, number>, files: ReportFiles): Told[
   const most = [...short].reduce<[string, number] | null>((a, b) => (a === null || b[1] > a[1] ? b : a), null);
   if (most === null) return [];
   const all = [...short.values()].reduce((a, b) => a + b, 0);
-  return [{ key: "short", what: "Too short to count", where: repsWords(all), good: false, next: files.movement?.rules.find((r) => r.name === most[0])?.short ?? null }];
+  return [{ key: "short", what: "Too short to count", where: repsWords(all), tone: "fault", next: files.movement?.rules.find((r) => r.name === most[0])?.short ?? null }];
 }
 
 /** The set whose last reps took the longest beside its first ones, where one did (`SLOWER_BY`, `SLOWER_MS`). */
@@ -330,22 +347,28 @@ function slowerFinish(judged: readonly Judged[], several: boolean): Told[] {
   if (slower.length === 0) return [];
   const most = slower.reduce((a, b) => (b.to / b.from > a.to / a.from ? b : a));
   const times = `${secondsWords(most.to)}, from ${secondsWords(most.from)}`;
-  return [{ key: "slower", what: "Slower finish", where: several ? `Set ${String(most.n)}: ${times}` : times, good: false, next: null }];
+  return [{ key: "slower", what: "Slower finish", where: several ? `Set ${String(most.n)}: ${times}` : times, tone: "note", next: null }];
 }
 
-/** With nothing that stood out: that every rep matched, said only where every rep of every set was compared and lost nothing. */
+/** With nothing that stood out: that every rep matched, said only where every rep of every set was compared and lost nothing. Reps that lost
+ *  a point or two, inside the camera's own misreading, came close. */
 function quietRow(judged: readonly Judged[]): StoodRow {
-  const row = (what: string, good: boolean): StoodRow => ({ key: "quiet", what, where: "", good });
+  const row = (what: string, good: boolean): StoodRow => ({ key: "quiet", what, where: "", tone: good ? "good" : "note" });
   if (judged.every((s) => (s.check?.repsJudged ?? s.numbers?.range.length ?? 0) < 2)) return row("Do 2 or more reps in a set to compare them.", false);
-  if (judged.some((s) => s.score !== null && s.score < 100)) return row("Some reps did not match your best ones.", false);
   // A set kept without its reps' numbers is known by its rounded score alone.
-  if (judged.some((s) => s.score !== null && s.numbers === null)) return row("Your reps matched your best ones.", true);
+  if (judged.some((s) => s.numbers === null && s.score !== null && s.score < HOLDS)) return row("Some reps did not match your best ones.", false);
+  const lost = (q: RepNumbers): boolean => repsOf(q).some((i) => scoreAt(q, i) < 100);
+  if (judged.some((s) => (s.numbers === null ? s.score !== null && s.score < 100 : lost(s.numbers)))) return row("Your reps came close to your best ones.", true);
+  // Nor did the one rep of a set of one match another (round one, L3).
+  if (judged.some((s) => s.score !== null && (s.numbers === null || s.numbers.range.length === 1))) return row("Your reps matched your best ones.", true);
   const all = judged.every((s) => s.numbers === null || s.numbers.depth.every((d) => d !== null));
   return row(all ? "Every rep matched your best one." : "Every rep the camera saw in full matched your best one.", true);
 }
 
 /** What the camera looked at, for the picture: how far the reps went, at the part that moves; what stays still, at its own part; and
- *  the mistake made most, or the first it checked. Only what was compared in this workout. */
+ *  the mistake made most; with none made, the one the exercise checks, green only where every rep held Technique. An exercise that checks
+ *  one mistake from the front and another from the side has no tag for either then: from where the phone stood the camera saw one of them,
+ *  and which is not kept (round one, H2). Only what was compared in this workout. */
 function tagsOf(judged: readonly Judged[], held: readonly Held[], files: ReportFiles): ReportTag[] {
   const { movement, camera } = files;
   if (movement === null) return [];
@@ -369,9 +392,9 @@ function tagsOf(judged: readonly Judged[], held: readonly Held[], files: ReportF
   for (const s of judged) for (const [id, reps] of Object.entries(s.check?.mistakes ?? {})) made.set(id, (made.get(id) ?? 0) + reps);
   const checked = (camera?.mistakes ?? []).flatMap((m) => (m.camera === "checked" ? [m] : []));
   const worst = checked.reduce<(typeof checked)[number] | null>((a, m) => ((made.get(m.id) ?? 0) > (a === null ? 0 : (made.get(a.id) ?? 0)) ? m : a), null);
-  const mistake = worst ?? (whole("technique") === null ? null : (checked[0] ?? null));
+  const mistake = worst ?? (made.size > 0 || whole("technique") === null || checked.length > 1 ? null : (checked[0] ?? null));
   const part = mistake === null ? null : partOfRead(mistake.read);
-  if (part !== null) tags.push({ key: "mistake", label: PART_WORDS[part], part, good: worst === null });
+  if (part !== null) tags.push({ key: "mistake", label: PART_WORDS[part], part, good: worst === null && whole("technique") === true });
   return tags;
 }
 
@@ -389,11 +412,13 @@ export interface PastScores {
   readonly change: { readonly words: string; readonly less: boolean } | null;
 }
 
-/** The exercise's last form scores, as the report shows them; `today` and each day as "2026-12-26". */
-export function pastScores(form: ExerciseForm, workoutId: string, today: string, dayWords: (day: string) => string): PastScores {
+/** The exercise's last form scores, as the report shows them; `today` and each day as "2026-12-26". `shown`: the score at the report's top.
+ *  The server leaves out a set whose numbers never reached it, or an older rule's, so where its score for this workout is another than the
+ *  one shown nothing is said of a change (round one, L6). */
+export function pastScores(form: ExerciseForm, workoutId: string, shown: number | null, today: string, dayWords: (day: string) => string): PastScores {
   const at = form.workouts.findIndex((w) => w.workoutId === workoutId);
   const [now, before] = [form.workouts[at], at > 0 ? form.workouts[at - 1] : undefined];
-  const by = now === undefined || before === undefined ? null : now.score - before.score;
+  const by = now === undefined || before === undefined || now.score !== shown ? null : now.score - before.score;
   return {
     scores: form.workouts.map((w) => ({ workoutId: w.workoutId, day: w.day === today ? "Today" : dayWords(w.day), score: w.score, here: w.workoutId === workoutId })),
     change: by === null ? null : { words: by === 0 ? "The same as last time" : `${String(Math.abs(by))} ${by > 0 ? "more" : "less"} than last time`, less: by < 0 },

@@ -71,8 +71,7 @@ export function stripsOf(waves: readonly Wave[], width: number): DrawnRep[][] {
       }
       const x1 = (start + w.outMs) * scale;
       const peak = y(w.depth);
-      // A little under the set's best way back is every good rep's; only a rep that stopped short of it is drawn stopping short.
-      const foot = w.back === null || w.back >= 95 ? STRIP.floor : y(100 - w.back);
+      const foot = w.back === null ? STRIP.floor : y(100 - w.back);
       const curve = (xa: number, ya: number, xb: number, yb: number): string => `C${n1((xa + xb) / 2)} ${n1(ya)} ${n1((xa + xb) / 2)} ${n1(yb)} ${n1(xb)} ${n1(yb)}`;
       const path = `M${n1(x0)} ${n1(from)}${curve(x0, from, x1, peak)}${w.backMs === null ? "" : curve(x1, peak, x2, foot)}`;
       from = w.backMs === null ? STRIP.floor : foot;

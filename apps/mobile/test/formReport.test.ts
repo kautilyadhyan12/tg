@@ -57,37 +57,68 @@ const held = (sets: readonly FormSet[]) => report(sets).held.map((h) => `${h.par
 const rangeAt = (share: number): number => Math.round(Math.max(0, Math.min(1, (share / 100 - 0.5) / 0.4)) * 100);
 
 describe("the worst thing first: a good rep called poor, or a number the camera never measured", () => {
-  // One proper video of each movement with two reps or more, through the engine.
-  const found = new Map<string, { exercise: string; label: string; numbers: RepNumbers }>();
+  // Kept videos through the engine: one proper set of each movement with two reps or more, and every kept proper set that has something to
+  // say (reviews/65i-c/sweep.ts reads all 243), with what may be said of it, read off its own numbers by hand.
+  const SAID: Readonly<Record<string, readonly string[]>> = {
+    // Its first rep read 98 of 100: inside what the camera misreads, and it was told "16% less deep" (round one, H1).
+    lunge_forward_kettlebell: ["Your reps came close to your best ones."],
+    overhead_squat_pvc_6: ["Stance changed · Rep 5"],
+    "fresh_lunge_forward_barbell_2 4.33-11.3 s": ["18% less deep · Rep 1"],
+    // Its video jumps in the third rep.
+    "front_raise_plate_3 1.65-7 s": ["Rushed · Rep 3"],
+    "thruster_barbell_4 0.3-7.2 s": ["20% less deep · Rep 3"],
+    calf_raise_dumbbell: ["Too short to count · 1 rep"],
+  };
+  const quiet = new Map<string, { exercise: string; label: string; numbers: RepNumbers }>();
+  const loud: { exercise: string; label: string; numbers: RepNumbers }[] = [];
   for (const v of proofVideos()) {
     const exercise = CAMERA_EXERCISES.find((e) => coaches(e) && "movement" in e.counts && e.counts.movement.name === v.entry.movement)?.libraryId ?? null;
     const movement = exercise === null ? null : movementOf(exercise);
-    if (exercise === null || movement === null || /wrong/.test(v.video.label) || v.video.frames.length > 400) continue;
-    if ((found.get(movement.name)?.numbers.range.length ?? 0) >= 2) continue;
+    if (exercise === null || movement === null || /wrong/.test(v.video.label)) continue;
+    const known = v.video.label in SAID;
+    if (!known && (v.video.frames.length > 400 || (quiet.get(movement.name)?.numbers.range.length ?? 0) >= 2)) continue;
     const n = numbersOf(played(movement, v, null).reps, movement, v.video.frames[0]?.t ?? 0);
-    if (n.range.length > (found.get(movement.name)?.numbers.range.length ?? 0)) found.set(movement.name, { exercise, label: v.video.label, numbers: n });
+    if (known) loud.push({ exercise, label: v.video.label, numbers: n });
+    else if (n.range.length > (quiet.get(movement.name)?.numbers.range.length ?? 0)) quiet.set(movement.name, { exercise, label: v.video.label, numbers: n });
   }
-  const real = [...found.values()];
 
-  it("has a real set for nearly every movement", () => {
-    expect(real.length).toBeGreaterThanOrEqual(22);
+  it("has a real set for nearly every movement, and every one that has something to say", () => {
+    expect(quiet.size).toBeGreaterThanOrEqual(22);
+    expect(loud.map((l) => l.label).sort()).toEqual(Object.keys(SAID).sort());
   });
 
-  it.each(real.map((r) => [r.label, r] as const))("%s: everything said is of a rep that lost something, and a set at 100 is told so", (_, r) => {
-    const set = setOf(r.numbers, { exercise: r.exercise });
-    const got = report([set]);
-    const lost = scoreOf(r.numbers).some((s) => s < 100);
-    if (!lost && r.numbers.range.length > 1 && Object.keys(r.numbers.short).length === 0) {
-      expect(got.stood.filter((s) => s.key !== "slower").map((s) => s.good)).not.toContain(false);
-      expect(got.next).toBeNull();
-    }
-    for (const h of got.held) expect(h.held, h.part).toBe((r.numbers[h.part] ?? []).filter((v) => v === 100).length - ((r.numbers[h.part] ?? []).length - h.of));
+  it.each([...quiet.values()].map((r) => [r.label, r] as const))("%s: a proper set, and nothing said against it", (_, r) => {
+    const got = report([setOf(r.numbers, { exercise: r.exercise })]);
+    expect(got.stood.filter((s) => s.tone === "fault")).toEqual([]);
+    expect(got.next).toBeNull();
+    for (const h of got.held) expect([h.part, h.held]).toEqual([h.part, h.of]);
+    expect(got.tags.filter((t) => !t.good)).toEqual([]);
+  });
+
+  it.each(loud.map((r) => [r.label, r] as const))("%s: only what its own numbers hold", (label, r) => {
+    expect(rows([setOf(r.numbers, { exercise: r.exercise })])).toEqual(SAID[label]);
+  });
+
+  it.each<[string, Partial<RepNumbers>]>([
+    ["one of ten at 90 in 100 of the best, which costs it 1 point", { depth: at(numbers(10).depth, { 5: 90 }), range: at(numbers(10).range, { 5: 99 }) }],
+    ["one that came back 88 in 100", { back: at(numbers(10).back ?? [], { 5: 88 }), range: at(numbers(10).range, { 5: 95 }) }],
+    ["a pace and a foot that lost 5", { tempo: at(numbers(10).tempo, { 3: 95 }), stability: at(numbers(10).stability ?? [], { 8: 95 }), steadyRule: "feet stay down" }],
+  ])("ten reps, %s: inside what the camera misreads, so no rep is named, counted out or lit amber", (_, over) => {
+    const got = report([setOf(numbers(10, over))]);
+    expect(got.stood).toEqual([{ key: "quiet", what: "Your reps came close to your best ones.", where: "", tone: "good" }]);
+    expect(got.next).toBeNull();
+    expect(got.held.map((h) => h.held)).toEqual([10, 10, 10, 10]);
+    expect(got.tags.every((t) => t.good)).toBe(true);
+  });
+
+  it("and one that lost 6 is told", () => {
+    expect(rows([setOf(numbers(10, { depth: at(numbers(10).depth, { 5: 87 }), range: at(numbers(10).range, { 5: 94 }) }))])).toEqual(["13% less deep · Rep 5"]);
   });
 
   it("twelve reps that matched: nothing stood out, nothing to do next time, every count whole", () => {
     const got = report([setOf(numbers(12))]);
     expect(got).toMatchObject({ score: 100, grade: "Grade A+ · Excellent", line: "1 set · 12 reps with the camera", next: null, reps: 12, unseen: false });
-    expect(got.stood).toEqual([{ key: "quiet", what: "Every rep matched your best one.", where: "", good: true }]);
+    expect(got.stood).toEqual([{ key: "quiet", what: "Every rep matched your best one.", where: "", tone: "good" }]);
     expect(got.held.map((h) => [h.part, h.held, h.of])).toEqual([["range", 12, 12], ["tempo", 12, 12], ["stability", 12, 12], ["technique", 12, 12]]);
     expect(got.tags.every((t) => t.good)).toBe(true);
   });
@@ -115,12 +146,26 @@ describe("the worst thing first: a good rep called poor, or a number the camera 
     expect(held([setOf(numbers(1))])).toEqual(["technique 1 of 1"]);
     expect(held([setOf(numbers(2))])).toEqual(["range 2 of 2", "technique 2 of 2"]);
     expect(held([setOf(numbers(3))])).toEqual(["range 3 of 3", "tempo 3 of 3", "technique 3 of 3"]);
+    // Each rep of a lunge or a curl may be the other side's, compared with its own side's alone, and which was whose is not kept.
+    const lunge = (n: number) => held([setOf(numbers(n, { stability: null, technique: null }), { exercise: "barbell_forward_lunge" })]);
+    expect([lunge(2), lunge(3), lunge(4)]).toEqual([[], ["tempo 3 of 3"], ["range 4 of 4", "tempo 4 of 4"]]);
+    const curl = (n: number) => held([setOf(numbers(n, { technique: null }), { exercise: "barbell_curl" })]);
+    expect([curl(6), curl(7)]).toEqual([["range 6 of 6", "tempo 6 of 6"], ["range 7 of 7", "tempo 7 of 7", "stability 7 of 7"]]);
+  });
+
+  it("a set of one rep beside a set of eight: that one rep matched no other, so not every rep did", () => {
+    expect(rows([setOf(numbers(1)), setOf(numbers(8))])).toEqual(["Your reps matched your best ones."]);
   });
 
   it("an exercise the camera did not judge in the workout has no report", () => {
     expect(reportOf("squat", [setOf(null, { exercise: "squat" }), setOf(numbers(5))], filesOf("squat"))).toBeNull();
     // On, and nothing seen: no rep, no mistake, none too short.
     expect(reportOf("squat", [setOf(null, { exercise: "squat", check: { repsJudged: 0, mistakes: {} }, numbers: numbers(0) })], filesOf("squat"))).toBeNull();
+  });
+
+  it("a rep's wave is drawn stopping short on its way back only where the score found it so", () => {
+    const waves = report([setOf(numbers(5, { back: [100, 96, 90, 89, null] }))]).sets[0]?.waves;
+    expect(waves?.map((w) => w.back)).toEqual([100, 100, 100, 89, null]);
   });
 
   it("parts the movement does not have are left out, never shown as held", () => {
@@ -143,7 +188,7 @@ describe("what stood out, over every class of case", () => {
     const two = { ...short({ 8: 86, 9: 84, 10: 82, 11: 78, 12: 74 }), technique: at(twelve.technique ?? [], { 9: 50, 10: 50, 11: 50, 12: 50 }) };
     const three = { ...short({ 8: 86, 9: 82, 10: 76 }, 10), tempo: at(numbers(10).tempo, { 4: 44 }), stability: at(numbers(10).stability ?? [], { 8: 60, 9: 50, 10: 40 }), steadyRule: "feet stay in place", technique: at(numbers(10).technique ?? [], { 10: 50 }) };
     const sets = [setOf(one), setOf(two, { check: { repsJudged: 12, mistakes: { knees_cave_in: 4 } } }), setOf(three, { check: { repsJudged: 10, mistakes: { knees_cave_in: 1 } } })];
-    expect(rows(sets)).toEqual(["Knees caving inward · 5 reps", "19% less deep · Set 2, reps 8 to 12", "Feet shifted · Set 3, from rep 8"]);
+    expect(rows(sets)).toEqual(["Knees caving inward · 5 reps", "19% less deep · Set 2, reps 8 to 12", "Feet shifted · Set 3"]);
     expect(report(sets)).toMatchObject({ next: "Keep your knees in line with your toes.", line: "3 sets · 34 reps with the camera", reps: 34 });
     expect(held(sets)).toEqual(["range 24 of 34", "tempo 33 of 34", "stability 31 of 34", "technique 29 of 34"]);
     expect(report(sets).tags).toEqual([
@@ -154,7 +199,7 @@ describe("what stood out, over every class of case", () => {
   });
 
   it.each<[string, FormSet[], string[], string | null]>([
-    ["a fade", [setOf(short({ 10: 88, 11: 80, 12: 72 }))], ["20% less deep · Reps 10 to 12"], "Take every rep as deep as your best ones."],
+    ["a fade", [setOf(short({ 10: 86, 11: 80, 12: 74 }))], ["20% less deep · Reps 10 to 12"], "Take every rep as deep as your best ones."],
     ["one rep short", [setOf(short({ 5: 80 }))], ["20% less deep · Rep 5"], "Take every rep as deep as your best ones."],
     ["two apart", [setOf(short({ 3: 80, 9: 80 }))], ["20% less deep · Reps 3 and 9"], "Take every rep as deep as your best ones."],
     ["uneven reps", [setOf(short({ 3: 80, 6: 80, 9: 80 }))], ["20% less deep · 3 reps"], "Take every rep as deep as your best ones."],
@@ -164,8 +209,12 @@ describe("what stood out, over every class of case", () => {
     ["the first curl not lowered: its movement's words say \"your first reps\", so not those", [setOf(numbers(6, { technique: null, back: [70, 100, 100, 100, 100, null], range: [50, 100, 100, 100, 100, 100] }), { exercise: "barbell_curl" })], ["Not lowered all the way · Rep 1"], "Come back as far as in your best reps every time."],
     ["a later curl not lowered: its movement's own words", [setOf(numbers(6, { technique: null, back: [100, 100, 100, 70, 100, null], range: [100, 100, 100, 50, 100, 100] }), { exercise: "barbell_curl" })], ["Not lowered all the way · Rep 4"], "Lower the weight as far as you did in your first reps."],
     ["rushed", [setOf(numbers(6, { tempo: [100, 100, 100, 40, 100, 100] }))], ["Rushed · Rep 4"], "Keep the same pace on every rep."],
-    ["what stays still moved, to the end", [setOf(numbers(8, { stability: [100, 100, 100, 100, 100, 80, 70, 60], steadyRule: "feet stay down" }))], ["Feet lifted · From rep 6"], "Keep your feet flat on the floor."],
-    ["and in one rep of the middle", [setOf(numbers(8, { stability: [100, 100, 100, 100, 70, 100, 100, 100], steadyRule: "stance holds" }))], ["Stance changed · Rep 5"], "Keep your feet the same width apart."],
+    // The squat has three such rules and the set keeps one name: which reps moved by it is not known, so none is named (round one, H3).
+    ["what stays still moved in several reps, one of the movement's three rules", [setOf(numbers(8, { stability: [100, 100, 100, 100, 100, 80, 70, 60], steadyRule: "feet stay down" }))], ["Feet lifted"], "Keep your feet flat on the floor."],
+    ["the same in the second set of two", [setOf(numbers(8)), setOf(numbers(8, { stability: [100, 100, 100, 80, 80, 100, 70, 60], steadyRule: "stance holds" }))], ["Stance changed · Set 2"], "Keep your feet the same width apart."],
+    ["a curl's upper arm in four reps, and maybe its body in three others", [setOf(numbers(12, { technique: null, stability: [100, 100, 100, 80, 80, 80, 100, 100, 60, 50, 40, 30], steadyRule: "upper arm stays" }), { exercise: "barbell_curl" })], ["Upper arm moved"], "Keep your upper arm still as you curl."],
+    ["the bench press has one such rule: its reps are known", [setOf(numbers(8, { technique: null, stability: [100, 100, 100, 100, 100, 80, 70, 60], steadyRule: "trunk still" }), { exercise: "incline_barbell_bench_press" })], ["Back moved · From rep 6"], "Keep your back flat and still."],
+    ["and in one rep of the middle, which is that rule's alone", [setOf(numbers(8, { stability: [100, 100, 100, 100, 70, 100, 100, 100], steadyRule: "stance holds" }))], ["Stance changed · Rep 5"], "Keep your feet the same width apart."],
     ["a slower finish, which lowers nothing", [setOf(numbers(8, { outMs: [1000, 1000, 1100, 1100, 1200, 1400, 1500, 1500], backMs: [1000, 1000, 1100, 1100, 1200, 1400, 1500, 1500] }))], ["Slower finish · 3.0 s, from 2.0 s"], null],
     ["reps too short to count, in the coach's own words", [setOf(numbers(8, { short: { depth: 2 } }))], ["Too short to count · 2 reps"], "Go lower to count."],
     ["a mistake with no words of its own: the next line says what to do", [setOf(short({ 12: 80 }), { check: { repsJudged: 12, mistakes: { heels_rise_early: 3 } } })], ["Heels rise early · 3 reps", "20% less deep · Rep 12"], "Take every rep as deep as your best ones."],
@@ -174,7 +223,7 @@ describe("what stood out, over every class of case", () => {
   ])("%s", (_, sets, want, next) => {
     expect(rows(sets)).toEqual(want);
     expect(report(sets).next).toBe(next);
-    expect(report(sets).stood.every((s) => !s.good)).toBe(true);
+    expect(report(sets).stood.map((s) => s.tone)).toEqual(want.map((w) => (w.startsWith("Slower finish") ? "note" : "fault")));
   });
 
   it("never more than three, the mistakes and what cost the most kept", () => {
@@ -199,7 +248,7 @@ describe("what stood out, over every class of case", () => {
     const got = report([old, setOf(numbers(10))]);
     expect(got.sets.map((s) => [s.n, s.reps, s.score, s.waves?.length ?? null])).toEqual([[1, 10, 100, null], [2, 10, 100, 10]]);
     expect(got.stood[0]?.what).toBe("Your reps matched your best ones.");
-    expect(report([{ ...old, score: 90 }, setOf(numbers(10))]).stood[0]).toMatchObject({ what: "Some reps did not match your best ones.", good: false });
+    expect(report([{ ...old, score: 90 }, setOf(numbers(10))]).stood[0]).toMatchObject({ what: "Some reps did not match your best ones.", tone: "note" });
   });
 
   it("a set kept before how far a rep comes back was read (65i-b's) is read without it", () => {
@@ -280,13 +329,18 @@ describe("the exercise's last workouts", () => {
     ["not among them (an older workout, or one not saved yet)", [84, 89], 5, null, false],
     ["the only one", [84], 0, null, false],
   ])("%s", (_, scores, here, words, less) => {
-    const got = pastScores(form(scores), id(here), "2026-12-29", day);
+    const got = pastScores(form(scores), id(here), scores[here] ?? null, "2026-12-29", day);
     expect(got.change).toEqual(words === null ? null : { words, less });
     expect(got.scores.filter((s) => s.here).map((s) => s.workoutId)).toEqual(here < scores.length ? [id(here)] : []);
   });
 
+  it("the server's score for this workout is another than the one shown (a set whose numbers it never got): nothing is said of a change", () => {
+    expect(pastScores(form([84, 89]), id(1), 92, "2026-12-29", day).change).toBeNull();
+    expect(pastScores(form([84, 89]), id(1), null, "2026-12-29", day).change).toBeNull();
+  });
+
   it("today is said as Today, another day by its date", () => {
-    expect(pastScores(form([84, 89]), id(1), "2026-12-21", day).scores.map((s) => s.day)).toEqual(["20 Dec", "Today"]);
+    expect(pastScores(form([84, 89]), id(1), 89, "2026-12-21", day).scores.map((s) => s.day)).toEqual(["20 Dec", "Today"]);
   });
 });
 
@@ -314,13 +368,49 @@ describe("the words are there for every exercise the camera scores", () => {
     expect(MEASURE_LIST.filter((m) => partOfMeasure(m.name) === null)).toEqual([]);
   });
 
-  it("every exercise's picture may be tagged: how far it goes, what stays still where the camera reads it, and its checked mistake", () => {
+  /** Where a coach would point for each movement: what moves, and what stays still; read off the movements themselves, not the code. */
+  const POINTS: Readonly<Record<string, readonly [string, string | null]>> = {
+    squat: ["hips", "feet"], lunge: ["hips", null], "squat-jack": ["hips", null], "squat-jump": ["hips", "feet"], thruster: ["hips", "feet"], "step-up": ["hips", null], "hip-thrust": ["hips", "shoulders"],
+    deadlift: ["shoulders", null], "good-morning": ["shoulders", "knees"], "hip-extension": ["trunk", "knees"], swing: ["trunk", "hips"], "kettlebell-snatch": ["trunk", null], "sit-up": ["trunk", "knees"],
+    "bench-press": ["elbows", "trunk"], "chest-fly": ["elbows", "trunk"], "front-raise": ["elbows", "knees"], "overhead-press": ["elbows", "knees"], "push-press": ["elbows", null], "sots-press": ["elbows", null],
+    curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], "calf-raise": ["feet", "knees"],
+  };
+
+  it("every exercise's picture is tagged at the part that moves and the part that stays still, each green when all held", () => {
     for (const e of CAMERA_EXERCISES) {
       if (e.libraryId === null || !coaches(e)) continue;
       const m = movementOf(e.libraryId);
-      const checks = (e.camera?.mistakes ?? []).some((x) => x.camera === "checked");
-      const q = numbers(6, { stability: m?.quality.steady.length === 0 ? null : numbers(6).stability, technique: checks ? numbers(6).technique : null });
-      expect(report([setOf(q, { exercise: e.libraryId })]).tags.map((t) => t.key), e.libraryId).toEqual(["range", ...(m?.quality.steady.length === 0 ? [] : ["stability"]), ...(checks ? ["mistake"] : [])]);
+      const q = numbers(8, { stability: m?.quality.steady.length === 0 ? null : numbers(8).stability, technique: null });
+      const [moves, still] = POINTS[m?.name ?? ""] ?? ["?", "?"];
+      expect(report([setOf(q, { exercise: e.libraryId })]).tags, e.libraryId).toEqual([
+        { key: "range", label: "Range", part: moves, good: true },
+        ...(still === null ? [] : [{ key: "stability", label: "Stability", part: still, good: true }]),
+      ]);
     }
+  });
+
+  const mistakeTag = (exercise: string, q: RepNumbers, mistakes: Record<string, number> = {}) => report([setOf(q, { exercise, check: { repsJudged: q.range.length, mistakes } })]).tags.find((t) => t.key === "mistake");
+  const half = (n: number) => numbers(n, { technique: at(numbers(n).technique ?? [], { 4: 50 }) });
+
+  it("an exercise that checks one mistake: its part green where every rep held it, amber where one did not", () => {
+    expect(mistakeTag("barbell_curl", numbers(8))).toEqual({ key: "mistake", label: "Elbows", part: "elbows", good: true });
+    expect(mistakeTag("sumo_squat", numbers(8))).toEqual({ key: "mistake", label: "Knees", part: "knees", good: true });
+    expect(mistakeTag("barbell_forward_lunge", numbers(8, { stability: null }))).toMatchObject({ label: "Upper body", good: true });
+    expect(mistakeTag("barbell_curl", half(8), { elbows_drift: 1 })).toMatchObject({ label: "Elbows", good: false });
+    // Technique lost and what the camera saw not kept: never green (round one, L1).
+    expect(mistakeTag("barbell_curl", half(8))).toMatchObject({ good: false });
+  });
+
+  it("one that checks a mistake from the front and another from the side: from one place the camera saw one of them, so neither is lit green (round one, H2)", () => {
+    const two = CAMERA_EXERCISES.filter((e) => (e.camera?.mistakes ?? []).filter((x) => x.camera === "checked").length > 1).flatMap((e) => e.libraryId ?? []);
+    expect(two.length).toBeGreaterThanOrEqual(12);
+    for (const exercise of two) expect(mistakeTag(exercise, numbers(8)), exercise).toBeUndefined();
+    // Made, it was seen.
+    expect(mistakeTag("prisoner_squat", half(8), { knees_cave_in: 1 })).toMatchObject({ label: "Knees", good: false });
+    expect(mistakeTag("prisoner_squat", half(8), { lean_forward: 1 })).toMatchObject({ label: "Upper body", good: false });
+  });
+
+  it("a mistake the exercise's file does not hold: its row, and no tag at another's part (round one, L1)", () => {
+    expect(mistakeTag("barbell_curl", half(8), { elbows_flare: 3 })).toBeUndefined();
   });
 });
