@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
-const auth = { user: { id: 'u1', displayName: 'Odette Owner', email: 'odette@gmail.com' }, logout: vi.fn() };
+const auth = { user: { id: 'u1', displayName: 'Odette Owner', email: 'odette@gmail.com' }, logout: vi.fn(), updateUser: vi.fn() };
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 const auths = { requestDeleteCode: vi.fn(), deleteAccount: vi.fn() };
 vi.mock('../../api/authApi', async (importOriginal) => ({ ...(await importOriginal()), authService: auths }));
+const users = { updateProfile: vi.fn() };
+vi.mock('../../api/userApi', async (importOriginal) => ({ ...(await importOriginal()), userService: users }));
 const orgs = { getMine: vi.fn() };
 vi.mock('../../api/orgsApi', async (importOriginal) => ({ ...(await importOriginal()), orgService: orgs }));
 
@@ -71,6 +73,44 @@ const draw = (mine) => {
 const openDelete = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Delete account' }));
 };
+
+describe('Your account → Your name (30a-i)', () => {
+  const named = auth.user;
+  afterEach(() => {
+    auth.user = named;
+  });
+
+  it('the name typed is saved, and the console shows it at once; an email address is never taken for one', async () => {
+    auth.user = { ...named, displayName: 'Odette' };
+    users.updateProfile.mockResolvedValue({ data: { user: { displayName: 'Odette Owner' } } });
+    draw([OWNED]);
+    const form = within(screen.getByRole('form', { name: 'Your name' }));
+    expect(form.getByRole('button', { name: 'Save name' }).disabled).toBe(true);
+    fireEvent.change(form.getByRole('textbox', { name: 'Your name' }), { target: { value: named.email } });
+    fireEvent.click(form.getByRole('button', { name: 'Save name' }));
+    expect(form.getByRole('alert').textContent).toBe('Type your name, not your email address.');
+    expect(users.updateProfile).not.toHaveBeenCalled();
+    fireEvent.change(form.getByRole('textbox', { name: 'Your name' }), { target: { value: '  Odette Owner ' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save name' }));
+    await waitFor(() => expect(users.updateProfile).toHaveBeenCalledWith({ displayName: 'Odette Owner' }));
+    expect(await form.findByText('Saved.')).toBeTruthy();
+    expect(auth.updateUser).toHaveBeenCalledWith({ displayName: 'Odette Owner' });
+  });
+
+  it('an empty name is never sent, and a save that fails keeps what was typed and says so', async () => {
+    users.updateProfile.mockRejectedValue(new Error('offline'));
+    draw([OWNED]);
+    const form = within(screen.getByRole('form', { name: 'Your name' }));
+    const name = form.getByRole('textbox', { name: 'Your name' });
+    fireEvent.change(name, { target: { value: '   ' } });
+    expect(form.getByRole('button', { name: 'Save name' }).disabled).toBe(true);
+    fireEvent.change(name, { target: { value: 'Odette O' } });
+    fireEvent.click(form.getByRole('button', { name: 'Save name' }));
+    expect(await form.findByRole('alert')).toBeTruthy();
+    expect(name.value).toBe('Odette O');
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+});
 
 describe('Your account → Delete account (the worst thing: an owner deleted, or anybody else stopped)', () => {
   it("a gym's own owner is told to make someone else the owner, is sent no code, and Choose a new owner opens the Staff tab", async () => {

@@ -58,6 +58,10 @@ import {
   type SellPageResponse,
   type SalePeopleResponse,
   type ChargeTaxRateRequest,
+  NAME_SOCIAL_SECURITY,
+  TAX_DETAILS_WORDS,
+  taxNameHoldsSocialSecurity,
+  TAX_NUMBERS_MOVED_ON,
   type SaveTaxRateRequest,
   type TaxModeRequest,
   type SaveGymDiscountRequest,
@@ -86,6 +90,7 @@ export interface RegisterDeps {
 
 const SELL: OrgPrivilege = "billing.members";
 const MANAGE: OrgPrivilege = "memberships.manage";
+const TAX_NUMBERS: OrgPrivilege = "org.manage";
 
 interface Viewer {
   timezone: string;
@@ -94,13 +99,15 @@ interface Viewer {
   canManage: boolean;
   /** Keeps the gym's list, so is sent a record's email. */
   seesEmail: boolean;
+  /** May change the tax numbers on receipts (30a-i). */
+  canNumber: boolean;
 }
 
 /** Who is asking: staff of this gym holding either tick, or refused. A stranger gets
  *  `requireStaff`'s 404. */
 export async function requireReader(deps: RegisterDeps, userId: string, gymId: string): Promise<Viewer> {
   const { org, privileges } = await requireStaff(deps, gymId, userId);
-  const viewer = { timezone: org.timezone, country: org.country, canSell: privileges.includes(SELL), canManage: privileges.includes(MANAGE), seesEmail: privileges.includes("members.confirm") };
+  const viewer = { timezone: org.timezone, country: org.country, canSell: privileges.includes(SELL), canManage: privileges.includes(MANAGE), seesEmail: privileges.includes("members.confirm"), canNumber: privileges.includes(TAX_NUMBERS) };
   if (!viewer.canSell && !viewer.canManage) throw new OrgsError(403, "forbidden", REGISTER_WORDS.no_selling);
   return viewer;
 }
@@ -218,7 +225,7 @@ async function read(deps: RegisterDeps, gymId: string, viewer: Viewer, asked: st
     currency,
     today,
     day,
-    tax: row.tax,
+    tax: { ...row.tax, canNumber: viewer.canNumber },
     products: row.products.map(iso),
     archived: row.archived.map(iso),
     archivedTotal: row.archivedTotal,
@@ -375,6 +382,10 @@ function throwOnRateFailure(outcome: tax.RateWriteOutcome): void {
       throw new OrgsError(409, "taxes_over_cap", taxesOverCapWords(outcome.product));
     case "held_taxes_over_cap":
       throw new OrgsError(409, "taxes_over_cap", heldTaxesOverCapWords(outcome.count));
+    case "number_refused":
+      throw new OrgsError(400, `tax_${outcome.problem}`, TAX_DETAILS_WORDS[outcome.problem]);
+    case "number_moved_on":
+      throw new OrgsError(409, "tax_moved_on", TAX_NUMBERS_MOVED_ON);
     default: {
       const never: never = outcome;
       throw new Error(`unhandled tax rate outcome: ${JSON.stringify(never)}`);
@@ -382,13 +393,21 @@ function throwOnRateFailure(outcome: tax.RateWriteOutcome): void {
   }
 }
 
+/** A tax's number is on every receipt, so typing one takes the power to change the business's details (`org.manage`), beside the one that changes a tax. */
+function requireNumbers(viewer: Viewer, req: SaveTaxRateRequest): void {
+  if (taxNameHoldsSocialSecurity(req.name)) throw new OrgsError(400, "tax_name_social_security", NAME_SOCIAL_SECURITY);
+  if (req.number !== undefined && !viewer.canNumber) throw new OrgsError(403, "forbidden", REGISTER_WORDS.no_numbers);
+}
+
 export async function createTaxRate(deps: RegisterDeps, userId: string, gymId: string, viewer: Viewer, req: SaveTaxRateRequest): Promise<SellPageResponse> {
-  throwOnRateFailure(await tax.createRate(deps.sql, { gymId, name: req.name, pcm: req.pcm, actorUserId: userId }));
+  requireNumbers(viewer, req);
+  throwOnRateFailure(await tax.createRate(deps.sql, { gymId, name: req.name, pcm: req.pcm, number: req.number, numberWas: req.numberWas, actorUserId: userId }));
   return await read(deps, gymId, viewer);
 }
 
 export async function updateTaxRate(deps: RegisterDeps, userId: string, gymId: string, viewer: Viewer, rateId: string, req: SaveTaxRateRequest): Promise<SellPageResponse> {
-  throwOnRateFailure(await tax.updateRate(deps.sql, { gymId, rateId, name: req.name, pcm: req.pcm, actorUserId: userId, now: deps.now() }));
+  requireNumbers(viewer, req);
+  throwOnRateFailure(await tax.updateRate(deps.sql, { gymId, rateId, name: req.name, pcm: req.pcm, number: req.number, numberWas: req.numberWas, actorUserId: userId, now: deps.now() }));
   return await read(deps, gymId, viewer);
 }
 

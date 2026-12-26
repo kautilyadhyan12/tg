@@ -608,6 +608,11 @@
 /* Switch person and Sign out in a phone's top bar, where there is no business yet. On a narrow phone they take the
    bar, and the page's own heading says where this is: the console's name cut to "Gym ..." would say nothing. */
 .c-topbar-btn { height: 44px; padding: 0 10px; color: var(--rail-t2); }
+/* On a folded phone (280 pixels) both buttons fit by their words alone: Sign out was cut at the edge. */
+@media (max-width: 319px) {
+  .c-topbar-btn { padding: 0 6px; }
+  .c-topbar-btn svg { display: none; }
+}
 @media (max-width: 479px) {
   .c-topbar-name { display: none; }
   .c-topbar-name + .c-topbar-end { margin-left: auto; }
@@ -1906,6 +1911,14 @@
   .c-ask .c-inbox-a { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
   .c-ask .c-inbox-a .c-btn { width: auto; min-height: 40px; }
 }
+/* A receipt with something to add under it (its address, a tax number) is longer than a laptop's window: Print and Close
+   stay at the box's foot, side by side on a phone too. */
+/* The receipt fills its box: held to 420 px it sat to one side of it. */
+.c-ask .c-receipt { max-width: none; }
+.c-ask .c-receipt-foot.c-inbox-a { flex-direction: row-reverse; flex-wrap: wrap; justify-content: flex-start; padding-top: 12px; }
+.c-ask .c-receipt-foot.c-inbox-a .c-btn { width: auto; }
+/* A heading over a group of lines inside a box (the Taxes box's two parts): orange small capitals, as Settings' groups. */
+.c-grp-t { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--link); }
 /* On a touch screen, a tablet or an opened folding phone too, every button in the middle is 44 px. */
 @media (pointer: coarse) {
   .c-ask .c-btn,
@@ -3044,10 +3057,11 @@ button.c-ov-money-who {
 }
 
 /* Sell's Register (V4a-i; the Sell and PhoneSell boards): a till. The products to press on the
-   left, the sale on the right, one screen tall, its lines scrolling inside it, so the payment
-   method, the total and Take payment are always on screen. Under 1100 px the sale comes under
-   the products and its foot stays at the bottom of the screen, above the phone's tab bar, while
-   the sale is in view. */
+   left, the sale on the right, as long as what is in it: nothing scrolls inside it (Kd,
+   2026-12-25: it was "getting sqezed with scroll" in his laptop's window). It follows the page
+   (Sell.jsx sets `top`), and Take payment, with the total on it, stays at the bottom of the
+   screen, above the phone's tab bar, while the sale is in view. Under 1100 px the sale comes
+   under the products. */
 .c-till {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
@@ -3065,48 +3079,23 @@ button.c-ov-money-who {
   top: 16px;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 32px);
-  overflow: hidden;
-}
-.c-sale-b {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   padding: 20px;
 }
-.c-sale-f {
-  flex: none;
-  max-height: 65vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 20px 20px;
-  background: var(--card);
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 18px 18px;
-}
-.c-sale-f .c-btn-take { width: 100%; height: auto; min-height: 48px; white-space: normal; }
-/* More below: at the bottom edge of the sale's box while there is more under it. */
-/* It takes no room in the box, so showing it never makes the box longer. */
-.c-sale-more-at {
+.c-sale-b { display: flex; flex-direction: column; gap: 16px; }
+/* The foot's parts are the card's own, so Take payment can stay at the bottom of the screen for as long as the sale is in
+   view. */
+.c-sale-f { display: contents; }
+.c-sale-take {
   position: sticky;
   bottom: 0;
-  flex: none;
-  height: 0;
-  margin-top: -16px;
+  z-index: 15;
+  margin: 0 -20px;
+  padding: 12px 20px;
+  background: var(--card);
+  border-top: 1px solid var(--line);
 }
-.c-sale-more {
-  position: absolute;
-  bottom: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-  box-shadow: var(--pop);
-}
-.c-sale-more[hidden] { display: none; }
+.c-sale-take .c-btn-take { width: 100%; height: auto; min-height: 48px; white-space: normal; }
 .c-till-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .c-tiles {
   display: grid;
@@ -3154,20 +3143,7 @@ button.c-ov-money-who {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "pick" "sale" "below";
   }
-  /* The card's own padding holds its parts, and the foot's parts are the card's own, so Take
-     payment can stay at the bottom of the screen for as long as the sale is in view. */
-  .c-till-sale { position: static; max-height: none; overflow: visible; gap: 12px; padding: 20px; }
-  .c-sale-b { overflow: visible; padding: 0; }
-  .c-sale-f { display: contents; }
-  .c-sale-take {
-    position: sticky;
-    bottom: 0;
-    z-index: 15;
-    margin: 0 -20px;
-    padding: 12px 20px;
-    background: var(--card);
-    border-top: 1px solid var(--line);
-  }
+  .c-till-sale { position: static; }
 }
 @media (max-width: 767px) {
   .c-till { gap: 20px; }

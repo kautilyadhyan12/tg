@@ -21,9 +21,9 @@ export const ownerAlertLinkRequestSchema = z
   .strict();
 export type OwnerAlertLinkRequest = z.infer<typeof ownerAlertLinkRequestSchema>;
 
-/** Where the change is put right, for an owner who signs in: the Square account in Settings, the Staff tab, or
- *  Staff activity for a download, which cannot be taken back. */
-export const OWNER_ALERT_PUT_BACK = ["payments", "staff", "activity"] as const;
+/** Where the change is put right, for an owner who signs in: the Square account in Settings, the tax numbers on Sell, the
+ *  Staff tab, or Staff activity for a download, which cannot be taken back. */
+export const OWNER_ALERT_PUT_BACK = ["payments", "details", "staff", "activity"] as const;
 export type OwnerAlertPutBack = (typeof OWNER_ALERT_PUT_BACK)[number];
 
 const alertFacts = {
@@ -128,11 +128,13 @@ export const OWNER_ALERT_WORDS = {
   nextTitle: "What to do next",
   putRight: {
     payments: "Check Square in Settings, under Payments. Connect your own Square account again, or disconnect one you don't recognise.",
+    details: "Check your registered name and the numbers on your receipts on the Sell page, under Tax. Correct or remove anything you don't recognise.",
     staff: "Check your owners and staff on the Staff tab. Change or remove anyone you don't recognise.",
     activity: "A downloaded list can't be taken back. Check what else was done in Staff activity.",
   } satisfies Record<OwnerAlertPutBack, string>,
   putRightButton: {
     payments: "Open Payments",
+    details: "Open Taxes",
     staff: "Open the Staff tab",
     activity: "Open Staff activity",
   } satisfies Record<OwnerAlertPutBack, string>,

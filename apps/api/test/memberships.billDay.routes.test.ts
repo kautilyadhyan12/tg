@@ -94,7 +94,7 @@ d("billing everyone on one day of the month (real Postgres)", () => {
     await sql`DELETE FROM plans WHERE code = ${LIVE_PLAN}`;
   };
 
-  const send = (method: "GET" | "POST" | "PUT", path: string, cookies: Cookies, payload?: unknown) =>
+  const send = (method: "GET" | "POST" | "PUT" | "PATCH", path: string, cookies: Cookies, payload?: unknown) =>
     api().inject({
       method,
       url: path,
@@ -537,6 +537,8 @@ d("billing everyone on one day of the month (real Postgres)", () => {
       const receiptOf = async (billId: string) =>
         (await sql<{ n: number }[]>`SELECT receipt_number AS n FROM gym_member_payments WHERE gym_id = ${gymId} AND bill_id = ${billId}`)[0]?.n;
       const maysApp = await makeUser("fee-receipt-member");
+      const withTax = await send("PATCH", `/v1/orgs/${gymId}`, owner.cookies, { taxDetails: { registeredName: "Bday Fitness LLC", numbers: [{ kind: "us_tax_id", label: null, value: "94-2404110" }], was: { registeredName: null, numbers: [] } } });
+      expect(withTax.statusCode, withTax.body).toBe(200);
       await sql`INSERT INTO gym_members (gym_id, user_id, entry_id) VALUES (${gymId}, ${maysApp.userId}, ${maya})`;
 
       // Each kind of fee, paid at the desk: its receipt opens for staff and for Maya, as a fee, not a part month.
@@ -558,6 +560,11 @@ d("billing everyone on one day of the month (real Postgres)", () => {
         expect(staffs.statusCode, `${kind}: ${staffs.body}`).toBe(200);
         const theirs = await get(`/v1/orgs/${gymId}/my-membership/receipts/${String(number)}`, maysApp.cookies);
         expect(theirs.statusCode, `${kind}: ${theirs.body}`).toBe(200);
+        // A build already on a phone refuses a receipt with a field it does not know: hers is sent as it always was (30a-i).
+        expect((JSON.parse(staffs.body) as { gym: unknown }).gym).toEqual({ name: "Bday Fee Receipt Gym", address: null, registeredName: "Bday Fitness LLC", taxNumbers: [{ label: "Tax ID", value: "94-2404110" }] });
+        expect(JSON.parse(theirs.body)).toMatchObject({ kind: "payment", number });
+        expect((JSON.parse(theirs.body) as { gym: unknown }).gym).toEqual({ name: "Bday Fee Receipt Gym", address: null });
+        expect(theirs.body).not.toContain("document");
         for (const res of [staffs, theirs]) {
           const receipt = receiptSchema.parse(JSON.parse(res.body));
           if (receipt.kind !== "payment") throw new Error("not a payment's receipt");

@@ -76,12 +76,11 @@ export default function MembershipDiscounts({ org, readOnly, typesKey, onTaxChan
         'tax',
         <TaxRates
         gymId={gymId}
+        org={org}
         country={org.country ?? null}
         page={mine.page}
         locked={readOnly}
         lockedNote={readOnlyNote(org.orgType)}
-        use="memberships"
-        otherTo={placeFor(org.slug, viewerPrivileges(org), 'sellTax')}
         onPage={(page) => {
           setState({ gymId, page, error: null });
           onTaxChanged();

@@ -7,8 +7,10 @@ import {
   SALE_QUANTITY_MAX,
   SALE_VOID_REASONS,
   SALE_VOID_REASON_WORDS,
+  NAME_SOCIAL_SECURITY,
   TAX_NAME_MAX,
   TAX_RATES_MAX,
+  taxNameHoldsSocialSecurity,
   billAmounts,
   pcmToTaxRateText,
   discountOff,
@@ -658,7 +660,7 @@ export function productRow(product, tax, currency) {
 
 // ── Tax ─────────────────────────────────────────────────────────────────────
 
-export const TOO_MANY_RATES = `You can have ${String(TAX_RATES_MAX)} tax rates. Remove one you no longer charge first.`;
+export const TOO_MANY_RATES = `You can have ${String(TAX_RATES_MAX)} taxes. Remove one you no longer charge first.`;
 export const RATE_HINT = 'Use the tax name and rate registered with your tax authority.';
 
 /** What the tax name box shows in grey: the gym country's own tax, never a rate (18b-iv). */
@@ -719,17 +721,16 @@ export function chargeChoices(page, rate, use) {
 }
 
 /** Said once a rate's list is saved, in the box it was saved in. */
-export function chargedWords(rate, names, use) {
+export function chargedWords(rate, names) {
   const label = rateLabel(rate);
-  const what = use === 'memberships' ? 'membership' : 'product';
-  if (names.length === 0) return `${label} is now charged on no ${what}s.`;
+  if (names.length === 0) return `${label} is not charged on anything now.`;
   const shown = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${String(names.length - 3)} more`;
   return `${label} is now charged on ${shown}.`;
 }
 
 /** What the gym's tax is, in one sentence. */
 export function taxLine(tax) {
-  if (tax.rates.length === 0) return 'You charge no tax. Add a tax rate if you need to charge one.';
+  if (tax.rates.length === 0) return 'You charge no tax yet. Press Add a tax if you need to charge one.';
   return tax.included
     ? 'Your prices include the tax. Each sale and each bill shows how much of it is tax.'
     : 'Tax is added on top of the price of each product and membership that charges it.';
@@ -749,6 +750,15 @@ export function rateUses(rate) {
   return `Charged on ${list}.`;
 }
 
+/** The half a rate is not charged on, said beside the half it is (30a-i): a rate set for the products reads as if the
+ *  memberships charged it too. Null where both do, or neither. */
+export function rateLeavesOut(rate) {
+  // Members sold it before it was unticked still pay it, so only the new ones are left out.
+  if (rate.products > 0 && rate.membershipTypes === 0) return rate.memberships > 0 ? 'Not charged on new memberships.' : 'Not charged on any membership.';
+  if (rate.products === 0 && rate.membershipTypes > 0) return 'Not charged on any product.';
+  return null;
+}
+
 /** What to do first, where products or membership types charge a rate: untick it on them (18b-v-b). */
 function takeOffWords(products, types, them) {
   return products > 0 || types > 0 ? ` Untick it on ${them} first.` : '';
@@ -762,12 +772,13 @@ export function rateRemoveBlock(rate) {
   return `${rate.name} can't be removed: ${rateUses(rate).replace(/^Charged on /, 'it is charged on ')}${change}${held}`;
 }
 
+/** `number`: the tax's number on receipts as typed (30a-i); null until it is, and the box then shows the one it has. */
 export function emptyRateDraft() {
-  return { id: null, name: '', rate: '' };
+  return { id: null, name: '', rate: '', number: null };
 }
 
 export function draftFromRate(rate) {
-  return { id: rate.id, name: rate.name, rate: pcmToTaxRateText(rate.pcm) };
+  return { id: rate.id, name: rate.name, rate: pcmToTaxRateText(rate.pcm), number: null };
 }
 
 /** What is wrong with a rate form, by box; empty where it can be saved. The name's line
@@ -779,6 +790,8 @@ export function rateProblems(draft, country = null) {
   if (name === '') problems.name = suggested === null ? 'Enter a tax name.' : `Enter a tax name, such as ${suggested}.`;
   else if (name.length > TAX_NAME_MAX) problems.name = `Keep the name to ${String(TAX_NAME_MAX)} characters.`;
   else if (!isVisibleText(name)) problems.name = HIDDEN_TEXT;
+  // A tax's name is printed on every receipt that charges it.
+  else if (taxNameHoldsSocialSecurity(name)) problems.name = NAME_SOCIAL_SECURITY;
   const pcm = taxRateToPcm(draft.rate);
   if (pcm === null || pcm < 1) problems.rate = 'Enter a rate from 0.001 to 30, with up to three decimal places.';
   return problems;
@@ -786,7 +799,7 @@ export function rateProblems(draft, country = null) {
 
 /** The rate form as the server takes it. Call only with no problems. */
 export function rateBody(draft) {
-  return { name: draft.name.trim(), pcm: taxRateToPcm(draft.rate) };
+  return { name: draft.name.trim(), pcm: taxRateToPcm(draft.rate), ...(typeof draft.number === 'string' ? { number: draft.number.trim() } : {}) };
 }
 
 /** A question's sentence split for a box in the middle: "Void this sale?" its title, the rest under it. */

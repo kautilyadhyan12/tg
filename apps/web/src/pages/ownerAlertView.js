@@ -36,7 +36,7 @@ export function whenSpanText(fromIso, toIso) {
 /** A summary: one person's run of changes, emailed as one (rulings/2026-12-06-sign-in-passes.md). */
 const isSummary = (page) => (page.total ?? 1) > 1;
 
-const PLACE = { payments: 'payments', staff: 'staff', activity: 'staffActivity' };
+const PLACE = { payments: 'payments', details: 'taxNumbers', staff: 'staff', activity: 'staffActivity' };
 
 /** Where the change is put right, in the business's console. */
 export const putRightTo = (page) => placeTo(page.gymSlug, PLACE[page.putBack] ?? 'staffActivity') ?? '/console';

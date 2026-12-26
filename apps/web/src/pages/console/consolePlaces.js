@@ -17,10 +17,11 @@ import { canReadReports } from './reportsView';
 // address, and nobody is sent to a place their role cannot open.
 
 /** The parts of Settings a button opens: the `id` each has on that page. The postal
- *  address and the country are boxes inside the gym's details. */
+ *  address, the tax numbers and the country are boxes inside the gym's details. */
 export const SETTINGS_SECTION = {
   details: 'gym-details',
   postalAddress: 'postal-address',
+  // What its receipts show of its tax registration (30a-i).
   country: 'country',
   hours: 'opening-hours',
   memberContact: 'member-contact',
@@ -87,6 +88,8 @@ const PLACES = {
   sellDiscounts: { path: '/sell#discounts', may: canOpenSell },
   // Sell's Tax tab, from the Tax box on Memberships (V4a-iii).
   sellTax: { path: '/sell#tax', may: canOpenSell },
+  // The business's own tax number and its licence numbers, at the top of that same box (30a-i).
+  taxNumbers: { path: '/sell#tax', may: (privileges) => canManageOrg(privileges) && canOpenSell(privileges) },
   failedPayments: { path: '/failed-payments', may: canSeeFailedPayments },
   members: { path: '/members', may: onStaff },
   // Possible duplicates (5b-iv-a): two records of one person, joined there.

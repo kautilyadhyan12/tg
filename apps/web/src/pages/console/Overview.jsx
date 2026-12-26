@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Clock3, Users, Wallet } from 'lucide-react';
+import { memberCurrencyForCountry } from '@app/shared';
 import JoinCodeCard from '../../components/console/JoinCodeCard';
 import JoinCodesPanel from '../../components/console/JoinCodesPanel';
 import BringMembersInCard from '../../components/console/BringMembersInCard';
@@ -424,6 +425,7 @@ export default function Overview() {
   const countLine = memberCountLine(members.page, user?.id ?? null, org.orgType);
   const shownCode = codeToShow(codes.list);
   const list = startHereView(startHere, orgSlug, org.orgType);
+  const currency = memberCurrencyForCountry(org.country ?? null);
   const readOnly = consoleIsReadOnly(org);
   const privileges = viewerPrivileges(org);
   const heading = overviewHeading({ now: new Date(), timezone: org.timezone, displayName: user?.displayName });
@@ -582,7 +584,8 @@ export default function Overview() {
           ) : null}
           <section className="c-card px-5 pt-4 pb-3" aria-label="Details">
             <h2 className="c-h2 pb-1">Details</h2>
-            <Fact label="Currency" value={org.currencyDisplay} />
+            {/* What its own prices are in; what KWAZO is paid in is beside its plans. */}
+            {currency !== null ? <Fact label="Currency" value={currency} /> : null}
             <Fact label="Time zone" value={org.timezone} />
             <Fact label="Your role" value={roleLabel(org.staffRole, org.orgType, org.coOwner)} />
           </section>

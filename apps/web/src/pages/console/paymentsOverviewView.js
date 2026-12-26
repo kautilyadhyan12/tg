@@ -307,7 +307,7 @@ export function paymentLines({ orgSlug, privileges, org, membersName, register, 
   add('pricing', 'products', 'products', 'Products', sellReads ? quiet(register.products.length === 0 ? 'None yet' : plural(register.products.length, 'product', 'products')) : null, 'in Sell');
   add('pricing', 'discounts', 'membershipDiscounts', 'Discounts', reads ? quiet(register.discounts.length === 0 ? 'None yet' : plural(register.discounts.length, 'discount', 'discounts')) : null, 'in Memberships');
   const rates = sellReads ? register.tax.rates : null;
-  add('pricing', 'tax', 'membershipTax', 'Tax', rates === null ? null : quiet(rates.length === 0 ? 'No tax' : rates.length === 1 ? rateLabel(rates[0]) : `${n(rates.length)} tax rates`), 'in Memberships');
+  add('pricing', 'tax', 'membershipTax', 'Tax', rates === null ? null : quiet(rates.length === 0 ? 'No tax' : rates.length === 1 ? rateLabel(rates[0]) : `${n(rates.length)} taxes`), 'in Memberships');
   const grace = graceWords(bills?.overdueAfterDays);
   add('pricing', 'bills', 'membershipBills', 'Billing rules', grace === null ? null : quiet(grace), 'in Memberships');
 

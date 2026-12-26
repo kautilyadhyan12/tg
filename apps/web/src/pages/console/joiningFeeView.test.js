@@ -238,6 +238,7 @@ describe('the bill and the receipt', () => {
       'Gold Monthly, 15 Oct – 14 Nov 2026 | $50.00',
       'Discount: First month | −$10.00',
       'Joining fee | $25.00',
+      'Subtotal | $65.00',
       'GST 18% | $11.70',
       'Total | $76.70',
       'Paid by cash | $76.70',

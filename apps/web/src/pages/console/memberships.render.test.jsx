@@ -24,6 +24,8 @@ vi.mock('../../api/orgsApi', async (importOriginal) => {
       updateMembershipType: vi.fn(),
       archiveMembershipType: vi.fn(),
       restoreMembershipType: vi.fn(),
+      // Asked 400 ms after a price is typed, so a slow machine reaches it here; it has its own tests (`membershipTypesPanel`).
+      previewPriceRaise: vi.fn(() => new Promise(() => undefined)),
       // Sell in the app reads the Payments box (18k-i); not answered here, so nothing is said of Square.
       getGymPayments: vi.fn(() => new Promise(() => undefined)),
     },
@@ -238,8 +240,8 @@ describe('tax on memberships (18b-iii)', () => {
     draw([gym()]);
     expect(await screen.findByText('Plus GST 18% on each payment')).toBeTruthy();
     fireEvent.click(await screen.findByRole('tab', { name: 'Tax' }));
-    const box = await screen.findByRole('region', { name: 'Tax' });
-    expect(within(box).getAllByTestId('tax-rate-row').map((r) => r.textContent)).toEqual([expect.stringContaining("GST 18%Charged on 1 membership type and 12 members' memberships.")]);
+    const box = await screen.findByRole('region', { name: 'Taxes' });
+    expect(within(box).getAllByTestId('tax-rate-row').map((r) => r.textContent)).toEqual([expect.stringContaining("GST 18%No tax number on your receipts.Charged on 1 membership type and 12 members' memberships.")]);
   });
 
   it('a rate added in the Tax box opens what charges it: Gold Monthly ticked and saved is charged, and its row says so (Kd’s click-through)', async () => {
@@ -248,19 +250,19 @@ describe('tax on memberships (18b-iii)', () => {
     register.chargeTaxRate.mockResolvedValue({ ...sellPage([rateRow(GST)]), membershipTypes: [{ id: type().id, name: 'Gold Monthly', taxRateIds: [GST.id] }] });
     draw([gym()]);
     fireEvent.click(await screen.findByRole('tab', { name: 'Tax' }));
-    const box = await screen.findByRole('region', { name: 'Tax' });
-    fireEvent.click(within(box).getByRole('button', { name: 'Add a tax rate' }));
-    const form = within(within(box).getByRole('form', { name: 'Add a tax rate' }));
+    const box = await screen.findByRole('region', { name: 'Taxes' });
+    fireEvent.click(within(box).getByRole('button', { name: 'Add a tax' }));
+    const form = within(within(box).getByRole('form', { name: 'Add a tax' }));
     fireEvent.change(form.getByLabelText('Tax name'), { target: { value: 'GST' } });
     fireEvent.change(form.getByLabelText('Rate (%)'), { target: { value: '18' } });
     // The price list is read again once the rate is charged.
     orgService.getMembershipTypes.mockResolvedValue({ data: listOf({ types: [type({ taxRateIds: [GST.id] })], taxRates: [GST], taxIncluded: false }) });
     // Read again after the add, the Sell page has the new rate, as the server answers.
     register.get.mockResolvedValue(sellPage([rateRow(GST, { membershipTypes: 0 })]));
-    fireEvent.click(form.getByRole('button', { name: 'Add tax rate' }));
+    fireEvent.click(form.getByRole('button', { name: 'Add tax' }));
     expect(await within(box).findByText('GST 18% added. Now tick what charges it.')).toBeTruthy();
     const choose = within(within(box).getByRole('group', { name: 'What charges GST 18%' }));
-    expect(choose.getByText('Which memberships charge GST 18%?')).toBeTruthy();
+    expect(choose.getByText('What do you charge GST 18% on?')).toBeTruthy();
     expect(choose.getByText('Members who already hold a membership keep the tax it was sold with. New memberships charge what you tick here.')).toBeTruthy();
     fireEvent.click(choose.getByRole('checkbox', { name: 'Gold Monthly' }));
     fireEvent.click(choose.getByRole('button', { name: 'Save' }));
@@ -269,7 +271,7 @@ describe('tax on memberships (18b-iii)', () => {
     expect(await screen.findByText('Plus GST 18% on each payment')).toBeTruthy();
   });
 
-  it('the Tax box and a type’s own Add a tax rate suggest the gym country’s tax, and no rate (18b-iv)', async () => {
+  it('the Tax box and a type’s own Add a tax suggest the gym country’s tax, and no rate (18b-iv)', async () => {
     for (const [country, name] of [['JP', 'Consumption tax'], ['CA', 'GST'], ['IE', 'VAT']]) {
       cleanup();
       resetConsoleOrgs();
@@ -277,16 +279,16 @@ describe('tax on memberships (18b-iii)', () => {
       register.get.mockResolvedValue(sellPage([]));
       draw([gym({ country })]);
       fireEvent.click(await screen.findByRole('tab', { name: 'Tax' }));
-      const box = await screen.findByRole('region', { name: 'Tax' });
-      fireEvent.click(await within(box).findByRole('button', { name: 'Add a tax rate' }));
-      const form = within(within(box).getByRole('form', { name: 'Add a tax rate' }));
+      const box = await screen.findByRole('region', { name: 'Taxes' });
+      fireEvent.click(await within(box).findByRole('button', { name: 'Add a tax' }));
+      const form = within(within(box).getByRole('form', { name: 'Add a tax' }));
       expect(form.getByLabelText('Tax name').getAttribute('placeholder')).toBe(name);
       expect(form.getByLabelText('Rate (%)').getAttribute('placeholder')).toBeNull();
       fireEvent.click(screen.getByRole('tab', { name: 'Price list 1' }));
       fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Monthly' }));
       const typeForm = within(screen.getByRole('form', { name: 'Edit membership type' }));
-      fireEvent.click(typeForm.getByRole('button', { name: 'Add a tax rate' }));
-      const inline = within(typeForm.getByRole('group', { name: 'Add a tax rate' }));
+      fireEvent.click(typeForm.getByRole('button', { name: 'Add a tax' }));
+      const inline = within(typeForm.getByRole('group', { name: 'Add a tax' }));
       expect(inline.getByLabelText('Tax name').getAttribute('placeholder')).toBe(name);
     }
   });
@@ -308,11 +310,11 @@ describe('tax on memberships (18b-iii)', () => {
     expect(tax.getAllByRole('checkbox').map((box) => [box.parentElement?.textContent, box.checked])).toEqual([['GST 18%', false]]);
     expect(form.getByText('Members who already hold it keep the taxes they were sold with.')).toBeTruthy();
     fireEvent.click(tax.getByRole('checkbox', { name: 'GST 18%' }));
-    fireEvent.click(form.getByRole('button', { name: 'Add a tax rate' }));
-    const rate = within(form.getByRole('group', { name: 'Add a tax rate' }));
+    fireEvent.click(form.getByRole('button', { name: 'Add a tax' }));
+    const rate = within(form.getByRole('group', { name: 'Add a tax' }));
     fireEvent.change(rate.getByLabelText('Tax name'), { target: { value: 'VAT' } });
     fireEvent.change(rate.getByLabelText('Rate (%)'), { target: { value: '20' } });
-    fireEvent.click(rate.getByRole('button', { name: 'Add tax rate' }));
+    fireEvent.click(rate.getByRole('button', { name: 'Add tax' }));
     await waitFor(() => expect(register.addTaxRate).toHaveBeenCalledWith(IRON, { name: 'VAT', pcm: 20000 }));
     await waitFor(() => expect(within(form.getByRole('group', { name: 'Tax' })).getByRole('checkbox', { name: 'VAT 20%' }).checked).toBe(true));
     // GST 18% and VAT 20% are 38%: said under Tax on the press, and nothing is sent.
@@ -382,7 +384,7 @@ describe('staff who may', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a discount' }));
     fireEvent.change(await screen.findByLabelText('Discount name'), { target: { value: 'Spring' } });
     fireEvent.click(tabs.getByRole('tab', { name: 'Tax' }));
-    expect(await screen.findByRole('region', { name: 'Tax' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Taxes' })).toBeTruthy();
     fireEvent.click(tabs.getByRole('tab', { name: 'Discounts' }));
     expect(screen.getByLabelText('Discount name').value).toBe('Spring');
   });

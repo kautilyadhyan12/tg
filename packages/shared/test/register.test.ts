@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SALES_TAX_PCM_MAX,
   SALE_QUANTITY_MAX,
+  basketAmounts,
   gymSaleSchema,
   pcmToTaxRateText,
   outOfStockWords,
@@ -12,6 +13,7 @@ import {
   taxIncludedForCountry,
   taxNameForCountry,
   taxRateToPcm,
+  taxRoundedOnceIn,
 } from "../src/index.js";
 
 const sale = (unitPriceMinor: number, quantity: number, taxPcm: number, taxIncluded: boolean) =>
@@ -289,5 +291,55 @@ describe("the wire", () => {
   it("says how many are left", () => {
     expect(outOfStockWords("Water", 0)).toBe("Water is out of stock. Nothing was sold. If you have more, change the stock count under Products.");
     expect(outOfStockWords("Water", 2)).toBe("Only 2 of Water left in stock. Nothing was sold. Sell 2 or fewer, or change the stock count under Products.");
+  });
+});
+
+describe("Japan: a rate's tax is rounded once for the whole sale (30a-i)", () => {
+  const line = (unitPriceMinor: number, pcm = 10_000, name = "Consumption tax") => ({ unitPriceMinor, quantity: 1, taxes: [{ name, pcm }] });
+  const taxesOf = (lines: ReturnType<typeof line>[], how: { taxIncluded: boolean; roundedOnce: boolean }) =>
+    basketAmounts(lines, how).map((a) => (a.ok ? a.taxMinor : -1));
+
+  it("three towels at ¥105, 10% inside: ¥28.6 of ¥315 is tax, so ¥29, where three roundings made ¥30", () => {
+    const towels = [line(105), line(105), line(105)];
+    expect(taxesOf(towels, { taxIncluded: true, roundedOnce: false }).reduce((a, b) => a + b, 0)).toBe(30);
+    expect(taxesOf(towels, { taxIncluded: true, roundedOnce: true }).reduce((a, b) => a + b, 0)).toBe(29);
+  });
+
+  it("two rates are rounded apart: ¥105 twice at 10% on top, ¥106 twice at 8%", () => {
+    const got = basketAmounts([line(105), line(106, 8000), line(105), line(106, 8000)], { taxIncluded: false, roundedOnce: true });
+    const tax = (at: number[]) => at.reduce((n, i) => { const a = got[i]; return n + (a?.ok === true ? a.taxMinor : NaN); }, 0);
+    // 210 × 10% = 21; 212 × 8% = 16.96.
+    expect(tax([0, 2])).toBe(21);
+    expect(tax([1, 3])).toBe(17);
+  });
+
+  it("every sale's lines add up to one rounding, none is more than a yen from its own, and none is below nothing", () => {
+    for (const included of [true, false]) {
+      for (let n = 1; n <= 400; n += 1) {
+        const lines = Array.from({ length: (n % 5) + 1 }, (_, i) => line(((n * 37 + i * 113) % 997) + 1));
+        const got = basketAmounts(lines, { taxIncluded: included, roundedOnce: true });
+        const alone = basketAmounts(lines, { taxIncluded: included, roundedOnce: false });
+        const listed = lines.reduce((s, l) => s + l.unitPriceMinor, 0);
+        // Worked with whole numbers, a half going up: of 110 parts inside, or of 100 on top.
+        const once = included ? Math.floor((listed * 20 + 110) / 220) : Math.floor((listed * 10 + 50) / 100);
+        let sum = 0;
+        for (const [i, a] of got.entries()) {
+          const own = alone[i];
+          if (!a.ok || own?.ok !== true) throw new Error("a line was not priced");
+          sum += a.taxMinor;
+          expect(a.taxMinor).toBeGreaterThanOrEqual(0);
+          expect(Math.abs(a.taxMinor - own.taxMinor)).toBeLessThanOrEqual(1);
+          expect(a.netMinor + a.taxMinor).toBe(a.totalMinor);
+          expect(a.taxParts).toEqual([a.taxMinor]);
+        }
+        expect(sum, `${String(n)} ${String(included)}`).toBe(once);
+      }
+    }
+  });
+
+  it("everywhere else a line is priced as it always was, and only Japan's is not", () => {
+    const got = basketAmounts([line(105), line(105)], { taxIncluded: true, roundedOnce: false });
+    expect(got).toEqual([1, 2].map(() => saleAmounts({ unitPriceMinor: 105, quantity: 1, taxPcms: [10_000], taxIncluded: true })));
+    expect(["US", "IN", "CA", "GB", "IE", "FR", "ES", "AU", "JP", null].filter(taxRoundedOnceIn)).toEqual(["JP"]);
   });
 });

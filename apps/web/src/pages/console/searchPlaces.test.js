@@ -24,6 +24,8 @@ const SETTING_NEEDS = {
   'settings#gym-details': 'org.manage',
   'settings#country': 'org.manage',
   'settings#postal-address': 'org.manage',
+  // The business's own tax number and licence numbers, at the top of the Taxes box (30a-i).
+  'sell#tax': 'org.manage',
   'settings#payments': 'org.manage',
   'settings#opening-hours': 'org.manage',
   'settings#member-contact': 'org.manage',

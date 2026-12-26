@@ -9,6 +9,7 @@ import { GYM_CONTACT_EMAIL_MAX_CHARS, GYM_CONTACT_PHONE_MAX_CHARS } from "./gymC
 import { GYM_POSTAL_ADDRESS_MAX_CHARS } from "./memberInvites.js";
 import { confirmPtSessionsField } from "./ptSessionsEnding.js";
 import { instantSchema } from "./time.js";
+import { taxDetailsRequestSchema, taxDetailsSchema } from "./taxNumbers.js";
 import { currentZoneName } from "./timeZones.js";
 import { MY_AGREEMENTS_TO_SIGN_MAX, myAgreementToSignSchema } from "./myAgreementState.js";
 
@@ -484,6 +485,9 @@ export const updateOrgRequestSchema = z
      *  with `cleanGymContactPhone` and `cleanGymContactEmail` and refuses what is neither. */
     contactPhone: z.string().max(GYM_CONTACT_PHONE_MAX_CHARS * 2).nullable(),
     contactEmail: z.string().max(GYM_CONTACT_EMAIL_MAX_CHARS * 2).nullable(),
+    /** The registered name and tax numbers its receipts show from now on (30a-i), all of them as they are to be:
+     *  `readTaxDetails` says what is wrong with one. Receipts already given keep the ones they had. */
+    taxDetails: taxDetailsRequestSchema,
   })
   .partial()
   .strict()
@@ -509,6 +513,8 @@ export const updateOrgResponseSchema = z.object({
   /** How members reach the gym, as stored. */
   contactPhone: z.string().nullable().default(null),
   contactEmail: z.string().nullable().default(null),
+  /** What its receipts show of its tax registration (30a-i). */
+  taxDetails: taxDetailsSchema.nullable().default(null),
 });
 export type UpdateOrgResponse = z.infer<typeof updateOrgResponseSchema>;
 
@@ -1306,6 +1312,9 @@ export const myOrgSchema = orgSummarySchema.extend({
    *  one not added and for a caller who is not staff. A member reads them with the inbox. */
   contactPhone: z.string().nullable().default(null),
   contactEmail: z.string().nullable().default(null),
+  /** The registered name and tax numbers its receipts show (30a-i), for whoever may change them; null for everybody
+   *  else, and from an api too old to send it. */
+  taxDetails: taxDetailsSchema.nullable().default(null),
   /** THE NEWEST CHEER THIS GYM HAS SENT THE CALLER, or null — Kd's ruling of
    *  2026-09-02 (:29961 ruling 4), reaching the member.
    *

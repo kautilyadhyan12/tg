@@ -552,9 +552,9 @@ export async function insertRefund(tx: TransactionSql, r: NewRefund, now: Date):
   const [row] = await tx<{ id: string }[]>`
     WITH n AS (${nextReceipt(tx, r.gymId)})
     INSERT INTO gym_member_refunds
-      (gym_id, payment_id, amount_minor, currency, method, reason, request_key, refunded_on, recorded_by, created_at, receipt_number)
+      (gym_id, payment_id, amount_minor, currency, method, reason, request_key, refunded_on, recorded_by, created_at, receipt_number, tax_details_id)
     SELECT ${r.gymId}, ${r.paymentId}, ${r.amountMinor}, ${r.currency}, ${r.method}, ${r.reason}, ${r.requestKey},
-           ${r.refundedOn}::date, ${r.recordedBy}, ${now}, n.number
+           ${r.refundedOn}::date, ${r.recordedBy}, ${now}, n.number, n.tax_details_id
     FROM n
     ON CONFLICT DO NOTHING
     RETURNING id`;
@@ -593,9 +593,9 @@ export async function insertPayment(tx: TransactionSql, p: NewPayment, now: Date
            JOIN gym_member_list_entries pe ON pe.gym_id = l.gym_id AND pe.id = l.payer_entry_id
            WHERE b.gym_id = ${p.gymId} AND b.id = ${p.billId})
     INSERT INTO gym_member_payments
-      (gym_id, bill_id, amount_minor, currency, method, provider, provider_payment_id, request_key, paid_on, recorded_by, created_at, receipt_number, paid_by_name, paid_by_entry_id)
+      (gym_id, bill_id, amount_minor, currency, method, provider, provider_payment_id, request_key, paid_on, recorded_by, created_at, receipt_number, tax_details_id, paid_by_name, paid_by_entry_id)
     SELECT ${p.gymId}, ${p.billId}, ${p.amountMinor}, ${p.currency}, ${p.method}, ${p.provider?.name ?? null},
-           ${p.provider?.paymentId ?? null}, ${p.requestKey}, ${p.paidOn}::date, ${p.recordedBy}, ${now}, n.number,
+           ${p.provider?.paymentId ?? null}, ${p.requestKey}, ${p.paidOn}::date, ${p.recordedBy}, ${now}, n.number, n.tax_details_id,
            (SELECT full_name FROM payer), (SELECT id FROM payer)
     FROM n
     ON CONFLICT DO NOTHING
