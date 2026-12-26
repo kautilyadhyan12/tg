@@ -111,6 +111,15 @@ describe("the tax in a part of a paper's money", () => {
     expect(taxesInPart([{ name: "Zero", pcm: 1000, included: true, minor: 0 }], 1000, 1000)).toEqual([]);
   });
 
+  it("a part told that more went before it than the whole has room for still holds its own tax", () => {
+    const taxIn = (part: number, before: number) => taxesInPart([{ name: "GST", pcm: 18_000, included: true, minor: 18_000 }], 118_000, part, before)[0]?.minor ?? 0;
+    // All of it back, with a refund voided at the same instant counted before it: all the tax, never none.
+    expect(taxIn(118_000, 118_000)).toBe(18_000);
+    expect(taxIn(59_000, 118_000)).toBe(9000);
+    // What truly went before is untouched.
+    expect([taxIn(59_000, 0), taxIn(59_000, 59_000)]).toEqual([9000, 9000]);
+  });
+
   it("the parts of a whole add up to exactly its tax, each taken after the parts before it", () => {
     const taxIn = (tax: number, total: number, part: number, before: number) => taxesInPart([{ name: "GST", pcm: 5000, included: true, minor: tax }], total, part, before)[0]?.minor ?? 0;
     for (const [total, tax] of [[210_000, 10_000], [5413, 413], [999, 91], [100_001, 4762], [118_000, 9000]] as const) {

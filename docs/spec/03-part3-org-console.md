@@ -4890,7 +4890,8 @@ one. Where this part and the plan above differ, this part stands.
   business's own GSTIN (a member trains at the business). Each payment of a bill paid in parts is a tax invoice of its
   own and says the tax inside its own money ("GST 5% in this payment"). The tax in a part, a payment or a refund, is
   the tax up to and including it less the tax up to the parts before it (`taxesInPart`), so the parts of a bill or of
-  a product add up to exactly its tax.
+  a product add up to exactly its tax, but for a paisa where an earlier part was voided after a later one was given
+  (a paper already handed over is never changed).
 - **A paper has one name** (`receiptFromRow` with its `links`). Each paper is named from its own row and the business
   as it was on its own day, wherever the name is said: at its own top, on the sale that notes its refund, on the
   refund that says what it is for. The server reads the other paper's row to say it.
