@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MY_TRAINING_PATH } from "@app/shared";
 import { Button } from "../look/Button";
 import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Modal } from "../look/Modal";
-import { Txt } from "../look/Txt";
+import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { AchievementsPage } from "./achievements/AchievementsPage";
 import { MyPictureBox } from "./gym/MyPictureBox";
-import { MyAvatar } from "./gym/MyPictureCircle";
+import { useMyPictureFile } from "./gym/MyPictureCircle";
+import { initialsOf } from "./gym/ptView";
 import { useMyPicture } from "./gym/myPicture";
 import { TrainingPart, useTraining } from "./gym/ProfileTraining";
 
@@ -50,7 +51,7 @@ function Body({ since, onClose }: { since: string | null; onClose: () => void })
       </View>
       <ScrollView style={styles.grow} contentContainerStyle={[styles.head, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.faceRow}>
-          <MyAvatar name={name} size={92} />
+          <Face name={name} />
           <View style={styles.grow}>
             <Txt kind="h2">{name}</Txt>
             {since === null ? null : <Txt kind="small">{`Member since ${since}`}</Txt>}
@@ -96,7 +97,38 @@ function Body({ since, onClose }: { since: string | null; onClose: () => void })
   );
 }
 
+const FACE = 92;
+const INSIDE = FACE - 10;
+
+/** Their own photo in the circle a person's page has, or their letters. */
+function Face({ name }: { name: string }) {
+  const uri = useMyPictureFile(true);
+  const [broken, setBroken] = useState<string | null>(null);
+  return (
+    <View testID="my-face" style={styles.face}>
+      {uri !== null && uri !== broken ? (
+        <Image
+          source={{ uri }}
+          resizeMode="cover"
+          accessible={false}
+          onError={() => {
+            setBroken(uri);
+          }}
+          style={styles.facePicture}
+        />
+      ) : (
+        <Txt colour="orange" numberOfLines={1} fit style={styles.faceLetters}>
+          {initialsOf(name)}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 2, borderColor: colours.orange, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  facePicture: { width: INSIDE, height: INSIDE, borderRadius: INSIDE / 2 },
+  faceLetters: { width: FACE - 4, textAlign: "center", fontFamily: fonts.bold, fontSize: 28, lineHeight: 36 },
   page: { flex: 1, backgroundColor: colours.page },
   grow: { flex: 1 },
   bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingBottom: 8 },

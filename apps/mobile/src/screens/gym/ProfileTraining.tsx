@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   unit: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 23 },
   label: { textAlign: "center", fontFamily: fonts.medium, fontSize: 12, lineHeight: 15 },
   failed: { marginTop: 8 },
-  badges: { flexDirection: "row", gap: 10, marginTop: 14 },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
   pressed: { opacity: 0.75 },
   ring: { width: RING, minHeight: RING, borderRadius: RING / 2, borderWidth: 1.5, borderColor: medal.wreathRing, backgroundColor: medal.wreathInside, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   moreRing: { borderStyle: "dashed" },

@@ -224,6 +224,19 @@ describe("Your profile, for somebody with no place", () => {
     expect(server.paths().filter((p) => p.endsWith("/training"))).toEqual([MY_TRAINING_PATH]);
   });
 
+  it("the Me tab's own card opens it too, with the round face and the month they joined", async () => {
+    const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training()) }));
+    await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
+    const tab = (await screen.findAllByRole("tab"))[4];
+    if (tab === undefined) throw new Error("no fifth tab");
+    await fireEvent.press(tab);
+    await fireEvent.press(await screen.findByLabelText("Your profile"));
+    const page = within(await screen.findByTestId("my-profile"));
+    await page.findByTestId("training-strip");
+    expect(page.getByTestId("my-face")).toBeTruthy();
+    await page.findByText(/^Member since [A-Z][a-z]+ \d{4}$/);
+  });
+
   it("with badges, the row ends in the circle that opens Achievements, and Back closes the page", async () => {
     const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training({ medals: ["first_workout", "streak_3"] })) }));
     const page = await openMine(server.ask);
