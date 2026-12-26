@@ -23,9 +23,11 @@ for (const name of positionals.length > 0 ? positionals : every) {
   const file = readMovement(name);
   const runs = runsOf(file, values.held ? HELD : FITS);
   const fitted = fitQuality(file, runs);
-  const made = quality(fitted, file.quality.steady);
+  const made = quality(fitted, file.quality);
   const movement = { ...file, quality: made };
   console.log(`\n${name}: range room ${String(made.range.room)} (95 in 100 within ${r2(fitted.range.seen)}, ${String(fitted.range.reps)} reps, ${String(fitted.range.sets)} sets)${made.range.room === file.quality.range.room ? "" : ` [the file says ${String(file.quality.range.room)}]`}`);
+  const { back } = fitted;
+  console.log(`  ${"how far each came back".padEnd(20)} ${back.used ? `room ${String(back.room)}` : "not used"} (95 in 100 within ${r2(back.seen)}, ${String(back.reps)} reps, ${String(back.sets)} sets)${(made.back?.room ?? null) === (file.quality.back?.room ?? null) ? "" : ` [the file says ${String(file.quality.back?.room ?? "nothing")}]`}`);
   for (const s of fitted.steady) {
     const written = file.quality.steady.find((x) => x.rule === s.rule)?.room;
     console.log(`  ${s.rule.padEnd(20)} ${s.used ? `room ${String(s.room)}` : "not used"} (99 in 100 within ${r2(s.seen)} of its line, ${String(s.reps)} reps, ${String(s.sets)} sets)${s.used && written !== s.room ? ` [the file says ${String(written)}]` : ""}`);
@@ -37,7 +39,7 @@ for (const name of positionals.length > 0 ? positionals : every) {
     if (r.run.replay !== null && from !== undefined) all.push({ score: r.score, from });
     const low = Math.min(r.score, r.leftOut ?? 100);
     if (r.run.replay === null ? low < 95 : low < 80 || Math.abs(r.score - (from ?? r.score)) > 5) {
-      const parts = r.quality.reps.map((q) => `${String(q.score)}(${String(q.range)}/${String(q.tempo)}/${String(q.stability ?? "-")})`).join(" ");
+      const parts = r.quality.reps.map((q) => `${String(q.score)}(${String(q.range)}${q.back === null ? "" : ` back ${r2(q.back)}`}/${String(q.tempo)}/${String(q.stability ?? "-")})`).join(" ");
       console.log(`  ${(r.run.replay?.name ?? "AS FILMED").padEnd(24)} ${r.run.label.padEnd(44)} score ${String(r.score)}, its person left out ${r.leftOut === null ? "-" : String(r.leftOut)}${r.run.replay === null ? "" : `, as filmed ${String(from ?? "-")}`} | ${parts}${r.quality.moved === null ? "" : ` | ${r.quality.moved}`}`);
     }
   }

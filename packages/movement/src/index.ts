@@ -58,6 +58,7 @@ export {
   type RepDrive,
   type RepResult,
   type Verdict,
+  type WayBack,
 } from "./movement/matcher.js";
 export { FORM_SEEN, FORM_SEEN_FOR, OUT_OF_BOTTOM, SIDE_ON, checkExercise, checkedOf, formOf, mistakeReading, sideOn, turnOf, type FormCheck, type FormFrame, type FormStatus } from "./movement/form.js";
 export { HOLD_LIMITS, HoldMatcher, checkHold, heldNow, heldOf, type HeldPicture, type HoldFrame, type HoldLimits, type HoldResult } from "./movement/hold.js";

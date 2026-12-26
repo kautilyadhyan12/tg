@@ -11,18 +11,18 @@ const text = (path: string): string => readFileSync(join(import.meta.dirname, ".
 const madeOf = (id: string): string => createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${readExercise(id).movement}.json`)).digest("hex");
 
 const PINS = [
-  ["close_grip_kettlebell_floor_press", 4, "13dd2cf2fd889f11136610cb0d2fb7801806755ac6d0453156345e59787cafd3"],
-  ["decline_barbell_bench_press", 4, "a99379f62fbe70dffc1ab31ab198b09c3c358dee4a6d4fa4c20850d5a8deca22"],
-  ["decline_dumbbell_bench_press", 4, "56d832fd50bae0cde9e9263407a2b5e5e42ff8de45f6fd33d6e0c0e5c532bc0a"],
-  ["decline_dumbbell_chest_fly", 2, "e3e342cdb117d4aaad2db0d0b208c6e191b99b1ab85797c7d6dc7ace6594c13c"],
-  ["dumbbell_overhead_triceps_extension", 3, "8f87f6da0f18ce78c12d44cf2fdec13c5f4d47b22bc7c9ceae10a8d929964d71"],
-  ["flat_bench_press_close_grip", 4, "d079dddc6dab8f68bf63b5862ce57de2d4c60d0aa7476dc67cc1e8ab5f2c26bf"],
-  ["flat_bench_press_medium_grip", 4, "4e00e31d8875c2a00731fe1370b1bc3549b94209e296a1a8c18e311b6fb69b0f"],
-  ["flat_bench_press_wide_grip", 4, "4f3c2fc51c0ee95b3cbbbcd7f59cfb23e5a27454ab005347a053658920b5e832"],
-  ["incline_barbell_bench_press", 4, "2a80bd6d164e8b1bd7a9659bb41d961d6d4381274c9230674293dc8d7eed727f"],
-  ["incline_dumbbell_chest_fly", 2, "c012a7734d8142d0b9de0a83f98fdf3616d16f8f7903595ff0b08921baeecb7e"],
-  ["incline_dumbbell_triceps_extension", 3, "caa29e3e4b8e268da2e3015a245cf31a21de50535d846a65451c3f666290d827"],
-  ["lying_ez_bar_triceps_extension", 3, "91098b7805e4e314d90f4c8f4bfbacb7a5e181fffc281bebd575bd0624792a3f"],
+  ["close_grip_kettlebell_floor_press", 5, "fbbb0ae940d5ccfe8eba3cf68f607051264da01f87f759d807ce7caea6e8833b"],
+  ["decline_barbell_bench_press", 5, "496dc39e1750b76551c9681a0ed7d4162ad700b72ca43e20bc5f45930e523467"],
+  ["decline_dumbbell_bench_press", 5, "7f577ea37ca0285cf4fa6956a90f150d556ee427384cbfa9fc1d6506901efaf9"],
+  ["decline_dumbbell_chest_fly", 3, "04cb82efd34eeb460e651ca63e1be40850059dc6cbd7489daf3b3d94e263ade7"],
+  ["dumbbell_overhead_triceps_extension", 4, "cf269126e72ed83a53095eccc850ead8e7a2bc6fc1f893e08cddc5549986b1ac"],
+  ["flat_bench_press_close_grip", 5, "1ee00ffbdfaa7861bfd573b9e1b8afe953359d353d536867bb532703a62e2e88"],
+  ["flat_bench_press_medium_grip", 5, "cc693232ed7af7eef4db8d472038a980dfdda041fc4233eae130eed67bd7841f"],
+  ["flat_bench_press_wide_grip", 5, "b10f503bc8ac3fb40e4d6245a83a8362ce0671d2fb89866cd2366dfa59e781d8"],
+  ["incline_barbell_bench_press", 5, "7cc89776c1e9548cac3c51eeb7b3252360ed31a7cea4317b5e35e73b498fa20a"],
+  ["incline_dumbbell_chest_fly", 3, "084b813e477e74492600a4c381616e8086afcd1e48891cb84c8b42999a14a6e4"],
+  ["incline_dumbbell_triceps_extension", 4, "43cffdd451888eca7c2cfe60786c0c3552cfd0a3f514705d2a5b578679095eb9"],
+  ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

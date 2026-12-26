@@ -215,7 +215,19 @@ describe("a rep seen from where the phone stood before is never held against one
     const places = (frames: readonly MovementFrame[]): number[] => played(movement, frames).run.reps.filter((r) => r.verdict === "counted").map((r) => r.drive.place);
     const left = places(withLeadIn(furtherBack(videoOf(member))).frames);
     expect(left).toEqual(left.map(() => 0));
-    expect(places(pickedUp(member, nobodyFor("prisoner_squat_2"), movement).frames)).toEqual(left.map((_, k) => (k === 0 ? 0 : 1)));
+    const picked = pickedUp(member, nobodyFor("prisoner_squat_2"), movement).frames;
+    expect(places(picked)).toEqual(left.map((_, k) => (k === 0 ? 0 : 1)));
+    // Nor does the first rep from the new place tell how far the one before the phone moved came back (65k).
+    const before = played(movement, picked).run.reps.map((r) => r.drive.before.length);
+    expect(before).toEqual(before.map((_, k) => (k < 2 ? 0 : 1)));
+  });
+
+  it("two arms' reps joined in one: each arm's own is of the new place too, or its reps from there would be held against those from before (65k, round one)", () => {
+    const movement = readMovement("curl");
+    const reps = played(movement, pickedUp("preacher_curl_ez_bar_0", nobodyFor("prisoner_squat_2"), movement).frames).run.reps.filter((r) => r.verdict === "counted");
+    expect(reps.map((r) => r.drive.place)).toEqual(reps.map((_, k) => (k === 0 ? 0 : 1)));
+    expect(reps.length).toBeGreaterThan(2);
+    expect(reps.map((r) => r.drive.other?.drive.place)).toEqual(reps.map((r) => r.drive.place));
   });
 });
 

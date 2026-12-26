@@ -262,13 +262,13 @@ describe("each exercise's camera file: every mistake of its research file, marke
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["conventional_barbell_deadlift", 3, "7da9ef68b59f58e49d3ada09fef79bf9376a568239d2bfb98322a086d7ea4975"],
-    ["sumo_barbell_deadlift", 3, "1d2a31d9927e1d4bd11616723a8087040a7665ea7471cc176c9f828609e690f8"],
-    ["kettlebell_deadlift", 3, "6e34bef35ba7a01f8d3ef65a6aeeb5d6e13ddc06388b015b361b467d8349451b"],
-    ["barbell_rack_pull", 3, "116d24aff5b822f2c8a71b594a0581a891106657578299732bf877d3a82d368e"],
-    ["pvc_snatch_grip_deadlift", 3, "039038675fc7e7b5c0d95aace6283d1f8fe376548afb94822a353412a3364ac5"],
-    ["barbell_romanian_deadlift", 3, "9d1306390df24df99a82bf15ba32720fb1d588c77a13171d85465f1dd883216d"],
-    ["dumbbell_romanian_deadlift", 3, "33c659a845115607843923e6981b362201bcc0478b2339e1deaf2a0d356415ea"],
+    ["conventional_barbell_deadlift", 4, "9054b0fc0fc9beeaeaebad98b5d83a538e697f05e663d83a179c8701be80fecc"],
+    ["sumo_barbell_deadlift", 4, "45b221ed7cc1ecfba02190ce304047713f2fdaa9eae77ed4ec9e466e35f854d9"],
+    ["kettlebell_deadlift", 4, "febdfd4e69ef4de7d73eab97496e7741b5e1f933775fac4b4ef2458a404e48b8"],
+    ["barbell_rack_pull", 4, "d868dee963348a542d4a8052b3fe3eda47b5a2355bf868e52a5897b5c2dee0e0"],
+    ["pvc_snatch_grip_deadlift", 4, "fc2a71ca9f9b7aaef18e9059dbecf25ec052c9d51a14e09091c956106b969610"],
+    ["barbell_romanian_deadlift", 4, "19c494d21ed84af83a64c1ae5ff1ecaba90d1212d241881e58dd3577bc4b5c4a"],
+    ["dumbbell_romanian_deadlift", 4, "11df8629aa9ef8833911d534dcd76a15a1545972614497dda0ddac27d46d62cb"],
   ] as const)("%s: its file and the deadlift's are what version %i was made from", (id, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/deadlift.json")).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

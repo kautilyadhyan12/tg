@@ -1187,8 +1187,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       `rulings/2026-12-25-65i-plan.md`, spec Part 2 §13.10; after 65g). Three jobs, in order, each on Opus 5.6 xhigh; its first line is in `handoff/2026-12-25-65i-plan.md`.
       - 65i-a. [x] **The score for every camera exercise** — merged 2026-12-26 (PR #905).
       - 65i-b. [x] **The server keeps each rep's numbers** — merged 2026-12-26 (PR #910).
-      - 65k. [ ] **How far each rep comes back** (65i-a's review; §13.10.12; before the form report: Kd, 2026-12-26, `rulings/2026-12-26-65i-b.md`): arms
-        not straightened, a press not locked out, a squat not stood up score 100 today. A reading of its own, proven on the kept videos. Ordinary.
+      - 65k. [x] **How far each rep comes back** — merged 2026-12-26 (PR #912).
       - 65i-c. [ ] **The form report** (§13.10.4; Kd's drawing `docs/design/phone/pages/form-report.webp`): the Form box's rows and each exercise's
         report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b and 65k.
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
