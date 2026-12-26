@@ -245,10 +245,15 @@ export const gymSales = pgTable(
     lineNo: smallint("line_no").notNull().default(1),
     /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
+    /** Its own number in a run the law asks for (0302; 30a-ii); both null where it has only the receipt's. */
+    paperSeries: text("paper_series"),
+    paperNumber: integer("paper_number"),
     createdAt: createdAt(),
   },
   (t) => [
     foreignKey({ name: "gym_sales_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
+    check("gym_sales_paper_check", sql`(${t.paperSeries} IS NULL) = (${t.paperNumber} IS NULL) AND (${t.paperSeries} IS NULL OR (${t.paperSeries} IN ('INV', 'BOS', 'F') AND ${t.paperNumber} >= 1))`),
+    unique("gym_sales_paper_uq").on(t.gymId, t.paperSeries, t.paperNumber, t.lineNo),
     check("gym_sales_line_no_check", sql`${t.lineNo} BETWEEN 1 AND 20`),
     unique("gym_sales_basket_product_uq").on(t.gymId, t.receiptNumber, t.productId),
     check(
@@ -335,10 +340,15 @@ export const gymSaleRefunds = pgTable(
     pressId: uuid("press_id"),
     /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
+    /** Its own number in a run the law asks for (0302; 30a-ii); both null where it has only the receipt's. */
+    paperSeries: text("paper_series"),
+    paperNumber: integer("paper_number"),
     createdAt: createdAt(),
   },
   (t) => [
     foreignKey({ name: "gym_sale_refunds_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
+    check("gym_sale_refunds_paper_check", sql`(${t.paperSeries} IS NULL) = (${t.paperNumber} IS NULL) AND (${t.paperSeries} IS NULL OR (${t.paperSeries} IN ('CN', 'R') AND ${t.paperNumber} >= 1))`),
+    unique("gym_sale_refunds_paper_uq").on(t.gymId, t.paperSeries, t.paperNumber),
     unique("gym_sale_refunds_receipt_uq").on(t.gymId, t.receiptNumber),
     unique("gym_sale_refunds_request_uq").on(t.gymId, t.requestKey, t.saleId),
     index("gym_sale_refunds_press_idx").on(t.pressId).where(sql`${t.pressId} IS NOT NULL`),

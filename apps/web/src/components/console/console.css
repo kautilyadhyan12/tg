@@ -1643,11 +1643,23 @@
   padding: 4px 0;
 }
 .c-receipt-total {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--t1);
   padding-top: 8px;
   margin-top: 4px;
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 700;
 }
+/* The business in the middle at the top, then the paper's name in capitals over a line, as on the printed paper. */
+.c-receipt-head { display: flex; flex-direction: column; gap: 2px; text-align: center; padding-bottom: 10px; border-bottom: 2px solid var(--t1); }
+.c-receipt-name { font-size: 20px; line-height: 26px; font-weight: 700; color: var(--t1); overflow-wrap: anywhere; }
+.c-receipt-kind { margin-top: 10px; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--t1); }
+.c-receipt-void { margin-top: 10px; padding: 6px 8px; border: 2px solid var(--bad); border-radius: 6px; text-align: center; color: var(--bad); }
+.c-receipt-meta { padding: 8px 0 10px; }
+.c-receipt-meta .c-receipt-line { padding: 2px 0; }
+.c-receipt-cols { padding-bottom: 6px; margin-bottom: 2px; border-bottom: 1px solid var(--t1); font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--t1); }
+.c-receipt-notes { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.c-receipt-thanks { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--line); text-align: center; }
 
 /* ── The second look's building blocks (V1-b; the Main board, spec Part 3 §17.10) ── */
 

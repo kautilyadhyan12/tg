@@ -24,6 +24,7 @@ import {
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { saveTaxDetails } from "../src/modules/orgs/taxDetails/repo.js";
 import { DOWNLOAD_PAGE } from "../src/modules/orgs/paymentsDownload/repo.js";
 import * as downloadService from "../src/modules/orgs/paymentsDownload/service.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -300,11 +301,11 @@ d("download payments (real Postgres)", () => {
       expect(disposition).toBe("All payments to 15 Oct 2026.xlsx");
       expect(JSON.stringify(sheets)).not.toMatch(new RegExp(theirs.join("|")));
       expect(sheetOf(sheets, "Payments")).toEqual([
-        ["Date", "Receipt", "Type", "Person", "Paid by", "Details", "Refund of receipt", "Reason for refund", "Payment method", "Amount (USD)", "Tax (USD)", "Amount counted (USD)", "Status", "Recorded by", "Tax numbers on receipt"],
-        ["2026-10-15", 1, "Membership payment", "Maya Patel", null, "Gold Monthly · 15 Oct – 14 Nov 2026", null, null, "Cash", 54.13, 4.13, 54.13, "Part refunded", "Pd worst-owner", null],
-        ["2026-10-15", 2, "Membership refund", "Maya Patel", null, "Gold Monthly · 15 Oct – 14 Nov 2026", 1, "Paid twice", "Cash", -10, -0.76, -10, null, "Pd worst-owner", null],
-        ["2026-10-15", 3, "Product sale", "Walk-in", null, "1 × Water", null, null, "Cash", 2.5, 0, 2.5, null, "Pd worst-owner", null],
-        ["2026-10-15", 4, "Product sale", "Maya Patel", null, "1 × Water", null, null, "Cash", 2.5, 0, 2.5, null, "Pd worst-owner", null],
+        ["Date", "Receipt", "Type", "Person", "Paid by", "Details", "Refund of receipt", "Reason for refund", "Payment method", "Amount (USD)", "Tax (USD)", "Amount counted (USD)", "Status", "Recorded by", "Tax numbers on receipt", "Invoice or credit note number"],
+        ["2026-10-15", 1, "Membership payment", "Maya Patel", null, "Gold Monthly · 15 Oct – 14 Nov 2026", null, null, "Cash", 54.13, 4.13, 54.13, "Part refunded", "Pd worst-owner", null, null],
+        ["2026-10-15", 2, "Membership refund", "Maya Patel", null, "Gold Monthly · 15 Oct – 14 Nov 2026", 1, "Paid twice", "Cash", -10, -0.76, -10, null, "Pd worst-owner", null, null],
+        ["2026-10-15", 3, "Product sale", "Walk-in", null, "1 × Water", null, null, "Cash", 2.5, 0, 2.5, null, "Pd worst-owner", null, null],
+        ["2026-10-15", 4, "Product sale", "Maya Patel", null, "1 × Water", null, null, "Cash", 2.5, 0, 2.5, null, "Pd worst-owner", null, null],
       ]);
       expect(sheetOf(sheets, "Totals")).toEqual([
         ["Totals", "USD"],
@@ -365,9 +366,9 @@ d("download payments (real Postgres)", () => {
       const today = await download(gymId, owner.cookies, { from: "2026-10-15", to: "2026-10-15" });
       expect(today.disposition).toBe("Payments 15 Oct 2026.xlsx");
       expect(sheetOf(today.sheets, "Payments").slice(1)).toEqual([
-        ["2026-10-15", 2, "Product sale", "Walk-in", null, "1 × Protein bar", null, null, "Cash", 12, 0, 0, "Voided · Recorded by mistake", "Pd days-owner", null],
-        ["2026-10-15", 3, "Product sale", "Walk-in", null, "1 × Protein bar", null, null, "Cash", 12, 0, 12, "Part refunded", "Pd days-owner", null],
-        ["2026-10-15", 4, "Product refund", "Walk-in", null, "Protein bar", 3, "Faulty or damaged", "Cash", -6, 0, -6, null, "Pd days-owner", null],
+        ["2026-10-15", 2, "Product sale", "Walk-in", null, "1 × Protein bar", null, null, "Cash", 12, 0, 0, "Voided · Recorded by mistake", "Pd days-owner", null, null],
+        ["2026-10-15", 3, "Product sale", "Walk-in", null, "1 × Protein bar", null, null, "Cash", 12, 0, 12, "Part refunded", "Pd days-owner", null, null],
+        ["2026-10-15", 4, "Product refund", "Walk-in", null, "Protein bar", 3, "Faulty or damaged", "Cash", -6, 0, -6, null, "Pd days-owner", null, null],
       ]);
 
       // Both days: yesterday's first, and the formula is only ever text.
@@ -465,8 +466,8 @@ d("download payments (real Postgres)", () => {
 
       const both = await download(gymId, owner.cookies, { from: "2026-10-14", to: "2026-10-15" });
       const rows = sheetOf(both.sheets, "Payments");
-      expect(rows[0]).toEqual(["Date", "Receipt", "Type", "Person", "Paid by", "Details", "Refund of receipt", "Reason for refund", "Payment method", "Amount", "Tax", "Amount counted", "Status", "Recorded by", "Tax numbers on receipt", "Currency"]);
-      expect(rows.slice(1).map((r) => [r[1], r[9], r[15]])).toEqual([
+      expect(rows[0]).toEqual(["Date", "Receipt", "Type", "Person", "Paid by", "Details", "Refund of receipt", "Reason for refund", "Payment method", "Amount", "Tax", "Amount counted", "Status", "Recorded by", "Tax numbers on receipt", "Invoice or credit note number", "Currency"]);
+      expect(rows.slice(1).map((r) => [r[1], r[9], r[16]])).toEqual([
         [1, 2.5, "EUR"],
         [2, 2.5, "USD"],
       ]);
@@ -478,6 +479,32 @@ d("download payments (real Postgres)", () => {
       const euroOnly = await download(gymId, owner.cookies, { from: "2026-10-14", to: "2026-10-14" });
       expect(sheetOf(euroOnly.sheets, "Payments")[0]?.[9]).toBe("Amount (EUR)");
       expect(sheetOf(euroOnly.sheets, "Totals").at(-1)?.[0]).toBe("Voided transactions are listed and count 0.");
+    },
+    T,
+  );
+
+  it(
+    "India (30a-ii): a paper with a number of its own shows it in the file's last column, and a plain receipt shows none",
+    async () => {
+      const owner = await makeUser("paper-owner");
+      const gymId = await makeGym(owner, "Pd Paper Gym");
+      const water = await addProduct(gymId, owner.cookies, "Water", 250);
+      await sold(gymId, owner.cookies, water.id, 250);
+      await sql`UPDATE gyms SET country = 'IN' WHERE id = ${gymId}`;
+      await sql.begin((tx) => saveTaxDetails(tx, gymId, { registeredName: null, numbers: [{ kind: "gstin", label: null, value: "27AAACI4798L3ZW", taxRateId: null }], gstRegistration: "registered" }));
+      const chai = await addProduct(gymId, owner.cookies, "Chai", 250);
+      const second = await sold(gymId, owner.cookies, chai.id, 250);
+      await sold(gymId, owner.cookies, chai.id, 250);
+      await refundSale(gymId, second, owner.cookies, 100);
+      const rows = sheetOf((await download(gymId, owner.cookies)).sheets, "Payments");
+      expect(rows[0]?.[15]).toBe("Invoice or credit note number");
+      // Chai charges no tax: a bill of supply, and money back on one is a plain refund receipt.
+      expect(rows.slice(1).map((r) => [r[1], r[2], r[15]])).toEqual([
+        [1, "Product sale", null],
+        [2, "Product sale", "BOS-1"],
+        [3, "Product sale", "BOS-2"],
+        [4, "Product refund", null],
+      ]);
     },
     T,
   );

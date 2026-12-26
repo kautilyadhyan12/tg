@@ -140,6 +140,7 @@ export async function file(deps: PaymentsDownloadDeps, userId: string, gymId: st
           { kind: "text", value: line.status },
           { kind: "text", value: line.by },
           { kind: "text", value: line.taxNumbers },
+          { kind: "text", value: line.paper },
           ...currency,
         ];
       });

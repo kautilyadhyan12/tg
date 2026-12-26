@@ -11,6 +11,7 @@
 // Social Security number is refused, so it is never printed on a receipt (Kd, 2026-12-25).
 import { z } from "zod";
 import type { SupportedCountry } from "./orgs.js";
+import { gstRegistrationSchema, type GstRegistration } from "./papers.js";
 import { VISIBLE_TEXT } from "./visibleText.js";
 
 /** How many a business can keep in all: more than its own, one for each of its ten taxes and its licence numbers. */
@@ -117,10 +118,23 @@ export const taxDetailsSchema = z
     /** The name the business is registered under; null where it typed none. */
     registeredName: z.string().min(1).max(REGISTERED_NAME_MAX).regex(VISIBLE_TEXT).nullable(),
     numbers: z.array(taxNumberSchema).max(TAX_NUMBERS_MAX),
+    /** India only (30a-ii): how the business is registered for GST, which names and numbers its papers; null where it
+     *  has not said, and everywhere else. */
+    gstRegistration: gstRegistrationSchema.nullable().default(null),
   })
   .strict();
 export type TaxDetails = z.infer<typeof taxDetailsSchema>;
-export const NO_TAX_DETAILS: TaxDetails = { registeredName: null, numbers: [] };
+/** AS THEY ARE SENT to a console or a phone, in the shape 30a-i gave them. An app already on a phone reads this object
+ *  strictly and refuses one with a field it does not know, so India's pick is sent beside it (`gstRegistration` on the
+ *  business), never inside it. */
+export const taxDetailsSentSchema = z
+  .object({ registeredName: z.string().min(1).max(REGISTERED_NAME_MAX).regex(VISIBLE_TEXT).nullable(), numbers: z.array(taxNumberSchema).max(TAX_NUMBERS_MAX) })
+  .strict();
+export type TaxDetailsSent = z.infer<typeof taxDetailsSentSchema>;
+export const taxDetailsSent = (details: TaxDetails): TaxDetailsSent => ({ registeredName: details.registeredName, numbers: details.numbers });
+export const NO_TAX_DETAILS: TaxDetails = { registeredName: null, numbers: [], gstRegistration: null };
+/** Tax details as they are compared and judged against: with no pick said, none. */
+export type HeldTaxDetails = Pick<TaxDetails, "registeredName" | "numbers"> & { gstRegistration?: GstRegistration | null };
 
 /** As they are typed: loose, so what is wrong with one is said in a sentence (`readTaxDetails`). */
 const typedNumberSchema = z
@@ -131,7 +145,14 @@ const typedNumberSchema = z
     taxRateId: z.uuid().nullable().default(null),
   })
   .strict();
-const typedDetailsSchema = z.object({ registeredName: z.string().max(REGISTERED_NAME_MAX * 2).nullable(), numbers: z.array(typedNumberSchema).max(TAX_NUMBERS_MAX) }).strict();
+const typedDetailsSchema = z
+  .object({
+    registeredName: z.string().max(REGISTERED_NAME_MAX * 2).nullable(),
+    numbers: z.array(typedNumberSchema).max(TAX_NUMBERS_MAX),
+    /** Left out by a form that does not ask it: what the business has stays. */
+    gstRegistration: gstRegistrationSchema.nullable().optional(),
+  })
+  .strict();
 export type TypedTaxDetails = z.input<typeof typedDetailsSchema>;
 
 /** As they are sent: all of them as they are to be, with `was`, the ones the page was showing. They are typed on three
@@ -259,7 +280,7 @@ export function readNumberOfTax(
   if (typed === null || typed.trim() === "") return { ok: true, numbers: next };
   if (next.length > TAX_NUMBERS_MAX) return { ok: false, problem: "too_many_numbers" };
   const mine = numberOfTax(next, country, tax);
-  const read = readTaxDetails({ registeredName: null, numbers: mine === null ? [] : [mine] }, country, { registeredName: null, numbers: [...numbers] }, [tax]);
+  const read = readTaxDetails({ registeredName: null, numbers: mine === null ? [] : [mine] }, country, { ...NO_TAX_DETAILS, numbers: [...numbers] }, [tax]);
   if (!read.ok) return { ok: false, problem: read.problem };
   return { ok: true, numbers: next.flatMap((n) => (n === mine ? read.details.numbers : [n])) };
 }
@@ -378,7 +399,9 @@ export type TaxDetailsProblem =
   | "too_many_licences"
   | "kind_not_here"
   | "tax_gone"
-  | "too_many_numbers";
+  | "too_many_numbers"
+  | "gstin_needed"
+  | "gstin_not_registered";
 
 export const TAX_DETAILS_WORDS: Readonly<Record<TaxDetailsProblem, string>> = {
   registered_name: `Your registered name can have up to ${String(REGISTERED_NAME_MAX)} characters.`,
@@ -398,6 +421,8 @@ export const TAX_DETAILS_WORDS: Readonly<Record<TaxDetailsProblem, string>> = {
   kind_not_here: "That kind of number isn't used in your country. Remove it, or add it under another name.",
   tax_gone: "One of your taxes was removed while this page was open. Reload the page and try again.",
   too_many_numbers: `Your receipts can show ${String(TAX_NUMBERS_MAX)} numbers. Remove one first.`,
+  gstin_needed: "A business registered for GST must show its GSTIN. Type your GSTIN, or answer No.",
+  gstin_not_registered: "A business with a GSTIN is registered for GST. Answer Yes, or remove the GSTIN.",
 };
 /** Said where the numbers changed on another page after this one was opened: this one now shows the newest. */
 export const TAX_NUMBERS_MOVED_ON = "Your tax numbers were changed on another page. Check them here, then save again.";
@@ -459,7 +484,7 @@ const GSTIN_SHAPED = /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
 export function readTaxDetails(
   typed: TypedTaxDetails,
   country: string | null | undefined,
-  held: TaxDetails = NO_TAX_DETAILS,
+  held: HeldTaxDetails = NO_TAX_DETAILS,
   taxes: readonly NamedTax[] = [],
 ): { ok: true; details: TaxDetails } | { ok: false; index: number | null; problem: TaxDetailsProblem } {
   const registeredName = typed.registeredName === null ? "" : oneLine(typed.registeredName);
@@ -502,13 +527,34 @@ export function readTaxDetails(
     numbers.push(kept);
     if (numbers.filter(isLicence).length > Math.max(LICENCE_NUMBERS_MAX, held.numbers.filter(isLicence).length)) return wrong("too_many_licences");
   }
-  return { ok: true, details: { registeredName: registeredName === "" ? null : registeredName, numbers } };
+  // India's pick goes with its GSTIN: a registered business has one, and one that is not registered has none. A form
+  // that does not ask the pick leaves it as it is, and where that form took the GSTIN off or put one on, the pick that
+  // no longer fits goes: its papers are plain receipts until the business picks again.
+  let gstRegistration: GstRegistration | null = null;
+  if (countryOf(country) === "IN") {
+    const asked = typed.gstRegistration !== undefined;
+    gstRegistration = typed.gstRegistration === undefined ? (held.gstRegistration ?? null) : typed.gstRegistration;
+    const hasGstin = numbers.some((n) => n.kind === "gstin");
+    const fits = gstRegistration === null || (gstRegistration === "not_registered") !== hasGstin;
+    if (!fits && asked) return { ok: false, index: null, problem: hasGstin ? "gstin_not_registered" : "gstin_needed" };
+    if (!fits) gstRegistration = null;
+  }
+  return { ok: true, details: { registeredName: registeredName === "" ? null : registeredName, numbers, gstRegistration } };
+}
+
+/** India's pick beside numbers changed by a form that does not ask it: one that no longer fits the GSTIN goes. */
+export function fitGstRegistration(details: TaxDetails, country: string | null | undefined): TaxDetails {
+  if (countryOf(country) !== "IN") return details.gstRegistration === null ? details : { ...details, gstRegistration: null };
+  const hasGstin = details.numbers.some((n) => n.kind === "gstin");
+  const fits = details.gstRegistration === null || (details.gstRegistration === "not_registered") !== hasGstin;
+  return fits ? details : { ...details, gstRegistration: null };
 }
 
 const sameNumber = (a: TaxNumber, b: TaxNumber): boolean => a.kind === b.kind && a.label === b.label && a.value === b.value && a.taxRateId === b.taxRateId;
 
-export const sameTaxDetails = (a: TaxDetails, b: TaxDetails): boolean =>
+export const sameTaxDetails = (a: HeldTaxDetails, b: HeldTaxDetails): boolean =>
   a.registeredName === b.registeredName &&
+  (a.gstRegistration ?? null) === (b.gstRegistration ?? null) &&
   a.numbers.length === b.numbers.length &&
   a.numbers.every((n, i) => {
     const other = b.numbers[i];
