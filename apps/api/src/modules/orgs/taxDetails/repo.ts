@@ -8,16 +8,17 @@ import { NO_TAX_DETAILS, licenceNumbersOf, taxDetailsSchema, taxNumberLabel, typ
 interface RawTaxDetails {
   registered_name: string | null;
   numbers: unknown;
+  gst_registration: string | null;
 }
 
 /** Kept JSON, parsed as any outside value is. */
 const detailsOf = (row: RawTaxDetails | undefined): TaxDetails =>
-  row === undefined ? NO_TAX_DETAILS : taxDetailsSchema.parse({ registeredName: row.registered_name, numbers: row.numbers });
+  row === undefined ? NO_TAX_DETAILS : taxDetailsSchema.parse({ registeredName: row.registered_name, numbers: row.numbers, gstRegistration: row.gst_registration });
 
 /** What the gym's next receipt will show; none until it saves some. */
 export async function taxDetailsNow(sql: Sql | TransactionSql, gymId: string): Promise<TaxDetails> {
   const [row] = await sql<RawTaxDetails[]>`
-    SELECT d.registered_name, d.numbers
+    SELECT d.registered_name, d.numbers, d.gst_registration
     FROM gyms g JOIN gym_tax_details d ON d.gym_id = g.id AND d.id = g.tax_details_id
     WHERE g.id = ${gymId}`;
   return detailsOf(row);
@@ -32,7 +33,7 @@ export async function taxNames(sql: Sql | TransactionSql, gymId: string): Promis
 /** What the gym had when this receipt was written; none for one from before it saved any. */
 export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: number): Promise<TaxDetails> {
   const [row] = await sql<RawTaxDetails[]>`
-    SELECT d.registered_name, d.numbers
+    SELECT d.registered_name, d.numbers, d.gst_registration
     FROM gym_tax_details d
     WHERE d.gym_id = ${gymId} AND d.id IN (
       SELECT tax_details_id FROM gym_sales WHERE gym_id = ${gymId} AND receipt_number = ${number}
@@ -43,8 +44,8 @@ export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: numbe
 }
 
 const sameList = (a: readonly TaxNumber[], b: readonly TaxNumber[]): boolean => JSON.stringify(a) === JSON.stringify(b);
-/** Which of the three changed, for the sentence Staff activity and the owners' email say: the registered name, the
- *  licence numbers, the tax numbers, joined with "+". */
+/** Which of the four changed, for the sentence Staff activity and the owners' email say: the registered name, the
+ *  licence numbers, the tax numbers, India's answer about GST, joined with "+". */
 export function taxDetailsChanged(before: TaxDetails, after: TaxDetails): string {
   const [licBefore, licAfter] = [licenceNumbersOf(before.numbers), licenceNumbersOf(after.numbers)];
   const taxOnly = (all: readonly TaxNumber[], licences: readonly TaxNumber[]) => all.filter((n) => !licences.includes(n));
@@ -52,6 +53,7 @@ export function taxDetailsChanged(before: TaxDetails, after: TaxDetails): string
     before.registeredName === after.registeredName ? null : "registered_name",
     sameList(licBefore, licAfter) ? null : "licences",
     sameList(taxOnly(before.numbers, licBefore), taxOnly(after.numbers, licAfter)) ? null : "tax_numbers",
+    before.gstRegistration === after.gstRegistration ? null : "gst_registration",
   ]
     .filter((part) => part !== null)
     .join("+");
@@ -75,14 +77,14 @@ export const taxDetailsNote = (gymId: string, actorUserId: string, before: TaxDe
 /** Saves them as the gym's own from now on, under the gym's row lock the caller holds: a receipt taken at the same
  *  instant waits for that lock in `nextReceipt`, and has either all of the old ones or all of the new. */
 export async function saveTaxDetails(tx: TransactionSql, gymId: string, details: TaxDetails): Promise<void> {
-  if (details.registeredName === null && details.numbers.length === 0) {
+  if (details.registeredName === null && details.numbers.length === 0 && details.gstRegistration === null) {
     await tx`UPDATE gyms SET tax_details_id = NULL WHERE id = ${gymId}`;
     return;
   }
   await tx`
     WITH d AS (
-      INSERT INTO gym_tax_details (gym_id, registered_name, numbers)
-      VALUES (${gymId}, ${details.registeredName}, ${tx.json(details.numbers)})
+      INSERT INTO gym_tax_details (gym_id, registered_name, numbers, gst_registration)
+      VALUES (${gymId}, ${details.registeredName}, ${tx.json(details.numbers)}, ${details.gstRegistration})
       RETURNING id)
     UPDATE gyms SET tax_details_id = d.id FROM d WHERE gyms.id = ${gymId}`;
 }

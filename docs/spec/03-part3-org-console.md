@@ -4864,6 +4864,77 @@ Japan: Stripe's guides only, not the tax offices' pages. The other apps: PushPre
 Mindbody "Point of Sale screen" and "Staff permissions: Settings", Gymdesk "Set up billing and payment processing",
 Glofox's sales tax pages for the United States and Canada, Wodify "Charging sales tax".
 
+**What 30a-ii built** (`rulings/2026-12-26-30a-ii.md`). A paper's own name and number, where its country's law gives it
+one. Where this part and the plan above differ, this part stands.
+- **India: whether the business is registered for GST**, answered once in the Taxes box, on Sell › Tax and
+  Memberships › Tax alike, as accounting software in India asks it (Kd, 2026-12-26, `rulings/2026-12-26-30a-ii.md`):
+  "Is your business registered for GST?" **Yes** ("You have a GSTIN. Your customers get a tax invoice.") or **No**
+  ("Your customers get a receipt."). Yes asks for the GSTIN and shows one tick box, "My business is under the
+  composition scheme" ("Tick this only if your GST certificate says Composition. You don't add GST to your prices, and
+  your customers get a bill of supply."). No shows no GSTIN box, and takes a GSTIN off after asking. A business that
+  already has its GSTIN opens on Yes. The three are saved as `registered`, `composition` and `not_registered`, and
+  read back as "Registered for GST. Your customers get a tax invoice.", "Registered for GST under the composition
+  scheme. Your customers get a bill of supply." and "Not registered for GST". A business that has not answered reads
+  "Is your business registered for GST? Answer once, so your customers get the right receipt." with the button Set up
+  GST, and its papers stay receipts until it does. A composition business with a tax still charged reads "A business in the composition
+  scheme doesn't charge GST. Remove GST from your taxes below." The pick is kept with the tax numbers of its day
+  (`gym_tax_details.gst_registration`), so a paper is named by what the business was when it was given.
+- **India's papers** (`paperSeriesFor`, `packages/shared/src/papers.ts`). Registered, and the sale or bill charged a
+  tax: **Tax invoice** `INV-n`. Registered with no tax charged, or Composition scheme: **Bill of supply** `BOS-n`, a
+  composition business's with the sentence "Composition taxable person, not eligible to collect tax on supplies".
+  Money given back on a tax invoice: **Credit note** `CN-n`, which names the invoice and its day, the value before
+  tax, each tax given back and how it was given back. Money back on a bill of supply or on a receipt from before the
+  pick is a refund receipt as before, and so is money back on a tax invoice once the business has answered No (it
+  is no longer registered, so it gives no tax paper); it still says what it is for ("Refund for tax invoice INV-11").
+  Each of the three prints "Place of supply: Assam (18)", the State of the
+  business's own GSTIN (a member trains at the business). Each payment of a bill paid in parts is a tax invoice of its
+  own and says the tax inside its own money ("GST 5% in this payment"). The tax in a part, a payment or a refund, is
+  the tax up to and including it less the tax up to the parts before it (`taxesInPart`), so the parts of a bill or of
+  a product add up to exactly its tax, but for a paisa where an earlier part was voided after a later one was given
+  (a paper already handed over is never changed).
+- **A paper has one name** (`receiptFromRow` with its `links`). Each paper is named from its own row and the business
+  as it was on its own day, wherever the name is said: at its own top, on the sale that notes its refund, on the
+  refund that says what it is for. The server reads the other paper's row to say it.
+- **The numbers.** Each kind counts by itself for the business, from 1, with none twice and none skipped
+  (`gym_paper_counts`; `numberPaper` in `receipts/repo.ts`, called in the transaction that wrote the row and after
+  it, under the business's lock, so a press sent twice takes one number and a failed one gives it back). The counts
+  begin the day the pick is saved and go on if the pick is changed and changed back; papers given before keep what
+  they had. The business's one count (#57) goes on for every paper and is what every list and button shows; a paper
+  with a number of its own prints that as its title and number, and the list's number beside it ("Receipt #57", "Our
+  reference" on paper). The payments download has a last column, "Invoice or credit note number".
+- **Canada:** money back that gives GST/HST or another tax back is a **Credit note**, showing the receipt it is for
+  and its day, the value before tax and each tax given back, under the business's number. With no tax given back it
+  stays a refund receipt.
+- **Australia:** money back of GST on a **tax invoice**, by a business with its ABN on the refund's day, is an
+  **Adjustment note** for that tax invoice. Money back on a paper that was a receipt (taken before the ABN was saved,
+  or a part payment that did not finish its bill) is a refund receipt.
+- **Canada's and Australia's refunds from before 30a-ii** have no kept name, so opened again they read by this rule:
+  one that gave tax back reads "Credit note" or "Adjustment note" where the paper handed over said "Refund receipt".
+  India's and Spain's papers are named by the run their row keeps, and are never renamed.
+- **What goes out.** The business's tax details are sent in the shape 30a-i gave them (`taxDetailsSentSchema`: the
+  registered name and the numbers), because an app already on a phone refuses them with a field it does not know.
+  India's answer is sent beside them, `gstRegistration` on the business and on a save's answer, to every member of
+  staff, so staff who may not change the details still read "Not registered for GST". A GSTIN typed on a receipt by
+  a business that has not answered reads "One thing left: say whether your business is registered for GST, so your
+  customers get a tax invoice." with the button Set up GST. Changing the answer alone is noted in Staff activity as
+  "Changed the GST registration on receipts".
+- **Spain:** once the business has its NIF, receipts count by themselves (`F-n`) and refunds of them by themselves
+  (`R-n`), as Real Decreto 1619/2012 art. 6 asks of corrected ones; the names stay Receipt and Refund receipt.
+- **The United States, the United Kingdom, Ireland, France and Japan:** nothing changes.
+- **The member's app** reads the receipt it always has (`receiptForPhone` leaves out every new field).
+- **Left out, for the day a business asks** (Kd, 2026-12-26): the service code (SAC or HSN) and "Reverse charge".
+  **Moved to 30b:** the buyer's address (India from Rs 50,000 to somebody unregistered; the United Kingdom over £250).
+- **Known and open:** two locations under one GSTIN each count by themselves and would give the same INV-1 (a letter
+  for each location is the fix; no business has two yet) · the numbers do not start again each financial year, which
+  Rule 46 allows ("unique for a financial year") but accountants often expect · a sale holding taxed and untaxed
+  products is one tax invoice · a composition business that still charges a tax prints that tax on its bill of supply
+  until it removes it · Rule 46 allows a number 16 characters; the longest here, INV-2147483647, is 14.
+- **Read for it:** CGST Rules 46, 49 and 53 on cbic-gst.gov.in (an older copy; the newer site refused the
+  connection) · Spain's Real Decreto 1619/2012 arts. 6 and 15, word for word, on a published copy · Canada Revenue
+  Agency Memorandum 12-2 · the United Kingdom's VAT Notice 700/21 · the GST State codes from a published copy.
+  **Not opened on their own sites, known from summaries:** Rule 46A, the 16-character limit's wording, Canada's
+  regulation and Australia's adjustment note contents (the tax office's page refused the connection). 30d reads them.
+
 ## 15. The gym's shared page
 
 *(ADDED 2026-09-22, the same planning chat: Part 6 of Kd's planning document — his

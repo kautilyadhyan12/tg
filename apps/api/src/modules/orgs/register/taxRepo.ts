@@ -22,6 +22,7 @@ import {
   type GymTaxRate,
   type NamedTax,
   type TaxDetailsProblem,
+  fitGstRegistration,
 } from "@app/shared";
 import { insertAudit, lockOrgRow } from "../repo.js";
 import { saveTaxDetails, taxDetailsNote, taxDetailsNow, taxNames } from "../taxDetails/repo.js";
@@ -121,7 +122,7 @@ async function numbersFollow(
     if (!read.ok) return read.problem;
     numbers = read.numbers;
   }
-  const after = { ...before, numbers };
+  const after = fitGstRegistration({ ...before, numbers }, country);
   if (!sameTaxDetails(before, after)) {
     await saveTaxDetails(tx, input.gymId, after);
     await insertAudit(tx, taxDetailsNote(input.gymId, input.actorUserId, before, after));

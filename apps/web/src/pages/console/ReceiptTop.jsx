@@ -8,6 +8,9 @@ import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
 import {
+  COMPOSITION_TICK,
+  COMPOSITION_TICK_HINT,
+  GST_REGISTRATION_TITLE,
   LICENCES_FULL,
   LICENCE_ABOUT,
   NUMBERS_NOT_YOURS,
@@ -15,8 +18,15 @@ import {
   NUMBER_SAVED,
   RECEIPTS_FROM_NOW,
   REGISTERED_NAME_HINT,
+  asksGstRegistration,
   canAddLicence,
+  gstAnswerOf,
+  gstRegistrationChoices,
+  gstRegistrationOf,
+  gstRegistrationStart,
+  gstRegistrationLine,
   heldDetails,
+  withGstRegistration,
   isLicenceNumber,
   licencePatch,
   noTaxNumbers,
@@ -51,22 +61,31 @@ function Buttons({ busy, same = false, save = 'Save', onCancel }) {
 }
 
 /** The business's own number and its registered name. Emptying a number it has asks first. */
-function OwnForm({ own, registeredName, country, busy, error, fresh, onSave, onCancel }) {
+function OwnForm({ own, registeredName, gstRegistration, country, busy, error, fresh, onSave, onCancel }) {
   const id = useId();
   const [number, setNumber] = useState(own.value ?? '');
   const [name, setName] = useState(registeredName ?? '');
+  // India (30a-ii): whether the business is registered for GST, answered once; its papers are named by it. A business
+  // that already has its GSTIN starts on Yes.
+  const asksPick = asksGstRegistration(country);
+  const [pick, setPick] = useState(gstRegistrationStart(gstRegistration ?? null, own.value));
+  const answer = gstAnswerOf(pick);
+  const noNumber = asksPick && answer !== 'yes';
   // After a save refused because another page changed these, a box this person has not typed in takes the newest, so
   // pressing Save again never takes off what they did not touch.
-  const [from, setFrom] = useState({ fresh, number: own.value ?? '', name: registeredName ?? '' });
+  const [from, setFrom] = useState({ fresh, number: own.value ?? '', name: registeredName ?? '', pick: gstRegistrationStart(gstRegistration ?? null, own.value) });
   if (from.fresh !== fresh) {
-    const next = { fresh, number: own.value ?? '', name: registeredName ?? '' };
+    const next = { fresh, number: own.value ?? '', name: registeredName ?? '', pick: gstRegistrationStart(gstRegistration ?? null, own.value) };
     if (number.trim() === from.number) setNumber(next.number);
     if (name.trim() === from.name) setName(next.name);
+    if (pick === from.pick) setPick(next.pick);
     setFrom(next);
   }
   const [asking, setAsking] = useState(false);
-  const same = number.trim() === (own.value ?? '') && name.trim() === (registeredName ?? '');
-  const takesOff = own.value !== null && number.trim() === '';
+  const typedNumber = noNumber ? '' : number;
+  const same = typedNumber.trim() === (own.value ?? '') && name.trim() === (registeredName ?? '') && (!asksPick || pick === (gstRegistration ?? null));
+  const takesOff = own.value !== null && typedNumber.trim() === '';
+  const typed = { number: typedNumber, registeredName: name, ...(asksPick ? { gstRegistration: pick } : {}) };
   return (
     <form
       className="flex flex-col gap-3"
@@ -75,16 +94,41 @@ function OwnForm({ own, registeredName, country, busy, error, fresh, onSave, onC
         e.preventDefault();
         if (same || busy) return;
         if (takesOff && !asking) setAsking(true);
-        else onSave({ number, registeredName: name });
+        else onSave(typed);
       }}
     >
-      {own.name !== null ? (
+      {asksPick ? (
+        <fieldset className="flex flex-col gap-2 m-0 p-0 border-0" disabled={busy}>
+          <legend className="c-label p-0">{GST_REGISTRATION_TITLE}</legend>
+          <div className="c-choices">
+            {gstRegistrationChoices().map((choice) => (
+              <label key={choice.value} className={`c-choice${answer === choice.value ? ' c-choice-on' : ''}`}>
+                <input type="radio" name={`${id}-pick`} value={choice.value} checked={answer === choice.value} onChange={() => { setPick(gstRegistrationOf(choice.value, pick === 'composition')); setAsking(false); }} />
+                <span className="flex flex-col min-w-0">
+                  <span className="c-s15 c-w6 c-t1">{choice.name}</span>
+                  <span className="c-s14 c-t2">{choice.line}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+      {own.name !== null && !noNumber ? (
         <div className="c-field">
           <label className="c-label" htmlFor={`${id}-number`}>
             {own.name}
           </label>
           <input id={`${id}-number`} className="c-input" style={{ maxWidth: 280 }} value={number} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => { setNumber(e.target.value); setAsking(false); }} />
           <p id={`${id}-number-hint`} className="c-hint m-0">{ownNumberHint(country)}</p>
+        </div>
+      ) : null}
+      {asksPick && answer === 'yes' ? (
+        <div className="flex flex-col gap-1">
+          <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
+            <input type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--accent)' }} checked={pick === 'composition'} disabled={busy} aria-describedby={`${id}-composition-hint`} onChange={(e) => setPick(gstRegistrationOf('yes', e.target.checked))} />
+            <span>{COMPOSITION_TICK}</span>
+          </label>
+          <p id={`${id}-composition-hint`} className="c-hint m-0">{COMPOSITION_TICK_HINT}</p>
         </div>
       ) : null}
       <div className="c-field">
@@ -102,7 +146,7 @@ function OwnForm({ own, registeredName, country, busy, error, fresh, onSave, onC
           question={`Remove ${own.name} ${own.value} from your receipts? Every tax that shows it will show no number. Receipts you've already given keep it.`}
           confirmLabel="Remove"
           busy={busy}
-          onConfirm={() => onSave({ number, registeredName: name })}
+          onConfirm={() => onSave(typed)}
           onCancel={() => setAsking(false)}
         />
       ) : (
@@ -159,13 +203,14 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
   // What the last save here answered, until the console has read the business again.
   const [saved, setSaved] = useState(null);
   const known = org?.taxDetails ?? null;
-  const held = heldDetails(page.tax, saved !== null && saved.over === known ? saved.now : known);
+  const held = heldDetails(page.tax, saved !== null && saved.over === known ? saved.now : withGstRegistration(known, org?.gstRegistration));
   // Whoever may change the business's details may change these, with or without the taxes themselves.
   const may = page.tax.canNumber && held !== null;
   const own = ownNumberLine(page.tax, country);
   const missing = ownNumberMissing(country);
   const list = noTaxNumbers(page.tax, country);
   const registeredName = held?.registeredName ?? null;
+  const gst = gstRegistrationLine(held, country, page.tax.rates, org?.gstRegistration ?? null);
   // The line somebody had open was changed or removed on another page: its form is closed and the list says so, never
   // a box that shows no form and lets nothing be pressed.
   const lost = opened?.key !== undefined && !list.some((n) => keyOf(n) === opened.key);
@@ -194,7 +239,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
     setState({ busy: true, error: null, done: null, at });
     try {
       const res = await orgService.updateOrg(gymId, { taxDetails: patch.body });
-      setSaved({ over: known, now: res.data.taxDetails });
+      setSaved({ over: known, now: withGstRegistration(res.data.taxDetails, res.data.gstRegistration) });
       refreshConsoleOrgsAfterChange();
       await registerService.get(gymId).then(onPage, () => undefined);
       setOpen(null);
@@ -207,7 +252,8 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
         // The newest of both, read here: the numbers from this page's read and the registered name from the business's.
         const [now, mine] = await Promise.all([registerService.get(gymId).catch(() => null), orgService.getMine().catch(() => null)]);
         if (now !== null) onPage(now);
-        const details = mine?.data?.orgs?.find((o) => o.id === gymId)?.taxDetails ?? null;
+        const theirs = mine?.data?.orgs?.find((o) => o.id === gymId) ?? null;
+        const details = withGstRegistration(theirs?.taxDetails ?? null, theirs?.gstRegistration);
         const newest = now === null || details === null ? null : heldDetails(now.tax, details);
         setOpen((was) => (was === null ? was : { ...was, held: newest, fresh: (was.fresh ?? 0) + 1 }));
       }
@@ -226,20 +272,22 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
       {own.name !== null || may ? (
         <div className="c-item" data-testid="own-tax-number">
           {open?.what === 'own' ? (
-            <OwnForm own={baseOwn} registeredName={base?.registeredName ?? null} fresh={open.fresh ?? 0} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(base, country, page.tax.rates, typed), ownSavedNote(baseOwn, base?.registeredName ?? null, typed), 'own')} onCancel={() => show(null)} />
+            <OwnForm own={baseOwn} registeredName={base?.registeredName ?? null} gstRegistration={base?.gstRegistration ?? null} fresh={open.fresh ?? 0} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(base, country, page.tax.rates, typed), ownSavedNote(baseOwn, base?.registeredName ?? null, typed), 'own')} onCancel={() => show(null)} />
           ) : (
             <div className={ROW}>
               <div className="flex flex-col min-w-0">
                 <p className="c-s15 c-w6 c-t1 m-0" style={{ overflowWrap: 'anywhere' }}>
-                  {own.value !== null ? `${own.name} ${own.value}` : (missing?.title ?? 'Registered name')}
+                  {own.value !== null ? `${own.name} ${own.value}` : gst?.pick === 'not_registered' ? 'Not registered for GST' : (missing?.title ?? 'Registered name')}
                 </p>
                 {registeredName !== null ? <p className="c-s14 c-t1 m-0" style={{ overflowWrap: 'anywhere' }}>{`Registered name: ${registeredName}`}</p> : null}
-                {own.value === null && missing !== null ? <p className="c-s14 c-t2 m-0">{missing.line}</p> : null}
+                {gst !== null && (held !== null || gst.pick !== null) ? <p className="c-s14 c-t1 m-0" data-testid="gst-registration">{gst.pick === 'not_registered' ? 'Your receipts are plain receipts, with no GSTIN.' : gst.line}</p> : null}
+                {gst?.warn != null ? <p className="c-s14 c-w6 m-0" style={{ color: 'var(--warn)' }} role="note">{gst.warn}</p> : null}
+                {own.value === null && missing !== null && gst?.pick !== 'not_registered' ? <p className="c-s14 c-t2 m-0">{missing.line}</p> : null}
               </div>
               {may ? (
                 <div className="flex flex-wrap gap-2 flex-shrink-0">
-                  <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ what: 'own' })} aria-label={own.value === null && missing !== null ? undefined : `Edit ${own.name ?? 'registered name'}`}>
-                    {own.value === null && missing !== null ? missing.button : 'Edit'}
+                  <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ what: 'own' })} aria-label={(gst?.button ?? null) !== null || (own.value === null && missing !== null && gst?.pick !== 'not_registered') ? undefined : `Edit ${own.name ?? 'registered name'}`}>
+                    {gst?.button ?? (own.value === null && missing !== null && gst?.pick !== 'not_registered' ? missing.button : 'Edit')}
                   </button>
                 </div>
               ) : null}

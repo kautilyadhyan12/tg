@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { TAX_DETAILS_WORDS, TAX_NUMBER_MAX, readTaxDetails, taxNumberLabel } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
+import { orgTaxDetails } from '../../pages/console/taxNumbersView';
 
 // THE BUSINESS'S TAX NUMBER, TYPED ON THE RECEIPT THAT IS MISSING IT (spec Part 3 §14.9; ROADMAP 30a-i), as its postal
 // address is (`PostalAddressBox`). It is the one the Taxes box on Sell and on Memberships holds, saved by the same route. `kind` is the country's own;
@@ -17,7 +18,7 @@ export default function TaxNumberBox({ gym, kind, onSaved, onCancel }) {
   const save = async (e) => {
     e.preventDefault();
     if (text.trim() === '' || saving) return;
-    const was = gym.taxDetails;
+    const was = orgTaxDetails(gym);
     const read = readTaxDetails({ registeredName: null, numbers: [{ kind, label: null, value: text }] }, gym.country);
     if (!read.ok) {
       setError(TAX_DETAILS_WORDS[read.problem]);

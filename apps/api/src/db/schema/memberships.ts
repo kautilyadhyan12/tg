@@ -544,10 +544,15 @@ export const gymMemberPayments = pgTable(
     paidByDeleted: boolean("paid_by_deleted").notNull().default(false),
     /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
+    /** Its own number in a run the law asks for (0302; 30a-ii); both null where it has only the receipt's. */
+    paperSeries: text("paper_series"),
+    paperNumber: integer("paper_number"),
     createdAt: createdAt(),
   },
   (t) => [
     foreignKey({ name: "gym_member_payments_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
+    check("gym_member_payments_paper_check", sql`(${t.paperSeries} IS NULL) = (${t.paperNumber} IS NULL) AND (${t.paperSeries} IS NULL OR (${t.paperSeries} IN ('INV', 'BOS', 'F') AND ${t.paperNumber} >= 1))`),
+    unique("gym_member_payments_paper_uq").on(t.gymId, t.paperSeries, t.paperNumber),
     check("gym_member_payments_paid_by_name_check", sql`${t.paidByName} IS NULL OR char_length(${t.paidByName}) <= 120`),
     check("gym_member_payments_paid_by_check", sql`NOT ${t.paidByDeleted} OR (${t.paidByName} IS NULL AND ${t.paidByEntryId} IS NULL)`),
     // Its `(gym_id, paid_by_entry_id)` key to the gym's list, ON DELETE SET NULL (paid_by_entry_id),
@@ -604,10 +609,15 @@ export const gymMemberRefunds = pgTable(
     receiptNumber: integer("receipt_number").notNull(),
     /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
+    /** Its own number in a run the law asks for (0302; 30a-ii); both null where it has only the receipt's. */
+    paperSeries: text("paper_series"),
+    paperNumber: integer("paper_number"),
     createdAt: createdAt(),
   },
   (t) => [
     foreignKey({ name: "gym_member_refunds_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
+    check("gym_member_refunds_paper_check", sql`(${t.paperSeries} IS NULL) = (${t.paperNumber} IS NULL) AND (${t.paperSeries} IS NULL OR (${t.paperSeries} IN ('CN', 'R') AND ${t.paperNumber} >= 1))`),
+    unique("gym_member_refunds_paper_uq").on(t.gymId, t.paperSeries, t.paperNumber),
     check(
       "gym_member_refunds_void_reason_check",
       sql`${t.voidReason} IS NULL OR (${t.undoneAt} IS NOT NULL AND ${t.voidReason} IN ('mistake','wrong_amount','other','square_failed','in_square'))`,

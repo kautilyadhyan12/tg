@@ -36,6 +36,7 @@ const base: PaymentLineRow = {
   refundedMinor: 0,
   by: "Priya",
   taxNumbers: [],
+  paper: null,
 };
 const row = (over: Partial<PaymentLineRow>): PaymentLineRow => ({ ...base, ...over });
 

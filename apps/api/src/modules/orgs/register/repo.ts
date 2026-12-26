@@ -44,7 +44,7 @@ import {
   type SaleVoidReason,
 } from "@app/shared";
 import { insertAudit, lockOrgRow } from "../repo.js";
-import { nextReceipt } from "../receipts/repo.js";
+import { nextReceipt, numberPaper } from "../receipts/repo.js";
 import { countUse, lockedDiscount, returnUse, takeUse, usedByMember, type DiscountRow } from "./discountsRepo.js";
 import { friendGiftOpen } from "../referrals/friendGiftRepo.js";
 import { friendPaymentGone, giftUseUndone, giveMemberGift, lockedWaitingGift, markUsed } from "../referrals/memberGiftRepo.js";
@@ -1107,6 +1107,8 @@ async function writeSale(
   const firstId = ids[0];
   const first = sale.lines[0];
   if (firstId === undefined || first === undefined) throw new Error("a sale with no line");
+  // One paper for the whole sale (30a-ii): a tax invoice where any of its products was taxed.
+  await numberPaper(tx, input.gymId, { table: "gym_sales", receiptNumber }, { what: "taken", chargesTax: sale.lines.some((p) => p.taxMinor > 0) });
   // A friend a member invited has paid at the desk: the member's Refer a friend gift, once a sale.
   if (input.entryId !== null) await giveMemberGift(tx, { gymId: input.gymId, friendEntryId: input.entryId, by: { saleId: firstId }, today: input.today, now: input.now });
   const offMinor = sale.lines.reduce((n, p) => n + (p.used?.offMinor ?? p.gift?.offMinor ?? 0), 0);
@@ -1432,6 +1434,7 @@ export async function writeSaleRefund(
     FROM n
     RETURNING id, receipt_number`;
   if (created === undefined) throw new Error("sale refund insert returned no row");
+  await numberPaper(tx, input.gymId, { table: "gym_sale_refunds", id: created.id }, { what: "back", of: { table: "gym_sales", id: input.saleId } });
   // Back on the shelf, where the product still keeps a count; never past the count's ceiling.
   if (input.restock > 0 && input.stockCounted) {
     await tx`

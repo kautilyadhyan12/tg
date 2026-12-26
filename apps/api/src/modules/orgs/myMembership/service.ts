@@ -28,7 +28,9 @@ import {
   myCancelWays,
   myCancelledLine,
   myMembershipResponseSchema,
+  NO_TAX_DETAILS,
   receiptForPhone,
+  receiptFromRow,
   receiptSchema,
   type HeldMembershipItem,
   type MembershipTerm,
@@ -226,5 +228,5 @@ export async function getMyReceipt(deps: MyMembershipDeps, userId: string, gymId
   if (!theirs) throw missing;
   const [row, gym] = await Promise.all([receipts.readReceipt(deps.sql, gymId, number), receipts.gymOnReceipt(deps.sql, gymId)]);
   if (row === null || gym === null || row.cancelled) throw missing;
-  return receiptForPhone(receiptSchema.parse({ ...row, by: null, gym }));
+  return receiptForPhone(receiptSchema.parse(receiptFromRow(row, gym, NO_TAX_DETAILS)));
 }
