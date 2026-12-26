@@ -4884,9 +4884,16 @@ one. Where this part and the plan above differ, this part stands.
   composition business's with the sentence "Composition taxable person, not eligible to collect tax on supplies".
   Money given back on a tax invoice: **Credit note** `CN-n`, which names the invoice and its day, the value before
   tax, each tax given back and how it was given back. Money back on a bill of supply or on a receipt from before the
-  pick is a refund receipt as before. Each of the three prints "Place of supply: Assam (18)", the State of the
+  pick is a refund receipt as before, and so is money back on a tax invoice once the business has answered No (it
+  is no longer registered, so it gives no tax paper); it still says what it is for ("Refund for tax invoice INV-11").
+  Each of the three prints "Place of supply: Assam (18)", the State of the
   business's own GSTIN (a member trains at the business). Each payment of a bill paid in parts is a tax invoice of its
-  own and says the tax inside its own money ("GST 5% in this payment").
+  own and says the tax inside its own money ("GST 5% in this payment"). The tax in a part, a payment or a refund, is
+  the tax up to and including it less the tax up to the parts before it (`taxesInPart`), so the parts of a bill or of
+  a product add up to exactly its tax.
+- **A paper has one name** (`receiptFromRow` with its `links`). Each paper is named from its own row and the business
+  as it was on its own day, wherever the name is said: at its own top, on the sale that notes its refund, on the
+  refund that says what it is for. The server reads the other paper's row to say it.
 - **The numbers.** Each kind counts by itself for the business, from 1, with none twice and none skipped
   (`gym_paper_counts`; `numberPaper` in `receipts/repo.ts`, called in the transaction that wrote the row and after
   it, under the business's lock, so a press sent twice takes one number and a failed one gives it back). The counts
@@ -4897,7 +4904,19 @@ one. Where this part and the plan above differ, this part stands.
 - **Canada:** money back that gives GST/HST or another tax back is a **Credit note**, showing the receipt it is for
   and its day, the value before tax and each tax given back, under the business's number. With no tax given back it
   stays a refund receipt.
-- **Australia:** money back of GST by a business with its ABN is an **Adjustment note** for the tax invoice.
+- **Australia:** money back of GST on a **tax invoice**, by a business with its ABN on the refund's day, is an
+  **Adjustment note** for that tax invoice. Money back on a paper that was a receipt (taken before the ABN was saved,
+  or a part payment that did not finish its bill) is a refund receipt.
+- **Canada's and Australia's refunds from before 30a-ii** have no kept name, so opened again they read by this rule:
+  one that gave tax back reads "Credit note" or "Adjustment note" where the paper handed over said "Refund receipt".
+  India's and Spain's papers are named by the run their row keeps, and are never renamed.
+- **What goes out.** The business's tax details are sent in the shape 30a-i gave them (`taxDetailsSentSchema`: the
+  registered name and the numbers), because an app already on a phone refuses them with a field it does not know.
+  India's answer is sent beside them, `gstRegistration` on the business and on a save's answer, to every member of
+  staff, so staff who may not change the details still read "Not registered for GST". A GSTIN typed on a receipt by
+  a business that has not answered reads "One thing left: say whether your business is registered for GST, so your
+  customers get a tax invoice." with the button Set up GST. Changing the answer alone is noted in Staff activity as
+  "Changed the GST registration on receipts".
 - **Spain:** once the business has its NIF, receipts count by themselves (`F-n`) and refunds of them by themselves
   (`R-n`), as Real Decreto 1619/2012 art. 6 asks of corrected ones; the names stay Receipt and Refund receipt.
 - **The United States, the United Kingdom, Ireland, France and Japan:** nothing changes.

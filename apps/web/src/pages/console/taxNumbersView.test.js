@@ -4,6 +4,10 @@ import { gymDetailsDraft, gymDetailsPatch } from './gymDetailsView';
 import {
   COMPOSITION_WITH_TAXES,
   GST_REGISTRATION_ASK,
+  GST_STILL_TO_ANSWER,
+  asksGstAfterNumber,
+  orgTaxDetails,
+  withGstRegistration,
   asksGstRegistration,
   canAddLicence,
   gstAnswerOf,
@@ -345,8 +349,30 @@ describe("India: how the business is registered for GST (30a-ii)", () => {
     expect(gstRegistrationLine(null, 'IN', [])).toMatchObject({ pick: null, button: 'Set up GST' });
   });
 
+  it("the answer is read beside the tax details, where the server sends it, and staff who may not change them read it too", () => {
+    const details = { registeredName: null, numbers: [GSTIN] };
+    expect(orgTaxDetails({ taxDetails: details, gstRegistration: 'composition' })).toEqual({ ...details, gstRegistration: 'composition' });
+    // None said: the details as they came, the very object, so a page can tell whether the business was read again.
+    expect(orgTaxDetails({ taxDetails: details, gstRegistration: null })).toBe(details);
+    expect(orgTaxDetails({ taxDetails: details })).toBe(details);
+    expect(orgTaxDetails({ taxDetails: null, gstRegistration: 'registered' })).toBeNull();
+    expect(withGstRegistration(details, 'registered')).toEqual({ ...details, gstRegistration: 'registered' });
+    // A manager without the business's details: the line says the answer, with no button of its own.
+    expect(gstRegistrationLine(null, 'IN', [], 'not_registered')).toMatchObject({ pick: 'not_registered', button: null });
+    expect(gstRegistrationLine(null, 'IN', [], 'registered').line).toBe('Registered for GST. Your customers get a tax invoice.');
+    expect(gstRegistrationLine(null, 'CA', [], 'registered')).toBeNull();
+  });
+
+  it('India: a GSTIN typed on a receipt by a business that has not answered leaves the question, said there', () => {
+    expect(asksGstAfterNumber({ country: 'IN', gstRegistration: null }, 'gstin')).toBe(true);
+    expect(asksGstAfterNumber({ country: 'IN' }, 'gstin')).toBe(true);
+    expect(asksGstAfterNumber({ country: 'IN', gstRegistration: 'registered' }, 'gstin')).toBe(false);
+    expect(asksGstAfterNumber({ country: 'CA', gstRegistration: null }, 'gst_hst')).toBe(false);
+    expect(GST_STILL_TO_ANSWER).toBe('One thing left: say whether your business is registered for GST, so your customers get a tax invoice.');
+  });
+
   it('a business that said it is not registered is asked for no GSTIN on a receipt', () => {
-    const india = (gstRegistration) => ({ id: 'g1', country: 'IN', taxDetails: { registeredName: null, numbers: [], gstRegistration } });
+    const india = (gstRegistration) => ({ id: 'g1', country: 'IN', taxDetails: { registeredName: null, numbers: [] }, gstRegistration });
     expect(missingTaxNumber(india(null))).toMatchObject({ kind: 'gstin' });
     expect(missingTaxNumber(india('not_registered'))).toBeNull();
   });

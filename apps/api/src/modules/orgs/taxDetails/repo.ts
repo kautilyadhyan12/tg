@@ -44,15 +44,16 @@ export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: numbe
 }
 
 const sameList = (a: readonly TaxNumber[], b: readonly TaxNumber[]): boolean => JSON.stringify(a) === JSON.stringify(b);
-/** Which of the three changed, for the sentence Staff activity and the owners' email say: the registered name, the
- *  licence numbers, the tax numbers, joined with "+". */
+/** Which of the four changed, for the sentence Staff activity and the owners' email say: the registered name, the
+ *  licence numbers, the tax numbers, India's answer about GST, joined with "+". */
 export function taxDetailsChanged(before: TaxDetails, after: TaxDetails): string {
   const [licBefore, licAfter] = [licenceNumbersOf(before.numbers), licenceNumbersOf(after.numbers)];
   const taxOnly = (all: readonly TaxNumber[], licences: readonly TaxNumber[]) => all.filter((n) => !licences.includes(n));
   return [
     before.registeredName === after.registeredName ? null : "registered_name",
     sameList(licBefore, licAfter) ? null : "licences",
-    sameList(taxOnly(before.numbers, licBefore), taxOnly(after.numbers, licAfter)) && before.gstRegistration === after.gstRegistration ? null : "tax_numbers",
+    sameList(taxOnly(before.numbers, licBefore), taxOnly(after.numbers, licAfter)) ? null : "tax_numbers",
+    before.gstRegistration === after.gstRegistration ? null : "gst_registration",
   ]
     .filter((part) => part !== null)
     .join("+");

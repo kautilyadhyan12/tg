@@ -188,18 +188,20 @@ const chargesTax = (receipt: Pick<SaleReceipt, "kind" | "lines"> | Pick<PaymentR
  *  invoice, a bill of supply, a credit note. In Australia, a sale or a payment that charges GST, at a business that
  *  had its ABN on that day, is a tax invoice. A bill paid in parts has one, the receipt that finished paying it: each
  *  part's receipt prints the whole bill's GST, and two tax invoices would let it be claimed twice. A refund that gives
- *  GST back there is an adjustment note, and in Canada a refund that gives tax back is a credit note. */
+ *  GST back there on a tax invoice (`where.of`, what the paper it gives back for is called) is an adjustment note, and
+ *  in Canada a refund that gives tax back is a credit note. */
 export function receiptDocument(
   receipt: Pick<SaleReceipt, "kind" | "lines"> | Pick<PaymentReceipt, "kind" | "amounts" | "balance"> | (Pick<RefundReceipt, "kind"> & { taxes?: readonly PaperTax[] }),
   tax: HeldTaxDetails,
-  where: { country: string | null; series: PaperSeries | null } = { country: null, series: null },
+  where: { country: string | null; series: PaperSeries | null; of?: PaperDocument } = { country: null, series: null },
 ): PaperDocument {
   if (where.series !== null) return SERIES_DOCUMENT[where.series];
   const hasAbn = tax.numbers.some((n) => n.kind === "abn");
   if (receipt.kind === "refund") {
     const back = (receipt.taxes ?? []).filter((t) => t.minor > 0);
     if ((where.country ?? "").trim().toUpperCase() === "CA" && back.length > 0) return "credit_note";
-    return hasAbn && back.some((t) => isGst(t.name)) ? "adjustment_note" : "receipt";
+    // An adjustment note adjusts a tax invoice: money back on a paper that was a plain receipt is a refund receipt.
+    return hasAbn && where.of === "tax_invoice" && back.some((t) => isGst(t.name)) ? "adjustment_note" : "receipt";
   }
   if (!hasAbn) return "receipt";
   if (receipt.kind === "payment" && receipt.balance !== null && receipt.balance.leftMinor > 0) return "receipt";
@@ -212,11 +214,28 @@ export const taxOnReceipt = (tax: HeldTaxDetails): Pick<Receipt["gym"], "registe
   taxNumbers: tax.numbers.map((n) => ({ label: taxNumberLabel(n), value: n.value })),
 });
 
+/** A paper another paper names: its own row, and the business as it was on its own day. */
+export interface LinkedPaper<R> {
+  row: R;
+  tax: HeldTaxDetails;
+}
+/** The papers a receipt names: for a refund, the sale or the payment it gives back for; for a sale or a payment, each
+ *  refund noted on it, by its number. */
+export interface ReceiptLinks {
+  original?: LinkedPaper<SaleReceiptRow | PaymentReceiptRow> | null;
+  refunds?: ReadonlyMap<number, LinkedPaper<RefundReceiptRow>>;
+}
+
 /** THE RECEIPT, FROM ITS ROW: headed with the business as it was on the row's day (`tax`), named and numbered as its
- *  country's law says. What a refund's paper is called here and what the paper it gives back for calls it are one rule. */
-export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: string | null; country: string | null }, tax: TaxDetails): z.input<typeof receiptSchema> {
+ *  country's law says. A PAPER HAS ONE NAME: each is named from its OWN row and the business on its OWN day
+ *  (`receiptDocument`), wherever it is said: at its own top, on the paper it gives back for, on the refund that names
+ *  it. `links` holds those other rows; without one, a paper is named by the run its row keeps, else a receipt. */
+export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: string | null; country: string | null }, tax: TaxDetails, links: ReceiptLinks = {}): z.input<typeof receiptSchema> {
   const country = (gym.country ?? "").trim().toUpperCase();
   const where = { country, series: row.series };
+  const byRun = (series: PaperSeries | null): PaperDocument => (series === null ? "receipt" : SERIES_DOCUMENT[series]);
+  const takenName = (paper: LinkedPaper<SaleReceiptRow | PaymentReceiptRow>): PaperDocument => receiptDocument(paper.row, paper.tax, { country, series: paper.row.series });
+  const backName = (paper: LinkedPaper<RefundReceiptRow>, of: PaperDocument): PaperDocument => receiptDocument(paper.row, paper.tax, { country, series: paper.row.series, of });
   const head = (document: PaperDocument) => ({
     name: gym.name,
     address: gym.address,
@@ -231,21 +250,23 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
     delete rest.paperNumber;
     delete rest.forSeries;
     delete rest.forPaperNumber;
-    const document = receiptDocument(row, tax, where);
+    const forDocument = links.original === undefined || links.original === null ? byRun(forSeries) : takenName(links.original);
+    const document = backName({ row, tax }, forDocument);
     const named = document === "credit_note" || document === "adjustment_note";
-    const forDocument: PaperDocument = forSeries !== null ? SERIES_DOCUMENT[forSeries] : document === "adjustment_note" ? "tax_invoice" : "receipt";
     return { ...rest, by: null, gym: head(document), document, paper: labelOf(row), forDocument, forPaper: labelOf({ series: forSeries, paperNumber: forPaperNumber }), taxes: named ? rest.taxes : [] };
   }
   const document = receiptDocument(row, tax, where);
-  // A refund noted on this paper is called what its own paper is.
-  const refundDocument = (run: Run): PaperDocument =>
-    run.series !== null ? SERIES_DOCUMENT[run.series] : country === "CA" && chargesTax(row) ? "credit_note" : document === "tax_invoice" && row.series === null ? "adjustment_note" : "receipt";
+  // A refund noted on this paper is called what its own paper is: named from its own row.
+  const refundDocument = (noted: Run & { number: number }): PaperDocument => {
+    const linked = links.refunds?.get(noted.number);
+    return linked === undefined ? byRun(noted.series) : backName(linked, document);
+  };
   const common = { by: null, gym: head(document), document, paper: labelOf(row) };
   if (row.kind === "sale") {
     const rest: Less<SaleReceiptRow, "series" | "paperNumber"> = { ...row };
     delete rest.series;
     delete rest.paperNumber;
-    return { ...rest, ...common, refunds: row.refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber }), paper: labelOf({ series, paperNumber }) })) };
+    return { ...rest, ...common, refunds: row.refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber, number: f.number }), paper: labelOf({ series, paperNumber }) })) };
   }
   const rest: Less<PaymentReceiptRow, "series" | "paperNumber"> = { ...row };
   delete rest.series;
@@ -253,9 +274,10 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
   return {
     ...rest,
     ...common,
-    refunds: row.refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber }), paper: labelOf({ series, paperNumber }) })),
-    // India: each payment of a bill paid in parts is a tax invoice for its own money, and says the tax inside it.
-    paidTaxes: row.series === "INV" && row.balance !== null ? taxesInPart(row.amounts.taxes, row.amounts.totalMinor, row.paidMinor) : [],
+    refunds: row.refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber, number: f.number }), paper: labelOf({ series, paperNumber }) })),
+    // India: each payment of a bill paid in parts is a tax invoice for its own money, and says the tax inside it: the
+    // tax up to and including this payment, less the tax up to the ones before, so the parts add up to the bill's.
+    paidTaxes: row.series === "INV" && row.balance !== null ? taxesInPart(row.amounts.taxes, row.amounts.totalMinor, row.paidMinor, row.balance.paidBeforeMinor) : [],
   };
 }
 

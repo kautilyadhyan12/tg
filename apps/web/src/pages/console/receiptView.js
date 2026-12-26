@@ -114,7 +114,9 @@ export function receiptLines(receipt, { taxDetail = true } = {}) {
       const forDay = typeof receipt.forOn === 'string' ? ` of ${shortDay(receipt.forOn)}` : '';
       lines.push({ label: `For ${forName} ${forNumber}${forDay}`, amount: null });
     } else {
-      lines.push({ label: `Refund for receipt ${forNumber}`, amount: null });
+      // Money back on a paper with a name of its own says that name, whatever this refund is called.
+      const forName = taxDetail ? paperDocumentName(receipt.forDocument ?? 'receipt', false).toLowerCase() : 'receipt';
+      lines.push({ label: `Refund for ${forName} ${forNumber}`, amount: null });
     }
     lines.push({ label: membershipLabel(receipt.item), amount: null });
     const taxes = note ? (receipt.taxes ?? []) : [];

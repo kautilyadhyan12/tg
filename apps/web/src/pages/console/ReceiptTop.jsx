@@ -26,6 +26,7 @@ import {
   gstRegistrationStart,
   gstRegistrationLine,
   heldDetails,
+  withGstRegistration,
   isLicenceNumber,
   licencePatch,
   noTaxNumbers,
@@ -202,14 +203,14 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
   // What the last save here answered, until the console has read the business again.
   const [saved, setSaved] = useState(null);
   const known = org?.taxDetails ?? null;
-  const held = heldDetails(page.tax, saved !== null && saved.over === known ? saved.now : known);
+  const held = heldDetails(page.tax, saved !== null && saved.over === known ? saved.now : withGstRegistration(known, org?.gstRegistration));
   // Whoever may change the business's details may change these, with or without the taxes themselves.
   const may = page.tax.canNumber && held !== null;
   const own = ownNumberLine(page.tax, country);
   const missing = ownNumberMissing(country);
   const list = noTaxNumbers(page.tax, country);
   const registeredName = held?.registeredName ?? null;
-  const gst = gstRegistrationLine(held, country, page.tax.rates);
+  const gst = gstRegistrationLine(held, country, page.tax.rates, org?.gstRegistration ?? null);
   // The line somebody had open was changed or removed on another page: its form is closed and the list says so, never
   // a box that shows no form and lets nothing be pressed.
   const lost = opened?.key !== undefined && !list.some((n) => keyOf(n) === opened.key);
@@ -238,7 +239,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
     setState({ busy: true, error: null, done: null, at });
     try {
       const res = await orgService.updateOrg(gymId, { taxDetails: patch.body });
-      setSaved({ over: known, now: res.data.taxDetails });
+      setSaved({ over: known, now: withGstRegistration(res.data.taxDetails, res.data.gstRegistration) });
       refreshConsoleOrgsAfterChange();
       await registerService.get(gymId).then(onPage, () => undefined);
       setOpen(null);
@@ -251,7 +252,8 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
         // The newest of both, read here: the numbers from this page's read and the registered name from the business's.
         const [now, mine] = await Promise.all([registerService.get(gymId).catch(() => null), orgService.getMine().catch(() => null)]);
         if (now !== null) onPage(now);
-        const details = mine?.data?.orgs?.find((o) => o.id === gymId)?.taxDetails ?? null;
+        const theirs = mine?.data?.orgs?.find((o) => o.id === gymId) ?? null;
+        const details = withGstRegistration(theirs?.taxDetails ?? null, theirs?.gstRegistration);
         const newest = now === null || details === null ? null : heldDetails(now.tax, details);
         setOpen((was) => (was === null ? was : { ...was, held: newest, fresh: (was.fresh ?? 0) + 1 }));
       }
@@ -278,7 +280,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
                   {own.value !== null ? `${own.name} ${own.value}` : gst?.pick === 'not_registered' ? 'Not registered for GST' : (missing?.title ?? 'Registered name')}
                 </p>
                 {registeredName !== null ? <p className="c-s14 c-t1 m-0" style={{ overflowWrap: 'anywhere' }}>{`Registered name: ${registeredName}`}</p> : null}
-                {held !== null && gst !== null ? <p className="c-s14 c-t1 m-0" data-testid="gst-registration">{gst.pick === 'not_registered' ? 'Your receipts are plain receipts, with no GSTIN.' : gst.line}</p> : null}
+                {gst !== null && (held !== null || gst.pick !== null) ? <p className="c-s14 c-t1 m-0" data-testid="gst-registration">{gst.pick === 'not_registered' ? 'Your receipts are plain receipts, with no GSTIN.' : gst.line}</p> : null}
                 {gst?.warn != null ? <p className="c-s14 c-w6 m-0" style={{ color: 'var(--warn)' }} role="note">{gst.warn}</p> : null}
                 {own.value === null && missing !== null && gst?.pick !== 'not_registered' ? <p className="c-s14 c-t2 m-0">{missing.line}</p> : null}
               </div>

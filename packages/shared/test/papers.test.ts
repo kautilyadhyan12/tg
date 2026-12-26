@@ -16,9 +16,12 @@ import {
   receiptForPhone,
   receiptFromRow,
   receiptSchema,
+  taxDetailsSent,
+  taxDetailsSentSchema,
   taxesInPart,
   type PaperBusiness,
   type PaymentReceiptRow,
+  type ReceiptLinks,
   type RefundReceiptRow,
   type SaleReceiptRow,
   type TaxDetails,
@@ -108,12 +111,26 @@ describe("the tax in a part of a paper's money", () => {
     expect(taxesInPart([{ name: "Zero", pcm: 1000, included: true, minor: 0 }], 1000, 1000)).toEqual([]);
   });
 
-  it("the parts of a bill paid in three never hold more tax than the bill, within a unit a part", () => {
-    for (const [total, tax] of [[210_000, 10_000], [5413, 413], [999, 91], [100_001, 4762]] as const) {
-      const parts = [Math.floor(total / 3), Math.floor(total / 3), total - 2 * Math.floor(total / 3)];
-      const sum = parts.reduce((n, part) => n + (taxesInPart([{ name: "GST", pcm: 5000, included: true, minor: tax }], total, part)[0]?.minor ?? 0), 0);
-      expect(Math.abs(sum - tax), `${String(total)} ${String(tax)}`).toBeLessThanOrEqual(1);
+  it("the parts of a whole add up to exactly its tax, each taken after the parts before it", () => {
+    const taxIn = (tax: number, total: number, part: number, before: number) => taxesInPart([{ name: "GST", pcm: 5000, included: true, minor: tax }], total, part, before)[0]?.minor ?? 0;
+    for (const [total, tax] of [[210_000, 10_000], [5413, 413], [999, 91], [100_001, 4762], [118_000, 9000]] as const) {
+      for (const count of [2, 3, 7, 12]) {
+        const each = Math.floor(total / count);
+        const parts = [...Array.from({ length: count - 1 }, () => each), total - each * (count - 1)];
+        let before = 0;
+        let sum = 0;
+        for (const part of parts) {
+          sum += taxIn(tax, total, part, before);
+          before += part;
+        }
+        expect(sum, `${String(total)} ${String(tax)} in ${String(count)}`).toBe(tax);
+      }
     }
+    // CGST of 90.00 on 1,180.00, given back as 393.40, 393.40 and 393.20: 30.01, 30.00 and 29.99, never 90.01.
+    expect([taxIn(9000, 118_000, 39_340, 0), taxIn(9000, 118_000, 39_340, 39_340), taxIn(9000, 118_000, 39_320, 78_680)]).toEqual([3001, 3000, 2999]);
+    // A part by itself, with nothing before it, is as it was; and a part before nothing is refused.
+    expect(taxIn(250, 5250, 1000, 0)).toBe(48);
+    expect(taxesInPart([{ name: "GST", pcm: 5000, included: true, minor: 100 }], 1000, 100, -1)).toEqual([]);
   });
 });
 
@@ -228,7 +245,17 @@ const refund = (over: Partial<RefundReceiptRow> = {}): RefundReceiptRow => ({
 });
 const GYM = { name: "Iron Temple", address: "GS Road, Guwahati" };
 const registered: TaxDetails = { registeredName: "Iron Temple Fitness Pvt Ltd", numbers: [gstin], gstRegistration: "registered" };
-const read = (row: Parameters<typeof receiptFromRow>[0], country: string | null, tax: TaxDetails = NO_TAX_DETAILS) => receiptSchema.parse(receiptFromRow(row, { ...GYM, country }, tax));
+const read = (row: Parameters<typeof receiptFromRow>[0], country: string | null, tax: TaxDetails = NO_TAX_DETAILS, links: ReceiptLinks = {}) => receiptSchema.parse(receiptFromRow(row, { ...GYM, country }, tax, links));
+/** A sale or a payment and one refund of it, each read as its own receipt with the other linked, as the server reads
+ *  them: what each paper is called at its own top, and what the other calls it. */
+function pairOf(taken: { row: SaleReceiptRow | PaymentReceiptRow; tax: TaxDetails }, back: { row: RefundReceiptRow; tax: TaxDetails }, country: string) {
+  const noted = { number: back.row.number, on: back.row.on, amountMinor: back.row.refundedMinor, series: back.row.series, paperNumber: back.row.paperNumber };
+  const row = taken.row.kind === "sale" ? { ...taken.row, refunds: [{ ...noted, item: null }] } : { ...taken.row, refunds: [noted] };
+  const first = read(row, country, taken.tax, { refunds: new Map([[back.row.number, back]]) });
+  const second = read(back.row, country, back.tax, { original: { row, tax: taken.tax } });
+  if (first.kind === "refund" || second.kind !== "refund") throw new Error("not a pair");
+  return { taken: first.document, back: second.document, takenSaysBack: first.refunds[0]?.document, backSaysTaken: second.forDocument, backTaxes: second.taxes };
+}
 
 describe("the receipt, named and numbered as its country's law says", () => {
   it("India: a tax invoice by its own number, with the State of the GSTIN it was given under", () => {
@@ -266,28 +293,55 @@ describe("the receipt, named and numbered as its country's law says", () => {
     expect(read(payment({ series: "BOS", paperNumber: 1, paidMinor: 105_000, balance: { paidBeforeMinor: 0, leftMinor: 105_000 } }), "IN", registered)).toMatchObject({ paidTaxes: [] });
   });
 
+  const HST = { name: "HST", pcm: 13_000, included: false, minor: 260 };
+  const GST10 = { name: "GST", pcm: 10_000, included: true, minor: 100 };
+  const abn: TaxDetails = { registeredName: null, numbers: [{ kind: "abn", label: null, value: "51 824 753 556", taxRateId: null }], gstRegistration: null };
+
   it("Canada: a refund that gives tax back is a credit note that shows it; one that gives none back stays a refund receipt", () => {
     const gst = [{ name: "GST", pcm: 5000, included: false, minor: 48 }];
     expect(read(refund({ taxes: gst, refundedMinor: 1000 }), "CA")).toMatchObject({ document: "credit_note", paper: null, taxes: gst, forDocument: "receipt", forOn: "2026-12-26" });
     expect(read(refund({ taxes: [] }), "CA")).toMatchObject({ document: "receipt", taxes: [] });
-    // The receipt it was given back for calls it the same.
-    const original = read(sale([{ name: "GST", pcm: 5000, included: false, minor: 500 }], { refunds: [{ number: 58, on: "2026-12-27", amountMinor: 1000, item: null, ...NO_RUN }] }), "CA");
-    if (original.kind !== "sale") throw new Error("not a sale");
-    expect(original.refunds[0]).toMatchObject({ document: "credit_note", paper: null });
-    const untaxed = read(sale([], { refunds: [{ number: 58, on: "2026-12-27", amountMinor: 1000, item: null, ...NO_RUN }] }), "CA");
-    if (untaxed.kind !== "sale") throw new Error("not a sale");
-    expect(untaxed.refunds[0]).toMatchObject({ document: "receipt" });
   });
 
-  it("Australia: a refund of GST by a business with its ABN is an adjustment note for a tax invoice", () => {
-    const abn: TaxDetails = { registeredName: null, numbers: [{ kind: "abn", label: null, value: "51 824 753 556", taxRateId: null }], gstRegistration: null };
-    const gst = [{ name: "GST", pcm: 10_000, included: true, minor: 100 }];
-    expect(read(refund({ taxes: gst }), "AU", abn)).toMatchObject({ document: "adjustment_note", forDocument: "tax_invoice", taxes: gst });
-    expect(read(refund({ taxes: gst }), "AU")).toMatchObject({ document: "receipt", taxes: [] });
-    expect(read(refund({ taxes: [{ name: "Levy", pcm: 1000, included: true, minor: 10 }] }), "AU", abn)).toMatchObject({ document: "receipt", taxes: [] });
-    const original = read(sale(gst, { refunds: [{ number: 58, on: "2026-12-27", amountMinor: 500, item: null, ...NO_RUN }] }), "AU", abn);
-    if (original.kind !== "sale") throw new Error("not a sale");
-    expect(original).toMatchObject({ document: "tax_invoice", refunds: [{ document: "adjustment_note" }] });
+  it("Australia: money back on a tax invoice, GST in it, by a business with its ABN, is an adjustment note", () => {
+    const invoice = { row: sale([GST10]), tax: abn };
+    expect(pairOf(invoice, { row: refund({ taxes: [GST10] }), tax: abn }, "AU")).toEqual({ taken: "tax_invoice", back: "adjustment_note", takenSaysBack: "adjustment_note", backSaysTaken: "tax_invoice", backTaxes: [GST10] });
+    // No ABN on the refund's day, a tax that is not GST, or none: a refund receipt, with no tax said.
+    expect(pairOf(invoice, { row: refund({ taxes: [GST10] }), tax: NO_TAX_DETAILS }, "AU")).toMatchObject({ back: "receipt", takenSaysBack: "receipt", backSaysTaken: "tax_invoice", backTaxes: [] });
+    expect(pairOf(invoice, { row: refund({ taxes: [{ name: "Levy", pcm: 1000, included: true, minor: 10 }] }), tax: abn }, "AU")).toMatchObject({ back: "receipt", takenSaysBack: "receipt" });
+    expect(pairOf(invoice, { row: refund({ taxes: [] }), tax: abn }, "AU")).toMatchObject({ back: "receipt", takenSaysBack: "receipt" });
+  });
+
+  // THE WORST THING HERE: one paper called two names, an adjustment note "for tax invoice #1" where #1 is headed
+  // Receipt. Each case reads BOTH papers and expects what each is headed and what the other calls it to agree.
+  it.each([
+    // Australia: the sale was taken before the ABN was saved, and refunded after it.
+    ["AU, a sale from before the ABN", "AU", { row: sale([GST10]), tax: NO_TAX_DETAILS }, { row: refund({ taxes: [GST10] }), tax: abn }, "receipt", "receipt"],
+    // Australia: the first of two payments on a bill is a receipt (the one that finishes the bill is the tax invoice).
+    ["AU, a part payment", "AU", { row: payment({ amounts: { listedMinor: 1100, discount: null, taxes: [GST10], totalMinor: 1100 }, paidMinor: 500, balance: { paidBeforeMinor: 0, leftMinor: 600 } }), tax: abn }, { row: refund({ taxes: [GST10] }), tax: abn }, "receipt", "receipt"],
+    ["AU, the payment that finished the bill", "AU", { row: payment({ amounts: { listedMinor: 1100, discount: null, taxes: [GST10], totalMinor: 1100 }, paidMinor: 600, balance: { paidBeforeMinor: 500, leftMinor: 0 } }), tax: abn }, { row: refund({ taxes: [GST10] }), tax: abn }, "tax_invoice", "adjustment_note"],
+    // Australia: the ABN was taken off between the sale and the refund.
+    ["AU, the ABN taken off since", "AU", { row: sale([GST10]), tax: abn }, { row: refund({ taxes: [GST10] }), tax: NO_TAX_DETAILS }, "tax_invoice", "receipt"],
+    // Canada: a towel with HST and an untaxed bar in one sale; the bar is given back, so no tax goes back.
+    ["CA, the untaxed product of a taxed sale", "CA", { row: sale([HST], { lines: [...sale([HST]).lines, ...sale([]).lines] }), tax: NO_TAX_DETAILS }, { row: refund({ taxes: [] }), tax: NO_TAX_DETAILS }, "receipt", "receipt"],
+    ["CA, the taxed product of that sale", "CA", { row: sale([HST], { lines: [...sale([HST]).lines, ...sale([]).lines] }), tax: NO_TAX_DETAILS }, { row: refund({ taxes: [HST] }), tax: NO_TAX_DETAILS }, "receipt", "credit_note"],
+    // Australia: towel with GST and untaxed water; the water is given back.
+    ["AU, the untaxed product of a tax invoice", "AU", { row: sale([GST10], { lines: [...sale([GST10]).lines, ...sale([]).lines] }), tax: abn }, { row: refund({ taxes: [] }), tax: abn }, "tax_invoice", "receipt"],
+    ["IN, a credit note for a tax invoice", "IN", { row: sale([CGST], { series: "INV", paperNumber: 4 }), tax: registered }, { row: refund({ series: "CN", paperNumber: 2, forSeries: "INV", forPaperNumber: 4 }), tax: registered }, "tax_invoice", "credit_note"],
+    // India: the business answered No since; money back on its tax invoice is a refund receipt that still says what it is for.
+    ["IN, a tax invoice refunded once not registered", "IN", { row: sale([CGST], { series: "INV", paperNumber: 4 }), tax: registered }, { row: refund({ forSeries: "INV", forPaperNumber: 4 }), tax: NO_TAX_DETAILS }, "tax_invoice", "receipt"],
+    ["US", "US", { row: sale([HST]), tax: NO_TAX_DETAILS }, { row: refund({ taxes: [HST] }), tax: NO_TAX_DETAILS }, "receipt", "receipt"],
+  ] as const)("a paper has one name, at its own top and on the paper that names it: %s", (_name, country, taken, back, takenIs, backIs) => {
+    const pair = pairOf(taken, back, country);
+    expect([pair.taken, pair.back]).toEqual([takenIs, backIs]);
+    expect(pair.takenSaysBack).toBe(pair.back);
+    expect(pair.backSaysTaken).toBe(pair.taken);
+  });
+
+  it("a paper read with no other row beside it (the member's app) is named by the run its row keeps", () => {
+    expect(read(refund({ taxes: [GST10] }), "AU", abn)).toMatchObject({ document: "receipt", forDocument: "receipt" });
+    const sold = read(sale([GST10], { refunds: [{ number: 58, on: "2026-12-27", amountMinor: 500, item: null, ...NO_RUN }] }), "AU", abn);
+    expect(sold).toMatchObject({ document: "tax_invoice", refunds: [{ document: "receipt" }] });
   });
 
   it("the United States, the United Kingdom, Ireland, France and Japan: a receipt and a refund receipt, with no tax said on the refund", () => {
@@ -307,6 +361,13 @@ describe("the member's app reads the receipt it always has", () => {
   // The fields a build already on a phone knows: it refuses a receipt holding any other.
   const COMMON = ["kind", "number", "gym", "on", "person", "personDeleted", "paidBy", "paidByDeleted", "by", "currency", "cancelled"];
   const sorted = (keys: string[]) => [...keys].sort();
+
+  it("the business's tax details go out in the shape it knows, with India's answer never inside them", () => {
+    // An app built since 30a-i reads this object strictly: one more field and it refuses its whole list of businesses.
+    expect(sorted(Object.keys(taxDetailsSent(registered)))).toEqual(["numbers", "registeredName"]);
+    expect(taxDetailsSentSchema.safeParse(taxDetailsSent(registered)).success).toBe(true);
+    expect(taxDetailsSentSchema.safeParse(registered).success).toBe(false);
+  });
 
   it("nothing 30a-ii added reaches it: a tax invoice, a credit note and a sale with a refund", () => {
     const invoice = receiptForPhone(read(payment({ series: "INV", paperNumber: 12, paidMinor: 105_000, balance: { paidBeforeMinor: 0, leftMinor: 105_000 }, refunds: [{ number: 58, on: "2026-12-27", amountMinor: 1000, series: "CN", paperNumber: 3 }] }), "IN", registered));

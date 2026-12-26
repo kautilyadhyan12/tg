@@ -6,7 +6,9 @@ import { errorText } from '../../api/orgsApi';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { canManageOrg } from '../../pages/console/gymDetailsView';
 import { cancelledLine, isSmallLine, noAddressLine, receiptKind, receiptLines, receiptMeta, receiptNotes, receiptChargesTax, receiptLegalNote, receiptPrintHtml, receiptRegisteredName, receiptTaxNumbers } from '../../pages/console/receiptView';
-import { missingTaxNumber, taxNumberSavedLine } from '../../pages/console/taxNumbersView';
+import { GST_STILL_TO_ANSWER, asksGstAfterNumber, missingTaxNumber, taxNumberSavedLine } from '../../pages/console/taxNumbersView';
+import { placeTo } from '../../pages/console/consolePlaces';
+import PlaceLink from './PlaceLink';
 import { printHtml } from './receiptPrint';
 import PostalAddressBox from './PostalAddressBox';
 import TaxNumberBox from './TaxNumberBox';
@@ -30,9 +32,9 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
   // The number this business's receipts are missing. `open` is which box is open under the receipt, `saved` the name of
   // the number just saved.
   const missing = missingTaxNumber(gym);
-  const [added, setAdded] = useState({ number, open: null, saved: null });
-  const { open, saved } = added.number === number ? added : { open: null, saved: null };
-  const openBox = (which) => setAdded({ number, open: which, saved });
+  const [added, setAdded] = useState({ number, open: null, saved: null, asksGst: false });
+  const { open, saved, asksGst } = added.number === number ? added : { open: null, saved: null, asksGst: false };
+  const openBox = (which) => setAdded({ number, open: which, saved, asksGst });
 
   useEffect(() => {
     let live = true;
@@ -141,14 +143,22 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
         </div>
       ) : null}
       {saved !== null ? (
-        <p className="c-s14 c-t1 m-0" role="status">
-          {taxNumberSavedLine(saved)}
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="c-s14 c-t1 m-0" role="status">
+            {taxNumberSavedLine(saved)}
+          </p>
+          {asksGst && (gym?.gstRegistration ?? null) === null ? (
+            <>
+              <p className="c-s14 c-t1 m-0">{GST_STILL_TO_ANSWER}</p>
+              <PlaceLink to={placeTo(gym?.slug, 'taxNumbers')}>Set up GST</PlaceLink>
+            </>
+          ) : null}
+        </div>
       ) : asksTax ? (
         <div className="flex flex-col gap-2" data-testid="receipt-no-tax-number">
           <p className="c-s14 c-t1 m-0">{missing.line}</p>
           {open === 'tax' ? (
-            <TaxNumberBox gym={gym} kind={missing.kind} onSaved={() => setAdded({ number, open: null, saved: missing.name })} onCancel={() => openBox(null)} />
+            <TaxNumberBox gym={gym} kind={missing.kind} onSaved={() => setAdded({ number, open: null, saved: missing.name, asksGst: asksGstAfterNumber(gym, missing.kind) })} onCancel={() => openBox(null)} />
           ) : (
             <button type="button" className="c-btn c-btn-s c-btn-sm self-start" onClick={() => openBox('tax')}>
               {missing.button}

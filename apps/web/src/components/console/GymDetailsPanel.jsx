@@ -223,7 +223,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // that follows will bring it level. Moving it here is what made the first
       // version of this fix revert the boxes to the pre-save row.
       // The postal address rides beside the gym on this answer, as members never read it.
-      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null, taxDetails: res.data?.taxDetails ?? null };
+      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null, taxDetails: res.data?.taxDetails ?? null, gstRegistration: res.data?.gstRegistration ?? null };
       setServerOrg(answered);
       setDraft(gymDetailsDraft(answered));
       setSaved(true);

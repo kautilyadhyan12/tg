@@ -383,6 +383,17 @@ describe("a paper's own name and number (30a-ii)", () => {
     expect([receiptTitle(spain), drawn(spain)[0]]).toEqual(['Refund receipt R-2', 'Refund for receipt F-9']);
   });
 
+  it('a refund receipt for a paper with a name of its own says that name, never "receipt"', () => {
+    // India: money back on tax invoice INV-11 once the business had answered No.
+    const back = refund({ document: 'receipt', forDocument: 'tax_invoice', forPaper: 'INV-11', taxes: [] });
+    expect([receiptTitle(back), drawn(back)[0]]).toEqual(['Refund receipt #13', 'Refund for tax invoice INV-11']);
+    expect(drawn(refund({ document: 'receipt', forDocument: 'bill_of_supply', forPaper: 'BOS-3', taxes: [] }))[0]).toBe('Refund for bill of supply BOS-3');
+    // Australia: a refund receipt for a tax invoice with the business's one count.
+    expect(drawn(refund({ document: 'receipt', forDocument: 'tax_invoice', taxes: [] }))[0]).toBe('Refund for tax invoice #12');
+    // The member's app still reads the words it always has.
+    expect(receiptLines(back, { taxDetail: false })[0].label).toBe('Refund for receipt #12');
+  });
+
   it('as the phone app still draws it, none of this is there', () => {
     expect(receiptLines(note(), { taxDetail: false }).map((l) => l.label)).toEqual(['Refund for receipt #57', 'Gold Monthly, 15 Oct – 14 Nov 2026', 'Given back by cash']);
     const part = invoice({ paidMinor: 70000, balance: { paidBeforeMinor: 0, leftMinor: 140000 }, paidTaxes: [{ ...GST, minor: 3333 }] });

@@ -28,6 +28,7 @@ import {
   orgPrivilegeSchema,
   orgWords,
   TAX_DETAILS_WORDS,
+  taxDetailsSent,
   TAX_NUMBERS_MOVED_ON,
 } from "@app/shared";
 import * as billingRepo from "../billing/repo.js";
@@ -525,7 +526,8 @@ export async function updateOrg(
         billingMobile: seesMobile ? outcome.billingMobile : null,
         contactPhone: outcome.contactPhone,
         contactEmail: outcome.contactEmail,
-        taxDetails: outcome.taxDetails,
+        taxDetails: taxDetailsSent(outcome.taxDetails),
+        gstRegistration: outcome.taxDetails.gstRegistration,
       });
     case "tax_refused":
       throw new OrgsError(400, `tax_${outcome.problem}`, TAX_DETAILS_WORDS[outcome.problem]);
@@ -712,7 +714,10 @@ export async function listMyOrgs(
       contactPhone: r.staffRole === null ? null : r.contactPhone,
       contactEmail: r.staffRole === null ? null : r.contactEmail,
       // What its receipts show (30a-i): only for whoever may change it, who alone is asked for one that is missing.
-      taxDetails: r.staffRole !== null && privileges.includes("org.manage") ? r.taxDetails : null,
+      taxDetails: r.staffRole !== null && privileges.includes("org.manage") ? taxDetailsSent(r.taxDetails) : null,
+      // India's answer about GST (30a-ii) names every paper staff open, so every member of staff reads it; beside
+      // `taxDetails`, which an app already on a phone refuses with a field it does not know.
+      gstRegistration: r.staffRole === null ? null : r.taxDetails.gstRegistration,
       // THE NEWEST CHEER THIS GYM SENT **THIS CALLER** — and it is the one field
       // on this response that is NOT withheld from a plain member.
       //

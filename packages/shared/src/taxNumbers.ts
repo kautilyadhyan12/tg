@@ -124,6 +124,14 @@ export const taxDetailsSchema = z
   })
   .strict();
 export type TaxDetails = z.infer<typeof taxDetailsSchema>;
+/** AS THEY ARE SENT to a console or a phone, in the shape 30a-i gave them. An app already on a phone reads this object
+ *  strictly and refuses one with a field it does not know, so India's pick is sent beside it (`gstRegistration` on the
+ *  business), never inside it. */
+export const taxDetailsSentSchema = z
+  .object({ registeredName: z.string().min(1).max(REGISTERED_NAME_MAX).regex(VISIBLE_TEXT).nullable(), numbers: z.array(taxNumberSchema).max(TAX_NUMBERS_MAX) })
+  .strict();
+export type TaxDetailsSent = z.infer<typeof taxDetailsSentSchema>;
+export const taxDetailsSent = (details: TaxDetails): TaxDetailsSent => ({ registeredName: details.registeredName, numbers: details.numbers });
 export const NO_TAX_DETAILS: TaxDetails = { registeredName: null, numbers: [], gstRegistration: null };
 /** Tax details as they are compared and judged against: with no pick said, none. */
 export type HeldTaxDetails = Pick<TaxDetails, "registeredName" | "numbers"> & { gstRegistration?: GstRegistration | null };

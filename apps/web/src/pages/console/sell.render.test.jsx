@@ -1199,7 +1199,8 @@ describe('products and tax', () => {
   const SGST = { ...RATE, id: 'r-sgst', name: 'SGST', pcm: 2500, products: 0 };
 
   it("the worst thing: the business's own number is typed once, every tax that shares it shows it, and removing a tax leaves it", async () => {
-    const none = { registeredName: null, numbers: [], gstRegistration: null };
+    // As the server sends them: the details in the shape an installed app knows, India's answer beside them.
+    const none = { registeredName: null, numbers: [] };
     svc.get.mockResolvedValue(taxed([], []));
     open({ ...ORG, country: 'IN', taxDetails: none });
     await screen.findByRole('tab', { name: /^Tax/ });
@@ -1217,12 +1218,13 @@ describe('products and tax', () => {
     fireEvent.change(top().getByLabelText('GSTIN'), { target: { value: '27aaaci4798l3zw' } });
     fireEvent.change(top().getByLabelText('Registered name'), { target: { value: 'Shakti Fitness Private Limited' } });
     const now = { registeredName: 'Shakti Fitness Private Limited', numbers: [GSTIN], gstRegistration: 'registered' };
-    orgApi.updateOrg.mockResolvedValue({ data: { taxDetails: now } });
+    orgApi.updateOrg.mockResolvedValue({ data: { taxDetails: { registeredName: now.registeredName, numbers: now.numbers }, gstRegistration: 'registered' } });
     svc.get.mockResolvedValue(taxed([CGST, SGST], [GSTIN]));
     fireEvent.click(top().getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(orgApi.updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { ...now, was: none } }));
+    await waitFor(() => expect(orgApi.updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { ...now, was: { ...none, gstRegistration: null } } }));
     expect(await top().findByText('GSTIN 27AAACI4798L3ZW')).toBeTruthy();
     expect(top().getByText('Registered name: Shakti Fitness Private Limited')).toBeTruthy();
+    expect(top().getByTestId('gst-registration').textContent).toBe('Registered for GST. Your customers get a tax invoice.');
     // Both taxes show the one number; neither is said to take it away.
     expect(inBox().getAllByTestId('tax-rate-number').map((r) => r.textContent)).toEqual(['GSTIN 27AAACI4798L3ZW', 'GSTIN 27AAACI4798L3ZW']);
     svc.removeTaxRate.mockResolvedValue(taxed([SGST], [GSTIN]));

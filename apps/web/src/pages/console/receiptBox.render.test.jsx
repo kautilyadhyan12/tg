@@ -136,6 +136,29 @@ describe('a receipt', () => {
     expect(screen.queryByTestId('receipt-no-tax-number')).toBeNull();
   });
 
+  it('India: a GSTIN added from a receipt by a business that has not answered about GST says what is left, with the button to it', async () => {
+    svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
+    svc.receipt.mockResolvedValue(receipt());
+    updateOrg.mockResolvedValue({});
+    open({ ...OWNER, country: 'IN', taxDetails: { registeredName: null, numbers: [] }, gstRegistration: null });
+    await pressReceipt();
+    const ask = await screen.findByTestId('receipt-no-tax-number');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Add your GSTIN' }));
+    fireEvent.change(within(ask).getByRole('textbox', { name: 'GSTIN' }), { target: { value: '27AAACI4798L3ZW' } });
+    fireEvent.click(within(ask).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('One thing left: say whether your business is registered for GST, so your customers get a tax invoice.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set up GST' }).getAttribute('href')).toBe('/console/iron-house/sell#tax');
+  });
+
+  it('a business that answered No is asked for no GSTIN on a receipt that charged tax', async () => {
+    svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
+    svc.receipt.mockResolvedValue(receipt());
+    open({ ...OWNER, country: 'IN', taxDetails: { registeredName: null, numbers: [] }, gstRegistration: 'not_registered' });
+    await pressReceipt();
+    await screen.findByTestId('receipt');
+    expect(screen.queryByTestId('receipt-no-tax-number')).toBeNull();
+  });
+
   it('a new business lacks both its address and its number: each is a line and a button, and one box is open at a time', async () => {
     svc.purchases.mockResolvedValue({ sales: [sale()], notShown: 0 });
     svc.receipt.mockResolvedValue(receipt({ gym: { name: 'Iron House', address: null } }));

@@ -78,14 +78,16 @@ export interface PaperTax {
 }
 
 /** THE TAX IN A PART OF A PAPER'S MONEY: of a bill or a sale line that came to `totalMinor` with `taxes`, the share of
- *  each tax in `partMinor` of it, a refund or one payment of several. Each is rounded to the nearest unit, half up; all
- *  of it back is all of each tax, and nothing is none. */
-export function taxesInPart(taxes: readonly PaperTax[], totalMinor: number, partMinor: number): PaperTax[] {
-  if (!Number.isSafeInteger(totalMinor) || !Number.isSafeInteger(partMinor) || totalMinor <= 0 || partMinor <= 0) return [];
-  const part = Math.min(partMinor, totalMinor);
+ *  each tax in `partMinor` of it, a refund or one payment of several. `beforeMinor` is the money of the parts before
+ *  this one: a part holds the tax up to and including itself, less the tax up to the parts before it, each rounded to
+ *  the nearest unit, half up. So the parts of a whole add up to exactly its tax, however many they are; all of it back
+ *  is all of each tax, and nothing is none. */
+export function taxesInPart(taxes: readonly PaperTax[], totalMinor: number, partMinor: number, beforeMinor = 0): PaperTax[] {
+  if (!Number.isSafeInteger(totalMinor) || !Number.isSafeInteger(partMinor) || !Number.isSafeInteger(beforeMinor) || totalMinor <= 0 || partMinor <= 0 || beforeMinor < 0) return [];
+  const upTo = (tax: number, money: number): number => Math.floor((2 * tax * Math.min(money, totalMinor) + totalMinor) / (2 * totalMinor));
   return taxes
     .filter((t) => t.minor > 0)
-    .map((t) => ({ ...t, minor: Math.floor((2 * t.minor * part + totalMinor) / (2 * totalMinor)) }))
+    .map((t) => ({ ...t, minor: upTo(t.minor, beforeMinor + partMinor) - upTo(t.minor, beforeMinor) }))
     .filter((t) => t.minor > 0);
 }
 

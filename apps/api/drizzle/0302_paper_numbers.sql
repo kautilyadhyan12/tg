@@ -18,17 +18,17 @@ CREATE TABLE "gym_paper_counts" (
 );--> statement-breakpoint
 ALTER TABLE "gym_member_payments" ADD COLUMN "paper_series" text;--> statement-breakpoint
 ALTER TABLE "gym_member_payments" ADD COLUMN "paper_number" integer;--> statement-breakpoint
-ALTER TABLE "gym_member_payments" ADD CONSTRAINT "gym_member_payments_paper_check" CHECK (("paper_series" IS NULL AND "paper_number" IS NULL) OR ("paper_series" IN ('INV', 'BOS', 'F') AND "paper_number" >= 1));--> statement-breakpoint
+ALTER TABLE "gym_member_payments" ADD CONSTRAINT "gym_member_payments_paper_check" CHECK (("paper_series" IS NULL) = ("paper_number" IS NULL) AND ("paper_series" IS NULL OR ("paper_series" IN ('INV', 'BOS', 'F') AND "paper_number" >= 1)));--> statement-breakpoint
 ALTER TABLE "gym_member_payments" ADD CONSTRAINT "gym_member_payments_paper_uq" UNIQUE("gym_id","paper_series","paper_number");--> statement-breakpoint
 ALTER TABLE "gym_member_refunds" ADD COLUMN "paper_series" text;--> statement-breakpoint
 ALTER TABLE "gym_member_refunds" ADD COLUMN "paper_number" integer;--> statement-breakpoint
-ALTER TABLE "gym_member_refunds" ADD CONSTRAINT "gym_member_refunds_paper_check" CHECK (("paper_series" IS NULL AND "paper_number" IS NULL) OR ("paper_series" IN ('CN', 'R') AND "paper_number" >= 1));--> statement-breakpoint
+ALTER TABLE "gym_member_refunds" ADD CONSTRAINT "gym_member_refunds_paper_check" CHECK (("paper_series" IS NULL) = ("paper_number" IS NULL) AND ("paper_series" IS NULL OR ("paper_series" IN ('CN', 'R') AND "paper_number" >= 1)));--> statement-breakpoint
 ALTER TABLE "gym_member_refunds" ADD CONSTRAINT "gym_member_refunds_paper_uq" UNIQUE("gym_id","paper_series","paper_number");--> statement-breakpoint
 ALTER TABLE "gym_sales" ADD COLUMN "paper_series" text;--> statement-breakpoint
 ALTER TABLE "gym_sales" ADD COLUMN "paper_number" integer;--> statement-breakpoint
-ALTER TABLE "gym_sales" ADD CONSTRAINT "gym_sales_paper_check" CHECK (("paper_series" IS NULL AND "paper_number" IS NULL) OR ("paper_series" IN ('INV', 'BOS', 'F') AND "paper_number" >= 1));--> statement-breakpoint
+ALTER TABLE "gym_sales" ADD CONSTRAINT "gym_sales_paper_check" CHECK (("paper_series" IS NULL) = ("paper_number" IS NULL) AND ("paper_series" IS NULL OR ("paper_series" IN ('INV', 'BOS', 'F') AND "paper_number" >= 1)));--> statement-breakpoint
 ALTER TABLE "gym_sales" ADD CONSTRAINT "gym_sales_paper_uq" UNIQUE("gym_id","paper_series","paper_number","line_no");--> statement-breakpoint
 ALTER TABLE "gym_sale_refunds" ADD COLUMN "paper_series" text;--> statement-breakpoint
 ALTER TABLE "gym_sale_refunds" ADD COLUMN "paper_number" integer;--> statement-breakpoint
-ALTER TABLE "gym_sale_refunds" ADD CONSTRAINT "gym_sale_refunds_paper_check" CHECK (("paper_series" IS NULL AND "paper_number" IS NULL) OR ("paper_series" IN ('CN', 'R') AND "paper_number" >= 1));--> statement-breakpoint
+ALTER TABLE "gym_sale_refunds" ADD CONSTRAINT "gym_sale_refunds_paper_check" CHECK (("paper_series" IS NULL) = ("paper_number" IS NULL) AND ("paper_series" IS NULL OR ("paper_series" IN ('CN', 'R') AND "paper_number" >= 1)));--> statement-breakpoint
 ALTER TABLE "gym_sale_refunds" ADD CONSTRAINT "gym_sale_refunds_paper_uq" UNIQUE("gym_id","paper_series","paper_number");

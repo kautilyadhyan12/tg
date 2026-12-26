@@ -2,7 +2,7 @@
 // paid, so it is read only by staff of the gym who may record payments (`billing.members`,
 // the notebook's own tick). A stranger gets `requireStaff`'s 404.
 import type { Sql } from "postgres";
-import { RECEIPT_WORDS, receiptFromRow, receiptSchema, type Receipt } from "@app/shared";
+import { RECEIPT_WORDS, receiptFromRow, receiptSchema, type LinkedPaper, type Receipt, type ReceiptLinks, type RefundReceiptRow } from "@app/shared";
 import { OrgsError, requireStaff } from "../service.js";
 import { taxDetailsOnReceipt } from "../taxDetails/repo.js";
 import * as repo from "./repo.js";
@@ -23,5 +23,24 @@ export async function getReceipt(deps: ReceiptDeps, gymId: string, number: numbe
     taxDetailsOnReceipt(deps.sql, gymId, number),
   ]);
   if (row === null || gym === null) throw new OrgsError(404, "receipt_not_found", RECEIPT_WORDS.receipt_not_found);
-  return receiptSchema.parse(receiptFromRow(row, gym, tax));
+  return receiptSchema.parse(receiptFromRow(row, gym, tax, await linksOf(deps.sql, gymId, row)));
+}
+
+/** THE PAPERS THIS ONE NAMES, each with the business as it was on its own day, so each is called what its own paper is
+ *  headed: for a refund the sale or payment it gives back for, for a sale or a payment each refund noted on it. */
+async function linksOf(sql: Sql, gymId: string, row: repo.ReceiptRow): Promise<ReceiptLinks> {
+  const paper = async (number: number) => {
+    const [linked, tax] = await Promise.all([repo.readReceipt(sql, gymId, number), taxDetailsOnReceipt(sql, gymId, number)]);
+    return linked === null ? null : { row: linked, tax };
+  };
+  if (row.kind === "refund") {
+    const original = await paper(row.forReceipt);
+    return { original: original === null || original.row.kind === "refund" ? null : { row: original.row, tax: original.tax } };
+  }
+  const refunds = new Map<number, LinkedPaper<RefundReceiptRow>>();
+  for (const noted of row.refunds) {
+    const linked = await paper(noted.number);
+    if (linked !== null && linked.row.kind === "refund") refunds.set(noted.number, { row: linked.row, tax: linked.tax });
+  }
+  return { refunds };
 }
