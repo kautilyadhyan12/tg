@@ -81,6 +81,16 @@ describe('the worst thing: only No signs anybody out, and the page says what hap
     expect(screen.getByRole('link', { name: W.putRightButton.staff }).getAttribute('href')).toBe('/console/iron-house/members?view=staff');
   });
 
+  it('a change to the tax numbers is put right in the Taxes box, on Sell (30a-i)', async () => {
+    const facts = { ...FACTS, putBack: 'details', line: 'Changed the tax numbers on receipts' };
+    ownerAlertService.read.mockResolvedValue({ state: 'open', ...facts });
+    ownerAlertService.stop.mockResolvedValue({ state: 'done', ...facts, stoppedBy: null, stoppedAt: '2026-12-05T20:10:00.000Z', justNow: true });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: W.noOther('Ana Test') }));
+    expect(await screen.findByText(W.putRight.details)).toBeTruthy();
+    expect(screen.getByRole('link', { name: W.putRightButton.details }).getAttribute('href')).toBe('/console/iron-house/sell#tax');
+  });
+
   it('a failed No says so, and both answers are still there', async () => {
     ownerAlertService.read.mockResolvedValue({ state: 'open', ...FACTS });
     ownerAlertService.stop.mockRejectedValue({ response: { status: 503, data: {} } });

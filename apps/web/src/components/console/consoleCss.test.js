@@ -353,6 +353,7 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '.c-ov-val': 12, // the number over each week's bar on Overview
     '.c-ev-mon': 12, // an event's month in small capitals on its calendar leaf
     '.c-set-grp-t': 12, // a group's name in small capitals in Settings' side list
+    '.c-grp-t': 12, // a group's name in small capitals inside a box (the Taxes box)
   };
   it('every font size in the stylesheet is 14 px or more, but the named few', () => {
     const under = [];

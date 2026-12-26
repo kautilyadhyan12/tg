@@ -15,7 +15,7 @@ import { MEMBERSHIP_PRICE_MINOR_MAX, SALES_TAX_PCM_MAX, TAX_RATES_MAX } from "./
 import { isRealDay } from "./discounts.js";
 import { saleRefundSchema } from "./saleRefunds.js";
 import { VISIBLE_TEXT } from "./visibleText.js";
-import { supportedCountrySchema, type SupportedCountry } from "./orgs.js";
+import { TAX_NUMBERS_MAX, TAX_NUMBER_MAX, nameHoldsSocialSecurity, taxNumberSchema } from "./taxNumbers.js";
 
 export const PRODUCT_NAME_MAX = 80;
 /** How many products a gym can have on sale at once. */
@@ -41,28 +41,6 @@ export const TAX_NAME_MAX = 30;
 export function taxIncludedForCountry(country: string | null): boolean {
   const code = country === null ? "" : country.trim().toUpperCase();
   return code !== "US" && code !== "CA";
-}
-
-/** The tax a business in each country charges, by the name its tax office uses (18b-iv):
- *  what the tax box suggests, never a rate. A total Record, so a country added to the list
- *  without its tax name does not compile. */
-const COUNTRY_TAX_NAME: Readonly<Record<SupportedCountry, string>> = {
-  US: "Sales tax",
-  GB: "VAT",
-  IE: "VAT",
-  FR: "VAT",
-  ES: "VAT",
-  IN: "GST",
-  AU: "GST",
-  CA: "GST",
-  JP: "Consumption tax",
-};
-
-/** The tax name a gym in this country is offered; null with no country, or one not served. */
-export function taxNameForCountry(country: string | null): string | null {
-  if (country === null) return null;
-  const parsed = supportedCountrySchema.safeParse(country.trim().toUpperCase());
-  return parsed.success ? COUNTRY_TAX_NAME[parsed.data] : null;
 }
 
 /** A typed rate as thousandths of a percent, or null where it is not plainly a rate:
@@ -101,6 +79,10 @@ export interface TaxApplied {
   rates: readonly { name: string; pcm: number }[];
   included: boolean;
 }
+
+/** One rate's tax on an amount, or inside it, to the nearest minor unit (a half goes up). */
+const taxOn = (listed: number, pcm: number, included: boolean): number =>
+  included ? Math.floor((2 * listed * pcm + (PCM_WHOLE + pcm)) / (2 * (PCM_WHOLE + pcm))) : Math.floor((listed * pcm + PCM_WHOLE / 2) / PCM_WHOLE);
 
 /** WHAT ONE SALE COMES TO. Whole-number arithmetic throughout, each tax rounded to the
  *  nearest minor unit (a half goes up).
@@ -143,7 +125,7 @@ export function saleAmounts(input: {
   if (together === 0) {
     amounts = { netMinor: listed, taxMinor: 0, taxParts: [], totalMinor: listed };
   } else if (input.taxIncluded && taxPcms.length === 1) {
-    const taxMinor = Math.floor((2 * listed * together + (PCM_WHOLE + together)) / (2 * (PCM_WHOLE + together)));
+    const taxMinor = taxOn(listed, together, true);
     amounts = { netMinor: listed - taxMinor, taxMinor, taxParts: [taxMinor], totalMinor: listed };
   } else if (input.taxIncluded) {
     const before = Math.floor((2 * listed * PCM_WHOLE + (PCM_WHOLE + together)) / (2 * (PCM_WHOLE + together)));
@@ -151,12 +133,46 @@ export function saleAmounts(input: {
     const taxMinor = taxParts.reduce((n, m) => n + m, 0);
     amounts = { netMinor: listed - taxMinor, taxMinor, taxParts, totalMinor: listed };
   } else {
-    const taxParts = taxPcms.map((p) => Math.floor((listed * p + PCM_WHOLE / 2) / PCM_WHOLE));
+    const taxParts = taxPcms.map((p) => taxOn(listed, p, false));
     const taxMinor = taxParts.reduce((n, m) => n + m, 0);
     amounts = { netMinor: listed, taxMinor, taxParts, totalMinor: listed + taxMinor };
   }
   if (amounts.totalMinor > MEMBERSHIP_PRICE_MINOR_MAX) return { ok: false, reason: "too_much" };
   return { ok: true, ...amounts };
+}
+
+/** Whether a country has a sale's tax rounded once for each rate, never line by line: Japan's qualified invoice (the
+ *  National Tax Agency's "simplified qualified invoice", read 2026-12-25). */
+export const taxRoundedOnceIn = (country: string | null | undefined): boolean => country?.trim().toUpperCase() === "JP";
+
+/** WHAT EACH LINE OF ONE SALE COMES TO: `saleAmounts` for each, by itself. With `roundedOnce`, the lines that charge
+ *  one same rate share one rounding: each line's tax is what the tax on the lines so far grows by with it, so they add
+ *  up to that rate's tax on all of them together, to the yen, and no line is more than one unit from its own. A line
+ *  with several rates, which Japan does not have, keeps its own rounding. The page and the server both price a sale here. */
+export function basketAmounts(
+  lines: readonly { unitPriceMinor: number; quantity: number; taxes: readonly { name: string; pcm: number }[]; discountMinor?: number }[],
+  how: { taxIncluded: boolean; roundedOnce: boolean },
+): SaleAmountsResult[] {
+  const soFar = new Map<string, number>();
+  return lines.map((line) => {
+    const own = saleAmounts({
+      unitPriceMinor: line.unitPriceMinor,
+      quantity: line.quantity,
+      taxPcms: line.taxes.map((t) => t.pcm),
+      taxIncluded: how.taxIncluded,
+      discountMinor: line.discountMinor ?? 0,
+    });
+    const [rate] = line.taxes;
+    if (!own.ok || !how.roundedOnce || rate === undefined || line.taxes.length !== 1) return own;
+    const listed = how.taxIncluded ? own.totalMinor : own.netMinor;
+    const key = `${String(rate.pcm)} ${rate.name}`;
+    const before = soFar.get(key) ?? 0;
+    soFar.set(key, before + listed);
+    const taxMinor = taxOn(before + listed, rate.pcm, how.taxIncluded) - taxOn(before, rate.pcm, how.taxIncluded);
+    const totalMinor = how.taxIncluded ? listed : listed + taxMinor;
+    if (totalMinor > MEMBERSHIP_PRICE_MINOR_MAX) return { ok: false, reason: "too_much" };
+    return { ok: true, netMinor: totalMinor - taxMinor, taxMinor, taxParts: [taxMinor], totalMinor };
+  });
 }
 
 /** WHAT ONE MEMBERSHIP BILL COMES TO (18b-iii; 18b-v-b): its price, after any discount, with
@@ -176,6 +192,10 @@ const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 const ratePcmSchema = z.number().int().min(1).max(SALES_TAX_PCM_MAX);
 /** Trimmed, one line, nothing hidden: a tax's name is printed on a bill and a receipt. */
 const taxNameSchema = z.string().trim().min(1).max(TAX_NAME_MAX).regex(VISIBLE_TEXT);
+/** A tax's name is printed on every receipt that charges it, and never holds what could be a Social Security number:
+ *  nine digits in a run too, whatever the country, since no tax is called by nine digits. The route refuses one in the
+ *  page's own words (`NAME_SOCIAL_SECURITY`). */
+export const taxNameHoldsSocialSecurity = (name: string): boolean => nameHoldsSocialSecurity(name, "US");
 /** Trimmed, one line, nothing hidden: a product's name is printed on a receipt (18g). */
 const productNameSchema = z.string().trim().min(1).max(PRODUCT_NAME_MAX).regex(VISIBLE_TEXT);
 const stockSchema = z.number().int().min(0).max(PRODUCT_STOCK_MAX);
@@ -235,14 +255,29 @@ export type GymTaxRate = z.infer<typeof gymTaxRateSchema>;
 
 /** The gym's tax: its rates, by name, and whether its prices already hold the tax or it is
  *  added on top. One way for the whole gym, as a country charges it. */
-export const salesTaxSchema = z.object({ included: z.boolean(), rates: z.array(gymTaxRateSchema).max(TAX_RATES_MAX) }).strict();
+export const salesTaxSchema = z
+  .object({
+    included: z.boolean(),
+    rates: z.array(gymTaxRateSchema).max(TAX_RATES_MAX),
+    /** The tax numbers its receipts show (30a-i): `numberOfTax` says which is a rate's. */
+    numbers: z.array(taxNumberSchema).max(TAX_NUMBERS_MAX),
+    /** May add, change and take off a rate's number (`org.manage`). */
+    canNumber: z.boolean(),
+  })
+  .strict();
 export type SalesTax = z.infer<typeof salesTaxSchema>;
 
 /** Whether the gym's prices hold the tax. */
 export const taxModeRequestSchema = z.object({ included: z.boolean() }).strict();
 export type TaxModeRequest = z.infer<typeof taxModeRequestSchema>;
 
-export const saveTaxRateRequestSchema = z.object({ name: taxNameSchema, pcm: ratePcmSchema }).strict();
+/** `number`: the tax's own number on receipts, as typed (30a-i); null or empty takes it off (the business's own number
+ *  stays), and left out it stays as it is. Only for whoever may change tax numbers. `numberWas`: the number the form
+ *  opened with, null for none; where the tax's is no longer that, the save is refused (409 `tax_moved_on`) and never
+ *  puts an older number back. */
+export const saveTaxRateRequestSchema = z
+  .object({ name: taxNameSchema, pcm: ratePcmSchema, number: z.string().max(TAX_NUMBER_MAX * 2).nullable().optional(), numberWas: z.string().max(TAX_NUMBER_MAX).nullable().optional() })
+  .strict();
 export type SaveTaxRateRequest = z.infer<typeof saveTaxRateRequestSchema>;
 
 /** WHAT CHARGES ONE RATE, set in one press (18b-iii): the gym's membership types, or its
@@ -640,10 +675,10 @@ export const REGISTER_WORDS = {
   product_not_found: "That product is no longer for sale. Pick another.",
   person_not_found: "That person was not found on your list. Pick them again, or sell to a walk-in.",
   price_changed: "The price or the tax changed while this was open. Nothing was sold: check the total and press again.",
-  rate_not_found: "That tax rate was not found. Pick another, or choose No tax.",
+  rate_not_found: "That tax was not found. Pick another, or choose No tax.",
   charged_not_found: "Something on this list was archived or removed while it was open. Nothing was saved: tick them again.",
-  rate_name_taken: "You already have a tax rate with this name. Pick another name.",
-  too_many_rates: `You can have ${String(TAX_RATES_MAX)} tax rates. Remove one you no longer charge first.`,
+  rate_name_taken: "You already have a tax with this name. Pick another name.",
+  too_many_rates: `You can have ${String(TAX_RATES_MAX)} taxes. Remove one you no longer charge first.`,
   taxed_price_too_high: "This price is too high to charge tax on. Lower the price, or choose No tax.",
   taxes_over_cap: "Taxes can come to 30% at most together. Untick one, or lower a rate.",
   request_reused: "That form was already used for another sale. Nothing was sold: start the sale again.",
@@ -654,6 +689,7 @@ export const REGISTER_WORDS = {
   changed: "This product changed while you had it open, or one was sold. Nothing was saved: check it and try again.",
   no_selling: "Selling isn't part of your role. Ask the owner to turn on \"Record members' payments\" for you.",
   no_managing: "Changing products and tax isn't part of your role. Ask the owner to turn on \"Change membership types and prices\" for you.",
+  no_numbers: "Changing the tax numbers on receipts isn't part of your role. Ask the owner to change them.",
 } as const;
 
 /** A product priced in a money the gym no longer uses (it changed its country): it is

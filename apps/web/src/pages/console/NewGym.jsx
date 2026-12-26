@@ -6,10 +6,12 @@ import Select from '../../components/common/Select';
 import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
 import { AgreeTick } from '../../components/console/BusinessTerms';
+import OwnNameField from '../../components/console/OwnNameField';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
 import { useConsoleOrgs } from './useConsoleOrg';
+import { useOwnName } from './useOwnName';
 import {
   ORG_TYPE_CHOICES,
   countryOptions,
@@ -89,6 +91,9 @@ export default function NewGym() {
   // The documents changed while this page was open: the way on is to reload it and read the new ones.
   const [termsChanged, setTermsChanged] = useState(false);
 
+  // Their own name, where the account still has the one it was made with (30a-i).
+  const own = useOwnName();
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   // A throwaway address cannot open a gym (2b): the way on is another address.
@@ -111,7 +116,7 @@ export default function NewGym() {
 
   const inIndia = country === 'IN';
   const mobileOk = !inIndia || normaliseIndianMobile(mobile) !== null;
-  const missing = newBusinessMissing({ name, city, country, mobile, timezone, zonesListed: zones.length > 0, trainsHere, agreed }, orgType);
+  const missing = own.missing ?? newBusinessMissing({ name, city, country, mobile, timezone, zonesListed: zones.length > 0, trainsHere, agreed }, orgType);
   const canSubmit = missing === null && !submitting;
   const trainChoices = trainsHereChoices(orgType);
 
@@ -122,6 +127,14 @@ export default function NewGym() {
     setError(null);
     setThrowaway(false);
     setTermsChanged(false);
+    // Before the business: an owner who trains there too goes on its list by this name.
+    try {
+      await own.save();
+    } catch (err) {
+      setError(errorText(err, "We couldn't save your name. Please try again."));
+      setSubmitting(false);
+      return;
+    }
     presses.current += 1;
     try {
       // The body is `.strict()` server-side, so only the wizard's own fields go
@@ -165,7 +178,7 @@ export default function NewGym() {
     }
   };
 
-  // ── The page: three numbered parts, Create always in sight (V5-d, board `CreateGym`) ──
+  // ── The page: numbered parts, Create always in sight (V5-d, board `CreateGym`) ──
   const typePart = (
     <div className="c-choices" role="group" aria-label="What is it?">
       {/* THE TYPE COMES FIRST because every label below it follows the answer — a
@@ -375,6 +388,7 @@ export default function NewGym() {
       <form onSubmit={submit} noValidate>
         <StepsPage
           parts={[
+            ...(own.asked ? [{ key: 'you', title: 'About you', children: <OwnNameField own={own} disabled={submitting} /> }] : []),
             { key: 'kind', title: 'What is it?', children: typePart },
             { key: 'about', title: 'About it', children: aboutPart },
             { key: 'train', title: trainChoices.question, children: trainPart },

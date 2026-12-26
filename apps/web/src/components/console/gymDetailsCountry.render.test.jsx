@@ -62,3 +62,14 @@ describe('a gym in a country that left the list', () => {
     expect(screen.getByText(/We don't have your country on record/)).toBeTruthy();
   });
 });
+
+// Kd, 2026-12-26: taxes and the numbers on receipts are on Sell and Memberships, in the Taxes box, and nowhere else.
+describe('Settings has nothing about tax', () => {
+  it('no tax number, registered name or licence number is asked for or shown, even for a business that has them', () => {
+    show({ ...org('IN'), taxDetails: { registeredName: 'Shakti Fitness Private Limited', numbers: [{ kind: 'gstin', label: null, value: '27AAACI4798L3ZW', taxRateId: null }] }, taxRates: [{ id: 'r1', name: 'CGST', pcm: 2500 }] });
+    expect(screen.getByRole('textbox', { name: 'Postal address' })).toBeTruthy();
+    expect(screen.queryByText(/GSTIN|tax number|Registered name|licence/i)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /GSTIN|Registered name|tax|licen[cs]e/i })).toBeNull();
+    expect(document.body.textContent).not.toContain('27AAACI4798L3ZW');
+  });
+});

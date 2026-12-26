@@ -26,6 +26,7 @@ import { decideTrialCheck, type TrialCheck } from "./trialFirstPeople.js";
 import { isOwnerAlertAction } from "./ownerAlerts/actions.js";
 import { recordAlerts } from "./ownerAlerts/repo.js";
 import { untickNewDetails } from "./gymPage/repo.js";
+import { saveTaxDetails, taxDetailsNote, taxDetailsNow, taxNames } from "./taxDetails/repo.js";
 import {
   ATTENDANCE_PAGE_LIMIT,
   ATTENDANCE_SUMMARY_LIMIT,
@@ -40,6 +41,7 @@ import {
   gymNudgePresetSchema,
   GYM_TRIAL_SCANS,
   LEADERBOARD_CHECKIN_DAYS,
+  NO_TAX_DETAILS,
   ON_A_ROLL_LIMIT,
   ON_A_ROLL_MIN_SPAN_DAYS,
   ON_A_ROLL_MIN_WEEKS,
@@ -57,6 +59,9 @@ import {
   orgSubscriptionStatusSchema,
   orgTypeSchema,
   planIntervalSchema,
+  readTaxDetails,
+  sameTaxDetails,
+  taxDetailsSchema,
 } from "@app/shared";
 import type {
   BusinessAgreed,
@@ -72,6 +77,9 @@ import type {
   OrgSubscriptionStatus,
   OrgType,
   PlanInterval,
+  TaxDetails,
+  TaxDetailsProblem,
+  TaxDetailsRequest,
 } from "@app/shared";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -139,6 +147,8 @@ export interface MyOrgRow extends OrgRow {
   /** How members reach the gym; the service withholds them from a caller who is not staff. */
   contactPhone: string | null;
   contactEmail: string | null;
+  /** What its receipts show of its tax registration (30a-i); the service hands it only to whoever may change it. */
+  taxDetails: TaxDetails;
   /** IS THIS GYM'S CONSOLE READ-ONLY — i.e. will every write route refuse it.
    *  Derived from the SAME lateral `subscription` comes out of, so this reader
    *  cannot disagree with itself about what a live plan is. Always a boolean
@@ -628,6 +638,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       postal_address: string | null;
       contact_phone: string | null;
       contact_email: string | null;
+      tax_details: unknown;
       cheer_preset: string | null;
       cheer_sent_at: Date | null;
       nudge_preset: string | null;
@@ -651,6 +662,8 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            g.billing_mobile,
            g.contact_phone,
            g.contact_email,
+           (SELECT jsonb_build_object('registeredName', d.registered_name, 'numbers', d.numbers)
+              FROM gym_tax_details d WHERE d.gym_id = g.id AND d.id = g.tax_details_id) AS tax_details,
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,
            s.privileges,
@@ -926,6 +939,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     billingMobile: r.billing_mobile,
     contactPhone: r.contact_phone,
     contactEmail: r.contact_email,
+    taxDetails: r.tax_details === null ? NO_TAX_DETAILS : taxDetailsSchema.parse(r.tax_details),
     // THE CONSOLE IS READ-ONLY EXACTLY WHEN THIS GYM HAS NO LIVE PLAN — Part 3
     // §4.2, and Kd's ruling of 2026-08-29 that it stops every member of staff.
     //
@@ -1083,6 +1097,9 @@ export interface OrgPatch {
   /** How members reach the gym, already read by the service; null clears one. */
   contactPhone?: string | null;
   contactEmail?: string | null;
+  /** What its receipts show from now on (30a-i), all of it, as it was typed: read here, under the gym's lock, against
+   *  the taxes and the country it has then. */
+  taxDetails?: TaxDetailsRequest;
 }
 
 /** What rides beside the gym on an update's answer: none of it is on the summary members read. */
@@ -1091,9 +1108,14 @@ export interface OrgExtras {
   billingMobile: string | null;
   contactPhone: string | null;
   contactEmail: string | null;
+  taxDetails: TaxDetails;
 }
 
 export type UpdateOrgOutcome =
+  /** A tax number that cannot be kept, and which rule says so. */
+  | { kind: "tax_refused"; problem: TaxDetailsProblem }
+  /** The numbers changed after the page read them. */
+  | { kind: "tax_moved_on" }
   | ({ kind: "updated"; org: OrgRow; changed: readonly string[] } & OrgExtras)
   | ({ kind: "unchanged"; org: OrgRow } & OrgExtras)
   /** RENAMED from `country_locked` in the T3 round-1 fix, because the old name
@@ -1295,8 +1317,25 @@ export async function updateOrg(
     const emailBefore = extras?.contact_email ?? null;
     const emailAfter = "contactEmail" in input.patch ? (input.patch.contactEmail ?? null) : emailBefore;
     if (emailAfter !== emailBefore) changed.push("contactEmail");
-    if (changed.length === 0) {
-      return { kind: "unchanged", org: before, postalAddress: postalBefore, billingMobile: mobileBefore, contactPhone: phoneBefore, contactEmail: emailBefore };
+    const taxBefore = await taxDetailsNow(tx, input.gymId);
+    const typedTax = input.patch.taxDetails;
+    let taxAfter = taxBefore;
+    if (typedTax !== undefined) {
+      const { was, ...typed } = typedTax;
+      const country = "country" in input.patch ? (input.patch.country ?? null) : before.country;
+      const read = readTaxDetails(typed, country, taxBefore, await taxNames(tx, input.gymId));
+      // The same save sent again after an answer that never arrived is not a change, and is never told it was too late.
+      if (!sameTaxDetails(taxBefore, was) && !(read.ok && sameTaxDetails(taxBefore, read.details))) return { kind: "tax_moved_on" };
+      if (!read.ok) return { kind: "tax_refused", problem: read.problem };
+      taxAfter = read.details;
+    }
+    const taxChanged = !sameTaxDetails(taxBefore, taxAfter);
+    if (changed.length === 0 && !taxChanged) {
+      return { kind: "unchanged", org: before, postalAddress: postalBefore, billingMobile: mobileBefore, contactPhone: phoneBefore, contactEmail: emailBefore, taxDetails: taxBefore };
+    }
+    if (taxChanged) {
+      await saveTaxDetails(tx, input.gymId, taxAfter);
+      await insertAudit(tx, taxDetailsNote(input.gymId, input.actorUserId, taxBefore, taxAfter));
     }
 
     // Written out column by column rather than assembled from a loop over the
@@ -1359,7 +1398,7 @@ export async function updateOrg(
       await reworkTimeOffInstants(tx, input.gymId);
     }
 
-    await insertAudit(tx, {
+    if (changed.length > 0) await insertAudit(tx, {
       actorUserId: input.actorUserId,
       gymId: input.gymId,
       action: "org.updated",
@@ -1386,6 +1425,7 @@ export async function updateOrg(
       billingMobile: mobileAfter,
       contactPhone: phoneAfter,
       contactEmail: emailAfter,
+      taxDetails: taxAfter,
       changed,
     };
   });

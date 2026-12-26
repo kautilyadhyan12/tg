@@ -3,16 +3,35 @@ import { billDays, shortDay } from './memberBillsView';
 
 // A RECEIPT'S WORDS (spec Part 3 §14.3; ROADMAP 18g-i). Every line a receipt prints is made
 // here from what the server sent; the box only draws them. A receipt is what a front desk
-// hands over: the gym, its number and day, who it is for, what was bought and what it came
+// to and how it was paid. It never names the staff member who took it.
 // to, how it was paid and who took it.
 
 const methodWords = (method) => MEMBER_PAYMENT_METHOD_WORDS[method] ?? String(method);
 /** Inside a sentence: "Card at the desk" reads "card at the desk"; "UPI" and the name "Cash App" keep their capitals. */
 const lower = (words) => (/^[A-Z]{2,}\b/.test(words) || words.startsWith('Cash App') ? words : `${words.charAt(0).toLowerCase()}${words.slice(1)}`);
 
-/** "Receipt #12", or "Refund receipt #13". */
+/** What the paper is called: the server says when a country's law makes it a tax invoice (30a-i). */
+const paperName = (receipt) => (receipt.kind === 'refund' ? 'Refund receipt' : receipt.document === 'tax_invoice' ? 'Tax invoice' : 'Receipt');
+
+/** "Receipt #12", "Tax invoice #12", or "Refund receipt #13". */
 export function receiptTitle(receipt) {
-  return `${receipt.kind === 'refund' ? 'Refund receipt' : 'Receipt'} #${String(receipt.number)}`;
+  return `${paperName(receipt)} #${String(receipt.number)}`;
+}
+
+/** The name the business is registered under, where it is not the one on its door; else null. */
+export function receiptRegisteredName(receipt) {
+  const name = receipt.gym.registeredName ?? null;
+  return name === null || name.trim().toLowerCase() === receipt.gym.name.trim().toLowerCase() ? null : name;
+}
+
+/** "GST/HST number 123456789 RT0001": each tax number the business had on the receipt's day. */
+export const receiptTaxNumbers = (receipt) => (receipt.gym.taxNumbers ?? []).map((n) => `${n.label} ${n.value}`);
+
+/** Whether a sale or a payment charged any tax. A refund's receipt prints none. */
+export function receiptChargesTax(receipt) {
+  if (receipt.kind === 'refund') return false;
+  const amounts = receipt.kind === 'sale' ? receipt.lines.map((line) => line.amounts) : [receipt.amounts];
+  return amounts.some((a) => (a.taxes ?? []).some((t) => t.minor > 0));
 }
 
 /** What the button that opens one says, and who it is for, for a screen reader. */
@@ -40,9 +59,14 @@ const tax = (t) => `${t.name ?? 'Tax'} ${pcmToTaxRateText(t.pcm)}%`;
 const onTopOf = (amounts) => (amounts.taxes ?? []).filter((t) => !t.included);
 const insideOf = (amounts) => (amounts.taxes ?? []).filter((t) => t.included);
 
+/** What was paid without the tax inside it: a paper that says what the price holds says what is left (30a-i). */
+const beforeTax = (totalMinor, inside, money) => (inside > 0 ? [{ label: 'Before tax', amount: money(totalMinor - inside) }] : []);
+
 /** The lines of a receipt, top to bottom: each a label and, where it has one, an amount.
- *  `strong` is the line that says what was paid or given back. */
-export function receiptLines(receipt) {
+ *  `strong` is the line that says what was paid or given back; `mark`, under a product of a sale that charged tax, is
+ *  the tax that product was charged. `taxDetail` off leaves out what 30a-i added, as the phone app still draws it
+ *  (Stage 5 item 16e): each product's mark, the subtotal before a tax added on top, and the price before a tax inside it. */
+export function receiptLines(receipt, { taxDetail = true } = {}) {
   const money = (minor) => formatMinor(minor, receipt.currency);
   const lines = [];
   if (receipt.kind === 'refund') {
@@ -51,7 +75,7 @@ export function receiptLines(receipt) {
     lines.push({ label: `Given back by ${lower(methodWords(receipt.method))}`, amount: money(receipt.refundedMinor), strong: true });
     return lines;
   }
-  if (receipt.kind === 'sale' && receipt.lines.length > 1) return basketLines(receipt, money);
+  if (receipt.kind === 'sale' && receipt.lines.length > 1) return basketLines(receipt, money, taxDetail);
   const amounts = receipt.kind === 'sale' ? receipt.lines[0].amounts : receipt.amounts;
   // A joining fee (18t) is a line of its own, after the membership and its discount.
   const fee = receipt.kind === 'payment' && receipt.joiningFeeMinor > 0 ? receipt.joiningFeeMinor : 0;
@@ -65,9 +89,12 @@ export function receiptLines(receipt) {
   if (credit !== null) lines.push({ label: `Unused days of ${credit.fromName}`, amount: `−${money(credit.minor)}` });
   if (amounts.discount !== null) lines.push({ label: `Discount: ${amounts.discount.name}`, amount: `−${money(amounts.discount.minor)}` });
   if (fee > 0) lines.push({ label: 'Joining fee', amount: money(fee) });
+  const added = onTopOf(amounts).reduce((n, t) => n + t.minor, 0);
+  if (taxDetail && added > 0 && lines.length > 1) lines.push({ label: 'Subtotal', amount: money(amounts.totalMinor - added) });
   for (const t of onTopOf(amounts)) lines.push({ label: tax(t), amount: money(t.minor) });
   lines.push({ label: receipt.kind === 'payment' && receipt.balance !== null ? 'Bill total' : 'Total', amount: money(amounts.totalMinor), total: true });
   for (const t of insideOf(amounts)) lines.push({ label: `Includes ${tax(t)}`, amount: money(t.minor) });
+  if (taxDetail) lines.push(...beforeTax(amounts.totalMinor, insideOf(amounts).reduce((n, t) => n + t.minor, 0), money));
   if (receipt.kind === 'sale') {
     lines.push({ label: `Paid by ${lower(methodWords(receipt.method))}`, amount: money(amounts.totalMinor), strong: true });
     return lines;
@@ -85,14 +112,17 @@ const productLine = (line, money) => {
 
 /** A sale of several products (18q), as a till's slip: each product with its discount under
  *  it, what they come to and each tax added on top by its rate, the total, each tax inside
- *  the prices, and how it was paid. */
-function basketLines(receipt, money) {
+ *  the prices, and how it was paid. Where any of them was taxed, each says what tax it was charged or that it was
+ *  charged none, as New York asks of a receipt, and Japan and the United Kingdom of more than one rate. */
+function basketLines(receipt, money, taxDetail) {
   const lines = [];
+  const marked = taxDetail && receiptChargesTax(receipt);
   const taxes = new Map();
   let subtotal = 0;
   for (const line of receipt.lines) {
     const { amounts } = line;
-    lines.push(productLine(line, money));
+    const mark = (amounts.taxes ?? []).length === 0 ? 'No tax' : amounts.taxes.map(tax).join(', ');
+    lines.push(marked ? { ...productLine(line, money), mark } : productLine(line, money));
     if (amounts.discount !== null) lines.push({ label: `Discount: ${amounts.discount.name}`, amount: `−${money(amounts.discount.minor)}` });
     subtotal += amounts.totalMinor - onTopOf(amounts).reduce((n, t) => n + t.minor, 0);
     for (const t of amounts.taxes ?? []) {
@@ -108,11 +138,12 @@ function basketLines(receipt, money) {
   }
   lines.push({ label: 'Total', amount: money(receipt.totalMinor), total: true });
   for (const t of inside) lines.push({ label: `Includes ${tax(t.tax)}`, amount: money(t.minor) });
+  if (taxDetail) lines.push(...beforeTax(receipt.totalMinor, inside.reduce((n, t) => n + t.minor, 0), money));
   lines.push({ label: `Paid by ${lower(methodWords(receipt.method))}`, amount: money(receipt.totalMinor), strong: true });
   return lines;
 }
 
-/** The notes under the lines: the refunds noted against a payment or a sale (18p), and who took it. */
+/** The notes under the lines: the refunds noted against a payment or a sale (18p). */
 export function receiptNotes(receipt) {
   const money = (minor) => formatMinor(minor, receipt.currency);
   const notes = [];
@@ -122,7 +153,6 @@ export function receiptNotes(receipt) {
       notes.push(`${money(r.amountMinor)} given back${what} on ${shortDay(r.on)} (refund receipt #${String(r.number)}).`);
     }
   }
-  if (receipt.by !== null) notes.push(`${receipt.kind === 'refund' ? 'Given back' : 'Taken'} by ${receipt.by}.`);
   return notes;
 }
 
@@ -169,6 +199,8 @@ body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 
 .head { text-align: center; padding-bottom: 8pt; border-bottom: 1.5pt solid #111; }
 .gym { font-size: 16pt; font-weight: 700; }
 .addr { margin-top: 2pt; font-size: 9.5pt; color: #333; white-space: pre-line; }
+.legal { margin-top: 2pt; font-size: 10pt; overflow-wrap: anywhere; }
+.mark { font-size: 9.5pt; color: #333; }
 .kind { margin-top: 8pt; font-size: 11pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .cancel { margin-top: 8pt; padding: 5pt 6pt; border: 1.5pt solid #111; text-align: center; font-weight: 700; }
 table { width: 100%; border-collapse: collapse; }
@@ -194,17 +226,20 @@ export function receiptPrintHtml(receipt) {
   const rows = receiptLines(receipt)
     .map((line) => {
       if (line.amount === null) return `<tr class="plain"><td colspan="2">${e(line.label)}</td></tr>`;
-      const kind = line.total ? 'total' : line.strong ? 'strong' : /^Includes /.test(line.label) ? 'plain' : '';
-      return `<tr${kind === '' ? '' : ` class="${kind}"`}><td>${e(line.label)}</td><td class="amt">${e(line.amount)}</td></tr>`;
+      const kind = line.total ? 'total' : line.strong ? 'strong' : /^(Includes |Before tax$)/.test(line.label) ? 'plain' : '';
+      const mark = line.mark === undefined ? '' : `<div class="mark">${e(line.mark)}</div>`;
+      return `<tr${kind === '' ? '' : ` class="${kind}"`}><td>${e(line.label)}${mark}</td><td class="amt">${e(line.amount)}</td></tr>`;
     })
     .join('');
   const cancelled = cancelledLine(receipt);
   const notes = receiptNotes(receipt);
   const payer = receiptPayer(receipt);
+  const registered = receiptRegisteredName(receipt);
+  const legal = (line) => `<div class="legal">${e(line)}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(`${receiptTitle(receipt)} · ${receipt.gym.name}`)}</title><style>${PAPER_CSS}</style></head><body><div class="r">
-<div class="head"><div class="gym">${e(receipt.gym.name)}</div>${receipt.gym.address === null ? '' : `<div class="addr">${e(receipt.gym.address)}</div>`}<div class="kind">${receipt.kind === 'refund' ? 'Refund receipt' : 'Receipt'}</div></div>
+<div class="head"><div class="gym">${e(receipt.gym.name)}</div>${registered === null ? '' : legal(registered)}${receipt.gym.address === null ? '' : `<div class="addr">${e(receipt.gym.address)}</div>`}${receiptTaxNumbers(receipt).map(legal).join('')}<div class="kind">${paperName(receipt)}</div></div>
 ${cancelled === null ? '' : `<div class="cancel">${e(cancelled)}</div>`}
-<table class="meta"><tr><td>Receipt no.</td><td>${e(String(receipt.number))}</td></tr><tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr><tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}</table>
+<table class="meta"><tr><td>${receipt.document === 'tax_invoice' ? 'Invoice no.' : 'Receipt no.'}</td><td>${e(String(receipt.number))}</td></tr><tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr><tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}</table>
 <table class="items"><thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead><tbody>${rows}</tbody></table>
 ${notes.length === 0 ? '' : `<div class="notes">${notes.map((n) => `<p>${e(n)}</p>`).join('')}</div>`}
 <div class="foot">Thank you.</div>

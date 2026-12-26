@@ -290,9 +290,9 @@ describe('each figure is its own page’s figure', () => {
     expect(lines.find((l) => l.key === 'bills').state.text).toBe('Grace period: 3 days');
   });
 
-  it('several tax rates are counted; none reads No tax', () => {
+  it('several taxes are counted; none reads No tax', () => {
     const two = { ...register(owner), tax: { included: false, rates: [{ id: 'a', name: 'GST', pcm: 5000 }, { id: 'b', name: 'QST', pcm: 9975 }] } };
-    expect(page(owner, { register: two }).lines.find((l) => l.key === 'tax').state.text).toBe('2 tax rates');
+    expect(page(owner, { register: two }).lines.find((l) => l.key === 'tax').state.text).toBe('2 taxes');
     expect(page(owner, { register: { ...register(owner), tax: { included: false, rates: [] } } }).lines.find((l) => l.key === 'tax').state.text).toBe('No tax');
   });
 

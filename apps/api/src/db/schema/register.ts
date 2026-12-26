@@ -22,7 +22,7 @@ import {
 import { createdAt } from "./common.js";
 import { gymMemberListEntries } from "./memberList.js";
 import { gymMembershipTypes } from "./memberships.js";
-import { gymTaxRates } from "./tax.js";
+import { gymTaxDetails, gymTaxRates } from "./tax.js";
 import { gyms } from "./tenancy.js";
 import { users } from "./identity.js";
 
@@ -243,9 +243,12 @@ export const gymSales = pgTable(
     memberGift: boolean("member_gift").notNull().default(false),
     /** Its place in its sale, from 1 (0135; 18q). */
     lineNo: smallint("line_no").notNull().default(1),
+    /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
+    taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({ name: "gym_sales_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
     check("gym_sales_line_no_check", sql`${t.lineNo} BETWEEN 1 AND 20`),
     unique("gym_sales_basket_product_uq").on(t.gymId, t.receiptNumber, t.productId),
     check(
@@ -330,9 +333,12 @@ export const gymSaleRefunds = pgTable(
     receiptNumber: integer("receipt_number").notNull(),
     /** The refund to the card it came from (0180; 18d-iv-b-ii); null for one noted by hand. */
     pressId: uuid("press_id"),
+    /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
+    taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({ name: "gym_sale_refunds_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
     unique("gym_sale_refunds_receipt_uq").on(t.gymId, t.receiptNumber),
     unique("gym_sale_refunds_request_uq").on(t.gymId, t.requestKey, t.saleId),
     index("gym_sale_refunds_press_idx").on(t.pressId).where(sql`${t.pressId} IS NOT NULL`),

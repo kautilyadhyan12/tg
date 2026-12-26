@@ -42,12 +42,14 @@ export const BUSINESS_TERMS_NOTICE_DAYS = 30;
  *  its own day is never fewer than 31 whole days after that (`businessTerms/notice.ts`), so the document's date holds
  *  for everybody told on time. */
 export const BUSINESS_DOCUMENTS: Readonly<Record<BusinessDocumentKey, BusinessDocumentFacts>> = {
-  // Version 2 (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md): the website a business publishes.
+  // Version 2 (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md): the website a business publishes, from 2027-01-18.
+  // Version 3 (30a-i; Kd, 2026-12-25, rulings/2026-12-25-30a-i.md): the business answers for its taxes. Its sentence
+  // names Section 5.6 too, for a business that agreed to version 1 and was never told of version 2.
   businessTerms: {
-    version: "2",
-    updatedOn: "2027-01-18",
+    version: "3",
+    updatedOn: "2027-02-08",
     changes:
-      "Adds Section 5.6 on the website a business publishes through KWAZO: the business answers for what is on it, payment details are not allowed on it, and KWAZO may take it offline after a complaint.",
+      "Adds that the business is responsible for the tax names, tax rates and tax numbers it enters and that KWAZO does not give tax advice (Section 4.4), and keeps Section 5.6 on the website a business publishes through KWAZO.",
   },
   // Version 2 (41j-ii; Kd, 2026-12-16, rulings/2026-12-16-41j-ii.md): Apple carries the app's notifications to iPhones.
   dataAgreement: {
@@ -173,7 +175,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("4.1. Customer may connect its own Square account to accept card payments from Members through KWAZO, including payments at the front desk, payments in the KWAZO app, and saved cards for recurring memberships. These payments are processed by Square under Customer's own agreement with Square."),
           p("4.2. Funds from Member payments are settled by Square directly to Customer's Square account, in accordance with Customer's Square settings. KWAZO does not hold, receive, or control these funds and does not charge a commission on them."),
           p("4.3. Card details are entered into and stored by Square. KWAZO retains only the card brand, the last four digits, and the expiry date, so that Customer and its Members can recognise the card."),
-          p("4.4. Customer sets its own prices, taxes, and refund and cancellation policies for Members. Refunds and chargebacks on Member payments are handled between Customer, its Member, and Square. KWAZO provides tools in the console to issue refunds, and shows each chargeback with the date by which Square requires a response; Customer responds to a chargeback in its Square account."),
+          p("4.4. Customer sets its own prices, taxes, and refund and cancellation policies for Members. Customer is responsible for the tax names, tax rates, and tax numbers that it enters into the Services and for the taxes that it charges its Members; KWAZO calculates tax from the rates that Customer enters, and does not provide tax advice. Refunds and chargebacks on Member payments are handled between Customer, its Member, and Square. KWAZO provides tools in the console to issue refunds, and shows each chargeback with the date by which Square requires a response; Customer responds to a chargeback in its Square account."),
           p("4.5. Customer may also record payments that it receives outside KWAZO, such as cash received at the front desk."),
         ],
       },
@@ -183,7 +185,7 @@ export function businessTerms(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           p("5.1. Customer's business. Customer is responsible for the services it provides to its Members, including their instruction, supervision, and safety; for its prices, memberships, terms and conditions, waivers, and cancellation and refund policies; and for complying with the Applicable Laws that govern its business, including consumer protection laws. KWAZO provides software that helps Customer run its business and is not a party to the agreements between Customer and its Members."),
           p("5.2. Member information and messages. Customer confirms that it has the right to add its Members' information to the Services and to have KWAZO send invitations, receipts, reminders, and other messages to its Members on its behalf, and that it has given the notices and obtained the consents that Applicable Laws require, including the consent of a parent or guardian for a Member below the age of majority where required. Customer is responsible for the content of the messages it sends through the Services and for complying with the laws that govern electronic messages."),
-          p("5.3. Prohibited data. Customer will not enter into the Services payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. KWAZO may delete such information without notice, and member-list imports automatically discard columns that appear to contain payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical notes."),
+          p("5.3. Prohibited data. Customer will not enter into the Services payment card numbers, bank account details, government identification numbers, passwords or access codes, medical or health records, other special categories of personal data, or personal data relating to criminal convictions. Customer's own business tax registration numbers, entered to be shown on its receipts, are permitted. KWAZO may delete such information without notice, and member-list imports automatically discard columns that appear to contain payment card numbers, bank account details, government identification numbers, passwords or access codes, or medical notes."),
           p("5.4. Acceptable use. Customer will not, and will not permit others to:"),
           list(
             "Copy, modify, reverse engineer, resell, or sublicense the Services, except as Applicable Laws permit.",

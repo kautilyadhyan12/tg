@@ -27,6 +27,8 @@ import {
   isBusinessAgreedCurrent,
   orgPrivilegeSchema,
   orgWords,
+  TAX_DETAILS_WORDS,
+  TAX_NUMBERS_MOVED_ON,
 } from "@app/shared";
 import * as billingRepo from "../billing/repo.js";
 import * as coOwnerRepo from "./coOwners/repo.js";
@@ -504,6 +506,10 @@ export async function updateOrg(
     }
   }
 
+  // The registered name and tax numbers on its receipts (30a-i): read by the rule the page asks first, under the gym's
+  // lock, against the country this same save leaves the business in.
+  if (req.taxDetails !== undefined) patch.taxDetails = req.taxDetails;
+
   const outcome = await repo.updateOrg(deps.sql, { gymId, patch, actorUserId: userId, paymentsEnvironment: deps.paymentsEnvironment ?? null });
 
   switch (outcome.kind) {
@@ -519,7 +525,12 @@ export async function updateOrg(
         billingMobile: seesMobile ? outcome.billingMobile : null,
         contactPhone: outcome.contactPhone,
         contactEmail: outcome.contactEmail,
+        taxDetails: outcome.taxDetails,
       });
+    case "tax_refused":
+      throw new OrgsError(400, `tax_${outcome.problem}`, TAX_DETAILS_WORDS[outcome.problem]);
+    case "tax_moved_on":
+      throw new OrgsError(409, "tax_moved_on", TAX_NUMBERS_MOVED_ON);
     case "currency_locked":
       // KD RULING 2026-08-26. The sentence names the reason and the way out,
       // because a refusal an owner cannot act on is a dead end — and the way out
@@ -700,6 +711,8 @@ export async function listMyOrgs(
       // For the Settings box. A member reads them with the inbox, while they are a member.
       contactPhone: r.staffRole === null ? null : r.contactPhone,
       contactEmail: r.staffRole === null ? null : r.contactEmail,
+      // What its receipts show (30a-i): only for whoever may change it, who alone is asked for one that is missing.
+      taxDetails: r.staffRole !== null && privileges.includes("org.manage") ? r.taxDetails : null,
       // THE NEWEST CHEER THIS GYM SENT **THIS CALLER** — and it is the one field
       // on this response that is NOT withheld from a plain member.
       //
