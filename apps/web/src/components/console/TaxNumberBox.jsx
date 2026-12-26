@@ -5,7 +5,7 @@ import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgsAfterChange } from '../../pages/console/consoleOrgs';
 
 // THE BUSINESS'S TAX NUMBER, TYPED ON THE RECEIPT THAT IS MISSING IT (spec Part 3 §14.9; ROADMAP 30a-i), as its postal
-// address is (`PostalAddressBox`). It is the one Settings holds, saved by the same route. `kind` is the country's own;
+// address is (`PostalAddressBox`). It is the one the Taxes box on Sell and on Memberships holds, saved by the same route. `kind` is the country's own;
 // `onSaved` runs once the server has it.
 
 export default function TaxNumberBox({ gym, kind, onSaved, onCancel }) {
@@ -27,7 +27,7 @@ export default function TaxNumberBox({ gym, kind, onSaved, onCancel }) {
     setError(null);
     try {
       await orgService.updateOrg(gym.id, { taxDetails: { ...was, numbers: [...was.numbers, ...read.details.numbers], was } });
-      // The rest of the console reads the business again, so Settings shows the number too.
+      // The rest of the console reads the business again, so the Taxes box shows the number too.
       refreshConsoleOrgsAfterChange();
       onSaved();
     } catch (err) {

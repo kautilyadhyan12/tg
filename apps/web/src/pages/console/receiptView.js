@@ -3,7 +3,7 @@ import { billDays, shortDay } from './memberBillsView';
 
 // A RECEIPT'S WORDS (spec Part 3 §14.3; ROADMAP 18g-i). Every line a receipt prints is made
 // here from what the server sent; the box only draws them. A receipt is what a front desk
-// hands over: the gym, its number and day, who it is for, what was bought and what it came
+// to and how it was paid. It never names the staff member who took it.
 // to, how it was paid and who took it.
 
 const methodWords = (method) => MEMBER_PAYMENT_METHOD_WORDS[method] ?? String(method);

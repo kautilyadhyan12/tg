@@ -85,7 +85,11 @@ export function rateNumberHint(tax, country, draft) {
     const name = kindName(ownNumberKind(country));
     const also = shared.length === 0 ? '' : ` ${ratesLabel(shared)} ${shared.length === 1 ? 'uses' : 'use'} the same one.`;
     const empty = rateNumberShown(tax, country, draft).trim() === '';
-    return `Your business has one ${name}, shown at the top of every receipt.${also}${empty ? ' No number yet? Save without it and add it later.' : ''}${care}`;
+    const has = ownNumberOf(tax.numbers ?? [], country) !== null;
+    // Emptied here, the business's own number stays: it is taken off where it is kept.
+    const left = !empty ? '' : has ? ` Your ${name} stays on your receipts. To remove it, press Edit beside it under "Shown on every receipt".` : ' No number yet? Save without it and add it later.';
+    const goes = numberLostByName(tax, country, draft);
+    return `Your business has one ${name}, shown at the top of every receipt.${also}${left}${goes === null ? '' : ` ${goes} comes off your receipts when you save, as ${mine.name} shows your ${name}.`}${care}`;
   }
   if (rateNumberShown(tax, country, draft).trim() === '') {
     if (isWanted(kind, country)) return 'Receipts that charge this tax should show it. No number yet? Save without it and add it later.';
@@ -94,6 +98,42 @@ export function rateNumberHint(tax, country, draft) {
   const also = shared.length === 0 ? '' : ` ${ratesLabel(shared)} ${shared.length === 1 ? 'uses' : 'use'} the same number.`;
   return `Your receipts call it "${taxNumberNameFor(country, mine.name)}".${also}${care}`;
 }
+
+/** The number of its own a tax loses when it is renamed to one that shows the business's ("Bottle fee" to "CGST"): "Tax
+ *  number 555", or null. */
+function numberLostByName(tax, country, draft) {
+  if (draft.id === null) return null;
+  const was = (tax.rates ?? []).find((r) => r.id === draft.id);
+  const held = was === undefined ? null : numberOfTax(tax.numbers ?? [], country, was);
+  if (held === null || held === ownNumberOf(tax.numbers ?? [], country)) return null;
+  return withForm(tax, country, draft).numbers.includes(held) ? null : `${taxNumberLabel(held)} ${held.value}`;
+}
+
+/** The number this tax has by the name in the form, as the page last read it: what the form opened with. */
+const rateNumberWas = (tax, country, draft) => rateNumberShown(tax, country, { ...draft, number: null }).trim();
+
+/** The form's body with its number as the server takes it: the number the form opened with beside the one typed, so a
+ *  page left open never puts an older number back; and no number at all where the business's own was emptied, which a
+ *  tax's form never takes off. */
+export function rateNumberBody(tax, country, draft, body) {
+  if (typeof body.number !== 'string') return body;
+  const was = rateNumberWas(tax, country, draft);
+  if (body.number === '' && was !== '' && sharesOwn(country, draft.name) && ownNumberOf(tax.numbers ?? [], country) !== null) {
+    return Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'number'));
+  }
+  return { ...body, numberWas: was === '' ? null : was };
+}
+
+/** Said under a tax once its form is saved with only its number changed. `before` and `after`: its number's line. */
+export function rateNumberNote(before, after) {
+  if (before === after) return 'Saved.';
+  if (after === null) return numberRemovedNote(before);
+  return NUMBER_SAVED;
+}
+/** "GSTIN removed. …": `line` is the number as its row shows it, "GSTIN 27AAACI4798L3ZW". */
+export const numberRemovedNote = (line) => `${line} removed. New receipts won't show it. Receipts you've already given keep it.`;
+/** Under the list, where the line somebody had open is no longer there. */
+export const NUMBER_CHANGED_ELSEWHERE = 'That number was changed on another page. These are your numbers now.';
 
 /** What is wrong with the number typed, in the server's words, or null. */
 export function rateNumberProblem(tax, country, draft) {

@@ -3,7 +3,7 @@
 // goes on showing what the business had that day. Every read carries the gym in its WHERE, and the database's own keys
 // refuse a receipt that points at another gym's row.
 import type { Sql, TransactionSql } from "postgres";
-import { NO_TAX_DETAILS, sameTaxDetails, taxDetailsSchema, taxNumberLabel, type NamedTax, type TaxDetails } from "@app/shared";
+import { NO_TAX_DETAILS, licenceNumbersOf, taxDetailsSchema, taxNumberLabel, type NamedTax, type TaxDetails, type TaxNumber } from "@app/shared";
 
 interface RawTaxDetails {
   registered_name: string | null;
@@ -44,6 +44,21 @@ export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: numbe
 
 /** The note kept of a change, since every owner is emailed about it: a receipt with a wrong number is a paper somebody
  *  else claims tax against. It names the kinds, never a number. */
+const sameList = (a: readonly TaxNumber[], b: readonly TaxNumber[]): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** Which of the three changed, for the sentence Staff activity and the owners' email say: the registered name, the
+ *  licence numbers, the tax numbers, joined with "+". */
+export function taxDetailsChanged(before: TaxDetails, after: TaxDetails): string {
+  const [licBefore, licAfter] = [licenceNumbersOf(before.numbers), licenceNumbersOf(after.numbers)];
+  const taxOnly = (all: readonly TaxNumber[], licences: readonly TaxNumber[]) => all.filter((n) => !licences.includes(n));
+  return [
+    before.registeredName === after.registeredName ? null : "registered_name",
+    sameList(licBefore, licAfter) ? null : "licences",
+    sameList(taxOnly(before.numbers, licBefore), taxOnly(after.numbers, licAfter)) ? null : "tax_numbers",
+  ]
+    .filter((part) => part !== null)
+    .join("+");
+}
+
 export const taxDetailsNote = (gymId: string, actorUserId: string, before: TaxDetails, after: TaxDetails) => ({
   actorUserId,
   gymId,
@@ -51,7 +66,7 @@ export const taxDetailsNote = (gymId: string, actorUserId: string, before: TaxDe
   targetType: "gyms",
   targetId: gymId,
   meta: {
-    changed: sameTaxDetails(before, { ...after, registeredName: before.registeredName }) ? "registered_name" : "numbers",
+    changed: taxDetailsChanged(before, after),
     before: before.numbers.map(taxNumberLabel),
     after: after.numbers.map(taxNumberLabel),
   },

@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { registerService } from '../../api/registerApi';
-import { errorText } from '../../api/orgsApi';
+import { errorCode, errorText } from '../../api/orgsApi';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
 import ReceiptTop from './ReceiptTop';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
-import { numberRemovedWith, rateNumberHint, rateNumberLabel, rateNumberLine, rateNumberProblem, rateNumberShown } from './taxNumbersView';
+import { numberRemovedWith, rateNumberBody, rateNumberHint, rateNumberLabel, rateNumberLine, rateNumberNote, rateNumberProblem, rateNumberShown } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -134,18 +134,20 @@ export function NewRateInline({ gymId, tax, country = null, onPage = null, onAdd
       setDraft((was) => ({ ...was, pressed: (was.pressed || 0) + 1 }));
       return;
     }
-    const body = rateBody(draft);
+    const body = rateNumberBody(tax, country, draft, rateBody(draft));
     setState({ busy: true, error: null });
     try {
       const page = await registerService.addTaxRate(gymId, body);
       const made = page.tax.rates.find((r) => r.name.toLowerCase() === body.name.toLowerCase());
       if (onPage !== null) onPage(page);
-      // Settings shows the business's taxes and their numbers from the console's one read of it.
+      // The console's one read of the business holds its numbers too.
       refreshConsoleOrgsAfterChange();
       setState({ busy: false, error: null });
       if (made !== undefined) onAdded(made);
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't add that tax. Try again.") });
+      // Its number was changed on another page meanwhile: the form shows the newest.
+      if (errorCode(err) === 'tax_moved_on' && onPage !== null) registerService.get(gymId).then(onPage, () => undefined);
     }
   };
   return <RateForm nested tax={tax} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={onCancel} />;
@@ -332,11 +334,11 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
     setNoteAt(at);
     setState({ busy: true, error: null, done: null });
     try {
-      onPage(await work());
-      // Settings shows the business's taxes and their numbers from the console's one read of it.
+      const now = await work();
+      onPage(now);
       refreshConsoleOrgsAfterChange();
       setNoteAt(doneAt);
-      setState({ busy: false, error: null, done });
+      setState({ busy: false, error: null, done: typeof done === 'function' ? done(now) : done });
       return true;
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null });
@@ -350,7 +352,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       setDraft((was) => ({ ...was, pressed: true }));
       return;
     }
-    const body = rateBody(draft);
+    const body = rateNumberBody(page.tax, country, draft, rateBody(draft));
     const label = rateLabel(body);
     if (draft.id === null) {
       // A new rate charges nothing yet: its Choose box opens under it straight away.
@@ -366,13 +368,16 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
         if (made !== undefined) setChoosing(made.id);
       } catch (err) {
         setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null });
+        if (errorCode(err) === 'tax_moved_on') registerService.get(gymId).then(onPage, () => undefined);
       }
       return;
     }
     const was = rates.find((r) => r.id === draft.id);
     // Only its number was changed: what is said is about receipts, never about a new rate.
     const onlyNumber = was !== undefined && was.name === body.name && was.pcm === body.pcm;
-    const ok = await run(() => registerService.changeTaxRate(gymId, draft.id, body), onlyNumber ? `Saved. New receipts show it. Receipts you've already given don't change.` : `${label} saved. ${RATE_CHANGE_NOTE}`, draft.id);
+    const before = was === undefined ? null : rateNumberLine(page.tax, country, was);
+    const said = (now) => rateNumberNote(before, rateNumberLine(now.tax, country, { id: draft.id, name: body.name }));
+    const ok = await run(() => registerService.changeTaxRate(gymId, draft.id, body), onlyNumber ? said : `${label} saved. ${RATE_CHANGE_NOTE}`, draft.id);
     if (ok) setDraft(null);
   };
   const cancel = () => {

@@ -11,6 +11,7 @@ import {
   LICENCES_FULL,
   LICENCE_ABOUT,
   NUMBERS_NOT_YOURS,
+  NUMBER_CHANGED_ELSEWHERE,
   NUMBER_SAVED,
   RECEIPTS_FROM_NOW,
   REGISTERED_NAME_HINT,
@@ -19,6 +20,7 @@ import {
   isLicenceNumber,
   licencePatch,
   noTaxNumbers,
+  numberRemovedNote,
   ownNumberHint,
   ownNumberLine,
   ownNumberMissing,
@@ -142,17 +144,22 @@ function LicenceForm({ number, busy, error, onSave, onCancel }) {
 /** `org`: the business as the console holds it; its `taxDetails` is sent only to whoever may change them. `locked`: the
  *  page is read only, or a tax's own form is open. */
 export default function ReceiptTop({ gymId, org, country, page, locked, onPage }) {
-  const [open, setOpen] = useState(null);
+  const [opened, setOpen] = useState(null);
   const [state, setState] = useState({ busy: false, error: null, done: null, at: null });
   // What the last save here answered, until the console has read the business again.
   const [saved, setSaved] = useState(null);
   const known = org?.taxDetails ?? null;
   const held = heldDetails(page.tax, saved !== null && saved.over === known ? saved.now : known);
-  const may = page.canManage && page.tax.canNumber && held !== null;
+  // Whoever may change the business's details may change these, with or without the taxes themselves.
+  const may = page.tax.canNumber && held !== null;
   const own = ownNumberLine(page.tax, country);
   const missing = ownNumberMissing(country);
   const list = noTaxNumbers(page.tax, country);
   const registeredName = held?.registeredName ?? null;
+  // The line somebody had open was changed or removed on another page: its form is closed and the list says so, never
+  // a box that shows no form and lets nothing be pressed.
+  const lost = opened?.key !== undefined && !list.some((n) => keyOf(n) === opened.key);
+  const open = lost ? null : opened;
   const off = locked || state.busy || open !== null;
 
   const show = (what) => {
@@ -177,7 +184,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       // Changed on another page meanwhile: the box shows the newest, and what was typed stays in its form.
       if (errorCode(err) === 'tax_moved_on') {
         refreshConsoleOrgsAfterChange();
-        registerService.get(gymId).then(onPage, () => undefined);
+        await registerService.get(gymId).then(onPage, () => undefined);
       }
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null, at });
     }
@@ -194,7 +201,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       {own.name !== null || may ? (
         <div className="c-item" data-testid="own-tax-number">
           {open?.what === 'own' ? (
-            <OwnForm own={own} registeredName={registeredName} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(held, country, page.tax.rates, typed), NUMBER_SAVED, 'own')} onCancel={() => show(null)} />
+            <OwnForm own={own} registeredName={registeredName} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(held, country, page.tax.rates, typed), own.value !== null && typed.number.trim() === '' ? numberRemovedNote(`${own.name} ${own.value}`) : NUMBER_SAVED, 'own')} onCancel={() => show(null)} />
           ) : (
             <div className={ROW}>
               <div className="flex flex-col min-w-0">
@@ -247,7 +254,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
                 )}
                 {mine === 'remove' ? (
                   <>
-                    <ConfirmInline newLook question={`Remove ${name} ${number.value}? New receipts won't show it. Receipts you've already given keep it.`} confirmLabel="Remove" busy={state.busy} onConfirm={() => void save(licencePatch(held, country, page.tax.rates, number, null), `${name} removed.`, 'list')} onCancel={() => show(null)} />
+                    <ConfirmInline newLook question={`Remove ${name} ${number.value}? New receipts won't show it. Receipts you've already given keep it.`} confirmLabel="Remove" busy={state.busy} onConfirm={() => void save(licencePatch(held, country, page.tax.rates, number, null), numberRemovedNote(`${name} ${number.value}`), 'list')} onCancel={() => show(null)} />
                     {errorAt('list') !== null ? <Refusal>{errorAt('list')}</Refusal> : null}
                   </>
                 ) : null}
@@ -258,6 +265,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
         </ul>
       ) : null}
       {doneAt('list')}
+      {lost ? <Refusal>{state.error ?? NUMBER_CHANGED_ELSEWHERE}</Refusal> : null}
 
       {!may && page.canManage ? <p className="c-s14 c-t2 m-0">{NUMBERS_NOT_YOURS}</p> : null}
       {may && open?.what === 'add' ? (

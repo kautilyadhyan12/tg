@@ -4781,16 +4781,31 @@ of them works out a rate, and no help page of theirs was found that prints a tax
     tax of the business's own registration (CGST, SGST, IGST; HST; Sales tax) shows the business's own number, already
     filled in, under that number's name; a second registration's (QST, PST) and a tax with a name of the business's own
     ("City tax number") have their own, which is renamed with the tax and goes when it is removed, in the same step on
-    the server (`numberOfTax`, `followTaxes`). An empty number is never a reason a tax cannot be saved. Whoever may
-    change prices but not the business's details sees the numbers and is told who can change them.
-  - Numbers changed on another page meanwhile: the save is refused, the box shows the newest, and what was typed stays.
+    the server (`numberOfTax`, `followTaxes`). An empty number is never a reason a tax cannot be saved. The
+    business's own number is never taken off from a tax's form: emptied there it stays, and the form says to press Edit
+    beside it under "Shown on every receipt". Whoever may change prices but not the business's details sees the numbers
+    and is told who can change them; whoever may change the details but not prices changes the numbers there.
+  - A number taken off is said so in its place ("GSTIN 27AAACI4798L3ZW removed. New receipts won't show it. Receipts
+    you've already given keep it."), never "Saved".
+  - Numbers changed on another page meanwhile: the save is refused, the box shows the newest, and what was typed stays;
+    a licence that is no longer in the list closes its form and the list says why. A tax's form sends the number it
+    opened with (`numberWas`), and the server refuses it (409 `tax_moved_on`) where the tax's is no longer that, so a
+    page left open never puts an older number back.
     Search's "Tax numbers" and the owners' email open the box on Sell. Kinds: India GSTIN · Canada GST/HST, QST, PST ·
     the United Kingdom, Ireland and France VAT number · Spain NIF or VAT number · Australia ABN · Japan Registration
     number · the United States Tax ID.
 - **What is refused:** anything but letters, digits, spaces, hyphens, full stops and slashes; a GSTIN whose State or
-  check character is wrong; the same number twice; another country's kind, but for one it already had; and a **Social
-  Security number** (three digits, two and four, or a number called one, anywhere; in the United States also nine digits
-  with no hyphen, which are asked for as 12-3456789). One rule for the page and the server: `readTaxDetails`.
+  check character is wrong; the same number twice (Spain's NIF and VAT number are one); another country's kind, but for
+  one it already had; and a **Social Security number** (three digits, two and four, or a number called one, anywhere;
+  in the United States also nine digits with no hyphen, which are asked for as 12-3456789, and of a licence as it is
+  printed on the licence). The digits are looked for in every NAME a receipt prints too: the registered name, a
+  licence's name and a tax's name. A tax number is never added as a licence: by the names real receipts give it ("VAT
+  Reg. No.", "N° TVA", "GST Registration No.", "A.B.N.", "EIN", "Federal Tax ID"), and in India by a GSTIN's shape. A
+  number the business already had, unchanged, is not judged again (a business that moved country is not locked out),
+  but for what is certainly a Social Security number. One rule for the page and the server: `readTaxDetails`.
+- **Which registration a tax is under** (`numberKindOfTax`): by the words real receipts use for it, on their own or
+  among others ("V.A.T.", "13% HST", "Ontario HST", "Goods and services tax", "消費税", "TVQ"); never by the words
+  number, registration, ID or tax alone.
 - **Kept by the day.** A save writes a new row of `gym_tax_details` and never changes one; each payment, refund and sale
   keeps the row its business had when it took its number, under the same lock. The database refuses another business's.
 - **The receipt:** the registered name, the address, each number under its label. "Tax invoice" in Australia, where GST
@@ -4805,7 +4820,8 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   "New User"): of an owner in Create your organisation, of staff on their invitation, and of anybody else once, as they open
   a business ("What's your name?"). It is changed in **Your name**, in Your account. **A receipt names nobody who works
   there**; Sell's list and the payments download say who took each payment.
-- **Every owner is emailed** when one changes, and Staff activity says so; neither repeats the number.
+- **Every owner is emailed** when one changes, and Staff activity says which (the registered name, the licence numbers, the tax numbers); neither repeats the number.
+- Saving a business's details is limited to 120 an hour for a person, and 600 for a business at one address.
 - **The payments download** has a last column, "Tax numbers on receipt".
 - **The member's receipt in the phone app** is sent without any of this until Stage 5 item 16e.
 - **Business Terms version 3**, Section 4.4: the business is responsible for its tax names, rates and numbers, and KWAZO

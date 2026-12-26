@@ -98,6 +98,12 @@ describe("Staff activity's sentences", () => {
       // A freeze with no fee where the gym charges one is a waiver (18z, round one Low-1); one the fee never applied to is not.
       ["org.tax_numbers_changed", { meta: { changed: "numbers", before: "", after: "GSTIN" } }, "Changed the tax numbers on receipts"],
       ["org.tax_numbers_changed", { meta: { changed: "registered_name" } }, "Changed the registered name on receipts"],
+      ["org.tax_numbers_changed", { meta: { changed: "tax_numbers" } }, "Changed the tax numbers on receipts"],
+      ["org.tax_numbers_changed", { meta: { changed: "licences" } }, "Changed the licence numbers on receipts"],
+      ["org.tax_numbers_changed", { meta: { changed: "registered_name+tax_numbers" } }, "Changed the registered name and tax numbers on receipts"],
+      ["org.tax_numbers_changed", { meta: { changed: "registered_name+licences" } }, "Changed the registered name and licence numbers on receipts"],
+      ["org.tax_numbers_changed", { meta: { changed: "licences+tax_numbers" } }, "Changed the tax numbers and licence numbers on receipts"],
+      ["org.tax_numbers_changed", { meta: { changed: "registered_name+licences+tax_numbers" } }, "Changed the registered name and the numbers on receipts"],
       ["org.held_membership_frozen", { about: "Amit Rao", meta: { type: "Gold", freezeFeeMinor: "0", freezeFeeOffered: "1000" } }, "Froze Amit Rao's Gold membership with no freeze fee"],
       ["org.held_membership_frozen", { about: "Amit Rao", meta: { type: "Gold", freezeFeeMinor: "1000", freezeFeeOffered: "1000" } }, "Froze Amit Rao's Gold membership"],
       ["org.held_membership_frozen", { about: "Amit Rao", meta: { type: "Gold", freezeFeeMinor: "0", freezeFeeOffered: "0" } }, "Froze Amit Rao's Gold membership"],

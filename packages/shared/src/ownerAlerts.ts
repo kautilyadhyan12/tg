@@ -21,7 +21,7 @@ export const ownerAlertLinkRequestSchema = z
   .strict();
 export type OwnerAlertLinkRequest = z.infer<typeof ownerAlertLinkRequestSchema>;
 
-/** Where the change is put right, for an owner who signs in: the Square account in Settings, the tax numbers there, the
+/** Where the change is put right, for an owner who signs in: the Square account in Settings, the tax numbers on Sell, the
  *  Staff tab, or Staff activity for a download, which cannot be taken back. */
 export const OWNER_ALERT_PUT_BACK = ["payments", "details", "staff", "activity"] as const;
 export type OwnerAlertPutBack = (typeof OWNER_ALERT_PUT_BACK)[number];

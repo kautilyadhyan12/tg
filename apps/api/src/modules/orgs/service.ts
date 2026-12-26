@@ -713,7 +713,6 @@ export async function listMyOrgs(
       contactEmail: r.staffRole === null ? null : r.contactEmail,
       // What its receipts show (30a-i): only for whoever may change it, who alone is asked for one that is missing.
       taxDetails: r.staffRole !== null && privileges.includes("org.manage") ? r.taxDetails : null,
-      taxRates: r.staffRole !== null && privileges.includes("org.manage") ? r.taxRates : [],
       // THE NEWEST CHEER THIS GYM SENT **THIS CALLER** — and it is the one field
       // on this response that is NOT withheld from a plain member.
       //

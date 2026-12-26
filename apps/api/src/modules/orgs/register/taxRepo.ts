@@ -1,5 +1,5 @@
-// A gym's tax: the only file that writes `gym_tax_rates` (their names and percentages are also read for
-// Settings, in `../repo.ts` and `../taxDetails/repo.ts`), and the one that reads and writes whether the gym's
+// A gym's tax: the only file that writes `gym_tax_rates` (their names are also read for a tax's number,
+// in `../taxDetails/repo.ts`), and the one that reads and writes whether the gym's
 // prices hold the tax (spec Part 3 §14.3; ROADMAP 18b-iii). `repo.ts` reads a product's rates
 // (`gym_product_tax_rates`, 18b-v-a) for a sale, and `memberships/` read a type's and a
 // membership's rate for its bills, through `rateOf`, `ratesOf` and `taxIncludedOf` below,
@@ -15,6 +15,7 @@ import {
   TAXED_PRICE_MINOR_MAX,
   TAX_RATES_MAX,
   followTaxes,
+  numberOfTax,
   readNumberOfTax,
   sameTaxDetails,
   taxIncludedForCountry,
@@ -93,20 +94,27 @@ export type RateWriteOutcome =
    *  (18b-v-b): how many. */
   | { kind: "held_taxes_over_cap"; count: number }
   /** The number typed for it cannot be kept (30a-i). */
-  | { kind: "number_refused"; problem: TaxDetailsProblem };
+  | { kind: "number_refused"; problem: TaxDetailsProblem }
+  /** Its number is no longer the one the form opened with: saved, it would put an older one back. */
+  | { kind: "number_moved_on" };
 
 /** A TAX TAKES ITS NUMBER WITH IT (30a-i; Kd, 2026-12-26): the numbers on the gym's receipts, saved with the change to its
  *  taxes and under the same lock, so a receipt has the old of both or the new of both. `typed` is the number typed beside
- *  `tax`; undefined leaves it as it is. Called before the tax itself is written: what it refuses, nothing has changed. */
+ *  `tax`; undefined leaves it as it is. `was`: the number the form opened with, where it said; another now means somebody
+ *  changed it since, and nothing is saved. Called before the tax itself is written: what it refuses, nothing has changed. */
 async function numbersFollow(
   tx: TransactionSql,
-  input: { gymId: string; actorUserId: string; after: (taxes: NamedTax[]) => NamedTax[]; tax?: NamedTax; typed?: string | null | undefined },
-): Promise<TaxDetailsProblem | null> {
+  input: { gymId: string; actorUserId: string; after: (taxes: NamedTax[]) => NamedTax[]; tax?: NamedTax; typed?: string | null | undefined; was?: string | null | undefined },
+): Promise<TaxDetailsProblem | "moved_on" | null> {
   const [gym] = await tx<{ country: string | null }[]>`SELECT country FROM gyms WHERE id = ${input.gymId}`;
   const country = gym?.country ?? null;
   const [before, taxes] = [await taxDetailsNow(tx, input.gymId), await taxNames(tx, input.gymId)];
   let numbers = followTaxes(before.numbers, country, taxes, input.after(taxes));
   if (input.tax !== undefined && input.typed !== undefined) {
+    const now = numberOfTax(numbers, country, input.tax)?.value ?? null;
+    const typed = (input.typed ?? "").trim();
+    // The same press sent again finds its own number there, and is no refusal.
+    if (input.was !== undefined && now !== ((input.was ?? "").trim() || null) && now !== (typed || null)) return "moved_on";
     const read = readNumberOfTax(numbers, country, input.tax, input.typed);
     if (!read.ok) return read.problem;
     numbers = read.numbers;
@@ -185,15 +193,20 @@ async function nameTaken(tx: TransactionSql, gymId: string, name: string, except
   return rows.length > 0;
 }
 
-export async function createRate(sql: Sql, input: { gymId: string; name: string; pcm: number; number?: string | null | undefined; actorUserId: string }): Promise<RateWriteOutcome> {
+const refusal = (refused: TaxDetailsProblem | "moved_on"): RateWriteOutcome => (refused === "moved_on" ? { kind: "number_moved_on" } : { kind: "number_refused", problem: refused });
+
+export async function createRate(
+  sql: Sql,
+  input: { gymId: string; name: string; pcm: number; number?: string | null | undefined; numberWas?: string | null | undefined; actorUserId: string },
+): Promise<RateWriteOutcome> {
   return await sql.begin(async (tx): Promise<RateWriteOutcome> => {
     await lockOrgRow(tx, input.gymId);
     const [count] = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM gym_tax_rates WHERE gym_id = ${input.gymId}`;
     if ((count?.n ?? 0) >= TAX_RATES_MAX) return { kind: "too_many", cap: TAX_RATES_MAX };
     if (await nameTaken(tx, input.gymId, input.name, null)) return { kind: "name_taken" };
     const added = { id: randomUUID(), name: input.name };
-    const refused = await numbersFollow(tx, { gymId: input.gymId, actorUserId: input.actorUserId, after: (taxes) => [...taxes, added], tax: added, typed: input.number });
-    if (refused !== null) return { kind: "number_refused", problem: refused };
+    const refused = await numbersFollow(tx, { gymId: input.gymId, actorUserId: input.actorUserId, after: (taxes) => [...taxes, added], tax: added, typed: input.number, was: input.numberWas });
+    if (refused !== null) return refusal(refused);
     await tx`INSERT INTO gym_tax_rates (id, gym_id, name, rate_pcm) VALUES (${added.id}, ${input.gymId}, ${input.name}, ${input.pcm})`;
     await insertAudit(tx, {
       actorUserId: input.actorUserId,
@@ -210,7 +223,10 @@ export async function createRate(sql: Sql, input: { gymId: string; name: string;
 /** A new name, percentage or number. Sales and bills already made keep theirs; every one made from
  *  now on charges the new one. A percentage that would take a product's, a type's or a
  *  membership's taxes past 30% in all is refused (18b-v-a; 18b-v-b). */
-export async function updateRate(sql: Sql, input: { gymId: string; rateId: string; name: string; pcm: number; number?: string | null | undefined; actorUserId: string; now: Date }): Promise<RateWriteOutcome> {
+export async function updateRate(
+  sql: Sql,
+  input: { gymId: string; rateId: string; name: string; pcm: number; number?: string | null | undefined; numberWas?: string | null | undefined; actorUserId: string; now: Date },
+): Promise<RateWriteOutcome> {
   return await sql.begin(async (tx): Promise<RateWriteOutcome> => {
     await lockOrgRow(tx, input.gymId);
     const before = await rateOf(tx, input.gymId, input.rateId);
@@ -231,8 +247,9 @@ export async function updateRate(sql: Sql, input: { gymId: string; rateId: strin
       after: (taxes) => taxes.map((t) => (t.id === renamed.id ? renamed : t)),
       tax: renamed,
       typed: input.number,
+      was: input.numberWas,
     });
-    if (refused !== null) return { kind: "number_refused", problem: refused };
+    if (refused !== null) return refusal(refused);
     if (same) return { kind: "ok" };
     await tx`
       UPDATE gym_tax_rates SET name = ${input.name}, rate_pcm = ${input.pcm}, updated_at = ${input.now}

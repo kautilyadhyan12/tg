@@ -121,12 +121,24 @@ const membershipOf = (s: Said): string => {
   return type === null ? "membership" : `${type} membership`;
 };
 
+/** What was changed on receipts (`taxDetailsChanged`); "numbers" is how it was kept before the three were told apart. */
+const TAX_CHANGE_LINES: Readonly<Record<string, string>> = {
+  registered_name: "Changed the registered name on receipts",
+  licences: "Changed the licence numbers on receipts",
+  tax_numbers: "Changed the tax numbers on receipts",
+  numbers: "Changed the tax numbers on receipts",
+  "registered_name+licences": "Changed the registered name and licence numbers on receipts",
+  "registered_name+tax_numbers": "Changed the registered name and tax numbers on receipts",
+  "licences+tax_numbers": "Changed the tax numbers and licence numbers on receipts",
+  "registered_name+licences+tax_numbers": "Changed the registered name and the numbers on receipts",
+};
+
 /** The sentence for every action staff take. */
 export const STAFF_LINES: Readonly<Record<string, (s: Said) => string>> = {
   // The gym and its staff
   "org.created": (s) => `Set up the ${s.words.it} in the app`,
   "org.updated": (s) => `Changed the ${s.words.it}'s details`,
-  "org.tax_numbers_changed": (s) => (text(s, "changed") === "registered_name" ? "Changed the registered name on receipts" : "Changed the tax numbers on receipts"),
+  "org.tax_numbers_changed": (s) => TAX_CHANGE_LINES[text(s, "changed") ?? ""] ?? "Changed the numbers on receipts",
   "org.trial_started": () => "Started the free trial",
   "org.staff_added": (s) => `Added ${person(s)} to the staff${asRole(s, "roleName", "role")}`,
   "org.staff_removed": (s) => (text(s, "removedWith") === "account_deleted" ? "Left the staff by deleting their account" : `Removed ${person(s)} from the staff`),

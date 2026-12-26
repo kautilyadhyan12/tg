@@ -538,8 +538,6 @@ d("receipts (real Postgres)", () => {
       expect((await post(rates(gymId), { name: "Bottle fee", pcm: 1000, number: "555" }, owner.cookies)).statusCode).toBe(201);
       const [hstId, feeId] = [await idOf("HST"), await idOf("Bottle fee")];
       expect(await detailsOf(owner, gymId)).toEqual({ registeredName: null, numbers: [gst("123456789 RT0001"), ownOf(feeId, "Bottle fee", "555")] });
-      const mine = myOrgsResponseSchema.parse(JSON.parse((await get("/v1/orgs/mine", owner.cookies)).body)).orgs.find((o) => o.id === gymId);
-      expect(mine?.taxRates).toEqual([{ id: feeId, name: "Bottle fee", pcm: 1000 }, { id: hstId, name: "HST", pcm: 13_000 }]);
       expect(await nextHead()).toEqual(["GST/HST number 123456789 RT0001", "Bottle fee number 555"]);
 
       // Renamed by whoever may change prices, its number goes on under the new name; a percentage alone moves nothing.
@@ -554,7 +552,7 @@ d("receipts (real Postgres)", () => {
         expect((await send("PUT", `${rates(gymId)}/${feeId}`, manager.cookies, { name: "Can fee", pcm: 3000, number })).statusCode).toBe(403);
       }
       const theirs = myOrgsResponseSchema.parse(JSON.parse((await get("/v1/orgs/mine", manager.cookies)).body)).orgs.find((o) => o.id === gymId);
-      expect([theirs?.taxDetails, theirs?.taxRates]).toEqual([null, []]);
+      expect(theirs?.taxDetails).toBeNull();
       // Next door's owner finds neither the business nor, in their own, this tax.
       expect((await post(rates(gymId), { name: "Levy", pcm: 1000, number: "999" }, nextDoor.cookies)).statusCode).toBe(404);
       expect((await send("PUT", `${rates(theirGym)}/${feeId}`, nextDoor.cookies, { name: "Can fee", pcm: 3000, number: "999" })).statusCode).toBe(404);
@@ -574,14 +572,32 @@ d("receipts (real Postgres)", () => {
       expect(await nextHead()).toEqual(["GST/HST number 123456789 RT0001", "Can fee number 777"]);
       expect((await send("DELETE", `${rates(gymId)}/${feeId}`, manager.cookies)).statusCode).toBe(200);
       expect(await nextHead()).toEqual(["GST/HST number 123456789 RT0001"]);
-      expect((await send("PUT", `${rates(gymId)}/${hstId}`, owner.cookies, { name: "HST", pcm: 13_000, number: "" })).statusCode).toBe(200);
-      expect(await nextHead()).toEqual([]);
+      // The business's own number is never taken off from a tax's form: emptied there, it stays (round one, H3).
+      for (const number of ["", null]) {
+        expect((await send("PUT", `${rates(gymId)}/${hstId}`, owner.cookies, { name: "HST", pcm: 13_000, number })).statusCode).toBe(200);
+        expect(await nextHead()).toEqual(["GST/HST number 123456789 RT0001"]);
+      }
+      // A name printed on every receipt never holds a Social Security number: a tax's, the registered name, a licence's.
+      for (const name of ["SSN 078-05-1120", "Fee 078 05 1120", "Levy 078051120"]) {
+        expect((await post(rates(gymId), { name, pcm: 1000 }, owner.cookies)).statusCode, name).toBe(400);
+        expect((await send("PUT", `${rates(gymId)}/${hstId}`, owner.cookies, { name, pcm: 13_000 })).statusCode, name).toBe(400);
+      }
+      const held = await taxDetailsNow(sql, gymId);
+      for (const bad of [
+        { ...held, registeredName: "John Smith 078-05-1120" },
+        { ...held, numbers: [...held.numbers, { kind: "other" as const, label: "078-05-1120", value: "John Smith", taxRateId: null }] },
+      ]) {
+        const res = await saveTax(gymId, owner.cookies, bad, held);
+        expect([res.statusCode, res.body.includes(TAX_DETAILS_WORDS.name_social_security), res.body.includes("078")]).toEqual([400, true, false]);
+      }
+      expect(await nextHead()).toEqual(["GST/HST number 123456789 RT0001"]);
+      expect(page(await get(register(gymId), owner.cookies)).tax.rates.map((r) => r.name)).toEqual(["HST"]);
       // Receipts already given show what they did, and every change of a number told every owner.
       expect((await heads(gymId, 1, owner.cookies)).slice(1)).toEqual(["GST/HST number 123456789 RT0001", "Bottle fee number 555"]);
       const told = await sql<{ n: number; alerts: number }[]>`
         SELECT count(*)::int AS n, count(o.audit_id)::int AS alerts FROM audit_log a LEFT JOIN owner_alerts o ON o.audit_id = a.id
         WHERE a.gym_id = ${gymId} AND a.action = 'org.tax_numbers_changed'`;
-      expect(told).toEqual([{ n: 6, alerts: 6 }]);
+      expect(told).toEqual([{ n: 5, alerts: 5 }]);
     },
     T,
   );
@@ -696,6 +712,32 @@ d("receipts (real Postgres)", () => {
       const again = await saveTax(gymId, owner.cookies, both, { registeredName: null, numbers: [gst("123456789 RT0001")] });
       expect(again.statusCode, again.body).toBe(200);
 
+      // A tax's form is open while its number is changed on another page: saved, it never puts the old one back (round
+      // one, H6), whether the number is the business's own or the tax's.
+      const hstId = page(await get(register(gymId), owner.cookies)).tax.rates.find((r) => r.name === "HST")?.id ?? "";
+      const fee = page(await post(rates(gymId), { name: "Bottle fee", pcm: 1000, number: "555", numberWas: null }, owner.cookies)).tax.rates.find((r) => r.name === "Bottle fee");
+      if (fee === undefined) throw new Error("no fee");
+      await savedTax(gymId, owner.cookies, { registeredName: null, numbers: [gst("987654321 RT0001"), license, ownOf(fee.id, "Bottle fee", "777")] });
+      for (const [id, body] of [
+        [hstId, { name: "HST", pcm: 14_000, number: "123456789 RT0001", numberWas: "123456789 RT0001" }],
+        [hstId, { name: "HST", pcm: 14_000, number: "111111111 RT0001", numberWas: null }],
+        [fee.id, { name: "Bottle fee", pcm: 2000, number: "555", numberWas: "555" }],
+        [fee.id, { name: "Can fee", pcm: 2000, number: "", numberWas: "555" }],
+      ] as const) {
+        const stale = await send("PUT", `${rates(gymId)}/${id}`, owner.cookies, body);
+        expect([stale.statusCode, stale.body.includes("tax_moved_on")], JSON.stringify(body)).toEqual([409, true]);
+      }
+      // Nothing of a refused form is kept: not its number, its name or its rate.
+      expect((await taxDetailsNow(sql, gymId)).numbers).toEqual([gst("987654321 RT0001"), license, ownOf(fee.id, "Bottle fee", "777")]);
+      expect(page(await get(register(gymId), owner.cookies)).tax.rates.map((r) => [r.name, r.pcm])).toEqual([["Bottle fee", 1000], ["HST", 13_000]]);
+      // Saved from a form that shows the newest, it is kept; the same press sent again is no refusal.
+      for (let press = 0; press < 2; press += 1) {
+        expect((await send("PUT", `${rates(gymId)}/${fee.id}`, owner.cookies, { name: "Bottle fee", pcm: 1000, number: "888", numberWas: "777" })).statusCode).toBe(200);
+        expect((await send("PUT", `${rates(gymId)}/${hstId}`, owner.cookies, { name: "HST", pcm: 13_000, number: "123456789 RT0001", numberWas: "987654321 RT0001" })).statusCode).toBe(200);
+      }
+      expect((await taxDetailsNow(sql, gymId)).numbers).toEqual([gst("123456789 RT0001"), license, ownOf(fee.id, "Bottle fee", "888")]);
+      expect((await send("DELETE", `${rates(gymId)}/${fee.id}`, owner.cookies)).statusCode).toBe(200);
+
       const names = ["Levy A", "Levy B", "Levy C", "Levy D", "Levy E"];
       const added = await Promise.all(names.map((name, i) => post(rates(gymId), { name, pcm: 1000, number: String(100 + i) }, owner.cookies)));
       for (const res of added) expect(res.statusCode, res.body).toBe(201);
@@ -754,18 +796,23 @@ d("receipts (real Postgres)", () => {
       await savedTax(gymId, owner.cookies, usId("94-2404110"));
       await savedTax(gymId, owner.cookies, usId("94-2404110"));
       expect(await rows()).toBe(1);
-      expect(await notes()).toEqual([{ action: "org.tax_numbers_changed", meta: { changed: "numbers", before: [], after: ["Tax ID"] }, alerts: 1 }]);
+      expect(await notes()).toEqual([{ action: "org.tax_numbers_changed", meta: { changed: "tax_numbers", before: [], after: ["Tax ID"] }, alerts: 1 }]);
 
       // The registered name alone, and another detail alone: each is noted as what it was.
       await savedTax(gymId, owner.cookies, { ...usId("94-2404110"), registeredName: "Notes Fitness LLC" });
       expect((await send("PATCH", `/v1/orgs/${gymId}`, owner.cookies, { city: "Dallas" })).statusCode).toBe(200);
       expect((await notes()).map((n) => [n.action, n.meta["changed"], n.alerts])).toEqual([
-        ["org.tax_numbers_changed", "numbers", 1],
+        ["org.tax_numbers_changed", "tax_numbers", 1],
         ["org.tax_numbers_changed", "registered_name", 1],
         ["org.updated", expect.anything(), 0],
       ]);
+      // A licence number is noted as a licence number, and with the registered name as both.
+      const permit = { kind: "other" as const, label: "Business license", value: "BL-4411", taxRateId: null };
+      await savedTax(gymId, owner.cookies, { ...usId("94-2404110"), registeredName: "Notes Fitness LLC", numbers: [...usId("94-2404110").numbers, permit] });
+      await savedTax(gymId, owner.cookies, { ...usId("94-2404110"), registeredName: "Notes Gym LLC" });
+      expect((await notes()).filter((n) => n.action === "org.tax_numbers_changed").map((n) => n.meta["changed"]).slice(2)).toEqual(["licences", "registered_name+licences"]);
       expect(JSON.stringify(await notes())).not.toContain("2404110");
-      expect(await detailsOf(owner, gymId)).toEqual({ ...usId("94-2404110"), registeredName: "Notes Fitness LLC" });
+      expect(await detailsOf(owner, gymId)).toEqual({ ...usId("94-2404110"), registeredName: "Notes Gym LLC" });
     },
     T,
   );

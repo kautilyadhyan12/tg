@@ -59,6 +59,7 @@ import {
   type SalePeopleResponse,
   type ChargeTaxRateRequest,
   TAX_DETAILS_WORDS,
+  TAX_NUMBERS_MOVED_ON,
   type SaveTaxRateRequest,
   type TaxModeRequest,
   type SaveGymDiscountRequest,
@@ -381,6 +382,8 @@ function throwOnRateFailure(outcome: tax.RateWriteOutcome): void {
       throw new OrgsError(409, "taxes_over_cap", heldTaxesOverCapWords(outcome.count));
     case "number_refused":
       throw new OrgsError(400, `tax_${outcome.problem}`, TAX_DETAILS_WORDS[outcome.problem]);
+    case "number_moved_on":
+      throw new OrgsError(409, "tax_moved_on", TAX_NUMBERS_MOVED_ON);
     default: {
       const never: never = outcome;
       throw new Error(`unhandled tax rate outcome: ${JSON.stringify(never)}`);
@@ -388,20 +391,20 @@ function throwOnRateFailure(outcome: tax.RateWriteOutcome): void {
   }
 }
 
-/** A tax's number is on every receipt, so it takes the power Settings asks for them, beside the one that changes a tax. */
+/** A tax's number is on every receipt, so typing one takes the power to change the business's details (`org.manage`), beside the one that changes a tax. */
 function requireNumbers(viewer: Viewer, req: SaveTaxRateRequest): void {
   if (req.number !== undefined && !viewer.canNumber) throw new OrgsError(403, "forbidden", REGISTER_WORDS.no_numbers);
 }
 
 export async function createTaxRate(deps: RegisterDeps, userId: string, gymId: string, viewer: Viewer, req: SaveTaxRateRequest): Promise<SellPageResponse> {
   requireNumbers(viewer, req);
-  throwOnRateFailure(await tax.createRate(deps.sql, { gymId, name: req.name, pcm: req.pcm, number: req.number, actorUserId: userId }));
+  throwOnRateFailure(await tax.createRate(deps.sql, { gymId, name: req.name, pcm: req.pcm, number: req.number, numberWas: req.numberWas, actorUserId: userId }));
   return await read(deps, gymId, viewer);
 }
 
 export async function updateTaxRate(deps: RegisterDeps, userId: string, gymId: string, viewer: Viewer, rateId: string, req: SaveTaxRateRequest): Promise<SellPageResponse> {
   requireNumbers(viewer, req);
-  throwOnRateFailure(await tax.updateRate(deps.sql, { gymId, rateId, name: req.name, pcm: req.pcm, number: req.number, actorUserId: userId, now: deps.now() }));
+  throwOnRateFailure(await tax.updateRate(deps.sql, { gymId, rateId, name: req.name, pcm: req.pcm, number: req.number, numberWas: req.numberWas, actorUserId: userId, now: deps.now() }));
   return await read(deps, gymId, viewer);
 }
 

@@ -150,7 +150,6 @@ export interface MyOrgRow extends OrgRow {
   /** What its receipts show of its tax registration (30a-i); the service hands it only to whoever may change it. */
   taxDetails: TaxDetails;
   /** The taxes it charges, by name; handed over with `taxDetails`. */
-  taxRates: { id: string; name: string; pcm: number }[];
   /** IS THIS GYM'S CONSOLE READ-ONLY — i.e. will every write route refuse it.
    *  Derived from the SAME lateral `subscription` comes out of, so this reader
    *  cannot disagree with itself about what a live plan is. Always a boolean
@@ -641,7 +640,6 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
       contact_phone: string | null;
       contact_email: string | null;
       tax_details: unknown;
-      tax_rates: { id: string; name: string; pcm: number }[] | null;
       cheer_preset: string | null;
       cheer_sent_at: Date | null;
       nudge_preset: string | null;
@@ -667,8 +665,6 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            g.contact_email,
            (SELECT jsonb_build_object('registeredName', d.registered_name, 'numbers', d.numbers)
               FROM gym_tax_details d WHERE d.gym_id = g.id AND d.id = g.tax_details_id) AS tax_details,
-           (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'pcm', t.rate_pcm) ORDER BY lower(t.name), t.id)
-              FROM gym_tax_rates t WHERE t.gym_id = g.id) AS tax_rates,
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,
            s.privileges,
@@ -945,7 +941,6 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
     contactPhone: r.contact_phone,
     contactEmail: r.contact_email,
     taxDetails: r.tax_details === null ? NO_TAX_DETAILS : taxDetailsSchema.parse(r.tax_details),
-    taxRates: r.tax_rates ?? [],
     // THE CONSOLE IS READ-ONLY EXACTLY WHEN THIS GYM HAS NO LIVE PLAN — Part 3
     // §4.2, and Kd's ruling of 2026-08-29 that it stops every member of staff.
     //

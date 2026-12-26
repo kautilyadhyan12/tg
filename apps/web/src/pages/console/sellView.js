@@ -7,8 +7,10 @@ import {
   SALE_QUANTITY_MAX,
   SALE_VOID_REASONS,
   SALE_VOID_REASON_WORDS,
+  NAME_SOCIAL_SECURITY,
   TAX_NAME_MAX,
   TAX_RATES_MAX,
+  nameHoldsSocialSecurity,
   billAmounts,
   pcmToTaxRateText,
   discountOff,
@@ -788,6 +790,8 @@ export function rateProblems(draft, country = null) {
   if (name === '') problems.name = suggested === null ? 'Enter a tax name.' : `Enter a tax name, such as ${suggested}.`;
   else if (name.length > TAX_NAME_MAX) problems.name = `Keep the name to ${String(TAX_NAME_MAX)} characters.`;
   else if (!isVisibleText(name)) problems.name = HIDDEN_TEXT;
+  // A tax's name is printed on every receipt that charges it.
+  else if (nameHoldsSocialSecurity(name, 'US')) problems.name = NAME_SOCIAL_SECURITY;
   const pcm = taxRateToPcm(draft.rate);
   if (pcm === null || pcm < 1) problems.rate = 'Enter a rate from 0.001 to 30, with up to three decimal places.';
   return problems;

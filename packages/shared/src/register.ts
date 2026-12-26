@@ -15,7 +15,7 @@ import { MEMBERSHIP_PRICE_MINOR_MAX, SALES_TAX_PCM_MAX, TAX_RATES_MAX } from "./
 import { isRealDay } from "./discounts.js";
 import { saleRefundSchema } from "./saleRefunds.js";
 import { VISIBLE_TEXT } from "./visibleText.js";
-import { TAX_NUMBERS_MAX, TAX_NUMBER_MAX, taxNumberSchema } from "./taxNumbers.js";
+import { TAX_NUMBERS_MAX, TAX_NUMBER_MAX, nameHoldsSocialSecurity, taxNumberSchema } from "./taxNumbers.js";
 
 export const PRODUCT_NAME_MAX = 80;
 /** How many products a gym can have on sale at once. */
@@ -191,7 +191,14 @@ const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 /** A named rate's percentage: a rate of 0 is no rate, and is "No tax" instead. */
 const ratePcmSchema = z.number().int().min(1).max(SALES_TAX_PCM_MAX);
 /** Trimmed, one line, nothing hidden: a tax's name is printed on a bill and a receipt. */
-const taxNameSchema = z.string().trim().min(1).max(TAX_NAME_MAX).regex(VISIBLE_TEXT);
+const taxNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(TAX_NAME_MAX)
+  .regex(VISIBLE_TEXT)
+  // Nine digits in a run too, whatever the country: no tax is called by nine digits.
+  .refine((name) => !nameHoldsSocialSecurity(name, "US"), "name_social_security");
 /** Trimmed, one line, nothing hidden: a product's name is printed on a receipt (18g). */
 const productNameSchema = z.string().trim().min(1).max(PRODUCT_NAME_MAX).regex(VISIBLE_TEXT);
 const stockSchema = z.number().int().min(0).max(PRODUCT_STOCK_MAX);
@@ -267,9 +274,13 @@ export type SalesTax = z.infer<typeof salesTaxSchema>;
 export const taxModeRequestSchema = z.object({ included: z.boolean() }).strict();
 export type TaxModeRequest = z.infer<typeof taxModeRequestSchema>;
 
-/** `number`: the tax's own number on receipts, as typed (30a-i); null or empty takes it off, and left out it stays as it
- *  is. Only for whoever may change tax numbers. */
-export const saveTaxRateRequestSchema = z.object({ name: taxNameSchema, pcm: ratePcmSchema, number: z.string().max(TAX_NUMBER_MAX * 2).nullable().optional() }).strict();
+/** `number`: the tax's own number on receipts, as typed (30a-i); null or empty takes it off (the business's own number
+ *  stays), and left out it stays as it is. Only for whoever may change tax numbers. `numberWas`: the number the form
+ *  opened with, null for none; where the tax's is no longer that, the save is refused (409 `tax_moved_on`) and never
+ *  puts an older number back. */
+export const saveTaxRateRequestSchema = z
+  .object({ name: taxNameSchema, pcm: ratePcmSchema, number: z.string().max(TAX_NUMBER_MAX * 2).nullable().optional(), numberWas: z.string().max(TAX_NUMBER_MAX).nullable().optional() })
+  .strict();
 export type SaveTaxRateRequest = z.infer<typeof saveTaxRateRequestSchema>;
 
 /** WHAT CHARGES ONE RATE, set in one press (18b-iii): the gym's membership types, or its

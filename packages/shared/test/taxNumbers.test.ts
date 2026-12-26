@@ -35,6 +35,7 @@ import {
   type TaxDetails,
   type TaxNumber,
   type TaxNumberKind,
+  nameHoldsSocialSecurity,
 } from "../src/index.js";
 
 const read = (country: string, kind: TaxNumberKind, value: string, label: string | null = kind === "other" ? "Permit" : null) =>
@@ -72,7 +73,49 @@ describe("a Social Security number never goes on a receipt", () => {
     ["cut before its last four by a space", "07805 1120"],
   ])("nine digits a US business typed %s are asked for as an EIN", (_what, value) => {
     expect(problem("US", "us_tax_id", value)).toBe("nine_digits");
-    expect(problem("US", "other", value)).toBe("nine_digits");
+    // A licence is told how to type it, never to use an EIN.
+    expect(problem("US", "other", value)).toBe("nine_digits_licence");
+    expect(TAX_DETAILS_WORDS.nine_digits_licence).not.toContain("EIN");
+  });
+
+  // Round one, H1: the digits were looked for only in the number's own box.
+  it.each([
+    ["a sole trader's name with their number after it", "John Smith 078-05-1120"],
+    ["the number alone", "078-05-1120"],
+    ["with spaces", "J Smith 078 05 1120 LLC"],
+    ["with dots", "Smith 219.09.9999"],
+    ["with wide digits and long dashes", "Smith ０７８–０５–１１２０"],
+  ])("in a registered name or a licence's name, %s is refused in every country", (_what, name) => {
+    for (const code of SUPPORTED_COUNTRIES) {
+      expect(readTaxDetails({ registeredName: name, numbers: [] }, code), code).toMatchObject({ ok: false, index: null, problem: "name_social_security" });
+      expect(problem(code, "other", "4411", name), code).toBe("name_social_security");
+      expect(nameHoldsSocialSecurity(name, code), code).toBe(true);
+    }
+  });
+
+  it("nine digits in a run in a name are refused in the United States, and are a company's number elsewhere", () => {
+    expect(readTaxDetails({ registeredName: "John Smith 078051120", numbers: [] }, "US")).toMatchObject({ ok: false, problem: "name_social_security" });
+    expect(problem("US", "other", "John Smith", "078051120")).toBe("name_social_security");
+    expect(readTaxDetails({ registeredName: "Harbour Ltd 123456789", numbers: [] }, "GB").ok).toBe(true);
+    // Names real businesses are registered under hold digits and are kept.
+    for (const name of ["24 Hour Fitness USA, LLC", "Studio 54 Inc.", "1-800-Flowers.com, Inc.", "Gym 2000 Ltd", "3M Company", "Route 66 Fitness LLC", "Fitness 19 CA 210 LLC"]) {
+      expect(readTaxDetails({ registeredName: name, numbers: [] }, "US"), name).toMatchObject({ ok: true });
+      expect(nameHoldsSocialSecurity(name, "US"), name).toBe(false);
+    }
+  });
+
+  // Round one, H7: a business that moved country could save nothing.
+  it("a number the business already had is not judged again, so one from its old country never stops a new one", () => {
+    const vat = of("vat", "123456789");
+    const was = { registeredName: null, numbers: [vat] };
+    const ein = { kind: "us_tax_id" as const, label: null, value: "94-2404110" };
+    expect(readTaxDetails({ registeredName: null, numbers: [vat, ein] }, "US", was)).toMatchObject({ ok: true, details: { numbers: [vat, of("us_tax_id", "94-2404110")] } });
+    expect(readTaxDetails({ registeredName: "Harbour Fitness LLC", numbers: [vat] }, "US", was)).toMatchObject({ ok: true });
+    // New, the same number is still refused; and one that is certainly a Social Security number is, kept or not.
+    expect(readTaxDetails({ registeredName: null, numbers: [of("vat", "GB 123 4567 89")] }, "US")).toMatchObject({ ok: false, problem: "kind_not_here" });
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "us_tax_id", label: null, value: "123456789" }] }, "US", was)).toMatchObject({ ok: false, problem: "nine_digits" });
+    const bad = plain("Permit", "078-05-1120");
+    expect(readTaxDetails({ registeredName: null, numbers: [bad] }, "US", { registeredName: null, numbers: [bad] })).toMatchObject({ ok: false, problem: "social_security" });
   });
 
   it("a number called one is refused, whatever it is", () => {
@@ -242,7 +285,7 @@ describe("which number is a tax's", () => {
     ["IE", "VAT", "VAT number"],
     ["FR", "TVA", "VAT number"],
     ["ES", "VAT", "NIF"],
-    ["ES", "IVA", "VAT number"],
+    ["ES", "IVA", "NIF"],
     ["ES", "IGIC", "IGIC number"],
     ["AU", "GST", "ABN"],
     ["JP", "Consumption tax", "Registration number"],
@@ -270,8 +313,35 @@ describe("which number is a tax's", () => {
     expect(two).toEqual([license, of("gst_hst", "123456789 RT0001"), own(fee, "555")]);
     expect(withNumberOfTax(two, "CA", tax(3, "GST"), "987654321 RT0001")).toEqual([license, of("gst_hst", "987654321 RT0001"), own(fee, "555")]);
     expect(withNumberOfTax(two, "CA", fee, "  ")).toEqual(one);
-    expect(withNumberOfTax(two, "CA", hst, null)).toEqual([license, own(fee, "555")]);
+    // Round one, H3: the business's own number is never taken off from a tax's form; a tax's own is.
+    expect(withNumberOfTax(two, "CA", hst, null)).toEqual(two);
+    expect(withNumberOfTax(two, "CA", hst, "  ")).toEqual(two);
+    expect(readNumberOfTax(two, "CA", hst, "")).toEqual({ ok: true, numbers: two });
+    const quebec = [...two, of("qst", "1234567890 TQ0001")];
+    expect(withNumberOfTax(quebec, "CA", tax(7, "QST"), "")).toEqual(two);
     expect(withNumberOfTax(one, "CA", fee, "")).toEqual(one);
+  });
+});
+
+// Round one, L3: the names real businesses give their taxes.
+describe("which registration a tax is under, by the names real receipts use", () => {
+  it.each<[string, string, string]>([
+    ["GB", "V.A.T.", "vat"], ["GB", "VAT 20%", "vat"], ["GB", "Standard rate VAT", "vat"], ["GB", "Value Added Tax", "vat"],
+    ["FR", "T.V.A.", "vat"], ["FR", "TVA 20 %", "vat"], ["ES", "I.V.A.", "nif"], ["ES", "IVA 21%", "nif"], ["IE", "VAT @ 23%", "vat"],
+    ["IN", "G.S.T.", "gstin"], ["IN", "CGST", "gstin"], ["IN", "SGST 9%", "gstin"], ["IN", "IGST", "gstin"], ["IN", "GST 18", "gstin"], ["IN", "Goods and services tax", "gstin"],
+    ["CA", "13% HST", "gst_hst"], ["CA", "Ontario HST", "gst_hst"], ["CA", "GST/HST", "gst_hst"], ["CA", "TPS", "gst_hst"], ["CA", "Harmonized Sales Tax", "gst_hst"],
+    ["CA", "QST", "qst"], ["CA", "TVQ 9,975 %", "qst"], ["CA", "Quebec sales tax", "qst"], ["CA", "BC PST", "pst"], ["CA", "Provincial sales tax", "pst"],
+    ["AU", "GST", "abn"], ["AU", "Goods and Services Tax", "abn"], ["JP", "消費税", "jp_registration"], ["JP", "JCT", "jp_registration"], ["JP", "Consumption tax 10%", "jp_registration"],
+    ["US", "Sales tax", "us_tax_id"], ["US", "TX sales tax", "us_tax_id"], ["US", "State Sales Tax 6.25%", "us_tax_id"],
+  ])("in %s %s is under %s", (country, name, kind) => {
+    expect(numberKindOfTax(country, name)).toBe(kind);
+  });
+
+  it.each<[string, string]>([
+    ["GB", "Number plate fee"], ["GB", "Levy"], ["JP", "Registration fee"], ["US", "ID check fee"], ["US", "Tax on towels"], ["US", "City tax"], ["US", "Bottle deposit"],
+    ["IN", "Cess"], ["IN", "Service charge"], ["CA", "Bottle fee"], ["CA", "Eco fee"], ["AU", "Card surcharge"], ["FR", "Taxe de séjour"], ["ES", "Tasa turística"],
+  ])("in %s %s has a number by its own name", (country, name) => {
+    expect(numberKindOfTax(country, name)).toBe("other");
   });
 });
 
@@ -377,8 +447,72 @@ describe("a tax's own number, as it is kept", () => {
     ["GB", "VAT", "GB 123 4567 89"],
     ["AU", "ABN number", "51 824 753 556"],
     ["US", "Tax ID", "94-2404110"],
+    // Round one, H2: the names printed on real receipts and certificates, not the app's own labels.
+    ["GB", "VAT Reg No", "GB 123 4567 89"],
+    ["GB", "VAT Reg. No.", "GB 123 4567 89"],
+    ["GB", "VAT registration number", "GB123456789"],
+    ["GB", "VAT ID", "GB123456789"],
+    ["GB", "V.A.T. No.", "GB123456789"],
+    ["IE", "VAT Reg. No.", "IE1234567WA"],
+    ["IN", "GST Registration No.", "27AAACI4798L3ZX"],
+    ["IN", "GST Reg No", "27AAACI4798L3ZW"],
+    ["IN", "GST IN", "27AAACI4798L3ZW"],
+    ["IN", "Goods and Services Tax No.", "27AAACI4798L3ZW"],
+    ["AU", "Australian Business Number", "51 824 753 556"],
+    ["AU", "A.B.N.", "51 824 753 556"],
+    ["CA", "GST Registration No.", "123456789 RT0001"],
+    ["CA", "TPS/TVH", "123456789 RT0001"],
+    ["CA", "Business Number", "123456789"],
+    ["FR", "N° TVA", "FR40303265045"],
+    ["FR", "Numéro de TVA", "FR40303265045"],
+    ["FR", "TVA intracommunautaire", "FR40303265045"],
+    ["ES", "CIF", "B12345674"],
+    ["ES", "NIF-IVA", "ESB12345674"],
+    ["JP", "Invoice registration number", "T1234567890123"],
+    ["JP", "Registration No.", "T1234567890123"],
+    ["US", "EIN", "94-2404110"],
+    ["US", "Federal Tax ID", "94-2404110"],
+    ["US", "Tax ID number", "94-2404110"],
+    ["US", "FEIN", "94-2404110"],
+    // In India a number shaped as a GSTIN is one, whatever it is called, right or wrong.
+    ["IN", "Licence", "27AAACI4798L3ZX"],
+    ["IN", "Shop Act license", "27aaaci4798l3zw"],
   ])("in %s a tax number typed as a licence called %s is refused, so none is printed unchecked", (country, label, value) => {
     expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value }] }, country)).toMatchObject({ ok: false, index: 0, problem: "label_is_tax_number" });
+  });
+
+  // Names of real licences that hold the same words, and stay licences.
+  it.each<[string, string, string]>([
+    ["CA", "HST exemption number", "E-4411"],
+    ["CA", "Business licence", "BL-2026-0042"],
+    ["GB", "Company number", "01234567"],
+    ["GB", "Companies House No.", "01234567"],
+    ["IN", "Udyam Registration No.", "UDYAM-AS-03-0012345"],
+    ["IN", "FSSAI Licence No.", "10019011001234"],
+    ["IN", "Trade Licence No.", "GMC/TL/2026/1234"],
+    ["IN", "PAN", "AAACI4798L"],
+    ["AU", "Liquor licence", "LIQO660012345"],
+    ["AU", "ACN", "004 085 616"],
+    ["FR", "SIRET", "303 265 045 00016"],
+    ["FR", "RCS Paris", "303 265 045"],
+    ["ES", "Registro Mercantil", "T 1234 F 56"],
+    ["JP", "古物商許可", "301234567890"],
+    ["US", "Sales tax permit", "3-20123-4567-8"],
+    ["US", "Seller's permit", "SR-AB-12-345678"],
+    ["US", "Business license", "2024-118345"],
+    ["US", "City tax number", "CT-0042118"],
+    ["IE", "Company Reg. No.", "IE-123456"],
+  ])("in %s a licence called %s is not taken for a tax number", (country, label, value) => {
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value }] }, country)).toMatchObject({ ok: true, details: { numbers: [{ kind: "other", label, value: value.trim(), taxRateId: null }] } });
+  });
+
+  // Round one, L1 and L2, sent straight to the route.
+  it("Spain keeps one of its NIF and its VAT number, and a tax of the business's registration has no number by its own name", () => {
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "nif", label: null, value: "B12345674" }, { kind: "vat", label: null, value: "ESB12345674" }] }, "ES")).toMatchObject({ ok: false, index: 1, problem: "number_twice" });
+    const cgst = tax(1, "CGST");
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label: "x", value: "NOT A GSTIN", taxRateId: cgst.id }] }, "IN", NO_TAX_DETAILS, [cgst])).toMatchObject({ ok: false, problem: "label_is_tax_number" });
+    const cess = tax(2, "Cess");
+    expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label: "x", value: "C-9", taxRateId: cess.id }] }, "IN", NO_TAX_DETAILS, [cess]).ok).toBe(true);
   });
 
   it("one kept from before under such a name stays as it is", () => {

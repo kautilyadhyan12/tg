@@ -1154,7 +1154,7 @@ describe('products and tax', () => {
     typeIn('Tax number', ' 555 ');
     expect(inBox().getByText('Your receipts call it "kjgkjhk number".')).toBeTruthy();
     fireEvent.click(inBox().getByRole('button', { name: 'Save tax' }));
-    await waitFor(() => expect(svc.changeTaxRate).toHaveBeenCalledWith('g1', 'r2', { name: 'kjgkjhk', pcm: 6000, number: '555' }));
+    await waitFor(() => expect(svc.changeTaxRate).toHaveBeenCalledWith('g1', 'r2', { name: 'kjgkjhk', pcm: 6000, number: '555', numberWas: null }));
     expect(await inBox().findByText('kjgkjhk number 555')).toBeTruthy();
     expect(inBox().getByText("Saved. New receipts show it. Receipts you've already given don't change.")).toBeTruthy();
     expect(inBox().queryByRole('link')).toBeNull();
@@ -1175,7 +1175,7 @@ describe('products and tax', () => {
     expect(svc.addTaxRate).not.toHaveBeenCalled();
     typeIn('Tax ID', '94-2404110');
     fireEvent.click(inBox().getByRole('button', { name: 'Add tax' }));
-    await waitFor(() => expect(svc.addTaxRate).toHaveBeenCalledWith('g1', { name: 'Sales tax', pcm: 8250, number: '94-2404110' }));
+    await waitFor(() => expect(svc.addTaxRate).toHaveBeenCalledWith('g1', { name: 'Sales tax', pcm: 8250, number: '94-2404110', numberWas: null }));
     expect(await top().findByText('Tax ID 94-2404110')).toBeTruthy();
     expect(inBox().getAllByTestId('tax-rate-number').map((r) => r.textContent)).toEqual(['Tax ID 94-2404110']);
   });
@@ -1247,12 +1247,81 @@ describe('products and tax', () => {
     fireEvent.click(top().getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(orgApi.updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { ...now, was: taxDetails } }));
     expect(await top().findByText('GST/HST number: not added')).toBeTruthy();
+    // What is said is that it was removed, never that new receipts show it.
+    expect(top().getByText("GST/HST number 123456789 RT0001 removed. New receipts won't show it. Receipts you've already given keep it.")).toBeTruthy();
+    expect(top().queryByText(/New receipts show it/)).toBeNull();
+  });
+
+  it("the Tax box: the business's own number emptied in a tax's form stays, and the form says where it is removed", async () => {
+    const taxDetails = { registeredName: null, numbers: [GSTIN] };
+    svc.get.mockResolvedValue(taxed([CGST, SGST], [GSTIN]));
+    open({ ...ORG, country: 'IN', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(inBox().getByRole('button', { name: 'Edit CGST' }));
+    const form = () => within(inBox().getByRole('form', { name: 'Change tax' }));
+    expect(form().getByLabelText('GSTIN').value).toBe('27AAACI4798L3ZW');
+    expect(form().queryByText(/No number yet/)).toBeNull();
+    fireEvent.change(form().getByLabelText('GSTIN'), { target: { value: '' } });
+    expect(form().getByText(/Your GSTIN stays on your receipts\. To remove it, press Edit beside it under "Shown on every receipt"\./)).toBeTruthy();
+    expect(form().queryByText(/No number yet/)).toBeNull();
+    svc.changeTaxRate.mockResolvedValue(taxed([CGST, SGST], [GSTIN]));
+    fireEvent.click(form().getByRole('button', { name: 'Save tax' }));
+    await waitFor(() => expect(svc.changeTaxRate).toHaveBeenCalledWith('g1', CGST.id, { name: 'CGST', pcm: 2500 }));
+    expect(await inBox().findByText('Saved.')).toBeTruthy();
+    expect(inBox().queryByText(/removed/)).toBeNull();
+    expect(top().getByText('GSTIN 27AAACI4798L3ZW')).toBeTruthy();
+  });
+
+  it("the Tax box: a tax's form sends the number it opened with, says a number of its own was removed, and reads the newest when it was changed on another page", async () => {
+    const FEE = { ...RATE, id: 'r-fee', name: 'Bottle fee', pcm: 1000, products: 0 };
+    const feeNumber = { kind: 'other', label: 'Bottle fee number', value: '555', taxRateId: FEE.id };
+    svc.get.mockResolvedValue(taxed([FEE, HST], [GST_NUMBER, feeNumber]));
+    open({ ...ORG, country: 'CA', taxDetails: { registeredName: null, numbers: [GST_NUMBER, feeNumber] } });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(inBox().getByRole('button', { name: 'Edit Bottle fee' }));
+    const form = () => within(inBox().getByRole('form', { name: 'Change tax' }));
+    fireEvent.change(form().getByLabelText('Tax number'), { target: { value: '777' } });
+    svc.changeTaxRate.mockRejectedValueOnce(Object.assign(new Error('moved'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Your tax numbers were changed on another page. Check them here, then save again.' } } }));
+    const newer = { ...feeNumber, value: '666' };
+    svc.get.mockResolvedValue(taxed([FEE, HST], [GST_NUMBER, newer]));
+    fireEvent.click(form().getByRole('button', { name: 'Save tax' }));
+    await waitFor(() => expect(svc.changeTaxRate).toHaveBeenLastCalledWith('g1', FEE.id, { name: 'Bottle fee', pcm: 1000, number: '777', numberWas: '555' }));
+    expect(await inBox().findByText('Your tax numbers were changed on another page. Check them here, then save again.')).toBeTruthy();
+    // What was typed stays; pressed again, it is sent against the newest.
+    expect(form().getByLabelText('Tax number').value).toBe('777');
+    fireEvent.change(form().getByLabelText('Tax number'), { target: { value: '' } });
+    svc.changeTaxRate.mockResolvedValue(taxed([FEE, HST], [GST_NUMBER]));
+    fireEvent.click(form().getByRole('button', { name: 'Save tax' }));
+    await waitFor(() => expect(svc.changeTaxRate).toHaveBeenLastCalledWith('g1', FEE.id, { name: 'Bottle fee', pcm: 1000, number: '', numberWas: '666' }));
+    expect(await inBox().findByText("Bottle fee number 666 removed. New receipts won't show it. Receipts you've already given keep it.")).toBeTruthy();
+    expect(inBox().queryByText(/New receipts show it/)).toBeNull();
+  });
+
+  it('the Tax box: a tax named with a Social Security number is refused before it is sent', async () => {
+    svc.get.mockResolvedValue(taxed([], []));
+    open({ ...ORG, country: 'US', taxDetails: { registeredName: null, numbers: [] } });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(inBox().getByRole('button', { name: 'Add a tax' }));
+    const form = () => within(inBox().getByRole('form', { name: 'Add a tax' }));
+    fireEvent.change(form().getByLabelText('Tax name'), { target: { value: 'SSN 078-05-1120' } });
+    fireEvent.change(form().getByLabelText(/Rate/), { target: { value: '5' } });
+    fireEvent.click(form().getByRole('button', { name: 'Add tax' }));
+    expect(form().getByText('This looks like a Social Security number. It must never be on a receipt. Take it out of the name.')).toBeTruthy();
+    expect(svc.addTaxRate).not.toHaveBeenCalled();
+    // The registered name and a licence's name, the same.
+    fireEvent.click(form().getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(top().getByRole('button', { name: 'Add a licence number' }));
+    fireEvent.change(top().getByLabelText('Name on the receipt'), { target: { value: '078-05-1120' } });
+    fireEvent.change(top().getByLabelText('Number'), { target: { value: 'John Smith' } });
+    fireEvent.click(top().getByRole('button', { name: 'Add licence number' }));
+    expect(top().getByText(TAX_DETAILS_WORDS.name_social_security)).toBeTruthy();
+    expect(orgApi.updateOrg).not.toHaveBeenCalled();
   });
 
   it('the Tax box: a licence number is added, changed and removed there, and each is said to be no tax', async () => {
     const taxDetails = { registeredName: 'Iron House Inc.', numbers: [GST_NUMBER, ...PLAIN] };
     svc.get.mockResolvedValue(taxed([HST], taxDetails.numbers));
-    open({ ...ORG, country: 'CA', taxDetails, taxRates: [{ id: HST.id, name: 'HST', pcm: 13000 }] });
+    open({ ...ORG, country: 'CA', taxDetails });
     await screen.findByRole('tab', { name: /^Tax/ });
     expect(top().getAllByTestId('number-with-no-tax').map((r) => r.textContent)).toEqual([expect.stringContaining('KNLKNLKN 789789A licence number. Not a tax.'), expect.stringContaining('TEST 1A licence number. Not a tax.')]);
     fireEvent.click(top().getByRole('button', { name: 'Edit TEST' }));
@@ -1273,8 +1342,8 @@ describe('products and tax', () => {
     expect(top().getByText("Remove KNLKNLKN 789789? New receipts won't show it. Receipts you've already given keep it.")).toBeTruthy();
     fireEvent.click(top().getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(orgApi.updateOrg).toHaveBeenLastCalledWith('g1', { taxDetails: { ...left, was: now } }));
-    expect(await top().findByText('KNLKNLKN removed.')).toBeTruthy();
-    expect(top().queryByText(/789789/)).toBeNull();
+    expect(await top().findByText("KNLKNLKN 789789 removed. New receipts won't show it. Receipts you've already given keep it.")).toBeTruthy();
+    expect(top().getAllByTestId('number-with-no-tax').map((r) => r.textContent).join(' ')).not.toMatch(/789789/);
     // One more, by its own button: said to be printed on every receipt and not a tax; a tax number's name is refused.
     fireEvent.click(top().getByRole('button', { name: 'Add a licence number' }));
     const add = () => within(top().getByRole('form', { name: 'Add a licence number' }));
@@ -1307,6 +1376,40 @@ describe('products and tax', () => {
     expect(await top().findByText('Somebody changed these numbers while you had them open.')).toBeTruthy();
     expect(svc.get.mock.calls.length).toBe(reads + 1);
     expect(top().getByLabelText('Number').value).toBe('42');
+  });
+
+  it('the Tax box: the licence somebody has open was changed on another page: its form closes, the list says why, and every button works again', async () => {
+    const taxDetails = { registeredName: null, numbers: [GST_NUMBER, ...PLAIN] };
+    svc.get.mockResolvedValue(taxed([HST], taxDetails.numbers));
+    open({ ...ORG, country: 'CA', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(top().getByRole('button', { name: 'Edit KNLKNLKN' }));
+    fireEvent.change(top().getByLabelText('Number'), { target: { value: '42' } });
+    orgApi.updateOrg.mockRejectedValue(Object.assign(new Error('moved'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Your tax numbers were changed on another page. Check them here, then save again.' } } }));
+    // The newest list no longer has that line: another page renamed it.
+    const renamed = { ...PLAIN[0], label: 'Trade licence' };
+    svc.get.mockResolvedValue(taxed([HST], [GST_NUMBER, renamed, PLAIN[1]]));
+    fireEvent.click(top().getByRole('button', { name: 'Save' }));
+    expect(await top().findByText('Your tax numbers were changed on another page. Check them here, then save again.')).toBeTruthy();
+    expect(top().getByText('Trade licence 789789')).toBeTruthy();
+    expect(top().queryByRole('form')).toBeNull();
+    for (const name of ['Edit GST/HST number', 'Edit Trade licence', 'Remove Trade licence', 'Edit TEST', 'Add a licence number']) {
+      expect(top().getByRole('button', { name }).disabled, name).toBe(false);
+    }
+    // The next thing pressed opens, and the line about the last one is gone.
+    fireEvent.click(top().getByRole('button', { name: 'Edit Trade licence' }));
+    expect(top().getByLabelText('Number').value).toBe('789789');
+    expect(top().queryByText(/changed on another page/)).toBeNull();
+  });
+
+  it("the Tax box: staff who may change the business's details and not its taxes still change the numbers on receipts", async () => {
+    const taxDetails = { registeredName: null, numbers: [GST_NUMBER, ...PLAIN] };
+    svc.get.mockResolvedValue({ ...taxed([HST], taxDetails.numbers), canManage: false });
+    open({ ...ORG, country: 'CA', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    for (const name of ['Edit GST/HST number', 'Edit TEST', 'Remove TEST', 'Add a licence number']) expect(top().getByRole('button', { name }).disabled, name).toBe(false);
+    expect(inBox().queryByRole('button', { name: 'Add a tax' })).toBeNull();
+    expect(inBox().queryByText(/isn't part of your role/)).toBeNull();
   });
 
   it('the Tax box: staff who may not change the numbers read them with no buttons', async () => {

@@ -13,9 +13,11 @@ import {
   ownNumberLine,
   ownNumberMissing,
   ownNumberPatch,
+  rateNumberBody,
   rateNumberHint,
   rateNumberLabel,
   rateNumberLine,
+  rateNumberNote,
   rateNumberProblem,
   rateNumberShown,
 } from './taxNumbersView';
@@ -206,6 +208,41 @@ describe("a tax's row and its form", () => {
     const quebec = { rates: [rate('GST'), rate('QST')], numbers: [GST, num('qst', '1234567890 TQ0001')] };
     expect(numberRemovedWith(quebec, 'CA', quebec.rates[1])).toBe('QST number 1234567890 TQ0001');
     expect(numberRemovedWith({ rates: [FEE] }, 'CA', FEE)).toBeNull();
+  });
+});
+
+describe("what a tax's form sends and says (round one)", () => {
+  const gstin = num('gstin', '27AAACI4798L3ZW');
+  const india = { rates: [rate('CGST', 2500), rate('Cess', 1000)], numbers: [gstin, own('Cess', '555')] };
+  const draft = (name, number, id = `id-${name}`) => ({ id, name, rate: '2.5', number });
+  const body = (number) => ({ name: 'x', pcm: 2500, ...(number === undefined ? {} : { number }) });
+
+  it("the business's own number emptied in a tax's form is not sent: a tax never takes it off", () => {
+    expect(rateNumberBody(india, 'IN', draft('CGST', ''), body(''))).toEqual(body());
+    expect(rateNumberHint(india, 'IN', draft('CGST', ''))).toBe('Your business has one GSTIN, shown at the top of every receipt. Your GSTIN stays on your receipts. To remove it, press Edit beside it under "Shown on every receipt".');
+    // With no number yet, the form says it can be saved without.
+    const none = { rates: [rate('CGST', 2500)], numbers: [] };
+    expect(rateNumberHint(none, 'IN', draft('CGST', null))).toBe('Your business has one GSTIN, shown at the top of every receipt. No number yet? Save without it and add it later.');
+    expect(rateNumberBody(none, 'IN', draft('CGST', '27AAACI4798L3ZW'), body('27AAACI4798L3ZW'))).toEqual({ ...body('27AAACI4798L3ZW'), numberWas: null });
+  });
+
+  it('a number typed is sent with the one the form opened with, and one never touched is not sent', () => {
+    expect(rateNumberBody(india, 'IN', draft('CGST', '29AAACI4798L3ZU'), body('29AAACI4798L3ZU'))).toEqual({ ...body('29AAACI4798L3ZU'), numberWas: '27AAACI4798L3ZW' });
+    expect(rateNumberBody(india, 'IN', draft('Cess', ''), body(''))).toEqual({ ...body(''), numberWas: '555' });
+    expect(rateNumberBody(india, 'IN', draft('Cess', null), body())).toEqual(body());
+  });
+
+  it('a tax renamed to one that shows the business\'s number is told its own comes off', () => {
+    expect(rateNumberHint(india, 'IN', draft('SGST', null, 'id-Cess'))).toBe(
+      'Your business has one GSTIN, shown at the top of every receipt. CGST 2.5% uses the same one. Cess number 555 comes off your receipts when you save, as SGST shows your GSTIN.',
+    );
+    expect(rateNumberHint(india, 'IN', draft('Cess', null))).not.toMatch(/comes off/);
+  });
+
+  it('what is said after only the number changed: removed, saved, or nothing new', () => {
+    expect(rateNumberNote('Cess number 555', null)).toBe("Cess number 555 removed. New receipts won't show it. Receipts you've already given keep it.");
+    expect(rateNumberNote(null, 'Cess number 555')).toBe("Saved. New receipts show it. Receipts you've already given don't change.");
+    expect(rateNumberNote('GSTIN 27AAACI4798L3ZW', 'GSTIN 27AAACI4798L3ZW')).toBe('Saved.');
   });
 });
 

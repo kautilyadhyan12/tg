@@ -1315,9 +1315,6 @@ export const myOrgSchema = orgSummarySchema.extend({
   /** The registered name and tax numbers its receipts show (30a-i), for whoever may change them; null for everybody
    *  else, and from an api too old to send it. */
   taxDetails: taxDetailsSchema.nullable().default(null),
-  /** The taxes it charges, by name, for Settings to show each with its number: for the same people; empty for everybody
-   *  else. */
-  taxRates: z.array(z.object({ id: z.uuid(), name: z.string(), pcm: z.number().int() })).default([]),
   /** THE NEWEST CHEER THIS GYM HAS SENT THE CALLER, or null — Kd's ruling of
    *  2026-09-02 (:29961 ruling 4), reaching the member.
    *
