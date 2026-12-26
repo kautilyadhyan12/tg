@@ -17,6 +17,7 @@ import { blocksOf, kcalLine, recordRowOf, type ShownSet } from "./afterWords";
 import { formBox, formSetOfHistory } from "./formWords";
 import { serverFirst, workoutPath } from "./pastWords";
 import { appMistake, FormBox, HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
+import { ReportPage } from "./ReportPage";
 import { clock } from "./words";
 
 // One of the person's workouts, looked back on (ROADMAP Stage 5 64a-v, Kd's drawing of 2026-11-22): opened from a day
@@ -34,11 +35,14 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [asked, setAsked] = useState(0);
   const [sharing, setSharing] = useState(false);
+  // An exercise's form report, opened from its row in the Form box (65i-c).
+  const [reporting, setReporting] = useState<string | null>(null);
 
   useEffect(() => {
     if (workoutId === null) return undefined;
     let live = true;
     setSharing(false);
+    setReporting(null);
     setRead({ kind: "loading" });
     void session.signedIn({ method: "GET", path: workoutPath(workoutId) }, historyWorkoutSchema).then((answer) => {
       if (!live) return;
@@ -58,8 +62,9 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
     const records = recordValues(w);
     const name = serverFirst(named, new Map(w.sets.map((s) => [s.exercise, s.exerciseName])));
     // The workout's score as the server keeps it, the one it earned XP by; the sets' own and what the camera saw beside it.
-    const form = formBox(w.formScore, w.sets.map(formSetOfHistory), (exercise) => name(exercise).name, appMistake);
-    return { blocks: blocksOf(sets, name, records, units), records: records.map((r) => recordRowOf(r, sets, units)), form };
+    const formSets = w.sets.map(formSetOfHistory);
+    const form = formBox(w.formScore, formSets, (exercise) => name(exercise).name, appMistake);
+    return { blocks: blocksOf(sets, name, records, units), records: records.map((r) => recordRowOf(r, sets, units)), form, formSets, name };
   }, [w, named, units]);
 
   const title = w === null ? "Workout" : workoutName(w.name);
@@ -119,10 +124,13 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
             </View>
           )}
           {w.heartAvg === null ? null : <HeartLine avg={w.heartAvg} max={w.heartMax} />}
-          {shown.form === null ? null : <FormBox form={shown.form} />}
+          {shown.form === null ? null : <FormBox form={shown.form} onOpen={setReporting} />}
           {shown.records.length === 0 ? null : <RecordsBox rows={shown.records} />}
           {shown.blocks.length === 0 ? <Txt kind="body">No sets were done in this workout.</Txt> : <SetBlocks blocks={shown.blocks} />}
         </>
+      )}
+      {w === null || shown === null ? null : (
+        <ReportPage exercise={reporting} sets={shown.formSets} named={shown.name} units={units} workoutId={w.workoutId} onServer="saved" onClose={() => { setReporting(null); }} />
       )}
       <SharePage what={sharing && w !== null ? { kind: "workout", id: w.workoutId, workout: w } : null} units={units} onClose={() => { setSharing(false); }} />
     </CoverPage>

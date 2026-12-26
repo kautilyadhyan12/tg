@@ -72,6 +72,7 @@ export function ExercisePage({
   onWeighed,
   onOpenMine,
   onClose,
+  howTo = false,
 }: {
   entry: PhoneLibraryEntry;
   sex: Sex | null;
@@ -82,8 +83,11 @@ export function ExercisePage({
   /** Opens My Workout, this page closed. */
   onOpenMine: () => void;
   onClose: () => void;
+  /** Opened from a workout already done, to read how the exercise is done (its form report, 65i-c): on its instructions, with nothing
+   *  to start or add at its foot. */
+  howTo?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>("muscles");
+  const [tab, setTab] = useState<Tab>(howTo ? "howto" : "muscles");
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [weighing, setWeighing] = useState(false);
   const mine = useMyWorkout();
@@ -198,7 +202,7 @@ export function ExercisePage({
       onClose={onClose}
       hero={hero}
       foot={
-        mine === null && layer === null ? undefined : (
+        howTo || (mine === null && layer === null) ? undefined : (
           <Foot
             entry={entry}
             mine={mine}

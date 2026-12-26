@@ -1,0 +1,27 @@
+# An exercise's form report (65i-c), from yesterday's workout on the Dashboard: the Form box's row, its page at its top and at two
+# scrolls, then How to do it over it. After the Workout tab, whose Library names and pictures the exercise.
+appId: ${APP_ID}
+---
+- runFlow: ../start.yaml
+- tapOn:
+    id: "tab-Dashboard"
+- runFlow: ../loaded.yaml
+- scrollUntilVisible: { element: "Leg day.*", direction: DOWN, centerElement: true, timeout: 60000 }
+- tapOn: "Leg day.*"
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: ".*Open its form report", direction: DOWN, centerElement: true, timeout: 30000 }
+- takeScreenshot: 34-form-box
+- tapOn: ".*Open its form report"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "How your 20 reps held"
+    timeout: 15000
+    optional: true
+- takeScreenshot: 34-form-report
+- scroll
+- takeScreenshot: 34-form-report-2
+- scroll
+- takeScreenshot: 34-form-report-3
+- tapOn: "How to do Squat"
+- waitForAnimationToEnd
+- takeScreenshot: 34-how-to-do-it

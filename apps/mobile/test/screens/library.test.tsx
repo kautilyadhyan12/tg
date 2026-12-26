@@ -2511,6 +2511,16 @@ describe("doing a workout (64a-ii)", () => {
     expect(screen.queryByRole("button", { name: "Add your weight" })).toBeNull();
   });
 
+  it("after it, Add your weight opens Progress over the workout's screen, which lies in no tab, and it reads the person's entries (65i-c)", async () => {
+    await finishSquat(withAfter((id) => ({ status: 200, body: afterOf(id, { weightKg: null }) })).ask);
+    expect(await screen.findByText("About 118 kcal, at 70 kg")).toBeTruthy();
+    // My Workout, under it, has a button of the same words.
+    const own = screen.getAllByRole("button", { name: "Add your weight" }).at(-1);
+    if (own === undefined) throw new Error("no button");
+    await fireEvent.press(own);
+    expect(await screen.findByRole("button", { name: "Log measurements" })).toBeTruthy();
+  });
+
   it("after it, round one L5: a workout the server refused says on Results why it earns nothing", async () => {
     await finishSquat(withAfter(undefined, () => ({ status: 400, body: { error: "validation_error", message: "x" } })).ask);
     expect(await screen.findByText("This workout couldn't be saved.")).toBeTruthy();

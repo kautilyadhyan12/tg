@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { colours, sizes, type ColourName } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { fonts, Txt } from "../../look/Txt";
@@ -78,9 +78,11 @@ export function RecordsBox({ rows }: { rows: readonly RecordRow[] }) {
 /** A mistake named as the app's camera files name it, on the screen after a workout and in History alike. */
 export const appMistake: MistakeOf = (exercise, mistake) => mistakeFrom(cameraFileOf(exercise), mistake);
 
-/** The workout's form score (64b-ii-b, Kd's drawing of 2026-11-29): its lit number and grade, the exercises and sets the
- *  camera judged, and what it saw. Drawn only for a workout the camera judged. */
-export function FormBox({ form }: { form: FormBoxWords }) {
+/** The workout's form score (64b-ii-b, Kd's drawing of 2026-11-29): its lit number and grade, and, since 65i-c (Kd's drawing
+ *  `docs/design/phone/pages/form-report.webp`), a row for each exercise the camera judged, pressed for its report (`onOpen`). A workout
+ *  kept without its reps' numbers says what the camera saw, as before. Drawn only for a workout the camera judged. */
+export function FormBox({ form, onOpen }: { form: FormBoxWords; onOpen: (exercise: string) => void }) {
+  const named = useNamed();
   return (
     <View testID="form-box" style={styles.box}>
       <Txt kind="eyebrow">Form score</Txt>
@@ -91,6 +93,33 @@ export function FormBox({ form }: { form: FormBoxWords }) {
           {form.line === null ? null : <Txt kind="small">{form.line}</Txt>}
         </View>
       </View>
+      {form.rows?.map((r) => {
+        const own = named(r.exercise);
+        return (
+          <Pressable
+            key={r.exercise}
+            testID={`form-row-${r.exercise}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${r.name}, ${r.line}${r.score === null ? "" : `, form score ${String(r.score)}`}. Open its form report`}
+            onPress={() => {
+              onOpen(r.exercise);
+            }}
+            style={({ pressed }) => [styles.formRow, pressed ? styles.pressed : null]}
+          >
+            <ExerciseThumb id={r.exercise} kind={own.kind} picture={own.picture} fit="cover" style={styles.thumb} />
+            <View style={styles.grow}>
+              <Txt kind="strong">{r.name}</Txt>
+              <Txt kind="small">{r.line}</Txt>
+            </View>
+            {r.score === null ? null : (
+              <Txt kind="strong" colour={gradeLight(r.score)} style={styles.digits}>
+                {String(r.score)}
+              </Txt>
+            )}
+            <Icon name="go" size={18} colour="textSoft" />
+          </Pressable>
+        );
+      })}
       {form.feedback === null ? null : (
         <View style={styles.feedback}>
           {form.feedback.kind === "none" ? (
@@ -193,6 +222,8 @@ const styles = StyleSheet.create({
   setRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 40, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colours.line },
   setNumber: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: colours.fill },
   setForm: { flexDirection: "row", alignItems: "baseline", gap: 6 },
+  formRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: sizes.press, paddingTop: 10, borderTopWidth: 1, borderTopColor: colours.line },
+  pressed: { opacity: 0.8 },
   feedback: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colours.line },
   mistake: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   prTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: sizes.round, backgroundColor: colours.gold },
