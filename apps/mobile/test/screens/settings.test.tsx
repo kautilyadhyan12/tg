@@ -342,13 +342,15 @@ describe("Account", () => {
     saveIs("off");
     await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
     saveIs("on");
+    const pictureReads = () => server.asked.filter((a) => a.method === "GET" && a.path === MY_PICTURE_PATH).length;
+    const before = pictureReads();
     await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
     expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
     expect(dob.asked[0]).toMatchObject({ dateOfBirth: `${String(THIS_YEAR - 17)}-04-21`, parent: "v1" });
     // Under 18 they may have no photo (44d): what the phone holds of their own is asked for again at once, so Edit profile
     // and every circle of theirs follow without the app being opened again.
     await waitFor(() => {
-      expect(server.asked.filter((a) => a.method === "GET" && a.path === MY_PICTURE_PATH).length).toBeGreaterThan(0);
+      expect(pictureReads()).toBe(before + 1);
     });
   });
 

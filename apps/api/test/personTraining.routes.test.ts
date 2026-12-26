@@ -383,7 +383,7 @@ d("a person's training on their profile (real Postgres)", () => {
   );
 
   it(
-    "each read is counted: a member's 601st in the hour is refused, a stranger's 404 is never a 429, and a person's own is counted too",
+    "each read is counted by this read's own limit: the 601st in the hour is refused, and a stranger's 404 is never counted",
     async () => {
       const gym = await makeGym("Counted House");
       const viewer = await signedIn("Vera Viewer");
@@ -393,22 +393,36 @@ d("a person's training on their profile (real Postgres)", () => {
       const stranger = await signedIn("Sid Stranger");
       const at = "10.38.250.1";
       const path = trainingPath(gym.id, sam.userId);
-      // The stranger asks first and often: none of it is counted against the business's address or anybody.
-      for (let i = 0; i < 20; i++) expect((await inject("GET", path, stranger.cookies, undefined, at)).statusCode).toBe(404);
-      for (let i = 0; i < 600; i++) {
-        const res = await inject("GET", path, viewer.cookies, undefined, at);
-        if (res.statusCode !== 200) throw new Error(`read ${String(i + 1)} answered ${String(res.statusCode)}`);
-      }
-      expect((await inject("GET", path, viewer.cookies, undefined, at)).statusCode).toBe(429);
+      const counter = (userId: string) => `rl:orgs_leaderboard_read:id:${userId}`;
+      /** The person's count for the hour brought to `to`, as if they had read that often. */
+      const countedTo = async (userId: string, to: number): Promise<void> => {
+        let now = Number((await redis.get(counter(userId))) ?? 0);
+        while (now < to) now = (await redis.incrWithTtl(counter(userId), 3600)) ?? to;
+      };
+      // A stranger asks first: who is asking comes before the limit, so nothing is counted for them.
+      for (let i = 0; i < 3; i++) expect((await inject("GET", path, stranger.cookies, undefined, at)).statusCode).toBe(404);
+      expect(await redis.get(counter(stranger.userId))).toBeNull();
+      // A member's read is counted once, by this limit and no other.
+      expect((await inject("GET", path, viewer.cookies, undefined, at)).statusCode).toBe(200);
+      expect(await redis.get(counter(viewer.userId))).toBe("1");
+      await countedTo(viewer.userId, 599);
+      expect((await inject("GET", path, viewer.cookies, undefined, at)).statusCode).toBe(200);
+      const refused = await inject("GET", path, viewer.cookies, undefined, at);
+      expect(refused.statusCode).toBe(429);
+      expect(refused.body).toContain("Too many attempts");
+      // The stranger, with the member's count full at the same address, is still told only that there is no such business.
       expect((await inject("GET", path, stranger.cookies, undefined, at)).statusCode).toBe(404);
+      expect(await redis.get(counter(stranger.userId))).toBeNull();
+      // A person's own read is counted the same way.
       const alone = await signedIn("Omar Haddad");
-      for (let i = 0; i < 600; i++) {
-        const res = await inject("GET", "/v1/users/me/training", alone.cookies, undefined, "10.38.250.2");
-        if (res.statusCode !== 200) throw new Error(`own read ${String(i + 1)} answered ${String(res.statusCode)}`);
-      }
-      expect((await inject("GET", "/v1/users/me/training", alone.cookies, undefined, "10.38.250.2")).statusCode).toBe(429);
+      expect((await inject("GET", "/v1/users/me/training", alone.cookies, undefined, "10.38.250.2")).statusCode).toBe(200);
+      expect(await redis.get(counter(alone.userId))).toBe("1");
+      await countedTo(alone.userId, 600);
+      const own = await inject("GET", "/v1/users/me/training", alone.cookies, undefined, "10.38.250.2");
+      expect(own.statusCode).toBe(429);
+      expect(own.body).toContain("Too many attempts");
     },
-    2 * T,
+    T,
   );
 
   it("an id that is no id is refused before anything is read", async () => {

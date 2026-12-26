@@ -35,6 +35,7 @@ const myGyms = ok({
 
 const TOM = "11111111-1111-4111-8111-111111111111";
 const P1 = "a1111111-1111-4111-8111-111111111111";
+const BLOCK = "b1111111-1111-4111-8111-111111111111";
 const STAFF_POST = "a3333333-3333-4333-8333-333333333333";
 
 type Row = Record<string, unknown>;
@@ -166,6 +167,11 @@ describe("a block made on the page", () => {
           blocked = true;
           return { status: 200, body: { blocked: true } };
         },
+        [`${FEED}/blocked`]: ok({ people: [{ id: BLOCK, name: "Tom B.", initials: "TB", blockedAt: "2026-10-30T09:00:00.000Z" }] }),
+        [`${FEED}/blocked/${BLOCK}`]: () => {
+          blocked = false;
+          return { status: 200, body: { blocked: false } };
+        },
       }),
     );
     await openTom(server.ask);
@@ -181,6 +187,11 @@ describe("a block made on the page", () => {
     expect(profilePage().queryByTestId("badges-row")).toBeNull();
     // Read again because of the block, not by chance.
     expect(server.paths().filter((p) => p === TRAINING_OF()).length).toBe(before + 1);
+    // Unblocked from the list on the same page, it is read once more and comes back.
+    await fireEvent.press(profilePage().getByText("People you've blocked"));
+    await fireEvent.press(await screen.findByLabelText("Unblock Tom B."));
+    await profilePage().findByTestId("training-strip");
+    expect(server.paths().filter((p) => p === TRAINING_OF()).length).toBe(before + 2);
   });
 });
 
@@ -404,12 +415,30 @@ describe("Edit profile: the name and the photo in one box with one Save", () => 
     expect(first.box.queryByText(/see your|never see|email/i)).toBeNull();
     await screen.unmount();
 
-    const young = fakeServer({ ...routes(acct), "/v1/orgs/mine": myGyms, [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: false }) });
-    const second = await openEdit(young);
-    const who = within(await second.box.findByTestId("edit-who-sees"));
-    expect(who.getByText("Other members of the places you belong to see your first name, the first letter of your last name, and your training numbers and badges. They never see your email address.")).toBeTruthy();
-    expect(who.getByText("The staff there see your full name and email address.")).toBeTruthy();
+    // Each kind of person in a place reads a sentence that is true of them.
+    const hide = (hidden: boolean, under18 = false) => ok({ hidden, hideMe: hidden && !under18, under18 });
+    const staffOnly = ok({ orgs: [{ id: IRON.id, name: IRON.name, city: null, orgType: "gym", clockFormat: "12h", slug: "iron-house", timezone: "UTC", locale: "en", currencyDisplay: "INR", status: "active", staffRole: "trainer", isMember: true, joinedAt: "2026-10-01T00:00:00.000Z" }], formerOrgs: [] });
+    const STAFF = "The staff there see your full name and email address.";
+    const cases: [string, Record<string, Route>, string][] = [
+      ["shown", { "/v1/orgs/mine": myGyms, "/v1/users/me/leaderboard": hide(false) }, "Other members of the places you belong to see your photo, your first name, the first letter of your last name, and your training numbers and badges. They never see your email address."],
+      ["Hide me on", { "/v1/orgs/mine": myGyms, "/v1/users/me/leaderboard": hide(true) }, "Other members of the places you belong to see your photo, your first name and the first letter of your last name. Hide me is on, so they don’t see your training numbers and badges. They never see your email address."],
+      ["under 18, hidden until they choose, with no photo", { "/v1/orgs/mine": myGyms, "/v1/users/me/leaderboard": hide(true, true), [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: false }) }, "Other members of the places you belong to see your first name and the first letter of your last name. Hide me is on, so they don’t see your training numbers and badges. They never see your email address."],
+      ["staff wherever they belong", { "/v1/orgs/mine": staffOnly, "/v1/users/me/leaderboard": hide(false) }, "Other members of the places you belong to see your photo, your first name and the first letter of your last name. They never see your email address."],
+    ];
+    for (const [kind, over, words] of cases) {
+      const { box } = await openEdit(fakeServer({ ...routes(acct), ...over }));
+      const who = within(await box.findByTestId("edit-who-sees"));
+      expect([kind, who.queryByText(words) !== null]).toEqual([kind, true]);
+      expect(who.getByText(STAFF)).toBeTruthy();
+      await screen.unmount();
+    }
+    // Hide me's own read unanswered: nothing is claimed about who sees them.
+    const unknown = await openEdit(fakeServer({ ...routes(acct), "/v1/orgs/mine": myGyms }));
+    await unknown.box.findByDisplayValue("Ravi");
+    await settle();
+    expect(unknown.box.queryByTestId("edit-who-sees")).toBeNull();
   });
+
 
   it("Remove photo takes the photo out of the circle, and it is removed at the server only on Save", async () => {
     const acct = account();

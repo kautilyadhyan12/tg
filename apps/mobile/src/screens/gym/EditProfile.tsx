@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Image, Keyboard, StyleSheet, View } from "react-native";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import { displayNameSchema, myOrgsResponseSchema, userProfileResponseSchema } from "@app/shared";
+import { displayNameSchema, leaderboardVisibilitySchema, myOrgsResponseSchema, userProfileResponseSchema } from "@app/shared";
 import { Button } from "../../look/Button";
 import { colours } from "../../look/colours";
 import { Field } from "../../look/Field";
@@ -22,15 +22,25 @@ import { initialsOf } from "./ptView";
 
 /** Who sees what, for somebody who belongs to a place; nobody else has anyone to be seen by. Staff see more than members
  *  do (Settings, "What the place can see"), so each has its own true sentence. */
-const membersSee = (photo: boolean): string =>
-  `Other members of the places you belong to see ${photo ? "your photo, " : ""}your first name, the first letter of your last name, and your training numbers and badges. They never see your email address.`;
+/** `training`: whether other members are shown it. Somebody hidden from the leaderboards (Hide me, or under 18 until they
+ *  choose otherwise) is told they are not; somebody who is staff wherever they belong is on no member's page, and is told
+ *  nothing about it. */
+type TrainingSeen = "shown" | "hidden" | "staff";
+const membersSee = (photo: boolean, training: TrainingSeen): string => {
+  const named = `Other members of the places you belong to see ${photo ? "your photo, " : ""}your first name`;
+  const email = "They never see your email address.";
+  if (training === "shown") return `${named}, the first letter of your last name, and your training numbers and badges. ${email}`;
+  if (training === "hidden") return `${named} and the first letter of your last name. Hide me is on, so they don’t see your training numbers and badges. ${email}`;
+  return `${named} and the first letter of your last name. ${email}`;
+};
 const STAFF_SEE = "The staff there see your full name and email address.";
 const ASKING = "The staff at the places you belong to will see it. Other members see your initials until they allow it.";
 const ASKED = "Sent to the staff. Other members see your initials until they allow it.";
 const NO_ANSWER = "Can't connect. Check your internet and try again.";
 type Photo = { pictureKey: string; contentBase64: string };
 /** What Save will do about the photo: nothing, send this one, or take theirs away. */
-type Picked = { kind: "same" } | { kind: "new"; photo: Photo } | { kind: "none" };
+/** `refused`: the check's own words for this photo, which stay with it until another is chosen. */
+type Picked = { kind: "same" } | { kind: "new"; photo: Photo; refused: string | null } | { kind: "none" };
 
 export function EditProfile({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { session, state } = useSession();
@@ -46,9 +56,10 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
   /** What the name could not do, and what the photo could not: each stays until its own thing changes, so typing a name
    *  never takes a refused photo's reason, or the way to its staff, off the screen. */
   const [nameFailed, setNameFailed] = useState<string | null>(null);
-  const [photoFailed, setPhotoFailed] = useState<{ words: string; canAsk: boolean } | null>(null);
-  const canAsk = photoFailed?.canAsk === true;
-  const [belongs, setBelongs] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState<string | null>(null);
+  const [nameSaved, setNameSaved] = useState(false);
+  /** Who sees them, once both reads have answered; until then nothing is claimed. */
+  const [seen, setSeen] = useState<{ belongs: boolean; training: TrainingSeen } | null>(null);
   const [asked, setAsked] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const live = useRef(false);
@@ -61,11 +72,19 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     setCamera(false);
     setNameFailed(null);
     setPhotoFailed(null);
+    setNameSaved(false);
+    setSeen(null);
     setAsked(false);
     setLeaving(false);
-    // Whether anybody sees them: read as it opens, and until it answers nothing is claimed.
-    void session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema).then((answer) => {
-      if (live.current && answer.kind === "ok") setBelongs(answer.data.orgs.some((org) => org.isMember));
+    // Whether anybody sees them, and what: read as it opens, and until both answer nothing is claimed.
+    void Promise.all([
+      session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema),
+      session.signedIn({ method: "GET", path: "/v1/users/me/leaderboard" }, leaderboardVisibilitySchema),
+    ]).then(([places, hide]) => {
+      if (!live.current || places.kind !== "ok" || hide.kind !== "ok") return;
+      const mine = places.data.orgs.filter((org) => org.isMember);
+      const staffAtAll = mine.length > 0 && mine.every((org) => org.staffRole !== null);
+      setSeen({ belongs: mine.length > 0, training: staffAtAll ? "staff" : hide.data.hidden ? "hidden" : "shown" });
     });
     // Only as it opens: a name saved from here must not empty what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,6 +94,8 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
   const mayHave = mine !== null && (mine.mayAdd || has);
   const typed = displayNameSchema.safeParse(name);
   const nameChanged = typed.success && typed.data !== now;
+  const refused = picked.kind === "new" ? picked.refused : null;
+  const canAsk = refused !== null;
   const photoChanged = picked.kind === "new" || (picked.kind === "none" && has);
   const dirty = nameChanged || photoChanged;
   // A photo the check refused would only be refused again, and each refusal counts against the day's: Save sends it no more.
@@ -90,10 +111,10 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     setBusy(false);
     if (!live.current) return;
     if (!drawn.ok) {
-      setPhotoFailed({ words: drawn.problem === "too_big" ? "This photo is too large. Choose a smaller one." : "This photo couldn't be opened. Choose another one.", canAsk: false });
+      setPhotoFailed(drawn.problem === "too_big" ? "This photo is too large. Choose a smaller one." : "This photo couldn't be opened. Choose another one.");
       return;
     }
-    setPicked({ kind: "new", photo: { pictureKey: newRequestKey(), contentBase64: drawn.base64 } });
+    setPicked({ kind: "new", photo: { pictureKey: newRequestKey(), contentBase64: drawn.base64 }, refused: null });
     setChoosing(false);
   };
   const choose = async () => {
@@ -103,7 +124,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
       if (uri !== undefined) await take(uri);
     } catch {
       setBusy(false);
-      setPhotoFailed({ words: "Couldn't open your photos. Close the app, open it again, and try once more.", canAsk: false });
+      setPhotoFailed("Couldn't open your photos. Close the app, open it again, and try once more.");
     }
   };
 
@@ -113,6 +134,8 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
     if (me === null || busy || !typed.success) return;
     setBusy(true);
     setNameFailed(null);
+    setPhotoFailed(null);
+    setNameSaved(false);
     setLeaving(false);
     if (nameChanged) {
       const answer = await session.signedIn({ method: "PATCH", path: "/v1/users/me", body: { displayName: typed.data } }, userProfileResponseSchema);
@@ -131,8 +154,9 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
       return;
     }
     if (canAsk && !askStaff) {
-      // The name is saved; the refused photo waits here for the staff or for another.
+      // The name is saved, and said so; the refused photo waits here for the staff or for another.
       setBusy(false);
+      setNameSaved(nameChanged);
       return;
     }
     const saved = picked.kind === "new" ? await sendPicture(session, me, picked.photo, askStaff) : await removeMyPicture(session, me);
@@ -146,9 +170,15 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
       } else onClose();
       return;
     }
-    setPhotoFailed({ words: saved.words, canAsk: saved.next === "ask" });
+    // The name went before the photo: where the photo did not go, the name is still said to be saved.
+    setNameSaved(nameChanged);
+    if (saved.next === "ask" && picked.kind === "new") {
+      setPicked({ ...picked, refused: saved.words });
+      return;
+    }
+    setPhotoFailed(saved.words);
     if (saved.next === "another") setPicked({ kind: "same" });
-    else if (saved.next === "anew" && picked.kind === "new") setPicked({ kind: "new", photo: { ...picked.photo, pictureKey: newRequestKey() } });
+    else if (saved.next === "anew" && picked.kind === "new") setPicked({ ...picked, photo: { ...picked.photo, pictureKey: newRequestKey() } });
   };
 
   const close = () => {
@@ -224,6 +254,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
           onChange={(v) => {
             setName(v);
             setNameFailed(null);
+            setNameSaved(false);
           }}
           name
           maxLength={100}
@@ -239,21 +270,29 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
             <Txt colour="badText">{nameFailed}</Txt>
           </View>
         )}
-        {!belongs ? null : (
+        {!nameSaved ? null : (
+          <View testID="edit-name-saved">
+            <Txt kind="small" colour="goodText">
+              Your name is saved.
+            </Txt>
+          </View>
+        )}
+        {seen === null || !seen.belongs ? null : (
           <View testID="edit-who-sees" style={styles.who}>
-            <Txt kind="small">{membersSee(mayHave)}</Txt>
+            <Txt kind="small">{membersSee(mayHave, seen.training)}</Txt>
             <Txt kind="small">{STAFF_SEE}</Txt>
           </View>
         )}
         {photoFailed === null ? null : (
-          <View testID="edit-failed" style={styles.failed}>
-            <Txt colour="badText">{photoFailed.words}</Txt>
-            {!canAsk ? null : (
-              <>
-                <Button label="Ask the staff to check it" kind="plain" small busy={busy} onPress={() => void save(true)} />
-                <Txt kind="small">{ASKING}</Txt>
-              </>
-            )}
+          <View testID="edit-failed">
+            <Txt colour="badText">{photoFailed}</Txt>
+          </View>
+        )}
+        {refused === null ? null : (
+          <View testID="edit-refused" style={styles.failed}>
+            <Txt colour="badText">{refused}</Txt>
+            <Button label="Ask the staff to check it" kind="plain" small busy={busy} disabled={!typed.success} onPress={() => void save(true)} />
+            <Txt kind="small">{ASKING}</Txt>
           </View>
         )}
         {leaving ? (

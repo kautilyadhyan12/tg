@@ -238,6 +238,7 @@ describe("the person's own page", () => {
         return { status: 200, body: { pictureId: held, mayAdd: true } };
       },
       [ASK]: () => ({ status: 200, body: { pictures: held === null ? [] : [picture(RAVI.id, held)] } }),
+      "/v1/users/me/leaderboard": ok({ hidden: false, hideMe: false, under18: false }),
     });
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
     drawing.sizes = [];
@@ -380,6 +381,28 @@ describe("the person's own page", () => {
     await settle();
     expect(puts).toHaveLength(1);
     expect(box.getByLabelText("Ask the staff to check it")).toBeTruthy();
+    // The name went, and is said to have gone, though the box stays open for the photo.
+    expect(box.getByText("Your name is saved.")).toBeTruthy();
+
+    // Another photo that will not open: the refused one is still in the circle and still refused, so Save does not send
+    // it again, and the way to the staff is still there (the re-check's N1).
+    const good = drawing.base64;
+    drawing.base64 = Buffer.from("not a photo").toString("base64");
+    try {
+      await fireEvent.press(box.getByLabelText("Change photo"));
+      await fireEvent.press(box.getByLabelText("Choose a photo"));
+      await box.findByText("This photo couldn't be opened. Choose another one.");
+    } finally {
+      drawing.base64 = good;
+    }
+    expect(box.getByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
+    expect(box.getByLabelText("Ask the staff to check it")).toBeTruthy();
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(puts).toHaveLength(1);
+    // With no name there is nobody to ask for: the button waits, and says nothing was sent (N2).
+    await fireEvent.changeText(box.getByDisplayValue(RAVI.displayName), "  ");
+    expect(box.getByLabelText("Ask the staff to check it").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(puts).toHaveLength(1);
   });
 
   it.each([
