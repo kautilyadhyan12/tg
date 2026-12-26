@@ -201,7 +201,7 @@
     "back": {
       "room": 0.1,
       "said": "Arms not brought together",
-      "next": "Bring your hands back together over your chest.",
+      "next": "Bring your arms back together over your chest.",
       "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (50 reps of 2 sets), never under 0.1."
     },
     "tempo": {

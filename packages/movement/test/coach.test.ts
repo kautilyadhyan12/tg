@@ -48,7 +48,7 @@ function rep(verdict: RepResult["verdict"], form: { lean?: FormStatus; knees?: F
     turn: 0.5,
     side: null,
     bottom: null,
-    drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [] },
+    drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [], other: null },
   };
 }
 

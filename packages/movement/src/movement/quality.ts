@@ -12,8 +12,8 @@
 //   - technique: of the mistakes the camera checks and could see in the rep, the share that were fine; no part of it where the
 //     exercise has none, or the camera saw none.
 // THE WORST THING HERE: a member told that a good rep was poor. So reps are compared only where the camera read them the same way
-// (`alike`: the same arm, the same leg in front, the phone and the person facing as they were); what they are held to is never one
-// rep alone; and what cannot be compared loses nothing. Pure.
+// (`alike`: the same arm, the same leg in front, the phone and the person facing as they were), two arms working together on one of
+// them all through (`onOneArm`); what they are held to is never one rep alone; and what cannot be compared loses nothing. Pure.
 import type { Movement, MovementQuality } from "@app/shared/movement";
 import type { RepResult } from "./matcher.js";
 
@@ -27,6 +27,8 @@ const FIRST_REPS = 3;
 /** The person's best, for how far a rep goes and comes back, is what `BEST_SHARE` of this many first reps do or pass (`best`). */
 const BEST_OF = 5;
 const BEST_SHARE = 0.4;
+/** Of two arms working together, one whose reps were seen whole this share as often as the other's is read as well as it (`onOneArm`). */
+const AS_OFTEN = 0.8;
 
 export interface RepQuality {
   /** Each part and the rep's score, whole numbers from 0 to 100; `stability` and `technique` null where the rep has none. */
@@ -117,6 +119,9 @@ function best(values: readonly (number | null)[]): number {
 /** Reps the camera read the same way: only these are held against each other for range and stability. */
 const alike = (r: RepResult): string => `${String(r.drive.place)} ${r.drive.arm ?? "-"} ${r.side ?? "-"}`;
 
+/** A counted rep as each arm that counted read it: two where two arms' reps are joined in one (`RepDrive.other`), else itself. */
+const armsOf = (r: RepResult): readonly RepResult[] => (r.drive.other?.verdict === "counted" ? [r, r.drive.other] : [r]);
+
 /** Of the exercise's mistakes the camera could see in the rep, the share that were fine, out of 100; null where it saw none. */
 export function techniqueOf(rep: RepResult): number | null {
   const seen = rep.form.filter((f) => f.status !== "unseen");
@@ -148,16 +153,16 @@ function depthsOf(reps: readonly RepResult[], depth: string): (number | null)[] 
  *  the same arm. Whatever the person did in between that was no rep counts towards it: an arm that wobbled on its slow way
  *  down was taken as a rep of its own for a picture, and the way back ended there, half way (Kd's incline curler, twice as slow).
  *  None (not in the map) for a rep with no counted rep after it, since the weight is then put down; for one whose way back broke off;
- *  and for one before the person turned or the phone was moved. */
-function cameTo(judged: readonly RepResult[]): Map<RepResult, number> {
+ *  and for one before the person turned or the phone was moved. `reps`: the counted ones, as each arm read them (`armsOf`). */
+function cameTo(judged: readonly RepResult[], reps: readonly RepResult[]): Map<RepResult, number> {
+  const placeOn = (r: RepResult, arm: RepResult["drive"]["arm"]): number => (r.drive.other?.drive.arm === arm ? r.drive.other : r).drive.place;
   const told = judged.flatMap((r) => r.drive.before.map((b) => ({ ...b, by: r }))).sort((a, b) => a.start - b.start);
   const out = new Map<RepResult, number>();
-  for (const r of judged) {
-    if (r.verdict !== "counted") continue;
+  for (const r of reps) {
     const after = told.filter((b) => b.arm === r.drive.arm && b.start >= r.start);
     const next = after.findIndex((b) => b.by.verdict === "counted");
     const way = after.slice(0, next + 1);
-    const to = way.flatMap((b) => (b.to === null || b.by.drive.place !== r.drive.place ? [] : [b.to]));
+    const to = way.flatMap((b) => (b.to === null || placeOn(b.by, b.arm) !== r.drive.place ? [] : [b.to]));
     if (way.length > 0 && way[0]?.start === r.start && to.length === way.length) out.set(r, Math.max(...to));
   }
   return out;
@@ -194,6 +199,38 @@ function movedOf(reps: readonly RepResult[], movement: Movement, steady: Movemen
   });
 }
 
+/** A counted rep held against those the camera read alike: how far it went and came back, what each gives its range, how much further
+ *  than at first each "stays still" rule read, and what each leaves of its stability. */
+interface Compared {
+  readonly depth: number | null;
+  readonly back: number | null;
+  readonly range: number;
+  readonly still: readonly { readonly rule: string; readonly part: number }[];
+}
+
+/** Each counted rep as read on the one arm its set is scored on. Two arms curling together are told as whichever went further that
+ *  time, so scored on the arm told, one set fell into a left one and a right one, and the one that began late had its tired reps for
+ *  its own first ones: 14 curls, every one from the fourth three tenths less deep, all scored 100 (65k, round one). The arm is the one
+ *  the camera saw whole in more of the reps, from each place the person was read; of two seen about as often (`AS_OFTEN`) the one
+ *  whose reps lost less, since an arm half behind the body is read worse and not always less: a cable curler's equal curls read 132
+ *  and 83 degrees by turns on one arm and 107 and 101 on the other. A rep that arm did not count, as every other of two arms taking
+ *  turns, stays with its own. */
+function onOneArm(reps: readonly RepResult[], compared: ReadonlyMap<RepResult, Compared>): RepResult[] {
+  const both = [...compared.keys()];
+  const arms = new Map<number, RepResult["drive"]["arm"]>();
+  for (const place of new Set(both.map((r) => r.drive.place))) {
+    const here = both.filter((r) => r.drive.place === place);
+    const read = [...new Set(here.map((r) => r.drive.arm))].map((arm) => {
+      const own = here.filter((r) => r.drive.arm === arm).flatMap((r) => compared.get(r) ?? []);
+      const score = own.reduce((n, c) => n + Math.min(c.range, ...c.still.map((s) => s.part)), 0) / own.length;
+      return { arm, seen: own.filter((c) => c.depth !== null).length, score };
+    });
+    const most = Math.max(...read.map((a) => a.seen));
+    arms.set(place, read.filter((a) => a.seen >= AS_OFTEN * most).reduce((a, x) => (x.score > a.score ? x : a)).arm);
+  }
+  return reps.map((r) => armsOf(r).find((x) => x.drive.arm === arms.get(x.drive.place)) ?? r);
+}
+
 /** Every counted rep's quality, and what moved most. Reps not counted are left out: a proper rep the counter refused is the
  *  counter's fault and never lowers a score. */
 export function qualityOf(judged: readonly RepResult[], movement: Movement): SetQuality {
@@ -201,21 +238,26 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   const reps = judged.filter((r) => r.verdict === "counted");
   const depthRule = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
 
-  const came = cameTo(judged);
-  const depths = new Map<RepResult, number | null>();
-  const backs = new Map<RepResult, number | null>();
-  const moved = new Map<RepResult, Map<string, number>>();
-  for (const key of new Set(reps.map(alike))) {
-    const same = reps.filter((r) => alike(r) === key);
-    const shares = depthsOf(same, depthRule);
-    const returned = backsOf(same, depthRule, came);
-    const still = movedOf(same, movement, steady);
+  const both = reps.flatMap(armsOf);
+  const came = cameTo(judged, both);
+  const compared = new Map<RepResult, Compared>();
+  for (const key of new Set(both.map(alike))) {
+    const same = both.filter((r) => alike(r) === key);
+    const depths = depthsOf(same, depthRule);
+    const backs = backsOf(same, depthRule, came);
+    const moved = movedOf(same, movement, steady);
     same.forEach((r, k) => {
-      depths.set(r, shares[k] ?? null);
-      backs.set(r, returned[k] ?? null);
-      moved.set(r, still[k] ?? new Map<string, number>());
+      const depth = depths[k] ?? null;
+      const back = backs[k] ?? null;
+      compared.set(r, {
+        depth,
+        back,
+        range: Math.min(depth === null ? 100 : falling(depth, 1 - range.room, RANGE_NONE), back === null || wayBack === null ? 100 : falling(back, 1 - wayBack.room, RANGE_NONE)),
+        still: steady.map((s) => ({ rule: s.rule, part: falling(moved[k]?.get(s.rule) ?? 0, s.room, 1) })),
+      });
     });
   }
+  const scored = onOneArm(reps, compared);
 
   // A rep not seen whole, or still out as the set ended, has no time of its own.
   const timed = (r: RepResult): boolean => r.drive.furthestSeen && r.drive.cameBack;
@@ -224,21 +266,17 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   // squats held at the bottom, is time inside the rep, and had marked the proper first reps as rushed.
   const pace = whole.length < PACE_FROM ? null : Math.min(middle(whole), middle(whole.slice(0, FIRST_REPS)));
   const lost = new Map<string, number>();
-  const out = reps.map((r): RepQuality => {
-    const depth = depths.get(r) ?? null;
-    const back = backs.get(r) ?? null;
-    const stillness = steady.map((s) => {
-      const part = falling(moved.get(r)?.get(s.rule) ?? 0, s.room, 1);
-      lost.set(s.rule, (lost.get(s.rule) ?? 0) + 100 - part);
-      return part;
-    });
+  const out = reps.map((r, k): RepQuality => {
+    const c = compared.get(scored[k] ?? r);
+    const still = c?.still ?? [];
+    for (const s of still) lost.set(s.rule, (lost.get(s.rule) ?? 0) + 100 - s.part);
     const parts = {
-      range: Math.min(depth === null ? 100 : falling(depth, 1 - range.room, RANGE_NONE), back === null || wayBack === null ? 100 : falling(back, 1 - wayBack.room, RANGE_NONE)),
+      range: c?.range ?? 100,
       tempo: pace === null || !(pace > 0) || !timed(r) ? 100 : falling((r.end - r.start) / pace, tempo.full, tempo.none),
-      stability: stillness.length === 0 ? null : Math.min(...stillness),
+      stability: still.length === 0 ? null : Math.min(...still.map((s) => s.part)),
       technique: techniqueOf(r),
     };
-    return { ...parts, score: Math.min(parts.range, parts.tempo, parts.stability ?? 100, parts.technique ?? 100), depth, back };
+    return { ...parts, score: Math.min(parts.range, parts.tempo, parts.stability ?? 100, parts.technique ?? 100), depth: c?.depth ?? null, back: c?.back ?? null };
   });
   const most = [...lost].reduce<[string, number] | null>((a, x) => (x[1] > (a?.[1] ?? 0) ? x : a), null);
   return { reps: out, moved: most?.[0] ?? null };

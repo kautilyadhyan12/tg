@@ -189,7 +189,7 @@
     "back": {
       "room": 0.1,
       "said": "Not stood all the way up",
-      "next": "Stand all the way up with the weight every time.",
+      "next": "Stand all the way up every time.",
       "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.06 of where their set's first ones did, as a share of how far they go (90 reps of 4 sets), never under 0.1."
     },
     "tempo": {

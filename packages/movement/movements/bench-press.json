@@ -190,8 +190,8 @@
     },
     "back": {
       "room": 0.1,
-      "said": "Arms not straightened",
-      "next": "Press until your arms are straight every time.",
+      "said": "Not pressed all the way up",
+      "next": "Press as high as you did in your first reps.",
       "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (125 reps of 5 sets), never under 0.1."
     },
     "tempo": {

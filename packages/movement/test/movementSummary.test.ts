@@ -24,7 +24,7 @@ const rep = (verdict: RepResult["verdict"], statuses: readonly FormStatus[], sta
   turn: 0.3,
   side: null,
   bottom: null,
-  drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [] },
+  drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [], other: null },
 });
 
 /** A frame as the matcher returns it, at `t`, with a rep judged in it or none. */
@@ -71,6 +71,17 @@ describe("the set's record", () => {
     r.add(frame(50_000));
     r.add(frame(54_000, true, { ...rep("counted", ["fine"], 51_000, 53_000), bottom: 52_200 }));
     expect(r.quality()).toMatchObject({ range: [100], at: [1000], outMs: [1200], backMs: [800] });
+  });
+
+  // Round one of 65k, T1: given the counted reps alone, the way back over a wobble goes untold, and the score parted from what is kept.
+  it("a rep that never came all the way back, over a wobble that was no rep: its score is the kept numbers' own", () => {
+    const r = record();
+    const one = (verdict: RepResult["verdict"], k: number, before: RepResult["drive"]["before"]): RepResult => ({ ...rep(verdict, [], 1000 * k, 1000 * k + 800), readings: { depth: 0.5 }, bottom: 1000 * k + 400, drive: { stood: 1, arm: null, place: 0, furthestSeen: true, cameBack: true, before, other: null } });
+    const after = (k: number, to: number) => [{ arm: null, start: 1000 * k, to }];
+    [one("counted", 0, []), one("counted", 1, after(0, 1)), one("counted", 2, after(1, 1)), one("counted", 3, after(2, 1)), one("other", 4, after(3, 0.7)), one("counted", 5, after(4, 0.8))].forEach((x, k) => {
+      r.add(frame(k, true, x));
+    });
+    expect([r.quality().range, r.summary().repScores]).toEqual([[100, 100, 100, 25, 100], [100, 100, 100, 25, 100]]);
   });
 
   it("the reps' scores, faults and pace: a mistake counted in a counted rep and in a refused one, never in a rep only short", () => {

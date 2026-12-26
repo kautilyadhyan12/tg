@@ -6479,13 +6479,20 @@ Engine 2.3.0; every camera file's version up by one. **Where 13.10.3, 13.10.6, 1
   left out, never made up for by a later one (on Kd's phone the first of nine curls was lost so, and the short ones after it lost next to nothing).
   **Not compared:** the set's last rep
   (the weight is then put down), one before a turn or a moved phone, one whose way back or furthest point the camera lost.
+- **Two arms working together** (the curls, the triceps extensions; round one) **are scored on one arm all through** (`RepDrive.other`, `onOneArm`). A rep of
+  both is told as whichever arm went further that time; scored on the arm told, a set fell into a left one and a right one, the later one's tired reps
+  its own first ones, and 14 tired curls scored 100. The arm is the one the camera saw whole in more reps; of two seen about as often (0.8), the one
+  whose reps lost less (a cable curler's equal curls read 132 and 83 degrees by turns on one arm, 107 and 101 on the other). A rep that arm did not count,
+  as every other of arms taking turns, stays with its own. On 432 proper runs of these movements no score changed, and of 1,440 sets of twelve in
+  a chance order as many score under 90 as before (52); the four drawn sets that hid their tired reps went from 100, 99, 93 and 89 to 79, 59, 79 and 83.
 - **Range is the lower of its two ends**; no fifth part, so the report keeps its four counts. A movement's file gains `quality.back`: its room (0.10
   for each: 95 in 100 proper reps come back to within 0.001 to 0.062 of the first ones) and two or three words with what to do next time, for the
-  report ("Arms not straightened"; the squat jump's are "Jumped lower"). Null for the step-up, the Sots press and the clean and jerk: no proper
+  report ("Not lowered all the way"; the squat jump's are "Jumped lower"), true of every exercise on that movement and never against its own coaching
+  (round one: a preacher curl is not told to straighten the arms its coaching says never to lock). Null for the step-up, the Sots press and the clean and jerk: no proper
   video holds three such reps.
 - **Kept:** `back` in a set's numbers (`setQualitySchema`), a share out of 100 a rep, null where not compared, null for the whole set where the movement
   asks nothing; absent from a set kept before. No migration. The policy's 3.6 says "how far it came back". An exercise's past scores leave out
-  engine 2.2.0's, scored by the old rule (told by the engine's version: opening each set's numbers for it took 141 ms over five years).
+  every set of engine 2.2.0's, scored by the old rule, also beside newer ones in one workout, the app updated in the middle of it (told by the engine's version: opening each set's numbers for it took 141 ms over five years).
 - **Measured** (local database): the biggest save 1.84 MB of the 2 MB let in, 16,212 keys, ten lists a scored rep; it holds the server 83 ms, a usual one (57 KB)
   7.8. The past scores of five years take 43 ms, a free plan's days 11; nobody unanswered for more than 16.2 ms.
 
@@ -6495,12 +6502,12 @@ Engine 2.3.0; every camera file's version up by one. **Where 13.10.3, 13.10.6, 1
 | the same under the 14 held replays, 3,010 runs | 2,951 the same score, 3,000 within 5 points; 2 under 80, the same lunge |
 | how far proper reps come back, under every replay, 3,946 reps | 95 in 100 within 0.022 of the first ones, 99 in 100 within 0.042; one past 0.10 |
 | the phone's own pictures of 221 proper sets | 220 within 5 points of the laptop's; under 90 only the lunge, the front raise and the thruster of before |
-| every rep from the fourth on three tenths less deep | 137 of 164 lose 10 points or more; the first three nothing |
-| every rep from the fourth on stopping a quarter short of the top | passed in 0.3 s, 50 of 59 lose 10 points or more; held there, 45 of 62; the first three nothing |
+| every rep from the fourth on three tenths less deep | 138 of 164 lose 10 points or more; the first three nothing. Set by set, only two lose nothing: a lunge (its fourth rep is that leg's third) and a deadlifter who works into his set |
+| every rep from the fourth on stopping a quarter short of the top | passed in 0.3 s, 52 of 59 lose 10 points or more; held there, 47 of 62; the first three nothing |
 | proper sets done four times over | under 90: the video that jumps, and one hip thrust whose video is cut before her hips are down |
 
-**What it cannot tell:** a set short of the top from its very first rep; the last rep's way back; a calf raise whose heels stop a little short of the floor (1.5 cm: 0
-of 4 drawn seen); in a set that changes at its second or third rep, which were the good ones, so those lose less. A squat that stops well short of
+**What it cannot tell:** one arm tiring while the other goes on as before; a set short of the top from its very first rep; the last rep's way back; a calf raise whose heels stop a little short of the floor (1.5 cm: 0
+of 4 drawn seen); in a set that changes at its second or third rep (of each leg, where the legs take turns), which were the good ones, so those lose less. A squat that stops well short of
 standing (a quarter of its depth: 39 of 44 drawn sets) is not taken as over by the counter: the next is part of it, with no count and no word.
 
 ---

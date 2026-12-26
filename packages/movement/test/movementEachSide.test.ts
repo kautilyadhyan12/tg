@@ -55,8 +55,8 @@ interface Played {
 }
 
 /** `fresh`: the frame at which a new person is in the picture; `clock`: the time each frame is given at, from the drawn
- *  time (a clock that goes back). */
-function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; clock?: (t: number) => number; exercise?: ExerciseCamera; movement?: Movement } = {}): Played {
+ *  time (a clock that goes back); `step`: how far apart the pictures are, ms. */
+function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; clock?: (t: number) => number; exercise?: ExerciseCamera; movement?: Movement; step?: number } = {}): Played {
   const m = new MovementMatcher(how.movement ?? CURL, MATCH_LIMITS, how.exercise ?? null);
   const reps: Rep[] = [];
   const late: number[] = [];
@@ -64,8 +64,9 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
   const judged: RepResult[] = [];
   let count = 0;
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
-  for (let n = 0; n * STEP <= until; n++) {
-    const drawn = Math.round(n * STEP * 10) / 10;
+  const step = how.step ?? STEP;
+  for (let n = 0; n * step <= until; n++) {
+    const drawn = Math.round(n * step * 10) / 10;
     const t = how.clock?.(drawn) ?? drawn;
     const fresh = how.fresh !== undefined && drawn === Math.round(Math.ceil(how.fresh / STEP) * STEP * 10) / 10;
     const a = shape(drawn);
@@ -206,12 +207,35 @@ describe("each rep tells how far its own arm's rep before it came back (65k, `Re
     expect(told(rest(true))).toEqual([["left", []], ["left", [["left", 0, null]]]]);
   });
 
+  // Round one, T2: held to the plain 0.2 s (`MatchLimits.gap`) whatever the phone's pace, every way back would go untold at 4 a second.
+  it.each([[8], [4]])("a phone that gives %d pictures a second: each step is no break, and the way back is told all the same", (pace) => {
+    const p = play((t) => ({ left: arm([1500, 4500, 7500], [20, 45, 20])(t), right: null }), 10_500, { step: 1000 / pace });
+    expect(p.count).toBe(3);
+    expect(told(p)).toEqual([["left", []], ["left", [["left", 0, -20]]], ["left", [["left", 1, -45]]]]);
+  });
+
   it("a new person, or a clock that went back, has no rep before", () => {
     const ats = [1500, 5000];
     const arms = (t: number): Arms => ({ left: arm(ats, [20, 20])(t), right: null });
     expect(told(play(arms, 8000))).toEqual([["left", []], ["left", [["left", 0, -20]]]]);
     expect(play(arms, 8000, { fresh: 4200 }).judged.map((r) => r.drive.before)).toEqual([[], []]);
     expect(play(arms, 8000, { clock: (t) => (t < 4200 ? t + 20_000 : t) }).judged.map((r) => r.drive.before)).toEqual([[], []]);
+  });
+});
+
+describe("two arms' reps joined in one keep the other arm's own rep, for the score (65k, round one, H1)", () => {
+  const kept = (p: Played) => p.judged.map((r) => [r.drive.arm, Math.round(r.readings.depth ?? 0), r.drive.other === null ? null : [r.drive.other.drive.arm, r.drive.other.verdict, Math.round(r.drive.other.readings.depth ?? 0)]]);
+
+  it("told as the arm that went further, the other's beside it, whichever that is", () => {
+    const left = (t: number): number => Math.max(curl(1500)(t), curl(4500, 140)(t));
+    const right = (t: number): number => Math.max(curl(1500, 140)(t), curl(4500)(t));
+    expect(kept(play((t) => ({ left: left(t), right: right(t) }), 7500))).toEqual([["left", 130, ["right", "counted", 120]], ["right", 130, ["left", "counted", 120]]]);
+  });
+
+  it("an arm that fell short beside one that counted is kept as short; one arm alone, or arms taking turns, have no other", () => {
+    expect(kept(play((t) => ({ left: curl(1500, 85)(t), right: curl(1500)(t) })))).toEqual([["right", 130, ["left", "short", 65]]]);
+    expect(kept(play((t) => ({ left: null, right: curl(1500)(t) })))).toEqual([["right", 130, null]]);
+    expect(kept(play((t) => ({ left: curl(1500)(t), right: curl(3700)(t) })))).toEqual([["left", 130, null], ["right", 130, null]]);
   });
 });
 

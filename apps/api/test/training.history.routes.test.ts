@@ -557,6 +557,14 @@ d("history and records for each exercise (real Postgres)", () => {
       expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 91]]);
     });
 
+    // Round one of 65k, L3: the app updated in the middle of a workout. Its sets of the earlier rule came in with those of today's.
+    it("a workout holding sets of two rules has the score of today's rule's alone", async () => {
+      const a = await person();
+      const updated = await save(a, workout(daysAgo(4), [scored([100, 100], {}, "before the way back"), scored([60, 60], { position: 1 })]));
+      const older = await save(a, workout(daysAgo(3), [scored([100, 100], {}, false), scored([70, 70], { position: 1 }), scored([80, 80], { position: 2 })]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[updated, 60], [older, 75]]);
+    });
+
     it("an exercise whose movement asks nothing of the way back has its line all the same: its numbers say so (65k)", async () => {
       const a = await person();
       const one = scored([91, 95]);

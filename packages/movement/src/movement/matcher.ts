@@ -228,6 +228,9 @@ export interface RepDrive {
    *  straightening their arms or standing up. Empty for the first rep since the camera last began to read the person; for two
    *  arms' reps joined in one, each arm's own. */
   readonly before: readonly WayBack[];
+  /** For two arms' reps joined in one, the other arm's own rep, whatever it was judged; null for any other. The arm a joined rep is
+   *  told as may change from one to the next, and a set is scored on one arm all through (quality.ts). */
+  readonly other: RepResult | null;
 }
 
 /** A rep's way back (`RepDrive.before`). */
@@ -2439,7 +2442,7 @@ export class MovementMatcher {
     const longest = this.longestBreak(rep);
     const beside = [read[at - 1], read[at + 1]].flatMap((s) => (s === undefined || deepest === undefined ? [] : [Math.abs(s.t - deepest.t)]));
     const furthestSeen = first !== undefined && deepest !== undefined && first.drop < deepest.drop * (1 - this.limits.bottomBand) && beside.every((gap) => gap <= longest);
-    return { bottom: deepest?.t ?? null, drive: { stood: rep.standing.drive, arm: null, place: this.turns, furthestSeen, cameBack: rep.back !== null, before: rep.wayBack } };
+    return { bottom: deepest?.t ?? null, drive: { stood: rep.standing.drive, arm: null, place: this.turns, furthestSeen, cameBack: rep.back !== null, before: rep.wayBack, other: null } };
   }
 
   private judge(rep: Rep): RepResult {
@@ -2592,11 +2595,11 @@ function furthest(a: RepResult, b: RepResult, depth: string): RepResult {
   return seen(b) > seen(a) ? b : a;
 }
 
-/** Two arms' reps as one: the one judged furthest along (`furthest`), which also tells how far each arm's own rep before came back:
- *  the arm a joined rep is told as may change from one to the next, and each rep is held against its own arm's. */
+/** Two arms' reps as one: the one judged furthest along (`furthest`), which also tells how far each arm's own rep before came back,
+ *  and keeps the other arm's own rep (`RepDrive.other`). */
 function joinedRep(a: RepResult, b: RepResult, depth: string): RepResult {
   const told = furthest(a, b, depth);
-  return { ...told, drive: { ...told.drive, before: [...a.drive.before, ...b.drive.before] } };
+  return { ...told, drive: { ...told.drive, before: [...a.drive.before, ...b.drive.before], other: told === a ? b : a } };
 }
 
 /** How long two reps lie at the same time, each from where its drive passed half its depth to where it came back, ms. */

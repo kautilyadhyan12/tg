@@ -95,12 +95,36 @@ describe("a set that gets worse from its fourth rep on is held to its first thre
       return [{ label: f.label, late: now.slice(3), first: now.slice(0, 3).flatMap((q, k) => (PARTS.some((p) => lost(was[k], q, p) > 2) ? [`${f.label}, rep ${String(k + 1)}`] : [])) }];
     });
 
+  /** The sets none of whose later reps lost as much as a tenth, of those with one that was compared. */
+  const unseen = (sets: ReturnType<typeof worse>, asked: (q: RepQuality) => boolean): string[] =>
+    sets.filter((s) => s.late.some(asked) && s.late.filter(asked).every((q) => q.range > 90)).map((s) => s.label);
+
   it("every later rep three tenths less deep: seven in ten of them lose 10 points or more (415 of 487 lost nothing before), the first three nothing", () => {
     const sets = worse(FEW, (f, late) => shallower(f.movement, f.video, late, 0.7));
     expect(sets.length).toBeGreaterThanOrEqual(25);
     const late = sets.flatMap((s) => s.late);
     expect(late.filter((q) => q.range <= 90).length / late.length).toBeGreaterThan(0.7);
     expect(sets.flatMap((s) => s.first)).toEqual([]);
+    // And set by set: seven in ten of them all still let two whole sets of curls through at 100 (round one, H1). The lunger's legs take
+    // turns, so the set's fourth rep is that leg's third, too early to say which were the good ones; the deadlifter works into his set
+    // (0.65, 0.68, 0.75, then 0.78 as filmed), and three tenths less than that is still nine tenths of his first ones.
+    expect(unseen(sets, () => true)).toEqual(["fresh_lunge_forward_kettlebell_0", "fresh_romanian_deadlift_dumbbell_0"]);
+  });
+
+  // Round one, H1: scored on the arm each rep was told as, they scored 100 and 99, the reps told as the second arm held to its own tired ones.
+  it.each([["preacher_curl_ez_bar_1"], ["preacher_curl_ez_bar_2"]] as const)("%s: both arms on one bar, each rep told as whichever arm went further, five times over and tired from the fourth rep on", (label) => {
+    const f = FILMED.find((x) => x.v.video.label === label);
+    if (f === undefined) throw new Error(`no ${label}`);
+    const video = over(f.v.video, 5);
+    const reps = repsOf(f.movement, video);
+    const run = judgedOf(f.movement, shallower(f.movement, video, reps.slice(3), 0.7));
+    const counted = run.filter((r) => r.verdict === "counted");
+    expect(counted).toHaveLength(reps.length);
+    expect(new Set(counted.slice(3).map((r) => r.drive.arm))).toEqual(new Set(["left", "right"]));
+    const [was, now] = [qualityOf(judgedOf(f.movement, video), f.movement), qualityOf(run, f.movement)];
+    expect([setScore(was), now.reps.slice(0, 3).map((q) => q.range)]).toEqual([100, [100, 100, 100]]);
+    expect(now.reps.slice(3).filter((q) => q.range <= 90).length / (counted.length - 3)).toBeGreaterThan(0.6);
+    expect(setScore(now)).toBeLessThan(85);
   });
 
   it.each([
@@ -112,6 +136,7 @@ describe("a set that gets worse from its fourth rep on is held to its first thre
     expect(late.length).toBeGreaterThanOrEqual(least);
     expect(late.filter((q) => q.range <= 90).length / late.length).toBeGreaterThan(0.7);
     expect(sets.flatMap((s) => s.first)).toEqual([]);
+    expect(unseen(sets, (q) => q.back !== null)).toEqual([]);
   });
 });
 

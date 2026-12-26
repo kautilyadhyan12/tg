@@ -185,7 +185,7 @@ describe("the rule itself, on drawn readings", () => {
     return ((typeof far === "number" ? far : (far[k] ?? 0)) * (1 - Math.cos((2 * Math.PI * into) / long))) / 2;
   };
   const arm = (d: (t: number) => number | null): Draw => ({ "left forearm lean": d, "left elbow": d });
-  const rep = (start: number, end: number, verdict: RepResult["verdict"]): RepResult => ({ start, end, verdict, rule: null, reason: null, readings: {}, standing: {}, form: [], turn: null, side: null, bottom: null, drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [] } });
+  const rep = (start: number, end: number, verdict: RepResult["verdict"]): RepResult => ({ start, end, verdict, rule: null, reason: null, readings: {}, standing: {}, form: [], turn: null, side: null, bottom: null, drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [], other: null } });
   const THREE = 4_900;
 
   it("three alike, one after the other, in one place: since the first began", () => {

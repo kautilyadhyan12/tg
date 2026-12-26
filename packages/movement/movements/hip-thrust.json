@@ -139,7 +139,7 @@
     "back": {
       "room": 0.1,
       "said": "Hips not lowered fully",
-      "next": "Lower your hips all the way down every time.",
+      "next": "Lower your hips as far as you did in your first reps.",
       "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.03 of where their set's first ones did, as a share of how far they go (38 reps of 2 sets), never under 0.1."
     },
     "tempo": {

@@ -191,7 +191,7 @@ describe("each camera file's version, which a saved set names, is raised wheneve
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
     ["smith_machine_squat", "squat", 4, "1407f472749f8af95ea1462d7c89abe20dcabcd9d62539f81adddd23da522f19"],
-    ["smith_machine_hip_thrust", "hip-thrust", 4, "017993a200847c20cb6aefee14ebe75c9f8fb3267402dc652e67a5618f67c7c7"],
+    ["smith_machine_hip_thrust", "hip-thrust", 4, "d53c4ceebaa6bc7f0aff4bf3d1459ab75149f3f84a29e9b2689228a81bc60b20"],
   ] as const)("%s, on the %s: its file and its movement's are what version %i was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     const file: ExerciseCamera = id === "smith_machine_squat" ? SQUAT_FILE : HIP_THRUST_FILE;

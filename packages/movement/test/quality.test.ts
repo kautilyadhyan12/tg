@@ -42,7 +42,7 @@ const rep = (m: Made, start = 0): RepResult => ({
   turn: 0.3,
   side: m.side ?? null,
   bottom: start + 1000,
-  drive: { stood: m.stood ?? 1, arm: m.arm ?? null, place: m.place ?? 0, furthestSeen: m.furthestSeen ?? true, cameBack: m.cameBack ?? true, before: m.before ?? [] },
+  drive: { stood: m.stood ?? 1, arm: m.arm ?? null, place: m.place ?? 0, furthestSeen: m.furthestSeen ?? true, cameBack: m.cameBack ?? true, before: m.before ?? [], other: m.other ?? null },
 });
 /** The reps one after another, ten seconds apart, each telling how far the one before it on the same arm came back, as the matcher's do. */
 const inTurn = (reps: readonly Made[]): RepResult[] =>
@@ -99,7 +99,6 @@ describe("range: as far as the set's own first reps", () => {
 });
 
 describe("range: and as far back as the set's first reps came (65k)", () => {
-  const right = (to: number | null, start: number) => ({ arm: "right" as const, start, to });
   it.each<[string, readonly Made[], readonly number[]]>([
     ["every rep all the way back", times(5), [100, 100, 100, 100, 100]],
     ["a tenth of the way short loses nothing", [...times(3), { to: 0.95 }, {}], [100, 100, 100, 100, 100]],
@@ -133,20 +132,6 @@ describe("range: and as far back as the set's first reps came (65k)", () => {
     expect(q.reps.map((r) => [r.tempo, r.stability, r.score])).toEqual(scores.map((s) => [100, 100, s]));
   });
 
-  it("two arms curling together, told as one arm and then the other: each rep is held against its own arm's way back", () => {
-    const told = (arm: "left" | "right", start: number, before: RepDrive["before"]): RepResult => rep({ arm, before }, start);
-    const left = (to: number, start: number) => ({ arm: "left" as const, start, to });
-    // Five reps of both arms, told as left, left, left, right, left; after the third and the fourth the left arm stops short.
-    const reps = [
-      told("left", 0, []),
-      told("left", 10_000, [left(1, 0), right(0.7, 10)]),
-      told("left", 20_000, [left(1, 10_000), right(0.7, 10_010)]),
-      told("right", 30_010, [left(0.85, 20_000), right(0.7, 20_010)]),
-      told("left", 40_000, [left(0.6, 30_000), right(0.7, 30_010)]),
-    ];
-    expect(qualityOf(reps, SQUAT).reps.map((r) => [r.range, r.back])).toEqual([[100, 1], [100, 1], [50, 0.7], [100, 1], [100, null]]);
-  });
-
   it("a rep told late, after the one that followed it: each still has its own way back", () => {
     const reps = inTurn([...times(3), { to: 0.85 }, {}, {}]);
     const [a, b, c, d, e, f] = reps;
@@ -160,6 +145,56 @@ describe("range: and as far back as the set's first reps came (65k)", () => {
     expect(qualityOf(reps, none).reps.map((r) => [r.range, r.back])).toEqual([[100, 1], [100, 1], [100, 1], [100, 0.5], [100, null]]);
     expect(numbersOf(reps, none, 0).back).toBeNull();
     expect(numbersOf(reps, SQUAT, 0).back).toEqual([100, 100, 100, 50, null]);
+  });
+});
+
+// Round one of 65k, H1: scored on whichever arm each rep was told as, a set of both arms fell into two, the later one's tired reps its own
+// first ones, and it scored 100.
+describe("two arms working together: the whole set is scored on one arm, whichever each rep was told as", () => {
+  /** Reps of both arms joined in one, as the matcher joins them: told as the arm that counted, of two the one that went further, the
+   *  other's own kept, and each arm's way back before it. */
+  const both = (pairs: readonly { readonly left: Made; readonly right: Made }[]): RepResult[] => {
+    const own = pairs.map(({ left, right }, k) => [rep({ ...left, arm: "left" }, 10_000 * k), rep({ ...right, arm: "right" }, 10_000 * k + 10)] as const);
+    return own.map(([l, r], k) => {
+      const was = own[k - 1];
+      const pair = pairs[k - 1];
+      const before = was === undefined || pair === undefined ? [] : [{ arm: "left" as const, start: was[0].start, to: pair.left.to === undefined ? 1 : pair.left.to }, { arm: "right" as const, start: was[1].start, to: pair.right.to === undefined ? 1 : pair.right.to }];
+      const left = r.verdict !== "counted" || (l.verdict === "counted" && (l.readings.depth ?? 0) >= (r.readings.depth ?? 0));
+      const [told, other] = left ? [l, r] : [r, l];
+      return { ...told, drive: { ...told.drive, before, other } };
+    });
+  };
+  const pairs = (left: readonly Made[], right: readonly Made[]) => left.map((l, k) => ({ left: l, right: right[k] ?? {} }));
+  const went = (...of: readonly number[]): Made[] => of.map((v) => ({ went: v }));
+  const other: Made = { verdict: "other", went: 0.1 };
+
+  it.each<[string, readonly Made[], readonly Made[], string, readonly number[]]>([
+    ["every rep from the fourth on less deep on both arms, told by turns: every one of them loses", went(0.5, 0.48, 0.5, 0.33, 0.35, 0.33, 0.35), went(0.48, 0.5, 0.48, 0.35, 0.33, 0.35, 0.33), "lrlrlrl", [100, 100, 100, 57, 47, 57, 47]],
+    ["one arm misread by turns, the other steady, a proper set (his cable preacher curl): nobody loses", went(0.66, 0.41, 0.66, 0.41, 0.66), went(0.53, 0.51, 0.53, 0.51, 0.53), "lrlrl", [100, 100, 100, 100, 100]],
+    ["the tired reps of one arm mostly not seen whole: it is no mark, however kind", [{}, {}, {}, ...times(3, { went: 0.35, furthestSeen: false })], went(0.49, 0.49, 0.49, 0.343, 0.343, 0.343), "llllll", [100, 100, 100, 50, 50, 50]],
+    ["one rep of the steady arm not seen whole: still as good a mark as the other", [{}, {}, {}, { furthestSeen: false }, {}, {}], went(0.66, 0.41, 0.66, 0.41, 0.66, 0.41), "rlrlrl", times(6).map(() => 100)],
+    ["one arm tires and the other goes on as before: nobody can call the rep a poor one", went(0.5, 0.5, 0.5, 0.35, 0.35), went(0.49, 0.49, 0.49, 0.49, 0.49), "lllrr", [100, 100, 100, 100, 100]],
+    ["a rep the scored arm did not count is held against the other arm's own first ones", [{}, {}, {}, {}, other, {}], went(0.45, 0.45, 0.45, 0.45, 0.315, 0.45), "llllrl", [100, 100, 100, 100, 50, 100]],
+    ["an arm hidden behind the body, whose wobbles were no rep of it, is no mark, however alike they are", went(0.5, 0.5, 0.5, 0.35, 0.35), times(5, other), "lllll", [100, 100, 100, 50, 50]],
+    ["both arms stopping short of straight, told by turns", [{}, { went: 0.49 }, {}, { went: 0.49, to: 0.85 }, { to: 0.85 }, {}], [{ went: 0.49 }, {}, { went: 0.49 }, { to: 0.85 }, { went: 0.49, to: 0.85 }, { went: 0.49 }], "lrlrll", [100, 100, 100, 50, 52, 100]],
+    ["one arm stopping short of straight, the other straightened every time", [{}, {}, {}, { to: 0.8 }, { to: 0.8 }, {}], went(0.49, 0.49, 0.49, 0.49, 0.49, 0.49), "llllll", times(6).map(() => 100)],
+    ["the person turned, and from there the other arm is the steady one", [...times(4), ...[0.66, 0.41, 0.66, 0.41].map((v) => ({ went: v, place: 1 }))], [...went(0.66, 0.41, 0.66, 0.41), ...times(4, { place: 1 })], "rlrllrlr", times(8).map(() => 100)],
+  ])("%s", (_name, left, right, told, scores) => {
+    const reps = both(pairs(left, right));
+    expect(reps.map((r) => r.drive.arm?.[0]).join("")).toBe(told);
+    expect(qualityOf(reps, SQUAT).reps.map((r) => [r.range, r.score])).toEqual(scores.map((s) => [s, s]));
+    // What is kept says the same: how far each went and came back, on the arm its score was read on.
+    const n = numbersOf(reps, SQUAT, 0);
+    expect(n.range).toEqual(scores);
+    for (const [k, s] of scores.entries()) if (s < 100) expect(Math.min(n.depth[k] ?? 100, n.back?.[k] ?? 100)).toBeLessThan(90);
+  });
+
+  it("what stays still is read on that arm too, against its own first three reps", () => {
+    const feet = (v: number, went: number): Made => ({ feet: v, went });
+    const left = [feet(0.01, 0.5), feet(0.01, 0.49), feet(0.01, 0.5), feet(0.085, 0.49), feet(0.085, 0.5), feet(0.085, 0.49)];
+    const right = [feet(0.01, 0.49), feet(0.01, 0.5), feet(0.01, 0.49), feet(0.085, 0.5), feet(0.085, 0.49), feet(0.085, 0.5)];
+    const q = qualityOf(both(pairs(left, right)), SQUAT);
+    expect([q.reps.map((r) => r.stability), q.moved]).toEqual([[100, 100, 100, 50, 50, 50], "feet stay in place"]);
   });
 });
 

@@ -271,10 +271,11 @@ export interface FormRow {
  *  workouts, where this takes 43. */
 const SCORED_BY_ANOTHER_RULE = ["2.2.0"];
 
-/** The form score of every camera set of one exercise in the person's latest `most` workouts scored by today's rule. A set kept before
- *  its numbers were, or with another rule's, was scored otherwise, and so was its whole workout: a line through both would show a
- *  change that never was. */
+/** The form score of every camera set of one exercise scored by today's rule, in the person's latest `most` workouts with one. A set kept
+ *  before its numbers were, or with another rule's, was scored otherwise: a line through both would show a change that never was. One
+ *  workout may hold both, the app updated in the middle of it. */
 export async function formSets(sql: Sql, userId: string, exerciseId: string, floor: Date | null, most: number): Promise<FormRow[]> {
+  const todays = sql`s.quality IS NOT NULL AND s.avg_form_score IS NOT NULL AND s.engine_version <> ALL(${SCORED_BY_ANOTHER_RULE}::text[])`;
   return sql<FormRow[]>`
     WITH latest AS (
       SELECT w.id, w.started_at
@@ -284,13 +285,13 @@ export async function formSets(sql: Sql, userId: string, exerciseId: string, flo
         AND EXISTS (
           SELECT 1 FROM workout_sets s
           WHERE s.workout_id = w.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
-            AND s.quality IS NOT NULL AND s.avg_form_score IS NOT NULL AND s.engine_version <> ALL(${SCORED_BY_ANOTHER_RULE}::text[]))
+            AND ${todays})
       ORDER BY w.started_at DESC, w.id DESC
       LIMIT ${most})
     SELECT s.workout_id, latest.started_at, s.avg_form_score
     FROM latest
       JOIN workout_sets s ON s.workout_id = latest.id AND s.user_id = ${userId} AND s.exercise_id = ${exerciseId}
-    WHERE s.counted = 'camera' AND s.avg_form_score IS NOT NULL
+    WHERE s.counted = 'camera' AND ${todays}
     ORDER BY latest.started_at, latest.id`;
 }
 
