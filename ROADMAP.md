@@ -594,7 +594,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
      - Q14-b. [x] **The rule every moving design follows** · merged 2026-12-23 · PR #882
    - Q15. [ ] **The two extra passes over the business websites and Join and pay** (Q1 to Q11, with Q4, Q6 and Q7): owed since Q7 (`handoff/2026-12-12-q7.md`) and held by no line until now (Kd, 2026-12-22, `rulings/2026-12-22-q14-advice.md`). Before any real business publishes its website or any real person pays. The website page has told the browser to run only our own scripts and the robot check since Q6 (`contentSecurityPolicy.js`; the advice said it did not). The web folder, each pass in a fresh terminal. Risky; Opus xhigh.
 30. **Tax numbers on receipts** (Kd, 2026-12-25, `rulings/2026-12-25-web-jobs-plan.md`; spec Part 3 §14.9; the plan in `handoff/2026-12-25-web-jobs-plan.md`): the business's own tax number on every receipt, and a tax invoice for India. No outside service, no cost. The web folder.
-   - 30a. [ ] **The business's tax numbers, and India's tax invoice**: up to three in Settings, each a kind from the country's own list, printed on receipts from that day on; India's GSTIN judged by its shape, "Tax invoice", "Bill of supply" or "Credit note", the place of supply and an HSN or SAC code. Risky; Opus xhigh.
+   - 30a. Two jobs (Kd, 2026-12-25, `rulings/2026-12-25-30a-i.md`).
+     - 30a-i. [x] **The business's tax numbers on its receipts** — merged 2026-12-26 (PR #907).
+     - 30a-ii. [ ] **India's tax invoice and refund paper**: "Tax invoice", "Bill of supply" or "Credit note", numbers of their own, the place of supply, CGST and SGST, a buyer's address; also the United Kingdom's and Spain's parts named in 30a-i's handoff. After 30a-i. Risky; Opus xhigh.
    - 30b. [ ] **A buyer's company tax number, and tax for the accountant**: optional on a person's page and printed on their receipts, a person's own identity number refused; tax by rate for a period only where Reports and the download lack it. After 30a. Risky; Opus xhigh.
    - 30c. Built as Stage 5 item 16e, in feature folder 1: the member's receipt in the phone app shows the same.
    - 30d. [ ] **The two extra passes over 30a and 30b**, once, before a business uses it.
@@ -832,13 +834,13 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 21h-iii-a. [x] **The look on big screens, and the main pages sideways** · merged 2026-12-20 · PR #862
         - 21h-iii-b. [ ] **Every other page sideways**: Food's, the Gym's, the Library's, Progress, Achievements, sharing, KWAZO Pro and Running's pages, walked the same way and put right.
         - 21h-iii-c. [ ] **KWAZO on iPad**: an iPad app too, turning at any window size, the iPhone upright; the iPad on the iPhone walk's list and its App Store pictures; before anything goes to Apple (41m).
-    - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store. After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
+    - 21i. **Extra photo scans for a member of an Indian business** (Kd, 2026-12-09, `rulings/2026-12-09-business-prices-plan.md`; the plan in `handoff/2026-12-09-business-prices-plan.md`): 100 scans for ₹49, paid once through the store (now 150 for $1.99, ₹99 in India, for a member of any paying business: 21l). After 21e-i, 21e-ii and Stage 3's 4b; its two extra passes ride 21e-v if that has not run.
       - 21i-i. [x] **A pack bought on Google Play reaches the server** · merged 2026-12-15 · PR #831
       - 21i-ii. [x] **Buy more scans on the phone** · merged 2026-12-16 · PR #833
-      - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_150` at $1.99 in every country and KWAZO Pro's ₹199 and ₹1,499 in India, once 21l is merged (Kd, 2026-12-25, `rulings/2026-12-25-india-pro-price-plan.md`; was `kwazo_scans_100` at ₹49, India only); a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); KWAZO Pro's Monthly and Yearly bought too, and the pack restored on a second account (21e-v); only then to testers (`RUNBOOK/google-play.md`). Risky.
+      - 21i-iii. [ ] **The extra scans proved on Google Play before testers get them** (Kd, 2026-12-16, `rulings/2026-12-15-21i-ii.md`): on the release day of the first version with Buy, that version on internal test first; `kwazo_scans_150` at $1.99, ₹99 in India, and KWAZO Pro's ₹199 and ₹1,499 in India, once 21l is merged (Kd, 2026-12-25, `rulings/2026-12-25-india-pro-price-plan.md`, `rulings/2026-12-25-21l.md`; was `kwazo_scans_100` at ₹49, India only); a licence tester's pack bought, a scan used, refunded, RevenueCat's record read each time (21i-i's H2); KWAZO Pro's Monthly and Yearly bought too, and the pack restored on a second account (21e-v); only then to testers (`RUNBOOK/google-play.md`). Risky.
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
     - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
-    - 21l. [ ] **India's own price for KWAZO Pro, and extra photo scans in every country** (Kd, 2026-12-25, `rulings/2026-12-25-india-pro-price-plan.md`; the plan in `handoff/2026-12-25-india-pro-price-plan.md`): KWAZO Pro ₹199 a month and ₹1,499 a year in India, set in the stores, the same plan; 150 extra scans for $1.99 for a member of any paying business, India included, in place of 100 for ₹49. One terminal, by name, before 21i-iii. Risky.
+    - 21l. [x] **India's own price for KWAZO Pro, and 150 extra photo scans for $1.99 (₹99 in India) in every country** · merged 2026-12-26 · PR #906
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
@@ -980,7 +982,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 39b. [x] **Share a workout** — merged 2026-12-07 (PR #760).
     - 39c. [x] **Share a meal** — merged 2026-12-07 (PR #763).
     - 39d. [x] **Straight into an Instagram story** — merged 2026-12-08 (PR #767).
-    - 39e. [ ] **Share's two extra passes** (security, data integrity) over 39a to 39d, and their fixes: `reviews/share-security.md` and `share-integrity.md` in feature folder 2, a fresh terminal each (Kd, 2026-12-08: later). Risky.
+    - 39e. [x] **Share's two extra passes** — merged 2026-12-26 (PR #913).
 43. **What the first testers said** (Kd, 2026-12-20, `rulings/2026-12-20-43-testers-plan.md`; planned with his drawings, feature folder 2's `reviews/2026-12-20-testers-drawing/`, his pictures in its `new/`; `handoff/2026-12-20-43-testers-plan.md` before any plan). Built as drawn, on Opus high, each from its brief in that folder's `reviews/43-briefs/` (`RULES.md` first); in the order Kd gives.
     - 43a. [x] **The Dashboard as drawn** — merged 2026-12-21 (PR #864).
     - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).
@@ -1015,8 +1017,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41j. **Notifications on iPhone**, in two (41j-i's plan, 2026-12-16): the walk put right on iOS 27 first (Kd, 2026-12-15).
       - 41j-i. [x] **The iPhone walk on iOS 27, and every page clear of the opened Duo's clock** — merged 2026-12-16 (PR #834).
       - 41j-ii. [x] **Notifications on iPhone** — merged 2026-12-16 (PR #838).
-    - 41k. **Sign in with Apple and with Google on iPhone**, in two (41k-i's plan, 2026-12-16):
+    - 41k. **Sign in with Apple and with Google on iPhone**, in three (41k-i's plan, 2026-12-16; the passes, Kd, 2026-12-17):
       - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
+      - 41k-iii. [x] **The two extra passes over sign-in and notifications on iPhone** — merged 2026-12-26 (PR #911).
       - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
@@ -1182,13 +1185,11 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65f. [x] **Curls and triceps in the Library** (10), and the Barbell Curl's picture and clip — merged 2026-12-25 (PR #897).
     - 65i. **A form score at the end of every camera exercise, and the form report** (Kd, 2026-12-25, `rulings/2026-12-25-65f.md`; planned that day,
       `rulings/2026-12-25-65i-plan.md`, spec Part 2 §13.10; after 65g). Three jobs, in order, each on Opus 5.6 xhigh; its first line is in `handoff/2026-12-25-65i-plan.md`.
-      - 65i-a. [ ] **The score for every camera exercise** (§13.10.3 and .5): each counted rep scored on Range, Tempo, Stability and, where the camera
-        checks one, Technique, its lowest part; shown in today's screens; all 77 say "Auto rep count & form check". Ordinary; a rule that thresholds:
-        its table and the proof of §13.10.5 before review.
-      - 65i-b. [ ] **The server keeps each rep's numbers** (§13.10.6): one column on a camera set, History sends it, an exercise's last eight scores by
-        a new route; the privacy policy's words; the save's cost measured again. Ordinary, with a migration. Needs 65i-a.
+      - 65i-a. [x] **The score for every camera exercise** — merged 2026-12-26 (PR #905).
+      - 65i-b. [x] **The server keeps each rep's numbers** — merged 2026-12-26 (PR #910).
+      - 65k. [x] **How far each rep comes back** — merged 2026-12-26 (PR #912).
       - 65i-c. [ ] **The form report** (§13.10.4; Kd's drawing `docs/design/phone/pages/form-report.webp`): the Form box's rows and each exercise's
-        report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b.
+        report, after the workout and in History. A screen with the person's own numbers: one review. Needs 65i-b and 65k.
     - 65j. [ ] **More mistakes checked from the angles** (Kd, 2026-12-25; §13.10.9): family by family, each "not checked" mistake that has a published
       number proved or refused on the kept videos. After 65i-c; its place among 65h and job 54 is Kd's to say.
     - 65g. [x] **The fast lifts in the Library** (14) — merged 2026-12-25 (PR #902).

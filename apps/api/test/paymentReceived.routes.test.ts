@@ -6,7 +6,7 @@
 // The worst thing this job could do to a real person: a phone saying "Payment received" when no money was taken (a page
 // left, cancelled, still on its way, or one Square took another amount for that the bill did not take), or telling
 // somebody other than the person who paid. That is first.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
@@ -479,6 +479,30 @@ d("Payment received, told to the phone (real Postgres)", { timeout: T }, () => {
     expect(sent).toEqual([]);
   });
 
+  // The two passes over the iPhone (41k-iii, H2 and H3): each kind of phone has its own run.
+  it("an iPhone's payment is told by the iPhones' run alone, and Android's by Android's, whatever Apple says", async () => {
+    clock = awayFromMidnight();
+    fresh();
+    const gym = await makeGym("Pay Two Kinds");
+    const [ana, ben] = [await phoneOf("Ana Cruz"), await phoneOf("Ben Ode")];
+    const bens = createHash("sha256").update(randomUUID()).digest("hex");
+    expect((await request("PUT", "/v1/push-tokens", { bearer: ben.accessToken, payload: { token: bens, platform: "ios" } })).statusCode).toBe(200);
+    for (const [who, name] of [[ana, "Ana Cruz"], [ben, "Ben Ode"]] as const) {
+      const page = await pay(gym, who, await owing(gym, name, who));
+      expect(square.payLink(linkOf(page.payment.id).id)).toBe(true);
+    }
+    await workLater();
+    const run = (phones: "android" | "iphone", with_: PushSender = sender) => sendPaymentNotifications({ sql, sender: with_, now: () => clock, phones, gymIds });
+    await Promise.all([run("iphone", { send: () => Promise.resolve("failed") }), run("android")]);
+    expect(sent.map((m) => m.token)).toEqual([ana.phone]);
+    clock = new Date(clock.getTime() + 60_000);
+    expect((await run("android")).sent).toBe(0);
+    expect(await run("iphone", { send: () => Promise.reject(new Error("asked while resting")), resting: () => true })).toMatchObject({ sent: 0, failed: 0, waiting: 1 });
+    await run("iphone");
+    await run("iphone");
+    expect(sent.map((m) => m.token)).toEqual([ana.phone, bens]);
+  }, T);
+
   it("two runs at once send it once; Firebase not answering keeps it for the next run", async () => {
     clock = awayFromMidnight();
     fresh();
@@ -494,9 +518,10 @@ d("Payment received, told to the phone (real Postgres)", { timeout: T }, () => {
     expect(await owed(page.payment.id)).toBe(true);
     answers.delete(ivy.phone);
     fresh();
+    clock = new Date(clock.getTime() + 60_000);
 
     // Two runs that both read it before either took it: the second cannot take it.
-    const read = { since: new Date(clock.getTime() - 3_600_000), claimedBefore: new Date(clock.getTime() - 60_000), limit: 10, after: null, gymIds: [gym.id] };
+    const read = { now: clock, since: new Date(clock.getTime() - 3_600_000), claimedBefore: new Date(clock.getTime() - 60_000), limit: 10, after: null, gymIds: [gym.id] };
     const [first] = await duePayments(sql, read);
     const [second] = await duePayments(sql, read);
     if (first === undefined || second === undefined) throw new Error("not owed");

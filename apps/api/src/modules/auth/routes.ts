@@ -605,7 +605,7 @@ export function registerAuthRoutes(
   // in again. Once the reply has gone, the sign-in's own token is asked of Apple and kept, locked, so that deleting the
   // account can tell Apple to forget KWAZO: nobody waits on Apple, and it never fails the sign-in (re-check, L5). No
   // per-address gate, for Google's reason.
-  const appleCodeOf = new WeakMap<FastifyRequest, { userId: string; subject: string; code: string; fresh: boolean }>();
+  const appleCodeOf = new WeakMap<FastifyRequest, { userId: string; subject: string; code: string; fresh: boolean; signedInAt: Date }>();
   const keepAppleTokenAfterReply = async (req: FastifyRequest): Promise<void> => {
     const owed = appleCodeOf.get(req);
     if (owed !== undefined) await service.keepAppleToken(authDeps, appleTokens, owed);
@@ -658,7 +658,7 @@ export function registerAuthRoutes(
     if (input.authorizationCode !== undefined) {
       // Apple's box hands a name only when it asked the person afresh: a new grant, whose replaced token is owed.
       const fresh = input.givenName !== undefined || input.familyName !== undefined;
-      appleCodeOf.set(req, { userId: user.id, subject: identity.subject, code: input.authorizationCode, fresh });
+      appleCodeOf.set(req, { userId: user.id, subject: identity.subject, code: input.authorizationCode, fresh, signedInAt: new Date() });
     }
     noteAlert(req, alertId);
     return reply.header("cache-control", "no-store").status(200).send({ user, isNewAccount, tokens });

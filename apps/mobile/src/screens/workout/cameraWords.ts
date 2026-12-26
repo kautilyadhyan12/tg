@@ -7,8 +7,8 @@ import { setLine } from "./words";
 
 /** Under it, where the camera counts another exercise of this workout: the answer holds for them all (53j; Kd, 2026-12-17). */
 export const ASK_ONCE = "Your choice is kept for this whole workout.";
-/** What the camera does for this exercise (Kd's words, 2026-12-17): the form check said first where it checks form, and never where it
- *  only counts; it gives every one feedback, a rep's reason ("Go lower to count.") where it has no form rules of its own. */
+/** What the camera does for this exercise (Kd's words, 2026-12-17): the form check said first where it gives a form score, and never
+ *  where it only counts; it gives every one feedback, a rep's reason ("Go lower to count.") where it checks no mistake. */
 export const ASK_LINE = "Your camera checks your form, counts your reps and gives feedback.";
 export const ASK_COUNT_LINE = "Your camera counts your reps and gives feedback.";
 /** A hold's, in the same words: the camera times a hold, it never counts it. */
@@ -24,7 +24,7 @@ export const REST_BOX_WORDS = "Rest, reps, pause";
 export const REST_BOX_HOLD_WORDS = "Rest, pause";
 
 /** What the question says the camera does for the exercise it heads (Kd, 2026-12-17: "the headline shoud simplyy be the exercoise
- *  name not live form check"): the form check only where the exercise has form rules of its own (its camera file). */
+ *  name not live form check"): the form check only where the camera gives the exercise a form score (`coaches`). */
 export function askLine(measuredIn: "reps" | "time", judged: boolean): string {
   if (measuredIn === "time") return judged ? ASK_HOLD_FORM_LINE : ASK_HOLD_LINE;
   return judged ? ASK_LINE : ASK_COUNT_LINE;

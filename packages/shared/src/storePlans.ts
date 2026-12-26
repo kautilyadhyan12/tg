@@ -1,5 +1,5 @@
 // A person's own plan bought through Google Play (ROADMAP Stage 5 21e-i; Kd, 2026-12-05,
-// rulings/2026-12-05-21e-plan.md): $7.99 a month or $69.99 a year. RevenueCat reads the store
+// rulings/2026-12-05-21e-plan.md): what the stores charge is in `storePrices.ts`. RevenueCat reads the store
 // for us and tells our server; the server then asks RevenueCat for the person's plan itself and
 // never acts on the message's own words (RevenueCat, "Set up RevenueCat webhooks", read
 // 2026-12-11: "we recommend calling the GET /subscribers REST API endpoint after receiving any

@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  APPLE_PUSH_AGREEMENT,
   BACKUP_KEEP_DAYS,
   BACKUP_MOST_DAYS,
   BILLING_STAFF_WORDS,
@@ -71,6 +72,15 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(OUTSIDE_SERVICES.filter((s) => !s.businessData).map((s) => s.id)).toEqual(["openai", "google_sign_in", "apple_sign_in", "openfreemap", "paddle_razorpay", "revenuecat"]);
   });
 
+  // Security H1 of the two passes over the iPhone (41k-iii): `push/repo.ts` hands Apple a business's own notifications only
+  // from this version, or this day. While version 2 is the current one, both are the document's own.
+  it("the version and day Apple may carry a business's notifications from are the agreement's that first lists Apple", () => {
+    expect(OUTSIDE_SERVICES.find((s) => s.id === "apple_push")?.businessData).toBe(true);
+    const { version, updatedOn } = BUSINESS_DOCUMENTS.dataAgreement;
+    expect(Number(version)).toBeGreaterThanOrEqual(APPLE_PUSH_AGREEMENT.version);
+    if (version === "2") expect(APPLE_PUSH_AGREEMENT).toEqual({ version: 2, from: updatedOn });
+  });
+
   it("a change to that list fails here until the agreement's version moves, so every business's owner is asked again", () => {
     expect({ version: BUSINESS_DOCUMENTS.dataAgreement.version, companies: OUTSIDE_SERVICES.filter((s) => s.businessData).map((s) => s.name), host: LEGAL_FACTS.hosting }).toEqual({
       version: "2",
@@ -96,6 +106,17 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(clause(terms, "12.2")).toMatch(new RegExp(`at least ${days(BUSINESS_TERMS_NOTICE_DAYS)} before it takes effect, by email to the Account Owner`));
     expect(clause(dpa, "5.2")).toMatch(new RegExp(`at least ${days(BUSINESS_TERMS_NOTICE_DAYS)} before the change takes effect`));
     expect(clause(dpa, "5.2")).toContain("notifying the Account Owner by email");
+  });
+
+  it("the business answers for the taxes it enters, KWAZO gives no tax advice, and its own tax numbers are the one government number it may enter (30a-i)", () => {
+    const taxes = clause(businessTerms(), "4.4");
+    expect(taxes).toContain("Customer is responsible for the tax names, tax rates, and tax numbers that it enters into the Services and for the taxes that it charges its Members");
+    expect(taxes).toContain("KWAZO calculates tax from the rates that Customer enters, and does not provide tax advice");
+    const prohibited = clause(businessTerms(), "5.3");
+    expect(prohibited).toContain("government identification numbers");
+    expect(prohibited).toContain("Customer's own business tax registration numbers, entered to be shown on its receipts, are permitted.");
+    // The sentence owners are emailed with names the clause that changed, and the one the version before it added.
+    expect(BUSINESS_DOCUMENTS.businessTerms.changes).toMatch(/Section 4\.4.*Section 5\.6/);
   });
 
   it("the Billing Staff promised the inactive-business emails are the people the sweep emails, from one list of permissions", () => {

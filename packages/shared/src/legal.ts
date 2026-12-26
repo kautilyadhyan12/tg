@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-25";
+export const LEGAL_UPDATED_ON = "2026-12-26";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -180,8 +180,8 @@ export const OUTSIDE_SERVICES = [
     healthData: false,
     businessData: false,
     name: "Sign in with Apple",
-    forWhat: "Enables users to authenticate through their Apple Accounts on iPhones, where selected, and ends that sign-in when they delete their KWAZO account.",
-    gets: "Apple receives information indicating that the user is signing in to KWAZO, and KWAZO's request to end the sign-in when the user deletes their account. Apple provides KWAZO with the user's Apple identifier, an email address (the user's own, or a private address that Apple forwards to it, as the user chooses), and, the first time, the name the user chooses to share.",
+    forWhat: "Enables users to authenticate through their Apple Accounts on iPhones, where selected, and ends that sign-in when they delete their KWAZO account or the sign-in is otherwise ended.",
+    gets: "Apple receives information indicating that the user is signing in to KWAZO, and KWAZO's request to end the sign-in when the user deletes their account, when a change of email address ends the sign-in, when a sign-in is not completed, or when the user authorizes KWAZO again. Apple provides KWAZO with the user's Apple identifier, an email address (the user's own, or a private address that Apple forwards to it, as the user chooses), and, the first time, the name the user chooses to share.",
   },
   {
     id: "cloudflare",
@@ -354,9 +354,9 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             `Whether you selected "Shared computer" when signing in on the website and, if you did, when that sign-in was last used, so that it can end after ${String(SHARED_COMPUTER_RULES.idleMinutes)} minutes without use.`,
             "When you enter a code sent to your email to confirm your identity before changing a business's payment account, the time the code was entered and the sign-in in which it was entered.",
             `When your account is signed in on a browser or device it has not used before: the time of the sign-in, the name of the browser or type of device (for example, "Chrome on Windows" or "KWAZO app on Android"), and whether you signed in with an email code, with Google, or with Apple. These are sent in a security email to the email address your account had at the time, so that you can sign your account out on all devices if the sign-in was not yours, and the email's record is deleted ${String(SIGN_IN_ALERT_KEEP_DAYS)} days after the sign-in. To recognize a browser or device, the website keeps a random identifier in a cookie on that browser, and the Application keeps a random identifier in your device's secure storage; KWAZO keeps only a non-reversible form of each identifier, with when it was last used. A browser or device not used for ${String(KNOWN_BROWSER_KEEP_DAYS)} days is forgotten. A sign-in that cannot be recognized, such as one in an earlier version of the Application, is treated as new.`,
-            `When a business's payment account, owners, staff or staff permissions are changed, or its member list is downloaded, the name of the browser and type of device used (for example, "Chrome on Windows"). This is included, with the name of the person who made the change and the time of the change, in a security email sent to each owner of the business, so that an owner can sign that person out if the change was not expected. It is deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
+            `When a business's payment account, owners, staff, staff permissions, registered name or tax numbers are changed, or its member list is downloaded, the name of the browser and type of device used (for example, "Chrome on Windows"). This is included, with the name of the person who made the change and the time of the change, in a security email sent to each owner of the business, so that an owner can sign that person out if the change was not expected. It is deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
           ),
-          p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. When you delete your account, KWAZO sends the token back to Apple to end KWAZO's access to your Apple sign-in, and then deletes it."),
+          p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. KWAZO sends the token back to Apple, to end KWAZO's access to that Apple sign-in, and then deletes it, when you delete your account, when a change of your email address (or undoing one) ends the Apple sign-in, when the sign-in is not completed, and when you authorize KWAZO again at Apple and a new token replaces it."),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
@@ -413,6 +413,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Form scores.",
             "Identified exercise form errors.",
             "For each set, how long the camera could see you, the average pace and depth of your repetitions, and whether you faced the camera or stood side-on.",
+            "For each repetition the camera counted, when in the set it began, how long it took, how far it went, how far it came back, how its pace and steadiness compared with your other repetitions, and how many of the form errors checked in it were not made.",
+            "For each set, what moved most when it should have stayed still, and how many repetitions did not go far enough to count.",
             "For each set, the count the camera made beside the count you saved, and whether you counted the rest of the set yourself or the camera stopped counting.",
           ),
           h3("3.7. Nutrition and Meal Information"),
@@ -503,7 +505,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("3.19. Payments to Fitness Businesses"),
           p("When you pay a fitness business or save a card for it in the Application, you enter your card details in Square's own form, and they are held by Square. KWAZO keeps the card's brand, last four digits, and expiry date, so that you and the business can recognize it, and keeps the memberships and other items you buy from the business, with their payments and receipts, as records of that business (Section 7.6)."),
           h3("3.20. KWAZO Plans and Extra Photo Scans Bought in the Application"),
-          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features. A member of a fitness business in India can also buy extra photo scans in the Application in the same way; KWAZO keeps each purchase (how many scans, when, from which store, and any refund the store reports) and each extra scan used, so that the scans are counted correctly. When you open KWAZO Pro, or the box that sells extra photo scans, in the Application, the Application connects to RevenueCat with an identifier that KWAZO creates for your purchases and uses for nothing else, so that a purchase is recorded as yours, and does so again each time the Application starts on that device; RevenueCat also receives your device's IP address, from which it finds your country. The Application does not send RevenueCat your name, your email address, or identifiers of your device. When your account is permanently deleted, KWAZO asks RevenueCat to delete its record of you."),
+          p("When you buy a KWAZO plan in the Application, you pay Google Play or the Apple App Store, which handles the payment; KWAZO does not receive your payment card details. RevenueCat records the purchase for KWAZO and tells KWAZO which plan you have. KWAZO keeps the plan, the dates it runs between, whether it will renew, and whether the store has reported a problem with a payment, so that the Application can give you the plan's features. A member of a fitness business that uses KWAZO can also buy extra photo scans in the Application in the same way; KWAZO keeps each purchase (how many scans, when, from which store, and any refund the store reports) and each extra scan used, so that the scans are counted correctly. When you open KWAZO Pro, or the box that sells extra photo scans, in the Application, the Application connects to RevenueCat with an identifier that KWAZO creates for your purchases and uses for nothing else, so that a purchase is recorded as yours, and does so again each time the Application starts on that device; RevenueCat also receives your device's IP address, from which it finds your country. The Application does not send RevenueCat your name, your email address, or identifiers of your device. When your account is permanently deleted, KWAZO asks RevenueCat to delete its record of you."),
         ],
       },
       {
@@ -568,7 +570,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("5.5. Transfer of the Business"),
           p("If KWAZO's business is transferred to a successor, including a company established to operate KWAZO, personal information may be transferred to that successor, which will remain bound by this Policy. KWAZO will notify you before your personal information becomes subject to a different privacy policy."),
           h3("5.6. Cards You Share"),
-          p("When you share a run, workout, or meal as a card, the Application makes the card on your device, and it goes only where you send it: through your device's share options, or, if you choose Add to Instagram story, to the Instagram application on your device. Instagram then also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. KWAZO does not send the card to its servers or keep a copy of it. Once you send a card, the terms and privacy policy of the application or person that receives it apply to it."),
+          p("When you share a run, workout, or meal as a card, the Application makes the card on your device, and it goes only where you send it: through your device's share options, or, if you choose Add to Instagram story, to the Instagram application on your device. Instagram then also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes. KWAZO does not send the card, or the photo you put on it, to its servers. Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account, and the Application's copy of the photo is removed when you close the card. Once you send a card, the terms and privacy policy of the application or person that receives it apply to it."),
         ],
       },
       {
@@ -625,6 +627,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         blocks: [
           h3("8.1. Personal Accounts"),
           p("The personal KWAZO accounts of business owners and staff are subject to the same privacy practices as those of other users."),
+          p("A business can enter its registered name and its tax numbers, which are shown on the receipts it gives and in its own payment records. Where a business is run in an individual's own name, these may identify that individual. A receipt keeps the details that were in force on the day it was given."),
           h3("8.2. Personal Information Controlled by a Business"),
           p("Information that a participating business enters or keeps about other individuals remains under the control and responsibility of that business. This includes:"),
           list(
@@ -1133,7 +1136,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           list("Meals and nutritional information.", "Body weight.", "Body measurements."),
           p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, unless you hide yourself through Me → Settings → Hide me."),
           h3("4.4. Cards You Share"),
-          p("When you share a run, workout, or meal as a card, any consumer health data on it, such as calories or heart rate, goes from your device only to the application or person you choose; KWAZO does not send it. If you choose Add to Instagram story, Instagram also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO."),
+          p("When you share a run, workout, or meal as a card, any consumer health data on it, such as calories or heart rate, goes from your device only to the application or person you choose; KWAZO does not send it. If you choose Add to Instagram story, Instagram also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes. Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account."),
         ],
       },
       {

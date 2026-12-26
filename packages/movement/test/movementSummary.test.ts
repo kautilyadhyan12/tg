@@ -1,13 +1,11 @@
-// Each rep's score and the set's summary (ROADMAP 52b-ii-b; spec Part 2 §2.4). A score that thresholds a person's reps
-// ships with a table over every class of case (CLAUDE.md §4): a mistake the camera could not see is never good form, and
-// a rep in which it saw nothing has no score. Then the record's own clock, and real videos' summaries through the server's
-// own check, the one the workout save uses.
+// The set's summary (ROADMAP 52b-ii-b; spec Part 2 §2.4): the record's own clock, each counted rep's score in it (the score's
+// own table is quality.test.ts), and real videos' summaries through the server's own check, the one the workout save uses.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { engineSetSummarySchema, setSummarySchema } from "@app/shared/movement";
-import { MATCH_LIMITS, MovementMatcher, SetRecord, WATCHED_GAP, repScore, type FormStatus, type MatchFrame, type RepResult } from "../src/index.js";
+import { MATCH_LIMITS, MovementMatcher, SetRecord, WATCHED_GAP, type FormStatus, type MatchFrame, type RepResult } from "../src/index.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { proofVideos, readExercise, readMovement, withLeadIn } from "../scripts/movementCheck.js";
 
@@ -25,25 +23,8 @@ const rep = (verdict: RepResult["verdict"], statuses: readonly FormStatus[], sta
   form: statuses.map((status, k) => ({ mistake: `m${String(k)}`, reading: status === "unseen" ? null : 1, status })),
   turn: 0.3,
   side: null,
-});
-
-describe("a rep's score: of the mistakes the camera could see, the share that were fine", () => {
-  it.each([
-    ["every mistake seen and fine", "counted", ["fine", "fine"], 100],
-    ["one made, one fine", "counted", ["made", "fine"], 50],
-    ["every mistake seen and made", "counted", ["made", "made"], 0],
-    ["one fine, the other not seen: scored on what was seen", "counted", ["fine", "unseen"], 100],
-    ["one made, the other not seen: the unseen one never lifts it", "counted", ["made", "unseen"], 0],
-    ["one fine of three seen, one unseen", "counted", ["fine", "made", "made", "unseen"], 33],
-    ["nothing seen: no score, never a good one", "counted", ["unseen", "unseen"], null],
-    ["an exercise with no mistake the camera checks: no score", "counted", [], null],
-    ["a rep not counted: no score", "short", [], null],
-    ["a rep refused for its chest: no score", "refused", ["made"], null],
-    ["another movement: no score", "other", [], null],
-    ["unseen: no score", "unseen", [], null],
-  ] as const)("%s", (_name, verdict, statuses, score) => {
-    expect(repScore(rep(verdict, statuses))).toBe(score);
-  });
+  bottom: null,
+  drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [], other: null },
 });
 
 /** A frame as the matcher returns it, at `t`, with a rep judged in it or none. */
@@ -82,6 +63,25 @@ describe("the set's record", () => {
     r.add(frame(600));
     expect(r.summary()).toMatchObject({ durationMs: 100, reps: 0, repScores: [] });
     expect(r.summary().faultCounts).toEqual({});
+    expect(r.quality().range).toEqual([]);
+  });
+
+  it("a rep's beginning is told from the set's first picture, whenever the camera's clock began (65i-b)", () => {
+    const r = record();
+    r.add(frame(50_000));
+    r.add(frame(54_000, true, { ...rep("counted", ["fine"], 51_000, 53_000), bottom: 52_200 }));
+    expect(r.quality()).toMatchObject({ range: [100], at: [1000], outMs: [1200], backMs: [800] });
+  });
+
+  // Round one of 65k, T1: given the counted reps alone, the way back over a wobble goes untold, and the score parted from what is kept.
+  it("a rep that never came all the way back, over a wobble that was no rep: its score is the kept numbers' own", () => {
+    const r = record();
+    const one = (verdict: RepResult["verdict"], k: number, before: RepResult["drive"]["before"]): RepResult => ({ ...rep(verdict, [], 1000 * k, 1000 * k + 800), readings: { depth: 0.5 }, bottom: 1000 * k + 400, drive: { stood: 1, arm: null, place: 0, furthestSeen: true, cameBack: true, before, other: null } });
+    const after = (k: number, to: number) => [{ arm: null, start: 1000 * k, to }];
+    [one("counted", 0, []), one("counted", 1, after(0, 1)), one("counted", 2, after(1, 1)), one("counted", 3, after(2, 1)), one("other", 4, after(3, 0.7)), one("counted", 5, after(4, 0.8))].forEach((x, k) => {
+      r.add(frame(k, true, x));
+    });
+    expect([r.quality().range, r.summary().repScores]).toEqual([[100, 100, 100, 25, 100], [100, 100, 100, 25, 100]]);
   });
 
   it("the reps' scores, faults and pace: a mistake counted in a counted rep and in a refused one, never in a rep only short", () => {
@@ -92,7 +92,7 @@ describe("the set's record", () => {
     r.add(frame(3, true, rep("refused", ["made"])));
     r.add(frame(4, true, rep("counted", ["unseen", "unseen"], 5000, 5800)));
     const s = engineSetSummarySchema.parse(r.summary());
-    expect(s).toMatchObject({ setIndex: 2, reps: 3, repScores: [100, 50], avgFormScore: 75, tempoMsAvg: 1000 });
+    expect(s).toMatchObject({ setIndex: 2, reps: 3, repScores: [100, 50, 100], avgFormScore: 83, tempoMsAvg: 1000 });
     expect(s.faultCounts).toEqual({ m0: 2 });
   });
 
@@ -103,14 +103,14 @@ describe("the set's record", () => {
 });
 
 describe("the camera file's version, which a saved set names, is raised whenever its numbers change", () => {
-  it("both squat files, the camera file and its movement, are what version 5 was made from: change either and raise it here", () => {
+  it("both squat files, the camera file and its movement, are what version 8 was made from: change either and raise it here", () => {
     // Round one: the movement's numbers moved in this very job and nothing would have asked for the version to change.
     // Version 2 (53b-i): each checked mistake says what the coach says of it. Version 3 (52e): the numbers set again with
     // one middle for every tool and "15 a second" evenly spaced. Version 4 (54a): the coach's how-to. Version 5 (54b): the
     // movement's "feet stay in line", a squat jack's feet never counted as a squat.
     const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
     const made = createHash("sha256").update(text("exercises/squat.json")).update(text("movements/squat.json")).digest("hex");
-    expect([EXERCISE.version, made]).toEqual([6, "b8f13ea6ff1b47cb92430e1534779ccd2cc914dcb548dfb2d38696bd9ea7ea47"]);
+    expect([EXERCISE.version, made]).toEqual([8, "5fec934504a1b33e8afafe35e79c16cf8779ba9bc37f673e343b4411e7feea4d"]);
   });
 });
 
@@ -152,6 +152,16 @@ describe("real videos' summaries, every frame the matcher returns, pass the serv
     expect(s.durationMs).toBe(Math.round(end - first));
     expect(s.watchedMs ?? 0).toBeLessThanOrEqual(s.durationMs);
     expect(s.watchedMs ?? 0).toBeGreaterThan(0.9 * s.durationMs);
+    // Each counted rep's numbers beside its score (65i-b): the same reps, one after another, each inside the set.
+    const n = record.quality();
+    expect([n.range, n.tempo, n.depth, n.back ?? [], n.at, n.outMs, n.backMs].map((list) => list.length)).toEqual(Array.from({ length: 7 }, () => s.reps));
+    // Each came back as the first ones did, and of the last nobody asks: the reps not counted are given to the score too (65k).
+    expect([n.back?.slice(0, -1).every((v) => v === null || v >= 90), n.back?.at(-1) ?? null]).toEqual([true, null]);
+    n.at.forEach((start, k) => {
+      expect(start).toBeGreaterThanOrEqual(k === 0 ? 0 : (n.at[k - 1] ?? 0) + (n.outMs[k - 1] ?? 0) + (n.backMs[k - 1] ?? 0) - 2);
+      expect(start + (n.outMs[k] ?? 0) + (n.backMs[k] ?? 0)).toBeLessThanOrEqual(s.durationMs + 2);
+      expect(Math.min(n.outMs[k] ?? 0, n.backMs[k] ?? 0)).toBeGreaterThan(100);
+    });
   });
 
   it("side on, every counted rep scored on the lean; facing the phone, on the knees", () => {

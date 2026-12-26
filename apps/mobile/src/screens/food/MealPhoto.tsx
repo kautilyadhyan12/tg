@@ -14,7 +14,7 @@ import {
   labelDraftSchema,
   labelFoodsSchema,
   photoScansLeftSchema,
-  SCAN_PACK,
+  MOST_SCANS_A_DAY,
   scanPacksViewSchema,
   type LabelDraft,
   type PhotoScansLeft,
@@ -458,7 +458,7 @@ function Camera({
   const me = state.kind === "in" ? state.user.id : null;
   const store = usePurchaseStore();
   // Nothing is offered where the store sells this person nothing (round one, L2): a build with no store, or an account the
-  // store has answered has no product (its country is not India).
+  // store has answered has no product.
   const sells = store !== null && packSold?.unsold !== true;
   const { now: proNow } = useProState();
   const [mode, setMode] = useState<CameraMode>(startMode);
@@ -618,8 +618,8 @@ function Camera({
   const offer =
     packWaiting !== null ? (
       <Button label={PACK_WORDS.checkAgain} kind="soft" compact busy={checking} onPress={() => void checkPaid(packWaiting)} style={styles.centreSelf} />
-    ) : foot.offer === "buy" ? (
-      <Button label={buttonWords(packSold?.price == null ? null : wholePrice(packSold.price))} icon="plus" kind="soft" compact onPress={() => { setBuying(true); }} style={styles.centreSelf} />
+    ) : foot.offer === "buy" && packs !== null ? (
+      <Button label={buttonWords(packs.onSale.scans, packSold?.price == null ? null : wholePrice(packSold.price))} icon="plus" kind="soft" compact onPress={() => { setBuying(true); }} style={styles.centreSelf} />
     ) : foot.offer === "see_pro" ? (
       <SeeProButton />
     ) : null;
@@ -767,7 +767,8 @@ function Camera({
         open={buying}
         ownADay={scans !== null && scans.window === "day" ? scans.limit : null}
         trialScans={scans !== null && scans.window === "trial" ? scans.limit : null}
-        mostADay={packs?.mostADay ?? SCAN_PACK.mostADay}
+        mostADay={packs?.mostADay ?? MOST_SCANS_A_DAY}
+        onSale={packs?.onSale ?? null}
         before={packs?.left ?? 0}
         waiting={packWaiting}
         onClose={() => { setBuying(false); }}

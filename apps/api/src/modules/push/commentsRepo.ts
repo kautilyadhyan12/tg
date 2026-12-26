@@ -2,6 +2,8 @@
 // `gym_post_comment_notices` (migration 0196) for sending. A new comment writes who it is owed to
 // (`commentsRepo.insertComment`); the worker sends it here.
 import type { Sql, TransactionSql } from "postgres";
+import { inRunFor } from "./repo.js";
+import type { PhoneKind } from "./sender.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -29,9 +31,9 @@ export interface CommentPairMark {
  *  pages on past those that wait, so they never hold up the rest. */
 export async function pendingCommentPairs(
   sql: SqlOrTx,
-  input: { since: Date; toldSince: Date; claimedBefore: Date; limit: number; after: CommentPairMark | null; gymIds?: readonly string[] | undefined },
+  input: { now: Date; since: Date; toldSince: Date; claimedBefore: Date; limit: number; after: CommentPairMark | null; phones?: PhoneKind | undefined; gymIds?: readonly string[] | undefined },
 ): Promise<CommentPair[]> {
-  const { since, toldSince, claimedBefore, limit, after, gymIds } = input;
+  const { now, since, toldSince, claimedBefore, limit, after, phones, gymIds } = input;
   const gyms = gymIds === undefined ? null : [...gymIds];
   const rows = await sql<{ user_id: string; gym_id: string; user_zone: string | null; gym_zone: string; fresh: boolean; told_lately: boolean; busy: boolean; first: string }[]>`
     SELECT x.user_id, x.gym_id, u.timezone AS user_zone, g.timezone AS gym_zone,
@@ -50,7 +52,8 @@ export async function pendingCommentPairs(
     JOIN gyms g ON g.id = x.gym_id
     WHERE x.done_at IS NULL AND (${gyms}::uuid[] IS NULL OR x.gym_id = ANY(${gyms}::uuid[]))
     GROUP BY x.user_id, x.gym_id, u.timezone, g.timezone
-    ${after === null ? sql`` : sql`HAVING (min(x.created_at), x.user_id, x.gym_id) > (${after.at}::timestamptz, ${after.userId}::uuid, ${after.gymId}::uuid)`}
+    HAVING ${inRunFor(sql, sql`x.user_id`, phones, now)}
+      ${after === null ? sql`` : sql`AND (min(x.created_at), x.user_id, x.gym_id) > (${after.at}::timestamptz, ${after.userId}::uuid, ${after.gymId}::uuid)`}
     ORDER BY min(x.created_at), x.user_id, x.gym_id
     LIMIT ${limit}`;
   return rows.map((r) => ({

@@ -4,7 +4,7 @@
 // The worst thing this job could do to a real person: a reminder reaching a phone after its owner
 // switched it off, or reaching somebody else's phone. Those are first.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { remindersResponseSchema, verifyCodePhoneResponseSchema, type PhoneSessionTokens, type ReminderKind } from "@app/shared";
 import { buildApp } from "../src/app.js";
@@ -173,6 +173,24 @@ d("the workout and meal reminders (real Postgres)", () => {
     expect(sentTo(asha.token)).toEqual([]);
     expect(sentTo(ravi.token)).toHaveLength(1);
     expect(sent).toHaveLength(1);
+  }, TIMEOUT_MS);
+
+  // The two passes over the iPhone (41k-iii, H2 and H3): each kind of phone has its own run.
+  it("an iPhone's reminder is told by the iPhones' run alone, and Android's by Android's, whatever Apple says", async () => {
+    const [asha, ravi] = [await phone("kinds-asha"), await phone("kinds-ravi")];
+    const ravis = createHash("sha256").update(randomUUID()).digest("hex");
+    expect((await request("PUT", "/v1/push-tokens", { bearer: ravi.accessToken, payload: { token: ravis, platform: "ios" } })).statusCode).toBe(200);
+    await set(asha, "workout", "17:10");
+    await set(ravi, "workout", "17:10");
+    sent.length = 0;
+    const run = (phones: "android" | "iphone", at: Date, with_: PushSender = sender) => sendTrainingReminders({ sql, sender: with_, now: () => at, phones, userIds: [asha.userId, ravi.userId] });
+    await Promise.all([run("iphone", india(17, 10), { send: () => Promise.resolve("failed") }), run("android", india(17, 10))]);
+    expect(sent.map((m) => m.token)).toEqual([asha.token]);
+    expect((await run("android", india(17, 11))).sent).toBe(0);
+    expect(await run("iphone", india(17, 11), { send: () => Promise.reject(new Error("asked while resting")), resting: () => true })).toMatchObject({ sent: 0, failed: 0, waiting: 1 });
+    await run("iphone", india(17, 11));
+    await run("iphone", india(17, 12));
+    expect(sent.map((m) => m.token)).toEqual([asha.token, ravis]);
   }, TIMEOUT_MS);
 
   it("after a sign-out, and with somebody else signed in on that phone, the reminder goes nowhere", async () => {

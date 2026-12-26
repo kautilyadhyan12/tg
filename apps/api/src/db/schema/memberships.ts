@@ -23,7 +23,7 @@ import {
 import { createdAt } from "./common.js";
 import { gymClassTypes } from "./classes.js";
 import { gymMemberListEntries } from "./memberList.js";
-import { gymTaxRates } from "./tax.js";
+import { gymTaxDetails, gymTaxRates } from "./tax.js";
 import { gyms } from "./tenancy.js";
 import { users } from "./identity.js";
 
@@ -542,9 +542,12 @@ export const gymMemberPayments = pgTable(
      *  blanks the name first and marks `paidByDeleted`, as a payment's own person deleted reads. */
     paidByEntryId: uuid("paid_by_entry_id"),
     paidByDeleted: boolean("paid_by_deleted").notNull().default(false),
+    /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
+    taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({ name: "gym_member_payments_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
     check("gym_member_payments_paid_by_name_check", sql`${t.paidByName} IS NULL OR char_length(${t.paidByName}) <= 120`),
     check("gym_member_payments_paid_by_check", sql`NOT ${t.paidByDeleted} OR (${t.paidByName} IS NULL AND ${t.paidByEntryId} IS NULL)`),
     // Its `(gym_id, paid_by_entry_id)` key to the gym's list, ON DELETE SET NULL (paid_by_entry_id),
@@ -599,9 +602,12 @@ export const gymMemberRefunds = pgTable(
     voidReason: text("void_reason"),
     /** Its receipt's number, the gym's own (0114; 18g-i). */
     receiptNumber: integer("receipt_number").notNull(),
+    /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
+    taxDetailsId: uuid("tax_details_id"),
     createdAt: createdAt(),
   },
   (t) => [
+    foreignKey({ name: "gym_member_refunds_tax_details_fk", columns: [t.gymId, t.taxDetailsId], foreignColumns: [gymTaxDetails.gymId, gymTaxDetails.id] }),
     check(
       "gym_member_refunds_void_reason_check",
       sql`${t.voidReason} IS NULL OR (${t.undoneAt} IS NOT NULL AND ${t.voidReason} IN ('mistake','wrong_amount','other','square_failed','in_square'))`,

@@ -6,7 +6,7 @@
 // The worst thing this job could do to a real person: tell somebody "you have a place" in a class
 // they are not booked into, so they turn up to a full class; or move somebody in and never tell
 // them, so they miss it and are counted a no-show. Those are first.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { gymPlacePushDataSchema, verifyCodePhoneResponseSchema, type PhoneSessionTokens } from "@app/shared";
@@ -294,6 +294,31 @@ d("a place in a class or an event, told to the phone (real Postgres)", () => {
     expect(sentTo(bina)).toHaveLength(0);
   });
 
+  // The two passes over the iPhone (41k-iii, H2 and H3): each kind of phone has its own run.
+  it("an iPhone's place is told by the iPhones' run alone, and Android's by Android's, whatever Apple says", { timeout: T }, async () => {
+    clock = NOON;
+    fresh();
+    const [asha, bina, chen] = [await member(gym, "asha"), await member(gym, "bina"), await member(gym, "chen")];
+    const chens = createHash("sha256").update(randomUUID()).digest("hex");
+    expect((await request("PUT", "/v1/push-tokens", { bearer: chen.accessToken, payload: { token: chens, platform: "ios" } })).statusCode).toBe(200);
+    const flow = await classAt(gym, 7, 1);
+    await book(gym, asha, flow);
+    await book(gym, bina, flow, true);
+    await book(gym, chen, flow, true);
+    await cancel(gym, asha, flow);
+    const run = (phones: "android" | "iphone", with_: PushSender = sender) => sendPlaceNotifications({ sql, sender: with_, now: () => new Date(clock), phones, gymIds });
+    // Apple not answering: nothing of Chen's is lost, and Bina is told.
+    await Promise.all([run("iphone", { send: () => Promise.resolve("failed") }), run("android")]);
+    expect(sent.map((m) => m.token)).toEqual([bina.phone]);
+    clock += 60_000;
+    expect((await run("android")).sent).toBe(0);
+    // Resting, she is left as she is; then told once.
+    expect(await run("iphone", { send: () => Promise.reject(new Error("asked while resting")), resting: () => true })).toMatchObject({ sent: 0, failed: 0, waiting: 1 });
+    await run("iphone");
+    await run("iphone");
+    expect(sent.map((m) => m.token)).toEqual([bina.phone, chens]);
+  });
+
   it("moved in, then the place is gone before the run: told nothing", { timeout: T }, async () => {
     clock = NOON;
     fresh();
@@ -562,7 +587,10 @@ d("a place in a class or an event, told to the phone (real Postgres)", () => {
     answers.set(bina.phone, "failed");
     expect((await sweep()).failed).toBe(1);
     answers.delete(bina.phone);
-    expect((await sweep()).sent).toBe(1);
+    fresh();
+    clock += 60_000;
+    await sweep();
+    expect(sentTo(bina)).toHaveLength(1);
 
     const yin = await classAt(gym, 4 * 24, 1);
     await book(gym, bina, yin);

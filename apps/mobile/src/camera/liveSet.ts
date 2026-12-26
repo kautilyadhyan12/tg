@@ -1,5 +1,5 @@
-import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, worksOf, type CameraCounts, type MatchFrame, type Say } from "@app/movement";
-import type { EngineSetSummary, ExerciseCamera, SeenPerson } from "@app/shared";
+import { COACH_LIMITS, CameraSet, Coach, HoldRecord, MATCH_LIMITS, PHONE_LIMITS, SetRecord, Stillness, inPicture, worksOf, type CameraCounts, type MatchFrame, type Say, type SetNumbers } from "@app/movement";
+import { FORM_GRADES, type EngineSetSummary, type ExerciseCamera, type SeenPerson } from "@app/shared";
 import { answerOf, frameOf } from "./poseFrame";
 import { HOW_TO_MS, SetUpGuide, adviceWords, guideWhen, placeWords, type Place } from "./setUpGuide";
 import { COACH_WORDS, wordsFor } from "./voice";
@@ -19,6 +19,8 @@ import { COACH_WORDS, wordsFor } from "./voice";
 // (Kd, 2026-12-01). From the moment it opens until their reps count, it says where the phone goes, and the person (53l,
 // `setUpGuide.ts`).
 
+/** The least form score the screen calls "Great". */
+const GREAT = FORM_GRADES[1].least;
 /** How long a counted rep's number stays green. */
 export const FLASH_MS = 600;
 /** How long a line stays at the foot, unless a counted rep comes first. */
@@ -186,6 +188,14 @@ const NOT_SEEN: ReadonlySet<string> = new Set([LOST_WORDS, TURN_BACK_WORDS, WAIT
  *  after three other movements, 53n). The count is the digits'. */
 const SHOWN: ReadonlySet<Say["kind"]> = new Set(["correction", "better", "counts now", "good form"]);
 
+/** What a set the camera counted leaves (`LiveSet.end`). */
+export interface SetEnd {
+  readonly reps: number;
+  readonly summary: EngineSetSummary | null;
+  readonly numbers: SetNumbers | null;
+  readonly say: Say | null;
+}
+
 export class LiveSet {
   private readonly camera: CameraSet;
   private readonly coach: Coach;
@@ -233,7 +243,7 @@ export class LiveSet {
   /** Since when the camera has had the person, counting, with nothing to wait for (`HAD_MS`), in a row; null otherwise. */
   private hadSince: number | null = null;
   private view: LiveView = NO_VIEW;
-  private ended: { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } | null = null;
+  private ended: SetEnd | null = null;
 
   /** `exercise`: the exercise's camera file, when it has one, which its summary and its corrections need; `set`: the set's
    *  number, from 1; `howTo`: whether this is the first set of its exercise the camera counts, where the coach says the
@@ -475,14 +485,19 @@ export class LiveSet {
   }
 
   /** The set has ended: a rep held at its far end, or a hold going on, is judged at the last answer, once. The reps the
-   *  camera counted in all, the set's summary (§2.4) where the exercise has a camera file (null otherwise), and the
-   *  coach's "Set complete.", never with "Great form." when `byHand`: the count is not the camera's alone. */
-  end(byHand = false): { readonly reps: number; readonly summary: EngineSetSummary | null; readonly say: Say | null } {
+   *  camera counted in all, the set's summary (§2.4) where the exercise has a camera file (null otherwise), each counted rep's
+   *  numbers beside it (65i-b; null for a hold, which has no reps), and the coach's "Set complete.", never with "Great form."
+   *  when `byHand` (the count is not the camera's alone), nor where the set's form score, on the screen a moment later, is graded under "Great" (65i-a). */
+  end(byHand = false): SetEnd {
     if (this.ended === null) {
       const last = this.camera.finish();
       if (this.record instanceof SetRecord) for (const match of last.matches) this.record.add(match);
       if (this.record instanceof HoldRecord && last.hold !== null) this.record.add(last.hold);
-      this.ended = { reps: last.match?.count ?? this.view.reps, summary: this.record?.summary() ?? null, say: this.coach.end(Math.max(0, this.lastT), byHand) };
+      const summary = this.record?.summary() ?? null;
+      const score = summary?.avgFormScore ?? null;
+      const less = score !== null && score < GREAT;
+      const numbers = this.record instanceof SetRecord ? this.record.quality() : null;
+      this.ended = { reps: last.match?.count ?? this.view.reps, summary, numbers, say: this.coach.end(Math.max(0, this.lastT), byHand || less) };
     }
     return this.ended;
   }

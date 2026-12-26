@@ -8,11 +8,14 @@ import type { AppleTokenService } from "./apple.js";
 import type { AppleTokenBox } from "./appleTokenBox.js";
 import * as repo from "./repo.js";
 
-/** Long enough for Apple's slowest answer, so a second worker never sends the same one. */
-const LEASE_MS = 2 * 60_000;
+/** Longer than a whole run at Apple's slowest (50 answers of 5 seconds), so a second worker never sends the same one. */
+const LEASE_MS = 10 * 60_000;
 const BATCH = 50;
 /** Tried again after 1, 2, 4 … minutes, at most six hours apart, and let go after 40 tries (about eight days). */
 const MOST_GAP_MS = 6 * 60 * 60_000;
+/** One that does not open under the server's key is put off a day at a time, so the right key put back within the 40
+ *  tries still sends it: a wrong or lost setting never empties the list (the two passes, integrity L3, security L1). */
+const UNREADABLE_GAP_MS = 24 * 60 * 60_000;
 export const APPLE_FORGET_MOST_TRIES = 40;
 
 export interface AppleForgetsRun {
@@ -28,14 +31,20 @@ export async function sendAppleForgets(deps: {
   now: () => Date;
 }): Promise<AppleForgetsRun> {
   const run: AppleForgetsRun = { forgotten: 0, later: 0, givenUp: 0 };
+  let unreadable = 0;
   const owed = await repo.claimDueForgets(deps.sql, deps.now(), LEASE_MS, BATCH);
   for (const forget of owed) {
     const token = deps.apple.box.open(forget.sealedToken);
     if (token === null) {
-      // Locked under another key: nothing can ever send it.
-      deps.log.error({ event: "auth.apple.forget_unreadable" }, "a token owed to Apple does not open under APPLE_SIGN_IN_TOKENS_KEY");
-      await repo.finishForget(deps.sql, forget.id);
-      run.givenUp += 1;
+      // Locked under another key: kept for the right one.
+      unreadable += 1;
+      if (forget.tries + 1 >= APPLE_FORGET_MOST_TRIES) {
+        await repo.finishForget(deps.sql, forget.id);
+        run.givenUp += 1;
+      } else {
+        await repo.deferForget(deps.sql, forget.id, new Date(deps.now().getTime() + UNREADABLE_GAP_MS));
+        run.later += 1;
+      }
       continue;
     }
     const answer = await deps.apple.tokens.revoke(token);
@@ -54,6 +63,12 @@ export async function sendAppleForgets(deps: {
     const gap = Math.min(2 ** forget.tries * 60_000, MOST_GAP_MS);
     await repo.deferForget(deps.sql, forget.id, new Date(deps.now().getTime() + gap));
     run.later += 1;
+  }
+  if (unreadable > 0) {
+    deps.log.error(
+      { event: "auth.apple.forget_unreadable", count: unreadable, givenUp: run.givenUp },
+      "tokens owed to Apple do not open under APPLE_SIGN_IN_TOKENS_KEY: put the key they were locked with back",
+    );
   }
   return run;
 }

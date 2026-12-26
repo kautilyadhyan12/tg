@@ -96,6 +96,12 @@ export function createApnsSender(deps: {
     return made;
   };
 
+  /** Not used again: ended once what is still out on it is done. */
+  const letGo = (origin: string, made: http2.ClientHttp2Session) => {
+    if (sessions.get(origin) === made) sessions.delete(origin);
+    if (!made.closed && !made.destroyed) made.close();
+  };
+
   const ask = (origin: string, headers: http2.OutgoingHttpHeaders, body: string): Promise<{ status: number; answer: string } | null> =>
     new Promise((resolve) => {
       let done = false;
@@ -105,8 +111,10 @@ export function createApnsSender(deps: {
         resolve(result);
       };
       let request: http2.ClientHttp2Stream;
+      let made: http2.ClientHttp2Session;
       try {
-        request = session(origin).request(headers);
+        made = session(origin);
+        request = made.request(headers);
       } catch {
         sessions.delete(origin);
         finish(null);
@@ -117,6 +125,10 @@ export function createApnsSender(deps: {
       let size = 0;
       request.setTimeout(timeoutMs, () => {
         request.close(http2.constants.NGHTTP2_CANCEL);
+        // A connection that went silent (a network that dropped it with no word) stays open here, and would take every
+        // later send with it: the next one opens another. Sends still out on this one finish or time out by themselves
+        // (the two passes, H4).
+        letGo(origin, made);
         finish(null);
       });
       request.on("response", (answer) => {

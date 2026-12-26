@@ -163,5 +163,38 @@
       },
       "from": "Set by movement-check from its standard, 1.2 (its source beside it), used as it is. The people's furthest rep reads 0.95."
     }
-  ]
+  ],
+  "quality": {
+    "range": {
+      "room": 0.12,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.12 of their set's own best (80 reps of 3 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Not lowered all the way",
+      "next": "Lower the weight all the way down every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0 of where their set's first ones did, as a share of how far they go (40 reps of 2 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "legs still",
+        "room": 0.45,
+        "said": "Legs moved",
+        "next": "Keep your legs still as you raise.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.1 of the rule's line or less (60 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      },
+      {
+        "rule": "hips stay",
+        "room": 0.5,
+        "said": "Hips moved",
+        "next": "Keep your hips still as you raise.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.5 of the rule's line or less (60 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
 }

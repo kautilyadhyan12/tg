@@ -40,21 +40,42 @@ where they live, never by value: the reviewers' pair is `~/.kwazo/review.txt` on
 
 Verify: the release reads "Available to testers" on the Alpha track, and a tester's Play Store offers the new version.
 
-### The first version that sells KWAZO Pro and extra photo scans (ROADMAP 21i-iii; Kd, 2026-12-16)
+### The first version that sells KWAZO Pro and extra photo scans (ROADMAP 21i-iii; Kd, 2026-12-16 and 2026-12-25)
 
-Before step 2 sends it to testers, and with the live server on the same commit:
+What each thing costs is `packages/shared/src/storePrices.ts` (`rulings/2026-12-25-india-pro-price-plan.md`,
+`rulings/2026-12-25-21l.md`): KWAZO Pro $7.99 a month and $69.99 a year, in India ₹199 and ₹1,499; 150 extra photo scans
+$1.99, in India ₹99.
+
+Before step 2 sends it to testers, and with the live server on the same commit (the server first: it is what tells the phone
+which product to sell). Once a pack of 150 is sold, the live server is never put back to a commit from before 21l (pull request
+906): the older rule would take the 150 back as refunded.
+
+0. **Google's 15 % fee.** On KWAZO Pro Google takes 15 % by itself; on a one-time product only from a developer enrolled in its
+   15 % service fee tier, otherwise 30 % (Google, "Service fees" and "Enroll in the 15% service fee tier", read 2026-12-25; at
+   30 % the ₹99 still leaves ₹38 in the worst case). Play Console → the **Associated developer accounts** page → create an
+   **Account Group**, say whether Kd has other developer accounts, accept the tier's terms. It needs his payments profile. Kd's own.
 
 1. **Test and release** → **Testing** → **Internal testing** → **Create new release** → upload the `.aab` → **Save** and roll
    it out to internal testing alone. Google lets products be made only once a file that takes payments is uploaded.
-2. **Monetize with Play** → **Products** → **One-time products** → **Create**: product id `kwazo_scans_100`, ₹49, sold in India
-   alone; **Activate**. **Settings** → **License testing**: the phone's Google account.
-3. RevenueCat → KWAZO (Play Store) → the product `kwazo_scans_100`, type **Consumable**, attached to no entitlement.
-4. On the phone, the internal test's version, signed in as a member of a business on India's price list with today's scans
+2. **Monetize with Play** → **Products** → **One-time products** → **Create**: product id `kwazo_scans_150`, price $1.99, every
+   other country converted from it by Google, then India's own typed by hand, ₹99; sold in every country; **Activate**. Its
+   buy option must read **Backwards compatible** (Google marks the first one made so by itself; RevenueCat's staff say its package
+   shows no other). **Settings** → **License testing**: the phone's Google account.
+   **Monetize with Play** → **Products** → **Subscriptions** → `kwazo_pro`: base plan `monthly` at $7.99 and `yearly` at $69.99,
+   every other country converted by Google; then India's own typed by hand, ₹199 and ₹1,499; **Activate** each base plan.
+3. RevenueCat → KWAZO (Play Store) → the product `kwazo_scans_150`, type **Consumable**, attached to no entitlement; and
+   `kwazo_pro`'s two base plans, `monthly` and `yearly`, each attached to the entitlement `pro` and put in the default offering, in
+   its **Monthly** and **Annual** packages. The KWAZO Pro page reads its two prices from that offering: without it, no price shows.
+   Read the prices back by eye with Kd, before anybody buys, and write down what each says: Play Console's price table for the
+   three prices in **India** and the **United States** against `storePrices.ts`; whether they hold tax inside. The camera's box
+   on Kd's phone (step 4) must say ₹99, and KWAZO Pro's page on Kd's phone (an Indian Google account) must say ₹199 and ₹1,499: if it says any
+   other, stop. Read Google's own page that day on subscriptions in India (a limit on their price, none on ours is known).
+4. On the phone, the internal test's version, signed in as a member of a paying business, in any country, with today's scans
    used: buy one pack (a licence tester pays nothing), scan once, then refund it (RevenueCat → the customer → the purchase →
    **Refund**). Read the person's record after each step (`GET https://api.revenuecat.com/v1/subscribers/<store id>`, its
    `non_subscriptions`, with the secret key in `~/.kwazo/revenuecat-secret.txt`, never printed; the store id is the person's
    `store_id` in the live database's `store_people`, never their KWAZO id) and
-   `GET /v1/nutrition/scan-packs`: 100 after the purchase, 99 after the scan, 0 after the refund. If RevenueCat keeps the
+   `GET /v1/nutrition/scan-packs`: 150 after the purchase, 149 after the scan, 0 after the refund. If RevenueCat keeps the
    refunded purchase in `non_subscriptions`, stop: the server must read refunds another way before any tester gets Buy.
 5. KWAZO Pro on the same phone, signed in as somebody in no business: buy **Monthly** as the licence tester; RevenueCat's
    record must hold `kwazo_pro` with `product_plan_identifier` `monthly`, and Settings must say KWAZO Pro. Cancel it, let it

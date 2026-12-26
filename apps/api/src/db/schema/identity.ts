@@ -81,6 +81,8 @@ export const authIdentities = pgTable(
     /** Apple's refresh token for this sign-in, locked (auth/appleTokenBox.ts): what tells Apple to forget KWAZO when
      *  the account is deleted (0283). Apple's links alone; never exported, never logged. */
     sealedRefreshToken: text("sealed_refresh_token"),
+    /** 0299: when the sign-in that token came from was made, so a late one never replaces a newer one's. */
+    tokenAt: timestamp("token_at", { withTimezone: true }),
   },
   (t) => [
     unique("auth_identities_provider_subject_uq").on(t.provider, t.subject),

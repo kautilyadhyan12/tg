@@ -223,7 +223,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
       // that follows will bring it level. Moving it here is what made the first
       // version of this fix revert the boxes to the pre-save row.
       // The postal address rides beside the gym on this answer, as members never read it.
-      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null };
+      const answered = { ...serverOrg, ...res.data?.org, postalAddress: res.data?.postalAddress ?? null, billingMobile: res.data?.billingMobile ?? null, taxDetails: res.data?.taxDetails ?? null };
       setServerOrg(answered);
       setDraft(gymDetailsDraft(answered));
       setSaved(true);
@@ -252,7 +252,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   };
 
   return (
-    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations show.`}>
+    <SettingsCard title={`${words.itCap} details`} sub={`Your ${words.it}'s name, where it is, the time zone its day ends on, and the postal address your invitations and receipts show.`}>
       <form onSubmit={save} className="c-stack" style={{ gap: 20 }}>
         {/* ABOVE THE BOXES, so it is read before somebody types rather than after they have
             found Save dead. The boxes stay live (the shared `Select` has no disabled state);
@@ -270,21 +270,18 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         <Field label="Country" id={SETTINGS_SECTION.country}>
           <Select newLook value={draft.country} onChange={(value) => edit('country', value)} options={countries} ariaLabel="Country" placeholder="Choose a country" />
         </Field>
-        {/* WHAT THE GYM IS BILLED IN, ALWAYS: the server derives it and every row has one, so it
-            is right even on a gym whose country was never stored. */}
-        <div className="c-callout c-callout-info c-stack-xs">
-          <p className="c-s14 c-t1">
-            Your {words.it} is billed in {org.currencyDisplay}. We work that out from your country — you can&apos;t set it here.
-          </p>
-          {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
-          {countryOnRecord ? null : (
-            /* TRUE, AND NOT A DEFECT: gyms created before the country column existed have
-               none, and the fix is one save away. */
-            <p className="c-s14 c-t1">
-              We don&apos;t have your country on record — this {words.it} was set up before we started keeping it. Choose it here and we&apos;ll remember it.
-            </p>
-          )}
-        </div>
+        {closedCountry === null && countryOnRecord ? null : (
+          <div className="c-callout c-callout-info c-stack-xs">
+            {closedCountry === null ? null : <p className="c-s14 c-t1">{closedCountry}</p>}
+            {countryOnRecord ? null : (
+              /* TRUE, AND NOT A DEFECT: gyms created before the country column existed have
+                 none, and the fix is one save away. */
+              <p className="c-s14 c-t1">
+                We don&apos;t have your country on record — this {words.it} was set up before we started keeping it. Choose it here and we&apos;ll remember it.
+              </p>
+            )}
+          </div>
+        )}
 
         <Field label="Time zone">
           {zones.length > 0 ? (
@@ -307,7 +304,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
         <Field
           label="Postal address"
           id={SETTINGS_SECTION.postalAddress}
-          hint={`Printed at the foot of every invitation email, as the law asks. You can't invite ${words.people} until it's here.${website.address ? ` ${SHOWN_ON_WEBSITE}` : ''}`}
+          hint={`Shown on your receipts, and at the foot of every invitation email as the law asks. You can't invite ${words.people} until it's here.${website.address ? ` ${SHOWN_ON_WEBSITE}` : ''}`}
         >
           <textarea
             value={draft.postalAddress}

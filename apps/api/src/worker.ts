@@ -25,15 +25,11 @@ import { Redis } from "ioredis";
 import pino from "pino";
 import postgres from "postgres";
 import { loadConfig } from "./config.js";
+import { pushMinute } from "./modules/push/minute.js";
+import { NO_KEY_SENDER, PHONE_KINDS, type PhoneKind } from "./modules/push/sender.js";
 import { pushSendersFrom } from "./modules/push/start.js";
 import { appleTokensFrom } from "./modules/auth/apple.js";
 import { sendAppleForgets } from "./modules/auth/appleForgets.js";
-import { sendCommentNotifications } from "./modules/push/commentsSweep.js";
-import { sendPaymentNotifications } from "./modules/push/paymentsSweep.js";
-import { sendPlaceNotifications } from "./modules/push/placesSweep.js";
-import { sendGymMessageNotifications } from "./modules/push/sweep.js";
-import { sendTrainingReminders } from "./modules/reminders/sweep.js";
-import { sendTrainingNudges } from "./modules/reminders/nudges.js";
 import { createResendEmailReader, createResendInviteTransport, createResendTransport } from "./email/resend.js";
 import { cachedMailDomainCheck, systemResolver } from "./modules/orgs/invites/mailDomain.js";
 import { operatorTeller } from "./modules/orgs/invites/operatorNote.js";
@@ -993,161 +989,56 @@ if (square === null) {
   });
 }
 
-// PHONE NOTIFICATIONS (ROADMAP Stage 5 items 18b-i and 41j-ii). Their own queue, every minute: a gym's new
-// messages told to the phones of the people they are for, one notification a gym. The rows are the
-// queue. Android's go through Firebase, an iPhone's through Apple: each only when its key file is set.
-export const PUSH_QUEUE = "push";
-export const PUSH_GYM_MESSAGES_JOB = "push.gym_messages";
+// PHONE NOTIFICATIONS (ROADMAP Stage 5 items 18b-i, 41j-ii and 41k-iii). Every minute, one queue for each kind of phone,
+// so the two are told side by side and neither waits on the other's service: Android's go through Firebase, an iPhone's
+// through Apple. The rows are the queue. A kind the server has no key for is told nothing, and what grows too old to tell
+// is still taken off.
+export const PUSH_QUEUES: Record<PhoneKind, string> = { android: "push", iphone: "push-iphone" };
+export const PUSH_JOB = "push.gym_messages";
 
 const push = pushSendersFrom(config, { now: () => new Date() });
-const appleSender = push.apple;
-let pushQueue: Queue | null = null;
-let pushWorker: Worker | null = null;
-if (!push.android) {
+const pushQueues: Queue[] = [];
+const pushWorkers: Worker[] = [];
+if (push.senders.android === null) {
   log.warn({ event: "worker.push_off" }, "Android notifications are not sent: FIREBASE_SERVICE_ACCOUNT_FILE is missing");
 }
-if (appleSender === null) {
+if (push.senders.iphone === null) {
   log.warn({ event: "worker.push_off_iphone" }, "iPhone notifications are not sent: APNS_KEY_FILE, APNS_KEY_ID and APNS_TEAM_ID are missing");
 }
-if (push.sender !== null) {
-  const pushSender = push.sender;
-  pushQueue = new Queue(PUSH_QUEUE, { connection });
-  try {
-    await pushQueue.upsertJobScheduler(
-      PUSH_GYM_MESSAGES_JOB,
-      { every: 60_000 },
-      {
-        name: PUSH_GYM_MESSAGES_JOB,
-        // Each (person, gym) is claimed before it is sent, so a retry or a second run sends nothing twice.
-        opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+if (PHONE_KINDS.some((phones) => push.senders[phones] !== null)) {
+  for (const phones of PHONE_KINDS) {
+    const name = PUSH_QUEUES[phones];
+    const sender = push.senders[phones] ?? NO_KEY_SENDER;
+    const pushQueue = new Queue(name, { connection });
+    pushQueues.push(pushQueue);
+    try {
+      await pushQueue.upsertJobScheduler(
+        PUSH_JOB,
+        { every: 60_000 },
+        {
+          name: PUSH_JOB,
+          // Each notification is claimed before it is sent, so a retry or a second run sends nothing twice.
+          opts: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 200 } },
+        },
+      );
+    } catch (err) {
+      log.fatal({ err }, "failed to register the phone notifications schedule");
+      process.exit(1);
+    }
+    const pushWorker = new Worker(
+      name,
+      async (job) => {
+        if (job.name !== PUSH_JOB) throw new Error(`unknown job on ${name}: ${job.name}`);
+        await pushMinute({ sql, sender, phones, now: () => new Date(), log });
       },
+      { connection },
     );
-  } catch (err) {
-    log.fatal({ err }, "failed to register the phone notifications schedule");
-    process.exit(1);
+    pushWorker.on("failed", (job, err) => {
+      Sentry.captureException(scrubbedForSentry(err), { tags: { job: job?.name ?? "unknown", queue: name } });
+      log.error({ errName: err.name, errMessage: err.message, event: "job.failed", job: job?.name, jobId: job?.id, phones }, "job failed");
+    });
+    pushWorkers.push(pushWorker);
   }
-  pushWorker = new Worker(
-    PUSH_QUEUE,
-    async (job) => {
-      if (job.name !== PUSH_GYM_MESSAGES_JOB) throw new Error(`unknown job on ${PUSH_QUEUE}: ${job.name}`);
-      const startedAt = Date.now();
-      // Each in its own try, so one that keeps failing never stops the other (18b-ii-a).
-      let failure: Error | null = null;
-      try {
-        const run = await sendGymMessageNotifications({
-          sql,
-          sender: pushSender,
-          now: () => new Date(),
-          onError: (err) => {
-            const e = err instanceof Error ? err : new Error(String(err));
-            log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job: "push.messages" }, "a message notification failed and was kept for the next run");
-          },
-        });
-        if (run.sent + run.skipped + run.failed > 0) {
-          log.info({ ...run, durationMs: Date.now() - startedAt, event: "job.finished", job: job.name }, "job finished");
-        }
-      } catch (err) {
-        failure = err instanceof Error ? err : new Error(String(err));
-      }
-      // A place in a class or an event (18b-ii-a), in the same minute.
-      const placesStartedAt = Date.now();
-      try {
-        const placesRun = await sendPlaceNotifications({
-          sql,
-          sender: pushSender,
-          now: () => new Date(),
-          onError: (err) => {
-            const e = err instanceof Error ? err : new Error(String(err));
-            log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job: "push.places" }, "a place notification failed and was kept for the next run");
-          },
-        });
-        if (placesRun.sent + placesRun.skipped + placesRun.failed > 0) {
-          log.info({ ...placesRun, durationMs: Date.now() - placesStartedAt, event: "job.finished", job: "push.places" }, "job finished");
-        }
-      } catch (err) {
-        failure ??= err instanceof Error ? err : new Error(String(err));
-      }
-      // A comment or reply on the person's post (18b-ii-b), in the same minute.
-      const commentsStartedAt = Date.now();
-      try {
-        const commentsRun = await sendCommentNotifications({
-          sql,
-          sender: pushSender,
-          now: () => new Date(),
-          onError: (err) => {
-            const e = err instanceof Error ? err : new Error(String(err));
-            log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job: "push.comments" }, "a comment notification failed and was kept for the next run");
-          },
-        });
-        if (commentsRun.sent + commentsRun.skipped + commentsRun.failed > 0) {
-          log.info({ ...commentsRun, durationMs: Date.now() - commentsStartedAt, event: "job.finished", job: "push.comments" }, "job finished");
-        }
-      } catch (err) {
-        failure ??= err instanceof Error ? err : new Error(String(err));
-      }
-      // Payment received (20h), in the same minute.
-      const paymentsStartedAt = Date.now();
-      try {
-        const paymentsRun = await sendPaymentNotifications({
-          sql,
-          sender: pushSender,
-          now: () => new Date(),
-          onError: (err) => {
-            const e = err instanceof Error ? err : new Error(String(err));
-            log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job: "push.payments" }, "a payment notification failed and was kept for the next run");
-          },
-        });
-        if (paymentsRun.sent + paymentsRun.skipped + paymentsRun.failed > 0) {
-          log.info({ ...paymentsRun, durationMs: Date.now() - paymentsStartedAt, event: "job.finished", job: "push.payments" }, "job finished");
-        }
-      } catch (err) {
-        failure ??= err instanceof Error ? err : new Error(String(err));
-      }
-      // The workout and meal reminders the person set (19e-i), in the same minute.
-      const remindersStartedAt = Date.now();
-      try {
-        const remindersRun = await sendTrainingReminders({
-          sql,
-          sender: pushSender,
-          now: () => new Date(),
-          onError: (err) => {
-            const e = err instanceof Error ? err : new Error(String(err));
-            log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job: "push.reminders" }, "a reminder failed and was kept for the next run");
-          },
-        });
-        if (remindersRun.sent + remindersRun.skipped + remindersRun.failed > 0) {
-          log.info({ ...remindersRun, durationMs: Date.now() - remindersStartedAt, event: "job.finished", job: "push.reminders" }, "job finished");
-        }
-      } catch (err) {
-        failure ??= err instanceof Error ? err : new Error(String(err));
-      }
-      // The streak reminder, badges and the Sunday summary (19e-ii), after every other kind, so a
-      // notification sent in this same minute is seen by its two-hour rule.
-      const nudgesStartedAt = Date.now();
-      try {
-        const nudgesRun = await sendTrainingNudges({
-          sql,
-          sender: pushSender,
-          now: () => new Date(),
-          onError: (err) => {
-            const e = err instanceof Error ? err : new Error(String(err));
-            log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job: "push.nudges" }, "a streak, badge or summary notification failed and was kept for the next run");
-          },
-        });
-        if (nudgesRun.sent + nudgesRun.skipped + nudgesRun.failed > 0) {
-          log.info({ ...nudgesRun, durationMs: Date.now() - nudgesStartedAt, event: "job.finished", job: "push.nudges" }, "job finished");
-        }
-      } catch (err) {
-        failure ??= err instanceof Error ? err : new Error(String(err));
-      }
-      if (failure !== null) throw failure;
-    },
-    { connection },
-  );
-  pushWorker.on("failed", (job, err) => {
-    Sentry.captureException(scrubbedForSentry(err), { tags: { job: job?.name ?? "unknown", queue: PUSH_QUEUE } });
-    log.error({ errName: err.name, errMessage: err.message, event: "job.failed", job: job?.name, jobId: job?.id }, "job failed");
-  });
 }
 
 // SIGN IN WITH APPLE'S FORGETS (ROADMAP Stage 5 41k-i). Their own queue, every minute: each deleted account's Apple
@@ -1512,16 +1403,16 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       await billingWorker?.close();
       await paymentsWorker?.close();
       await storePlansWorker?.close();
-      await pushWorker?.close();
+      await Promise.all(pushWorkers.map((one) => one.close()));
       await forgetsWorker?.close();
       await queue.close();
       await invitesQueue?.close();
       await billingQueue?.close();
       await paymentsQueue?.close();
       await storePlansQueue?.close();
-      await pushQueue?.close();
+      await Promise.all(pushQueues.map((one) => one.close()));
       await forgetsQueue?.close();
-      appleSender?.close();
+      push.close();
       await connection.quit();
       await sql.end();
       // T3 round 3 minor: an exception captured moments before SIGTERM would

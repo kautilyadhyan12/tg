@@ -17,10 +17,10 @@ import {
   type ReminderKind,
 } from "@app/shared";
 import type { Sql } from "postgres";
-import type { PushSender } from "../push/sender.js";
+import type { PhoneKind, PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
 import { getPlanHealth } from "../users/service.js";
-import type { PushSweepResult } from "../push/sweep.js";
+import { tellPhones, type PushSweepResult } from "../push/tell.js";
 import { localClock, localHourOf, reminderZone } from "./clock.js";
 import * as repo from "./repo.js";
 
@@ -31,6 +31,8 @@ export async function sendTrainingReminders(deps: {
   sql: Sql;
   sender: PushSender;
   now: () => Date;
+  /** The kind of phone this run tells; undefined, both, for the tests of what it says. */
+  phones?: PhoneKind;
   /** For tests on a shared database. */
   userIds?: readonly string[];
   onError?: (err: unknown) => void;
@@ -42,7 +44,7 @@ export async function sendTrainingReminders(deps: {
 
   const zones = await repo.liveZones(sql, deps.userIds);
   const clocks = zones.map((zone) => ({ zone, ...localClock(zone === "" ? null : zone, now) }));
-  const owed = await repo.owedNear(sql, { clocks, before: REMINDER_DUE_MINUTES - 1, ahead: REMINDER_BUNDLE_MINUTES, userIds: deps.userIds });
+  const owed = await repo.owedNear(sql, { clocks, before: REMINDER_DUE_MINUTES - 1, ahead: REMINDER_BUNDLE_MINUTES, now, phones: deps.phones, userIds: deps.userIds });
   const byPerson = new Map<string, repo.OwedRow[]>();
   for (const row of owed) byPerson.set(row.userId, [...(byPerson.get(row.userId) ?? []), row]);
   const clockOf = new Map(clocks.map((c) => [c.zone, c]));
@@ -54,14 +56,15 @@ export async function sendTrainingReminders(deps: {
     // Only a reminder whose own time is now starts a notification; one due later in the hour joins it only
     // once that one is going, so nothing ever arrives early on its own.
     const dueNow = remindersDueNow(rows, clock.minute);
-    if (dueNow.length === 0) {
+    // So does one whose phone's service is resting.
+    if (dueNow.length === 0 || sender.resting?.() === true) {
       result.waiting += 1;
       return;
     }
     const taken = await repo.claim(sql, userId, dueNow, clock.day);
     if (taken.length === 0) return;
     const later: repo.Taken[] = [];
-    let reached = false;
+    const state = { reached: false, again: false };
     try {
       const zone = reminderZone(first.zone === "" ? null : first.zone);
       // Not opened for a week: nothing goes, and what came due pauses itself until they turn it on. The
@@ -91,40 +94,25 @@ export async function sendTrainingReminders(deps: {
         return;
       }
       const shown = reminderNotification(left);
-      const tokens = shown === null ? [] : await push.liveTokens(sql, userId, now, "training");
+      const tokens = shown === null ? [] : await push.liveTokens(sql, userId, now, "training", null);
       if (shown === null || tokens.length === 0) {
         result.skipped += 1;
         return;
       }
-      let failed = false;
-      for (const { token, platform } of tokens) {
-        const sent = await sender.send({
-          token,
-          platform,
-          userId,
-          title: shown.title,
-          body: shown.body,
-          tag: "training-reminder",
-          channelId: TRAINING_REMINDERS_CHANNEL.id,
-          data: { kind: "training_reminder", open: left.includes("workout") ? "workout" : "food" },
-        });
-        if (sent === "sent") {
-          result.sent += 1;
-          reached = true;
-        } else if (sent === "gone") {
-          await push.forgetToken(sql, userId, token);
-        } else {
-          result.failed += 1;
-          failed = true;
-        }
-      }
-      if (reached) await push.noteReached(sql, userId, now).catch(onError);
-      if (failed && !reached) await repo.unclaim(sql, userId, [...taken, ...later], clock.day);
+      const words = {
+        title: shown.title,
+        body: shown.body,
+        tag: "training-reminder",
+        channelId: TRAINING_REMINDERS_CHANNEL.id,
+        data: { kind: "training_reminder", open: left.includes("workout") ? "workout" : "food" },
+      };
+      await tellPhones({ sql, sender, now, result, onError }, userId, tokens, words, state);
+      if (state.again) await repo.unclaim(sql, userId, [...taken, ...later], clock.day);
     } catch (err) {
       // A failure after the claim: owed again unless a phone already has it; the rest of the run goes on.
       onError(err);
       result.failed += 1;
-      if (!reached) await repo.unclaim(sql, userId, [...taken, ...later], clock.day).catch(onError);
+      if (!state.reached) await repo.unclaim(sql, userId, [...taken, ...later], clock.day).catch(onError);
     }
   };
 

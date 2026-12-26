@@ -7,7 +7,7 @@
 // manually keeps no camera facts and never turns the camera on; in a rest, after Count this set myself, after the camera
 // stops and with the workout put away, there is no camera at all; and a real set of squats saves its numbers and nothing of
 // the body.
-import { exerciseVoiceOf, formGrade, setFormScore, voiceHeardSchema, type MovementFrame } from "@app/shared";
+import { exerciseVoiceOf, formGrade, setFormScore, setQualitySchema, voiceHeardSchema, workoutSaveSchema, type MovementFrame } from "@app/shared";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -271,10 +271,21 @@ describe("the worst thing first", () => {
     // Nothing of the body: the camera's facts are exactly these fields, numbers and the files' own words, and no other,
     // whatever it might be called.
     expect(Object.keys(first?.camera ?? {}).sort()).toEqual(["done", "engineVersion", "left", "summary"]);
-    expect(Object.keys(first?.camera?.summary ?? {}).sort()).toEqual(["definitionVersion", "faultCounts", "repScores", "romStats", "tempoMsAvg", "view", "watchedMs"]);
+    expect(Object.keys(first?.camera?.summary ?? {}).sort()).toEqual(["definitionVersion", "faultCounts", "quality", "repScores", "romStats", "tempoMsAvg", "view", "watchedMs"]);
+    // Each rep's numbers for the form report (65i-b), three of each: her three squats, one after another, each down and up again.
+    const { quality, ...summary } = (first?.camera?.summary ?? {}) as Record<string, unknown>;
+    expect(setQualitySchema.safeParse(quality).success).toBe(true);
+    const q = setQualitySchema.parse(quality);
+    expect(Object.keys(q).sort()).toEqual(["at", "back", "backMs", "depth", "outMs", "range", "short", "steadyRule", "stability", "technique", "tempo"].sort());
+    expect([q.range, q.tempo, q.depth, q.at, q.outMs, q.backMs].map((list) => list.length)).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(q.at).toEqual([...q.at].sort((a, b) => a - b));
+    // She stood all the way up after each; of the last nobody asks (65k).
+    expect([q.back?.slice(0, 2).every((v) => v !== null && v >= 90), q.back?.slice(2)]).toEqual([true, [null]]);
+    expect([...q.outMs, ...q.backMs].every((v) => v !== null && v > 200 && v < 5_000)).toBe(true);
+    // The whole workout is one the server takes.
+    expect(workoutSaveSchema.safeParse(JSON.parse(s.bodies[0] ?? "")).success).toBe(true);
     // And inside each list or table of them, numbers only.
-    const summary: Record<string, unknown> = first?.camera?.summary ?? {};
-    for (const v of Object.values(summary)) {
+    for (const v of [...Object.values(summary), ...Object.values({ ...q, back: q.back?.slice(0, 2) })]) {
       const inside: unknown[] = Array.isArray(v) ? v : typeof v === "object" && v !== null ? Object.values(v) : [];
       for (const one of inside) expect(typeof one).toBe("number");
     }
@@ -302,10 +313,9 @@ describe("the question", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Skip exercise" }));
     const box = within(await screen.findByTestId("camera-ask"));
     expect(box.queryByText(ASK_ONCE)).toBeNull();
-    // No mistake its camera checks yet (the squat jump: every one marked, none checked; the kettlebell goblet squat checks the
-    // squat's since 54k-i): its line says nothing of form.
+    // No mistake its camera checks yet, and a form score since 65i-a: its line says the same as the squat's.
     expect(box.getByText("Squat Jump")).toBeTruthy();
-    expect(box.getByText("Your camera counts your reps and gives feedback.")).toBeTruthy();
+    expect(box.getByText("Your camera checks your form, counts your reps and gives feedback.")).toBeTruthy();
     expect(screen.queryByText(/form check|rep count$/i)).toBeNull();
   });
 
@@ -1068,7 +1078,7 @@ describe("back from the camera's question (Kd's click-through of 63e)", () => {
 });
 
 // The form score after the workout (64b-ii-b, Kd's drawing of 2026-11-29). The worst thing first: no score, grade or box for
-// a workout the camera did not judge, the goblet squat it counts with no form rules included.
+// a workout the camera did not judge.
 describe("the form score after the workout (64b-ii-b)", () => {
   /** The Sets tab of the screen after the workout. */
   const openSets = async () => {
@@ -1089,9 +1099,7 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(screen.queryByText(/Form/)).toBeNull();
   });
 
-  it("the Squat Jump counted by the camera, which checks no mistake yet: no box", async () => {
-    // Until 54k-i the Kettlebell Goblet Squat, with no camera file then; every exercise of the Library the camera counts has one
-    // now, and the squat jump's marks every mistake, checking none, so no rep has a score.
+  it("the Squat Jump, of whose mistakes the camera checks none: a form score from how each rep held against the best of the set, on Results and on Sets (65i-a)", async () => {
     keptWorkout([{ id: "squat_jump", sets: 1, reps: 4, rest: null }]);
     const s = server();
     await start(s.ask);
@@ -1099,9 +1107,12 @@ describe("the form score after the workout (64b-ii-b)", () => {
     await play(JUMPS);
     expect(await screen.findByText("Workout complete")).toBeTruthy();
     await settle(50);
-    expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 4, camera: { summary: { repScores: [] } } });
-    expect(screen.queryByTestId("form-box")).toBeNull();
-    expect(screen.queryByText(/Form score|Grade|Feedback/)).toBeNull();
+    expect(s.saves[0]?.sets[0]).toMatchObject({ counted: "camera", done: 4, camera: { summary: { repScores: [100, 100, 100, 100], faultCounts: {} } } });
+    const box = within(screen.getByTestId("form-box"));
+    expect(box.getByLabelText("Form score 100, Grade A+ · Excellent, Squat Jump · 1 set with the camera")).toBeTruthy();
+    expect(box.getByText("Your reps matched your best ones.")).toBeTruthy();
+    await openSets();
+    expect(await screen.findByText("1 set · Form score 100")).toBeTruthy();
   });
 
   it("a real set of squats judged by the camera: its score, grade and what it saw, first on Results; the set's own score on Sets", async () => {
@@ -1121,7 +1132,7 @@ describe("the form score after the workout (64b-ii-b)", () => {
     expect(box.getByText("Form score")).toBeTruthy();
     expect(box.getByLabelText(`Form score ${String(score)}, Grade ${grade?.grade ?? ""} · ${grade?.word ?? ""}, Squat · 1 set with the camera`)).toBeTruthy();
     const seen = Object.entries(summary?.faultCounts ?? {});
-    if (seen.length === 0) expect(box.getByText("No form mistakes seen in 3 reps.")).toBeTruthy();
+    if (seen.length === 0) expect(box.getByText(score === 100 ? "Your reps matched your best ones." : "Some reps did not match your best ones.")).toBeTruthy();
     else expect(box.getByText("Feedback")).toBeTruthy();
     await openSets();
     expect(await screen.findByText(`1 set · Form score ${String(score)}`)).toBeTruthy();

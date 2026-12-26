@@ -1,20 +1,32 @@
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
+import { MARKED_INSTALL, type ThisInstall } from "./session";
 
 // An iPhone keeps what the key store holds after the app is deleted (Apple's Keychain); Android deletes it with the app.
-// A file in the app's own folder goes with the app on both, so its absence is the first open of this install (41k-i).
+// A file in the app's own folder goes with the app on both, so without it whatever the key store holds may be an earlier
+// install's (41k-i).
 const MARK = "this-install";
 
-/** True the first time this install of the app opens on an iPhone, and never again: the mark is made at once. A mark that
- *  cannot be read or made is never taken for a new install, so a phone whose folder fails is never signed out by it. */
-export async function firstOpenOnThisIphone(os: string = Platform.OS): Promise<boolean> {
-  if (os !== "ios") return false;
-  try {
-    const mark = new File(Paths.document, MARK);
-    if (mark.exists) return false;
-    mark.create();
-    return await Promise.resolve(mark.exists);
-  } catch {
-    return false;
-  }
+/** An iPhone's. A folder that cannot be read counts as new: the worst that brings is a sign-in asked for again, where
+ *  the other way round it is somebody else's account on the screen. */
+export function thisInstall(os: string = Platform.OS): ThisInstall {
+  if (os !== "ios") return MARKED_INSTALL;
+  const made = () => {
+    try {
+      return new File(Paths.document, MARK).exists;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    isNew: () => Promise.resolve(!made()),
+    mark: () => {
+      try {
+        if (!made()) new File(Paths.document, MARK).create();
+      } catch {
+        // Tried again at the next sign-in or open.
+      }
+      return Promise.resolve();
+    },
+  };
 }

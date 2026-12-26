@@ -261,14 +261,14 @@ describe("every mistake of each research file is in its camera file, each marked
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_back_squat", 2, "3177d9b0e9923bf315b99f579e6849ede75c5aea04a67dbe88d1decf9c9eeb48"],
-    ["barbell_front_squat", 2, "6a444ea61020f600080471bff960f50b2d55d7b00f92d163dfb5f66f1cfccf7a"],
-    ["kettlebell_front_squat", 2, "e01846e30725092cc6a2b5f0bcd34a1dccebb1204515d1bf036339fce87719d4"],
-    ["kettlebell_goblet_squat", 2, "63890ec4d303d0c162f6b8046754f7dfe4752d46cb647779845cf196e8f8a44a"],
-    ["barbell_zercher_squat", 2, "1b68651e3152ac8e2784656e9ab331a81733f0e17c6750d7d3853a634a299752"],
-    ["pvc_front_squat", 2, "a8dbd7878f6c61d147e9eb95c1519177fb13d2b68b0e29411cad2c246e2e3024"],
-    ["barbell_overhead_squat", 2, "784afbe10df6af0a34cc9b4661d2d9fb1f28166289fd8bf739f2359fbf365e69"],
-    ["pvc_overhead_squat", 2, "a321246cb4da421473a26cfb57ad23b0651cc2ad2199d74107a736e692a4b1fb"],
+    ["barbell_back_squat", 4, "f1839b8315bc4ec2d816bd9e54c05fd2cf5de85e4544a055a321e5a2542d09c6"],
+    ["barbell_front_squat", 4, "e38f3c349c949da1080a9463092eb557bff0d5d6e21122bed0bdc1bcc96a13fe"],
+    ["kettlebell_front_squat", 4, "d1e2cffe155aa041a82d6a54f38983da7ca41a4f06e01fa7a6db43401cf851e7"],
+    ["kettlebell_goblet_squat", 4, "26160540bfaeb6e2cfa450c2c1717ffcf0c0622659aab664dd4f0bd307fcb373"],
+    ["barbell_zercher_squat", 4, "48cb23a13b5b857a67d7879418e630dd28ca61baf16377d61a05518c75810b9a"],
+    ["pvc_front_squat", 4, "54d96c228959d7c6e3d274afaa87f6ba0c619f257e5408fb35e154eda829488c"],
+    ["barbell_overhead_squat", 4, "c704c091f57ee1682e95117c4ed323de5a0b9f2f740c0cd26af2d35eb0c4f017"],
+    ["pvc_overhead_squat", 4, "aeff002088d499cfd29b3d5b8943432f9be2f2f0bcd0b17f6a18991153915a6c"],
   ] as const)("%s: its file and the squat's are what version %i was made from: change either and raise it here", (id, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text("movements/squat.json")).digest("hex");
     expect([FILES[id].version, made]).toEqual([version, sha]);

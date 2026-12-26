@@ -5,7 +5,7 @@
 // The worst thing this job could do to a real person: put a comment's words on the phone of somebody
 // who blocked its writer, or on a phone that has since signed out or is signed in as somebody else.
 // Those are first.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { gymPostResponseSchema, verifyCodePhoneResponseSchema, type PhoneSessionTokens } from "@app/shared";
@@ -212,6 +212,28 @@ d("phone notifications for comments and replies (real Postgres)", () => {
   }, TIMEOUT_MS);
 
   // ── The worst thing first ──
+
+  // The two passes over the iPhone (41k-iii, H2 and H3): each kind of phone has its own run.
+  it("an iPhone's comments are told by the iPhones' run alone, and Android's by Android's, whatever Apple says", async () => {
+    const gym = await makeGym("Two Kinds");
+    const [asha, ben, chen] = [await member(gym, "Asha", true), await member(gym, "Ben"), await member(gym, "Chen")];
+    const bens = createHash("sha256").update(randomUUID()).digest("hex");
+    expect((await request("PUT", "/v1/push-tokens", { bearer: ben.who.accessToken, payload: { token: bens, platform: "ios" } })).statusCode).toBe(200);
+    await comment(gym, chen.who, await postBy(gym, asha.who), "Well done!");
+    await comment(gym, chen.who, await postBy(gym, ben.who), "Great work.");
+    const at = noonIndia();
+    await writtenAt(gym, minutes(at, -1));
+    sent.length = 0;
+    const run = (phones: "android" | "iphone", when: Date, with_: PushSender = sender) => sendCommentNotifications({ sql, sender: with_, now: () => when, phones, gymIds: [gym] });
+    await Promise.all([run("iphone", at, { send: () => Promise.resolve("failed") }), run("android", at)]);
+    expect(sent.map((m) => m.token)).toEqual([asha.token]);
+    const resting: PushSender = { send: () => Promise.reject(new Error("asked while resting")), resting: () => true };
+    expect(await run("iphone", minutes(at, 1), resting)).toMatchObject({ sent: 0, failed: 0, waiting: 1 });
+    await run("android", minutes(at, 1));
+    await run("iphone", minutes(at, 1));
+    await run("iphone", minutes(at, 2));
+    expect(sent.map((m) => m.token)).toEqual([asha.token, bens]);
+  }, TIMEOUT_MS);
 
   it("a comment by somebody the person blocked, or one sent after their phone signed out or moved to somebody else, reaches no phone", { timeout: TIMEOUT_MS }, async () => {
     const gym = await makeGym("Lotus Yoga");

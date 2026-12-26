@@ -7,6 +7,7 @@ import {
   index,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -25,8 +26,12 @@ export const pushTokens = pgTable("push_tokens", {
   createdAt: createdAt(),
   /** 0192: the sign-in (`refresh_tokens.family_id`) it was given under; nothing is sent once it ends. */
   familyId: uuid("family_id").notNull(),
+  /** 0299: sends running that its service did not take, and when it may be asked again. */
+  failedTries: smallint("failed_tries").notNull().default(0),
+  tryAfter: timestamp("try_after", { withTimezone: true }),
 }, (t) => [
   index("push_tokens_user_idx").on(t.userId),
+  check("push_tokens_failed_tries_check", sql`${t.failedTries} >= 0`),
   check("push_tokens_platform_check", sql`${t.platform} IN ('android', 'ios', 'ios-sandbox')`),
 ]);
 

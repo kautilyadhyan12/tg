@@ -3,6 +3,8 @@
 import type { ReminderKind } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
+import { inRunFor } from "../push/repo.js";
+import type { PhoneKind } from "../push/sender.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -70,9 +72,9 @@ export interface OwedRow {
  *  day, minute and weekday. */
 export async function owedNear(
   sql: SqlOrTx,
-  input: { clocks: readonly { zone: string; day: string; minute: number; weekday: number }[]; before: number; ahead: number; userIds?: readonly string[] | undefined },
+  input: { clocks: readonly { zone: string; day: string; minute: number; weekday: number }[]; before: number; ahead: number; now: Date; phones?: PhoneKind | undefined; userIds?: readonly string[] | undefined },
 ): Promise<OwedRow[]> {
-  const { clocks, before, ahead, userIds } = input;
+  const { clocks, before, ahead, now, phones, userIds } = input;
   if (clocks.length === 0) return [];
   const rows = await sql<{ user_id: string; kind: ReminderKind; minute: number; zone: string }[]>`
     WITH c AS (
@@ -90,6 +92,7 @@ export async function owedNear(
       AND (t.held_day IS NULL OR t.held_day < c.day)
       AND (t.days & (1 << (c.weekday - 1))) <> 0
       AND t.minute BETWEEN c.minute - ${before} AND c.minute + ${ahead}
+      AND ${inRunFor(sql, sql`t.user_id`, phones, now)}
       ${userIds === undefined ? sql`` : sql`AND t.user_id IN ${sql(userIds)}`}
     ORDER BY t.user_id, t.minute`;
   return rows.map((row) => ({ userId: row.user_id, kind: row.kind, minute: row.minute, zone: row.zone }));

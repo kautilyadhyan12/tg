@@ -793,12 +793,27 @@ describe("Sign in with Apple on an iPhone (41k-i)", () => {
 // THE WORST THING ON AN IPHONE (41k-i): Apple keeps the key store after the app is deleted. Meera deletes KWAZO and
 // hands the iPhone on; whoever installs it again must not open as Meera, see her things, or get her notifications.
 describe("the first open of a new install on an iPhone", () => {
+  /** This install's mark, as the phone's folder keeps it: `works` false while the folder takes none. */
+  const install = (marked = false) => {
+    const folder = { marked, works: true };
+    return {
+      folder,
+      isNew: () => Promise.resolve(!folder.marked),
+      mark: () => {
+        if (folder.works) folder.marked = true;
+        return Promise.resolve();
+      },
+    };
+  };
+  const answers = { "/v1/auth/logout": () => ({ status: 200, body: {} }), "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(9) } }) };
+  const signsRaviIn = { "/v1/auth/code/verify": () => ({ status: 200, body: { user: RAVI, isNewAccount: false, tokens: tokens(5) } }) };
+
   it("signs out the sign-in an earlier install left: never shown, owed to the server, which ends it", async () => {
     const server = fakeServer({ "/v1/auth/logout": () => ({ status: 200, body: {} }), "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(9) } }) });
     const store = memoryStore(kept(1, MEERA));
     const owedStore = memoryStore(null);
     const seen: SessionState[] = [];
-    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: (s) => seen.push(s), firstOpen: () => Promise.resolve(true) });
+    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: (s) => seen.push(s), install: install() });
     await session.start();
     expect(seen).toEqual([{ kind: "out", note: null }]);
     expect(store.value).toBeNull();
@@ -811,11 +826,104 @@ describe("the first open of a new install on an iPhone", () => {
     const server = fakeServer({ "/v1/auth/logout": lost });
     const store = memoryStore(kept(1, MEERA));
     const owedStore = memoryStore(null);
-    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: () => undefined, firstOpen: () => Promise.resolve(true) });
+    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: () => undefined, install: install() });
     await session.start();
     expect(session.state()).toEqual({ kind: "out", note: null });
     expect(store.value).toBeNull();
     expect(JSON.parse(owedStore.value ?? "null")).toEqual({ signOutOwed: ["refresh-1"] });
+  });
+
+  // The two passes (integrity L1, security L2): the mark was made before Meera's sign-in was gone, so anything that
+  // stopped it in between showed her account at the second open.
+  it.each<[string, (store: ReturnType<typeof memoryStore>, owedStore: ReturnType<typeof memoryStore>) => () => void]>([
+    [
+      "the key store could not be read",
+      (store) => {
+        const read = store.read;
+        store.read = () => Promise.reject(new Error("locked"));
+        return () => {
+          store.read = read;
+        };
+      },
+    ],
+    [
+      "the key store could not be emptied",
+      (store) => {
+        const { clear, write } = store;
+        store.clear = () => Promise.reject(new Error("refused"));
+        store.write = () => Promise.reject(new Error("refused"));
+        return () => {
+          store.clear = clear;
+          store.write = write;
+        };
+      },
+    ],
+    [
+      "the Sign out could not be kept as owed",
+      (_store, owedStore) => {
+        const write = owedStore.write;
+        owedStore.write = () => Promise.reject(new Error("refused"));
+        return () => {
+          owedStore.write = write;
+        };
+      },
+    ],
+  ])("the first open while %s: Meera is not shown, then or at the next open, which ends her sign-in", async (_what, breaks) => {
+    const server = fakeServer(answers);
+    const [store, owedStore, phoneInstall] = [memoryStore(kept(1, MEERA)), memoryStore(null), install()];
+    const mend = breaks(store, owedStore);
+    const open = async () => {
+      const seen: SessionState[] = [];
+      await createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore, onChange: (s) => seen.push(s), install: phoneInstall }).start();
+      return seen;
+    };
+    expect(await open()).toEqual([{ kind: "out", note: null }]);
+    expect(phoneInstall.folder.marked).toBe(false);
+    mend();
+    expect(await open()).toEqual([{ kind: "out", note: null }]);
+    expect(store.value).toBeNull();
+    expect(phoneInstall.folder.marked).toBe(true);
+    expect(server.asked.map((one) => [one.path, one.body])).toContainEqual(["/v1/auth/logout", { refreshToken: "refresh-1" }]);
+  });
+
+  it("closed before the key store was emptied: the next open still does not show Meera", async () => {
+    const [store, phoneInstall] = [memoryStore(kept(1, MEERA)), install()];
+    const clear = store.clear;
+    store.clear = () => new Promise(() => undefined);
+    void createSession({ server: { apiUrl: API, ask: fakeServer(answers).ask }, store, owedStore: memoryStore(null), onChange: () => undefined, install: phoneInstall }).start();
+    await new Promise((done) => setTimeout(done, 20));
+    store.clear = clear;
+    const seen: SessionState[] = [];
+    await createSession({ server: { apiUrl: API, ask: fakeServer(answers).ask }, store, owedStore: memoryStore(null), onChange: (s) => seen.push(s), install: phoneInstall }).start();
+    expect(seen).toEqual([{ kind: "out", note: null }]);
+    expect(store.value).toBeNull();
+  });
+
+  it("a mark that could not be made at the first open is made at Ravi's sign-in, who then stays signed in", async () => {
+    const server = fakeServer({ ...answers, ...signsRaviIn });
+    const [store, phoneInstall] = [memoryStore(null), install()];
+    phoneInstall.folder.works = false;
+    const first = createSession({ server: { apiUrl: API, ask: server.ask }, store, onChange: () => undefined, install: phoneInstall });
+    await first.start();
+    expect(phoneInstall.folder.marked).toBe(false);
+    phoneInstall.folder.works = true;
+    await first.verifyCode("ravi@example.com", "123456");
+    expect(phoneInstall.folder.marked).toBe(true);
+    const next = createSession({ server: { apiUrl: API, ask: server.ask }, store, onChange: () => undefined, install: phoneInstall });
+    await next.start();
+    expect(next.state()).toEqual(signedInAs(RAVI));
+  });
+
+  it("a sign-in the key store did not take leaves the install new: what it still holds is Meera's", async () => {
+    const server = fakeServer({ ...answers, ...signsRaviIn });
+    const [store, phoneInstall] = [memoryStore(kept(1, MEERA)), install()];
+    store.clear = () => Promise.reject(new Error("refused"));
+    store.write = () => Promise.reject(new Error("refused"));
+    const session = createSession({ server: { apiUrl: API, ask: server.ask }, store, owedStore: memoryStore(null), onChange: () => undefined, install: phoneInstall });
+    await session.start();
+    await session.verifyCode("ravi@example.com", "123456");
+    expect(session.state()).toEqual(signedInAs(RAVI));
+    expect(phoneInstall.folder.marked).toBe(false);
   });
 
   it("any later open of the same install opens signed in as ever", async () => {

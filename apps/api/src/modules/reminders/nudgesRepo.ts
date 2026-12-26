@@ -2,6 +2,8 @@
 // and writes. Every statement names the person in its WHERE.
 import type { Sql, TransactionSql } from "postgres";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
+import { inRunFor } from "../push/repo.js";
+import type { PhoneKind } from "../push/sender.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -61,10 +63,11 @@ export async function owedNudges(
     now: Date;
     /** Nobody who has not opened the app since then: none of the three goes to them. */
     openedSince: Date;
+    phones?: PhoneKind | undefined;
     userIds?: readonly string[] | undefined;
   },
 ): Promise<NudgePerson[]> {
-  const { clocks, streakFrom, summaryFrom, due, open, close, streakLeast, badgesSince, openedSince, now, userIds } = input;
+  const { clocks, streakFrom, summaryFrom, due, open, close, streakLeast, badgesSince, openedSince, now, phones, userIds } = input;
   if (clocks.length === 0) return [];
   const rows = await sql<
     {
@@ -109,6 +112,7 @@ export async function owedNudges(
         SELECT 1 FROM push_tokens p JOIN refresh_tokens rt ON rt.user_id = p.user_id AND rt.family_id = p.family_id
         WHERE p.user_id = u.id AND rt.client = 'phone' AND rt.revoked_at IS NULL AND rt.expires_at > ${now}
       )
+      AND ${inRunFor(sql, sql`u.id`, phones, now)}
       AND (
         (u.push_streak AND s.current >= ${streakLeast} AND c.minute BETWEEN ${streakFrom} AND ${streakFrom + due - 1})
         OR (u.push_summary AND c.weekday = 7 AND (u.summary_week IS NULL OR u.summary_week < c.monday)

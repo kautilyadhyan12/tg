@@ -15,8 +15,20 @@ let BOTTOM_KEY = "com.instagram.sharedSticker.backgroundBottomColor"
 /// The address the app asks the phone about: Instagram is there to take a story (app.config.ts lists its scheme).
 let STORY_CHECK_URL = URL(string: "instagram-stories://share")!
 
-/// A person's photo is on the clipboard, where any app can read it, for no longer than Instagram needs to take it.
+/// The most a person's photo is on the clipboard, where any app can read it: it is taken off before, as soon as the person
+/// comes back to the app (`stillOurs`).
 let STORY_SECONDS: TimeInterval = 300
+
+/// The cards' folder in the app's cache, the Share page's own (`shareFiles.ts`). Android's twin is `CARDS` in StoryFiles.kt.
+let CARDS = "share"
+
+/// Whether what is on the clipboard now is what the app put there for Instagram: the phone counts every change to it, so
+/// something the person copied since is never taken off (39e: the security pass's L2, the integrity pass's L9). `put` is
+/// the count when the app put it there, nil when there is nothing of its own to take off.
+func stillOurs(put: Int?, now: Int) -> Bool {
+  guard let put else { return false }
+  return put == now
+}
 
 struct StoryHandOff {
   /// The pictures, by Instagram's names: the sticker, and the photo when the card has one.
@@ -50,15 +62,16 @@ private func isColour(_ text: String) -> Bool {
   text.count == 7 && text.hasPrefix("#") && text.dropFirst().allSatisfy { $0.isHexDigit }
 }
 
-/// The file a `file:///...` address names, when it is a file inside `cache` and nowhere else (not the cache itself, not a
-/// folder, not a file that is gone, not a path or a link that leads out of the cache or names a folder beside it); else nil.
+/// The file a `file:///...` address names, when it is a file inside `cache`'s cards folder and nowhere else (not the folder
+/// itself, not another folder, not a file that is gone, not a path or a link that leads out or names a folder beside it);
+/// else nil. The rest of the cache holds a person's whole downloaded data and their full-size photos (39e).
 /// Android's twin is `cardFile` in StoryFiles.kt.
 func cardFile(_ fileUri: String, cache: URL) -> URL? {
   guard fileUri.hasPrefix("file:///"), !fileUri.contains("?"), !fileUri.contains("#") else { return nil }
   // "%20" and the rest read as the bytes they stand for, in UTF-8; nil for a "%" not followed by two hex digits. A "+" stays.
   guard let path = String(fileUri.dropFirst("file://".count)).removingPercentEncoding else { return nil }
   let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
-  let root = cache.standardizedFileURL.resolvingSymlinksInPath()
+  let root = cache.standardizedFileURL.resolvingSymlinksInPath().appendingPathComponent(CARDS)
   guard file.path.hasPrefix(root.path + "/") else { return nil }
   var folder: ObjCBool = false
   guard FileManager.default.fileExists(atPath: file.path, isDirectory: &folder), !folder.boolValue else { return nil }

@@ -42,9 +42,13 @@ export const PROOF_FILES = [
   "test/onePersonProof.test.ts",
   "test/movementCamera.test.ts",
   "test/phoneMovedProof.test.ts",
+  "test/qualitySquatProof.test.ts",
+  "test/qualityLegsProof.test.ts",
+  "test/qualityArmsProof.test.ts",
+  "test/qualityDrawnProof.test.ts",
 ];
 
-/** GitHub runs the proof on twelve machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
+/** GitHub runs the proof on thirteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
  *  on that reading (test/helpers/replayProofs.ts): seven files, each one group of videos, on three machines. Until then
  *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
@@ -68,6 +72,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   camera: ["test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
   // The holds' replays and the floor view, the two longest files "rest" held.
   "holds-floor": ["test/movementHoldReplays.test.ts", "test/movementFloorView.test.ts"],
+  // The form score on every proper video, as filmed and under every held replay, and drawn on them (65i-a).
+  quality: ["test/qualitySquatProof.test.ts", "test/qualityLegsProof.test.ts", "test/qualityArmsProof.test.ts", "test/qualityDrawnProof.test.ts"],
 };
 
 export default defineConfig({

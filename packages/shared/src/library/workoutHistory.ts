@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { appWorkoutSchema } from "../appWorkouts.js";
 import { exerciseIdSchema } from "./exerciseFile.js";
-import { mistakeIdSchema, WORKOUT_SAVE_LIMITS } from "./workoutSave.js";
+import { historyQualitySchema, mistakeIdSchema, WORKOUT_SAVE_LIMITS } from "./workoutSave.js";
 
 const dayIsReal = (s: string): boolean => {
   const d = new Date(`${s}T00:00:00Z`);
@@ -124,6 +124,9 @@ export const historySetSchema = z.object({
    *  camera sets keep the old engine's own names) and for one the camera did not judge: the phone then says nothing of
    *  mistakes, never that there were none. */
   formCheck: historyFormCheckSchema.nullable(),
+  /** Each scored rep's numbers, for the form report (job 65i-b); null for a set kept without them, and read as null from a
+   *  server from before it, or from one whose numbers this phone does not know how to read: the workout always opens. */
+  quality: historyQualitySchema.nullable().default(null).catch(null),
 });
 export type HistorySet = z.infer<typeof historySetSchema>;
 
@@ -192,6 +195,30 @@ export const recentWorkoutSchema = z.object({
   time: z.object({ longestHold: z.number().int().nullable(), heaviestGrams: z.number().int().nullable() }),
 });
 export type RecentWorkout = z.infer<typeof recentWorkoutSchema>;
+
+/** How many of the person's latest workouts of an exercise its form history gives. */
+export const FORM_WORKOUTS_MOST = 8;
+
+/** An exercise's form score in the person's latest workouts that scored it (job 65i-b; spec §13.10.6), the earliest first; within
+ *  a free plan's days, as the records are. Only workouts whose reps' numbers were kept: a score from before them was made by
+ *  another rule, and a line drawn through both would show a change that never was. */
+export const exerciseFormSchema = z.object({
+  exercise: exerciseIdSchema,
+  workouts: z
+    .array(
+      z.object({
+        workoutId: z.uuid(),
+        startedAt: z.string(),
+        /** The day in the zone it was done in, or the person's own zone for one kept without one, as History tells a day. */
+        day: historyDaySchema,
+        /** The mean of the form scores of its camera sets of this exercise. */
+        score: z.number().int().min(0).max(100),
+      }),
+    )
+    .max(FORM_WORKOUTS_MOST),
+  limitedToDays: z.number().int().nullable(),
+});
+export type ExerciseForm = z.infer<typeof exerciseFormSchema>;
 
 export const exerciseRecordsSchema = z.object({
   exercise: exerciseIdSchema,

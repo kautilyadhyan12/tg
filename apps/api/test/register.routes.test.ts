@@ -361,7 +361,9 @@ d("the register: products, sales and tax (real Postgres)", () => {
       expect(asSeller).toEqual({ page: 200, people: 200, sell: 201, undo: 200, tax: 403, rate: 403, add: 403, change: 403, archive: 403, restore: 403, purchases: 200 });
       const sellerPage = page(await get(base(gymId), seller.cookies));
       expect({ canSell: sellerPage.canSell, canManage: sellerPage.canManage }).toEqual({ canSell: true, canManage: false });
-      expect((await read(gymId, owner.cookies)).tax).toEqual({ included: false, rates: [] });
+      expect((await read(gymId, owner.cookies)).tax).toEqual({ included: false, rates: [], numbers: [], canNumber: true });
+      // Keeping the prices is not enough to type the business's tax numbers (30a-i).
+      expect((await read(gymId, pricer.cookies)).tax.canNumber).toBe(false);
       expect((await read(gymId, pricer.cookies)).canSell).toBe(false);
       // A seller who does not keep the list is sent no email, and is not found by one.
       const found = JSON.parse((await get(`${base(gymId)}/people?query=pat`, seller.cookies)).body) as SalePeopleResponse;
@@ -412,8 +414,8 @@ d("the register: products, sales and tax (real Postgres)", () => {
       const uk = await makeGym(ukOwner, "Reg Tax Leeds", "GB", "Europe/London");
 
       // Where each gym starts: no tax; on top in the United States, inside the price in the UK.
-      expect((await read(us, owner.cookies)).tax).toEqual({ included: false, rates: [] });
-      expect((await read(uk, ukOwner.cookies)).tax).toEqual({ included: true, rates: [] });
+      expect((await read(us, owner.cookies)).tax).toEqual({ included: false, rates: [], numbers: [], canNumber: true });
+      expect((await read(uk, ukOwner.cookies)).tax).toEqual({ included: true, rates: [], numbers: [], canNumber: true });
       expect((await read(us, owner.cookies)).currency).toBe("USD");
       expect((await read(uk, ukOwner.cookies)).currency).toBe("GBP");
 

@@ -145,9 +145,9 @@ function seenFor(deps: AuthDeps, client: SessionClient, meta: RequestMeta, how: 
 const refreshExpiry = (deps: AuthDeps): Date => new Date(Date.now() + deps.config.REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
 
 /** A new sign-in session on the account, begun only while it still holds `address`, the address the
- *  sign-in found it by (null for an account with none): null, with nothing written, once an Undo this
- *  change or a Change email has moved it, and the caller looks the address up again (item 19's
- *  data-integrity re-check, N1). */
+ *  sign-in found it by (null for an account with none), and `link`, the Google or Apple link it is made
+ *  by: null, with nothing written, once an Undo this change or a Change email has moved the address or
+ *  dropped the link, and the caller looks again (item 19's data-integrity re-check, N1; 41k-iii, H1). */
 async function issueSession(
   deps: AuthDeps,
   userId: string,
@@ -156,14 +156,16 @@ async function issueSession(
   client: SessionClient = "web",
   /** The sign-in page's "Shared computer" tick; a browser's only. */
   sharedComputer = false,
-  /** A sign-in by code or Google, told apart for the new sign-in alert; null for the old password doors. */
+  /** A sign-in by code, Google or Apple, told apart for the new sign-in alert; null for the old password doors. */
   how: SignInHow | null = null,
+  link: repo.SignInLink | null = null,
 ): Promise<IssuedSession | null> {
   const familyId = newFamilyId();
   const refreshToken = mintOpaqueToken();
   const row = {
     userId,
     address,
+    link,
     familyId,
     tokenHash: sha256Hex(refreshToken),
     expiresAt: refreshExpiry(deps),
@@ -369,10 +371,12 @@ async function outsideSignIn(
 ): Promise<{ user: AuthUser; tokens: SessionTokens; isNewAccount: boolean; alertId: string | null }> {
   const how: SignInHow = { browserKey, method: provider };
   const vouched = identity.email;
+  const link = { provider, subject: identity.subject };
   // The account found is linked and signed in only if it still holds the address it was found by, under
-  // its row's lock: a Change email or an Undo this change that commits between the read and the write
-  // moves it away, and the sign-in looks again (item 19's data-integrity pass, H1, and re-check, N1). So
-  // does a create that lost a race on the address.
+  // its row's lock, and only while the link is still its own: a Change email or an Undo this change that
+  // commits between the read and the write moves the address or drops the link, and the sign-in looks
+  // again (item 19's data-integrity pass, H1, and re-check, N1; 41k-iii, H1). So does a create that lost
+  // a race on the address or on the link.
   for (let look = 0; look < ADDRESS_LOOKS; look += 1) {
     // 1. Known identity → straight login.
     const linkedUserId = await repo.findUserIdByAuthIdentity(deps.sql, provider, identity.subject);
@@ -382,7 +386,7 @@ async function outsideSignIn(
       // A link saved before 12d's fix could lack its proof: the company still vouches for this
       // address, so it is proved now (once; a no-op when it already is).
       if (vouched !== null && user.email?.toLowerCase() === vouched.toLowerCase() && !(await ensureEmailVerified(deps, user.id, vouched))) continue;
-      const issued = await issueSession(deps, user.id, user.email, meta, client, sharedComputer, how);
+      const issued = await issueSession(deps, user.id, user.email, meta, client, sharedComputer, how, link);
       if (issued === null) continue;
       return { user: await toAuthUser(deps.sql, user), tokens: issued.tokens, isNewAccount: false, alertId: issued.alertId };
     }
@@ -395,23 +399,24 @@ async function outsideSignIn(
     const byEmail = await repo.findUserByEmail(deps.sql, vouched);
     if (byEmail !== null) {
       if (byEmail.status !== "active") throw outsideUnavailable(provider);
-      if (!(await ensureEmailVerified(deps, byEmail.id, vouched, { provider, subject: identity.subject }))) continue;
-      const issued = await issueSession(deps, byEmail.id, vouched, meta, client, sharedComputer, how);
+      if (!(await ensureEmailVerified(deps, byEmail.id, vouched, link))) continue;
+      const issued = await issueSession(deps, byEmail.id, vouched, meta, client, sharedComputer, how, link);
       if (issued === null) continue;
       return { user: await toAuthUser(deps.sql, byEmail), tokens: issued.tokens, isNewAccount: false, alertId: issued.alertId };
     }
 
     // 3. Brand-new user from the company's profile.
     await refuseIfMovedOff(deps, vouched);
-    const newUserId = await repo.createPasswordlessUser(deps.sql, {
+    const newUserId = await repo.createLinkedUser(deps.sql, {
       email: vouched,
       displayName: oauthDisplayName(identity.name),
+      markerHash: sha256Hex(mintOpaqueToken()),
+      link,
     });
     if (newUserId === null) continue;
-    if (!(await ensureEmailVerified(deps, newUserId, vouched, { provider, subject: identity.subject }))) continue;
     const created = await repo.findUserById(deps.sql, newUserId);
     if (created === null) throw new Error(`created ${provider} user could not be re-read`);
-    const issued = await issueSession(deps, newUserId, vouched, meta, client, sharedComputer, how);
+    const issued = await issueSession(deps, newUserId, vouched, meta, client, sharedComputer, how, link);
     if (issued === null) continue;
     return { user: await toAuthUser(deps.sql, created), tokens: issued.tokens, isNewAccount: true, alertId: issued.alertId };
   }
@@ -427,7 +432,7 @@ async function outsideSignIn(
 export async function keepAppleToken(
   deps: Pick<AuthDeps, "sql" | "log">,
   apple: { tokens: AppleTokenService; box: AppleTokenBox } | null,
-  input: { userId: string; subject: string; code: string; fresh: boolean },
+  input: { userId: string; subject: string; code: string; fresh: boolean; signedInAt: Date },
 ): Promise<void> {
   if (apple === null) {
     deps.log.warn({ event: "auth.apple.token_not_kept", reason: "no_key" }, "Apple's sign-in token is not kept: APPLE_SIGN_IN_KEY_FILE is missing");
@@ -443,6 +448,7 @@ export async function keepAppleToken(
       userId: input.userId,
       subject: input.subject,
       sealed: apple.box.lock(answer.refreshToken),
+      signedInAt: input.signedInAt,
       oweReplaced: input.fresh,
     });
     if (kept === "owed") deps.log.info({ event: "auth.apple.token_owed" }, "Apple's sign-in token arrived for an account or link that is gone: Apple is told to forget it");

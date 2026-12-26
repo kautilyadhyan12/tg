@@ -20,16 +20,10 @@ import type { Sql } from "postgres";
 import { getBooking } from "../orgs/classes/bookingsService.js";
 import { memberPlace } from "../orgs/events/places.js";
 import { OrgsError } from "../orgs/service.js";
-import type { PushSender } from "./sender.js";
+import type { PhoneKind, PushSender } from "./sender.js";
 import * as places from "./placesRepo.js";
 import * as repo from "./repo.js";
-
-export interface PlaceSweepResult {
-  sent: number;
-  skipped: number;
-  waiting: number;
-  failed: number;
-}
+import { tellPhones, type PushSweepResult, type TellState } from "./tell.js";
 
 const BATCH = 500;
 const PAGE = 500;
@@ -79,12 +73,14 @@ export async function sendPlaceNotifications(deps: {
   sql: Sql;
   sender: PushSender;
   now: () => Date;
+  /** The kind of phone this run tells; undefined, both, for the tests of what it says. */
+  phones?: PhoneKind;
   /** For tests on a shared database. */
   gymIds?: readonly string[];
   sizes?: { batch: number; page: number };
   /** Told of a failure the run carried on past: the worker logs it. */
   onError?: (err: unknown) => void;
-}): Promise<PlaceSweepResult> {
+}): Promise<PushSweepResult> {
   const { sql, sender } = deps;
   const batch = deps.sizes?.batch ?? BATCH;
   const page = deps.sizes?.page ?? PAGE;
@@ -92,13 +88,11 @@ export async function sendPlaceNotifications(deps: {
   const since = new Date(now.getTime() - PUSH_WITHIN_HOURS * 3_600_000);
   const toldSince = new Date(now.getTime() - PLACE_FREE_AGAIN_MINUTES * 60_000);
   const claimedBefore = new Date(now.getTime() - repo.PUSH_CLAIM_MINUTES * 60_000);
-  const result: PlaceSweepResult = { sent: 0, skipped: 0, waiting: 0, failed: 0 };
+  const result: PushSweepResult = { sent: 0, skipped: 0, waiting: 0, failed: 0 };
 
   const onError = deps.onError ?? (() => undefined);
-  // `reached`: some phone has it, so it is never put back to be sent again. `again`: Firebase did not
-  // answer for any phone, so the next run tries again.
-  const tell = async (place: places.DuePlace, state: { reached: boolean; again: boolean }): Promise<void> => {
-    const tokens = place.stale ? [] : await repo.liveTokens(sql, place.userId, now, "places");
+  const tell = async (place: places.DuePlace, state: TellState): Promise<void> => {
+    const tokens = place.stale ? [] : await repo.liveTokens(sql, place.userId, now, "places", place.gymId);
     const today = dayIn(place.gymZone, now);
     const clock = gymClockFormatSchema.safeParse(place.clockFormat);
     const facts = tokens.length === 0 || today === null || !clock.success ? null : await stillTrue(sql, place, now);
@@ -108,33 +102,22 @@ export async function sendPlaceNotifications(deps: {
       return;
     }
     const { title, body } = placeNotification({ notice: place.due, gymName: place.gymName, name: facts.name, when });
-    let failed = false;
-    for (const { token, platform } of tokens) {
-      const sent = await sender.send({
-        token,
-        platform,
-        userId: place.userId,
-        title,
-        body,
-        tag: `place:${place.subjectId}`,
-        channelId: GYM_PLACES_CHANNEL.id,
-        data: { kind: "gym_place", gymId: place.gymId, what: place.what, id: place.subjectId, day: facts.day },
-      });
-      if (sent === "sent") {
-        result.sent += 1;
-        state.reached = true;
-      } else if (sent === "gone") {
-        await repo.forgetToken(sql, place.userId, token);
-      } else {
-        result.failed += 1;
-        failed = true;
-      }
-    }
-    state.again = failed && !state.reached;
-    if (state.reached) await repo.noteReached(sql, place.userId, now).catch(onError);
+    const words = {
+      title,
+      body,
+      tag: `place:${place.subjectId}`,
+      channelId: GYM_PLACES_CHANNEL.id,
+      data: { kind: "gym_place", gymId: place.gymId, what: place.what, id: place.subjectId, day: facts.day },
+    };
+    await tellPhones({ sql, sender, now, result, onError }, place.userId, tokens, words, state);
   };
 
   const handle = async (place: places.DuePlace): Promise<void> => {
+    // The service began to rest during this run: left on its row, nothing marked.
+    if (!place.stale && sender.resting?.() === true) {
+      result.waiting += 1;
+      return;
+    }
     const claimedAt = deps.now();
     if (!(await places.claimDue(sql, place, { claimedAt, claimedBefore, toldSince }))) return;
     const state = { reached: false, again: false };
@@ -154,12 +137,12 @@ export async function sendPlaceNotifications(deps: {
   let after: places.DueMark | null = null;
   let taken = 0;
   for (let pages = 0; pages < MAX_PAGES && taken < batch; pages += 1) {
-    const rows = await places.duePlaces(sql, { since, toldSince, claimedBefore, limit: page, after, gymIds: deps.gymIds });
+    const rows = await places.duePlaces(sql, { now, since, toldSince, claimedBefore, limit: page, after, phones: deps.phones, gymIds: deps.gymIds });
     const due: places.DuePlace[] = [];
     for (const place of rows) {
       // Told about this class within the hour: another free place in it waits on its row for the hour
-      // to pass, and is read again then.
-      if (place.due === "free" && place.toldLately) result.waiting += 1;
+      // to pass, and is read again then. So does everything still worth telling while the service rests.
+      if ((place.due === "free" && place.toldLately) || (!place.stale && sender.resting?.() === true)) result.waiting += 1;
       else if (taken < batch) {
         due.push(place);
         taken += 1;

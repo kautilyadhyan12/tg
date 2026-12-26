@@ -157,7 +157,7 @@ const toSavedRoute = (r: SavedRouteDbRow): SavedRouteRow => ({
 
 /** A run's start on the clock of the zone it was run in (37o, E1), or of the person's zone now (`timeZone`, a
  *  safeTimeZone-validated IANA name, always a parameterized value) for a run saved with none. */
-const runLocal = (sql: Sql, timeZone: string) => sql`(started_at AT TIME ZONE coalesce(time_zone, ${timeZone}))`;
+const runLocal = (sql: Sql | TransactionSql, timeZone: string) => sql`(started_at AT TIME ZONE coalesce(time_zone, ${timeZone}))`;
 /** Coarse bounds for the index; the run's own day is the test. Zones lie up to 26 hours apart (UTC−12 to UTC+14), so a
  *  day of the run's own zone can begin 26 hours either side of that day in `timeZone`: two days' margin holds it (round
  *  one, L1). `dayEarly`: two days before `day` begins; `monthLate`: two days after the month from `first` ends. */
@@ -276,14 +276,14 @@ export async function getRunDays(
   return rows.map((r) => ({ date: r.day, runs: Number(r.n) }));
 }
 
-const runDetailColumns = (sql: Sql, timeZone: string) => sql`
+const runDetailColumns = (sql: Sql | TransactionSql, timeZone: string) => sql`
   id, started_at, duration_s, distance_m, route_name, kcal_point, source, polyline, name, elapsed_s, climb_m, shape,
   to_char(${runLocal(sql, timeZone)}, 'YYYY-MM-DD') AS day,
   CASE WHEN shape IS NULL THEN polyline END AS shape_polyline, CASE WHEN shape IS NULL THEN splits END AS shape_splits,
   splits, effort, note, left_out_m, left_out_s, legacy_mongo_id IS NOT NULL AS legacy,
   best_1k_s, best_mile_s, best_5k_s, best_10k_s, heart_avg, heart_max, kind, steps, treadmill_m, from_app`;
 
-export async function getRun(sql: Sql, userId: string, id: string, timeZone: string): Promise<RunDetailRow | null> {
+export async function getRun(sql: Sql | TransactionSql, userId: string, id: string, timeZone: string): Promise<RunDetailRow | null> {
   const rows = await sql<RunDetailDbRow[]>`
     SELECT ${runDetailColumns(sql, timeZone)}
     FROM runs
@@ -294,7 +294,7 @@ export async function getRun(sql: Sql, userId: string, id: string, timeZone: str
 /** What the person changes of their own run: each field given, the others as they are. Null when they
  *  have no run by this id. */
 export async function changeRun(
-  sql: Sql,
+  sql: Sql | TransactionSql,
   userId: string,
   id: string,
   change: { name?: string | undefined; effort?: number | null | undefined; note?: string | null | undefined },
@@ -351,7 +351,7 @@ export interface RunRecordRow {
  *  counts them) outdoors: each distance's fastest time, the longest run from LONGEST_RUN_FROM_M, a tie held by
  *  the run that set it first; and the best before that run, from the runs begun earlier. An indoor run (37q) is the
  *  phone's guess from steps or the person's own word, so it sets none. */
-export async function getRunRecords(sql: Sql, userId: string, timeZone: string, floor: Date | null): Promise<RunRecordRow[]> {
+export async function getRunRecords(sql: Sql | TransactionSql, userId: string, timeZone: string, floor: Date | null): Promise<RunRecordRow[]> {
   const rows = await sql<{ kind: RunRecordKind; id: string; name: string | null; started_at: Date; day: string; value: number; before: number | null }[]>`
     WITH mine AS (
       SELECT id, name, started_at, distance_m, best_1k_s, best_mile_s, best_5k_s, best_10k_s,

@@ -17,6 +17,7 @@ import {
   SERVER_LOG_MOST_MEGABYTES,
   WEBSITE_COOKIES,
   privacyPolicy,
+  setQualitySchema,
   termsOfUse,
   washingtonHealthDataPolicy,
   type KeptAfterDeletionId,
@@ -496,14 +497,39 @@ describe("the privacy policy against the code", () => {
     expect(story.match(/\bIntent\(/g)).toHaveLength(1);
     const files = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/java/expo/modules/instagramstory/StoryFiles.kt", import.meta.url), "utf8");
     expect(files).toContain('const val INSTAGRAM = "com.instagram.android"');
+    // And to the real one: an app that only took the name is not Instagram (39e, the security pass's L3).
+    expect(story).toContain("isInstagram(ctx.packageManager) && ctx.packageManager.resolveActivity(intent, 0) != null");
+    expect(story).toContain("apps.hasSigningCertificate(INSTAGRAM, first, PackageManager.CERT_INPUT_SHA256)");
     const privacy = JSON.stringify(privacyPolicy());
     const washington = JSON.stringify(washingtonHealthDataPolicy());
     for (const words of ["Add to Instagram story", "KWAZO's application identifier at Meta", "which tells Instagram that the card came from KWAZO"]) {
       expect(privacy).toContain(words);
       expect(washington).toContain(words);
     }
-    expect(privacy).toContain("KWAZO does not send the card to its servers or keep a copy of it.");
+    expect(privacy).toContain("KWAZO does not send the card, or the photo you put on it, to its servers.");
     expect(washington).toContain("goes from your device only to the application or person you choose; KWAZO does not send it.");
+  });
+
+  it("where a card waits on the phone, and on an iPhone's clipboard, is said in both policies as the phone does it (39e)", () => {
+    const phone = (rel: string) => readFileSync(new URL(`../../mobile/${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const files = phone("src/screens/share/shareFiles.ts");
+    // Two at most: a new press keeps the newest of the older ones, and nothing stays once nobody is signed in.
+    expect(files).toContain("for (const one of all) if (one !== kept) letGo(one);");
+    expect(files).toContain('empty(["share", ...PHOTO_FOLDERS]);');
+    expect(phone("src/App.tsx")).toMatch(/if \(state\.kind !== "out"\) return;[\s\S]{0,300}forgetShares\(\);/);
+    // The app's own copy of the photo goes as the page closes, or as the app starts where it was closed with the page open.
+    expect(phone("src/App.tsx")).toContain("forgetPhotoCopies();");
+    expect(phone("src/screens/share/SharePage.tsx")).toContain("for (const copy of copies) picture.forget(copy);");
+    // An iPhone's clipboard: this device alone, five minutes at most, and off it when the person is back.
+    const handOff = phone("modules/instagram-story/ios/StoryHandOff.swift");
+    expect(handOff).toContain("let STORY_SECONDS: TimeInterval = 300");
+    expect(handOff).not.toContain("localOnly: false");
+    expect(phone("modules/instagram-story/ios/InstagramStoryModule.swift")).toMatch(/OnAppEntersForeground \{\n\s+self\.takeOff\(\)/);
+    for (const page of [JSON.stringify(privacyPolicy()), JSON.stringify(washingtonHealthDataPolicy())]) {
+      expect(page).toContain("On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes.");
+      expect(page).toContain("Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account");
+    }
+    expect(JSON.stringify(privacyPolicy())).toContain("the Application's copy of the photo is removed when you close the card");
   });
 
   it("the three documents never call KWAZO a health app, and say it is a fitness and nutrition app", () => {
@@ -678,6 +704,27 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(sent.filter((f) => lineOf(f) === undefined)).toEqual([]);
     const said = clauseText(privacyPolicy(), "8.5");
     expect([...new Set(sent.map(lineOf))].filter((l): l is string => typeof l === "string" && !said.includes(l))).toEqual([]);
+  });
+
+  it("each rep's numbers: every one a phone may send of a set the camera counted is named in 3.6 (65i-b)", () => {
+    const policy = JSON.stringify(privacyPolicy());
+    const WORDS: Record<string, string> = {
+      at: "when in the set it began",
+      outMs: "how long it took",
+      backMs: "how long it took",
+      range: "how far it went",
+      depth: "how far it went",
+      back: "how far it came back",
+      tempo: "how its pace and steadiness compared with your other repetitions",
+      stability: "how its pace and steadiness compared with your other repetitions",
+      technique: "how many of the form errors checked in it were not made",
+      steadyRule: "what moved most when it should have stayed still",
+      short: "how many repetitions did not go far enough to count",
+    };
+    const section = policy.slice(policy.indexOf("3.6. Camera-Based Exercise Analysis"), policy.indexOf("3.7. Nutrition"));
+    expect(section.length).toBeGreaterThan(500);
+    for (const field of Object.keys(setQualitySchema.shape)) expect(section, field).toContain(WORDS[field] ?? `(no words for ${field})`);
+    expect(Object.keys(WORDS).sort()).toEqual(Object.keys(setQualitySchema.shape).sort());
   });
 
   it("notifications: each kind starts on and has its own switch on the phone, and reminders to train start off, as 4.5 says", () => {

@@ -108,7 +108,7 @@ d("the phone app's sign-in: one phone at a time (real Postgres)", () => {
     return {
       refreshToken,
       familyId,
-      row: { userId, address, familyId, tokenHash: sha256Hex(refreshToken), expiresAt: new Date(Date.now() + 60_000), ip: null, userAgent: null },
+      row: { userId, address, link: null, familyId, tokenHash: sha256Hex(refreshToken), expiresAt: new Date(Date.now() + 60_000), ip: null, userAgent: null },
     };
   };
   const livePhoneFamilies = async (userId: string): Promise<string[]> => {
@@ -200,6 +200,7 @@ d("the phone app's sign-in: one phone at a time (real Postgres)", () => {
       startPhoneSession(sql, {
         userId,
         address: email,
+        link: null,
         familyId: newFamilyId(),
         tokenHash: sha256Hex(mintOpaqueToken()),
         expiresAt: new Date(Date.now() + 60_000),
@@ -223,6 +224,7 @@ d("the phone app's sign-in: one phone at a time (real Postgres)", () => {
         startPhoneSession(sql, {
           userId,
           address: email,
+          link: null,
           familyId: newFamily,
           tokenHash: sha256Hex(newToken),
           expiresAt: new Date(Date.now() + 60_000),

@@ -389,7 +389,7 @@ function SellInAppField({ draft, set, problem, busy, sell }) {
   );
 }
 
-function TypeForm({ gymId, orgType, country, currency, options, taxRates, onRateAdded, draft, setDraft, problems, refused, busy, forWord, error, summary, sell, header, onSave, onCancel }) {
+function TypeForm({ gymId, orgType, country, currency, options, taxRates, taxNumbers, onRateAdded, draft, setDraft, problems, refused, busy, forWord, error, summary, sell, header, onSave, onCancel }) {
   const [addingRate, setAddingRate] = useState(false);
   const editing = draft.id !== null;
   const title = typeFormTitle(editing, forWord);
@@ -561,9 +561,9 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, onRate
           {problems?.tax ? <p className="c-s14 m-0" style={BAD}>{problems.tax}</p> : null}
           {addingRate ? null : (
             <p className="c-s14 c-t3 m-0 flex flex-wrap items-center gap-2">
-              {[taxRates.length === 0 ? 'You have no tax rates yet.' : null, editing ? 'Members who already hold it keep the taxes they were sold with.' : null].filter((line) => line !== null).join(' ') || null}
+              {[taxRates.length === 0 ? 'You have no taxes yet.' : null, editing ? 'Members who already hold it keep the taxes they were sold with.' : null].filter((line) => line !== null).join(' ') || null}
               <button type="button" className="c-btn-link c-s14 c-w6" style={{ minHeight: 44 }} disabled={busy} onClick={() => setAddingRate(true)}>
-                Add a tax rate
+                Add a tax
               </button>
             </p>
           )}
@@ -571,6 +571,7 @@ function TypeForm({ gymId, orgType, country, currency, options, taxRates, onRate
         {addingRate ? (
           <NewRateInline
             gymId={gymId}
+            tax={{ rates: taxRates, numbers: taxNumbers?.numbers ?? [], canNumber: Boolean(taxNumbers) }}
             country={country}
             onAdded={(rate) => {
               setAddingRate(false);
@@ -1346,6 +1347,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
       currency={draftCurrency}
       options={classOptions(list, editing)}
       taxRates={list?.taxRates ?? []}
+      taxNumbers={org.taxDetails ?? null}
       onRateAdded={(rate) => setList((was) => (was === null ? was : { ...was, taxRates: [...was.taxRates.filter((r) => r.id !== rate.id), { id: rate.id, name: rate.name, pcm: rate.pcm }] }))}
       draft={draft}
       setDraft={setDraft}

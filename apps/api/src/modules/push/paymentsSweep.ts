@@ -7,10 +7,10 @@
 // recorded as paid, can owe one (the table's CHECK). It goes at any hour: it follows the person's own payment by minutes.
 import { GYM_PAYMENTS_CHANNEL, PUSH_WITHIN_HOURS, paymentNotification } from "@app/shared";
 import type { Sql } from "postgres";
-import type { PushSender } from "./sender.js";
+import type { PhoneKind, PushSender } from "./sender.js";
 import * as payments from "./paymentsRepo.js";
 import * as repo from "./repo.js";
-import type { PushSweepResult } from "./sweep.js";
+import { tellPhones, type PushSweepResult, type TellState } from "./tell.js";
 
 const BATCH = 500;
 const PAGE = 500;
@@ -21,6 +21,8 @@ export async function sendPaymentNotifications(deps: {
   sql: Sql;
   sender: PushSender;
   now: () => Date;
+  /** The kind of phone this run tells; undefined, both, for the tests of what it says. */
+  phones?: PhoneKind;
   /** For tests on a shared database. */
   gymIds?: readonly string[];
   sizes?: { batch: number; page: number };
@@ -36,45 +38,32 @@ export async function sendPaymentNotifications(deps: {
   const result: PushSweepResult = { sent: 0, skipped: 0, waiting: 0, failed: 0 };
   const onError = deps.onError ?? (() => undefined);
 
-  // `reached`: some phone has it, so it is never put back to be sent again. `again`: Firebase did not answer for any
-  // phone, so the next run tries again.
-  const tell = async (due: payments.DuePayment, claimedAt: Date, state: { reached: boolean; again: boolean }): Promise<void> => {
+  const tell = async (due: payments.DuePayment, claimedAt: Date, state: TellState): Promise<void> => {
     const userId = due.userId;
-    const tokens = due.stale || userId === null || due.paidFor === null ? [] : await repo.liveTokens(sql, userId, now, "payments");
+    const tokens = due.stale || userId === null || due.paidFor === null ? [] : await repo.liveTokens(sql, userId, now, "payments", due.gymId);
     // Read again just before it goes: the member's phone may have read the page as paid since it was claimed.
     if (userId === null || due.paidFor === null || tokens.length === 0 || !(await payments.stillOwed(sql, due, claimedAt))) {
       result.skipped += 1;
       return;
     }
     const { title, body } = paymentNotification({ gymName: due.gymName, amountMinor: due.amountMinor, currency: due.currency, paidFor: due.paidFor });
-    let failed = false;
-    for (const { token, platform } of tokens) {
-      const sent = await sender.send({
-        token,
-        platform,
-        userId,
-        title,
-        body,
-        // Each payment its own: a second one never replaces the first.
-        tag: `payment:${due.id}`,
-        channelId: GYM_PAYMENTS_CHANNEL.id,
-        data: { kind: "gym_payment", gymId: due.gymId, paymentId: due.id, what: due.paidFor.kind === "bought" ? "bought" : "bill" },
-      });
-      if (sent === "sent") {
-        result.sent += 1;
-        state.reached = true;
-      } else if (sent === "gone") {
-        await repo.forgetToken(sql, userId, token);
-      } else {
-        result.failed += 1;
-        failed = true;
-      }
-    }
-    state.again = failed && !state.reached;
-    if (state.reached) await repo.noteReached(sql, userId, now).catch(onError);
+    const words = {
+      title,
+      body,
+      // Each payment its own: a second one never replaces the first.
+      tag: `payment:${due.id}`,
+      channelId: GYM_PAYMENTS_CHANNEL.id,
+      data: { kind: "gym_payment", gymId: due.gymId, paymentId: due.id, what: due.paidFor.kind === "bought" ? "bought" : "bill" },
+    };
+    await tellPhones({ sql, sender, now, result, onError }, userId, tokens, words, state);
   };
 
   const handle = async (due: payments.DuePayment): Promise<void> => {
+    // The service rests: left on its row, nothing marked.
+    if (!due.stale && sender.resting?.() === true) {
+      result.waiting += 1;
+      return;
+    }
     const claimedAt = deps.now();
     if (!(await payments.claimPayment(sql, due, { claimedAt, claimedBefore }))) return;
     const state = { reached: false, again: false };
@@ -94,7 +83,7 @@ export async function sendPaymentNotifications(deps: {
   let after: payments.DuePaymentMark | null = null;
   let taken = 0;
   for (let pages = 0; pages < MAX_PAGES && taken < batch; pages += 1) {
-    const rows = await payments.duePayments(sql, { since, claimedBefore, limit: page, after, gymIds: deps.gymIds });
+    const rows = await payments.duePayments(sql, { now, since, claimedBefore, limit: page, after, phones: deps.phones, gymIds: deps.gymIds });
     const due = rows.slice(0, batch - taken);
     taken += due.length;
     for (let i = 0; i < due.length; i += AT_ONCE) await Promise.all(due.slice(i, i + AT_ONCE).map(handle));

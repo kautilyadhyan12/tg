@@ -173,8 +173,8 @@ describe("every mistake of the research file is in its camera file, each marked"
 // so that a clean's catch, the feet apart under the bar, is no lunge.
 describe("its camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
-  it("smith_machine_split_squat, on the lunge: its file and its movement's are what version 4 was made from: change either and raise it here", () => {
+  it("smith_machine_split_squat, on the lunge: its file and its movement's are what version 6 was made from: change either and raise it here", () => {
     const made = createHash("sha256").update(text("exercises/smith_machine_split_squat.json")).update(text("movements/lunge.json")).digest("hex");
-    expect([FILE.version, made]).toEqual([4, "e8b47ac2551fda652d997ee9b24f756fd35a55828d53f19b2061315c7381c266"]);
+    expect([FILE.version, made]).toEqual([6, "d5fb53bd6f8fa1c672a99d05569a5d98a580b205dafc1f61670df47bd2a22853"]);
   });
 });

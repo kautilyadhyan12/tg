@@ -5,7 +5,7 @@
 // The worst thing this job could do to a real person: somebody in Safe mode told to go and train, or one
 // person's streak and numbers on another person's phone. Those are first.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { userProfileResponseSchema, verifyCodePhoneResponseSchema, type PhoneSessionTokens } from "@app/shared";
 import { buildApp } from "../src/app.js";
@@ -195,6 +195,24 @@ d("the streak reminder, badges and the Sunday summary (real Postgres)", () => {
     expect(sentTo(omar.token)).toEqual([]);
     await sweep(india(11, 45, TUE));
     expect(sentTo(omar.token).map((m) => [m.userId, m.body])).toEqual([[omar.userId, "You earned Night Owl."]]);
+  }, TIMEOUT_MS);
+
+  // The two passes over the iPhone (41k-iii, H2 and H3): each kind of phone has its own run.
+  it("an iPhone's badge is told by the iPhones' run alone, and Android's by Android's, whatever Apple says", async () => {
+    const [asha, ravi] = [await phone("kinds-asha", india(9, 0, TUE)), await phone("kinds-ravi", india(9, 0, TUE))];
+    const ravis = createHash("sha256").update(randomUUID()).digest("hex");
+    expect((await request("PUT", "/v1/push-tokens", { bearer: ravi.accessToken, payload: { token: ravis, platform: "ios" } })).statusCode).toBe(200);
+    await badge(asha, "ten_workouts", india(9, 30, TUE));
+    await badge(ravi, "night_owl", india(9, 30, TUE));
+    sent.length = 0;
+    const run = (phones: "android" | "iphone", at: Date, with_: PushSender = sender) => sendTrainingNudges({ sql, sender: with_, now: () => at, phones, userIds: [asha.userId, ravi.userId] });
+    await Promise.all([run("iphone", india(10, 0, TUE), { send: () => Promise.resolve("failed") }), run("android", india(10, 0, TUE))]);
+    expect(sent.map((m) => m.token)).toEqual([asha.token]);
+    expect((await run("android", india(10, 1, TUE))).sent).toBe(0);
+    expect(await run("iphone", india(10, 1, TUE), { send: () => Promise.reject(new Error("asked while resting")), resting: () => true })).toMatchObject({ sent: 0, failed: 0, waiting: 1 });
+    await run("iphone", india(10, 1, TUE));
+    await run("iphone", india(10, 2, TUE));
+    expect(sent.map((m) => m.token)).toEqual([asha.token, ravis]);
   }, TIMEOUT_MS);
 
   it("after a sign-out, and with somebody else signed in on that phone, nothing goes to it", async () => {

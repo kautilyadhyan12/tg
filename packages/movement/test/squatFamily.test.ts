@@ -219,10 +219,10 @@ describe("every mistake of each research file is in its camera file, each marked
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["prisoner_squat", "squat", 3, "195f3855e56bb80ab673adafa0e44ad1a5b3f486674072da6e8451732e83f52c"],
-    ["sumo_squat", "squat", 3, "f5f0cff7f6b63a9ae7a230db6ffbd25d4830e16fa5b5f1cd42d33a9f891e1d4e"],
-    ["squat_jump", "squat-jump", 3, "a07f48c4a01e39de3a8e854c862bd279bc3d1a6460b1377ef3f9c7150d5c4ace"],
-    ["squat_jack", "squat-jack", 1, "2150a4c33b0f6160040aafff1090d69118c2807326846a28dd112e780bcec0e3"],
+    ["prisoner_squat", "squat", 5, "77f756a95a3561167f6253ed8064e71f86f73ce5416eba640806611f70196494"],
+    ["sumo_squat", "squat", 5, "ce4a1b335249e1583f434a81b4de32fd11141f0e7013a71320f79118486dcf5b"],
+    ["squat_jump", "squat-jump", 5, "50c9a51ba9f324e2f92726f30213d826b9df0ad968c4eaf6bcfc4aa0e09721bd"],
+    ["squat_jack", "squat-jack", 3, "a54db496d908d1e31a18bab48e40c2f254a25ef83d0d9f0235916bc087501742"],
   ] as const)("%s: its file and its movement's are what version %s was made from: change either and raise it here", (id, movement, version, sha) => {
     const made = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([fileOf(id).version, made]).toEqual([version, sha]);

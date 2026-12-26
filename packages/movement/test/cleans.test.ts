@@ -362,10 +362,10 @@ describe("after the bottom, on a line that tells movements apart, a reading held
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_hang_power_clean", "clean", 1, "107f9ee73091ac4c2bcb9ce237a835dd89cb0d44f8cfeb52d9351ec3a6882a88"],
-    ["dumbbell_power_clean", "clean", 1, "65a83738e362b2587f8ad6a8c513d22585c2e8a7c58ebda437097d266aca4087"],
-    ["barbell_sumo_deadlift_high_pull", "high-pull", 2, "b74ea3237f65a373a626b82d7d6daceb9c0eeea6d4ee4a50bfd8b98d6a7c8132"],
-    ["barbell_clean_and_jerk", "clean-and-jerk", 1, "77c53e2330d1ac44c96664b5186d4f3dbb2594d51b12575b1dfd0fe93cd5d625"],
+    ["barbell_hang_power_clean", "clean", 3, "3395592e8ebea02e4687d0f6d23f995d871ca098d9b4b33874fc19b51b84e928"],
+    ["dumbbell_power_clean", "clean", 3, "8570db6586ff7abbaaaadeb3c5043814fd7a605926b4d4fcd70ccb0dc69dd58c"],
+    ["barbell_sumo_deadlift_high_pull", "high-pull", 4, "7a3d45e079713963780b091eefd4d52d256a96516689d082f68aecb06923cb7a"],
+    ["barbell_clean_and_jerk", "clean-and-jerk", 3, "9ee945bca257b2f402fa7b51d0aeffe97ffda90338066179d8d8ae2925af20b7"],
   ] as const)("%s on the %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");
     expect([readExercise(id).version, madeOf]).toEqual([version, sha]);

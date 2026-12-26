@@ -10,11 +10,11 @@ import { ROUTE_BOX, ROUTE_PAD, cardRoute } from "../src/screens/share/shareRoute
 import { realRuns } from "./realRuns";
 
 /** A place on the Gym tab, read through the app's own shape of `/v1/orgs/mine`, as the server answers it. */
-function places(...orgs: { id: string; name: string; isMember: boolean; staffRole?: "owner" | "trainer" | null }[]): MyOrg[] {
+function places(...orgs: { id: string; name: string; isMember: boolean; staffRole?: "owner" | "trainer" | null; status?: "active" | "archived" }[]): MyOrg[] {
   return myOrgsResponseSchema.parse({
     orgs: orgs.map((o) => ({
       id: o.id, name: o.name, slug: o.name.toLowerCase().replace(/ /g, "-"), city: null, orgType: "gym", timezone: "Asia/Kolkata", locale: "en",
-      clockFormat: "12h", currencyDisplay: "INR", status: "active", staffRole: o.staffRole ?? null, isMember: o.isMember, joinedAt: o.isMember ? "2026-10-01T00:00:00.000Z" : null,
+      clockFormat: "12h", currencyDisplay: "INR", status: o.status ?? "active", staffRole: o.staffRole ?? null, isMember: o.isMember, joinedAt: o.isMember ? "2026-10-01T00:00:00.000Z" : null,
     })),
     formerOrgs: [],
   }).orgs;
@@ -39,6 +39,12 @@ describe("the worst thing: a business's name only on its own members' cards", ()
     const now = cardBusinesses(places({ id: IRON, name: "Iron House Fitness", isMember: true }));
     expect(cardBusiness(now, LOTUS)).toEqual({ id: IRON, name: "Iron House Fitness" });
     expect(cardBusiness([], LOTUS)).toBeNull();
+  });
+
+  it("a business that has closed is never on its members' cards, picked before or not (39e, the security pass's L4)", () => {
+    const closed = { id: LOTUS, name: "Lotus Yoga", isMember: true, status: "archived" as const };
+    expect(cardBusinesses(places(closed))).toEqual([]);
+    expect(cardBusiness(cardBusinesses(places(closed, { id: IRON, name: "Iron House Fitness", isMember: true })), LOTUS)?.name).toBe("Iron House Fitness");
   });
 
   it("a member of two picks which name shows; the first on their Gym tab until they do", () => {

@@ -393,7 +393,7 @@ d("refund a sale at the desk (real Postgres)", () => {
         number: receiptNumber,
         on: "2026-10-16",
         person: "Ana Silva",
-        by: "Sam Owner",
+        by: null,
         cancelled: false,
         forReceipt: saleNumber,
         item: { name: "Protein tub", covers: null },

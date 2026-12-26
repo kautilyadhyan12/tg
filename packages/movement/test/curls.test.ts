@@ -434,14 +434,14 @@ const OPEN_COUNTS = [
 // balance while the other arm presses overhead, is never a curl (the four 54m-i-b gave "elbows at your sides" to 3, the
 // preacher curls to 2).
 const VERSIONS = [
-    ["barbell_curl", 5, "6ef38309a02233f89b91c18eedaa8e9ba2e8b9ea44b3ee7b7a2102bddf985f6d"],
-    ["standing_ez_bar_curl", 5, "feddff7b67d7b8de2bd968f5e52dc033e3c89043e00c6f1f716dcf41a831b241"],
-    ["seated_dumbbell_curl", 5, "a56d4c7fc380561d7c81fd65eb92ff4ecd60cd7a7bd20021bebe3dfd56f77209"],
-    ["incline_dumbbell_curl", 5, "2074578f6c32cba3a62b01bbcc3332e90003aae8c06ccd5f601f55eada7e1551"],
-    ["ez_bar_preacher_curl", 4, "389b7ff0d5a00353a3595e60e963acb59f825512e774c01b100cbf0dbf4a5178"],
-    ["dumbbell_preacher_curl", 4, "413825c873241c7f7fa0638a5f91d2624e7b5a5b7023e993e92a14d35f3f4054"],
-    ["dumbbell_hammer_preacher_curl", 4, "ac6f3a7ae7df43c2dac57dadfd69624652920063ca0f73ceb0aab4c01c3f21b1"],
-    ["cable_preacher_curl", 4, "9faf8afb4e246bb5e9887de11d5369811282bbb776701e9f47e0ed256b1b8f90"],
+    ["barbell_curl", 7, "db6756922d0394d0c8abcdaa430824de3bf6ccbe28da433e3a3a7ab585c06bdc"],
+    ["standing_ez_bar_curl", 7, "11d4f92699a5810d6eb3a5d6375a16ce4781ec26d4a5e271ff416946ca2b7fc1"],
+    ["seated_dumbbell_curl", 7, "0f14a14c23a7e78f1b808dd8a9599152d465c5e6b596f59905319d5b67f9ee79"],
+    ["incline_dumbbell_curl", 7, "722baf6ae9257fe1b376574f0c8ab469589e0baab3a5cf148ba0bd941b88d016"],
+    ["ez_bar_preacher_curl", 6, "32dff75a884c18f2f43e05101920218e10c8e2610bf5dee3847b4c4b23cff4ca"],
+    ["dumbbell_preacher_curl", 6, "7c5a973cd519a22aaae907231f880181d38e38cce8e5da9418f28c40d73301ac"],
+    ["dumbbell_hammer_preacher_curl", 6, "c3530935415b6114478b9ea3918c291bf3e06acab8c2718f3bf527ef92cac642"],
+    ["cable_preacher_curl", 6, "1ac6edba8becc10f1c5e1cd73316b3c9ccdeb901b6b376434b076d71658135eb"],
 ] as const;
 
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {

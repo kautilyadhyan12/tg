@@ -178,6 +178,8 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
   };
 
   const when = run === null ? "" : runWhen(new Date(run.startedAt));
+  /** The name this page shows: as typed, saved or not, so the page and the run's card say one name (39e). */
+  const shownName = run === null ? "" : draft.name.trim() === "" ? run.name : draft.name;
   const hero = (
     <PictureTop
       picture="greekrun"
@@ -205,9 +207,9 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
             />
           </View>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${draft.name.trim() === "" ? run.name : draft.name}`} onPress={() => { setNaming(true); }} style={styles.nameRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${shownName}`} onPress={() => { setNaming(true); }} style={styles.nameRow}>
             <Txt kind="hero" numberOfLines={2} style={styles.nameText}>
-              {draft.name.trim() === "" ? run.name : draft.name}
+              {shownName}
             </Txt>
             <View style={styles.pen}>
               <Icon name="pen" size={14} />
@@ -243,7 +245,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
       onClose={close}
       hero={hero}
       {...(foot === undefined ? {} : { foot })}
-      {...(run === null ? {} : { pictureAction: <SharePill say={`Share ${run.name}`} onPress={() => { setSharing(true); }} /> })}
+      {...(run === null ? {} : { pictureAction: <SharePill say={`Share ${shownName}`} onPress={() => { setSharing(true); }} /> })}
     >
       {read.kind === "loading" ? (
         <Txt kind="small">Loading your run…</Txt>
@@ -357,7 +359,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
           }}
         />
       </Sheet>
-      <SharePage what={sharing && run !== null ? { kind: "run", id: run.id, run } : null} units={units} onClose={() => { setSharing(false); }} />
+      <SharePage what={sharing && run !== null ? { kind: "run", id: run.id, run: { ...run, name: shownName } } : null} units={units} onClose={() => { setSharing(false); }} />
     </CoverPage>
   );
 }

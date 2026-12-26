@@ -18,7 +18,7 @@ import { OnePerson, PERSON_LIMITS, type PersonFrame, type PersonLimits } from ".
 import { LIMITS, PossibleBody, type Limits } from "../body/possible.js";
 import { STEADY, SteadyPoints, type SteadySettings } from "../body/steady.js";
 import { HOLD_LIMITS, HoldMatcher, type HoldFrame, type HoldLimits } from "./hold.js";
-import { MATCH_LIMITS, MovementMatcher, type MatchFrame, type MatchLimits } from "./matcher.js";
+import { MATCH_LIMITS, MovementMatcher, type MatchFrame, type MatchLimits, type RepResult } from "./matcher.js";
 import { PHONE_LIMITS, PhoneMotion, type PhoneFrame, type PhoneLimits } from "./phone.js";
 import { RepeatedMovement } from "./repeated.js";
 
@@ -81,13 +81,20 @@ class Stages {
   }
 }
 
+/** A rep read from so many places further on (`RepDrive.place`), both arms' own where two are joined in it. */
+const placesOn = (rep: RepResult, places: number): RepResult => ({
+  ...rep,
+  drive: { ...rep.drive, place: rep.drive.place + places, other: rep.drive.other === null ? null : placesOn(rep.drive.other, places) },
+});
+
 export class CameraSet {
   private readonly counts: CameraCounts;
   private readonly settings: CameraSettings;
   private readonly phone: PhoneMotion;
   private stages: Stages;
-  /** What the stages before the newest started afresh had counted and held: carried into everything given out. */
-  private carried = { reps: 0, heldMs: 0 };
+  /** What the stages before the newest started afresh had counted and held, and how many places the person was read from in them
+   *  (`RepDrive.place`): carried into everything given out. */
+  private carried = { reps: 0, heldMs: 0, places: 0 };
   /** The count and the time held as last given out. */
   private given = { reps: 0, heldMs: 0 };
 
@@ -118,7 +125,7 @@ export class CameraSet {
     const phone = this.phone.next(frame.t, frame.spin, frame.down);
     if (phone.moving) return { person: { t: frame.t, person: null, status: "moving", fresh: false, waiting: false }, match: null, hold: null, phone, others: null };
     if (phone.again) {
-      this.carried = { ...this.given };
+      this.carried = { ...this.given, places: this.carried.places + (this.stages.matcher?.place ?? 0) + 1 };
       const lock = this.stages.lock;
       this.stages = new Stages(this.counts, this.settings, lock.confirmed ? lock : null, this.carried.reps > 0);
     }
@@ -147,7 +154,9 @@ export class CameraSet {
 
   private carry(match: MatchFrame | null): MatchFrame | null {
     if (match === null) return null;
-    const out = this.carried.reps === 0 ? match : { ...match, count: match.count + this.carried.reps };
+    const { reps, places } = this.carried;
+    const rep = match.rep === null || places === 0 ? match.rep : placesOn(match.rep, places);
+    const out = reps === 0 && rep === match.rep ? match : { ...match, count: match.count + reps, rep };
     this.given = { ...this.given, reps: out.count };
     return out;
   }

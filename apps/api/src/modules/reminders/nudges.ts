@@ -28,9 +28,9 @@ import {
 } from "@app/shared";
 import type { Sql } from "postgres";
 import { RUN_COUNTS_FROM_M, reconcile } from "../gamification/service.js";
-import type { PushSender } from "../push/sender.js";
+import type { PhoneKind, PushSender } from "../push/sender.js";
 import * as push from "../push/repo.js";
-import type { PushSweepResult } from "../push/sweep.js";
+import { tellPhones, type PushSweepResult } from "../push/tell.js";
 import { getPlanHealth } from "../users/service.js";
 import { localClock, reminderZone, type LocalClock } from "./clock.js";
 import * as repo from "./nudgesRepo.js";
@@ -58,6 +58,8 @@ export async function sendTrainingNudges(deps: {
   sql: Sql;
   sender: PushSender;
   now: () => Date;
+  /** The kind of phone this run tells; undefined, both, for the tests of what it says. */
+  phones?: PhoneKind;
   /** For tests on a shared database. */
   userIds?: readonly string[];
   onError?: (err: unknown) => void;
@@ -88,6 +90,7 @@ export async function sendTrainingNudges(deps: {
     badgesSince,
     now,
     openedSince: new Date(now.getTime() - REMINDER_PAUSE_DAYS * DAY_MS),
+    phones: deps.phones,
     userIds: deps.userIds,
   });
 
@@ -166,7 +169,8 @@ export async function sendTrainingNudges(deps: {
     const zone = reminderZone(person.zone === "" ? null : person.zone);
     // The other notifications come first: none within 2 hours of one, none once 3 reached the phone today.
     const recent = person.recentPushes.map((at) => ({ at, day: localClock(zone, at).day }));
-    if (!roomForNudge(recent, clock.day, now)) {
+    // Nor while their phone's service is resting.
+    if (sender.resting?.() === true || !roomForNudge(recent, clock.day, now)) {
       result.waiting += 1;
       return;
     }
@@ -177,7 +181,7 @@ export async function sendTrainingNudges(deps: {
     }
     const taken = await repo.claim(sql, { userId: person.userId, day: clock.day, monday: shown.monday, badgesSince: shown.kind === "streak" || !person.pushBadges ? null : badgesSince, at: now });
     if (taken === null) return;
-    let reached = false;
+    const state = { reached: false, again: false };
     try {
       // The badges the claim took are the ones told; a summary or badges notice is built again from them.
       let words = { title: shown.title, body: shown.body };
@@ -189,33 +193,18 @@ export async function sendTrainingNudges(deps: {
         const counts = weekOf(person, clock);
         words = (counts === null ? null : summaryNotification({ ...counts, badges: taken.badges })) ?? words;
       }
-      const tokens = await push.liveTokens(sql, person.userId, now, shown.kind);
+      const tokens = await push.liveTokens(sql, person.userId, now, shown.kind, null);
       if (tokens.length === 0) throw new Skip();
-      let failed = false;
-      for (const { token, platform } of tokens) {
-        const sent = await sender.send({
-          token,
-          platform,
-          userId: person.userId,
-          title: words.title,
-          body: words.body,
-          tag: "training-progress",
-          channelId: TRAINING_PROGRESS_CHANNEL.id,
-          data: { kind: "training_nudge", open: shown.open },
-        });
-        if (sent === "sent") {
-          result.sent += 1;
-          reached = true;
-        } else if (sent === "gone") {
-          await push.forgetToken(sql, person.userId, token);
-        } else {
-          result.failed += 1;
-          failed = true;
-        }
-      }
-      if (reached) await push.noteReached(sql, person.userId, now).catch(onError);
-      else {
-        if (!failed) result.skipped += 1;
+      const progress = {
+        title: words.title,
+        body: words.body,
+        tag: "training-progress",
+        channelId: TRAINING_PROGRESS_CHANNEL.id,
+        data: { kind: "training_nudge", open: shown.open },
+      };
+      await tellPhones({ sql, sender, now, result, onError }, person.userId, tokens, progress, state);
+      if (!state.reached) {
+        if (!state.again) result.skipped += 1;
         await giveBack(person.userId, clock, shown.monday, taken);
       }
     } catch (err) {
@@ -226,7 +215,7 @@ export async function sendTrainingNudges(deps: {
         onError(err);
         result.failed += 1;
       }
-      if (!reached) await giveBack(person.userId, clock, shown.monday, taken).catch(onError);
+      if (!state.reached) await giveBack(person.userId, clock, shown.monday, taken).catch(onError);
     }
   };
 

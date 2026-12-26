@@ -7,7 +7,7 @@ import UIKit
 // it in Instagram.
 
 /// What Instagram is handed: the app's Meta App ID, the sticker (a see-through PNG) and, for a photo card, the photo
-/// behind it (a JPEG); each a `file://` address in the app's cache.
+/// behind it (a JPEG); each a `file://` address in the cards' folder of the app's cache.
 struct StoryPictures: Record {
   @Field var appId: String = ""
   @Field var sticker: String = ""
@@ -18,8 +18,17 @@ struct StoryPictures: Record {
 }
 
 public class InstagramStoryModule: Module {
+  /// The clipboard's count when the card was put there; nil once there is nothing of the app's to take off.
+  private var put: Int?
+
   public func definition() -> ModuleDefinition {
     Name("InstagramStory")
+
+    /// The person is back from Instagram, which has read the card by then: it does not wait out its five minutes, where the
+    /// next paste, or any app the person opens, could take it (39e). Told on the main thread.
+    OnAppEntersForeground {
+      self.takeOff()
+    }
 
     /// True when Instagram is on the phone and takes a story from another app (`instagram-stories` is listed in the app's
     /// LSApplicationQueriesSchemes, app.config.ts, or the phone answers no for every app).
@@ -28,7 +37,7 @@ public class InstagramStoryModule: Module {
     }
 
     /// Opens Instagram's story screen with the pictures. False only when Instagram is not there to open; refused when the
-    /// app cannot open it now (no App ID, nothing to hand over) or a picture is not the app's own (outside its cache, or gone),
+    /// app cannot open it now (no App ID, nothing to hand over) or a picture is not a card's (outside the cards' folder, or gone),
     /// so the page says to try again rather than that Instagram is gone, as on Android.
     AsyncFunction("open") { (pictures: StoryPictures, promise: Promise) in
       guard !pictures.appId.isEmpty else {
@@ -61,15 +70,24 @@ public class InstagramStoryModule: Module {
       for (key, data) in handOff.pictures { item[key] = data }
       for (key, colour) in handOff.colours { item[key] = colour }
       let pasteboard = UIPasteboard.general
+      self.put = nil
       pasteboard.setItems(
         [item],
         options: [.expirationDate: Date().addingTimeInterval(handOff.seconds), .localOnly: handOff.localOnly])
+      self.put = pasteboard.changeCount
       UIApplication.shared.open(handOff.url, options: [:]) { opened in
         // Instagram did not open: the card's pictures do not wait five minutes on the clipboard for nobody.
-        if !opened { pasteboard.items = [] }
+        if !opened { self.takeOff() }
         promise.resolve(opened)
       }
     }.runOnQueue(.main)
+  }
+
+  /// The card's pictures off the clipboard, unless something else has been copied there since.
+  private func takeOff() {
+    let pasteboard = UIPasteboard.general
+    if stillOurs(put: put, now: pasteboard.changeCount) { pasteboard.items = [] }
+    put = nil
   }
 }
 

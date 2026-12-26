@@ -6,7 +6,7 @@
 // one spent while its pack was refunded, then given back, still gives back one scan more than the pack had left (round
 // one's L2; one scan, and the store has refunded the money).
 import type { Sql, TransactionSql } from "postgres";
-import { SCAN_PACK } from "@app/shared";
+import { MOST_SCANS_A_DAY } from "@app/shared";
 import type { HeldPack, PackElsewhere, PackInOrder, PackPurchase } from "./rule.js";
 
 type SqlOrTx = Sql | TransactionSql;
@@ -159,7 +159,7 @@ export async function scansSetByKd(sql: SqlOrTx, userId: string): Promise<boolea
 }
 
 /** Spends one extra scan, with the scan's own row in metered_uses, when the person has one left, has made fewer than
- *  `mostADay` scans today, and Kd has not set their scans himself: the use's id, or null. `scannedBefore`: today's
+ *  `MOST_SCANS_A_DAY` scans today, and Kd has not set their scans himself: the use's id, or null. `scannedBefore`: today's
  *  scans before this one, when the caller's counter holds the day (a plan counted by the day, its count one atomic Redis
  *  step), null when it does not (the month's, a free trial's). The larger of it and the day's rows in metered_uses is
  *  today's count: a counter that began in the middle of the day, as on the day a business's free trial becomes its plan,
@@ -172,7 +172,7 @@ export async function spendScan(sql: Sql, input: { userId: string; now: Date; sc
     await lockPacks(tx, input.userId);
     if (await scansSetByKd(tx, input.userId)) return null;
     const today = Math.max(input.scannedBefore ?? 0, await scannedToday(tx, input.userId, input.now));
-    if (today >= SCAN_PACK.mostADay) return null;
+    if (today >= MOST_SCANS_A_DAY) return null;
     const rows = await tx<{ left: number }[]>`
       SELECT (COALESCE((SELECT sum(scans - taken_back) FROM scan_packs WHERE user_id = ${input.userId}), 0)
             - (SELECT count(*) FROM scan_pack_uses WHERE user_id = ${input.userId}))::int AS left`;
@@ -197,14 +197,14 @@ export async function ownInPlaceOfExtra(tx: TransactionSql, input: { userId: str
       ORDER BY m.at, m.id LIMIT 1)`;
 }
 
-/** A member of a business on India's price list: a live membership of a business whose live plan is in rupees. */
-export async function memberOfIndianBusiness(sql: SqlOrTx, userId: string): Promise<boolean> {
+/** A member of a paying business, in any country (Kd, 2026-12-25): a live membership of a business whose plan is live, its
+ *  free trial included. */
+export async function memberOfPayingBusiness(sql: SqlOrTx, userId: string): Promise<boolean> {
   const rows = await sql<{ one: number }[]>`
     SELECT 1 AS one
     FROM gym_members m
     JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
-    JOIN plans p ON p.id = s.plan_id
-    WHERE m.user_id = ${userId} AND m.removed_at IS NULL AND p.currency = 'INR'
+    WHERE m.user_id = ${userId} AND m.removed_at IS NULL
     LIMIT 1`;
   return rows.length > 0;
 }

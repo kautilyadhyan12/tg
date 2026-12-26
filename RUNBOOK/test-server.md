@@ -315,9 +315,11 @@ ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'chmod 600 /srv/kwazo/secrets/ap
 
 Then four lines in `api.env`: `APPLE_SIGN_IN_KEY_FILE=/run/kwazo-sign-in/apple-sign-in.p8`,
 `APPLE_SIGN_IN_KEY_ID=<the key's ten characters, from its file name>`, `APPLE_SIGN_IN_TEAM_ID=<the team's, from
-~/.kwazo/app-store-connect.json>`, and `APPLE_SIGN_IN_TOKENS_KEY=<32 random bytes, base64>`, made on the machine and
-never copied anywhere else (`openssl rand -base64 32`): it locks Apple's tokens in the database, and a new one makes every
-token kept so far unreadable, so it is made once. `APPLE_SIGN_IN_CLIENT_ID` stays unset: it is `com.kwazo.app`. To try the
+~/.kwazo/app-store-connect.json>`, and `APPLE_SIGN_IN_TOKENS_KEY=<32 random bytes, base64>`, made once
+(`openssl rand -base64 32`): it locks Apple's tokens in the database, and under another one every token kept so far is
+unreadable. **Keep a copy** beside Kd's other keys (`~/.kwazo` and his Google Drive), never in a chat, a log or git: a
+server rebuilt from a backup needs the same one. If the worker logs `auth.apple.forget_unreadable`, the key is not the one
+the tokens were locked with: they wait 40 days for it to be put back. `APPLE_SIGN_IN_CLIENT_ID` stays unset: it is `com.kwazo.app`. To try the
 key from the laptop: `corepack pnpm --filter api exec tsx tools/apple-signin-check.ts` with the first three set. Apple reads
 a code before the key, so only the first real Apple sign-in proves it; the api's log says `auth.apple.token_not_kept` with
 `key_refused` if Apple refuses the key, and the person is signed in all the same. Apple answers yes to a forget whatever

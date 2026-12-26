@@ -97,10 +97,10 @@ export interface CardBusiness {
 }
 
 /** The businesses whose name the person's cards may carry: only those they are a member of now, in the order their Gym
- *  tab lists them. A business they only work at, or one that removed them, is never on a card (Kd, 2026-12-06: the
- *  business's name is for its members). */
+ *  tab lists them. A business they only work at, one that removed them, or one that has closed (39e's security pass, L4) is
+ *  never on a card (Kd, 2026-12-06: the business's name is for its members). */
 export const cardBusinesses = (orgs: readonly MyOrg[]): CardBusiness[] =>
-  orgs.filter((org) => org.isMember && org.name.trim() !== "").map((org) => ({ id: org.id, name: org.name.trim() }));
+  orgs.filter((org) => org.isMember && org.status === "active" && org.name.trim() !== "").map((org) => ({ id: org.id, name: org.name.trim() }));
 
 /** The business on the card: the one the person picked while they are still its member, else their first. Never off
  *  (Kd, 2026-12-06: *"business name should not be off"*). */

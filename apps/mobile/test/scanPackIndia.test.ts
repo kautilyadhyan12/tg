@@ -9,7 +9,7 @@ import { scanFoot, scansComeBackAt } from "../src/screens/food/scanPack";
 
 const day = (left: number): PhotoScansLeft => ({ window: "day", limit: 3, left });
 const month = (left: number): PhotoScansLeft => ({ window: "month", limit: 3, left });
-const packs = (over: Partial<ScanPacksView>): ScanPacksView => ({ offered: false, left: 0, usableToday: 0, mostADay: 15, ...over });
+const packs = (over: Partial<ScanPacksView>): ScanPacksView => ({ offered: false, onSale: { productId: "kwazo_scans_150", scans: 150 }, left: 0, usableToday: 0, mostADay: 15, ...over });
 
 /** 02:00 on 1 January in India: still 31 December on the server. */
 const NEW_YEAR_NIGHT = new Date("2026-12-31T20:30:00Z");

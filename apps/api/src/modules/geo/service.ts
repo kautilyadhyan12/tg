@@ -297,12 +297,17 @@ const heldBy = (records: readonly repo.RunRecordRow[], runId: string): RunRecord
 
 export async function getRun(deps: ReadDeps, userId: string, id: string): Promise<RunDetail | null> {
   const timeZone = await zoneOf(deps, userId);
-  const row = await repo.getRun(deps.sql, userId, id, timeZone);
+  // The run and the records it holds, read at one moment: a run being changed or deleted as it is read never shows its
+  // numbers from before and its records from after (39e's integrity pass, L8).
+  const read = await deps.sql.begin("isolation level repeatable read read only", async (tx) => {
+    const row = await repo.getRun(tx, userId, id, timeZone);
+    return row === null ? null : { row, records: await repo.getRunRecords(tx, userId, timeZone, null) };
+  });
   // Detail includes the polyline (owner-only — the route WHERE already bound it
   // to userId; it is never logged or returned to any other user).
-  if (row === null) return null;
-  const [shaped, records, pro] = await Promise.all([withShape(deps, userId, row), repo.getRunRecords(deps.sql, userId, timeZone, null), proFeaturesOf(deps.sql, userId)]);
-  return paceForPlan({ ...asRunDetail(shaped), records: heldBy(records, id) }, pro);
+  if (read === null) return null;
+  const [shaped, pro] = await Promise.all([withShape(deps, userId, read.row), proFeaturesOf(deps.sql, userId)]);
+  return paceForPlan({ ...asRunDetail(shaped), records: heldBy(read.records, id) }, pro);
 }
 
 /** The person's running records (37c-ii): each null while not set. On a plan with a `floor` (21e-iv-a), from the runs
@@ -326,10 +331,14 @@ export async function runRecords(deps: ReadDeps, userId: string, floor: Date | n
 export async function changeRun(deps: ReadDeps, userId: string, id: string, input: ChangeRunRequest): Promise<RunDetail | null> {
   const note = input.note === undefined ? undefined : input.note === null || input.note === "" ? null : input.note;
   const timeZone = await zoneOf(deps, userId);
-  const row = await repo.changeRun(deps.sql, userId, id, { name: input.name, effort: input.effort, note }, timeZone);
-  if (row === null) return null;
-  const [records, pro] = await Promise.all([repo.getRunRecords(deps.sql, userId, timeZone, null), proFeaturesOf(deps.sql, userId)]);
-  return paceForPlan({ ...asRunDetail(row), records: heldBy(records, id) }, pro);
+  // The change holds the run until its records are read, so nothing else changes its numbers between the two (as `getRun`).
+  const changed = await deps.sql.begin(async (tx) => {
+    const row = await repo.changeRun(tx, userId, id, { name: input.name, effort: input.effort, note }, timeZone);
+    return row === null ? null : { row, records: await repo.getRunRecords(tx, userId, timeZone, null) };
+  });
+  if (changed === null) return null;
+  const pro = await proFeaturesOf(deps.sql, userId);
+  return paceForPlan({ ...asRunDetail(changed.row), records: heldBy(changed.records, id) }, pro);
 }
 
 /** The person deletes their own run (37c-i): it and its route go for good, and the streak, badges and

@@ -365,7 +365,19 @@ export function registerOrgRoutes(
   // PATCH reaches a browser through a CORS preflight `fastify.inject` cannot
   // exercise; `app.ts:111` already lists it (verified, not assumed), which is
   // the check Card 4's dead-method bug exists to make people do.
-  app.patch("/v1/orgs/:gymId", { preHandler: [app.authenticate] }, async (req, reply) => {
+  // Each save of the numbers on receipts keeps a row for good and emails every owner (30a-i): 120 an hour for a person
+  // is far past anybody typing, and 600 for one business at one address leaves room for its staff.
+  const updateLimit = createDualRateLimit({
+    name: "orgs_update",
+    max: 120,
+    ipMax: 600,
+    windowMs: 60 * 60 * 1000,
+    identifier: (req: FastifyRequest) => req.authUser?.id ?? null,
+    ipScope: (req: FastifyRequest) => orgParamsSchema.safeParse(req.params).data?.gymId ?? null,
+    redis: deps.redis,
+    message: "Too many changes in the last hour. Please try again later.",
+  });
+  app.patch("/v1/orgs/:gymId", { preHandler: [app.authenticate, updateLimit] }, async (req, reply) => {
     const params = parseOr400(orgParamsSchema, req.params, req, reply);
     if (params === null) return;
     const body = parseOr400(updateOrgRequestSchema, req.body, req, reply);

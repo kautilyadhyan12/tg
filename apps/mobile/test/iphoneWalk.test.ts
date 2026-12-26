@@ -432,14 +432,17 @@ describe("Instagram's story on an iPhone", () => {
     expect(swift).toContain('AsyncFunction("open")');
   });
 
-  it("puts on the clipboard what the checked rules say, for as long as they say, and takes it off if Instagram does not open", () => {
+  it("puts on the clipboard what the checked rules say, for as long as they say, and takes it off if Instagram does not open or the person comes back, never something copied since (39e)", () => {
     const swift = text("apps", "mobile", "modules", "instagram-story", "ios", "InstagramStoryModule.swift");
     expect(swift).toContain("options: [.expirationDate: Date().addingTimeInterval(handOff.seconds), .localOnly: handOff.localOnly])");
-    expect(swift).toContain("if !opened { pasteboard.items = [] }");
+    expect(swift).toContain("self.put = pasteboard.changeCount");
+    expect(swift).toContain("if !opened { self.takeOff() }");
+    expect(swift).toMatch(/OnAppEntersForeground \{\r?\n\s+self\.takeOff\(\)/);
+    expect(swift).toContain("if stillOurs(put: put, now: pasteboard.changeCount) { pasteboard.items = [] }");
     expect(swift.match(/setItems\(/g)).toHaveLength(1);
     // Round one: the clipboard is written nowhere else, by any road (items, a string, an image, a URL, data, a value).
     const writes = swift.match(/pasteboard\.(items|strings?|images?|urls?|colors?)\s*=[^=][^\n]*|\.(addItems|setData|setValue|setObjects)\(/gi) ?? [];
     expect(writes).toEqual(["pasteboard.items = [] }"]);
-    expect(swift.match(/UIPasteboard/g)).toHaveLength(1);
+    expect(swift.match(/UIPasteboard/g)).toHaveLength(2);
   });
 });
