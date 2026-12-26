@@ -60,6 +60,11 @@ export const BUSINESS_DOCUMENTS: Readonly<Record<BusinessDocumentKey, BusinessDo
   },
 };
 
+/** The first version of the Data Processing Agreement that lists Apple Push Notification service, and the document's own
+ *  day for it: until it is in force for a business, none of that business's notifications goes to an iPhone (41k-iii). A
+ *  later version keeps both as they are. */
+export const APPLE_PUSH_AGREEMENT = { version: 2, from: "2027-01-18" } as const;
+
 /** The versions a business accepts today, as Create and Accept send them (15c). */
 export function businessAgreedNow(): BusinessAgreed {
   return { businessTerms: BUSINESS_DOCUMENTS.businessTerms.version, dataAgreement: BUSINESS_DOCUMENTS.dataAgreement.version };

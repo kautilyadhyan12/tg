@@ -1,5 +1,5 @@
 // A GYM'S TAX RATES (Part 3 §14.3; ROADMAP Stage 2 item 18b-iii), and its tax numbers (§14.9; item 30a-i). Mirrors
-// `0112_tax_rates.sql` and `0299_tax_details.sql` 1:1; the migrations carry the reasoning. A file of its own, so the
+// `0112_tax_rates.sql` and `0300_tax_details.sql` 1:1; the migrations carry the reasoning. A file of its own, so the
 // register's tables and the memberships' can both point at it.
 import { sql } from "drizzle-orm";
 import { check, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
