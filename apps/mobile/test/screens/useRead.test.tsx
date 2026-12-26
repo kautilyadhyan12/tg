@@ -64,8 +64,8 @@ const appSays: ((next: AppStateStatus) => void)[] = [];
 beforeEach(() => {
   appSays.length = 0;
   jest.spyOn(AppState, "addEventListener").mockImplementation((_, run) => {
-    appSays.push(run as (next: AppStateStatus) => void);
-    return { remove: () => { appSays.splice(appSays.indexOf(run as (next: AppStateStatus) => void), 1); } } as ReturnType<typeof AppState.addEventListener>;
+    appSays.push(run);
+    return { remove: () => { appSays.splice(appSays.indexOf(run), 1); } };
   });
 });
 afterEach(() => {
