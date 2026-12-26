@@ -140,7 +140,23 @@ describe('Hours and pay', () => {
     expect(screen.queryByLabelText('Week starts on')).toBeNull();
     const day = screen.getAllByTestId('hours-day')[1];
     expect(day.textContent).toBe('Wed 23 Dec9:02 AM to 5:29 PMAdded later8 h 27 min');
-    expect(screen.getByTestId('hours-week').textContent).toContain('Mon 21 to Sun 27 Dec16 h 27 min');
+    // One week is named once, above its days, with its total.
+    expect(screen.getAllByText('Mon 21 to Sun 27 Dec').length).toBe(1);
+    expect(screen.getByTestId('own-hours').textContent).toContain('Total: 16 h 27 min');
+  });
+
+  it('two weeks each say their own total, and a day with no finish says no hours', async () => {
+    const missed = { id: 'e8', clockedInAt: '2026-12-15T03:32:00.000Z', clockedOutAt: null, minutes: 0, addedLater: false };
+    svc.mine.mockResolvedValue({
+      ...ARJUN,
+      from: '2026-12-14',
+      open: { entryId: 'e8', clockedInAt: missed.clockedInAt, workDay: '2026-12-15', missed: true },
+      days: [{ day: '2026-12-15', minutes: 0, entries: [missed] }, ...ARJUN.days],
+    });
+    openPage(org({ ...TRAINER, ownHours: 'clocks' }), '/console/iron-house/hours?when=dates&from=2026-12-14&to=2026-12-27');
+    const weeks = await screen.findAllByTestId('hours-week');
+    expect(weeks.map((week) => within(week).getByRole('heading').textContent)).toEqual(['Mon 14 to Sun 20 Dec0 min', 'Mon 21 to Sun 27 Dec16 h 27 min']);
+    expect(within(weeks[0]).getByTestId('hours-day').textContent).toBe('Tue 15 Dec9:02 AMNo clock-out–');
   });
 
   it('somebody with no hours here is told who can switch them on, and nothing is asked', async () => {
@@ -205,9 +221,21 @@ describe('Hours and pay', () => {
     const pick = await screen.findByLabelText(/Week starts on/);
     svc.all.mockResolvedValue({ ...ALL, weekStart: 7 });
     fireEvent.change(pick, { target: { value: '7' } });
+    // It stays on the day picked while that is saved and the hours are read again.
+    expect(pick.value).toBe('7');
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(svc.setWeekStart).toHaveBeenCalledWith('g1', 7);
     await waitFor(() => expect(screen.getByLabelText(/Week starts on/).value).toBe('7'));
+  });
+
+  it('a week start that is refused goes back to the day it was, and says why', async () => {
+    svc.all.mockResolvedValue(ALL);
+    svc.setWeekStart.mockRejectedValue(refusal(409, 'gym_not_on_plan', 'Choose a plan to make changes.'));
+    openPage();
+    const pick = await screen.findByLabelText(/Week starts on/);
+    fireEvent.change(pick, { target: { value: '7' } });
+    expect(await screen.findByText('Choose a plan to make changes.')).toBeTruthy();
+    expect(pick.value).toBe('1');
   });
 
   it('is read again when somebody clocks, the open person with it', async () => {
@@ -327,6 +355,18 @@ describe('the clock', () => {
     expect(orgApi.getMine.mock.calls.length).toBe(before);
     tell({ what: 'staffHours', change: 'setup' });
     await waitFor(() => expect(orgApi.getMine.mock.calls.length).toBe(before + 1));
+  });
+
+  it("their own press on another screen is read; somebody else's is not", async () => {
+    svc.clock.mockResolvedValue(running());
+    openClock();
+    expect(await screen.findByText('Clocked in since 9:02 AM')).toBeTruthy();
+    const before = svc.clock.mock.calls.length;
+    tell({ what: 'staffHours', change: 'clocked' });
+    expect(svc.clock.mock.calls.length).toBe(before);
+    svc.clock.mockResolvedValue(IDLE);
+    tell({ what: 'staffHours', change: 'yours' });
+    expect(await screen.findByRole('button', { name: 'Clock in' })).toBeTruthy();
   });
 
   it('a business that can change nothing shows the clock and presses nothing', async () => {

@@ -7,7 +7,7 @@ import { useLiveNews } from './liveNews';
 
 // THE SIGNED-IN PERSON'S OWN CLOCK (ROADMAP 32a-i), read once by the console's shell while the
 // owner has Records hours on for them. Read again when they come back to the window and when the
-// live line says somebody clocked, so a second screen of theirs never shows the wrong one. When the
+// live line says this person clocked, so a second screen of theirs never shows the wrong one. When the
 // line says the owner changed who records hours, the kept list of businesses is read again: it is
 // what says whether this person has a clock.
 
@@ -44,7 +44,7 @@ export function useStaffClock(gymId, active) {
     gymId,
     (message) => {
       if (message.what === 'staffHours' && message.change === 'setup') refreshConsoleOrgsAfterChange();
-      if (message.what === 'staffHours' || message.what === 'ready') read();
+      if (message.what === 'ready' || (message.what === 'staffHours' && message.change !== 'clocked')) read();
     },
   );
 

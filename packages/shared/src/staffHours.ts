@@ -64,12 +64,13 @@ export function weekStartOf(day: string, weekStart: number): string {
   return dayOfNumber(n - ((weekdayOfNumber(n) - weekStart + 7) % 7));
 }
 
-/** "7 h 05 min", "45 min", "0 min". */
+/** "7 h 05 min", "45 min", "0 min"; a whole staff's month, "1,234 h". */
 export function hoursWords(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (h === 0) return `${String(m)} min`;
-  return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m).padStart(2, "0")} min`;
+  const hours = `${String(h).replace(/\B(?=(\d{3})+$)/g, ",")} h`;
+  return m === 0 ? hours : `${hours} ${String(m).padStart(2, "0")} min`;
 }
 
 // ── Clocking ────────────────────────────────────────────────────────────────

@@ -17,8 +17,8 @@ export type OpenAnswer = "open" | "too_many_lines" | "lines_full";
 export interface LiveHub {
   open(line: LiveLine): OpenAnswer;
   close(line: LiveLine): void;
-  /** How many lines the news went to. */
-  deliver(gymId: string, news: LiveNews): number;
+  /** How many lines the news went to: the gym's, or only one person's there. */
+  deliver(gymId: string, news: LiveNews, userId?: string): number;
   count(): number;
   /** Tells every line `ready`: news may have been lost, so every page reads again. */
   readAgainAll(): void;
@@ -63,11 +63,14 @@ export function createLiveHub(limits: HubLimits = HUB_LIMITS): LiveHub {
       else byPerson.set(line.userId, held);
       total -= 1;
     },
-    deliver(gymId, news) {
-      const lines = byGym.get(gymId);
-      if (lines === undefined) return 0;
-      for (const line of lines) line.send(news);
-      return lines.size;
+    deliver(gymId, news, userId) {
+      let sent = 0;
+      for (const line of byGym.get(gymId) ?? []) {
+        if (userId !== undefined && line.userId !== userId) continue;
+        line.send(news);
+        sent += 1;
+      }
+      return sent;
     },
     count() {
       return total;

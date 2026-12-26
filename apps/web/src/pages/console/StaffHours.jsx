@@ -57,14 +57,18 @@ function useAnswer(key, ask) {
 function WeeksList({ person, shape }) {
   const weeks = weeksWorked(person);
   if (weeks.length === 0) return <p className="c-s14 c-t2 m-0">No hours in this period.</p>;
+  // One whole week is already named, with its total, above the list.
+  const oneWeek = weeks.length === 1 && weeks[0].label === spanWords(person.from, person.to);
   return (
     <div className="flex flex-col gap-5">
       {weeks.map((week) => (
         <section key={week.key} aria-label={week.label} data-testid="hours-week">
-          <h3 className="c-hours-weekhead">
-            <span>{week.label}</span>
-            <span className="c-num">{hoursWords(week.minutes)}</span>
-          </h3>
+          {oneWeek ? null : (
+            <h3 className="c-hours-weekhead">
+              <span>{week.label}</span>
+              <span className="c-num">{hoursWords(week.minutes)}</span>
+            </h3>
+          )}
           <ul className="m-0 p-0 list-none">
             {week.days.map((day) => (
               <li key={day.day} className="c-hours-day" data-testid="hours-day">
@@ -81,7 +85,7 @@ function WeeksList({ person, shape }) {
                     );
                   })}
                 </span>
-                <span className="c-s14 c-w6 c-t1 c-num c-hours-sum">{hoursWords(day.minutes)}</span>
+                <span className="c-s14 c-w6 c-t1 c-num c-hours-sum">{day.entries.some((entry) => entry.clockedOutAt !== null) ? hoursWords(day.minutes) : '–'}</span>
               </li>
             ))}
           </ul>
@@ -170,7 +174,11 @@ function PersonRow({ person, orgType, page, shape, onOpen, later }) {
 function WeekStart({ gymId, value, disabled, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [said, setSaid] = useState(null);
+  // The day just picked stays in the list until the hours read again carry it.
+  const [picked, setPicked] = useState(null);
+  if (picked === value) setPicked(null);
   const pick = async (next) => {
+    setPicked(next);
     setSaving(true);
     setSaid(null);
     try {
@@ -178,6 +186,7 @@ function WeekStart({ gymId, value, disabled, onSaved }) {
       setSaid({ good: true, text: 'Saved.' });
       onSaved();
     } catch (err) {
+      setPicked(null);
       setSaid({ good: false, text: errorText(err, "We couldn't save that. Please try again.") });
     } finally {
       setSaving(false);
@@ -186,7 +195,7 @@ function WeekStart({ gymId, value, disabled, onSaved }) {
   return (
     <label className="c-field c-hours-pick">
       <span className="c-label">Week starts on</span>
-      <select className="c-sel" value={value} disabled={disabled || saving} onChange={(e) => void pick(Number(e.target.value))}>
+      <select className="c-sel" value={picked ?? value} disabled={disabled || saving} onChange={(e) => void pick(Number(e.target.value))}>
         {WEEKDAYS.map((d) => (
           <option key={d.iso} value={d.iso}>
             {d.label}
@@ -313,7 +322,7 @@ function HoursPage({ org }) {
   useLiveNews(
     org.id,
     (message) => {
-      if (message.what === 'staffHours' || message.what === 'ready') readAgain();
+      if (message.what === 'ready' || (message.what === 'staffHours' && message.change !== 'yours')) readAgain();
     },
     allowed,
   );

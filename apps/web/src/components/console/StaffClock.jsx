@@ -136,25 +136,27 @@ export default function StaffClock({ org, readOnly = false }) {
           {refusal}
         </span>
       ) : null}
-      <Link to={ownHoursTo(org, user?.id)} className="c-btn c-btn-s c-btn-sm">
-        Your hours
-      </Link>
-      {open === null ? (
-        <button type="button" className="c-btn c-btn-p c-btn-sm" disabled={busy || readOnly} onClick={() => void pressIn()}>
-          Clock in
-        </button>
-      ) : (
-        <button
-          ref={button}
-          type="button"
-          className={`c-btn c-btn-sm ${missed ? 'c-btn-p' : 'c-btn-s'}`}
-          disabled={busy || readOnly}
-          aria-haspopup={missed ? 'dialog' : undefined}
-          onClick={pressOut}
-        >
-          {label}
-        </button>
-      )}
+      <span className="c-clock-btns">
+        <Link to={ownHoursTo(org, user?.id)} className="c-btn c-btn-s c-btn-sm">
+          Your hours
+        </Link>
+        {open === null ? (
+          <button type="button" className="c-btn c-btn-p c-btn-sm" disabled={busy || readOnly} onClick={() => void pressIn()}>
+            Clock in
+          </button>
+        ) : (
+          <button
+            ref={button}
+            type="button"
+            className={`c-btn c-btn-sm ${missed ? 'c-btn-p' : 'c-btn-s'}`}
+            disabled={busy || readOnly}
+            aria-haspopup={missed ? 'dialog' : undefined}
+            onClick={pressOut}
+          >
+            {label}
+          </button>
+        )}
+      </span>
       {box !== null && open !== null ? (
         <OpenUnder anchorRef={button} label={box === 'ask' ? 'Clock out' : 'When did you finish?'} onClose={close}>
           <div className="flex flex-col gap-4" data-testid="staff-clock-box">

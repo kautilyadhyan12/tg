@@ -9,6 +9,7 @@ import postgres from "postgres";
 import { STAFF_HOURS_WORDS, myOrgsResponseSchema, orgStaffResponseSchema, staffClockSchema, staffHoursPersonResponseSchema, staffHoursResponseSchema, type StaffClock } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { createLiveHub, type LiveLine } from "../src/modules/live/hub.js";
 import { createMemoryRedis } from "../src/redis.js";
 import { proveAddress } from "./proveAddress.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
@@ -47,6 +48,8 @@ const nextIp = (): string => `10.95.${String(Math.floor(ips / 250) % 250)}.${Str
 d("Staff hours: who may clock, who may read whose, and what counts (real Postgres)", () => {
   const sql = postgres(url ?? "", { prepare: false, max: 5 });
   let app: App | undefined;
+  /** The open lines this server holds: a test opens its own on it and reads what they were told. */
+  const hub = createLiveHub();
   const api = (): App => {
     if (app === undefined) throw new Error("beforeAll did not build the app");
     return app;
@@ -150,7 +153,7 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
     await sql`
       INSERT INTO plans (code, audience, name_key, price_minor, currency, interval, seat_cap, trial_days, rank, entitlements, member_entitlements)
       VALUES (${PLAN}, 'org', ${"plan." + PLAN}, 0, 'INR', 'month', 100000, 0, 10, '{}'::jsonb, '{}'::jsonb)`;
-    app = await buildApp(loadConfig(baseEnv), { redis: createMemoryRedis(), orgs: { now: () => now } });
+    app = await buildApp(loadConfig(baseEnv), { redis: createMemoryRedis(), orgs: { now: () => now }, live: { hub } });
     gym = await makeGym("Hours Gym");
     other = await makeGym("Other Gym");
     arjun = await onStaff(gym, "Arjun Das", "trainer");
@@ -382,6 +385,37 @@ d("Staff hours: who may clock, who may read whose, and what counts (real Postgre
       expect((await inject("POST", `${base(gym)}/clock-out`, arjun.cookies, { entryId: randomUUID(), finished })).statusCode).toBe(400);
     }
     for (const weekStart of [0, 8, 1.5, "1"]) expect((await inject("PUT", `${base(gym)}/week-start`, gym.owner.cookies, { weekStart })).statusCode).toBe(400);
+  }, T);
+
+  it("a press is told to the person's own lines and to the pages that show everybody's hours, never to another gym", async () => {
+    const heard = new Map<string, unknown[]>();
+    const lines = ([[gym, arjun], [gym, manager], [other, other.owner]] as const).map(([at_, who]) => {
+      const mine_: unknown[] = [];
+      heard.set(who.userId, mine_);
+      const line: LiveLine = { gymId: at_.id, userId: who.userId, send: (m) => mine_.push(m), end: () => undefined };
+      expect(hub.open(line)).toBe("open");
+      return line;
+    });
+    const CLOCKED = { what: "staffHours", change: "clocked" };
+    const SETUP = { what: "staffHours", change: "setup" };
+    try {
+      at("2026-12-23T03:32:00Z");
+      const key = randomUUID();
+      const id = openId(clockOf(await clockIn(gym, arjun, key)));
+      // The same press again changes nothing, so nobody is told.
+      await clockIn(gym, arjun, key);
+      at("2026-12-23T07:32:00Z");
+      await clockOut(gym, arjun, id);
+      await clockOut(gym, arjun, id);
+      const yours = { what: "staffHours", change: "yours" };
+      expect(heard.get(arjun.userId)).toEqual([CLOCKED, yours, CLOCKED, yours]);
+      expect(heard.get(manager.userId)).toEqual([CLOCKED, CLOCKED]);
+      for (const on of [false, false, true]) await inject("PUT", `${base(gym)}/people/${arjun.userId}/records`, gym.owner.cookies, { on });
+      expect(heard.get(manager.userId)).toEqual([CLOCKED, CLOCKED, SETUP, SETUP]);
+      expect(heard.get(other.owner.userId)).toEqual([]);
+    } finally {
+      for (const line of lines) hub.close(line);
+    }
   }, T);
 
   it("a business with no plan reads its hours and changes nothing", async () => {

@@ -30,7 +30,8 @@ export function liveChannel(databaseUrl: string): string {
 }
 
 export interface LiveNewsSender {
-  tell(gymId: string, news: LiveNews): void;
+  /** To the gym's open lines, or with `userId` to that one person's there. */
+  tell(gymId: string, news: LiveNews, userId?: string): void;
   close(): Promise<void>;
 }
 
@@ -42,8 +43,8 @@ export const NO_NEWS: LiveNewsSender = {
 
 export function createLocalNews(hub: LiveHub): LiveNewsSender {
   return {
-    tell(gymId, news) {
-      hub.deliver(gymId, news);
+    tell(gymId, news, userId) {
+      hub.deliver(gymId, news, userId);
     },
     async close() {},
   };
@@ -54,8 +55,8 @@ export function createRedisNews(url: string, channel: string, log: FastifyBaseLo
   // A Redis that is down is said by the refused publish below, not by every reconnect.
   client.on("error", () => undefined);
   return {
-    tell(gymId, news) {
-      const message = liveNewsForGymSchema.safeParse({ gymId, news });
+    tell(gymId, news, userId) {
+      const message = liveNewsForGymSchema.safeParse({ gymId, news, ...(userId === undefined ? {} : { userId }) });
       if (!message.success) {
         log.warn("live.news_not_sent");
         return;
@@ -95,7 +96,7 @@ export function hearRedisNews(url: string, channel: string, hub: LiveHub, log: F
       log.warn("live.news_unreadable");
       return;
     }
-    hub.deliver(message.data.gymId, message.data.news);
+    hub.deliver(message.data.gymId, message.data.news, message.data.userId);
   });
   client.subscribe(channel).catch(() => {
     log.warn("live.news_not_heard");

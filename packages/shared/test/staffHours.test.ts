@@ -79,4 +79,5 @@ it("a named period is the business's own week and month", () => {
 
 it("says hours as a person does", () => {
   expect([0, 45, 60, 65, 480, 507, 2715].map(hoursWords)).toEqual(["0 min", "45 min", "1 h", "1 h 05 min", "8 h", "8 h 27 min", "45 h 15 min"]);
+  expect([999 * 60, 1000 * 60, 370062, 1234567 * 60].map(hoursWords)).toEqual(["999 h", "1,000 h", "6,167 h 42 min", "1,234,567 h"]);
 });

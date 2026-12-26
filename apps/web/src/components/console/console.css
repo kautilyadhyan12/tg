@@ -4217,6 +4217,7 @@ button.c-ov-money-who {
 .c-clock-ic { flex: none; color: var(--t2); }
 .c-clock-words { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere; }
 .c-clock-bad { flex: 1 1 100%; order: 9; color: var(--bad); }
+.c-clock-btns { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .c-clock-warn { background: var(--warn-bg); }
 .c-clock-warn .c-clock-ic { color: var(--warn); }
 @media (min-width: 768px) {
@@ -4224,6 +4225,11 @@ button.c-ov-money-who {
 }
 @media (pointer: coarse), (max-width: 767px) {
   .c-clock .c-btn { height: auto; min-height: 44px; }
+}
+/* On a phone the two buttons share a line of their own, under the words. */
+@media (max-width: 767px) {
+  .c-clock-btns { flex: 1 1 100%; }
+  .c-clock-btns .c-btn { flex: 1 1 0; white-space: nowrap; }
 }
 /* Hours and pay: the period, then each person's row, with a column a day for a week on a wide screen. */
 .c-hours-picks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
@@ -4235,7 +4241,7 @@ button.c-ov-money-who {
 .c-hours-list li + li { border-top: 1px solid var(--line); }
 button.c-hours-row:hover { background: var(--raise); }
 .c-hours-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
-.c-hours-who .c-tag { margin-top: 4px; white-space: normal; }
+.c-hours-who .c-tag { margin-top: 4px; height: auto; min-height: 24px; padding: 4px 10px; line-height: 16px; white-space: normal; }
 .c-hours-name { max-width: 100%; overflow-wrap: anywhere; }
 .c-hours-cell, .c-hours-heads { display: none; }
 .c-hours-total { text-align: right; }
@@ -4249,8 +4255,8 @@ button.c-hours-row:hover { background: var(--raise); }
   .c-hours-list { max-height: max(360px, calc(100vh - 320px)); overflow-y: auto; overscroll-behavior: contain; }
   .c-hours-all { display: none; }
 }
-@media (min-width: 1180px) {
-  .c-hours-row-week { grid-template-columns: minmax(150px, 1.7fr) repeat(7, minmax(0, 1fr)) minmax(92px, auto) 18px; }
+@media (min-width: 1280px) {
+  .c-hours-row-week { grid-template-columns: minmax(184px, 2.2fr) repeat(7, minmax(0, 1fr)) minmax(92px, auto) 18px; gap: 8px; }
   .c-hours-row-week .c-hours-cell { display: block; text-align: right; }
   .c-hours-row.c-hours-heads { display: grid; min-height: 44px; position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--t2); border-bottom: 1px solid var(--line); }
 }

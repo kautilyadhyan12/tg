@@ -72,8 +72,14 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     return reply.sent ? null : { userId, params: params.data, input: input.data };
   }
   const nothing = z.unknown();
-  const tell = (gymId: string, change: "clocked" | "setup", changed: boolean): void => {
-    if (changed) deps.news.tell(gymId, { what: "staffHours", change });
+  /** Hours and pay reads again, and the person's own clock on another screen of theirs; nobody else's clock does. */
+  const tellClocked = (gymId: string, userId: string, changed: boolean): void => {
+    if (!changed) return;
+    deps.news.tell(gymId, { what: "staffHours", change: "clocked" });
+    deps.news.tell(gymId, { what: "staffHours", change: "yours" }, userId);
+  };
+  const tellSetup = (gymId: string, changed: boolean): void => {
+    if (changed) deps.news.tell(gymId, { what: "staffHours", change: "setup" });
   };
 
   app.get("/v1/orgs/:gymId/staff-hours/clock", guarded, async (req, reply) => {
@@ -86,7 +92,7 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     const ok = await admit(req, reply, { params: orgParamsSchema, input: clockInRequestSchema, from: req.body, standing: service.requireOwnWrite, write: true });
     if (ok === null) return reply;
     const { clock, changed } = await service.clockIn(hoursDeps, ok.userId, ok.params.gymId, ok.input.key);
-    tell(ok.params.gymId, "clocked", changed);
+    tellClocked(ok.params.gymId, ok.userId, changed);
     return reply.status(200).send(clock);
   });
 
@@ -94,7 +100,7 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
     const ok = await admit(req, reply, { params: orgParamsSchema, input: clockOutRequestSchema, from: req.body, standing: service.requireOwnWrite, write: true });
     if (ok === null) return reply;
     const { clock, changed } = await service.clockOut(hoursDeps, ok.userId, ok.params.gymId, ok.input);
-    tell(ok.params.gymId, "clocked", changed);
+    tellClocked(ok.params.gymId, ok.userId, changed);
     return reply.status(200).send(clock);
   });
 
@@ -119,14 +125,14 @@ export function registerStaffHoursRoutes(app: FastifyInstance, deps: { sql: Sql;
   app.put("/v1/orgs/:gymId/staff-hours/people/:userId/records", guarded, async (req, reply) => {
     const ok = await admit(req, reply, { params: personParamsSchema, input: recordsHoursRequestSchema, from: req.body, standing: service.requireManager, write: true });
     if (ok === null) return reply;
-    tell(ok.params.gymId, "setup", await service.setRecordsHours(hoursDeps, ok.userId, ok.params.gymId, ok.params.userId, ok.input.on));
+    tellSetup(ok.params.gymId, await service.setRecordsHours(hoursDeps, ok.userId, ok.params.gymId, ok.params.userId, ok.input.on));
     return reply.status(200).send({ userId: ok.params.userId, recordsHours: ok.input.on });
   });
 
   app.put("/v1/orgs/:gymId/staff-hours/week-start", guarded, async (req, reply) => {
     const ok = await admit(req, reply, { params: orgParamsSchema, input: hoursWeekStartRequestSchema, from: req.body, standing: service.requireManager, write: true });
     if (ok === null) return reply;
-    tell(ok.params.gymId, "setup", await service.setWeekStart(hoursDeps, ok.userId, ok.params.gymId, ok.input.weekStart));
+    tellSetup(ok.params.gymId, await service.setWeekStart(hoursDeps, ok.userId, ok.params.gymId, ok.input.weekStart));
     return reply.status(200).send({ weekStart: ok.input.weekStart });
   });
 }

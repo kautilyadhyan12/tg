@@ -19,10 +19,11 @@ export const liveNewsSchema = z.discriminatedUnion("what", [
    *  the list or the app, joined, left, their age, or their account deleted. Pages that show people's
    *  names and words (the check-in log, Who came, the Leaderboard) read again. */
   z.object({ what: z.literal("people") }).strict(),
-  /** "clocked": a member of staff clocked in or out (32a-i): Hours and pay and their own clock read again.
+  /** "clocked": somebody on the staff clocked in or out (32a-i): Hours and pay reads again.
+   *  "yours": the same, told to that person's own lines alone: their clock on another screen reads again.
    *  "setup": the owner changed who records hours, or the day the week starts: every console reads again
    *  whether its person has a clock. */
-  z.object({ what: z.literal("staffHours"), change: z.enum(["clocked", "setup"]) }).strict(),
+  z.object({ what: z.literal("staffHours"), change: z.enum(["clocked", "yours", "setup"]) }).strict(),
 ]);
 export type LiveNews = z.infer<typeof liveNewsSchema>;
 
@@ -31,8 +32,8 @@ export type LiveNews = z.infer<typeof liveNewsSchema>;
 export const liveMessageSchema = z.union([z.object({ what: z.literal("ready") }).strict(), liveNewsSchema]);
 export type LiveMessage = z.infer<typeof liveMessageSchema>;
 
-/** News on its way between servers: which gym's open lines it is for. */
-export const liveNewsForGymSchema = z.object({ gymId: z.uuid(), news: liveNewsSchema }).strict();
+/** News on its way between servers: which gym's open lines it is for, or with `userId` only that person's there. */
+export const liveNewsForGymSchema = z.object({ gymId: z.uuid(), news: liveNewsSchema, userId: z.uuid().optional() }).strict();
 export type LiveNewsForGym = z.infer<typeof liveNewsForGymSchema>;
 
 /** Refusals of the line, in the console's words. */
