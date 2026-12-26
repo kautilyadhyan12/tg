@@ -31,8 +31,8 @@ export function pushSendersFrom(
         });
   return {
     senders: {
-      android: android === null ? null : restingSender(android, deps.now),
-      iphone: apple === null ? null : restingSender(apple, deps.now),
+      android: android === null ? null : restingSender(android, deps.now, "android"),
+      iphone: apple === null ? null : restingSender(apple, deps.now, "iphone"),
     },
     close: () => apple?.close(),
   };

@@ -16,7 +16,7 @@ import type { PushMessage, PushResult, PushSender } from "../src/modules/push/se
 import { pushMinute } from "../src/modules/push/minute.js";
 import { liveTokens, saveToken } from "../src/modules/push/repo.js";
 import { startPhoneSession } from "../src/modules/auth/repo.js";
-import { NO_KEY_SENDER, type PhoneKind } from "../src/modules/push/sender.js";
+import { NO_KEY_SENDER, restingSender, type PhoneKind } from "../src/modules/push/sender.js";
 import { hourIn, sendGymMessageNotifications } from "../src/modules/push/sweep.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -735,16 +735,57 @@ d("phone notifications for a gym's messages (real Postgres)", () => {
     await message(gymA, old.userId, "Two days old.", minutes(at, -2 * 24 * 60));
     // The worker's own minute, once for each kind of phone, as `worker.ts` runs it; an iPhone's with no key.
     const log = { info: () => undefined, warn: () => undefined };
+    // This file's own only: other files' tests run on the same database at the same time.
+    const only = { gymIds, userIds: [ios.userId, android.userId, old.userId] };
     await Promise.all([
-      pushMinute({ sql, sender, phones: "android", now: () => at, log }),
-      pushMinute({ sql, sender: NO_KEY_SENDER, phones: "iphone", now: () => at, log }),
+      pushMinute({ sql, sender, phones: "android", now: () => at, log, only }),
+      pushMinute({ sql, sender: NO_KEY_SENDER, phones: "iphone", now: () => at, log, only }),
     ]);
     expect([sentTo(androidToken).map((m) => m.body), sentTo(iosToken)]).toEqual([["Told now."], []]);
     expect([(await waiting(ios.userId))[0]?.n, (await waiting(old.userId))[0]?.n]).toEqual([1, 0]);
     expect(await sql`SELECT failed_tries FROM push_tokens WHERE token = ${iosToken}`).toEqual([{ failed_tries: 0 }]);
     // Apple's key in place: it goes.
-    await pushMinute({ sql, sender, phones: "iphone", now: () => minutes(at, 1), log });
+    await pushMinute({ sql, sender, phones: "iphone", now: () => minutes(at, 1), log, only });
     expect(sentTo(iosToken).map((m) => m.body)).toEqual(["Kept for later."]);
+  });
+
+  // The re-check's N1: Android's run read its page, then the person signed in on an iPhone. Google, handed the iPhone's
+  // address, called it no address of its own: the address was forgotten and the message marked handled.
+  it.each<["android" | "iphone", "ios" | "android"]>([
+    ["android", "ios"],
+    ["iphone", "android"],
+  ])("somebody who moves to the other kind of phone while the %s run is on is told by the other run, their new address kept", { timeout: TIMEOUT_MS }, async (phones, platform) => {
+    const at = minutes(noonIndia(), 180);
+    const to = email(`n1-${phones}`);
+    const first = await phoneSignIn(to);
+    await join(gymA, first.userId);
+    if (phones === "android") await giveAddress(first, address("n1-old"));
+    else await giveIphoneAddress(first, appleAddress("n1-old"));
+    await message(gymA, first.userId, "Moved phones.", minutes(at, -1));
+    const moved = platform === "ios" ? appleAddress("n1-new") : address("n1-new");
+    let done = false;
+    // The same database, with the move made once the page has been read and before anybody's turn.
+    const crossing = new Proxy(sql, {
+      apply(target, self, args: unknown[]) {
+        const asked: unknown = Reflect.apply(target, self, args);
+        if (done || !Array.isArray(args[0]) || !args[0].join("?").includes("AS fresh")) return asked;
+        done = true;
+        return Promise.resolve(asked).then(async (rows) => {
+          await giveAddress(await phoneSignIn(to), moved, undefined, platform);
+          return rows;
+        });
+      },
+    });
+    const handed: string[] = [];
+    // As Google answers for an address that is not one of its own.
+    const own = restingSender({ send: (m) => (handed.push(m.token), Promise.resolve(m.token === moved ? "gone" : "sent")) }, () => at, phones);
+    await sendGymMessageNotifications({ sql: crossing, sender: own, now: () => at, gymIds, phones });
+    expect(done).toBe(true);
+    expect(handed).not.toContain(moved);
+    expect(await sql`SELECT failed_tries FROM push_tokens WHERE token = ${moved}`).toEqual([{ failed_tries: 0 }]);
+    expect((await waiting(first.userId))[0]?.n).toBe(1);
+    await runFor(phones === "android" ? "iphone" : "android", minutes(at, 1));
+    expect(sentTo(moved).map((m) => m.body)).toEqual(["Moved phones."]);
   });
 
   it("L5: Apple's late \"gone\" never removes the address the same person has just given by signing in again", { timeout: TIMEOUT_MS }, async () => {

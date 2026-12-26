@@ -13,7 +13,13 @@ import type { PhoneKind, PushSender } from "./sender.js";
 import { sendGymMessageNotifications } from "./sweep.js";
 import type { PushSweepResult } from "./tell.js";
 
-interface RunDeps {
+/** For tests on a shared database: these businesses' and these people's alone. */
+interface Only {
+  gymIds: readonly string[];
+  userIds: readonly string[];
+}
+
+interface RunDeps extends Partial<Only> {
   sql: Sql;
   sender: PushSender;
   now: () => Date;
@@ -40,6 +46,7 @@ export async function pushMinute(deps: {
   phones: PhoneKind;
   now: () => Date;
   log: Pick<FastifyBaseLogger, "info" | "warn">;
+  only?: Only;
 }): Promise<void> {
   const { sql, sender, phones, now, log } = deps;
   let failure: Error | null = null;
@@ -51,6 +58,7 @@ export async function pushMinute(deps: {
         sender,
         now,
         phones,
+        ...deps.only,
         onError: (err) => {
           const e = err instanceof Error ? err : new Error(String(err));
           log.warn({ errName: e.name, errMessage: e.message, event: "job.item_failed", job, phones }, failed);

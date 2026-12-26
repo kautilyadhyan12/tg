@@ -3,7 +3,7 @@
 // or down never holds up, or crowds out, the other's.
 import type { PushPlatform } from "@app/shared";
 
-/** `unasked`: the service is resting (`restingSender`), or the server has no key for it. As with `failed`, nothing was
+/** `unasked`: the service is resting or the address is not its own (`restingSender`), or the server has no key for it. As with `failed`, nothing was
  *  told and the notification stays owed; but nobody was asked, so it counts against no address. */
 export type PushResult = "sent" | "gone" | "failed" | "unasked";
 
@@ -41,14 +41,19 @@ export interface PushAddress {
   failedTries: number;
 }
 
+const kindOf = (platform: PushPlatform): PhoneKind => (platform === "android" ? "android" : "iphone");
+
 /** This many sends running that the service did not take, and it rests. */
 export const REST_AFTER = 5;
 const REST_MOST_MINUTES = 8;
 
 /** A service that has not taken `REST_AFTER` sends running is not asked for a minute, then two, four, at most eight: a
  *  service that does not answer costs its run one wait, never one for each person (the two passes, H3). One notification
- *  taken, or one address called gone, starts the count again. */
-export function restingSender(sender: PushSender, now: () => Date): PushSender & { resting(): boolean } {
+ *  taken, or one address called gone, starts the count again.
+ *
+ *  Only ever handed its own kind's addresses: somebody who signs in on the other kind of phone while a run is on is left
+ *  to that kind's run, or a service that knows nothing of the address would call it gone (the re-check, N1). */
+export function restingSender(sender: PushSender, now: () => Date, phones: PhoneKind): PushSender & { resting(): boolean } {
   let failures = 0;
   let rests = 0;
   let until = Number.NEGATIVE_INFINITY;
@@ -56,7 +61,7 @@ export function restingSender(sender: PushSender, now: () => Date): PushSender &
   return {
     resting,
     async send(message) {
-      if (resting()) return "unasked";
+      if (kindOf(message.platform) !== phones || resting()) return "unasked";
       const result = await sender.send(message);
       if (result === "failed") {
         failures += 1;

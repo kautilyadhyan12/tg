@@ -295,7 +295,7 @@ describe("restingSender", () => {
   const stand = (answers: PushResult[]) => {
     const clock = { at: Date.parse("2026-12-26T06:30:00Z") };
     let asked = 0;
-    const sender = restingSender({ send: () => Promise.resolve(answers[asked++] ?? "sent") }, () => new Date(clock.at));
+    const sender = restingSender({ send: () => Promise.resolve(answers[asked++] ?? "sent") }, () => new Date(clock.at), "iphone");
     return { clock, sender, asked: () => asked };
   };
   const many = async (sender: { send: (m: PushMessage) => Promise<PushResult> }, n: number) => {
@@ -338,10 +338,17 @@ describe("restingSender", () => {
     expect([asked(), sender.resting()]).toEqual([50, false]);
   });
 
+  it("an address of the other kind of phone is never handed over, and counts for nothing (the re-check, N1)", async () => {
+    const { sender, asked } = stand([]);
+    for (let i = 0; i < 6; i += 1) expect(await sender.send({ ...message, platform: "android" })).toBe("unasked");
+    expect([asked(), sender.resting()]).toEqual([0, false]);
+    expect([await sender.send(message), await sender.send({ ...message, platform: "ios-sandbox" }), asked()]).toEqual(["sent", "sent", 2]);
+  });
+
   it("ten sent at once to a service that never answers are one wait and one rest, not ten", async () => {
     const { apple, sender } = await setUp(Array<Answer>(40).fill("hold"), undefined, 200);
     const clock = { at: Date.parse("2026-12-26T06:30:00Z") };
-    const resting = restingSender(sender, () => new Date(clock.at));
+    const resting = restingSender(sender, () => new Date(clock.at), "iphone");
     const startedAt = Date.now();
     for (let i = 0; i < 10; i += 1) await Promise.all(Array.from({ length: 10 }, () => resting.send(message)));
     expect(apple.asked).toHaveLength(10);
