@@ -9,7 +9,7 @@
 // Every statement carries `gym_id` in its WHERE. A write runs in its caller's
 // transaction, under the gym's lock and the record's.
 import type { Sql, TransactionSql } from "postgres";
-import { nextReceipt } from "../receipts/repo.js";
+import { nextReceipt, numberPaper } from "../receipts/repo.js";
 import { keptTaxes, taxColumns } from "./taxesSql.js";
 import {
   billCancelReasonSchema,
@@ -558,6 +558,7 @@ export async function insertRefund(tx: TransactionSql, r: NewRefund, now: Date):
     FROM n
     ON CONFLICT DO NOTHING
     RETURNING id`;
+  if (row !== undefined) await numberPaper(tx, r.gymId, { table: "gym_member_refunds", id: row.id }, { what: "back", of: { table: "gym_member_payments", id: r.paymentId } });
   return row?.id ?? null;
 }
 
@@ -600,7 +601,11 @@ export async function insertPayment(tx: TransactionSql, p: NewPayment, now: Date
     FROM n
     ON CONFLICT DO NOTHING
     RETURNING id, paid_by_entry_id`;
-  return row === undefined ? null : { id: row.id, paidByEntryId: row.paid_by_entry_id };
+  if (row === undefined) return null;
+  // A tax invoice where the bill charged tax (30a-ii): the bill's own kept tax decides, never the payment's size.
+  const [bill] = await tx<{ taxed: boolean }[]>`SELECT COALESCE(tax_minor, 0) > 0 AS taxed FROM gym_member_bills WHERE gym_id = ${p.gymId} AND id = ${p.billId}`;
+  await numberPaper(tx, p.gymId, { table: "gym_member_payments", id: row.id }, { what: "taken", chargesTax: bill?.taxed === true });
+  return { id: row.id, paidByEntryId: row.paid_by_entry_id };
 }
 
 export interface DayPaymentRow {

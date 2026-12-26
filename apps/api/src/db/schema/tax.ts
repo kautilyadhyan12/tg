@@ -2,7 +2,7 @@
 // `0112_tax_rates.sql` and `0300_tax_details.sql` 1:1; the migrations carry the reasoning. A file of its own, so the
 // register's tables and the memberships' can both point at it.
 import { sql } from "drizzle-orm";
-import { check, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt } from "./common.js";
 import { gyms } from "./tenancy.js";
 
@@ -38,11 +38,33 @@ export const gymTaxDetails = pgTable(
       .references(() => gyms.id, { onDelete: "cascade" }),
     registeredName: text("registered_name"),
     numbers: jsonb("numbers").notNull().default(sql`'[]'`),
+    /** India's pick (0301; 30a-ii): registered, composition or not_registered; null where it made none. */
+    gstRegistration: text("gst_registration"),
     createdAt: createdAt(),
   },
   (t) => [
     unique("gym_tax_details_gym_id_uq").on(t.gymId, t.id),
     check("gym_tax_details_name_check", sql`${t.registeredName} IS NULL OR char_length(${t.registeredName}) BETWEEN 1 AND 120`),
     check("gym_tax_details_numbers_check", sql`jsonb_typeof(${t.numbers}) = 'array' AND jsonb_array_length(${t.numbers}) <= 20`),
+    check("gym_tax_details_gst_registration_check", sql`${t.gstRegistration} IS NULL OR ${t.gstRegistration} IN ('registered', 'composition', 'not_registered')`),
+  ],
+);
+
+/** The last number given in each run of a business's papers (0301; 30a-ii): tax invoices, bills of supply and credit
+ *  notes in India, receipts and refunds in Spain. Moved under the business's row lock, in the transaction that writes
+ *  the paper. */
+export const gymPaperCounts = pgTable(
+  "gym_paper_counts",
+  {
+    gymId: uuid("gym_id")
+      .notNull()
+      .references(() => gyms.id, { onDelete: "cascade" }),
+    series: text("series").notNull(),
+    issued: integer("issued").notNull(),
+  },
+  (t) => [
+    primaryKey({ name: "gym_paper_counts_pk", columns: [t.gymId, t.series] }),
+    check("gym_paper_counts_series_check", sql`${t.series} IN ('INV', 'BOS', 'CN', 'F', 'R')`),
+    check("gym_paper_counts_issued_check", sql`${t.issued} >= 1`),
   ],
 );

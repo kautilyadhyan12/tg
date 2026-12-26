@@ -662,7 +662,7 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            g.billing_mobile,
            g.contact_phone,
            g.contact_email,
-           (SELECT jsonb_build_object('registeredName', d.registered_name, 'numbers', d.numbers)
+           (SELECT jsonb_build_object('registeredName', d.registered_name, 'numbers', d.numbers, 'gstRegistration', d.gst_registration)
               FROM gym_tax_details d WHERE d.gym_id = g.id AND d.id = g.tax_details_id) AS tax_details,
            s.role AS staff_role,
            (s.role = 'owner' AND g.owner_user_id <> s.user_id) IS TRUE AS co_owner,

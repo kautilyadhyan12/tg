@@ -2,7 +2,7 @@
 // paid, so it is read only by staff of the gym who may record payments (`billing.members`,
 // the notebook's own tick). A stranger gets `requireStaff`'s 404.
 import type { Sql } from "postgres";
-import { RECEIPT_WORDS, receiptDocument, receiptSchema, taxOnReceipt, type Receipt } from "@app/shared";
+import { RECEIPT_WORDS, receiptFromRow, receiptSchema, type Receipt } from "@app/shared";
 import { OrgsError, requireStaff } from "../service.js";
 import { taxDetailsOnReceipt } from "../taxDetails/repo.js";
 import * as repo from "./repo.js";
@@ -23,5 +23,5 @@ export async function getReceipt(deps: ReceiptDeps, gymId: string, number: numbe
     taxDetailsOnReceipt(deps.sql, gymId, number),
   ]);
   if (row === null || gym === null) throw new OrgsError(404, "receipt_not_found", RECEIPT_WORDS.receipt_not_found);
-  return receiptSchema.parse({ ...row, by: null, gym: { ...gym, ...taxOnReceipt(tax) }, document: receiptDocument(row, tax) });
+  return receiptSchema.parse(receiptFromRow(row, gym, tax));
 }

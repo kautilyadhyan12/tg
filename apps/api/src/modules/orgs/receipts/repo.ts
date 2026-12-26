@@ -9,14 +9,18 @@ import {
   membershipTermUnitSchema,
   salePaymentMethodSchema,
   memberPaymentMethodSchema,
+  ownNumberOf,
+  paperSeriesFor,
+  paperSeriesSchema,
   partMinor,
   partPeriod,
   receiptAmounts,
   receiptBalance,
   saleTaxSchema,
-  type PaymentReceipt,
-  type RefundReceipt,
-  type SaleReceipt,
+  taxDetailsSchema,
+  taxesInPart,
+  type PaperSeries,
+  type ReceiptRow,
 } from "@app/shared";
 import { z } from "zod";
 import { billItemSql } from "../memberships/billsSql.js";
@@ -37,8 +41,61 @@ export function nextReceipt(tx: TransactionSql, gymId: string): PendingQuery<{ n
 const NO_NAME = "No name on their record";
 const personName = (name: string | null): string => (name === null || name.trim() === "" ? NO_NAME : name);
 
-/** A receipt as its row holds it: the gym it is headed with, what the paper is called and `by` are the caller's. */
-export type ReceiptRow = Omit<SaleReceipt, "gym" | "document" | "by"> | Omit<PaymentReceipt, "gym" | "document" | "by"> | Omit<RefundReceipt, "gym" | "document" | "by">;
+export type { ReceiptRow };
+
+/** A row that has just taken its receipt number, by the table it is in. A sale is every line under its number. */
+export type NumberedRow =
+  | { table: "gym_member_payments" | "gym_member_refunds" | "gym_sale_refunds"; id: string }
+  | { table: "gym_sales"; receiptNumber: number };
+
+/** THE PAPER'S OWN NUMBER, where the business's country asks for a run with none skipped (30a-ii): India's tax invoices,
+ *  bills of supply and credit notes, Spain's receipts and refunds. Called in the transaction that has just written the
+ *  row with `nextReceipt`, so the business's row lock is held: two at one instant take two numbers one after the other,
+ *  the business's country, pick and numbers are the ones the row itself kept, and a transaction rolled back gives its
+ *  number back. Never called for a request that wrote no row, so a press sent twice takes one number. THE ONE DOOR to
+ *  `gym_paper_counts`. `taken`: a payment or a sale, and whether it charged tax; `back`: a refund, of the row named. */
+export async function numberPaper(
+  tx: TransactionSql,
+  gymId: string,
+  row: NumberedRow,
+  paper: { what: "taken"; chargesTax: boolean } | { what: "back"; of: { table: "gym_member_payments" | "gym_sales"; id: string } },
+): Promise<void> {
+  const [g] = await tx<{ country: string | null; gst_registration: string | null; numbers: unknown }[]>`
+    SELECT g.country, d.gst_registration, d.numbers
+    FROM gyms g LEFT JOIN gym_tax_details d ON d.gym_id = g.id AND d.id = g.tax_details_id
+    WHERE g.id = ${gymId}`;
+  if (g === undefined) throw new Error("a paper for a business that is not there");
+  const details = taxDetailsSchema.parse({ registeredName: null, numbers: g.numbers ?? [], gstRegistration: g.gst_registration });
+  const business = { country: g.country, registration: details.gstRegistration, hasOwnNumber: ownNumberOf(details.numbers, g.country) !== null };
+  let series: PaperSeries | null;
+  if (paper.what === "taken") {
+    series = paperSeriesFor(business, paper);
+  } else {
+    const [of] =
+      paper.of.table === "gym_sales"
+        ? await tx<{ paper_series: string | null }[]>`SELECT paper_series FROM gym_sales WHERE gym_id = ${gymId} AND id = ${paper.of.id}`
+        : await tx<{ paper_series: string | null }[]>`SELECT paper_series FROM gym_member_payments WHERE gym_id = ${gymId} AND id = ${paper.of.id}`;
+    series = paperSeriesFor(business, { what: "back", of: paperSeriesSchema.nullable().parse(of?.paper_series ?? null) });
+  }
+  if (series === null) return;
+  const [count] = await tx<{ issued: number }[]>`
+    INSERT INTO gym_paper_counts (gym_id, series, issued) VALUES (${gymId}, ${series}, 1)
+    ON CONFLICT (gym_id, series) DO UPDATE SET issued = gym_paper_counts.issued + 1
+    RETURNING issued`;
+  if (count === undefined) throw new Error("a paper's number returned no row");
+  const written =
+    row.table === "gym_sales"
+      ? await tx`UPDATE gym_sales SET paper_series = ${series}, paper_number = ${count.issued} WHERE gym_id = ${gymId} AND receipt_number = ${row.receiptNumber} AND paper_series IS NULL`
+      : row.table === "gym_member_payments"
+        ? await tx`UPDATE gym_member_payments SET paper_series = ${series}, paper_number = ${count.issued} WHERE gym_id = ${gymId} AND id = ${row.id} AND paper_series IS NULL`
+        : row.table === "gym_member_refunds"
+          ? await tx`UPDATE gym_member_refunds SET paper_series = ${series}, paper_number = ${count.issued} WHERE gym_id = ${gymId} AND id = ${row.id} AND paper_series IS NULL`
+          : await tx`UPDATE gym_sale_refunds SET paper_series = ${series}, paper_number = ${count.issued} WHERE gym_id = ${gymId} AND id = ${row.id} AND paper_series IS NULL`;
+  if (written.count === 0) throw new Error("a paper's number was given to no row");
+}
+
+/** A row's run and its number in it, as its columns keep them. */
+const runOf = (r: { paper_series: string | null; paper_number: number | null }) => ({ series: paperSeriesSchema.nullable().parse(r.paper_series), paperNumber: r.paper_number });
 
 /** A sale line's taxes (18b-v-a), each as it was sold: parsed, as a column of kept JSON. */
 const saleTaxesOf = (r: { taxes: unknown; tax_included: boolean }) =>
@@ -67,9 +124,11 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
       full_name: string | null;
       for_member: boolean;
       cancelled: boolean;
+      paper_series: string | null;
+      paper_number: number | null;
     }[]
   >`
-    SELECT s.id, s.for_member, s.item_name, s.quantity, s.unit_price_minor, s.total_minor, s.taxes, s.tax_included,
+    SELECT s.paper_series, s.paper_number, s.id, s.for_member, s.item_name, s.quantity, s.unit_price_minor, s.total_minor, s.taxes, s.tax_included,
            s.discount_name, s.discount_minor, s.currency, s.method, s.sold_on::text AS sold_on,
            s.entry_id, e.full_name, s.undone_at IS NOT NULL AS cancelled
     FROM gym_sales s
@@ -78,8 +137,8 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
     ORDER BY s.line_no`;
   const r = rows[0];
   if (r === undefined) return null;
-  const refunds = await sql<{ receipt_number: number; refunded_on: string; amount_minor: number; item_name: string }[]>`
-    SELECT f.receipt_number, f.refunded_on::text AS refunded_on, f.amount_minor, s.item_name
+  const refunds = await sql<{ receipt_number: number; refunded_on: string; amount_minor: number; item_name: string; paper_series: string | null; paper_number: number | null }[]>`
+    SELECT f.receipt_number, f.refunded_on::text AS refunded_on, f.amount_minor, s.item_name, f.paper_series, f.paper_number
     FROM gym_sale_refunds f
     JOIN gym_sales s ON s.gym_id = f.gym_id AND s.id = f.sale_id
     WHERE f.gym_id = ${gymId} AND f.sale_id = ANY(${rows.map((line) => line.id)}::uuid[]) AND f.undone_at IS NULL
@@ -87,6 +146,7 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
   return {
     kind: "sale",
     number,
+    ...runOf(r),
     on: r.sold_on,
     person: r.entry_id === null ? null : personName(r.full_name),
     // Sold to somebody whose record was deleted for good since: theirs, and nobody named.
@@ -109,7 +169,7 @@ async function saleReceipt(sql: Sql, gymId: string, number: number): Promise<Rec
     totalMinor: rows.reduce((n, line) => n + line.total_minor, 0),
     // Text under a CHECK: parsed, so a method this build does not know fails here.
     method: salePaymentMethodSchema.parse(r.method),
-    refunds: refunds.map((f) => ({ number: f.receipt_number, on: f.refunded_on, amountMinor: f.amount_minor, item: rows.length > 1 ? f.item_name : null })),
+    refunds: refunds.map((f) => ({ number: f.receipt_number, on: f.refunded_on, amountMinor: f.amount_minor, item: rows.length > 1 ? f.item_name : null, ...runOf(f) })),
   };
 }
 
@@ -127,9 +187,18 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
       for_member: boolean;
       item_name: string;
       for_receipt: number;
+      paper_series: string | null;
+      paper_number: number | null;
+      for_series: string | null;
+      for_number: number | null;
+      for_on: string;
+      total_minor: number;
+      taxes: unknown;
+      tax_included: boolean;
     }[]
   >`
-    SELECT f.amount_minor, f.currency, f.method, f.refunded_on::text AS refunded_on,
+    SELECT f.paper_series, f.paper_number, s.paper_series AS for_series, s.paper_number AS for_number, s.sold_on::text AS for_on,
+           s.total_minor, s.taxes, s.tax_included, f.amount_minor, f.currency, f.method, f.refunded_on::text AS refunded_on,
            (f.undone_at IS NOT NULL OR s.undone_at IS NOT NULL) AS cancelled,
            s.entry_id, e.full_name, s.for_member, s.item_name, s.receipt_number AS for_receipt
     FROM gym_sale_refunds f
@@ -147,7 +216,13 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
     paidByDeleted: false,
     currency: r.currency,
     cancelled: r.cancelled,
+    ...runOf(r),
     forReceipt: r.for_receipt,
+    forOn: r.for_on,
+    forSeries: paperSeriesSchema.nullable().parse(r.for_series),
+    forPaperNumber: r.for_number,
+    // The tax in what went back, of the product it was given back for.
+    taxes: taxesInPart(saleTaxesOf(r), r.total_minor, r.amount_minor),
     item: { name: r.item_name, covers: null },
     refundedMinor: r.amount_minor,
     method: saleRefundMethodSchema.parse(r.method),
@@ -226,9 +301,11 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
       discount_name: string | null;
       discount_minor: number;
       discount_payments: string | null;
+      paper_series: string | null;
+      paper_number: number | null;
     }[]
   >`
-    SELECT CASE WHEN rz.from_period IS NOT NULL AND b.fee IS NULL AND b.period_index >= rz.from_period THEN rz.price_minor ELSE h.price_minor END AS held_price, CASE WHEN b.fee IS NULL THEN h.discount_name END AS discount_name, h.discount_minor, h.discount_payments, p.id, p.amount_minor, p.currency, p.method, p.paid_on::text AS paid_on, p.undone_at IS NOT NULL AS cancelled,
+    SELECT p.paper_series, p.paper_number, CASE WHEN rz.from_period IS NOT NULL AND b.fee IS NULL AND b.period_index >= rz.from_period THEN rz.price_minor ELSE h.price_minor END AS held_price, CASE WHEN b.fee IS NULL THEN h.discount_name END AS discount_name, h.discount_minor, h.discount_payments, p.id, p.amount_minor, p.currency, p.method, p.paid_on::text AS paid_on, p.undone_at IS NOT NULL AS cancelled,
            e.full_name, (h.entry_id IS NULL) AS person_deleted, p.paid_by_name, p.paid_by_deleted, ${billItemSql(sql)} AS type_name,
            b.amount_minor AS bill_minor, b.joining_fee_minor AS joining_fee, b.change_credit_minor AS change_credit,
            (SELECT ot.name FROM gym_held_memberships o JOIN gym_membership_types ot ON ot.gym_id = o.gym_id AND ot.id = o.membership_type_id
@@ -247,14 +324,15 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
     LEFT JOIN gym_member_list_entries e ON e.gym_id = h.gym_id AND e.id = h.entry_id
     WHERE p.gym_id = ${gymId} AND p.receipt_number = ${number}`;
   if (r === undefined) return null;
-  const refunds = await sql<{ receipt_number: number; refunded_on: string; amount_minor: number }[]>`
-    SELECT receipt_number, refunded_on::text AS refunded_on, amount_minor
+  const refunds = await sql<{ receipt_number: number; refunded_on: string; amount_minor: number; paper_series: string | null; paper_number: number | null }[]>`
+    SELECT receipt_number, refunded_on::text AS refunded_on, amount_minor, paper_series, paper_number
     FROM gym_member_refunds
     WHERE gym_id = ${gymId} AND payment_id = ${r.id} AND undone_at IS NULL
     ORDER BY created_at, id`;
   return {
     kind: "payment",
     number,
+    ...runOf(r),
     on: r.paid_on,
     person: r.person_deleted ? null : personName(r.full_name),
     personDeleted: r.person_deleted,
@@ -270,7 +348,7 @@ async function paymentReceipt(sql: Sql, gymId: string, number: number): Promise<
     paidMinor: r.amount_minor,
     method: memberPaymentMethodSchema.parse(r.method),
     balance: receiptBalance(r.bill_minor, r.paid_before, r.amount_minor),
-    refunds: refunds.map((f) => ({ number: f.receipt_number, on: f.refunded_on, amountMinor: f.amount_minor })),
+    refunds: refunds.map((f) => ({ number: f.receipt_number, on: f.refunded_on, amountMinor: f.amount_minor, ...runOf(f) })),
   };
 }
 
@@ -290,9 +368,18 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
       covers_from: string | null;
       covers_to: string | null;
       for_receipt: number;
+      paper_series: string | null;
+      paper_number: number | null;
+      for_series: string | null;
+      for_number: number | null;
+      for_on: string;
+      bill_minor: number;
+      taxes: unknown;
+      tax_included: boolean | null;
     }[]
   >`
-    SELECT r.amount_minor, r.currency, r.method, r.refunded_on::text AS refunded_on,
+    SELECT r.paper_series, r.paper_number, p.paper_series AS for_series, p.paper_number AS for_number, p.paid_on::text AS for_on,
+           b.amount_minor AS bill_minor, b.taxes, b.tax_included, r.amount_minor, r.currency, r.method, r.refunded_on::text AS refunded_on,
            (r.undone_at IS NOT NULL OR p.undone_at IS NOT NULL) AS cancelled,
            e.full_name, (h.entry_id IS NULL) AS person_deleted, p.paid_by_name, p.paid_by_deleted, ${billItemSql(sql)} AS type_name,
            b.covers_from::text AS covers_from, b.covers_to::text AS covers_to, p.receipt_number AS for_receipt
@@ -315,7 +402,13 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
     paidByDeleted: r.paid_by_deleted,
     currency: r.currency,
     cancelled: r.cancelled,
+    ...runOf(r),
     forReceipt: r.for_receipt,
+    forOn: r.for_on,
+    forSeries: paperSeriesSchema.nullable().parse(r.for_series),
+    forPaperNumber: r.for_number,
+    // The tax in what went back, of the bill the payment was for.
+    taxes: taxesInPart(keptTaxes(r), r.bill_minor, r.amount_minor),
     item: { name: r.type_name, covers: coversOf(r) },
     refundedMinor: r.amount_minor,
     method: memberRefundMethodSchema.parse(r.method),
@@ -323,9 +416,9 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
 }
 
 /** The gym as its receipts head it: its name and the postal address it typed. */
-export async function gymOnReceipt(sql: Sql, gymId: string): Promise<{ name: string; address: string | null } | null> {
-  const [g] = await sql<{ name: string; postal_address: string | null }[]>`SELECT name, postal_address FROM gyms WHERE id = ${gymId}`;
-  return g === undefined ? null : { name: g.name, address: g.postal_address };
+export async function gymOnReceipt(sql: Sql, gymId: string): Promise<{ name: string; address: string | null; country: string | null } | null> {
+  const [g] = await sql<{ name: string; postal_address: string | null; country: string | null }[]>`SELECT name, postal_address, country FROM gyms WHERE id = ${gymId}`;
+  return g === undefined ? null : { name: g.name, address: g.postal_address, country: g.country };
 }
 
 /** One of the gym's receipts by its number, or null where the gym has none by it. A number
