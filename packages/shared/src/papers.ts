@@ -13,11 +13,11 @@ export const GST_REGISTRATIONS = ["registered", "composition", "not_registered"]
 export const gstRegistrationSchema = z.enum(GST_REGISTRATIONS);
 export type GstRegistration = z.infer<typeof gstRegistrationSchema>;
 
-/** The three, as the Taxes box offers them. */
+/** The three, as the Taxes box says them once answered: what the business is, and what its customers are given. */
 export const GST_REGISTRATION_WORDS: Readonly<Record<GstRegistration, { name: string; line: string }>> = {
-  registered: { name: "Registered", line: "You add GST to your prices. Your papers are tax invoices." },
-  composition: { name: "Composition scheme", line: "You don't add GST to your prices. Your papers are bills of supply." },
-  not_registered: { name: "Not registered", line: "You have no GSTIN. Your papers are receipts." },
+  registered: { name: "Registered for GST", line: "Your customers get a tax invoice." },
+  composition: { name: "Registered for GST under the composition scheme", line: "Your customers get a bill of supply." },
+  not_registered: { name: "Not registered for GST", line: "Your customers get a receipt." },
 };
 
 /** Printed at the top of a composition business's bill of supply (CGST Rule 5(1)(f)). */

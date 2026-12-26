@@ -8,7 +8,8 @@ import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
 import {
-  GST_REGISTRATION_HINT,
+  COMPOSITION_TICK,
+  COMPOSITION_TICK_HINT,
   GST_REGISTRATION_TITLE,
   LICENCES_FULL,
   LICENCE_ABOUT,
@@ -19,7 +20,10 @@ import {
   REGISTERED_NAME_HINT,
   asksGstRegistration,
   canAddLicence,
+  gstAnswerOf,
   gstRegistrationChoices,
+  gstRegistrationOf,
+  gstRegistrationStart,
   gstRegistrationLine,
   heldDetails,
   isLicenceNumber,
@@ -60,15 +64,17 @@ function OwnForm({ own, registeredName, gstRegistration, country, busy, error, f
   const id = useId();
   const [number, setNumber] = useState(own.value ?? '');
   const [name, setName] = useState(registeredName ?? '');
-  // India (30a-ii): how the business is registered for GST, picked once; its papers are named by it.
+  // India (30a-ii): whether the business is registered for GST, answered once; its papers are named by it. A business
+  // that already has its GSTIN starts on Yes.
   const asksPick = asksGstRegistration(country);
-  const [pick, setPick] = useState(gstRegistration ?? null);
-  const noNumber = asksPick && pick === 'not_registered';
+  const [pick, setPick] = useState(gstRegistrationStart(gstRegistration ?? null, own.value));
+  const answer = gstAnswerOf(pick);
+  const noNumber = asksPick && answer !== 'yes';
   // After a save refused because another page changed these, a box this person has not typed in takes the newest, so
   // pressing Save again never takes off what they did not touch.
-  const [from, setFrom] = useState({ fresh, number: own.value ?? '', name: registeredName ?? '', pick: gstRegistration ?? null });
+  const [from, setFrom] = useState({ fresh, number: own.value ?? '', name: registeredName ?? '', pick: gstRegistrationStart(gstRegistration ?? null, own.value) });
   if (from.fresh !== fresh) {
-    const next = { fresh, number: own.value ?? '', name: registeredName ?? '', pick: gstRegistration ?? null };
+    const next = { fresh, number: own.value ?? '', name: registeredName ?? '', pick: gstRegistrationStart(gstRegistration ?? null, own.value) };
     if (number.trim() === from.number) setNumber(next.number);
     if (name.trim() === from.name) setName(next.name);
     if (pick === from.pick) setPick(next.pick);
@@ -95,8 +101,8 @@ function OwnForm({ own, registeredName, gstRegistration, country, busy, error, f
           <legend className="c-label p-0">{GST_REGISTRATION_TITLE}</legend>
           <div className="c-choices">
             {gstRegistrationChoices().map((choice) => (
-              <label key={choice.value} className={`c-choice${pick === choice.value ? ' c-choice-on' : ''}`}>
-                <input type="radio" name={`${id}-pick`} value={choice.value} checked={pick === choice.value} onChange={() => { setPick(choice.value); setAsking(false); }} />
+              <label key={choice.value} className={`c-choice${answer === choice.value ? ' c-choice-on' : ''}`}>
+                <input type="radio" name={`${id}-pick`} value={choice.value} checked={answer === choice.value} onChange={() => { setPick(gstRegistrationOf(choice.value, pick === 'composition')); setAsking(false); }} />
                 <span className="flex flex-col min-w-0">
                   <span className="c-s15 c-w6 c-t1">{choice.name}</span>
                   <span className="c-s14 c-t2">{choice.line}</span>
@@ -104,7 +110,6 @@ function OwnForm({ own, registeredName, gstRegistration, country, busy, error, f
               </label>
             ))}
           </div>
-          <p className="c-hint m-0">{GST_REGISTRATION_HINT}</p>
         </fieldset>
       ) : null}
       {own.name !== null && !noNumber ? (
@@ -114,6 +119,15 @@ function OwnForm({ own, registeredName, gstRegistration, country, busy, error, f
           </label>
           <input id={`${id}-number`} className="c-input" style={{ maxWidth: 280 }} value={number} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => { setNumber(e.target.value); setAsking(false); }} />
           <p id={`${id}-number-hint`} className="c-hint m-0">{ownNumberHint(country)}</p>
+        </div>
+      ) : null}
+      {asksPick && answer === 'yes' ? (
+        <div className="flex flex-col gap-1">
+          <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
+            <input type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--accent)' }} checked={pick === 'composition'} disabled={busy} aria-describedby={`${id}-composition-hint`} onChange={(e) => setPick(gstRegistrationOf('yes', e.target.checked))} />
+            <span>{COMPOSITION_TICK}</span>
+          </label>
+          <p id={`${id}-composition-hint`} className="c-hint m-0">{COMPOSITION_TICK_HINT}</p>
         </div>
       ) : null}
       <div className="c-field">

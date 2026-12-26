@@ -5,7 +5,7 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { canManageOrg } from '../../pages/console/gymDetailsView';
-import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptChargesTax, receiptLegalNote, receiptPlaceOfSupply, receiptPrintHtml, receiptReference, receiptRegisteredName, receiptTaxNumbers, receiptTitle } from '../../pages/console/receiptView';
+import { cancelledLine, isSmallLine, noAddressLine, receiptKind, receiptLines, receiptMeta, receiptNotes, receiptChargesTax, receiptLegalNote, receiptPrintHtml, receiptRegisteredName, receiptTaxNumbers } from '../../pages/console/receiptView';
 import { missingTaxNumber, taxNumberSavedLine } from '../../pages/console/taxNumbersView';
 import { printHtml } from './receiptPrint';
 import PostalAddressBox from './PostalAddressBox';
@@ -15,8 +15,9 @@ import { MiddleBox } from './ConsoleBoxes';
 
 // ONE RECEIPT, OPENED UNDER THE ROW WHOSE BUTTON WAS PRESSED (spec Part 3 §14.3; ROADMAP
 // 18g-i). It is read from the server each time it opens, so it says what the gym's notebook
-// says now: a payment voided since reads Voided. Print prints the receipt alone, laid
-// out as a page of its own (`receiptPrintHtml`).
+// says now: a payment voided since reads Voided. It is laid out as the paper it prints to: the business in the
+// middle at the top, the paper's name, its number and day in rows, then what was bought and what was paid. Print
+// prints the receipt alone, as a page of its own (`receiptPrintHtml`).
 // A gym with no postal address is asked for it here, by whoever may add it, and one with no tax number on a receipt that
 // charged tax (30a-i): this receipt keeps none, and the ones after it have it. `inMiddle`: it opens in the middle of the
 // screen instead (a member's page, V2b-ii); Escape and pressing outside are its Close.
@@ -63,37 +64,47 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
           {state.error}
         </p>
       ) : (
-        <div className="c-receipt flex flex-col gap-1" data-testid="receipt">
-          <p className="c-s16 c-w7 c-t1 m-0">{receipt.gym.name}</p>
-          {receiptRegisteredName(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptRegisteredName(receipt)}</p> : null}
-          {receipt.gym.address !== null ? (
-            <p className="c-s14 c-t2 m-0" style={{ whiteSpace: 'pre-line' }}>
-              {receipt.gym.address}
+        <div className="c-receipt" data-testid="receipt">
+          <div className="c-receipt-head">
+            <p className="c-receipt-name m-0">{receipt.gym.name}</p>
+            {receiptRegisteredName(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptRegisteredName(receipt)}</p> : null}
+            {receipt.gym.address !== null ? (
+              <p className="c-s14 c-t2 m-0" style={{ whiteSpace: 'pre-line' }}>
+                {receipt.gym.address}
+              </p>
+            ) : null}
+            {receiptTaxNumbers(receipt).map((line) => (
+              <p key={line} className="c-s14 c-t1 m-0" style={{ overflowWrap: 'anywhere' }} data-testid="receipt-tax-number">
+                {line}
+              </p>
+            ))}
+            <p className="c-receipt-kind m-0" data-testid="receipt-title">
+              {receiptKind(receipt)}
             </p>
-          ) : null}
-          {receiptTaxNumbers(receipt).map((line) => (
-            <p key={line} className="c-s14 c-t1 m-0" style={{ overflowWrap: 'anywhere' }} data-testid="receipt-tax-number">
-              {line}
-            </p>
-          ))}
-          {receiptPlaceOfSupply(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptPlaceOfSupply(receipt)}</p> : null}
-          <p className="c-s15 c-w7 c-t1 m-0 pt-3" data-testid="receipt-title">
-            {receiptTitle(receipt)}
-          </p>
-          {receiptLegalNote(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptLegalNote(receipt)}</p> : null}
-          <p className="c-s14 c-t2 m-0">{[receiptDay(receipt), receiptReference(receipt)].filter((part) => part !== null).join(' · ')}</p>
-          <p className="c-s14 c-t1 m-0">{`For: ${receiptPerson(receipt)}`}</p>
-          {receiptPayer(receipt) !== null ? (
-            <p className="c-s14 c-t1 m-0" data-testid="receipt-paid-by">{`${receiptPayer(receipt).label}: ${receiptPayer(receipt).name}`}</p>
-          ) : null}
+            {receiptLegalNote(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptLegalNote(receipt)}</p> : null}
+          </div>
           {receipt.cancelled ? (
-            <p className="c-s14 c-w6 m-0 pt-1" style={{ color: 'var(--bad)' }} data-testid="receipt-cancelled">
+            <p className="c-receipt-void c-s14 c-w7 m-0" data-testid="receipt-cancelled">
               {cancelledLine(receipt)}
             </p>
           ) : null}
-          <div className="flex flex-col pt-2" data-testid="receipt-lines">
+          <dl className="c-receipt-meta m-0" data-testid="receipt-meta">
+            {receiptMeta(receipt).map((row) => (
+              <div key={row.label} className="c-receipt-line c-s14" {...(row.payer === true ? { 'data-testid': 'receipt-paid-by' } : {})}>
+                <dt className="c-t2">{row.label}</dt>
+                <dd className="c-t1 m-0 text-right" style={{ overflowWrap: 'anywhere' }}>
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="c-receipt-line c-receipt-cols" aria-hidden="true">
+            <span>Description</span>
+            <span>Amount</span>
+          </div>
+          <div className="flex flex-col" data-testid="receipt-lines">
             {receiptLines(receipt).map((line, i) => (
-              <div key={`${String(i)}-${line.label}`} className={`c-receipt-line c-s14${line.total ? ' c-receipt-total' : ''}${line.strong ? ' c-w7' : ''}`}>
+              <div key={`${String(i)}-${line.label}`} className={`c-receipt-line ${line.total ? 'c-receipt-total' : line.strong ? 'c-s14 c-w7' : isSmallLine(line) ? 'c-s14 c-t2' : 'c-s15'}`}>
                 <span>
                   {line.label}
                   {line.mark !== undefined ? <span className="c-s14 c-t2 block">{line.mark}</span> : null}
@@ -102,11 +113,16 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
               </div>
             ))}
           </div>
-          {receiptNotes(receipt).map((note) => (
-            <p key={note} className="c-s14 c-t2 m-0">
-              {note}
-            </p>
-          ))}
+          {receiptNotes(receipt).length > 0 ? (
+            <div className="c-receipt-notes">
+              {receiptNotes(receipt).map((note) => (
+                <p key={note} className="c-s14 c-t2 m-0">
+                  {note}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          <p className="c-receipt-thanks c-s14 c-t2 m-0">Thank you.</p>
         </div>
       )}
       {receipt !== null && receipt.gym.address === null ? (

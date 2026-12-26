@@ -26,17 +26,33 @@ export function receiptReference(receipt) {
   return typeof receipt.paper === 'string' ? `Receipt #${String(receipt.number)}` : null;
 }
 
-/** "Place of supply: Maharashtra (27)", on India's tax papers; else null. */
-export function receiptPlaceOfSupply(receipt) {
-  const place = receipt.gym.placeOfSupply ?? null;
-  return place === null ? null : `Place of supply: ${place}`;
-}
-
 /** A sentence the law asks a business's papers to carry (India's composition scheme); else null. */
 export const receiptLegalNote = (receipt) => receipt.gym.note ?? null;
 
-/** What the number is called on the printed paper. */
+/** What the number is called on the paper. */
 const NUMBER_LABEL = { tax_invoice: 'Invoice no.', bill_of_supply: 'Bill no.', credit_note: 'Credit note no.', adjustment_note: 'Adjustment note no.' };
+
+/** The paper's name, as its heading: "Tax invoice", "Credit note", "Receipt". */
+export const receiptKind = (receipt) => paperName(receipt);
+
+/** The rows under the heading, a name and its value each: the paper's number, the number every list shows it by,
+ *  its day, India's place of supply, who it is for and who paid. The box on screen and the printed paper draw these
+ *  same rows. */
+export function receiptMeta(receipt) {
+  const rows = [{ label: NUMBER_LABEL[receipt.document] ?? 'Receipt no.', value: typeof receipt.paper === 'string' ? receipt.paper : String(receipt.number) }];
+  const reference = receiptReference(receipt);
+  if (reference !== null) rows.push({ label: 'Our reference', value: reference });
+  rows.push({ label: 'Date', value: receiptDay(receipt) });
+  const place = receipt.gym.placeOfSupply ?? null;
+  if (place !== null) rows.push({ label: 'Place of supply', value: place });
+  rows.push({ label: 'For', value: receiptPerson(receipt) });
+  const payer = receiptPayer(receipt);
+  if (payer !== null) rows.push({ label: payer.label, value: payer.name, payer: true });
+  return rows;
+}
+
+/** Which of a receipt's lines are small print: the tax inside a price, and what is left without it. */
+export const isSmallLine = (line) => line.amount === null || /^(Includes |Before tax$)|in this payment$/.test(line.label);
 
 /** The name the business is registered under, where it is not the one on its door; else null. */
 export function receiptRegisteredName(receipt) {
@@ -263,23 +279,20 @@ export function receiptPrintHtml(receipt) {
   const rows = receiptLines(receipt)
     .map((line) => {
       if (line.amount === null) return `<tr class="plain"><td colspan="2">${e(line.label)}</td></tr>`;
-      const kind = line.total ? 'total' : line.strong ? 'strong' : /^(Includes |Before tax$)|in this payment$/.test(line.label) ? 'plain' : '';
+      const kind = line.total ? 'total' : line.strong ? 'strong' : isSmallLine(line) ? 'plain' : '';
       const mark = line.mark === undefined ? '' : `<div class="mark">${e(line.mark)}</div>`;
       return `<tr${kind === '' ? '' : ` class="${kind}"`}><td>${e(line.label)}${mark}</td><td class="amt">${e(line.amount)}</td></tr>`;
     })
     .join('');
   const cancelled = cancelledLine(receipt);
   const notes = receiptNotes(receipt);
-  const payer = receiptPayer(receipt);
   const registered = receiptRegisteredName(receipt);
   const legal = (line) => `<div class="legal">${e(line)}</div>`;
-  const meta = (label, value) => (value === null ? '' : `<tr><td>${e(label)}</td><td>${e(value)}</td></tr>`);
-  const reference = receiptReference(receipt);
   const note = receiptLegalNote(receipt);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(`${receiptTitle(receipt)} · ${receipt.gym.name}`)}</title><style>${PAPER_CSS}</style></head><body><div class="r">
 <div class="head"><div class="gym">${e(receipt.gym.name)}</div>${registered === null ? '' : legal(registered)}${receipt.gym.address === null ? '' : `<div class="addr">${e(receipt.gym.address)}</div>`}${receiptTaxNumbers(receipt).map(legal).join('')}<div class="kind">${e(paperName(receipt))}</div>${note === null ? '' : legal(note)}</div>
 ${cancelled === null ? '' : `<div class="cancel">${e(cancelled)}</div>`}
-<table class="meta">${meta(NUMBER_LABEL[receipt.document] ?? 'Receipt no.', typeof receipt.paper === 'string' ? receipt.paper : String(receipt.number))}${meta('Our reference', reference)}<tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr>${meta('Place of supply', receipt.gym.placeOfSupply ?? null)}<tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}</table>
+<table class="meta">${receiptMeta(receipt).map((row) => `<tr><td>${e(row.label)}</td><td>${e(row.value)}</td></tr>`).join('')}</table>
 <table class="items"><thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead><tbody>${rows}</tbody></table>
 ${notes.length === 0 ? '' : `<div class="notes">${notes.map((n) => `<p>${e(n)}</p>`).join('')}</div>`}
 <div class="foot">Thank you.</div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orgWords } from '@app/shared';
-import { cancelledLine, noAddressLine, receiptButtonLabel, receiptChargesTax, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptLegalNote, receiptPerson, receiptPlaceOfSupply, receiptPrintHtml, receiptReference, receiptRegisteredName, receiptTitle } from './receiptView';
+import { cancelledLine, noAddressLine, receiptButtonLabel, receiptChargesTax, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptLegalNote, receiptPerson, receiptKind, receiptMeta, receiptPrintHtml, receiptReference, receiptRegisteredName, receiptTitle } from './receiptView';
 
 // A RECEIPT'S WORDS (ROADMAP 18g-i): every line a printed receipt says, from what the
 // server sends. Amounts are worked by hand: Texas's 8.25% on $50.00 is $4.13; India's GST
@@ -314,7 +314,15 @@ describe("a paper's own name and number (30a-ii)", () => {
   it('India: a tax invoice by its own number, with the number every list shows and the place of supply', () => {
     expect(receiptTitle(invoice())).toBe('Tax invoice INV-12');
     expect(receiptReference(invoice())).toBe('Receipt #57');
-    expect(receiptPlaceOfSupply(invoice())).toBe('Place of supply: Assam (18)');
+    expect(receiptKind(invoice())).toBe('Tax invoice');
+    // The rows the box on screen and the printed paper both draw.
+    expect(receiptMeta(invoice())).toEqual([
+      { label: 'Invoice no.', value: 'INV-12' },
+      { label: 'Our reference', value: 'Receipt #57' },
+      { label: 'Date', value: '15 Oct 2026' },
+      { label: 'Place of supply', value: 'Assam (18)' },
+      { label: 'For', value: 'Maya Patel' },
+    ]);
     expect(receiptLegalNote(invoice())).toBeNull();
     const html = receiptPrintHtml(invoice());
     expect(html).toContain('<div class="kind">Tax invoice</div></div>');
@@ -323,7 +331,9 @@ describe("a paper's own name and number (30a-ii)", () => {
 
   it('a receipt with no number of its own reads as it always has', () => {
     expect(receiptTitle(payment())).toBe('Receipt #12');
-    expect([receiptReference(payment()), receiptPlaceOfSupply(payment()), receiptLegalNote(payment())]).toEqual([null, null, null]);
+    expect([receiptReference(payment()), receiptLegalNote(payment())]).toEqual([null, null]);
+    expect(receiptMeta(payment()).map((row) => row.label)).toEqual(['Receipt no.', 'Date', 'For']);
+    expect(receiptMeta(payment({ paidBy: 'Priya Sharma' })).at(-1)).toEqual({ label: 'Paid by', value: 'Priya Sharma', payer: true });
     const html = receiptPrintHtml(payment());
     expect(html).toContain('<table class="meta"><tr><td>Receipt no.</td><td>12</td></tr><tr><td>Date</td>');
     expect(html).not.toMatch(/Our reference|Place of supply/);

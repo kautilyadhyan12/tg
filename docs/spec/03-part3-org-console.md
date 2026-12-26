@@ -4866,13 +4866,17 @@ Glofox's sales tax pages for the United States and Canada, Wodify "Charging sale
 
 **What 30a-ii built** (`rulings/2026-12-26-30a-ii.md`). A paper's own name and number, where its country's law gives it
 one. Where this part and the plan above differ, this part stands.
-- **India: how the business is registered for GST**, picked once in the Taxes box, with its GSTIN, on Sell › Tax and
-  Memberships › Tax alike: **Registered** ("You add GST to your prices. Your papers are tax invoices."), **Composition
-  scheme** ("You don't add GST to your prices. Your papers are bills of supply.") or **Not registered** ("You have no
-  GSTIN. Your papers are receipts."). Registered and Composition scheme need the GSTIN; Not registered has none, and
-  picking it takes the GSTIN off after asking. A business that has not picked reads "Choose how your business is
-  registered for GST, so your receipts have the right name." with the button Choose GST registration, and its papers
-  stay receipts until it does. A composition business with a tax still charged reads "A business in the composition
+- **India: whether the business is registered for GST**, answered once in the Taxes box, on Sell › Tax and
+  Memberships › Tax alike, as accounting software in India asks it (Kd, 2026-12-26, `rulings/2026-12-26-30a-ii.md`):
+  "Is your business registered for GST?" **Yes** ("You have a GSTIN. Your customers get a tax invoice.") or **No**
+  ("Your customers get a receipt."). Yes asks for the GSTIN and shows one tick box, "My business is under the
+  composition scheme" ("Tick this only if your GST certificate says Composition. You don't add GST to your prices, and
+  your customers get a bill of supply."). No shows no GSTIN box, and takes a GSTIN off after asking. A business that
+  already has its GSTIN opens on Yes. The three are saved as `registered`, `composition` and `not_registered`, and
+  read back as "Registered for GST. Your customers get a tax invoice.", "Registered for GST under the composition
+  scheme. Your customers get a bill of supply." and "Not registered for GST". A business that has not answered reads
+  "Is your business registered for GST? Answer once, so your customers get the right receipt." with the button Set up
+  GST, and its papers stay receipts until it does. A composition business with a tax still charged reads "A business in the composition
   scheme doesn't charge GST. Remove GST from your taxes below." The pick is kept with the tax numbers of its day
   (`gym_tax_details.gst_registration`), so a paper is named by what the business was when it was given.
 - **India's papers** (`paperSeriesFor`, `packages/shared/src/papers.ts`). Registered, and the sale or bill charged a

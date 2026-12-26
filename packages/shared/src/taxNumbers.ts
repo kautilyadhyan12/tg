@@ -413,8 +413,8 @@ export const TAX_DETAILS_WORDS: Readonly<Record<TaxDetailsProblem, string>> = {
   kind_not_here: "That kind of number isn't used in your country. Remove it, or add it under another name.",
   tax_gone: "One of your taxes was removed while this page was open. Reload the page and try again.",
   too_many_numbers: `Your receipts can show ${String(TAX_NUMBERS_MAX)} numbers. Remove one first.`,
-  gstin_needed: "A business registered for GST must show its GSTIN. Type your GSTIN, or choose Not registered.",
-  gstin_not_registered: "You've typed a GSTIN, so choose Registered or Composition scheme.",
+  gstin_needed: "A business registered for GST must show its GSTIN. Type your GSTIN, or answer No.",
+  gstin_not_registered: "A business with a GSTIN is registered for GST. Answer Yes, or remove the GSTIN.",
 };
 /** Said where the numbers changed on another page after this one was opened: this one now shows the newest. */
 export const TAX_NUMBERS_MOVED_ON = "Your tax numbers were changed on another page. Check them here, then save again.";

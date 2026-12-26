@@ -6,7 +6,10 @@ import {
   GST_REGISTRATION_ASK,
   asksGstRegistration,
   canAddLicence,
+  gstAnswerOf,
   gstRegistrationChoices,
+  gstRegistrationOf,
+  gstRegistrationStart,
   gstRegistrationLine,
   heldDetails,
   isLicenceNumber,
@@ -296,14 +299,21 @@ describe("India: how the business is registered for GST (30a-ii)", () => {
   const has = { registeredName: null, numbers: [GSTIN], gstRegistration: 'registered' };
   const typed = (over) => ({ number: '', registeredName: '', ...over });
 
-  it('is asked in India alone, as three picks each with what its papers are', () => {
+  it('is asked in India alone, as Yes or No, with one tick for the composition scheme', () => {
     expect(SUPPORTED_COUNTRIES.filter((c) => asksGstRegistration(c))).toEqual(['IN']);
     expect(asksGstRegistration(null)).toBe(false);
     expect(gstRegistrationChoices()).toEqual([
-      { value: 'registered', name: 'Registered', line: 'You add GST to your prices. Your papers are tax invoices.' },
-      { value: 'composition', name: 'Composition scheme', line: "You don't add GST to your prices. Your papers are bills of supply." },
-      { value: 'not_registered', name: 'Not registered', line: 'You have no GSTIN. Your papers are receipts.' },
+      { value: 'yes', name: 'Yes', line: 'You have a GSTIN. Your customers get a tax invoice.' },
+      { value: 'no', name: 'No', line: 'Your customers get a receipt.' },
     ]);
+    // The answer and the tick are one of the three a business is saved with, and back.
+    expect([gstRegistrationOf('yes', false), gstRegistrationOf('yes', true), gstRegistrationOf('no', true), gstRegistrationOf(null, false)]).toEqual(['registered', 'composition', 'not_registered', null]);
+    expect(['registered', 'composition', 'not_registered', null].map(gstAnswerOf)).toEqual(['yes', 'yes', 'no', null]);
+    // A business that already has its GSTIN starts on Yes; one with neither is asked.
+    expect(gstRegistrationStart(null, '27AAACI4798L3ZW')).toBe('registered');
+    expect(gstRegistrationStart(null, null)).toBeNull();
+    expect(gstRegistrationStart('composition', '27AAACI4798L3ZW')).toBe('composition');
+    expect(gstRegistrationStart('not_registered', null)).toBe('not_registered');
   });
 
   it('the form is not saved with none picked, nor with a pick that does not fit the GSTIN', () => {
@@ -325,12 +335,14 @@ describe("India: how the business is registered for GST (30a-ii)", () => {
   });
 
   it('under the GSTIN: what was picked and what the papers are, or the button that asks', () => {
-    expect(gstRegistrationLine(none, 'IN', [])).toEqual({ pick: null, line: 'Choose how your business is registered for GST, so your receipts have the right name.', button: 'Choose GST registration', warn: null });
-    expect(gstRegistrationLine(has, 'IN', [rate('GST')])).toEqual({ pick: 'registered', line: 'GST registration: Registered. You add GST to your prices. Your papers are tax invoices.', button: null, warn: null });
+    expect(gstRegistrationLine(none, 'IN', [])).toEqual({ pick: null, line: 'Is your business registered for GST? Answer once, so your customers get the right receipt.', button: 'Set up GST', warn: null });
+    expect(gstRegistrationLine(has, 'IN', [rate('GST')])).toEqual({ pick: 'registered', line: 'Registered for GST. Your customers get a tax invoice.', button: null, warn: null });
+    expect(gstRegistrationLine({ ...has, gstRegistration: 'composition' }, 'IN', []).line).toBe('Registered for GST under the composition scheme. Your customers get a bill of supply.');
+    expect(gstRegistrationLine({ ...none, gstRegistration: 'not_registered' }, 'IN', []).line).toBe('Not registered for GST. Your customers get a receipt.');
     expect(gstRegistrationLine({ ...has, gstRegistration: 'composition' }, 'IN', [])).toMatchObject({ pick: 'composition', warn: null });
     expect(gstRegistrationLine({ ...has, gstRegistration: 'composition' }, 'IN', [rate('GST')]).warn).toBe(COMPOSITION_WITH_TAXES);
     expect(gstRegistrationLine(has, 'CA', [])).toBeNull();
-    expect(gstRegistrationLine(null, 'IN', [])).toMatchObject({ pick: null, button: 'Choose GST registration' });
+    expect(gstRegistrationLine(null, 'IN', [])).toMatchObject({ pick: null, button: 'Set up GST' });
   });
 
   it('a business that said it is not registered is asked for no GSTIN on a receipt', () => {

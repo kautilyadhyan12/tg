@@ -3,7 +3,6 @@
 // its licence numbers. Pure: which number is which (`ownNumberOf`, `numberOfTax`, `numbersOfNoTax`), what is refused
 // (`readTaxDetails`) and its words are the server's own.
 import {
-  GST_REGISTRATIONS,
   GST_REGISTRATION_WORDS,
   LICENCE_NUMBERS_MAX,
   NO_TAX_DETAILS,
@@ -239,11 +238,21 @@ export function ownNumberPatch(held, country, rates, typed) {
 
 /** Whether this country's papers are named by how the business is registered: India's. */
 export const asksGstRegistration = (country) => ownNumberKind(country) === 'gstin';
-export const GST_REGISTRATION_TITLE = 'GST registration';
-export const GST_REGISTRATION_ASK = 'Choose how your business is registered for GST.';
-export const GST_REGISTRATION_HINT = 'Tax invoices, bills of supply and credit notes each have their own numbers, counted from your first one.';
-/** The three picks, in the order a form shows them. */
-export const gstRegistrationChoices = () => GST_REGISTRATIONS.map((value) => ({ value, ...GST_REGISTRATION_WORDS[value] }));
+export const GST_REGISTRATION_TITLE = 'Is your business registered for GST?';
+export const GST_REGISTRATION_ASK = 'Answer Yes or No: is your business registered for GST?';
+/** The question's two answers, as accounting software in India asks it. Yes is asked for the GSTIN. */
+export const gstRegistrationChoices = () => [
+  { value: 'yes', name: 'Yes', line: 'You have a GSTIN. Your customers get a tax invoice.' },
+  { value: 'no', name: 'No', line: 'Your customers get a receipt.' },
+];
+/** Under Yes: the one thing the app cannot work out from the GSTIN. */
+export const COMPOSITION_TICK = 'My business is under the composition scheme';
+export const COMPOSITION_TICK_HINT = "Tick this only if your GST certificate says Composition. You don't add GST to your prices, and your customers get a bill of supply.";
+/** What the form starts with: the answer saved, or Yes for a business that already has its GSTIN. */
+export const gstRegistrationStart = (saved, number) => saved ?? ((number ?? '') === '' ? null : 'registered');
+/** The form's answer and tick, as the one of three the business is saved with. */
+export const gstRegistrationOf = (answer, composition) => (answer === 'no' ? 'not_registered' : answer === 'yes' ? (composition ? 'composition' : 'registered') : null);
+export const gstAnswerOf = (pick) => (pick === null ? null : pick === 'not_registered' ? 'no' : 'yes');
 /** Said to a composition business that still adds a tax to its prices. */
 export const COMPOSITION_WITH_TAXES = "A business in the composition scheme doesn't charge GST. Remove GST from your taxes below.";
 
@@ -252,9 +261,9 @@ export const COMPOSITION_WITH_TAXES = "A business in the composition scheme does
 export function gstRegistrationLine(held, country, rates) {
   if (!asksGstRegistration(country)) return null;
   const pick = held?.gstRegistration ?? null;
-  if (pick === null) return { pick, line: 'Choose how your business is registered for GST, so your receipts have the right name.', button: 'Choose GST registration', warn: null };
+  if (pick === null) return { pick, line: 'Is your business registered for GST? Answer once, so your customers get the right receipt.', button: 'Set up GST', warn: null };
   const words = GST_REGISTRATION_WORDS[pick];
-  return { pick, line: `${GST_REGISTRATION_TITLE}: ${words.name}. ${words.line}`, button: null, warn: pick === 'composition' && (rates ?? []).length > 0 ? COMPOSITION_WITH_TAXES : null };
+  return { pick, line: `${words.name}. ${words.line}`, button: null, warn: pick === 'composition' && (rates ?? []).length > 0 ? COMPOSITION_WITH_TAXES : null };
 }
 
 /** The numbers under the business's own that no tax here has: its licence numbers, and one of a kind no tax uses. */

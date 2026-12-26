@@ -87,9 +87,8 @@ describe('a receipt', () => {
     expect(svc.receipt).toHaveBeenCalledWith('g1', 7);
     expect(within(row).getByRole('button', { name: 'View receipt #7 for 2 × Water' }).getAttribute('aria-expanded')).toBe('true');
     expect(paper.textContent).toContain('Iron House');
-    expect(paper.textContent).toContain('Receipt #7');
-    expect(paper.textContent).toContain('15 Oct 2026');
-    expect(paper.textContent).toContain('For: Maya Patel');
+    expect(within(paper).getByTestId('receipt-title').textContent).toBe('Receipt');
+    expect(within(paper).getByTestId('receipt-meta').textContent).toBe('Receipt no.7Date15 Oct 2026ForMaya Patel');
     expect(screen.getByTestId('receipt-lines').textContent).toBe(
       '2 × Water at $2.50 each$5.00Discount: Staff 20−$1.00Subtotal$4.00Sales tax 8.25%$0.33Total$4.33Paid by cash$4.33',
     );
@@ -181,7 +180,7 @@ describe('a receipt', () => {
     const paper = await screen.findByTestId('receipt');
     expect(paper.textContent).toContain('Iron House Pty Ltd');
     expect(screen.getByTestId('receipt-tax-number').textContent).toBe('ABN 51 824 753 556');
-    expect(paper.textContent).toContain('Tax invoice #7');
+    expect(paper.textContent).toContain('Tax invoiceInvoice no.7');
   });
 
   it('a sale voided reads Voided on its receipt', async () => {
