@@ -511,6 +511,11 @@ describe("a tax's own number, as it is kept", () => {
     ["AU", "ABN/GST", "51 824 753 556"], ["AU", "ABN / ACN", "51 824 753 556"],
     ["JP", "適格請求書発行事業者登録番号", "T1234567890123"],
     ["US", "Tax ID/EIN", "94-2404110"], ["US", "Federal EIN", "94-2404110"], ["US", "IRS EIN", "94-2404110"], ["US", "Employer Identification Number", "94-2404110"],
+    // The second re-check, Low 4.
+    ["US", "Federal ID", "94-2404110"], ["US", "Federal ID No.", "94-2404110"], ["US", "Fed ID", "94-2404110"], ["US", "Business Tax ID", "94-2404110"],
+    ["GB", "VAT Nr", "GB123456789"], ["CA", "CRA Business Number", "123456789"], ["CA", "BC PST", "PST-1234-5678"], ["CA", "Ontario HST number", "123456789 RT0001"],
+    ["FR", "TVA intra.", "FR40303265045"], ["FR", "Identifiant TVA", "FR40303265045"],
+    ["IN", "Supplier GSTIN", "27AAACI4798L3Z"], ["IN", "GSTIN of supplier", "27AAACI4798L3Z"], ["IN", "Provisional GSTIN", "27AAACI4798L3Z"], ["JP", "インボイス番号", "T1234567890123"],
     // In India a number shaped as a GSTIN is one, whatever it is called, right or wrong.
     ["IN", "Licence", "27AAACI4798L3ZX"],
     ["IN", "Shop Act license", "27aaaci4798l3zw"],
@@ -541,6 +546,9 @@ describe("a tax's own number, as it is kept", () => {
     ["IE", "Company Reg. No.", "IE-123456"],
     ["GB", "Tax-free shopping permit", "TF-22"], ["CA", "GST exemption certificate", "E-1"], ["CA", "Liquor licence", "LL-9"], ["IN", "GST Suvidha Kendra ID", "GSK-1"],
     ["AU", "Business name certificate", "BR-7"], ["US", "State tax ID", "ST-0042118"], ["US", "Tax exempt certificate", "TX-EX-1"], ["FR", "TVA exonération", "EX-1"],
+    // The second re-check, Low 5: a company's own number.
+    ["AU", "Business registration number", "BR-7"], ["CA", "Business registration number", "BR-7"], ["CA", "Quebec registration number", "1160000000"],
+    ["CA", "Provincial registration number", "PR-1"], ["JP", "Company registration number", "0100-01-123456"], ["US", "Employer account number", "EA-12-3456"],
     ["IN", "Shop Act Reg No", "SA-12"], ["GB", "Premises licence", "PL-0042"], ["JP", "Company number", "0100-01-123456"],
   ])("in %s a licence called %s is not taken for a tax number", (country, label, value) => {
     expect(readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value }] }, country)).toMatchObject({ ok: true, details: { numbers: [{ kind: "other", label, value: value.trim(), taxRateId: null }] } });

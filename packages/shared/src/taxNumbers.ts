@@ -156,7 +156,8 @@ const lower = (words: string): string => words.trim().toLowerCase();
 const plain = (name: string): string[] =>
   name
     .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFKC")
     .toLowerCase()
     .replace(/(?<=\p{L})\.(?=\p{L}|\s|$)/gu, "")
     .replace(/(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/gu, " ")
@@ -412,32 +413,41 @@ function kindCalled(country: string | null | undefined, label: string): TaxNumbe
   // judged by its words: a tax number's name is made of nothing but the words of the country's registrations, in any
   // order ("VAT/Tax No", "TPS/TVQ", "UK VAT number", "Federal EIN"). "HST exemption number" and "Sales tax permit" keep
   // a word that is none of them, and stay licences.
-  const left = plain(label).filter((w) => !NUMBER_WORDS.has(w));
-  // "Registration No." alone is Japan's own; "Company number" names no tax.
-  if (left.length === 0) return /regist/i.test(label) ? (kinds.find((kind) => kind === "jp_registration") ?? null) : null;
-  const of = (w: string) => kinds.find((kind) => NUMBER_NAMES[kind].includes(w));
-  if (!left.every((w) => of(w) !== undefined || ANY_TAX_WORDS.has(w))) return null;
-  return left.map(of).find((kind) => kind !== undefined) ?? kinds[0] ?? null;
+  const all = plain(label);
+  const left = all.filter((w) => !NUMBER_WORDS.has(w));
+  // "Registration No." alone is Japan's own; "Company number" and "Company registration number" name no tax.
+  if (left.length === 0) return all.includes("registration") && !all.includes("company") ? (kinds.find((kind) => kind === "jp_registration") ?? null) : null;
+  const sure = (w: string) => (ANY_TAX_WORDS.has(w) ? kinds[0] : kinds.find((kind) => NUMBER_NAMES[kind].sure.includes(w)));
+  const maybe = (w: string) => kinds.find((kind) => NUMBER_NAMES[kind].maybe.includes(w));
+  if (!left.every((w) => sure(w) !== undefined || maybe(w) !== undefined)) return null;
+  const certain = left.map(sure).find((kind) => kind !== undefined);
+  if (certain !== undefined) return certain;
+  // Only words a company's own number carries too ("business", "provincial", "employer"): beside "registration" or
+  // "account" it is that company's number ("Business registration number"), but for Japan, whose tax number is called so.
+  const kind = left.map(maybe).find((k) => k !== undefined) ?? null;
+  return kind !== "jp_registration" && all.some((w) => w === "registration" || w === "account" || w === "reg") ? null : kind;
 }
-/** The words a tax number's name carries beside the registration's own: "number", "No.", "Reg", "ID", a country, "our". */
+/** The words a tax number's name carries beside the registration's own: "number", "No.", "Reg", "ID", a place, "our". */
 const NUMBER_WORDS: ReadonlySet<string> = new Set([
-  ...["number", "no", "n", "num", "numero", "de", "d", "reg", "regn", "registration", "registered", "id", "identification", "code", "account"],
-  ...["our", "company", "the", "and", "of", "for", "federal", "intracom", "intracommunautaire", "intracomunitario", "acn"],
+  ...["number", "no", "nr", "n", "num", "numero", "de", "d", "reg", "regn", "registration", "registered", "id", "identification", "identifiant", "code", "account"],
+  ...["our", "company", "the", "and", "of", "for", "intracom", "intra", "intracommunautaire", "intracomunitario", "acn", "cra", "supplier", "provisional"],
   ...["uk", "gb", "ie", "fr", "es", "eu", "in", "au", "ca", "us", "usa", "jp", "india", "indian", "australian", "canadian", "irish", "french", "spanish", "japanese"],
+  ...["bc", "british", "columbia", "ontario", "manitoba", "saskatchewan", "alberta"],
 ]);
 /** A word that is a tax number's in every country. */
 const ANY_TAX_WORDS: ReadonlySet<string> = new Set(["tax", "taxpayer", "tin"]);
-/** The words each registration's number is called by on real receipts and certificates. */
-const NUMBER_NAMES: Readonly<Record<Exclude<TaxNumberKind, "other">, readonly string[]>> = {
-  us_tax_id: ["ein", "fein", "employer", "irs"],
-  gst_hst: ["gst", "hst", "tps", "tvh", "goods", "services", "harmonized", "harmonised", "sales", "business", "bn"],
-  qst: ["qst", "tvq", "quebec"],
-  pst: ["pst", "rst", "tvp", "provincial", "retail"],
-  vat: ["vat", "tva", "iva", "value", "added", "vies", "vrn"],
-  nif: ["nif", "cif", "nie", "fiscal"],
-  abn: ["abn", "business", "gst", "goods", "services"],
-  jp_registration: ["invoice", "qualified", "issuer", "issuers", "t", "jct", "consumption", "登録番号", "適格請求書発行事業者登録番号", "適格請求書発行事業者"],
-  gstin: ["gst", "gstin", "gstn", "uin", "goods", "services"],
+/** The words each registration's number is called by on real receipts and certificates: `sure` names the tax itself;
+ *  `maybe` is a word a company's own number carries too. */
+const NUMBER_NAMES: Readonly<Record<Exclude<TaxNumberKind, "other">, { sure: readonly string[]; maybe: readonly string[] }>> = {
+  us_tax_id: { sure: ["ein", "fein", "irs"], maybe: ["federal", "fed", "employer", "business"] },
+  gst_hst: { sure: ["gst", "hst", "tps", "tvh", "bn"], maybe: ["goods", "services", "harmonized", "harmonised", "sales", "business"] },
+  qst: { sure: ["qst", "tvq"], maybe: ["quebec"] },
+  pst: { sure: ["pst", "rst", "tvp"], maybe: ["provincial", "retail"] },
+  vat: { sure: ["vat", "tva", "iva", "vies", "vrn"], maybe: ["value", "added"] },
+  nif: { sure: ["nif", "cif", "nie"], maybe: ["fiscal"] },
+  abn: { sure: ["abn", "gst"], maybe: ["business", "goods", "services"] },
+  jp_registration: { sure: ["jct", "登録番号", "適格請求書発行事業者登録番号", "適格請求書発行事業者", "インボイス番号"], maybe: ["invoice", "qualified", "issuer", "issuers", "t", "consumption"] },
+  gstin: { sure: ["gst", "gstin", "gstn", "uin"], maybe: ["goods", "services"] },
 };
 /** Fifteen characters shaped as a GSTIN is, right or wrong. */
 const GSTIN_SHAPED = /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;

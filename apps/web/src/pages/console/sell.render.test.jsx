@@ -1339,11 +1339,23 @@ describe('products and tax', () => {
     fireEvent.focus(window);
     await waitFor(() => expect(svc.get.mock.calls.length).toBeGreaterThan(reads));
     await waitFor(() => expect(inBox().getByTestId('tax-rate-number').textContent).toBe('GST/HST number 222222222 RT0001'));
-    orgApi.updateOrg.mockRejectedValue(Object.assign(new Error('moved'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Your tax numbers were changed on another page. Check them here, then save again.' } } }));
+    orgApi.updateOrg.mockRejectedValueOnce(Object.assign(new Error('moved'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Your tax numbers were changed on another page. Check them here, then save again.' } } }));
+    // The other page saved a registered name too.
+    const theirs = { registeredName: 'Changed Inc.', numbers: [newer] };
+    orgApi.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'CA', taxDetails: theirs }], formerOrgs: [] } });
     fireEvent.click(top().getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(orgApi.updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { registeredName: null, numbers: [{ ...GST_NUMBER, value: '111111111 RT0009' }], was: taxDetails } }));
     expect(await top().findByText('Your tax numbers were changed on another page. Check them here, then save again.')).toBeTruthy();
     expect(top().getByLabelText('GST/HST number').value).toBe('111111111 RT0009');
+    // The second re-check: the box nobody typed in takes the newest, so Save again keeps the other page's name.
+    await waitFor(() => expect(top().getByLabelText('Registered name').value).toBe('Changed Inc.'));
+    const mine = { registeredName: 'Changed Inc.', numbers: [{ ...GST_NUMBER, value: '111111111 RT0009' }] };
+    orgApi.updateOrg.mockResolvedValue({ data: { taxDetails: mine } });
+    svc.get.mockResolvedValue(taxed([HST], mine.numbers));
+    fireEvent.click(top().getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(orgApi.updateOrg).toHaveBeenLastCalledWith('g1', { taxDetails: { ...mine, was: theirs } }));
+    expect(await top().findByText("Saved. New receipts show it. Receipts you've already given don't change.")).toBeTruthy();
+    expect(top().queryByText(/removed/)).toBeNull();
   });
 
   it('the Tax box: only the registered name taken off is said to be removed', async () => {

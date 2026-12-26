@@ -8,7 +8,7 @@ import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
-import { numberRemovedWith, withNumberRead, withNumberTyped, rateNumberBody, rateNumberHint, rateNumberLabel, rateNumberLine, rateNumberNote, rateNumberProblem, rateNumberShown } from './taxNumbersView';
+import { numberRemovedWith, withNameTyped, withNumberRead, withNumberTyped, rateNumberBody, rateNumberHint, rateNumberLabel, rateNumberLine, rateNumberNote, rateNumberProblem, rateNumberShown } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -82,7 +82,7 @@ function RateForm({ draft, setDraft, busy, error, onSave, onCancel, tax, nested 
         <label className="c-label" htmlFor={`${id}-name`}>
           Tax name
         </label>
-        <input id={`${id}-name`} className="c-input" style={{ maxWidth: 280 }} value={draft.name} maxLength={60} disabled={busy} onChange={(e) => set({ name: e.target.value })} placeholder={taxNameHint(country)} />
+        <input id={`${id}-name`} className="c-input" style={{ maxWidth: 280 }} value={draft.name} maxLength={60} disabled={busy} onChange={(e) => setDraft((was) => withNameTyped(tax, country, was, e.target.value))} placeholder={taxNameHint(country)} />
         {problems.name ? <p className="c-s14 m-0" style={BAD}>{problems.name}</p> : null}
       </div>
       <div className="c-field">
@@ -313,6 +313,8 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
   const rates = page.tax.rates;
   const full = rates.length >= TAX_RATES_MAX;
   const [draft, setDraft] = useState(null);
+  // Counts this page's own saves of a tax: the part above then knows the numbers it holds are its own page's newest.
+  const [savedHere, setSavedHere] = useState(0);
   const [state, setState] = useState({ busy: false, error: null, done: null });
   const [asking, setAsking] = useState(null);
   const [choosing, setChoosing] = useState(null);
@@ -341,6 +343,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
     try {
       const now = await work();
       onPage(now);
+      setSavedHere((n) => n + 1);
       refreshConsoleOrgsAfterChange();
       setNoteAt(doneAt);
       setState({ busy: false, error: null, done: typeof done === 'function' ? done(now) : done });
@@ -370,6 +373,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       try {
         const now = await registerService.addTaxRate(gymId, body);
         onPage(now);
+        setSavedHere((n) => n + 1);
         refreshConsoleOrgsAfterChange();
         const made = now.tax.rates.find((r) => r.name.toLowerCase() === body.name.toLowerCase());
         setState({ busy: false, error: null, done: `${label} added. Now tick what charges it.` });
@@ -418,7 +422,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       </div>
       {canManage && locked && lockedNote !== null ? <p className="c-s14 c-t2 m-0">{lockedNote}</p> : null}
 
-      <ReceiptTop gymId={gymId} org={org} country={country} page={page} locked={locked || draft !== null || state.busy} onPage={onPage} />
+      <ReceiptTop savedHere={savedHere} gymId={gymId} org={org} country={country} page={page} locked={locked || draft !== null || state.busy} onPage={onPage} />
 
       <div className="flex flex-col gap-2" role="group" aria-label="Taxes you charge">
       <div className="flex flex-wrap items-center justify-between gap-3">

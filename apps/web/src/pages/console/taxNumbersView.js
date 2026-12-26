@@ -115,6 +115,14 @@ function numberLostByName(tax, country, draft) {
 export const rateNumberWas = (tax, country, draft) => rateNumberShown(tax, country, { ...draft, number: null }).trim();
 /** The form with its number typed: `numberWas` is what the box showed before the first key. */
 export const withNumberTyped = (tax, country, draft, value) => ({ ...draft, number: value, numberWas: typeof draft.number === 'string' && typeof draft.numberWas === 'string' ? draft.numberWas : rateNumberWas(tax, country, draft) });
+/** The form with its name typed. A new name can make the box another number's ("HTS" to "GST" shows the business's
+ *  own): what it opened with is then that number's. */
+export function withNameTyped(tax, country, draft, name) {
+  const next = { ...draft, name };
+  if (typeof draft.number !== 'string') return next;
+  const [before, after] = [rateNumberWas(tax, country, draft), rateNumberWas(tax, country, next)];
+  return before === after ? next : { ...next, numberWas: after };
+}
 /** The form after a save refused because its number was changed elsewhere: it starts again from the newest. */
 export const withNumberRead = (tax, country, draft) => (draft === null || typeof draft.number !== 'string' ? draft : { ...draft, numberWas: rateNumberWas(tax, country, draft) });
 

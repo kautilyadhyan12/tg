@@ -20,6 +20,8 @@ import {
   rateNumberNote,
   rateNumberProblem,
   rateNumberShown,
+  withNameTyped,
+  withNumberTyped,
 } from './taxNumbersView';
 
 // THE NUMBERS ON A BUSINESS'S RECEIPTS, IN THE TAXES BOX (ROADMAP 30a-i; Kd, 2026-12-26): the business's own tax number,
@@ -237,6 +239,17 @@ describe("what a tax's form sends and says (round one)", () => {
       'Your business has one GSTIN, shown at the top of every receipt. CGST 2.5% uses the same one. Cess number 555 comes off your receipts when you save, as SGST shows your GSTIN.',
     );
     expect(rateNumberHint(india, 'IN', draft('Cess', null))).not.toMatch(/comes off/);
+  });
+
+  it('the form keeps the number it opened with, and a new name that makes the box another number starts from that one', () => {
+    const typed = withNumberTyped(india, 'IN', draft('Levy', null, null), '555');
+    expect(typed).toMatchObject({ number: '555', numberWas: '' });
+    // Typing more keeps what it opened with, whatever the page reads meanwhile.
+    expect(withNumberTyped({ ...india, numbers: [] }, 'IN', typed, '5556').numberWas).toBe('');
+    // Renamed to a tax that shows the business's GSTIN, it is judged against the GSTIN.
+    expect(withNameTyped(india, 'IN', typed, 'IGST')).toMatchObject({ name: 'IGST', number: '555', numberWas: '27AAACI4798L3ZW' });
+    expect(withNameTyped(india, 'IN', typed, 'Levy 2')).toMatchObject({ name: 'Levy 2', numberWas: '' });
+    expect(rateNumberBody(india, 'IN', typed, body('555'))).toEqual({ ...body('555'), numberWas: null });
   });
 
   it('what is said after only the number changed: removed, saved, or nothing new', () => {

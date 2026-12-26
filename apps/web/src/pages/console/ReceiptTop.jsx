@@ -51,10 +51,19 @@ function Buttons({ busy, same = false, save = 'Save', onCancel }) {
 }
 
 /** The business's own number and its registered name. Emptying a number it has asks first. */
-function OwnForm({ own, registeredName, country, busy, error, onSave, onCancel }) {
+function OwnForm({ own, registeredName, country, busy, error, fresh, onSave, onCancel }) {
   const id = useId();
   const [number, setNumber] = useState(own.value ?? '');
   const [name, setName] = useState(registeredName ?? '');
+  // After a save refused because another page changed these, a box this person has not typed in takes the newest, so
+  // pressing Save again never takes off what they did not touch.
+  const [from, setFrom] = useState({ fresh, number: own.value ?? '', name: registeredName ?? '' });
+  if (from.fresh !== fresh) {
+    const next = { fresh, number: own.value ?? '', name: registeredName ?? '' };
+    if (number.trim() === from.number) setNumber(next.number);
+    if (name.trim() === from.name) setName(next.name);
+    setFrom(next);
+  }
   const [asking, setAsking] = useState(false);
   const same = number.trim() === (own.value ?? '') && name.trim() === (registeredName ?? '');
   const takesOff = own.value !== null && number.trim() === '';
@@ -144,7 +153,7 @@ function LicenceForm({ number, busy, error, onSave, onCancel }) {
 
 /** `org`: the business as the console holds it; its `taxDetails` is sent only to whoever may change them. `locked`: the
  *  page is read only, or a tax's own form is open. */
-export default function ReceiptTop({ gymId, org, country, page, locked, onPage }) {
+export default function ReceiptTop({ gymId, org, country, page, locked, onPage, savedHere = 0 }) {
   const [opened, setOpen] = useState(null);
   const [state, setState] = useState({ busy: false, error: null, done: null, at: null });
   // What the last save here answered, until the console has read the business again.
@@ -166,6 +175,13 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
   // What a form is judged against is what the page held when it OPENED: the page reads again whenever the window is
   // come back to, and what it holds at Save would be the newest compared with itself. After a refusal it is the newest.
   const base = open?.held ?? held;
+  // A tax saved lower on this same page changed the numbers: this page holds the newest, and an open form starts there.
+  const [seenSaved, setSeenSaved] = useState(savedHere);
+  if (savedHere !== seenSaved) {
+    setSeenSaved(savedHere);
+    if (opened !== null) setOpen({ ...opened, held });
+  }
+  const baseOwn = base === null ? own : ownNumberLine({ numbers: base.numbers }, country);
   const show = (what) => {
     setOpen(what === null ? null : { ...what, held });
     setState({ busy: false, error: null, done: null, at: null });
@@ -188,8 +204,12 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       // Changed on another page meanwhile: the box shows the newest, and what was typed stays in its form.
       if (errorCode(err) === 'tax_moved_on') {
         refreshConsoleOrgsAfterChange();
-        await registerService.get(gymId).then(onPage, () => undefined);
-        setOpen((was) => (was === null ? was : { ...was, held: null }));
+        // The newest of both, read here: the numbers from this page's read and the registered name from the business's.
+        const [now, mine] = await Promise.all([registerService.get(gymId).catch(() => null), orgService.getMine().catch(() => null)]);
+        if (now !== null) onPage(now);
+        const details = mine?.data?.orgs?.find((o) => o.id === gymId)?.taxDetails ?? null;
+        const newest = now === null || details === null ? null : heldDetails(now.tax, details);
+        setOpen((was) => (was === null ? was : { ...was, held: newest, fresh: (was.fresh ?? 0) + 1 }));
       }
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null, at });
     }
@@ -206,7 +226,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       {own.name !== null || may ? (
         <div className="c-item" data-testid="own-tax-number">
           {open?.what === 'own' ? (
-            <OwnForm own={own} registeredName={registeredName} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(base, country, page.tax.rates, typed), ownSavedNote(own, registeredName, typed), 'own')} onCancel={() => show(null)} />
+            <OwnForm own={baseOwn} registeredName={base?.registeredName ?? null} fresh={open.fresh ?? 0} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(base, country, page.tax.rates, typed), ownSavedNote(baseOwn, base?.registeredName ?? null, typed), 'own')} onCancel={() => show(null)} />
           ) : (
             <div className={ROW}>
               <div className="flex flex-col min-w-0">
