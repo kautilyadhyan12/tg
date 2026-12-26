@@ -154,7 +154,7 @@ export function createWeighIns(opts: {
     if (status !== "available") return "update";
     const own = link.view();
     if (own.connected === null) return "loading";
-    if (own.connected !== true) return "off";
+    if (!own.connected) return "off";
     let granted: unknown;
     try {
       granted = await native.granted();
