@@ -20,13 +20,14 @@ import { useSession } from "../../session/SessionProvider";
 import { PostCamera } from "../gym/PostCamera";
 import { useKeptEntries, useSetupFacts } from "../library/useLibrary";
 import { namedFrom, workoutPath } from "../workout/pastWords";
-import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, foodsWords, shortTitle, type CardBusiness, type CardChoice, type CardPart } from "./card";
+import { CARD_TITLE_MOST, cardBusiness, cardBusinesses, cardTitle, foodsWords, shortTitle, type CardBusiness, type CardChoice, type CardFacts, type CardPart } from "./card";
 import type { CardBody } from "./CardFigure";
 import { CARD, CARD_KINDS_SHOWN, PICTURE, type CardKind, type PictureKind } from "./cardParts";
 import { mealCardFacts, mealCardTitle, type MealShared } from "./mealCard";
+import { photoAsks } from "./photoAsks";
 import { runCardFacts, runCardTitle } from "./runCard";
 import { FoodsFit, ShareCard } from "./ShareCard";
-import { cardRoute } from "./shareRoute";
+import { cardRoute, type CardRoute } from "./shareRoute";
 import { phonePicture, pictureName } from "./sharePicture";
 import { workoutCardFacts, workoutCardTitle, workoutLit } from "./workoutCard";
 
@@ -46,7 +47,8 @@ const CARD_GAP = 12;
 /** A card beside the one picked: smaller and dimmed, as drawn. */
 const SIDE_SCALE = 0.87;
 const SIDE_FADE = 0.45;
-/** A picture that has not loaded in this long is not waited for: the person is told, and can try again. */
+/** A picture that has not loaded, or not been made into a file, in this long is not waited for: the person is told, and can
+ *  try again. */
 const READY_WAIT_MS = 8000;
 /** A meal's foods not laid out in this long (no phone has been seen not to) are said as how many, never waited for. */
 const FIT_WAIT_MS = 1500;
@@ -54,12 +56,39 @@ const FIT_WAIT_MS = 1500;
 type Got = { kind: "run"; run: RunDetail } | { kind: "workout"; workout: HistoryWorkout } | { kind: "meal"; meal: MealShared };
 type Read = { kind: "loading" } | { kind: "ok"; got: Got } | { kind: "gone"; message: string } | { kind: "failed" };
 type PlacesRead = { kind: "loading" } | { kind: "ok"; businesses: CardBusiness[] } | { kind: "failed" };
-type Said = { tone: "good" | "bad"; words: string } | null;
-/** A card being made into a picture, and what then. An Instagram story is made of the card's sticker and, from Your photo,
- *  the photo alone behind it (39d): `draw` is the picture being drawn now, `sticker` the sticker once it is made. */
-type Making = { kind: CardKind; then: "share" | "save" | "story"; started: number; draw: PictureKind; sticker: string | null } | null;
+/** What is said under the buttons; `about` the card it is true of (`cardKey`), so it goes when the card is no longer that
+ *  one ("Saved to your photos." never stands under a card that was not saved: 39e's integrity pass, H2), or null. */
+type Said = { tone: "good" | "bad"; words: string; about: string | null } | null;
+type Then = "share" | "save" | "story";
+/** All that is drawn on the card at a press: the picture is made from this alone, so what is changed on the page while it is
+ *  being made is in no part of it (39e's integrity pass, L1). */
+interface CardThen {
+  facts: CardFacts;
+  choice: CardChoice;
+  business: string | null;
+  route: CardRoute | null;
+  figure: CardBody | null;
+  photo: string | null;
+  foodsFit: boolean;
+  scale: number;
+}
+/** A card being made into a picture, and what then; `press` its number and its folder's. An Instagram story is made of the
+ *  card's sticker and, from Your photo, the photo alone behind it (39d): `draw` is the picture being drawn now, `sticker` the
+ *  sticker once it is made. */
+type Making = { kind: CardKind; then: Then; press: number; draw: PictureKind; sticker: string | null; card: CardThen; about: string } | null;
 /** Each picture of a press is made once. */
-const drawnKey = (job: NonNullable<Making>): string => `${String(job.started)}:${job.draw}`;
+const drawnKey = (job: NonNullable<Making>): string => `${String(job.press)}:${job.draw}`;
+const FAILED: Readonly<Record<Then, string>> = { share: "Couldn't share the card. Try again.", save: "Couldn't save the card. Try again.", story: "Couldn't open Instagram. Try again." };
+const NOT_MADE = "Couldn't make the card. Try again.";
+const NO_PHOTO = "Couldn't add that photo. Choose another.";
+
+/** `work`, or a failure once it has taken `ms`: nothing the phone never answers keeps the page busy for good. */
+function within<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const wait = setTimeout(() => { reject(new Error("too slow")); }, ms);
+    void work.then(resolve, reject).finally(() => { clearTimeout(wait); });
+  });
+}
 
 /** `what` null: closed. */
 export function SharePage({ what, units, onClose }: { what: ShareWhat | null; units: Units; onClose: () => void }) {
@@ -75,7 +104,8 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const [photoShown, setPhotoShown] = useState(false);
   // A photo of a kind the phone does not draw is made a JPEG once.
   const remade = useRef<string | null>(null);
-  const [camera, setCamera] = useState(false);
+  // The camera open for a photo, by its ask's number.
+  const [camera, setCamera] = useState<number | null>(null);
   // The phone's photos are open, or handing a photo back: the card says it is being added the moment they close.
   const [picking, setPicking] = useState(false);
   const [title, setTitle] = useState("");
@@ -91,6 +121,16 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const scroller = useRef<ScrollView>(null);
   const offscreen = useRef<View>(null);
   const madeOnce = useRef("");
+  // The press whose picture is being made or handed over: none once the page has closed, whoever closed it, so nothing is
+  // sent from a page that is gone (39e's integrity pass, L4). `handing`: made, and with the phone or the other app now.
+  const working = useRef<number | null>(null);
+  const handing = useRef(false);
+  // Each ask for a photo, and the app's own copies of the photos this opening of the page was given.
+  const asks = useRef(photoAsks()).current;
+  const copies = useRef(new Set<string>()).current;
+  // The card's photo now: none while the page is closed, so nothing that comes then is kept (39e's re-check, N2).
+  const photoNow = useRef(photo);
+  photoNow.current = what === null ? null : photo;
   const x = useRef(new Animated.Value(0)).current;
   // What is shared as the page it was opened from shows it, read as the page opens: a later change there does not redraw a
   // card being made.
@@ -119,10 +159,22 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   useEffect(() => {
     if (shareId === null || shareKind === null) return undefined;
     let live = true;
+    /** Nothing asked for or begun on this opening counts after it, and none of its photos stays in the app's cache. */
+    const leave = () => {
+      working.current = null;
+      handing.current = false;
+      photoNow.current = null;
+      asks.forgetAll();
+      for (const copy of copies) picture.forget(copy);
+      copies.clear();
+    };
+    leave();
+    setEditing(false);
+    setChoosing(false);
     setIndex(0);
     setPhoto(null);
     setPhotoShown(false);
-    setCamera(false);
+    setCamera(null);
     setPicking(false);
     setHidden(new Set());
     setSaid(null);
@@ -161,8 +213,9 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     }
     return () => {
       live = false;
+      leave();
     };
-  }, [shareKind, shareId, session, asked, x]);
+  }, [shareKind, shareId, session, asked, x, picture, asks, copies]);
 
   // The business's name is on a workout's card only (Kd, 39c's click-through: *"the business name in meal and runing is not
   // needed"*); its muscles' figure too.
@@ -233,64 +286,103 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     setIndex(i);
   };
 
+  // What the card on the screen says and shows: words about a card are said only while it is still that one.
+  const cardKey = JSON.stringify([kind, cardTitle(choice), [...hidden].sort(), business?.id ?? null, figure?.sex ?? null, kind === "photo" ? photo : null, foodsFit]);
+
+  // Not while its picture is being made, a few seconds at most, so a press is never lost by closing; once it is with the phone
+  // or the other app, the page can go.
   const close = () => {
-    if (making !== null) return;
+    if (working.current !== null && !handing.current) return;
     setEditing(false);
     setChoosing(false);
     onClose();
   };
 
   const showPhoto = (uri: string) => {
+    copies.add(uri);
     remade.current = null;
     setPhotoShown(false);
     setPhoto(uri);
     goTo(0);
   };
+  const noPhoto = () => {
+    setPhotoShown(false);
+    setPhoto(null);
+    setSaid({ tone: "bad", words: NO_PHOTO, about: null });
+  };
 
   const choosePhoto = async () => {
+    const ask = asks.begin();
+    asks.wait(ask);
     setChoosing(false);
     setSaid(null);
     setPicking(true);
     goTo(0);
     try {
       const got = await picture.choose();
-      if (got !== "closed") showPhoto(got.uri);
+      if (got !== "closed") {
+        if (asks.lands(ask)) showPhoto(got.uri);
+        else picture.forget(got.uri);
+      }
     } catch {
-      setSaid({ tone: "bad", words: "Couldn't open your photos. Try again." });
+      if (asks.counts(ask)) setSaid({ tone: "bad", words: "Couldn't open your photos. Try again.", about: null });
     } finally {
-      setPicking(false);
+      asks.end(ask);
+      setPicking(asks.waiting());
     }
   };
 
-  // A photo the phone cannot draw as it is (some phones' own kinds of file): made a JPEG once, then shown.
+  // A photo the phone cannot draw as it is (some phones' own kinds of file): made a JPEG once, then shown, while it is still
+  // the card's photo.
   const photoFailed = () => {
-    setPhotoShown(false);
     if (photo === null || remade.current === photo) {
-      setPhoto(null);
-      setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
+      noPhoto();
       return;
     }
+    setPhotoShown(false);
     const from = photo;
     remade.current = from;
     void picture.fit(from).then(
       (jpeg) => {
+        if (photoNow.current !== from) {
+          picture.forget(jpeg);
+          return;
+        }
+        copies.add(jpeg);
         remade.current = jpeg;
-        setPhoto((now) => (now === from ? jpeg : now));
+        setPhoto(jpeg);
       },
       () => {
-        setPhoto(null);
-        setSaid({ tone: "bad", words: "Couldn't add that photo. Choose another." });
+        if (photoNow.current === from) noPhoto();
       },
     );
   };
 
-  const start = (then: "share" | "save" | "story") => {
-    if (!ready || making !== null || addingPhoto) return;
+  const start = (then: Then) => {
+    if (!ready || working.current !== null || addingPhoto) return;
     setSaid(null);
+    let press: number;
+    try {
+      press = picture.begin();
+    } catch {
+      setSaid({ tone: "bad", words: NOT_MADE, about: cardKey });
+      return;
+    }
+    working.current = press;
+    handing.current = false;
     madeOnce.current = "";
+    const card: CardThen = { facts, choice, business: business?.name ?? null, route, figure, photo, foodsFit: foodsFit === true, scale: pictureScale };
     // A story's sticker first: the card's words as they are on the card shown.
-    setMaking({ kind, then, started: Date.now(), draw: then === "story" ? "sticker" : kind, sticker: null });
+    setMaking({ kind, then, press, draw: then === "story" ? "sticker" : kind, sticker: null, card, about: cardKey });
   };
+  /** The press is over, unless the page has closed or gone on to another since. */
+  const over = useCallback((press: number, words: Said) => {
+    if (working.current !== press) return;
+    working.current = null;
+    handing.current = false;
+    setMaking(null);
+    if (words !== null) setSaid(words);
+  }, []);
 
   // The card off the screen has drawn its picture: made into a file, then shared, saved or, for an Instagram story, handed
   // to Instagram with the picture made before it. Once for each picture of each press.
@@ -298,59 +390,65 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     if (making === null || madeOnce.current === drawnKey(making)) return;
     madeOnce.current = drawnKey(making);
     const job = making;
-    const name = pictureName(cardTitle(choice), job.draw, noun);
+    const name = pictureName(cardTitle(job.card.choice), job.draw, noun);
     // One frame more, so what loaded is drawn before the picture is taken.
     requestAnimationFrame(() => {
       void (async () => {
-        let next: Making = null;
+        let words: Said = null;
         try {
-          const uri = await picture.make(offscreen, job.draw, name, job.started);
+          const uri = await within(picture.make(offscreen, job.draw, name, job.press), READY_WAIT_MS);
+          if (working.current !== job.press) return;
+          if (job.then === "story" && job.kind === "photo" && job.draw === "sticker") {
+            // Your photo's words are made; the photo alone, to go behind them, next.
+            setMaking({ ...job, draw: "backdrop", sticker: uri });
+            return;
+          }
+          handing.current = true;
           if (job.then === "share") await picture.share(uri, job.kind, `Share your ${noun}`);
           else if (job.then === "save") {
             const done = await picture.save(uri);
-            setSaid(done === "saved" ? { tone: "good", words: "Saved to your photos." } : { tone: "bad", words: "KWAZO can't save to your photos. Allow it in your phone's settings." });
-          } else if (job.kind === "photo" && job.draw === "sticker") {
-            // Your photo's words are made; the photo alone, to go behind them, next.
-            next = { ...job, draw: "backdrop", sticker: uri };
+            words = done === "saved" ? { tone: "good", words: "Saved to your photos.", about: job.about } : { tone: "bad", words: "KWAZO can't save to your photos. Allow it in your phone's settings.", about: null };
           } else {
             const sticker = job.draw === "sticker" ? uri : job.sticker;
             if (sticker === null) throw new Error("no sticker");
             const opened = await picture.story(sticker, job.draw === "backdrop" ? uri : null);
-            if (!opened) {
+            if (!opened && working.current === job.press) {
               setStoryGone(true);
-              setSaid({ tone: "bad", words: "Instagram isn't on this phone." });
+              words = { tone: "bad", words: "Instagram isn't on this phone.", about: null };
             }
           }
         } catch {
-          setSaid({ tone: "bad", words: job.then === "share" ? "Couldn't share the card. Try again." : job.then === "save" ? "Couldn't save the card. Try again." : "Couldn't open Instagram. Try again." });
-        } finally {
-          setMaking(next);
+          words = { tone: "bad", words: FAILED[job.then], about: job.about };
         }
+        over(job.press, words);
       })();
     });
-  }, [making, choice, picture, noun]);
+  }, [making, picture, noun, over]);
 
-  // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, and says so,
-  // never a picture with no photo (round one, L2).
+  // The card off the screen could not draw its photo (its file gone since it was chosen): the press ends, never with a picture
+  // of no photo (round one, L2), and the photo leaves the card, since no press could work with it (39e's integrity pass, L5).
   const madeWithoutPhoto = useCallback(() => {
     if (making === null || madeOnce.current === drawnKey(making)) return;
     madeOnce.current = drawnKey(making);
-    setMaking(null);
-    setSaid({ tone: "bad", words: "Couldn't make the card. Try again." });
-  }, [making]);
+    const still = photoNow.current === making.card.photo;
+    if (still) {
+      setPhotoShown(false);
+      setPhoto(null);
+    }
+    over(making.press, { tone: "bad", words: still ? NO_PHOTO : NOT_MADE, about: null });
+  }, [making, over]);
 
   useEffect(() => {
     if (making === null) return undefined;
     const wait = setTimeout(() => {
       if (madeOnce.current === drawnKey(making)) return;
       madeOnce.current = drawnKey(making);
-      setMaking(null);
-      setSaid({ tone: "bad", words: "Couldn't make the card. Try again." });
+      over(making.press, { tone: "bad", words: NOT_MADE, about: making.about });
     }, READY_WAIT_MS);
     return () => {
       clearTimeout(wait);
     };
-  }, [making]);
+  }, [making, over]);
 
   const toggle = (part: CardPart, on: boolean) => {
     setHidden((was) => {
@@ -506,7 +604,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
         ) : null}
         {/* Its room is kept, so the buttons above never move when it is said. */}
         <View style={styles.said}>
-          {said === null ? null : (
+          {said === null || (said.about !== null && said.about !== cardKey) ? null : (
             <Txt kind="small" colour={said.tone === "good" ? "goodText" : "badText"} style={styles.centred}>
               {said.words}
             </Txt>
@@ -515,10 +613,10 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
       </View>
 
       {/* The card at the picture's own size, off the screen, while it is made into a picture. */}
-      {making !== null && facts !== null ? (
+      {making !== null ? (
         <View style={styles.offscreen} pointerEvents="none">
           <View ref={offscreen} collapsable={false}>
-            <ShareCard kind={making.draw} facts={facts} choice={choice} business={business?.name ?? null} route={route} figure={figure} photo={photo} foodsFit={foodsFit === true} scale={pictureScale} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
+            <ShareCard kind={making.draw} {...making.card} onReady={cardReady} onPhotoFailed={madeWithoutPhoto} testID="share-picture" />
           </View>
         </View>
       ) : null}
@@ -579,20 +677,28 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
           onPress={() => {
             setChoosing(false);
             setSaid(null);
-            setCamera(true);
+            setCamera(asks.begin());
           }}
         />
       </Sheet>
 
       <PostCamera
-        open={camera}
+        open={camera !== null}
         why={`Take a photo for your ${noun}'s card.`}
         onPhoto={(uri) => {
-          setCamera(false);
+          // Handed over under the number of the camera that took it: one that comes after that camera, or the page, was closed
+          // is on no card, and leaves a camera opened since as it is (39e's re-check, N1).
+          if (camera === null || !asks.lands(camera)) {
+            picture.forget(uri);
+            return;
+          }
+          setCamera(null);
           showPhoto(uri);
+          setPicking(asks.waiting());
         }}
         onClose={() => {
-          setCamera(false);
+          if (camera !== null) asks.drop(camera);
+          setCamera(null);
         }}
       />
     </Modal>

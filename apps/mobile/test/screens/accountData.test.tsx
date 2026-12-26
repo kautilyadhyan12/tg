@@ -90,6 +90,17 @@ afterEach(() => {
   jest.mocked(Sharing.shareAsync).mockClear();
 });
 
+/** A card made to share, one made before 39e, and the photos picked, taken and drawn again for them, as the phone keeps them. */
+const CARD_FILES = ["share/1/KWAZO Push day sticker.png", "share/2/KWAZO Push day.jpg", "share-1796665808186/KWAZO Push day.jpg", "ImagePicker/a.jpg", "Camera/b.jpg", "ImageManipulator/c.jpg"];
+function aCard(): void {
+  for (const path of CARD_FILES) {
+    const parts = path.split("/").slice(0, -1);
+    for (let i = 1; i <= parts.length; i++) new Directory(Paths.cache, parts.slice(0, i).join("/")).create();
+    new File(Paths.cache, path).create();
+  }
+}
+const cardsLeft = () => CARD_FILES.filter((path) => new File(Paths.cache, path).exists);
+
 describe("Delete account (the worst thing: after deleting, the phone still shows or keeps the person, or stays signed in)", () => {
   it("signs out, keeps nothing of the person, leaves another person's waiting meals, and says when and how to undo", async () => {
     write(`meals-${RAVI.id}.json`, '{"meals":["Poha"]}');
@@ -104,6 +115,8 @@ describe("Delete account (the worst thing: after deleting, the phone still shows
     new File(exported, "aihomegym-export-2026-11-01.json").create();
     const theirs = new Directory(Paths.cache, `export-${ANOTHER}`);
     theirs.create();
+    // Their last card and the photo on it (39e): neither file names them.
+    aCard();
     const server = fakeServer(routes({ [ME]: me(deleted(true)) }));
     const store = await openSettings(server.ask);
     await upToTheCode();
@@ -124,6 +137,7 @@ describe("Delete account (the worst thing: after deleting, the phone still shows
     expect(new File(exported, "aihomegym-export-2026-11-01.json").exists).toBe(false);
     // With nobody signed in no download's copy stays, anyone's: it is only ever a copy (their waiting meals stay).
     expect(theirs.exists).toBe(false);
+    expect(cardsLeft()).toEqual([]);
     // The code went with the DELETE, and the server ended the sign-in itself: no Sign out is owed.
     expect(server.asked.filter((a) => a.path === ME && a.method === "DELETE").map((a) => a.body)).toEqual([{ code: "123456" }]);
     expect(server.paths()).not.toContain("/v1/auth/logout");
@@ -397,6 +411,8 @@ describe("Download my data", () => {
     await fireEvent.press(await screen.findByLabelText("Download my data"));
     expect(await screen.findByText(`Your file is ${NAME}.`)).toBeTruthy();
     expect(new File(`cache/export-${RAVI.id}/${NAME}`).exists).toBe(true);
+    aCard();
+    expect(cardsLeft()).toHaveLength(6);
     await fireEvent.press(screen.getAllByLabelText("Close")[0] ?? screen.getByLabelText("Close"));
     await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
     const inTheBox = screen.getAllByRole("button", { name: "Sign out" })[1];
@@ -404,6 +420,7 @@ describe("Download my data", () => {
     await fireEvent.press(inTheBox);
     expect(await screen.findByLabelText("Email")).toBeTruthy();
     expect(new File(`cache/export-${RAVI.id}/${NAME}`).exists).toBe(false);
+    expect(cardsLeft()).toEqual([]);
   });
 
   it("a refusal shows the server's words and shares nothing", async () => {
