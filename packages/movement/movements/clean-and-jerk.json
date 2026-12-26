@@ -151,6 +151,7 @@
       "room": 0.1,
       "from": "Set by quality-check: no proper set of two reps or more, so the least room, 0.1."
     },
+    "back": null,
     "tempo": {
       "full": 0.6,
       "none": 0.2,

@@ -72,8 +72,8 @@ const set = (over: Partial<SavedSet> = {}): SavedSet => ({
 });
 
 /** A squat set the camera scored, with its reps' numbers for the form report (65i-b), or without them, as a phone from before
- *  it sends one. */
-const scored = (repScores: number[], over: Partial<SavedSet> = {}, numbers = true): SavedSet => {
+ *  it sends one; "before the way back", as a phone from before 65k does. */
+const scored = (repScores: number[], over: Partial<SavedSet> = {}, numbers: boolean | "before the way back" = true): SavedSet => {
   const all = (v: number) => repScores.map(() => v);
   return set({
     done: repScores.length,
@@ -82,10 +82,10 @@ const scored = (repScores: number[], over: Partial<SavedSet> = {}, numbers = tru
     camera: {
       done: repScores.length,
       left: null,
-      engineVersion: "2.2.0",
+      engineVersion: numbers === true ? "2.3.0" : "2.2.0",
       summary: {
         definitionVersion: 8, repScores, faultCounts: {}, watchedMs: 28_000, tempoMsAvg: 2_100, romStats: { depth: 0.42 }, view: "side",
-        ...(numbers ? { quality: { range: repScores, tempo: all(100), stability: all(100), technique: null, depth: all(98), at: repScores.map((_, k) => 1_000 + k * 3_000), outMs: all(1_200), backMs: all(900), steadyRule: null, short: {} } } : {}),
+        ...(numbers !== false ? { quality: { range: repScores, tempo: all(100), stability: all(100), technique: null, depth: all(98), ...(numbers === true ? { back: all(100) } : {}), at: repScores.map((_, k) => 1_000 + k * 3_000), outMs: all(1_200), backMs: all(900), steadyRule: null, short: {} } } : {}),
       },
     },
     ...over,
@@ -538,10 +538,11 @@ d("history and records for each exercise (real Postgres)", () => {
       expect((await form(a, "barbell_curl")).workouts.map((w) => w.score)).toEqual([10]);
     });
 
-    it("leaves out every workout that has no score of today's rule: by hand, before the numbers were kept, with no rep scored, and the web's old camera", async () => {
+    it("leaves out every workout that has no score of today's rule: by hand, before the numbers were kept, before how far a rep comes back was scored (65k), with no rep scored, and the web's old camera", async () => {
       const a = await person();
       await save(a, workout(daysAgo(9), [set()]));
       await save(a, workout(daysAgo(8), [scored([100, 100], {}, false)]));
+      await save(a, workout(daysAgo(8), [scored([100, 100], {}, "before the way back")]));
       await save(a, workout(daysAgo(7), [scored([], { done: 5 })]));
       const web = randomUUID();
       const synced = await api().inject({
@@ -554,6 +555,23 @@ d("history and records for each exercise (real Postgres)", () => {
       expect(synced.statusCode).toBeLessThan(300);
       const id = await save(a, workout(daysAgo(5), [scored([91])]));
       expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 91]]);
+    });
+
+    // Round one of 65k, L3: the app updated in the middle of a workout. Its sets of the earlier rule came in with those of today's.
+    it("a workout holding sets of two rules has the score of today's rule's alone", async () => {
+      const a = await person();
+      const updated = await save(a, workout(daysAgo(4), [scored([100, 100], {}, "before the way back"), scored([60, 60], { position: 1 })]));
+      const older = await save(a, workout(daysAgo(3), [scored([100, 100], {}, false), scored([70, 70], { position: 1 }), scored([80, 80], { position: 2 })]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[updated, 60], [older, 75]]);
+    });
+
+    it("an exercise whose movement asks nothing of the way back has its line all the same: its numbers say so (65k)", async () => {
+      const a = await person();
+      const one = scored([91, 95]);
+      const quality = one.camera?.summary?.quality;
+      if (one.camera?.summary == null || quality === undefined) throw new Error("a scored set");
+      const id = await save(a, workout(daysAgo(5), [{ ...one, camera: { ...one.camera, summary: { ...one.camera.summary, quality: { ...quality, back: null } } } }]));
+      expect((await form(a)).workouts.map((w) => [w.workoutId, w.score])).toEqual([[id, 93]]);
     });
 
     // Round one, T1: each of these stayed green with its own rule taken out of the "latest eight".

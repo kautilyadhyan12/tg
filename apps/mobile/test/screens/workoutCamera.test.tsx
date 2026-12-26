@@ -276,14 +276,16 @@ describe("the worst thing first", () => {
     const { quality, ...summary } = (first?.camera?.summary ?? {}) as Record<string, unknown>;
     expect(setQualitySchema.safeParse(quality).success).toBe(true);
     const q = setQualitySchema.parse(quality);
-    expect(Object.keys(q).sort()).toEqual(["at", "backMs", "depth", "outMs", "range", "short", "steadyRule", "stability", "technique", "tempo"].sort());
+    expect(Object.keys(q).sort()).toEqual(["at", "back", "backMs", "depth", "outMs", "range", "short", "steadyRule", "stability", "technique", "tempo"].sort());
     expect([q.range, q.tempo, q.depth, q.at, q.outMs, q.backMs].map((list) => list.length)).toEqual([3, 3, 3, 3, 3, 3]);
     expect(q.at).toEqual([...q.at].sort((a, b) => a - b));
+    // She stood all the way up after each; of the last nobody asks (65k).
+    expect([q.back?.slice(0, 2).every((v) => v !== null && v >= 90), q.back?.slice(2)]).toEqual([true, [null]]);
     expect([...q.outMs, ...q.backMs].every((v) => v !== null && v > 200 && v < 5_000)).toBe(true);
     // The whole workout is one the server takes.
     expect(workoutSaveSchema.safeParse(JSON.parse(s.bodies[0] ?? "")).success).toBe(true);
     // And inside each list or table of them, numbers only.
-    for (const v of [...Object.values(summary), ...Object.values(q)]) {
+    for (const v of [...Object.values(summary), ...Object.values({ ...q, back: q.back?.slice(0, 2) })]) {
       const inside: unknown[] = Array.isArray(v) ? v : typeof v === "object" && v !== null ? Object.values(v) : [];
       for (const one of inside) expect(typeof one).toBe("number");
     }

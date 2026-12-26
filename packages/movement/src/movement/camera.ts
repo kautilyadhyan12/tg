@@ -18,7 +18,7 @@ import { OnePerson, PERSON_LIMITS, type PersonFrame, type PersonLimits } from ".
 import { LIMITS, PossibleBody, type Limits } from "../body/possible.js";
 import { STEADY, SteadyPoints, type SteadySettings } from "../body/steady.js";
 import { HOLD_LIMITS, HoldMatcher, type HoldFrame, type HoldLimits } from "./hold.js";
-import { MATCH_LIMITS, MovementMatcher, type MatchFrame, type MatchLimits } from "./matcher.js";
+import { MATCH_LIMITS, MovementMatcher, type MatchFrame, type MatchLimits, type RepResult } from "./matcher.js";
 import { PHONE_LIMITS, PhoneMotion, type PhoneFrame, type PhoneLimits } from "./phone.js";
 import { RepeatedMovement } from "./repeated.js";
 
@@ -80,6 +80,12 @@ class Stages {
     this.holder = "hold" in counts ? new HoldMatcher(counts.hold, settings.hold) : null;
   }
 }
+
+/** A rep read from so many places further on (`RepDrive.place`), both arms' own where two are joined in it. */
+const placesOn = (rep: RepResult, places: number): RepResult => ({
+  ...rep,
+  drive: { ...rep.drive, place: rep.drive.place + places, other: rep.drive.other === null ? null : placesOn(rep.drive.other, places) },
+});
 
 export class CameraSet {
   private readonly counts: CameraCounts;
@@ -149,7 +155,7 @@ export class CameraSet {
   private carry(match: MatchFrame | null): MatchFrame | null {
     if (match === null) return null;
     const { reps, places } = this.carried;
-    const rep = match.rep === null || places === 0 ? match.rep : { ...match.rep, drive: { ...match.rep.drive, place: match.rep.drive.place + places } };
+    const rep = match.rep === null || places === 0 ? match.rep : placesOn(match.rep, places);
     const out = reps === 0 && rep === match.rep ? match : { ...match, count: match.count + reps, rep };
     this.given = { ...this.given, reps: out.count };
     return out;

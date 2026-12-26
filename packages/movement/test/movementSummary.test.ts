@@ -24,7 +24,7 @@ const rep = (verdict: RepResult["verdict"], statuses: readonly FormStatus[], sta
   turn: 0.3,
   side: null,
   bottom: null,
-  drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true },
+  drive: { stood: 0, arm: null, place: 0, furthestSeen: true, cameBack: true, before: [], other: null },
 });
 
 /** A frame as the matcher returns it, at `t`, with a rep judged in it or none. */
@@ -73,6 +73,17 @@ describe("the set's record", () => {
     expect(r.quality()).toMatchObject({ range: [100], at: [1000], outMs: [1200], backMs: [800] });
   });
 
+  // Round one of 65k, T1: given the counted reps alone, the way back over a wobble goes untold, and the score parted from what is kept.
+  it("a rep that never came all the way back, over a wobble that was no rep: its score is the kept numbers' own", () => {
+    const r = record();
+    const one = (verdict: RepResult["verdict"], k: number, before: RepResult["drive"]["before"]): RepResult => ({ ...rep(verdict, [], 1000 * k, 1000 * k + 800), readings: { depth: 0.5 }, bottom: 1000 * k + 400, drive: { stood: 1, arm: null, place: 0, furthestSeen: true, cameBack: true, before, other: null } });
+    const after = (k: number, to: number) => [{ arm: null, start: 1000 * k, to }];
+    [one("counted", 0, []), one("counted", 1, after(0, 1)), one("counted", 2, after(1, 1)), one("counted", 3, after(2, 1)), one("other", 4, after(3, 0.7)), one("counted", 5, after(4, 0.8))].forEach((x, k) => {
+      r.add(frame(k, true, x));
+    });
+    expect([r.quality().range, r.summary().repScores]).toEqual([[100, 100, 100, 25, 100], [100, 100, 100, 25, 100]]);
+  });
+
   it("the reps' scores, faults and pace: a mistake counted in a counted rep and in a refused one, never in a rep only short", () => {
     const r = record();
     r.add(frame(0, true, rep("counted", ["fine", "unseen"], 0, 1200)));
@@ -92,14 +103,14 @@ describe("the set's record", () => {
 });
 
 describe("the camera file's version, which a saved set names, is raised whenever its numbers change", () => {
-  it("both squat files, the camera file and its movement, are what version 7 was made from: change either and raise it here", () => {
+  it("both squat files, the camera file and its movement, are what version 8 was made from: change either and raise it here", () => {
     // Round one: the movement's numbers moved in this very job and nothing would have asked for the version to change.
     // Version 2 (53b-i): each checked mistake says what the coach says of it. Version 3 (52e): the numbers set again with
     // one middle for every tool and "15 a second" evenly spaced. Version 4 (54a): the coach's how-to. Version 5 (54b): the
     // movement's "feet stay in line", a squat jack's feet never counted as a squat.
     const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
     const made = createHash("sha256").update(text("exercises/squat.json")).update(text("movements/squat.json")).digest("hex");
-    expect([EXERCISE.version, made]).toEqual([7, "3f8682fded3d4c5c8df2c03b81079fb4df37c0b5ccc6cf5b0068ba8c020a1804"]);
+    expect([EXERCISE.version, made]).toEqual([8, "5fec934504a1b33e8afafe35e79c16cf8779ba9bc37f673e343b4411e7feea4d"]);
   });
 });
 
@@ -143,7 +154,9 @@ describe("real videos' summaries, every frame the matcher returns, pass the serv
     expect(s.watchedMs ?? 0).toBeGreaterThan(0.9 * s.durationMs);
     // Each counted rep's numbers beside its score (65i-b): the same reps, one after another, each inside the set.
     const n = record.quality();
-    expect([n.range, n.tempo, n.depth, n.at, n.outMs, n.backMs].map((list) => list.length)).toEqual(Array.from({ length: 6 }, () => s.reps));
+    expect([n.range, n.tempo, n.depth, n.back ?? [], n.at, n.outMs, n.backMs].map((list) => list.length)).toEqual(Array.from({ length: 7 }, () => s.reps));
+    // Each came back as the first ones did, and of the last nobody asks: the reps not counted are given to the score too (65k).
+    expect([n.back?.slice(0, -1).every((v) => v === null || v >= 90), n.back?.at(-1) ?? null]).toEqual([true, null]);
     n.at.forEach((start, k) => {
       expect(start).toBeGreaterThanOrEqual(k === 0 ? 0 : (n.at[k - 1] ?? 0) + (n.outMs[k - 1] ?? 0) + (n.backMs[k - 1] ?? 0) - 2);
       expect(start + (n.outMs[k] ?? 0) + (n.backMs[k] ?? 0)).toBeLessThanOrEqual(s.durationMs + 2);

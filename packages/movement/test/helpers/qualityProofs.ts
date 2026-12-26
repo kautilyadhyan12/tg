@@ -53,7 +53,7 @@ export function qualityProof(movements: readonly string[], sets: number): void {
     const filmed = new Map(own.filter((r) => r.run.replay === null).map((r) => [r.run.label, r.score]));
 
     it("its numbers are the ones its proper videos give", () => {
-      expect(movement.quality).toEqual(quality(fitQuality(movement, runs), movement.quality.steady));
+      expect(movement.quality).toEqual(quality(fitQuality(movement, runs), movement.quality));
     });
 
     it(`the worst thing: no proper set scores under ${String(POOR)}, as filmed or under any replay, its person left out of the numbers or not`, () => {

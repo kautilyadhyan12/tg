@@ -198,7 +198,13 @@
   "quality": {
     "range": {
       "room": 0.1,
-      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.05 of their set's own best (301 reps of 13 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.07 of their set's own best (301 reps of 13 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Not lowered all the way",
+      "next": "Lower the weight as far as you did in your first reps.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (96 reps of 4 sets), never under 0.1."
     },
     "tempo": {
       "full": 0.6,

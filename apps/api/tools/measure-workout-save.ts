@@ -34,7 +34,7 @@ const NUMBERS = !process.argv.includes("--without-numbers");
 function numbersOf(reps: number, most: boolean): SetQualityNumbers {
   const all = (usual: number, longest: number) => Array.from({ length: reps }, () => (most ? longest : usual));
   return {
-    range: all(96, 100), tempo: all(100, 100), stability: all(100, 100), technique: all(75, 100), depth: all(97, 100),
+    range: all(96, 100), tempo: all(100, 100), stability: all(100, 100), technique: all(75, 100), depth: all(97, 100), back: all(98, 100),
     at: Array.from({ length: reps }, (_, k) => (most ? WORKOUT_SAVE_LIMITS.lengthMostMs : 2_000 + k * 3_100)),
     outMs: all(1_150, WORKOUT_SAVE_LIMITS.repPartMsMost), backMs: all(930, WORKOUT_SAVE_LIMITS.repPartMsMost),
     steadyRule: most ? "R".repeat(60) : "feet stay in place",
@@ -47,7 +47,7 @@ function cameraOf(camera: Camera): CameraSetFacts {
   return {
     done: most ? 50 : 10,
     left: null,
-    engineVersion: "2.2.0",
+    engineVersion: "2.3.0",
     summary: {
       definitionVersion: 2,
       repScores: Array.from({ length: most ? 50 : 10 }, (_, k) => (k % 4 === 0 ? 75 : 100)),

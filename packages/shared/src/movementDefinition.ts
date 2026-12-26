@@ -246,6 +246,10 @@ export const movementQualitySchema = z
   .object({
     /** A rep that went at least 1 less `room` of the set's own best way loses nothing. */
     range: z.object({ room: z.number().positive().max(0.4), from }).strict(),
+    /** The other end of the same range (65k): a rep that came at least 1 less `room` of the way back to where the set's first reps
+     *  did (the arms straightened, the person stood up) loses nothing. `said` and `next`: how it fell short, and what to do about
+     *  it. Null where no proper video shows how nearly alike good reps come back: then nothing is asked of it. */
+    back: z.object({ room: z.number().positive().max(0.4), said, next: words, from }).strict().nullable(),
     /** A rep that took at least `full` of the set's own middle time loses nothing; at `none` of it, everything. */
     tempo: z
       .object({ full: z.number().positive().max(1), none: z.number().positive().max(1), from })

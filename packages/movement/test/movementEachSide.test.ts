@@ -4,7 +4,7 @@
 // on a small movement of its own, so that no curl number moves these.
 import { describe, expect, it } from "vitest";
 import { KP, movementSchema, type ExerciseCamera, type Movement } from "@app/shared/movement";
-import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkMovement, movementOnSide, parseExercise, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
+import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, checkMovement, movementOnSide, parseExercise, type MeasureName, type MeasuredBody, type Reading, type RepResult, type SteadyBody, type SteadyPoint } from "../src/index.js";
 
 const CURL: Movement = movementSchema.parse({
   format: 1,
@@ -20,7 +20,7 @@ const CURL: Movement = movementSchema.parse({
     { name: "depth", role: "count", at: "bottom", read: { kind: "drop" }, atLeast: 80, seen: "always", short: "Curl all the way up to count.", unseen: "Keep your whole body in view.", from: "Drawn." },
     { name: "upper arm stays", role: "match", at: "rep", read: { kind: "change", measures: ["upper arms lean"] }, atMost: 40, seen: "when-seen", from: "Drawn." },
   ],
-  quality: { range: { room: 0.1, from: "Drawn." }, tempo: { full: 0.6, none: 0.2, from: "Drawn." }, steady: [] },
+  quality: { range: { room: 0.1, from: "Drawn." }, back: null, tempo: { full: 0.6, none: 0.2, from: "Drawn." }, steady: [] },
 });
 
 const STEP = 1000 / 30;
@@ -34,6 +34,8 @@ interface Arms {
   /** Each upper arm's lean from hanging, degrees. */
   leftUpper?: number | null;
   rightUpper?: number | null;
+  /** The left forearm is read in 3D alone: the picture gives nothing of it. */
+  leftIn3D?: boolean;
 }
 
 interface Rep {
@@ -48,24 +50,28 @@ interface Played {
   late: number[];
   /** Each rep's checked mistakes, as the camera judged them. */
   form: string[][];
+  /** Each rep whole, in the order told. */
+  judged: RepResult[];
 }
 
 /** `fresh`: the frame at which a new person is in the picture; `clock`: the time each frame is given at, from the drawn
- *  time (a clock that goes back). */
-function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; clock?: (t: number) => number; exercise?: ExerciseCamera } = {}): Played {
-  const m = new MovementMatcher(CURL, MATCH_LIMITS, how.exercise ?? null);
+ *  time (a clock that goes back); `step`: how far apart the pictures are, ms. */
+function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; clock?: (t: number) => number; exercise?: ExerciseCamera; movement?: Movement; step?: number } = {}): Played {
+  const m = new MovementMatcher(how.movement ?? CURL, MATCH_LIMITS, how.exercise ?? null);
   const reps: Rep[] = [];
   const late: number[] = [];
   const form: string[][] = [];
+  const judged: RepResult[] = [];
   let count = 0;
   const reading = (v: number | null): Reading => ({ flat: v, world: v, shown: v === null ? null : 1, off: v === null ? null : 0 });
-  for (let n = 0; n * STEP <= until; n++) {
-    const drawn = Math.round(n * STEP * 10) / 10;
+  const step = how.step ?? STEP;
+  for (let n = 0; n * step <= until; n++) {
+    const drawn = Math.round(n * step * 10) / 10;
     const t = how.clock?.(drawn) ?? drawn;
     const fresh = how.fresh !== undefined && drawn === Math.round(Math.ceil(how.fresh / STEP) * STEP * 10) / 10;
     const a = shape(drawn);
     const given = new Map<string, Reading>([
-      ["left forearm lean", reading(a.left)],
+      ["left forearm lean", a.leftIn3D === true ? { ...reading(a.left), flat: null, shown: null, off: null } : reading(a.left)],
       ["right forearm lean", reading(a.right)],
       // The elbow opens as the forearm hangs: 175 degrees hanging, about 60 at the top of a full curl.
       ["left elbow", reading(a.left === null ? null : 175 - 0.85 * (a.left - 5))],
@@ -84,6 +90,7 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
     const measured: MeasuredBody = { t, leg: 0.9, trunk: 0.5, onFloor: true, readings, fresh };
     const f = m.next(body, measured);
     if (f.rep !== null) {
+      judged.push(f.rep);
       reps.push({ verdict: f.rep.verdict, reason: f.rep.reason });
       late.push(t - f.rep.end);
       form.push(f.rep.form.map((x) => `${x.mistake} ${x.status}`));
@@ -95,7 +102,7 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
     if (last.rep !== null) reps.push({ verdict: last.rep.verdict, reason: last.rep.reason });
     count = last.count;
   }
-  return { reps, count, late, form };
+  return { reps, count, late, form, judged };
 }
 
 /** What a played set gives, but how late each rep was told and its mistakes. */
@@ -151,6 +158,84 @@ describe("the worst thing: two arms together count once, and one arm alone count
 
   it("the arms one after the other (alternating curls): each its own curl", () => {
     expect(given(play((t) => ({ left: curl(1500)(t), right: curl(3700)(t) })))).toEqual({ reps: [COUNTED, COUNTED], count: 2 });
+  });
+});
+
+describe("each rep tells how far its own arm's rep before it came back (65k, `RepDrive.before`)", () => {
+  /** An arm's forearm: up and down again from `at`, and between two curls as far down as `rest` says, 20 degrees straight. */
+  const arm = (ats: readonly number[], rests: readonly number[]) => (t: number): number => {
+    const k = ats.filter((at) => t >= at).length - 1;
+    const [from, to] = [rests[k - 1] ?? 20, rests[k] ?? 20];
+    const up = upAt(t, ats[k] ?? Number.POSITIVE_INFINITY);
+    const out = t < (ats[k] ?? 0) + 950;
+    return k < 0 ? 20 : (out ? from : to) + (150 - (out ? from : to)) * up;
+  };
+  const told = (p: Played) => p.judged.map((r) => [r.drive.arm, [...r.drive.before].sort((a, b) => String(a.arm).localeCompare(String(b.arm))).map((b) => [b.arm, p.judged.findIndex((x) => Math.abs(x.start - b.start) < 300 && x !== r), b.to === null ? null : Math.round(b.to)])]);
+
+  it("both arms together: each arm's own way back, whichever arm the curl is told as; the first curl tells none", () => {
+    const ats = [1500, 4000, 6500, 9000];
+    const p = play((t) => ({ left: arm(ats, [20, 45, 20, 20])(t), right: arm(ats, [20, 20, 30, 20])(t) }), 12_000);
+    expect(p.count).toBe(4);
+    expect(told(p).map(([, before]) => before)).toEqual([[], [["left", 0, -20], ["right", 0, -20]], [["left", 1, -45], ["right", 1, -20]], [["left", 2, -20], ["right", 2, -30]]]);
+  });
+
+  it("the arms taking turns: each curl tells of its own arm's last one, never the other's", () => {
+    const p = play((t) => ({ left: arm([1500, 5900, 10_300], [20, 40, 20])(t), right: arm([3700, 8100], [30, 20])(t) }), 13_500);
+    expect(told(p)).toEqual([["left", []], ["right", []], ["left", [["left", 0, -20]]], ["right", [["right", 1, -30]]], ["left", [["left", 2, -40]]]]);
+  });
+
+  it("the way back goes on after the curl was judged: arms bent a while and straightened late are straightened", () => {
+    const slow = (t: number): number => Math.max(20, arm([1500, 7000], [45, 20])(t) - (t > 4500 && t < 7000 ? (t - 4500) / 40 : 0));
+    const p = play((t) => ({ left: t < 7000 ? slow(t) : curl(7000)(t), right: null }), 10_000);
+    expect(p.late[0]).toBeLessThan(MATCH_LIMITS.after + 2 * STEP);
+    expect(told(p)).toEqual([["left", []], ["left", [["left", 0, -20]]]]);
+  });
+
+  it("lost beside the furthest it was seen to come back, for longer than a break may be, the arm may have come further: nothing is said of it", () => {
+    const lost = (from: number, ms: number, next = 4500) => told(play((t) => ({ left: t >= from && t < from + ms ? null : arm([1500, next], [45, 20])(t), right: null }), 7500));
+    // From before it was all the way back until the next curl is about to begin.
+    expect(lost(3300, 480, 3800)).toEqual([["left", []], ["left", [["left", 0, null]]]]);
+    // A flicker, a loss on the way before it was back, or one once it had rested there: how far it came was seen.
+    for (const [from, ms] of [[3300, 100], [2700, 400], [3700, 400]] as const) expect([from, lost(from, ms)]).toEqual([from, [["left", []], ["left", [["left", 0, -45]]]]]);
+  });
+
+  it("taken as back by the straight elbow with the forearm half way up: told as it was, but not where the picture gave no forearm and 3D alone reads it there (Kd's incline curler on the phone)", () => {
+    const movement: Movement = { ...CURL, drive: { ...CURL.drive, read: "either" } };
+    const rest = (in3D: boolean) => play((t) => ({ left: arm([1500, 4500], [60, 20])(t), right: null, leftIn3D: in3D && t > 2900 && t < 4400 }), 7500, { movement });
+    expect([rest(false).count, rest(true).count]).toEqual([2, 2]);
+    expect(told(rest(false))).toEqual([["left", []], ["left", [["left", 0, -60]]]]);
+    expect(told(rest(true))).toEqual([["left", []], ["left", [["left", 0, null]]]]);
+  });
+
+  // Round one, T2: held to the plain 0.2 s (`MatchLimits.gap`) whatever the phone's pace, every way back would go untold at 4 a second.
+  it.each([[8], [4]])("a phone that gives %d pictures a second: each step is no break, and the way back is told all the same", (pace) => {
+    const p = play((t) => ({ left: arm([1500, 4500, 7500], [20, 45, 20])(t), right: null }), 10_500, { step: 1000 / pace });
+    expect(p.count).toBe(3);
+    expect(told(p)).toEqual([["left", []], ["left", [["left", 0, -20]]], ["left", [["left", 1, -45]]]]);
+  });
+
+  it("a new person, or a clock that went back, has no rep before", () => {
+    const ats = [1500, 5000];
+    const arms = (t: number): Arms => ({ left: arm(ats, [20, 20])(t), right: null });
+    expect(told(play(arms, 8000))).toEqual([["left", []], ["left", [["left", 0, -20]]]]);
+    expect(play(arms, 8000, { fresh: 4200 }).judged.map((r) => r.drive.before)).toEqual([[], []]);
+    expect(play(arms, 8000, { clock: (t) => (t < 4200 ? t + 20_000 : t) }).judged.map((r) => r.drive.before)).toEqual([[], []]);
+  });
+});
+
+describe("two arms' reps joined in one keep the other arm's own rep, for the score (65k, round one, H1)", () => {
+  const kept = (p: Played) => p.judged.map((r) => [r.drive.arm, Math.round(r.readings.depth ?? 0), r.drive.other === null ? null : [r.drive.other.drive.arm, r.drive.other.verdict, Math.round(r.drive.other.readings.depth ?? 0)]]);
+
+  it("told as the arm that went further, the other's beside it, whichever that is", () => {
+    const left = (t: number): number => Math.max(curl(1500)(t), curl(4500, 140)(t));
+    const right = (t: number): number => Math.max(curl(1500, 140)(t), curl(4500)(t));
+    expect(kept(play((t) => ({ left: left(t), right: right(t) }), 7500))).toEqual([["left", 130, ["right", "counted", 120]], ["right", 130, ["left", "counted", 120]]]);
+  });
+
+  it("an arm that fell short beside one that counted is kept as short; one arm alone, or arms taking turns, have no other", () => {
+    expect(kept(play((t) => ({ left: curl(1500, 85)(t), right: curl(1500)(t) })))).toEqual([["right", 130, ["left", "short", 65]]]);
+    expect(kept(play((t) => ({ left: null, right: curl(1500)(t) })))).toEqual([["right", 130, null]]);
+    expect(kept(play((t) => ({ left: curl(1500)(t), right: curl(3700)(t) })))).toEqual([["left", 130, null], ["right", 130, null]]);
   });
 });
 

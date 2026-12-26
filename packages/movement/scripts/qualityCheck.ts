@@ -6,6 +6,8 @@
 // replay that changes only how the camera reads a body, and its reps are compared with each other as the score compares them:
 //   - range: the shortfall from the set's own best that 95 in 100 of the movement's reps stay within, never under `RANGE_LEAST`
 //     nor over `RANGE_MOST`;
+//   - back (65k): the same of how far each rep comes back, for the reps that have another after them; a movement with no proper set
+//     of three such reps or more as filmed, or whose reps pass `RANGE_MOST`, asks nothing of it;
 //   - stability, rule by rule: how far a rep's reading passes the middle of the set's other reps', as a share of the rule's line,
 //     in 99 reps of 100, never under `STEADY_LEAST` (what 99 in 100 of all the rules' reps stay within: most rules are read on a
 //     few sets); a rule whose reps pass `STEADY_MOST` says nothing of one rep against another, and is not used;
@@ -73,6 +75,7 @@ export const stillRules = (movement: Movement): MovementRule[] => movement.rules
 
 export interface QualityFitted {
   readonly range: { readonly room: number; readonly seen: number; readonly reps: number; readonly sets: number };
+  readonly back: { readonly room: number; readonly seen: number; readonly reps: number; readonly sets: number; readonly used: boolean };
   readonly steady: readonly { readonly rule: string; readonly room: number; readonly seen: number; readonly reps: number; readonly sets: number; readonly used: boolean }[];
 }
 
@@ -84,6 +87,16 @@ export function fitQuality(movement: Movement, runs: readonly QualityRun[]): Qua
   const ranged = setting.map((r) => ({ r, short: qualityOf(r.reps, movement).reps.map((q) => 1 - (q.depth ?? 1)) })).filter((x) => x.short.length > 1);
   const short = ranged.flatMap((x) => x.short);
   const seen = within(short, RANGE_SHARE);
+  const returned = setting.map((r) => ({ r, short: qualityOf(r.reps, movement).reps.flatMap((q) => (q.back === null ? [] : [1 - q.back])) })).filter((x) => x.short.length > 1);
+  const allBack = returned.flatMap((x) => x.short);
+  const backSeen = within(allBack, RANGE_SHARE);
+  const back = {
+    room: Math.max(RANGE_LEAST, up(backSeen)),
+    seen: backSeen,
+    reps: allBack.length,
+    sets: sets(returned.map((x) => x.r)),
+    used: returned.some((x) => x.r.replay === null) && up(backSeen) <= RANGE_MOST,
+  };
   const steady = stillRules(movement).map((rule) => {
     const passed = setting.flatMap((r) => {
       const read = r.reps.filter((x) => x.verdict === "counted").flatMap((x) => x.readings[rule.name] ?? []);
@@ -94,15 +107,16 @@ export function fitQuality(movement: Movement, runs: readonly QualityRun[]): Qua
     const filmed = passed.filter((x) => x.r.replay === null).length;
     return { rule: rule.name, room: Math.max(STEADY_LEAST, up(most)), seen: most, reps: all.length, sets: sets(passed.map((x) => x.r)), used: filmed > 0 && most <= STEADY_MOST };
   });
-  return { range: { room: Math.min(RANGE_MOST, Math.max(RANGE_LEAST, up(seen))), seen, reps: short.length, sets: sets(ranged.map((x) => x.r)) }, steady };
+  return { range: { room: Math.min(RANGE_MOST, Math.max(RANGE_LEAST, up(seen))), seen, reps: short.length, sets: sets(ranged.map((x) => x.r)) }, back, steady };
 }
 
 const hundredths = (v: number): string => String(Math.round(v * 100) / 100);
 
-/** The numbers as a movement's file holds them, each with where it came from. `words`: the file's own, for each rule used; a rule
- *  that can be compared and has none is refused, but with a person left out (`leftOut`), when it is left out too. */
-export function quality(fitted: QualityFitted, words: MovementQuality["steady"], leftOut = false): MovementQuality {
-  const { range } = fitted;
+/** The numbers as a movement's file holds them, each with where it came from. `file`: what it holds now, whose words are kept for
+ *  each thing used; one that can be compared and has none is refused, but with a person left out (`leftOut`), when it is left out too. */
+export function quality(fitted: QualityFitted, file: MovementQuality, leftOut = false): MovementQuality {
+  const { range, back } = fitted;
+  if (back.used && file.back === null && !leftOut) throw new Error("How far a rep comes back can be compared rep with rep, but the movement's file has no words for it.");
   return {
     range: {
       room: range.room,
@@ -111,11 +125,20 @@ export function quality(fitted: QualityFitted, words: MovementQuality["steady"],
           ? `Set by quality-check: no proper set of two reps or more, so the least room, ${String(RANGE_LEAST)}.`
           : `Set by quality-check: 95 in 100 proper reps lie within ${hundredths(range.seen)} of their set's own best (${String(range.reps)} reps of ${String(range.sets)} sets, as filmed and as each replay that sets numbers), never under ${String(RANGE_LEAST)} nor over ${String(RANGE_MOST)}.`,
     },
+    back:
+      !back.used || file.back === null
+        ? null
+        : {
+            room: back.room,
+            said: file.back.said,
+            next: file.back.next,
+            from: `Set by quality-check: 95 in 100 proper reps with another after them come back to within ${hundredths(back.seen)} of where their set's first ones did, as a share of how far they go (${String(back.reps)} reps of ${String(back.sets)} sets), never under ${String(RANGE_LEAST)}.`,
+          },
     tempo: { ...TEMPO, from: "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left." },
     steady: fitted.steady
       .filter((s) => s.used)
       .flatMap((s) => {
-        const own = words.find((w) => w.rule === s.rule);
+        const own = file.steady.find((w) => w.rule === s.rule);
         if (own === undefined && leftOut) return [];
         if (own === undefined) throw new Error(`"${s.rule}" can be compared rep with rep, but the movement's file has no words for it.`);
         return {
@@ -147,7 +170,7 @@ export interface ScoreRow {
 /** Every run's score, with its person left out of the numbers too. */
 export function scoreRows(movement: Movement, runs: readonly QualityRun[]): ScoreRow[] {
   const people = new Set(runs.filter((r) => r.sets).map((r) => r.person));
-  const folds = new Map([...people].map((p) => [p, { ...movement, quality: quality(fitQuality(movement, runs.filter((r) => r.person !== p)), movement.quality.steady, true) }]));
+  const folds = new Map([...people].map((p) => [p, { ...movement, quality: quality(fitQuality(movement, runs.filter((r) => r.person !== p)), movement.quality, true) }]));
   return runs.flatMap((run) => {
     const own = qualityOf(run.reps, movement);
     const score = setScore(own);

@@ -6324,7 +6324,7 @@ Numbers and the files' own names only: never a body point.
 |---|---|---|
 | **65i-a** The score for every camera exercise | every camera set ends with a form score, on the rest screen, after the workout and in History, in today's screens; all 77 say "Auto rep count & form check" | Ordinary (a rule that thresholds: its table and the proof before review) · Opus 5.6 xhigh |
 | **65i-b** The server keeps each rep's numbers | nothing new on a screen; a workout's saved numbers and an exercise's past scores are there for the report | Ordinary, with a migration and a new route (the stranger's test) · Opus 5.6 xhigh |
-| **65k** How far each rep comes back (13.10.12) | a rep that never comes all the way back no longer scores 100 | Ordinary · before the form report (Kd, 2026-12-26: *"put 65k before the form report"*) |
+| **65k** How far each rep comes back (as built: 13.10.14) | a rep that never comes all the way back, and a set that tires, no longer score 100 | Ordinary · before the form report (Kd, 2026-12-26: *"put 65k before the form report"*) |
 | **65i-c** The form report | the Form box, each exercise's report, and it in History | a screen with the person's own numbers: one review · Opus 5.6 xhigh · built from the drawing Kd passed, every difference told to him before his click-through |
 | **65j** More mistakes checked from the angles (13.10.9) | on more exercises a mistake lowers the score and is named in the report | one job a family, each its own plan; after 65i-c, its place Kd's to say |
 
@@ -6390,8 +6390,8 @@ later reps held 2 or 3 s, the first ones read as rushed, sets down to 63 (round 
 | **Never compared for Range and Stability, so nothing lost** | reps of another arm or leg; reps after the phone was moved or the person turned (`RepDrive.place`); a rep whose furthest the camera did not see, somebody walking past at its bottom (`furthestSeen`) |
 
 **What it cannot tell:** in a set of three with two shallow reps, which were the good ones, so nothing is lost; a set shallow from its first
-rep to its last, if every rep counts, scores 100. **How far a rep comes back:** arms not straightened between curls, a press not locked out, a squat
-not stood up. Reps drawn stopping 15 to 25 in 100 short of the top, from the fourth on, score 100 on all 12 videos tried (round one): held there
+rep to its last, if every rep counts, scores 100. **How far a rep comes back** (read since 65k: 13.10.14): arms not straightened between curls, a press
+not locked out, a squat not stood up. Reps drawn stopping 15 to 25 in 100 short of the top, from the fourth on, score 100 on all 12 videos tried (round one): held there
 for two seconds the drive's reading says so and "how far it got to" hides it, passed in a third of a second no reading does. A reading of its
 own is job 65k.
 
@@ -6457,6 +6457,58 @@ No screen changed. The engine works the numbers out (`numbersOf` in `quality.ts`
   the numbers; the biggest the schema takes, 76 to 83 ms to check (53 to 59), answering nobody for at most 107 ms (89); 199 people saving at once, at most
   15.8 ms. Broken bodies within the limits are refused in at most 18 ms. For a person of 1,561 workouts and 47,000 sets the form scores took 10 ms on
   a free plan and 22 ms over five years, answering nobody for at most 16.1 ms; an exercise never scored, 17 ms; the other reads as before.
+
+#### 13.10.14 As built in 65k (2026-12-26): how far each rep comes back, and a set that tires
+
+No screen changed; counting is untouched (all 276 videos, 648 reps judged, and the proper sets under every held replay, 8,327 reps: every one as before).
+Engine 2.3.0; every camera file's version up by one. **Where 13.10.3, 13.10.6, 13.10.12 or 13.10.13 differ, this wins.**
+
+- **What was wrong.** A rep that stopped short on its way back (arms not straightened, a squat not stood up) scored 100. So did nearly every rep of
+  a set that tired: it was held to what four in ten of ALL its reps did, which were its own tired ones. Drawn three tenths less deep from the
+  fourth rep on, 415 of 487 lost nothing.
+- **The set's best** is what four in ten of its first FIVE reps do or pass, never more than the middle of the first three. Up to five reps that is
+  the rule as it was. On 6,660 proper sets of twelve made of the videos' own reps in a chance order, 24 score under 90 (14 by the old rule, 35 held to
+  the first three alone); of the tired reps 96 in 100 lose, 2 by the old rule.
+- **The way back** (`RepDrive.before`, `WayBack`): the next rep to begin on an arm tells the highest the drive was read since the furthest point of
+  that arm's rep before, since only then is that way back over. Null where its readings broke off beside that highest for longer than a break may
+  be, and where the rep was taken as back (the elbow straight) while the picture gave no forearm and the 3D points read it half way up. Of 4,251
+  proper reps with another after them, 305 are so.
+- **Read in the score** (`cameTo`, `backsOf`): up to the next COUNTED rep, whatever lay between (an arm wobbling on its slow way down was taken for
+  another movement for a picture, half way); two ways, each rep having the kinder: where it came back to, as a share of how far the reps go, and
+  how far it travelled from its own furthest point; against the set's first reps by their order, as above, alike reps only: one unread among them is
+  left out, never made up for by a later one (on Kd's phone the first of nine curls was lost so, and the short ones after it lost next to nothing).
+  **Not compared:** the set's last rep
+  (the weight is then put down), one before a turn or a moved phone, one whose way back or furthest point the camera lost.
+- **Two arms working together** (the curls, the triceps extensions; round one) **are scored on one arm all through** (`RepDrive.other`, `onOneArm`). A rep of
+  both is told as whichever arm went further that time; scored on the arm told, a set fell into a left one and a right one, the later one's tired reps
+  its own first ones, and 14 tired curls scored 100. The arm is the one the camera saw whole in more reps; of two seen about as often (0.8), the one
+  whose reps lost less (a cable curler's equal curls read 132 and 83 degrees by turns on one arm, 107 and 101 on the other). A rep that arm did not count,
+  as every other of arms taking turns, stays with its own. On 432 proper runs of these movements no score changed, and of 1,440 sets of twelve in
+  a chance order as many score under 90 as before (52); the four drawn sets that hid their tired reps went from 100, 99, 93 and 89 to 79, 59, 79 and 83.
+- **Range is the lower of its two ends**; no fifth part, so the report keeps its four counts. A movement's file gains `quality.back`: its room (0.10
+  for each: 95 in 100 proper reps come back to within 0.001 to 0.062 of the first ones) and two or three words with what to do next time, for the
+  report ("Not lowered all the way"; the squat jump's are "Jumped lower"), true of every exercise on that movement and never against its own coaching
+  (round one: a preacher curl is not told to straighten the arms its coaching says never to lock). Null for the step-up, the Sots press and the clean and jerk: no proper
+  video holds three such reps.
+- **Kept:** `back` in a set's numbers (`setQualitySchema`), a share out of 100 a rep, null where not compared, null for the whole set where the movement
+  asks nothing; absent from a set kept before. No migration. The policy's 3.6 says "how far it came back". An exercise's past scores leave out
+  every set of engine 2.2.0's, scored by the old rule, also beside newer ones in one workout, the app updated in the middle of it (told by the engine's version: opening each set's numbers for it took 141 ms over five years).
+- **Measured** (local database): the biggest save 1.84 MB of the 2 MB let in, 16,212 keys, ten lists a scored rep; it holds the server 83 ms, a usual one (57 KB)
+  7.8. The past scores of five years take 43 ms, a free plan's days 11; nobody unanswered for more than 16.2 ms.
+
+| Proof (the `quality` part on GitHub) | Result |
+|---|---|
+| 222 proper sets as filmed | 217 score 100, 221 score 90 or more, the least 85: as before |
+| the same under the 14 held replays, 3,010 runs | 2,951 the same score, 3,000 within 5 points; 2 under 80, the same lunge |
+| how far proper reps come back, under every replay, 3,946 reps | 95 in 100 within 0.022 of the first ones, 99 in 100 within 0.042; one past 0.10 |
+| the phone's own pictures of 221 proper sets | 220 within 5 points of the laptop's; under 90 only the lunge, the front raise and the thruster of before |
+| every rep from the fourth on three tenths less deep | 138 of 164 lose 10 points or more; the first three nothing. Set by set, only two lose nothing: a lunge (its fourth rep is that leg's third) and a deadlifter who works into his set |
+| every rep from the fourth on stopping a quarter short of the top | passed in 0.3 s, 52 of 59 lose 10 points or more; held there, 47 of 62; the first three nothing |
+| proper sets done four times over | under 90: the video that jumps, and one hip thrust whose video is cut before her hips are down |
+
+**What it cannot tell:** one arm tiring while the other goes on as before; a set short of the top from its very first rep; the last rep's way back; a calf raise whose heels stop a little short of the floor (1.5 cm: 0
+of 4 drawn seen); in a set that changes at its second or third rep (of each leg, where the legs take turns), which were the good ones, so those lose less. A squat that stops well short of
+standing (a quarter of its depth: 39 of 44 drawn sets) is not taken as over by the counter: the next is part of it, with no count and no word.
 
 ---
 

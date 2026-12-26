@@ -71,6 +71,8 @@ const numbers = (over: Partial<SetQualityNumbers> = {}): SetQualityNumbers => ({
   technique: [100, 75, 100, 50, null, 100, 100, 100, 100, 100],
   // The ninth rep's furthest point was not seen, and the tenth never came back: not measured, so null (round one, L1).
   depth: [100, 88, 100, 97, 71, 99, 98, 100, null, 100],
+  // Never of the last (65k).
+  back: [100, 97, 100, 100, 100, 82, 100, 100, null, null],
   at: [1_200, 4_300, 7_400, 10_500, 13_600, 16_700, 19_800, 22_900, 26_000, 29_100],
   outMs: [1_100, 1_000, 1_100, 1_050, 700, 1_100, 1_200, 500, null, 1_100],
   backMs: [900, 950, 900, 900, 600, 900, 1_000, 480, null, null],
@@ -396,7 +398,7 @@ d("a set counted by the camera, saved from the phone (real Postgres)", () => {
             repScores: all(100),
             faultCounts: Object.fromEntries(Array.from({ length: 32 }, (_, k) => [`m${"x".repeat(35)}${String(k).padStart(4, "0")}`, 50])),
             romStats: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`R${"x".repeat(57)}${String(k).padStart(2, "0")}`, -999.123456789])),
-            quality: { range: all(100), tempo: all(100), stability: all(100), technique: all(100), depth: all(100), at: all(43_200_000), outMs: all(600_000), backMs: all(600_000), steadyRule: "R".repeat(60), short: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`S${"x".repeat(57)}${String(k).padStart(2, "0")}`, 1000])) },
+            quality: { range: all(100), tempo: all(100), stability: all(100), technique: all(100), depth: all(100), back: all(100), at: all(43_200_000), outMs: all(600_000), backMs: all(600_000), steadyRule: "R".repeat(60), short: Object.fromEntries(Array.from({ length: 8 }, (_, k) => [`S${"x".repeat(57)}${String(k).padStart(2, "0")}`, 1000])) },
           }),
         });
       const lengthMs = 12 * 3_600_000;
