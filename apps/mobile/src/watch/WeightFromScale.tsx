@@ -9,7 +9,7 @@ import { AppState, Platform, StyleSheet, View } from "react-native";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
-import { othersWatchedHere, weightFile } from "../screens/food/fileStore";
+import { othersWatchedHere, weightFile } from "./healthFiles";
 import type { TextStore } from "../screens/food/outbox";
 import { useSession } from "../session/SessionProvider";
 import { SetUpStep, useHealthLink } from "./HealthConnectSetUp";

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.RemoteException
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.health.connect.client.HealthConnectClient
@@ -292,13 +293,19 @@ class HealthConnectModule : Module() {
     return readAll(client, ExerciseSessionRecord::class, range, emptySet(), MOST_SESSIONS).map { header(it) }
   }
 
+  // Google's library says a record that is not there (deleted since it was listed) with these words on Android 14 and later,
+  // and as an id it does not know before that (connect-client 1.1.0, read from the library itself). Anything else is Health
+  // Connect not answering now: the app is told so and tries again, never "no new runs" (40f, L13).
+  private fun isGone(e: Exception): Boolean = e is IllegalArgumentException || (e is RemoteException && e.message == "No records")
+
   private suspend fun session(id: String): Map<String, Any?>? {
     val client = client() ?: return null
     val granted = client.permissionController.getGrantedPermissions()
     if (READ_EXERCISE !in granted) return null
     val s = try {
       client.readRecord(ExerciseSessionRecord::class, id).record
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      if (!isGone(e)) throw e
       return null
     }
     val origin = setOf(s.metadata.dataOrigin)

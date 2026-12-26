@@ -6,9 +6,12 @@
 // module; written here like the nutrition/coach tasks' disclosed crossings
 // (getLiveGymId duplicated from nutrition/repo.ts — a cross-module repo import
 // would violate R7.1).
-import { mostlyOverlaps, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
+import { mostlyOverlaps, namedByHour, stepBasisOf, type HeartZones, type OwnWeek, type RunBests, type RunClimb, type RunPick, type RunPlanAnswers, type RunRecordKind, type StepLesson } from "@app/shared";
 import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
 import { ORS_ROUTE_COST_MICRO } from "./cost.js";
+
+const DAY_MS = 86_400_000;
 
 export interface RunRow {
   id: string;
@@ -302,6 +305,7 @@ export async function changeRun(
 ): Promise<RunDetailRow | null> {
   const rows = await sql<RunDetailDbRow[]>`
     UPDATE runs SET
+      renamed = renamed OR (${change.name !== undefined} AND ${change.name ?? null}::text IS DISTINCT FROM name),
       name = CASE WHEN ${change.name !== undefined} THEN ${change.name ?? null}::text ELSE name END,
       effort = CASE WHEN ${change.effort !== undefined} THEN ${change.effort ?? null}::smallint ELSE effort END,
       note = CASE WHEN ${change.note !== undefined} THEN ${change.note ?? null}::text ELSE note END
@@ -314,14 +318,28 @@ const lockRunId = async (tx: TransactionSql, id: string): Promise<void> => {
   await tx`SELECT pg_advisory_xact_lock(hashtext(${`run:${id}`}))`;
 };
 
+/** SQL: how long a run took, seconds, whichever of its two times is longer. */
+const runLength = (sql: Sql | TransactionSql) => sql`coalesce(greatest(elapsed_s, duration_s), duration_s)`;
+/** SQL: a run that counts, as the streak and XP count it. */
+const runCounts = (sql: Sql | TransactionSql) => sql`(distance_m >= ${RUN_COUNTS_FROM_M} AND run_calc_version IS NOT NULL)`;
+
 /** Deletes the person's run, its route with it, and keeps its id for them under the lock a save of that
- *  id takes, so a save of it still on its way keeps nothing (`insertRun`). False: none of theirs by it. */
+ *  id takes, so a save of it still on its way keeps nothing (`insertRun`). When it began and ended is kept too, under the
+ *  lock the saves weigh each other's times with, so another app's copy of it never comes back (40f, H1). False: none of
+ *  theirs by it. */
 export async function removeRun(sql: Sql, userId: string, id: string): Promise<boolean> {
   return await sql.begin(async (tx) => {
     await lockRunId(tx, id);
-    const rows = await tx<{ id: string }[]>`DELETE FROM runs WHERE id = ${id} AND user_id = ${userId} RETURNING id`;
-    if (rows.length === 0) return false;
-    await tx`INSERT INTO run_removed_ids (id, user_id) VALUES (${id}, ${userId}) ON CONFLICT (id) DO NOTHING`;
+    await lockRunTimes(tx, userId);
+    const rows = await tx<{ started_at: Date; len_s: number; counted: boolean }[]>`
+      DELETE FROM runs WHERE id = ${id} AND user_id = ${userId}
+      RETURNING coalesce(sent_started_at, started_at) AS started_at, ${runLength(tx)} AS len_s, ${runCounts(tx)} AS counted`;
+    const gone = rows[0];
+    if (gone === undefined) return false;
+    await tx`
+      INSERT INTO run_removed_ids (id, user_id, started_at, ended_at, counted)
+      VALUES (${id}, ${userId}, ${gone.started_at}, ${new Date(gone.started_at.getTime() + gone.len_s * 1000)}, ${gone.counted})
+      ON CONFLICT (id) DO NOTHING`;
     return true;
   });
 }
@@ -529,6 +547,8 @@ export interface NewRun {
   /** From another app through Health Connect (40a): its name as the phone showed it and its package name; none for a
    *  run recorded in KWAZO. */
   from?: { app: string; package: string } | null;
+  /** The start its phone sent, where the run may have been moved back (`startedAtKept`); none: it was not. */
+  sentStartedAt?: Date;
 }
 
 export interface SavedRunRow {
@@ -596,16 +616,61 @@ const toSavedRun = (r: SavedRunDbRow): SavedRunRow => ({
   fromApp: r.from_app,
 });
 
-/** The person's runs whose time can overlap [start, end): a run is a day long at most, so none started more than a day
- *  before; `except` is the run being saved. Under `lockRunTimes`. */
-async function runsAround(tx: TransactionSql, userId: string, start: Date, end: Date, except: string): Promise<{ id: string; startMs: number; endMs: number; fromApp: boolean }[]> {
-  const rows = await tx<{ id: string; started_at: Date; len_s: number; from_package: string | null }[]>`
-    SELECT id, started_at, coalesce(greatest(elapsed_s, duration_s), duration_s) AS len_s, from_package
+/** When a run was: the start its phone sent, the start kept (moved back where that phone's clock was ahead), how long it
+ *  took, and whether it counts (`RUN_COUNTS_FROM_M`). */
+export interface RunTime {
+  sentMs: number;
+  keptMs: number;
+  lenMs: number;
+  counts: boolean;
+}
+
+/** Whether two of a person's runs are one run told twice (`mostlyOverlaps`), by the starts their phones sent: two copies
+ *  from one phone whose clock is ahead are ahead alike, and two runs of an hour apart are not made one by both being moved
+ *  back to end now (40f, H5). Where only one of the two was moved, the other's clock may have been right: then the start
+ *  kept is weighed as well. */
+export function sameRun(a: RunTime, b: RunTime): boolean {
+  const over = (aMs: number, bMs: number) => mostlyOverlaps(aMs, aMs + a.lenMs, bMs, bMs + b.lenMs);
+  if (over(a.sentMs, b.sentMs)) return true;
+  return (a.sentMs !== a.keptMs) !== (b.sentMs !== b.keptMs) && over(a.keptMs, b.keptMs);
+}
+
+/** Of two runs that are one, whether `one` may stand for `other`: a run that does not count (the phone left in a locker,
+ *  58 m in an hour) never takes the place of one that does, nor keeps it out (40f, H2; gym workouts since 40d). */
+export const standsFor = (one: Pick<RunTime, "counts">, other: Pick<RunTime, "counts">): boolean => one.counts || !other.counts;
+
+interface RunNear extends RunTime {
+  id: string;
+  fromApp: boolean;
+}
+
+/** The person's runs that are the run being saved, told before, oldest first: a run is a day long at most, so none began
+ *  more than a day before; `except` is the run being saved. Under `lockRunTimes`. */
+async function sameRuns(tx: TransactionSql, userId: string, run: RunTime, except: string): Promise<RunNear[]> {
+  const from = new Date(Math.min(run.sentMs, run.keptMs) - DAY_MS);
+  const to = new Date(Math.max(run.sentMs, run.keptMs) + run.lenMs);
+  const rows = await tx<{ id: string; started_at: Date; sent_started_at: Date | null; len_s: number; counts: boolean; from_package: string | null }[]>`
+    SELECT id, started_at, sent_started_at, ${runLength(tx)} AS len_s, ${runCounts(tx)} AS counts, from_package
     FROM runs
     WHERE user_id = ${userId} AND id <> ${except}
-      AND started_at > ${new Date(start.getTime() - 24 * 3_600_000)} AND started_at < ${end}
+      AND ((started_at > ${from} AND started_at < ${to}) OR (sent_started_at > ${from} AND sent_started_at < ${to}))
     ORDER BY started_at, id`;
-  return rows.map((r) => ({ id: r.id, startMs: r.started_at.getTime(), endMs: r.started_at.getTime() + r.len_s * 1000, fromApp: r.from_package !== null }));
+  return rows
+    .map((r) => ({ id: r.id, sentMs: (r.sent_started_at ?? r.started_at).getTime(), keptMs: r.started_at.getTime(), lenMs: r.len_s * 1000, counts: r.counts, fromApp: r.from_package !== null }))
+    .filter((r) => sameRun(run, r));
+}
+
+/** Whether the person deleted this very run, from this app or another. */
+async function deletedBefore(tx: TransactionSql, userId: string, run: RunTime): Promise<boolean> {
+  const rows = await tx<{ started_at: Date; ended_at: Date; counted: boolean }[]>`
+    SELECT started_at, ended_at, counted FROM run_removed_ids
+    WHERE user_id = ${userId} AND started_at > ${new Date(Math.min(run.sentMs, run.keptMs) - DAY_MS)}
+      AND started_at < ${new Date(Math.max(run.sentMs, run.keptMs) + run.lenMs)}`;
+  return rows.some((r) => {
+    const at = r.started_at.getTime();
+    const gone = { sentMs: at, keptMs: at, lenMs: r.ended_at.getTime() - at, counts: r.counted };
+    return standsFor(gone, run) && sameRun(run, gone);
+  });
 }
 
 /** One person's saves weighed against each other's times one at a time (40a), so two runs that are one run, sent at
@@ -627,36 +692,56 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
       if (removed[0].user_id !== userId) throw new ForeignRunError();
       return "removed" as const;
     }
-    // The same run told twice (40a, `mostlyOverlaps`): a run from another app is not kept where the person already has
-    // one at that time, whichever way it came; a run recorded in KWAZO is always kept, and a copy from another app already
-    // kept gives way to it, its id kept as deleted so it never comes back. Asked only of a run not saved before.
+    // The same run told twice (40a, `sameRun`): a run from another app is not kept where the person already has one at that
+    // time, whichever way it came, or deleted it; a run recorded in KWAZO is always kept, and a copy from another app already
+    // kept gives way to it, its id kept as deleted so it never comes back. Only a run that counts stands for one that does
+    // (`standsFor`): otherwise both are kept. Asked only of a run not saved before.
     await lockRunTimes(tx, userId);
-    const startMs = run.startedAt.getTime();
-    const endMs = startMs + Math.max(run.elapsedS, run.movingS) * 1000;
+    const time: RunTime = {
+      sentMs: (run.sentStartedAt ?? run.startedAt).getTime(),
+      keptMs: run.startedAt.getTime(),
+      lenMs: Math.max(run.elapsedS, run.movingS) * 1000,
+      counts: run.distanceM >= RUN_COUNTS_FROM_M,
+    };
     const already = (await tx<{ user_id: string }[]>`SELECT user_id FROM runs WHERE id = ${run.id}`)[0];
-    const around = already === undefined ? (await runsAround(tx, userId, run.startedAt, new Date(endMs), run.id)).filter((r) => mostlyOverlaps(startMs, endMs, r.startMs, r.endMs)) : [];
-    const kept = around[0];
-    if (run.from && kept !== undefined) return { overlaps: kept.id };
-    const copies = run.from ? [] : around.filter((r) => r.fromApp).map((r) => r.id);
+    const same = already === undefined ? await sameRuns(tx, userId, time, run.id) : [];
+    if (run.from && already === undefined) {
+      const kept = same.find((r) => standsFor(r, time));
+      if (kept !== undefined) return { overlaps: kept.id };
+      if (await deletedBefore(tx, userId, time)) return "removed" as const;
+    }
+    const copies = run.from ? [] : same.filter((r) => r.fromApp && standsFor(time, r)).map((r) => r.id);
+    let { name, effort, note } = run;
+    let renamed = false;
     if (copies.length > 0) {
-      await tx`DELETE FROM runs WHERE user_id = ${userId} AND id IN ${tx(copies)}`;
+      const gone = await tx<{ name: string | null; effort: number | null; note: string | null; renamed: boolean }[]>`
+        DELETE FROM runs WHERE user_id = ${userId} AND id IN ${tx(copies)} RETURNING name, effort, note, renamed`;
       await tx`INSERT INTO run_removed_ids ${tx(copies.map((id) => ({ id, user_id: userId })))} ON CONFLICT (id) DO NOTHING`;
+      // What the person had put on the copy stays with the run, where KWAZO's own says nothing of it (40f, L12).
+      const named = gone.find((c) => c.renamed && c.name !== null)?.name ?? null;
+      if (named !== null && namedByHour(name)) {
+        name = named;
+        renamed = true;
+      }
+      effort ??= gone.find((c) => c.effort !== null)?.effort ?? null;
+      note ??= gone.find((c) => c.note !== null)?.note ?? null;
     }
     const inserted = await tx`
       INSERT INTO runs (id, user_id, started_at, duration_s, distance_m, polyline, splits, kcal_point,
                         kcal_calc_version, source, name, effort, note, elapsed_s, left_out_m, left_out_s,
                         run_calc_version, climb_m, climb_state, shape, best_1k_s, best_mile_s, best_5k_s, best_10k_s,
                         heart_avg, heart_max, time_zone, kind, steps, steps_m, steps_height_cm, treadmill_m,
-                        from_app, from_package)
+                        from_app, from_package, sent_started_at, renamed)
       VALUES (${run.id}, ${userId}, ${run.startedAt}, ${run.movingS}, ${run.distanceM}, ${run.polyline},
-              ${tx.json(run.splits)}, ${run.kcal}, ${run.calcVersion}, ${run.from ? "health_connect" : "mobile"}, ${run.name}, ${run.effort},
-              ${run.note}, ${run.elapsedS}, ${run.leftOutM}, ${run.leftOutS}, ${run.calcVersion},
+              ${tx.json(run.splits)}, ${run.kcal}, ${run.calcVersion}, ${run.from ? "health_connect" : "mobile"}, ${name}, ${effort},
+              ${note}, ${run.elapsedS}, ${run.leftOutM}, ${run.leftOutS}, ${run.calcVersion},
               ${run.climb.state === "done" ? run.climb.m : null}, ${run.climb.state}, ${run.shape},
               ${run.bests.k1}, ${run.bests.mile}, ${run.bests.k5}, ${run.bests.k10},
               ${run.heart?.avg ?? null}, ${run.heart?.max ?? null},
               ${run.timeZone}, ${run.indoor ? "indoor" : "outdoor"}, ${run.indoor?.steps ?? null}, ${run.indoor?.plainM ?? null},
               ${run.indoor?.heightCm ?? null}, ${run.indoor?.treadmillM ?? null},
-              ${run.from?.app ?? null}, ${run.from?.package ?? null})
+              ${run.from?.app ?? null}, ${run.from?.package ?? null},
+              ${time.sentMs === time.keptMs ? null : new Date(time.sentMs)}, ${renamed})
       ON CONFLICT (id) DO NOTHING`;
     const rows = await tx<(SavedRunDbRow & { user_id: string })[]>`
       SELECT id, user_id, started_at, name, effort, note, distance_m, duration_s, elapsed_s, left_out_m,

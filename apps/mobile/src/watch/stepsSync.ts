@@ -18,11 +18,12 @@ import {
   type StepDaysRequest,
   type StepsFile,
 } from "@app/shared";
-import type { Answer, Shape } from "../session/calls";
+import type { Shape } from "../session/calls";
 import type { Session } from "../session/session";
 import type { TextStore } from "../screens/food/outbox";
 import type { HealthLink } from "./healthLink";
 import type { HealthNative } from "./healthNative";
+import { answerSays } from "./serverSays";
 
 /** Reading the person's steps: the one permission steps need. */
 export const READ_STEPS = "android.permission.health.READ_STEPS";
@@ -45,8 +46,9 @@ export interface StepsView {
   othersHere: boolean;
 }
 
-/** What sending the changed days came to: the server has them ("sent"), or nothing could go now ("later"). */
-export type StepsSent = { kind: "sent" } | { kind: "later" };
+/** What sending the changed days came to: the server has them ("sent"; `taken`, where it held some from a reading taken
+ *  later: the days that stand as sent, the others going again), or nothing could go now ("later"). */
+export type StepsSent = { kind: "sent"; taken?: readonly string[] } | { kind: "later" };
 export type StepsSender = (body: StepDaysRequest) => Promise<StepsSent>;
 
 /** Reading again when the Running page is shown or the app comes back: at most this often. */
@@ -98,8 +100,10 @@ export function stepsToday(view: StepsView, now: Date, iPhone: boolean): StepsTo
 }
 
 /** The days of the read window whose total differs from the one the server last took. A day Health Connect no longer has
- *  steps for (deleted there) is sent as 0; a day over the most is a fault and never sent. */
+ *  steps for (deleted there) is sent as 0; a day over the most is a fault and never sent. A reading with no steps in any day
+ *  is Steps switched off in Apple Health, which answers it with nothing at all, and changes nothing the server has (40f, H4). */
 export function changedDays(read: PhoneStepDays, sent: readonly (readonly [string, number])[], now: Date): { day: string; steps: number }[] {
+  if (!read.some(([, steps]) => steps > 0)) return [];
   const before = new Map(sent);
   return lastDays(read, now, STEP_DAYS_READ)
     .filter(([day, steps]) => steps <= STEPS_DAY_MOST && (before.get(day) ?? 0) !== steps && (before.has(day) || steps > 0))
@@ -191,7 +195,7 @@ export function createSteps(opts: {
     if (answer.kind === "later" || left()) return;
     const cutoff = phoneDay(new Date(readAt - STEP_DAYS_KEEP_DAYS * DAY_MS));
     const kept = new Map(file.sent);
-    for (const d of changed) kept.set(d.day, d.steps);
+    for (const d of changed) if (answer.taken === undefined || answer.taken.includes(d.day)) kept.set(d.day, d.steps);
     file = { ...file, sent: [...kept].filter(([day]) => day > cutoff).sort(([a], [b]) => a.localeCompare(b)).slice(-STEP_DAYS_KEEP_DAYS), sentAt: readAt };
     await write();
   };
@@ -301,7 +305,8 @@ export function createSteps(opts: {
     disconnect: async () => {
       if (stopped) return;
       await link.disconnect();
-      change({ phase: await phaseNow().catch((): StepsPhase => "none"), days: null, failed: false });
+      const phase = await phaseNow().catch((): StepsPhase => "none");
+      change(phase === "on" ? { phase } : { phase, days: null, failed: false });
     },
     recheck: async () => {
       change({ phase: await phaseNow().catch((): StepsPhase => "none") });
@@ -317,12 +322,8 @@ export function createSteps(opts: {
 /** Any reply, read here and not by the call. */
 const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: raw }) };
 
-/** Nothing can go now: no connection, a sign-in being renewed or gone, too many at once, or the server failing. */
-const notNow = (answer: Answer<unknown>): boolean =>
-  answer.kind === "no_answer" || (answer.kind === "refused" && (answer.status === 401 || answer.status === 429 || answer.status === 408 || answer.status === 425 || answer.status >= 500));
-
-/** Sends as `ownerId` only: asked while somebody else is signed in, nothing goes. A refusal the app cannot fix by sending
- *  again (its own fault) is taken as sent, so it is not sent at every read. */
+/** Sends as `ownerId` only: asked while somebody else is signed in, nothing goes. A refusal of the days themselves, which
+ *  the app cannot fix by sending again (its own fault), is taken as sent, so it is not sent at every read. */
 export function stepsSender(session: Session, ownerId: string): StepsSender {
   return async (body) => {
     const state = session.state();
@@ -332,9 +333,10 @@ export function stepsSender(session: Session, ownerId: string): StepsSender {
       // The server kept none of the days (a time zone it does not know, a clock far ahead): none is settled, so they go
       // again later.
       const reply = stepDaysResponseSchema.safeParse(answer.data);
-      return reply.success && reply.data.kept === 0 ? { kind: "later" } : { kind: "sent" };
+      if (!reply.success) return { kind: "sent" };
+      if (reply.data.kept === 0) return { kind: "later" };
+      return reply.data.taken === undefined ? { kind: "sent" } : { kind: "sent", taken: reply.data.taken };
     }
-    if (notNow(answer) || answer.kind !== "refused") return { kind: "later" };
-    return { kind: "sent" };
+    return answerSays(answer) === "refused" ? { kind: "sent" } : { kind: "later" };
   };
 }

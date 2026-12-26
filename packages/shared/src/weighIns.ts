@@ -9,7 +9,7 @@
 // the person already has (`sameWeighing`) is not kept again. A weighing the person removed from Body never comes back,
 // from that app or from any other.
 import { z } from "zod";
-import { appIdSchema } from "./appRuns.js";
+import { appIdSchema, cutTo } from "./appRuns.js";
 
 /** The weights a weighing may be, in kilograms: the same range Body's Log takes. Outside it the reading is not the
  *  person's (a bag, a pet, a child, a scale stepped on by mistake) and is never brought in. */
@@ -86,7 +86,7 @@ export type WeighInsFromAppResponse = z.infer<typeof weighInsFromAppResponseSche
 /** Each weighing Health Connect holds in the time asked, as `[its id, when (epoch ms), kilograms, the app's package, the
  *  app's name or null]`. An iPhone's are read through `phoneAppleWeighInsSchema` and handed on in this shape. */
 export const phoneWeighInsSchema = z
-  .array(z.tuple([z.string().min(1).max(200), z.number(), z.number(), z.string().max(255), z.string().max(200).nullable()]))
+  .array(z.tuple([z.string().min(1).max(200), z.number(), z.number(), z.string().max(255), cutTo(200).nullable()]))
   .max(WEIGH_INS_READ_MOST);
 export type PhoneWeighIns = z.infer<typeof phoneWeighInsSchema>;
 

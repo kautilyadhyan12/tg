@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { Platform, StyleSheet, View } from "react-native";
 import { Button } from "../look/Button";
 import { Txt } from "../look/Txt";
-import { connectedIn, healthConnectFile, watchFile } from "../screens/food/fileStore";
+import { connectedIn, healthConnectFile, watchFile } from "./healthFiles";
 import type { TextStore } from "../screens/food/outbox";
 import { useSession } from "../session/SessionProvider";
 import { createHealthLink, type HealthLink, type HealthLinkView } from "./healthLink";
@@ -133,6 +133,7 @@ export function DisconnectStep({ othersHere, onKeep, onDone }: { othersHere: boo
   const { link } = useHealthLink();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [full, setFull] = useState(false);
   const steps = phoneSteps();
   const HC = healthStoreName();
   const iPhone = Platform.OS === "ios";
@@ -157,6 +158,11 @@ export function DisconnectStep({ othersHere, onKeep, onDone }: { othersHere: boo
           ? `KWAZO will stop reading ${HC} for every account on this phone. ${Kinds(steps)} already saved stay in your account.`
           : `KWAZO will stop reading your ${kinds(steps)} from ${HC}. ${Kinds(steps)} already saved stay in your account.`}
       </Txt>
+      {full ? (
+        <Txt kind="small" colour="badText">
+          Couldn't disconnect. Check that your phone has free space, then try again.
+        </Txt>
+      ) : null}
       <Button
         kind="danger"
         label="Disconnect"
@@ -165,9 +171,10 @@ export function DisconnectStep({ othersHere, onKeep, onDone }: { othersHere: boo
         onPress={() => {
           if (link === null) return;
           setBusy(true);
-          void link.disconnect().then(() => {
+          void link.disconnect().then((off) => {
             setBusy(false);
-            setDone(true);
+            setFull(!off);
+            setDone(off);
           });
         }}
       />

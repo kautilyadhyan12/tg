@@ -11,7 +11,7 @@
 //   is said on the screen as something to check in Apple Health.
 // - An app cannot take Apple's permission back: Disconnect takes nothing back here. Whether KWAZO reads at all is each
 //   person's own Set up, kept in their own file on the phone (`healthLink.ts`), read before anything is.
-import { appleRunOf, appleSessionOf, appleWeighInsOf, phoneAppleWeighInsSchema, phoneAppleWholeSchema, phoneAppleWorkoutsSchema } from "@app/shared";
+import { appleRunOf, appleSessionOf, appleWeighInsOf, phoneAppleWeighInsSchema, phoneAppleWholeSchema, phoneAppleWorkoutSchema } from "@app/shared";
 import { READ_WEIGHT } from "./healthLink";
 import type { HealthNative } from "./healthNative";
 import { READ_STEPS } from "./stepsSync";
@@ -34,7 +34,7 @@ export interface AppleNative {
   /** Apple's own box for everything KWAZO reads ("all") or one kind, shown for the kinds not asked about before; whether it
    *  was shown and answered. */
   ask(what: AppleKind | "all"): Promise<boolean>;
-  /** The workouts begun between two times (epoch ms), read through phoneAppleWorkoutsSchema. */
+  /** The workouts begun between two times (epoch ms), each read through phoneAppleWorkoutSchema. */
   workouts(fromMs: number, toMs: number): Promise<unknown>;
   /** One workout whole, read through phoneAppleWholeSchema; null where it is gone. */
   workout(id: string): Promise<unknown>;
@@ -96,12 +96,15 @@ export function appleHealthNative(apple: AppleNative | null): HealthNative | nul
     ask: () => ask("workouts"),
     askAll: () => ask("all"),
     sessions: async (fromMs, toMs) => {
-      const listed = phoneAppleWorkoutsSchema.safeParse(await apple.workouts(fromMs, toMs));
+      const listed: unknown = await apple.workouts(fromMs, toMs);
       // A list that cannot be read is handed on as none, and said as a look cut short (never as "No new runs.").
-      if (!listed.success) return null;
-      // Every workout that is neither a run nor a gym workout is passed over here, and never kept or sent.
-      return listed.data.flatMap((w) => {
-        const session = appleSessionOf(w);
+      if (!Array.isArray(listed)) return null;
+      // Every workout that is neither a run nor a gym workout is passed over here, and never kept or sent. One that cannot
+      // be read is handed on as that, so it holds up none of the others (40f, L5).
+      return listed.flatMap((one: unknown): unknown[] => {
+        const w = phoneAppleWorkoutSchema.safeParse(one);
+        if (!w.success) return [{ unreadable: true }];
+        const session = appleSessionOf(w.data);
         return session === null ? [] : [session];
       });
     },

@@ -569,7 +569,10 @@ describe("the sender", () => {
     ["the server failing (503)", { kind: "refused", status: 503 }, { kind: "later" }],
     ["refused as the app's own fault (400): not sent at every look", { kind: "refused", status: 400 }, { kind: "sent", added: 0 }],
     // Round one, L2: a server without the route (not yet updated, or another folder's) loses nothing.
-    ["a server without the route (404): sent again later", { kind: "refused", status: 404 }, { kind: "later" }],
+    ["a server without the route (404): sent again later", { kind: "refused", status: 404, message: "Route POST:/v1/nutrition/body-measurements/from-app not found" }, { kind: "later" }],
+    // 40f, L6: an answer that says nothing of the weighings never settles them.
+    ["not allowed now (403)", { kind: "refused", status: 403, message: "No" }, { kind: "later" }],
+    ["too big for the server (413)", { kind: "refused", status: 413, message: "No" }, { kind: "later" }],
   ])("%s", async (_name, answer, expected) => {
     expect(await answering(answer)([one])).toEqual(expected);
   });

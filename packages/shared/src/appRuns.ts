@@ -65,6 +65,8 @@ export function appKcalTaken(kcal: number | null, movingS: number): kcal is numb
 // ── What the phone's Android code hands over (`apps/mobile/modules/health-connect`) ─────────────
 
 const epochMs = z.number();
+/** Words another app wrote, cut to `most` letters: too many are never a reason to refuse the run they came with. */
+export const cutTo = (most: number) => z.string().transform((words) => words.slice(0, most));
 /** A session as Health Connect lists it: who wrote it, its kind, its times, and whether its route can be read. */
 export const phoneAppSessionSchema = z.object({
   /** Health Connect's own id for the session. */
@@ -72,9 +74,9 @@ export const phoneAppSessionSchema = z.object({
   /** The app that wrote it, by its Android package name. */
   app: z.string().min(1).max(255),
   /** That app's name as the phone shows it; null where Android would not say. */
-  appName: z.string().max(200).nullable(),
+  appName: cutTo(200).nullable(),
   type: z.number().int(),
-  title: z.string().max(2000).nullable(),
+  title: cutTo(2000).nullable(),
   startMs: epochMs,
   endMs: epochMs,
   /** "data": its route came with it; "consent": it has one that Android asks about run by run; "none": no route. */
@@ -83,7 +85,20 @@ export const phoneAppSessionSchema = z.object({
 export type PhoneAppSession = z.infer<typeof phoneAppSessionSchema>;
 /** The most sessions read in one look: 30 days of them, more than anybody records. */
 export const APP_SESSIONS_MOST = 5000;
-export const phoneAppSessionsSchema = z.array(phoneAppSessionSchema).max(APP_SESSIONS_MOST);
+
+/** The sessions a phone handed over, each read on its own, so one that cannot be read never holds up the others (40f, L5):
+ *  `unread` where one of them could not be and may have been a run or a gym workout. Null: not a list at all. */
+export function readAppSessions(raw: unknown): { sessions: PhoneAppSession[]; unread: boolean } | null {
+  if (!Array.isArray(raw)) return null;
+  const sessions: PhoneAppSession[] = [];
+  let unread = false;
+  for (const one of raw.slice(0, APP_SESSIONS_MOST)) {
+    const read = phoneAppSessionSchema.safeParse(one);
+    if (read.success) sessions.push(read.data);
+    else unread = true;
+  }
+  return { sessions, unread };
+}
 
 /** A stretch of a total another app wrote: [from, to, amount], epoch ms, metres or kcal. */
 const spanSchema = z.tuple([epochMs, epochMs, z.number()]);
@@ -168,6 +183,18 @@ export function evenlyAtMost<T>(list: readonly T[], most: number): T[] {
   }
   return out;
 }
+
+/** A run nobody has named, by the hour it began. */
+const HOUR_NAMES = { morning: "Morning Run", afternoon: "Afternoon Run", evening: "Evening Run", night: "Night Run" } as const;
+export function runNameAtHour(hour: number): string {
+  if (hour >= 5 && hour < 12) return HOUR_NAMES.morning;
+  if (hour >= 12 && hour < 17) return HOUR_NAMES.afternoon;
+  if (hour >= 17 && hour < 21) return HOUR_NAMES.evening;
+  return HOUR_NAMES.night;
+}
+const hourNames = new Set<string>(Object.values(HOUR_NAMES));
+/** Whether a run still has the name its hour gave it: nobody named it. */
+export const namedByHour = (name: string): boolean => hourNames.has(name);
 
 /** The run's name: what its app called it, else "Treadmill Run" or `nameByHour`'s. */
 export function appRunName(title: string | null, treadmill: boolean, nameByHour: string): string {
@@ -267,7 +294,18 @@ export const watchRunsFileSchema = z.object({
   connected: z.boolean().optional(),
   done: z.array(z.tuple([z.string().min(1).max(200), z.number()])).max(WATCH_DONE_MOST),
   notBrought: z
-    .array(z.object({ id: z.string().min(1).max(200), name: z.string().max(60), startMs: z.number(), app: z.string().max(60), message: z.string().max(200) }))
+    .array(
+      z.object({
+        id: z.string().min(1).max(200),
+        name: z.string().max(60),
+        startMs: z.number(),
+        app: z.string().max(60),
+        message: z.string().max(200),
+        /** Waiting for its distance (40f, H3): read again at each look, and brought in once it has one. False: the server
+         *  has answered for good. Left out by a copy of the app from before, which never read one again. */
+        waits: z.boolean().optional(),
+      }),
+    )
     .max(WATCH_NOT_BROUGHT_MOST),
   last: z.object({ at: z.number(), added: z.number().int().min(0) }).nullable(),
   /** Maps waiting for the server (40a-ii): the run's id, and the run read again with its route, as it is sent

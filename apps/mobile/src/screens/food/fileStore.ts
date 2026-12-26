@@ -1,4 +1,4 @@
-import { File, Paths } from "expo-file-system";
+import { File, Paths, type Directory } from "expo-file-system";
 import { isForgotten } from "../../session/personFiles";
 import type { TextStore } from "./outbox";
 
@@ -20,63 +20,6 @@ export function runFile(userId: string): TextStore {
   return keptFile(userId, `runs-${userId}.json`, `runs-${userId}.unread.json`);
 }
 
-/** Whether a person set up Google Health Connect on this phone (40b: one Set up for runs and steps), kept as their meals
- *  are: one file a person, so nobody else who signs in on the phone reads it until they set it up themselves. */
-export function healthConnectFile(userId: string): TextStore {
-  return keptFile(userId, `health-connect-${userId}.json`, `health-connect-${userId}.unread.json`);
-}
-
-/** The runs from Health Connect a person already has answered (ROADMAP Stage 5 40a), kept as their meals are: one file a
- *  person, so nobody is handed another's runs. */
-export function watchFile(userId: string): TextStore {
-  return keptFile(userId, `watch-runs-${userId}.json`, `watch-runs-${userId}.unread.json`);
-}
-
-/** The days of a person's steps the server last took (ROADMAP Stage 5 40b), kept as their meals are: one file a person,
- *  so nobody is shown another's steps. */
-export function stepsFile(userId: string): TextStore {
-  return keptFile(userId, `steps-${userId}.json`, `steps-${userId}.unread.json`);
-}
-
-/** The weighings from a smart scale's app a person has already sent (ROADMAP Stage 5 40c), kept as their meals are: one
- *  file a person, so nobody is handed another's weighings. */
-export function weightFile(userId: string): TextStore {
-  return keptFile(userId, `weight-${userId}.json`, `weight-${userId}.unread.json`);
-}
-
-/** The gym workouts from Health Connect a person already has answered (ROADMAP Stage 5 40d), kept as their meals are: one
- *  file a person, so nobody is handed another's workouts. */
-export function watchWorkoutsFile(userId: string): TextStore {
-  return keptFile(userId, `watch-workouts-${userId}.json`, `watch-workouts-${userId}.unread.json`);
-}
-
-/** Whether a person's runs file from before one Set up (40a) says they connected Health Connect on this phone, read once
- *  as their set up: a file that cannot be read says no. */
-export async function connectedIn(store: TextStore): Promise<boolean> {
-  try {
-    const text = await store.read();
-    if (text === null) return false;
-    const kept: unknown = JSON.parse(text);
-    return typeof kept === "object" && kept !== null && "connected" in kept && kept.connected === true;
-  } catch {
-    return false;
-  }
-}
-
-/** Whether another account has set up Health Connect in this app on this phone (40a, round one H3; 40b): each of these
- *  files of a person is first written once they set it up. The phone's Health Connect holds whatever their watch's app
- *  put in it, and the steps of whoever carried the phone. */
-export function othersWatchedHere(userId: string): boolean {
-  try {
-    return Paths.document.list().some((one) => {
-      const found = /^(?:health-connect|watch-runs|steps|weight)-([0-9a-f-]{36})(\.unread)?\.json$/i.exec(one.name);
-      return found !== null && found[1] !== userId;
-    });
-  } catch {
-    return false;
-  }
-}
-
 /** A person's minutes in the app not yet on the server (ROADMAP Stage 5 21f), kept as their meals are. */
 export function minutesFile(userId: string): TextStore {
   return keptFile(userId, `minutes-${userId}.json`, `minutes-${userId}.unread.json`);
@@ -88,28 +31,38 @@ export function minutesFile(userId: string): TextStore {
  *  integrity H1). So the writes of one file take turns, each in the order it was asked, whoever asks. */
 const writing = new Map<string, Promise<void>>();
 
-/** `emptyRemoves`: an empty write removes the file, in its turn (the photo meal, saved or thrown away). */
-function keptFile(userId: string, name: string, unread: string, emptyRemoves = false): TextStore {
+/** `emptyRemoves`: an empty write removes the file, in its turn (the photo meal, saved or thrown away). `folder`: where it
+ *  is kept, the documents folder unless said; `mayKeep`: asked before each read and write, and where it says no nothing is
+ *  written (an iPhone's health files, `watch/healthFiles.ts`). */
+export function keptFile(
+  userId: string,
+  name: string,
+  unread: string,
+  { emptyRemoves = false, folder = () => Paths.document, mayKeep }: { emptyRemoves?: boolean; folder?: () => Directory; mayKeep?: () => Promise<boolean> } = {},
+): TextStore {
   const writeNow = async (text: string): Promise<void> => {
+    const allowed = mayKeep === undefined || (await mayKeep());
     // Their account was deleted: nothing of theirs is written back.
     if (isForgotten(userId)) return;
-    const next = new File(Paths.document, `${name}.next`);
+    const next = new File(folder(), `${name}.next`);
     if (emptyRemoves && text === "") {
       if (next.exists) next.delete();
-      const file = new File(Paths.document, name);
+      const file = new File(folder(), name);
       if (file.exists) file.delete();
       return;
     }
+    if (!allowed) throw new Error("these files may not be written on this phone");
     if (next.exists) next.delete();
     next.create();
     next.write(text);
-    await next.move(new File(Paths.document, name), { overwrite: true });
+    await next.move(new File(folder(), name), { overwrite: true });
   };
   return {
     read: async () => {
-      const file = new File(Paths.document, name);
+      if (mayKeep !== undefined) await mayKeep();
+      const file = new File(folder(), name);
       if (file.exists) return await file.text();
-      const next = new File(Paths.document, `${name}.next`);
+      const next = new File(folder(), `${name}.next`);
       return next.exists ? await next.text() : null;
     },
     write: (text) => {
@@ -127,7 +80,7 @@ function keptFile(userId: string, name: string, unread: string, emptyRemoves = f
     // The last file that could not all be read, kept as it was.
     aside: (text) => {
       if (isForgotten(userId)) return Promise.resolve();
-      const kept = new File(Paths.document, unread);
+      const kept = new File(folder(), unread);
       if (kept.exists) kept.delete();
       kept.create();
       kept.write(text);
@@ -153,6 +106,6 @@ export function removeCachedPhoto(uri: string): void {
  *  are, to a second file moved over the first, so an app closed mid-write still holds the meal (food
  *  hunt C5): it was deleted first and written after. */
 export function photoSheetFile(userId: string): TextStore {
-  const { read, write } = keptFile(userId, `photo-meal-${userId}.json`, `photo-meal-${userId}.unread.json`, true);
+  const { read, write } = keptFile(userId, `photo-meal-${userId}.json`, `photo-meal-${userId}.unread.json`, { emptyRemoves: true });
   return { read, write };
 }

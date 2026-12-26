@@ -9,7 +9,7 @@ import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
 import { legalUrl } from "../screens/legalLinks";
-import { othersWatchedHere, watchFile } from "../screens/food/fileStore";
+import { othersWatchedHere, watchFile } from "./healthFiles";
 import type { TextStore } from "../screens/food/outbox";
 import { runTimeZone } from "../screens/running/recorder";
 import { runName, runWhen } from "../screens/running/runWords";

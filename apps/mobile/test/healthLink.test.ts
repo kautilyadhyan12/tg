@@ -409,6 +409,69 @@ describe("one Disconnect, wherever it is pressed", () => {
   });
 });
 
+// The two extra passes over watch data (40f, L10): an iPhone keeps KWAZO's permission, so what the phone keeps is all there is.
+describe("Disconnect on a phone with no room left", () => {
+  /** A phone that cannot write until something is taken away (`frees`), or not at all. */
+  const fullPhone = (text: string, frees: boolean) => {
+    const file: { text: string | null } = { text };
+    let room = false;
+    return {
+      file,
+      store: {
+        read: () => Promise.resolve(file.text),
+        write: (t: string) => {
+          if (t === "") {
+            file.text = null;
+            room = frees;
+            return Promise.resolve();
+          }
+          if (!room) return Promise.reject(new Error("no space left on device"));
+          file.text = t;
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+  const connected = JSON.stringify({ version: 1, connected: true, weightAsked: true });
+  const iPhone = () => {
+    const p = phone();
+    p.native.unasked = () => Promise.resolve([]);
+    p.native.disconnect = () => Promise.resolve(true);
+    p.state.granted = [...RUNS, READ_STEPS];
+    return p;
+  };
+
+  it.each([[true], [false]])("their file taken away makes room (%s): disconnected, and still so when KWAZO is opened again", async (frees) => {
+    const p = iPhone();
+    const file = fullPhone(connected, frees);
+    const ravi = personOn(p, RAVI, file);
+    await ravi.link.start();
+    expect(await ravi.link.disconnect()).toBe(true);
+    expect(ravi.link.view().connected).toBe(false);
+    const again = personOn(p, RAVI, file);
+    await again.link.start();
+    expect(again.link.view().connected).toBe(false);
+  });
+
+  it("nothing can be kept or taken away: it says so, and they are connected still, as they would be when it is opened again", async () => {
+    const p = iPhone();
+    const file = { file: { text: connected as string | null }, store: { read: () => Promise.resolve(connected), write: () => Promise.reject(new Error("no space left on device")) } };
+    const ravi = personOn(p, RAVI, file);
+    await ravi.link.start();
+    expect(await ravi.link.disconnect()).toBe(false);
+    expect(ravi.link.view().connected).toBe(true);
+  });
+
+  it("on Android the permission itself is taken back: disconnected, whatever could be kept", async () => {
+    const p = phone();
+    const file = { file: { text: connected as string | null }, store: { read: () => Promise.resolve(connected), write: () => Promise.reject(new Error("no space left on device")) } };
+    const ravi = personOn(p, RAVI, file);
+    await ravi.link.start();
+    expect(await ravi.link.disconnect()).toBe(true);
+    expect(p.state.disconnects).toBe(1);
+  });
+});
+
 describe("the person's own file", () => {
   it("set up for runs before one Set up (40a's runs file says connected): set up for both, with no second press", async () => {
     const p = phone();

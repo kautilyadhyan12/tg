@@ -78,6 +78,10 @@ export const runs = pgTable(
     // and by its Android package name; both empty for a run recorded in KWAZO. Its source is 'health_connect'.
     fromApp: text("from_app"),
     fromPackage: text("from_package"),
+    // 0300 (ROADMAP 40f): the start its phone sent, kept only where the run was moved back because that phone's clock was
+    // ahead (`startedAtKept`): two runs are weighed as one by the starts sent. And whether the person named it themselves.
+    sentStartedAt: timestamp("sent_started_at", { withTimezone: true }),
+    renamed: boolean("renamed").notNull().default(false),
   },
   (t) => [
     index("runs_user_started_idx").on(t.userId, t.startedAt.desc()),
@@ -124,8 +128,19 @@ export const runRemovedIds = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     removedAt: timestamp("removed_at", { withTimezone: true }).notNull().defaultNow(),
+    // 0300 (ROADMAP 40f): when the deleted run began and ended, and whether it counted (`RUN_COUNTS_FROM_M`), so another
+    // app's copy of it never comes back; all empty for a copy a KWAZO run took the place of, and for one deleted before.
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    counted: boolean("counted"),
   },
-  (t) => [index("run_removed_ids_user_idx").on(t.userId)],
+  (t) => [
+    index("run_removed_ids_user_idx").on(t.userId),
+    check(
+      "run_removed_ids_times_check",
+      sql`(${t.startedAt} IS NULL AND ${t.endedAt} IS NULL AND ${t.counted} IS NULL) OR (${t.startedAt} IS NOT NULL AND ${t.endedAt} IS NOT NULL AND ${t.endedAt} >= ${t.startedAt} AND ${t.counted} IS NOT NULL)`,
+    ),
+  ],
 );
 
 export const savedRoutes = pgTable("saved_routes", {

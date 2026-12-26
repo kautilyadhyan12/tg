@@ -33,14 +33,14 @@ export function registerStepsRoutes(app: FastifyInstance, deps: StepsDeps): void
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  app.put("/v1/me/step-days", { preHandler: [app.authenticate, limit], bodyLimit: 16 * 1024 }, async (req, reply) => {
+  app.put("/v1/me/step-days", { preHandler: [app.authenticate, limit], bodyLimit: 16 * 1024, config: { objectMembersMost: 100 } }, async (req, reply) => {
     const body = parseOr400(stepDaysRequestSchema, req.body, req, reply);
     if (body === null) return;
     // The days' zone by today's name (item 42: "Asia/Calcutta" is kept as "Asia/Kolkata"); one the database does not know
     // keeps none.
     const zone = await knownTimeZone(deps.sql, body.zone);
-    const kept = zone === null ? 0 : await saveStepDays(deps.sql, authedUserId(req), { ...body, zone }, (deps.now ?? (() => new Date()))());
-    const answer: StepDaysResponse = { kept, ignored: body.days.length - kept };
+    const { kept, taken } = zone === null ? { kept: 0, taken: [] } : await saveStepDays(deps.sql, authedUserId(req), { ...body, zone }, (deps.now ?? (() => new Date()))());
+    const answer: StepDaysResponse = { kept, ignored: body.days.length - kept, ...(taken.length < kept ? { taken } : {}) };
     return reply.status(200).send(answer);
   });
 }
