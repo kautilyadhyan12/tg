@@ -982,7 +982,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 39b. [x] **Share a workout** — merged 2026-12-07 (PR #760).
     - 39c. [x] **Share a meal** — merged 2026-12-07 (PR #763).
     - 39d. [x] **Straight into an Instagram story** — merged 2026-12-08 (PR #767).
-    - 39e. [ ] **Share's two extra passes** (security, data integrity) over 39a to 39d, and their fixes: `reviews/share-security.md` and `share-integrity.md` in feature folder 2, a fresh terminal each (Kd, 2026-12-08: later). Risky.
+    - 39e. [x] **Share's two extra passes** — merged 2026-12-26 (PR #913).
 43. **What the first testers said** (Kd, 2026-12-20, `rulings/2026-12-20-43-testers-plan.md`; planned with his drawings, feature folder 2's `reviews/2026-12-20-testers-drawing/`, his pictures in its `new/`; `handoff/2026-12-20-43-testers-plan.md` before any plan). Built as drawn, on Opus high, each from its brief in that folder's `reviews/43-briefs/` (`RULES.md` first); in the order Kd gives.
     - 43a. [x] **The Dashboard as drawn** — merged 2026-12-21 (PR #864).
     - 43b. [x] **Setup in four screens, one agreement**, merged 2026-12-21 (PR #865).

@@ -5,7 +5,7 @@
     <package android:name="com.instagram.android" />
   </queries>
   <application>
-    <!-- Hands Instagram the card's pictures, which are in this app's cache, one by one: never open to any app, and each
+    <!-- Hands Instagram the card's pictures, from the cards' own folder of this app's cache, one by one: never open to any app, and each
          address is readable only by the app it is given to. -->
     <provider
       android:name=".InstagramStoryFileProvider"

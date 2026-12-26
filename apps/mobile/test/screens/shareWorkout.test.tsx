@@ -232,6 +232,31 @@ describe("the cards: the workout's page's own numbers", () => {
     expect(await card("sticker").findByTestId("share-figure-male-front")).toBeTruthy();
   });
 
+  it("a card saved with the figure kept on the phone, then the server says the other: that card was never saved, and nothing says it was (39e's re-check, N4)", async () => {
+    const figure = new File(Paths.document, `figure-${RAVI.id}.txt`);
+    figure.create();
+    figure.write("male");
+    let answer: (reply: Reply) => void = () => undefined;
+    const held = new Promise<Reply>((resolve) => {
+      answer = resolve;
+    });
+    await openShare(workoutServer(pushDay("hand"), { setup: () => held }).ask);
+    expect(await card("sticker").findByTestId("share-figure-male-front")).toBeTruthy();
+    await swipeTo(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Save to phone" }));
+    await act(async () => {
+      await fireEvent(await screen.findByTestId("share-picture"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 1080, height: 1920 } } });
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+    await act(async () => {
+      answer({ status: 200, body: { answers: { ...ANSWERS, gender: "female" }, plan: null, missing: ["goal"] } });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await card("sticker").findByTestId("share-figure-female-front")).toBeTruthy();
+    expect(screen.queryByText("Saved to your photos.")).toBeNull();
+  });
+
   it("the card is spoken with its time's word first: Time 42:10 (round one, L3)", async () => {
     await openShare(workoutServer(pushDay("hand")).ask);
     expect(screen.getByLabelText("Your photo card: Time 42:10, Push day, Iron House Fitness")).toBeTruthy();
