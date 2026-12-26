@@ -561,7 +561,7 @@ d("billing everyone on one day of the month (real Postgres)", () => {
         const theirs = await get(`/v1/orgs/${gymId}/my-membership/receipts/${String(number)}`, maysApp.cookies);
         expect(theirs.statusCode, `${kind}: ${theirs.body}`).toBe(200);
         // A build already on a phone refuses a receipt with a field it does not know: hers is sent as it always was (30a-i).
-        expect((JSON.parse(staffs.body) as { gym: unknown }).gym).toEqual({ name: "Bday Fee Receipt Gym", address: null, registeredName: "Bday Fitness LLC", taxNumbers: [{ label: "Tax ID", value: "94-2404110" }] });
+        expect((JSON.parse(staffs.body) as { gym: unknown }).gym).toEqual({ name: "Bday Fee Receipt Gym", address: null, registeredName: "Bday Fitness LLC", taxNumbers: [{ label: "Tax ID", value: "94-2404110" }], placeOfSupply: null, note: null });
         expect(JSON.parse(theirs.body)).toMatchObject({ kind: "payment", number });
         expect((JSON.parse(theirs.body) as { gym: unknown }).gym).toEqual({ name: "Bday Fee Receipt Gym", address: null });
         expect(theirs.body).not.toContain("document");

@@ -238,7 +238,7 @@ describe("what a business can have", () => {
 
   it("another country's kind is refused, but for one it already had", () => {
     const abn = { kind: "abn", label: null, value: "51 824 753 556", taxRateId: null } as const;
-    const held: TaxDetails = { registeredName: null, numbers: [abn] };
+    const held: TaxDetails = { registeredName: null, numbers: [abn], gstRegistration: null };
     expect(readTaxDetails(held, "GB")).toMatchObject({ ok: false, index: 0, problem: "kind_not_here" });
     expect(readTaxDetails(held, "GB", held)).toEqual({ ok: true, details: held });
     expect(readTaxDetails({ registeredName: null, numbers: [{ ...abn, value: "53 004 085 616" }] }, "GB", held)).toMatchObject({ ok: false, problem: "kind_not_here" });
@@ -254,7 +254,7 @@ describe("what a business can have", () => {
   it("two sets are the same only with the same name and the same numbers in the same order", () => {
     const gst = { kind: "gst_hst", label: null, value: "123456789 RT0001", taxRateId: null } as const;
     const qst = { kind: "qst", label: null, value: "1234567890 TQ0001", taxRateId: null } as const;
-    const both: TaxDetails = { registeredName: "Iron House Inc.", numbers: [gst, qst] };
+    const both: TaxDetails = { registeredName: "Iron House Inc.", numbers: [gst, qst], gstRegistration: null };
     expect(sameTaxDetails(both, { ...both, numbers: [{ ...gst }, { ...qst }] })).toBe(true);
     expect(sameTaxDetails(both, { ...both, numbers: [qst, gst] })).toBe(false);
     expect(sameTaxDetails(both, { ...both, numbers: [gst] })).toBe(false);
@@ -431,13 +431,13 @@ describe("a tax's own number, as it is kept", () => {
     const typedAs = (label: string) => readTaxDetails({ registeredName: null, numbers: [{ kind: "other", label, value: "555", taxRateId: null }] }, "CA", undefined, [fee]);
     for (const label of ["Bottle fee", "Bottle fee number", "Bottle", "TEST", "Fee number", "FSSAI Licence No.", "Udyam Registration No.", "KNLKNLKN"]) {
       const got = typedAs(label);
-      expect([label, got]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [plain(label, "555")] } }]);
+      expect([label, got]).toEqual([label, { ok: true, details: { registeredName: null, numbers: [plain(label, "555")], gstRegistration: null } }]);
       if (got.ok) expect(numberOfTax(got.details.numbers, "CA", fee), label).toBeNull();
     }
   });
   const typed = (over: Partial<TaxNumber>) => ({ registeredName: null, numbers: [{ ...own(fee, "555"), ...over }] });
   it("is called by the tax's name, whatever was sent, however long the name; one whose tax is gone is refused", () => {
-    expect(readTaxDetails(typed({ label: "GSTIN" }), "CA", undefined, [fee])).toEqual({ ok: true, details: { registeredName: null, numbers: [own(fee, "555")] } });
+    expect(readTaxDetails(typed({ label: "GSTIN" }), "CA", undefined, [fee])).toEqual({ ok: true, details: { registeredName: null, numbers: [own(fee, "555")], gstRegistration: null } });
     const long = tax(4, "A tax with a name of thirty ch");
     expect(readTaxDetails(typed({}), "CA", undefined, [long])).toMatchObject({ ok: true, details: { numbers: [{ label: "A tax with a name of thirty ch number" }] } });
     expect(readTaxDetails(typed({}), "CA", undefined, [tax(5, "Bottle fee")])).toMatchObject({ ok: false, index: 0, problem: "tax_gone" });
@@ -572,7 +572,7 @@ describe("a tax's own number, as it is kept", () => {
     const taxes = Array.from({ length: 10 }, (_, i) => tax(i, `Levy ${String(i)}`));
     const licences = Array.from({ length: LICENCE_NUMBERS_MAX }, (_, i) => ({ ...license, value: `L${String(i)}` }));
     const numbers = [...taxes.map((t, i) => own(t, String(i))), ...licences];
-    expect(readTaxDetails({ registeredName: null, numbers }, "US", undefined, taxes)).toEqual({ ok: true, details: { registeredName: null, numbers } });
+    expect(readTaxDetails({ registeredName: null, numbers }, "US", undefined, taxes)).toEqual({ ok: true, details: { registeredName: null, numbers, gstRegistration: null } });
     expect(readTaxDetails({ registeredName: null, numbers: [...numbers, { ...license, value: "L9" }] }, "US", undefined, taxes)).toMatchObject({ ok: false, problem: "too_many_licences" });
     // One who had more before the limit keeps them, and can add no more.
     const six = [...licences, { ...license, value: "L9" }];
@@ -604,7 +604,7 @@ describe("the business's own number, the taxes' and the licences' are told apart
 });
 
 describe("what the paper is called", () => {
-  const abn: TaxDetails = { registeredName: "Harbour Fitness Pty Ltd", numbers: [{ kind: "abn", label: null, value: "51 824 753 556", taxRateId: null }] };
+  const abn: TaxDetails = { registeredName: "Harbour Fitness Pty Ltd", numbers: [{ kind: "abn", label: null, value: "51 824 753 556", taxRateId: null }], gstRegistration: null };
   const line = (taxes: { name: string | null; pcm: number; included: boolean; minor: number }[]) => ({ name: "Towel", quantity: 1, unitPriceMinor: 1100, amounts: { listedMinor: 1100, discount: null, taxes, totalMinor: 1100 } });
   const gst = (name: string, minor = 100) => ({ name, pcm: 10_000, included: true, minor });
   const sale = (...lines: ReturnType<typeof line>[]) => ({ kind: "sale" as const, lines });
