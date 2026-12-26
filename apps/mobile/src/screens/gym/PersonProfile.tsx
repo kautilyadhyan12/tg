@@ -29,10 +29,11 @@ import { CommentsBox, useKeptComments, type KeptCommentsHook } from "./Comments"
 import { hasKeptWords } from "./commentsView";
 import { photoFiles, type PhotoFiles } from "./photoFiles";
 import { EditProfile } from "./EditProfile";
+import { FaceLarge } from "./FaceLarge";
 import { PersonCircle } from "./PersonCircle";
 import { askPicturesAgain } from "./personPictures";
 import { PhotoReport } from "./PhotoReport";
-import { PicturesAt, usePersonPicture } from "./usePersonPicture";
+import { PicturesAt, usePersonPicture, usePersonPictureFile } from "./usePersonPicture";
 import { personTrainingPath } from "@app/shared";
 import { TrainingPart, useTraining } from "./ProfileTraining";
 import { asFeed, countStats, noPostsLine, personPlacesPath, personPostsPath, placesLine, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
@@ -123,6 +124,9 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   const { session, state } = useSession();
   const isMe = state.kind === "in" && state.user.id === person.userId;
   const picture = usePersonPicture(person.userId);
+  // Their photo, the whole screen, by a press on their circle; letters open nothing.
+  const faceFile = usePersonPictureFile(person.userId);
+  const [faceLarge, setFaceLarge] = useState(false);
   const [photoBox, setPhotoBox] = useState(false);
   const [photoAsk, setPhotoAsk] = useState(false);
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
@@ -327,7 +331,19 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           <View>
             <View style={styles.head}>
               <View style={styles.faceRow}>
-                <PersonCircle person={person} size={92} tone="face" />
+                {faceFile === null ? (
+                  <PersonCircle person={person} size={92} tone="face" />
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={isMe ? "See your photo" : `See ${person.name}'s photo`}
+                    onPress={() => {
+                      setFaceLarge(true);
+                    }}
+                  >
+                    <PersonCircle person={person} size={92} tone="face" />
+                  </Pressable>
+                )}
                 {alone ? (
                   <View style={styles.grow}>
                     <Txt kind="h2">{person.name}</Txt>
@@ -499,6 +515,13 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           </Pressable>
         )}
       </View>
+      <FaceLarge
+        uri={faceFile}
+        open={faceLarge}
+        onClose={() => {
+          setFaceLarge(false);
+        }}
+      />
       <EditProfile
         open={photoBox}
         onClose={() => {

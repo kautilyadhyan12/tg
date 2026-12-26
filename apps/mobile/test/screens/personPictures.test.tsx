@@ -412,6 +412,23 @@ describe("the person's own page", () => {
 });
 
 describe("somebody else's photo", () => {
+  it("a press on their circle opens their photo the whole screen, and Close photo closes it; letters open nothing", async () => {
+    const server = fakeServer(routes({ [ASK]: () => ({ status: 200, body: { pictures: [picture(TOM, PIC)] } }) }));
+    await openTab(server.ask, "Updates");
+    await fireEvent.press(await screen.findByLabelText("See Tom B.'s profile"));
+    await fireEvent.press(await profile().findByLabelText("See Tom B.'s photo"));
+    expect(await screen.findByTestId("photo-viewer")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Close photo"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("photo-viewer")).toBeNull();
+    });
+    // Ravi has no photo: his circle is his letters, and is no button.
+    await fireEvent.press(profile().getByLabelText("Back"));
+    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    await profile().findByText("Words of Ravi K.");
+    expect(profile().queryByLabelText(/See your photo|'s photo$/)).toBeNull();
+  });
+
   it("is reported from their page with a reason, and then reads as reported; with none there is nothing to report", async () => {
     let reported = false;
     const server = fakeServer(

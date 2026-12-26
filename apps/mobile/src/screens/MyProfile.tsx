@@ -10,6 +10,7 @@ import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { AchievementsPage } from "./achievements/AchievementsPage";
 import { EditProfile } from "./gym/EditProfile";
+import { FaceLarge } from "./gym/FaceLarge";
 import { useMyPictureFile } from "./gym/MyPictureCircle";
 import { initialsOf } from "./gym/ptView";
 import { useMyPicture } from "./gym/myPicture";
@@ -112,9 +113,27 @@ const INSIDE = FACE - 10;
 function Face({ name }: { name: string }) {
   const uri = useMyPictureFile(true);
   const [broken, setBroken] = useState<string | null>(null);
+  const [large, setLarge] = useState(false);
+  if (uri === null || uri === broken) {
+    return (
+      <View testID="my-face" style={styles.face}>
+        <Txt colour="orange" numberOfLines={1} fit style={styles.faceLetters}>
+          {initialsOf(name)}
+        </Txt>
+      </View>
+    );
+  }
   return (
-    <View testID="my-face" style={styles.face}>
-      {uri !== null && uri !== broken ? (
+    <>
+      <Pressable
+        testID="my-face"
+        accessibilityRole="button"
+        accessibilityLabel="See your photo"
+        onPress={() => {
+          setLarge(true);
+        }}
+        style={styles.face}
+      >
         <Image
           source={{ uri }}
           resizeMode="cover"
@@ -124,12 +143,15 @@ function Face({ name }: { name: string }) {
           }}
           style={styles.facePicture}
         />
-      ) : (
-        <Txt colour="orange" numberOfLines={1} fit style={styles.faceLetters}>
-          {initialsOf(name)}
-        </Txt>
-      )}
-    </View>
+      </Pressable>
+      <FaceLarge
+        uri={uri}
+        open={large}
+        onClose={() => {
+          setLarge(false);
+        }}
+      />
+    </>
   );
 }
 
