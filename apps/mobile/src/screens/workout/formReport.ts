@@ -226,7 +226,7 @@ export function reportOf(exercise: string, workout: readonly FormSet[], files: R
   const held = heldOf(judged.flatMap((s) => s.numbers ?? []), files);
   const told = toldOf(judged, own.length > 1, files);
   const shown = told.slice(0, STOOD_MOST);
-  const quiet = shown.length > 0 ? null : quietRow(judged);
+  const quiet = shown.length > 0 ? null : quietRow(judged, held);
   return {
     score,
     grade: gradeWords(score) ?? "No form score",
@@ -352,13 +352,20 @@ function slowerFinish(judged: readonly Judged[], several: boolean): Told[] {
 
 /** With nothing that stood out: that every rep matched, said only where every rep of every set was compared and lost nothing. Reps that lost
  *  a point or two, inside the camera's own misreading, came close. */
-function quietRow(judged: readonly Judged[]): StoodRow {
+function quietRow(judged: readonly Judged[], held: readonly Held[]): StoodRow {
   const row = (what: string, good: boolean): StoodRow => ({ key: "quiet", what, where: "", tone: good ? "good" : "note" });
   if (judged.every((s) => (s.check?.repsJudged ?? s.numbers?.range.length ?? 0) < 2)) return row("Do 2 or more reps in a set to compare them.", false);
-  // A set kept without its reps' numbers is known by its rounded score alone.
-  if (judged.some((s) => s.numbers === null && s.score !== null && s.score < HOLDS)) return row("Some reps did not match your best ones.", false);
-  const lost = (q: RepNumbers): boolean => repsOf(q).some((i) => scoreAt(q, i) < 100);
-  if (judged.some((s) => (s.numbers === null ? s.score !== null && s.score < 100 : lost(s.numbers)))) return row("Your reps came close to your best ones.", true);
+  // The least any rep scored; of a set kept without its reps' numbers, only its rounded score is known. A rep may have lost more than the
+  // camera misreads and have no row: a mistake whose name was not kept (the re-check, N1).
+  const least = Math.min(...judged.flatMap((s) => { const q = s.numbers; return q === null ? (s.score ?? []) : repsOf(q).map((i) => scoreAt(q, i)); }));
+  if (least < HOLDS) return row("Some reps did not match your best ones.", false);
+  // One that lost a point or two was held against others.
+  if (least < 100) return row("Your reps came close to your best ones.", true);
+  // A lunge's two reps are one of each leg, and matched nothing (N2); and a rep seen in full by no one is compared with none.
+  if (judged.every((s) => s.numbers !== null) && !held.some((h) => h.part === "range")) {
+    const seen = judged.some((s) => s.numbers?.depth.some((d) => d !== null) === true);
+    return seen ? row("Do more reps in a set to compare them.", false) : row("The camera did not see your reps in full.", false);
+  }
   // Nor did the one rep of a set of one match another (round one, L3).
   if (judged.some((s) => s.score !== null && (s.numbers === null || s.numbers.range.length === 1))) return row("Your reps matched your best ones.", true);
   const all = judged.every((s) => s.numbers === null || s.numbers.depth.every((d) => d !== null));

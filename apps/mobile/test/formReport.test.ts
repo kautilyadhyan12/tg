@@ -153,6 +153,18 @@ describe("the worst thing first: a good rep called poor, or a number the camera 
     expect([curl(6), curl(7)]).toEqual([["range 6 of 6", "tempo 6 of 6"], ["range 7 of 7", "tempo 7 of 7", "stability 7 of 7"]]);
   });
 
+  it("points lost with no row to say why (a mistake whose name was not kept): never told that the reps came close (the re-check, N1)", () => {
+    const q = numbers(8, { technique: at(numbers(8).technique ?? [], { 4: 50, 6: 50 }) });
+    expect(report([setOf(q, { check: null })]).stood).toEqual([{ key: "quiet", what: "Some reps did not match your best ones.", where: "", tone: "note" }]);
+  });
+
+  it("nothing compared, nothing said to have matched: a lunge's two reps are one of each leg (N2), and eight reps nobody saw in full", () => {
+    const lunge = (n: number) => rows([setOf(numbers(n, { stability: null, technique: null }), { exercise: "barbell_forward_lunge" })]);
+    expect([lunge(2), lunge(3), lunge(4)]).toEqual([["Do more reps in a set to compare them."], ["Do more reps in a set to compare them."], ["Every rep matched your best one."]]);
+    const gone = numbers(8).depth.map(() => null);
+    expect(rows([setOf(numbers(8, { depth: gone, back: gone, outMs: gone, backMs: gone }))])).toEqual(["The camera did not see your reps in full."]);
+  });
+
   it("a set of one rep beside a set of eight: that one rep matched no other, so not every rep did", () => {
     expect(rows([setOf(numbers(1)), setOf(numbers(8))])).toEqual(["Your reps matched your best ones."]);
   });

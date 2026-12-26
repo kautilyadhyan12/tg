@@ -6537,7 +6537,7 @@ else reads them, and the movement's proof does not run for a change of words.
   first three are what the others are held to, and count as held); where reps may be of two sides, each compared with its own side's alone, Range from four and Stability from seven, since which was whose is not
   kept. So a tile may say "of 33" beside "of 34", and one with nothing to compare is left out.
 - **With nothing to say**: "Every rep matched your best one.", only where every rep was compared and lost nothing; "Your reps came close to your best ones." where some lost a point or
-  a few; with one rep a set, "Do 2 or more reps in a set to compare them."; and no Next time.
+  a few; with one rep a set, "Do 2 or more reps in a set to compare them.", and with too few to compare, "Do more reps in a set to compare them."; and no Next time.
 - **The waves:** as wide as `outMs` and `backMs`, as tall as `depth`, down only as far as `back` where that is short of its movement's room; the pause between two reps is drawn short; at most 20 on a
   strip. A rep the camera did not see in full is a grey mark, said under the waves.
 - **The picture** is the camera question's own (`tracked`), its clip's wall and floor run to the phone's edges, so that a tall picture is never a column on black. The tags
