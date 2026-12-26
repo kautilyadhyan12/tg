@@ -238,6 +238,7 @@ export function createWatchRuns(opts: {
     const status = native.status();
     if (status === "none") return "none";
     if (status !== "available") return "update";
+    if (link.view().connected === null) return "loading";
     if (link.view().connected !== true) return "off";
     const granted: unknown = await native.granted().catch((): string[] => []);
     return Array.isArray(granted) && granted.includes(READ_EXERCISE) ? "on" : "blocked";

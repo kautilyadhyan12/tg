@@ -17,6 +17,7 @@ const extra = { copyName: "Feature 2", apiUrl: "http://localhost:3000", webUrl: 
 const ASHA = { ...RAVI, id: "2c9e7d41-5a3b-4f6e-8d2c-1b0a9f8e7d6c", email: "asha@example.com", displayName: "Asha" };
 const GARMIN = "com.garmin.android.apps.connectmobile";
 const READ_EXERCISE = "android.permission.health.READ_EXERCISE";
+const READ_DISTANCE = "android.permission.health.READ_DISTANCE";
 const DAY = 86_400_000;
 
 interface Held {
@@ -48,6 +49,7 @@ interface Health {
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
+const wholeRun = health.whole;
 /** Where the phone keeps the health files: an iPhone in a folder of their own (`watch/healthFiles.ts`). */
 const healthAt = () => (Platform.OS === "ios" ? "health/" : "");
 
@@ -77,6 +79,7 @@ beforeEach(async () => {
     return { remove: () => undefined };
   });
   health.reset();
+  health.whole = wholeRun;
   health.missing = false;
   for (const who of [RAVI.id, ASHA.id]) {
     for (const kind of ["watch-runs", "steps", "health-connect", "weight"]) for (const name of [`${kind}-${who}.json`, `${kind}-${who}.unread.json`]) phoneRunFiles.remove(name);
@@ -283,6 +286,30 @@ describe("what stands in the way, with the button that clears it", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Allow runs" }));
     expect(await screen.findByText("1 run added.")).toBeTruthy();
     expect([health.allAsks, health.asked]).toEqual([1, 1]);
+  });
+
+  // 40f: with Distance off no run without a map can be added. The person puts it right from this box.
+  it("Distance left off in Android's box: the runs are listed with why, never as no new runs; Allow Distance asks Android, and they come in", async () => {
+    health.allows = [READ_EXERCISE];
+    health.held = [garminRun("hc-1", 1), garminRun("hc-2", 2)];
+    health.whole = (s) => ({ ...(wholeRun(s) as object), ...(health.granted.includes(READ_DISTANCE) ? {} : { distance: [] }) });
+    const s = watchServer();
+    await openRunning(s);
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up runs from a watch" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Set up" }));
+    expect(await screen.findByText("Connected. No runs added.")).toBeTruthy();
+    expect(screen.getByText("2 runs weren't added")).toBeTruthy();
+    expect(screen.getAllByText("Allow Distance in Google Health Connect to add this run.")).toHaveLength(2);
+    expect(s.sent).toEqual([]);
+    // Said no in Android's box: still off, and where to turn it on.
+    await fireEvent.press(screen.getByRole("button", { name: "Allow Distance" }));
+    expect(await screen.findByText("Distance is still off. Turn it on for KWAZO in Google Health Connect settings.")).toBeTruthy();
+    health.allows = [READ_EXERCISE, READ_DISTANCE];
+    await fireEvent.press(screen.getByRole("button", { name: "Allow Distance" }));
+    expect(await screen.findByText("2 runs added.")).toBeTruthy();
+    expect(screen.queryByText("2 runs weren't added")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow Distance" })).toBeNull();
+    expect(screen.queryByText(/still off/)).toBeNull();
   });
 
   it("a phone that cannot count steps: Set up says runs alone, as before steps", async () => {

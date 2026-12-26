@@ -17,7 +17,7 @@ import { createHealthLink, type HealthLink } from "../src/watch/healthLink";
 import type { HealthNative } from "../src/watch/healthNative";
 import { READ_STEPS, createSteps, type StepsSent } from "../src/watch/stepsSync";
 import { READ_EXERCISE, createWatchRuns, type AppRunSent, type MapSent } from "../src/watch/watchSync";
-import { READ_WEIGHT } from "../src/watch/weightSync";
+import { READ_WEIGHT, createWeighIns } from "../src/watch/weightSync";
 
 const RAVI = "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a";
 const ASHA = "3e9d1f20-8c4b-4a7e-b5d6-0f1e2d3c4b5a";
@@ -469,6 +469,27 @@ describe("Disconnect on a phone with no room left", () => {
     await ravi.link.start();
     expect(await ravi.link.disconnect()).toBe(true);
     expect(p.state.disconnects).toBe(1);
+  });
+});
+
+// 40f's walk: the Dashboard asked for steps as the app opened, and for a moment said "Set up" to somebody set up long ago.
+describe("before the phone has read whether the person is set up", () => {
+  it("a page that asks early is told nothing yet, never that they are not set up", async () => {
+    const p = phone();
+    p.state.granted = [...RUNS, READ_STEPS, READ_WEIGHT];
+    let read: (text: string) => void = () => undefined;
+    const slow = { file: { text: null as string | null }, store: { read: () => new Promise<string | null>((ok) => { read = ok; }), write: () => Promise.resolve() } };
+    const link = createHealthLink({ userId: RAVI, native: p.native, store: slow.store });
+    const watch = createWatchRuns({ userId: RAVI, native: p.native, store: memory().store, send: () => Promise.resolve({ kind: "added" }), sendMap: () => Promise.resolve({ kind: "added" }), now: () => NOW, nameByHour: () => "Morning Run", timeZone: () => "Asia/Kolkata", link });
+    const steps = createSteps({ native: p.native, store: memory().store, send: () => Promise.resolve({ kind: "sent" }), now: () => NOW, timeZone: () => "Asia/Kolkata", link });
+    const weight = createWeighIns({ userId: RAVI, native: p.native, store: memory().store, send: () => Promise.resolve({ kind: "sent", added: 0 }), now: () => NOW, link });
+    const starting = [watch.start(), steps.start(), weight.start()];
+    await Promise.all([watch.bring(false), steps.read(false), weight.read(false)]);
+    await Promise.all([watch.recheck(), steps.recheck(), weight.recheck()]);
+    expect([watch.view().phase, steps.view().phase, weight.view().phase]).toEqual(["loading", "loading", "loading"]);
+    read(JSON.stringify({ version: 1, connected: true, weightAsked: true, weightAllowed: true }));
+    await Promise.all(starting);
+    expect([watch.view().phase, steps.view().phase, weight.view().phase]).toEqual(["on", "on", "on"]);
   });
 });
 

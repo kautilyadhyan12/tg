@@ -177,6 +177,8 @@ export function createSteps(opts: {
     const status = native.stepsStatus();
     if (status === "none") return "none";
     if (status !== "available") return "update";
+    // Not read yet: nothing is known of it, and a page that asks early never says "Set up" to somebody set up (40f).
+    if (link.view().connected === null) return "loading";
     if (link.view().connected !== true) return "off";
     const granted: unknown = await native.granted().catch((): string[] => []);
     return Array.isArray(granted) && granted.includes(READ_STEPS) ? "on" : "blocked";

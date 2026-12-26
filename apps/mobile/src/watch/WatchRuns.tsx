@@ -5,6 +5,7 @@
 // does not come.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { HEALTH_CONNECT } from "@app/shared";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
@@ -19,7 +20,7 @@ import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, SetUpStep, useHealthLink } from "./HealthConnectSetUp";
 import { healthStoreName } from "./healthName";
 import { healthNative } from "./healthNative";
-import { appRunSender, createWatchRuns, mapSender, type WatchRuns, type WatchView } from "./watchSync";
+import { appRunSender, createWatchRuns, distanceOff, mapSender, type WatchRuns, type WatchView } from "./watchSync";
 
 const WatchContext = createContext<WatchRuns | null>(null);
 
@@ -81,8 +82,11 @@ export function useWatchRuns(): { watch: WatchRuns | null; view: WatchView } {
  *  take the place of its app's): everything read from the person's runs is read again. */
 export const watchRunsChanged = (view: WatchView): number => view.added + view.mapped;
 
-/** "3 runs added." */
-export const addedWords = (added: number): string => (added === 0 ? "No new runs." : added === 1 ? "1 run added." : `${String(added)} runs added.`);
+/** "3 runs added."; with none, "No runs added." where the box lists some that weren't: new runs there were. */
+export const addedWords = (added: number, notAdded = 0): string => (added === 0 ? (notAdded > 0 ? "No runs added." : "No new runs.") : added === 1 ? "1 run added." : `${String(added)} runs added.`);
+
+/** Whether a run waits because KWAZO may not read distances (Android alone says so: `distanceOff`). */
+const needsDistance = (view: WatchView): boolean => view.notBrought.some((run) => run.message === distanceOff(HEALTH_CONNECT));
 
 /** What the row says under its name. */
 function rowWords(view: WatchView): string {
@@ -151,19 +155,19 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
     const answer = await watch.connect();
     if (answer === "on") {
       const last = watch.view().last;
-      setSaid(watch.view().stopped ? "Connected. Some runs couldn't be added yet. KWAZO will try again next time you open the app." : `Connected. ${addedWords(last?.added ?? 0)}`);
+      setSaid(watch.view().stopped ? "Connected. Some runs couldn't be added yet. KWAZO will try again next time you open the app." : `Connected. ${addedWords(last?.added ?? 0, watch.view().notBrought.length)}`);
     }
     return answer;
   };
-  /** Allow, where runs were left off: Android's box for runs alone. */
+  /** Allow, where runs or their distance were left off: Android's box for what runs need, showing only what is not allowed. */
   const allow = () => {
     if (watch === null) return;
     setBusy(true);
     setSaid(null);
     void watch.allow().then((answer) => {
       setBusy(false);
-      setRefused(answer === "refused");
-      if (answer === "on") setSaid(addedWords(watch.view().last?.added ?? 0));
+      setRefused(answer === "refused" || needsDistance(watch.view()));
+      if (answer === "on") setSaid(addedWords(watch.view().last?.added ?? 0, watch.view().notBrought.length));
     });
   };
   const checkNow = () => {
@@ -171,7 +175,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
     setSaid(null);
     void watch.bring(true).then((added) => {
       if (added === null) return;
-      setSaid(watch.view().stopped ? "Couldn't check every run. KWAZO will try again next time you open the app." : addedWords(added));
+      setSaid(watch.view().stopped ? "Couldn't check every run. KWAZO will try again next time you open the app." : addedWords(added, watch.view().notBrought.length));
     });
   };
   const openSettings = () => {
@@ -215,7 +219,7 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
               Checking for runs…
             </Txt>
           ) : said !== null ? (
-            <Txt kind="small" colour="goodText">
+            <Txt kind="small" colour={view.last?.added === 0 && view.notBrought.length > 0 ? "textSoft" : "goodText"}>
               {said}
             </Txt>
           ) : view.stopped ? (
@@ -227,6 +231,11 @@ export function WatchRunsSheet({ open, onClose }: { open: boolean; onClose: () =
           ) : null}
           <Button kind="plain" label="Check now" wide disabled={view.bringing} onPress={checkNow} />
           <NotBroughtList view={view} />
+          {/* The runs that wait for it are named just above: Android's own box asks for it here (40f's walk). */}
+          {needsDistance(view) ? <Button label="Allow Distance" wide busy={busy} onPress={allow} /> : null}
+          {needsDistance(view) && refused ? (
+            <Txt kind="small" colour="badText">{`Distance is still off. Turn it on for KWAZO in ${HC} settings.`}</Txt>
+          ) : null}
           {/* Apple never says what it lets KWAZO read: a run that does not come is checked there (41f-i). */}
           {iPhone ? <Txt kind="small" colour="textSoft">{`Missing a run? Check that KWAZO is allowed to read Workouts in ${HC}.`}</Txt> : null}
           <Button kind="link" label={iPhone ? `Open ${HC}` : `${HC} settings`} say={iPhone ? `Open ${HC}` : `Open ${HC} settings`} style={styles.centred} onPress={openSettings} />
