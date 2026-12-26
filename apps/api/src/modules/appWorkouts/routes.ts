@@ -76,7 +76,10 @@ export function registerAppWorkoutRoutes(app: FastifyInstance, deps: AppWorkoutR
     redis: deps.redis,
   });
 
-  app.post("/v1/training/app-workouts", { onRequest: [app.authenticate, saveLimit], bodyLimit: 1024 * 1024 }, async (req, reply) => {
+  // The biggest real one (its most heart rates and pauses) is about 100 KB, with twelve names in all: a body of names the
+  // route does not know is refused from its text, before it is parsed (the two extra passes over watch data, security H1).
+  const save = { onRequest: [app.authenticate, saveLimit], bodyLimit: 256 * 1024, config: { objectMembersMost: 64 } };
+  app.post("/v1/training/app-workouts", save, async (req, reply) => {
     const input = parseOr400(saveAppWorkoutRequestSchema, req.body, req, reply);
     if (input === null) return reply;
     // The body's id is read in lower case (`saveAppWorkoutRequestSchema`): the key is compared the same way (round one, L4).

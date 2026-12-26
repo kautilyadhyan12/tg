@@ -191,6 +191,24 @@ check(AppleHealthReads.stepDay(day, nil, kolkata) == nil, "a day with no steps i
 check(AppleHealthReads.stepDay(day, -3, kolkata) == nil, "a total under nothing is left out")
 check(AppleHealthReads.stepDay(day, .nan, kolkata) == nil, "a total that is no number is left out")
 
+// The folder of health files is kept out of the person's backups (40f): marked by the module's own code and read back from
+// the disk, the mark still there once a file has been written into it and another moved over that one, as the app does.
+let health = FileManager.default.temporaryDirectory.appendingPathComponent("kwazo health \(UUID().uuidString)", isDirectory: true)
+try? FileManager.default.createDirectory(at: health, withIntermediateDirectories: true)
+check(!BackupMark.isOut(health.path), "a folder nobody marked would be backed up")
+check(BackupMark.keepOut(health.absoluteString), "the folder of health files is marked out of the backup")
+let kept = health.appendingPathComponent("steps.json")
+let next = health.appendingPathComponent("steps.json.next")
+try? "one".write(to: kept, atomically: false, encoding: .utf8)
+try? "two".write(to: next, atomically: false, encoding: .utf8)
+try? FileManager.default.removeItem(at: kept)
+try? FileManager.default.moveItem(at: next, to: kept)
+check((try? String(contentsOf: kept, encoding: .utf8)) == "two", "the file moved over the old one is the one read")
+check(BackupMark.isOut(health.path), "the folder is still out of the backup after its files changed")
+check(!BackupMark.keepOut("https://example.com/health"), "an address that is no file's is never said to be marked")
+check(!BackupMark.keepOut(health.appendingPathComponent("not there").absoluteString), "a folder that is not there is never said to be marked")
+try? FileManager.default.removeItem(at: health)
+
 // Every kind the iPhone SDK names, as "HKWorkoutActivityTypeRunning": named in the rules, by its Swift name ("running").
 if CommandLine.arguments.count > 1 {
   let listed = Set(kinds.map { $0.0 })

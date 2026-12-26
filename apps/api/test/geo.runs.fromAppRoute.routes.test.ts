@@ -340,6 +340,27 @@ d("a watch run's map, asked for on its page (real Postgres)", () => {
     });
   });
 
+  // The re-check of the two extra passes over watch data (40f, N1).
+  it("a watch's app said 150 m, so another app's copy of the run was kept beside it: its map makes it the run, and the copy gives way with what the person had put on it", async () => {
+    const runner = await makeUser();
+    const other = await makeUser();
+    const short = watchRun(5 * HOUR, { distanceM: 150 });
+    const copy: SaveAppRunRequest = { ...short, runId: randomUUID(), startedAt: new Date(Date.parse(short.startedAt) + 4000).toISOString(), distanceM: 3200, app: { id: "com.strava", name: "Strava" } };
+    await saved(runner.cookies, short);
+    await saved(runner.cookies, copy);
+    await saved(other.cookies, { ...copy, runId: randomUUID() });
+    const res = await inject({ method: "PATCH", url: `/v1/geo/runs/${copy.runId}`, body: { name: "Race day", effort: 8, note: "Windy" }, cookies: runner.cookies });
+    expect(res.statusCode, res.body).toBe(200);
+    await added(runner.cookies, withRoute(short));
+    const mine = async (userId: string) => (await sql<{ id: string }[]>`SELECT id FROM runs WHERE user_id = ${userId}`).map((r) => r.id);
+    expect(await mine(runner.id)).toEqual([short.runId]);
+    expect(await detail(runner.cookies, short.runId)).toMatchObject({ name: "Race day", effort: 8, note: "Windy" });
+    expect((await sql<{ total_xp: number }[]>`SELECT total_xp FROM user_xp WHERE user_id = ${runner.id}`)[0]?.total_xp).toBe(50);
+    // Read again from Health Connect, the copy stays out; and nobody else's run at that time is touched.
+    expect((await inject({ method: "POST", url: "/v1/geo/runs/from-app", body: copy, cookies: runner.cookies, key: copy.runId })).statusCode).toBe(410);
+    expect((await mine(other.id)).length).toBe(1);
+  });
+
   describe("what is refused", () => {
     it("without signing in", async () => {
       const run = watchRun(HOUR);

@@ -7,6 +7,7 @@
 // kept before, a workout recorded in KWAZO, a run) is not kept, nor one they deleted, from any app. On the way out
 // (`shown`): one recorded in KWAZO, or a run, saved AFTER the watch's copy takes its place, since KWAZO's own is the one
 // with its sets.
+import { APP_PLAIN_WORKOUT } from "@app/shared";
 import type { Sql, TransactionSql } from "postgres";
 import { RUN_COUNTS_FROM_M } from "../gamification/xp.js";
 
@@ -63,7 +64,9 @@ const BEFORE = "12 hours";
  *  (`mostlyOverlaps`: their shared time is more than none and at least half of the longer one's). A KWAZO workout ends at
  *  `ended_at`, or its start and its length where it kept no end; a run at its start and its longer time. Only a run that
  *  counts (as the streak counts it: `RUN_COUNTS_FROM_M` and worked out) takes a gym workout's place: a run that counts
- *  nowhere would take the day out of the streak and the totals with it (round one, L1). */
+ *  nowhere would take the day out of the streak and the totals with it (round one, L1). A counting run the person deleted
+ *  still stands for its copy saved with no kind of its own (`APP_PLAIN_WORKOUT`: Strava's plain "Workout" of a run), which
+ *  is that run told again and never shows in its place (40f, H1); a strength session it hid shows again. */
 export const shown = (sql: Db) => sql`
   NOT EXISTS (
     SELECT 1 FROM (
@@ -75,6 +78,11 @@ export const shown = (sql: Db) => sql`
       FROM runs r
       WHERE r.user_id = a.user_id AND r.started_at > a.started_at - ${BEFORE}::interval AND r.started_at < a.ended_at
         AND r.distance_m >= ${RUN_COUNTS_FROM_M} AND r.run_calc_version IS NOT NULL
+      UNION ALL
+      SELECT d.started_at AS s, d.ended_at AS e
+      FROM run_removed_ids d
+      WHERE a.kind = ${APP_PLAIN_WORKOUT} AND d.user_id = a.user_id AND d.counted
+        AND d.started_at > a.started_at - ${BEFORE}::interval AND d.started_at < a.ended_at
     ) o
     WHERE least(o.e, a.ended_at) > greatest(o.s, a.started_at)
       AND 2 * (least(o.e, a.ended_at) - greatest(o.s, a.started_at)) >= greatest(o.e - o.s, a.ended_at - a.started_at)
@@ -118,10 +126,15 @@ export async function saveAppWorkout(sql: Sql, userId: string, w: NewAppWorkout)
     const had = (await tx<(DbRow & { user_id: string })[]>`SELECT ${columns(tx)}, a.user_id FROM app_workouts a WHERE a.id = ${w.id}`)[0];
     if (had !== undefined) return had.user_id === userId ? { status: "had" as const, row: toRow(had) } : { status: "foreign" as const };
     const from = new Date(w.startedAt.getTime() - 12 * 3_600_000);
-    // The same workout as one the person deleted, from this app or another: never comes back.
+    // The same workout as one the person deleted, from this app or another, or a plain "Workout" of a run they deleted:
+    // never comes back.
     const gone = await tx`
       SELECT 1 FROM (SELECT started_at AS s, ended_at AS e FROM app_workout_removed_ids
-                     WHERE user_id = ${userId} AND started_at > ${from} AND started_at < ${w.endedAt}) o
+                     WHERE user_id = ${userId} AND started_at > ${from} AND started_at < ${w.endedAt}
+                     UNION ALL
+                     SELECT started_at AS s, ended_at AS e FROM run_removed_ids
+                     WHERE ${w.kind === APP_PLAIN_WORKOUT} AND user_id = ${userId} AND counted
+                       AND started_at > ${from} AND started_at < ${w.endedAt}) o
       WHERE ${sameAs(tx, w.startedAt, w.endedAt)} LIMIT 1`;
     if (gone.length > 0) return { status: "removed" as const };
     // The same workout as one the person has: another app's copy kept before, a workout recorded in KWAZO, a run.

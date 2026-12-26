@@ -37,8 +37,9 @@ export interface HealthLink {
   /** Android's own box, once, for everything KWAZO reads. Set up where Android allowed any of it ("on"); "refused" where
    *  it allowed none. */
   setUp: () => Promise<"on" | "refused">;
-  /** Takes back every permission the person gave the app, and they are no longer set up. */
-  disconnect: () => Promise<void>;
+  /** Takes back every permission the person gave the app, and they are no longer set up. False where the phone could not
+   *  keep that they are not (its storage full): opened again KWAZO would read as before, so they are set up still. */
+  disconnect: () => Promise<boolean>;
   /** The person has now been asked about Steps (Allow, in the Steps box or Settings). */
   askedSteps: () => Promise<void>;
   /** The person has now been asked about Weight (Allow, on Body), and answered `allowed`. */
@@ -95,13 +96,28 @@ export function createHealthLink(opts: {
           ...(next.weightAsked ? { weightAsked: true } : {}),
           ...(next.weightAllowed ? { weightAllowed: true } : {}),
         };
-  const write = async (file: HealthConnectFile) => {
-    if (stopped) return;
+  const write = async (file: HealthConnectFile): Promise<boolean> => {
+    if (stopped) return false;
     try {
       await store.write(JSON.stringify(file));
+      return true;
     } catch {
       // Held in memory for as long as the app is open; the person sets it up again after, if it never reached the phone.
+      return false;
     }
+  };
+  /** Keeps on the phone that the person is not set up: written, or, where the phone has no room to write, their file taken
+   *  away (which makes room) and written again; with no file they are not set up either, unless runs set up before one Set
+   *  up say so (40f, L10). */
+  const keepOff = async (file: HealthConnectFile): Promise<boolean> => {
+    if (await write(file)) return true;
+    try {
+      await store.write("");
+    } catch {
+      return false;
+    }
+    if (await write(file)) return true;
+    return opts.before === undefined || !(await opts.before().catch(() => false));
   };
 
   const read = async () => {
@@ -177,11 +193,14 @@ export function createHealthLink(opts: {
       return "on";
     },
     disconnect: async () => {
-      if (stopped) return;
-      if (native !== null) await native.disconnect().catch(() => false);
+      if (stopped) return false;
+      const tookBack = native !== null && (await native.disconnect().catch(() => false));
+      // Android takes the permissions themselves back, whatever is kept here; an iPhone never does (`unasked` is its alone).
+      const cannotRead = tookBack && native.unasked === undefined;
       const now: HealthLinkView = { connected: false, stepsAsked: true, weightAsked: true, weightAllowed: false };
-      await write(fileOf(now));
+      if (!(await keepOff(fileOf(now))) && !cannotRead) return false;
       change(now);
+      return true;
     },
     askedSteps: async () => {
       if (stopped || view.stepsAsked || view.connected !== true) return;

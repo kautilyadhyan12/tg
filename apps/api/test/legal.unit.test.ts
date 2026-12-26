@@ -412,6 +412,9 @@ describe("the privacy policy against the code", () => {
     expect(asked.filter((kind) => !policy.includes(SAID_AS[kind] ?? `(no words for ${kind})`))).toEqual([]);
     expect(policy).toContain("passes over every one that is neither a run nor a gym workout without keeping or sending it");
     expect(policy).toContain("If its calories cannot be correct, they are calculated from its pace instead.");
+    // 40f: a deleted run's times are kept so that no app's copy of it comes back; what a scale's app saved, once changed by hand.
+    expect(policy).toContain("If you delete a run, whether you recorded it in KWAZO or it came from another app, KWAZO keeps its start and end time until you delete your account");
+    expect(policy).toContain("if you change one, KWAZO also keeps the time and weight the app saved, for the same reason");
     // 40a-ii: a route asked for on a run's page, of a run of any age, is read and sent too.
     expect(policy).toContain("On that run's page you can allow KWAZO to read routes in Google Health Connect, or ask your device for that run's route alone.");
     expect(policy).toContain("The route of any other run is read only when you press Show map on its page.");

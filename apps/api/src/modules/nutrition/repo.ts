@@ -6,7 +6,7 @@
 // Reformatted to house style at T3 (behavior unchanged; this is the file
 // where the tenancy WHEREs live — it must be reviewable at a glance).
 import type { Sql, TransactionSql } from "postgres";
-import { SAME_WEIGHING_MS, mealItemSchema, type FoodDayTargets, type MealItem, type MoreNutrients, type WeighInFromApp, type WeighInStatus } from "@app/shared";
+import { SAME_WEIGHING_MS, mealItemSchema, sameWeighing, type FoodDayTargets, type MealItem, type MoreNutrients, type WeighInFromApp, type WeighInStatus } from "@app/shared";
 import { z } from "zod";
 import { shown as shownAppWorkout } from "../appWorkouts/repo.js";
 import { dayInTz } from "../gamification/streak.js";
@@ -884,6 +884,23 @@ const lockMeasurementId = async (tx: TransactionSql, id: string): Promise<void> 
   await tx`SELECT pg_advisory_xact_lock(hashtext(${`measurement:${id}`}))`;
 };
 
+/** A weighing logged in KWAZO takes the place of the scale's own copy of it (`sameWeighing`) brought in just before (40f,
+ *  L1), as the copy is not kept where the logged one came first. One the person has changed or added to since stays.
+ *  Kept as removed with its time and weight, so no app's copy comes back. Under `lockOwner`. */
+async function dropCopiesOf(tx: TransactionSql, userId: string, logged: { atMs: number; kg: number }): Promise<void> {
+  const near = await tx<{ id: string; measured_at: Date; weight_kg: string }[]>`
+    SELECT id, measured_at, weight_kg FROM body_measurements
+    WHERE user_id = ${userId} AND source = ${FROM_APP_SOURCE} AND weight_kg IS NOT NULL
+      AND app_measured_at IS NULL AND metrics = '{}'::jsonb
+      AND measured_at BETWEEN ${new Date(logged.atMs - SAME_WEIGHING_MS)} AND ${new Date(logged.atMs + SAME_WEIGHING_MS)}`;
+  const copies = near.filter((r) => sameWeighing(logged, { atMs: r.measured_at.getTime(), kg: Number(r.weight_kg) }));
+  if (copies.length === 0) return;
+  await tx`DELETE FROM body_measurements WHERE user_id = ${userId} AND id IN ${tx(copies.map((c) => c.id))}`;
+  await tx`
+    INSERT INTO body_measurement_removed_ids ${tx(copies.map((c) => ({ id: c.id, user_id: userId, measured_at: c.measured_at, weight_kg: c.weight_kg })))}
+    ON CONFLICT (id) DO NOTHING`;
+}
+
 /** Throws AccountNotActiveError for an account that is not active. With the phone's own id
  *  (ROADMAP 35c-ii) the same id sent twice is one entry, answered as it is now; null: the id is
  *  somebody else's, or an entry removed (`deleteMeasurement`), and nothing is kept. */
@@ -906,7 +923,11 @@ export async function createMeasurement(
       ON CONFLICT (id) DO NOTHING
       RETURNING id, measured_at, weight_kg, metrics, source, from_app, created_at`;
     const r = rows[0];
-    if (r !== undefined) return toMeasurement(r);
+    if (r !== undefined) {
+      const logged = toMeasurement(r);
+      if (logged.weightKg !== null) await dropCopiesOf(tx, userId, { atMs: logged.measuredAt.getTime(), kg: logged.weightKg });
+      return logged;
+    }
     if (id === null) throw new Error("measurement insert returned no row");
     const kept = await tx<MeasurementDbRow[]>`
       SELECT id, measured_at, weight_kg, metrics, source, from_app, created_at FROM body_measurements
@@ -916,17 +937,23 @@ export async function createMeasurement(
 }
 
 /** Null when the row is not this person's. Throws AccountNotActiveError for
- *  an account that is not active. */
+ *  an account that is not active. A weigh-in from another app keeps the time and weight its app saved the first time
+ *  either is changed, so another app's copy of it is still known (40f, L2). */
 export async function updateMeasurement(
   sql: Sql,
   userId: string,
   id: string,
   v: PatchBodyMeasurement,
 ): Promise<MeasurementRow | null> {
+  const changesWeighing = v.measuredAt !== undefined || v.weightKg !== undefined;
   return await sql.begin(async (tx) => {
     await lockOwner(tx, userId);
     const rows = await tx<MeasurementDbRow[]>`
       UPDATE body_measurements SET
+        app_measured_at = CASE WHEN ${changesWeighing} AND source = ${FROM_APP_SOURCE} AND weight_kg IS NOT NULL
+                               THEN coalesce(app_measured_at, measured_at) ELSE app_measured_at END,
+        app_weight_kg = CASE WHEN ${changesWeighing} AND source = ${FROM_APP_SOURCE} AND weight_kg IS NOT NULL
+                             THEN coalesce(app_weight_kg, weight_kg) ELSE app_weight_kg END,
         measured_at = coalesce(${v.measuredAt === undefined ? null : new Date(v.measuredAt)}, measured_at),
         weight_kg = CASE WHEN ${v.weightKg !== undefined} THEN ${v.weightKg ?? null} ELSE weight_kg END,
         metrics = coalesce(${v.metrics === undefined ? null : tx.json(v.metrics)}, metrics)
@@ -943,8 +970,9 @@ export async function deleteMeasurement(sql: Sql, userId: string, id: string): P
   return await sql.begin(async (tx) => {
     await lockOwner(tx, userId);
     await lockMeasurementId(tx, id);
-    const rows = await tx<{ id: string; source: string; measured_at: Date; weight_kg: string | null }[]>`
-      DELETE FROM body_measurements WHERE id = ${id} AND user_id = ${userId} RETURNING id, source, measured_at, weight_kg`;
+    const rows = await tx<{ source: string; measured_at: Date; weight_kg: string | null }[]>`
+      DELETE FROM body_measurements WHERE id = ${id} AND user_id = ${userId}
+      RETURNING source, coalesce(app_measured_at, measured_at) AS measured_at, coalesce(app_weight_kg, weight_kg) AS weight_kg`;
     const gone = rows[0];
     if (gone === undefined) return false;
     // A weigh-in from another app (40c): the same weighing, saved by a second app, never comes back either.
@@ -980,9 +1008,12 @@ export async function saveWeighInsFromApp(
       SELECT id, user_id = ${userId} AS mine FROM body_measurements WHERE id = ANY(${ids}::uuid[])`;
     const removed = await tx<{ id: string; mine: boolean }[]>`
       SELECT id, user_id = ${userId} AS mine FROM body_measurement_removed_ids WHERE id = ANY(${ids}::uuid[])`;
+    // A weigh-in from an app that the person has changed since is known by what its app saved.
     const near = await tx<{ measured_at: Date; weight_kg: string }[]>`
-      SELECT measured_at, weight_kg FROM body_measurements
-      WHERE user_id = ${userId} AND weight_kg IS NOT NULL AND measured_at BETWEEN ${lo} AND ${hi}`;
+      SELECT coalesce(app_measured_at, measured_at) AS measured_at, coalesce(app_weight_kg, weight_kg) AS weight_kg
+      FROM body_measurements
+      WHERE user_id = ${userId} AND coalesce(app_weight_kg, weight_kg) IS NOT NULL
+        AND (measured_at BETWEEN ${lo} AND ${hi} OR app_measured_at BETWEEN ${lo} AND ${hi})`;
     const nearRemoved = await tx<{ measured_at: Date; weight_kg: string }[]>`
       SELECT measured_at, weight_kg FROM body_measurement_removed_ids
       WHERE user_id = ${userId} AND weight_kg IS NOT NULL AND measured_at BETWEEN ${lo} AND ${hi}`;

@@ -29,7 +29,7 @@ import {
   phoneAppSessionSchema,
   phoneAppleWeighInsSchema,
   phoneAppleWholeSchema,
-  phoneAppleWorkoutsSchema,
+  phoneAppleWorkoutSchema,
   phoneWeighInsSchema,
   weighInFromAppSchema,
   saveAppRunRequestSchema,
@@ -359,7 +359,7 @@ describe("a workout from Apple Health, as both phones' rules read it", () => {
 describe("what the iPhone's code hands over is read, never trusted", () => {
   const one = { id: "A", app: "com.strava.stravaride", appName: "Strava", device: null, kind: 37, indoor: null, startMs: 0, endMs: 1_800_000, route: false };
   it("takes a workout as the iPhone lists it", () => {
-    expect(phoneAppleWorkoutsSchema.safeParse([one]).success).toBe(true);
+    expect(phoneAppleWorkoutSchema.safeParse(one).success).toBe(true);
   });
   it.each<[string, Record<string, unknown>]>([
     ["no id", { id: "" }],
@@ -369,7 +369,7 @@ describe("what the iPhone's code hands over is read, never trusted", () => {
     ["a route that is no yes or no", { route: "data" }],
     ["no app", { app: "" }],
   ])("refuses %s", (_name, over) => {
-    expect(phoneAppleWorkoutsSchema.safeParse([{ ...one, ...over }]).success).toBe(false);
+    expect(phoneAppleWorkoutSchema.safeParse({ ...one, ...over }).success).toBe(false);
   });
   it("refuses a whole workout whose events are no list", () => {
     expect(phoneAppleWholeSchema.safeParse({ ...one, points: [], events: "pause", heart: [], distance: [], kcal: [], distanceM: null, kcalTotal: null }).success).toBe(false);

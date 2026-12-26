@@ -1,5 +1,5 @@
 // The words and numbers a run is shown with (ROADMAP Stage 5 item 37a), in the person's own units.
-import type { Units } from "@app/shared";
+import { runNameAtHour, type Units } from "@app/shared";
 
 export const METRES_PER_MILE = 1609.344;
 
@@ -61,11 +61,7 @@ export function bestSplitOf(splits: readonly { m: number; s: number }[], units: 
 
 /** "Morning Run", by the hour the run began, in the phone's own time. */
 export function runName(startedAt: Date): string {
-  const hour = startedAt.getHours();
-  if (hour >= 5 && hour < 12) return "Morning Run";
-  if (hour >= 12 && hour < 17) return "Afternoon Run";
-  if (hour >= 17 && hour < 21) return "Evening Run";
-  return "Night Run";
+  return runNameAtHour(startedAt.getHours());
 }
 
 /** The line under a run with a stretch left out (a car, a bus, a train). */

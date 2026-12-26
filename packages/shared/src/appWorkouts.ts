@@ -15,8 +15,9 @@ import { isWholePair, quickList } from "./quickList.js";
  *  androidx.health.connect:connect-client 1.1.0, read from the library itself), each with the name every screen gives it.
  *  Every other kind (running, walking, biking outside, swimming, sports) is not brought in here. 0 is the watch's own
  *  plain "Workout" (`EXERCISE_TYPE_OTHER_WORKOUT`), which watches use for a gym session they were not told the kind of. */
+export const APP_PLAIN_WORKOUT = 0;
 export const APP_GYM_KINDS: Readonly<Record<number, string>> = {
-  0: "Workout",
+  [APP_PLAIN_WORKOUT]: "Workout",
   9: "Indoor cycling",
   10: "Boot camp",
   13: "Calisthenics",

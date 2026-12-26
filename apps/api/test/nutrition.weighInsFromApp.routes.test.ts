@@ -269,6 +269,64 @@ d("weight from a smart scale (real Postgres)", { timeout: 60_000 }, () => {
     });
   });
 
+  // The two extra passes over watch data (40f, L1 and L2).
+  describe("one weighing is kept once, whichever came first and whatever was changed since", () => {
+    const change = async (cookies: Cookies, id: string, body: unknown) => {
+      const res = await inject({ method: "PATCH", url: `/v1/nutrition/body-measurements/${id}`, cookies, body });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+
+    it("the scale's first, then the same logged in KWAZO four minutes later: KWAZO's alone is kept, and the scale's never comes back", async () => {
+      const asha = await makeUser();
+      const scale = weighing(82.6, HOUR);
+      expect(await send(asha.cookies, [scale])).toEqual(["added"]);
+      await logInKwazo(asha.cookies, 82.6, HOUR - 4 * 60_000);
+      expect(await rowsOf(asha.id)).toEqual([[82.6, "manual"]]);
+      expect(await send(asha.cookies, [scale])).toEqual(["removed"]);
+      expect(await send(asha.cookies, [weighing(82.55, HOUR - 5000, { app: "com.strava", appName: "Strava" })])).toEqual(["same"]);
+      expect(await rowsOf(asha.id)).toEqual([[82.6, "manual"]]);
+    });
+
+    it("another weighing logged in KWAZO, 0.3 kg or eleven minutes away, leaves the scale's alone; so does somebody else's", async () => {
+      const asha = await makeUser();
+      const ravi = await makeUser();
+      await send(asha.cookies, [weighing(82.6, HOUR)]);
+      await logInKwazo(asha.cookies, 82.9, HOUR);
+      await logInKwazo(asha.cookies, 82.6, HOUR - 11 * 60_000);
+      await logInKwazo(ravi.cookies, 82.6, HOUR);
+      expect((await rowsOf(asha.id)).length).toBe(3);
+    });
+
+    it("a weigh-in from the scale changed by hand: a second app's copy of it is still the same weighing", async () => {
+      const asha = await makeUser();
+      const scale = weighing(82.6, HOUR);
+      await send(asha.cookies, [scale]);
+      await change(asha.cookies, scale.id, { weightKg: 81 });
+      await change(asha.cookies, scale.id, { weightKg: 80.1 });
+      expect(await send(asha.cookies, [weighing(82.6, HOUR - 3000, { app: "com.strava", appName: "Strava" })])).toEqual(["same"]);
+      expect(await rowsOf(asha.id)).toEqual([[80.1, "health_connect"]]);
+    });
+
+    it("changed by hand, its time too, then removed: the second app's copy stays out", async () => {
+      const asha = await makeUser();
+      const scale = weighing(82.6, 30 * HOUR);
+      await send(asha.cookies, [scale]);
+      await change(asha.cookies, scale.id, { weightKg: 80.1, measuredAt: new Date(Date.now() - 2 * HOUR).toISOString() });
+      expect((await inject({ method: "DELETE", url: `/v1/nutrition/body-measurements/${scale.id}`, cookies: asha.cookies })).statusCode).toBe(204);
+      expect(await send(asha.cookies, [weighing(82.6, 30 * HOUR - 3000, { app: "com.strava", appName: "Strava" })])).toEqual(["removed"]);
+      expect(await rowsOf(asha.id)).toEqual([]);
+    });
+
+    it("one the person has changed since is theirs: a weighing logged beside it does not take its place", async () => {
+      const asha = await makeUser();
+      const scale = weighing(82.6, HOUR);
+      await send(asha.cookies, [scale]);
+      await change(asha.cookies, scale.id, { weightKg: 82.5 });
+      await logInKwazo(asha.cookies, 82.6, HOUR - 60_000);
+      expect((await rowsOf(asha.id)).length).toBe(2);
+    });
+  });
+
   describe("a weigh-in removed from Body never comes back", () => {
     it("neither from the app that saved it nor as another app's copy of the same weighing", async () => {
       const ravi = await makeUser();

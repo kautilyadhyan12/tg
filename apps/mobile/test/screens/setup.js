@@ -991,6 +991,8 @@ jest.mock("../../src/heart/heartNative", () => {
 // each ask in `allAsks`. `pending` stands for a Disconnect Android finishes only when the app closes.
 // Weight (40c): what Weight's own box allows (`weightAllows`, also given by the one Set up box), the weighings held
 // (`weighIns`, as `[id, time, kilograms, package, name]`), and each ask (`weightAsks`).
+// An iPhone's folder of health files marked out of its backup (40f): the phone's own code, which says yes unless a test says no.
+jest.mock("../../src/watch/backupNative", () => ({ keepOutOfBackup: jest.fn(() => true) }));
 jest.mock("../../src/watch/healthNative", () => {
   const fresh = () => ({
     missing: true,
