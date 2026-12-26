@@ -6519,7 +6519,8 @@ else reads them, and the movement's proof does not run for a change of words.
 
 - **One function for both ways in** (`reportOf`): the workout just done, from what the phone holds, and one opened from History. A test holds the two to
   the same words.
-- **The Form box** has a row for each exercise the camera judged, pressed for its report; what it said of mistakes is in the report. A workout kept without its
+- **The Form box** has a row for each exercise the camera judged, pressed for its report ("See report", and the row glows softly three times as the box comes up, each
+  fainter, then never again: Kd at the click-through; no glow with the phone's Remove animations on); what it said of mistakes is in the report. A workout kept without its
   reps' numbers has the box it had, with nothing to open. An exercise whose every rep was refused has its row with no score.
 - **What stood out**, at most three: the mistakes, most reps first; then what cost the reps' scores the most over the workout, told of the set it cost the most in;
   then, lowering nothing, "Too short to count" (with the coach's own words as Next time) and "Slower finish". A rep that lost range is told by the end that

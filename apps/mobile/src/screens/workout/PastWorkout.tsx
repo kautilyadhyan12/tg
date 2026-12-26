@@ -126,7 +126,7 @@ export function PastWorkout({ workoutId, units, onClose }: { workoutId: string |
           {w.heartAvg === null ? null : <HeartLine avg={w.heartAvg} max={w.heartMax} />}
           {shown.form === null ? null : <FormBox form={shown.form} onOpen={setReporting} />}
           {shown.records.length === 0 ? null : <RecordsBox rows={shown.records} />}
-          {shown.blocks.length === 0 ? <Txt kind="body">No sets were done in this workout.</Txt> : <SetBlocks blocks={shown.blocks} />}
+          {shown.blocks.length === 0 ? <Txt kind="body">No sets were done in this workout.</Txt> : <SetBlocks blocks={shown.blocks} prSaid={shown.records.length > 0} />}
         </>
       )}
       {w === null || shown === null ? null : (

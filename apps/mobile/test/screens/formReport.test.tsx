@@ -121,6 +121,9 @@ describe("from History", () => {
     expect(box.getByLabelText("Form score 92, Grade A+ · Excellent, 2 exercises · 3 sets with the camera")).toBeTruthy();
     expect(box.getByRole("button", { name: "Barbell Curl, 1 set · 10 reps, form score 97. Open its form report" })).toBeTruthy();
     expect(box.queryByText(/Plank/)).toBeNull();
+    // Each row says what a press does, in words, whether or not the phone lets it glow (Kd at the click-through); none here, with no motion.
+    expect(box.getAllByText("See report")).toHaveLength(2);
+    expect(box.getByTestId("form-row-light-barbell_curl")).toHaveStyle({ opacity: 0 });
     await openReport();
     expect(await screen.findByLabelText("Form score 89, Grade A · Great, 2 sets · 24 reps with the camera, 5 more than last time")).toBeTruthy();
     expect(screen.getByLabelText("Set 2, 12 reps, form score 80")).toBeTruthy();

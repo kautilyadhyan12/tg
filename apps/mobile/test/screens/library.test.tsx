@@ -2413,11 +2413,15 @@ describe("doing a workout (64a-ii)", () => {
     expect(screen.getByText("About 118 kcal for you, at 82 kg")).toBeTruthy();
     expect(screen.getByLabelText("Kcal, about 118 calories")).toBeTruthy();
     expect(screen.getByText("New records · 1")).toBeTruthy();
+    // What its gold PR stands for, beside it (Kd at 65i-c's click-through).
+    expect(screen.getByText("PR · your personal record")).toBeTruthy();
     expect(screen.getByLabelText("New record, Most reps, Squat · set 1, 2 reps")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Sets" }));
     // The summary's own line, and Legs's saved row on My Workout under it, which saved itself (64c).
     expect(await screen.findAllByText("1 exercise · 1 set")).toHaveLength(2);
     expect(screen.getByLabelText(/^Set 1, 2 reps .*a new record$/)).toBeTruthy();
+    // On the Sets tab the PR stands alone, so it is said there too.
+    expect(screen.getByText("PR · your personal record")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Recover" }));
     expect(await screen.findByText("Hip flexor stretch")).toBeTruthy();
     expect(screen.getByText("30 seconds each side")).toBeTruthy();

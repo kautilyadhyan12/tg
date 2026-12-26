@@ -130,6 +130,35 @@ export function GrowUp({ delay = 0, style, children }: { delay?: number; style?:
   return <Animated.View style={[style, { transformOrigin: "bottom", transform: [{ scaleY: grown }] }]}>{children}</Animated.View>;
 }
 
+/** How bright a thing that opens something glows, one glow after another, each fainter, then none (Kd, 2026-12-26: "flickering ...
+ *  then reduce glow"). */
+const GLIMMER = [1, 0.7, 0.4] as const;
+
+/** A light that comes and goes three times over a thing the person may not know they can press, `delay` ms after it is drawn, and is
+ *  then gone for good: 0 is no light. None where there is no motion, so what it lights says in words what a press does. */
+export function useGlimmer(delay = 0): Animated.Value {
+  const on = useMotion();
+  const value = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!on) {
+      value.setValue(0);
+      return;
+    }
+    const run = Animated.sequence([
+      Animated.delay(delay),
+      ...GLIMMER.flatMap((bright) => [
+        Animated.timing(value, { toValue: bright, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(value, { toValue: 0, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    ]);
+    run.start();
+    return () => {
+      run.stop();
+    };
+  }, [on, delay, value]);
+  return value;
+}
+
 /** A value that runs from 0 to 1 and back, over and over, `duration` ms each way: a picture's slow
  *  zoom, a glow that breathes. Still at 0 where there is no motion. */
 export function useLoop(duration: number): Animated.Value {
