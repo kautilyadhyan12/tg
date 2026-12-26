@@ -28,8 +28,7 @@ import { countAfter } from "./commentsView";
 import { CommentsBox, useKeptComments, type KeptCommentsHook } from "./Comments";
 import { hasKeptWords } from "./commentsView";
 import { photoFiles, type PhotoFiles } from "./photoFiles";
-import { MyPictureBox } from "./MyPictureBox";
-import { useMyPicture } from "./myPicture";
+import { EditProfile } from "./EditProfile";
 import { PersonCircle } from "./PersonCircle";
 import { askPicturesAgain } from "./personPictures";
 import { PhotoReport } from "./PhotoReport";
@@ -124,7 +123,6 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   const { session, state } = useSession();
   const isMe = state.kind === "in" && state.user.id === person.userId;
   const picture = usePersonPicture(person.userId);
-  const mine = useMyPicture(isMe);
   const [photoBox, setPhotoBox] = useState(false);
   const [photoAsk, setPhotoAsk] = useState(false);
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
@@ -300,6 +298,10 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   const commentsPost = commentsOn === null || feed === null ? null : (feed.posts.find((p) => p.id === commentsOn) ?? null);
   const stats: ProfileStat[] = [postsStat(posts.kind === "ok" ? posts.total : null, posts.kind === "failed"), ...(places.kind === "ok" ? countStats(places.boards) : [])];
   const ranked = places.kind === "ok" ? placesLine(places.boards, period) : null;
+  // Posts alone is not a row of numbers (Kd, 2026-12-26): the name sits beside the face and the count beside the Posts heading.
+  // While the places are still coming, or could not be read, the row keeps its room, so nothing jumps when they arrive.
+  const alone = stats.length === 1 && (places.kind === "none" || places.kind === "ok");
+  const postsCount = alone ? (stats[0]?.number ?? null) : null;
   const blocked = posts.kind === "ok" && posts.blocked;
   const empty = posts.kind === "ok" && posts.feed.posts.length === 0 ? noPostsLine(person.name, posts.blocked) : null;
   const now = new Date();
@@ -326,21 +328,32 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
             <View style={styles.head}>
               <View style={styles.faceRow}>
                 <PersonCircle person={person} size={92} tone="face" />
-                <View testID="person-stats" accessibilityLabel={`${person.name} in numbers`} style={styles.stats}>
-                  {stats.map((stat) => (
-                    <View key={stat.key} testID={`stat-${stat.key}`} style={styles.stat}>
-                      <Shown kind="h3" width={32} style={styles.number} value={stat.number} failed={stat.failed ?? false} />
-                      <Txt colour="text" style={styles.counted}>
-                        {stat.label}
-                      </Txt>
-                    </View>
-                  ))}
-                </View>
+                {alone ? (
+                  <View style={styles.grow}>
+                    <Txt kind="h2">{person.name}</Txt>
+                    <Txt kind="small">{`Member at ${place.name}`}</Txt>
+                  </View>
+                ) : (
+                  <View testID="person-stats" accessibilityLabel={`${person.name} in numbers`} style={styles.stats}>
+                    {stats.map((stat) => (
+                      <View key={stat.key} testID={`stat-${stat.key}`} style={styles.stat}>
+                        <Shown kind="h3" width={32} style={styles.number} value={stat.number} failed={stat.failed ?? false} />
+                        <Txt colour="text" style={styles.counted}>
+                          {stat.label}
+                        </Txt>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
-              <Txt kind="h2" style={styles.name}>
-                {person.name}
-              </Txt>
-              <Txt kind="small">{`Member at ${place.name}`}</Txt>
+              {alone ? null : (
+                <>
+                  <Txt kind="h2" style={styles.name}>
+                    {person.name}
+                  </Txt>
+                  <Txt kind="small">{`Member at ${place.name}`}</Txt>
+                </>
+              )}
               {ranked === null ? null : (
                 <Txt kind="small" style={styles.ranked}>
                   {ranked}
@@ -367,9 +380,9 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
                   {PERSON_PICTURE_WORDS.hidden[picture.hidden](place.name)}
                 </Txt>
               )}
-              {!isMe || mine === null || (!mine.mayAdd && mine.pictureId === null) ? null : (
+              {!isMe ? null : (
                 <Button
-                  label={mine.pictureId === null ? "Add a photo" : "Change photo"}
+                  label="Edit profile"
                   kind="plain"
                   small
                   wide
@@ -382,9 +395,14 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
               <TrainingPart read={training.read} again={training.again} name={isMe ? null : person.name} />
             </View>
             <View style={styles.line} />
-            <Txt kind="eyebrow" style={styles.postsHead}>
-              Posts
-            </Txt>
+            <View style={styles.postsHead}>
+              <Txt kind="eyebrow">Posts</Txt>
+              {postsCount === null ? null : (
+                <View testID="posts-count" accessible accessibilityLabel={`${postsCount} ${postsCount === "1" ? "post" : "posts"}`}>
+                  <Txt kind="small">{postsCount}</Txt>
+                </View>
+              )}
+            </View>
             <View style={styles.top}>
               {posts.kind === "loading" ? <Txt kind="small">Loading…</Txt> : null}
               {posts.kind === "failed" ? (
@@ -481,9 +499,8 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           </Pressable>
         )}
       </View>
-      <MyPictureBox
+      <EditProfile
         open={photoBox}
-        has={mine !== null && mine.pictureId !== null}
         onClose={() => {
           setPhotoBox(false);
         }}
@@ -583,7 +600,7 @@ const styles = StyleSheet.create({
   semibold: { fontFamily: fonts.semibold },
   photoButton: { marginTop: 14 },
   line: { height: 1, backgroundColor: colours.line, marginTop: 18 },
-  postsHead: { paddingHorizontal: sizes.edge, paddingTop: 12 },
+  postsHead: { paddingHorizontal: sizes.edge, paddingTop: 12, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   top: { paddingHorizontal: sizes.edge },
   box: { paddingTop: 12, gap: 12 },
   card: { paddingHorizontal: sizes.edge },

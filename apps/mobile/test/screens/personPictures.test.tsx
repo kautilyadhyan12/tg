@@ -10,7 +10,7 @@ import { MY_PICTURE_PATH, PERSON_PICTURE_WORDS, PICTURE_CHANGED, gymPostsRespons
 import { App } from "../../src/App";
 import { forgetPersonPictures } from "../../src/screens/gym/personPictures";
 import type { Ask } from "../../src/session/calls";
-import { RAVI, fakeServer, kept, lost, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+import { RAVI, fakeServer, kept, lost, memoryStore, never, refusal, tokens, type Reply, type Route } from "../kit";
 
 const { picker } = jest.requireMock<{ picker: { next: unknown } }>("expo-image-picker");
 const { drawing } = jest.requireMock<{ drawing: { base64: string; sizes: { width: number; height: number }[]; crops: unknown[] } }>("expo-image-manipulator");
@@ -209,6 +209,19 @@ describe("the worst thing: a photo drawn that this member may not be shown", () 
 });
 
 describe("the person's own page", () => {
+  /** Edit profile, a photo from the phone's own, and Save: nothing goes to the server before Save. */
+  const choosePhoto = async () => {
+    await fireEvent.press(await profile().findByLabelText("Edit profile"));
+    await fireEvent.press(await screen.findByLabelText("Add a photo"));
+    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await screen.findByTestId("edit-picture");
+  };
+  const save = () => within(screen.getByTestId("edit-profile")).getByLabelText("Save");
+  const chooseAndSave = async () => {
+    await choosePhoto();
+    await fireEvent.press(save());
+  };
+
   const openMine = async (over: Record<string, Route>) => {
     const server = fakeServer(routes(over));
     await openTab(server.ask, "Updates");
@@ -217,7 +230,7 @@ describe("the person's own page", () => {
     return server;
   };
 
-  it("adds a photo they choose, and it fills their circle; Change photo then has Remove", async () => {
+  it("adds a photo they choose and save, and it fills their circle; Change photo then has Remove", async () => {
     let held: string | null = null;
     const server = await openMine({
       [MY_PICTURE_PATH]: (body) => {
@@ -229,10 +242,16 @@ describe("the person's own page", () => {
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
     drawing.sizes = [];
     drawing.crops = [];
-    await fireEvent.press(await profile().findByLabelText("Add a photo"));
-    expect(await screen.findByText("Shown to the members and staff of the places you belong to.")).toBeTruthy();
+    await fireEvent.press(await profile().findByLabelText("Edit profile"));
+    expect(await screen.findByText(/^Members and staff of the places you belong to see your photo/)).toBeTruthy();
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(await screen.findByLabelText("Add a photo"));
     expect(screen.queryByText("Remove photo")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Choose a photo"));
+    // Shown in the box's own circle, and not sent before Save.
+    await screen.findByTestId("edit-picture");
+    expect(server.asked.filter((a) => a.method === "PUT" && a.path === MY_PICTURE_PATH)).toHaveLength(0);
+    await fireEvent.press(save());
     expect((await profile().findAllByTestId(`person-picture-${RAVI.id}`)).length).toBeGreaterThan(0);
     expect(jest.mocked(launchImageLibraryAsync).mock.calls[0]?.[0]).toMatchObject({ allowsEditing: true, aspect: [1, 1], exif: false });
     const sent = server.asked.filter((a) => a.method === "PUT" && a.path === MY_PICTURE_PATH);
@@ -243,7 +262,8 @@ describe("the person's own page", () => {
     const { contentBase64 } = sent[0]?.body as { contentBase64: string };
     expect(Buffer.from(drawing.base64, "base64").includes("EXIF")).toBe(true);
     expect(Buffer.from(contentBase64, "base64").includes("EXIF")).toBe(false);
-    await fireEvent.press(await profile().findByLabelText("Change photo"));
+    await fireEvent.press(await profile().findByLabelText("Edit profile"));
+    await fireEvent.press(await screen.findByLabelText("Change photo"));
     expect(await screen.findByLabelText("Remove photo")).toBeTruthy();
   });
 
@@ -258,12 +278,11 @@ describe("the person's own page", () => {
       },
     });
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
-    await fireEvent.press(await profile().findByLabelText("Add a photo"));
-    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await chooseAndSave();
     expect(await screen.findByText("Can't connect. Check your internet and try again.")).toBeTruthy();
-    await fireEvent.press(within(screen.getByTestId("my-picture-failed")).getByLabelText("Try again"));
+    await fireEvent.press(save());
     await waitFor(() => {
-      expect(screen.queryByTestId("my-picture-box")).toBeNull();
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
     });
     const keys = server.asked.filter((a) => a.method === "PUT" && a.path === MY_PICTURE_PATH).map((a) => (a.body as { pictureKey: string }).pictureKey);
     expect(keys).toHaveLength(2);
@@ -280,13 +299,12 @@ describe("the person's own page", () => {
       },
     });
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
-    await fireEvent.press(await profile().findByLabelText("Add a photo"));
-    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await chooseAndSave();
     expect(await screen.findByText(PERSON_PICTURE_WORDS.changed_meanwhile)).toBeTruthy();
     expect(keys).toHaveLength(1);
-    await fireEvent.press(within(screen.getByTestId("my-picture-failed")).getByLabelText("Try again"));
+    await fireEvent.press(save());
     await waitFor(() => {
-      expect(screen.queryByTestId("my-picture-box")).toBeNull();
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
     });
     // The server never brings back a photo it has kept before; pressed for, this one is another.
     expect(new Set(keys).size).toBe(2);
@@ -308,13 +326,12 @@ describe("the person's own page", () => {
       [ASK]: () => ({ status: 200, body: { pictures: held === null ? [] : [picture(RAVI.id, held, { hidden: "checking" })] } }),
     });
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
-    await fireEvent.press(await profile().findByLabelText("Add a photo"));
-    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await chooseAndSave();
     expect(await screen.findByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
     expect(screen.getByText("The staff at the places you belong to will see it. Other members see your initials until they allow it.")).toBeTruthy();
     // Sending it again would only be refused again, and another can be chosen.
-    expect(within(screen.getByTestId("my-picture-failed")).queryByLabelText("Try again")).toBeNull();
-    expect(screen.getByLabelText("Choose a photo")).toBeTruthy();
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByLabelText("Change photo")).toBeTruthy();
     expect(bodies.map((b) => b.askStaff)).toEqual([undefined]);
     expect(profile().queryByTestId(`person-picture-${RAVI.id}`)).toBeNull();
 
@@ -331,14 +348,13 @@ describe("the person's own page", () => {
     ["photo_not_checked", 503, "Your photo couldn't be checked, so it wasn't added. Try again in a minute.", true],
     ["photo_refused_no_staff", 400, "This photo can't be shown here. It looks like it shows nudity.", false],
     ["photos_day_full", 429, "Several of your photos couldn't be shown here today. You can add photos again tomorrow.", false],
-  ] as const)("%s: never offers staff to ask, and Try again only where it may work", async (error, status, words, again) => {
+  ] as const)("%s: never offers staff to ask, and Save again only where it may work", async (error, status, words, again) => {
     await openMine({ [MY_PICTURE_PATH]: (body) => (body === undefined || body === null ? { status: 200, body: { pictureId: null, mayAdd: true } } : refusal(status, error, words)) });
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
-    await fireEvent.press(await profile().findByLabelText("Add a photo"));
-    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
+    await chooseAndSave();
     expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByLabelText("Ask the staff to check it")).toBeNull();
-    expect(within(screen.getByTestId("my-picture-failed")).queryByLabelText("Try again") !== null).toBe(again);
+    expect(save().props.accessibilityState).toMatchObject({ disabled: !again });
   });
 
   it("a photo just added is not undone by an older answer that arrives after it", async () => {
@@ -352,31 +368,38 @@ describe("the person's own page", () => {
       [MY_PICTURE_PATH]: (body) => {
         if (body !== undefined && body !== null) return { status: 200, body: { pictureId: MINE, mayAdd: true } };
         reads += 1;
-        return reads === 1 ? none : old;
+        return reads === 1 ? none : reads === 2 ? old : never();
       },
     });
-    expect(await profile().findByLabelText("Add a photo")).toBeTruthy();
-    // The page opened again asks again, and a slow connection has not answered yet when the photo is added.
-    await fireEvent.press(profile().getByLabelText("Back"));
-    await fireEvent.press(await screen.findByLabelText("See Ravi K.'s profile"));
+    // The box opened, closed and opened again asks again, and a slow connection has not answered yet when the photo is saved.
+    await fireEvent.press(await profile().findByLabelText("Edit profile"));
+    await screen.findByLabelText("Add a photo");
+    await fireEvent.press(screen.getByLabelText("Close"));
     picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
-    await fireEvent.press(await profile().findByLabelText("Add a photo"));
+    await chooseAndSave();
     expect(reads).toBe(2);
-    await fireEvent.press(await screen.findByLabelText("Choose a photo"));
-    expect(await profile().findByLabelText("Change photo")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
+    });
     answerOld(none);
     await settle();
-    expect(profile().getByLabelText("Change photo")).toBeTruthy();
+    // What the phone holds is still the new photo: the box says Change photo before its next read answers.
+    await fireEvent.press(profile().getByLabelText("Edit profile"));
+    expect(await screen.findByLabelText("Change photo")).toBeTruthy();
   });
 
-  it("under 18 there is no button, and nobody else's page has one", async () => {
+  it("under 18 Edit profile has their name and no photo, and nobody else's page has the button", async () => {
     await openMine({ [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: false }) });
+    await fireEvent.press(await profile().findByLabelText("Edit profile"));
+    await screen.findByTestId("edit-profile");
     await settle();
-    expect(profile().queryByText("Add a photo")).toBeNull();
+    expect(screen.queryByLabelText(/Add a photo|Change photo/)).toBeNull();
+    expect(screen.queryByTestId("edit-face")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Close"));
     await fireEvent.press(profile().getByLabelText("Back"));
     await fireEvent.press(await screen.findByLabelText("See Tom B.'s profile"));
     await profile().findByText("Words of Tom B.");
-    expect(profile().queryByText(/Add a photo|Change photo/)).toBeNull();
+    expect(profile().queryByText(/Edit profile|Add a photo|Change photo/)).toBeNull();
   });
 
   it.each([
@@ -431,11 +454,11 @@ describe("yourself on a board opens your own page, as anybody else opens theirs 
     return server;
   };
 
-  it("my row in the lanes opens my page, with my photo's button, and not the box of what counted", async () => {
+  it("my row in the lanes opens my page, with Edit profile, and not the box of what counted", async () => {
     const server = await openBoard(true);
     await fireEvent.press(await screen.findByLabelText("4th, you, see your profile"));
     expect(await profile().findByText("Words of Ravi K.")).toBeTruthy();
-    expect(await profile().findByLabelText("Add a photo")).toBeTruthy();
+    expect(await profile().findByLabelText("Edit profile")).toBeTruthy();
     expect(server.asked.some((a) => a.path.endsWith("/leaderboard/mine"))).toBe(false);
   });
 

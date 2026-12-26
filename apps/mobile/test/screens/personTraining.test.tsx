@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState } from "react-native";
-import { MY_TRAINING_PATH, leaderboardProfileResponseSchema, personGymPostsResponseSchema, gymPostsResponseSchema, personTrainingPath, personTrainingSchema, type PersonTraining } from "@app/shared";
+import { MY_PICTURE_PATH, MY_TRAINING_PATH, leaderboardProfileResponseSchema, personGymPostsResponseSchema, gymPostsResponseSchema, personTrainingPath, personTrainingSchema, type PersonTraining } from "@app/shared";
 import { App } from "../../src/App";
 import { badgeRow, profileBadges, trainingCells, trainingSaid } from "../../src/screens/gym/personView";
 import type { Ask } from "../../src/session/calls";
-import { fakeServer as kitServer, kept, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+import { RAVI, fakeServer as kitServer, kept, memoryStore, profile, refusal, tokens, type Reply, type Route } from "../kit";
 
 // A person's training on their profile (38b). The worst thing: the numbers or badges of somebody the server no longer
 // shows stay on the screen. Those tests are first.
@@ -94,6 +94,7 @@ async function openTom(ask: Ask) {
   return screen.findByTestId("person-profile");
 }
 const profilePage = () => within(screen.getByTestId("person-profile"));
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
 function listenForComeBack(): () => Promise<void> {
   const listeners: ((state: string) => void)[] = [];
   jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
@@ -209,13 +210,12 @@ describe("Your profile, for somebody with no place", () => {
     const tab = (await screen.findAllByRole("tab"))[4];
     if (tab === undefined) throw new Error("no fifth tab");
     await fireEvent.press(tab);
-    await fireEvent.press(await screen.findByLabelText("Settings"));
-    await fireEvent.press(await screen.findByText("View profile"));
+    await fireEvent.press(await screen.findByLabelText("Your profile"));
     return within(await screen.findByTestId("my-profile"));
   }
   const alone = (over: Record<string, Route> = {}) => ({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...over });
 
-  it("opens from Settings with their own numbers, and says so where there is no badge yet", async () => {
+  it("opens from the card on the Me tab with their own numbers, and says so where there is no badge yet", async () => {
     const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training({ workouts: 0, reps: 0, runMetres: 0, dayStreak: 0, medals: [] })) }));
     const page = await openMine(server.ask);
     expect((await page.findByTestId("training-strip")).props.accessibilityLabel).toBe("0 workouts, 0 reps counted by the camera, 0 kilometres run, 0-day streak");
@@ -249,6 +249,19 @@ describe("Your profile, for somebody with no place", () => {
     });
   });
 
+  // A photo the check refused is with the staff (44e). At "some", the members of another place see it already.
+  it.each([
+    ["all", "The staff are checking your photo. Other members see your initials until they allow it."],
+    ["some", "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it."],
+    [null, null],
+  ])("says whose staff are still checking their photo: %s", async (waiting, words) => {
+    const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training()), [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: IRON.id, mayAdd: true, waiting } }) }));
+    const page = await openMine(server.ask);
+    await page.findByTestId("training-strip");
+    await settle();
+    expect(page.queryAllByText(/checking your photo/).map((line) => line.props.children as string)).toEqual(words === null ? [] : [words]);
+  });
+
   it("a read that gets no answer says so with Try again, which reads it", async () => {
     let fail = true;
     const server = fakeServer(alone({ [MY_TRAINING_PATH]: () => (fail ? { status: 500, body: {} } : { status: 200, body: training() }) }));
@@ -257,5 +270,119 @@ describe("Your profile, for somebody with no place", () => {
     fail = false;
     await fireEvent.press(page.getByLabelText("Try your training again"));
     await page.findByTestId("training-strip");
+  });
+});
+
+describe("Edit profile: the name and the photo in one box with one Save", () => {
+  const ME = "/v1/users/me";
+  /** The server's own person: a name only its answers change. */
+  function account() {
+    const held = { displayName: RAVI.displayName, picture: null as string | null };
+    const me: Route = (body) => {
+      if (body !== undefined) Object.assign(held, body);
+      return { status: 200, body: { user: { ...profile(true).user, displayName: held.displayName } } };
+    };
+    const picture: Route = () => ({ status: 200, body: { pictureId: held.picture, mayAdd: true } });
+    return { held, me, picture };
+  }
+  async function openEdit(server: ReturnType<typeof fakeServer>, store = memoryStore(kept(1))) {
+    await render(<App extra={extra} ask={server.ask} store={store} wait={noWait} />);
+    const tab = (await screen.findAllByRole("tab"))[4];
+    if (tab === undefined) throw new Error("no fifth tab");
+    await fireEvent.press(tab);
+    await fireEvent.press(await screen.findByLabelText("Your profile"));
+    await fireEvent.press(await within(await screen.findByTestId("my-profile")).findByLabelText("Edit profile"));
+    return { box: within(await screen.findByTestId("edit-profile")), store };
+  }
+  const routes = (acct: ReturnType<typeof account>) => ({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), [ME]: acct.me, [MY_PICTURE_PATH]: acct.picture, [MY_TRAINING_PATH]: ok(training()) });
+  const patches = (server: ReturnType<typeof fakeServer>) => server.asked.filter((a) => a.path === ME && a.method === "PATCH").map((a) => a.body);
+
+  it("saves a new name, and the profile and the Me tab call the person by it", async () => {
+    const acct = account();
+    const server = fakeServer(routes(acct));
+    const { box, store } = await openEdit(server);
+    const field = await box.findByDisplayValue("Ravi");
+    // Nothing changed yet: Save waits.
+    expect(box.getByLabelText("Save").props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(field, "  Ravi Kumar ");
+    expect(patches(server)).toEqual([]);
+    await fireEvent.press(box.getByLabelText("Save"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
+    });
+    expect(patches(server)).toEqual([{ displayName: "Ravi Kumar" }]);
+    expect((JSON.parse(store.value ?? "{}") as { user: { displayName: string } }).user.displayName).toBe("Ravi Kumar");
+    expect(within(screen.getByTestId("my-profile")).getAllByText("Ravi Kumar").length).toBeGreaterThan(0);
+  });
+
+  it("a blank name is never sent", async () => {
+    const acct = account();
+    const server = fakeServer(routes(acct));
+    const { box } = await openEdit(server);
+    await fireEvent.changeText(await box.findByDisplayValue("Ravi"), "   ");
+    expect(box.getByText("Enter your name.")).toBeTruthy();
+    expect(box.getByLabelText("Save").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(patches(server)).toEqual([]);
+  });
+
+  it("a name the server refuses is said in the box, which stays open with what was typed", async () => {
+    const acct = account();
+    const server = fakeServer({ ...routes(acct), [ME]: (body) => (body === undefined ? acct.me(undefined) : refusal(400, "validation_error", "Type your name, not your email address.")) });
+    const { box } = await openEdit(server);
+    await fireEvent.changeText(await box.findByDisplayValue("Ravi"), "ravi@example.com");
+    await fireEvent.press(box.getByLabelText("Save"));
+    expect(await box.findByText("Type your name, not your email address.")).toBeTruthy();
+    expect(box.getByDisplayValue("ravi@example.com")).toBeTruthy();
+  });
+
+  it("closing with a change asks first: Don't save sends nothing, Cancel keeps the box, Save saves", async () => {
+    const acct = account();
+    const server = fakeServer(routes(acct));
+    const { box } = await openEdit(server);
+    await fireEvent.changeText(await box.findByDisplayValue("Ravi"), "Ravi Kumar");
+    await fireEvent.press(screen.getByLabelText("Close"));
+    expect(await box.findByText("Save your changes?")).toBeTruthy();
+    await fireEvent.press(box.getByLabelText("Cancel"));
+    expect(box.queryByText("Save your changes?")).toBeNull();
+    expect(box.getByDisplayValue("Ravi Kumar")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Close"));
+    await fireEvent.press(await box.findByLabelText("Don't save"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
+    });
+    expect(patches(server)).toEqual([]);
+    // Opened again it starts from what is saved, not from what was thrown away.
+    await fireEvent.press(within(screen.getByTestId("my-profile")).getByLabelText("Edit profile"));
+    expect(await within(await screen.findByTestId("edit-profile")).findByDisplayValue("Ravi")).toBeTruthy();
+  });
+
+  it("Remove photo takes the photo out of the circle, and it is removed at the server only on Save", async () => {
+    const acct = account();
+    acct.held.picture = IRON.id;
+    const server = fakeServer(routes(acct));
+    const { box } = await openEdit(server);
+    await fireEvent.press(await box.findByLabelText("Change photo"));
+    await fireEvent.press(box.getByLabelText("Remove photo"));
+    expect(await box.findByLabelText("Add a photo")).toBeTruthy();
+    expect(server.asked.filter((a) => a.path === MY_PICTURE_PATH && a.method === "DELETE")).toHaveLength(0);
+    await fireEvent.press(box.getByLabelText("Save"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
+    });
+    expect(server.asked.filter((a) => a.path === MY_PICTURE_PATH && a.method === "DELETE")).toHaveLength(1);
+  });
+
+  it("Settings no longer holds the name or the photo: one place for each", async () => {
+    const acct = account();
+    const server = fakeServer(routes(acct));
+    await render(<App extra={extra} ask={server.ask} store={memoryStore(kept(1))} wait={noWait} />);
+    const tab = (await screen.findAllByRole("tab"))[4];
+    if (tab === undefined) throw new Error("no fifth tab");
+    await fireEvent.press(tab);
+    await fireEvent.press(await screen.findByLabelText("Settings"));
+    const page = within(await screen.findByTestId("settings-page"));
+    await page.findByText("Units");
+    expect(page.queryByText(/Your photo|Your name|View profile/)).toBeNull();
+    expect(page.queryByLabelText(/Save name|Add a photo|Change photo/)).toBeNull();
   });
 });

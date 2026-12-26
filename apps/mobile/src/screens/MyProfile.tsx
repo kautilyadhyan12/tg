@@ -9,7 +9,7 @@ import { Modal } from "../look/Modal";
 import { fonts, Txt } from "../look/Txt";
 import { useSession } from "../session/SessionProvider";
 import { AchievementsPage } from "./achievements/AchievementsPage";
-import { MyPictureBox } from "./gym/MyPictureBox";
+import { EditProfile } from "./gym/EditProfile";
 import { useMyPictureFile } from "./gym/MyPictureCircle";
 import { initialsOf } from "./gym/ptView";
 import { useMyPicture } from "./gym/myPicture";
@@ -19,6 +19,12 @@ import { TrainingPart, useTraining } from "./gym/ProfileTraining";
 // and name, their training in one strip and their badges in one row. Opened from the head of Settings; only they see it.
 
 const BACK_TOP = 12;
+
+/** A photo the check refused, with the staff (44e). Each place's staff answer for their own members. */
+const PHOTO_WAITS = {
+  all: "The staff are checking your photo. Other members see your initials until they allow it.",
+  some: "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it.",
+} as const;
 
 export function MyProfile({ open, since, onClose }: { open: boolean; since: string | null; onClose: () => void }) {
   return (
@@ -57,17 +63,20 @@ function Body({ since, onClose }: { since: string | null; onClose: () => void })
             {since === null ? null : <Txt kind="small">{`Member since ${since}`}</Txt>}
           </View>
         </View>
-        {mine === null || (!mine.mayAdd && mine.pictureId === null) ? null : (
-          <Button
-            label={mine.pictureId === null ? "Add a photo" : "Change photo"}
-            kind="plain"
-            small
-            wide
-            style={styles.photoButton}
-            onPress={() => {
-              setPhotoBox(true);
-            }}
-          />
+        <Button
+          label="Edit profile"
+          kind="plain"
+          small
+          wide
+          style={styles.photoButton}
+          onPress={() => {
+            setPhotoBox(true);
+          }}
+        />
+        {mine === null || mine.waiting === null ? null : (
+          <Txt kind="small" style={styles.waiting}>
+            {PHOTO_WAITS[mine.waiting]}
+          </Txt>
         )}
         <TrainingPart
           read={training.read}
@@ -78,9 +87,8 @@ function Body({ since, onClose }: { since: string | null; onClose: () => void })
           }}
         />
       </ScrollView>
-      <MyPictureBox
+      <EditProfile
         open={photoBox}
-        has={mine !== null && mine.pictureId !== null}
         onClose={() => {
           setPhotoBox(false);
         }}
@@ -145,4 +153,5 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: sizes.edge, paddingTop: 8 },
   faceRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   photoButton: { marginTop: 14 },
+  waiting: { marginTop: 8 },
 });

@@ -20,7 +20,6 @@ import { TryCameraLink } from "./camera/TryCamera";
 import { ThisCopy } from "./ThisCopy";
 import { LibraryPart } from "./library/LibraryPart";
 import { MyWorkoutPart } from "./library/MyWorkoutPart";
-import { useMyPicture } from "./gym/myPicture";
 import { MyAvatar } from "./gym/MyPictureCircle";
 import { useMyWorkout } from "./library/useLibrary";
 import { useIsFocused } from "@react-navigation/native";
@@ -289,11 +288,9 @@ function AchievementsCard() {
   );
 }
 
-/** Settings, opened over the tab: the name, units, Hide me, what each place can see, the account. */
+/** Settings, opened over the tab: units, Hide me, what each place can see, the account. */
 function SettingsLink() {
   const [open, setOpen] = useState(false);
-  // Your photo is in Settings, for whoever may add one (44d).
-  const mayAddPhoto = useMyPicture(true)?.mayAdd === true;
   return (
     <>
       <Pressable
@@ -308,7 +305,7 @@ function SettingsLink() {
           <Badge icon="settings" />
           <View style={styles.grow}>
             <Txt kind="strong">Settings</Txt>
-            <Txt kind="small">{`Subscription, ${mayAddPhoto ? "photo, " : ""}name, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
+            <Txt kind="small">{`Subscription, units, heart rate monitor, ${healthStoreName()}, notifications, privacy and account`}</Txt>
           </View>
           <Icon name="go" size={18} colour="textFaint" />
         </Card>

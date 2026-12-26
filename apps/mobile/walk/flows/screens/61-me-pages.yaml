@@ -5,19 +5,24 @@ appId: ${APP_ID}
 - runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Progress", NAME: 62-me-progress, HIDES: "Sign out" } }
 - runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Achievements", NAME: 63-me-achievements, HIDES: "Sign out" } }
 - runFlow: { file: ../long-page.yaml, env: { TAB: Me, OPEN: "Settings", NAME: 65-me-settings, HIDES: "Sign out" } }
-# Your profile (38b): from the head of Settings, the person's own numbers and badges; left by its Back, then Settings by its Close.
+# Your profile (38b): from the card at the head of the Me tab, the person's own numbers and badges, and Edit profile's box
+# with nothing changed in it; each left by its own Close or Back.
 - runFlow: ../start.yaml
 - tapOn:
     id: tab-Me
 - runFlow: ../loaded.yaml
-- tapOn: "Settings"
-- tapOn: "View profile"
+- tapOn: "Your profile"
 - extendedWaitUntil:
     visible: "Day streak"
     timeout: 15000
 - takeScreenshot: 66-me-profile
-- tapOn: "Back"
+- tapOn: "Edit profile"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 15000
+- takeScreenshot: 66-me-profile-edit
 - tapOn: "Close"
+- tapOn: "Back"
 # Log measurements' weight on an iPhone (41b-ii, its round one): inside a box from the bottom, the number keypad has Done
 # over it, and Done puts the keypad away. Last of this part, so a press it misses costs no page after it. Nothing is
 # typed and nothing saved: the box is left by its Close.
