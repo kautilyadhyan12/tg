@@ -33,6 +33,9 @@ export const APP_RUN_LEAST_MS = 60_000;
 /** New runs from another app one person may save in a day: a first connect brings in up to 30 days of them, two a day
  *  for the keenest runner. A run sent again is answered before it and is not counted. */
 export const APP_RUNS_A_DAY_MOST = 100;
+/** New runs from another app one person may SEND in a day, kept or not: three apps' copies of every run a day may keep. A
+ *  copy or a run refused is worked out whole before it is known, so neither may be sent without end (40f's re-check, N1). */
+export const APP_RUN_SENDS_A_DAY_MOST = 3 * APP_RUNS_A_DAY_MOST;
 /** The most calories a minute of running is taken at: a 100 kg runner at 20 km/h burns about 23 (the Compendium's
  *  running rows, `metAtSpeed`). A watch that says more is not believed, and the run's calories are worked out from its
  *  pace as KWAZO's own runs are. */

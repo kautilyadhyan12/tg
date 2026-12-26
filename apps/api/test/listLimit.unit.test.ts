@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RUN_MAX_PAUSES, RUN_MAX_POINTS, runClimbRequestSchema, saveRunRequestSchema } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
-import { countJsonListItems, countJsonObjectMembers, countListItems, LIST_ITEMS_MOST } from "../src/listLimit.js";
+import { countJson, countJsonListItems, countJsonObjectMembers, countListItems, LIST_ITEMS_MOST } from "../src/listLimit.js";
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 
@@ -208,6 +208,14 @@ describe("the object keys a body holds, for a route that names its most (job 64b
   it("stops as soon as the most is passed", () => {
     const many = JSON.stringify(Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`k${String(i)}`, i])));
     expect(countJsonObjectMembers(many, 10)).toBe(11);
+  });
+
+  // Both in one pass (40f's re-check, N2), stopped by whichever is passed first.
+  it("counts the items and the names of one text together, and stops at either", () => {
+    const text = JSON.stringify({ points: [[0, -1.5, 91.7, null], [1000, 26.1, 91.7, 5]], app: { id: "com.strava", name: "a,[b" }, pauses: [] });
+    expect(countJson(text, { items: 1000, members: 1000 })).toEqual({ items: 10, members: 5 });
+    expect(countJson(text, { items: 3, members: 1000 })).toEqual({ items: 4, members: 1 });
+    expect(countJson(text, { items: 1000, members: 2 })).toEqual({ items: 10, members: 3 });
   });
 
   // The save route that names one settles who is asking before it reads a body, so its 413 is tested signed in

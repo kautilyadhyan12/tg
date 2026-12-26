@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { z } from "zod";
-import { runDetailSchema, runPageSchema, saveAppRunResponseSchema, saveRunResponseSchema, type SaveAppRunRequest, type SaveRunRequest } from "@app/shared";
+import { APP_RUN_SENDS_A_DAY_MOST, runDetailSchema, runPageSchema, saveAppRunResponseSchema, saveRunResponseSchema, type SaveAppRunRequest, type SaveRunRequest } from "@app/shared";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
@@ -597,6 +597,28 @@ d("a run from a watch through Health Connect (real Postgres)", () => {
       await inject({ method: "DELETE", url: `/v1/geo/runs/${garmin.runId}`, cookies: runner.cookies });
       expect((await send(runner.cookies, stravaCopy(garmin))).statusCode).toBe(410);
       expect(await used()).toBe(1);
+    });
+
+    it("copies are not free without end: every new run sent counts, kept or not, and past the day's most each waits for tomorrow (N1)", async () => {
+      const runner = await makeUser();
+      const other = await makeUser();
+      const kept = async () => Number((await redis.get(`rl:geo_app_run_day:id:${runner.id}`)) ?? 0);
+      const garmin = garminRun(20 * HOUR);
+      await savedApp(runner.cookies, garmin);
+      // Sent again under its own id it is answered from its row, and not counted.
+      expect((await send(runner.cookies, garmin)).statusCode).toBe(200);
+      const key = `rl:geo_app_run_sends:id:${runner.id}`;
+      expect(Number(await redis.get(key))).toBe(1);
+      while (Number(await redis.get(key)) < APP_RUN_SENDS_A_DAY_MOST - 1) await redis.incrWithTtl(key, 86_400);
+      expect((await send(runner.cookies, stravaCopy(garmin))).statusCode).toBe(200);
+      const over = await send(runner.cookies, stravaCopy(garmin));
+      expect(over.statusCode, over.body).toBe(429);
+      expect(JSON.parse(over.body)).toMatchObject({ message: "Too many runs from other apps were sent today. The rest come in tomorrow." });
+      expect((await send(runner.cookies, garminRun(40 * HOUR))).statusCode).toBe(429);
+      // None of them used up a run the day may keep, nor anybody else's day; and the one kept is still answered.
+      expect(await kept()).toBe(1);
+      expect((await send(other.cookies, garminRun(20 * HOUR))).statusCode).toBe(201);
+      expect((await send(runner.cookies, garmin)).statusCode).toBe(200);
     });
 
     it.each<["POST" | "PUT", string, number]>([

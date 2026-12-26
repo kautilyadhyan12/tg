@@ -18,7 +18,7 @@ import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
 import { createRunWork, type RunWork } from "./runWork.js";
-import { APP_RUN_REFUSED, APP_RUN_ROUTE_REFUSED, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { APP_RUN_REFUSED, APP_RUN_ROUTE_REFUSED, APP_RUN_SENDS_A_DAY_MOST, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { appRunRouteRequestSchema, generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveAppRunRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
@@ -315,6 +315,13 @@ export function registerGeoRoutes(
     message: `You have brought in ${String(APP_RUNS_A_DAY_MOST)} runs from other apps today. The rest come in tomorrow.`,
   };
   const appRunDayLimit = createDualRateLimit(appRunDayOptions);
+  // Every new run sent, kept or not, never given back: a copy costs the server the same maths as a run it keeps.
+  const appRunSendsLimit = createDualRateLimit({
+    ...appRunDayOptions,
+    name: "geo_app_run_sends",
+    max: APP_RUN_SENDS_A_DAY_MOST,
+    message: "Too many runs from other apps were sent today. The rest come in tomorrow.",
+  });
   app.post(
     "/v1/geo/runs/from-app",
     {
@@ -342,8 +349,15 @@ export function registerGeoRoutes(
           requestId: req.id,
         });
       }
-      await appRunDayLimit(req, reply);
-      if (reply.sent) return reply;
+      const turnedAway = async (limit: typeof appRunDayLimit): Promise<boolean> => {
+        await limit(req, reply);
+        return reply.sent;
+      };
+      if (await turnedAway(appRunDayLimit)) return reply;
+      if (await turnedAway(appRunSendsLimit)) {
+        await giveBackRateLimit(appRunDayOptions, req);
+        return reply;
+      }
       try {
         const saved = await service.saveAppRun({ sql: deps.sql, now: () => new Date(), heights, work, mathsDone: () => {
           giveRunTurnBack(req);
