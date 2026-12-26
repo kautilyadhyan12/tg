@@ -53,9 +53,12 @@ const sharesOwn = (country, name) => {
   return own !== null && name.trim() !== '' && oneOf(numberKindOfTax(country, name)) === oneOf(own);
 };
 
-/** What the form's number box is called: the business's own number by its name ("GSTIN") where this tax shows it. */
+/** What the form's number box is called: the business's own number by its name ("GSTIN") where this tax shows it, and a
+ *  second registration's by its own ("QST number"). */
 export function rateNumberLabel(country, draft) {
-  return sharesOwn(country, draft.name) ? kindName(ownNumberKind(country)) : 'Tax number';
+  if (sharesOwn(country, draft.name)) return kindName(ownNumberKind(country));
+  const kind = draft.name.trim() === '' ? 'other' : numberKindOfTax(country, draft.name);
+  return kind === 'other' ? 'Tax number' : kindName(kind);
 }
 
 /** What the form's number box shows: what was typed, or the number this tax has by the name in the form. One that shares a

@@ -4765,20 +4765,28 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   at 5% with no input tax credit since 22 September 2025, 18% before: the business types its own.
 
 **What 30a-i built** (`rulings/2026-12-25-30a-i.md`).
-- **A tax and its number are one thing** (Kd, 2026-12-26). The form that adds or changes a tax on Sell, Memberships, a
-  product or a membership asks its name, its percentage and its number, and each tax's row shows all three. An empty
-  number is never a reason a tax cannot be saved: a line under the box says whether receipts that charge it should show one.
-  Which number is a tax's is one rule for every page and the server (`numberOfTax`): the country's own where the tax's
-  name goes with it, so CGST and SGST share the GSTIN, else one by the tax's own name ("City tax number"). A tax renamed
-  takes its number with it, and a tax removed takes it off, in the same step on the server (`followTaxes`). Whoever may
-  change prices but not the business's details sees the number and cannot type one. **A number no tax uses** (a licence) is
-  listed under the taxes on both pages, "Other numbers on your receipts", with Edit and Remove; one added by a tax's own
-  name is that tax's, whichever was typed first.
-- **Settings, business details:** Tax numbers lists every tax charged, by its name and percentage, with the box for its
-  number; the country's own number before there is a tax (none in the United States); and any other number, with a name of
-  its own. Twenty at most. **Registered name** beside them, all saved with the form's one Save. Numbers changed on another
-  page meanwhile: the Save is refused, the boxes show the newest, and what was typed stays. Kinds: India GSTIN · Canada GST/HST, QST, PST · the United Kingdom, Ireland and France VAT number · Spain NIF
-  or VAT number · Australia ABN · Japan Registration number · the United States Tax ID.
+- **One Taxes box, the same on Sell › Tax and Memberships › Tax, and nowhere else** (Kd, 2026-12-26). Settings has
+  nothing about tax. The box has two parts and holds every number a receipt shows, three kinds and no other.
+  - **At the top of every receipt.** The business's own tax number, by its country's name (GSTIN, Tax ID, GST/HST number,
+    VAT number, NIF, ABN, Registration number), typed once with its **Registered name**; a business with none reads
+    whether its receipts need one ("Receipts that charge GST should show your GSTIN."; in the United States, that a
+    receipt does not need one). It is the business's, never a tax's: no tax renamed or removed moves it or takes it
+    off (`ownNumberOf`), and taking it off asks first. Under it, its **licence numbers** (an FSSAI licence, a business
+    license), five at most, each with a name of its own of up to 30 characters and the line "A licence number. Not a
+    tax."; the form says it is printed at the top of every receipt, under the address, and charges nothing. A licence
+    number is never a tax's, whatever it is called, and a name that is a tax number's ("GSTIN", "QST number") is refused
+    there (`label_is_tax_number`). Each is saved by itself, by whoever may change the business's details; everybody
+    else reads them.
+  - **Taxes you charge.** A tax holds its name, its percentage and its number, asked together and shown on its row. A
+    tax of the business's own registration (CGST, SGST, IGST; HST; Sales tax) shows the business's own number, already
+    filled in, under that number's name; a second registration's (QST, PST) and a tax with a name of the business's own
+    ("City tax number") have their own, which is renamed with the tax and goes when it is removed, in the same step on
+    the server (`numberOfTax`, `followTaxes`). An empty number is never a reason a tax cannot be saved. Whoever may
+    change prices but not the business's details sees the numbers and is told who can change them.
+  - Numbers changed on another page meanwhile: the save is refused, the box shows the newest, and what was typed stays.
+    Search's "Tax numbers" and the owners' email open the box on Sell. Kinds: India GSTIN · Canada GST/HST, QST, PST ·
+    the United Kingdom, Ireland and France VAT number · Spain NIF or VAT number · Australia ABN · Japan Registration
+    number · the United States Tax ID.
 - **What is refused:** anything but letters, digits, spaces, hyphens, full stops and slashes; a GSTIN whose State or
   check character is wrong; the same number twice; another country's kind, but for one it already had; and a **Social
   Security number** (three digits, two and four, or a number called one, anywhere; in the United States also nine digits

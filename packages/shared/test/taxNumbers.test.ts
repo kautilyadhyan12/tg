@@ -473,7 +473,7 @@ describe("a number typed beside its tax, on Sell or Memberships", () => {
     expect(readNumberOfTax(held, country, tax(name), typed)).toEqual({ ok: true, numbers: after });
   });
 
-  it("a wrong one is refused by the rule Settings uses, and one saved before that rule never stops another", () => {
+  it("a wrong one is refused by the one rule, and one saved before that rule never stops another", () => {
     const refused = (country: string, name: string, typed: string) => {
       const read = readNumberOfTax([], country, tax(name), typed);
       return read.ok ? null : read.problem;

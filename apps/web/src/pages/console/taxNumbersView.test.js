@@ -153,7 +153,8 @@ describe("a tax's row and its form", () => {
   it('the number box is called by what it is once the name is typed', () => {
     const called = (country, name) => rateNumberLabel(country, form({ name }));
     expect([called('IN', 'CGST'), called('IN', 'SGST'), called('IN', 'GST 18'), called('CA', 'HST'), called('US', 'Sales tax'), called('AU', 'GST'), called('GB', 'VAT')]).toEqual(['GSTIN', 'GSTIN', 'GSTIN', 'GST/HST number', 'Tax ID', 'ABN', 'VAT number']);
-    for (const [country, name] of [['IN', ''], ['IN', 'Cess'], ['CA', 'QST'], ['US', 'City tax'], [null, 'GST']]) expect([country, name, called(country, name)]).toEqual([country, name, 'Tax number']);
+    expect([called('CA', 'QST'), called('CA', 'qst')]).toEqual(['QST number', 'QST number']);
+    for (const [country, name] of [['IN', ''], ['IN', 'Cess'], ['CA', 'Levy'], ['US', 'City tax'], [null, 'GST']]) expect([country, name, called(country, name)]).toEqual([country, name, 'Tax number']);
   });
 
   it('the form shows the number a tax has, one another tax already gave, and what was typed over it', () => {
