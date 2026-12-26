@@ -22,6 +22,7 @@ import {
   type Bar,
   type Lead,
   type PlateKg,
+  PR_WORDS,
   type Units,
 } from "../../library/records";
 import { useRead } from "../dashboard/useRead";
@@ -353,7 +354,7 @@ function Bars({ lead, bars, units }: { lead: Lead; bars: readonly Bar[]; units: 
       </View>
       {bars.some((b) => b.record) ? (
         <Txt kind="tiny" colour="timerWords">
-          PR · your personal record
+          {PR_WORDS}
         </Txt>
       ) : null}
     </View>

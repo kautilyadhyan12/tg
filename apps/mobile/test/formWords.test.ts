@@ -70,7 +70,7 @@ describe("the worst thing first: no score, no grade and no box for a workout the
   it.each([null, -1, 101, 88.5, Number.NaN])("no grade for %s, never a D", (score) => {
     expect(formGrade(score)).toBeNull();
     expect(gradeWords(score)).toBeNull();
-    expect(formBox(score, [{ exercise: "squat", score: 88, check: { repsJudged: 12, mistakes: {} } }], nameOf, appMistake)).toBeNull();
+    expect(formBox(score, [{ exercise: "squat", score: 88, check: { repsJudged: 12, mistakes: {} }, numbers: null }], nameOf, appMistake)).toBeNull();
   });
 
   // Round one, H1: the camera counts a mistake in a rep it refused, and a refused rep has no score. A set whose every rep was
@@ -84,6 +84,7 @@ describe("the worst thing first: no score, no grade and no box for a workout the
       score: 91,
       grade: "Grade A+ · Excellent",
       line: "Squat · 2 sets with the camera",
+      rows: null,
       feedback: { kind: "mistakes", rows: [{ key: "squat:lean_forward", name: "Leaning too far forward", line: "Keep your chest up.", reps: "8 reps" }] },
     });
     // And beside a set with mistakes of its own, its reps are added, never dropped.
@@ -91,7 +92,7 @@ describe("the worst thing first: no score, no grade and no box for a workout the
   });
 
   it("History: a workout with no score has no box, whatever its sets say", () => {
-    expect(formBox(null, [{ exercise: "squat", score: 88, check: null }], nameOf, appMistake)).toBeNull();
+    expect(formBox(null, [{ exercise: "squat", score: 88, check: null, numbers: null }], nameOf, appMistake)).toBeNull();
   });
 });
 
@@ -160,6 +161,7 @@ describe("the box after a workout of squats the camera judged", () => {
       score: 100,
       grade: "Grade A+ · Excellent",
       line: "Squat · 1 set with the camera",
+      rows: null,
       feedback: { kind: "none", words: "Your reps matched your best ones." },
     });
     // One rep of twelve at 95 rounds away to 100, so the words never speak of every rep.
@@ -253,6 +255,7 @@ describe("the box in History", () => {
       score: 88,
       grade: "Grade A · Great",
       line: "Squat · 1 set with the camera",
+      rows: null,
       feedback: { kind: "mistakes", rows: [{ key: "squat:lean_forward", name: "Leaning too far forward", line: "Keep your chest up.", reps: "5 reps" }] },
     });
   });
@@ -260,7 +263,7 @@ describe("the box in History", () => {
   it("an old web workout of the camera: its score and grade, and nothing said of mistakes, never that there were none", () => {
     // The old web's engine named its own mistakes (knee_valgus, trunk_lean, shallow_depth); the server does not send them.
     const sets = [hist({ formScore: 76, formCheck: null })].map(formSetOfHistory);
-    expect(formBox(76, sets, nameOf, appMistake)).toEqual({ score: 76, grade: "Grade B · Good", line: "Squat · 1 set with the camera", feedback: null });
+    expect(formBox(76, sets, nameOf, appMistake)).toEqual({ score: 76, grade: "Grade B · Good", line: "Squat · 1 set with the camera", rows: null, feedback: null });
   });
 
   it("a set the server sends with mistakes and no rep scored is read as the phone reads it (round one, H1)", () => {
@@ -270,30 +273,31 @@ describe("the box in History", () => {
 
   it("one set without what the camera saw is enough to say nothing of mistakes", () => {
     const sets: FormSet[] = [
-      { exercise: "squat", score: 90, check: { repsJudged: 12, mistakes: {} } },
-      { exercise: "squat", score: 80, check: null },
+      { exercise: "squat", score: 90, check: { repsJudged: 12, mistakes: {} }, numbers: null },
+      { exercise: "squat", score: 80, check: null, numbers: null },
     ];
     expect(formBox(85, sets, nameOf, appMistake)?.feedback).toBeNull();
   });
 
   it("a workout whose sets kept no score of their own (an old import) shows its score with no line", () => {
-    expect(formBox(64, [{ exercise: "squat", score: null, check: null }], nameOf, appMistake)).toEqual({ score: 64, grade: "Grade C · Needs work", line: null, feedback: null });
+    expect(formBox(64, [{ exercise: "squat", score: null, check: null, numbers: null }], nameOf, appMistake)).toEqual({ score: 64, grade: "Grade C · Needs work", line: null, rows: null, feedback: null });
   });
 
   it("a mistake the app's files do not hold is named by its id word, never dropped or called no mistake", () => {
-    const sets: FormSet[] = [{ exercise: "squat", score: 70, check: { repsJudged: 10, mistakes: { heels_rise_early: 4 } } }];
+    const sets: FormSet[] = [{ exercise: "squat", score: 70, check: { repsJudged: 10, mistakes: { heels_rise_early: 4 } }, numbers: null }];
     expect(formBox(70, sets, nameOf, appMistake)?.feedback).toEqual({ kind: "mistakes", rows: [{ key: "squat:heels_rise_early", name: "Heels rise early", line: null, reps: "4 reps" }] });
   });
 
   it("two exercises judged: both named, and each mistake says whose it is", () => {
     const sets: FormSet[] = [
-      { exercise: "squat", score: 90, check: { repsJudged: 10, mistakes: { knees_cave_in: 2 } } },
-      { exercise: "lunge", score: 80, check: { repsJudged: 8, mistakes: { knees_cave_in: 3 } } },
+      { exercise: "squat", score: 90, check: { repsJudged: 10, mistakes: { knees_cave_in: 2 } }, numbers: null },
+      { exercise: "lunge", score: 80, check: { repsJudged: 8, mistakes: { knees_cave_in: 3 } }, numbers: null },
     ];
     expect(formBox(85, sets, nameOf, appMistake)).toEqual({
       score: 85,
       grade: "Grade A · Great",
       line: "Squat and Lunge · 2 sets with the camera",
+      rows: null,
       feedback: {
         kind: "mistakes",
         rows: [
