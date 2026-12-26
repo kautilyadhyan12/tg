@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, Keyboard, StyleSheet, View } from "react-native";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { displayNameSchema, userProfileResponseSchema } from "@app/shared";
 import { Button } from "../../look/Button";
@@ -133,6 +133,8 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
 
   const close = () => {
     if (busy) return;
+    // The keyboard goes, so the three answers are not under it.
+    Keyboard.dismiss();
     if (dirty && !leaving) setLeaving(true);
     else onClose();
   };
@@ -162,6 +164,7 @@ export function EditProfile({ open, onClose }: { open: boolean; onClose: () => v
             <Button
               label={shows === null ? "Add a photo" : "Change photo"}
               kind="link"
+              style={styles.centred}
               disabled={busy}
               onPress={() => {
                 setChoosing((was) => !was);
@@ -268,6 +271,7 @@ const styles = StyleSheet.create({
   face: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 2, borderColor: colours.orange, backgroundColor: colours.raised, alignItems: "center", justifyContent: "center" },
   picture: { width: INSIDE, height: INSIDE, borderRadius: INSIDE / 2 },
   letters: { width: FACE - 4, textAlign: "center", fontFamily: fonts.bold, fontSize: 28, lineHeight: 36 },
+  centred: { alignSelf: "center" },
   options: { alignSelf: "stretch" },
   failed: { gap: 10 },
 });
