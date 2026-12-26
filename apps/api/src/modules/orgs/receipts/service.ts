@@ -38,9 +38,9 @@ async function linksOf(sql: Sql, gymId: string, row: repo.ReceiptRow): Promise<R
     return { original: original === null || original.row.kind === "refund" ? null : { row: original.row, tax: original.tax } };
   }
   const refunds = new Map<number, LinkedPaper<RefundReceiptRow>>();
-  for (const noted of row.refunds) {
-    const linked = await paper(noted.number);
-    if (linked !== null && linked.row.kind === "refund") refunds.set(noted.number, { row: linked.row, tax: linked.tax });
+  const read = await Promise.all(row.refunds.map(async (noted) => ({ number: noted.number, linked: await paper(noted.number) })));
+  for (const { number, linked } of read) {
+    if (linked !== null && linked.row.kind === "refund") refunds.set(number, { row: linked.row, tax: linked.tax });
   }
   return { refunds };
 }

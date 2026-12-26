@@ -1171,17 +1171,23 @@ d("receipts (real Postgres)", () => {
           await savedTax(gymId, owner.cookies, { registeredName: null, numbers: [GSTIN_MH], gstRegistration });
         }
       })();
-      const results = await Promise.all([flips, ...Array.from({ length: 16 }, () => sell(gymId, owner.cookies, shake.id, 10_500))]);
+      const results = await Promise.all([flips, ...Array.from({ length: 12 }, () => sell(gymId, owner.cookies, shake.id, 10_500))]);
       for (const res of results.slice(1)) expect((res as { statusCode: number }).statusCode).toBe(201);
+      // Then four under each answer, so every run holds papers of both kinds whatever the first wave met.
+      for (const gstRegistration of ["composition", "registered"] as const) {
+        await savedTax(gymId, owner.cookies, { registeredName: null, numbers: [GSTIN_MH], gstRegistration });
+        for (const res of await Promise.all(Array.from({ length: 4 }, () => sell(gymId, owner.cookies, shake.id, 10_500)))) expect(res.statusCode).toBe(201);
+      }
       const rows = await sql<{ paper_series: string | null; paper_number: number | null; gst_registration: string | null }[]>`
         SELECT s.paper_series, s.paper_number, d.gst_registration FROM gym_sales s
         LEFT JOIN gym_tax_details d ON d.gym_id = s.gym_id AND d.id = s.tax_details_id WHERE s.gym_id = ${gymId} ORDER BY s.receipt_number`;
-      expect(rows.length).toBe(16);
+      expect(rows.length).toBe(20);
       // A taxed shake: a tax invoice under Registered, a bill of supply under Composition, by the row's own details.
       for (const row of rows) expect(row.paper_series, row.gst_registration ?? "none").toBe(row.gst_registration === "registered" ? "INV" : "BOS");
       const [inv, bos] = [await papersOf(gymId, "INV"), await papersOf(gymId, "BOS")];
       expect([inv, bos]).toEqual([upTo(inv.length), upTo(bos.length)]);
-      expect(inv.length + bos.length).toBe(16);
+      expect(inv.length + bos.length).toBe(20);
+      expect(Math.min(inv.length, bos.length)).toBeGreaterThanOrEqual(4);
     },
     T,
   );
@@ -1241,6 +1247,75 @@ d("receipts (real Postgres)", () => {
         tax += note.kind === "refund" ? note.taxes.reduce((n, t) => n + t.minor, 0) : 0;
       }
       expect(tax).toBe(500);
+    },
+    T,
+  );
+
+  it(
+    "a refund voided and given again says the whole tax again, under the same name as the first: a sale in India and in Canada, a sale by halves, and a membership payment",
+    async () => {
+      const { owner, gymId, shake, gold } = await indianGym("paper-again", "Rcp Paper Again", "registered");
+      /** The newest refund's paper: what it is headed and the tax it says went back. */
+      const newest = async (gym: string) => {
+        const r = await receipt(gym, (await issuedOf(gym)) ?? 0, owner.cookies);
+        if (r.kind !== "refund") throw new Error("not a refund");
+        return [r.document, r.refundedMinor, r.taxes.reduce((n, t) => n + t.minor, 0)];
+      };
+      const voidNewest = async (gym: string, lineId: string) => {
+        const [last] = await sql<{ id: string }[]>`SELECT id FROM gym_sale_refunds WHERE gym_id = ${gym} AND sale_id = ${lineId} ORDER BY receipt_number DESC LIMIT 1`;
+        const res = await post(`${register(gym)}/sales/${lineId}/refunds/${last?.id ?? ""}/void`, { reason: "mistake" }, owner.cookies);
+        expect(res.statusCode, res.body).toBe(200);
+      };
+      const back = async (gym: string, lineId: string, amountMinor: number) => {
+        const res = await saleRefund(gym, owner.cookies, lineId, amountMinor);
+        expect(res.statusCode, res.body).toBe(201);
+        return await newest(gym);
+      };
+
+      // India: a shake at 105.00 holding 5.00 of GST. All of it back, voided, all of it back again.
+      const [whole] = await linesOf(gymId, await sold(gymId, owner.cookies, shake.id, 10_500));
+      const first = await back(gymId, whole?.id ?? "", 10_500);
+      expect(first).toEqual(["credit_note", 10_500, 500]);
+      await voidNewest(gymId, whole?.id ?? "");
+      expect(await back(gymId, whole?.id ?? "", 10_500)).toEqual(first);
+      // The voided paper still reads as it was handed over.
+      expect(await receipt(gymId, ((await issuedOf(gymId)) ?? 0) - 1, owner.cookies)).toMatchObject({ document: "credit_note", cancelled: true, taxes: [{ minor: 500 }] });
+
+      // Half back, voided, then all of it: all the tax, not half.
+      const [halves] = await linesOf(gymId, await sold(gymId, owner.cookies, shake.id, 10_500));
+      expect(await back(gymId, halves?.id ?? "", 5250)).toEqual(["credit_note", 5250, 250]);
+      await voidNewest(gymId, halves?.id ?? "");
+      expect(await back(gymId, halves?.id ?? "", 10_500)).toEqual(["credit_note", 10_500, 500]);
+      // A refund that stands is still counted: half back and kept, then the other half.
+      const [kept] = await linesOf(gymId, await sold(gymId, owner.cookies, shake.id, 10_500));
+      expect(await back(gymId, kept?.id ?? "", 5251)).toEqual(["credit_note", 5251, 250]);
+      expect(await back(gymId, kept?.id ?? "", 5249)).toEqual(["credit_note", 5249, 250]);
+
+      // Canada: a towel at 11.30 holding 1.30 of HST. The second paper is a credit note too, never a refund receipt.
+      const toronto = await makeGym(owner, "Rcp Again Toronto", TORONTO);
+      await sql`UPDATE gyms SET sales_tax_included = true WHERE id = ${toronto}`;
+      const towel = await addProduct(toronto, owner.cookies, "Towel", 1130, await addRate(toronto, owner.cookies, "HST", 13_000));
+      const [theirs] = await linesOf(toronto, await sold(toronto, owner.cookies, towel.id, 1130));
+      expect(await back(toronto, theirs?.id ?? "", 1130)).toEqual(["credit_note", 1130, 130]);
+      await voidNewest(toronto, theirs?.id ?? "");
+      expect(await back(toronto, theirs?.id ?? "", 1130)).toEqual(["credit_note", 1130, 130]);
+
+      // A membership payment of 2,100.00 holding 100.00 of GST.
+      const asha = await addPerson(gymId, owner.cookies, "Asha Rao");
+      await give(gymId, asha, owner.cookies, gold, 210_000, 210_000);
+      const membership = (await held(gymId, asha, owner.cookies)).memberships[0];
+      const payment = membership?.billing?.bills[0]?.payments[0];
+      if (membership === undefined || payment === undefined) throw new Error("no payment to refund");
+      const refunds = `${heldUrl(gymId, asha)}/${membership.id}/payments/${payment.id}/refunds`;
+      const giveBack = async () => {
+        const res = await post(refunds, { requestKey: nextForm(), amountMinor: 210_000, method: "cash", reason: "other" }, owner.cookies);
+        expect([200, 201], res.body).toContain(res.statusCode);
+        return await newest(gymId);
+      };
+      expect(await giveBack()).toEqual(["credit_note", 210_000, 10_000]);
+      const [noted] = await sql<{ id: string }[]>`SELECT id FROM gym_member_refunds WHERE gym_id = ${gymId} AND payment_id = ${payment.id}`;
+      expect((await post(`${refunds}/${noted?.id ?? ""}/void`, { reason: "mistake" }, owner.cookies)).statusCode).toBe(200);
+      expect(await giveBack()).toEqual(["credit_note", 210_000, 10_000]);
     },
     T,
   );

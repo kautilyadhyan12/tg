@@ -199,7 +199,8 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
     }[]
   >`
     SELECT (SELECT COALESCE(sum(q.amount_minor), 0) FROM gym_sale_refunds q
-            WHERE q.gym_id = f.gym_id AND q.sale_id = f.sale_id AND q.receipt_number < f.receipt_number)::int AS back_before,
+            WHERE q.gym_id = f.gym_id AND q.sale_id = f.sale_id AND q.receipt_number < f.receipt_number
+              AND (q.undone_at IS NULL OR q.undone_at > f.created_at))::int AS back_before,
            f.paper_series, f.paper_number, s.paper_series AS for_series, s.paper_number AS for_number, s.sold_on::text AS for_on,
            s.total_minor, s.taxes, s.tax_included, f.amount_minor, f.currency, f.method, f.refunded_on::text AS refunded_on,
            (f.undone_at IS NOT NULL OR s.undone_at IS NOT NULL) AS cancelled,
@@ -224,8 +225,8 @@ async function saleRefundReceipt(sql: Sql, gymId: string, number: number): Promi
     forOn: r.for_on,
     forSeries: paperSeriesSchema.nullable().parse(r.for_series),
     forPaperNumber: r.for_number,
-    // The tax in what went back, of the product it was given back for: after the refunds of it before this one, voided
-    // or not, so the parts add up to the product's tax and a paper never changes when another is voided.
+    // The tax in what went back, of the product it was given back for: after the refunds of it that stood when this
+    // one was given. One voided before then gave nothing back; one voided later still counts, so no paper changes.
     taxes: taxesInPart(saleTaxesOf(r), r.total_minor, r.amount_minor, r.back_before),
     item: { name: r.item_name, covers: null },
     refundedMinor: r.amount_minor,
@@ -385,7 +386,8 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
   >`
     SELECT (SELECT COALESCE(sum(q.amount_minor), 0) FROM gym_member_refunds q
             JOIN gym_member_payments qp ON qp.gym_id = q.gym_id AND qp.id = q.payment_id
-            WHERE q.gym_id = r.gym_id AND qp.bill_id = p.bill_id AND q.receipt_number < r.receipt_number)::int AS back_before,
+            WHERE q.gym_id = r.gym_id AND qp.bill_id = p.bill_id AND q.receipt_number < r.receipt_number
+              AND (q.undone_at IS NULL OR q.undone_at > r.created_at))::int AS back_before,
            r.paper_series, r.paper_number, p.paper_series AS for_series, p.paper_number AS for_number, p.paid_on::text AS for_on,
            b.amount_minor AS bill_minor, b.taxes, b.tax_included, r.amount_minor, r.currency, r.method, r.refunded_on::text AS refunded_on,
            (r.undone_at IS NOT NULL OR p.undone_at IS NOT NULL) AS cancelled,
@@ -415,7 +417,8 @@ async function refundReceipt(sql: Sql, gymId: string, number: number): Promise<R
     forOn: r.for_on,
     forSeries: paperSeriesSchema.nullable().parse(r.for_series),
     forPaperNumber: r.for_number,
-    // The tax in what went back, of the bill the payment was for, after the refunds on that bill before this one.
+    // The tax in what went back, of the bill the payment was for, after the refunds on that bill that stood when
+    // this one was given.
     taxes: taxesInPart(keptTaxes(r), r.bill_minor, r.amount_minor, r.back_before),
     item: { name: r.type_name, covers: coversOf(r) },
     refundedMinor: r.amount_minor,
