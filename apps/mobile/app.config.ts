@@ -147,7 +147,7 @@ export const IPHONE_ASKS_ABOUT = ["instagram-stories"] as const;
  *  meanwhile are taken in then (Kd, 2026-12-11, rulings/2026-12-11-41d.md). */
 export const IPHONE_BACKGROUND = ["audio", "bluetooth-central", "location"] as const;
 
-/** The KWAZO wizard (ROADMAP Stage 5 item 21g): every file the phone needs, and the night colour behind
+/** The KWAZO sun (ROADMAP Stage 5 item 21m): every file the phone needs, and the night colour behind
  *  Android's icon shapes, so no edge can show whatever shape a phone maker cuts. */
 export const BRAND = {
   icon: "./assets/brand/icon.png",
@@ -396,7 +396,7 @@ function appConfig(build: Build): ExpoConfig {
           isIosBackgroundLocationEnabled: true,
         },
       ],
-      // The opening screen (21g): the wizard and his ring on the night colour, centred at every size. Android 12 and
+      // The opening screen (21m): the KWAZO sun and its planets on the night colour, centred at every size. Android 12 and
       // later always show it inside a circle, so the picture keeps everything within one.
       ["expo-splash-screen", { image: BRAND.splash, backgroundColor: BRAND.night, imageWidth: 240, resizeMode: "contain" }],
       "./plugins/shortNativeBuild.js",

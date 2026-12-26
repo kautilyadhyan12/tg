@@ -52,7 +52,7 @@ function whiteShape(png: Png): { clear: number; notWhite: number; reach: number;
   return { clear, notWhite, reach, box };
 }
 
-describe("the KWAZO wizard on the phone and in the stores", () => {
+describe("the KWAZO sun on the phone and in the stores", () => {
   it("the app icon is 1024 square with no transparency, as Apple and Google require", () => {
     for (const file of [BRAND.icon, BRAND.iosTinted]) {
       const png = read(file);
@@ -78,7 +78,7 @@ describe("the KWAZO wizard on the phone and in the stores", () => {
     expect(s.reach).toBeLessThanOrEqual(0.306);
   });
 
-  it("the opening screen is the wizard on the night colour, plain beyond Android's circle and iPhone's square", () => {
+  it("the opening screen is the sun and its planets on the night colour, plain beyond Android's circle and iPhone's square", () => {
     const png = read(BRAND.splash);
     expect([png.width, png.height]).toEqual([1024, 1024]);
     expectOpaque(png);
@@ -122,7 +122,7 @@ describe("the KWAZO wizard on the phone and in the stores", () => {
     expect(statSync(join(root, "store/play-icon-512.png")).size).toBeLessThanOrEqual(1024 * 1024);
   });
 
-  it.each(COPY_KEYS)("the %s copy of the app is built with the wizard", (key) => {
+  it.each(COPY_KEYS)("the %s copy of the app is built with the sun", (key) => {
     const config = configFor(copyFor(key));
     expect(config.icon).toBe(BRAND.icon);
     expect(config.ios?.icon).toEqual({ light: BRAND.icon, dark: BRAND.icon, tinted: BRAND.iosTinted });
