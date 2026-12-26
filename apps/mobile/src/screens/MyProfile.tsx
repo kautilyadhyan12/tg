@@ -17,7 +17,7 @@ import { useMyPicture } from "./gym/myPicture";
 import { TrainingPart, useTraining } from "./gym/ProfileTraining";
 
 // Your profile (38b, Kd's drawing of 2026-12-26): the person's own page, whether or not they belong anywhere. Their photo
-// and name, their training in one strip and their badges in one row. Opened from the head of Settings; only they see it.
+// and name, their training in one strip and their badges in one row. Opened from the card at the head of the Me tab; only they see it.
 
 const BACK_TOP = 12;
 

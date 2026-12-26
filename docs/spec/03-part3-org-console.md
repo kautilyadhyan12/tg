@@ -5106,8 +5106,19 @@ reading before its rate limit. A photo opened anywhere is drawn on the page's bo
 
 **As built in 44d (2026-12-24): the phone's page.** Their photo or letters, then numbers in a row: their posts and what
 each board the business shows counts for them; the name, "Member at …", and one line for their places ("This week on the leaderboard: 1st for visits"), in
-place of a number for each board; then the posts. A person's own page has Add a photo or Change photo, and opens from
+place of a number for each board; then the posts. A person's own page has Edit profile (38b, below), and opens from
 their own row and circle on every board as well as from their posts. Report photo is behind the three dots at its top.
+
+**As built in 38b (2026-12-26): a person's training on their profile** (`rulings/2026-12-26-38b.md`). Under the name, one
+strip of four numbers, all time (workouts saved, reps the camera counted, distance run, the day streak Achievements counts)
+and one row of badges, the newest four and a circle for the rest. The person reads their own (`GET /v1/users/me/training`),
+on **Your profile**, opened from the card at the head of the Me tab, whether or not they belong anywhere. Another member of a
+business they share reads them (`GET …/leaderboard/people/:userId/training`) unless the person is one its leaderboards never
+show (Hide me, under 18, taken off, staff, no name) or either has blocked the other at any business: then the 404 of a
+business that does not exist. A business's own board switches do not close it. A badge earned for food or for calories is
+shown to its owner alone. **Edit profile** holds the photo (44d, 44e) and the name with one Save, and nothing is sent before
+it; Settings holds neither. With no number from a board to show, the name sits beside the photo and the number of posts
+beside the Posts heading. A press on a circle that holds a photo opens it the whole screen.
 
 **Video (Kd, RULINGS 2026-10-05, for 19b-iii):** only the gym's staff post video, at most
 20 a month a gym, one minute each, played on a tap and never by itself; members post words

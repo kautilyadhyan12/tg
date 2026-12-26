@@ -8,7 +8,7 @@ import {
   adultOnlyByUs,
   dateOfBirthChangedSchema,
   dateOfBirthText,
-  deleteAccountResponseSchema,
+  deleteAccountResponseSchema,
   dpdpExportSchema,
   GYM_COMMENTS_CHANNEL,
   GYM_PAYMENTS_CHANNEL,

@@ -154,6 +154,36 @@ describe("the worst thing: training the server no longer shows stays on the scre
   });
 });
 
+describe("a block made on the page", () => {
+  it("takes their training off the screen as it takes their posts, and unblocking brings it back at the next read", async () => {
+    let blocked = false;
+    const server = fakeServer(
+      tomRoutes({
+        [POSTS_OF()]: () => ({ status: 200, body: blocked ? theirPosts([], { blocked: true, blockedCount: 1 }) : theirPosts([post(P1)]) }),
+        [PLACES_OF()]: noPlaces,
+        [TRAINING_OF()]: () => (blocked ? noPlaces() : { status: 200, body: training() }),
+        [`${FEED}/${P1}/block`]: () => {
+          blocked = true;
+          return { status: 200, body: { blocked: true } };
+        },
+      }),
+    );
+    await openTom(server.ask);
+    await profilePage().findByTestId("training-strip");
+    const before = server.paths().filter((p) => p === TRAINING_OF()).length;
+    await fireEvent.press(await profilePage().findByLabelText("Post options"));
+    await fireEvent.press(await profilePage().findByLabelText("Block Tom B."));
+    await fireEvent.press(await screen.findByText("Block Tom B."));
+    await profilePage().findByText("You've blocked Tom B., so their posts aren't shown.");
+    await waitFor(() => {
+      expect(profilePage().queryByTestId("training-strip")).toBeNull();
+    });
+    expect(profilePage().queryByTestId("badges-row")).toBeNull();
+    // Read again because of the block, not by chance.
+    expect(server.paths().filter((p) => p === TRAINING_OF()).length).toBe(before + 1);
+  });
+});
+
 describe("the training, in words", () => {
   it("each number with its word, one and many, in kilometres and in miles", () => {
     const t = training();
@@ -210,7 +240,7 @@ describe("Your profile, for somebody with no place", () => {
     const tab = (await screen.findAllByRole("tab"))[4];
     if (tab === undefined) throw new Error("no fifth tab");
     await fireEvent.press(tab);
-    await fireEvent.press(await screen.findByLabelText("Your profile"));
+    await fireEvent.press(await screen.findByLabelText(/^Your profile, /));
     return within(await screen.findByTestId("my-profile"));
   }
   const alone = (over: Record<string, Route> = {}) => ({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...over });
@@ -230,7 +260,7 @@ describe("Your profile, for somebody with no place", () => {
     const tab = (await screen.findAllByRole("tab"))[4];
     if (tab === undefined) throw new Error("no fifth tab");
     await fireEvent.press(tab);
-    await fireEvent.press(await screen.findByLabelText("Your profile"));
+    await fireEvent.press(await screen.findByLabelText(/^Your profile, /));
     const page = within(await screen.findByTestId("my-profile"));
     await page.findByTestId("training-strip");
     expect(page.getByTestId("my-face")).toBeTruthy();
@@ -290,7 +320,7 @@ describe("Edit profile: the name and the photo in one box with one Save", () => 
     const tab = (await screen.findAllByRole("tab"))[4];
     if (tab === undefined) throw new Error("no fifth tab");
     await fireEvent.press(tab);
-    await fireEvent.press(await screen.findByLabelText("Your profile"));
+    await fireEvent.press(await screen.findByLabelText(/^Your profile, /));
     await fireEvent.press(await within(await screen.findByTestId("my-profile")).findByLabelText("Edit profile"));
     return { box: within(await screen.findByTestId("edit-profile")), store };
   }
@@ -353,7 +383,32 @@ describe("Edit profile: the name and the photo in one box with one Save", () => 
     expect(patches(server)).toEqual([]);
     // Opened again it starts from what is saved, not from what was thrown away.
     await fireEvent.press(within(screen.getByTestId("my-profile")).getByLabelText("Edit profile"));
-    expect(await within(await screen.findByTestId("edit-profile")).findByDisplayValue("Ravi")).toBeTruthy();
+    const again = within(await screen.findByTestId("edit-profile"));
+    await fireEvent.changeText(await again.findByDisplayValue("Ravi"), "Ravi Kumar");
+    await fireEvent.press(screen.getByLabelText("Close"));
+    await fireEvent.press(within(await again.findByTestId("edit-leaving")).getByLabelText("Save"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("edit-profile")).toBeNull();
+    });
+    expect(patches(server)).toEqual([{ displayName: "Ravi Kumar" }]);
+  });
+
+  // Round one, H1: nobody is told who sees them when nobody does, and nobody is told a photo is seen who has none.
+  it("says who sees what only to somebody who belongs to a place, and names no photo to somebody who may have none", async () => {
+    const acct = account();
+    const alone = fakeServer(routes(acct));
+    const first = await openEdit(alone);
+    await first.box.findByDisplayValue("Ravi");
+    await settle();
+    expect(first.box.queryByTestId("edit-who-sees")).toBeNull();
+    expect(first.box.queryByText(/see your|never see|email/i)).toBeNull();
+    await screen.unmount();
+
+    const young = fakeServer({ ...routes(acct), "/v1/orgs/mine": myGyms, [MY_PICTURE_PATH]: ok({ pictureId: null, mayAdd: false }) });
+    const second = await openEdit(young);
+    const who = within(await second.box.findByTestId("edit-who-sees"));
+    expect(who.getByText("Other members of the places you belong to see your first name, the first letter of your last name, and your training numbers and badges. They never see your email address.")).toBeTruthy();
+    expect(who.getByText("The staff there see your full name and email address.")).toBeTruthy();
   });
 
   it("Remove photo takes the photo out of the circle, and it is removed at the server only on Save", async () => {

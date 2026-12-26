@@ -11,7 +11,7 @@ appId: ${APP_ID}
 - tapOn:
     id: tab-Me
 - runFlow: ../loaded.yaml
-- tapOn: "Your profile"
+- tapOn: "Your profile, .*"
 - extendedWaitUntil:
     visible: "Day streak"
     timeout: 15000

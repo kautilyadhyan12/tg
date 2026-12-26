@@ -153,7 +153,7 @@ function Account() {
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Your profile"
+        accessibilityLabel={`Your profile, ${displayName}${email === null ? "" : `, ${email}`}`}
         style={styles.press}
         onPress={() => {
           setOpen(true);

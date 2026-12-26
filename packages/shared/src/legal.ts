@@ -617,7 +617,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           p("If you leave a participating business or delete your KWAZO account, the business retains its own records relating to the period during which you were associated with it, subject to the retention terms in Section 10."),
           h3("7.8. Information Visible to Other Members"),
           p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page. On your profile they can also see how many workouts you have saved, the reps the camera counted, the distance you have run, your day streak, and the badges you earned for training. They are never shown your food, your weight, your calories, your run maps, or the badges you earned for food or calories."),
-          p("You can hide yourself from the business's leaderboards at any time through:"),
+          p("You can hide yourself from the business's leaderboards, and hide your training numbers and badges on your profile from its other members, at any time through:"),
           strong("Me → Settings → Hide me"),
         ],
       },

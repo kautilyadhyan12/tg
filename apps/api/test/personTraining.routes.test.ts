@@ -171,8 +171,11 @@ d("a person's training on their profile (real Postgres)", () => {
   const run = async (userId: string, metres: number): Promise<void> => {
     await sql`INSERT INTO runs (id, user_id, started_at, duration_s, distance_m) VALUES (gen_random_uuid(), ${userId}, '2026-10-01T02:00:00Z', 1800, ${metres})`;
   };
-  const streak = async (userId: string, days: number): Promise<void> => {
-    await sql`INSERT INTO streaks (user_id, current, longest, last_activity_date) VALUES (${userId}, ${days}, ${days}, (now() AT TIME ZONE 'UTC')::date)`;
+  /** A streak whose longest is never its current, so one read for the other shows; `daysAgo`: its last day of activity. */
+  const streak = async (userId: string, days: number, daysAgo = 0): Promise<void> => {
+    await sql`
+      INSERT INTO streaks (user_id, current, longest, last_activity_date)
+      VALUES (${userId}, ${days}, ${days + 7}, (now() AT TIME ZONE 'UTC')::date - ${daysAgo}::int)`;
   };
   const medal = async (userId: string, code: string, earnedAt: string): Promise<void> => {
     await sql`INSERT INTO user_achievements (user_id, code, earned_at) VALUES (${userId}, ${code}, ${earnedAt})`;
@@ -331,6 +334,81 @@ d("a person's training on their profile (real Postgres)", () => {
       expect((await get("/v1/users/me/training")).statusCode).toBe(401);
     },
     T,
+  );
+
+  it(
+    "a block at one business closes the numbers at every business the two share",
+    async () => {
+      const one = await makeGym("House One");
+      const two = await makeGym("House Two");
+      const tara = await signedIn("Tara Singh");
+      const vera = await signedIn("Vera Viewer");
+      for (const gym of [one, two]) {
+        await join(gym.id, tara.userId);
+        await join(gym.id, vera.userId);
+      }
+      await trained(tara.userId);
+      await trained(vera.userId);
+      expect((await get(trainingPath(two.id, tara.userId), vera.cookies)).statusCode).toBe(200);
+      // Tara blocks Vera on a post at House One: there is nothing of Vera's at House Two to block her from.
+      await sql`INSERT INTO gym_post_blocks (gym_id, user_id, blocked_user_id) VALUES (${one.id}, ${tara.userId}, ${vera.userId})`;
+      for (const gym of [one, two]) {
+        expect([gym.id, (await get(trainingPath(gym.id, tara.userId), vera.cookies)).statusCode]).toEqual([gym.id, 404]);
+        expect([gym.id, (await get(trainingPath(gym.id, vera.userId), tara.cookies)).statusCode]).toEqual([gym.id, 404]);
+      }
+      // Each still reads their own.
+      expect((await read(trainingPath(two.id, tara.userId), tara)).workouts).toBe(1);
+    },
+    T,
+  );
+
+  it(
+    "a streak that has ended reads 0, for the person and for another member, never the longest they once had",
+    async () => {
+      const gym = await makeGym("Streak House");
+      const viewer = await signedIn("Vera Viewer");
+      const sam = await signedIn("Sam Walker");
+      await join(gym.id, viewer.userId);
+      await join(gym.id, sam.userId);
+      await streak(sam.userId, 9, 10);
+      expect((await read(trainingPath(gym.id, sam.userId), viewer)).dayStreak).toBe(0);
+      expect((await read("/v1/users/me/training", sam)).dayStreak).toBe(0);
+      // One still going reads its own number, not its longest.
+      const maya = await signedIn("Maya Patel");
+      await join(gym.id, maya.userId);
+      await streak(maya.userId, 4);
+      expect((await read(trainingPath(gym.id, maya.userId), viewer)).dayStreak).toBe(4);
+    },
+    T,
+  );
+
+  it(
+    "each read is counted: a member's 601st in the hour is refused, a stranger's 404 is never a 429, and a person's own is counted too",
+    async () => {
+      const gym = await makeGym("Counted House");
+      const viewer = await signedIn("Vera Viewer");
+      const sam = await account("Sam Walker");
+      await join(gym.id, viewer.userId);
+      await join(gym.id, sam.userId);
+      const stranger = await signedIn("Sid Stranger");
+      const at = "10.38.250.1";
+      const path = trainingPath(gym.id, sam.userId);
+      // The stranger asks first and often: none of it is counted against the business's address or anybody.
+      for (let i = 0; i < 20; i++) expect((await inject("GET", path, stranger.cookies, undefined, at)).statusCode).toBe(404);
+      for (let i = 0; i < 600; i++) {
+        const res = await inject("GET", path, viewer.cookies, undefined, at);
+        if (res.statusCode !== 200) throw new Error(`read ${String(i + 1)} answered ${String(res.statusCode)}`);
+      }
+      expect((await inject("GET", path, viewer.cookies, undefined, at)).statusCode).toBe(429);
+      expect((await inject("GET", path, stranger.cookies, undefined, at)).statusCode).toBe(404);
+      const alone = await signedIn("Omar Haddad");
+      for (let i = 0; i < 600; i++) {
+        const res = await inject("GET", "/v1/users/me/training", alone.cookies, undefined, "10.38.250.2");
+        if (res.statusCode !== 200) throw new Error(`own read ${String(i + 1)} answered ${String(res.statusCode)}`);
+      }
+      expect((await inject("GET", "/v1/users/me/training", alone.cookies, undefined, "10.38.250.2")).statusCode).toBe(429);
+    },
+    2 * T,
   );
 
   it("an id that is no id is refused before anything is read", async () => {

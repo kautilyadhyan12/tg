@@ -266,7 +266,7 @@ describe("the worst thing: somebody is shown what they chose to keep, or what is
     expect(profilePage().queryByText("Words of " + P1)).toBeNull();
     expect(profilePage().queryByText("Tom B. hasn't posted anything.")).toBeNull();
     expect(profilePage().queryByText("Show older posts")).toBeNull();
-    expect(within(profilePage().getByTestId(/^(stat-posts|posts-count)$/)).getByText("0")).toBeTruthy();
+    expect(within(profilePage().getByTestId("posts-count")).getByText("0")).toBeTruthy();
     await act(async () => {
       answerRead({ status: 200, body: theirPosts([], { blocked: true, blockedCount: 1 }) });
       await Promise.resolve();
@@ -399,7 +399,7 @@ describe("the page", () => {
     const { ask } = fakeServer({ ...ROUTES, [POSTS_OF()]: ok(theirPosts([])), [PLACES_OF()]: noPlaces });
     await openTom(ask);
     expect(await profilePage().findByText("Tom B. hasn't posted anything.")).toBeTruthy();
-    expect(within(profilePage().getByTestId(/^(stat-posts|posts-count)$/)).getByText("0")).toBeTruthy();
+    expect(within(profilePage().getByTestId("posts-count")).getByText("0")).toBeTruthy();
   });
 
   it("no answer: says so, offers Try again, and neither list invents anything", async () => {

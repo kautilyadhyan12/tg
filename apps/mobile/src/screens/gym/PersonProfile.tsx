@@ -6,6 +6,7 @@ import {
   PERSON_PICTURE_WORDS,
   gymPostReactionResponseSchema,
   leaderboardProfileResponseSchema,
+  personTrainingPath,
   personGymPostsResponseSchema,
   type GymClockFormat,
   type GymMemberPosting,
@@ -34,7 +35,6 @@ import { PersonCircle } from "./PersonCircle";
 import { askPicturesAgain } from "./personPictures";
 import { PhotoReport } from "./PhotoReport";
 import { PicturesAt, usePersonPicture, usePersonPictureFile } from "./usePersonPicture";
-import { personTrainingPath } from "@app/shared";
 import { TrainingPart, useTraining } from "./ProfileTraining";
 import { asFeed, countStats, noPostsLine, personPlacesPath, personPostsPath, placesLine, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
 import { AskSheet, BlockedSheet, PhotoViewer, PostCard, phoneZone, type Asking } from "./PostCard";
@@ -44,7 +44,7 @@ export type { ProfilePerson } from "./personView";
 
 // A person's page, for another member of their gym (spec Part 3 §15.5, §15.2; 44d, Kd's drawing): their circle with their own
 // photo or their letters, plain counts beside it, their name and their places in a sentence, then their posts as Updates
-// draws them. The person's own page has the one button to add or change their photo. The server sends a hidden person's places to
+// draws them. The person's own page has Edit profile, for their photo and name (38b). The server sends a hidden person's places to
 // nobody and a blocked or departed person's posts to nobody; the page draws only what was answered about this person.
 // Read when it opens and when the app comes back.
 
@@ -127,6 +127,8 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   // Their photo, the whole screen, by a press on their circle; letters open nothing.
   const faceFile = usePersonPictureFile(person.userId);
   const [faceLarge, setFaceLarge] = useState(false);
+  // A file the phone cannot draw leaves the letters in the circle, and is then no button.
+  const [faceBroken, setFaceBroken] = useState<string | null>(null);
   const [photoBox, setPhotoBox] = useState(false);
   const [photoAsk, setPhotoAsk] = useState(false);
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
@@ -331,7 +333,7 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           <View>
             <View style={styles.head}>
               <View style={styles.faceRow}>
-                {faceFile === null ? (
+                {faceFile === null || faceFile === faceBroken ? (
                   <PersonCircle person={person} size={92} tone="face" />
                 ) : (
                   <Pressable
@@ -518,6 +520,7 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
       <FaceLarge
         uri={faceFile}
         open={faceLarge}
+        onBroken={setFaceBroken}
         onClose={() => {
           setFaceLarge(false);
         }}

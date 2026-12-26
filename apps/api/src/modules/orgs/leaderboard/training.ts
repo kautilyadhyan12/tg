@@ -1,8 +1,10 @@
 // A PERSON'S TRAINING ON THEIR PROFILE (ROADMAP Stage 5 item 38b).
 //
 // The worst thing it could do: show the numbers of somebody who chose Hide me to another member, or anybody's to
-// somebody outside their business. So another member is answered only where the leaderboard itself would show the
-// person, and never across a block; everybody else gets the 404 of a business that does not exist.
+// somebody outside their business. So another member is answered only for a person the business's leaderboards may
+// show (not Hide me, under 18, taken off, staff or nameless), and never across a block made at any business; everybody
+// else gets the 404 of a business that does not exist. A business that has switched its boards off still shows a
+// member's training: the profile is the person's, the boards are the business's.
 import { personTrainingSchema, type PersonTraining } from "@app/shared";
 import { medalOthersMaySee } from "../../gamification/badges.js";
 import { getMe } from "../../gamification/service.js";
@@ -40,6 +42,6 @@ export async function getTraining(deps: LeaderboardDeps, viewerId: string, gymId
   if (userId === viewerId) return trainingOf(deps, userId, "self");
   const person = await repo.memberFacts(deps.sql, gymId, userId, now.toISOString());
   if (person === null || hiddenReason({ ...person, value: 1, circles: null }) !== null) throw notFound();
-  if (await repo.blockBetween(deps.sql, gymId, viewerId, userId)) throw notFound();
+  if (await repo.blockBetween(deps.sql, viewerId, userId)) throw notFound();
   return trainingOf(deps, userId, "other");
 }

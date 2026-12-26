@@ -243,7 +243,10 @@ describe("the person's own page", () => {
     drawing.sizes = [];
     drawing.crops = [];
     await fireEvent.press(await profile().findByLabelText("Edit profile"));
-    expect(await screen.findByText(/^Members and staff of the places you belong to see your photo/)).toBeTruthy();
+    // Who sees what, in two true sentences: members and staff are not shown the same.
+    const who = within(await screen.findByTestId("edit-who-sees"));
+    expect(who.getByText("Other members of the places you belong to see your photo, your first name, the first letter of your last name, and your training numbers and badges. They never see your email address.")).toBeTruthy();
+    expect(who.getByText("The staff there see your full name and email address.")).toBeTruthy();
     expect(save().props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(await screen.findByLabelText("Add a photo"));
     expect(screen.queryByText("Remove photo")).toBeNull();
@@ -342,6 +345,41 @@ describe("the person's own page", () => {
     await fireEvent.press(screen.getByLabelText("Done"));
     expect(await profile().findByText("Your photo is hidden from other members while the staff at Iron House check it.")).toBeTruthy();
     expect(server.asked.filter((a) => a.method === "PUT")).toHaveLength(2);
+  });
+
+  // Round one, H3 and L1: the reason and the way to the staff stay while the name is typed, and Save never sends it again.
+  it("a refused photo keeps its reason and Ask the staff while the name is typed, and a new name is saved without sending the photo again", async () => {
+    const puts: unknown[] = [];
+    const server = await openMine({
+      [MY_PICTURE_PATH]: (body) => {
+        if (body === undefined || body === null) return { status: 200, body: { pictureId: null, mayAdd: true } };
+        puts.push(body);
+        return refusal(400, "photo_refused", "This photo can't be shown here. It looks like it shows nudity.");
+      },
+    });
+    picker.next = { canceled: false, assets: [{ uri: "file:///gallery/me.jpg", width: 3000, height: 4000 }] };
+    await chooseAndSave();
+    const box = within(screen.getByTestId("edit-profile"));
+    await box.findByText("This photo can't be shown here. It looks like it shows nudity.");
+    const name = box.getByDisplayValue(RAVI.displayName);
+    await fireEvent.changeText(name, `${RAVI.displayName} K`);
+    await fireEvent.changeText(name, RAVI.displayName);
+    expect(box.getByText("This photo can't be shown here. It looks like it shows nudity.")).toBeTruthy();
+    expect(box.getByLabelText("Ask the staff to check it")).toBeTruthy();
+    expect(save().props.accessibilityState).toMatchObject({ disabled: true });
+    // Closing asks, and its Save is off too: there is nothing it could save.
+    await fireEvent.press(screen.getByLabelText("Close"));
+    expect(within(await box.findByTestId("edit-leaving")).getByLabelText("Save").props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(box.getByLabelText("Cancel"));
+    // A new name is saved, and the photo is not sent to the check a second time.
+    await fireEvent.changeText(box.getByDisplayValue(RAVI.displayName), "Ravi Kumar");
+    await fireEvent.press(save());
+    await waitFor(() => {
+      expect(server.asked.filter((a) => a.method === "PATCH" && a.path === "/v1/users/me").map((a) => a.body)).toEqual([{ displayName: "Ravi Kumar" }]);
+    });
+    await settle();
+    expect(puts).toHaveLength(1);
+    expect(box.getByLabelText("Ask the staff to check it")).toBeTruthy();
   });
 
   it.each([

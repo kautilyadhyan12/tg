@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { AppState, Linking, Platform } from "react-native";
-import { LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
+import { MY_PICTURE_PATH, LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
 import { memberSinceText } from "../../src/screens/Settings";
@@ -345,6 +345,11 @@ describe("Account", () => {
     await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
     expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
     expect(dob.asked[0]).toMatchObject({ dateOfBirth: `${String(THIS_YEAR - 17)}-04-21`, parent: "v1" });
+    // Under 18 they may have no photo (44d): what the phone holds of their own is asked for again at once, so Edit profile
+    // and every circle of theirs follow without the app being opened again.
+    await waitFor(() => {
+      expect(server.asked.filter((a) => a.method === "GET" && a.path === MY_PICTURE_PATH).length).toBeGreaterThan(0);
+    });
   });
 
   it("saved under 18, the Leaderboards switch on the same page reads the server again and shows them hidden (round one H1)", async () => {

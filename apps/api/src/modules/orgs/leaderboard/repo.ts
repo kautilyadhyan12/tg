@@ -497,11 +497,12 @@ export async function trainingTotals(sql: SqlOrTx, userId: string): Promise<Trai
   return { workouts: Number(row?.workouts ?? 0), reps: Number(row?.reps ?? 0), runMetres: Number(row?.run_m ?? 0) };
 }
 
-/** Either has blocked the other at this business. */
-export async function blockBetween(sql: SqlOrTx, gymId: string, a: string, b: string): Promise<boolean> {
+/** Either has blocked the other, at any business. A block is made on a post or a comment at one business, but these
+ *  numbers are the person's own at every business, so a block at one closes them at all. */
+export async function blockBetween(sql: SqlOrTx, a: string, b: string): Promise<boolean> {
   const rows = await sql<{ one: number }[]>`
     SELECT 1 AS one FROM gym_post_blocks
-    WHERE gym_id = ${gymId} AND ((user_id = ${a} AND blocked_user_id = ${b}) OR (user_id = ${b} AND blocked_user_id = ${a}))
+    WHERE (user_id = ${a} AND blocked_user_id = ${b}) OR (user_id = ${b} AND blocked_user_id = ${a})
     LIMIT 1`;
   return rows.length > 0;
 }
