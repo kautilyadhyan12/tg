@@ -246,7 +246,7 @@ describe("the person's own page", () => {
     await fireEvent.press(await profile().findByLabelText("Edit profile"));
     // Who sees what, in two true sentences: members and staff are not shown the same.
     const who = within(await screen.findByTestId("edit-who-sees"));
-    expect(who.getByText("Other members of the places you belong to see your photo, your first name, the first letter of your last name, and your training numbers and badges. They never see your email address.")).toBeTruthy();
+    expect(who.getByText("Other members of the places you belong to see your photo, your first name and the first letter of your last name, and can see your training numbers and badges. They never see your email address.")).toBeTruthy();
     expect(who.getByText("The staff there see your full name and email address.")).toBeTruthy();
     expect(save().props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(await screen.findByLabelText("Add a photo"));

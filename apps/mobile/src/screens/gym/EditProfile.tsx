@@ -29,7 +29,8 @@ type TrainingSeen = "shown" | "hidden" | "staff";
 const membersSee = (photo: boolean, training: TrainingSeen): string => {
   const named = `Other members of the places you belong to see ${photo ? "your photo, " : ""}your first name`;
   const email = "They never see your email address.";
-  if (training === "shown") return `${named}, the first letter of your last name, and your training numbers and badges. ${email}`;
+  // "can see": a business may take a member off its boards, which closes it too, and only the board tells them so.
+  if (training === "shown") return `${named} and the first letter of your last name, and can see your training numbers and badges. ${email}`;
   if (training === "hidden") return `${named} and the first letter of your last name. Hide me is on, so they don’t see your training numbers and badges. ${email}`;
   return `${named} and the first letter of your last name. ${email}`;
 };
