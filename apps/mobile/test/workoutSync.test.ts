@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { saveAppWorkoutRequestSchema, type SaveAppWorkoutRequest } from "@app/shared";
+import { isAppGymWorkout, saveAppWorkoutRequestSchema, type SaveAppWorkoutRequest } from "@app/shared";
 
 // The phone's own hash, as the phone's: Node's here.
 vi.mock("expo-crypto", () => ({
@@ -274,9 +274,15 @@ describe("one phone, one person: the guard kept", () => {
     [{ kind: "ok", data: { status: "removed", workout: null } }, "settled"],
     [{ kind: "refused", status: 400, message: "validation_error" }, "settled"],
     [{ kind: "refused", status: 422, message: "This workout begins more than a day from now." }, "settled"],
-    [{ kind: "refused", status: 404, message: "Not found" }, "later"],
+    [{ kind: "refused", status: 404, message: "Route POST:/v1/training/app-workouts not found" }, "failed"],
+    [{ kind: "refused", status: 404, message: "workout not found" }, "settled"],
+    // 40f, L6: an answer that says nothing of the workout never settles it.
+    [{ kind: "refused", status: 403, message: "No" }, "failed"],
+    [{ kind: "refused", status: 409, message: "No" }, "failed"],
+    [{ kind: "refused", status: 413, message: "Too big" }, "failed"],
+    [{ kind: "ok", data: { status: "had", workout: null } }, "had"],
     [{ kind: "refused", status: 429, message: "Too many" }, "later"],
-    [{ kind: "refused", status: 503, message: "Busy" }, "later"],
+    [{ kind: "refused", status: 503, message: "Busy" }, "failed"],
     [{ kind: "no_answer" }, "later"],
   ])("the server's %j is %s", async (answer, kind) => {
     const fake = { state: () => ({ kind: "in", user: { id: RAVI } }), signedIn: () => Promise.resolve(answer) };
@@ -324,5 +330,35 @@ describe("a look that cannot finish", () => {
     });
     ravi.workouts.changed();
     expect([told, ravi.workouts.view().changed]).toEqual([1, 1]);
+  });
+});
+
+// The two extra passes over watch data (40f, L5 and L8).
+describe("one workout never holds up the others, and none is kept without being shown", () => {
+  it("one Health Connect will not hand over, and one the server fails on: the others are sent, and those two go again next time", async () => {
+    const p = phone();
+    setUp(p);
+    const ids = p.state.held.map(header).filter((h) => isAppGymWorkout(h, "com.kwazo.app")).sort((a, b) => a.startMs - b.startMs).map((h) => h.id);
+    expect(ids.length).toBeGreaterThan(2);
+    const failing = await appWorkoutId(RAVI, ids[1] ?? "");
+    const handOver = p.native.session.bind(p.native);
+    let broken = true;
+    p.native.session = (id) => (broken && id === ids[0] ? Promise.reject(new Error("not now")) : handOver(id));
+    const s = server((w) => (broken && w.workoutId === failing ? { kind: "failed" } : { kind: "added" }));
+    const ravi = personOn(p, RAVI, s);
+    await ravi.workouts.start();
+    expect(s.sent).toHaveLength(ids.length - 1);
+    broken = false;
+    s.sent.length = 0;
+    await ravi.workouts.read(true);
+    expect(s.sent.map((w) => w.workoutId).sort()).toEqual([await appWorkoutId(RAVI, ids[0] ?? ""), failing].sort());
+  });
+
+  it("one the server had already, its reply lost the first time: Today and the Calendar read again", async () => {
+    const p = phone();
+    setUp(p);
+    const ravi = personOn(p, RAVI, server(() => ({ kind: "had" })));
+    await ravi.workouts.start();
+    expect(ravi.workouts.view().changed).toBe(1);
   });
 });

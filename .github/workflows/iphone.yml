@@ -158,7 +158,7 @@ jobs:
         run: |
           headers="$(xcrun --sdk iphonesimulator --show-sdk-path)/System/Library/Frameworks/HealthKit.framework/Headers"
           node ../../scripts/appleHealthKinds.mjs "$headers" > "$RUNNER_TEMP/apple-kinds.txt"
-          swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift check/ios/main.swift
+          swiftc -o "$RUNNER_TEMP/apple-health-check" ios/AppleHealthReads.swift ios/BackupMark.swift check/ios/main.swift
           "$RUNNER_TEMP/apple-health-check" "$RUNNER_TEMP/apple-kinds.txt"
 
       # The worst thing the camera could do on an iPhone (41g) where its rules decide it: the camera keeps showing the person

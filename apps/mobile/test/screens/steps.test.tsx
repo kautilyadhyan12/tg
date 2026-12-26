@@ -38,6 +38,8 @@ interface Health {
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
+/** Where the phone keeps the health files: an iPhone in a folder of their own (`watch/healthFiles.ts`). */
+const healthAt = () => (Platform.OS === "ios" ? "health/" : "");
 
 /** The phone's day `back` days ago. */
 const dayAgo = (back: number): string => {
@@ -116,10 +118,10 @@ async function openRunning(s: ReturnType<typeof stepsServer>, user = RAVI) {
 
 /** The person set up Google Health Connect on this phone (or, `connected` false, disconnected), with the steps sent. */
 const setUpFile = async (userId: string, more: Record<string, unknown> = {}, connected = true) => {
-  await phoneRunFiles.write(`health-connect-${userId}.json`, JSON.stringify({ version: 1, connected }));
-  await phoneRunFiles.write(`steps-${userId}.json`, JSON.stringify({ version: 1, sent: [], sentAt: null, ...more }));
+  await phoneRunFiles.write(`${healthAt()}health-connect-${userId}.json`, JSON.stringify({ version: 1, connected }));
+  await phoneRunFiles.write(`${healthAt()}steps-${userId}.json`, JSON.stringify({ version: 1, sent: [], sentAt: null, ...more }));
 };
-const linkFile = async (userId: string): Promise<unknown> => JSON.parse((await phoneRunFiles.read(`health-connect-${userId}.json`)) ?? "null");
+const linkFile = async (userId: string): Promise<unknown> => JSON.parse((await phoneRunFiles.read(`${healthAt()}health-connect-${userId}.json`)) ?? "null");
 /** The Set up box, opened from the Steps box. */
 const openSetUp = async () => {
   await fireEvent.press(await screen.findByRole("button", { name: "Set up steps" }));
@@ -152,8 +154,8 @@ describe("the worst thing: another person's steps shown as yours on a shared pho
     expect([health.allAsks, health.stepAsks]).toEqual([0, 0]);
     expect(screen.queryByText("6,240")).toBeNull();
     // Nothing of hers is written until she sets it up.
-    expect(await phoneRunFiles.read(`steps-${ASHA.id}.json`)).toBeNull();
-    expect(await phoneRunFiles.read(`health-connect-${ASHA.id}.json`)).toBeNull();
+    expect(await phoneRunFiles.read(`${healthAt()}steps-${ASHA.id}.json`)).toBeNull();
+    expect(await phoneRunFiles.read(`${healthAt()}health-connect-${ASHA.id}.json`)).toBeNull();
   });
 
   it("Ravi alone on his phone, after his own Disconnect: no such line", async () => {
@@ -179,11 +181,11 @@ describe("what the server and Android allow", () => {
       expect(s.sent).toHaveLength(1);
     });
     await settle();
-    expect(JSON.parse((await phoneRunFiles.read(`steps-${RAVI.id}.json`)) ?? "null")).toMatchObject({ sent: [], sentAt: null });
+    expect(JSON.parse((await phoneRunFiles.read(`${healthAt()}steps-${RAVI.id}.json`)) ?? "null")).toMatchObject({ sent: [], sentAt: null });
   });
 
   it("set up for runs before steps came (40a), never asked about Steps: the box asks with Allow, never a warning; Allow asks for Steps alone", async () => {
-    await phoneRunFiles.write(`watch-runs-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: null }));
+    await phoneRunFiles.write(`${healthAt()}watch-runs-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, done: [], notBrought: [], last: null }));
     health.granted = [READ_EXERCISE];
     health.stepDays = WEEK;
     await openRunning(stepsServer());
@@ -322,7 +324,7 @@ describe("I set up steps, and see today's steps and my week on the Running page"
     await fireEvent.press(setUp.getByRole("button", { name: `Open ${HC}` }));
     expect(health.opened).toContain("settings");
     expect(screen.queryByText("6,240")).toBeNull();
-    expect(await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)).toBeNull();
+    expect(await phoneRunFiles.read(`${healthAt()}health-connect-${RAVI.id}.json`)).toBeNull();
     // Back from Health Connect with Steps allowed there: pressed again, the steps come in.
     health.stepsAllows = [READ_STEPS];
     await fireEvent.press(setUp.getByRole("button", { name: "Try again" }));
@@ -588,7 +590,7 @@ describe("I set up steps on my iPhone, and see today's steps from Apple Health o
   it("set up before steps came to the iPhone: the box asks with Allow, and Apple's box asks about Steps alone", async () => {
     const apple = iPhone(WEEK);
     apple.asked.add("workouts");
-    await phoneRunFiles.write(`health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, weightAsked: true }));
+    await phoneRunFiles.write(`${healthAt()}health-connect-${RAVI.id}.json`, JSON.stringify({ version: 1, connected: true, weightAsked: true }));
     const s = stepsServer();
     await openRunning(s);
     expect(await screen.findByText("Track your daily steps from your phone and watch.")).toBeTruthy();

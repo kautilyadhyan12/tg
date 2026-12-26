@@ -544,7 +544,7 @@ export const gymMemberPayments = pgTable(
     paidByDeleted: boolean("paid_by_deleted").notNull().default(false),
     /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
-    /** Its own number in a run the law asks for (0301; 30a-ii); both null where it has only the receipt's. */
+    /** Its own number in a run the law asks for (0302; 30a-ii); both null where it has only the receipt's. */
     paperSeries: text("paper_series"),
     paperNumber: integer("paper_number"),
     createdAt: createdAt(),
@@ -609,7 +609,7 @@ export const gymMemberRefunds = pgTable(
     receiptNumber: integer("receipt_number").notNull(),
     /** The business's tax numbers when it was written (0300; 30a-i); null where it had none. */
     taxDetailsId: uuid("tax_details_id"),
-    /** Its own number in a run the law asks for (0301; 30a-ii); both null where it has only the receipt's. */
+    /** Its own number in a run the law asks for (0302; 30a-ii); both null where it has only the receipt's. */
     paperSeries: text("paper_series"),
     paperNumber: integer("paper_number"),
     createdAt: createdAt(),

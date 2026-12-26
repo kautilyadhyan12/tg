@@ -38,7 +38,7 @@ export const gymTaxDetails = pgTable(
       .references(() => gyms.id, { onDelete: "cascade" }),
     registeredName: text("registered_name"),
     numbers: jsonb("numbers").notNull().default(sql`'[]'`),
-    /** India's pick (0301; 30a-ii): registered, composition or not_registered; null where it made none. */
+    /** India's pick (0302; 30a-ii): registered, composition or not_registered; null where it made none. */
     gstRegistration: text("gst_registration"),
     createdAt: createdAt(),
   },
@@ -50,7 +50,7 @@ export const gymTaxDetails = pgTable(
   ],
 );
 
-/** The last number given in each run of a business's papers (0301; 30a-ii): tax invoices, bills of supply and credit
+/** The last number given in each run of a business's papers (0302; 30a-ii): tax invoices, bills of supply and credit
  *  notes in India, receipts and refunds in Spain. Moved under the business's row lock, in the transaction that writes
  *  the paper. */
 export const gymPaperCounts = pgTable(

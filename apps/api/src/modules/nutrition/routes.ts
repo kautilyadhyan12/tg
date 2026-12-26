@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import type { z } from "zod";
-import { MEAL_PHOTO_MAX_BYTES, MY_GYM_MEAL_PLANS_PATH, barcodeParamSchema, cleanPhoto, dailyAmountsFor, labelFoodParamSchema, labelFoodSaveSchema, weighInsFromAppRequestSchema } from "@app/shared";
+import { MEAL_PHOTO_MAX_BYTES, MY_GYM_MEAL_PLANS_PATH, WEIGH_INS_SEND_MOST, barcodeParamSchema, cleanPhoto, dailyAmountsFor, labelFoodParamSchema, labelFoodSaveSchema, weighInsFromAppRequestSchema } from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import { REQUEST_TIMEOUT_MS } from "../../requestTimeout.js";
 import type { RedisLike } from "../../redis.js";
@@ -726,7 +726,7 @@ export function registerNutritionRoutes(
   });
   app.post(
     "/v1/nutrition/body-measurements/from-app",
-    { preHandler: [app.authenticate, weighInsLimit], bodyLimit: 64 * 1024 },
+    { preHandler: [app.authenticate, weighInsLimit], bodyLimit: 64 * 1024, config: { objectMembersMost: WEIGH_INS_SEND_MOST * 6 + 1 } },
     async (req, reply) => {
       const v = parse(weighInsFromAppRequestSchema, req.body, req, reply);
       if (v === null) return;

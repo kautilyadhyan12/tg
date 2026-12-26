@@ -20,7 +20,7 @@ import type { WaitingView } from "../../session/waitingList";
 import { useSession } from "../../session/SessionProvider";
 import { ideaAmountWords } from "../food/ideaRules";
 import { ProgressPage } from "../progress/ProgressPage";
-import { useSetupFacts } from "../library/useLibrary";
+import { useNamed, useSetupFacts } from "../library/useLibrary";
 import { SharePage } from "../share/SharePage";
 import { SharePill } from "../share/SharePill";
 import {
@@ -38,8 +38,10 @@ import {
   xpShare,
   xpWhy,
 } from "./afterWords";
+import { ReportPage } from "./ReportPage";
 import { clock } from "./words";
 import { formBox, formSetOfSaved } from "./formWords";
+import type { Named } from "./pastWords";
 import { appMistake, FormBox, HeartLine, RecordsBox, SetBlocks, Tile, Wall } from "./WorkoutParts";
 import type { EffortHand } from "./WorkoutLayer";
 
@@ -143,11 +145,13 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
 
   const blocks = useMemo(() => exerciseBlocks(finished.done, finished.plan, known?.records ?? [], units), [finished, known, units]);
   // What the phone holds, so it shows at once with no internet; the score by the server's own rule, so History agrees.
-  const form = useMemo(() => {
-    const sets = finished.done.map(formSetOfSaved);
-    const nameOf = (exercise: string) => finished.plan.find((p) => p.exercise === exercise)?.name ?? exercise;
-    return formBox(workoutFormScore(sets.map((x) => x.score)), sets, nameOf, appMistake);
-  }, [finished]);
+  const formSets = useMemo(() => finished.done.map(formSetOfSaved), [finished]);
+  const nameOf = useCallback((exercise: string) => finished.plan.find((p) => p.exercise === exercise)?.name ?? exercise, [finished]);
+  const form = useMemo(() => formBox(workoutFormScore(formSets.map((x) => x.score)), formSets, nameOf, appMistake), [formSets, nameOf]);
+  // An exercise's form report, opened from its row in the Form box (65i-c), named as the workout named it.
+  const [reporting, setReporting] = useState<string | null>(null);
+  const library = useNamed();
+  const named = useCallback<Named>((exercise) => ({ ...library(exercise), name: nameOf(exercise) }), [library, nameOf]);
   const muscles = useMainMuscles(blocks.map((b) => b.exercise));
   const stretches = muscles === null ? [] : stretchesFor(muscles);
 
@@ -217,7 +221,7 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
 
           {tab === "results" ? (
             <View style={styles.part}>
-              {form === null ? null : <FormBox form={form} />}
+              {form === null ? null : <FormBox form={form} onOpen={setReporting} />}
               {refused ? (
                 <Txt kind="body">This workout wasn't saved, so it earns no XP or records.</Txt>
               ) : known === null ? (
@@ -342,6 +346,7 @@ export function Summary({ finished, keeping, waiting, effort, units, onDone, onN
         </View>
       </View>
       <Confetti />
+      <ReportPage exercise={reporting} sets={formSets} named={named} units={units} workoutId={id} onServer={refused ? "refused" : saved ? "saved" : "waiting"} onClose={() => { setReporting(null); }} />
       <SharePage what={sharing && saved ? { kind: "workout", id } : null} units={units} onClose={() => { setSharing(false); }} />
       <ProgressPage
         open={weighing}

@@ -249,6 +249,66 @@ describe("the days shown and the days sent", () => {
     expect(changedDays([], [], now)).toEqual([]);
   });
 
+  // The two extra passes over watch data (40f, H4): Apple never says Steps was switched off, it answers with nothing at all.
+  it.each<[string, [string, number][]]>([
+    ["no days at all", []],
+    ["days with no steps in any of them", [["2026-12-02", 0], ["2026-12-03", 0]]],
+  ])("a reading with %s is Steps switched off: nothing the server has is written over", (_name, read) => {
+    expect(changedDays(read, [["2026-12-01", 7000], ["2026-12-02", 9214]], new Date(NOW))).toEqual([]);
+  });
+
+  it("Steps switched off in Apple Health after five days were sent: nothing is sent; switched on again, only what changed goes", async () => {
+    const days: [string, number][] = [["2026-11-29", 7000], ["2026-11-30", 7001], ["2026-12-01", 7002], ["2026-12-02", 7003], ["2026-12-03", 7004]];
+    const p = phone(days);
+    const m = setUpOn(p);
+    p.state.granted = [READ_STEPS];
+    const out = server();
+    const clock = { at: NOW };
+    const steps = stepsFor(p, m, out, clock);
+    await steps.start();
+    expect(out.sent).toHaveLength(1);
+    p.state.days = [];
+    clock.at += 10 * MINUTE;
+    await steps.read(true);
+    expect(out.sent).toHaveLength(1);
+    p.state.days = [...days.slice(0, 4), ["2026-12-03", 7500]];
+    clock.at += 10 * MINUTE;
+    await steps.read(true);
+    expect(out.sent[1]?.days).toEqual([{ day: "2026-12-03", steps: 7500 }]);
+  });
+
+  it("a day the server holds from a clock that ran ahead is sent again until it stands; the days that stand are not (L3)", async () => {
+    const p = phone([["2026-12-02", 9214], ["2026-12-03", 9000]]);
+    const m = setUpOn(p);
+    p.state.granted = [READ_STEPS];
+    const answers: StepsSent[] = [{ kind: "sent", taken: ["2026-12-02"] }, { kind: "sent" }];
+    const out = server(() => answers.shift() ?? { kind: "sent" });
+    const clock = { at: NOW };
+    const steps = stepsFor(p, m, out, clock);
+    await steps.start();
+    expect(stepsFileSchema.parse(JSON.parse(m.file.text ?? "")).sent).toEqual([["2026-12-02", 9214]]);
+    clock.at += SEND_AGAIN_MS;
+    await steps.read(true);
+    expect(out.sent.map((b) => b.days.map((d) => d.day))).toEqual([["2026-12-02", "2026-12-03"], ["2026-12-03"]]);
+    clock.at += SEND_AGAIN_MS;
+    await steps.read(true);
+    expect(out.sent).toHaveLength(2);
+  });
+
+  it.each([
+    ["every day stands", { kind: "ok", data: { kept: 2, ignored: 0 } }, { kind: "sent" }],
+    ["one of them does not", { kind: "ok", data: { kept: 2, ignored: 0, taken: ["2026-12-02"] } }, { kind: "sent", taken: ["2026-12-02"] }],
+    ["none was kept", { kind: "ok", data: { kept: 0, ignored: 2 } }, { kind: "later" }],
+    ["the app's own fault", { kind: "refused", status: 400, message: "days: each day once" }, { kind: "sent" }],
+    ["a server not updated yet", { kind: "refused", status: 404, message: "Route PUT:/v1/me/step-days not found" }, { kind: "later" }],
+    ["not allowed now", { kind: "refused", status: 403, message: "No" }, { kind: "later" }],
+    ["a fault of the server's", { kind: "refused", status: 500, message: "No" }, { kind: "later" }],
+  ])("what the server says of the days: %s", async (_name, answer, expected) => {
+    const fake = { state: () => ({ kind: "in", user: { id: RAVI } }), signedIn: () => Promise.resolve(answer) };
+    // Only `state` and `signedIn` are used by the sender.
+    expect(await stepsSender(fake as unknown as Session, RAVI)({ readAt: NOW, zone: "Asia/Kolkata", days: [{ day: "2026-12-03", steps: 1 }] })).toEqual(expected);
+  });
+
   it("set up: Android's one box for runs and steps, then the days are read and sent, each day once", async () => {
     const p = phone([["2026-12-01", 6577], ["2026-12-02", 9214], ["2026-12-03", 6240]]);
     const s = server();

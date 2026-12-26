@@ -66,7 +66,7 @@ describe("the Mac's check and the app's rules", () => {
     expect(step).toMatch(/xcrun --sdk iphonesimulator --show-sdk-path/);
     expect(step).toMatch(/HealthKit\.framework\/Headers/);
     expect(step).toMatch(/node \.\.\/\.\.\/scripts\/appleHealthKinds\.mjs "\$headers" > "\$RUNNER_TEMP\/apple-kinds\.txt"/);
-    expect(step).toMatch(/swiftc -o "\$RUNNER_TEMP\/apple-health-check" ios\/AppleHealthReads\.swift check\/ios\/main\.swift/);
+    expect(step).toMatch(/swiftc -o "\$RUNNER_TEMP\/apple-health-check" ios\/AppleHealthReads\.swift ios\/BackupMark\.swift check\/ios\/main\.swift/);
     expect(step).toMatch(/"\$RUNNER_TEMP\/apple-health-check" "\$RUNNER_TEMP\/apple-kinds\.txt"/);
     expect(workflow.indexOf("Apple Health's numbers on iPhone")).toBeLessThan(workflow.indexOf("- name: build for the simulator"));
   });
@@ -76,8 +76,10 @@ describe("the iPhone's own code and the app", () => {
   it("has every function the app calls, and no other", () => {
     const swift = [...module.matchAll(/^\s+(?:Async)?Function\("(\w+)"\)/gm)].map((m) => m[1]).sort();
     const called = [...(wrapper.split("export interface AppleNative {")[1]?.split("\n}")[0] ?? "").matchAll(/^\s+(\w+)\(/gm)].map((m) => m[1]).sort();
-    expect(swift).toEqual(called);
-    expect(swift).toEqual(["ask", "asked", "openHealth", "ownApp", "status", "stepDays", "weighIns", "workout", "workouts"]);
+    // One function is the files' own, not Apple Health's (`src/watch/backupNative.ts`, 40f).
+    expect(swift).toEqual([...called, "keepOutOfBackup"].sort());
+    expect(read("src/watch/backupNative.ts")).toContain("?.keepOutOfBackup?.(uri) === true");
+    expect(swift).toEqual(["ask", "asked", "keepOutOfBackup", "openHealth", "ownApp", "status", "stepDays", "weighIns", "workout", "workouts"]);
   });
 
   it("hands over a weighing as the app reads it: six things, in the schema's order", () => {

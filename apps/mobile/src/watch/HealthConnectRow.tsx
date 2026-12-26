@@ -8,7 +8,7 @@ import { Platform, StyleSheet, View } from "react-native";
 import { Button } from "../look/Button";
 import { Sheet } from "../look/Sheet";
 import { Txt } from "../look/Txt";
-import { othersWatchedHere } from "../screens/food/fileStore";
+import { othersWatchedHere } from "./healthFiles";
 import { useSession } from "../session/SessionProvider";
 import { DisconnectStep, Kinds, SetUpStep, kinds, phoneSteps, useHealthLink } from "./HealthConnectSetUp";
 import { healthStoreName } from "./healthName";

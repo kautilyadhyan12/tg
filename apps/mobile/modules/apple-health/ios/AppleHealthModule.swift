@@ -91,6 +91,11 @@ public class AppleHealthModule: Module {
       self.weighIns(fromMs: fromMs, toMs: toMs, promise: promise)
     }
 
+    /// Keeps the app's folder of health files out of the person's backups; whether it is out now.
+    Function("keepOutOfBackup") { (uri: String) -> Bool in
+      BackupMark.keepOut(uri)
+    }
+
     /// Apple's Health app, where the person sees and changes what KWAZO may read.
     Function("openHealth") { () -> Bool in
       guard let url = URL(string: "x-apple-health://") else { return false }

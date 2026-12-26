@@ -12,34 +12,35 @@
 import * as Crypto from "expo-crypto";
 import {
   APP_RUNS_BACK_DAYS,
-  APP_SESSIONS_MOST,
   WATCH_WORKOUTS_DONE_MOST,
   appNameOf,
   appWorkoutName,
   appWorkoutParts,
   isAppGymWorkout,
   phoneAppRunSchema,
-  phoneAppSessionsSchema,
+  readAppSessions,
   saveAppWorkoutRequestSchema,
   watchWorkoutsFileSchema,
   type SaveAppWorkoutRequest,
   type WatchWorkoutsFile,
 } from "@app/shared";
-import type { Answer, Shape } from "../session/calls";
+import type { Shape } from "../session/calls";
 import type { Session } from "../session/session";
 import type { TextStore } from "../screens/food/outbox";
 import type { HealthLink } from "./healthLink";
 import type { HealthNative } from "./healthNative";
-import { READ_EXERCISE } from "./watchSync";
+import { answerSays } from "./serverSays";
+import { FAILED_IN_A_ROW_MOST, READ_EXERCISE } from "./watchSync";
 
 export interface WorkoutsView {
   /** Bumped each time a workout was added, or one was deleted on this phone: Today and the Calendar read again. */
   changed: number;
 }
 
-/** What sending one workout came to: kept ("added"); the server has its answer and it stays as it is ("settled": had,
- *  the same as one the person has, deleted, or one it will not keep); nothing could go now ("later"). */
-export type WorkoutSent = { kind: "added" } | { kind: "settled" } | { kind: "later" };
+/** What sending one workout came to: kept ("added"); kept by an earlier send ("had"); the server has its answer and it stays
+ *  as it is ("settled": the same as one the person has, deleted, or one it will not keep); the server failed on this one, or
+ *  said nothing of it ("failed"); nothing could go now ("later"). The last two are tried again on the next look. */
+export type WorkoutSent = { kind: "added" } | { kind: "had" } | { kind: "settled" } | { kind: "failed" } | { kind: "later" };
 export type WorkoutSender = (workout: SaveAppWorkoutRequest) => Promise<WorkoutSent>;
 
 /** Coming back to the app reads again at most this often. */
@@ -143,20 +144,23 @@ export function createWatchWorkouts(opts: {
       lastRead = readAt;
       const done = new Set(file.done.map(([id]) => id));
       // Those answered already are left out BEFORE the list is cut to the most, as runs' are (40a's re-check, N1).
-      const fresh = Array.isArray(raw) ? raw.filter((one: unknown) => !answered(one, done)).slice(0, APP_SESSIONS_MOST) : raw;
-      const listed = phoneAppSessionsSchema.safeParse(fresh);
-      if (!listed.success) return;
+      const listed = readAppSessions(Array.isArray(raw) ? raw.filter((one: unknown) => !answered(one, done)) : raw);
+      if (listed === null) return;
       const own = native.ownApp();
-      const workouts = listed.data.filter((s) => isAppGymWorkout(s, own) && !done.has(s.id)).sort((a, b) => a.startMs - b.startMs || (a.id < b.id ? -1 : 1));
+      const workouts = listed.sessions.filter((s) => isAppGymWorkout(s, own) && !done.has(s.id)).sort((a, b) => a.startMs - b.startMs || (a.id < b.id ? -1 : 1));
       let added = 0;
+      let had = 0;
+      let failedInARow = 0;
       for (const header of workouts) {
         if (left()) break;
         let whole: unknown;
         try {
           whole = await native.session(header.id);
         } catch {
-          // Health Connect would not answer: tried again on the next look.
-          break;
+          // Health Connect would not hand this one over: tried again on the next look, the others meanwhile (40f, L5).
+          failedInARow += 1;
+          if (failedInARow >= FAILED_IN_A_ROW_MOST) break;
+          continue;
         }
         // Gone since it was listed.
         if (whole === null) continue;
@@ -186,13 +190,21 @@ export function createWatchWorkouts(opts: {
         if (left()) break;
         const sent = await opts.send(body.data).catch((): WorkoutSent => ({ kind: "later" }));
         if (sent.kind === "later" || left()) break;
+        if (sent.kind === "failed") {
+          failedInARow += 1;
+          if (failedInARow >= FAILED_IN_A_ROW_MOST) break;
+          continue;
+        }
+        failedInARow = 0;
         if (sent.kind === "added") added += 1;
+        if (sent.kind === "had") had += 1;
         remember(s.id, s.startMs);
         await write();
       }
       file = { ...file, last: { at: readAt, added } };
       await write();
-      if (added > 0) change({ changed: view.changed + 1 });
+      // One the server had already may be one whose reply was lost: Today and the Calendar read again for it too (40f, L8).
+      if (added + had > 0) change({ changed: view.changed + 1 });
     } finally {
       reading = false;
     }
@@ -240,12 +252,8 @@ export function createWatchWorkouts(opts: {
 /** Any reply, read here and not by the call. */
 const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: raw }) };
 
-/** Nothing can go now: no connection, a sign-in being renewed or gone, too many at once, or the server failing. */
-const notNow = (answer: Answer<unknown>): boolean =>
-  answer.kind === "no_answer" || (answer.kind === "refused" && (answer.status === 401 || answer.status === 429 || answer.status === 408 || answer.status === 425 || answer.status >= 500));
-
-/** Sends as `ownerId` only: asked while somebody else is signed in, nothing goes. A refusal the app cannot fix by sending
- *  again (its own fault) is taken as answered, so the same workout is not sent at every look. */
+/** Sends as `ownerId` only: asked while somebody else is signed in, nothing goes. A refusal of the workout
+ *  itself, which the app cannot fix by sending again (its own fault), is taken as answered, so it is not sent at every look. */
 export function workoutSender(session: Session, ownerId: string): WorkoutSender {
   return async (workout) => {
     const state = session.state();
@@ -253,12 +261,10 @@ export function workoutSender(session: Session, ownerId: string): WorkoutSender 
     const answer = await session.signedIn({ method: "POST", path: "/v1/training/app-workouts", body: workout, key: workout.workoutId, waitMs: 30_000 }, anyReply);
     if (answer.kind === "ok") {
       const data: unknown = answer.data;
-      const added = typeof data === "object" && data !== null && "status" in data && data.status === "added";
-      return added ? { kind: "added" } : { kind: "settled" };
+      const status = typeof data === "object" && data !== null && "status" in data ? data.status : null;
+      return { kind: status === "added" || status === "had" ? status : "settled" };
     }
-    // 404 with no route: a server not yet updated, or another folder's: sent again once it has it. A 404 for an id that
-    // is somebody else's cannot happen for an id made from this person; it is sent again, and the day's limit holds.
-    if (notNow(answer) || answer.kind !== "refused" || answer.status === 404) return { kind: "later" };
-    return { kind: "settled" };
+    const says = answerSays(answer);
+    return { kind: says === "refused" ? "settled" : says === "failed" ? "failed" : "later" };
   };
 }

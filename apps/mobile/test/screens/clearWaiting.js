@@ -8,3 +8,8 @@ beforeEach(() => {
   const { File, Paths } = require("expo-file-system");
   new File(Paths.document, "this-install").create();
 });
+// An iPhone's folder of health files (40f) is empty at the start of each test.
+beforeEach(() => {
+  const { Directory, Paths } = require("expo-file-system");
+  new Directory(Paths.document, "health").delete();
+});

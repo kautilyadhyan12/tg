@@ -8,7 +8,7 @@ import type { Sql } from "postgres";
 import { z } from "zod";
 import type { AppConfig } from "../../config.js";
 import type { RedisLike } from "../../redis.js";
-import { createDualRateLimit } from "../auth/rateLimit.js";
+import { createDualRateLimit, giveBackRateLimit } from "../auth/rateLimit.js";
 import { historyGate } from "../entitlements/history.js";
 import { proOnly } from "../entitlements/service.js";
 import { requireQuota } from "../quotas/service.js";
@@ -18,7 +18,7 @@ import { mapSourceFor } from "./mapSource.js";
 import { createOrsRouteProvider, type RouteProvider } from "./ors.adapter.js";
 import { ForeignRunError } from "./repo.js";
 import { createRunWork, type RunWork } from "./runWork.js";
-import { APP_RUN_REFUSED, APP_RUN_ROUTE_REFUSED, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
+import { APP_RUN_REFUSED, APP_RUN_ROUTE_REFUSED, APP_RUN_SENDS_A_DAY_MOST, APP_RUNS_A_DAY_MOST, RUN_MAX_PAUSES, RUN_MAX_POINTS, RUN_WORDS, RUNS_A_DAY_MOST, SAVED_ROUTES_MOST, runPlanAnswersSchema, runPlanQuerySchema, putHeartMaxRequestSchema, putOwnRunPlanRequestSchema, putRunChoiceRequestSchema, changeRunRequestSchema, runDaysQuerySchema, runListQuerySchema } from "@app/shared";
 import { appRunRouteRequestSchema, generateRoutesRequestSchema, geoListQuerySchema, runClimbRequestSchema, saveAppRunRequestSchema, saveRunRequestSchema, savedRouteCreateSchema } from "./schemas.js";
 import * as service from "./service.js";
 import type { GeoDeps } from "./service.js";
@@ -217,6 +217,9 @@ export function registerGeoRoutes(
   // rate (37f-i), on its save alone, is one a second at most, each a list item holding two.
   const RUN_LIST_ITEMS_MOST = RUN_MAX_POINTS * 5 + RUN_MAX_PAUSES * 3 * 2;
   const SAVE_RUN_LIST_ITEMS_MOST = RUN_LIST_ITEMS_MOST + RUN_MAX_POINTS * 3;
+  // A run's body has about twenty names in all: one made of names no run has is refused from its text, before it is parsed
+  // (the two extra passes over watch data, security H1: 4 MiB of them held the server a third of a second).
+  const RUN_OBJECT_MEMBERS_MOST = 64;
   const runLimit = createDualRateLimit({
     name: "geo_run_save",
     max: 10,
@@ -247,7 +250,7 @@ export function registerGeoRoutes(
       onResponse: turnBackHook,
       onRequestAbort: turnBackHook,
       bodyLimit: 4 * 1024 * 1024,
-      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, objectMembersMost: RUN_OBJECT_MEMBERS_MOST, beforeRead: takeRunTurn },
     },
     async (req, reply) => {
       // A run sent again is answered from the row before its points are read or worked out: a
@@ -300,14 +303,24 @@ export function registerGeoRoutes(
     identifier: (req) => req.authUser?.id ?? null,
     redis: deps.redis,
   });
-  const appRunDayLimit = createDualRateLimit({
+  // Counts only the runs kept, as gym workouts' does: a second app's copy, or one refused, gives its turn back, so a
+  // person whose watch's app and Strava both write to Health Connect is not stopped at fifty (40f, L1 and L11).
+  const appRunDayOptions = {
     name: "geo_app_run_day",
     max: APP_RUNS_A_DAY_MOST,
     ipMax: null,
     windowMs: 24 * 60 * 60 * 1000,
-    identifier: (req) => req.authUser?.id ?? null,
+    identifier: (req: FastifyRequest) => req.authUser?.id ?? null,
     redis: deps.redis,
     message: `You have brought in ${String(APP_RUNS_A_DAY_MOST)} runs from other apps today. The rest come in tomorrow.`,
+  };
+  const appRunDayLimit = createDualRateLimit(appRunDayOptions);
+  // Every new run sent, kept or not, never given back: a copy costs the server the same maths as a run it keeps.
+  const appRunSendsLimit = createDualRateLimit({
+    ...appRunDayOptions,
+    name: "geo_app_run_sends",
+    max: APP_RUN_SENDS_A_DAY_MOST,
+    message: "Too many runs from other apps were sent today. The rest come in tomorrow.",
   });
   app.post(
     "/v1/geo/runs/from-app",
@@ -316,7 +329,7 @@ export function registerGeoRoutes(
       onResponse: turnBackHook,
       onRequestAbort: turnBackHook,
       bodyLimit: 4 * 1024 * 1024,
-      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, objectMembersMost: RUN_OBJECT_MEMBERS_MOST, beforeRead: takeRunTurn },
     },
     async (req, reply) => {
       const key = req.headers["idempotency-key"];
@@ -336,14 +349,23 @@ export function registerGeoRoutes(
           requestId: req.id,
         });
       }
-      await appRunDayLimit(req, reply);
-      if (reply.sent) return reply;
+      const turnedAway = async (limit: typeof appRunDayLimit): Promise<boolean> => {
+        await limit(req, reply);
+        return reply.sent;
+      };
+      if (await turnedAway(appRunDayLimit)) return reply;
+      if (await turnedAway(appRunSendsLimit)) {
+        await giveBackRateLimit(appRunDayOptions, req);
+        return reply;
+      }
       try {
         const saved = await service.saveAppRun({ sql: deps.sql, now: () => new Date(), heights, work, mathsDone: () => {
           giveRunTurnBack(req);
         }, log: app.log }, authedUserId(req), input);
+        if (saved.status !== "created") await giveBackRateLimit(appRunDayOptions, req);
         return await reply.status(saved.status === "created" ? 201 : 200).send(saved);
       } catch (err) {
+        await giveBackRateLimit(appRunDayOptions, req);
         if (err instanceof ForeignRunError) return runNotFound(req, reply);
         if (err instanceof service.RemovedRunError) return runDeleted(req, reply);
         if (err instanceof service.AppRunRefusedError) {
@@ -374,7 +396,7 @@ export function registerGeoRoutes(
       onResponse: turnBackHook,
       onRequestAbort: turnBackHook,
       bodyLimit: 4 * 1024 * 1024,
-      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+      config: { listItemsMost: SAVE_RUN_LIST_ITEMS_MOST, objectMembersMost: RUN_OBJECT_MEMBERS_MOST, beforeRead: takeRunTurn },
     },
     async (req, reply) => {
       if (!UUID.test(req.params.id)) return runNotFound(req, reply);
@@ -414,7 +436,7 @@ export function registerGeoRoutes(
       onResponse: turnBackHook,
       onRequestAbort: turnBackHook,
       bodyLimit: 3 * 1024 * 1024,
-      config: { listItemsMost: RUN_LIST_ITEMS_MOST, beforeRead: takeRunTurn },
+      config: { listItemsMost: RUN_LIST_ITEMS_MOST, objectMembersMost: RUN_OBJECT_MEMBERS_MOST, beforeRead: takeRunTurn },
     },
     async (req, reply) => {
       const input = parse(runClimbRequestSchema, req.body, req, reply);

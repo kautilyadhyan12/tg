@@ -354,6 +354,8 @@ describe("Me → Progress", () => {
     expect(screen.getByLabelText("New record, Heaviest, Barbell Curl · set 2, 32.5 kg")).toBeTruthy();
     expect(screen.getByText("2 exercises · 4 sets")).toBeTruthy();
     expect(screen.getByLabelText("Set 2, 8 reps of 10 32.5 kg, a new record")).toBeTruthy();
+    // What PR stands for is said once on the page, with its new records, not again over the sets under them.
+    expect(screen.getAllByText("PR · your personal record")).toHaveLength(1);
     expect(screen.getByLabelText("Set 2, 1:15  ")).toBeTruthy();
     expect(server.workouts).toEqual([LEGS, PUSH]);
     await act(async () => {

@@ -26,8 +26,9 @@ interface CoverPageProps {
   picture?: PictureName;
   /** The picture's height for the phone's width: a band, unless its figures need more. */
   tall?: number;
-  /** An arrow back in place of the ✕ on the page's own top, as every page inside the Gym tab has (44a). */
-  back?: boolean;
+  /** An arrow back in place of the ✕ on the page's own top, as every page inside the Gym tab has (44a); "onPicture": over a picture
+   *  that is light there, on the ✕'s own dark round (the form report's wall, 65i-c). */
+  back?: boolean | "onPicture";
   /** The title beside the ✕ in place of the middle (the invitation's page, 44a, as drawn). */
   titleAtStart?: boolean;
   /** The bar as a page of one membership or one thing for sale has it (44b, as drawn): its button in a round at the left, the
@@ -74,15 +75,16 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
   // Scrolled, its ✕ (and a button across from it) sit on a bar of their own with the page's title, never on the boxes.
   // Its title in the middle, as this page's own bar has it where there is no picture (41b-ii's round one, L4).
   const side = Math.max(CLOSE_GAP + sizes.press + 12, pictureAction === undefined ? 0 : ACTION_ROOM);
-  const gap = back ? BACK_TOP : CLOSE_GAP;
+  const isBack = back !== false;
+  const gap = isBack ? BACK_TOP : CLOSE_GAP;
   const strip = useTopStrip({ above: gap, under: CLOSE_GAP, title, align: "centre", left: side, right: side });
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose} onGone={onGone}>
       <KeyboardAvoidingView accessibilityViewIsModal={box === null} {...underBox(box !== null)} behavior="padding" style={styles.page}>
         {under !== undefined ? (
           <View testID="cover-bar" style={[styles.linedBar, { paddingTop: insets.top + 8, paddingLeft: sizes.edge + freed.left, paddingRight: sizes.edge + freed.right }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={back ? "Back" : "Close"} testID={`close-${title}`} onPress={onClose} style={[styles.close, styles.round]}>
-              <Icon name={back ? "back" : "x"} size={18} />
+            <Pressable accessibilityRole="button" accessibilityLabel={isBack ? "Back" : "Close"} testID={`close-${title}`} onPress={onClose} style={[styles.close, styles.round]}>
+              <Icon name={isBack ? "back" : "x"} size={18} />
             </Pressable>
             <View style={styles.barWords}>
               <Txt kind="h3" numberOfLines={under === null ? 2 : 1}>
@@ -143,9 +145,9 @@ export function CoverPage({ open, title, onClose, children, foot, action, pictur
             accessibilityLabel="Close"
             testID={`close-${title}`}
             onPress={onClose}
-            style={[styles.close, back ? styles.back : styles.onPicture, { top: insets.top + gap, left: (back ? sizes.edge : 8) + freed.left }]}
+            style={[styles.close, isBack ? styles.back : styles.onPicture, back === "onPicture" ? styles.backDark : null, { top: insets.top + gap, left: (isBack ? sizes.edge : 8) + freed.left }]}
           >
-            <Icon name={back ? "back" : "x"} size={back ? 18 : 20} />
+            <Icon name={isBack ? "back" : "x"} size={isBack ? 18 : 20} />
           </Pressable>
         )}
         {!top || pictureAction === undefined ? null : <View style={[styles.onPictureEnd, { top: insets.top + CLOSE_GAP, right: sizes.edge + freed.right }]}>{pictureAction}</View>}
@@ -184,6 +186,7 @@ const styles = StyleSheet.create({
   onPicture: { position: "absolute", left: 8, backgroundColor: colours.veil },
   // As the Back button of every page inside the Gym tab (StickerTop).
   back: { position: "absolute", borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.fill },
+  backDark: { backgroundColor: colours.veil },
   onPictureEnd: { position: "absolute", right: sizes.edge, minHeight: sizes.press, justifyContent: "center" },
   // Its one action stays a button's width, never a bar across a tablet.
   footLines: { ...READABLE, maxWidth: READABLE_MOST - sizes.edge * 2, gap: 6 },

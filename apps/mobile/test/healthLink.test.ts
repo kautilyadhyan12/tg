@@ -17,7 +17,7 @@ import { createHealthLink, type HealthLink } from "../src/watch/healthLink";
 import type { HealthNative } from "../src/watch/healthNative";
 import { READ_STEPS, createSteps, type StepsSent } from "../src/watch/stepsSync";
 import { READ_EXERCISE, createWatchRuns, type AppRunSent, type MapSent } from "../src/watch/watchSync";
-import { READ_WEIGHT } from "../src/watch/weightSync";
+import { READ_WEIGHT, createWeighIns } from "../src/watch/weightSync";
 
 const RAVI = "7b0c8a52-6f0e-4d59-9a3c-1f2e3d4c5b6a";
 const ASHA = "3e9d1f20-8c4b-4a7e-b5d6-0f1e2d3c4b5a";
@@ -406,6 +406,90 @@ describe("one Disconnect, wherever it is pressed", () => {
     expect(await back.watch.allow()).toBe("refused");
     expect(p.state.asked).toHaveLength(asked);
     back.stop();
+  });
+});
+
+// The two extra passes over watch data (40f, L10): an iPhone keeps KWAZO's permission, so what the phone keeps is all there is.
+describe("Disconnect on a phone with no room left", () => {
+  /** A phone that cannot write until something is taken away (`frees`), or not at all. */
+  const fullPhone = (text: string, frees: boolean) => {
+    const file: { text: string | null } = { text };
+    let room = false;
+    return {
+      file,
+      store: {
+        read: () => Promise.resolve(file.text),
+        write: (t: string) => {
+          if (t === "") {
+            file.text = null;
+            room = frees;
+            return Promise.resolve();
+          }
+          if (!room) return Promise.reject(new Error("no space left on device"));
+          file.text = t;
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+  const connected = JSON.stringify({ version: 1, connected: true, weightAsked: true });
+  const iPhone = () => {
+    const p = phone();
+    p.native.unasked = () => Promise.resolve([]);
+    p.native.disconnect = () => Promise.resolve(true);
+    p.state.granted = [...RUNS, READ_STEPS];
+    return p;
+  };
+
+  it.each([[true], [false]])("their file taken away makes room (%s): disconnected, and still so when KWAZO is opened again", async (frees) => {
+    const p = iPhone();
+    const file = fullPhone(connected, frees);
+    const ravi = personOn(p, RAVI, file);
+    await ravi.link.start();
+    expect(await ravi.link.disconnect()).toBe(true);
+    expect(ravi.link.view().connected).toBe(false);
+    const again = personOn(p, RAVI, file);
+    await again.link.start();
+    expect(again.link.view().connected).toBe(false);
+  });
+
+  it("nothing can be kept or taken away: it says so, and they are connected still, as they would be when it is opened again", async () => {
+    const p = iPhone();
+    const file = { file: { text: connected as string | null }, store: { read: () => Promise.resolve(connected), write: () => Promise.reject(new Error("no space left on device")) } };
+    const ravi = personOn(p, RAVI, file);
+    await ravi.link.start();
+    expect(await ravi.link.disconnect()).toBe(false);
+    expect(ravi.link.view().connected).toBe(true);
+  });
+
+  it("on Android the permission itself is taken back: disconnected, whatever could be kept", async () => {
+    const p = phone();
+    const file = { file: { text: connected as string | null }, store: { read: () => Promise.resolve(connected), write: () => Promise.reject(new Error("no space left on device")) } };
+    const ravi = personOn(p, RAVI, file);
+    await ravi.link.start();
+    expect(await ravi.link.disconnect()).toBe(true);
+    expect(p.state.disconnects).toBe(1);
+  });
+});
+
+// 40f's walk: the Dashboard asked for steps as the app opened, and for a moment said "Set up" to somebody set up long ago.
+describe("before the phone has read whether the person is set up", () => {
+  it("a page that asks early is told nothing yet, never that they are not set up", async () => {
+    const p = phone();
+    p.state.granted = [...RUNS, READ_STEPS, READ_WEIGHT];
+    let read: (text: string) => void = () => undefined;
+    const slow = { file: { text: null as string | null }, store: { read: () => new Promise<string | null>((ok) => { read = ok; }), write: () => Promise.resolve() } };
+    const link = createHealthLink({ userId: RAVI, native: p.native, store: slow.store });
+    const watch = createWatchRuns({ userId: RAVI, native: p.native, store: memory().store, send: () => Promise.resolve({ kind: "added" }), sendMap: () => Promise.resolve({ kind: "added" }), now: () => NOW, nameByHour: () => "Morning Run", timeZone: () => "Asia/Kolkata", link });
+    const steps = createSteps({ native: p.native, store: memory().store, send: () => Promise.resolve({ kind: "sent" }), now: () => NOW, timeZone: () => "Asia/Kolkata", link });
+    const weight = createWeighIns({ userId: RAVI, native: p.native, store: memory().store, send: () => Promise.resolve({ kind: "sent", added: 0 }), now: () => NOW, link });
+    const starting = [watch.start(), steps.start(), weight.start()];
+    await Promise.all([watch.bring(false), steps.read(false), weight.read(false)]);
+    await Promise.all([watch.recheck(), steps.recheck(), weight.recheck()]);
+    expect([watch.view().phase, steps.view().phase, weight.view().phase]).toEqual(["loading", "loading", "loading"]);
+    read(JSON.stringify({ version: 1, connected: true, weightAsked: true, weightAllowed: true }));
+    await Promise.all(starting);
+    expect([watch.view().phase, steps.view().phase, weight.view().phase]).toEqual(["on", "on", "on"]);
   });
 });
 

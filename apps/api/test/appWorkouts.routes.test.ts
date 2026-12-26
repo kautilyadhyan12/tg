@@ -171,6 +171,7 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     await sql`DELETE FROM app_workout_removed_ids WHERE user_id IN (${mine})`;
     await sql`DELETE FROM workouts WHERE user_id IN (${mine})`;
     await sql`DELETE FROM runs WHERE user_id IN (${mine})`;
+    await sql`DELETE FROM run_removed_ids WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_achievements WHERE user_id IN (${mine})`;
     await sql`DELETE FROM user_xp WHERE user_id IN (${mine})`;
     await sql`DELETE FROM streaks WHERE user_id IN (${mine})`;
@@ -398,6 +399,52 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
     });
   });
 
+  // The two extra passes over watch data (40f, H1's other half): Garmin's run, and Strava's plain "Workout" of the same hour.
+  describe("a run deleted takes its plain Workout copy with it, whichever came first", () => {
+    const strava = (start: number) => workout(start, 40 * MIN, { kind: 0, name: "Workout", app: STRAVA });
+    const deleteRun = (cookies: Cookies, id: string) => inject({ method: "DELETE", url: `/v1/geo/runs/${id}`, cookies });
+
+    it("the plain Workout first: hidden by the run, and never on Today once the run is deleted; the streak is empty", async () => {
+      const asha = await makeUser();
+      const start = yesterday10();
+      expect(await send(asha.cookies, strava(start))).toBe("added");
+      const run = await kwazoRun(asha.id, start, 40 * MIN);
+      expect((await deleteRun(asha.cookies, run)).statusCode).toBe(204);
+      expect(await today(asha.cookies)).toEqual([]);
+      expect(await streakOf(asha.id)).toBe(0);
+    });
+
+    it("the plain Workout after the run was deleted: 'removed'", async () => {
+      const asha = await makeUser();
+      const start = yesterday10();
+      const run = await kwazoRun(asha.id, start, 40 * MIN);
+      await deleteRun(asha.cookies, run);
+      expect(await send(asha.cookies, strava(start))).toBe("removed");
+      expect(await keptOf(asha.id)).toBe(0);
+    });
+
+    it("an hour of Strength training the run had hidden shows again: the person never deleted it", async () => {
+      const asha = await makeUser();
+      const start = yesterday10();
+      const strength = workout(start, 40 * MIN);
+      expect(await send(asha.cookies, strength)).toBe("added");
+      const run = await kwazoRun(asha.id, start, 40 * MIN);
+      expect(await today(asha.cookies)).toEqual([]);
+      await deleteRun(asha.cookies, run);
+      expect((await today(asha.cookies)).map((w) => w.id)).toEqual([strength.workoutId]);
+    });
+
+    it("a deleted run that went nowhere takes no plain Workout with it", async () => {
+      const asha = await makeUser();
+      const start = yesterday10();
+      const plain = strava(start);
+      expect(await send(asha.cookies, plain)).toBe("added");
+      const run = await kwazoRun(asha.id, start, 40 * MIN, { distanceM: 58 });
+      await deleteRun(asha.cookies, run);
+      expect((await today(asha.cookies)).map((w) => w.id)).toEqual([plain.workoutId]);
+    });
+  });
+
   describe("a stranger", () => {
     it("Ravi cannot read, delete or take Asha's workout: the same 404 as none, nothing of hers said, nothing of hers changed", async () => {
       const asha = await makeUser();
@@ -503,6 +550,18 @@ d("gym workouts from a watch (real Postgres)", { timeout: 60_000 }, () => {
       expect(await send(asha.cookies, workout(start + 30_000, 49 * MIN, { app: SAMSUNG }))).toBe("same");
       expect((await post(asha.cookies, workout(Date.now() + 25 * HOUR, HOUR))).statusCode).toBe(422);
       expect(await dayUsed(asha.id)).toBe(1);
+    });
+
+    it("a body of names no workout has is refused before it is read; the biggest real one is kept (40f, security H1)", async () => {
+      const asha = await makeUser();
+      const names = `{${Array.from({ length: 18_000 }, (_, i) => `"k${String(i)}":1`).join(",")}}`;
+      expect(names.length).toBeLessThan(256 * 1024);
+      const res = await api().inject({ method: "POST", url: "/v1/training/app-workouts", remoteAddress: nextIp(), headers: { "content-type": "application/json" }, cookies: asha.cookies, payload: names });
+      expect(res.statusCode, res.body).toBe(413);
+      const start = yesterday10();
+      const heart = Array.from({ length: 6000 }, (_, i): [number, number] => [21_000_000 + i, 150]);
+      const pauses = Array.from({ length: 500 }, (_, i): [number, number] => [20_000_000 + i * 1000, 20_000_500 + i * 1000]);
+      expect(await send(asha.cookies, workout(start, 6 * HOUR, { heart, pauses }))).toBe("added");
     });
 
     it("an Idempotency-Key that is not the workout's: 400", async () => {

@@ -137,10 +137,15 @@ export const bodyMeasurements = pgTable(
     // 0260 (ROADMAP 40c): a weigh-in from another app through Google Health Connect, its app's name and package.
     fromApp: text("from_app"),
     fromPackage: text("from_package"),
+    // 0301 (ROADMAP 40f): the time and weight its app saved, kept only once the person has changed them, so another app's
+    // copy of the same weighing is still known.
+    appMeasuredAt: timestamp("app_measured_at", { withTimezone: true }),
+    appWeightKg: numeric("app_weight_kg", { precision: 5, scale: 2 }),
     legacyMongoId: text("legacy_mongo_id").unique(),
     createdAt: createdAt(),
   },
   (t) => [
+    check("body_measurements_app_weighing_check", sql`(${t.appMeasuredAt} IS NULL) = (${t.appWeightKg} IS NULL) AND (${t.appMeasuredAt} IS NULL OR ${t.source} = 'health_connect')`),
     index("body_measurements_user_measured_idx").on(t.userId, t.measuredAt.desc()),
     index("body_measurements_created_idx").on(t.createdAt), // 0242: By day (14a-iii)
     index("body_measurements_user_created_idx").on(t.userId, t.createdAt), // 0242: a person's days
