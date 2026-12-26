@@ -968,7 +968,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 37w. [x] **The gym’s run plan on the phone** · merged 2026-12-02 · PR #709
 38. **The global board, with Follow and a stranger's profile**: after launch, once the app has users; kept, not shown (Kd, 2026-12-04, `rulings/2026-12-04-global-board-later.md`; its whole line is in `handoff/2026-12-04-global-board-later.md`).
     - 38a. [x] **The global board hidden on the phone** · merged 2026-12-04 · PR #741
-    - 38b. [ ] **A person's profile with their stats, for a member with no gym too** (Kd, 2026-12-04): planned when it is reached.
+    - 38b. [x] **A person's profile with their training and badges** · merged 2026-12-27 · PR #919
 40. [ ] **Workouts and runs from your watch** (Kd, 2026-11-12, `rulings/2026-11-12-37f-i.md`), after 37f: Android's Health Connect and a file upload (GPX, TCX, FIT) first, then Garmin's and Polar's own connections (Kd applies to Garmin's); Apple Health with the iPhone version (item 41f). Workouts and runs with their heart rate, calories and distance, and weight from a smart scale; never sleep or heart rate variability. Steps too, the phone's own and a watch's, through Health Connect on Android 14 and later and Apple Health on the iPhone (Kd, 2026-11-27, `rulings/2026-11-27-37p.md`).
     - Split in 40a's plan, which Kd approved on 2026-12-03 (`rulings/2026-12-03-40a.md`): Health Connect first (*"for health connect as of now"*), one kind of thing a job; Garmin's and Polar's own connections and the file upload after.
       - 40a. [x] **Runs from a watch through Health Connect** — merged 2026-12-03 (PR #722).
