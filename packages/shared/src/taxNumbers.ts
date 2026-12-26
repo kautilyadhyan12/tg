@@ -151,13 +151,15 @@ export interface NamedTax {
 }
 
 const lower = (words: string): string => words.trim().toLowerCase();
-/** A name as it is compared: small letters, no accents, "V.A.T." as "vat", and only its letters and digits, in words. */
+/** A name as it is compared: small letters, no accents, "V.A.T." as "vat", and only its letters and digits, in words;
+ *  a rate written against the name is a word of its own ("GST18%" is "gst" and "18"). */
 const plain = (name: string): string[] =>
   name
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/(?<=\p{L})\.(?=\p{L}|\s|$)/gu, "")
+    .replace(/(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/gu, " ")
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w !== "");
 /** The words a tax of each registration is called by, on its own or among others ("13% HST", "Ontario HST"), and its
@@ -342,10 +344,13 @@ const SOCIAL_SECURITY_WORDS = /(?<![a-z])(?:ssn|itin|social\s+security)(?![a-z])
 /** Nine digits standing alone inside a name. */
 const NINE_IN_WORDS = /(?<!\d)\d{9}(?!\d)/;
 /** Whether a NAME printed on a receipt (the registered name, a licence's name, a tax's name) holds what could be a
- *  person's Social Security number: three digits, two and four anywhere in it, and in the United States nine in a run. */
-export function nameHoldsSocialSecurity(name: string, country: string | null | undefined): boolean {
+ *  person's Social Security number: three digits, two and four anywhere in it, any digit beside the words for one, and
+ *  in the United States nine in a run. `kept`: the business already had this name, so only what is certainly one is
+ *  looked for (a name from the country it was in before never stops a save). */
+export function nameHoldsSocialSecurity(name: string, country: string | null | undefined, kept = false): boolean {
   const text = oneLine(name);
-  return THREE_TWO_FOUR.test(text) || (countryOf(country) === "US" && NINE_IN_WORDS.test(text));
+  if (THREE_TWO_FOUR.test(text) || (SOCIAL_SECURITY_WORDS.test(text) && /\d/.test(text))) return true;
+  return !kept && countryOf(country) === "US" && NINE_IN_WORDS.test(text);
 }
 export const NAME_SOCIAL_SECURITY = "This looks like a Social Security number. It must never be on a receipt. Take it out of the name.";
 
@@ -403,27 +408,36 @@ function kindCalled(country: string | null | undefined, label: string): TaxNumbe
   const kinds = taxNumberKindsFor(country).filter((kind): kind is Exclude<TaxNumberKind, "other"> => kind !== "other");
   const same = kinds.find((kind) => lower(KIND_LABELS[kind]) === lower(label));
   if (same !== undefined) return same;
-  // What is left once the words every such name carries are gone: "VAT Reg. No." and "N° TVA" are "vat" and "tva".
-  // "HST exemption number" keeps "exemption", and is another number.
+  // The words left once the ones every such name carries are gone. A list of whole names always misses some, so it is
+  // judged by its words: a tax number's name is made of nothing but the words of the country's registrations, in any
+  // order ("VAT/Tax No", "TPS/TVQ", "UK VAT number", "Federal EIN"). "HST exemption number" and "Sales tax permit" keep
+  // a word that is none of them, and stay licences.
   const left = plain(label).filter((w) => !NUMBER_WORDS.has(w));
-  // "Registration No." alone is Japan's own.
-  if (left.length === 0) return kinds.find((kind) => kind === "jp_registration") ?? null;
-  const [joined, spaced] = [left.join(""), left.join(" ")];
-  return kinds.find((kind) => NUMBER_NAMES[kind].some((name) => name === spaced || name.replace(/ /g, "") === joined)) ?? null;
+  // "Registration No." alone is Japan's own; "Company number" names no tax.
+  if (left.length === 0) return /regist/i.test(label) ? (kinds.find((kind) => kind === "jp_registration") ?? null) : null;
+  const of = (w: string) => kinds.find((kind) => NUMBER_NAMES[kind].includes(w));
+  if (!left.every((w) => of(w) !== undefined || ANY_TAX_WORDS.has(w))) return null;
+  return left.map(of).find((kind) => kind !== undefined) ?? kinds[0] ?? null;
 }
-/** The words a tax number's name carries beside the registration's own: "number", "No.", "Reg", "registration", "ID". */
-const NUMBER_WORDS: ReadonlySet<string> = new Set(["number", "no", "n", "num", "numero", "de", "reg", "regn", "registration", "registered", "id", "identification", "code"]);
-/** What each registration's number is called on real receipts and certificates, without those words. */
+/** The words a tax number's name carries beside the registration's own: "number", "No.", "Reg", "ID", a country, "our". */
+const NUMBER_WORDS: ReadonlySet<string> = new Set([
+  ...["number", "no", "n", "num", "numero", "de", "d", "reg", "regn", "registration", "registered", "id", "identification", "code", "account"],
+  ...["our", "company", "the", "and", "of", "for", "federal", "intracom", "intracommunautaire", "intracomunitario", "acn"],
+  ...["uk", "gb", "ie", "fr", "es", "eu", "in", "au", "ca", "us", "usa", "jp", "india", "indian", "australian", "canadian", "irish", "french", "spanish", "japanese"],
+]);
+/** A word that is a tax number's in every country. */
+const ANY_TAX_WORDS: ReadonlySet<string> = new Set(["tax", "taxpayer", "tin"]);
+/** The words each registration's number is called by on real receipts and certificates. */
 const NUMBER_NAMES: Readonly<Record<Exclude<TaxNumberKind, "other">, readonly string[]>> = {
-  us_tax_id: ["tax", "ein", "fein", "tin", "federal tax", "federal", "employer", "federal employer", "taxpayer", "irs"],
-  gst_hst: ["gst", "hst", "gst hst", "tps", "tvh", "tps tvh", "goods and services tax", "harmonized sales tax", "business", "bn"],
-  qst: ["qst", "tvq", "quebec sales tax"],
-  pst: ["pst", "rst", "tvp", "provincial sales tax", "retail sales tax"],
-  vat: ["vat", "tva", "iva", "value added tax", "tva intracommunautaire", "intracommunautaire", "nif iva", "vies"],
+  us_tax_id: ["ein", "fein", "employer", "irs"],
+  gst_hst: ["gst", "hst", "tps", "tvh", "goods", "services", "harmonized", "harmonised", "sales", "business", "bn"],
+  qst: ["qst", "tvq", "quebec"],
+  pst: ["pst", "rst", "tvp", "provincial", "retail"],
+  vat: ["vat", "tva", "iva", "value", "added", "vies", "vrn"],
   nif: ["nif", "cif", "nie", "fiscal"],
-  abn: ["abn", "australian business", "gst"],
-  jp_registration: ["invoice", "qualified invoice issuer", "qualified invoice issuers", "t", "jct", "consumption tax", "登録番号"],
-  gstin: ["gst", "gstin", "gst in", "goods and services tax", "goods and services tax identification"],
+  abn: ["abn", "business", "gst", "goods", "services"],
+  jp_registration: ["invoice", "qualified", "issuer", "issuers", "t", "jct", "consumption", "登録番号", "適格請求書発行事業者登録番号", "適格請求書発行事業者"],
+  gstin: ["gst", "gstin", "gstn", "uin", "goods", "services"],
 };
 /** Fifteen characters shaped as a GSTIN is, right or wrong. */
 const GSTIN_SHAPED = /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
@@ -440,7 +454,7 @@ export function readTaxDetails(
 ): { ok: true; details: TaxDetails } | { ok: false; index: number | null; problem: TaxDetailsProblem } {
   const registeredName = typed.registeredName === null ? "" : oneLine(typed.registeredName);
   if (Array.from(registeredName).length > REGISTERED_NAME_MAX || !VISIBLE_TEXT.test(registeredName)) return { ok: false, index: null, problem: "registered_name" };
-  if (nameHoldsSocialSecurity(registeredName, country)) return { ok: false, index: null, problem: "name_social_security" };
+  if (nameHoldsSocialSecurity(registeredName, country, registeredName === (held.registeredName ?? ""))) return { ok: false, index: null, problem: "name_social_security" };
   const kinds = taxNumberKindsFor(country);
   const numbers: TaxNumber[] = [];
   for (const [index, n] of typed.numbers.entries()) {
@@ -460,7 +474,7 @@ export function readTaxDetails(
     if (tax === null && (Array.from(label).length > TAX_NUMBER_LABEL_MAX || !VISIBLE_TEXT.test(label))) return wrong("label_too_long");
     if (value === "") return wrong("number_missing");
     if (value.length > TAX_NUMBER_MAX || !/^[A-Za-z0-9 ./-]+$/.test(value) || !/[A-Za-z0-9]/.test(value)) return wrong("number_characters");
-    if (kind === "other" && nameHoldsSocialSecurity(label, country)) return wrong("name_social_security");
+    if (kind === "other" && nameHoldsSocialSecurity(label, country, had)) return wrong("name_social_security");
     const social = couldBeSocialSecurity(label, value, country);
     if (social === "is") return wrong("social_security");
     if (social === "nine" && !had) return wrong(kind === "other" && tax === null ? "nine_digits_licence" : "nine_digits");

@@ -111,11 +111,13 @@ async function numbersFollow(
   const [before, taxes] = [await taxDetailsNow(tx, input.gymId), await taxNames(tx, input.gymId)];
   let numbers = followTaxes(before.numbers, country, taxes, input.after(taxes));
   if (input.tax !== undefined && input.typed !== undefined) {
-    const now = numberOfTax(numbers, country, input.tax)?.value ?? null;
-    const typed = (input.typed ?? "").trim();
-    // The same press sent again finds its own number there, and is no refusal.
-    if (input.was !== undefined && now !== ((input.was ?? "").trim() || null) && now !== (typed || null)) return "moved_on";
     const read = readNumberOfTax(numbers, country, input.tax, input.typed);
+    // As a number is kept, whatever spaces or small letters it was typed with.
+    const plain = (value: string | null | undefined): string => (value ?? "").replace(/[\s-]/g, "").toUpperCase();
+    const now = numberOfTax(numbers, country, input.tax)?.value;
+    // The same press sent again finds its own number there: it changes nothing, and is no refusal.
+    const nothingNew = read.ok && sameTaxDetails({ ...before, numbers }, { ...before, numbers: read.numbers });
+    if (input.was !== undefined && plain(now) !== plain(input.was) && !nothingNew) return "moved_on";
     if (!read.ok) return read.problem;
     numbers = read.numbers;
   }

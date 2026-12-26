@@ -17,7 +17,7 @@ export function useOwnName() {
   const [asked] = useState(() => needsName(user));
   const [typed, setTyped] = useState('');
   const name = nameAsTyped(typed, user?.email);
-  const missing = !asked ? null : typed.trim() === '' ? 'Type your name.' : name === null ? NOT_A_NAME : null;
+  const missing = !asked ? null : typed.trim() === '' ? 'Type your name.' : name === null ? (typed.includes('@') ? NOT_A_NAME : 'Type your name.') : null;
   const save = async () => {
     if (!asked || name === null) return;
     const res = await userService.updateProfile({ displayName: name });

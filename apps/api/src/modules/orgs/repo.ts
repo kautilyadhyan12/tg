@@ -149,7 +149,6 @@ export interface MyOrgRow extends OrgRow {
   contactEmail: string | null;
   /** What its receipts show of its tax registration (30a-i); the service hands it only to whoever may change it. */
   taxDetails: TaxDetails;
-  /** The taxes it charges, by name; handed over with `taxDetails`. */
   /** IS THIS GYM'S CONSOLE READ-ONLY — i.e. will every write route refuse it.
    *  Derived from the SAME lateral `subscription` comes out of, so this reader
    *  cannot disagree with itself about what a live plan is. Always a boolean

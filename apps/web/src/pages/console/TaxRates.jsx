@@ -8,7 +8,7 @@ import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { draftKey } from './useFirstProblem';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
-import { numberRemovedWith, rateNumberBody, rateNumberHint, rateNumberLabel, rateNumberLine, rateNumberNote, rateNumberProblem, rateNumberShown } from './taxNumbersView';
+import { numberRemovedWith, withNumberRead, withNumberTyped, rateNumberBody, rateNumberHint, rateNumberLabel, rateNumberLine, rateNumberNote, rateNumberProblem, rateNumberShown } from './taxNumbersView';
 import {
   RATE_CHANGE_NOTE,
   rateChangeNote,
@@ -97,7 +97,7 @@ function RateForm({ draft, setDraft, busy, error, onSave, onCancel, tax, nested 
           <label className="c-label" htmlFor={`${id}-number`}>
             {rateNumberLabel(country, draft)}
           </label>
-          <input id={`${id}-number`} ref={numberRef} className="c-input" style={{ maxWidth: 280 }} value={rateNumberShown(tax, country, draft)} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => set({ number: e.target.value })} />
+          <input id={`${id}-number`} ref={numberRef} className="c-input" style={{ maxWidth: 280 }} value={rateNumberShown(tax, country, draft)} maxLength={TAX_NUMBER_MAX} disabled={busy} autoComplete="off" spellCheck={false} aria-describedby={`${id}-number-hint`} onChange={(e) => setDraft((was) => withNumberTyped(tax, country, was, e.target.value))} />
           <p id={`${id}-number-hint`} className="c-hint m-0">{rateNumberHint(tax, country, draft)}</p>
           {numberProblem !== null ? <p className="c-s14 m-0" style={BAD} role="alert">{numberProblem}</p> : null}
         </div>
@@ -147,7 +147,12 @@ export function NewRateInline({ gymId, tax, country = null, onPage = null, onAdd
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't add that tax. Try again.") });
       // Its number was changed on another page meanwhile: the form shows the newest.
-      if (errorCode(err) === 'tax_moved_on' && onPage !== null) registerService.get(gymId).then(onPage, () => undefined);
+      if (errorCode(err) === 'tax_moved_on') {
+        registerService.get(gymId).then((now) => {
+          if (onPage !== null) onPage(now);
+          setDraft((was) => withNumberRead(now.tax, country, was));
+        }, () => undefined);
+      }
     }
   };
   return <RateForm nested tax={tax} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={onCancel} />;
@@ -342,7 +347,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
       return true;
     } catch (err) {
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null });
-      registerService.get(gymId).then(onPage, () => undefined);
+      const moved = errorCode(err) === 'tax_moved_on';
+      registerService.get(gymId).then((now) => {
+        onPage(now);
+        // Its number was changed on another page: the form starts again from the newest, and what was typed stays.
+        if (moved) setDraft((was) => withNumberRead(now.tax, country, was));
+      }, () => undefined);
       return false;
     }
   };
@@ -368,7 +378,12 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
         if (made !== undefined) setChoosing(made.id);
       } catch (err) {
         setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null });
-        if (errorCode(err) === 'tax_moved_on') registerService.get(gymId).then(onPage, () => undefined);
+        if (errorCode(err) === 'tax_moved_on') {
+          registerService.get(gymId).then((now) => {
+            onPage(now);
+            setDraft((was) => withNumberRead(now.tax, country, was));
+          }, () => undefined);
+        }
       }
       return;
     }

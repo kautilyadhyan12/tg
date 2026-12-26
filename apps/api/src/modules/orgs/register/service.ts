@@ -58,7 +58,9 @@ import {
   type SellPageResponse,
   type SalePeopleResponse,
   type ChargeTaxRateRequest,
+  NAME_SOCIAL_SECURITY,
   TAX_DETAILS_WORDS,
+  taxNameHoldsSocialSecurity,
   TAX_NUMBERS_MOVED_ON,
   type SaveTaxRateRequest,
   type TaxModeRequest,
@@ -393,6 +395,7 @@ function throwOnRateFailure(outcome: tax.RateWriteOutcome): void {
 
 /** A tax's number is on every receipt, so typing one takes the power to change the business's details (`org.manage`), beside the one that changes a tax. */
 function requireNumbers(viewer: Viewer, req: SaveTaxRateRequest): void {
+  if (taxNameHoldsSocialSecurity(req.name)) throw new OrgsError(400, "tax_name_social_security", NAME_SOCIAL_SECURITY);
   if (req.number !== undefined && !viewer.canNumber) throw new OrgsError(403, "forbidden", REGISTER_WORDS.no_numbers);
 }
 

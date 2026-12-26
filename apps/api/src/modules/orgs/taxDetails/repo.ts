@@ -42,8 +42,6 @@ export async function taxDetailsOnReceipt(sql: Sql, gymId: string, number: numbe
   return detailsOf(row);
 }
 
-/** The note kept of a change, since every owner is emailed about it: a receipt with a wrong number is a paper somebody
- *  else claims tax against. It names the kinds, never a number. */
 const sameList = (a: readonly TaxNumber[], b: readonly TaxNumber[]): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** Which of the three changed, for the sentence Staff activity and the owners' email say: the registered name, the
  *  licence numbers, the tax numbers, joined with "+". */
@@ -59,6 +57,8 @@ export function taxDetailsChanged(before: TaxDetails, after: TaxDetails): string
     .join("+");
 }
 
+/** The note kept of a change, since every owner is emailed about it: a receipt with a wrong number is a paper somebody
+ *  else claims tax against. It names the kinds, never a number. */
 export const taxDetailsNote = (gymId: string, actorUserId: string, before: TaxDetails, after: TaxDetails) => ({
   actorUserId,
   gymId,

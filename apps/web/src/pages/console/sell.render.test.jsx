@@ -1297,6 +1297,68 @@ describe('products and tax', () => {
     expect(inBox().queryByText(/New receipts show it/)).toBeNull();
   });
 
+  // The re-check, H6: Sell reads again whenever the window is come back to, so what a form is judged against is what
+  // it OPENED with, never what the page holds when Save is pressed.
+  it("the Tax box: a form left open while the window was away never puts an old number or name back: a tax's, and the top part's", async () => {
+    const taxDetails = { registeredName: 'Iron House Inc.', numbers: [GST_NUMBER] };
+    svc.get.mockResolvedValue(taxed([HST], [GST_NUMBER]));
+    open({ ...ORG, country: 'CA', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(inBox().getByRole('button', { name: 'Edit HST' }));
+    const form = () => within(inBox().getByRole('form', { name: 'Change tax' }));
+    fireEvent.change(form().getByLabelText('GST/HST number'), { target: { value: '111111111 RT0009' } });
+    // Another page saves a newer number; this window gets the focus back and reads it.
+    const newer = { ...GST_NUMBER, value: '222222222 RT0001' };
+    svc.get.mockResolvedValue(taxed([HST], [newer]));
+    const reads = svc.get.mock.calls.length;
+    fireEvent.focus(window);
+    await waitFor(() => expect(svc.get.mock.calls.length).toBeGreaterThan(reads));
+    await waitFor(() => expect(top().getByText('GST/HST number 222222222 RT0001')).toBeTruthy());
+    svc.changeTaxRate.mockRejectedValueOnce(Object.assign(new Error('moved'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Your tax numbers were changed on another page. Check them here, then save again.' } } }));
+    fireEvent.click(form().getByRole('button', { name: 'Save tax' }));
+    await waitFor(() => expect(svc.changeTaxRate).toHaveBeenLastCalledWith('g1', HST.id, { name: 'HST', pcm: HST.pcm, number: '111111111 RT0009', numberWas: GST_NUMBER.value }));
+    expect(await inBox().findByText('Your tax numbers were changed on another page. Check them here, then save again.')).toBeTruthy();
+    // Pressed again knowing the newest, it is sent against the newest.
+    svc.changeTaxRate.mockResolvedValue(taxed([HST], [{ ...GST_NUMBER, value: '111111111 RT0009' }]));
+    await waitFor(async () => {
+      fireEvent.click(form().getByRole('button', { name: 'Save tax' }));
+      await waitFor(() => expect(svc.changeTaxRate).toHaveBeenLastCalledWith('g1', HST.id, { name: 'HST', pcm: HST.pcm, number: '111111111 RT0009', numberWas: '222222222 RT0001' }), { timeout: 300 });
+    });
+  });
+
+  it('the Tax box: the top form left open while the window was away is judged against what it opened with', async () => {
+    const taxDetails = { registeredName: null, numbers: [GST_NUMBER] };
+    svc.get.mockResolvedValue(taxed([HST], [GST_NUMBER]));
+    open({ ...ORG, country: 'CA', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(top().getByRole('button', { name: 'Edit GST/HST number' }));
+    fireEvent.change(top().getByLabelText('GST/HST number'), { target: { value: '111111111 RT0009' } });
+    const newer = { ...GST_NUMBER, value: '222222222 RT0001' };
+    svc.get.mockResolvedValue(taxed([HST], [newer]));
+    const reads = svc.get.mock.calls.length;
+    fireEvent.focus(window);
+    await waitFor(() => expect(svc.get.mock.calls.length).toBeGreaterThan(reads));
+    await waitFor(() => expect(inBox().getByTestId('tax-rate-number').textContent).toBe('GST/HST number 222222222 RT0001'));
+    orgApi.updateOrg.mockRejectedValue(Object.assign(new Error('moved'), { response: { status: 409, data: { error: 'tax_moved_on', message: 'Your tax numbers were changed on another page. Check them here, then save again.' } } }));
+    fireEvent.click(top().getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(orgApi.updateOrg).toHaveBeenCalledWith('g1', { taxDetails: { registeredName: null, numbers: [{ ...GST_NUMBER, value: '111111111 RT0009' }], was: taxDetails } }));
+    expect(await top().findByText('Your tax numbers were changed on another page. Check them here, then save again.')).toBeTruthy();
+    expect(top().getByLabelText('GST/HST number').value).toBe('111111111 RT0009');
+  });
+
+  it('the Tax box: only the registered name taken off is said to be removed', async () => {
+    const taxDetails = { registeredName: 'Iron House Inc.', numbers: [GST_NUMBER] };
+    svc.get.mockResolvedValue(taxed([HST], [GST_NUMBER]));
+    open({ ...ORG, country: 'CA', taxDetails });
+    await screen.findByRole('tab', { name: /^Tax/ });
+    fireEvent.click(top().getByRole('button', { name: 'Edit GST/HST number' }));
+    fireEvent.change(top().getByLabelText('Registered name'), { target: { value: '' } });
+    orgApi.updateOrg.mockResolvedValue({ data: { taxDetails: { registeredName: null, numbers: [GST_NUMBER] } } });
+    fireEvent.click(top().getByRole('button', { name: 'Save' }));
+    expect(await top().findByText("Registered name removed. New receipts won't show it. Receipts you've already given keep it.")).toBeTruthy();
+    expect(top().queryByText(/New receipts show it/)).toBeNull();
+  });
+
   it('the Tax box: a tax named with a Social Security number is refused before it is sent', async () => {
     svc.get.mockResolvedValue(taxed([], []));
     open({ ...ORG, country: 'US', taxDetails: { registeredName: null, numbers: [] } });

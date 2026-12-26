@@ -109,15 +109,21 @@ function numberLostByName(tax, country, draft) {
   return withForm(tax, country, draft).numbers.includes(held) ? null : `${taxNumberLabel(held)} ${held.value}`;
 }
 
-/** The number this tax has by the name in the form, as the page last read it: what the form opened with. */
-const rateNumberWas = (tax, country, draft) => rateNumberShown(tax, country, { ...draft, number: null }).trim();
+/** The number this tax has by the name in the form, as the page reads it now. The form keeps it as `numberWas` at the
+ *  first key typed in its number box: the page reads again whenever the window is come back to, and a number worked out
+ *  at Save would be the newest compared with itself. */
+export const rateNumberWas = (tax, country, draft) => rateNumberShown(tax, country, { ...draft, number: null }).trim();
+/** The form with its number typed: `numberWas` is what the box showed before the first key. */
+export const withNumberTyped = (tax, country, draft, value) => ({ ...draft, number: value, numberWas: typeof draft.number === 'string' && typeof draft.numberWas === 'string' ? draft.numberWas : rateNumberWas(tax, country, draft) });
+/** The form after a save refused because its number was changed elsewhere: it starts again from the newest. */
+export const withNumberRead = (tax, country, draft) => (draft === null || typeof draft.number !== 'string' ? draft : { ...draft, numberWas: rateNumberWas(tax, country, draft) });
 
 /** The form's body with its number as the server takes it: the number the form opened with beside the one typed, so a
  *  page left open never puts an older number back; and no number at all where the business's own was emptied, which a
  *  tax's form never takes off. */
 export function rateNumberBody(tax, country, draft, body) {
   if (typeof body.number !== 'string') return body;
-  const was = rateNumberWas(tax, country, draft);
+  const was = typeof draft.numberWas === 'string' ? draft.numberWas : rateNumberWas(tax, country, draft);
   if (body.number === '' && was !== '' && sharesOwn(country, draft.name) && ownNumberOf(tax.numbers ?? [], country) !== null) {
     return Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'number'));
   }
@@ -194,6 +200,14 @@ const send = (held, country, rates, numbers, registeredName) => {
   const read = readTaxDetails({ registeredName, numbers }, country, held, rates);
   return read.ok ? { body: { ...read.details, was: held }, problem: null } : { body: null, problem: TAX_DETAILS_WORDS[read.problem] };
 };
+
+/** Said under the business's own number once its form is saved: what was taken off is said to be removed. `own`: its
+ *  line before; `had`: the registered name before; `typed`: the form. */
+export function ownSavedNote(own, had, typed) {
+  const gone = [own.value !== null && typed.number.trim() === '' ? `${own.name} ${own.value}` : null, had !== null && typed.registeredName.trim() === '' ? 'Registered name' : null].filter((x) => x !== null);
+  if (gone.length === 0) return NUMBER_SAVED;
+  return `${gone.join(' and ')} removed. New receipts won't show ${gone.length === 1 ? 'it' : 'them'}. Receipts you've already given keep ${gone.length === 1 ? 'it' : 'them'}.`;
+}
 
 /** What saving the own number's form sends, or what is wrong with it. An empty number takes it off. */
 export function ownNumberPatch(held, country, rates, typed) {

@@ -191,14 +191,11 @@ const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 /** A named rate's percentage: a rate of 0 is no rate, and is "No tax" instead. */
 const ratePcmSchema = z.number().int().min(1).max(SALES_TAX_PCM_MAX);
 /** Trimmed, one line, nothing hidden: a tax's name is printed on a bill and a receipt. */
-const taxNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(TAX_NAME_MAX)
-  .regex(VISIBLE_TEXT)
-  // Nine digits in a run too, whatever the country: no tax is called by nine digits.
-  .refine((name) => !nameHoldsSocialSecurity(name, "US"), "name_social_security");
+const taxNameSchema = z.string().trim().min(1).max(TAX_NAME_MAX).regex(VISIBLE_TEXT);
+/** A tax's name is printed on every receipt that charges it, and never holds what could be a Social Security number:
+ *  nine digits in a run too, whatever the country, since no tax is called by nine digits. The route refuses one in the
+ *  page's own words (`NAME_SOCIAL_SECURITY`). */
+export const taxNameHoldsSocialSecurity = (name: string): boolean => nameHoldsSocialSecurity(name, "US");
 /** Trimmed, one line, nothing hidden: a product's name is printed on a receipt (18g). */
 const productNameSchema = z.string().trim().min(1).max(PRODUCT_NAME_MAX).regex(VISIBLE_TEXT);
 const stockSchema = z.number().int().min(0).max(PRODUCT_STOCK_MAX);

@@ -4790,7 +4790,7 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   - Numbers changed on another page meanwhile: the save is refused, the box shows the newest, and what was typed stays;
     a licence that is no longer in the list closes its form and the list says why. A tax's form sends the number it
     opened with (`numberWas`), and the server refuses it (409 `tax_moved_on`) where the tax's is no longer that, so a
-    page left open never puts an older number back.
+    page left open never puts an older number back. What a form opened with is kept from when it opened: the page reads again whenever the window is come back to.
     Search's "Tax numbers" and the owners' email open the box on Sell. Kinds: India GSTIN · Canada GST/HST, QST, PST ·
     the United Kingdom, Ireland and France VAT number · Spain NIF or VAT number · Australia ABN · Japan Registration
     number · the United States Tax ID.

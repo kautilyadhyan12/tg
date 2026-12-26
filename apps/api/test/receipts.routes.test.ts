@@ -579,7 +579,8 @@ d("receipts (real Postgres)", () => {
       }
       // A name printed on every receipt never holds a Social Security number: a tax's, the registered name, a licence's.
       for (const name of ["SSN 078-05-1120", "Fee 078 05 1120", "Levy 078051120"]) {
-        expect((await post(rates(gymId), { name, pcm: 1000 }, owner.cookies)).statusCode, name).toBe(400);
+        const named = await post(rates(gymId), { name, pcm: 1000 }, owner.cookies);
+        expect([named.statusCode, named.body.includes("This looks like a Social Security number."), named.body.includes("078")], name).toEqual([400, true, false]);
         expect((await send("PUT", `${rates(gymId)}/${hstId}`, owner.cookies, { name, pcm: 13_000 })).statusCode, name).toBe(400);
       }
       const held = await taxDetailsNow(sql, gymId);
@@ -610,9 +611,21 @@ d("receipts (real Postgres)", () => {
       const GSTIN = "27AAACI4798L3ZW";
       const gstin: TaxNumber = { kind: "gstin", label: null, value: GSTIN, taxRateId: null };
       expect((await post(rates(gymId), { name: "CGST", pcm: 2500, number: "27AAACI4798L3ZX" }, owner.cookies)).statusCode).toBe(400);
+      // Written with no space before its rate, it is the same tax and the same check (the re-check, N1).
+      for (const name of ["GST18%", "CGST9%", "IGST18"]) {
+        const wrong = await post(rates(gymId), { name, pcm: 2500, number: "27AAACI4798L3ZX" }, owner.cookies);
+        expect([wrong.statusCode, wrong.body.includes(TAX_DETAILS_WORDS.gstin_wrong)], name).toEqual([400, true]);
+      }
+      expect(page(await get(register(gymId), owner.cookies)).tax.rates).toEqual([]);
       expect((await saveTax(gymId, owner.cookies, { registeredName: null, numbers: [{ kind: "other", label: "GST number", value: "27AAACI4798L3ZX" }] })).statusCode).toBe(400);
-      const cgst = await post(rates(gymId), { name: "CGST", pcm: 2500, number: GSTIN.toLowerCase() }, owner.cookies);
+      const cgst = await post(rates(gymId), { name: "CGST", pcm: 2500, number: GSTIN.toLowerCase(), numberWas: null }, owner.cookies);
       expect(cgst.statusCode, cgst.body).toBe(201);
+      // The same press sent again, typed in small letters and with spaces, is no refusal (the re-check, Low 4).
+      const cgstId = page(cgst).tax.rates.find((r) => r.name === "CGST")?.id ?? "";
+      for (const number of [GSTIN.toLowerCase(), "27 aaaci 4798l 3zw", GSTIN]) {
+        const again = await send("PUT", `${rates(gymId)}/${cgstId}`, owner.cookies, { name: "CGST", pcm: 2500, number, numberWas: null });
+        expect(again.statusCode, again.body).toBe(200);
+      }
       const sgst = page(await post(rates(gymId), { name: "SGST", pcm: 2500 }, owner.cookies));
       expect(sgst.tax.numbers).toEqual([gstin]);
       const ids = Object.fromEntries(sgst.tax.rates.map((r) => [r.name, r.id]));

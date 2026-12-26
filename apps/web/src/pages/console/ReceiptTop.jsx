@@ -21,6 +21,7 @@ import {
   licencePatch,
   noTaxNumbers,
   numberRemovedNote,
+  ownSavedNote,
   ownNumberHint,
   ownNumberLine,
   ownNumberMissing,
@@ -162,8 +163,11 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
   const open = lost ? null : opened;
   const off = locked || state.busy || open !== null;
 
+  // What a form is judged against is what the page held when it OPENED: the page reads again whenever the window is
+  // come back to, and what it holds at Save would be the newest compared with itself. After a refusal it is the newest.
+  const base = open?.held ?? held;
   const show = (what) => {
-    setOpen(what);
+    setOpen(what === null ? null : { ...what, held });
     setState({ busy: false, error: null, done: null, at: null });
   };
   const save = async (patch, done, at) => {
@@ -185,6 +189,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       if (errorCode(err) === 'tax_moved_on') {
         refreshConsoleOrgsAfterChange();
         await registerService.get(gymId).then(onPage, () => undefined);
+        setOpen((was) => (was === null ? was : { ...was, held: null }));
       }
       setState({ busy: false, error: errorText(err, "We couldn't save that. Try again."), done: null, at });
     }
@@ -201,7 +206,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       {own.name !== null || may ? (
         <div className="c-item" data-testid="own-tax-number">
           {open?.what === 'own' ? (
-            <OwnForm own={own} registeredName={registeredName} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(held, country, page.tax.rates, typed), own.value !== null && typed.number.trim() === '' ? numberRemovedNote(`${own.name} ${own.value}`) : NUMBER_SAVED, 'own')} onCancel={() => show(null)} />
+            <OwnForm own={own} registeredName={registeredName} country={country} busy={state.busy} error={errorAt('own')} onSave={(typed) => void save(ownNumberPatch(base, country, page.tax.rates, typed), ownSavedNote(own, registeredName, typed), 'own')} onCancel={() => show(null)} />
           ) : (
             <div className={ROW}>
               <div className="flex flex-col min-w-0">
@@ -233,7 +238,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
             return (
               <li key={key} className="c-item" data-testid="number-with-no-tax">
                 {mine === 'edit' ? (
-                  <LicenceForm number={number} busy={state.busy} error={errorAt(key)} onSave={(next) => void save(licencePatch(held, country, page.tax.rates, number, next), NUMBER_SAVED, key)} onCancel={() => show(null)} />
+                  <LicenceForm number={number} busy={state.busy} error={errorAt(key)} onSave={(next) => void save(licencePatch(base, country, page.tax.rates, number, next), NUMBER_SAVED, key)} onCancel={() => show(null)} />
                 ) : (
                   <div className={ROW}>
                     <div className="flex flex-col min-w-0">
@@ -254,7 +259,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
                 )}
                 {mine === 'remove' ? (
                   <>
-                    <ConfirmInline newLook question={`Remove ${name} ${number.value}? New receipts won't show it. Receipts you've already given keep it.`} confirmLabel="Remove" busy={state.busy} onConfirm={() => void save(licencePatch(held, country, page.tax.rates, number, null), numberRemovedNote(`${name} ${number.value}`), 'list')} onCancel={() => show(null)} />
+                    <ConfirmInline newLook question={`Remove ${name} ${number.value}? New receipts won't show it. Receipts you've already given keep it.`} confirmLabel="Remove" busy={state.busy} onConfirm={() => void save(licencePatch(base, country, page.tax.rates, number, null), numberRemovedNote(`${name} ${number.value}`), 'list')} onCancel={() => show(null)} />
                     {errorAt('list') !== null ? <Refusal>{errorAt('list')}</Refusal> : null}
                   </>
                 ) : null}
@@ -270,7 +275,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
       {!may && page.canManage ? <p className="c-s14 c-t2 m-0">{NUMBERS_NOT_YOURS}</p> : null}
       {may && open?.what === 'add' ? (
         <div className="c-item" style={{ background: 'var(--raise)' }}>
-          <LicenceForm number={null} busy={state.busy} error={errorAt('list')} onSave={(next) => void save(licencePatch(held, country, page.tax.rates, null, next), `${next.label.trim()} added. New receipts show it.`, 'list')} onCancel={() => show(null)} />
+          <LicenceForm number={null} busy={state.busy} error={errorAt('list')} onSave={(next) => void save(licencePatch(base, country, page.tax.rates, null, next), `${next.label.trim()} added. New receipts show it.`, 'list')} onCancel={() => show(null)} />
         </div>
       ) : null}
       {may && open?.what !== 'add' ? (

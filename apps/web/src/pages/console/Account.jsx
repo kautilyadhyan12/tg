@@ -31,7 +31,7 @@ function YourName({ user, onSaved }) {
     if (state.busy || !changed) return;
     const name = nameAsTyped(value, user?.email);
     if (name === null) {
-      setState({ busy: false, error: NOT_A_NAME, done: false });
+      setState({ busy: false, error: value.includes('@') ? NOT_A_NAME : 'Type your name.', done: false });
       return;
     }
     setState({ busy: true, error: null, done: false });
