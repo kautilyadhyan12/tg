@@ -14,11 +14,13 @@ interface PhotoPagesProps {
   photo: (id: string) => ReactNode;
   onIndex: (index: number) => void;
   onClose: () => void;
+  /** One picture that is not one of several (a person's own photo, 38b): no "1 of 1" over it. */
+  alone?: boolean;
 }
 
 /** Photos one at a time, the whole screen; slid left and right (Kd's click-through, 2026-10-30), and stepped by a screen
  *  reader's swipe up and down. A post's photos, and a post's photos before it goes up. */
-export function PhotoPages({ viewing, photo, onIndex, onClose }: PhotoPagesProps) {
+export function PhotoPages({ viewing, photo, onIndex, onClose, alone = false }: PhotoPagesProps) {
   const insets = useSafeAreaInsets();
   const ids = viewing?.ids ?? [];
   const index = viewing === null ? 0 : Math.min(viewing.index, ids.length - 1);
@@ -37,7 +39,7 @@ export function PhotoPages({ viewing, photo, onIndex, onClose }: PhotoPagesProps
     onIndex(to);
     list.current?.scrollToIndex({ index: to, animated: true });
   };
-  const counted = ids.length === 0 ? "" : `Photo ${String(index + 1)} of ${String(ids.length)}`;
+  const counted = ids.length === 0 ? "" : alone ? "Photo" : `Photo ${String(index + 1)} of ${String(ids.length)}`;
   return (
     <Modal visible={viewing !== null} animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <GestureHandlerRootView testID="photo-viewer" style={[styles.viewer, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 }]}>

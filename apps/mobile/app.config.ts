@@ -429,6 +429,8 @@ function appConfig(build: Build): ExpoConfig {
       // Android's upright lock taken out (21h-iii-a): a phone is held upright by modules/screen-turn, and a tablet or an
       // opened folding phone turns, as Google Play asks. `orientation` above still keeps the iPhone upright.
       "./plugins/screenTurn.js",
+      // The crop screen a profile photo passes through on Android ends in "Done", not "Crop" (38b).
+      "./plugins/cropWord.js",
     ],
     extra,
   };

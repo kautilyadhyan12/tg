@@ -119,6 +119,7 @@ export * from "./appPurchaseStaff.js";
 export * from "./leaderboard.js";
 export * from "./posts.js";
 export * from "./personPictures.js";
+export * from "./personTraining.js";
 export * from "./photoCheck.js";
 export * from "./postComments.js";
 export * from "./gymEvents.js";
