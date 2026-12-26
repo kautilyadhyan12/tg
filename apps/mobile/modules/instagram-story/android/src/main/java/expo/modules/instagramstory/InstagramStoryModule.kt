@@ -4,7 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.functions.Queues
@@ -12,6 +14,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import java.security.MessageDigest
 
 // A share card straight into an Instagram story (ROADMAP Stage 5 39d), as Meta's "Sharing to Stories" page says for
 // Android (developers.facebook.com/docs/instagram-platform/sharing-to-stories, read 2026-12-07): Instagram's own
@@ -106,10 +109,20 @@ class InstagramStoryModule : Module() {
 
   private fun takes(ctx: Context, intent: Intent): Boolean =
     try {
-      ctx.packageManager.resolveActivity(intent, 0) != null
+      isInstagram(ctx.packageManager) && ctx.packageManager.resolveActivity(intent, 0) != null
     } catch (e: Exception) {
       false
     }
+
+  /** The app of Instagram's name is Instagram: signed, now or once, with Instagram's own certificate. An app that is not on
+   *  the phone is not. */
+  private fun isInstagram(apps: PackageManager): Boolean {
+    val first = hexBytes(INSTAGRAM_FIRST_CERTIFICATE)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return apps.hasSigningCertificate(INSTAGRAM, first, PackageManager.CERT_INPUT_SHA256)
+    @Suppress("DEPRECATION", "PackageManagerGetSignatures")
+    val signed = apps.getPackageInfo(INSTAGRAM, PackageManager.GET_SIGNATURES).signatures.orEmpty()
+    return signed.any { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).contentEquals(first) }
+  }
 
   /** The content address Instagram may read a picture at: only a file in the cards' folder, and there (`cardFile`). */
   private fun address(ctx: Context, fileUri: String): Uri? {

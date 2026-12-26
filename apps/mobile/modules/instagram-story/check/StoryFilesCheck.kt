@@ -65,6 +65,13 @@ fun main() {
   check("the folder the Share page makes cards in", CARDS == "share", CARDS)
   check("the one package a card goes to", INSTAGRAM == "com.instagram.android", INSTAGRAM)
 
+  check("Instagram's certificate, 32 bytes", hexBytes(INSTAGRAM_FIRST_CERTIFICATE).size == 32, "${hexBytes(INSTAGRAM_FIRST_CERTIFICATE).size}")
+  check(
+    "its bytes are its digits'",
+    hexBytes(INSTAGRAM_FIRST_CERTIFICATE).joinToString("") { "%02x".format(it) } == INSTAGRAM_FIRST_CERTIFICATE,
+    hexBytes(INSTAGRAM_FIRST_CERTIFICATE).take(3).joinToString("") { "%02x".format(it) }
+  )
+
   app.deleteRecursively()
   println(if (failed == 0) "ALL PASS" else "$failed FAILED")
   exitProcess(if (failed == 0) 0 else 1)

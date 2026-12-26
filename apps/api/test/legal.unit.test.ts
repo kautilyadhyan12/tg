@@ -497,6 +497,9 @@ describe("the privacy policy against the code", () => {
     expect(story.match(/\bIntent\(/g)).toHaveLength(1);
     const files = readFileSync(new URL("../../mobile/modules/instagram-story/android/src/main/java/expo/modules/instagramstory/StoryFiles.kt", import.meta.url), "utf8");
     expect(files).toContain('const val INSTAGRAM = "com.instagram.android"');
+    // And to the real one: an app that only took the name is not Instagram (39e, the security pass's L3).
+    expect(story).toContain("isInstagram(ctx.packageManager) && ctx.packageManager.resolveActivity(intent, 0) != null");
+    expect(story).toContain("apps.hasSigningCertificate(INSTAGRAM, first, PackageManager.CERT_INPUT_SHA256)");
     const privacy = JSON.stringify(privacyPolicy());
     const washington = JSON.stringify(washingtonHealthDataPolicy());
     for (const words of ["Add to Instagram story", "KWAZO's application identifier at Meta", "which tells Instagram that the card came from KWAZO"]) {

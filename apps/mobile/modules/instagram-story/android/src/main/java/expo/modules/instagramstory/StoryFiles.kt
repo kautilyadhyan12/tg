@@ -11,6 +11,15 @@ import java.io.File
 /** Instagram's package: the only app a card is ever handed to. */
 const val INSTAGRAM = "com.instagram.android"
 
+/** The certificate Instagram was first signed with, by its SHA-256, so an app that only took Instagram's name is never handed
+ *  a card (39e's security pass, L3). Read on 2026-12-26 from Instagram 458.0 as Google Play installed it on Kd's phone. Meta
+ *  has since moved to a newer one, which Android 13 and newer read; the phone keeps the old one in the app's own history of
+ *  them, and an Android before 13 reads the old one itself, so this one holds on both. */
+const val INSTAGRAM_FIRST_CERTIFICATE = "5f3e50f435583c9ae626302a71f7340044087a7e2c60adacfc254205a993e305"
+
+/** Hex digits, two a byte, as the phone asks for a certificate's SHA-256. */
+fun hexBytes(hex: String): ByteArray = ByteArray(hex.length / 2) { hex.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+
 /** The cards' folder in the app's cache: the Share page's own (`shareFiles.ts`), and the only one the file provider opens
  *  (res/xml/instagram_story_paths.xml). */
 const val CARDS = "share"
