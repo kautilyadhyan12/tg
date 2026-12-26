@@ -1,4 +1,4 @@
-import { MEMBER_PAYMENT_METHOD_WORDS, formatMinor, pcmToTaxRateText } from '@app/shared';
+import { MEMBER_PAYMENT_METHOD_WORDS, formatMinor, paperDocumentName, pcmToTaxRateText } from '@app/shared';
 import { billDays, shortDay } from './memberBillsView';
 
 // A RECEIPT'S WORDS (spec Part 3 §14.3; ROADMAP 18g-i). Every line a receipt prints is made
@@ -10,13 +10,33 @@ const methodWords = (method) => MEMBER_PAYMENT_METHOD_WORDS[method] ?? String(me
 /** Inside a sentence: "Card at the desk" reads "card at the desk"; "UPI" and the name "Cash App" keep their capitals. */
 const lower = (words) => (/^[A-Z]{2,}\b/.test(words) || words.startsWith('Cash App') ? words : `${words.charAt(0).toLowerCase()}${words.slice(1)}`);
 
-/** What the paper is called: the server says when a country's law makes it a tax invoice (30a-i). */
-const paperName = (receipt) => (receipt.kind === 'refund' ? 'Refund receipt' : receipt.document === 'tax_invoice' ? 'Tax invoice' : 'Receipt');
+/** What the paper is called: the server says when a country's law gives it a name of its own (30a-i, 30a-ii). */
+const paperName = (receipt) => paperDocumentName(receipt.document ?? 'receipt', receipt.kind === 'refund');
 
-/** "Receipt #12", "Tax invoice #12", or "Refund receipt #13". */
+/** A paper by its number: its own where its kind counts by itself ("INV-12"), else the business's one count ("#12"). */
+const numbered = (paper, number) => (typeof paper === 'string' ? paper : `#${String(number)}`);
+
+/** "Receipt #12", "Refund receipt #13", "Tax invoice INV-12" or "Credit note CN-3". */
 export function receiptTitle(receipt) {
-  return `${paperName(receipt)} #${String(receipt.number)}`;
+  return `${paperName(receipt)} ${numbered(receipt.paper, receipt.number)}`;
 }
+
+/** "Receipt #57": the number every list shows it by, said on a paper that has a number of its own; else null. */
+export function receiptReference(receipt) {
+  return typeof receipt.paper === 'string' ? `Receipt #${String(receipt.number)}` : null;
+}
+
+/** "Place of supply: Maharashtra (27)", on India's tax papers; else null. */
+export function receiptPlaceOfSupply(receipt) {
+  const place = receipt.gym.placeOfSupply ?? null;
+  return place === null ? null : `Place of supply: ${place}`;
+}
+
+/** A sentence the law asks a business's papers to carry (India's composition scheme); else null. */
+export const receiptLegalNote = (receipt) => receipt.gym.note ?? null;
+
+/** What the number is called on the printed paper. */
+const NUMBER_LABEL = { tax_invoice: 'Invoice no.', bill_of_supply: 'Bill no.', credit_note: 'Credit note no.', adjustment_note: 'Adjustment note no.' };
 
 /** The name the business is registered under, where it is not the one on its door; else null. */
 export function receiptRegisteredName(receipt) {
@@ -70,8 +90,22 @@ export function receiptLines(receipt, { taxDetail = true } = {}) {
   const money = (minor) => formatMinor(minor, receipt.currency);
   const lines = [];
   if (receipt.kind === 'refund') {
-    lines.push({ label: `Refund for receipt #${String(receipt.forReceipt)}`, amount: null });
+    // A credit note or an adjustment note names the paper it gives back for and its day, and says the tax given back.
+    const note = taxDetail && (receipt.document === 'credit_note' || receipt.document === 'adjustment_note');
+    const forNumber = numbered(taxDetail ? receipt.forPaper : null, receipt.forReceipt);
+    if (note) {
+      const forName = paperDocumentName(receipt.forDocument ?? 'receipt', false).toLowerCase();
+      const forDay = typeof receipt.forOn === 'string' ? ` of ${shortDay(receipt.forOn)}` : '';
+      lines.push({ label: `For ${forName} ${forNumber}${forDay}`, amount: null });
+    } else {
+      lines.push({ label: `Refund for receipt ${forNumber}`, amount: null });
+    }
     lines.push({ label: membershipLabel(receipt.item), amount: null });
+    const taxes = note ? (receipt.taxes ?? []) : [];
+    if (taxes.length > 0) {
+      lines.push({ label: 'Before tax', amount: money(receipt.refundedMinor - taxes.reduce((n, t) => n + t.minor, 0)) });
+      for (const t of taxes) lines.push({ label: tax(t), amount: money(t.minor) });
+    }
     lines.push({ label: `Given back by ${lower(methodWords(receipt.method))}`, amount: money(receipt.refundedMinor), strong: true });
     return lines;
   }
@@ -101,6 +135,8 @@ export function receiptLines(receipt, { taxDetail = true } = {}) {
   }
   if (receipt.balance !== null && receipt.balance.paidBeforeMinor > 0) lines.push({ label: 'Paid before', amount: money(receipt.balance.paidBeforeMinor) });
   lines.push({ label: `Paid by ${lower(methodWords(receipt.method))}`, amount: money(receipt.paidMinor), strong: true });
+  // One payment of several on a tax invoice (30a-ii): the tax inside this payment's own money.
+  if (taxDetail) for (const t of receipt.paidTaxes ?? []) lines.push({ label: `${tax(t)} in this payment`, amount: money(t.minor) });
   if (receipt.balance !== null) lines.push({ label: 'Left to pay', amount: money(receipt.balance.leftMinor) });
   return lines;
 }
@@ -150,7 +186,8 @@ export function receiptNotes(receipt) {
   if (receipt.kind === 'payment' || receipt.kind === 'sale') {
     for (const r of receipt.refunds ?? []) {
       const what = typeof r.item === 'string' ? ` for ${r.item}` : '';
-      notes.push(`${money(r.amountMinor)} given back${what} on ${shortDay(r.on)} (refund receipt #${String(r.number)}).`);
+      const paper = paperDocumentName(r.document ?? 'receipt', true).toLowerCase();
+      notes.push(`${money(r.amountMinor)} given back${what} on ${shortDay(r.on)} (${paper} ${numbered(r.paper, r.number)}).`);
     }
   }
   return notes;
@@ -226,7 +263,7 @@ export function receiptPrintHtml(receipt) {
   const rows = receiptLines(receipt)
     .map((line) => {
       if (line.amount === null) return `<tr class="plain"><td colspan="2">${e(line.label)}</td></tr>`;
-      const kind = line.total ? 'total' : line.strong ? 'strong' : /^(Includes |Before tax$)/.test(line.label) ? 'plain' : '';
+      const kind = line.total ? 'total' : line.strong ? 'strong' : /^(Includes |Before tax$)|in this payment$/.test(line.label) ? 'plain' : '';
       const mark = line.mark === undefined ? '' : `<div class="mark">${e(line.mark)}</div>`;
       return `<tr${kind === '' ? '' : ` class="${kind}"`}><td>${e(line.label)}${mark}</td><td class="amt">${e(line.amount)}</td></tr>`;
     })
@@ -236,10 +273,13 @@ export function receiptPrintHtml(receipt) {
   const payer = receiptPayer(receipt);
   const registered = receiptRegisteredName(receipt);
   const legal = (line) => `<div class="legal">${e(line)}</div>`;
+  const meta = (label, value) => (value === null ? '' : `<tr><td>${e(label)}</td><td>${e(value)}</td></tr>`);
+  const reference = receiptReference(receipt);
+  const note = receiptLegalNote(receipt);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(`${receiptTitle(receipt)} · ${receipt.gym.name}`)}</title><style>${PAPER_CSS}</style></head><body><div class="r">
-<div class="head"><div class="gym">${e(receipt.gym.name)}</div>${registered === null ? '' : legal(registered)}${receipt.gym.address === null ? '' : `<div class="addr">${e(receipt.gym.address)}</div>`}${receiptTaxNumbers(receipt).map(legal).join('')}<div class="kind">${paperName(receipt)}</div></div>
+<div class="head"><div class="gym">${e(receipt.gym.name)}</div>${registered === null ? '' : legal(registered)}${receipt.gym.address === null ? '' : `<div class="addr">${e(receipt.gym.address)}</div>`}${receiptTaxNumbers(receipt).map(legal).join('')}<div class="kind">${e(paperName(receipt))}</div>${note === null ? '' : legal(note)}</div>
 ${cancelled === null ? '' : `<div class="cancel">${e(cancelled)}</div>`}
-<table class="meta"><tr><td>${receipt.document === 'tax_invoice' ? 'Invoice no.' : 'Receipt no.'}</td><td>${e(String(receipt.number))}</td></tr><tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr><tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}</table>
+<table class="meta">${meta(NUMBER_LABEL[receipt.document] ?? 'Receipt no.', typeof receipt.paper === 'string' ? receipt.paper : String(receipt.number))}${meta('Our reference', reference)}<tr><td>Date</td><td>${e(receiptDay(receipt))}</td></tr>${meta('Place of supply', receipt.gym.placeOfSupply ?? null)}<tr><td>For</td><td>${e(receiptPerson(receipt))}</td></tr>${payer === null ? '' : `<tr><td>${e(payer.label)}</td><td>${e(payer.name)}</td></tr>`}</table>
 <table class="items"><thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead><tbody>${rows}</tbody></table>
 ${notes.length === 0 ? '' : `<div class="notes">${notes.map((n) => `<p>${e(n)}</p>`).join('')}</div>`}
 <div class="foot">Thank you.</div>

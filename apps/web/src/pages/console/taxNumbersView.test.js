@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { LICENCE_NUMBERS_MAX, SUPPORTED_COUNTRIES, TAX_DETAILS_WORDS, TAX_NUMBERS_MOVED_ON, numberOfTax, ownNumberOf } from '@app/shared';
 import { gymDetailsDraft, gymDetailsPatch } from './gymDetailsView';
 import {
+  COMPOSITION_WITH_TAXES,
+  GST_REGISTRATION_ASK,
+  asksGstRegistration,
   canAddLicence,
+  gstRegistrationChoices,
+  gstRegistrationLine,
   heldDetails,
   isLicenceNumber,
   licencePatch,
@@ -62,25 +67,26 @@ describe("the business's own tax number, at the top of every receipt", () => {
   it('saved by itself: every number, the registered name and what the page was showing are sent', () => {
     const held = { registeredName: null, numbers: [LICENSE, own('Cess', 'C-9')] };
     const rates = [rate('Cess')];
-    const sent = ownNumberPatch(held, 'IN', rates, { number: ' 27aaaci4798l3zw ', registeredName: ' Shakti Fitness Private Limited ' });
-    expect(sent).toEqual({ body: { registeredName: 'Shakti Fitness Private Limited', numbers: [GSTIN, LICENSE, own('Cess', 'C-9')], was: held }, problem: null });
+    const sent = ownNumberPatch(held, 'IN', rates, { number: ' 27aaaci4798l3zw ', registeredName: ' Shakti Fitness Private Limited ', gstRegistration: 'registered' });
+    expect(sent).toEqual({ body: { registeredName: 'Shakti Fitness Private Limited', numbers: [GSTIN, LICENSE, own('Cess', 'C-9')], gstRegistration: 'registered', was: held }, problem: null });
     // Changed, it keeps its place; emptied, it is taken off and nothing else is.
     const has = { registeredName: 'Shakti Fitness Private Limited', numbers: [LICENSE, GSTIN, own('Cess', 'C-9')] };
-    expect(ownNumberPatch(has, 'IN', rates, { number: '18AAECS4821K1Z5', registeredName: '' }).body).toEqual({ registeredName: null, numbers: [LICENSE, num('gstin', '18AAECS4821K1Z5'), own('Cess', 'C-9')], was: has });
-    expect(ownNumberPatch(has, 'IN', rates, { number: '  ', registeredName: 'Shakti Fitness Private Limited' }).body.numbers).toEqual([LICENSE, own('Cess', 'C-9')]);
+    expect(ownNumberPatch(has, 'IN', rates, { number: '18AAECS4821K1Z5', registeredName: '', gstRegistration: 'composition' }).body).toEqual({ registeredName: null, numbers: [LICENSE, num('gstin', '18AAECS4821K1Z5'), own('Cess', 'C-9')], gstRegistration: 'composition', was: has });
+    expect(ownNumberPatch(has, 'IN', rates, { number: '  ', registeredName: 'Shakti Fitness Private Limited', gstRegistration: 'not_registered' }).body.numbers).toEqual([LICENSE, own('Cess', 'C-9')]);
   });
 
   it('a wrong one is refused in the server\'s words, before anything is sent', () => {
     const none = { registeredName: null, numbers: [] };
-    expect(ownNumberPatch(none, 'IN', [], { number: '27AAACI4798L3ZX', registeredName: '' })).toEqual({ body: null, problem: TAX_DETAILS_WORDS.gstin_wrong });
+    expect(ownNumberPatch(none, 'IN', [], { number: '27AAACI4798L3ZX', registeredName: '', gstRegistration: 'registered' })).toEqual({ body: null, problem: TAX_DETAILS_WORDS.gstin_wrong });
     expect(ownNumberPatch(none, 'US', [], { number: '078-05-1120', registeredName: '' }).problem).toBe(TAX_DETAILS_WORDS.social_security);
     expect(ownNumberPatch(none, 'US', [], { number: '123456789', registeredName: '' }).problem).toBe(TAX_DETAILS_WORDS.nine_digits);
-    expect(ownNumberPatch(none, 'US', [], { number: '74-1234567', registeredName: '' }).body.numbers).toEqual([num('us_tax_id', '74-1234567')]);
+    expect(ownNumberPatch(none, 'US', [], { number: '74-1234567', registeredName: '' }).body).toEqual({ registeredName: null, numbers: [num('us_tax_id', '74-1234567')], gstRegistration: null, was: none });
   });
 
   it('what the page holds is the numbers the box last read, and nothing for whoever may not change them', () => {
     const tax = { rates: [], numbers: [GSTIN] };
-    expect(heldDetails(tax, { registeredName: 'A Ltd', numbers: [] })).toEqual({ registeredName: 'A Ltd', numbers: [GSTIN] });
+    expect(heldDetails(tax, { registeredName: 'A Ltd', numbers: [] })).toEqual({ registeredName: 'A Ltd', numbers: [GSTIN], gstRegistration: null });
+    expect(heldDetails(tax, { registeredName: null, numbers: [], gstRegistration: 'composition' }).gstRegistration).toBe('composition');
     expect(heldDetails(tax, null)).toBeNull();
     expect(heldDetails(tax, undefined)).toBeNull();
   });
@@ -116,9 +122,9 @@ describe('licence numbers, under it', () => {
     const plain = licence('KNLKNLKN', '789789');
     const held = { registeredName: 'Harbour Inc.', numbers: [GST, plain] };
     const patch = (number, next) => licencePatch(held, 'CA', [HST], number, next);
-    expect(patch(null, { label: ' FSSAI Licence No. ', value: ' 10019011001234 ' })).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [GST, plain, licence('FSSAI Licence No.', '10019011001234')], was: held }, problem: null });
-    expect(patch(plain, { label: 'License', value: ' 42 ' })).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [GST, licence('License', '42')], was: held }, problem: null });
-    expect(patch(plain, null)).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [GST], was: held }, problem: null });
+    expect(patch(null, { label: ' FSSAI Licence No. ', value: ' 10019011001234 ' })).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [GST, plain, licence('FSSAI Licence No.', '10019011001234')], gstRegistration: null, was: held }, problem: null });
+    expect(patch(plain, { label: 'License', value: ' 42 ' })).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [GST, licence('License', '42')], gstRegistration: null, was: held }, problem: null });
+    expect(patch(plain, null)).toEqual({ body: { registeredName: 'Harbour Inc.', numbers: [GST], gstRegistration: null, was: held }, problem: null });
     expect(patch(plain, { label: ' ', value: '1' })).toEqual({ body: null, problem: TAX_DETAILS_WORDS.label_missing });
     expect(patch(null, { label: 'Licence', value: '' })).toEqual({ body: null, problem: TAX_DETAILS_WORDS.number_missing });
     expect(patch(licence('Gone', '1'), null)).toEqual({ body: null, problem: TAX_NUMBERS_MOVED_ON });
@@ -282,5 +288,54 @@ describe('Settings has nothing about tax', () => {
     const draft = gymDetailsDraft(gym);
     expect(Object.keys(draft)).not.toContain('tax');
     expect(gymDetailsPatch({ ...draft, city: 'Ottawa' }, gym)).toEqual({ city: 'Ottawa' });
+  });
+});
+
+describe("India: how the business is registered for GST (30a-ii)", () => {
+  const none = { registeredName: null, numbers: [], gstRegistration: null };
+  const has = { registeredName: null, numbers: [GSTIN], gstRegistration: 'registered' };
+  const typed = (over) => ({ number: '', registeredName: '', ...over });
+
+  it('is asked in India alone, as three picks each with what its papers are', () => {
+    expect(SUPPORTED_COUNTRIES.filter((c) => asksGstRegistration(c))).toEqual(['IN']);
+    expect(asksGstRegistration(null)).toBe(false);
+    expect(gstRegistrationChoices()).toEqual([
+      { value: 'registered', name: 'Registered', line: 'You add GST to your prices. Your papers are tax invoices.' },
+      { value: 'composition', name: 'Composition scheme', line: "You don't add GST to your prices. Your papers are bills of supply." },
+      { value: 'not_registered', name: 'Not registered', line: 'You have no GSTIN. Your papers are receipts.' },
+    ]);
+  });
+
+  it('the form is not saved with none picked, nor with a pick that does not fit the GSTIN', () => {
+    expect(ownNumberPatch(none, 'IN', [], typed({ number: '27AAACI4798L3ZW' }))).toEqual({ body: null, problem: GST_REGISTRATION_ASK });
+    expect(ownNumberPatch(none, 'IN', [], typed({ gstRegistration: null, registeredName: 'Shakti Fitness' })).problem).toBe(GST_REGISTRATION_ASK);
+    expect(ownNumberPatch(none, 'IN', [], typed({ gstRegistration: 'registered' })).problem).toBe(TAX_DETAILS_WORDS.gstin_needed);
+    expect(ownNumberPatch(none, 'IN', [], typed({ gstRegistration: 'composition' })).problem).toBe(TAX_DETAILS_WORDS.gstin_needed);
+    expect(ownNumberPatch(none, 'IN', [], typed({ gstRegistration: 'registered', number: '27AAACI4798L3ZW' })).body).toEqual({ registeredName: null, numbers: [GSTIN], gstRegistration: 'registered', was: none });
+  });
+
+  it('Not registered sends no GSTIN, whatever is still in its box', () => {
+    expect(ownNumberPatch(has, 'IN', [], typed({ gstRegistration: 'not_registered', number: '27AAACI4798L3ZW' })).body).toEqual({ registeredName: null, numbers: [], gstRegistration: 'not_registered', was: has });
+    expect(ownNumberPatch(none, 'IN', [], typed({ gstRegistration: 'not_registered' })).body).toMatchObject({ numbers: [], gstRegistration: 'not_registered' });
+  });
+
+  it('no other country sends a pick, and a licence number saved in India keeps the one it has', () => {
+    expect(ownNumberPatch({ registeredName: null, numbers: [] }, 'CA', [], typed({ number: '123456789 RT0001' })).body.gstRegistration).toBeNull();
+    expect(licencePatch(has, 'IN', [], null, { label: 'FSSAI licence', value: '10012011000001' }).body).toMatchObject({ gstRegistration: 'registered', numbers: [GSTIN, licence('FSSAI licence', '10012011000001')] });
+  });
+
+  it('under the GSTIN: what was picked and what the papers are, or the button that asks', () => {
+    expect(gstRegistrationLine(none, 'IN', [])).toEqual({ pick: null, line: 'Choose how your business is registered for GST, so your receipts have the right name.', button: 'Choose GST registration', warn: null });
+    expect(gstRegistrationLine(has, 'IN', [rate('GST')])).toEqual({ pick: 'registered', line: 'GST registration: Registered. You add GST to your prices. Your papers are tax invoices.', button: null, warn: null });
+    expect(gstRegistrationLine({ ...has, gstRegistration: 'composition' }, 'IN', [])).toMatchObject({ pick: 'composition', warn: null });
+    expect(gstRegistrationLine({ ...has, gstRegistration: 'composition' }, 'IN', [rate('GST')]).warn).toBe(COMPOSITION_WITH_TAXES);
+    expect(gstRegistrationLine(has, 'CA', [])).toBeNull();
+    expect(gstRegistrationLine(null, 'IN', [])).toMatchObject({ pick: null, button: 'Choose GST registration' });
+  });
+
+  it('a business that said it is not registered is asked for no GSTIN on a receipt', () => {
+    const india = (gstRegistration) => ({ id: 'g1', country: 'IN', taxDetails: { registeredName: null, numbers: [], gstRegistration } });
+    expect(missingTaxNumber(india(null))).toMatchObject({ kind: 'gstin' });
+    expect(missingTaxNumber(india('not_registered'))).toBeNull();
   });
 });

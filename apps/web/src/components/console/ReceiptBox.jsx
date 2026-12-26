@@ -5,7 +5,7 @@ import { registerService } from '../../api/registerApi';
 import { errorText } from '../../api/orgsApi';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { canManageOrg } from '../../pages/console/gymDetailsView';
-import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptChargesTax, receiptPrintHtml, receiptRegisteredName, receiptTaxNumbers, receiptTitle } from '../../pages/console/receiptView';
+import { cancelledLine, noAddressLine, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptChargesTax, receiptLegalNote, receiptPlaceOfSupply, receiptPrintHtml, receiptReference, receiptRegisteredName, receiptTaxNumbers, receiptTitle } from '../../pages/console/receiptView';
 import { missingTaxNumber, taxNumberSavedLine } from '../../pages/console/taxNumbersView';
 import { printHtml } from './receiptPrint';
 import PostalAddressBox from './PostalAddressBox';
@@ -76,8 +76,12 @@ export default function ReceiptBox({ gymId, gym, number, onClose, inMiddle = fal
               {line}
             </p>
           ))}
-          <p className="c-s15 c-w7 c-t1 m-0 pt-3">{receiptTitle(receipt)}</p>
-          <p className="c-s14 c-t2 m-0">{receiptDay(receipt)}</p>
+          {receiptPlaceOfSupply(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptPlaceOfSupply(receipt)}</p> : null}
+          <p className="c-s15 c-w7 c-t1 m-0 pt-3" data-testid="receipt-title">
+            {receiptTitle(receipt)}
+          </p>
+          {receiptLegalNote(receipt) !== null ? <p className="c-s14 c-t1 m-0">{receiptLegalNote(receipt)}</p> : null}
+          <p className="c-s14 c-t2 m-0">{[receiptDay(receipt), receiptReference(receipt)].filter((part) => part !== null).join(' · ')}</p>
           <p className="c-s14 c-t1 m-0">{`For: ${receiptPerson(receipt)}`}</p>
           {receiptPayer(receipt) !== null ? (
             <p className="c-s14 c-t1 m-0" data-testid="receipt-paid-by">{`${receiptPayer(receipt).label}: ${receiptPayer(receipt).name}`}</p>

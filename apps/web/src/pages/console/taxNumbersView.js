@@ -3,6 +3,8 @@
 // its licence numbers. Pure: which number is which (`ownNumberOf`, `numberOfTax`, `numbersOfNoTax`), what is refused
 // (`readTaxDetails`) and its words are the server's own.
 import {
+  GST_REGISTRATIONS,
+  GST_REGISTRATION_WORDS,
   LICENCE_NUMBERS_MAX,
   NO_TAX_DETAILS,
   TAX_DETAILS_WORDS,
@@ -201,11 +203,12 @@ export const NUMBER_SAVED = "Saved. New receipts show it. Receipts you've alread
  *  as the console did. Null for whoever may not change them. */
 export function heldDetails(tax, details) {
   if (details === null || details === undefined) return null;
-  return { registeredName: details.registeredName ?? null, numbers: tax.numbers ?? [] };
+  return { registeredName: details.registeredName ?? null, numbers: tax.numbers ?? [], gstRegistration: details.gstRegistration ?? null };
 }
 
-const send = (held, country, rates, numbers, registeredName) => {
-  const read = readTaxDetails({ registeredName, numbers }, country, held, rates);
+/** `gstRegistration`: India's pick where the form asked it; left out, the business keeps the one it has. */
+const send = (held, country, rates, numbers, registeredName, gstRegistration) => {
+  const read = readTaxDetails(gstRegistration === undefined ? { registeredName, numbers } : { registeredName, numbers, gstRegistration }, country, held, rates);
   return read.ok ? { body: { ...read.details, was: held }, problem: null } : { body: null, problem: TAX_DETAILS_WORDS[read.problem] };
 };
 
@@ -221,12 +224,37 @@ export function ownSavedNote(own, had, typed) {
 export function ownNumberPatch(held, country, rates, typed) {
   const kind = ownNumberKind(country);
   const was = ownNumberOf(held.numbers, country);
-  const value = typed.number.trim();
+  const asksPick = asksGstRegistration(country);
+  if (asksPick && (typed.gstRegistration ?? null) === null) return { body: null, problem: GST_REGISTRATION_ASK };
+  // A business that is not registered has no GSTIN: what is in the box goes with the pick.
+  const value = asksPick && typed.gstRegistration === 'not_registered' ? '' : typed.number.trim();
   const rest = held.numbers.filter((n) => n !== was);
   // Its own place is kept, so a receipt's lines keep their order.
   const at = was === null ? 0 : held.numbers.indexOf(was);
   const numbers = kind === null || value === '' ? rest : [...rest.slice(0, at), { kind: was?.kind ?? kind, label: null, value: typed.number, taxRateId: null }, ...rest.slice(at)];
-  return send(held, country, rates, numbers, typed.registeredName.trim() === '' ? null : typed.registeredName);
+  return send(held, country, rates, numbers, typed.registeredName.trim() === '' ? null : typed.registeredName, asksPick ? typed.gstRegistration : undefined);
+}
+
+// ── India: how the business is registered for GST (30a-ii) ──────────────────────────────────────────────────────────
+
+/** Whether this country's papers are named by how the business is registered: India's. */
+export const asksGstRegistration = (country) => ownNumberKind(country) === 'gstin';
+export const GST_REGISTRATION_TITLE = 'GST registration';
+export const GST_REGISTRATION_ASK = 'Choose how your business is registered for GST.';
+export const GST_REGISTRATION_HINT = 'Tax invoices, bills of supply and credit notes each have their own numbers, counted from your first one.';
+/** The three picks, in the order a form shows them. */
+export const gstRegistrationChoices = () => GST_REGISTRATIONS.map((value) => ({ value, ...GST_REGISTRATION_WORDS[value] }));
+/** Said to a composition business that still adds a tax to its prices. */
+export const COMPOSITION_WITH_TAXES = "A business in the composition scheme doesn't charge GST. Remove GST from your taxes below.";
+
+/** Under the business's own number: what it picked and what its papers are, or that it has not picked yet with the
+ *  button that asks. Null in every other country. `warn`: a composition business with a tax still on its prices. */
+export function gstRegistrationLine(held, country, rates) {
+  if (!asksGstRegistration(country)) return null;
+  const pick = held?.gstRegistration ?? null;
+  if (pick === null) return { pick, line: 'Choose how your business is registered for GST, so your receipts have the right name.', button: 'Choose GST registration', warn: null };
+  const words = GST_REGISTRATION_WORDS[pick];
+  return { pick, line: `${GST_REGISTRATION_TITLE}: ${words.name}. ${words.line}`, button: null, warn: pick === 'composition' && (rates ?? []).length > 0 ? COMPOSITION_WITH_TAXES : null };
 }
 
 /** The numbers under the business's own that no tax here has: its licence numbers, and one of a kind no tax uses. */
@@ -258,6 +286,8 @@ export function missingTaxNumber(org) {
   const details = org?.taxDetails ?? null;
   if (details === null) return null;
   const kind = taxNumberAskedIn(org.country);
+  // A business that has said it is not registered for GST is asked for no GSTIN.
+  if (kind === 'gstin' && details.gstRegistration === 'not_registered') return null;
   if (kind === null || (details ?? NO_TAX_DETAILS).numbers.some((n) => oneOf(n.kind) === oneOf(kind))) return null;
   const name = taxNumberInSentence(kind);
   return { kind, name, line: `Your ${name} isn't on your receipts yet.`, button: `Add your ${name}` };

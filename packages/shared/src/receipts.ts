@@ -225,7 +225,12 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
     note: document === "bill_of_supply" && tax.gstRegistration === "composition" ? COMPOSITION_LINE : null,
   });
   if (row.kind === "refund") {
-    const { series: _series, paperNumber: _paperNumber, forSeries, forPaperNumber, ...rest } = row;
+    const { forSeries, forPaperNumber } = row;
+    const rest: Less<RefundReceiptRow, "series" | "paperNumber" | "forSeries" | "forPaperNumber"> = { ...row };
+    delete rest.series;
+    delete rest.paperNumber;
+    delete rest.forSeries;
+    delete rest.forPaperNumber;
     const document = receiptDocument(row, tax, where);
     const named = document === "credit_note" || document === "adjustment_note";
     const forDocument: PaperDocument = forSeries !== null ? SERIES_DOCUMENT[forSeries] : document === "adjustment_note" ? "tax_invoice" : "receipt";
@@ -237,14 +242,18 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
     run.series !== null ? SERIES_DOCUMENT[run.series] : country === "CA" && chargesTax(row) ? "credit_note" : document === "tax_invoice" && row.series === null ? "adjustment_note" : "receipt";
   const common = { by: null, gym: head(document), document, paper: labelOf(row) };
   if (row.kind === "sale") {
-    const { series: _series, paperNumber: _paperNumber, refunds, ...rest } = row;
-    return { ...rest, ...common, refunds: refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber }), paper: labelOf({ series, paperNumber }) })) };
+    const rest: Less<SaleReceiptRow, "series" | "paperNumber"> = { ...row };
+    delete rest.series;
+    delete rest.paperNumber;
+    return { ...rest, ...common, refunds: row.refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber }), paper: labelOf({ series, paperNumber }) })) };
   }
-  const { series: _series, paperNumber: _paperNumber, refunds, ...rest } = row;
+  const rest: Less<PaymentReceiptRow, "series" | "paperNumber"> = { ...row };
+  delete rest.series;
+  delete rest.paperNumber;
   return {
     ...rest,
     ...common,
-    refunds: refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber }), paper: labelOf({ series, paperNumber }) })),
+    refunds: row.refunds.map(({ series, paperNumber, ...f }) => ({ ...f, document: refundDocument({ series, paperNumber }), paper: labelOf({ series, paperNumber }) })),
     // India: each payment of a bill paid in parts is a tax invoice for its own money, and says the tax inside it.
     paidTaxes: row.series === "INV" && row.balance !== null ? taxesInPart(row.amounts.taxes, row.amounts.totalMinor, row.paidMinor) : [],
   };
@@ -253,6 +262,15 @@ export function receiptFromRow(row: ReceiptRow, gym: { name: string; address: st
 /** A receipt as the member's app reads it. A build already on a phone refuses a receipt holding a field it does not
  *  know, so what 30a-i and 30a-ii added is left out until the app shows it (Stage 5 item 16e). */
 type NotedForPhone<T> = Omit<T, "document" | "paper">;
+/** `T` with `K` free to be taken off. */
+type Less<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+/** A refund noted on a paper, as the phone knows it. */
+function notedForPhone<T extends { document: PaperDocument; paper: string | null }>(noted: T): NotedForPhone<T> {
+  const left: Less<T, "document" | "paper"> = { ...noted };
+  delete left.document;
+  delete left.paper;
+  return left;
+}
 type GymForPhone = { gym: Pick<Receipt["gym"], "name" | "address"> };
 export type ReceiptForPhone =
   | (Omit<SaleReceipt, "document" | "paper" | "gym" | "refunds"> & GymForPhone & { refunds: NotedForPhone<SaleReceipt["refunds"][number]>[] })
@@ -261,15 +279,26 @@ export type ReceiptForPhone =
 export function receiptForPhone(receipt: Receipt): ReceiptForPhone {
   const gym = { name: receipt.gym.name, address: receipt.gym.address };
   if (receipt.kind === "refund") {
-    const { document: _d, paper: _p, forOn: _on, forDocument: _fd, forPaper: _fp, taxes: _t, ...rest } = receipt;
+    const rest: Less<RefundReceipt, "document" | "paper" | "forOn" | "forDocument" | "forPaper" | "taxes"> = { ...receipt };
+    delete rest.document;
+    delete rest.paper;
+    delete rest.forOn;
+    delete rest.forDocument;
+    delete rest.forPaper;
+    delete rest.taxes;
     return { ...rest, gym };
   }
   if (receipt.kind === "sale") {
-    const { document: _d, paper: _p, refunds, ...rest } = receipt;
-    return { ...rest, gym, refunds: refunds.map(({ document: _rd, paper: _rp, ...f }) => f) };
+    const rest: Less<SaleReceipt, "document" | "paper"> = { ...receipt };
+    delete rest.document;
+    delete rest.paper;
+    return { ...rest, gym, refunds: receipt.refunds.map(notedForPhone) };
   }
-  const { document: _d, paper: _p, paidTaxes: _pt, refunds, ...rest } = receipt;
-  return { ...rest, gym, refunds: refunds.map(({ document: _rd, paper: _rp, ...f }) => f) };
+  const rest: Less<PaymentReceipt, "document" | "paper" | "paidTaxes"> = { ...receipt };
+  delete rest.document;
+  delete rest.paper;
+  delete rest.paidTaxes;
+  return { ...rest, gym, refunds: receipt.refunds.map(notedForPhone) };
 }
 
 /** A receipt's number as a path segment: digits only, no leading 0. */

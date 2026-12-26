@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orgWords } from '@app/shared';
-import { cancelledLine, noAddressLine, receiptButtonLabel, receiptChargesTax, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptPrintHtml, receiptRegisteredName, receiptTitle } from './receiptView';
+import { cancelledLine, noAddressLine, receiptButtonLabel, receiptChargesTax, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptLegalNote, receiptPerson, receiptPlaceOfSupply, receiptPrintHtml, receiptReference, receiptRegisteredName, receiptTitle } from './receiptView';
 
 // A RECEIPT'S WORDS (ROADMAP 18g-i): every line a printed receipt says, from what the
 // server sends. Amounts are worked by hand: Texas's 8.25% on $50.00 is $4.13; India's GST
@@ -301,5 +301,81 @@ describe('who paid, where somebody else pays for the person (18i)', () => {
     const html = receiptPrintHtml(payment({ paidBy: '<b>Priya</b>' }));
     expect(html).toContain('<tr><td>For</td><td>Maya Patel</td></tr><tr><td>Paid by</td><td>&lt;b&gt;Priya&lt;/b&gt;</td></tr></table>');
     expect(receiptPrintHtml(payment())).not.toContain('Paid by</td>');
+  });
+});
+
+describe("a paper's own name and number (30a-ii)", () => {
+  const INDIA = { ...common, currency: 'INR', gym: { name: 'Iron Temple', address: 'GS Road, Guwahati', registeredName: null, taxNumbers: [{ label: 'GSTIN', value: '18AAECS4821K1Z5' }], placeOfSupply: 'Assam (18)', note: null } };
+  const GST = { name: 'GST', pcm: 5000, included: true, minor: 10000 };
+  const invoice = (over = {}) => payment({ ...INDIA, number: 57, document: 'tax_invoice', paper: 'INV-12', amounts: { listedMinor: 210000, discount: null, taxes: [GST], totalMinor: 210000 }, paidMinor: 210000, ...over });
+  const note = (over = {}) =>
+    refund({ ...INDIA, number: 58, document: 'credit_note', paper: 'CN-3', forReceipt: 57, forOn: '2026-10-15', forDocument: 'tax_invoice', forPaper: 'INV-12', refundedMinor: 105000, method: 'cash', taxes: [{ ...GST, minor: 5000 }], ...over });
+
+  it('India: a tax invoice by its own number, with the number every list shows and the place of supply', () => {
+    expect(receiptTitle(invoice())).toBe('Tax invoice INV-12');
+    expect(receiptReference(invoice())).toBe('Receipt #57');
+    expect(receiptPlaceOfSupply(invoice())).toBe('Place of supply: Assam (18)');
+    expect(receiptLegalNote(invoice())).toBeNull();
+    const html = receiptPrintHtml(invoice());
+    expect(html).toContain('<div class="kind">Tax invoice</div></div>');
+    expect(html).toContain('<td>Invoice no.</td><td>INV-12</td></tr><tr><td>Our reference</td><td>Receipt #57</td></tr><tr><td>Date</td><td>15 Oct 2026</td></tr><tr><td>Place of supply</td><td>Assam (18)</td></tr>');
+  });
+
+  it('a receipt with no number of its own reads as it always has', () => {
+    expect(receiptTitle(payment())).toBe('Receipt #12');
+    expect([receiptReference(payment()), receiptPlaceOfSupply(payment()), receiptLegalNote(payment())]).toEqual([null, null, null]);
+    const html = receiptPrintHtml(payment());
+    expect(html).toContain('<table class="meta"><tr><td>Receipt no.</td><td>12</td></tr><tr><td>Date</td>');
+    expect(html).not.toMatch(/Our reference|Place of supply/);
+  });
+
+  it("India: a bill of supply, with the composition scheme's sentence under its name", () => {
+    const bill = sale({ ...INDIA, number: 60, document: 'bill_of_supply', paper: 'BOS-4', gym: { ...INDIA.gym, note: 'Composition taxable person, not eligible to collect tax on supplies' } });
+    expect(receiptTitle(bill)).toBe('Bill of supply BOS-4');
+    expect(receiptLegalNote(bill)).toBe('Composition taxable person, not eligible to collect tax on supplies');
+    const html = receiptPrintHtml(bill);
+    expect(html).toContain('<div class="kind">Bill of supply</div><div class="legal">Composition taxable person, not eligible to collect tax on supplies</div></div>');
+    expect(html).toContain('<td>Bill no.</td><td>BOS-4</td>');
+  });
+
+  it('India: a credit note names the invoice and its day, the value before tax, each tax and what was given back', () => {
+    expect(receiptTitle(note())).toBe('Credit note CN-3');
+    expect(drawn(note())).toEqual(['For tax invoice INV-12 of 15 Oct 2026', 'Gold Monthly, 15 Oct – 14 Nov 2026', 'Before tax | ₹1,000.00', 'GST 5% | ₹50.00', 'Given back by cash | ₹1,050.00']);
+    expect(receiptPrintHtml(note())).toContain('<td>Credit note no.</td><td>CN-3</td>');
+    // The invoice notes it by the same name and number.
+    expect(receiptNotes(invoice({ refunds: [{ number: 58, on: '2026-10-16', amountMinor: 105000, document: 'credit_note', paper: 'CN-3' }] }))).toEqual(['₹1,050.00 given back on 16 Oct 2026 (credit note CN-3).']);
+  });
+
+  it('India: one payment of several on a tax invoice says the tax inside it', () => {
+    const part = invoice({ paidMinor: 70000, balance: { paidBeforeMinor: 0, leftMinor: 140000 }, paidTaxes: [{ ...GST, minor: 3333 }] });
+    expect(drawn(part).slice(-3)).toEqual(['Paid by cash | ₹700.00', 'GST 5% in this payment | ₹33.33', 'Left to pay | ₹1,400.00']);
+    expect(drawn(invoice()).some((line) => line.includes('in this payment'))).toBe(false);
+  });
+
+  it('Canada: a credit note with the business\'s one number, for the receipt and its day, with the tax given back', () => {
+    const back = refund({ document: 'credit_note', paper: null, forOn: '2026-10-15', forDocument: 'receipt', forPaper: null, taxes: [{ name: 'HST', pcm: 13000, included: false, minor: 115 }] });
+    expect(receiptTitle(back)).toBe('Credit note #13');
+    expect(receiptReference(back)).toBeNull();
+    expect(drawn(back)).toEqual(['For receipt #12 of 15 Oct 2026', 'Gold Monthly, 15 Oct – 14 Nov 2026', 'Before tax | $8.85', 'HST 13% | $1.15', 'Given back by bank transfer | $10.00']);
+    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000, document: 'credit_note', paper: null }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (credit note #13).']);
+  });
+
+  it('Australia: an adjustment note for a tax invoice', () => {
+    const back = refund({ document: 'adjustment_note', forOn: '2026-10-15', forDocument: 'tax_invoice', taxes: [{ name: 'GST', pcm: 10000, included: true, minor: 91 }] });
+    expect(receiptTitle(back)).toBe('Adjustment note #13');
+    expect(drawn(back)[0]).toBe('For tax invoice #12 of 15 Oct 2026');
+    expect(receiptPrintHtml(back)).toContain('<td>Adjustment note no.</td><td>13</td>');
+  });
+
+  it('a refund receipt says no tax, whatever was sent; Spain\'s names the receipt by its own number', () => {
+    expect(drawn(refund({ document: 'receipt', taxes: [{ name: 'GST', pcm: 5000, included: true, minor: 48 }] }))).toEqual(['Refund for receipt #12', 'Gold Monthly, 15 Oct – 14 Nov 2026', 'Given back by bank transfer | $10.00']);
+    const spain = refund({ document: 'receipt', paper: 'R-2', forPaper: 'F-9', taxes: [] });
+    expect([receiptTitle(spain), drawn(spain)[0]]).toEqual(['Refund receipt R-2', 'Refund for receipt F-9']);
+  });
+
+  it('as the phone app still draws it, none of this is there', () => {
+    expect(receiptLines(note(), { taxDetail: false }).map((l) => l.label)).toEqual(['Refund for receipt #57', 'Gold Monthly, 15 Oct – 14 Nov 2026', 'Given back by cash']);
+    const part = invoice({ paidMinor: 70000, balance: { paidBeforeMinor: 0, leftMinor: 140000 }, paidTaxes: [{ ...GST, minor: 3333 }] });
+    expect(receiptLines(part, { taxDetail: false }).some((l) => l.label.includes('in this payment'))).toBe(false);
   });
 });

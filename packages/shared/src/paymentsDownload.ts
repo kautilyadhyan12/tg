@@ -102,6 +102,8 @@ export const PAYMENTS_FILE_HEADINGS = [
   "Recorded by",
   // The business's own, as that receipt shows them (30a-i).
   "Tax numbers on receipt",
+  // The paper's own number where its kind counts by itself (30a-ii): India's tax invoice, bill of supply and credit note.
+  "Invoice or credit note number",
 ] as const;
 
 /** One line as the database holds it, before it is put in words. */
@@ -142,6 +144,8 @@ export interface PaymentLineRow {
   by: string | null;
   /** The business's tax numbers on this receipt (30a-i); none for one from before it saved any. */
   taxNumbers: readonly TaxNumber[];
+  /** The paper's own number (30a-ii), "INV-12"; null for a receipt with the business's one count alone. */
+  paper: string | null;
 }
 
 /** One line of the file in words and signed numbers. */
@@ -164,6 +168,8 @@ export interface PaymentLine {
   status: string;
   by: string;
   taxNumbers: string;
+  /** The paper's own number, "INV-12"; empty where it has none. */
+  paper: string;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -241,6 +247,7 @@ export function paymentLine(row: PaymentLineRow): PaymentLine {
     status,
     by: row.by ?? "",
     taxNumbers: row.taxNumbers.map((n) => `${taxNumberLabel(n)} ${n.value}`).join("; "),
+    paper: row.paper ?? "",
   };
 }
 
