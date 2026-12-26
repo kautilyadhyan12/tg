@@ -679,6 +679,21 @@ const lockRunTimes = async (tx: TransactionSql, userId: string): Promise<void> =
   await tx`SELECT pg_advisory_xact_lock(hashtext(${`run-times:${userId}`}))`;
 };
 
+/** Takes copies of a run away, the run having taken their place: their ids are kept as deleted, so they never come back.
+ *  Answers what the person had put on them, which stays with the run where it says nothing of it (40f, L12): the name they
+ *  gave one themselves, how it felt, a note. */
+async function dropCopies(tx: TransactionSql, userId: string, ids: string[]): Promise<{ named: string | null; effort: number | null; note: string | null }> {
+  if (ids.length === 0) return { named: null, effort: null, note: null };
+  const gone = await tx<{ name: string | null; effort: number | null; note: string | null; renamed: boolean }[]>`
+    DELETE FROM runs WHERE user_id = ${userId} AND id IN ${tx(ids)} RETURNING name, effort, note, renamed`;
+  await tx`INSERT INTO run_removed_ids ${tx(ids.map((id) => ({ id, user_id: userId })))} ON CONFLICT (id) DO NOTHING`;
+  return {
+    named: gone.find((c) => c.renamed && c.name !== null)?.name ?? null,
+    effort: gone.find((c) => c.effort !== null)?.effort ?? null,
+    note: gone.find((c) => c.note !== null)?.note ?? null,
+  };
+}
+
 /** Saves a run once: a second send of the same id changes nothing and reads back what the first
  *  saved. Whose it is is checked on the row as it stands after the insert, so two people's first
  *  sends of one id can never both pass. */
@@ -711,21 +726,11 @@ export async function insertRun(sql: Sql, userId: string, run: NewRun): Promise<
       if (await deletedBefore(tx, userId, time)) return "removed" as const;
     }
     const copies = run.from ? [] : same.filter((r) => r.fromApp && standsFor(time, r)).map((r) => r.id);
-    let { name, effort, note } = run;
-    let renamed = false;
-    if (copies.length > 0) {
-      const gone = await tx<{ name: string | null; effort: number | null; note: string | null; renamed: boolean }[]>`
-        DELETE FROM runs WHERE user_id = ${userId} AND id IN ${tx(copies)} RETURNING name, effort, note, renamed`;
-      await tx`INSERT INTO run_removed_ids ${tx(copies.map((id) => ({ id, user_id: userId })))} ON CONFLICT (id) DO NOTHING`;
-      // What the person had put on the copy stays with the run, where KWAZO's own says nothing of it (40f, L12).
-      const named = gone.find((c) => c.renamed && c.name !== null)?.name ?? null;
-      if (named !== null && namedByHour(name)) {
-        name = named;
-        renamed = true;
-      }
-      effort ??= gone.find((c) => c.effort !== null)?.effort ?? null;
-      note ??= gone.find((c) => c.note !== null)?.note ?? null;
-    }
+    const said = await dropCopies(tx, userId, copies);
+    const renamed = said.named !== null && namedByHour(run.name);
+    const name = renamed ? said.named : run.name;
+    const effort = run.effort ?? said.effort;
+    const note = run.note ?? said.note;
     const inserted = await tx`
       INSERT INTO runs (id, user_id, started_at, duration_s, distance_m, polyline, splits, kcal_point,
                         kcal_calc_version, source, name, effort, note, elapsed_s, left_out_m, left_out_s,
@@ -840,7 +845,9 @@ export interface RunRouteSums {
 /** Adds its route to the person's own run, once, under the lock a save and a delete of that id take: "added"; "had" where
  *  it has a route already (sent again, or from another phone); "changed" where the run is no longer the one `expect`
  *  describes (`same` says, read under the lock); null where the person has no run by this id (deleted meanwhile, or
- *  never theirs). Its name, how it felt, its note and its heart rate stay as they are. */
+ *  never theirs). Its name, how it felt, its note and its heart rate stay as they are. Where the route makes it a run that
+ *  counts, another app's copy of it that was kept beside it (its own app had said 150 m) gives way to it, so one run never
+ *  counts twice (the re-check of 40f, N1). */
 export async function addRunRoute(
   sql: Sql,
   userId: string,
@@ -850,6 +857,7 @@ export async function addRunRoute(
 ): Promise<"added" | "had" | "changed" | null> {
   return await sql.begin(async (tx) => {
     await lockRunId(tx, id);
+    await lockRunTimes(tx, userId);
     const rows = await tx<RunForRouteDbRow[]>`SELECT ${runForRouteColumns(tx)} FROM runs WHERE id = ${id} AND user_id = ${userId}`;
     const row = rows[0];
     if (row === undefined) return null;
@@ -864,7 +872,24 @@ export async function addRunRoute(
         climb_state = ${route.climb.state}, shape = ${route.shape}, best_1k_s = ${route.bests.k1},
         best_mile_s = ${route.bests.mile}, best_5k_s = ${route.bests.k5}, best_10k_s = ${route.bests.k10}
       WHERE id = ${id} AND user_id = ${userId} AND polyline IS NULL`;
-    return done.count === 1 ? ("added" as const) : ("had" as const);
+    if (done.count !== 1) return "had" as const;
+    if (route.distanceM >= RUN_COUNTS_FROM_M) {
+      const [now] = await tx<{ kept: Date; sent: Date; len_s: number }[]>`
+        SELECT started_at AS kept, coalesce(sent_started_at, started_at) AS sent, ${runLength(tx)} AS len_s FROM runs WHERE id = ${id}`;
+      if (now !== undefined) {
+        const time = { sentMs: now.sent.getTime(), keptMs: now.kept.getTime(), lenMs: now.len_s * 1000, counts: true };
+        const copies = (await sameRuns(tx, userId, time, id)).filter((r) => r.fromApp && r.counts).map((r) => r.id);
+        const said = await dropCopies(tx, userId, copies);
+        if (copies.length > 0) {
+          await tx`
+            UPDATE runs SET name = CASE WHEN renamed THEN name ELSE coalesce(${said.named}, name) END,
+                            renamed = renamed OR ${said.named !== null},
+                            effort = coalesce(effort, ${said.effort}), note = coalesce(note, ${said.note})
+            WHERE id = ${id} AND user_id = ${userId}`;
+        }
+      }
+    }
+    return "added" as const;
   });
 }
 

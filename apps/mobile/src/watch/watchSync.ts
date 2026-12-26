@@ -104,8 +104,8 @@ export type MapState = { kind: "none" } | { kind: "ask"; healthId: string; noRou
  *  Android's box ("refused"); no route came with the run ("none"); kept on the phone, sent when the app is next online
  *  ("later"); not added, and why ("notAdded"); the run was deleted ("gone"). */
 export type MapShown = { kind: "added" } | { kind: "refused" } | { kind: "none" } | { kind: "later" } | { kind: "full" } | { kind: "notAdded"; message: string } | { kind: "gone" };
-/** What sending one map came to (`mapSender`). */
-export type MapSent = { kind: "added" } | { kind: "gone" } | { kind: "refused"; message: string } | { kind: "later" };
+/** What sending one map came to (`mapSender`); `failed` and `later` as a run's (`AppRunSent`): kept, and sent again. */
+export type MapSent = { kind: "added" } | { kind: "gone" } | { kind: "refused"; message: string } | { kind: "failed" } | { kind: "later" };
 export type MapSender = (runId: string, body: AppRunRouteRequest) => Promise<MapSent>;
 /** The run as its page has it, for `mapState`. */
 export type MapRun = Pick<RunDetail, "id" | "startedAt" | "fromApp" | "polyline" | "indoor">;
@@ -245,20 +245,18 @@ export function createWatchRuns(opts: {
 
   // ── A watch run's map (40a-ii) ──
 
-  /** Sends one map, and keeps it until the server has it or turns it away. */
-  const sendOne = async (runId: string, body: AppRunRouteRequest): Promise<MapShown> => {
+  /** Sends one map, and keeps it until the server has it or turns it away. `stop`: nothing can go now, the others too. */
+  const sendOne = async (runId: string, body: AppRunRouteRequest): Promise<{ shown: MapShown; stop: boolean }> => {
     const sent = await opts.sendMap(runId, body).catch((): MapSent => ({ kind: "later" }));
-    if (sent.kind === "later") return { kind: "later" };
+    if (sent.kind === "later" || sent.kind === "failed") return { shown: { kind: "later" }, stop: sent.kind === "later" };
     file = { ...file, maps: file.maps.filter((m) => m.runId !== runId) };
     await write();
     change({ maps: file.maps.map((m) => m.runId), ...(sent.kind === "added" ? { mapped: view.mapped + 1 } : {}) });
-    if (sent.kind === "added") return { kind: "added" };
-    if (sent.kind === "gone") return { kind: "gone" };
-    return { kind: "notAdded", message: sent.message };
+    return { shown: sent.kind === "refused" ? { kind: "notAdded", message: sent.message } : { kind: sent.kind }, stop: false };
   };
 
-  /** Sends the maps waiting (or only `only`'s), oldest first, until the server cannot take one now. What the last came
-   *  to; null where none waited. A map the app can no longer read is let go: the person presses Show map again. */
+  /** Sends the maps waiting (or only `only`'s), oldest first, until nothing can go now; one the server fails on holds up
+   *  none after it (the re-check of 40f, N2). What the last came to; null where none waited. A map the app can no longer read is let go: the person presses Show map again. */
   const sendMaps = async (only: string | null): Promise<MapShown | null> => {
     let last: MapShown | null = null;
     for (const waiting of [...file.maps]) {
@@ -271,8 +269,9 @@ export function createWatchRuns(opts: {
         change({ maps: file.maps.map((m) => m.runId) });
         continue;
       }
-      last = await sendOne(waiting.runId, body.data);
-      if (last.kind === "later") break;
+      const { shown, stop } = await sendOne(waiting.runId, body.data);
+      last = shown;
+      if (stop) break;
     }
     return last;
   };
@@ -364,7 +363,7 @@ export function createWatchRuns(opts: {
     file = { ...file, maps: [...file.maps.filter((m) => m.runId !== runId), { runId, body: body.data }].slice(-WATCH_MAPS_MOST) };
     await write();
     change({ maps: file.maps.map((m) => m.runId) });
-    return await sendOne(runId, body.data);
+    return (await sendOne(runId, body.data)).shown;
   };
 
   /** The list of runs not brought in, with this one's line as it is now, or with none. */
@@ -585,7 +584,8 @@ export function mapSender(session: Session, ownerId: string): MapSender {
     const answer = await session.signedIn({ method: "PUT", path: `/v1/geo/runs/${runId}/route`, body, waitMs: 60_000 }, anyReply);
     if (answer.kind === "ok") return { kind: "added" };
     // Kept on the phone unless the server's answer is about this very map: Android hands a route over once (40f, L6).
-    if (answerSays(answer) !== "refused" || answer.kind !== "refused") return { kind: "later" };
+    const says = answerSays(answer);
+    if (says !== "refused" || answer.kind !== "refused") return { kind: says === "failed" ? "failed" : "later" };
     // Deleted from Your runs, on this phone or another.
     if (answer.status === 404) return { kind: "gone" };
     if (answer.status === 422 && routeRefusedWords.has(answer.message)) return { kind: "refused", message: answer.message };

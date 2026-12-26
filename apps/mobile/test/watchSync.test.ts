@@ -944,6 +944,24 @@ describe("Show map", () => {
     expect(w.view().mapped).toBe(4);
   });
 
+  // The re-check of the two extra passes over watch data (40f, N2).
+  it("a map the server fails on each time holds up no other: the next goes, and it stays kept, said as waiting", async () => {
+    const [first, second] = [asked("hc-1", 3), asked("hc-2", 2)];
+    let answer: (runId: string) => MapSent = () => ({ kind: "later" });
+    const maps = mapServer((runId) => answer(runId));
+    const { w } = await connectedWith(RAVI, [first, second], maps);
+    const [one, two] = [(await pageOf(RAVI, first)).id, (await pageOf(RAVI, second)).id];
+    expect(await w.showMap(one, "hc-1")).toEqual({ kind: "later" });
+    expect(await w.showMap(two, "hc-2")).toEqual({ kind: "later" });
+    answer = (runId) => (runId === one ? { kind: "failed" } : { kind: "added" });
+    await w.bring(true);
+    expect(w.view().maps).toEqual([one]);
+    expect(w.view().mapped).toBe(1);
+    expect(await w.sendMap(one)).toEqual({ kind: "later" });
+    answer = () => ({ kind: "added" });
+    expect(await w.sendMap(one)).toEqual({ kind: "added" });
+  });
+
   it("Try again sends the waiting map now", async () => {
     const run = asked("hc-1", 2);
     let online = false;
@@ -1053,11 +1071,11 @@ describe("the map sender: what each reply of the server becomes", () => {
     ["no answer", { kind: "no_answer" }, { kind: "later" }],
     ["a sign-in being renewed", refusal(401), { kind: "later" }],
     ["too many at once", refusal(429), { kind: "later" }],
-    ["a fault of the server's", refusal(503), { kind: "later" }],
+    ["a fault of the server's", refusal(503), { kind: "failed" }],
     // 40f, L6: Android hands a route over once, so only an answer about this map lets it go.
-    ["a server not updated yet", refusal(404, "Route PUT:/v1/geo/runs/x/route not found"), { kind: "later" }],
-    ["not allowed now", refusal(403), { kind: "later" }],
-    ["too big for the server", refusal(413), { kind: "later" }],
+    ["a server not updated yet", refusal(404, "Route PUT:/v1/geo/runs/x/route not found"), { kind: "failed" }],
+    ["not allowed now", refusal(403), { kind: "failed" }],
+    ["too big for the server", refusal(413), { kind: "failed" }],
   ])("%s", async (_name, answer, expected) => {
     const fake = { state: () => ({ kind: "in", user: { id: RAVI } }), signedIn: () => Promise.resolve(answer) };
     // Only `state` and `signedIn` are used by the sender.
