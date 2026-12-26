@@ -375,6 +375,14 @@ iPhone, and Sign out tells the iPhone to take none. Each carries the person it w
 shows and opens only those of the person signed in. Words past Apple's limit (4,096 bytes) are shortened, ending "…".
 Apple's "Unregistered", "ExpiredToken" and "BadDeviceToken" forget the address; anything else keeps it.
 
+**Two companies, two runs (41k-iii, 2026-12-26; `push/minute.ts`).** Each minute the worker tells Android's phones and
+iPhones side by side, in runs of their own, so Apple or Google slow, down or without a key holds back only its own phones.
+A service that takes none of five sends running is not asked for a minute, then two, four, at most eight; an address whose
+notification was not taken is asked again after 1, 2, 4 ... minutes (four hours at most), and at once when the app is
+opened there. A business's own notifications (messages, classes and events, comments, payments) go through Apple only once
+its Data Processing Agreement names Apple: an owner accepted version 2, or the day it takes effect for that business has
+come; the person's own (reminders, streak, badges, summary) always may.
+
 ## 7. IAP (RevenueCat — mechanics; policy already in Part 5)
 
 Configure RC with **our user UUID** at login (Part 5 §4.3 — deterministic

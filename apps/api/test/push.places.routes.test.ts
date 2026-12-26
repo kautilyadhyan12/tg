@@ -587,8 +587,10 @@ d("a place in a class or an event, told to the phone (real Postgres)", () => {
     answers.set(bina.phone, "failed");
     expect((await sweep()).failed).toBe(1);
     answers.delete(bina.phone);
+    fresh();
     clock += 60_000;
-    expect((await sweep()).sent).toBe(1);
+    await sweep();
+    expect(sentTo(bina)).toHaveLength(1);
 
     const yin = await classAt(gym, 4 * 24, 1);
     await book(gym, bina, yin);

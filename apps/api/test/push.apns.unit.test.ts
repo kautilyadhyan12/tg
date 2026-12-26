@@ -415,7 +415,7 @@ describe("the worker's sender, made from its settings", () => {
 
   it("each kind of phone's own sender rests by itself: Apple silent, Android's is still asked", async () => {
     const fake = await fakeApple(Array<Answer>(20).fill("hold"));
-    const made = pushSendersFrom({ ...appleSettings, FIREBASE_SERVICE_ACCOUNT_FILE: firebaseFile }, { now: () => new Date(), appleServices: fake.services, appleTimeoutMs: 100 });
+    const made = pushSendersFrom({ ...none, ...appleSettings, FIREBASE_SERVICE_ACCOUNT_FILE: firebaseFile }, { now: () => new Date(), appleServices: fake.services, appleTimeoutMs: 100 });
     open.push({ sender: { send: () => Promise.resolve("failed"), close: made.close }, apple: fake });
     const iphone = made.senders.iphone;
     if (iphone === null) throw new Error("no sender");

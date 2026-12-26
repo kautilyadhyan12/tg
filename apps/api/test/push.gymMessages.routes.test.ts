@@ -757,7 +757,8 @@ d("phone notifications for a gym's messages (real Postgres)", () => {
     await message(gymA, first.userId, "Before.", minutes(at, -1));
     let again: Phone | null = null;
     const late: PushSender = {
-      send: async () => {
+      send: async (m) => {
+        if (m.token !== token) return "sent";
         // Signed out and in again on the same iPhone while Apple's answer is on its way.
         await signOut(first);
         again = await phoneSignIn(to);

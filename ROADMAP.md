@@ -1015,8 +1015,9 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41j. **Notifications on iPhone**, in two (41j-i's plan, 2026-12-16): the walk put right on iOS 27 first (Kd, 2026-12-15).
       - 41j-i. [x] **The iPhone walk on iOS 27, and every page clear of the opened Duo's clock** — merged 2026-12-16 (PR #834).
       - 41j-ii. [x] **Notifications on iPhone** — merged 2026-12-16 (PR #838).
-    - 41k. **Sign in with Apple and with Google on iPhone**, in two (41k-i's plan, 2026-12-16):
+    - 41k. **Sign in with Apple and with Google on iPhone**, in three (41k-i's plan, 2026-12-16; the passes, Kd, 2026-12-17):
       - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
+      - 41k-iii. [ ] **The two extra passes over sign-in and notifications on iPhone** (41k-i, 41j-ii; `rulings/2026-12-26-41k-iii.md`), before 41k-ii. Risky.
       - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).

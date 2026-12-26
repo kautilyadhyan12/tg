@@ -224,17 +224,13 @@ export function createSession({
    *  another person), the store is put back to what the phone holds now: a late write never undoes
    *  a sign-out. */
   const writeKept = async (mine: PhoneKeptSession) => {
-    let written = false;
-    try {
-      await twice(async () => {
-        if (kept !== mine) return;
-        await store.write(JSON.stringify(mine));
-        written = true;
-      });
-    } catch {
-      // Signed in for as long as the app stays open. The key store still holds the token
+    const written = await twice(async () => {
+      if (kept !== mine) return false;
+      await store.write(JSON.stringify(mine));
+      return true;
+      // Not written: signed in for as long as the app stays open. The key store still holds the token
       // before this one, which the server takes again until this one is used.
-    }
+    }).catch(() => false);
     const held = kept;
     if (held === mine) {
       // This install's own sign-in is all the key store holds now.

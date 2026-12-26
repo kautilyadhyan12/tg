@@ -10,7 +10,7 @@ export interface PushSenders {
   /** Null where the server has no key for that kind of phone: the worker says so at boot. */
   senders: Record<PhoneKind, PushSender | null>;
   /** Ends the connections to Apple (the worker stopping). */
-  close(): void;
+  close: () => void;
 }
 
 export function pushSendersFrom(

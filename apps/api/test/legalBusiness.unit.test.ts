@@ -7,6 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  APPLE_PUSH_AGREEMENT,
   BACKUP_KEEP_DAYS,
   BACKUP_MOST_DAYS,
   BILLING_STAFF_WORDS,
@@ -69,6 +70,15 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(business.filter((s) => (SUBPROCESSOR_HEADQUARTERS[s.id] ?? "") === "").map((s) => s.id)).toEqual([]);
     // Those not listed serve people's own accounts or KWAZO's own billing, never a business's records.
     expect(OUTSIDE_SERVICES.filter((s) => !s.businessData).map((s) => s.id)).toEqual(["openai", "google_sign_in", "apple_sign_in", "openfreemap", "paddle_razorpay", "revenuecat"]);
+  });
+
+  // Security H1 of the two passes over the iPhone (41k-iii): `push/repo.ts` hands Apple a business's own notifications only
+  // from this version, or this day. While version 2 is the current one, both are the document's own.
+  it("the version and day Apple may carry a business's notifications from are the agreement's that first lists Apple", () => {
+    expect(OUTSIDE_SERVICES.find((s) => s.id === "apple_push")?.businessData).toBe(true);
+    const { version, updatedOn } = BUSINESS_DOCUMENTS.dataAgreement;
+    expect(Number(version)).toBeGreaterThanOrEqual(APPLE_PUSH_AGREEMENT.version);
+    if (version === "2") expect(APPLE_PUSH_AGREEMENT).toEqual({ version: 2, from: updatedOn });
   });
 
   it("a change to that list fails here until the agreement's version moves, so every business's owner is asked again", () => {
