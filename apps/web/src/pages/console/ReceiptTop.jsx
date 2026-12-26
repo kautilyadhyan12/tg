@@ -189,8 +189,8 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage }
   if (!may && own.value === null && list.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-2" role="group" aria-label="At the top of every receipt">
-      <h3 className="c-grp-t m-0">At the top of every receipt</h3>
+    <div className="flex flex-col gap-2" role="group" aria-label="Shown on every receipt">
+      <h3 className="c-grp-t m-0">Shown on every receipt</h3>
       {own.name !== null || may ? (
         <div className="c-item" data-testid="own-tax-number">
           {open?.what === 'own' ? (

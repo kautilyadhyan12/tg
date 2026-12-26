@@ -4767,17 +4767,17 @@ of them works out a rate, and no help page of theirs was found that prints a tax
 **What 30a-i built** (`rulings/2026-12-25-30a-i.md`).
 - **One Taxes box, the same on Sell › Tax and Memberships › Tax, and nowhere else** (Kd, 2026-12-26). Settings has
   nothing about tax. The box has two parts and holds every number a receipt shows, three kinds and no other.
-  - **At the top of every receipt.** The business's own tax number, by its country's name (GSTIN, Tax ID, GST/HST number,
+  - **Shown on every receipt.** The business's own tax number, by its country's name (GSTIN, Tax ID, GST/HST number,
     VAT number, NIF, ABN, Registration number), typed once with its **Registered name**; a business with none reads
-    whether its receipts need one ("Receipts that charge GST should show your GSTIN."; in the United States, that a
-    receipt does not need one). It is the business's, never a tax's: no tax renamed or removed moves it or takes it
+    whether its receipts need one ("Receipts that charge GST should show your GSTIN."; in the United States only "Add it if your receipts
+    should show your Tax ID.", with no word on whether one is required, which differs by State and city). It is the business's, never a tax's: no tax renamed or removed moves it or takes it
     off (`ownNumberOf`), and taking it off asks first. Under it, its **licence numbers** (an FSSAI licence, a business
     license), five at most, each with a name of its own of up to 30 characters and the line "A licence number. Not a
     tax."; the form says it is printed at the top of every receipt, under the address, and charges nothing. A licence
     number is never a tax's, whatever it is called, and a name that is a tax number's ("GSTIN", "QST number") is refused
     there (`label_is_tax_number`). Each is saved by itself, by whoever may change the business's details; everybody
     else reads them.
-  - **Taxes you charge.** A tax holds its name, its percentage and its number, asked together and shown on its row. A
+  - **Taxes you charge**, with Add a tax beside its heading. A tax holds its name, its percentage and its number, asked together and shown on its row. A
     tax of the business's own registration (CGST, SGST, IGST; HST; Sales tax) shows the business's own number, already
     filled in, under that number's name; a second registration's (QST, PST) and a tax with a name of the business's own
     ("City tax number") have their own, which is renamed with the tax and goes when it is removed, in the same step on

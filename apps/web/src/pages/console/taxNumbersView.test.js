@@ -49,7 +49,7 @@ describe("the business's own tax number, at the top of every receipt", () => {
     expect(ownNumberMissing('IN')).toEqual({ title: 'GSTIN: not added', line: 'Receipts that charge GST should show your GSTIN.', button: 'Add your GSTIN' });
     expect(ownNumberMissing('CA').line).toBe('Receipts that charge GST should show your GST/HST number.');
     expect(ownNumberMissing('JP')).toMatchObject({ line: 'Receipts that charge Consumption tax should show your registration number.', button: 'Add your registration number' });
-    expect(ownNumberMissing('US')).toEqual({ title: 'Tax ID: not added', line: "A receipt in the United States doesn't need one. Add it only if you want it printed.", button: 'Add a Tax ID' });
+    expect(ownNumberMissing('US')).toEqual({ title: 'Tax ID: not added', line: "Add it if your receipts should show your Tax ID.", button: 'Add a Tax ID' });
     expect(ownNumberMissing(null)).toBeNull();
     expect(ownNumberHint('US')).toContain('Never a Social Security number.');
     expect(ownNumberHint('IN')).toContain('GST certificate');

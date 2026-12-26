@@ -395,6 +395,14 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
           <h2 className="c-h2">Taxes</h2>
           <p className="c-s14 c-t2 m-0">The taxes your business charges. Sell and Memberships share this one list.</p>
         </div>
+      </div>
+      {canManage && locked && lockedNote !== null ? <p className="c-s14 c-t2 m-0">{lockedNote}</p> : null}
+
+      <ReceiptTop gymId={gymId} org={org} country={country} page={page} locked={locked || draft !== null || state.busy} onPage={onPage} />
+
+      <div className="flex flex-col gap-2" role="group" aria-label="Taxes you charge">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="c-grp-t m-0">Taxes you charge</h3>
         {canManage ? (
           <button type="button" className="c-btn c-btn-p" disabled={locked || full || state.busy || draft !== null} onClick={() => { setDraft(emptyRateDraft()); setAsking(null); clear(); }}>
             <Plus aria-hidden="true" className="w-4 h-4" />
@@ -402,13 +410,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
           </button>
         ) : null}
       </div>
-      {canManage && locked && lockedNote !== null ? <p className="c-s14 c-t2 m-0">{lockedNote}</p> : null}
       {canManage && full ? <p className="c-s14 c-t2 m-0">{TOO_MANY_RATES}</p> : null}
-
-      <ReceiptTop gymId={gymId} org={org} country={country} page={page} locked={locked || draft !== null || state.busy} onPage={onPage} />
-
-      <div className="flex flex-col gap-2" role="group" aria-label="Taxes you charge">
-      <h3 className="c-grp-t m-0">Taxes you charge</h3>
       {rates.length > 0 || draft === null ? <p className="c-s14 c-t2 m-0">{taxLine(page.tax)}</p> : null}
       {draft !== null && draft.id === null ? <RateForm tax={page.tax} country={country} draft={draft} setDraft={setDraft} busy={state.busy} error={state.error} onSave={() => void save()} onCancel={cancel} /> : null}
       {state.done !== null && noteHere === null ? <SavedNote>{state.done}</SavedNote> : null}

@@ -127,7 +127,7 @@ export function ownNumberMissing(country) {
   if (kind === null) return null;
   const name = kindName(kind);
   const asked = taxNumberAskedIn(country);
-  if (asked === null) return { title: `${name}: not added`, line: "A receipt in the United States doesn't need one. Add it only if you want it printed.", button: `Add a ${name}` };
+  if (asked === null) return { title: `${name}: not added`, line: "Add it if your receipts should show your Tax ID.", button: `Add a ${name}` };
   const inSentence = taxNumberInSentence(kind);
   return { title: `${name}: not added`, line: `Receipts that charge ${taxNameForCountry(country) ?? 'tax'} should show your ${inSentence}.`, button: `Add your ${inSentence}` };
 }

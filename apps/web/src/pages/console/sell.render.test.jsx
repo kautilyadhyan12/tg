@@ -1194,7 +1194,7 @@ describe('products and tax', () => {
   });
 
   const PLAIN = [{ kind: 'other', label: 'KNLKNLKN', value: '789789', taxRateId: null }, { kind: 'other', label: 'TEST', value: '1', taxRateId: null }];
-  const top = () => within(inBox().getByRole('group', { name: 'At the top of every receipt' }));
+  const top = () => within(inBox().getByRole('group', { name: 'Shown on every receipt' }));
   const GSTIN = { kind: 'gstin', label: null, value: '27AAACI4798L3ZW', taxRateId: null };
   const CGST = { ...RATE, id: 'r-cgst', name: 'CGST', pcm: 2500, products: 0 };
   const SGST = { ...RATE, id: 'r-sgst', name: 'SGST', pcm: 2500, products: 0 };
