@@ -188,6 +188,8 @@ describe('the worst thing: the wrong gym, or telling who a gym has', () => {
   });
 });
 
+// The page counts its visit and tidies its address just after it is drawn, so each is waited for: on a slow machine the
+// heading is found first.
 describe('where the visit came from (Q5): the word the card or the link put in the address', () => {
   const sendMessage = async () => {
     type('Name', 'Asha Rao');
@@ -207,9 +209,9 @@ describe('where the visit came from (Q5): the word the card or the link put in t
     expect(api.visit).not.toHaveBeenCalled();
     await act(async () => loaded({ data: { page: PAGE } }));
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
-    expect(api.visit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe('/gyms/canal-street-gym?utm=x#contact'));
+    await waitFor(() => expect(api.visit).toHaveBeenCalledTimes(1));
     expect(api.visit).toHaveBeenCalledWith('canal-street-gym', 'print');
-    expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe('/gyms/canal-street-gym?utm=x#contact');
     await sendMessage();
     expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('print');
   });
@@ -218,11 +220,12 @@ describe('where the visit came from (Q5): the word the card or the link put in t
     window.history.replaceState(null, '', '/gyms/canal-street-gym?from=print');
     draw();
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
+    await waitFor(() => expect(api.visit).toHaveBeenCalledTimes(1));
     cleanup();
     draw();
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
-    expect(api.visit).toHaveBeenCalledTimes(1);
     await sendMessage();
+    expect(api.visit).toHaveBeenCalledTimes(1);
     expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('print');
   });
 
@@ -230,12 +233,12 @@ describe('where the visit came from (Q5): the word the card or the link put in t
     window.history.replaceState(null, '', '/gyms/canal-street-gym?from=yours');
     draw();
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
-    expect(`${window.location.pathname}${window.location.search}`).toBe('/gyms/canal-street-gym');
+    await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe('/gyms/canal-street-gym'));
     cleanup();
     draw();
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
-    expect(api.visit).not.toHaveBeenCalled();
     await sendMessage();
+    expect(api.visit).not.toHaveBeenCalled();
     // The server counts nothing sent with this word (websiteVisits.routes.test.ts).
     expect(api.sendGymEnquiry.mock.calls[0][1].from).toBe('yours');
   });
@@ -244,7 +247,7 @@ describe('where the visit came from (Q5): the word the card or the link put in t
     window.history.replaceState(null, '', '/gyms/canal-street-gym');
     draw();
     await screen.findByRole('heading', { name: 'Canal Street Gym' });
-    expect(api.visit).toHaveBeenCalledWith('canal-street-gym', null);
+    await waitFor(() => expect(api.visit).toHaveBeenCalledWith('canal-street-gym', null));
     await sendMessage();
     expect(Object.hasOwn(api.sendGymEnquiry.mock.calls[0][1], 'from')).toBe(false);
   });
