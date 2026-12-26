@@ -21,28 +21,40 @@ vi.mock("expo-file-system", () => {
 });
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
-const { firstOpenOnThisIphone } = await import("../src/session/thisInstall");
+const { thisInstall } = await import("../src/session/thisInstall");
 
 beforeEach(() => {
   disk.files.clear();
   disk.failing = false;
 });
 
-describe("the first open of this install", () => {
-  it("is the first open on an iPhone, once: the mark is made at once", async () => {
-    expect(await firstOpenOnThisIphone("ios")).toBe(true);
-    expect(await firstOpenOnThisIphone("ios")).toBe(false);
-    expect(disk.files.has("documents/this-install")).toBe(true);
+describe("the mark of this install", () => {
+  it("an iPhone's install is new until it is marked, and never again", async () => {
+    const install = thisInstall("ios");
+    expect(await install.isNew()).toBe(true);
+    expect(await install.isNew()).toBe(true);
+    await install.mark();
+    await install.mark();
+    expect(await install.isNew()).toBe(false);
+    expect(await thisInstall("ios").isNew()).toBe(false);
+    expect([...disk.files]).toEqual(["documents/this-install"]);
   });
 
-  it("is never so on Android, which deletes its key store with the app", async () => {
-    expect(await firstOpenOnThisIphone("android")).toBe(false);
+  it("is never new on Android, which deletes its key store with the app", async () => {
+    const install = thisInstall("android");
+    expect(await install.isNew()).toBe(false);
+    await install.mark();
     expect(disk.files.size).toBe(0);
   });
 
-  it("a folder that cannot be read or written never signs anybody out", async () => {
+  it("a folder that cannot be read or written leaves it new, and marking it never throws", async () => {
+    const install = thisInstall("ios");
     disk.failing = true;
-    expect(await firstOpenOnThisIphone("ios")).toBe(false);
-    expect(await firstOpenOnThisIphone("ios")).toBe(false);
+    await install.mark();
+    expect(await install.isNew()).toBe(true);
+    disk.failing = false;
+    expect(await install.isNew()).toBe(true);
+    await install.mark();
+    expect(await install.isNew()).toBe(false);
   });
 });

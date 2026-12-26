@@ -31,10 +31,10 @@ import { TurnedAwayGate } from "./screens/TurnedAway";
 import { CopyContext, ThisCopy } from "./screens/ThisCopy";
 import type { Ask } from "./session/calls";
 import { phoneKeyStore, phoneTurnedAwayStore, phoneWaitingStore } from "./session/keyStore";
-import type { KeyStore } from "./session/session";
+import type { KeyStore, ThisInstall } from "./session/session";
 import { askGoogle, type AskGoogle } from "./session/google";
 import { appleOnThisPhone, askApple, type AskApple } from "./session/apple";
-import { firstOpenOnThisIphone } from "./session/thisInstall";
+import { thisInstall } from "./session/thisInstall";
 import { SessionProvider, useSession } from "./session/SessionProvider";
 import { TimeZoneSync } from "./session/TimeZoneSync";
 import { AppMinutes } from "./session/MinutesInApp";
@@ -107,8 +107,8 @@ interface AppProps {
   apple?: AskApple;
   /** Whether Apple's sign-in is offered on this phone: an iPhone's answer, no elsewhere. */
   appleHere?: () => Promise<boolean>;
-  /** The first open of this install on an iPhone (41k-i): what an earlier install left in the key store is signed out. */
-  firstOpen?: () => Promise<boolean>;
+  /** Whether this install has been marked as opened on an iPhone (41k-i): what an earlier install left in the key store is signed out. */
+  install?: ThisInstall;
   wait?: (ms: number) => Promise<void>;
   /** Where a person's waiting meals are kept: the phone's own file, or a test's. */
   mealStore?: (userId: string) => TextStore;
@@ -286,7 +286,9 @@ function TabsOfPlaces() {
   );
 }
 
-export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoogle, apple = askApple, appleHere = appleOnThisPhone, firstOpen = firstOpenOnThisIphone, wait, mealStore = mealFile, bodyStore = bodyFile, photoStore = photoSheetFile, runStore = runFile, minutesStore = minutesFile, lookMs, waitingStore = phoneWaitingStore, turnedAwayStore = phoneTurnedAwayStore, purchases }: AppProps) {
+const PHONE_INSTALL = thisInstall();
+
+export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoogle, apple = askApple, appleHere = appleOnThisPhone, install = PHONE_INSTALL, wait, mealStore = mealFile, bodyStore = bodyFile, photoStore = photoSheetFile, runStore = runFile, minutesStore = minutesFile, lookMs, waitingStore = phoneWaitingStore, turnedAwayStore = phoneTurnedAwayStore, purchases }: AppProps) {
   // A font that cannot be read must not leave a blank page: the phone's own font shows instead.
   const [fontsReady, fontsFailed] = useFonts({
     Inter_400Regular,
@@ -302,15 +304,27 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
   const apiUrl = copy.extra?.apiUrl;
   const server = useMemo(() => (apiUrl === undefined ? null : { apiUrl, ask }), [apiUrl, ask]);
   const purchasesKey = copy.extra?.purchasesKey;
-  // The first open of this install: the code step an earlier install left (its address) goes with its sign-in (41k-i).
-  const firstOpenHere = useMemo(
-    () => async () => {
-      const fresh = await firstOpen();
-      if (fresh) await waitingStore.clear().catch(() => undefined);
-      return fresh;
-    },
-    [firstOpen, waitingStore],
-  );
+  // The code step an earlier install left (its address) goes with its sign-in (41k-i), and before the mark (41k-iii).
+  const installHere = useMemo((): ThisInstall => {
+    let cleared = false;
+    const clearWaiting = async () => {
+      cleared = await waitingStore.clear().then(
+        () => true,
+        () => false,
+      );
+    };
+    return {
+      isNew: async () => {
+        const fresh = await install.isNew();
+        if (fresh && !cleared) await clearWaiting();
+        return fresh;
+      },
+      mark: async () => {
+        if (!cleared) await clearWaiting();
+        if (cleared) await install.mark();
+      },
+    };
+  }, [install, waitingStore]);
   // One store for the app's whole run: RevenueCat's package holds one person at a time. Google Play on Android, the App
   // Store on an iPhone (41l), each by its own key; a key of the other phone's store sells nothing.
   const purchaseStore = useMemo(() => {
@@ -332,7 +346,7 @@ export function App({ extra, ask = fetch, store = phoneKeyStore, google = askGoo
                 <ThisCopy />
               </Page>
             ) : (
-              <SessionProvider server={server} store={store} google={google} apple={apple} firstOpen={firstOpenHere} wait={wait}>
+              <SessionProvider server={server} store={store} google={google} apple={apple} install={installHere} wait={wait}>
                 <PurchaseStoreContext.Provider value={purchaseStore}>
                   <PhotoSheetStoreProvider store={photoStore}>
                     <SignedInOrOut mealStore={mealStore} bodyStore={bodyStore} runStore={runStore} minutesStore={minutesStore} lookMs={lookMs} waitingStore={waitingStore} turnedAwayStore={turnedAwayStore} appleHere={appleHere} />

@@ -631,6 +631,7 @@ describe("Continue with Apple (an iPhone's, 41k-i)", () => {
     const server = fakeServer(routes);
     const store = memoryStore(opts.held ?? null);
     const waiting = memoryStore();
+    let opened = opts.firstOpen ?? false;
     await render(
       <App
         extra={extra}
@@ -640,7 +641,7 @@ describe("Continue with Apple (an iPhone's, 41k-i)", () => {
         waitingStore={waiting}
         apple={apple}
         appleHere={() => Promise.resolve(opts.appleHere ?? true)}
-        firstOpen={() => Promise.resolve(opts.firstOpen ?? false)}
+        install={{ isNew: () => Promise.resolve(opened), mark: () => Promise.resolve(void (opened = false)) }}
       />,
     );
     return { server, store, waiting };
