@@ -154,6 +154,8 @@ describe("on the phone's own pictures", () => {
     expect(rows.length).toBeGreaterThanOrEqual(200);
     // The video that begins in the middle of a step (test/helpers/qualityProofs.ts).
     expect(rows.filter((r) => r.phone < 80).map((r) => r.label)).toEqual(["fresh_lunge_forward_kettlebell_2"]);
+    // And every one under 90 by its name, not only so many: a proper set of curls the phone read at 80 passed as one in a hundred (65k).
+    expect(rows.filter((r) => r.phone < 90).map((r) => r.label).sort()).toEqual(["fresh_lunge_forward_kettlebell_2", "front_raise_plate_3 1.65-7 s", "thruster_barbell_4 0.3-7.2 s"]);
     expect(rows.filter((r) => Math.abs(r.phone - r.laptop) <= 5).length / rows.length).toBeGreaterThan(0.98);
   });
 });

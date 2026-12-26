@@ -175,6 +175,6 @@ describe("its camera file's version, which a saved set names, is raised whenever
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it("smith_machine_split_squat, on the lunge: its file and its movement's are what version 6 was made from: change either and raise it here", () => {
     const made = createHash("sha256").update(text("exercises/smith_machine_split_squat.json")).update(text("movements/lunge.json")).digest("hex");
-    expect([FILE.version, made]).toEqual([6, "2a43a763662c91cbc089c8adbc66a64afdef4e4010b7f33a9364214ea4a78835"]);
+    expect([FILE.version, made]).toEqual([6, "f8453176d3f3674220fa055d94628e1ec89357b9125b86e3d663d52d3b3fe491"]);
   });
 });

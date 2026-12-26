@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { qualityOf, type RepResult } from "../src/index.js";
 import { proofVideos, readMovement, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
+import { phoneTable } from "../scripts/phoneCounts.js";
 import { FITS, HELD, played, setScore } from "../scripts/qualityCheck.js";
 
 const entryOf = (file: string) => {
@@ -59,15 +60,27 @@ describe("a rep whose furthest the camera did not see says so, and loses nothing
 });
 
 describe("how far each rep came back (65k)", () => {
-  it("a rep's way back goes on past a wobble taken for another movement: Kd's incline curler, twice as slow, his arm caught at half way for a picture", () => {
+  it("a rep's way back goes on past a wobble taken for another movement: an EZ-bar preacher curler, the points shaky, his arm caught 16 degrees short for a picture", () => {
     const movement = readMovement("curl");
-    const { reps } = played(movement, videoOf("curl_incline_dumbbell_5"), replayOf("twice as slow"));
-    expect(reps.map((r) => r.verdict)).toEqual(["counted", "counted", "counted", "other", "counted"]);
-    const [, , third, wobble, last] = reps;
-    // The third curl's arm was 52 degrees from hanging as the wobble began, and hanging before the next curl did.
-    expect([wobble?.drive.before[0]?.start === third?.start, (wobble?.drive.before[0]?.to ?? 0) < -45, (last?.drive.before[0]?.to ?? -90) > -20]).toEqual([true, true, true]);
+    const { reps } = played(movement, videoOf("preacher_curl_ez_bar_0"), replayOf("shaky"));
+    expect(reps.map((r) => r.verdict)).toEqual(["counted", "counted", "other", "counted", "counted", "other"]);
+    const [, second, wobble, third] = reps;
+    const left = (r: RepResult | undefined) => r?.drive.before.find((b) => b.arm === "left");
+    expect([left(wobble)?.start === second?.start, (left(wobble)?.to ?? 0) < -50, left(third)?.start === wobble?.start, (left(third)?.to ?? -90) > -40]).toEqual([true, true, true, true]);
     expect(qualityOf(reps, movement).reps.map((r) => r.back === null || r.back > 0.95)).toEqual([true, true, true, true]);
     expect(setScore(qualityOf(reps, movement))).toBe(100);
+  });
+
+  it("Kd's incline curler, caught half way up on his way back: twice as slow, by such a wobble; on the phone's own pictures, taken as back with his forearm read in 3D alone. Neither costs him anything", () => {
+    const movement = readMovement("curl");
+    const v = videoOf("curl_incline_dumbbell_5");
+    const slow = played(movement, v, replayOf("twice as slow")).reps;
+    expect(slow.map((r) => r.verdict)).toEqual(["counted", "counted", "counted", "other", "counted"]);
+    expect([(slow[3]?.drive.before[0]?.to ?? 0) < -45, (slow[4]?.drive.before[0]?.to ?? -90) > -20]).toEqual([true, true]);
+    const [row] = phoneTable(movement, [v.entry]);
+    if (row?.phone == null) throw new Error("no pictures of the phone's");
+    expect(row.phone.reps.flatMap((r) => r.drive.before).some((b) => b.to === null)).toBe(true);
+    for (const reps of [slow, row.phone.reps]) expect(setScore(qualityOf(reps, movement))).toBe(100);
   });
 
   it("on every setting video of the squat, each squat but the last says how far it came back, and the proper ones all stood up as the first did", () => {

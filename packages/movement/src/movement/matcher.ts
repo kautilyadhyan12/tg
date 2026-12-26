@@ -236,7 +236,10 @@ export interface WayBack {
   readonly arm: "left" | "right" | null;
   readonly start: number;
   /** The highest the drive was read between that rep's furthest point and the next rep's beginning, as `stood` is; null where
-   *  its readings broke off on the way for longer than a break may be: it may have come back further. */
+   *  the drive does not say how far that was: its readings broke off beside the highest for longer than a break may be, so it may
+   *  have come back further; or the rep was taken as back by something else (`standsTall`, `Rep.inStart`) while the picture gave no
+   *  drive and the 3D points one that read lower than the person was (Kd's incline curler on the phone: his elbow straight, his
+   *  forearm half way up in 3D). */
   readonly to: number | null;
 }
 
@@ -789,12 +792,15 @@ interface Rep {
 /** The way back of the rep under way, or of the last one, followed until the next begins (`RepDrive.before`). */
 interface Returning {
   readonly start: number;
-  /** The drive at the rep's furthest point so far, the highest it was read since, and when it was last read. */
+  /** The drive at the rep's furthest point so far; the highest it was read since, and when; and when it was last read. */
   readonly low: number;
   readonly high: number;
+  readonly highAt: number;
   readonly at: number;
-  /** Whether it has been read all the way since, with no break longer than a break may be. */
-  readonly whole: boolean;
+  /** Whether no break longer than a break may be lies beside that highest reading. */
+  readonly seen: boolean;
+  /** Whether the picture gave the drive as the rep was taken as back, once it is. */
+  readonly shown: boolean;
 }
 
 /** One frame before a rep, as a change over the moment before it reads it (`MovementRule.before`). */
@@ -1158,6 +1164,7 @@ export class MovementMatcher {
         rep.inStart = this.fromPosition && this.poisedNow && drop !== null && drop <= line ? (rep.inStart ?? t) : null;
         if ((dropOnPicture !== null && dropOnPicture <= line) || this.standsTall() || (rep.inStart !== null && t - rep.inStart >= this.longestBreak(rep))) {
           rep.back = t;
+          if (this.returning !== null) this.returning = { ...this.returning, shown: onPicture !== null };
         }
       } else if (dropOnPicture !== null && dropOnPicture >= L.startShare * this.depth + this.stillBy && !this.standsTall() && this.beginsHere(t)) {
         // The next rep began before this one's moment after: judge this one on what it had, and start the next. Only once
@@ -1439,14 +1446,19 @@ export class MovementMatcher {
     const w = this.returning;
     if (w === null || drive === null) return;
     const out = this.rep !== null && this.rep.back === null;
-    this.returning = out && drive < w.low ? { ...w, low: drive, high: drive, at: t, whole: true } : { ...w, high: Math.max(w.high, drive), at: t, whole: w.whole && t - w.at <= this.breakNow() };
+    if (out && drive < w.low) {
+      this.returning = { ...w, low: drive, high: drive, highAt: t, at: t, seen: true };
+      return;
+    }
+    const whole = t - w.at <= this.breakNow();
+    this.returning = drive > w.high ? { ...w, high: drive, highAt: t, at: t, seen: whole } : { ...w, at: t, seen: w.seen && (whole || w.at !== w.highAt) };
   }
 
   /** A rep begins at `t`: how far the one before it came back, and from now on this one's own way back is followed. */
   private beganAfter(t: number, drive: number | null): readonly WayBack[] {
     const w = this.returning;
-    this.returning = drive === null ? null : { start: t, low: drive, high: drive, at: t, whole: true };
-    return w === null ? [] : [{ arm: null, start: w.start, to: w.whole ? w.high : null }];
+    this.returning = drive === null ? null : { start: t, low: drive, high: drive, highAt: t, at: t, seen: true, shown: false };
+    return w === null ? [] : [{ arm: null, start: w.start, to: w.seen && w.shown ? w.high : null }];
   }
 
   private deepest(rep: Rep): number {

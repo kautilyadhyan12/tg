@@ -90,9 +90,13 @@ function downFromLargest(values: readonly number[], at: number): number {
 }
 
 const middle = (values: readonly number[]): number => downFromLargest(values, Math.max(0, values.length - 1) / 2);
+const known = (values: readonly (number | null)[]): number[] => values.filter((v) => v !== null);
 
-/** What the person does at their best, of these readings in the set's order: what four in ten of the first five do or pass, and
- *  never more than the middle of the first three.
+/** What the person does at their best, of these readings in the set's order, null at a rep the camera could not read: what four in ten
+ *  of the first five reps do or pass, and never more than the middle of the first three. With fewer than two of the five read, the
+ *  first five that were.
+ *    - The set's first reps, never the first READ: on the phone a curl's way back was lost once among the first three, the fourth, not
+ *      straightened, stood in for it, and a set that lost 26 points on the laptop lost 2 (65k's walk).
  *    - The first five, never the whole set: held to what four in ten of all its reps did (65i-a), a set that tired from its fourth
  *      rep on was held to its own tired reps, and of 487 drawn three tenths less deep 415 lost nothing (65k).
  *    - Never the largest alone, nor the first three alone: what the camera misread as too deep is not what every other rep is held to
@@ -102,10 +106,12 @@ const middle = (values: readonly number[]): number => downFromLargest(values, Ma
  *      right, and it is the middle of them.
  *    - Never more than the first three: a curl swung up from the shoulder carries the hands further than a strict one, so once
  *      half a set was swung its strict first reps read as shallow, 44 of 100. */
-function best(values: readonly number[]): number {
-  const first = values.slice(0, BEST_OF);
+function best(values: readonly (number | null)[]): number {
+  const read = known(values.slice(0, BEST_OF));
+  const first = read.length > 1 ? read : known(values).slice(0, BEST_OF);
   const last = first.length - 1;
-  return Math.min(downFromLargest(first, Math.min(last / 2, Math.max(1, BEST_SHARE * last))), middle(values.slice(0, FIRST_REPS)));
+  const three = known(values.slice(0, FIRST_REPS));
+  return Math.min(downFromLargest(first, Math.min(last / 2, Math.max(1, BEST_SHARE * last))), three.length > 0 ? middle(three) : Number.POSITIVE_INFINITY);
 }
 
 /** Reps the camera read the same way: only these are held against each other for range and stability. */
@@ -125,12 +131,12 @@ export function techniqueOf(rep: RepResult): number | null {
  */
 function depthsOf(reps: readonly RepResult[], depth: string): (number | null)[] {
   const went = reps.map((r) => (r.drive.furthestSeen ? (r.readings[depth] ?? null) : null));
-  const seen = went.filter((v) => v !== null);
-  if (seen.length === 0) return reps.map(() => null);
-  const top = best(reps.filter((_, k) => (went[k] ?? null) !== null).map((r) => r.drive.stood));
-  const reached = reps.map((r, k) => (went[k] ?? 0) + top - r.drive.stood);
-  const bestWent = best(seen);
-  const bestReached = best(reached.filter((_, k) => (went[k] ?? null) !== null));
+  if (known(went).length === 0) return reps.map(() => null);
+  const where = (of: (r: RepResult, v: number) => number): (number | null)[] => reps.map((r, k) => ((v) => (v === null ? null : of(r, v)))(went[k] ?? null));
+  const top = best(where((r) => r.drive.stood));
+  const reached = where((r, v) => v + top - r.drive.stood);
+  const bestWent = best(went);
+  const bestReached = best(reached);
   const share = (v: number, of: number): number => (of > 0 ? v / of : 1);
   return reps.map((_, k) => {
     const v = went[k] ?? null;
@@ -165,10 +171,10 @@ function backsOf(reps: readonly RepResult[], depth: string, came: ReadonlyMap<Re
     const went = r.drive.furthestSeen ? (r.readings[depth] ?? null) : null;
     return to === undefined || went === null ? null : { to, went, travel: to - (r.drive.stood - went) };
   });
-  const seen = read.filter((x) => x !== null);
-  const top = best(seen.map((x) => x.to));
-  const far = best(seen.map((x) => x.went));
-  const way = best(seen.map((x) => x.travel));
+  if (read.every((x) => x === null)) return read.map(() => null);
+  const top = best(read.map((x) => x?.to ?? null));
+  const far = best(read.map((x) => x?.went ?? null));
+  const way = best(read.map((x) => x?.travel ?? null));
   return read.map((x) => (x === null || !(far > 0) || !(way > 0) ? null : clamp(Math.max(1 - (top - x.to) / far, x.travel / way))));
 }
 

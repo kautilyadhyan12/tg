@@ -6470,10 +6470,14 @@ Engine 2.3.0; every camera file's version up by one. **Where 13.10.3, 13.10.6, 1
   the rule as it was. On 6,660 proper sets of twelve made of the videos' own reps in a chance order, 24 score under 90 (14 by the old rule, 35 held to
   the first three alone); of the tired reps 96 in 100 lose, 2 by the old rule.
 - **The way back** (`RepDrive.before`, `WayBack`): the next rep to begin on an arm tells the highest the drive was read since the furthest point of
-  that arm's rep before, since only then is that way back over. Null where its readings broke off for longer than a break may be.
+  that arm's rep before, since only then is that way back over. Null where its readings broke off beside that highest for longer than a break may
+  be, and where the rep was taken as back (the elbow straight) while the picture gave no forearm and the 3D points read it half way up. Of 4,251
+  proper reps with another after them, 305 are so.
 - **Read in the score** (`cameTo`, `backsOf`): up to the next COUNTED rep, whatever lay between (an arm wobbling on its slow way down was taken for
   another movement for a picture, half way); two ways, each rep having the kinder: where it came back to, as a share of how far the reps go, and
-  how far it travelled from its own furthest point; against the set's first reps, as above, alike reps only. **Not compared:** the set's last rep
+  how far it travelled from its own furthest point; against the set's first reps by their order, as above, alike reps only: one unread among them is
+  left out, never made up for by a later one (on Kd's phone the first of nine curls was lost so, and the short ones after it lost next to nothing).
+  **Not compared:** the set's last rep
   (the weight is then put down), one before a turn or a moved phone, one whose way back or furthest point the camera lost.
 - **Range is the lower of its two ends**; no fifth part, so the report keeps its four counts. A movement's file gains `quality.back`: its room (0.10
   for each: 95 in 100 proper reps come back to within 0.001 to 0.062 of the first ones) and two or three words with what to do next time, for the
@@ -6488,10 +6492,11 @@ Engine 2.3.0; every camera file's version up by one. **Where 13.10.3, 13.10.6, 1
 | Proof (the `quality` part on GitHub) | Result |
 |---|---|
 | 222 proper sets as filmed | 217 score 100, 221 score 90 or more, the least 85: as before |
-| the same under the 14 held replays, 3,010 runs | 2,953 the same score, 3,000 within 5 points; 2 under 80, the same lunge |
-| how far proper reps come back, under every replay, 2,639 reps | 95 in 100 within 0.026 of the first ones, 99 in 100 within 0.054 |
+| the same under the 14 held replays, 3,010 runs | 2,951 the same score, 3,000 within 5 points; 2 under 80, the same lunge |
+| how far proper reps come back, under every replay, 3,946 reps | 95 in 100 within 0.022 of the first ones, 99 in 100 within 0.042; one past 0.10 |
+| the phone's own pictures of 221 proper sets | 220 within 5 points of the laptop's; under 90 only the lunge, the front raise and the thruster of before |
 | every rep from the fourth on three tenths less deep | 137 of 164 lose 10 points or more; the first three nothing |
-| every rep from the fourth on stopping a quarter short of the top | passed in 0.3 s, 47 of 56 lose 10 points or more; held there, 44 of 60; the first three nothing |
+| every rep from the fourth on stopping a quarter short of the top | passed in 0.3 s, 50 of 59 lose 10 points or more; held there, 45 of 62; the first three nothing |
 | proper sets done four times over | under 90: the video that jumps, and one hip thrust whose video is cut before her hips are down |
 
 **What it cannot tell:** a set short of the top from its very first rep; the last rep's way back; a calf raise whose heels stop a little short of the floor (1.5 cm: 0

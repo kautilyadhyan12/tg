@@ -34,6 +34,8 @@ interface Arms {
   /** Each upper arm's lean from hanging, degrees. */
   leftUpper?: number | null;
   rightUpper?: number | null;
+  /** The left forearm is read in 3D alone: the picture gives nothing of it. */
+  leftIn3D?: boolean;
 }
 
 interface Rep {
@@ -54,8 +56,8 @@ interface Played {
 
 /** `fresh`: the frame at which a new person is in the picture; `clock`: the time each frame is given at, from the drawn
  *  time (a clock that goes back). */
-function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; clock?: (t: number) => number; exercise?: ExerciseCamera } = {}): Played {
-  const m = new MovementMatcher(CURL, MATCH_LIMITS, how.exercise ?? null);
+function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; clock?: (t: number) => number; exercise?: ExerciseCamera; movement?: Movement } = {}): Played {
+  const m = new MovementMatcher(how.movement ?? CURL, MATCH_LIMITS, how.exercise ?? null);
   const reps: Rep[] = [];
   const late: number[] = [];
   const form: string[][] = [];
@@ -68,7 +70,7 @@ function play(shape: (t: number) => Arms, until = 7000, how: { fresh?: number; c
     const fresh = how.fresh !== undefined && drawn === Math.round(Math.ceil(how.fresh / STEP) * STEP * 10) / 10;
     const a = shape(drawn);
     const given = new Map<string, Reading>([
-      ["left forearm lean", reading(a.left)],
+      ["left forearm lean", a.leftIn3D === true ? { ...reading(a.left), flat: null, shown: null, off: null } : reading(a.left)],
       ["right forearm lean", reading(a.right)],
       // The elbow opens as the forearm hangs: 175 degrees hanging, about 60 at the top of a full curl.
       ["left elbow", reading(a.left === null ? null : 175 - 0.85 * (a.left - 5))],
@@ -188,11 +190,20 @@ describe("each rep tells how far its own arm's rep before it came back (65k, `Re
     expect(told(p)).toEqual([["left", []], ["left", [["left", 0, -20]]]]);
   });
 
-  it("lost on the way back for longer than a break may be, the arm may have come further: nothing is said of it; a flicker loses nothing", () => {
-    const ats = [1500, 4500];
-    const lost = (from: number, ms: number) => play((t) => ({ left: t >= from && t < from + ms ? null : arm(ats, [45, 20])(t), right: null }), 7500);
-    expect(told(lost(3600, 400))).toEqual([["left", []], ["left", [["left", 0, null]]]]);
-    expect(told(lost(3600, 100))).toEqual([["left", []], ["left", [["left", 0, -45]]]]);
+  it("lost beside the furthest it was seen to come back, for longer than a break may be, the arm may have come further: nothing is said of it", () => {
+    const lost = (from: number, ms: number, next = 4500) => told(play((t) => ({ left: t >= from && t < from + ms ? null : arm([1500, next], [45, 20])(t), right: null }), 7500));
+    // From before it was all the way back until the next curl is about to begin.
+    expect(lost(3300, 480, 3800)).toEqual([["left", []], ["left", [["left", 0, null]]]]);
+    // A flicker, a loss on the way before it was back, or one once it had rested there: how far it came was seen.
+    for (const [from, ms] of [[3300, 100], [2700, 400], [3700, 400]] as const) expect([from, lost(from, ms)]).toEqual([from, [["left", []], ["left", [["left", 0, -45]]]]]);
+  });
+
+  it("taken as back by the straight elbow with the forearm half way up: told as it was, but not where the picture gave no forearm and 3D alone reads it there (Kd's incline curler on the phone)", () => {
+    const movement: Movement = { ...CURL, drive: { ...CURL.drive, read: "either" } };
+    const rest = (in3D: boolean) => play((t) => ({ left: arm([1500, 4500], [60, 20])(t), right: null, leftIn3D: in3D && t > 2900 && t < 4400 }), 7500, { movement });
+    expect([rest(false).count, rest(true).count]).toEqual([2, 2]);
+    expect(told(rest(false))).toEqual([["left", []], ["left", [["left", 0, -60]]]]);
+    expect(told(rest(true))).toEqual([["left", []], ["left", [["left", 0, null]]]]);
   });
 
   it("a new person, or a clock that went back, has no rep before", () => {

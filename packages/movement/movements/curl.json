@@ -204,7 +204,7 @@
       "room": 0.1,
       "said": "Arms not straightened",
       "next": "Lower the weight until your arms are straight.",
-      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (93 reps of 4 sets), never under 0.1."
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (96 reps of 4 sets), never under 0.1."
     },
     "tempo": {
       "full": 0.6,

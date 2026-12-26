@@ -79,6 +79,7 @@ describe("range: as far as the set's own first reps", () => {
     ["and hides no shallow rep", [{}, {}, {}, { stood: 1.6 }, { went: 0.35 }], [100, 100, 100, 100, 50]],
     ["a rep whose furthest the camera did not see loses nothing", [{}, {}, {}, { went: 0.2, furthestSeen: false }], [100, 100, 100, 100]],
     ["and is no mark for the others", [{ went: 0.9, furthestSeen: false }, { went: 0.9, furthestSeen: false }, {}, {}], [100, 100, 100, 100]],
+    ["nor do the tired ones after it stand in for it among the first", [{ furthestSeen: false }, {}, {}, ...times(7, { went: 0.35 })], [100, 100, 100, ...times(7).map(() => 61)]],
     ["how far it went not read at all", [{}, {}, { went: null }], [100, 100, 100]],
     ["no rep's read", times(3, { went: null }), [100, 100, 100]],
     ["the phone moved, or the person turned, and every rep after it reads shorter", [...times(3), ...times(3, { went: 0.3, place: 1 })], [100, 100, 100, 100, 100, 100]],
@@ -113,6 +114,10 @@ describe("range: and as far back as the set's first reps came (65k)", () => {
     ["the camera lost it on the way back: it may have come further", [...times(3), { to: null }, {}], [100, 100, 100, 100, 100]],
     ["or on the way back after a wobble", [...times(3), { to: 0.7 }, { verdict: "other", to: null }, {}], [100, 100, 100, 100, 100]],
     ["one it lost is no mark for the others", [{ to: null }, {}, {}, { to: 0.85 }, {}], [100, 100, 100, 50, 100]],
+    // On Kd's phone the first of nine curls was lost so, and the six not straightened after the third lost next to nothing.
+    ["and the short ones after it never stand in for it among the first", [{ to: null }, {}, {}, ...times(6, { to: 0.85 }), {}], [100, 100, 100, ...times(6).map(() => 65), 100]],
+    ["none of the first five read: the first that were are the mark", [...times(5, { to: null }), {}, {}, {}, { to: 0.85 }, {}], [...times(8).map(() => 100), 50, 100]],
+    ["one of the first five read, and that one far too tall: it is no mark alone", [{ to: null }, { to: 1.6 }, ...times(3, { to: null }), ...times(5)], times(10).map(() => 100)],
     ["how far it went not seen: nothing is known of its way back either", [...times(3), { to: 0.7, furthestSeen: false }, {}], [100, 100, 100, 100, 100]],
     ["one of the first three stopped short: the others are the mark", [{ to: 0.85 }, {}, {}, {}], [50, 100, 100, 100]],
     ["one start read far too tall lifts nobody's mark", [{}, { to: 1.6 }, {}, {}, {}], [100, 100, 100, 100, 100]],
