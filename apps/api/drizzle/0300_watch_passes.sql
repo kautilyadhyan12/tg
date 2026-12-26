@@ -11,6 +11,10 @@ ALTER TABLE "run_removed_ids" ADD COLUMN "started_at" timestamp with time zone;-
 ALTER TABLE "run_removed_ids" ADD COLUMN "ended_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "run_removed_ids" ADD COLUMN "counted" boolean;--> statement-breakpoint
 ALTER TABLE "run_removed_ids" ADD CONSTRAINT "run_removed_ids_times_check" CHECK (("started_at" IS NULL AND "ended_at" IS NULL AND "counted" IS NULL) OR ("started_at" IS NOT NULL AND "ended_at" IS NOT NULL AND "ended_at" >= "started_at" AND "counted" IS NOT NULL));--> statement-breakpoint
+-- A person's deleted runs by when they were, in place of by the person alone: looked through beside each of their gym
+-- workouts from an app.
+CREATE INDEX "run_removed_ids_user_started_idx" ON "run_removed_ids" USING btree ("user_id","started_at");--> statement-breakpoint
+DROP INDEX "run_removed_ids_user_idx";--> statement-breakpoint
 -- The time and weight a scale's app saved, kept once the person has changed that weigh-in, so another app's copy of the same
 -- weighing is still known.
 ALTER TABLE "body_measurements" ADD COLUMN "app_measured_at" timestamp with time zone;--> statement-breakpoint

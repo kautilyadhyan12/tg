@@ -135,7 +135,7 @@ export const runRemovedIds = pgTable(
     counted: boolean("counted"),
   },
   (t) => [
-    index("run_removed_ids_user_idx").on(t.userId),
+    index("run_removed_ids_user_started_idx").on(t.userId, t.startedAt), // 0300, in place of the person alone
     check(
       "run_removed_ids_times_check",
       sql`(${t.startedAt} IS NULL AND ${t.endedAt} IS NULL AND ${t.counted} IS NULL) OR (${t.startedAt} IS NOT NULL AND ${t.endedAt} IS NOT NULL AND ${t.endedAt} >= ${t.startedAt} AND ${t.counted} IS NOT NULL)`,

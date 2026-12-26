@@ -538,6 +538,8 @@ describe("a run is never lost to what the phone remembers of it", () => {
     const own = w.bring(false);
     await vi.waitFor(() => { expect(asks).toBe(1); });
     const pressed = w.allow();
+    // Not before the press has got as far as asking for a look of its own.
+    await new Promise((ok) => setTimeout(ok, 10));
     letGo();
     expect(await own).toBeNull();
     expect(await pressed).toBe("on");
