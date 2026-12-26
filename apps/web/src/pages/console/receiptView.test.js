@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orgWords } from '@app/shared';
-import { cancelledLine, noAddressLine, receiptButtonLabel, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptPrintHtml, receiptTitle } from './receiptView';
+import { cancelledLine, noAddressLine, receiptButtonLabel, receiptChargesTax, receiptDay, receiptLines, receiptNotes, receiptPayer, receiptPerson, receiptPrintHtml, receiptRegisteredName, receiptTitle } from './receiptView';
 
 // A RECEIPT'S WORDS (ROADMAP 18g-i): every line a printed receipt says, from what the
 // server sends. Amounts are worked by hand: Texas's 8.25% on $50.00 is $4.13; India's GST
@@ -45,6 +45,7 @@ describe('receiptLines', () => {
     expect(drawn(off)).toEqual([
       'Gold Monthly, 15 Oct – 14 Nov 2026 | $50.00',
       'Discount: First month 20 | −$10.00',
+      'Subtotal | $40.00',
       'Sales tax 8.25% | $3.30',
       'Total | $43.30',
       'Paid by cash | $43.30',
@@ -76,6 +77,7 @@ describe('receiptLines', () => {
       'Gold Monthly, 15 Oct – 14 Nov 2026 | ₹2,000.00',
       'Total | ₹2,000.00',
       'Includes GST 18% | ₹305.08',
+      'Before tax | ₹1,694.92',
       'Paid by bank transfer | ₹2,000.00',
     ]);
     expect(drawn({ ...gst, method: 'upi' }).at(-1)).toBe('Paid by UPI | ₹2,000.00');
@@ -96,6 +98,7 @@ describe('receiptLines', () => {
     expect(drawn(sale())).toEqual([
       '2 × Water at $2.50 each | $5.00',
       'Discount: Staff 20 | −$1.00',
+      'Subtotal | $4.00',
       'Sales tax 8.25% | $0.33',
       'Total | $4.33',
       'Paid by card at the desk | $4.33',
@@ -135,9 +138,9 @@ describe('the rest of a receipt', () => {
     expect(cancelledLine(refund({ cancelled: true }))).toBe('Voided. This refund no longer counts.');
   });
 
-  it('the notes: refunds against a payment, and who took it', () => {
-    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000 }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (refund receipt #13).', 'Taken by Sam.']);
-    expect(receiptNotes(refund())).toEqual(['Given back by Sam.']);
+  it('the notes: refunds against a payment', () => {
+    expect(receiptNotes(payment({ refunds: [{ number: 13, on: '2026-10-16', amountMinor: 1000 }] }))).toEqual(['$10.00 given back on 16 Oct 2026 (refund receipt #13).']);
+    expect(receiptNotes(refund())).toEqual([]);
     expect(receiptNotes(sale({ by: null }))).toEqual([]);
     expect(receiptNotes(sale({ by: null, refunds: [{ number: 44, on: '2026-10-16', amountMinor: 250 }] }))).toEqual(['$2.50 given back on 16 Oct 2026 (refund receipt #44).']);
   });
@@ -155,11 +158,13 @@ describe('the receipt on paper', () => {
     expect(html.startsWith('<!doctype html>')).toBe(true);
     expect(html).toContain('<title>Receipt #12 · Iron Works</title>');
     expect(html).toContain('<div class="gym">Iron Works</div><div class="addr">12 High Street</div><div class="kind">Receipt</div>');
-    expect(html).toContain('<tr><td>Receipt no.</td><td>12</td></tr><tr><td>Date</td><td>15 Oct 2026</td></tr><tr><td>For</td><td>Maya Patel</td></tr>');
+    expect(html).toContain('<tr><td>Receipt no.</td><td>12</td></tr><tr><td>Date</td><td>15 Oct 2026</td></tr><tr><td>For</td><td>Maya Patel</td></tr></table>');
+    // Nobody who works there is named, on paper or on screen (Kd, 2026-12-26).
+    for (const paper of [html, receiptPrintHtml(payment({ by: 'Sam Desk' }))]) expect(paper).not.toMatch(/Staff|Sam/);
     expect(html).toContain(
       '<tbody><tr><td>Gold Monthly, 15 Oct – 14 Nov 2026</td><td class="amt">$50.00</td></tr><tr><td>Sales tax 8.25%</td><td class="amt">$4.13</td></tr><tr class="total"><td>Total</td><td class="amt">$54.13</td></tr><tr class="strong"><td>Paid by cash</td><td class="amt">$54.13</td></tr></tbody>',
     );
-    expect(html).toContain('<div class="notes"><p>$10.00 given back on 16 Oct 2026 (refund receipt #13).</p><p>Taken by Sam.</p></div>');
+    expect(html).toContain('<div class="notes"><p>$10.00 given back on 16 Oct 2026 (refund receipt #13).</p></div>');
     expect(html).not.toContain('class="cancel"');
   });
 
@@ -217,12 +222,66 @@ describe('a sale of several products (18q)', () => {
       { name: 'Water', quantity: 1, unitPriceMinor: 200, amounts: { listedMinor: 200, discount: null, taxes: tax(15, true, 'VAT', 8000), totalMinor: 200 } },
       { name: 'Towel', quantity: 1, unitPriceMinor: 540, amounts: { listedMinor: 540, discount: null, taxes: tax(40, true, 'VAT', 8000), totalMinor: 540 } },
     ];
-    expect(drawn(sale({ lines: inside, totalMinor: 740, method: 'card_at_desk' }))).toEqual(['1 × Water | $2.00', '1 × Towel | $5.40', 'Total | $7.40', 'Includes VAT 8% | $0.55', 'Paid by card at the desk | $7.40']);
+    expect(drawn(sale({ lines: inside, totalMinor: 740, method: 'card_at_desk' }))).toEqual(['1 × Water | $2.00', '1 × Towel | $5.40', 'Total | $7.40', 'Includes VAT 8% | $0.55', 'Before tax | $6.85', 'Paid by card at the desk | $7.40']);
   });
 
   it('a refund names the product it was for', () => {
     const refunded = sale({ lines, totalMinor: 1227, refunds: [{ number: 52, on: '2026-10-16', amountMinor: 541, item: 'Towel' }] });
     expect(receiptNotes(refunded)[0]).toBe('$5.41 given back for Towel on 16 Oct 2026 (refund receipt #52).');
+  });
+});
+
+describe('the business and its taxes (30a-i)', () => {
+  const taxed = (over = {}) => ({ registeredName: 'Iron House Fitness Inc.', taxNumbers: [{ label: 'GST/HST number', value: '123456789 RT0001' }, { label: 'QST number', value: '1234567890 TQ0001' }], ...over });
+  const item = (name, minor, taxes) => ({ name, quantity: 1, unitPriceMinor: minor, amounts: { listedMinor: minor, discount: null, taxes, totalMinor: minor + taxes.reduce((n, t) => n + (t.included ? 0 : t.minor), 0) } });
+  const GST = { name: 'GST', pcm: 5000, included: false, minor: 50 };
+  const QST = { name: 'QST', pcm: 9975, included: false, minor: 100 };
+
+  it('on paper: the name it is registered under, its address, each tax number under its own name, then what the paper is', () => {
+    const html = receiptPrintHtml(payment({ gym: { ...common.gym, ...taxed() } }));
+    expect(html).toContain(
+      '<div class="gym">Iron Works</div><div class="legal">Iron House Fitness Inc.</div><div class="addr">12 High Street</div><div class="legal">GST/HST number 123456789 RT0001</div><div class="legal">QST number 1234567890 TQ0001</div><div class="kind">Receipt</div>',
+    );
+    // The same name twice is said once.
+    expect(receiptRegisteredName(payment({ gym: { ...common.gym, ...taxed({ registeredName: ' iron works ' }) } }))).toBeNull();
+    expect(receiptRegisteredName(payment())).toBeNull();
+    const typed = receiptPrintHtml(payment({ gym: { ...common.gym, ...taxed({ registeredName: '<b>x</b>', taxNumbers: [{ label: '<i>L</i>', value: '1' }] }) } }));
+    expect(typed).not.toMatch(/<b>x|<i>L/);
+  });
+
+  it('a tax invoice is called one, on the screen and on paper; a refund never is', () => {
+    const invoice = payment({ document: 'tax_invoice' });
+    expect(receiptTitle(invoice)).toBe('Tax invoice #12');
+    expect(receiptPrintHtml(invoice)).toContain('<div class="kind">Tax invoice</div>');
+    expect(receiptPrintHtml(invoice)).toContain('<td>Invoice no.</td><td>12</td>');
+    expect(receiptTitle(payment({ document: 'receipt' }))).toBe('Receipt #12');
+    expect(receiptTitle(refund({ document: 'receipt' }))).toBe('Refund receipt #13');
+  });
+
+  it('a sale of several products where any was taxed says what each was charged, and which were not', () => {
+    const mixed = sale({ lines: [item('Towel', 1000, [GST, QST]), item('Banana', 200, [])], totalMinor: 1350 });
+    expect(receiptLines(mixed).slice(0, 2)).toEqual([
+      { label: '1 × Towel', amount: '$10.00', mark: 'GST 5%, QST 9.975%' },
+      { label: '1 × Banana', amount: '$2.00', mark: 'No tax' },
+    ]);
+    expect(receiptPrintHtml(mixed)).toContain('<td>1 × Banana<div class="mark">No tax</div></td>');
+    // Nothing taxed: nothing to tell apart.
+    const plain = sale({ lines: [item('Water', 300, []), item('Banana', 200, [])], totalMinor: 500 });
+    expect(receiptLines(plain).some((l) => 'mark' in l)).toBe(false);
+  });
+
+  it('whether it charged tax: a sale by any product of it, a payment by its own, a rate of 0 and a refund never', () => {
+    expect(receiptChargesTax(sale({ lines: [item('Banana', 200, []), item('Towel', 1000, [GST])] }))).toBe(true);
+    expect(receiptChargesTax(payment())).toBe(true);
+    expect(receiptChargesTax(payment({ amounts: { listedMinor: 5000, discount: null, taxes: [], totalMinor: 5000 } }))).toBe(false);
+    expect(receiptChargesTax(sale({ lines: [item('Banana', 200, [{ ...GST, minor: 0 }])] }))).toBe(false);
+    expect(receiptChargesTax(refund())).toBe(false);
+  });
+
+  it('as the phone app still draws it, none of this is there', () => {
+    const mixed = sale({ lines: [item('Towel', 1000, [GST]), item('Banana', 200, [])], totalMinor: 1250 });
+    expect(receiptLines(mixed, { taxDetail: false })[0]).toEqual({ label: '1 × Towel', amount: '$10.00' });
+    expect(receiptLines(sale(), { taxDetail: false }).map((l) => l.label)).not.toContain('Subtotal');
   });
 });
 

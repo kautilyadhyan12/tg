@@ -10,6 +10,7 @@ import {
   chargeChoices,
   rateChangeNote,
   chargedWords,
+  rateLeavesOut,
   draftFromProduct,
   emptyProductDraft,
   personOption,
@@ -546,8 +547,12 @@ describe('products and tax', () => {
     expect(productRow(water(), NO_TAX, 'GBP')).toBe('$1.99 · priced in USD: save its price in GBP to sell it · stock not counted');
   });
   it('a tax rate form', () => {
-    expect(emptyRateDraft()).toEqual({ id: null, name: '', rate: '' });
-    expect(draftFromRate(rate())).toEqual({ id: 'r1', name: 'Sales tax', rate: '8.25' });
+    expect(emptyRateDraft()).toEqual({ id: null, name: '', rate: '', number: null });
+    expect(draftFromRate(rate())).toEqual({ id: 'r1', name: 'Sales tax', rate: '8.25', number: null });
+    // Its number is sent only once somebody has typed in its box; emptied, it is taken off (30a-i).
+    expect(rateBody({ name: 'GST', rate: '5', number: null })).toEqual({ name: 'GST', pcm: 5000 });
+    expect(rateBody({ name: 'GST', rate: '5', number: ' 555 ' })).toEqual({ name: 'GST', pcm: 5000, number: '555' });
+    expect(rateBody({ name: 'GST', rate: '5', number: '' })).toEqual({ name: 'GST', pcm: 5000, number: '' });
     expect(rateProblems({ name: ' GST ', rate: '18' })).toEqual({});
     expect(rateBody({ name: ' GST ', rate: ' 18 ' })).toEqual({ name: 'GST', pcm: 18000 });
     expect(rateBody({ name: 'Sales tax', rate: '8.25' })).toEqual({ name: 'Sales tax', pcm: 8250 });
@@ -607,9 +612,21 @@ describe('products and tax', () => {
       { id: 'p1', name: 'Water', on: false, note: 'Also charges VAT 20%' },
       { id: 'p2', name: 'Towel', on: true, note: 'Also charges VAT 20%' },
     ]);
-    expect(chargedWords(rate(), ['Gold'], 'memberships')).toBe('Sales tax 8.25% is now charged on Gold.');
-    expect(chargedWords(rate(), ['A', 'B', 'C', 'D', 'E'], 'memberships')).toBe('Sales tax 8.25% is now charged on A, B, C and 2 more.');
-    expect(chargedWords(rate(), [], 'products')).toBe('Sales tax 8.25% is now charged on no products.');
+    expect(chargedWords(rate(), ['Gold'])).toBe('Sales tax 8.25% is now charged on Gold.');
+    expect(chargedWords(rate(), ['A', 'B', 'C', 'D', 'E'])).toBe('Sales tax 8.25% is now charged on A, B, C and 2 more.');
+    expect(chargedWords(rate(), [])).toBe('Sales tax 8.25% is not charged on anything now.');
+  });
+  it('what a rate leaves out: every mix of products, membership types and memberships already sold', () => {
+    for (const [products, membershipTypes, memberships, words] of [
+      [0, 0, 0, null],
+      [2, 0, 0, 'Not charged on any membership.'],
+      [2, 0, 3, 'Not charged on new memberships.'],
+      [0, 1, 0, 'Not charged on any product.'],
+      [0, 1, 3, 'Not charged on any product.'],
+      [0, 0, 3, null],
+      [2, 1, 0, null],
+      [2, 1, 3, null],
+    ]) expect([products, membershipTypes, memberships, rateLeavesOut(rate({ products, membershipTypes, memberships }))]).toEqual([products, membershipTypes, memberships, words]);
   });
   it('what a rate is charged on, and why one in use is not removed', () => {
     expect(rateUses(rate())).toBe('Not charged on anything yet.');
@@ -622,7 +639,7 @@ describe('products and tax', () => {
     );
   });
   it('what the gym’s tax is, in one sentence', () => {
-    expect(taxLine(NO_TAX)).toBe('You charge no tax. Add a tax rate if you need to charge one.');
+    expect(taxLine(NO_TAX)).toBe('You charge no tax yet. Press Add a tax if you need to charge one.');
     expect(taxLine(TEXAS)).toBe('Tax is added on top of the price of each product and membership that charges it.');
     expect(taxLine(UK)).toBe('Your prices include the tax. Each sale and each bill shows how much of it is tax.');
   });

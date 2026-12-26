@@ -108,6 +108,17 @@ describe("the Business Terms and the Data Processing Agreement say only what KWA
     expect(clause(dpa, "5.2")).toContain("notifying the Account Owner by email");
   });
 
+  it("the business answers for the taxes it enters, KWAZO gives no tax advice, and its own tax numbers are the one government number it may enter (30a-i)", () => {
+    const taxes = clause(businessTerms(), "4.4");
+    expect(taxes).toContain("Customer is responsible for the tax names, tax rates, and tax numbers that it enters into the Services and for the taxes that it charges its Members");
+    expect(taxes).toContain("KWAZO calculates tax from the rates that Customer enters, and does not provide tax advice");
+    const prohibited = clause(businessTerms(), "5.3");
+    expect(prohibited).toContain("government identification numbers");
+    expect(prohibited).toContain("Customer's own business tax registration numbers, entered to be shown on its receipts, are permitted.");
+    // The sentence owners are emailed with names the clause that changed, and the one the version before it added.
+    expect(BUSINESS_DOCUMENTS.businessTerms.changes).toMatch(/Section 4\.4.*Section 5\.6/);
+  });
+
   it("the Billing Staff promised the inactive-business emails are the people the sweep emails, from one list of permissions", () => {
     const definition = clause(businessTerms(), "15.3");
     expect(Object.keys(BILLING_STAFF_WORDS).sort()).toEqual([...GYM_GONE_NOTICE_PRIVILEGES].sort());

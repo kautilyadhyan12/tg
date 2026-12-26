@@ -16,6 +16,7 @@ import {
 } from "./memberBills.js";
 import { SALE_VOID_REASON_WORDS } from "./register.js";
 import { SALE_REFUND_REASON_WORDS } from "./saleRefunds.js";
+import { taxNumberLabel, type TaxNumber } from "./taxNumbers.js";
 import type { OrgPrivilege } from "./orgs.js";
 
 /** Who may take the file (Kd, 2026-10-16: "owner and whoever owner allows"): the owner, and
@@ -99,6 +100,8 @@ export const PAYMENTS_FILE_HEADINGS = [
   "Amount counted",
   "Status",
   "Recorded by",
+  // The business's own, as that receipt shows them (30a-i).
+  "Tax numbers on receipt",
 ] as const;
 
 /** One line as the database holds it, before it is put in words. */
@@ -137,6 +140,8 @@ export interface PaymentLineRow {
   /** For a payment or sale: what refunds standing against it gave back, any day. */
   refundedMinor: number;
   by: string | null;
+  /** The business's tax numbers on this receipt (30a-i); none for one from before it saved any. */
+  taxNumbers: readonly TaxNumber[];
 }
 
 /** One line of the file in words and signed numbers. */
@@ -158,6 +163,7 @@ export interface PaymentLine {
   countedMinor: number;
   status: string;
   by: string;
+  taxNumbers: string;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -234,6 +240,7 @@ export function paymentLine(row: PaymentLineRow): PaymentLine {
     countedMinor: row.voided ? 0 : sign * row.amountMinor,
     status,
     by: row.by ?? "",
+    taxNumbers: row.taxNumbers.map((n) => `${taxNumberLabel(n)} ${n.value}`).join("; "),
   };
 }
 

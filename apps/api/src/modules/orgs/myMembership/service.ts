@@ -28,6 +28,7 @@ import {
   myCancelWays,
   myCancelledLine,
   myMembershipResponseSchema,
+  receiptForPhone,
   receiptSchema,
   type HeldMembershipItem,
   type MembershipTerm,
@@ -35,7 +36,7 @@ import {
   type MyMembershipCancel,
   type MyMembershipResponse,
   type MyPurchase,
-  type Receipt,
+  type ReceiptForPhone,
 } from "@app/shared";
 import type { Sql } from "postgres";
 import { dayInTz } from "../../gamification/streak.js";
@@ -208,7 +209,7 @@ export async function getMyMembership(deps: MyMembershipDeps, userId: string, gy
  *  404 alike for every other, for one staff voided (the lists leave those out too) and for one
  *  the gym does not have, so a member learns nothing of anybody else's. The member of staff who
  *  took it is not named. */
-export async function getMyReceipt(deps: MyMembershipDeps, userId: string, gymId: string, number: number, limit: Limit): Promise<Receipt | null> {
+export async function getMyReceipt(deps: MyMembershipDeps, userId: string, gymId: string, number: number, limit: Limit): Promise<ReceiptForPhone | null> {
   const reader = await readerOr404(deps, gymId, userId);
   if (!(await limit())) return null;
   const missing = new OrgsError(404, "receipt_not_found", RECEIPT_WORDS.receipt_not_found);
@@ -225,5 +226,5 @@ export async function getMyReceipt(deps: MyMembershipDeps, userId: string, gymId
   if (!theirs) throw missing;
   const [row, gym] = await Promise.all([receipts.readReceipt(deps.sql, gymId, number), receipts.gymOnReceipt(deps.sql, gymId)]);
   if (row === null || gym === null || row.cancelled) throw missing;
-  return receiptSchema.parse({ ...row, by: null, gym });
+  return receiptForPhone(receiptSchema.parse({ ...row, by: null, gym }));
 }

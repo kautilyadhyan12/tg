@@ -42,6 +42,25 @@ const page = (over = {}) => ({ today: '2026-10-17', currency: 'USD', tax: ON_TOP
 const line = (productId, quantityText = '1', discountId = '') => ({ productId, quantityText, discountId });
 const view = (lines, over = {}) => basketView({ who: 'walkin', person: null, ...over, page: page(over.page), lines });
 
+describe("Japan's one rounding for each rate (30a-i)", () => {
+  // Three things at ¥105 with 10% on top: ¥31.5 of tax on ¥315, so ¥32, where three roundings of ¥10.5 make ¥33.
+  const yen = (id) => product({ id, name: id, priceMinor: 105, currency: 'JPY', taxRateIds: ['c'] });
+  const shop = { currency: 'JPY', tax: { included: false, rates: [rate('c', 'Consumption tax', 10000)] }, products: [yen('a'), yen('b'), yen('c')] };
+  const three = [line('a'), line('b'), line('c')];
+
+  it('the page asks for what the server will, line by line and in all', () => {
+    const jp = view(three, { page: shop, country: 'JP' });
+    expect(jp.summary.totalMinor).toBe(347);
+    const body = basketBody(jp, { requestKey: 'k', entryId: null, method: 'cash' });
+    expect(body.lines.map((l) => l.totalMinor)).toEqual([116, 115, 116]);
+    expect(body.lines.reduce((n, l) => n + l.totalMinor, 0)).toBe(body.totalMinor);
+  });
+
+  it('nowhere else', () => {
+    for (const country of ['US', 'CA', 'IN', null]) expect(view(three, { page: shop, country }).summary.totalMinor, String(country)).toBe(348);
+  });
+});
+
 describe('adding products', () => {
   it('a new product is a line of its own; the same product again is one more on its line, never past its stock', () => {
     let lines = addToBasket([], WATER);

@@ -1013,6 +1013,13 @@ describe('Create a gym', () => {
 // ── The gym ─────────────────────────────────────────────────────────────────
 
 describe('The gym', () => {
+  it("Details names the currency this business's own prices are in, never the one KWAZO is paid in (Kd, 2026-12-26)", async () => {
+    orgService.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, country: 'CA', currencyDisplay: 'USD' }], formerOrgs: [] } });
+    drawOverview();
+    const details = within(await screen.findByRole('region', { name: 'Details' }));
+    expect(details.getByText('Currency').nextSibling.textContent).toBe('CAD');
+  });
+
   it('shows the join code read back from the server, not remembered from creation', async () => {
     drawOverview();
     // Scoped to the HERO card: since the management panel landed the code also

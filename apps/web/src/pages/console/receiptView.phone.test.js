@@ -4,7 +4,8 @@ import { receiptLines, receiptNotes } from './receiptView';
 import { receiptLines as phoneLines, receiptNotes as phoneNotes } from '../../../../mobile/src/screens/gym/membershipView.ts';
 
 // The phone's My membership prints a receipt with its own copy of these rules (Stage 5 item 16c). The two never
-// differ: every kind of receipt, read through the server's own shape, gives the same lines and notes on both.
+// differ: every kind of receipt, read through the server's own shape, gives the same lines and notes on both, but for
+// what 30a-i added to the browser's (`taxDetail`), which the phone shows from item 16e.
 
 const common = {
   number: 12,
@@ -80,7 +81,7 @@ describe("the phone's receipt lines are the browser's", () => {
   for (const [name, raw] of Object.entries(CASES)) {
     it(name, () => {
       const receipt = receiptSchema.parse(raw);
-      expect(phoneLines(receipt)).toEqual(receiptLines(receipt));
+      expect(phoneLines(receipt)).toEqual(receiptLines(receipt, { taxDetail: false }));
       expect(phoneNotes(receipt)).toEqual(receiptNotes(receipt));
     });
   }

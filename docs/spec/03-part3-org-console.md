@@ -3956,9 +3956,11 @@ the app never picks one.
 - **The Tax box** is one box drawn on Sell and on Memberships (under the price list): its
   rates, what each is charged on, Add a tax rate, Change, Remove, and how the tax is
   charged. Changed by whoever may change prices. A new percentage is charged on sales and
-  bills from then on; one already made keeps its own. Each rate has **Choose memberships**
-  (on Sell, **Choose products**): a tick list of what charges it, saved in one press, and
-  opened by itself under a rate just added. A rate is removed only once no product,
+  bills from then on; one already made keeps its own. Each rate has **Choose what's
+  taxed**: one box, the same on both pages, that ticks the products and the memberships that
+  charge it, saved in one press, and opened by itself under a rate just added. Its line says
+  what it is charged on and, where it is charged on only one of the two, what it leaves out
+  ("Charged on 1 product. Not charged on any membership."; Kd, 2026-12-25, 30a-i). A rate is removed only once no product,
   type or membership in use charges it, and the box says what still does.
 - **A product and a membership type each pick a rate or No tax.** A new product starts on
   the gym's rate where it has exactly one; a new type starts on No tax. A rate can be added
@@ -4696,7 +4698,8 @@ were read for later launches. The page Kd read: https://claude.ai/artifact/LozrQ
 
 ### 14.9 Tax numbers on receipts (ROADMAP Stage 2 item 30; `rulings/2026-12-25-web-jobs-plan.md`)
 
-*(ADDED 2026-12-25 as a plan; nothing is built. 30a then 30b in the web folder, 30c in feature folder 1 as Stage 5
+*(ADDED 2026-12-25 as a plan. 30a is two jobs since that day: 30a-i, described under "What 30a-i built" below, and
+30a-ii, everything here that is India's own. Where that part and the plan differ, that part stands. 30b in the web folder, 30c in feature folder 1 as Stage 5
 item 16e, 30d the two extra passes. Each job's own plan reads the tax office's page again before any code.)*
 
 Kd asked for "GST billing" and "GST-compliant invoices for india", then what the United States and Canada need. A
@@ -4725,7 +4728,7 @@ of them works out a rate, and no help page of theirs was found that prints a tax
 
 **30a. The business's tax numbers, and India's tax invoice.**
 - **Where.** Settings, in the box that holds the business's postal address (the one a receipt already asks for):
-  **Tax numbers**, up to three. Each is a kind picked from the country's own list, and the number: India **GSTIN** ·
+  **Tax numbers**, up to three (no limit of three since 2026-12-26). Each is a kind picked from the country's own list, and the number: India **GSTIN** ·
   Canada **GST/HST number**, **QST number**, **PST number** · the United Kingdom, Ireland, France and Spain **VAT
   number** · Australia **ABN** · Japan **Registration number** · the United States **Tax ID** · and **Other**, with a
   label of its own of up to 30 characters. Saved by whoever may change the business's details. The job's plan says
@@ -4760,6 +4763,69 @@ of them works out a rate, and no help page of theirs was found that prints a tax
   missing address.
 - **The app never picks a rate**, as today (18b-iii). Tax sites report India's rate for gyms, fitness centres and yoga
   at 5% with no input tax credit since 22 September 2025, 18% before: the business types its own.
+
+**What 30a-i built** (`rulings/2026-12-25-30a-i.md`).
+- **One Taxes box, the same on Sell › Tax and Memberships › Tax, and nowhere else** (Kd, 2026-12-26). Settings has
+  nothing about tax. The box has two parts and holds every number a receipt shows, three kinds and no other.
+  - **Shown on every receipt.** The business's own tax number, by its country's name (GSTIN, Tax ID, GST/HST number,
+    VAT number, NIF, ABN, Registration number), typed once with its **Registered name**; a business with none reads
+    whether its receipts need one ("Receipts that charge GST should show your GSTIN."; in the United States only "Add it if your receipts
+    should show your Tax ID.", with no word on whether one is required, which differs by State and city). It is the business's, never a tax's: no tax renamed or removed moves it or takes it
+    off (`ownNumberOf`), and taking it off asks first. Under it, its **licence numbers** (an FSSAI licence, a business
+    license), five at most, each with a name of its own of up to 30 characters and the line "A licence number. Not a
+    tax."; the form says it is printed at the top of every receipt, under the address, and charges nothing. A licence
+    number is never a tax's, whatever it is called, and a name that is a tax number's ("GSTIN", "QST number") is refused
+    there (`label_is_tax_number`). Each is saved by itself, by whoever may change the business's details; everybody
+    else reads them.
+  - **Taxes you charge**, with Add a tax beside its heading. A tax holds its name, its percentage and its number, asked together and shown on its row. A
+    tax of the business's own registration (CGST, SGST, IGST; HST; Sales tax) shows the business's own number, already
+    filled in, under that number's name; a second registration's (QST, PST) and a tax with a name of the business's own
+    ("City tax number") have their own, which is renamed with the tax and goes when it is removed, in the same step on
+    the server (`numberOfTax`, `followTaxes`). An empty number is never a reason a tax cannot be saved. The
+    business's own number is never taken off from a tax's form: emptied there it stays, and the form says to press Edit
+    beside it under "Shown on every receipt". Whoever may change prices but not the business's details sees the numbers
+    and is told who can change them; whoever may change the details but not prices changes the numbers there.
+  - A number taken off is said so in its place ("GSTIN 27AAACI4798L3ZW removed. New receipts won't show it. Receipts
+    you've already given keep it."), never "Saved".
+  - Numbers changed on another page meanwhile: the save is refused, the box shows the newest, and what was typed stays;
+    a licence that is no longer in the list closes its form and the list says why. A tax's form sends the number it
+    opened with (`numberWas`), and the server refuses it (409 `tax_moved_on`) where the tax's is no longer that, so a
+    page left open never puts an older number back. What a form opened with is kept from when it opened: the page reads again whenever the window is come back to.
+    Search's "Tax numbers" and the owners' email open the box on Sell. Kinds: India GSTIN · Canada GST/HST, QST, PST ·
+    the United Kingdom, Ireland and France VAT number · Spain NIF or VAT number · Australia ABN · Japan Registration
+    number · the United States Tax ID.
+- **What is refused:** anything but letters, digits, spaces, hyphens, full stops and slashes; a GSTIN whose State or
+  check character is wrong; the same number twice (Spain's NIF and VAT number are one); another country's kind, but for
+  one it already had; and a **Social Security number** (three digits, two and four, or a number called one, anywhere;
+  in the United States also nine digits with no hyphen, which are asked for as 12-3456789, and of a licence as it is
+  printed on the licence). The digits are looked for in every NAME a receipt prints too: the registered name, a
+  licence's name and a tax's name. A tax number is never added as a licence: by the names real receipts give it ("VAT
+  Reg. No.", "N° TVA", "GST Registration No.", "A.B.N.", "EIN", "Federal Tax ID"), and in India by a GSTIN's shape. A
+  number the business already had, unchanged, is not judged again (a business that moved country is not locked out),
+  but for what is certainly a Social Security number. One rule for the page and the server: `readTaxDetails`.
+- **Which registration a tax is under** (`numberKindOfTax`): by the words real receipts use for it, on their own or
+  among others ("V.A.T.", "13% HST", "Ontario HST", "Goods and services tax", "消費税", "TVQ"); never by the words
+  number, registration, ID or tax alone.
+- **Kept by the day.** A save writes a new row of `gym_tax_details` and never changes one; each payment, refund and sale
+  keeps the row its business had when it took its number, under the same lock. The database refuses another business's.
+- **The receipt:** the registered name, the address, each number under its label. "Tax invoice" in Australia, where GST
+  was charged and the ABN was held; a bill paid in parts has it on the receipt that finishes it. In a sale of several
+  products where any was taxed, each says its taxes or "No tax" (New York's rule; the United Kingdom's and Japan's for
+  more than one rate). "Subtotal" before a tax added on top, where something else stands above it; "Before tax" where
+  the prices hold it.
+- **Japan:** a rate's tax is rounded once for the whole sale (`basketAmounts`).
+- **A missing number** of the country's own is asked for on a receipt that charged tax, only of whoever may add it,
+  never in the United States. A receipt already given is said to stay as it was.
+- **A person's own name** is asked of whoever's account still has the name it was made with (the front of their email, or
+  "New User"): of an owner in Create your organisation, of staff on their invitation, and of anybody else once, as they open
+  a business ("What's your name?"). It is changed in **Your name**, in Your account. **A receipt names nobody who works
+  there**; Sell's list and the payments download say who took each payment.
+- **Every owner is emailed** when one changes, and Staff activity says which (the registered name, the licence numbers, the tax numbers); neither repeats the number.
+- Saving a business's details is limited to 120 an hour for a person, and 600 for a business at one address.
+- **The payments download** has a last column, "Tax numbers on receipt".
+- **The member's receipt in the phone app** is sent without any of this until Stage 5 item 16e.
+- **Business Terms version 3**, Section 4.4: the business is responsible for its tax names, rates and numbers, and KWAZO
+  gives no tax advice.
 
 **30b. A buyer's company tax number, and tax for the accountant.**
 - On a person's page, with their details: **Their company's tax number**, optional, with the same list of kinds. It is

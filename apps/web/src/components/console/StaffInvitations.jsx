@@ -5,16 +5,19 @@ import { orgWords, staffRoleWord, withArticle } from '@app/shared';
 import { formatJoinedAt } from '../../pages/console/consoleView';
 import { abilityLabels } from '../../pages/console/staffView';
 import { refreshConsoleOrgs } from '../../pages/console/consoleOrgs';
+import { useOwnName } from '../../pages/console/useOwnName';
 import { errorText, orgService } from '../../api/orgsApi';
+import OwnNameField from './OwnNameField';
 
 // "YOU'RE INVITED TO HELP RUN {GYM}" (Part 3 §10.3; ROADMAP 4a-i): the staff invitations
 // waiting for the signed-in address, on the console's front page. Accept opens that gym's
 // console; No thanks tells the owner. Accepting makes nobody a member: it opens the
 // console only, which the card says. Drawn in the third look (V5-d, board `Orgs`): a box of
-// its own above the organisations, its one orange answer Accept.
+// its own above the organisations, its one orange answer Accept. Somebody whose name nobody has typed yet types it here
+// (30a-i), so their team never sees the front of their email.
 
 
-function InvitationCard({ invitation, onAnswered }) {
+function InvitationCard({ invitation, own, onAnswered }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(null);
   const [problem, setProblem] = useState(null);
@@ -27,9 +30,14 @@ function InvitationCard({ invitation, onAnswered }) {
   const titleId = `invite-${invitation.id}`;
 
   const accept = async () => {
+    if (own.missing !== null) {
+      setProblem(own.missing);
+      return;
+    }
     setBusy('accept');
     setProblem(null);
     try {
+      await own.save();
       const res = await orgService.acceptStaffInvitation(invitation.id);
       refreshConsoleOrgs();
       navigate(`/console/${res.data.gym.slug}`);
@@ -85,6 +93,12 @@ function InvitationCard({ invitation, onAnswered }) {
             : ` The invitation works until ${formatJoinedAt(invitation.expiresAt)}.`}
         </p>
 
+        {own.asked ? (
+          <div className="w-full" style={{ maxWidth: 360 }}>
+            <OwnNameField own={own} disabled={busy !== null} onTyped={() => setProblem(null)} />
+          </div>
+        ) : null}
+
         {problem !== null ? (
           <p role="alert" className="c-err c-invite-p">
             {problem}
@@ -110,11 +124,12 @@ function InvitationCard({ invitation, onAnswered }) {
 
 /** The boxes, or nothing when there are none. `invitations` is the server's list. */
 export default function StaffInvitations({ invitations, onAnswered }) {
+  const own = useOwnName();
   if (invitations.length === 0) return null;
   return (
     <div className="c-stack-s">
       {invitations.map((invitation) => (
-        <InvitationCard key={invitation.id} invitation={invitation} onAnswered={onAnswered} />
+        <InvitationCard key={invitation.id} invitation={invitation} own={own} onAnswered={onAnswered} />
       ))}
     </div>
   );
