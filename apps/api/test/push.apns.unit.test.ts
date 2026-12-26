@@ -5,6 +5,7 @@
 import { generateKeyPairSync, type KeyObject } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import http2 from "node:http2";
+import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import jwt from "jsonwebtoken";
@@ -13,7 +14,7 @@ import { z } from "zod";
 import { loadConfig } from "../src/config.js";
 import { createApnsSender, readAppleKey, type AppleKey, type AppleSender } from "../src/modules/push/apns.adapter.js";
 import { pushSendersFrom } from "../src/modules/push/start.js";
-import { createPushRouter, type PushMessage, type PushSender } from "../src/modules/push/sender.js";
+import { NO_KEY_SENDER, REST_AFTER, restingSender, type PushMessage, type PushResult } from "../src/modules/push/sender.js";
 
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const key: AppleKey = { keyId: "ABC123DEFG", teamId: "TEAM456XYZ", privateKey };
@@ -185,6 +186,45 @@ describe("createApnsSender", () => {
     expect(apple.asked).toHaveLength(3);
   });
 
+  // The two passes, H4: a network that drops a connection with no word leaves it open here. Through a relay that stops
+  // passing anything on the connections it has, while a new one passes as ever.
+  it("a connection to Apple that goes silent is let go at the first wait: the next send opens another and is taken", async () => {
+    const apple = await fakeApple();
+    const target = new URL(apple.services.ios);
+    const pairs: [net.Socket, net.Socket][] = [];
+    const relay = net.createServer((near) => {
+      const far = net.connect(Number(target.port), target.hostname);
+      near.pipe(far);
+      far.pipe(near);
+      near.on("error", () => far.destroy());
+      far.on("error", () => near.destroy());
+      pairs.push([near, far]);
+    });
+    await new Promise<void>((resolve) => relay.listen(0, "127.0.0.1", resolve));
+    const at = relay.address();
+    if (at === null || typeof at === "string") throw new Error("no port");
+    const url = `http://127.0.0.1:${String(at.port)}`;
+    const sender = createApnsSender({ key, topic: "com.kwazo.app", now: () => new Date("2026-12-26T06:30:00Z"), services: { ios: url, "ios-sandbox": url }, timeoutMs: 300 });
+    open.push({ sender, apple });
+    try {
+      expect(await sender.send(message)).toBe("sent");
+      for (const [near, far] of pairs) {
+        near.unpipe(far);
+        far.unpipe(near);
+        near.pause();
+      }
+      expect(await Promise.all([sender.send(message), sender.send(message)])).toEqual(["failed", "failed"]);
+      expect(await Promise.all([sender.send(message), sender.send(message)])).toEqual(["sent", "sent"]);
+      expect(pairs).toHaveLength(2);
+    } finally {
+      for (const [near, far] of pairs) {
+        near.destroy();
+        far.destroy();
+      }
+      relay.close();
+    }
+  });
+
   it("Apple's service unreachable is a failure, and the next send tries again", async () => {
     const sender = createApnsSender({ key, topic: "com.kwazo.app", now: () => new Date(), services: { ios: "http://127.0.0.1:9", "ios-sandbox": "http://127.0.0.1:9" }, timeoutMs: 2000 });
     try {
@@ -250,22 +290,68 @@ describe("readAppleKey", () => {
   });
 });
 
-describe("createPushRouter", () => {
-  it("an Android address goes to Firebase, an iPhone's to Apple; a platform whose key the server lacks is a failure, kept", async () => {
-    const went: string[] = [];
-    const named = (name: string): PushSender => ({
-      send: (m) => {
-        went.push(`${name}:${m.platform}`);
-        return Promise.resolve("sent");
-      },
-    });
-    const both = createPushRouter({ android: named("firebase"), apple: named("apple") });
-    for (const platform of ["android", "ios", "ios-sandbox"] as const) expect(await both.send({ ...message, platform })).toBe("sent");
-    expect(went).toEqual(["firebase:android", "apple:ios", "apple:ios-sandbox"]);
-    const androidOnly = createPushRouter({ android: named("firebase"), apple: null });
-    expect(await androidOnly.send(message)).toBe("failed");
-    const appleOnly = createPushRouter({ android: null, apple: named("apple") });
-    expect(await appleOnly.send({ ...message, platform: "android" })).toBe("failed");
+// The two passes, H3: one service not answering cost its run 10 seconds for every ten people.
+describe("restingSender", () => {
+  const stand = (answers: PushResult[]) => {
+    const clock = { at: Date.parse("2026-12-26T06:30:00Z") };
+    let asked = 0;
+    const sender = restingSender({ send: () => Promise.resolve(answers[asked++] ?? "sent") }, () => new Date(clock.at));
+    return { clock, sender, asked: () => asked };
+  };
+  const many = async (sender: { send: (m: PushMessage) => Promise<PushResult> }, n: number) => {
+    const got: PushResult[] = [];
+    for (let i = 0; i < n; i += 1) got.push(await sender.send(message));
+    return got;
+  };
+
+  it("after five sends running not taken, nobody is asked for a minute; then it is asked again", async () => {
+    const { clock, sender, asked } = stand(Array<PushResult>(REST_AFTER).fill("failed"));
+    expect(await many(sender, 100)).toEqual([...Array<PushResult>(5).fill("failed"), ...Array<PushResult>(95).fill("unasked")]);
+    expect([asked(), sender.resting()]).toEqual([5, true]);
+    clock.at += 60_000;
+    expect(sender.resting()).toBe(false);
+    expect(await many(sender, 2)).toEqual(["sent", "sent"]);
+  });
+
+  it("still not taking them, it rests two minutes, four, eight, and never longer; one taken starts again at a minute", async () => {
+    const { clock, sender } = stand([...Array<PushResult>(30).fill("failed"), "sent", ...Array<PushResult>(5).fill("failed")]);
+    const rests: number[] = [];
+    const restNow = async () => {
+      await many(sender, 5);
+      let minutes = 0;
+      while (sender.resting()) {
+        clock.at += 60_000;
+        minutes += 1;
+      }
+      rests.push(minutes);
+    };
+    for (let i = 0; i < 6; i += 1) await restNow();
+    expect(rests).toEqual([1, 2, 4, 8, 8, 8]);
+    expect(await sender.send(message)).toBe("sent");
+    await restNow();
+    expect(rests.at(-1)).toBe(1);
+  });
+
+  it.each<PushResult>(["sent", "gone"])("four not taken and one %s, again and again, never rest it", async (answer) => {
+    const { sender, asked } = stand(Array.from({ length: 50 }, (_, i): PushResult => (i % 5 === 4 ? answer : "failed")));
+    await many(sender, 50);
+    expect([asked(), sender.resting()]).toEqual([50, false]);
+  });
+
+  it("ten sent at once to a service that never answers are one wait and one rest, not ten", async () => {
+    const { apple, sender } = await setUp(Array<Answer>(40).fill("hold"), undefined, 200);
+    const clock = { at: Date.parse("2026-12-26T06:30:00Z") };
+    const resting = restingSender(sender, () => new Date(clock.at));
+    const startedAt = Date.now();
+    for (let i = 0; i < 10; i += 1) await Promise.all(Array.from({ length: 10 }, () => resting.send(message)));
+    expect(apple.asked).toHaveLength(10);
+    expect(Date.now() - startedAt).toBeLessThan(1_500);
+    clock.at += 60_000;
+    expect(resting.resting()).toBe(false);
+  });
+
+  it("a kind of phone with no key: nobody is asked, and it always rests", async () => {
+    expect([await NO_KEY_SENDER.send(message), NO_KEY_SENDER.resting?.()]).toEqual(["unasked", true]);
   });
 });
 
@@ -311,16 +397,15 @@ describe("the worker's sender, made from its settings", () => {
   const appleSettings = { APNS_KEY_FILE: appleFile, APNS_KEY_ID: "ABC123DEFG", APNS_TEAM_ID: "TEAM456XYZ" };
 
   it("no key set: nothing is sent at all", () => {
-    expect(pushSendersFrom(none, { now: () => new Date() })).toEqual({ sender: null, android: false, apple: null });
+    expect(pushSendersFrom(none, { now: () => new Date() }).senders).toEqual({ android: null, iphone: null });
   });
 
   it("Apple's three set: an iPhone's notification goes to Apple, as KWAZO, signed with that key and team", async () => {
     const fake = await fakeApple();
     const made = pushSendersFrom({ ...none, ...appleSettings }, { now: () => new Date(), appleServices: fake.services });
-    open.push({ sender: { send: () => Promise.resolve("failed"), close: () => made.apple?.close() }, apple: fake });
-    expect(made.android).toBe(false);
-    expect(await made.sender?.send(message)).toBe("sent");
-    expect(await made.sender?.send({ ...message, platform: "android" })).toBe("failed");
+    open.push({ sender: { send: () => Promise.resolve("failed"), close: made.close }, apple: fake });
+    expect(made.senders.android).toBeNull();
+    expect(await made.senders.iphone?.send(message)).toBe("sent");
     const asked = fake.asked[0];
     expect(fake.asked).toHaveLength(1);
     expect(header(asked, "apns-topic")).toBe("com.kwazo.app");
@@ -328,11 +413,20 @@ describe("the worker's sender, made from its settings", () => {
     expect(jwt.decode(signInOf(asked), { complete: true })?.header).toMatchObject({ kid: "ABC123DEFG" });
   });
 
-  it("Firebase's alone: Android's are sent, an iPhone's is a failure that keeps its address", async () => {
+  it("each kind of phone's own sender rests by itself: Apple silent, Android's is still asked", async () => {
+    const fake = await fakeApple(Array<Answer>(20).fill("hold"));
+    const made = pushSendersFrom({ ...appleSettings, FIREBASE_SERVICE_ACCOUNT_FILE: firebaseFile }, { now: () => new Date(), appleServices: fake.services, appleTimeoutMs: 100 });
+    open.push({ sender: { send: () => Promise.resolve("failed"), close: made.close }, apple: fake });
+    const iphone = made.senders.iphone;
+    if (iphone === null) throw new Error("no sender");
+    await Promise.all(Array.from({ length: 10 }, () => iphone.send(message)));
+    expect([await iphone.send(message), iphone.resting?.(), made.senders.android?.resting?.()]).toEqual(["unasked", true, false]);
+    expect(fake.asked).toHaveLength(10);
+  });
+
+  it("Firebase's alone: an iPhone's has none", () => {
     const made = pushSendersFrom({ ...none, FIREBASE_SERVICE_ACCOUNT_FILE: firebaseFile }, { now: () => new Date() });
-    expect(made.android).toBe(true);
-    expect(made.apple).toBeNull();
-    expect(await made.sender?.send(message)).toBe("failed");
+    expect([made.senders.android === null, made.senders.iphone]).toEqual([false, null]);
   });
 
   it("a key file that is not Apple's stops the worker at boot", () => {

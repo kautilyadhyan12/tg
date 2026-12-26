@@ -1040,7 +1040,7 @@ export async function softDeleteUser(
       await tx`
         INSERT INTO sign_in_revokes (provider, sealed_token)
         SELECT 'apple', token FROM unnest(${appleTokens.map((t) => t.sealed)}::text[]) AS t(token)`;
-      await tx`UPDATE auth_identities SET sealed_refresh_token = NULL WHERE user_id = ${userId} AND sealed_refresh_token IS NOT NULL`;
+      await tx`UPDATE auth_identities SET sealed_refresh_token = NULL, token_at = NULL WHERE user_id = ${userId} AND sealed_refresh_token IS NOT NULL`;
     }
     return { email: row.email, displayName: row.display_name, leftGymIds: closed.map((c) => c.gym_id) };
   });

@@ -413,21 +413,24 @@ export async function findUserIdByAuthIdentity(
 /** Keeps Apple's locked token on the person's Apple link (41k-i), under their account's row: an account deleted at this
  *  instant either waits for this and finds the token, or has already gone, and then the token is owed to Apple at once.
  *  So is one whose link was dropped meanwhile. A token it replaces is owed to Apple when it was another grant's
- *  (`oweReplaced`); the same grant's goes with the newest. "kept", or "owed". */
+ *  (`oweReplaced`); the same grant's goes with the newest. Newest by when each sign-in was made (`signedInAt`), not by
+ *  when Apple answered: one that arrives after a newer sign-in's was kept is dropped, never kept over it, and never given
+ *  back, which could end the grant the newer one stands on (the two passes, L2). "kept", "older" or "owed". */
 export async function keepAppleToken(
   sql: Sql,
-  input: { userId: string; subject: string; sealed: string; oweReplaced?: boolean },
-): Promise<"kept" | "owed"> {
+  input: { userId: string; subject: string; sealed: string; signedInAt: Date; oweReplaced?: boolean },
+): Promise<"kept" | "older" | "owed"> {
   return await sql.begin(async (tx) => {
     const people = await tx<{ status: string }[]>`SELECT status FROM users WHERE id = ${input.userId} FOR SHARE`;
     if (people[0]?.status === "active") {
-      const links = await tx<{ id: string; sealed: string | null }[]>`
-        SELECT id, sealed_refresh_token AS sealed FROM auth_identities
+      const links = await tx<{ id: string; sealed: string | null; newer: boolean }[]>`
+        SELECT id, sealed_refresh_token AS sealed, COALESCE(token_at > ${input.signedInAt}, false) AS newer FROM auth_identities
         WHERE user_id = ${input.userId} AND provider = 'apple' AND subject = ${input.subject}
         FOR UPDATE`;
       const link = links[0];
       if (link !== undefined) {
-        await tx`UPDATE auth_identities SET sealed_refresh_token = ${input.sealed} WHERE id = ${link.id}`;
+        if (link.sealed !== null && link.newer) return "older";
+        await tx`UPDATE auth_identities SET sealed_refresh_token = ${input.sealed}, token_at = ${input.signedInAt} WHERE id = ${link.id}`;
         if (link.sealed !== null && input.oweReplaced === true) await oweAppleForgets(tx, [link.sealed]);
         return "kept";
       }
@@ -454,8 +457,8 @@ export async function oweAppleForgets(tx: TransactionSql, sealed: readonly strin
 }
 
 /** Create a user with NO password: password_hash / hash_algo stay NULL
- *  (identity.ts: both nullable). Google sign-in and the email-code door both
- *  create accounts this way. null = email already taken (23505), or held for the
+ *  (identity.ts: both nullable). The email-code door creates accounts this way, and a Google or Apple
+ *  sign-in as `createLinkedUser`. null = email already taken (23505), or held for the
  *  14 days its account may undo a Change email back to it, so the service
  *  re-resolves instead. */
 export async function createPasswordlessUser(
@@ -477,6 +480,43 @@ export async function createPasswordlessUser(
   }
 }
 
+/** A new account by Google or Apple, in ONE transaction: the account, the link and the address's proof, or nothing. Null
+ *  where the address is taken or held (as `createPasswordlessUser`), or another account took this link at the same
+ *  instant: the caller looks again and finds it. Made apart, one Apple id signing in twice at once with two addresses
+ *  left two accounts (the two passes, L6). */
+export async function createLinkedUser(
+  sql: Sql,
+  input: { email: string; displayName: string; markerHash: string; link: { provider: string; subject: string } },
+): Promise<string | null> {
+  class LinkTaken extends Error {}
+  try {
+    return await sql.begin(async (tx) => {
+      const rows = await tx<{ id: string }[]>`
+        INSERT INTO users (email, display_name)
+        SELECT ${input.email}, ${input.displayName}
+        WHERE NOT EXISTS (
+          SELECT 1 FROM email_changes
+          WHERE old_email = ${input.email} AND undone_at IS NULL AND ended_at IS NULL AND expires_at > now())
+        RETURNING id`;
+      const userId = rows[0]?.id;
+      if (userId === undefined) return null;
+      const linked = await tx`
+        INSERT INTO auth_identities (user_id, provider, subject)
+        VALUES (${userId}, ${input.link.provider}, ${input.link.subject})
+        ON CONFLICT (provider, subject) DO NOTHING
+        RETURNING id`;
+      if (linked.length === 0) throw new LinkTaken();
+      await tx`
+        INSERT INTO one_time_tokens (user_id, purpose, token_hash, expires_at, used_at)
+        VALUES (${userId}, 'verify_email', ${input.markerHash}, now(), now())`;
+      return userId;
+    });
+  } catch (err) {
+    if (err instanceof LinkTaken || isUniqueViolation(err)) return null;
+    throw err;
+  }
+}
+
 /** Marks an account's email verified by writing a CONSUMED verify_email
  *  token — the exact shape isEmailVerified() derives from (DECISIONS
  *  2026-07-11: users has NO verified column). Google asserts the email, and a
@@ -488,7 +528,8 @@ export async function recordVerifiedEmail(
   userId: string,
   /** The address just proved. False, with nothing written, when the account no longer holds it
    *  (a Change email committed after the sign-in found the account by it: item 19's
-   *  data-integrity pass, H1 and L2) or is no longer active; the caller looks the address up again. */
+   *  data-integrity pass, H1 and L2) or is no longer active, or when `link` is another account's (the
+   *  two passes over the iPhone's sign-in, L6); the caller looks the address up again. */
   email: string,
   markerHash: string,
   /** A sign-in's link (Google), written in the proof's own transaction: a request cut
@@ -505,6 +546,7 @@ export async function recordVerifiedEmail(
         INSERT INTO auth_identities (user_id, provider, subject)
         VALUES (${userId}, ${link.provider}, ${link.subject})
         ON CONFLICT (provider, subject) DO NOTHING`;
+      if (!(await holdsLink(tx, userId, link))) return false;
     }
     const proved = await tx<{ one: number }[]>`
       SELECT 1 AS one FROM one_time_tokens
@@ -679,13 +721,28 @@ async function holdsAddress(tx: TransactionSql, userId: string, address: string 
   return rows.length > 0;
 }
 
+/** A Google or Apple sign-in's own link, as the session's transaction checks it. */
+export interface SignInLink {
+  provider: string;
+  subject: string;
+}
+
+/** Whether this link is still this account's. Asked under the account's row (`holdsAddress`), which Undo this change and
+ *  Change email take before they drop a link: a sign-in that read the link before one of them begins nothing after it
+ *  (the two passes, H1: a stranger's Apple sign-in outlived the owner's Undo). */
+async function holdsLink(tx: TransactionSql, userId: string, link: SignInLink): Promise<boolean> {
+  const rows = await tx`
+    SELECT 1 FROM auth_identities WHERE provider = ${link.provider} AND subject = ${link.subject} AND user_id = ${userId}`;
+  return rows.length > 0;
+}
+
 /** What a sign-in that began writes: the new sign-in alert's id, or null for none (signInAlerts/repo.ts). */
 export interface SessionBegun {
   alertId: string | null;
 }
 
-/** A browser sign-in, begun only while the account holds `address` (`holdsAddress`); null, with
- *  nothing written, otherwise. `seen`: the browser, for the new sign-in alert, in the same transaction. */
+/** A browser sign-in, begun only while the account holds `address` (`holdsAddress`) and, by Google, its `link`
+ *  (`holdsLink`); null, with nothing written, otherwise. `seen`: the browser, for the new sign-in alert, in the same transaction. */
 export async function insertRefreshToken(
   sql: Sql,
   input: {
@@ -698,11 +755,14 @@ export async function insertRefreshToken(
     userAgent: string | null;
     /** The sign-in page's "Shared computer" tick: its 30 minutes start now. */
     sharedComputer: boolean;
+    /** The Google link it is made by; null for any other door. */
+    link: SignInLink | null;
   },
   seen: SignInSeen | null = null,
 ): Promise<SessionBegun | null> {
   return await sql.begin(async (tx) => {
     if (!(await holdsAddress(tx, input.userId, input.address))) return null;
+    if (input.link !== null && !(await holdsLink(tx, input.userId, input.link))) return null;
     await tx`
       INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, ip, user_agent, shared_computer, last_used_at)
       VALUES (${input.userId}, ${input.familyId}, ${input.tokenHash}, ${input.expiresAt},
@@ -724,6 +784,8 @@ export async function startPhoneSession(
     userId: string;
     /** The address the sign-in found the account by: nothing is begun once it no longer holds it. */
     address: string | null;
+    /** The Google or Apple link it is made by: nothing is begun once the account no longer has it. Null for a code. */
+    link: SignInLink | null;
     familyId: string;
     tokenHash: string;
     expiresAt: Date;
@@ -735,6 +797,7 @@ export async function startPhoneSession(
   return await sql.begin(async (tx) => {
     // The row lock waits out a rotation in flight on the old phone (waitOutRotations' lock).
     if (!(await holdsAddress(tx, input.userId, input.address))) return null;
+    if (input.link !== null && !(await holdsLink(tx, input.userId, input.link))) return null;
     await tx`
       UPDATE refresh_tokens SET revoked_at = now(), revoked_reason = 'signed_in_elsewhere'
       WHERE user_id = ${input.userId} AND client = 'phone' AND revoked_at IS NULL`;

@@ -4,7 +4,7 @@
 //
 // The worst thing this job could do to a real person: show one person's gym message on a phone that
 // is now signed in as somebody else, or no longer signed in at all. Those are first.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import { verifyCodePhoneResponseSchema, type PhoneSessionTokens } from "@app/shared";
@@ -13,6 +13,10 @@ import { loadConfig } from "../src/config.js";
 import { createMemoryRedis } from "../src/redis.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import type { PushMessage, PushResult, PushSender } from "../src/modules/push/sender.js";
+import { pushMinute } from "../src/modules/push/minute.js";
+import { liveTokens, saveToken } from "../src/modules/push/repo.js";
+import { startPhoneSession } from "../src/modules/auth/repo.js";
+import { NO_KEY_SENDER, type PhoneKind } from "../src/modules/push/sender.js";
 import { hourIn, sendGymMessageNotifications } from "../src/modules/push/sweep.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
@@ -631,6 +635,241 @@ d("phone notifications for a gym's messages (real Postgres)", () => {
     expect((await waiting(bina.userId))[0]?.n).toBe(1);
     await sweep(minutes(at, 1));
     expect(sentTo(binaPhone).map((m) => m.body)).toEqual(["Hello."]);
+  });
+
+  // ── The two extra passes over sign-in and notifications on iPhone (41k-iii) ──
+
+  const runFor = (phones: PhoneKind, at: Date, more: { sender?: PushSender; sizes?: { batch: number; page: number } } = {}) =>
+    sendGymMessageNotifications({ sql, sender: more.sender ?? sender, now: () => at, gymIds, phones, ...(more.sizes === undefined ? {} : { sizes: more.sizes }) });
+
+  it("H2: iPhones Apple does not take, more of them than a run holds, hold back no Android phone; one waiting longer goes too", { timeout: TIMEOUT_MS }, async () => {
+    const at = minutes(noonIndia(), 100);
+    const iphones: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const who = await phoneSignIn(email(`h2-iphone${String(i)}`));
+      await join(gymA, who.userId);
+      const token = appleAddress(`h2-${String(i)}`);
+      await giveIphoneAddress(who, token);
+      answers.set(token, "failed");
+      iphones.push(token);
+      await message(gymA, who.userId, "Apple is down.", minutes(at, -60 + i));
+    }
+    const dana = await phoneSignIn(email("h2-android"));
+    await join(gymA, dana.userId);
+    const danas = address("h2-dana");
+    await giveAddress(dana, danas);
+    await message(gymA, dana.userId, "Class at 7 pm.", minutes(at, -1));
+    const nobody = await phoneSignIn(email("h2-nophone"));
+    await join(gymA, nobody.userId);
+    await message(gymA, nobody.userId, "No phone.", minutes(at, -2));
+
+    // Two at a time, and three iPhones older than hers: her message goes in the first minute all the same.
+    const sizes = { batch: 2, page: 2 };
+    await Promise.all([runFor("android", at, { sizes }), runFor("iphone", at, { sizes })]);
+    expect(sentTo(danas).map((m) => m.body)).toEqual(["Class at 7 pm."]);
+    // Somebody with no phone is Android's run's to take off; an iPhone's never is.
+    expect((await waiting(nobody.userId))[0]?.n).toBe(0);
+    // The two asked first wait, so the next minutes reach the others: nobody is passed over for good.
+    for (let i = 1; i <= 6; i += 1) await runFor("iphone", minutes(at, i), { sizes });
+    for (const token of iphones) expect(sentTo(token).length).toBeGreaterThan(0);
+    // Apple back: each has its one message.
+    for (const token of iphones) answers.delete(token);
+    sent.length = 0;
+    for (let i = 7; i <= 19; i += 1) await runFor("iphone", minutes(at, i), { sizes });
+    expect(sent.map((m) => m.token).sort()).toEqual([...iphones].sort());
+  });
+
+  it("L7: an address its service does not take a notification for is asked again after 1, 2, 4 and 8 minutes, not every minute; the app opened there clears it", { timeout: TIMEOUT_MS }, async () => {
+    const at = minutes(noonIndia(), 120);
+    const phone = await phoneSignIn(email("l7"));
+    await join(gymA, phone.userId);
+    const token = appleAddress("l7");
+    await giveIphoneAddress(phone, token);
+    answers.set(token, "failed");
+    await message(gymA, phone.userId, "Taken too late?", minutes(at, -1));
+    const askedAt: number[] = [];
+    const tick = async (minute: number) => {
+      const before = sentTo(token).length;
+      await runFor("iphone", minutes(at, minute));
+      if (sentTo(token).length > before) askedAt.push(minute);
+    };
+    for (let i = 0; i <= 20; i += 1) await tick(i);
+    expect(askedAt).toEqual([0, 1, 3, 7, 15]);
+    // Opening the app gives the address again: the next run asks at once, and what was owed goes, once.
+    await giveIphoneAddress(phone, token);
+    answers.delete(token);
+    await tick(21);
+    await tick(22);
+    expect(askedAt).toEqual([0, 1, 3, 7, 15, 21]);
+    expect(await sql`SELECT failed_tries, try_after FROM push_tokens WHERE token = ${token}`).toEqual([{ failed_tries: 0, try_after: null }]);
+  });
+
+  it("L7: once its service takes one again, the count starts afresh", { timeout: TIMEOUT_MS }, async () => {
+    const at = minutes(noonIndia(), 145);
+    const phone = await phoneSignIn(email("l7b"));
+    await join(gymA, phone.userId);
+    const token = appleAddress("l7b");
+    await giveIphoneAddress(phone, token);
+    answers.set(token, "failed");
+    await message(gymA, phone.userId, "First.", minutes(at, -1));
+    await runFor("iphone", at);
+    expect(await sql`SELECT failed_tries FROM push_tokens WHERE token = ${token}`).toEqual([{ failed_tries: 1 }]);
+    answers.delete(token);
+    await runFor("iphone", minutes(at, 1));
+    expect(await sql`SELECT failed_tries, try_after FROM push_tokens WHERE token = ${token}`).toEqual([{ failed_tries: 0, try_after: null }]);
+  });
+
+  it("H3: a service that rests is not asked, nothing is marked, and only what is too old to tell is taken off; the other kind of phone is told", { timeout: TIMEOUT_MS }, async () => {
+    const at = minutes(noonIndia(), 150);
+    const [ios, android] = [await phoneSignIn(email("h3-ios")), await phoneSignIn(email("h3-android"))];
+    const [iosToken, androidToken] = [appleAddress("h3"), address("h3")];
+    await join(gymA, ios.userId);
+    await join(gymA, android.userId);
+    await giveIphoneAddress(ios, iosToken);
+    await giveAddress(android, androidToken);
+    await message(gymA, ios.userId, "Kept for later.", minutes(at, -1));
+    await message(gymA, android.userId, "Told now.", minutes(at, -1));
+    const old = await phoneSignIn(email("h3-old"));
+    await join(gymA, old.userId);
+    await giveIphoneAddress(old, appleAddress("h3-old"));
+    await message(gymA, old.userId, "Two days old.", minutes(at, -2 * 24 * 60));
+    // The worker's own minute, once for each kind of phone, as `worker.ts` runs it; an iPhone's with no key.
+    const log = { info: () => undefined, warn: () => undefined };
+    await Promise.all([
+      pushMinute({ sql, sender, phones: "android", now: () => at, log }),
+      pushMinute({ sql, sender: NO_KEY_SENDER, phones: "iphone", now: () => at, log }),
+    ]);
+    expect([sentTo(androidToken).map((m) => m.body), sentTo(iosToken)]).toEqual([["Told now."], []]);
+    expect([(await waiting(ios.userId))[0]?.n, (await waiting(old.userId))[0]?.n]).toEqual([1, 0]);
+    expect(await sql`SELECT failed_tries FROM push_tokens WHERE token = ${iosToken}`).toEqual([{ failed_tries: 0 }]);
+    // Apple's key in place: it goes.
+    await pushMinute({ sql, sender, phones: "iphone", now: () => minutes(at, 1), log });
+    expect(sentTo(iosToken).map((m) => m.body)).toEqual(["Kept for later."]);
+  });
+
+  it("L5: Apple's late \"gone\" never removes the address the same person has just given by signing in again", { timeout: TIMEOUT_MS }, async () => {
+    const at = minutes(noonIndia(), 170);
+    const to = email("l5");
+    const first = await phoneSignIn(to);
+    await join(gymA, first.userId);
+    const token = appleAddress("l5");
+    await giveIphoneAddress(first, token);
+    await message(gymA, first.userId, "Before.", minutes(at, -1));
+    let again: Phone | null = null;
+    const late: PushSender = {
+      send: async () => {
+        // Signed out and in again on the same iPhone while Apple's answer is on its way.
+        await signOut(first);
+        again = await phoneSignIn(to);
+        await giveIphoneAddress(again, token);
+        return "gone";
+      },
+    };
+    await runFor("iphone", at, { sender: late });
+    expect(again).not.toBeNull();
+    expect(await sql`SELECT user_id FROM push_tokens WHERE token = ${token}`).toEqual([{ user_id: first.userId }]);
+    await message(gymA, first.userId, "After.", at);
+    await runFor("iphone", minutes(at, 1));
+    expect(sentTo(token).map((m) => m.body)).toEqual(["After."]);
+  });
+
+  it("L8: two people giving one iPhone's address while the first signs in on another phone: no sign-in fails", { timeout: TIMEOUT_MS }, async () => {
+    const [meera, ravi] = [await phoneSignIn(email("l8-meera")), await phoneSignIn(email("l8-ravi"))];
+    const token = appleAddress("l8");
+    const familyOf = async (userId: string) => {
+      const [row] = await sql<{ family_id: string }[]>`SELECT family_id FROM refresh_tokens WHERE user_id = ${userId} AND client = 'phone' AND revoked_at IS NULL LIMIT 1`;
+      if (row === undefined) throw new Error("not signed in");
+      return row.family_id;
+    };
+    const ravis = await familyOf(ravi.userId);
+    const [meeraRow] = await sql<{ email: string }[]>`SELECT email::text AS email FROM users WHERE id = ${meera.userId}`;
+    const failed: string[] = [];
+    for (let i = 0; i < 80; i += 1) {
+      const meeras = await familyOf(meera.userId);
+      const save = (userId: string, familyId: string) => saveToken(sql, { userId, familyId, token, platform: "ios", now: new Date() });
+      await save(i % 2 === 0 ? ravi.userId : meera.userId, i % 2 === 0 ? ravis : meeras);
+      const all = await Promise.allSettled([
+        save(ravi.userId, ravis),
+        save(meera.userId, meeras),
+        startPhoneSession(sql, {
+          userId: meera.userId,
+          address: meeraRow?.email ?? null,
+          link: null,
+          familyId: randomUUID(),
+          tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
+          expiresAt: new Date(Date.now() + 86_400_000),
+          ip: null,
+          userAgent: null,
+        }),
+      ]);
+      for (const one of all) if (one.status === "rejected") failed.push(String(one.reason));
+    }
+    expect(failed).toEqual([]);
+  });
+
+  // THE WORST THING of the security pass (H1): a business's messages to its members handed to Apple before the agreement
+  // that names Apple is in force for that business. Every way a business can stand, on real rows.
+  describe("Apple carries a business's own notifications only once its Data Processing Agreement names Apple", () => {
+    const before = new Date("2027-01-17T12:00:00Z");
+    const day = new Date("2027-01-18T00:30:00+05:30");
+    it.each<[string, { accepted: string[]; told?: { version: string; on: string; sent: boolean } }, Date, boolean]>([
+      ["accepted version 2: at once", { accepted: ["1", "2"] }, before, true],
+      ["a business made today, which accepted 2 alone", { accepted: ["2"] }, before, true],
+      ["accepted a later version", { accepted: ["10.1"] }, before, true],
+      ["accepted 1, its owners emailed, the day before theirs", { accepted: ["1"], told: { version: "2", on: "2027-01-28", sent: true } }, new Date("2027-01-27T12:00:00Z"), false],
+      ["accepted 1, its owners emailed, on their day in its own zone", { accepted: ["1"], told: { version: "2", on: "2027-01-28", sent: true } }, new Date("2027-01-27T18:45:00Z"), true],
+      ["accepted 1, the email not gone yet, past the day", { accepted: ["1"], told: { version: "2", on: "2027-01-18", sent: false } }, day, false],
+      ["accepted 1 and told nothing, past the document's own day", { accepted: ["1"] }, day, false],
+      ["never accepted one, the day before the document's own", { accepted: [] }, before, false],
+      ["never accepted one, on the document's own day", { accepted: [] }, day, true],
+    ])("%s", { timeout: TIMEOUT_MS }, async (_how, stands, at, carried) => {
+      const phone = await phoneSignIn(email("dpa"));
+      await sql`UPDATE refresh_tokens SET expires_at = '2099-01-01' WHERE user_id = ${phone.userId}`;
+      const token = appleAddress("dpa");
+      await giveIphoneAddress(phone, token);
+      const [owner] = await sql<{ owner_user_id: string }[]>`SELECT owner_user_id FROM gyms WHERE id = ${gymB}`;
+      await sql`DELETE FROM gym_business_agreements WHERE gym_id = ${gymB}`;
+      await sql`DELETE FROM gym_business_notices WHERE gym_id = ${gymB}`;
+      for (const version of stands.accepted) {
+        await sql`INSERT INTO gym_business_agreements (gym_id, document, version, accepted_by) VALUES (${gymB}, 'data_agreement', ${version}, ${owner?.owner_user_id ?? null})`;
+      }
+      // The other document never stands in for this one.
+      await sql`INSERT INTO gym_business_agreements (gym_id, document, version, accepted_by) VALUES (${gymB}, 'business_terms', '2', ${owner?.owner_user_id ?? null})`;
+      const told = stands.told;
+      if (told !== undefined) {
+        await sql`
+          INSERT INTO gym_business_notices (gym_id, document, version, claimed_at, takes_effect_on, sent_at, recipients)
+          VALUES (${gymB}, 'data_agreement', ${told.version}, now(), ${told.on}, ${told.sent ? new Date() : null}, ${told.sent ? 1 : null})`;
+      }
+      for (const kind of ["gym_messages", "places", "comments", "payments"] as const) {
+        expect((await liveTokens(sql, phone.userId, at, kind, gymB)).map((t) => t.token)).toEqual(carried ? [token] : []);
+      }
+      // The person's own never waits on a business.
+      for (const kind of ["training", "streak", "badges", "summary"] as const) {
+        expect((await liveTokens(sql, phone.userId, at, kind, null)).map((t) => t.token)).toEqual([token]);
+      }
+    });
+
+    it("until then the member's message stays in their Inbox, Apple is not asked, and Android's goes as ever", { timeout: TIMEOUT_MS }, async () => {
+      const at = minutes(noonIndia(), 190);
+      const gym = await makeGym("Sunset Strength");
+      await sql`UPDATE gym_business_agreements SET version = '1' WHERE gym_id = ${gym}`;
+      const [ios, android] = [await phoneSignIn(email("dpa-ios")), await phoneSignIn(email("dpa-android"))];
+      const [iosToken, androidToken] = [appleAddress("dpa-ios"), address("dpa-android")];
+      await join(gym, ios.userId);
+      await join(gym, android.userId);
+      await giveIphoneAddress(ios, iosToken);
+      await giveAddress(android, androidToken);
+      for (const who of [ios, android]) await message(gym, who.userId, "Your locker code is 4471.", minutes(at, -1));
+      await Promise.all([runFor("iphone", at), runFor("android", at)]);
+      expect([sentTo(iosToken), sentTo(androidToken).map((m) => m.body)]).toEqual([[], ["Your locker code is 4471."]]);
+      expect(await sql`SELECT 1 FROM gym_member_messages WHERE user_id = ${ios.userId} AND read_at IS NULL`).toHaveLength(1);
+      // An owner accepts: the next message goes.
+      await sql`UPDATE gym_business_agreements SET version = '2' WHERE gym_id = ${gym}`;
+      await message(gym, ios.userId, "Open at 6 am.", at);
+      await runFor("iphone", minutes(at, 1));
+      expect(sentTo(iosToken).map((m) => m.body)).toEqual(["Open at 6 am."]);
+    });
   });
 
   it("two addresses given at once by one sign-in leave one", { timeout: TIMEOUT_MS }, async () => {

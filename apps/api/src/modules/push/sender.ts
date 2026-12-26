@@ -1,9 +1,15 @@
-// WHAT EVERY NOTIFICATION SENDER TAKES (ROADMAP Stage 5 items 18b-i and 41j-ii; spec Part 6 §6). The runs that tell
-// phones hand each message to one sender, which gives it to Firebase for an Android phone and to Apple for an iPhone,
-// by the platform its address was given with.
+// WHAT EVERY NOTIFICATION SENDER TAKES (ROADMAP Stage 5 items 18b-i and 41j-ii; spec Part 6 §6). Android's notifications
+// go through Firebase and an iPhone's through Apple, each kind of phone in runs of its own (41k-iii), so one service slow
+// or down never holds up, or crowds out, the other's.
 import type { PushPlatform } from "@app/shared";
 
-export type PushResult = "sent" | "gone" | "failed";
+/** `unasked`: the service is resting (`restingSender`), or the server has no key for it. As with `failed`, nothing was
+ *  told and the notification stays owed; but nobody was asked, so it counts against no address. */
+export type PushResult = "sent" | "gone" | "failed" | "unasked";
+
+/** The two kinds of phone, each told by its own runs. */
+export const PHONE_KINDS = ["android", "iphone"] as const;
+export type PhoneKind = (typeof PHONE_KINDS)[number];
 
 export interface PushMessage {
   token: string;
@@ -22,21 +28,52 @@ export interface PushMessage {
 
 export interface PushSender {
   send(message: PushMessage): Promise<PushResult>;
+  /** True while the service is not being asked: a run then leaves what is still worth telling where it is. */
+  resting?(): boolean;
 }
 
-/** An address the run reads: where to send, and through whom. */
+/** An address the run reads: where to send, through whom, the sign-in it was given under, and how many times running its
+ *  service did not take a notification for it. */
 export interface PushAddress {
   token: string;
   platform: PushPlatform;
+  familyId: string;
+  failedTries: number;
 }
 
-/** One sender for every phone. A platform whose key the server lacks is "failed", as a service that did not answer is:
- *  the address is kept, and nothing is counted as told. */
-export function createPushRouter(senders: { android: PushSender | null; apple: PushSender | null }): PushSender {
+/** This many sends running that the service did not take, and it rests. */
+export const REST_AFTER = 5;
+const REST_MOST_MINUTES = 8;
+
+/** A service that has not taken `REST_AFTER` sends running is not asked for a minute, then two, four, at most eight: a
+ *  service that does not answer costs its run one wait, never one for each person (the two passes, H3). One notification
+ *  taken, or one address called gone, starts the count again. */
+export function restingSender(sender: PushSender, now: () => Date): PushSender & { resting(): boolean } {
+  let failures = 0;
+  let rests = 0;
+  let until = Number.NEGATIVE_INFINITY;
+  const resting = () => now().getTime() < until;
   return {
-    send(message) {
-      const sender = message.platform === "android" ? senders.android : senders.apple;
-      return sender === null ? Promise.resolve("failed") : sender.send(message);
+    resting,
+    async send(message) {
+      if (resting()) return "unasked";
+      const result = await sender.send(message);
+      if (result === "failed") {
+        failures += 1;
+        // Those sent before the rest began end after it has: they neither lengthen it nor begin another.
+        if (failures >= REST_AFTER && !resting()) {
+          until = now().getTime() + Math.min(2 ** rests, REST_MOST_MINUTES) * 60_000;
+          rests += 1;
+          failures = 0;
+        }
+      } else if (result !== "unasked") {
+        failures = 0;
+        rests = 0;
+      }
+      return result;
     },
   };
 }
+
+/** For a kind of phone the server has no key for: nobody is asked, and what grows too old to tell is still taken off. */
+export const NO_KEY_SENDER: PushSender = { send: () => Promise.resolve("unasked"), resting: () => true };

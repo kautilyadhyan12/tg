@@ -25,6 +25,18 @@ export interface KeyStore {
   clear: () => Promise<void>;
 }
 
+/** This install of the app, as its own folder marks it (`thisInstall.ts`), or a test's stand-in. */
+export interface ThisInstall {
+  /** True until `mark` is made: what the key store holds may have been left by an earlier install. */
+  isNew: () => Promise<boolean>;
+  /** Made last, once nothing an earlier install left remains: an app closed, or a key store failing, before that finds
+   *  this install still new at its next open (41k-iii). One that cannot be made is tried again later. */
+  mark: () => Promise<void>;
+}
+
+/** Android's, which deletes the key store with the app. */
+export const MARKED_INSTALL: ThisInstall = { isNew: () => Promise.resolve(false), mark: () => Promise.resolve() };
+
 export type SessionState =
   | { kind: "starting" }
   /** `note`: why the sign-in screen is showing, when the person did not just open the app. */
@@ -62,9 +74,9 @@ interface SessionOptions {
   google?: AskGoogle;
   /** Apple's own box (41k-i); without one, Apple's sign-in is broken on this phone. */
   apple?: AskApple;
-  /** True once, at the first open of an install of the app (41k-i): an iPhone keeps the key store after the app is
-   *  deleted, so a sign-in found then was left by an earlier install. False when not given. */
-  firstOpen?: () => Promise<boolean>;
+  /** Whether this install of the app has been marked as opened (41k-i): an iPhone keeps the key store after the app is
+   *  deleted, so a sign-in found before then was left by an earlier install. Always marked when not given. */
+  install?: ThisInstall;
   /** The phone's own key (12f), sent with each sign-in and refresh; null when it has none. None when not given. */
   deviceKey?: () => Promise<string | null>;
   onChange: (state: SessionState) => void;
@@ -139,7 +151,7 @@ export function createSession({
   owedStore = memoryKeyStore(),
   google = () => Promise.resolve({ kind: "failed" }),
   apple = () => Promise.resolve({ kind: "failed" }),
-  firstOpen = () => Promise.resolve(false),
+  install = MARKED_INSTALL,
   deviceKey = () => Promise.resolve(null),
   onChange,
   now = Date.now,
@@ -152,6 +164,8 @@ export function createSession({
   let refreshing: { run: Promise<void>; of: PhoneKeptSession } | null = null;
   let signIns = 0;
   let here = false;
+  /** This install is not marked yet: what the key store holds may be an earlier one's. */
+  let unmarked = false;
   const leaving = new Set<LeavingListener>();
 
   /** Each listener in turn; one that fails never stops the sign-out. */
@@ -180,10 +194,18 @@ export function createSession({
     }
   };
 
-  const readKept = async (): Promise<PhoneKeptSession | null> => {
+  /** What the key store holds; undefined when it could not be read. */
+  const readStore = async (): Promise<string | null | undefined> => {
     try {
-      const written = await twice(store.read);
-      if (written === null) return null;
+      return await twice(store.read);
+    } catch {
+      return undefined;
+    }
+  };
+
+  const keptIn = (written: string | null | undefined): PhoneKeptSession | null => {
+    if (written === null || written === undefined) return null;
+    try {
       const parsed = phoneKeptSessionSchema.safeParse(JSON.parse(written));
       return parsed.success ? parsed.data : null;
     } catch {
@@ -191,18 +213,34 @@ export function createSession({
     }
   };
 
+  /** Only once the key store holds nothing an earlier install left. */
+  const markInstall = async () => {
+    if (!unmarked) return;
+    await install.mark();
+    unmarked = await install.isNew();
+  };
+
   /** Writes this sign-in to the key store. If it was left while the write was away (Sign out, or
    *  another person), the store is put back to what the phone holds now: a late write never undoes
    *  a sign-out. */
   const writeKept = async (mine: PhoneKeptSession) => {
+    let written = false;
     try {
-      await twice(() => (kept === mine ? store.write(JSON.stringify(mine)) : Promise.resolve()));
+      await twice(async () => {
+        if (kept !== mine) return;
+        await store.write(JSON.stringify(mine));
+        written = true;
+      });
     } catch {
       // Signed in for as long as the app stays open. The key store still holds the token
       // before this one, which the server takes again until this one is used.
     }
     const held = kept;
-    if (held === mine) return;
+    if (held === mine) {
+      // This install's own sign-in is all the key store holds now.
+      if (written) await markInstall();
+      return;
+    }
     try {
       await (held === null ? store.clear() : store.write(JSON.stringify(held)));
     } catch {
@@ -330,13 +368,23 @@ export function createSession({
     refreshIfDue: () => (access !== null && now() - access.at < REFRESH_DUE_MS ? Promise.resolve() : refresh()),
 
     start: async () => {
-      kept = await readKept();
-      const left = kept;
-      if ((await firstOpen()) && left !== null) {
+      const written = await readStore();
+      const left = keptIn(written);
+      kept = left;
+      unmarked = await install.isNew();
+      if (unmarked) {
         // Left by an earlier install of the app on this iPhone, whose key store Apple kept: never shown. Its sign-in is
-        // owed to the server, which ends it and sends this phone none of its notifications (41k-i).
-        await changeOwed((owed) => [...owed.filter((one) => one !== left.refreshToken), left.refreshToken]);
-        await forget();
+        // owed to the server, which ends it and sends this phone none of its notifications (41k-i). The mark comes last
+        // (41k-iii): while the key store cannot be read or emptied, or the Sign out cannot be kept as owed, this install
+        // stays new and its next open does this again.
+        kept = null;
+        if (left !== null) await changeOwed((owed) => [...owed.filter((one) => one !== left.refreshToken), left.refreshToken]);
+        const owed = left === null || (await readOwed()).includes(left.refreshToken);
+        if (written !== undefined && owed) {
+          await forget();
+          const after = await readStore();
+          if (after === null || after === "") await markInstall();
+        }
       }
       show(kept === null ? { kind: "out", note: null } : { kind: "in", user: kept.user });
       await tellOwedSignOut();
