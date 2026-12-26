@@ -33,22 +33,25 @@ import {
   appRunsInOrder,
   isAppRun,
   phoneAppRunSchema,
-  phoneAppSessionsSchema,
   phoneRouteSchema,
+  readAppSessions,
   watchRunsFileSchema,
   type AppRunRouteRequest,
   type RunDetail,
   type SaveAppRunRequest,
   type WatchRunsFile,
 } from "@app/shared";
-import type { Answer, Shape } from "../session/calls";
+import type { Shape } from "../session/calls";
 import type { Session } from "../session/session";
 import type { TextStore } from "../screens/food/outbox";
 import type { HealthLink } from "./healthLink";
 import type { HealthNative } from "./healthNative";
+import { answerSays } from "./serverSays";
 
 /** Reading a run's sessions: the one permission without which nothing comes in. */
 export const READ_EXERCISE = "android.permission.health.READ_EXERCISE";
+/** Reading how far each run was: without it a run with no route has no distance. */
+export const READ_DISTANCE = "android.permission.health.READ_DISTANCE";
 
 /** How the phone stands with Health Connect for this person: it cannot ("none"); Health Connect is to be installed or
  *  updated ("update"); not set up ("off"); set up, but Android does not let KWAZO read their runs ("blocked": the switch
@@ -84,9 +87,10 @@ export interface WatchView {
   maps: string[];
 }
 
-/** What sending one run came to. `later`: nothing could go now (no connection, signed out, too many at once, the server
- *  failing); tried again on the next look. */
-export type AppRunSent = { kind: "added" } | { kind: "had" } | { kind: "refused"; message: string } | { kind: "later" };
+/** What sending one run came to. `later`: nothing could go now (no connection, signed out, too many at once, the server too
+ *  busy); tried again on the next look. `failed`: the server failed on this one, or its answer said nothing of it: tried
+ *  again on the next look too, and the others go meanwhile (40f, L5 and L6). */
+export type AppRunSent = { kind: "added" } | { kind: "had" } | { kind: "refused"; message: string } | { kind: "failed" } | { kind: "later" };
 export type AppRunSender = (run: SaveAppRunRequest) => Promise<AppRunSent>;
 
 /** Where a run's map stands on this phone (40a-ii): nothing to ask ("none": not connected here, the run not in this
@@ -112,6 +116,11 @@ export const couldNotRead = (store: string): string => `This run couldn't be rea
 export const COULD_NOT_READ = couldNotRead(HEALTH_CONNECT);
 /** Said for a map the server would not take, where it gave none of its own reasons. */
 export const COULD_NOT_ADD_MAP = "This run's map couldn't be added.";
+
+/** This many in a row that the phone could not read or the server failed on end a look: whatever is wrong is not theirs. */
+export const FAILED_IN_A_ROW_MOST = 3;
+/** Said for a run with no distance where Android does not let KWAZO read distances: what the person can put right. */
+export const distanceOff = (store: string): string => `Allow Distance in ${store} to add this run.`;
 
 /** How long ago a look may be before coming back to the app looks again; "Check now" looks whenever pressed. */
 export const LOOK_AGAIN_MS = 5 * 60_000;
@@ -141,7 +150,8 @@ export interface WatchRuns {
   /** Allow: Android's box for runs alone, where the person is set up and runs are not allowed. What came of it. */
   allow: () => Promise<"on" | "refused">;
   /** Reads and sends the runs not brought in yet: when the app opens or comes back (`force` false, at most each
-   *  LOOK_AGAIN_MS), or on "Check now". How many were added; null where nothing was looked at. */
+   *  LOOK_AGAIN_MS), or on "Check now". How many were added; null where nothing was looked at. Asked while a look is under
+   *  way, it waits for that one and answers what it added (40f, L7). */
   bring: (force: boolean) => Promise<number | null>;
   /** KWAZO stops reading Health Connect for this person, runs and steps alike (`HealthLink.disconnect`). Runs already
    *  brought in stay. */
@@ -185,7 +195,8 @@ export function createWatchRuns(opts: {
   storeName?: string;
 }): WatchRuns {
   const { userId, native, store, send } = opts;
-  const notRead = couldNotRead(opts.storeName ?? HEALTH_CONNECT);
+  const storeName = opts.storeName ?? HEALTH_CONNECT;
+  const notRead = couldNotRead(storeName);
   const now = opts.now ?? Date.now;
   let file: WatchFile = EMPTY_FILE;
   let view: WatchView = { phase: "loading", bringing: false, added: 0, last: null, notBrought: [], stopped: false, othersHere: false, mapped: 0, maps: [] };
@@ -197,14 +208,16 @@ export function createWatchRuns(opts: {
   let ready = false;
   /** Read afresh after each wait: the person may have left meanwhile. */
   const left = (): boolean => stopped;
-  /** A look under way: a second asked meanwhile looks at nothing. */
-  let looking = false;
+  /** The look under way, and what it will answer. */
+  let looking: Promise<number | null> | null = null;
   const listeners = new Set<() => void>();
   const change = (next: Partial<WatchView>) => {
     view = { ...view, ...next };
     for (const listener of listeners) listener();
   };
   const write = async () => {
+    // Signed out: the file may be the next sign-in's by now, and this look's word of it is old (40f, L9).
+    if (stopped) return;
     const cutoff = now() - REMEMBER_MS;
     file = {
       ...file,
@@ -272,10 +285,10 @@ export function createWatchRuns(opts: {
     if (phase !== "on" || !Number.isFinite(startMs)) return { kind: "none" };
     try {
       // Health Connect lists by when a session began; a day either side holds it, whatever the phone's clock did.
-      const listed = phoneAppSessionsSchema.safeParse(await native.sessions(startMs - DAY_MS, startMs + DAY_MS));
-      if (!listed.success) return { kind: "none" };
+      const listed = readAppSessions(await native.sessions(startMs - DAY_MS, startMs + DAY_MS));
+      if (listed === null) return { kind: "none" };
       const own = native.ownApp();
-      for (const s of listed.data) {
+      for (const s of listed.sessions) {
         if (!isAppRun(s, own) || s.type !== HC_RUNNING || s.route === "none") continue;
         // Only a run THIS person brought in has this id: another person's runs on a shared phone never match.
         if ((await appRunId(userId, s.id)) === run.id) {
@@ -354,52 +367,75 @@ export function createWatchRuns(opts: {
     return await sendOne(runId, body.data);
   };
 
-  const bring = async (force: boolean): Promise<number | null> => {
-    if (stopped || native === null || looking) return null;
-    if (!force && view.last !== null && now() - view.last.at < LOOK_AGAIN_MS) return null;
-    looking = true;
+  /** The list of runs not brought in, with this one's line as it is now, or with none. */
+  const saidOf = (id: string, line: Omit<WatchFile["notBrought"][number], "id"> | null) => {
+    const others = file.notBrought.filter((one) => one.id !== id);
+    file = { ...file, notBrought: line === null ? others : [...others, { id, ...line }] };
+  };
+
+  const look = async (): Promise<number | null> => {
     // The maps the person allowed while the server could not take them go first, whether or not KWAZO still reads
     // Health Connect: they were read already.
     await sendMaps(null).catch(() => null);
     const phase = await phaseNow().catch((): WatchPhase => "none");
     if (phase !== view.phase) change({ phase });
-    if (phase !== "on" || left()) {
-      looking = false;
-      return null;
-    }
+    if (phase !== "on" || native === null || left()) return null;
     change({ bringing: true, stopped: false });
     let added = 0;
+    let had = 0;
     let stoppedShort = false;
+    let failedInARow = 0;
+    /** One that could not be read, or that the server failed on: the look goes on with the others. True: too many in a row. */
+    const failed = (): boolean => {
+      stoppedShort = true;
+      failedInARow += 1;
+      return failedInARow >= FAILED_IN_A_ROW_MOST;
+    };
     try {
       const to = now();
       const raw = await native.sessions(to - APP_RUNS_BACK_DAYS * 86_400_000, to);
       const done = new Set(file.done.map(([id]) => id));
       // The runs already answered are left out BEFORE the list is cut to the most: Health Connect lists the oldest
       // first, and a cut first read the same oldest at every look, never the newest (the re-check's N1).
-      const fresh = Array.isArray(raw) ? raw.filter((one: unknown) => !answered(one, done)) : raw;
-      const listed = phoneAppSessionsSchema.safeParse(Array.isArray(fresh) ? fresh.slice(0, APP_SESSIONS_MOST) : fresh);
+      const listed = readAppSessions(Array.isArray(raw) ? raw.filter((one: unknown) => !answered(one, done)) : raw);
       // A list that cannot be read, or one that reached the most (Android stops reading there, so newer runs may not
       // be in it), is said as a look cut short, never as "No new runs." (round one, L3).
-      if (!listed.success || (Array.isArray(raw) && raw.length >= APP_SESSIONS_MOST)) stoppedShort = true;
+      if (listed === null || listed.unread || (Array.isArray(raw) && raw.length >= APP_SESSIONS_MOST)) stoppedShort = true;
       const own = native.ownApp();
-      const runs = listed.success ? appRunsInOrder(listed.data.filter((s) => isAppRun(s, own) && !done.has(s.id))) : [];
+      const runs = listed === null ? [] : appRunsInOrder(listed.sessions.filter((s) => isAppRun(s, own) && !done.has(s.id)));
+      const granted: unknown = runs.length === 0 ? [] : await native.granted().catch((): string[] => []);
+      // Android says which kinds it lets KWAZO read; Apple never does (`unasked` is an iPhone's alone).
+      const distanceOffHere = native.unasked === undefined && Array.isArray(granted) && granted.includes(READ_EXERCISE) && !granted.includes(READ_DISTANCE);
       for (const header of runs) {
         if (left()) break;
-        const raw = await native.session(header.id);
+        let raw: unknown;
+        try {
+          raw = await native.session(header.id);
+        } catch {
+          // Health Connect would not hand this one over now.
+          if (failed()) break;
+          continue;
+        }
         // Gone since it was listed.
         if (raw === null) continue;
         const read = phoneAppRunSchema.safeParse(raw);
         if (!read.success) {
           // Said once, in the box, and never read again: the app's fault, never the person's.
           const name = appRunName(header.title, header.type === HC_RUNNING_TREADMILL, opts.nameByHour(new Date(header.startMs)));
-          const app = appNameOf(header.app, header.appName);
-          file = { ...file, done: [...file.done, [header.id, header.startMs]], notBrought: [...file.notBrought, { id: header.id, name, startMs: header.startMs, app, message: notRead }] };
+          file = { ...file, done: [...file.done, [header.id, header.startMs]] };
+          saidOf(header.id, { name, startMs: header.startMs, app: appNameOf(header.app, header.appName), message: notRead, waits: false });
           continue;
         }
         const run = read.data;
         const parts = appRunParts(run);
         const name = appRunName(run.title, parts.treadmill, opts.nameByHour(new Date(run.startMs)));
         const app = appNameOf(run.app, run.appName);
+        // No route, and no distance yet: Distance may be switched off, or its app may save the distance after the run. The
+        // server would keep nothing of it, so it is not sent; it is read again at each look until it has one (40f, H3).
+        if (parts.points.length < 2 && (parts.distanceM ?? 0) <= 0) {
+          saidOf(run.id, { name, startMs: run.startMs, app, message: distanceOffHere ? distanceOff(storeName) : APP_RUN_REFUSED.no_distance, waits: true });
+          continue;
+        }
         const zone = opts.timeZone();
         const body: SaveAppRunRequest = { runId: await appRunId(userId, run.id), name, app: { id: run.app, name: app }, ...parts, ...(zone === null ? {} : { timeZone: zone }) };
         const sent = await send(body);
@@ -407,9 +443,15 @@ export function createWatchRuns(opts: {
           stoppedShort = true;
           break;
         }
+        if (sent.kind === "failed") {
+          if (failed()) break;
+          continue;
+        }
+        failedInARow = 0;
         file = { ...file, done: [...file.done, [run.id, run.startMs]] };
         if (sent.kind === "added") added += 1;
-        if (sent.kind === "refused") file = { ...file, notBrought: [...file.notBrought, { id: run.id, name, startMs: run.startMs, app, message: sent.message }] };
+        if (sent.kind === "had") had += 1;
+        saidOf(run.id, sent.kind === "refused" ? { name, startMs: run.startMs, app, message: sent.message, waits: false } : null);
       }
     } catch {
       // Health Connect would not answer (taken back mid-look, too many reads): tried again next time.
@@ -418,9 +460,25 @@ export function createWatchRuns(opts: {
     const last = { at: now(), added };
     file = { ...file, last };
     await write();
-    looking = false;
-    change({ bringing: false, last, stopped: stoppedShort, notBrought: file.notBrought, added: view.added + (added > 0 ? 1 : 0) });
+    // One the server had already may be one whose reply was lost: the lists are read again for it too (40f, L8).
+    change({ bringing: false, last, stopped: stoppedShort, notBrought: file.notBrought, added: view.added + (added + had > 0 ? 1 : 0) });
     return added;
+  };
+
+  const bring = async (force: boolean): Promise<number | null> => {
+    while (looking !== null) {
+      const came = await looking;
+      // One that looked at nothing (runs not allowed as it began) is no answer to a press: looked again below.
+      if (came !== null || !force) return came;
+    }
+    if (stopped || native === null) return null;
+    // A last look later than now was a clock that ran ahead: no reason to wait for it (40f, L4).
+    const since = view.last === null ? null : now() - view.last.at;
+    if (!force && since !== null && since >= 0 && since < LOOK_AGAIN_MS) return null;
+    looking = look().finally(() => {
+      looking = null;
+    });
+    return await looking;
   };
 
   // Set up or disconnected from the Steps box or Settings: where runs stand now, and, set up, the runs come in.
@@ -437,7 +495,11 @@ export function createWatchRuns(opts: {
       try {
         const text = await store.read();
         const kept = text === null ? null : watchRunsFileSchema.safeParse(JSON.parse(text));
-        if (kept?.success === true) file = kept.data;
+        if (kept?.success === true) {
+          // A run with no distance that a copy of the app from before settled for good is read again (40f, H3).
+          const waiting = new Set(kept.data.notBrought.filter((one) => one.waits ?? one.message === APP_RUN_REFUSED.no_distance).map((one) => one.id));
+          file = { ...kept.data, done: kept.data.done.filter(([id]) => !waiting.has(id)) };
+        }
       } catch {
         // A file that cannot be read: its runs are read again, and the server keeps each once.
       }
@@ -511,9 +573,6 @@ const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: r
 const COULD_NOT = "This run couldn't be added.";
 const refusedWords = new Set<string>(Object.values(APP_RUN_REFUSED));
 
-/** Nothing can go now: no connection, a sign-in being renewed or gone, too many at once, or the server failing. */
-const notNow = (answer: Answer<unknown>): boolean =>
-  answer.kind === "no_answer" || (answer.kind === "refused" && (answer.status === 401 || answer.status === 429 || answer.status === 408 || answer.status === 425 || answer.status >= 500));
 
 const routeRefusedWords = new Set<string>(Object.values(APP_RUN_ROUTE_REFUSED));
 
@@ -525,7 +584,8 @@ export function mapSender(session: Session, ownerId: string): MapSender {
     if (state.kind !== "in" || state.user.id !== ownerId) return { kind: "later" };
     const answer = await session.signedIn({ method: "PUT", path: `/v1/geo/runs/${runId}/route`, body, waitMs: 60_000 }, anyReply);
     if (answer.kind === "ok") return { kind: "added" };
-    if (notNow(answer) || answer.kind !== "refused") return { kind: "later" };
+    // Kept on the phone unless the server's answer is about this very map: Android hands a route over once (40f, L6).
+    if (answerSays(answer) !== "refused" || answer.kind !== "refused") return { kind: "later" };
     // Deleted from Your runs, on this phone or another.
     if (answer.status === 404) return { kind: "gone" };
     if (answer.status === 422 && routeRefusedWords.has(answer.message)) return { kind: "refused", message: answer.message };
@@ -547,7 +607,8 @@ export function appRunSender(session: Session, ownerId: string): AppRunSender {
       const created = typeof data === "object" && data !== null && "status" in data && data.status === "created";
       return created ? { kind: "added" } : { kind: "had" };
     }
-    if (notNow(answer) || answer.kind !== "refused") return { kind: "later" };
+    const says = answerSays(answer);
+    if (says !== "refused" || answer.kind !== "refused") return { kind: says === "failed" ? "failed" : "later" };
     // Deleted from Your runs, or the same run as one kept: the server has its answer, and the run stays out.
     if (answer.status === 410) return { kind: "had" };
     // The server's own words for a run it will not keep; a shape it would not read is the app's fault, never theirs.

@@ -41,6 +41,8 @@ export class TooManyItemsError extends Error {
 const QUOTE = 0x22;
 const BACKSLASH = 0x5c;
 const COMMA = 0x2c;
+const MINUS = 0x2d;
+const NINE = 0x39;
 const OPEN_LIST = 0x5b;
 const CLOSE_LIST = 0x5d;
 const OPEN_OBJECT = 0x7b;
@@ -48,23 +50,28 @@ const CLOSE_OBJECT = 0x7d;
 const isSpace = (c: number): boolean => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
 
 /**
- * The list items in a JSON text, in one pass, stopping as soon as `most` is passed. Text that is
- * not JSON gives some number and is then refused by the parser.
+ * The list items in a JSON text, nested lists included, and the names of every object in it, in one pass over the text,
+ * stopping as soon as either is more than its `most`. Text that is not JSON gives some numbers and is then refused by the
+ * parser. One pass for both: the longest run is 3.45 MB, and a pass of its own for the names held the server 43 ms more for
+ * every send of one (the re-check of the two extra passes over watch data, N2).
  */
-export function countJsonListItems(text: string, most: number): number {
-  let count = 0;
-  // One entry a bracket still open: true for a list, false for an object.
-  const open: boolean[] = [];
-  // Whether the innermost open list has had an item yet.
-  let listHasItem = false;
-  const hadItem: boolean[] = [];
+export function countJson(text: string, most: { items: number; members: number }): { items: number; members: number } {
+  let items = 0;
+  let members = 0;
+  // One entry a bracket still open around the innermost: whether it is a list, and whether it has had an item or a name.
+  const around: { list: boolean; full: boolean }[] = [];
+  let inside = false;
+  let list = false;
+  let full = false;
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i);
+    // The rest of a number: most of a run's text.
+    if (full && c >= MINUS && c <= NINE) continue;
     if (isSpace(c)) continue;
-    const inList = open.length > 0 && open[open.length - 1] === true;
-    if (inList && !listHasItem && c !== CLOSE_LIST) {
-      count++;
-      listHasItem = true;
+    if (inside && !full && c !== CLOSE_LIST && c !== CLOSE_OBJECT) {
+      if (list) items++;
+      else members++;
+      full = true;
     }
     if (c === QUOTE) {
       // To the closing quote, past any escaped one.
@@ -77,62 +84,30 @@ export function countJsonListItems(text: string, most: number): number {
       }
       i = j;
     } else if (c === COMMA) {
-      if (inList) count++;
+      if (inside) {
+        if (list) items++;
+        else members++;
+      }
     } else if (c === OPEN_LIST || c === OPEN_OBJECT) {
-      open.push(c === OPEN_LIST);
-      hadItem.push(listHasItem);
-      listHasItem = false;
+      if (inside) around.push({ list, full });
+      inside = true;
+      list = c === OPEN_LIST;
+      full = false;
     } else if (c === CLOSE_LIST || c === CLOSE_OBJECT) {
-      open.pop();
-      listHasItem = hadItem.pop() ?? false;
+      const outer = around.pop();
+      inside = outer !== undefined;
+      list = outer?.list ?? false;
+      full = outer?.full ?? false;
     }
-    if (count > most) return count;
+    if (items > most.items || members > most.members) break;
   }
-  return count;
+  return { items, members };
 }
 
-/**
- * The keys of every object in a JSON text, nested ones included, in one pass, stopping as soon as `most` is passed: the
- * same walk as `countJsonListItems`, counting an object's members where that counts a list's items.
- */
-export function countJsonObjectMembers(text: string, most: number): number {
-  let count = 0;
-  // One entry a bracket still open: true for an object, false for a list.
-  const open: boolean[] = [];
-  // Whether the innermost open object has had a member yet.
-  let objectHasMember = false;
-  const hadMember: boolean[] = [];
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    if (isSpace(c)) continue;
-    const inObject = open.length > 0 && open[open.length - 1] === true;
-    if (inObject && !objectHasMember && c !== CLOSE_OBJECT) {
-      count++;
-      objectHasMember = true;
-    }
-    if (c === QUOTE) {
-      let j = i + 1;
-      while (j < text.length) {
-        const d = text.charCodeAt(j);
-        if (d === BACKSLASH) j += 2;
-        else if (d === QUOTE) break;
-        else j++;
-      }
-      i = j;
-    } else if (c === COMMA) {
-      if (inObject) count++;
-    } else if (c === OPEN_LIST || c === OPEN_OBJECT) {
-      open.push(c === OPEN_OBJECT);
-      hadMember.push(objectHasMember);
-      objectHasMember = false;
-    } else if (c === CLOSE_LIST || c === CLOSE_OBJECT) {
-      open.pop();
-      objectHasMember = hadMember.pop() ?? false;
-    }
-    if (count > most) return count;
-  }
-  return count;
-}
+/** The list items alone (`countJson`). */
+export const countJsonListItems = (text: string, most: number): number => countJson(text, { items: most, members: Number.POSITIVE_INFINITY }).items;
+/** The names of every object alone (`countJson`). */
+export const countJsonObjectMembers = (text: string, most: number): number => countJson(text, { items: Number.POSITIVE_INFINITY, members: most }).members;
 
 /** The list items in a parsed value, counted without recursion, stopping as soon as `most` is passed.
  *  For the query string only, which Node holds to 16 KB. */
@@ -162,9 +137,10 @@ export function registerListLimit(app: FastifyInstance): void {
   app.addContentTypeParser("application/json", { parseAs: "string" }, (req, body, done) => {
     const text = typeof body === "string" ? body : body.toString("utf8");
     const most = req.routeOptions.config.listItemsMost ?? LIST_ITEMS_MOST;
-    const members = req.routeOptions.config.objectMembersMost;
+    const members = req.routeOptions.config.objectMembersMost ?? Number.POSITIVE_INFINITY;
     const read = (): void => {
-      if (countJsonListItems(text, most) > most || (members !== undefined && countJsonObjectMembers(text, members) > members)) {
+      const count = countJson(text, { items: most, members });
+      if (count.items > most || count.members > members) {
         done(new TooManyItemsError(), undefined);
         return;
       }

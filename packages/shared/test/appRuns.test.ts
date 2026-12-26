@@ -20,7 +20,8 @@ import {
   isAppRun,
   mostlyOverlaps,
   phoneAppRunSchema,
-  phoneAppSessionsSchema,
+  phoneAppSessionSchema,
+  readAppSessions,
   saveAppRunRequestSchema,
   type AppSpan,
   type PhoneAppRun,
@@ -280,7 +281,7 @@ describe("what the phone sends for a run", () => {
 describe("what the phone's Android code hands over is read, never trusted", () => {
   const session = { id: "hc-1", app: "com.strava", appName: null, type: 56, title: null, startMs: 0, endMs: 1_800_000, route: "none" };
   it("takes a session as Health Connect lists it", () => {
-    expect(phoneAppSessionsSchema.safeParse([session]).success).toBe(true);
+    expect(readAppSessions([session])).toEqual({ sessions: [session], unread: false });
   });
   it.each<[string, Record<string, unknown>]>([
     ["no id", { id: "" }],
@@ -288,7 +289,20 @@ describe("what the phone's Android code hands over is read, never trusted", () =
     ["a time that is no number", { startMs: Number.NaN }],
     ["a kind that is no whole number", { type: 56.5 }],
   ])("refuses %s", (_name, over) => {
-    expect(phoneAppSessionsSchema.safeParse([{ ...session, ...over }]).success).toBe(false);
+    expect(phoneAppSessionSchema.safeParse({ ...session, ...over }).success).toBe(false);
+  });
+  // 40f, L5: one session the phone cannot read took every other run with it.
+  it("one session that cannot be read never holds up the others, and is said", () => {
+    const other = { ...session, id: "hc-2" };
+    expect(readAppSessions([{ ...session, id: "" }, other])).toEqual({ sessions: [other], unread: true });
+  });
+  it("a title or an app's name longer than any is cut, never a reason to refuse the run", () => {
+    const read = readAppSessions([{ ...session, title: "x".repeat(2500), appName: "y".repeat(300) }]);
+    expect(read?.unread).toBe(false);
+    expect([read?.sessions[0]?.title?.length, read?.sessions[0]?.appName?.length]).toEqual([2000, 200]);
+  });
+  it.each([null, undefined, "sessions", { length: 1 }])("%j is no list at all", (raw) => {
+    expect(readAppSessions(raw)).toBeNull();
   });
   it("refuses a run whose heart rate is no list", () => {
     expect(phoneAppRunSchema.safeParse({ ...session, points: [], segments: [], heart: "120", distance: [], kcal: [] }).success).toBe(false);

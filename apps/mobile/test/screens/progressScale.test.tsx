@@ -37,6 +37,8 @@ interface Health {
   reset: () => void;
 }
 const health = jest.requireMock<{ health: Health }>("../../src/watch/healthNative").health;
+/** Where the phone keeps the health files: an iPhone in a folder of their own (`watch/healthFiles.ts`). */
+const healthAt = () => (Platform.OS === "ios" ? "health/" : "");
 
 interface Row { id: string; measuredAt: string; weightKg: number | null; metrics: Record<string, number>; source: string; fromApp?: string; createdAt: string }
 
@@ -86,7 +88,7 @@ const MORNING = (): Health["weighIns"] => [
   ["rp-today", Date.now() - HOUR, 82.6, RENPHO, "Renpho"],
 ];
 const setUpFile = (userId: string, more: Record<string, unknown> = { weightAsked: true, weightAllowed: true }) =>
-  phoneRunFiles.write(`health-connect-${userId}.json`, JSON.stringify({ version: 1, connected: true, ...more }));
+  phoneRunFiles.write(`${healthAt()}health-connect-${userId}.json`, JSON.stringify({ version: 1, connected: true, ...more }));
 
 let handlers: ((state: AppStateStatus) => void)[] = [];
 let wasOS: typeof Platform.OS;
@@ -134,7 +136,7 @@ describe("the worst thing: somebody else's weight taken as yours", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Not now" }));
     expect(health.allAsks).toBe(0);
     expect(s.sent).toEqual([]);
-    expect(await phoneRunFiles.read(`weight-${ASHA.id}.json`)).toBeNull();
+    expect(await phoneRunFiles.read(`${healthAt()}weight-${ASHA.id}.json`)).toBeNull();
   });
 
   it("Asha set up before weight was read, and Ravi has since allowed Weight on this phone: Body says the weight may be his, and nothing comes in until she allows it", async () => {
@@ -233,7 +235,7 @@ describe("I step on my smart scale, and my weight in KWAZO is that weighing", ()
     expect(health.allAsks).toBe(0);
     expect(await screen.findByText("Weigh-ins from your smart scale now come in each time you open KWAZO.")).toBeTruthy();
     expect(await screen.findByLabelText(/^Weight 82\.6 kg, /)).toBeTruthy();
-    expect(JSON.parse((await phoneRunFiles.read(`health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
+    expect(JSON.parse((await phoneRunFiles.read(`${healthAt()}health-connect-${RAVI.id}.json`)) ?? "null")).toEqual({ version: 1, connected: true, weightAsked: true, weightAllowed: true });
   });
 
   it("Weight left off in Android's box: the line says so with Allow; refused again, it offers Google Health Connect", async () => {

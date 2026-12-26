@@ -44,10 +44,14 @@ export type StepDaysRequest = z.infer<typeof stepDaysRequestSchema>;
 
 /** Every day sent is kept (or already held from a later reading), or ignored (too old, in the future, read at a time the
  *  server cannot believe, or a time zone it does not know). The phone sends a day again when it changes, and sends them all
- *  again later when the server kept none of them. */
-export const stepDaysResponseSchema = z
-  .object({ kept: z.number().int().nonnegative(), ignored: z.number().int().nonnegative() })
-  .strict();
+ *  again later when the server kept none of them. `taken`, sent only where some of the days kept do not now stand as sent
+ *  (held from a reading taken later, by a phone whose clock was ahead: 40f, L3): the days that do; the others are sent
+ *  again. A phone from before it reads nothing of it and takes every day as settled, as it always has. */
+export const stepDaysResponseSchema = z.object({
+  kept: z.number().int().nonnegative(),
+  ignored: z.number().int().nonnegative(),
+  taken: z.array(calendarDaySchema).max(STEP_DAYS_READ + 1).optional(),
+});
 export type StepDaysResponse = z.infer<typeof stepDaysResponseSchema>;
 
 /** The days Health Connect answered, oldest first, as `[day, total]`; a day with no steps from any app is left out. Read

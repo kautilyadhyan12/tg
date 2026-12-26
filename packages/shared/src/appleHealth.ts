@@ -11,7 +11,7 @@
 // Health Connect's gym kinds (`APP_GYM_KINDS`, the list the Privacy Policy names), or passed over without being kept or
 // sent: walks, rides outside, swims and sports wait for 40e, as on Android.
 import { z } from "zod";
-import { HC_RUNNING, HC_RUNNING_TREADMILL, HC_SEGMENT_PAUSE, type PhoneAppRun, type PhoneAppSession } from "./appRuns.js";
+import { HC_RUNNING, HC_RUNNING_TREADMILL, HC_SEGMENT_PAUSE, cutTo, type PhoneAppRun, type PhoneAppSession } from "./appRuns.js";
 import { WEIGH_INS_READ_MOST, type PhoneWeighIns } from "./weighIns.js";
 
 /** Every kind of workout Apple Health knows (`HKWorkoutActivityType`, by its Swift name), with Apple's own number. */
@@ -221,8 +221,8 @@ const span = z.tuple([epochMs, epochMs, z.number()]);
 export const phoneAppleWorkoutSchema = z.object({
   id: z.string().min(1).max(200),
   app: z.string().min(1).max(255),
-  appName: z.string().max(200),
-  device: z.string().max(100).nullable(),
+  appName: cutTo(200),
+  device: cutTo(100).nullable(),
   kind: z.number().int(),
   indoor: z.boolean().nullable(),
   startMs: epochMs,
@@ -230,7 +230,6 @@ export const phoneAppleWorkoutSchema = z.object({
   route: z.boolean(),
 });
 export type PhoneAppleWorkout = z.infer<typeof phoneAppleWorkoutSchema>;
-export const phoneAppleWorkoutsSchema = z.array(phoneAppleWorkoutSchema).max(APPLE_MOST.workouts);
 
 /** One workout read whole: its route (the workout's own), its events, and the heart rate, distance and active calories
  *  ITS OWN app saved over its time, with the totals Apple keeps for it (null where none). */
@@ -277,7 +276,7 @@ export function appleRunOf(w: PhoneAppleWhole): PhoneAppRun | null {
 /** Each weighing Apple Health holds in the time asked, oldest first, as `[its id, when (epoch ms), kilograms (Apple's own
  *  sum from the unit it was saved in), the app's bundle id, the app's name, the device's model id or null]`. */
 export const phoneAppleWeighInsSchema = z
-  .array(z.tuple([z.string().min(1).max(200), epochMs, z.number(), z.string().max(255), z.string().max(200), z.string().max(100).nullable()]))
+  .array(z.tuple([z.string().min(1).max(200), epochMs, z.number(), z.string().max(255), cutTo(200), cutTo(100).nullable()]))
   .max(WEIGH_INS_READ_MOST);
 export type PhoneAppleWeighIns = z.infer<typeof phoneAppleWeighInsSchema>;
 

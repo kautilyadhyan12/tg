@@ -16,7 +16,7 @@ import { fonts, Txt } from "../look/Txt";
 import { Shown } from "../look/Waiting";
 import { useDayTurned } from "../screens/dashboard/useToday";
 import { count } from "../screens/dashboard/words";
-import { othersWatchedHere, stepsFile } from "../screens/food/fileStore";
+import { othersWatchedHere, stepsFile } from "./healthFiles";
 import type { TextStore } from "../screens/food/outbox";
 import { phoneTimeZone } from "../session/phoneTimeZone";
 import { useSession } from "../session/SessionProvider";

@@ -151,7 +151,7 @@ d("a person's steps each day (real Postgres)", () => {
       const later = Date.now() - 10_000;
       await sent(asha.cookies, body([[0, 7000]], later));
       // The phone gave up waiting on an older send, sent the newer, and the older came after.
-      expect(await sent(asha.cookies, body([[0, 4200]], later - 600_000))).toEqual({ kept: 1, ignored: 0 });
+      expect(await sent(asha.cookies, body([[0, 4200]], later - 600_000))).toEqual({ kept: 1, ignored: 0, taken: [] });
       expect(await daysOf(asha.id)).toEqual([[dayIn(0), 7000]]);
     });
 
@@ -175,6 +175,19 @@ d("a person's steps each day (real Postgres)", () => {
         for (const res of answers) expect(res.statusCode, res.body).toBe(200);
         expect(await daysOf(asha.id)).toEqual([[dayIn(-1), 6000 + round], [dayIn(0), 5000 + round]]);
       }
+    });
+
+    // The two extra passes over watch data (40f, L3): a phone 20 hours fast once, then right.
+    it("a day held from a reading of a clock that ran ahead is said not to stand as sent, so the phone sends it again; the others stand", async () => {
+      const asha = await makeUser();
+      const now = Date.now();
+      await sent(asha.cookies, body([[0, 3000]], now + 20 * 3_600_000));
+      expect(await sent(asha.cookies, body([[-1, 7000], [0, 9000]], now))).toEqual({ kept: 2, ignored: 0, taken: [dayIn(-1)] });
+      expect(await daysOf(asha.id)).toEqual([[dayIn(-1), 7000], [dayIn(0), 3000]]);
+      // A phone from before is answered as it always was where every day stands: nothing it does not know.
+      expect(await sent(asha.cookies, body([[-1, 7100]], now + 1000))).toEqual({ kept: 1, ignored: 0 });
+      // The very number held already stands, whichever reading it came from.
+      expect(await sent(asha.cookies, body([[0, 3000]], now + 2000))).toEqual({ kept: 1, ignored: 0 });
     });
 
     it("each day is its own: a later reading of today leaves yesterday's total as it was", async () => {

@@ -375,7 +375,7 @@ describe("what each answer of the server becomes", () => {
     const w = watchFor(RAVI, p, memory(), out);
     await w.start();
     await w.connect();
-    expect(w.view().notBrought).toEqual([{ id: "a", name: "Lunch run", startMs: NOW - 2 * DAY, app: "Garmin Connect", message: APP_RUN_REFUSED.too_fast }]);
+    expect(w.view().notBrought).toEqual([{ id: "a", name: "Lunch run", startMs: NOW - 2 * DAY, app: "Garmin Connect", message: APP_RUN_REFUSED.too_fast, waits: false }]);
     await w.bring(true);
     expect(out.sent).toHaveLength(2);
     expect(w.view().notBrought).toHaveLength(1);
@@ -411,6 +411,172 @@ describe("what each answer of the server becomes", () => {
     p.state.read = [];
     await w.bring(true);
     expect(p.state.read).toEqual(["gone"]);
+  });
+});
+
+// The two extra passes over watch data (40f).
+describe("a run is never lost to what the phone remembers of it", () => {
+  const DISTANCE = "android.permission.health.READ_DISTANCE";
+  const EXERCISE_ONLY = [READ_EXERCISE];
+  /** Health Connect hands over each run's distance only while Distance is allowed, as Android does. */
+  const distanceAsAllowed = (p: ReturnType<typeof phone>, none = new Set<string>()) => {
+    const handOver = p.native.session.bind(p.native);
+    p.native.session = async (id) => {
+      const run = await handOver(id);
+      return typeof run === "object" && run !== null && (!p.state.granted.includes(DISTANCE) || none.has(id)) ? { ...run, distance: [] } : run;
+    };
+  };
+
+  it("Distance left off in Android's box: no run is sent, each says to allow it; allowed since, every one comes in and its line goes (H3)", async () => {
+    const p = phone([session("a", 3), session("b", 2)]);
+    distanceAsAllowed(p);
+    p.state.allows = EXERCISE_ONLY;
+    const out = server();
+    const m = memory();
+    const w = watchFor(RAVI, p, m, out);
+    await w.start();
+    expect(await w.connect()).toBe("on");
+    expect(out.sent).toEqual([]);
+    expect(w.view().notBrought.map((n) => [n.id, n.message])).toEqual([["a", "Allow Distance in Google Health Connect to add this run."], ["b", "Allow Distance in Google Health Connect to add this run."]]);
+    // Looked at again with nothing changed: still not sent, and each said once.
+    await w.bring(true);
+    expect(out.sent).toEqual([]);
+    expect(w.view().notBrought).toHaveLength(2);
+    p.state.granted = [READ_EXERCISE, DISTANCE];
+    expect(await w.bring(true)).toBe(2);
+    expect(out.sent.map((r) => r.distanceM)).toEqual([5000, 5000]);
+    expect(w.view().notBrought).toEqual([]);
+    expect(watchRunsFileSchema.parse(JSON.parse(m.file.text ?? "")).done).toHaveLength(2);
+  });
+
+  it("a watch's app that saves the run first and its distance later: the run comes in once the distance is there", async () => {
+    const p = phone([session("a", 1)]);
+    const none = new Set(["a"]);
+    distanceAsAllowed(p, none);
+    const out = server();
+    const w = watchFor(RAVI, p, memory(), out);
+    await w.start();
+    await w.connect();
+    expect(out.sent).toEqual([]);
+    expect(w.view().notBrought.map((n) => n.message)).toEqual([APP_RUN_REFUSED.no_distance]);
+    none.clear();
+    expect(await w.bring(true)).toBe(1);
+  });
+
+  it("a run an older copy of the app settled for having no distance is read again; one the server refused for good is not", async () => {
+    const p = phone([session("a", 3), session("b", 2)]);
+    const line = (id: string, daysAgo: number, message: string) => ({ id, name: "Morning Run", startMs: NOW - daysAgo * DAY, app: "Garmin Connect", message });
+    const m = memory(JSON.stringify({ version: 1, done: [["a", NOW - 3 * DAY], ["b", NOW - 2 * DAY]], notBrought: [line("a", 3, APP_RUN_REFUSED.no_distance), line("b", 2, APP_RUN_REFUSED.too_fast)], last: null }));
+    p.state.links.set(RAVI, memory(JSON.stringify({ version: 1, connected: true })));
+    p.state.granted = [READ_EXERCISE, DISTANCE];
+    const out = server();
+    const w = watchFor(RAVI, p, m, out);
+    await w.start();
+    expect(await w.bring(true)).toBe(1);
+    expect(p.state.read).toEqual(["a"]);
+    expect(w.view().notBrought.map((n) => n.id)).toEqual(["b"]);
+  });
+
+  it("the phone's clock was once 300 days ahead: opened with it right, it looks again by itself (L4)", async () => {
+    const p = phone([session("a", 1)]);
+    const clock = { at: NOW + 300 * DAY };
+    const w = watchFor(RAVI, p, memory(), server(), clock);
+    await w.start();
+    await w.connect();
+    clock.at = NOW;
+    expect(await w.bring(false)).toBe(1);
+  });
+
+  it("one run Health Connect will not hand over, and one the server fails on: the others come in, and those two go again next time (L5)", async () => {
+    const p = phone([session("stuck", 5), session("a", 4), session("fails", 3), session("b", 2)]);
+    const stuck = await appRunId(RAVI, "fails");
+    const handOver = p.native.session.bind(p.native);
+    let broken = true;
+    p.native.session = (id) => (broken && id === "stuck" ? Promise.reject(new Error("not now")) : handOver(id));
+    const out = server((run) => (broken && run.runId === stuck ? { kind: "failed" } : { kind: "added" }));
+    const w = watchFor(RAVI, p, memory(), out);
+    await w.start();
+    await w.connect();
+    expect(w.view()).toMatchObject({ stopped: true, last: { added: 2 }, notBrought: [] });
+    broken = false;
+    expect(await w.bring(true)).toBe(2);
+    expect(w.view().stopped).toBe(false);
+  });
+
+  it("a server failing on everything is asked three times a look, never for every run", async () => {
+    const p = phone(Array.from({ length: 10 }, (_, i) => session(`r${String(i)}`, i + 1)));
+    const out = server(() => ({ kind: "failed" }));
+    const w = watchFor(RAVI, p, memory(), out);
+    await w.start();
+    await w.connect();
+    expect(out.sent).toHaveLength(3);
+  });
+
+  it("one walk with a title no phone can read holds up no run (L5)", async () => {
+    const p = phone([session("walk", 3, { type: 79, title: "x".repeat(2500) }), session("a", 2)]);
+    const w = watchFor(RAVI, p, memory(), server());
+    await w.start();
+    await w.connect();
+    expect(w.view()).toMatchObject({ stopped: false, last: { added: 1 } });
+  });
+
+  it("Allow pressed while the app's own look, begun before runs were allowed, is still going: it looks again and says what came in (L7)", async () => {
+    const p = phone([session("a", 2), session("b", 1)]);
+    p.state.links.set(RAVI, memory(JSON.stringify({ version: 1, connected: true })));
+    let letGo: () => void = () => undefined;
+    const held = new Promise<void>((ok) => { letGo = ok; });
+    const granted = p.native.granted.bind(p.native);
+    const w = watchFor(RAVI, p, memory(), server());
+    await w.start();
+    let asks = 0;
+    p.native.granted = async () => {
+      asks += 1;
+      if (asks > 1) return await granted();
+      await held;
+      return [];
+    };
+    const own = w.bring(false);
+    await vi.waitFor(() => { expect(asks).toBe(1); });
+    const pressed = w.allow();
+    // Not before the press has got as far as asking for a look of its own.
+    await new Promise((ok) => setTimeout(ok, 10));
+    letGo();
+    expect(await own).toBeNull();
+    expect(await pressed).toBe("on");
+    expect(w.view().last?.added).toBe(2);
+  });
+
+  it("a run the server had already, its reply lost the first time: the lists of runs are told to read again (L8)", async () => {
+    const p = phone([session("a", 1)]);
+    let lost = true;
+    const w = watchFor(RAVI, p, memory(), server(() => (lost ? { kind: "later" } : { kind: "had" })));
+    await w.start();
+    await w.connect();
+    const before = w.view().added;
+    lost = false;
+    expect(await w.bring(true)).toBe(0);
+    expect(w.view().added).toBe(before + 1);
+    // With nothing new, nothing is read again.
+    await w.bring(true);
+    expect(w.view().added).toBe(before + 1);
+  });
+
+  it("signed out in the middle of a send: the old look never writes over the file the next sign-in has written (L9)", async () => {
+    const p = phone([session("a", 1)]);
+    let answer: (sent: AppRunSent) => void = () => undefined;
+    const m = memory();
+    const slow = { sent: [], send: () => new Promise<AppRunSent>((ok) => { answer = ok; }) };
+    const w = watchFor(RAVI, p, m, slow);
+    await w.start();
+    const connecting = w.connect();
+    await vi.waitFor(() => { expect(p.state.read).toEqual(["a"]); });
+    await new Promise((ok) => setTimeout(ok, 5));
+    w.stop();
+    const newer = JSON.stringify({ version: 1, done: [["a", NOW - DAY]], notBrought: [], last: { at: NOW, added: 1 } });
+    m.file.text = newer;
+    answer({ kind: "later" });
+    await connecting;
+    expect(m.file.text).toBe(newer);
   });
 });
 
@@ -463,7 +629,8 @@ describe("when it looks", () => {
     p.state.held.push(session("b", 0.5));
     const listed = p.state.listed;
     const [one, two] = await Promise.all([w.bring(true), w.bring(true)]);
-    expect([one, two].filter((n) => n === null)).toHaveLength(1);
+    // The second waits for the first, and answers what it added (40f, L7: it said "No new runs." while one was coming in).
+    expect([one, two]).toEqual([1, 1]);
     expect(p.state.listed).toBe(listed + 1);
     expect(out.sent).toHaveLength(2);
   });
@@ -526,10 +693,15 @@ describe("the sender: what each reply of the server becomes", () => {
     ["a shape the server would not read", refusal(400), { kind: "refused", message: "This run couldn't be added." }],
     ["another person's run id", refusal(404), { kind: "refused", message: "This run couldn't be added." }],
     ["no answer", { kind: "no_answer" }, { kind: "later" }],
-    ["the gateway down", { kind: "no_answer", gateway: true }, { kind: "later" }],
+    ["the gateway down", { kind: "no_answer", gateway: true }, { kind: "failed" }],
     ["a sign-in being renewed", refusal(401), { kind: "later" }],
     ["too many at once", refusal(429), { kind: "later" }],
-    ["a fault of the server's", refusal(503), { kind: "later" }],
+    ["a fault of the server's", refusal(503), { kind: "failed" }],
+    // 40f, L6: an answer that says nothing of the run never settles it.
+    ["a server not updated yet", refusal(404, "Route POST:/v1/geo/runs/from-app not found"), { kind: "failed" }],
+    ["not allowed now", refusal(403), { kind: "failed" }],
+    ["something else in the way", refusal(409), { kind: "failed" }],
+    ["too big for the server", refusal(413), { kind: "failed" }],
   ])("%s", async (_name, answer, expected) => {
     const asked: { method: string; path: string; key: string }[] = [];
     const fake = {
@@ -882,6 +1054,10 @@ describe("the map sender: what each reply of the server becomes", () => {
     ["a sign-in being renewed", refusal(401), { kind: "later" }],
     ["too many at once", refusal(429), { kind: "later" }],
     ["a fault of the server's", refusal(503), { kind: "later" }],
+    // 40f, L6: Android hands a route over once, so only an answer about this map lets it go.
+    ["a server not updated yet", refusal(404, "Route PUT:/v1/geo/runs/x/route not found"), { kind: "later" }],
+    ["not allowed now", refusal(403), { kind: "later" }],
+    ["too big for the server", refusal(413), { kind: "later" }],
   ])("%s", async (_name, answer, expected) => {
     const fake = { state: () => ({ kind: "in", user: { id: RAVI } }), signedIn: () => Promise.resolve(answer) };
     // Only `state` and `signedIn` are used by the sender.

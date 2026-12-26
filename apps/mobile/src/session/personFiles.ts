@@ -11,13 +11,16 @@ export function rememberPerson(userId: string): void {
   forgotten.delete(userId);
 }
 
+/** The iPhone's folder of health files, inside the documents folder (`watch/healthFiles.ts`). */
+export const HEALTH_FOLDER = "health";
+
 /** Every file the app keeps for one person names them (`meals-<id>.json`, `photo-meal-<id>.json`,
  *  `post-draft-<id>-<place>`, `export-<id>/`): once their account is deleted each one goes, and nobody
  *  else's. One that cannot be removed now is left; it can never be sent, as the account is gone. */
 export function forgetPersonFiles(userId: string): void {
   if (userId === "") return;
   forgotten.add(userId);
-  for (const place of [Paths.document, Paths.cache]) {
+  for (const place of [Paths.document, Paths.cache, new Directory(Paths.document, HEALTH_FOLDER)]) {
     try {
       for (const one of place.list()) {
         if (!one.name.includes(userId)) continue;

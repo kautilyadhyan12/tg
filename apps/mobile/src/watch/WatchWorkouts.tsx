@@ -3,7 +3,7 @@
 // and Progress's Calendar read again each time one is added or deleted (`view.changed`).
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { watchWorkoutsFile } from "../screens/food/fileStore";
+import { watchWorkoutsFile } from "./healthFiles";
 import type { TextStore } from "../screens/food/outbox";
 import { runTimeZone } from "../screens/running/recorder";
 import { phoneTimeZone } from "../session/phoneTimeZone";

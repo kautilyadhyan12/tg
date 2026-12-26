@@ -24,11 +24,12 @@ import {
   type WeighInFromApp,
   type WeightFile,
 } from "@app/shared";
-import type { Answer, Shape } from "../session/calls";
+import type { Shape } from "../session/calls";
 import type { Session } from "../session/session";
 import type { TextStore } from "../screens/food/outbox";
 import { READ_WEIGHT, type HealthLink } from "./healthLink";
 import type { HealthNative } from "./healthNative";
+import { answerSays } from "./serverSays";
 
 export { READ_WEIGHT };
 
@@ -318,12 +319,9 @@ export function createWeighIns(opts: {
 /** Any reply, read here and not by the call. */
 const anyReply: Shape<unknown> = { safeParse: (raw) => ({ success: true, data: raw }) };
 
-/** Nothing can go now: no connection, a sign-in being renewed or gone, too many at once, or the server failing. */
-const notNow = (answer: Answer<unknown>): boolean =>
-  answer.kind === "no_answer" || (answer.kind === "refused" && (answer.status === 401 || answer.status === 429 || answer.status === 408 || answer.status === 425 || answer.status >= 500));
-
-/** Sends as `ownerId` only: asked while somebody else is signed in, nothing goes. A refusal the app cannot fix by sending
- *  again (its own fault) is taken as answered, so the same weighings are not sent at every look. */
+/** Sends as `ownerId` only: asked while somebody else is signed in, nothing goes. A refusal of the weighings
+ *  themselves, which the app cannot fix by sending again (its own fault), is taken as answered, so they are not sent at every
+ *  look; any other answer leaves them for the next (40f, L6). */
 export function weighInsSender(session: Session, ownerId: string): WeighInsSender {
   return async (weighIns) => {
     const state = session.state();
@@ -335,8 +333,6 @@ export function weighInsSender(session: Session, ownerId: string): WeighInsSende
       if (!reply.success) return { kind: "later" };
       return { kind: "sent", added: reply.data.results.filter((r) => r.status === "added").length };
     }
-    // 404: a server without this route (one not yet updated, or another folder's): sent again once it has it.
-    if (notNow(answer) || answer.kind !== "refused" || answer.status === 404) return { kind: "later" };
-    return { kind: "sent", added: 0 };
+    return answerSays(answer) === "refused" ? { kind: "sent", added: 0 } : { kind: "later" };
   };
 }

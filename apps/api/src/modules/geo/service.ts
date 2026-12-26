@@ -557,7 +557,7 @@ export async function saveRun(
     indoor = { steps: counted.steps, plainM: counted.plainM, heightCm: basis.heightCm, treadmillM: counted.distanceFrom === "treadmill" ? input.indoor.treadmillM : null };
   }
   const note = input.note === null || input.note === "" ? null : input.note;
-  const kept = await keepRun(deps, userId, ctx, { input, startedAt, sums, polyline, calcVersion, indoor, note, kcal: sums.kcal, from: null });
+  const kept = await keepRun(deps, userId, ctx, { input, startedAt, sentStartedAt: new Date(input.startedAt), sums, polyline, calcVersion, indoor, note, kcal: sums.kcal, from: null });
   if (kept.status === "overlaps") throw new Error("a run recorded in KWAZO is never refused as another's copy");
   return kept;
 }
@@ -573,6 +573,8 @@ async function keepRun(
   run: {
     input: { runId: string; name: string; effort: number | null; pauses: readonly (readonly [number, number])[]; elapsedMs: number; heart?: readonly (readonly [number, number])[] | undefined; timeZone?: string | undefined };
     startedAt: Date;
+    /** The start the phone sent, before `startedAtKept`. */
+    sentStartedAt: Date;
     sums: RunSums;
     polyline: string | null;
     calcVersion: number;
@@ -608,6 +610,7 @@ async function keepRun(
   const saved = await repo.insertRun(deps.sql, userId, {
     id: input.runId,
     startedAt,
+    sentStartedAt: run.sentStartedAt,
     // The zone the run was run in, as the phone kept it at Start (37u, G2), where Node and the database both know it,
     // by today's name (item 42), as the account's zone is kept (never `localtime` or `Factory`, round one L2); else the
     // person's zone as the run arrives (37o).
@@ -702,6 +705,7 @@ export async function saveAppRun(deps: SaveDeps, userId: string, input: SaveAppR
   return await keepRun(deps, userId, ctx, {
     input: { ...input, effort: null },
     startedAt,
+    sentStartedAt: new Date(input.startedAt),
     sums,
     polyline: useRoute ? encodePolyline(sums.track) : null,
     calcVersion: RUN_CALC_VERSION,

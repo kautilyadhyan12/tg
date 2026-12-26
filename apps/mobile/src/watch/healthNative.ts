@@ -20,7 +20,7 @@ export interface HealthNative {
   /** Set up (40b): Android's own box, once, for everything KWAZO reads (runs, and steps on Android 14 and later), a
    *  switch each; the permissions allowed when it closes. */
   askAll(): Promise<string[]>;
-  /** The sessions that began between two times (epoch ms), read through phoneAppSessionsSchema. */
+  /** The sessions that began between two times (epoch ms), read through readAppSessions. */
   sessions(fromMs: number, toMs: number): Promise<unknown>;
   /** One session whole, read through phoneAppRunSchema; null where it is gone. */
   session(id: string): Promise<unknown>;

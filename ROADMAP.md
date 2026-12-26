@@ -977,6 +977,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 40c. [x] **Weight from a smart scale through Health Connect** — merged 2026-12-04 (PR #737).
       - 40d. [x] **Gym workouts from a watch through Health Connect** — merged 2026-12-04 (PR #740).
       - 40e. [ ] **Walks, outdoor rides, swims and sports through Health Connect**: walks apart from runs, as Strava keeps them (Kd, 2026-12-04: gym workouts first, `rulings/2026-12-04-40d.md`).
+      - 40f. [ ] **The two extra passes over watch data** (40a to 40d, 41f; Kd, 2026-12-26, `rulings/2026-12-26-40f.md`). Risky.
 39. **Share** (Kd, 2026-10-18; re-planned 2026-12-06 with his drawings, `rulings/2026-12-06-39-share-plan.md`; the drawing to build is feature folder 2's `reviews/39-drawing/cards9.html` and `where.html`; its first line is in `handoff/2026-12-06-39-share-plan.md`). Made on the phone and sent through the phone's own share list; nothing new goes to the server. 39a first, then 39b and 39c, 39d last:
     - 39a. [x] **Share a run** — merged 2026-12-07 (PR #755).
     - 39b. [x] **Share a workout** — merged 2026-12-07 (PR #760).
