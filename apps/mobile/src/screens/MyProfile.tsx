@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MY_TRAINING_PATH } from "@app/shared";
+import { Button } from "../look/Button";
+import { colours, sizes } from "../look/colours";
+import { Icon } from "../look/Icon";
+import { Modal } from "../look/Modal";
+import { Txt } from "../look/Txt";
+import { useSession } from "../session/SessionProvider";
+import { AchievementsPage } from "./achievements/AchievementsPage";
+import { MyPictureBox } from "./gym/MyPictureBox";
+import { MyAvatar } from "./gym/MyPictureCircle";
+import { useMyPicture } from "./gym/myPicture";
+import { TrainingPart, useTraining } from "./gym/ProfileTraining";
+
+// Your profile (38b, Kd's drawing of 2026-12-26): the person's own page, whether or not they belong anywhere. Their photo
+// and name, their training in one strip and their badges in one row. Opened from the head of Settings; only they see it.
+
+const BACK_TOP = 12;
+
+export function MyProfile({ open, since, onClose }: { open: boolean; since: string | null; onClose: () => void }) {
+  return (
+    <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View testID="my-profile" accessibilityViewIsModal style={styles.page}>
+        {open ? <Body since={since} onClose={onClose} /> : null}
+      </View>
+    </Modal>
+  );
+}
+
+function Body({ since, onClose }: { since: string | null; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { state } = useSession();
+  const mine = useMyPicture(true);
+  const training = useTraining(MY_TRAINING_PATH);
+  const [photoBox, setPhotoBox] = useState(false);
+  const [achievements, setAchievements] = useState(false);
+  if (state.kind !== "in") return null;
+  const name = state.user.displayName;
+  return (
+    <>
+      <View testID="my-profile-bar" style={[styles.bar, { paddingTop: insets.top + BACK_TOP }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.back}>
+          <Icon name="back" size={18} />
+        </Pressable>
+        <Txt kind="h3" numberOfLines={1} style={styles.grow}>
+          {name}
+        </Txt>
+      </View>
+      <ScrollView style={styles.grow} contentContainerStyle={[styles.head, { paddingBottom: insets.bottom + 24 }]}>
+        <View style={styles.faceRow}>
+          <MyAvatar name={name} size={92} />
+          <View style={styles.grow}>
+            <Txt kind="h2">{name}</Txt>
+            {since === null ? null : <Txt kind="small">{`Member since ${since}`}</Txt>}
+          </View>
+        </View>
+        {mine === null || (!mine.mayAdd && mine.pictureId === null) ? null : (
+          <Button
+            label={mine.pictureId === null ? "Add a photo" : "Change photo"}
+            kind="plain"
+            small
+            wide
+            style={styles.photoButton}
+            onPress={() => {
+              setPhotoBox(true);
+            }}
+          />
+        )}
+        <TrainingPart
+          read={training.read}
+          again={training.again}
+          name={null}
+          onMine={() => {
+            setAchievements(true);
+          }}
+        />
+      </ScrollView>
+      <MyPictureBox
+        open={photoBox}
+        has={mine !== null && mine.pictureId !== null}
+        onClose={() => {
+          setPhotoBox(false);
+        }}
+      />
+      <AchievementsPage
+        open={achievements}
+        onClose={() => {
+          setAchievements(false);
+          // A badge earned or a run removed there shows here at once.
+          training.again();
+        }}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colours.page },
+  grow: { flex: 1 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: sizes.edge, paddingBottom: 8 },
+  back: {
+    width: sizes.press,
+    height: sizes.press,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colours.lineStrong,
+    backgroundColor: colours.box,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  head: { paddingHorizontal: sizes.edge, paddingTop: 8 },
+  faceRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  photoButton: { marginTop: 14 },
+});

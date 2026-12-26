@@ -1,0 +1,248 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { AppState } from "react-native";
+import { MY_TRAINING_PATH, leaderboardProfileResponseSchema, personGymPostsResponseSchema, gymPostsResponseSchema, personTrainingPath, personTrainingSchema, type PersonTraining } from "@app/shared";
+import { App } from "../../src/App";
+import { badgeRow, profileBadges, trainingCells, trainingSaid } from "../../src/screens/gym/personView";
+import type { Ask } from "../../src/session/calls";
+import { fakeServer as kitServer, kept, memoryStore, refusal, tokens, type Reply, type Route } from "../kit";
+
+// A person's training on their profile (38b). The worst thing: the numbers or badges of somebody the server no longer
+// shows stay on the screen. Those tests are first.
+
+const extra = { copyName: "Feature 1", apiUrl: "http://localhost:3000" };
+const noWait = () => Promise.resolve();
+const ok = (body: unknown) => (): Reply => ({ status: 200, body });
+
+/** The kit's server, with routes that also name their query. */
+function fakeServer(routes: Record<string, Route>) {
+  const server = kitServer(routes);
+  const ask: Ask = async (url, init) => {
+    const { pathname, search } = new URL(url);
+    const exact = search === "" ? undefined : routes[pathname + search];
+    if (exact === undefined) return server.ask(url.replace(search, ""), init);
+    server.asked.push({ method: init.method ?? "GET", path: pathname + search, body: undefined, headers: init.headers ?? {} });
+    const reply = await exact(undefined);
+    return { ok: reply.status >= 200 && reply.status < 300, status: reply.status, json: () => Promise.resolve(reply.body) };
+  };
+  return { ...server, ask };
+}
+
+const IRON = { id: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f", name: "Iron House" };
+const myGyms = ok({
+  orgs: [{ ...IRON, city: null, orgType: "gym", clockFormat: "12h", slug: "iron-house", timezone: "UTC", locale: "en", currencyDisplay: "INR", status: "active", staffRole: null, isMember: true, joinedAt: "2026-10-01T00:00:00.000Z" }],
+  formerOrgs: [],
+});
+
+const TOM = "11111111-1111-4111-8111-111111111111";
+const P1 = "a1111111-1111-4111-8111-111111111111";
+const STAFF_POST = "a3333333-3333-4333-8333-333333333333";
+
+type Row = Record<string, unknown>;
+const post = (id: string, over: Row = {}): Row => ({
+  id,
+  author: { name: "Tom B.", initials: "TB" },
+  body: `Words of ${id}`,
+  photos: [],
+  pinned: false,
+  createdAt: "2026-10-28T09:05:00.000Z",
+  reactions: { like: 0, love: 0, strong: 0, fire: 0 },
+  mine: null,
+  fromMember: true,
+  authorId: TOM,
+  own: false,
+  wrote: false,
+  reported: false,
+  hidden: false,
+  commentCount: 0,
+  challengeResult: null,
+  ...over,
+});
+const feed = (posts: Row[]) =>
+  gymPostsResponseSchema.parse({ gymId: IRON.id, gymName: IRON.name, pinned: [], posts, next: null, status: "shown", posting: "off", commenting: "on", blockedCount: 0, supportEmail: null });
+const theirPosts = (posts: Row[], over: Row = {}) => personGymPostsResponseSchema.parse({ posts, next: null, total: posts.length, blocked: false, commenting: "on", blockedCount: 0, ...over });
+const places = (userId = TOM, name = "Tom B.") =>
+  leaderboardProfileResponseSchema.parse({
+    userId,
+    name,
+    initials: "TB",
+    boards: [
+      { board: "gym_days", period: "this_week", place: 3, value: 4 },
+      { board: "streak", period: null, place: 5, value: 2 },
+    ],
+  });
+const noPlaces = (): Reply => refusal(404, "org_not_found", "Organisation not found.");
+
+const FEED = `/v1/orgs/${IRON.id}/posts`;
+const POSTS_OF = (id = TOM) => `/v1/orgs/${IRON.id}/posts/people/${id}`;
+const PLACES_OF = (id = TOM) => `/v1/orgs/${IRON.id}/leaderboard/people/${id}?period=this_week`;
+const ROUTES = {
+  "/v1/auth/refresh": ok({ tokens: tokens(2) }),
+  "/v1/orgs/mine": myGyms,
+  [FEED]: ok(feed([post(P1), post(STAFF_POST, { fromMember: false, authorId: null, author: { name: "Sam Coach", initials: "SC" } })])),
+};
+
+async function openUpdates(ask: Ask) {
+  await render(<App extra={extra} ask={ask} store={memoryStore(kept(1))} wait={noWait} />);
+  const tab = (await screen.findAllByRole("tab"))[3];
+  if (tab === undefined) throw new Error("no fourth tab");
+  await fireEvent.press(tab);
+  await fireEvent.press(await screen.findByLabelText(`Updates at ${IRON.name}`));
+}
+async function openTom(ask: Ask) {
+  await openUpdates(ask);
+  await fireEvent.press(await screen.findByLabelText("See Tom B.'s profile"));
+  return screen.findByTestId("person-profile");
+}
+const profilePage = () => within(screen.getByTestId("person-profile"));
+function listenForComeBack(): () => Promise<void> {
+  const listeners: ((state: string) => void)[] = [];
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
+    listeners.push(handler as (state: string) => void);
+    return { remove: () => undefined };
+  });
+  return async () => {
+    await act(() => {
+      for (const listener of listeners) listener("active");
+    });
+  };
+}
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+
+const TRAINING_OF = (id = TOM) => personTrainingPath(IRON.id, id);
+const training = (over: Partial<PersonTraining> = {}): PersonTraining =>
+  personTrainingSchema.parse({ workouts: 48, reps: 3120, runMetres: 86_400, dayStreak: 12, medals: ["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], ...over });
+const tomRoutes = (over: Record<string, Route> = {}) => ({ ...ROUTES, [POSTS_OF()]: ok(theirPosts([post(P1)])), [PLACES_OF()]: ok(places()), [TRAINING_OF()]: ok(training()), ...over });
+
+describe("the worst thing: training the server no longer shows stays on the screen", () => {
+  it("somebody hidden: no strip, no badge and no line about training, with their posts still there", async () => {
+    const server = fakeServer(tomRoutes({ [PLACES_OF()]: noPlaces, [TRAINING_OF()]: noPlaces }));
+    await openTom(server.ask);
+    await waitFor(() => {
+      expect(server.paths()).toContain(TRAINING_OF());
+    });
+    await profilePage().findByText(`Words of ${P1}`);
+    expect(profilePage().queryByTestId("training-strip")).toBeNull();
+    expect(profilePage().queryByTestId("badges-row")).toBeNull();
+    expect(profilePage().queryByTestId("training-failed")).toBeNull();
+    expect(profilePage().queryByText(/Workout|Reps|Day streak|badge/i)).toBeNull();
+  });
+
+  it("somebody who turns Hide me on while the page is open: their training leaves at the next read", async () => {
+    const comeBack = listenForComeBack();
+    let hidden = false;
+    const server = fakeServer(tomRoutes({ [TRAINING_OF()]: () => (hidden ? noPlaces() : { status: 200, body: training() }) }));
+    await openTom(server.ask);
+    await profilePage().findByTestId("training-strip");
+    hidden = true;
+    await comeBack();
+    await waitFor(() => {
+      expect(profilePage().queryByTestId("training-strip")).toBeNull();
+    });
+    expect(profilePage().queryByTestId("badges-row")).toBeNull();
+  });
+
+  it("a read that gets no answer says so and never draws numbers of its own", async () => {
+    const server = fakeServer(tomRoutes({ [TRAINING_OF()]: () => ({ status: 500, body: {} }) }));
+    await openTom(server.ask);
+    await profilePage().findByText("Couldn't load their training.");
+    expect(profilePage().queryByTestId("training-strip")).toBeNull();
+    expect(profilePage().getByLabelText("Try their training again")).toBeTruthy();
+  });
+});
+
+describe("the training, in words", () => {
+  it("each number with its word, one and many, in kilometres and in miles", () => {
+    const t = training();
+    expect(trainingCells(t, "metric").map((c) => `${c.number}${c.unit ?? ""} ${c.label}`)).toEqual(["48 Workouts", "3,120 Reps", "86.4km Run", "12 Day streak"]);
+    expect(trainingCells(t, "imperial")[2]).toMatchObject({ number: "53.6", unit: "mi" });
+    expect(trainingCells(training({ workouts: 1, reps: 1, runMetres: 0, dayStreak: 1 }), "metric").map((c) => `${c.number} ${c.label}`)).toEqual(["1 Workout", "1 Rep", "0 Run", "1 Day streak"]);
+    // Never rounded up past what was run; whole from 100.
+    expect(trainingCells(training({ runMetres: 9_990 }), "metric")[2]?.number).toBe("9.9");
+    expect(trainingCells(training({ runMetres: 5_000 }), "metric")[2]?.number).toBe("5");
+    expect(trainingCells(training({ runMetres: 1_234_900 }), "metric")[2]?.number).toBe("1,234");
+    expect(trainingSaid(t, "metric")).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-day streak");
+  });
+
+  it("a badge this phone cannot name or draw is left out, never shown raw, and none is shown twice", () => {
+    const drawn = (code: string) => code !== "night_owl";
+    const badges = profileBadges(["streak_7", "a_badge_from_next_year", "night_owl", "streak_7", "__proto__", "first_workout"], drawn);
+    expect(badges.map((b) => b.code)).toEqual(["streak_7", "first_workout"]);
+    expect(badges[0]?.name).toBe("7-Day Streak");
+    const five = profileBadges(["streak_7", "ten_workouts", "form_master", "early_bird", "first_workout"], () => true);
+    expect(badgeRow(five)).toMatchObject({ more: 1 });
+    expect(badgeRow(five).shown.map((b) => b.code)).toEqual(["streak_7", "ten_workouts", "form_master", "early_bird"]);
+    expect(badgeRow(five.slice(0, 4)).more).toBe(0);
+  });
+});
+
+describe("the page", () => {
+  it("a member's page shows their four numbers and newest four badges, and the row opens them all by name", async () => {
+    const server = fakeServer(tomRoutes());
+    await openTom(server.ask);
+    const strip = await profilePage().findByTestId("training-strip");
+    expect(strip.props.accessibilityLabel).toBe("48 workouts, 3,120 reps counted by the camera, 86.4 kilometres run, 12-day streak");
+    expect(within(profilePage().getByTestId("training-run")).getByText("86.4")).toBeTruthy();
+    const row = profilePage().getByTestId("badges-row");
+    expect(within(row).queryByTestId("badge-first_workout")).toBeNull();
+    expect(within(row).getByText("+1")).toBeTruthy();
+    await fireEvent.press(row);
+    const all = within(await screen.findByTestId("badges-all"));
+    expect(all.getByText("First Workout")).toBeTruthy();
+    expect(all.getByText("7-Day Streak")).toBeTruthy();
+  });
+
+  it("somebody with no badges has no row at all on their page", async () => {
+    const server = fakeServer(tomRoutes({ [TRAINING_OF()]: ok(training({ medals: [] })) }));
+    await openTom(server.ask);
+    await profilePage().findByTestId("training-strip");
+    expect(profilePage().queryByTestId("badges-row")).toBeNull();
+    expect(profilePage().queryByText("No badges yet")).toBeNull();
+  });
+});
+
+describe("Your profile, for somebody with no place", () => {
+  async function openMine(ask: Ask) {
+    await render(<App extra={extra} ask={ask} store={memoryStore(kept(1))} wait={noWait} />);
+    const tab = (await screen.findAllByRole("tab"))[4];
+    if (tab === undefined) throw new Error("no fifth tab");
+    await fireEvent.press(tab);
+    await fireEvent.press(await screen.findByLabelText("Settings"));
+    await fireEvent.press(await screen.findByText("View profile"));
+    return within(await screen.findByTestId("my-profile"));
+  }
+  const alone = (over: Record<string, Route> = {}) => ({ "/v1/auth/refresh": ok({ tokens: tokens(2) }), ...over });
+
+  it("opens from Settings with their own numbers, and says so where there is no badge yet", async () => {
+    const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training({ workouts: 0, reps: 0, runMetres: 0, dayStreak: 0, medals: [] })) }));
+    const page = await openMine(server.ask);
+    expect((await page.findByTestId("training-strip")).props.accessibilityLabel).toBe("0 workouts, 0 reps counted by the camera, 0 kilometres run, 0-day streak");
+    expect(page.getByText("No badges yet")).toBeTruthy();
+    // Nobody's page but their own is asked for.
+    expect(server.paths().filter((p) => p.endsWith("/training"))).toEqual([MY_TRAINING_PATH]);
+  });
+
+  it("with badges, the row ends in the circle that opens Achievements, and Back closes the page", async () => {
+    const server = fakeServer(alone({ [MY_TRAINING_PATH]: ok(training({ medals: ["first_workout", "streak_3"] })) }));
+    const page = await openMine(server.ask);
+    const row = await page.findByTestId("badges-row");
+    expect(row.props.accessibilityLabel).toBe("2 badges. See all in Achievements");
+    expect(within(row).getByTestId("badges-more")).toBeTruthy();
+    await fireEvent.press(page.getByLabelText("Back"));
+    await waitFor(() => {
+      expect(screen.queryByTestId("training-strip")).toBeNull();
+    });
+  });
+
+  it("a read that gets no answer says so with Try again, which reads it", async () => {
+    let fail = true;
+    const server = fakeServer(alone({ [MY_TRAINING_PATH]: () => (fail ? { status: 500, body: {} } : { status: 200, body: training() }) }));
+    const page = await openMine(server.ask);
+    await page.findByText("Couldn't load your training.");
+    fail = false;
+    await fireEvent.press(page.getByLabelText("Try your training again"));
+    await page.findByTestId("training-strip");
+  });
+});

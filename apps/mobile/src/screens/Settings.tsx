@@ -55,6 +55,7 @@ import { HideMe, useHideMe } from "./gym/hideMe";
 import { askMyPictureAgain, useMyPicture } from "./gym/myPicture";
 import { MyPictureBox } from "./gym/MyPictureBox";
 import { MyAvatar } from "./gym/MyPictureCircle";
+import { MyProfile } from "./MyProfile";
 import { CanSee } from "./Invitation";
 import { tabWord } from "./placesHeading";
 import { SAFE_MODE_LINE } from "./remindersView";
@@ -236,6 +237,7 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
 /** Who this is, as the browser's Settings shows it at its head: the initial, the name, the email. */
 function Profile({ since }: { since: string | null }) {
   const { state } = useSession();
+  const [open, setOpen] = useState(false);
   if (state.kind !== "in") return null;
   return (
     <Card glass style={styles.profile}>
@@ -245,7 +247,10 @@ function Profile({ since }: { since: string | null }) {
         {/* An address is long and is never cut: it has the whole line. */}
         <Txt kind="small">{state.user.email}</Txt>
         {since === null ? null : <Txt kind="tiny">Member since {since}</Txt>}
+        {/* Your profile (38b): your training and badges, on a page of your own. */}
+        <Button label="View profile" kind="link" onPress={() => { setOpen(true); }} />
       </View>
+      <MyProfile open={open} since={since} onClose={() => { setOpen(false); }} />
     </Card>
   );
 }

@@ -34,6 +34,8 @@ import { PersonCircle } from "./PersonCircle";
 import { askPicturesAgain } from "./personPictures";
 import { PhotoReport } from "./PhotoReport";
 import { PicturesAt, usePersonPicture } from "./usePersonPicture";
+import { personTrainingPath } from "@app/shared";
+import { TrainingPart, useTraining } from "./ProfileTraining";
 import { asFeed, countStats, noPostsLine, personPlacesPath, personPostsPath, placesLine, postsStat, type ProfilePerson, type ProfileStat } from "./personView";
 import { AskSheet, BlockedSheet, PhotoViewer, PostCard, phoneZone, type Asking } from "./PostCard";
 import { couldNotRead, missingThing, photoPath, postedText, reactionPath, withPage, withPost, withReaction, withoutAuthor, withoutPost } from "./updatesView";
@@ -128,6 +130,9 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
   const apiUrl = useContext(CopyContext).extra?.apiUrl ?? "";
   const { files, keptComments } = shared;
   const [places, setPlaces] = useState<Places>({ kind: "loading" });
+  // Their training (38b): the server sends it only where it may, so a hidden person's draws nothing.
+  const training = useTraining(personTrainingPath(place.id, person.userId));
+  const trainingAgain = training.again;
   const [posts, setPosts] = useState<Posts>({ kind: "loading" });
   const [more, setMore] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const reacting = useBusyIds();
@@ -285,8 +290,10 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
       askPicturesAgain(place.id);
       setPosts((p) => (p.kind === "ok" ? afterBlock(p, authorId, person.userId) : p));
       void loadPosts(true);
+      // Blocked, their training is shown to this reader no longer.
+      if (authorId === person.userId) trainingAgain();
     },
-    [changed, loadPosts, person.userId, place.id],
+    [changed, loadPosts, person.userId, place.id, trainingAgain],
   );
 
   const feed = posts.kind === "ok" ? posts.feed : null;
@@ -372,6 +379,7 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
                   }}
                 />
               )}
+              <TrainingPart read={training.read} again={training.again} name={isMe ? null : person.name} />
             </View>
             <View style={styles.line} />
             <Txt kind="eyebrow" style={styles.postsHead}>
@@ -541,6 +549,7 @@ function Body({ place, person, period, shared, onClose, onChanged, top, bottom }
           changed();
           askPicturesAgain(place.id);
           void loadPosts(true);
+          trainingAgain();
         }}
       />
       <PhotoViewer

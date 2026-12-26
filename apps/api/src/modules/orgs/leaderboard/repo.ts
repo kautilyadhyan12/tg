@@ -475,3 +475,33 @@ export async function setBoardOff(
   }
   return { before, after };
 }
+// ── A PERSON'S TRAINING ON THEIR PROFILE (38b) ──
+
+export interface TrainingTotals {
+  workouts: number;
+  reps: number;
+  runMetres: number;
+}
+
+/** All time. A rep is the camera's: a set the engine watched, in reps; a set kept with the camera's own count gives
+ *  that count, never what the person added by hand after it. */
+export async function trainingTotals(sql: SqlOrTx, userId: string): Promise<TrainingTotals> {
+  const rows = await sql<{ workouts: string; reps: string; run_m: string }[]>`
+    SELECT (SELECT count(*) FROM workouts WHERE user_id = ${userId}) AS workouts,
+           (SELECT coalesce(sum(CASE WHEN counted = 'camera' THEN camera_done ELSE reps END), 0)
+            FROM workout_sets
+            WHERE user_id = ${userId} AND mode = 'engine' AND measured_in IS DISTINCT FROM 'time'
+              AND (counted IS NULL OR counted = 'camera')) AS reps,
+           (SELECT coalesce(sum(distance_m), 0) FROM runs WHERE user_id = ${userId}) AS run_m`;
+  const row = rows[0];
+  return { workouts: Number(row?.workouts ?? 0), reps: Number(row?.reps ?? 0), runMetres: Number(row?.run_m ?? 0) };
+}
+
+/** Either has blocked the other at this business. */
+export async function blockBetween(sql: SqlOrTx, gymId: string, a: string, b: string): Promise<boolean> {
+  const rows = await sql<{ one: number }[]>`
+    SELECT 1 AS one FROM gym_post_blocks
+    WHERE gym_id = ${gymId} AND ((user_id = ${a} AND blocked_user_id = ${b}) OR (user_id = ${b} AND blocked_user_id = ${a}))
+    LIMIT 1`;
+  return rows.length > 0;
+}
