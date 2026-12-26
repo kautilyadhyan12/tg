@@ -45,6 +45,15 @@ describe("photos asked for, and the order they come in", () => {
     expect(asks.lands(slow)).toBe(true);
   });
 
+  it("one given up on never lands, though nothing was asked for since", () => {
+    const asks = photoAsks();
+    const closed = asks.begin();
+    asks.drop(closed);
+    expect(asks.counts(closed)).toBe(false);
+    expect(asks.lands(closed)).toBe(false);
+    expect(asks.lands(asks.begin())).toBe(true);
+  });
+
   it("nothing asked for before the page closed counts after it", () => {
     const asks = photoAsks();
     const before = asks.begin();

@@ -5,11 +5,12 @@ import { ImageManipulator } from "expo-image-manipulator";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
+import { phonePicture } from "../../src/screens/share/sharePicture";
 import { SharePage, type ShareWhat } from "../../src/screens/share/SharePage";
 import type { Ask, AskInit } from "../../src/session/calls";
 import { SessionProvider, useSession } from "../../src/session/SessionProvider";
 import { RAVI, fakeServer, kept, memoryStore, tokens } from "../kit";
-import { IRON, LOTUS, RUNS, cardText, freshPhone, instagram, makeRun, openShare, photoShown, photos, pictureDrawn, place, shareServer, shots, swipeTo } from "./shareKit";
+import { IRON, LOTUS, RUNS, camera, cardText, freshPhone, instagram, makeRun, openShare, photoShown, photos, pictureDrawn, place, shareServer, shots, swipeTo } from "./shareKit";
 
 // Share's two extra passes (ROADMAP Stage 5 39e): each fault they made happen, one test each. The worst thing first: what a
 // person shared, or the photo on it, left on the phone for the next one, or on a card it was never put on.
@@ -184,6 +185,52 @@ describe("a photo goes only on the card it was asked for, and never over one cho
   });
 });
 
+describe("a photo given up on, after the fixes (the re-check's N1, N2)", () => {
+  async function openCamera() {
+    await fireEvent.press(screen.getByLabelText(/^Your photo card: /));
+    await fireEvent.press(await screen.findByRole("button", { name: "Take a photo" }));
+    expect(await screen.findByTestId("post-camera")).toBeTruthy();
+  }
+
+  it("taken as the camera was closed, and the camera opened again: it is on no card, and the camera stays open", async () => {
+    await openShare(shareServer(makeRun(), []));
+    const late = held<{ uri: string }>();
+    camera.held = late.answer;
+    await openCamera();
+    await press("Take photo");
+    await press("Close camera");
+    await openCamera();
+    const copy = copyOf("late.jpg");
+    await late.give({ uri: copy });
+    await moment();
+    expect(screen.getByTestId("post-camera")).toBeTruthy();
+    expect(screen.queryByTestId("share-card-photo-art")).toBeNull();
+    expect(new File(copy).exists).toBe(false);
+    // The one taken now is the card's.
+    await press("Take photo");
+    await waitFor(() => {
+      expect(art().uri).toBe("file:///camera/photo.jpg");
+    });
+  });
+
+  it("drawn again as the page closes: its new copy does not stay on the phone", async () => {
+    await openShare(shareServer(makeRun(), []));
+    const odd = await chooseSlowly();
+    const again = held<string>();
+    const fit = jest.spyOn(phonePicture, "fit").mockReturnValueOnce(again.answer);
+    await odd.give(pickedAs("file:///photos/odd.heic"));
+    await act(async () => {
+      await fireEvent(screen.getByTestId("share-card-photo-art"), "error");
+    });
+    await closeShare();
+    const copy = copyOf("again.jpg");
+    await again.give(copy);
+    await moment();
+    fit.mockRestore();
+    expect(new File(copy).exists).toBe(false);
+  });
+});
+
 describe("what is said is true of the card on the screen (H2)", () => {
   async function savedSticker() {
     await openShare(shareServer(makeRun(), []));
@@ -311,6 +358,28 @@ describe("each press's own files (L2, L3)", () => {
     expect(new File(jest.mocked(Sharing.shareAsync).mock.calls[0]?.[0] ?? "").exists).toBe(true);
     expect(new Directory(Paths.cache, "share").list()).toHaveLength(2);
   });
+});
+
+it("a press that failed is not one of the two kept: the picture shared before it is still there after the next (N3)", async () => {
+  await openShare(shareServer(makeRun(), []));
+  await swipeTo(1);
+  await press("Share");
+  await pictureDrawn("sticker");
+  await waitFor(() => {
+    expect(Sharing.shareAsync).toHaveBeenCalledTimes(1);
+  });
+  for (let i = 0; i < 2; i++) {
+    shots.fails = true;
+    await press("Save to phone");
+    await pictureDrawn("sticker");
+    expect(await screen.findByText("Couldn't save the card. Try again.")).toBeTruthy();
+  }
+  shots.fails = false;
+  await press("Save to phone");
+  await pictureDrawn("sticker");
+  expect(await screen.findByText("Saved to your photos.")).toBeTruthy();
+  expect(new File(jest.mocked(Sharing.shareAsync).mock.calls[0]?.[0] ?? "").exists).toBe(true);
+  expect(new Directory(Paths.cache, "share").list()).toHaveLength(2);
 });
 
 describe("the page and the picture being made (L4, L6)", () => {

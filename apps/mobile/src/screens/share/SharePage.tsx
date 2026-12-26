@@ -104,7 +104,8 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const [photoShown, setPhotoShown] = useState(false);
   // A photo of a kind the phone does not draw is made a JPEG once.
   const remade = useRef<string | null>(null);
-  const [camera, setCamera] = useState(false);
+  // The camera open for a photo, by its ask's number.
+  const [camera, setCamera] = useState<number | null>(null);
   // The phone's photos are open, or handing a photo back: the card says it is being added the moment they close.
   const [picking, setPicking] = useState(false);
   const [title, setTitle] = useState("");
@@ -126,10 +127,10 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   const handing = useRef(false);
   // Each ask for a photo, and the app's own copies of the photos this opening of the page was given.
   const asks = useRef(photoAsks()).current;
-  const cameraAsk = useRef<number | null>(null);
   const copies = useRef(new Set<string>()).current;
+  // The card's photo now: none while the page is closed, so nothing that comes then is kept (39e's re-check, N2).
   const photoNow = useRef(photo);
-  photoNow.current = photo;
+  photoNow.current = what === null ? null : photo;
   const x = useRef(new Animated.Value(0)).current;
   // What is shared as the page it was opened from shows it, read as the page opens: a later change there does not redraw a
   // card being made.
@@ -162,7 +163,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     const leave = () => {
       working.current = null;
       handing.current = false;
-      cameraAsk.current = null;
+      photoNow.current = null;
       asks.forgetAll();
       for (const copy of copies) picture.forget(copy);
       copies.clear();
@@ -173,7 +174,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
     setIndex(0);
     setPhoto(null);
     setPhotoShown(false);
-    setCamera(false);
+    setCamera(null);
     setPicking(false);
     setHidden(new Set());
     setSaid(null);
@@ -286,7 +287,7 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
   };
 
   // What the card on the screen says and shows: words about a card are said only while it is still that one.
-  const cardKey = JSON.stringify([kind, cardTitle(choice), [...hidden].sort(), business?.id ?? null, kind === "photo" ? photo : null, foodsFit]);
+  const cardKey = JSON.stringify([kind, cardTitle(choice), [...hidden].sort(), business?.id ?? null, figure?.sex ?? null, kind === "photo" ? photo : null, foodsFit]);
 
   // Not while its picture is being made, a few seconds at most, so a press is never lost by closing; once it is with the phone
   // or the other app, the page can go.
@@ -676,27 +677,28 @@ export function SharePage({ what, units, onClose }: { what: ShareWhat | null; un
           onPress={() => {
             setChoosing(false);
             setSaid(null);
-            cameraAsk.current = asks.begin();
-            setCamera(true);
+            setCamera(asks.begin());
           }}
         />
       </Sheet>
 
       <PostCamera
-        open={camera}
+        open={camera !== null}
         why={`Take a photo for your ${noun}'s card.`}
         onPhoto={(uri) => {
-          // A photo that comes after the camera or the page was closed is on no card.
-          const ask = cameraAsk.current;
-          cameraAsk.current = null;
-          setCamera(false);
-          if (ask !== null && asks.lands(ask)) showPhoto(uri);
-          else picture.forget(uri);
+          // Handed over under the number of the camera that took it: one that comes after that camera, or the page, was closed
+          // is on no card, and leaves a camera opened since as it is (39e's re-check, N1).
+          if (camera === null || !asks.lands(camera)) {
+            picture.forget(uri);
+            return;
+          }
+          setCamera(null);
+          showPhoto(uri);
           setPicking(asks.waiting());
         }}
         onClose={() => {
-          cameraAsk.current = null;
-          setCamera(false);
+          if (camera !== null) asks.drop(camera);
+          setCamera(null);
         }}
       />
     </Modal>

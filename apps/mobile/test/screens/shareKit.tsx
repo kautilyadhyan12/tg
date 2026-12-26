@@ -17,7 +17,7 @@ export const RUNS = "/v1/geo/runs";
 export const { shots } = jest.requireMock<{ shots: { made: { view: unknown; options: { format: string; width: number; height: number } }[]; fails: boolean } }>("react-native-view-shot");
 export const { photos } = jest.requireMock<{ photos: { saved: string[]; granted: boolean; asked: number } }>("expo-media-library");
 export const { picker } = jest.requireMock<{ picker: { next: unknown; opened: number; taken: unknown; cameraOpened: number; allowed: boolean } }>("expo-image-picker");
-export const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; pictures: number } }>("expo-camera").camera;
+export const camera = jest.requireMock<{ camera: { permission: unknown; afterAsk: unknown; asked: number; pictures: number; held: Promise<{ uri: string }> | null } }>("expo-camera").camera;
 export const { drawing } = jest.requireMock<{ drawing: { fails: boolean } }>("expo-image-manipulator");
 export const { instagram } = jest.requireMock<{
   instagram: { there: boolean; asked: number; opened: { appId: string; sticker: string; backdrop: string | null; top: string; bottom: string }[]; opens: boolean; missing: boolean; fails: boolean; reset: () => void };
@@ -56,6 +56,7 @@ export function freshPhone(): void {
     camera.permission = GRANTED;
     camera.afterAsk = GRANTED;
     camera.pictures = 0;
+    camera.held = null;
     drawing.fails = false;
     instagram.reset();
     await Promise.resolve();

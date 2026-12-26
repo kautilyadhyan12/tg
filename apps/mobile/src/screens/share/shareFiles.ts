@@ -38,13 +38,15 @@ function letOldKindGo(): void {
 }
 
 /** A press's own folder, made as it begins, and its number: one more than the biggest there, never the phone's clock,
- *  which can be put back (39e's integrity pass, L2). Of the older ones only the newest stays. */
+ *  which can be put back (39e's integrity pass, L2). Of the older ones only the newest with a picture in it stays: a press
+ *  that failed before it made one is no card sent (the re-check's N3). */
 export function newPress(): number {
   letOldKindGo();
-  const older = pressFolders().sort((a, b) => numberOf(a) - numberOf(b));
-  for (const one of older.slice(0, -1)) letGo(one);
-  const last = older.at(-1);
-  const press = (last === undefined ? 0 : numberOf(last)) + 1;
+  const all = pressFolders();
+  const press = Math.max(0, ...all.map(numberOf)) + 1;
+  const older = all.filter((one) => one.list().length > 0).sort((a, b) => numberOf(a) - numberOf(b));
+  const kept = older.at(-1);
+  for (const one of all) if (one !== kept) letGo(one);
   pressFolder(press).create({ intermediates: true, idempotent: true });
   return press;
 }

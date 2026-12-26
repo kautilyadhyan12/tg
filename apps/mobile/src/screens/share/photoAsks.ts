@@ -8,6 +8,8 @@ export interface PhotoAsks {
   /** The card says a photo is being added until this ask ends. */
   wait: (ask: number) => void;
   end: (ask: number) => void;
+  /** The person gave it up (the camera closed): its photo never lands, however late it comes. */
+  drop: (ask: number) => void;
   /** Its answer may still be used: nothing asked for later is on the card, and the page is the one it was asked on. */
   counts: (ask: number) => boolean;
   /** Its photo goes on the card now: false when it no longer counts. */
@@ -22,7 +24,8 @@ export function photoAsks(): PhotoAsks {
   let last = 0;
   let landed = 0;
   const onTheWay = new Set<number>();
-  const counts = (ask: number) => ask > landed;
+  const dropped = new Set<number>();
+  const counts = (ask: number) => ask > landed && !dropped.has(ask);
   return {
     begin: () => {
       last += 1;
@@ -34,6 +37,9 @@ export function photoAsks(): PhotoAsks {
     end: (ask) => {
       onTheWay.delete(ask);
     },
+    drop: (ask) => {
+      dropped.add(ask);
+    },
     counts,
     lands: (ask) => {
       if (!counts(ask)) return false;
@@ -44,6 +50,7 @@ export function photoAsks(): PhotoAsks {
     forgetAll: () => {
       landed = last;
       onTheWay.clear();
+      dropped.clear();
     },
   };
 }

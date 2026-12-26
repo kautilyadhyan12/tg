@@ -514,7 +514,7 @@ describe("the privacy policy against the code", () => {
     const phone = (rel: string) => readFileSync(new URL(`../../mobile/${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const files = phone("src/screens/share/shareFiles.ts");
     // Two at most: a new press keeps the newest of the older ones, and nothing stays once nobody is signed in.
-    expect(files).toContain("for (const one of older.slice(0, -1)) letGo(one);");
+    expect(files).toContain("for (const one of all) if (one !== kept) letGo(one);");
     expect(files).toContain('empty(["share", ...PHOTO_FOLDERS]);');
     expect(phone("src/App.tsx")).toMatch(/if \(state\.kind !== "out"\) return;[\s\S]{0,300}forgetShares\(\);/);
     // The app's own copy of the photo goes as the page closes, or as the app starts where it was closed with the page open.
