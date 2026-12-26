@@ -11,7 +11,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { HistorySet, HistoryWorkout } from "@app/shared";
 import { colours } from "../../src/look/colours";
 import { forgetHeldCopy } from "../../src/library/store";
+import { formSetOfHistory } from "../../src/screens/workout/formWords";
 import { PastWorkout } from "../../src/screens/workout/PastWorkout";
+import { ReportPage } from "../../src/screens/workout/ReportPage";
 import { SessionProvider, useSession } from "../../src/session/SessionProvider";
 import { fakeServer, kept, memoryStore, RAVI, tokens, type Reply } from "../kit";
 
@@ -144,7 +146,8 @@ describe("from History", () => {
     answer = past([[LEGS, "2026-12-20", 100]]);
     await fireEvent.press(screen.getByRole("button", { name: "Load your last scores again" }));
     expect(await screen.findByText("Barbell Back Squat · 1 workout")).toBeTruthy();
-    // The first the server has: no guess at one before it.
+    // One score is no line: it says where the next ones come. The first the server has: no guess at one before it.
+    expect(screen.getByText("Your next scores for this exercise show here.")).toBeTruthy();
     expect(screen.queryByText(/last time/)).toBeNull();
   });
 
@@ -162,6 +165,36 @@ describe("from History", () => {
     expect(box.getByLabelText("Form score 88, Grade A · Great, Barbell Back Squat · 1 set with the camera")).toBeTruthy();
     expect(box.getByLabelText("Leaning too far forward, 2 reps. Keep your chest up.")).toBeTruthy();
     expect(box.queryByRole("button")).toBeNull();
+    expect(s.paths()).not.toContain(FORM);
+  });
+});
+
+describe("after a workout the server does not have yet", () => {
+  // The screen after a workout with no internet: the phone holds the reps, the server the last scores.
+  const onIts = async (onServer: "waiting" | "refused") => {
+    const s = fakeServer({ "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }), [FORM]: () => past([[EARLIER, "2026-12-15", 84]]) });
+    const sets = [set(0, numbers(12), 100)].map(formSetOfHistory);
+    await render(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 432, height: 960 }, insets: { top: 40, bottom: 20, left: 0, right: 0 } }}>
+        <SessionProvider server={{ apiUrl: "http://localhost:3000", ask: s.ask }} store={memoryStore(kept(1))} google={noGoogle}>
+          <ReportPage exercise="barbell_back_squat" sets={sets} named={() => ({ name: "Barbell Back Squat", kind: "strength", picture: null, clip: null })} units="metric" workoutId={LEGS} onServer={onServer} onClose={() => undefined} />
+        </SessionProvider>
+      </SafeAreaProvider>,
+    );
+    expect(await screen.findByText("Every rep matched your best one.")).toBeTruthy();
+    return s;
+  };
+
+  it("on its way: the report is whole, and the last workouts say when they show, with nothing asked and no earlier score taken for the last time", async () => {
+    const s = await onIts("waiting");
+    expect(screen.getByText("Shows here once this workout reaches your account.")).toBeTruthy();
+    expect(screen.queryByText(/than last time/)).toBeNull();
+    expect(s.paths()).not.toContain(FORM);
+  });
+
+  it("refused by the server: the report is whole, with no last workouts it will never join", async () => {
+    const s = await onIts("refused");
+    expect(screen.queryByText("Your last workouts")).toBeNull();
     expect(s.paths()).not.toContain(FORM);
   });
 });

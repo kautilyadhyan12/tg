@@ -50,6 +50,7 @@ export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFo
       {place.top + place.height < height - 0.5 && !inRoom ? (
         <View testID="camera-ask-foot" style={[styles.across, { top: place.top + place.height - soft, height: soft, experimental_backgroundImage: `linear-gradient(to top, ${colours.page}, ${colours.cameraShadeClear})` }]} />
       ) : null}
+      {inRoom && place.width < width - 1 ? <RoomSides room={room} place={place} line={place.top + (place.height * (room.floor?.at ?? tracked.height)) / tracked.height} /> : null}
       {narrow ? (
         <>
           <View testID="camera-ask-side" style={[styles.side, { left: place.left, width: soft, experimental_backgroundImage: `linear-gradient(to right, ${colours.page}, ${colours.cameraShadeClear})` }]} />
@@ -116,6 +117,29 @@ function RoomRound({ room, top, line }: { room: Room; top: number; line: number 
         </>
       )}
       {room.floor === null && room.wall === null ? null : <View style={[styles.across, { top: Math.max(from, line), bottom: 0, backgroundColor: room.floor?.colour ?? room.wall?.left.at(-1) ?? room.ground }]} />}
+    </View>
+  );
+}
+
+/** The picture's sides melting into its room, the wall's colours over the floor line and the floor's under it: a frame of a film is never
+ *  quite its wall's colour, and an edge down each side showed on Kd's phone. */
+function RoomSides({ room, place, line }: { room: Room; place: { left: number; top: number; width: number; height: number }; line: number }) {
+  const soft = Math.round(place.width * SOFT_SHARE);
+  const foot = place.top + place.height;
+  const middle = (stops: readonly string[] | undefined) => stops?.[Math.floor(stops.length / 2)] ?? room.ground;
+  const strip = (side: "left" | "right", colour: string, top: number, bottom: number) =>
+    bottom - top < 1 ? null : (
+      <View
+        style={[styles.across, { left: side === "left" ? place.left : place.left + place.width - soft, right: undefined, width: soft, top, height: bottom - top, experimental_backgroundImage: `linear-gradient(to ${side === "left" ? "right" : "left"}, ${colour}, ${colour}00)` }]}
+      />
+    );
+  const floor = room.floor?.colour ?? room.wall?.left.at(-1) ?? room.ground;
+  return (
+    <View testID="picture-room-sides" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {strip("left", middle(room.wall?.left), place.top, Math.min(line, foot))}
+      {strip("right", middle(room.wall?.right), place.top, Math.min(line, foot))}
+      {strip("left", floor, line, foot)}
+      {strip("right", floor, line, foot)}
     </View>
   );
 }

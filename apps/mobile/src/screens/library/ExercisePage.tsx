@@ -83,8 +83,8 @@ export function ExercisePage({
   /** Opens My Workout, this page closed. */
   onOpenMine: () => void;
   onClose: () => void;
-  /** Opened from a workout already done, to read how the exercise is done (its form report, 65i-c): on its instructions, with nothing
-   *  to start or add at its foot. */
+  /** Opened from a workout already done, to read how the exercise is done (its form report, 65i-c): on its instructions, before the person's
+   *  own records, with nothing to start or add at its foot. */
   howTo?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(howTo ? "howto" : "muscles");
@@ -195,6 +195,21 @@ export function ExercisePage({
           : {})}
       />
     );
+  // The person's own: calories a minute and their records. Then the exercise's three parts; opened to read how it is done, those first.
+  const theirs = (
+    <>
+      {entry.met === null || weightKg === undefined ? null : (
+        <KcalLine met={entry.met} weightKg={weightKg} units={units} onWeight={() => { setWeighing(true); }} />
+      )}
+      <Records entry={entry} units={units} />
+    </>
+  );
+  const parts = (
+    <>
+      <Segments options={TABS} selected={tab} onPick={setTab} />
+      {tab === "muscles" ? <Muscles entry={entry} sex={sex} /> : tab === "howto" ? <HowTo entry={entry} /> : <Mistakes entry={entry} />}
+    </>
+  );
   return (
     <CoverPage
       open
@@ -233,12 +248,17 @@ export function ExercisePage({
       )}
       <Strip entry={entry} over={own === null} yours={yours} />
       <Safety cautions={en.cautions} />
-      {entry.met === null || weightKg === undefined ? null : (
-        <KcalLine met={entry.met} weightKg={weightKg} units={units} onWeight={() => { setWeighing(true); }} />
+      {howTo ? (
+        <>
+          {parts}
+          {theirs}
+        </>
+      ) : (
+        <>
+          {theirs}
+          {parts}
+        </>
       )}
-      <Records entry={entry} units={units} />
-      <Segments options={TABS} selected={tab} onPick={setTab} />
-      {tab === "muscles" ? <Muscles entry={entry} sex={sex} /> : tab === "howto" ? <HowTo entry={entry} /> : <Mistakes entry={entry} />}
       {entry.sources.length === 0 ? null : (
         <Pressable
           accessibilityRole="button"

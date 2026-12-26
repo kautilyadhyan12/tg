@@ -71,7 +71,7 @@ function OneReport({ open, exercise, sets, named, units, workoutId, onServer, on
     <CoverPage
       open={open}
       title={own.name}
-      back
+      back="onPicture"
       onClose={onClose}
       hero={<ReportTop exercise={exercise} name={own.name} kind={own.kind} tracked={own.tracked ?? null} room={roomOf(own)} tags={report.tags} />}
       foot={
@@ -371,7 +371,8 @@ function LastWorkouts({ name, waiting, read, past, again }: { name: string; wait
       ) : (
         <>
           <Txt kind="small">{`${name} · ${String(n)} ${n === 1 ? "workout" : "workouts"}${days === null ? "" : ` · Last ${String(days)} days`}`}</Txt>
-          <PastLine past={past} />
+          {/* One score makes no line: this workout's own is at the page's top already. */}
+          {n === 1 && past.scores[0]?.here === true ? <Txt kind="small">Your next scores for this exercise show here.</Txt> : <PastLine past={past} />}
         </>
       )}
     </View>

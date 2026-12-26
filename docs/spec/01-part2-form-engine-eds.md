@@ -6510,6 +6510,37 @@ Engine 2.3.0; every camera file's version up by one. **Where 13.10.3, 13.10.6, 1
 of 4 drawn seen); in a set that changes at its second or third rep (of each leg, where the legs take turns), which were the good ones, so those lose less. A squat that stops well short of
 standing (a quarter of its depth: 39 of 44 drawn sets) is not taken as over by the counter: the next is part of it, with no count and no word.
 
+#### 13.10.15 As built in 65i-c (2026-12-26): the form report
+
+On the phone alone; the server, the engine and the movements are untouched. **Where 13.10.4, 13.10.5 or 13.10.6 differ, this wins.** In
+`apps/mobile/src/screens/workout`: `formReport.ts` (what is said), `reportShapes.ts` (where the drawings lie), `ReportPage.tsx` (the page); and
+`src/camera/bodyParts.ts` (which part of the body each of the engine's measures is about). They are the phone's and not `packages/shared`'s: nothing
+else reads them, and the movement's proof does not run for a change of words.
+
+- **One function for both ways in** (`reportOf`): the workout just done, from what the phone holds, and one opened from History. A test holds the two to
+  the same words.
+- **The Form box** has a row for each exercise the camera judged, pressed for its report; what it said of mistakes is in the report. A workout kept without its
+  reps' numbers has the box it had, with nothing to open. An exercise whose every rep was refused has its row with no score.
+- **What stood out**, at most three: the mistakes, most reps first; then what cost the reps' scores the most over the workout, told of the set it cost the most in;
+  then, lowering nothing, "Too short to count" (with the coach's own words as Next time) and "Slower finish". A rep that lost range is told by the end that
+  fell shorter against its room (`quality.range`, `quality.back`). A slower finish: the middle of a set's last three whole reps a quarter and half a second
+  longer than its first three's, from six whole reps on.
+- **How far a rep went, in its movement's own words** (`RANGE_WORDS`: "19% less deep", "Curled 19% less"), each read beside every exercise's own steps. They say "your best
+  ones", never "your first ones": of the 243 kept sets two begin with a short rep, and were being sent back to it. A test is red for a movement without its words.
+- **The four counts** are of the reps that were compared, never of one nobody measured: Range from two measured reps in a set, Tempo from three whole ones, Stability
+  from the fourth on; so a tile may say "of 33" beside "of 34", and one with nothing to compare is left out.
+- **With nothing to say**: "Every rep matched your best one.", only where every rep was compared and lost nothing; with one rep a set, "Do 2 or more reps in a set to compare
+  them."; and no Next time.
+- **The waves:** as wide as `outMs` and `backMs`, as tall as `depth`, down only as far as `back`; the pause between two reps is drawn short; at most 20 on a
+  strip. A rep the camera did not see in full is a grey mark, said under the waves.
+- **The picture** is the camera question's own (`tracked`), its clip's wall and floor run to the phone's edges, so that a tall picture is never a column on black. The tags
+  are placed by rule on each picture (`placeTags`): off the head, the joints, Back and each other. Tried on all 74 pictures with the body's lines and four shapes of phone; on
+  a folding phone's cover (280 wide, the largest text) four of them touch one joint. The three flat bench presses, whose lines read wrong, have none.
+- **Your last workouts:** the line of 13.10.13's route; "5 more than last time" only against the workout the server gives before this one. Not saved yet, it says so.
+- **How to do it** opens the exercise's page on its instructions with nothing to start or add. Pages that read the server (`useRead`) now work over the workout's own
+  screen, which lies in none of the tabs: "Add your weight" there had closed the app.
+- **The iPhone walk's list** has the report (`34-form-report.yaml`), its workout two sets with the camera's numbers.
+
 ---
 
 ## Appendix A — Message-key seed (from your current strings, so nothing
