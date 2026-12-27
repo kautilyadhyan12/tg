@@ -3017,6 +3017,42 @@
       "sha256": "5c3293f390a5232935fc5ea21122dbbf0f8c72268573fccf2e242385449dac76",
       "seconds": 7.45,
       "lufs": -16
+    },
+    {
+      "file": "handles_together_1.m4a",
+      "words": "Bring the handles together to count.",
+      "heard": "Bring the handles together to count.",
+      "by": "ggml-base.en",
+      "sha256": "6666f4017d2a4abd4db726770161e8c0a8bb54c2f9ab9555ced73a3136e4b7dd",
+      "seconds": 2.3,
+      "lufs": -16
+    },
+    {
+      "file": "handles_together_2.m4a",
+      "words": "Bring your hands closer together to count.",
+      "heard": "Bring your hands closer together to count.",
+      "by": "ggml-base.en",
+      "sha256": "9220d999f7194425d527ffac7ecbe2bdaea617d2b05921e4e5cab86b8b20ff0a",
+      "seconds": 2.55,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_further_1.m4a",
+      "words": "Push until your arms are almost straight to count.",
+      "heard": "Push until your arms are almost straight to count.",
+      "by": "ggml-base.en",
+      "sha256": "501fb6647664fb7daddd7ff3c1dafad27a96827e20900147fa3e3faab577ba41",
+      "seconds": 3.12,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_further_2.m4a",
+      "words": "Push the handles further forward to count.",
+      "heard": "Push the handles further forward to count.",
+      "by": "ggml-base.en",
+      "sha256": "5d95a8aa254be3f772ed2427d019c022c69a42accaf4ea901c406a026f41e444",
+      "seconds": 2.77,
+      "lufs": -16.2
     }
   ]
 }

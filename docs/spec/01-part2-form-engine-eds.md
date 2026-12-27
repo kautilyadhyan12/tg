@@ -4247,6 +4247,8 @@ front. Reported: two flies under 3 s with no whole rep. With one flyer every lin
   must hold, and done three and four times as slowly; neither is ever counted as the other; every other movement's video counts 0 under both and is told nothing, as filmed
   and under every held replay (7,336 rows on 299 other sets). From a phone on the floor (shown) 11 of the 12 reps count. Every other movement counts
   0 on the nine videos, as filmed and under every held replay; the curl tells one, done twice as slowly, "Curl all the way up to count." (written on it).
+  The phone's own reading of the nine (Kd's phone, 306 s, `phone-test --kind machine`, kept by `keep-phone-points`) counts and says what the laptop's does
+  under both files.
 - **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers; the rooms are the least the rule gives.
 - **Limits, in plain sight:** the fly counts from in front only and the press from in front and a little to one side, where each one's picture shows
   the phone; from the side a fly and a press are one arm going out and back, so neither begins; almost straight in front the arms point at the lens and a press counts nothing. A pec deck with
