@@ -4109,6 +4109,21 @@ payment, one receipt.
   on a sale of several asks "Which product was it for?" first; each refund line under the sale
   names its product, and the sale's receipt says "given back for Water".
 
+**As built, 33a (2026-12-27; `docs/design/console-sweep/plan.md`, job 1).** **How it was paid is in sight before Take
+payment.** At Kd's window (1366 × 609) the method was a list under the button and under the window, so one press recorded any
+sale as cash.
+- **Payment method** is a row of buttons, the chosen one marked: Cash first, or Card on Terminal where the business has one, as
+  before. With a product in the sale, the method, the line that says what to collect and Take payment are one block held at the
+  foot of the window: the button is never reached before the methods. While a member is being found the button is off, and only
+  it is held there, so the box to find them in is not covered.
+- **The button names what it records**: "Take payment · ₹20.00 · UPI", and "Take payment on Terminal · $5.00" for the Terminal.
+- **On a tablet and a phone** (1100 px and under, where the sale is under every product) a bar stays at the foot of the window
+  with the total and how many items. Its Take payment opens the sale and records nothing; it steps aside while the sale's own
+  button is in sight.
+- **What came of a press** (a refusal, the Terminal's box) is brought into sight under the button, and again when the page read
+  after a refusal pushes it down.
+- What each method records, and what is sent, did not change. The next sale starts on the method used last, as before.
+
 **As built, 18q-ii (2026-10-23; `rulings/2026-10-23-18d-iii-i.md`).** **The day split by kind**, as
 Mindbody's Sales by category run for one day: tabs above the day's list, **All · Products ·
 Memberships · Fees**, each with its total. Products are the sales of products; Memberships are
