@@ -266,7 +266,7 @@ describe("what the walk keeps and talks to", () => {
     expect(Object.fromEntries(iphones.map((iphone) => [iphone.key, iphone.runner]))).toEqual({
       small: "xcode-27",
       large: "xcode-27",
-      "largest-text": "xcode-27",
+      "larger-text": "xcode-27",
       duo: "xcode-27",
     });
     expect(iphones.filter((iphone) => iphone.owed !== "").map((iphone) => iphone.key)).toEqual([]);
@@ -291,9 +291,13 @@ describe("what the walk keeps and talks to", () => {
     for (const flow of all) expect(code(flow)).not.toMatch(/Duo|iOS ?2[67]|platform:|maestro\.platform|DEVICE|SHAPE|TEXT_SIZE/);
   });
 
-  it("walks a small iPhone, a large one, the largest text and the iPhone Duo, each on its own Mac", () => {
-    expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "the largest text", "the iPhone Duo"]);
-    expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
+  it("walks a small iPhone, a large one, larger text and the iPhone Duo, each on its own Mac", () => {
+    expect(iphones.map((iphone) => iphone.shape)).toEqual(["a small iPhone", "a large iPhone", "larger text", "the iPhone Duo"]);
+    // The top of the phone's own Text Size slider, a size people use: never the accessibility sizes above it, where the
+    // walk spent its time on Apple's own boxes (Kd, 2026-12-27, rulings/2026-12-27-41k-ii.md).
+    const larger = iphones.find((iphone) => iphone.key === "larger-text")?.text ?? "";
+    expect(larger).toBe("extra-extra-extra-large");
+    expect(larger.startsWith("accessibility")).toBe(false);
     expect(iphones.find((iphone) => iphone.key === "duo")?.devices).toBe("iPhone Duo");
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
     // All four at once: the account has five Macs, and one is left for another folder's iPhone check (41k-ii).

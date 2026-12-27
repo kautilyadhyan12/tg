@@ -16,11 +16,11 @@
     "owed": ""
   },
   {
-    "key": "largest-text",
-    "shape": "the largest text",
+    "key": "larger-text",
+    "shape": "larger text",
     "runner": "xcode-27",
     "devices": "iPhone 17",
-    "text": "accessibility-extra-extra-extra-large",
+    "text": "extra-extra-extra-large",
     "owed": ""
   },
   {

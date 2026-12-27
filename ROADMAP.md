@@ -1026,7 +1026,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 41k. **Sign in with Apple and with Google on iPhone**, in three (41k-i's plan, 2026-12-16; the passes, Kd, 2026-12-17):
       - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
       - 41k-iii. [x] **The two extra passes over sign-in and notifications on iPhone** — merged 2026-12-26 (PR #911).
-      - 41k-ii. [ ] **The online server updated, the full walk on all four iPhones green, and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, the walk (Kd, 2026-12-16, `rulings/2026-12-16-41j-i.md`), then friends with iPhones, Apple reviewing the test once (41i's). Ordinary.
+      - 41k-ii. [x] **The iPhone walk put right, and green on all four iPhones** — merged 2026-12-27 (PR #922).
+      - 41k-iv. [ ] **The online server updated and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, then friends with iPhones, Apple reviewing the test once (41i's). A fresh terminal (Kd, 2026-12-27, `rulings/2026-12-27-41k-ii.md`). Ordinary.
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).

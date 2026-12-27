@@ -3,7 +3,7 @@ import { AppState, Linking, Platform } from "react-native";
 import { MY_PICTURE_PATH, LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
-import { memberSinceText } from "../../src/screens/Settings";
+import { memberSinceText, signInWays } from "../../src/screens/Settings";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
 import { appleHealthNative } from "../../src/watch/appleHealthNative";
@@ -299,7 +299,13 @@ describe("Account", () => {
     const page = within(await screen.findByTestId("settings-page"));
     expect(await page.findByText("Member since October 2026")).toBeTruthy();
     expect(page.getByText(RAVI.email)).toBeTruthy();
-    expect(page.getByText("Email code or Google")).toBeTruthy();
+    expect(page.getByText(signInWays())).toBeTruthy();
+  });
+
+  // An iPhone offers Sign in with Apple too (41k-i): its Settings named an email code and Google alone (41k-ii's walk).
+  it("names every way to sign in that the phone offers: Apple too on an iPhone, never on Android", () => {
+    expect(signInWays("ios")).toBe("Email code, Apple or Google");
+    expect(signInWays("android")).toBe("Email code or Google");
   });
 
   it("shows the date of birth given on Before you start; Change opens its wheels on it, and Save waits for another date (14e-i-c)", async () => {

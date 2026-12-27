@@ -59,7 +59,7 @@ on:
         options: [everything, walk, line, videos]
         default: everything
       iphone:
-        description: "Only these pretend iPhones, by key and comma: small, large, largest-text, duo (apps/mobile/walk/iphones.json). Empty: all; a line takes one, small when empty."
+        description: "Only these pretend iPhones, by key and comma: small, large, larger-text, duo (apps/mobile/walk/iphones.json). Empty: all; a line takes one, small when empty."
         type: string
         default: ""
       key:

@@ -85,6 +85,9 @@ import { useProState } from "./pro/ProState";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** The ways to sign in that this phone offers: an iPhone has Sign in with Apple too (41k-i). */
+export const signInWays = (os: string = Platform.OS): string => (os === "ios" ? "Email code, Apple or Google" : "Email code or Google");
+
 /** "October 2026", the month the account was made on the phone's own calendar, as the browser shows it. */
 export function memberSinceText(createdAt: string): string | null {
   const at = new Date(createdAt);
@@ -868,7 +871,7 @@ function AccountPart({
       <View style={styles.between}>
         <Txt kind="small">Sign-in</Txt>
         <Txt kind="strong" style={styles.value}>
-          Email code or Google
+          {signInWays()}
         </Txt>
       </View>
       {born === null ? null : <BornLine born={born} onBorn={onBorn} />}
