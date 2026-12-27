@@ -464,7 +464,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["one_handed_kettlebell_swing", "e4f2ad8b", "8820fd6d", "5041f2f6", "08b87779"],
     ["prisoner_squat", "d563ad5a", "894897f8", "a7bbdf7e", "377a0d79"],
     ["pvc_front_squat", "11dfe689", "e685105c", "6bf8df17", "88239c2f"],
-    ["machine_chest_fly", "8b2a5aa7", "5087dc35", "f84f55c4", "5f837cae"],
+    ["machine_chest_fly", "8b2a5aa7", "5087dc35", "f84f55c4", "8fbf6554"],
     ["machine_chest_press", "08e8a4c9", "9bb201d1", "8b6d1860", "9f40a028"],
     ["pvc_overhead_squat", "762a89f7", "986f2b2a", "f1d9aec6", "bc3973e9"],
     ["pvc_snatch_grip_deadlift", "451c769c", "04a4377a", "48b853a7", "02e81c67"],
