@@ -55,6 +55,10 @@ line, next to the model and effort. When in doubt, the bigger size.
    person from a list of words, the test cases come from OUTSIDE the code — real
    exports, real labels, real wording — and INCLUDE words the list does not have.
    A job that touches nobody says so in that line and moves on.
+   **An exercise job, in either exercise folder** (Kd, 2026-12-27, `rulings/2026-12-27-exercise-list.md`): before its
+   plan the terminal takes the newest `master` and reads the rulings and handoffs merged since its folder's last job.
+   Beside the ten lines the plan shows Kd the list of spec Part 2 §12.4, "What every finished camera exercise has", as a
+   small table, each part marked done or planned.
 2. **Kd says go.** No code before that. If he answers a different question than the one
    asked, ask again in one line; never treat a musing as a ruling and never treat your
    own suggestion as his decision.
@@ -388,7 +392,10 @@ everything, and the numbers that set a rule are the app's own engine's, set from
 people but one and tested on the one left out. Every common mistake, from proper sources,
 is either checked by the camera or marked "the camera cannot see this from here". An
 exercise is done when it passes the proof table (spec §12.5) and its generated clip passes
-its own rules; one that does not pass is published as "count by hand". Kd tries one
+its own rules, and it has every part of the list in spec Part 2 §12.4, "What every finished camera exercise has",
+which GitHub checks (`finishedExercise.test.ts`); a job in ANY folder that gives exercises something new adds its line to
+that list, and to that check where a test can see it, in the same pull request (Kd, 2026-12-27,
+`rulings/2026-12-27-exercise-list.md`). One that does not pass is published as "count by hand". Kd tries one
 exercise of each kind of movement on the phone, never each exercise. The coach's lines are
 in proper coaching language; one that says how the member did (a correction, "Good form") plays only for what the
 camera has just seen, while encouragement and how to do the exercise may go by the clock, and a line heard every set has
