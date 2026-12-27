@@ -6470,7 +6470,7 @@ with `--write`, and add it to one of the three `quality*Proof.test.ts` files (a 
 | the same under the 14 held replays, 3,010 runs | 2,951 the same score, 3,000 within 5 points; 2 under 80, one kettlebell lunge whose video begins in the middle of a step |
 | each person left out of the numbers | the same lines hold |
 | the last rep of six or more drawn three tenths less deep | its Range falls in 54 of 59 sets |
-| drawn two and a half times as fast | its Tempo falls in 71 of 82 |
+| drawn two and a half times as fast | its Tempo falls in 71 of 82; in 72 of 85 since the machine fly and press (54n-iii): where a set's own reps take 1.2 to 1.6 s, one drawn so fast is read as long as 0.63 of its pace, which a proper rep may take, and loses nothing |
 | every rep from the fourth on held 2 s at its furthest (the bar rested on the floor, a squat paused) | the first three lose nothing, no set under 90 |
 | the elbows drawn swinging in a set's second half | the strict reps lose nothing; Stability falls where the swing goes far enough |
 | 161 proper sets done four times over | 95 or more in over 98 of 100; under 90 only the video that jumps |

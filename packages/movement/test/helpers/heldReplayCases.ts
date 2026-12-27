@@ -203,8 +203,9 @@ export const HELD_CASES: readonly HeldCase[] = [
   { name: "chest-fly", videos: 6, untried: ["nearer: fly_decline_1", "nearer: fly_incline_1 0-6.93 s", "nearer: fly_incline_wrong 6.47-13.6 s"] },
   // The machine chest fly and the machine chest press (ROADMAP 54n-iii): the one fly filmed from in front, the three presses filmed from
   // in front and to one side; the two flies side on and the press almost straight in front are open cases, written on their videos.
-  { name: "machine-fly", videos: 1, untried: [] },
-  { name: "machine-press", videos: 3, untried: [] },
+  // Three of the four fill the picture already and cannot be drawn nearer (measured 2026-12-28): 13 of 14 rows tried, and 40 of 42.
+  { name: "machine-fly", videos: 1, untried: ["nearer: fly_machine_5"] },
+  { name: "machine-press", videos: 3, untried: ["nearer: chest_press_machine_2", "nearer: chest_press_machine_3 6-15.15 s"] },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {
