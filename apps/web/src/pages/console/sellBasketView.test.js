@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SALE_LINES_MAX } from '@app/shared';
-import { GONE_LINE, addToBasket, applyBasketCode, basketBody, basketView, newLine, onceASale, withFriendGift, withLineDiscount, withoutDiscount } from './sellBasketView';
+import { GONE_LINE, addToBasket, applyBasketCode, basketBody, basketCountWords, basketView, newLine, onceASale, withFriendGift, withLineDiscount, withoutDiscount } from './sellBasketView';
 
 // A BASKET AT SELL (ROADMAP 18q): every case of where a discount and a gift go, and what the
 // basket comes to. The sums are worked out by hand from the prices, not by the code under test.
@@ -200,5 +200,19 @@ describe('what the basket comes to', () => {
     expect(basketView({ page: page(), lines: [line('p-towel')], who: 'member', person: null }).problem).toBe('Find and pick the member, or choose Walk-in.');
     // The total still shows while the member is being found.
     expect(basketView({ page: page(), lines: [line('p-towel')], who: 'member', person: null }).summary?.total).toBe('$5.00');
+  });
+});
+
+describe('how many are in the sale, for the bar at the foot of the window (33a)', () => {
+  const words = (...lines) => basketCountWords(basketView({ page: page(), lines, who: 'walkin', person: null }).rows);
+  it.each([
+    [[['p-water', '1']], '1 item'],
+    [[['p-water', '3']], '3 items'],
+    [[['p-water', '2'], ['p-bar', '1']], '3 items'],
+    [[['p-water', '']], '1 item'],
+    [[['p-water', '0'], ['p-bar', '2']], '3 items'],
+    [[['p-gone', '1'], ['p-bar', '1']], '2 items'],
+  ])('%j is %s', (lines, said) => {
+    expect(words(...lines.map(([id, n]) => line(id, n)))).toBe(said);
   });
 });

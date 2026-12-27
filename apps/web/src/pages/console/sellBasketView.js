@@ -200,6 +200,12 @@ function basketSummary(page, rows) {
   return { totalMinor: total, total: money(total), lines };
 }
 
+/** How many are in the sale, for the bar at the foot of the window. A number still being typed counts as one. */
+export function basketCountWords(rows) {
+  const count = rows.reduce((n, row) => n + (Number.isInteger(row.quantity) && row.quantity > 0 ? row.quantity : 1), 0);
+  return count === 1 ? '1 item' : `${String(count)} items`;
+}
+
 /** The sale as the server takes it. Call only when the basket has no problem. */
 export function basketBody(view, { requestKey, entryId, method }) {
   return {
