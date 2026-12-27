@@ -436,10 +436,12 @@ describe("a movement file the engine cannot use rightly is refused before it is 
     expect(movementSchema.safeParse({ ...SQUAT, rules: [...SQUAT.rules, { ...pace, at: "rep" }] }).success).toBe(true);
   });
 
-  it("refuses a drive on anything but a height or an angle, a rise on anything but a height, and apart on anything but left against right", () => {
-    // Since 52c-ii a drive may be an angle (the sit-up's trunk lean), never a width or a left-against-right measure.
-    expect(() => parseMovement({ ...SQUAT, drive: { measure: "feet apart", toward: "lower" } })).toThrow(/not a height or an angle/);
-    expect(() => parseMovement({ ...SQUAT, drive: { measure: "knees, left against right", toward: "lower" } })).toThrow(/not a height or an angle/);
+  it("refuses a drive on anything but a height, an angle or a width, a rise on anything but a height, and apart on anything but left against right", () => {
+    // Since 52c-ii a drive may be an angle (the sit-up's trunk lean), and since 54n-iii how far apart two parts are (a machine fly's
+    // hands): never the hips' own line, which only a turn of the body changes, nor a left-against-right measure.
+    expect(() => parseMovement({ ...SQUAT, drive: { measure: "hips apart", toward: "lower" } })).toThrow(/not a height, an angle or a width/);
+    expect(() => parseMovement({ ...SQUAT, drive: { measure: "knees, left against right", toward: "lower" } })).toThrow(/not a height, an angle or a width/);
+    expect(() => parseMovement({ ...SQUAT, drive: { measure: "feet apart", toward: "lower" } })).not.toThrow();
     expect(() => parseMovement({ ...SQUAT, drive: { measure: "left knee", toward: "lower" } })).not.toThrow();
     expect(() => parseMovement(withRule(at("chest up"), { read: { kind: "rise", measures: ["left knee"] } }))).toThrow(/not a height/);
     expect(() => parseMovement(withRule(at("hips alike"), { read: { kind: "apart", measure: "trunk lean" } }))).toThrow(/not left against right/);
