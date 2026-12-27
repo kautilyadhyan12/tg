@@ -29,3 +29,4 @@
   found a movement by its Library page and skipped one that waits: it reads by the camera file now (L4; the chest fly left waiting,
   122 tests as it was and 123 as changed; on `master` as it is, the same 123 by name). The check's rules read a `World` and are tried
   on made-up states: four rules turned round, each red, where all four had stayed green (L8). Three wordings (L5 to L7).
+- **Merged** 2026-12-28 (PR #929), on Kd's "merge". The iPhone app's quick check was still waiting for a Mac; it is not one of the six.
