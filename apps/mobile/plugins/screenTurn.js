@@ -26,8 +26,10 @@ const FIRST = "expo.modules.screenturn.ScreenTurn.hold(this)";
 /** The app's manifest with its main screen's way up taken from the screen's size (`WAY`), never a fixed lock. */
 function withoutLock(manifest) {
   const main = AndroidConfig.Manifest.getMainActivityOrThrow(manifest);
-  main.$ = { ...main.$, [LOCK]: WAY };
-  return manifest;
+  // Gradle's check of a release (lintVitalRelease, "ManifestResource") refuses a way up read from a resource and stops
+  // the store build; the phone reads it all the same (21h-iii-a, filmed), so the check is told to pass it.
+  main.$ = { ...main.$, [LOCK]: WAY, "tools:ignore": "ManifestResource" };
+  return AndroidConfig.Manifest.ensureToolsAvailable(manifest);
 }
 
 /** The way-up value for each size of screen, as resource files. */

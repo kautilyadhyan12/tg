@@ -37,13 +37,14 @@ interface Activity {
   "intent-filter"?: { action?: { $: Record<string, string> }[]; category?: { $: Record<string, string> }[] }[];
 }
 interface Manifest {
-  manifest: { application?: { activity?: Activity[] }[] };
+  manifest: { $: Record<string, string>; application?: { activity?: Activity[] }[] };
 }
 
 /** A manifest as Expo writes it: the app's main screen, locked upright by `orientation: "portrait"`, and another screen. */
 function written(): Manifest {
   return {
     manifest: {
+      $: { "xmlns:android": "http://schemas.android.com/apk/res/android" },
       application: [
         {
           activity: [
@@ -64,7 +65,9 @@ describe("the manifest takes the main screen's way up from the screen's size, ne
     const out = plugin.withoutLock(written());
     const [main, other] = out.manifest.application?.[0]?.activity ?? [];
     expect(plugin.LOCK).toBe("android:screenOrientation");
-    expect(main?.$).toEqual({ "android:name": ".MainActivity", "android:screenOrientation": "@integer/kwazo_screen_way", "android:configChanges": "orientation|screenSize|smallestScreenSize" });
+    expect(main?.$).toEqual({ "android:name": ".MainActivity", "android:screenOrientation": "@integer/kwazo_screen_way", "android:configChanges": "orientation|screenSize|smallestScreenSize", "tools:ignore": "ManifestResource" });
+    // The store build's own check (lintVitalRelease) refuses a way up read from a resource; without this line no store version builds.
+    expect(out.manifest.$["xmlns:tools"]).toBe("http://schemas.android.com/tools");
     // A screen that is not the app's (a library's own) is not this plugin's to change.
     expect(other?.$["android:screenOrientation"]).toBe("portrait");
   });
