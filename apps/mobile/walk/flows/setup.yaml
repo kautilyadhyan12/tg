@@ -14,6 +14,15 @@ appId: ${APP_ID}
       id: "setup-about"
     timeout: 60000
 - takeScreenshot: 10-setup-about
+# Your name starts empty and Continue asks for it (43b): typed as a person types it, the keyboard put away by its own
+# return key, which keeps the name. The box is pressed, under its caption: both are read as "Your name", and a press on
+# the caption types nowhere (41k-ii, the largest text).
+- tapOn:
+    text: "Your name"
+    below:
+      text: "Your name"
+- inputText: "Sam Walker"
+- runFlow: iphone-asks.yaml
 - tapOn: "Prefer not to say"
 - scrollUntilVisible:
     element:
@@ -56,9 +65,12 @@ appId: ${APP_ID}
     direction: RIGHT
     duration: 400
 - tapOn: "Steady.*"
+# Both rows above the bar with Continue before either is pressed: scrolled to the lower one, the minutes, and lifted. A
+# press on "45 minutes" at the bottom edge chose nothing, and Continue stayed grey (41k-ii, the largest text).
 - scrollUntilVisible:
-    element: "3 days a week"
+    element: "45 minutes"
     direction: DOWN
+- runFlow: lift.yaml
 - tapOn: "3 days a week"
 - tapOn: "45 minutes"
 - scrollUntilVisible:

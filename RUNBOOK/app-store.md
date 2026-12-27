@@ -13,7 +13,7 @@ and what must change with the app. Why it is done this way: `rulings/2026-12-05-
 | The key | KWAZO's App Store Connect key, a team key with Admin access named "Expo KWAZO": `~/.kwazo/AuthKey_<Key ID>.p8` with `app-store-connect.json` beside it (the Key ID, Issuer ID, Team ID and team type, none secret); a copy in Kd's Google Drive. Expo's tool signs in to Apple with it, never with Kd's password. Never in git (`.gitignore` refuses `.p8` files), a message or a picture |
 | Build numbers | Expo's, one higher each build (`eas.json`, `appVersionSource: remote`) |
 | The tool | Expo's `eas-cli`, pinned in `apps/mobile/tools/eas` (outside the workspace, so no check installs it): `corepack pnpm --filter mobile eas-setup` once per folder |
-| Testers | None yet: friends with iPhones are asked in at 41k-ii, after the full walk on all four iPhones, when Apple reviews the test once |
+| Testers | None yet: friends with iPhones are asked in at 41k-iv, after the full walk on all four iPhones (41k-ii, green 2026-12-27), when Apple reviews the test once |
 
 Kd's Expo account holds KWAZO's signing, so it keeps two-step sign-in on (expo.dev → **Account settings** → **Security**).
 
@@ -122,4 +122,4 @@ iPhone's list ("a test purchase and Restore", `handoff/2026-12-05-iphone-plan.md
   41l-ii: on an iPhone, at a business outside the US, a membership or pack that can book an online class on the timetable
   says "Not available for purchase in the app." where Buy was, and its bills "Payment is not available in the app." where
   Pay now was; the review notes can say so. The server with 41l-ii goes on the online server before an iPhone build that
-  carries it (41k-ii's update does): an older server refuses the iPhone's `iphone=true` on the price list.
+  carries it (41k-iv's update does): an older server refuses the iPhone's `iphone=true` on the price list.

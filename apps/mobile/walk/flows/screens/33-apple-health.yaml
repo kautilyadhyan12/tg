@@ -31,7 +31,43 @@ appId: ${APP_ID}
 - tapOn: "Set up"
 - extendedWaitUntil:
     visible: "Health Access"
-    timeout: 30000
+    timeout: 60000
+    optional: true
+# Apple's box is on the screen and still not read, the first time KWAZO asks on a pretend iPhone just set up (41k-ii: on all
+# four iPhones, drawn, and nothing under it or of it read in a minute; asked for again, read in under 10 s). As the walk's
+# helper does (../health-seed.yaml): the app opened once more and Set up pressed again. Never a way to pass a Set up that
+# opened nothing: Apple's box covers KWAZO's own, so its Not now must no longer be read, and what is on the screen is
+# pictured to be looked at.
+- runFlow:
+    when:
+      notVisible: "Health Access"
+    commands:
+      - assertNotVisible: "Not now"
+      - takeScreenshot: 33-apple-health-first-ask
+      - launchApp:
+          stopApp: true
+      - extendedWaitUntil:
+          visible:
+            id: "tab-Dashboard"
+          timeout: 60000
+      - tapOn:
+          id: "tab-Workout"
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Running"
+          optional: true
+      - waitForAnimationToEnd
+      - scrollUntilVisible:
+          element:
+            text: "Set up runs from a watch"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Set up runs from a watch"
+      - waitForAnimationToEnd
+      - tapOn: "Set up"
+- extendedWaitUntil:
+    visible: "Health Access"
+    timeout: 60000
 - takeScreenshot: 33-apple-health-apples-box
 - runFlow: ../apple-box.yaml
 - extendedWaitUntil:

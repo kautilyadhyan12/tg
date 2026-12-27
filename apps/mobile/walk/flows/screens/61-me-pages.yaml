@@ -1,9 +1,9 @@
 # The pages the Me tab opens, each from the tab.
 appId: ${APP_ID}
 ---
-- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Your plan", NAME: 61-me-your-plan, HIDES: "Sign out" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Progress", NAME: 62-me-progress, HIDES: "Sign out" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Achievements", NAME: 63-me-achievements, HIDES: "Sign out" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Your plan", NAME: 61-me-your-plan, HIDES: "Sign out", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Progress", NAME: 62-me-progress, HIDES: "Sign out", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Me, OPEN: "Achievements", NAME: 63-me-achievements, HIDES: "Sign out", LIFT: stay } }
 - runFlow: { file: ../long-page.yaml, env: { TAB: Me, OPEN: "Settings", NAME: 65-me-settings, HIDES: "Sign out" } }
 # Your profile (38b): from the card at the head of the Me tab, the person's own numbers and badges, and Edit profile's box
 # with nothing changed in it; each left by its own Close or Back.
@@ -12,8 +12,10 @@ appId: ${APP_ID}
     id: tab-Me
 - runFlow: ../loaded.yaml
 - tapOn: "Your profile, .*"
+# The page is known by its own button: its numbers are read as one line ("1 workout, 20 reps counted by the camera, ..."),
+# never "Day streak" alone.
 - extendedWaitUntil:
-    visible: "Day streak"
+    visible: "Edit profile"
     timeout: 15000
 - takeScreenshot: 66-me-profile
 - tapOn: "Edit profile"

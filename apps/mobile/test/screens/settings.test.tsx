@@ -3,7 +3,7 @@ import { AppState, Linking, Platform } from "react-native";
 import { MY_PICTURE_PATH, LEGAL_FACTS, START_WORDS, missingPlanInputSchema } from "@app/shared";
 import { App } from "../../src/App";
 import { NO_ANSWER } from "../../src/screens/SignIn";
-import { memberSinceText } from "../../src/screens/Settings";
+import { memberSinceText, signInWays } from "../../src/screens/Settings";
 import { phoneRunFiles } from "../../src/screens/running/recorder";
 import type { Ask } from "../../src/session/calls";
 import { appleHealthNative } from "../../src/watch/appleHealthNative";
@@ -299,7 +299,25 @@ describe("Account", () => {
     const page = within(await screen.findByTestId("settings-page"));
     expect(await page.findByText("Member since October 2026")).toBeTruthy();
     expect(page.getByText(RAVI.email)).toBeTruthy();
-    expect(page.getByText("Email code or Google")).toBeTruthy();
+  });
+
+  // An iPhone offers Sign in with Apple too (41k-i): its Settings named an email code and Google alone (41k-ii's walk).
+  // The page is drawn as each phone and read by its words written out, never by the function that wrote them.
+  it.each([
+    ["an iPhone", "ios", "Email code, Apple or Google", "Email code or Google"],
+    ["an Android phone", "android", "Email code or Google", "Email code, Apple or Google"],
+  ] as const)("names every way to sign in that %s offers, and no other", async (_, os, says, never) => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: os, configurable: true });
+    try {
+      await openSettings(fakeServer(routes()).ask);
+      const page = within(await screen.findByTestId("settings-page"));
+      expect(await page.findByText(says)).toBeTruthy();
+      expect(page.queryByText(never)).toBeNull();
+      expect(signInWays()).toBe(says);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    }
   });
 
   it("shows the date of birth given on Before you start; Change opens its wheels on it, and Save waits for another date (14e-i-c)", async () => {

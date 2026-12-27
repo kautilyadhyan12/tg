@@ -305,7 +305,7 @@ Apple's Sign in with Apple key goes in a folder of its own, `/srv/kwazo/secrets/
 (`infra/docker-compose.selfhost.yml`): the api asks Apple for each sign-in's token with it, the worker gives tokens back
 when an account is deleted. Kd made it on 2026-12-16 (Keys, "KWAZO Sign in with Apple", Sign in with Apple, primary App ID
 `com.kwazo.app`); his copies are `~/.kwazo/signin-<Key ID>.p8` and his Google Drive. It goes on the machine with the first
-server update that carries 41k-i's code (41k-ii), before the api is started, since production refuses to start without it:
+server update that carries 41k-i's code (41k-iv), before the api is started, since production refuses to start without it:
 
 ```
 ssh -i ~/.ssh/kwazo_oracle ubuntu@13.237.195.91 'mkdir -p /srv/kwazo/secrets/apple-sign-in && chmod 700 /srv/kwazo/secrets/apple-sign-in'

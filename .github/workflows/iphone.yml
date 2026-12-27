@@ -6,11 +6,11 @@
 # nothing it is built from changes, and the walk (below) pictures every screen on four pretend iPhones at once.
 #
 # When each part runs. The checks of the built app: at every phone change; not for a change to packages/shared alone, most
-# often a website's or the server's, which the phone's own tests in ci.yml read (Kd, 2026-12-24). The walk, which takes about 40 minutes on three
-# of the account's five Macs: only when asked by hand, never at a push or a merge (Kd, 2026-12-15,
-# rulings/2026-12-15-iphone-walk-when-asked.md; decided by apps/mobile/walk/afterMerge.mjs). It is asked for before each
-# iPhone job merges, before a job merges that changes sign-in or the bottom menu or adds a phone package, and on master
-# before any build goes to testers or to Apple. Asked by hand (Run workflow): `everything`, the checks and the walk;
+# often a website's or the server's, which the phone's own tests in ci.yml read (Kd, 2026-12-24). The walk, which takes about an hour an iPhone
+# (57 to 69 minutes on 2026-12-27), three of the account's five Macs at a time: only when asked by hand, never at a push or a
+# merge (decided by apps/mobile/walk/afterMerge.mjs). No job asks for it: it runs twice, after 41k before friends are asked in
+# and after 41l before anything goes to Apple, its steps put right on a line first (Kd, 2026-12-16 and 2026-12-27,
+# rulings/2026-12-16-41j-i.md, rulings/2026-12-27-41k-ii.md; CLAUDE.md §4). Asked by hand (Run workflow): `everything`, the checks and the walk;
 # `walk`, the walk alone, with the app already built; `line`, a line to one pretend iPhone that the terminal on the
 # laptop drives itself over SSH (apps/mobile/walk/line.sh), for putting the walk right a press at a time; `videos` (41h),
 # the iPhone's reading of Kd's proof videos, below.
@@ -59,7 +59,7 @@ on:
         options: [everything, walk, line, videos]
         default: everything
       iphone:
-        description: "Only these pretend iPhones, by key and comma: small, large, largest-text, duo (apps/mobile/walk/iphones.json). Empty: all; a line takes one, small when empty."
+        description: "Only these pretend iPhones, by key and comma: small, large, larger-text, duo (apps/mobile/walk/iphones.json). Empty: all; a line takes one, small when empty."
         type: string
         default: ""
       key:
@@ -491,7 +491,10 @@ jobs:
     continue-on-error: ${{ matrix.owed != '' }}
     strategy:
       fail-fast: false
-      # Three Macs at a time, never the account's five: a full walk once left none for any other folder's check.
+      # Three Macs at a time, never the account's five: a full walk once left none for any other folder's check. Four at
+      # once was tried (41k-ii, run 52071860394) and lost the fourth walk: a job GitHub cannot place on a Mac in about 15
+      # minutes is cancelled ("not acquired"), while one held back here waits as long as it must. A walk so cancelled is
+      # started again alone once the run has ended (`-f iphone=<its key>`), never while it runs.
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.iphone.outputs.iphones) }}
