@@ -841,6 +841,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21j. [x] **The dark bar that comes in at the top as a page scrolls** · merged 2026-12-13 · PR #820
     - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
     - 21l. [x] **India's own price for KWAZO Pro, and 150 extra photo scans for $1.99 (₹99 in India) in every country** · merged 2026-12-26 · PR #906
+    - 21m. [x] **The KWAZO sun: a new logo in the wizard's place, on the icon, the opening screen, notifications, the stores and the website's tab** · merged 2026-12-27 · PR #917
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
