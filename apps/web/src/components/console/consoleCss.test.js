@@ -208,6 +208,20 @@ describe('Sell: the payment method is met before Take payment (33a)', () => {
     }
   });
 
+  it('the button that waits after the bar’s press looks off, as any button not ready does', () => {
+    expect(declarations(".c-btn-take[aria-disabled='true']")).toEqual(declarations('.c-btn:disabled'));
+  });
+
+  it('what has the keys in the sale is brought out from behind the bar, above a phone’s tabs too', () => {
+    const fields = ':where(.c-till-sale) :is(input, select, button, a)';
+    expect(Number.parseInt(declarations(fields)['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(80);
+    expect(Number.parseInt(declarations(fields, PHONE)['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(150);
+  });
+
+  it('in Windows high contrast the chosen payment method is still marked', () => {
+    expect(declarations('.c-way input:checked + .c-way-face', '(forced-colors: active)')).toEqual({ 'forced-color-adjust': 'none', color: 'HighlightText', background: 'Highlight', 'border-color': 'Highlight' });
+  });
+
   it('a long name and email found for the sale wraps inside the sale box, never past the window', () => {
     expect(declarations('.c-buyer')).toEqual({ 'min-width': '0' });
     expect(declarations('.c-btn.c-person-found')).toMatchObject({ 'white-space': 'normal', 'overflow-wrap': 'anywhere', 'justify-content': 'flex-start', height: 'auto' });

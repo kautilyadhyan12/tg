@@ -72,6 +72,8 @@ import {
 
 const LINE = { borderTop: '1px solid var(--line)' };
 const newKey = () => globalThis.crypto.randomUUID();
+/** How long the page has to be still before the sale's own Take payment answers a press that follows the bar's. */
+const STILL_MS = 700;
 /** How many of today's rows are drawn before "Show all". The total above counts every one. */
 const TAKINGS_FOLDED = 10;
 const REFUND_SALE_NOT_SHOWN = 'This sale is too far down that day to be shown here. Check it in your Square Dashboard.';
@@ -347,6 +349,8 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const [takeSeen, setTakeSeen] = useState(false);
   /** What a wheel over the sale moves: 'later' the page, 'own' the sale alone, 'both' the sale and then the page. */
   const [scrolls, setScrolls] = useState('both');
+  /** Goes up with each press of the bar, and with each too soon after it; 0 while the sale's own button answers. */
+  const [tooSoon, setTooSoon] = useState(0);
   const noProducts = gymPage.products.length === 0;
   const saleOpen = state.done === null;
   const hasLines = lines.length > 0;
@@ -364,8 +368,30 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
       { threshold: [0, 0.99], rootMargin: '4000px 0px 0px 0px' },
     );
     watch.observe(el);
-    return () => watch.disconnect();
+    // The keys can scroll it inside before the page has brought it up: its top must stay in a wheel's reach.
+    const inside = () => setScrolls((was) => (was === 'own' ? was : el.scrollTop > 0 ? 'both' : 'later'));
+    el.addEventListener('scroll', inside, { passive: true });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener('scroll', inside);
+    };
   }, [noProducts]);
+  // The bar's press brings the sale's own button under the same finger, so the second press of a double one would record the
+  // sale by a method nobody has looked at. That button waits until the page has been still for a moment.
+  useEffect(() => {
+    if (tooSoon === 0) return undefined;
+    let timer;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setTooSoon(0), STILL_MS);
+    };
+    wait();
+    document.addEventListener('scroll', wait, { capture: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('scroll', wait, { capture: true });
+    };
+  }, [tooSoon]);
 
   useEffect(() => {
     let live = true;
@@ -408,9 +434,10 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   // What came of a press is under the button: brought into sight, as the sale recorded is, and again where the page read
   // after a refusal puts a line above it (what is out of stock) and pushes it down.
   const answer = state.error ?? lostKey ?? (onTill === null ? null : `${onTill.payment.id} ${onTill.payment.step === 'done' ? 'ended' : 'waiting'}`);
+  const refusedWhy = state.error === null ? null : view.problem;
   useEffect(() => {
     if (answer !== null) answerBox.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [answer, view.problem]);
+  }, [answer, refusedWhy]);
 
   // The button names the total and the method that are sent when it is pressed (33a).
   const takeName = onTerminal ? 'Take payment on Terminal' : 'Take payment';
@@ -436,6 +463,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
 
   /** The bar's Take payment: the payment method and the sale's own button come into sight. Nothing is recorded by it. */
   const showPayment = () => {
+    setTooSoon((n) => n + 1);
     takeButton.current?.scrollIntoView?.({ block: 'nearest' });
     payPart.current?.querySelector('input:checked')?.focus({ preventScroll: true });
   };
@@ -513,6 +541,8 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
       const answer = await registerService.sell(gymId, basketBody(view, { requestKey: key, entryId: buyerId, method: chosen }));
       const sold = saleBaskets(answer.register.sales).find((b) => b.receiptNumber === answer.receiptNumber);
       setState({ busy: false, error: null, done: sold === undefined ? 'Sold.' : soldWords(sold), receiptNumber: answer.receiptNumber, receiptOpen: false });
+      // A Terminal payment that did not go through was this sale's: the next one does not open on it.
+      setOnTill((was) => (was === null || mayHavePaid(was.payment) ? was : null));
       clearForm();
       onPage(answer.register);
     } catch (err) {
@@ -640,7 +670,15 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
 
       {empty ? null : (
 
-      <section ref={saleBox} className={scrolls === 'both' ? 'c-card c-till-sale' : `c-card c-till-sale c-till-sale-${scrolls}`} aria-label="New sale">
+      <section
+        ref={saleBox}
+        className={scrolls === 'both' ? 'c-card c-till-sale' : `c-card c-till-sale c-till-sale-${scrolls}`}
+        aria-label="New sale"
+        // A browser does not scroll for a field it takes to be in the window, though the bar is over it.
+        onKeyUp={(e) => {
+          if (e.key === 'Tab') e.target.scrollIntoView?.({ block: 'nearest' });
+        }}
+      >
         {recorded !== null ? (
           <div className="c-sale-b">
             <h2 className="c-h2">New sale</h2>
@@ -821,7 +859,17 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                 ) : null}
                 {view.problem !== null && lines.length > 0 && view.rows.every((r) => r.problem === null) ? <TabLine text={view.problem} onOpenTab={onOpenTab} /> : null}
                 <div className="c-sale-take">
-                  <button ref={takeButton} type="button" className="c-btn c-btn-p c-btn-lg c-btn-take" disabled={still || view.problem !== null || view.summary === null} onClick={() => void sell()}>
+                  <button
+                    ref={takeButton}
+                    type="button"
+                    className="c-btn c-btn-p c-btn-lg c-btn-take"
+                    disabled={still || view.problem !== null || view.summary === null}
+                    aria-disabled={tooSoon === 0 ? undefined : true}
+                    onClick={() => {
+                      if (tooSoon === 0) void sell();
+                      else setTooSoon((n) => n + 1);
+                    }}
+                  >
                     {state.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                     {state.busy ? (onTerminal ? 'Sending…' : 'Recording…') : takeWords}
                   </button>

@@ -2284,6 +2284,111 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
   });
 
+  it('a double press on the bar records nothing: the sale’s own button waits until the page has been still, and a press too soon waits again', async () => {
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    pick('Add a product', 'p-water');
+    const waits = () => takeButton().getAttribute('aria-disabled') === 'true';
+    expect(waits()).toBe(false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const later = (ms) => act(() => vi.advanceTimersByTime(ms));
+      fireEvent.click(within(screen.getByRole('region', { name: 'Sale so far' })).getByRole('button', { name: 'Take payment' }));
+      fireEvent.click(takeButton());
+      expect(waits()).toBe(true);
+      later(500);
+      fireEvent.click(takeButton());
+      later(500);
+      fireEvent.click(takeButton());
+      expect(waits()).toBe(true);
+      // The page still gliding to the button is not still.
+      later(600);
+      fireEvent.scroll(document.body);
+      later(600);
+      fireEvent.scroll(newSale());
+      later(699);
+      fireEvent.click(takeButton());
+      later(699);
+      expect(waits()).toBe(true);
+      expect(svc.sell).not.toHaveBeenCalled();
+      // A method can be chosen meanwhile, and is what the button then records.
+      pick('Payment method', 'bank_transfer');
+      later(1);
+      expect(waits()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+    fireEvent.click(takeButton());
+    await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
+    expect(svc.sell.mock.calls[0][1].method).toBe('bank_transfer');
+  });
+
+  it('a Terminal payment that did not go through: editing the sale does not throw the page back to it, and a sale by hand ends it', async () => {
+    const shown = vi.fn();
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView() {
+      shown(this.className);
+    };
+    try {
+      orgApi.getTerminalSales.mockResolvedValue(till());
+      orgApi.startTerminalSale.mockReturnValue(answered({ step: 'done', outcome: 'cancelled_on_terminal', pickedUp: true }));
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      pick('Add a product', 'p-water');
+      await waitFor(() => expect(chosenWay()).toBe('terminal'));
+      fireEvent.click(takeButton());
+      await within(newSale()).findByTestId('terminal-pay-ended');
+      expect(shown.mock.calls).toEqual([['c-sale-after']]);
+      fireEvent.change(screen.getByLabelText('How many'), { target: { value: '' } });
+      fireEvent.change(screen.getByLabelText('How many'), { target: { value: '3' } });
+      expect(shown).toHaveBeenCalledTimes(1);
+      pick('Payment method', 'cash');
+      fireEvent.click(takeButton());
+      const done = await within(newSale()).findByTestId('sale-done');
+      fireEvent.click(within(done).getByRole('button', { name: 'New sale' }));
+      expect(within(newSale()).queryByTestId('terminal-pay-ended')).toBeNull();
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
+  it('a Terminal payment that may have been taken stays said after a sale by hand, until staff close it', async () => {
+    orgApi.getTerminalSales.mockResolvedValue(till());
+    orgApi.startTerminalSale.mockReturnValue(answered({ step: 'done', outcome: 'gone', pickedUp: true }));
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    pick('Add a product', 'p-water');
+    await waitFor(() => expect(chosenWay()).toBe('terminal'));
+    fireEvent.click(takeButton());
+    await within(newSale()).findByTestId('terminal-pay-ended');
+    pick('Payment method', 'cash');
+    fireEvent.click(takeButton());
+    const done = await within(newSale()).findByTestId('sale-done');
+    fireEvent.click(within(done).getByRole('button', { name: 'New sale' }));
+    fireEvent.click(within(within(newSale()).getByTestId('terminal-pay-ended')).getByRole('button', { name: 'Close' }));
+    expect(within(newSale()).queryByTestId('terminal-pay-ended')).toBeNull();
+  });
+
+  it('with the Tab key, what has the keys is brought out from behind the bar; typing moves nothing', async () => {
+    const shown = vi.fn();
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(options) {
+      shown(this, options);
+    };
+    try {
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      pick('Add a product', 'p-water');
+      const many = screen.getByLabelText('How many');
+      fireEvent.keyUp(many, { key: '2' });
+      expect(shown).not.toHaveBeenCalled();
+      fireEvent.keyUp(many, { key: 'Tab' });
+      expect(shown.mock.calls).toEqual([[many, { block: 'nearest' }]]);
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
   it('the method, what to collect and the button are one part, in that order, and why the button is off is read there', async () => {
     open();
     await screen.findByRole('region', { name: 'New sale' });
@@ -2358,6 +2463,7 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       expect(document.activeElement).toBe(ways().find((r) => r.checked));
       expect(svc.sell).not.toHaveBeenCalled();
       expect(within(newSale()).getAllByTestId('basket-line')).toHaveLength(2);
+      await waitFor(() => expect(takeButton().getAttribute('aria-disabled')).toBeNull(), { timeout: 3000 });
       fireEvent.click(takeButton());
       await within(newSale()).findByTestId('sale-done');
       expect(bar()).toBeNull();
@@ -2366,7 +2472,13 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     }
   });
 
-  it('the bar steps aside while the sale’s own Take payment is in sight, and comes back when it is not', async () => {
+  it.each([
+    ['a laptop', false, '0px'],
+    // Behind a phone's tabs is not in sight.
+    ['a phone', true, '0px 0px -64px 0px'],
+  ])('on %s the bar steps aside while the sale’s own Take payment is in sight, and comes back when it is not', async (_, onPhone, margin) => {
+    const hadMedia = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: onPhone && query === '(max-width: 767px)', addEventListener: () => undefined, removeEventListener: () => undefined });
     const watching = [];
     vi.stubGlobal(
       'IntersectionObserver',
@@ -2396,7 +2508,9 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       expect(bar.className).toContain('c-till-bar-off');
       act(() => live()[0].tell([{ intersectionRatio: 0.4 }]));
       expect(bar.className).not.toContain('c-till-bar-off');
+      expect(live()[0].options.rootMargin).toBe(margin);
     } finally {
+      window.matchMedia = hadMedia;
       vi.unstubAllGlobals();
     }
   });
@@ -2406,8 +2520,9 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     vi.stubGlobal(
       'IntersectionObserver',
       class {
-        constructor(tell) {
+        constructor(tell, options) {
           this.tell = tell;
+          this.options = options;
         }
         observe(el) {
           this.el = el;
@@ -2424,13 +2539,25 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       pick('Add a product', 'p-water');
       const box = () => watching.filter((w) => w.el === newSale());
       expect(box()).toHaveLength(1);
+      // Its foot alone says whether all of it is up: the page's end can put its top above the window.
+      expect(box()[0].options.rootMargin).toBe('4000px 0px 0px 0px');
       act(() => box()[0].tell([{ intersectionRatio: 0.4 }]));
+      expect(newSale().className).toContain('c-till-sale-later');
+      // The keys put in its last line scroll it inside: a wheel can then bring its top back.
+      const inside = (y) => {
+        newSale().scrollTop = y;
+        fireEvent.scroll(newSale());
+      };
+      inside(80);
+      expect(newSale().className).not.toMatch(/c-till-sale-(own|later)/);
+      inside(0);
       expect(newSale().className).toContain('c-till-sale-later');
       act(() => box()[0].tell([{ intersectionRatio: 0.4 }, { intersectionRatio: 1 }]));
       expect(newSale().className).toContain('c-till-sale-own');
       expect(newSale().className).not.toContain('c-till-sale-later');
       // Scrolled part of the way down when the page takes it off its place: it can still be scrolled back up.
-      newSale().scrollTop = 80;
+      inside(80);
+      expect(newSale().className).toContain('c-till-sale-own');
       act(() => box()[0].tell([{ intersectionRatio: 0.4 }]));
       expect(newSale().className).not.toMatch(/c-till-sale-(own|later)/);
     } finally {

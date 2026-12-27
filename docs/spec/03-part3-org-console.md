@@ -4126,6 +4126,8 @@ sale as cash.
   items: beside the products a sale can be longer than the window, and at 1100 px and under it is under every product. Its Take
   payment brings the methods and the sale's own button into sight and records nothing; it steps aside while that button is in
   sight.
+- **A double press on the bar records nothing**: the sale's own button, which the bar's press brings under the same finger, is
+  grey and answers no press until the page has been still for 0.7 seconds.
 - **A member** is found in a box brought into sight above the bar when it opens; a long name and email wraps inside the sale.
 - **What came of a press** (a refusal, the Terminal's box) is brought into sight under the button, and again when the page read
   after a refusal pushes it down.
