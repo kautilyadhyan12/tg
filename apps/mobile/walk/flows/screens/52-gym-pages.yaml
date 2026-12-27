@@ -5,14 +5,14 @@
 # "Updates.*" was looked for there and scrolled past (41k-ii, a small iPhone and the Duo).
 appId: ${APP_ID}
 ---
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Inbox at .*", NAME: 52-gym-inbox, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Updates at .*", NAME: 52-gym-updates, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Classes at .*", NAME: 53-gym-classes, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Events at .*", NAME: 54-gym-events, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Leaderboard at .*", NAME: 55-gym-leaderboard, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Challenges at .*", NAME: 56-gym-challenges, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Personal training at .*", NAME: 57-gym-personal-training, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "My membership at .*", NAME: 58-gym-my-membership, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Inbox at .*", NAME: 52-gym-inbox, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Updates at .*", NAME: 52-gym-updates, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Classes at .*", NAME: 53-gym-classes, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Events at .*", NAME: 54-gym-events, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Leaderboard at .*", NAME: 55-gym-leaderboard, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Challenges at .*", NAME: 56-gym-challenges, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Personal training at .*", NAME: 57-gym-personal-training, HIDES: "Show my pass", LIFT: stay } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "My membership at .*", NAME: 58-gym-my-membership, HIDES: "Show my pass", LIFT: lift } }
 # The pages My membership's own lines open (44b), each over it and left by its own Back.
 - runFlow: ../start.yaml
 - tapOn:
@@ -23,6 +23,7 @@ appId: ${APP_ID}
       text: "My membership at .*"
     visibilityPercentage: 100
     timeout: 10000
+- runFlow: ../lift.yaml
 - tapOn: "My membership at .*"
 - runFlow: ../loaded.yaml
 - scrollUntilVisible:

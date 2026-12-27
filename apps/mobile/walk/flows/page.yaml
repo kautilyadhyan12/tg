@@ -16,6 +16,12 @@ appId: ${APP_ID}
     visibilityPercentage: 100
     timeout: 10000
     optional: true
+# A button scrolled to sits at the page's bottom edge, where the tab bar lies over it and the press opens another tab (My
+# membership at the largest text opened Food, 41k-ii): lifted first (LIFT: lift), as setup's lines are (lift.yaml).
+- runFlow:
+    when:
+      true: ${LIFT == 'lift'}
+    file: lift.yaml
 - tapOn:
     text: ${OPEN}
     optional: true
