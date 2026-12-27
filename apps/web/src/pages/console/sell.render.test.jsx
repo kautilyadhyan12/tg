@@ -4,9 +4,9 @@
 // The worst thing the screen could do: send one sale twice, send a total the person was
 // not shown, or offer a sale to somebody the server would refuse.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { TAX_DETAILS_WORDS } from '@app/shared';
+import { MEMBER_PAYMENT_METHOD_WORDS, TAX_DETAILS_WORDS } from '@app/shared';
 
 const svc = {
   get: vi.fn(),
@@ -172,7 +172,15 @@ const pickBox = () => {
   showTab('Register');
   return screen.getByRole('region', { name: 'Pick a product' });
 };
-const pick = (label, value) => (label === 'Add a product' ? fireEvent.click(tile(value)) : fireEvent.change(screen.getByLabelText(label), { target: { value } }));
+/** The payment methods, each pressed to choose it (33a). */
+const ways = () => within(within(newSale()).getByRole('radiogroup', { name: 'Payment method' })).getAllByRole('radio');
+const wayNames = () => ways().map((r) => r.closest('label').textContent);
+const chosenWay = () => ways().find((r) => r.checked)?.value;
+const pick = (label, value) => {
+  if (label === 'Add a product') return fireEvent.click(tile(value));
+  if (label === 'Payment method') return fireEvent.click(ways().find((r) => r.value === value));
+  return fireEvent.change(screen.getByLabelText(label), { target: { value } });
+};
 /** The Revenue card's total and what it came from (V4a-ii). */
 const taken = () => {
   const card = screen.getByTestId('revenue-card');
@@ -232,7 +240,7 @@ describe('the till (V4a-i)', () => {
     expect(within(newSale()).getByTestId('sell-person').textContent).toBe('Maya Patel · No. 1042');
     // The total at the foot is what is sent, and the button says it.
     const total = within(within(newSale()).getByTestId('sale-summary')).getByText('Total').nextSibling.textContent;
-    expect(takeButton().textContent).toBe(`Take payment · ${total}`);
+    expect(takeButton().textContent).toBe(`Take payment · ${total} · Cash`);
     fireEvent.click(takeButton());
     await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
     const body = svc.sell.mock.calls[0][1];
@@ -532,7 +540,7 @@ describe('a product sale', () => {
   it('a gym in India offers UPI after Cash and sends it; a gym elsewhere never offers it (18r)', async () => {
     open({ ...ORG, country: 'IN' });
     await screen.findByRole('region', { name: 'New sale' });
-    expect(Array.from(screen.getByLabelText('Payment method').options).map((o) => o.textContent)).toEqual(['Cash', 'UPI', 'Card at the desk', 'Bank transfer']);
+    expect(wayNames()).toEqual(['Cash', 'UPI', 'Card at the desk', 'Bank transfer']);
     pick('Add a product', 'p-water');
     pick('Payment method', 'upi');
     fireEvent.click(takeButton());
@@ -544,7 +552,7 @@ describe('a product sale', () => {
       resetConsoleOrgs();
       open(country === undefined ? ORG : { ...ORG, country });
       await screen.findByRole('region', { name: 'New sale' });
-      expect(Array.from(screen.getByLabelText('Payment method').options).map((o) => o.textContent)).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
+      expect(wayNames()).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
       cleanup();
     }
   });
@@ -563,7 +571,7 @@ describe('a product sale', () => {
     fireEvent.change(screen.getByLabelText('How many'), { target: { value: '2' } });
     pick('Payment method', 'card_at_desk');
     expect(within(newSale()).getByTestId('sale-summary').textContent).toBe('Price$3.98Sales tax 8.25%$0.33Total$4.31');
-    expect(takeButton().textContent).toBe('Take payment · $4.31');
+    expect(takeButton().textContent).toBe('Take payment · $4.31 · Card at the desk');
     expect(within(newSale()).getByTestId('sale-hint').textContent).toBe('Take $4.31 on your own card machine, then press Take payment to record the sale.');
 
     let finish;
@@ -730,7 +738,7 @@ describe('a product sale', () => {
     fireEvent.click(takeButton());
     expect((await within(newSale()).findByRole('alert')).textContent).toBe('The price or the tax changed while this was open. Nothing was sold: check the total and press again.');
     expect(within(newSale()).queryByTestId('sale-done')).toBeNull();
-    await waitFor(() => expect(takeButton().textContent).toBe('Take payment · $1.99'));
+    await waitFor(() => expect(takeButton().textContent).toBe('Take payment · $1.99 · Cash'));
     expect(taken()).toBe('$0.00 Nothing taken yet today.');
   });
 
@@ -1899,10 +1907,10 @@ describe('a basket (18q)', () => {
     expect(lines.map((l) => within(l).getByLabelText('How many').value)).toEqual(['2', '1']);
     expect(lines.map((l) => l.textContent)).toEqual([expect.stringContaining('Water$1.99 each$3.98'), expect.stringContaining('Towel$5.00 each$5.00')]);
     expect(within(newSale()).getByTestId('sale-summary').textContent).toBe('Subtotal$8.98Sales tax 8.25%$0.74Total$9.72');
-    expect(takeButton().textContent).toBe('Take payment · $9.72');
+    expect(takeButton().textContent).toBe('Take payment · $9.72 · Cash');
     // Remove takes a product off the sale, and back on it goes with Add a product.
     fireEvent.click(within(newSale()).getByRole('button', { name: 'Remove Towel' }));
-    expect(takeButton().textContent).toBe('Take payment · $4.31');
+    expect(takeButton().textContent).toBe('Take payment · $4.31 · Cash');
     pick('Add a product', 'p-towel');
 
     svc.sell.mockResolvedValue({ saleId: 's1', receiptNumber: 41, register: basketPage({ person: null }) });
@@ -2004,8 +2012,8 @@ describe('Take payment on Terminal at Sell', () => {
     pick('Add a product', 'p-water');
     fireEvent.change(screen.getByLabelText('How many'), { target: { value: '2' } });
     // Card on Terminal comes first where the gym has a Terminal, and the button says where the money goes.
-    await waitFor(() => expect(screen.getByLabelText('Payment method').value).toBe('terminal'));
-    expect(Array.from(screen.getByLabelText('Payment method').options).map((o) => o.textContent)).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']);
+    await waitFor(() => expect(chosenWay()).toBe('terminal'));
+    expect(wayNames()).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']);
     expect(takeButton().textContent).toBe('Take payment on Terminal · $4.31');
     expect(within(newSale()).getByText('The Terminal shows the total and the customer pays by card. The sale is recorded once they have paid.')).toBeTruthy();
 
@@ -2069,8 +2077,8 @@ describe('Take payment on Terminal at Sell', () => {
     // Record another way: the form again, with Cash picked, and the sale goes by hand.
     const again = await within(newSale()).findByTestId('terminal-pay-ended', {}, { timeout: 8000 });
     fireEvent.click(within(again).getByRole('button', { name: 'Record another way' }));
-    expect(screen.getByLabelText('Payment method').value).toBe('cash');
-    expect(takeButton().textContent).toBe('Take payment · $5.41');
+    expect(chosenWay()).toBe('cash');
+    expect(takeButton().textContent).toBe('Take payment · $5.41 · Cash');
     fireEvent.click(takeButton());
     await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
     expect(svc.sell.mock.calls[0][1]).toMatchObject({ method: 'cash', totalMinor: 541 });
@@ -2088,7 +2096,7 @@ describe('Take payment on Terminal at Sell', () => {
     const lost = await within(newSale()).findByTestId('terminal-pay-lost');
     expect(within(lost).getByRole('alert').textContent).toBe("We couldn't hear back about this payment, and it may be on the Terminal. Press Check again before you take payment another way.");
     expect(within(newSale()).queryByText(/Nothing was charged/)).toBeNull();
-    expect(screen.getByLabelText('Payment method').disabled).toBe(true);
+    expect(ways().every((r) => r.disabled)).toBe(true);
     expect(tiles().every((b) => b.disabled)).toBe(true);
     expect(takeButton().disabled).toBe(true);
     expect(svc.sell).not.toHaveBeenCalled();
@@ -2144,7 +2152,7 @@ describe('Take payment on Terminal at Sell', () => {
     await screen.findByRole('region', { name: 'New sale' });
     const setup = await within(newSale()).findByTestId('sell-terminal-setup');
     expect(setup.textContent).toBe('Take cards with Square.Connect Square');
-    expect(Array.from(screen.getByLabelText('Payment method').options).map((o) => o.textContent)).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
+    expect(wayNames()).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
     fireEvent.click(within(setup).getByRole('link', { name: 'Connect Square' }));
     expect(await screen.findByText('The Settings page')).toBeTruthy();
     cleanup();
@@ -2185,6 +2193,215 @@ describe('Take payment on Terminal at Sell', () => {
     expect(ended.className).toContain('c-strip-plain');
     fireEvent.click(within(ended).getByRole('button', { name: 'Close' }));
     expect(within(newSale()).queryByTestId('terminal-sale-resumed')).toBeNull();
+  });
+});
+
+// SELL: WHAT IS RECORDED IS WHAT THE BUTTON SAID (33a). The worst thing: a sale written down with a payment method
+// nobody at the desk chose. It happened in one press while the method sat out of sight below the button.
+describe('Payment method, in sight before Take payment (33a)', () => {
+  const COUNTRIES = [
+    ['IN', ['cash', 'upi', 'card_at_desk', 'bank_transfer']],
+    ['US', ['cash', 'card_at_desk', 'bank_transfer']],
+    ['CA', ['cash', 'card_at_desk', 'bank_transfer']],
+    ['GB', ['cash', 'card_at_desk', 'bank_transfer']],
+    ['JP', ['cash', 'card_at_desk', 'bank_transfer']],
+    [undefined, ['cash', 'card_at_desk', 'bank_transfer']],
+  ];
+  it.each(COUNTRIES)('the worst thing first: in %s, every method is recorded exactly as the button names it', async (country, methods) => {
+    for (const method of methods) {
+      resetConsoleOrgs();
+      svc.sell.mockClear();
+      open(country === undefined ? ORG : { ...ORG, country });
+      await screen.findByRole('region', { name: 'New sale' });
+      expect(ways().map((r) => r.value)).toEqual(methods);
+      // Cash is chosen first, and the button says so before anybody presses it.
+      expect(chosenWay()).toBe('cash');
+      pick('Add a product', 'p-water');
+      expect(takeButton().textContent).toBe('Take payment · $2.15 · Cash');
+      if (method !== 'cash') pick('Payment method', method);
+      expect(ways().filter((r) => r.checked).map((r) => r.value)).toEqual([method]);
+      const said = takeButton().textContent.split(' · ').at(-1);
+      expect(said).toBe(MEMBER_PAYMENT_METHOD_WORDS[method]);
+      fireEvent.click(takeButton());
+      await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
+      expect(MEMBER_PAYMENT_METHOD_WORDS[svc.sell.mock.calls[0][1].method]).toBe(said);
+      cleanup();
+    }
+  });
+
+  it('the last method pressed is the one recorded, and the one the button names', async () => {
+    open({ ...ORG, country: 'IN' });
+    await screen.findByRole('region', { name: 'New sale' });
+    pick('Payment method', 'bank_transfer');
+    pick('Add a product', 'p-water');
+    pick('Payment method', 'upi');
+    pick('Payment method', 'card_at_desk');
+    pick('Payment method', 'upi');
+    expect(takeButton().textContent).toBe('Take payment · $2.15 · UPI');
+    fireEvent.click(takeButton());
+    await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
+    expect(svc.sell.mock.calls[0][1].method).toBe('upi');
+    // The next sale too: the method marked, the one the button names and the one recorded are one.
+    fireEvent.click(await within(newSale()).findByRole('button', { name: 'New sale' }));
+    pick('Add a product', 'p-towel');
+    const said = takeButton().textContent.split(' · ').at(-1);
+    expect(MEMBER_PAYMENT_METHOD_WORDS[chosenWay()]).toBe(said);
+    fireEvent.click(takeButton());
+    await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(2));
+    expect(MEMBER_PAYMENT_METHOD_WORDS[svc.sell.mock.calls[1][1].method]).toBe(said);
+  });
+
+  it('with a Terminal, the button names the Terminal until another method is pressed, and then nothing goes to it', async () => {
+    orgApi.getTerminalSales.mockResolvedValue(till());
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    pick('Add a product', 'p-water');
+    await waitFor(() => expect(takeButton().textContent).toBe('Take payment on Terminal · $2.15'));
+    pick('Payment method', 'bank_transfer');
+    expect(takeButton().textContent).toBe('Take payment · $2.15 · Bank transfer');
+    fireEvent.click(takeButton());
+    await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
+    expect(svc.sell.mock.calls[0][1].method).toBe('bank_transfer');
+    expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
+  });
+
+  it('Cash pressed while the Terminals are still being read stays Cash when one is found', async () => {
+    let found;
+    orgApi.getTerminalSales.mockReturnValue(new Promise((resolve) => (found = resolve)));
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    pick('Add a product', 'p-water');
+    // Cash is marked already: pressing it is still staff choosing it.
+    expect(chosenWay()).toBe('cash');
+    pick('Payment method', 'cash');
+    await act(async () => found(till()));
+    expect(wayNames()).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']);
+    expect(chosenWay()).toBe('cash');
+    expect(takeButton().textContent).toBe('Take payment · $2.15 · Cash');
+    fireEvent.click(takeButton());
+    await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
+    expect(svc.sell.mock.calls[0][1].method).toBe('cash');
+    expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
+  });
+
+  it('the method, what to collect and the button are one block, in that order, kept in sight once a product is in the sale', async () => {
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    const block = () => within(newSale()).getByTestId('sale-pay');
+    const before = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(block().className).not.toContain('c-sale-pay-on');
+    pick('Add a product', 'p-water');
+    expect(block().className).toContain('c-sale-pay-on');
+    const hint = within(block()).getByTestId('sale-hint');
+    expect(ways().every((r) => block().contains(r) && before(r, hint))).toBe(true);
+    expect(block().contains(takeButton())).toBe(true);
+    expect(before(hint, takeButton())).toBe(true);
+    // Why the button is off is read there too, not under it.
+    fireEvent.click(screen.getByLabelText('A member'));
+    expect(within(block()).getByText('Find and pick the member, or choose Walk-in.')).toBeTruthy();
+    // While the member is being found the button is off, and the block must not cover the box to find them in.
+    expect(takeButton().disabled).toBe(true);
+    expect(block().className).not.toContain('c-sale-pay-on');
+    fireEvent.change(within(newSale()).getByLabelText('Find them by name or member number'), { target: { value: 'maya' } });
+    fireEvent.click(await within(newSale()).findByRole('button', { name: 'Maya Patel · No. 1042' }));
+    expect(takeButton().disabled).toBe(false);
+    expect(block().className).toContain('c-sale-pay-on');
+  });
+
+  it('on a tablet or a phone the bar says how many and the total; its Take payment only shows the sale, and records nothing', async () => {
+    const shown = vi.fn();
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView() {
+      shown(this.getAttribute('aria-label'));
+    };
+    try {
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      const bar = () => screen.queryByRole('region', { name: 'Sale so far' });
+      expect(bar()).toBeNull();
+      pick('Add a product', 'p-water');
+      expect(bar().textContent).toBe('$2.151 itemTake payment');
+      pick('Add a product', 'p-water');
+      pick('Add a product', 'p-towel');
+      expect(bar().textContent).toBe('$9.723 itemsTake payment');
+      // A number still being typed has no total yet: the bar still opens the sale, which says what is wrong.
+      fireEvent.change(screen.getAllByLabelText('How many')[0], { target: { value: '' } });
+      expect(bar().textContent).toBe('2 itemsTake payment');
+      fireEvent.change(screen.getAllByLabelText('How many')[0], { target: { value: '2' } });
+      shown.mockClear();
+      fireEvent.click(within(bar()).getByRole('button', { name: 'Take payment' }));
+      expect(shown.mock.calls).toEqual([['New sale']]);
+      expect(document.activeElement).toBe(newSale());
+      expect(svc.sell).not.toHaveBeenCalled();
+      expect(within(newSale()).getAllByTestId('basket-line')).toHaveLength(2);
+      fireEvent.click(takeButton());
+      await within(newSale()).findByTestId('sale-done');
+      expect(bar()).toBeNull();
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
+  it('the bar steps aside while the sale’s own Take payment is in sight, and comes back when it is not', async () => {
+    const watching = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(tell, options) {
+          this.tell = tell;
+          this.options = options;
+        }
+        observe(el) {
+          this.el = el;
+          watching.push(this);
+        }
+        disconnect() {
+          this.el = null;
+        }
+      },
+    );
+    try {
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      pick('Add a product', 'p-water');
+      const live = () => watching.filter((w) => w.el !== null);
+      expect(live()).toHaveLength(1);
+      expect(live()[0].el).toBe(takeButton());
+      const bar = document.querySelector('.c-till-bar');
+      expect(bar.className).not.toContain('c-till-bar-off');
+      act(() => live()[0].tell([{ intersectionRatio: 0 }, { intersectionRatio: 1 }]));
+      expect(bar.className).toContain('c-till-bar-off');
+      act(() => live()[0].tell([{ intersectionRatio: 0.4 }]));
+      expect(bar.className).not.toContain('c-till-bar-off');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('a sale the server refuses is brought into sight under the button', async () => {
+    const shown = vi.fn();
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(options) {
+      shown(this.textContent, options);
+    };
+    try {
+      svc.sell.mockRejectedValue(refusal(409, 'Water is out of stock. Nothing was sold.'));
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      pick('Add a product', 'p-water');
+      let read;
+      svc.get.mockReturnValue(new Promise((resolve) => (read = resolve)));
+      shown.mockClear();
+      fireEvent.click(takeButton());
+      await within(newSale()).findByRole('alert');
+      expect(shown.mock.calls).toEqual([['Water is out of stock. Nothing was sold.', { block: 'nearest' }]]);
+      // The stock is read again, and the product's own line above it grows by why: the answer is brought back into sight.
+      await act(async () => read(page({ products: [TOWEL, product({ stock: 0 })] })));
+      expect(within(newSale()).getByText('Water is out of stock. Change its stock count under Products if you have more.')).toBeTruthy();
+      expect(shown.mock.calls).toEqual(Array.from({ length: 2 }, () => ['Water is out of stock. Nothing was sold.', { block: 'nearest' }]));
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
   });
 });
 

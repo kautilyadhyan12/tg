@@ -189,6 +189,29 @@ describe("Payments' lists never stretch the page (V11-b)", () => {
   });
 });
 
+// 33a: a sale was recorded as cash in one press, its payment method out of sight under the button. The two are one block
+// at the foot of the window, and a tablet and a phone keep a bar there until that block's button is in sight.
+describe('Sell: the payment method and Take payment stay in sight together (33a)', () => {
+  const NARROW = '(max-width: 1100px)';
+  it('with a product in the sale, the whole block is held at the foot of the window, above a phone’s tabs', () => {
+    expect(declarations('.c-sale-pay-on')).toMatchObject({ position: 'sticky', bottom: '0' });
+    expect(declarations('.c-sale-pay-on', PHONE).bottom).toBe(declarations('.c-tabbar').height);
+    // Its button is not held on its own as well: that is how it came to stand in sight without the method.
+    expect(declarations('.c-sale-pay-on .c-sale-take').position).toBe('static');
+  });
+
+  it('the bar shows on a tablet and a phone only, held at the foot of the window, and keeps its place while it is hidden', () => {
+    expect(declarations('.c-till-bar').display).toBe('none');
+    expect(declarations('.c-till-bar', NARROW)).toMatchObject({ display: 'flex', position: 'sticky' });
+    expect(Number.parseInt(declarations('.c-till-bar', PHONE).bottom, 10)).toBeGreaterThanOrEqual(64);
+    expect(declarations('.c-till-bar-off')).toEqual({ visibility: 'hidden' });
+  });
+
+  it('a payment method is a full-size press', () => {
+    expect(Number.parseInt(declarations('.c-way-face')['min-height'], 10)).toBeGreaterThanOrEqual(44);
+  });
+});
+
 describe('the Review needed dot (5b-v-d-iv)', () => {
   it("is drawn in the looks' named amber, the menu's own on the menu, and keeps still", () => {
     expect(declarations('.c-glow-dot').color).toBe('var(--warn)');

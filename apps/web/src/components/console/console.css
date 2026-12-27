@@ -3071,9 +3071,10 @@ button.c-ov-money-who {
 /* Sell's Register (V4a-i; the Sell and PhoneSell boards): a till. The products to press on the
    left, the sale on the right, as long as what is in it: nothing scrolls inside it (Kd,
    2026-12-25: it was "getting sqezed with scroll" in his laptop's window). It follows the page
-   (Sell.jsx sets `top`), and Take payment, with the total on it, stays at the bottom of the
-   screen, above the phone's tab bar, while the sale is in view. Under 1100 px the sale comes
-   under the products. */
+   (Sell.jsx sets `top`), and Take payment, with the total and the payment method on it, stays at
+   the bottom of the screen, above the phone's tab bar, while the sale is in view, the methods
+   above it (33a). Under 1100 px the sale comes under the products, and a bar at the foot of the
+   window opens it. */
 .c-till {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
@@ -3108,6 +3109,55 @@ button.c-ov-money-who {
   border-top: 1px solid var(--line);
 }
 .c-sale-take .c-btn-take { width: 100%; height: auto; min-height: 48px; white-space: normal; }
+/* The payment method, what to collect and the button: with a product in the sale they stay at the bottom of the screen
+   as one, so the button is never in sight without the method it records (33a). */
+.c-sale-pay { display: contents; }
+.c-sale-pay-on {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  margin: 0 -20px;
+  padding: 10px 20px 12px;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+.c-sale-pay-on .c-sale-take { position: static; margin: 0; padding: 0; border-top: 0; }
+.c-sale-after { display: flex; flex-direction: column; gap: 12px; scroll-margin-bottom: 16px; }
+.c-sale-after:empty { display: none; }
+.c-ways { display: grid; grid-template-columns: repeat(var(--ways, 4), minmax(0, 1fr)); gap: 8px; }
+.c-way { position: relative; display: flex; min-width: 0; cursor: pointer; }
+.c-way input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.c-way-face {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--t1);
+  background: var(--raise);
+  border: 1px solid var(--ctl-line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.c-way input:checked + .c-way-face { background: var(--soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.c-way input:focus-visible + .c-way-face { outline: 2px solid var(--soft-t); outline-offset: 2px; }
+.c-way input:disabled { cursor: default; }
+.c-way input:disabled + .c-way-face { color: var(--dis-t); background: var(--dis-bg); }
+@media (hover: hover) and (pointer: fine) {
+  .c-way input:not(:disabled):not(:checked):hover + .c-way-face { border-color: var(--soft-line); }
+}
+.c-till-bar { display: none; }
+.c-till-bar-off { visibility: hidden; }
 .c-till-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .c-tiles {
   display: grid;
@@ -3155,7 +3205,23 @@ button.c-ov-money-who {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "pick" "sale" "below";
   }
-  .c-till-sale { position: static; }
+  .c-till-sale { position: static; scroll-margin-top: 16px; }
+  .c-till-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    position: sticky;
+    bottom: 12px;
+    z-index: 16;
+    margin-top: 12px;
+    padding: 12px 12px 12px 20px;
+    background: var(--sheet);
+    border: 1px solid var(--soft-line);
+    border-radius: 18px;
+  }
+  .c-till-bar-words { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+  .c-till-bar .c-btn { flex: none; }
 }
 @media (max-width: 767px) {
   .c-till { gap: 20px; }
@@ -3163,6 +3229,13 @@ button.c-ov-money-who {
   .c-sell .c-utab { height: 44px; }
   .c-till-sale { padding: 16px; }
   .c-sale-take { bottom: 64px; margin: 0 -16px; padding: 12px 16px; }
+  .c-sale-pay-on { bottom: 64px; margin: 0 -16px; padding: 10px 16px 12px; }
+  .c-sale-after { scroll-margin-bottom: 80px; }
+  .c-till-bar { bottom: 72px; }
+}
+/* A folded phone: two methods a line. */
+@media (max-width: 339px) {
+  .c-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* A sale (V4a-ii, the boards `SellSale` and `SellDay`): the Terminal's steps, numbered in a frame; the Revenue card's

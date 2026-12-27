@@ -167,7 +167,7 @@ describe('a sale with a discount', () => {
     expect(summary()).toBe('Price$3.98Sales tax 8.25%$0.33Total$4.31');
     pick('Discount', 'd-summer');
     expect(summary()).toBe('Price$3.98Discount (Summer sale)-$0.80Sales tax 8.25%$0.26Total$3.44');
-    expect(takeButton().textContent).toBe('Take payment · $3.44');
+    expect(takeButton().textContent).toBe('Take payment · $3.44 · Cash');
 
     svc.sell.mockResolvedValue({ saleId: 's1', receiptNumber: 41, register: page({ sales: [SOLD], totals: totals({ count: 1, totalMinor: 344, taxMinor: 26, cash: 344, discountMinor: 80 }) }) });
     fireEvent.click(takeButton());
