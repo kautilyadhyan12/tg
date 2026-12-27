@@ -1,5 +1,5 @@
 {
-  "version": 27,
+  "version": 28,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -2980,6 +2980,132 @@
       "by": "ggml-base.en",
       "sha256": "44bd1b9bfbcf0417680f2193cb65f9294449204bb7227cfd2bc9d6627147faa7",
       "seconds": 2.62,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_power_snatch_1.m4a",
+      "words": "Barbell power snatch.",
+      "heard": "barbell power snatch",
+      "by": "ggml-base.en",
+      "sha256": "bc4cb82ec7566674e559d85097e6b78434306bc16e583582347623a996d5df57",
+      "seconds": 1.73,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_barbell_squat_snatch_1.m4a",
+      "words": "Barbell squat snatch.",
+      "heard": "barbell squat snatch",
+      "by": "ggml-base.en",
+      "sha256": "0cd33248b78c21ad30edb73a5b04f9633598d19e9975c0baab091ece90a31613",
+      "seconds": 1.64,
+      "lufs": -16.2
+    },
+    {
+      "file": "name_dumbbell_squat_snatch_1.m4a",
+      "words": "Dumbbell squat snatch.",
+      "heard": "Dumbbell Squat Snatch",
+      "by": "ggml-base.en",
+      "sha256": "397a7aa7c7e64c3061b5f23598f4b7547f57808f03f9a0fb7657b51ebdc846c1",
+      "seconds": 1.62,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_barbell_snatch_balance_1.m4a",
+      "words": "Barbell snatch balance.",
+      "heard": "barbell snatch balance",
+      "by": "ggml-base.en",
+      "sha256": "f5db9af216b6cf99b9d379e7f9b5a5639a89120c1c0bd0c437ead2aad056c7ca",
+      "seconds": 1.89,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_power_snatch_1.m4a",
+      "words": "Wide grip, bar on the floor, back flat. Drive up with your legs and punch the bar overhead into a quarter squat.",
+      "heard": "Wide grip, bar on the floor, back flat. Drive up with your legs and punch the bar overhead into a quarter squat.",
+      "by": "ggml-base.en",
+      "sha256": "aca9249696ce4edf33b35551a2379c7c6809ef91f6d18a55a06b58cc92350320",
+      "seconds": 7.13,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_barbell_squat_snatch_1.m4a",
+      "words": "Wide grip, bar on the floor, back flat. Drive up, then drop under the bar into a full squat, arms locked.",
+      "heard": "Wide grip, bar on the floor, back flat. Drive up, then drop under the bar into a full squat, arms locked.",
+      "by": "ggml-base.en",
+      "sha256": "19f2eb70d0176c2e8c57a055132f62fc68a053f8b9c40ba0d88cc30b1267849e",
+      "seconds": 7.27,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_dumbbell_squat_snatch_1.m4a",
+      "words": "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
+      "heard": "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
+      "by": "ggml-base.en",
+      "sha256": "c69038ee2375b701fd428786e1997974528d682f9b409e39b24624695478f55a",
+      "seconds": 7.26,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_barbell_snatch_balance_1.m4a",
+      "words": "Bar on your upper back, wide grip. Dip and drive, then drop into a full squat with your arms locked.",
+      "heard": "Bar on your upper back wide grip. Dip and drive, then drop into a full squat with your arms locked.",
+      "by": "ggml-base.en",
+      "sha256": "7f263251c56c73fddaee9513e5b17c5588b7b1a6d08b17a89a749efc5d89a000",
+      "seconds": 6.22,
+      "lufs": -16.1
+    },
+    {
+      "file": "place_phone_near_hand_dumbbell_1.m4a",
+      "words": "Stand side on to your phone, the dumbbell in the hand nearer it.",
+      "heard": "Stand side onto your phone, the dumbbell in the hand nearer it.",
+      "by": "ggml-base.en",
+      "sha256": "3756e10b39bf759c4903ecaf5c4df653807e8d7af3dacfb775f45e477aca69c6",
+      "seconds": 3.69,
+      "lufs": -16.2
+    },
+    {
+      "file": "place_phone_near_hand_dumbbell_2.m4a",
+      "words": "Hold the dumbbell in the hand nearer your phone, side on to it.",
+      "heard": "Hold the dumbbell in the hand, nearer your phone, side onto it.",
+      "by": "ggml-base.en",
+      "sha256": "c76e0dc64a9ca3fe6039beab7662c5c3f4f1fab89a43651d828b014ea86e13c2",
+      "seconds": 3.32,
+      "lufs": -16.1
+    },
+    {
+      "file": "catch_in_full_squat_1.m4a",
+      "words": "Catch it in a full squat to count.",
+      "heard": "Catch it in a full squat to count.",
+      "by": "ggml-base.en",
+      "sha256": "5413f94cb44dcb05bce02f0dd0ff0f3fe5b8602a1b4a0d953acab86386e199b2",
+      "seconds": 2.07,
+      "lufs": -16
+    },
+    {
+      "file": "catch_in_full_squat_2.m4a",
+      "words": "Sit all the way down under it to count.",
+      "heard": "Sit all the way down under it to count.",
+      "by": "ggml-base.en",
+      "sha256": "634d116196a058ed86203345175b90780982bb40725bff5aef126703fdb29ff3",
+      "seconds": 2.46,
+      "lufs": -16.1
+    },
+    {
+      "file": "take_overhead_1.m4a",
+      "words": "Take it all the way overhead to count.",
+      "heard": "Take it all the way overhead to count.",
+      "by": "ggml-base.en",
+      "sha256": "6555d4a2041ad80146ace2f023dca7dd1fd62d0dfd6b0e15c9808f49d6b899ee",
+      "seconds": 2.15,
+      "lufs": -16
+    },
+    {
+      "file": "take_overhead_2.m4a",
+      "words": "Punch it all the way overhead to count.",
+      "heard": "Punch it all the way overhead to count.",
+      "by": "ggml-base.en",
+      "sha256": "61484e9bd36a859d1bcdbf2afdfcc6e8eb44f75e0e8ca5ec87d0a2a7f0622a7e",
+      "seconds": 3,
       "lufs": -16.1
     }
   ]

@@ -385,7 +385,7 @@ describe("the words are there for every exercise the camera scores", () => {
     squat: ["hips", "feet"], lunge: ["hips", null], "squat-jack": ["hips", null], "squat-jump": ["hips", "feet"], thruster: ["hips", "feet"], "step-up": ["hips", null], "hip-thrust": ["hips", "shoulders"],
     deadlift: ["shoulders", null], "good-morning": ["shoulders", "knees"], "hip-extension": ["trunk", "knees"], swing: ["trunk", "hips"], "kettlebell-snatch": ["trunk", null], "sit-up": ["trunk", "knees"],
     "bench-press": ["elbows", "trunk"], "chest-fly": ["elbows", "trunk"], "front-raise": ["elbows", "knees"], "overhead-press": ["elbows", "knees"], "push-press": ["elbows", null], "sots-press": ["elbows", null],
-    curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], "calf-raise": ["feet", "knees"],
+    curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], snatch: ["hands", null], "squat-snatch": ["hands", null], "snatch-balance": ["hips", null], "calf-raise": ["feet", "knees"],
   };
 
   it("every exercise's picture is tagged at the part that moves and the part that stays still, each green when all held", () => {

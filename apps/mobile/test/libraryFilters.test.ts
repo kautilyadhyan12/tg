@@ -240,6 +240,11 @@ describe("the rule, case by case", () => {
       "dumbbell-power-clean": "counts",
       "barbell-sumo-deadlift-high-pull": "counts",
       "barbell-clean-and-jerk": "counts",
+      // 54t-iii: the snatches and the snatch balance check nothing yet, so the camera counts them only.
+      "barbell-power-snatch": "counts",
+      "barbell-squat-snatch": "counts",
+      "dumbbell-squat-snatch": "counts",
+      "barbell-snatch-balance": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

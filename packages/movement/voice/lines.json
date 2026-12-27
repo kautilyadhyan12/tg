@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 27,
+  "version": 28,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -216,6 +216,17 @@
     { "id": "catch_on_shoulders", "when": "rule", "wordings": ["Catch it on your shoulders to count.", "Bring the weight up to your shoulders to count."] },
     { "id": "pull_to_chest", "when": "rule", "wordings": ["Pull the bar up to your upper chest to count.", "Pull it up to your upper chest to count."] },
     { "id": "name_plank", "when": "name", "wordings": ["Plank."] },
-    { "id": "name_lying_ez_bar_triceps_extension", "when": "name", "wordings": ["Lying easy bar triceps extension."] }
+    { "id": "name_lying_ez_bar_triceps_extension", "when": "name", "wordings": ["Lying easy bar triceps extension."] },
+    { "id": "name_barbell_power_snatch", "when": "name", "wordings": ["Barbell power snatch."] },
+    { "id": "name_barbell_squat_snatch", "when": "name", "wordings": ["Barbell squat snatch."] },
+    { "id": "name_dumbbell_squat_snatch", "when": "name", "wordings": ["Dumbbell squat snatch."] },
+    { "id": "name_barbell_snatch_balance", "when": "name", "wordings": ["Barbell snatch balance."] },
+    { "id": "how_barbell_power_snatch", "when": "rule", "wordings": ["Wide grip, bar on the floor, back flat. Drive up with your legs and punch the bar overhead into a quarter squat."] },
+    { "id": "how_barbell_squat_snatch", "when": "rule", "wordings": ["Wide grip, bar on the floor, back flat. Drive up, then drop under the bar into a full squat, arms locked."] },
+    { "id": "how_dumbbell_squat_snatch", "when": "rule", "wordings": ["One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat."] },
+    { "id": "how_barbell_snatch_balance", "when": "rule", "wordings": ["Bar on your upper back, wide grip. Dip and drive, then drop into a full squat with your arms locked."] },
+    { "id": "place_phone_near_hand_dumbbell", "when": "place the phone near hand, dumbbell", "wordings": ["Stand side on to your phone, the dumbbell in the hand nearer it.", "Hold the dumbbell in the hand nearer your phone, side on to it."] },
+    { "id": "catch_in_full_squat", "when": "rule", "wordings": ["Catch it in a full squat to count.", "Sit all the way down under it to count."] },
+    { "id": "take_overhead", "when": "rule", "wordings": ["Take it all the way overhead to count.", "Punch it all the way overhead to count."] }
   ]
 }

@@ -1,0 +1,355 @@
+{
+  "id": "dumbbell_squat_snatch",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "adductors",
+      "calves"
+    ],
+    "also": [
+      "upper_traps",
+      "middle_traps",
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "rotator_cuff",
+      "glute_med",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "dumbbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "changeHandsEachSet": true,
+    "start": {
+      "sets": 4,
+      "reps": 5
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Dumbbell Squat Snatch",
+      "otherNames": [
+        "One-arm dumbbell squat snatch",
+        "DB squat snatch"
+      ],
+      "about": "You lift one dumbbell from the floor to overhead in one movement and catch it on a straight arm at the bottom of a deep squat. It trains power, balance and shoulder control, one side at a time.",
+      "steps": [
+        "Stand with your feet about shoulder-width apart, the dumbbell on the floor between them.",
+        "Push your hips back and hold the middle of the handle with one hand, back flat, chest up, arm straight.",
+        "Push the floor away with your legs, the dumbbell close to you. Your hips and shoulders rise together.",
+        "Straighten your hips and legs hard, as if to jump, and shrug, your arm still straight.",
+        "Pull yourself down under the dumbbell with your elbow high, then punch it overhead.",
+        "Catch it on a straight arm in a full squat, chest up, the dumbbell over the middle of your feet. Hold your other arm out for balance.",
+        "Stand up with the dumbbell locked overhead and hold it for a moment.",
+        "Lower it to your shoulder, your thigh, then the floor. Do the whole set with one hand, then the next set with the other.",
+        "With the camera, turn round when you change hands, so the dumbbell is always in the hand nearer your phone."
+      ],
+      "mistakes": [
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your lower back. Let your hips and shoulders rise together."
+        },
+        {
+          "id": "weight_swings_away",
+          "says": "Dumbbell swings away from you and pulls you off balance. Keep it close, brushing your legs."
+        },
+        {
+          "id": "arms_pull_early",
+          "says": "Arm pulls too early, which wastes the power of your legs. Keep it straight until your hips and legs are straight."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, which is a serious injury risk. Keep your chest up and your back flat."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top or jumping backward. Finish tall and jump slightly up, not away."
+        },
+        {
+          "id": "curls_weights",
+          "says": "Curling the dumbbell up, so it lands too far forward. Drive with your legs, then punch up under it."
+        },
+        {
+          "id": "soft_catch_elbows",
+          "says": "Catching with a bent elbow, which leaves the dumbbell unsteady and strains your shoulder. Lock your arm as you catch."
+        },
+        {
+          "id": "dumbbell_off_line",
+          "says": "Dumbbell too far forward or behind you, which costs you your balance. Stack it over your shoulder and the middle of your feet."
+        },
+        {
+          "id": "leans_sideways",
+          "says": "Leaning to one side, which strains your back and shoulder. Keep your body upright and your ribs down."
+        },
+        {
+          "id": "heels_lift_or_knees_cave",
+          "says": "Heels lift or knees fall inward as you catch. Keep your whole foot down and push your knees out over your toes."
+        },
+        {
+          "id": "chest_collapses",
+          "says": "Chest falls forward at the bottom, and the dumbbell goes with it. Keep your chest up."
+        },
+        {
+          "id": "drops_from_overhead",
+          "says": "Dropping the dumbbell from overhead, which can hit your feet. Lower it under control."
+        }
+      ],
+      "cautions": [
+        "This is a technical lift. Learn the dumbbell overhead squat and the hang power snatch first, and start light.",
+        "Check that the ends of the dumbbell are fixed tightly, and keep a clear, flat floor round you.",
+        "Stop the set when your form breaks down or your lower back rounds.",
+        "If you have had shoulder, wrist, knee or lower back problems, or cannot reach straight overhead comfortably, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Dumbbell Power Snatch (the same lift caught higher)",
+      "url": "https://www.crossfit.com/essentials/the-dumbbell-power-snatch"
+    },
+    {
+      "name": "CrossFit, Essentials: The Snatch",
+      "url": "https://www.crossfit.com/essentials/the-snatch"
+    }
+  ],
+  "clip": {
+    "file": "646c8b0e3d89eb81af836586644dbe0a17b510228bc7d7d41c60dacc4a88b019.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 142382,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#B0B0B0",
+        "#B4B4B4",
+        "#B9B9B9",
+        "#BABABA",
+        "#BBBBBB",
+        "#BBBBBB",
+        "#BABABA",
+        "#B7B7B7",
+        "#B4B4B4"
+      ],
+      "right": [
+        "#B0B0B0",
+        "#B3B3B3",
+        "#B6B6B6",
+        "#BABABA",
+        "#BBBBBB",
+        "#BABABA",
+        "#BABABA",
+        "#B6B6B6",
+        "#B4B4B4"
+      ]
+    },
+    "floor": {
+      "at": 606,
+      "colour": "#888D8D"
+    }
+  },
+  "picture": {
+    "file": "6fa5a75b98a5edcabbb6bdff2c36aa82b378a2f37cbc07a1536141cf056220c4.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 19884,
+    "ground": "#CBCACC",
+    "wall": {
+      "left": [
+        "#CBCACC",
+        "#CBCACD",
+        "#CBCBCD",
+        "#CCCBCD",
+        "#CBCBCD",
+        "#CBCBCD",
+        "#CBCACD",
+        "#CBCACD",
+        "#CAC9CB"
+      ],
+      "right": [
+        "#CBCACC",
+        "#CBCACD",
+        "#CBCACC",
+        "#CBCACC",
+        "#CBCACC",
+        "#CBCACC",
+        "#CACACC",
+        "#CBCACC",
+        "#CAC9CB"
+      ]
+    },
+    "floor": {
+      "at": 630,
+      "colour": "#A1A0A0"
+    },
+    "small": {
+      "file": "69a6b4f75e5a717c14c52bf4e6cfcc876b1050bc7484d556a5678f4603ba2a32.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 2958
+    }
+  },
+  "tracked": {
+    "file": "b1ca29d76279a29846e53fe82b308e11f859761dc8496d1cf119385fdcaaaa77.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 13394,
+    "points": [
+      [
+        0.524,
+        0.548
+      ],
+      [
+        0.523,
+        0.532
+      ],
+      [
+        0.523,
+        0.533
+      ],
+      [
+        0.522,
+        0.533
+      ],
+      [
+        0.52,
+        0.53
+      ],
+      [
+        0.518,
+        0.53
+      ],
+      [
+        0.516,
+        0.529
+      ],
+      [
+        0.513,
+        0.534
+      ],
+      [
+        0.506,
+        0.531
+      ],
+      [
+        0.52,
+        0.561
+      ],
+      [
+        0.517,
+        0.559
+      ],
+      [
+        0.506,
+        0.624
+      ],
+      [
+        0.482,
+        0.593
+      ],
+      [
+        0.559,
+        0.69
+      ],
+      [
+        0.483,
+        0.483
+      ],
+      [
+        0.61,
+        0.714
+      ],
+      [
+        0.482,
+        0.385
+      ],
+      [
+        0.625,
+        0.726
+      ],
+      [
+        0.478,
+        0.367
+      ],
+      [
+        0.627,
+        0.724
+      ],
+      [
+        0.479,
+        0.363
+      ],
+      [
+        0.621,
+        0.72
+      ],
+      [
+        0.48,
+        0.372
+      ],
+      [
+        0.444,
+        0.802
+      ],
+      [
+        0.428,
+        0.816
+      ],
+      null,
+      [
+        0.519,
+        0.807
+      ],
+      [
+        0.47,
+        0.903
+      ],
+      [
+        0.464,
+        0.937
+      ],
+      [
+        0.458,
+        0.916
+      ],
+      [
+        0.452,
+        0.953
+      ],
+      [
+        0.499,
+        0.94
+      ],
+      [
+        0.496,
+        0.963
+      ]
+    ]
+  },
+  "starter": true
+}

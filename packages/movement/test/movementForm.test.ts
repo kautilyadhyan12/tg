@@ -36,7 +36,8 @@ describe("the worst thing: nobody squatting properly is told to change their for
 
   it("52b-ii-b's worst thing: on no video Kd's folders hold, as filmed, is any rep told \"Keep your chest up.\"", () => {
     expect(VIDEOS.length).toBe(countOf("proof videos"));
-    const told = VIDEOS.flatMap((v) => runMovement(SQUAT, v.video, EXERCISE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${((r.start - 1000) / 1000).toFixed(1)} s`));
+    // Played from a copy of its pictures, so that each video's reading is let go: kept for all 314 at once they passed Node's 4 GB (54t-iii).
+    const told = VIDEOS.flatMap((v) => runMovement(SQUAT, { ...v.video, frames: [...v.video.frames] }, EXERCISE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${((r.start - 1000) / 1000).toFixed(1)} s`));
     expect(told).toEqual([]);
   });
 

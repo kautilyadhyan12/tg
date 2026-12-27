@@ -525,7 +525,7 @@ describe("the guide's own clock, answer by answer", () => {
 describe("what is said, and shown", () => {
   it("who can step back is decided for each exercise, by name: a new one fails here until somebody has asked whether a person with it in their hands, on their back or under it can walk backwards", () => {
     expect(CAMERA_EXERCISES.filter((e) => e.spot === "free").map((e) => e.key).sort()).toEqual([
-      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-power-clean", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press",
+      "barbell-curl", "calf-raise", "dumbbell-calf-raise", "dumbbell-power-clean", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shoulder-press", "dumbbell-squat-snatch",
       "goblet", "kettlebell-deadlift", "kettlebell-forward-lunge", "kettlebell-front-squat", "kettlebell-overhead-press", "kettlebell-push-press",
       "kettlebell-snatch", "kettlebell-thruster", "lunge", "one-handed-kettlebell-swing", "overhead-triceps-extension", "plate-front-raise",
       "plate-goblet-squat", "plate-lunge", "plate-overhead-press", "prisoner-squat", "pvc-front-squat", "pvc-overhead-squat",
@@ -545,7 +545,7 @@ describe("what is said, and shown", () => {
     const lines = (["place", "step back", "start position", "no reps"] as const).flatMap((line) =>
       (["whole", "upper"] as const).flatMap((needs) =>
         (["free", "fixed"] as const).flatMap((spot) =>
-          ([undefined, "side on", "near hand", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
+          ([undefined, "side on", "near hand", "near hand, dumbbell", "in front"] as const).flatMap((side) => [true, false].map((picture) => guideWhen(line, { needs, spot, ...(side === undefined ? {} : { side }) }, picture))),
         ),
       ),
     );
@@ -557,9 +557,9 @@ describe("what is said, and shown", () => {
 
   it("no line says a phone matches a picture, or that the angle is wrong (Kd, 2026-12-17)", () => {
     const words = VOICE.lines.filter((l) => /^(place_phone|step_back|phone_back|start_position|no_reps)/.test(l.id)).flatMap((l) => l.wordings);
-    expect(words.length).toBe(28);
+    expect(words.length).toBe(30);
     for (const w of [...words, NO_REPS_WORDS]) expect(w).not.toMatch(/phone matches|match(es)? the picture|wrong/i);
-    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.endsWith("near hand") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
+    for (const w of VOICE.lines.filter((l) => l.when.endsWith("alone") || l.when.endsWith("side on") || l.when.includes("near hand") || l.when.endsWith("in front")).flatMap((l) => l.wordings)) expect(w).not.toMatch(/picture/i);
   });
 
   // 54t-i's round one (H1, H2): with no picture of its own, an exercise counted only side on is told so ("facing you" was false: a
@@ -593,7 +593,24 @@ describe("what is said, and shown", () => {
       ["two-handed-kettlebell-swing", "side on"],
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],
+      ["dumbbell-squat-snatch", "near hand, dumbbell"],
     ]);
+  });
+
+  // 54t-iii: the same for one dumbbell, in its own words: two of Kd's five dumbbell squat snatchers hold it in the far hand, and the camera
+  // counts nothing of theirs.
+  it("one dumbbell snatched: told to hold the dumbbell, never a bell, in the hand nearer the phone, first and when no rep has counted", () => {
+    const e = CAMERA_EXERCISES.find((x) => x.key === "dumbbell-squat-snatch");
+    if (e?.side === undefined) throw new Error("the dumbbell squat snatch says no side");
+    const place = { needs: e.needs, spot: e.spot, side: e.side };
+    expect([guideWhen("place", place, false), guideWhen("place", place, true), guideWhen("no reps", place, false), guideWhen("no reps", place, true)]).toEqual([
+      "place the phone near hand, dumbbell",
+      "place the phone",
+      "place the phone near hand, dumbbell",
+      "no reps",
+    ]);
+    expect(adviceWords("no reps", place, false)).toBe("Stand side on to your phone, the dumbbell in the hand nearer it.");
+    expect(VOICE.lines.filter((l) => l.when === "place the phone near hand, dumbbell").flatMap((l) => l.wordings).filter((w) => /bell in the hand/.test(w) && !/dumbbell in the hand/.test(w))).toEqual([]);
   });
 
   // 54n-ii: the incline fly's own picture shows the man from behind the bench, where the camera sees nobody: told "like the picture",

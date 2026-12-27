@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "barbell_snatch_balance",
+  "version": 1,
+  "movement": "snatch-balance",
+  "research": "Kd's research file \"Barbell Snatch Balance\" (his folder, crossfit/Barbell Snatch Balance), its eleven common mistakes; its clip is made from Barbell Snatch Balance1.mp4, filmed facing the phone (54t-iii, 2026-12-27).",
+  "cue": {
+    "words": "Bar on your upper back, wide grip. Dip and drive, then drop into a full squat with your arms locked.",
+    "source": "Research file, correct procedure: the bar on the upper traps with a snatch grip; dip and drive; drop under it and receive it in a full overhead squat with the arms locked."
+  },
+  "mistakes": [
+    {
+      "id": "dip_too_deep",
+      "name": "Dipping too deep",
+      "source": "Research file: \"Dipping too deep or leaning forward: The bar drifts ahead and you lose the drive. Keep the dip short and vertical.\"",
+      "camera": "not checked",
+      "why": "The dip comes just before the drop into the squat, and the two are one fall and rise of the hips to the counter; Kd's three people dip 0.1 of a leg or less, and no video shows a dip too deep to set a line from."
+    },
+    {
+      "id": "heels_lift",
+      "name": "Heels lifting",
+      "source": "Research file: \"Heels lifting in the dip: The weight shifts forward. Stay on the mid-foot to heel.\"",
+      "camera": "cannot see",
+      "why": "The heels leave the floor in the drive of a proper snatch balance, a tenth of a second or two after the dip, and from the front a heel lies behind its own foot."
+    },
+    {
+      "id": "bar_not_pressed",
+      "name": "Letting the bar drop instead of punching up",
+      "source": "Research file: \"Not pressing the bar actively: If you just drop and let the bar fall onto you, the arms buckle. Punch up as you go down.\"",
+      "camera": "not checked",
+      "why": "Arms that push and arms the bar falls onto lock out in the same place; no video in Kd's folders shows arms that buckle to set a line from."
+    },
+    {
+      "id": "soft_catch_elbows",
+      "name": "Soft elbows at the catch",
+      "source": "Research file: \"Bent elbows at the catch: The bar is unstable and risks shoulder injury. Lock the arms before the bottom.\"",
+      "camera": "not checked",
+      "why": "A soft catch stops a few degrees short of straight, and the pose model reads the elbows of Kd's proper snatch balances at the bottom anywhere from 131 to 168 degrees (measured 2026-12-27), so no line between a soft and a locked elbow can be set."
+    },
+    {
+      "id": "bar_off_line",
+      "name": "Bar too far forward or behind the head",
+      "source": "Research file: \"Bar too far forward or behind the head: This breaks balance. Aim for the mid-foot.\"",
+      "camera": "not checked",
+      "why": "The weight's place over the feet is the hands' distance in front of or behind the feet, which no measure reads yet; from the front it points at the phone, and no video in Kd's folders shows a weight held off its line."
+    },
+    {
+      "id": "chest_collapses",
+      "name": "Chest collapsing forward at the bottom",
+      "source": "Research file: \"Chest collapsing forward in the squat: The bar drifts ahead, and the lift usually fails. Keep the chest up and the upper back tight.\"",
+      "camera": "not checked",
+      "why": "Only side on does the picture show how far the chest leans, and Kd's proper lifters catch leaning up to 35 degrees with the weight overhead (measured 2026-12-27); no video shows a chest collapsing to set a line from."
+    },
+    {
+      "id": "jumps_away",
+      "name": "Jumping forward or backward",
+      "source": "Research file: \"Jumping forward or backward: Land in the same spot with only a slight foot-width change.\"",
+      "camera": "not checked",
+      "why": "The feet are read where they land, but Kd's lifters step their feet out in each catch, as the research file asks; no video shows a jump forward or back to set a line from."
+    },
+    {
+      "id": "heels_lift_or_knees_cave",
+      "name": "Heels lifting or knees caving in",
+      "source": "Research file: \"Heels rising or knees caving in the catch: This points to a mobility or stability problem.\"",
+      "camera": "not checked",
+      "why": "From the front a heel lies behind its own foot, so its lifting is not seen, and the squat's own check of the knees reads a squat begun from standing still; in a snatch's catch the feet step out as the weight goes overhead, and no video in Kd's folders shows heels lifting or knees caving there to set a line from."
+    },
+    {
+      "id": "bar_slides_on_back",
+      "name": "Letting the bar slide",
+      "source": "Research file: \"Loose bar on the back: If the upper back isn't tight, the bar can roll or slam during the dip.\"",
+      "camera": "cannot see",
+      "why": "The bar is not a body point, and the hands stay where they grip it while it rolls on the back."
+    },
+    {
+      "id": "squat_shallow",
+      "name": "Squatting too shallow",
+      "source": "Research file: \"Catching in a half squat: The purpose is a deep catch, so go all the way down.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "saves_bad_lift",
+      "name": "Trying to save a bad lift",
+      "source": "Research file: \"Trying to save a bad lift: If you miss, push the bar away behind you and step forward, or let it go in front and step back. Never chase it.\"",
+      "camera": "cannot see",
+      "why": "A missed lift is not a rep, so the camera judges nothing of how the bar was let go."
+    }
+  ]
+}

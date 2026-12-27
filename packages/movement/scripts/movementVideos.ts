@@ -161,6 +161,22 @@ const SQUAT_COUNTS_A_CATCH = (what: string): string =>
   `54t-ii: ${what}. Without the bar the camera cannot tell a clean's catch, the bar caught on the shoulders in a quarter or a full front squat ` +
   "and stood up from, from a front squat: the hands rise to the shoulders before it as Kd's own squats raise the arms (their " +
   "hands move up to 1.10 of a leg before the bottom). Kd ruled 2026-12-22 that it counts as a squat, as a thruster's does (54s-ii).";
+/** Under the squat (54t-iii), a snatch's catch and a snatch balance's squat: the bar overhead in a quarter squat (a power snatch) or a full
+ *  overhead squat, stood up from. Written on each video, as a clean's catch is (`SQUAT_COUNTS_A_CATCH`). */
+const SQUAT_COUNTS_A_SNATCH = (what: string): string =>
+  `54t-iii: ${what}. It is an overhead squat, the squat's own twin (54k-i), or a power snatch's quarter squat with the bar overhead: Kd ruled ` +
+  "2026-12-22 that a clean's catch counts as a squat, and said go on 2026-12-27 to a plan that said a snatch's does.";
+/** Under the snatch (54t-iii), a squat snatch, with a bar or one dumbbell: the same lift caught lower. Written on each video, never mended: a
+ *  member doing power snatches who drops lower than they had to has still snatched the bar. */
+const SNATCH_COUNTS_A_SQUAT_SNATCH = (what: string): string =>
+  `54t-iii: under the snatch ${what}. A squat snatch is the same lift caught lower: the bar goes from the floor or the thighs to straight arms ` +
+  "overhead in one lift, and a proper rep is never refused for going lower than it had to.";
+/** Under the push press (54t-iii), a snatch balance: a dip and drive that sends the bar from the shoulders to straight arms overhead, as a
+ *  jerk does (its twins, 54s-i), caught in a full squat. A line on how far the hips drop would refuse a deep split jerk: Kd's drop 0.31 to
+ *  0.48 of a leg under the bar, his snatch balances 0.51 to 0.66 (measured 2026-12-27). */
+const PUSH_PRESS_COUNTS_A_BALANCE = (reps: string): string =>
+  `54t-iii: under the push press ${reps}. A snatch balance dips, drives the bar from the shoulders to straight arms overhead and drops under it, ` +
+  "as a jerk does; only its deep squat parts them, and Kd's split jerks drop up to 0.48 of a leg against its 0.51, so a line there would refuse proper jerks.";
 /** Under a movement whose rep ends within 15 s (`MatchLimits.longest`), a clean and jerk played slowly (54t-ii): as filmed its one
  *  rep under that movement, the whole lift, is another movement, and played 1.5 or 2 times as slowly it lasts 19.7 to 26.2 s, past the
  *  15 s, so that rep is ended there and what follows is read afresh. Nobody does a clean and jerk so slowly. */
@@ -3638,6 +3654,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "front",
     reps: null,
     sets: false,
+    under: {
+      snatch: {
+        open:
+          "54t-iii: under the snatch his first kettlebell snatch, 0.6 to 2.8 s, counts one: the bell goes from the floor to a straight arm overhead in one lift " +
+          "and he drops 0.32 of a leg under it, a power snatch with one hand, in every way the snatch reads.",
+      },
+    },
     seen:
       "2026-12-21 (54t-i; Kd's Kettlebells/Kettlebell Snatch1): the one man facing the phone, shirtless, a red-trimmed black beanie, grey shorts and red shoes, a rack and green " +
       "plates beside him and people training behind him, one kettlebell in his right hand, a play button over him as it begins. Hiking the bell from the floor as it begins (0 to " +
@@ -3654,6 +3677,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 2,
     sets: false,
     under: {
+      snatch: {
+        replayOpen: {
+          replays: ["tilted left", "uneven", "shaky", "slower", "twice as slow"],
+          why:
+            "54t-iii: with the phone leaning, pictures dropped unevenly or shaken, or done more slowly, under the snatch her kettlebell snatches count one or two: the bell " +
+            "goes from between her legs to a straight arm overhead in one lift and she dips under it, a power snatch with one hand; as filmed none.",
+        },
+      },
       "kettlebell-snatch": {
         open:
           "54t-i: facing the phone her trunk leans straight at it, and the picture refuses its lean from 40 degrees in 3D on (the deadlift's finding, 54l-i): a rep " +
@@ -4465,5 +4496,353 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
           "54k-iv, with more calf raise videos: done twice as slowly, as he turns he rises onto his toes, his heels 0.043 of a leg over them, his hips 0.050 up the picture, his knees straight and his feet travelling 6 cm, a calf raise short of its line by every reading, and is told \"Rise higher onto your toes to count.\"; never counted, and as filmed told nothing.",
       },
     },
+  },
+  // ── The snatches (54t-iii) ──
+  {
+    file: "movement-points/snatch_power_barbell_1",
+    movement: "snatch",
+    person: "man, INVICTUS T-shirt",
+    view: "front",
+    reps: 1,
+    sets: true,
+    open: SQUAT_COUNTS_A_SNATCH("under the squat his catch, 6.0 to 6.7 s, counts one squat (its hips 0.22 of a leg down)"),
+    sha256: "f3663adc965f7c4a7bc4f2174a794d154ffcd78a3b6fccf9372f0c54ce401af1",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Power Snatch1, the video the clip members are shown was made from): the one bearded man facing the phone, " +
+      "a black INVICTUS T-shirt and blue knee sleeves, a green V on a grey gym wall, a small second view of him in the top left corner, a play button over " +
+      "him as it begins. Low behind the bar 0 to 0.6 s, stands up with it to the hang 1.2 to 1.9 and holds it there to 4.4, dips 5.0, drives 5.6, catches it " +
+      "overhead with his knees bent 6.2, stands tall with it 6.9 to 8.1 and lets it drop 8.7: one.",
+  },
+  {
+    file: "movement-points/snatch_power_barbell_2",
+    movement: "snatch",
+    person: "man, power snatch, EMPIRE wall",
+    view: "front",
+    reps: 3,
+    sets: true,
+    open:
+      SQUAT_COUNTS_A_SNATCH("under the squat his three catches, 3.4, 6.0 and 8.6 s, count three squats (their hips 0.23 of a leg down)"),
+    under: {
+      "squat-snatch": {
+        told:
+          "54t-iii: under the squat snatch his first and third catches drop his hips 0.30 and 0.29 of a leg, short of a full squat, and he is told \"Catch it in a full squat to count.\", as filmed and under every held replay but one; never counted. It is what a member who chose the squat snatch and caught the bar high should hear.",
+      },
+      thruster: {
+        replayOpen:
+          { replays: ["uneven", "faster"], why: "54t-iii: with pictures dropped unevenly or done faster, under the thruster his first pull from the floor, bent over it 56.93 degrees against its 57, and the bar's way overhead after it read as one squat into a press, 1.9 to 3.1 s, and count one; as filmed his trunk is past its line." },
+      },
+    },
+    sha256: "57c09ba6e4ebde2d109ecf6f624d32fe14f857ca041bf3b38a0d4040b7264684",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Power Snatch2): the one fair-haired man facing the phone, a black T-shirt and shorts, a dark wall with " +
+      "white drawings and EMPIRE. Stands behind the bar 0 to 1.0 s, bends to it 1.9 to 2.5, pulls 2.9, catches it overhead with his knees bent 3.5 to 3.7, " +
+      "lowers it 4.3 to 5.0; again, the catch 6.0 to 6.2, and again, 8.7 to 8.9, standing with it overhead as the video ends: three.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-iii, 2026-12-27: filmed by a phone that drifts 4 cm over its 9 s, under half a centimetre a second, never turning. A snatch is counted from the hands' " +
+        "height above his own feet in each picture and read on his joints' angles, which a slow drift beside him does not change.",
+    },
+  },
+  {
+    file: "movement-points/snatch_squat_barbell_1",
+    movement: "squat-snatch",
+    cut: [0, 9.85],
+    person: "man, squat snatch, black T-shirt",
+    view: "between",
+    reps: 2,
+    sets: true,
+    open:
+      SQUAT_COUNTS_A_SNATCH("under the squat his second catch, 7.1 to 8.4 s, and his sinking to the bar before it, 4.6 to 6.9, count two squats"),
+    under: {
+      snatch: {
+        open: SNATCH_COUNTS_A_SQUAT_SNATCH("his two squat snatches count two"),
+      },
+    },
+    sha256: "b1fd88b25fde41e153106362908f6e272d3f284b4c281a363b9b397b0b098267",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Squat Snatch1, the video the clip members are shown was made from): the one man half turned to the phone, " +
+      "facing the picture's left, a black T-shirt and shorts, a rack beside him, a busy gym behind glass. Low behind the bar 0 to 0.7 s, the bar at his hips " +
+      "1.3, catches it in a full squat 2.0, stands with it overhead 2.6 to 3.0, lowers it 3.3 to the floor 5.2; again, the catch 7.7 to 7.9, stood 8.5: two. " +
+      "Played to 9.85 s, the player's end screen after.",
+  },
+  {
+    file: "movement-points/snatch_squat_barbell_2",
+    movement: "squat-snatch",
+    cut: [0, 12.2],
+    person: "man, squat snatch, dark garage",
+    view: "between",
+    reps: 1,
+    sets: true,
+    under: {
+      snatch: {
+        open: SNATCH_COUNTS_A_SQUAT_SNATCH("his squat snatch counts one"),
+      },
+    },
+    sha256: "5d5c14e19fca3d2b8a08493708627e26ac83767ef75cf942ac43b0fea8a8292e",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Squat Snatch2): the one bare-chested man half turned to the phone, black shorts, a dark garage door, the " +
+      "player's bar and buttons over him at times. Still behind the bar 0 to 4.9 s, the bar at his hips 5.7, catches it in a full squat 6.5 to 7.3, stands " +
+      "with it overhead 8.1, lowers it 8.9 to 9.8 and bends over it 10.6 to 12.2: one. Played to 12.2 s: the model loses him for a picture at 12.3, and his " +
+      "second lift, slowed down, is still in its squat as the video changes at 18.1.",
+  },
+  {
+    file: "movement-points/snatch_squat_barbell_3",
+    movement: "squat-snatch",
+    person: "woman, squat snatch, red CrossFit top",
+    view: "front",
+    reps: 2,
+    sets: true,
+    open: SQUAT_COUNTS_A_SNATCH("under the squat her second catch, 6.8 to 8.7 s, counts one squat"),
+    under: {
+      snatch: {
+        open: SNATCH_COUNTS_A_SQUAT_SNATCH("her two squat snatches count two"),
+      },
+    },
+    sha256: "49f70a68f16efab77392308a9026370a02cee0d13c5030266c7118edc446dd73",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Squat Snatch3): the one woman facing the phone, a red CrossFit top and black shorts, a plain white studio, " +
+      "words beside her from 9.7 s. Low behind the bar as it begins, catches it in a full squat 1.2 to 1.8 s, stands with it overhead 2.4 to 3.6, lowers it " +
+      "4.0 to the floor 4.8 to 5.8; again, the catch 7.2 to 8.1, stood 8.8 to 10.7, the bar at her hips 11.3, on the floor 12.1: two.",
+    checked: {
+      kinds: ["camera"],
+      why:
+        "54t-iii, 2026-12-27: the studio is plain white, and the check reads her own movement as the room's. By eye the picture stands still: the CrossFit mark in " +
+        "its corner and her shadow do not move, and her heels and toes lie in the same rows of it from 0.2 to 12 s (0.875 to 0.911 of its height).",
+    },
+  },
+  {
+    file: "movement-points/snatch_squat_barbell_4",
+    movement: "squat-snatch",
+    cut: [3.6, 7.2],
+    person: "man, squat snatch, ELEIKO plates",
+    view: "between",
+    reps: 1,
+    sets: true,
+    under: {
+      snatch: {
+        open: SNATCH_COUNTS_A_SQUAT_SNATCH("his squat snatch counts one"),
+      },
+    },
+    sha256: "c39e5156a82a0a87f84b138b0c8334049d04a7e3339f091742ffd5046f6d0556",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Squat Snatch4): the one bearded man half turned to the phone, facing the picture's left, a black singlet, " +
+      "ELEIKO plates, a plain grey studio, a play button over him to 3.7 s. Low behind the bar to 4.1 s, the bar at his hips 4.6, catches it in a full squat " +
+      "5.0 to 5.5, stands with it overhead 6.2 to 7.2: one. Played from 3.6 to 7.2 s, one take; before it he is still behind the bar in another, after it " +
+      "the same lift is shown slowed down, 16 s long.",
+  },
+  {
+    file: "movement-points/snatch_squat_dumbbell_1",
+    movement: "squat-snatch",
+    cut: [0.4, 3.2],
+    person: "man, dumbbell squat snatch, red T-shirt",
+    view: "between",
+    reps: 1,
+    sets: true,
+    under: {
+      snatch: {
+        open: SNATCH_COUNTS_A_SQUAT_SNATCH("his dumbbell squat snatch counts one"),
+      },
+    },
+    sha256: "f71824f2faee0bf518b015c0a5973436ff04bc76b2b1c9df0b8d477b94f85c98",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Dumbbell Squat Snatch1): the one man half turned to the phone, a red T-shirt and black shorts, a plain white " +
+      "studio, the dumbbell in his left hand, the nearer the phone. Bent over it 0.4 to 0.7 s, the dumbbell at his thigh 1.0, catches it overhead 1.5 and " +
+      "sits into a full squat 2.1 to 2.5, stands with it overhead 3.2: one. Played from 0.4 to 3.2 s: the picture fades in before it and out after it.",
+  },
+  {
+    file: "movement-points/snatch_squat_dumbbell_2",
+    movement: "squat-snatch",
+    cut: [1.5, 10.28],
+    person: "woman, dumbbell squat snatch, video caption",
+    view: "between",
+    reps: null,
+    sets: false,
+    open:
+      SQUAT_COUNTS_A_SNATCH("under the squat her catches, 5.8 and 8.7 s, and her sinking to the dumbbell before each, 4.7 and 7.5, count four squats"),
+    under: {
+      thruster: {
+        open:
+          "54t-iii, reported, never judged (the dumbbell in her far hand, the arm hidden behind her): under the thruster her second catch, 5.8 to 6.5 s, its arm come into view overhead as she stands, reads as a squat into a press and counts one.",
+      },
+    },
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Dumbbell Squat Snatch2): the one woman half turned from the phone, facing the picture's left, a black top and " +
+      "shorts, a white sheet on a block wall, a caption over her as it begins, the dumbbell in her right hand, the far one. Three snatches caught in a full " +
+      "squat, 3.0, 6.1 and 8.9 s. Reported, never judged: her body hides the arm that holds the weight, its elbow read in 44 of 100 pictures and its wrist " +
+      "in 47, so the camera sees her free arm alone (54t-i's near hand); a member is told to hold it in the hand nearer the phone.",
+  },
+  {
+    file: "movement-points/snatch_squat_dumbbell_3",
+    movement: "squat-snatch",
+    cut: [0, 6.2],
+    person: "woman, dumbbell squat snatch, olive top",
+    view: "front",
+    reps: 2,
+    sets: true,
+    replayOpen:
+      { replays: ["uneven", "faster", "slower", "twice as slow"], why: SQUAT_COUNTS_A_SNATCH("with pictures dropped unevenly or done at another pace, under the squat her catches count one or two squats; as filmed none") },
+    under: {
+      snatch: {
+        open:
+          SNATCH_COUNTS_A_SQUAT_SNATCH("her second dumbbell squat snatch counts one, her first lost to its \"arms straight\", her elbow bending as she lowers the weight"),
+      },
+    },
+    sha256: "b965d342804a49acd30fd0eb5f40e57891e485edc38dc24cde5018d281cc3c1b",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Dumbbell Squat Snatch3): the one dark-haired woman facing the phone, an olive top and pale leggings, a black " +
+      "container wall with white letters, SQUAT SNATCH along the foot of the picture. The dumbbell low between her knees as it begins, caught overhead 1.0 " +
+      "s, in a full squat 1.6, stood 2.2, at her hips 2.7, low 3.1; again, the squat 4.3, stood 5.3, at her hips 5.9: two. Played to 6.2 s: the third is " +
+      "still coming up as the picture fades into another take at 7.9.",
+  },
+  {
+    file: "movement-points/snatch_squat_dumbbell_4",
+    movement: "squat-snatch",
+    cut: [0, 5.9],
+    person: "woman, dumbbell squat snatch, olive top",
+    view: "side",
+    reps: 1,
+    sets: true,
+    open: SQUAT_COUNTS_A_SNATCH("under the squat her catch, 3.0 to 4.5 s, counts one squat"),
+    under: {
+      snatch: {
+        open: SNATCH_COUNTS_A_SQUAT_SNATCH("her dumbbell squat snatch counts one"),
+      },
+      "kettlebell-snatch": {
+        open:
+          "54t-iii: under the kettlebell snatch her swing between the legs and the straight arm overhead after it, 2.1 to 2.6 s, count one: a one-arm snatch from the hang, with a dumbbell, whose squat comes after the kettlebell snatch has judged its rep.",
+      },
+      swing: {
+        replayOpen:
+          { replays: ["faster", "twice as slow"], why: "54t-iii: done faster or twice as slowly, under the swing her dumbbell's swing between the legs counts one, her arm read at 141.85 degrees after it against the swing's 142 (faster), or overhead only after the swing's one second's look, as the bearded man's kettlebell snatch is (54t-i)." },
+      },
+    },
+    sha256: "b0bd66c48cd135b6323efa1d69158c9c28275a811714cf36568736689a47331d",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Dumbbell Squat Snatch4, the video the clip members are shown was made from): the woman of Dumbbell Squat Snatch3, " +
+      "side on facing the picture's right, the dumbbell in her right hand, the nearer the phone. Sits into a squat with it overhead as it begins, stands 1.2 " +
+      "s, swings it down between her legs 2.1 to 2.4, catches it overhead 3.1 and in a full squat 3.7, stands 4.5 to 4.8, swings it down 5.7: one from its " +
+      "start to its end. Played to 5.9 s: the next is not stood up from when the video jumps to another take at 7.9.",
+  },
+  {
+    file: "movement-points/snatch_squat_dumbbell_5",
+    movement: "squat-snatch",
+    person: "woman, dumbbell squat snatch, black and white",
+    view: "between",
+    reps: null,
+    sets: false,
+    open: SQUAT_COUNTS_A_SNATCH("under the squat her third lift, 6.6 to 9.0 s, counts one squat"),
+    under: {
+      "high-pull": {
+        open:
+          "54t-iii, reported, never judged (the dumbbell in her far hand, the arm hidden behind her): under the high pull the hand the camera last saw rising to her chest, 6.6 to 10.5 s, reads as a pull with no catch and counts one.",
+      },
+      swing: {
+        open:
+          "54t-iii, reported, never judged: under the swing her bending over to put the dumbbell down and standing up, 10.3 to 11.5 s, her free arm swinging out level, counts one.",
+      },
+    },
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Dumbbell Squat Snatch5): the one woman half turned from the phone, facing the picture's left, black and white, a " +
+      "rack of balls and dumbbells behind her, the dumbbell in her right hand, the far one. Three snatches from the floor caught in a full squat, 1.7, 4.8 " +
+      "and 8.1 s, then she puts it down 11.0. Reported, never judged: her body and head hide the arm that holds the weight, its elbow read in 47 of 100 " +
+      "pictures, as in Dumbbell Squat Snatch2.",
+  },
+  {
+    file: "movement-points/snatch_balance_barbell_1",
+    movement: "snatch-balance",
+    cut: [0, 7.9],
+    person: "man, INVICTUS T-shirt",
+    view: "front",
+    reps: 1,
+    sets: true,
+    open:
+      SQUAT_COUNTS_A_SNATCH("under the squat his snatch balance, 2.2 to 3.7 s, and his knees giving as he lowers the bar to his back, 5.5 to 6.2 (its hips 0.21 of a leg down), count two squats, and between them he is told \"Go lower to count.\" once"),
+    under: {
+      "push-press": {
+        open: PUSH_PRESS_COUNTS_A_BALANCE("his snatch balance counts one"),
+      },
+    },
+    sha256: "0cb68e2e4bb5fe6172ae1dbbaea71e11559217c4596c35d78f4b49ad724787a8",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Snatch Balance1, the video the clip members are shown was made from): the man of Barbell Power Snatch1 in " +
+      "the same gym, facing the phone, a small second view of him in the top left corner, a play button over him as it begins. The bar on his upper back 0 " +
+      "to 1.6 s, dips 1.7, drives 2.0, catches it overhead in a full squat 2.6 to 3.2, stands with it 3.8 to 4.8, lowers it to his back, his knees giving, " +
+      "5.2 to 5.8, and stands there to 7.9: one. Played to 7.9 s, the player's end screen after.",
+  },
+  {
+    file: "movement-points/snatch_balance_barbell_2",
+    movement: "snatch-balance",
+    cut: [1.13, 12],
+    person: "man, snatch balance, dark singlet",
+    view: "front",
+    reps: 1,
+    sets: true,
+    under: {
+      "push-press": {
+        open: PUSH_PRESS_COUNTS_A_BALANCE("his snatch balance counts one"),
+      },
+    },
+    sha256: "e26b2fd6d8149a737f648ca092b7131e4af055706aa9d6ee127e8b232ea732bd",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Snatch Balance2): the one dark-haired man facing the phone, a black singlet and white shoes, a violet " +
+      "wall. In a squat with the bar overhead 1.1 to 2.6 s, stands with it 3.3, the bar back on his shoulders 4.0 to 7.5, dips 7.7, catches it overhead 8.4 " +
+      "and in a full squat 9.1 to 9.8, stands 10.6 to 11.3, the bar on his shoulders 12.0: one from its start to its end. Played from 1.13 to 12 s, one " +
+      "take.",
+  },
+  {
+    file: "movement-points/snatch_balance_barbell_3",
+    movement: "snatch-balance",
+    cut: [0, 14.5],
+    person: "man, snatch balance, dark singlet",
+    view: "between",
+    reps: 2,
+    sets: true,
+    told:
+      SQUAT_COUNTS_A_SNATCH("under the squat his knees giving as he lowers the bar to his back, 4.9 and 14.0 s, are quarter squats short of its line, told \"Go lower to count.\""),
+    replayOpen:
+      { replays: ["twice as slow"], why: SQUAT_COUNTS_A_SNATCH("done twice as slowly, under the squat one of them counts one squat") },
+    under: {
+      "push-press": {
+        open: PUSH_PRESS_COUNTS_A_BALANCE("his two snatch balances count two"),
+      },
+      "good-morning": {
+        open:
+          "54t-iii: under the good morning his bend as he lowers the bar from overhead to his upper back, 4.9 to 5.5 s, counts one: his trunk 28 degrees forward, his knees at 129, the bar on his back, and then he stands. A shallow good morning moves just so; what came before, the bar overhead, is not the good morning's to read.",
+      },
+    },
+    sha256: "bea4ab1ad5753c3229981bd19dba6b2eb706d3412dbb24f61715ad0da2936af0",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Snatch Balance3): the man of Barbell Snatch Balance2 half turned to the phone, ROGUE plates. The bar on " +
+      "his upper back as it begins, dips 1.0 s, a full squat with it overhead 1.9 to 3.2, stands and lowers it 4.8, waits 5.8 to 9.7, dips and catches it " +
+      "10.7, a full squat 11.6 to 12.6, stands with it 13.5, lowers it 14.5: two. Played to 14.5 s: another take after.",
+  },
+  {
+    file: "movement-points/snatch_balance_barbell_4",
+    movement: "snatch-balance",
+    cut: [0, 13.6],
+    person: "woman, snatch balance, OPEX",
+    view: "between",
+    reps: 1,
+    sets: true,
+    told:
+      SQUAT_COUNTS_A_SNATCH("under the squat her knees giving as she lowers the bar to her back, 10.4 to 10.8 s, are a quarter squat short of its line, told \"Go lower to count.\"; with a passer-by, \"Keep your whole body in view.\" too"),
+    replayOpen:
+      { replays: ["8 a second", "slower", "twice as slow"], why: SQUAT_COUNTS_A_SNATCH("at 8 pictures a second or done more slowly, under the squat her snatch balance counts one squat") },
+    under: {
+      "calf-raise": {
+        open:
+          "54t-iii: under the calf raise her drive, rising onto her toes with the bar on her back, 5.9 to 6.1 s, counts one: the drive of a snatch balance rises onto the toes as a calf raise does, her knees 15 degrees from straight and her trunk upright.",
+      },
+      curl: {
+        told:
+          "54t-iii: done 1.5 times as slowly or more, under the curl her forearms rising as she lowers the bar behind her head are a curl short of its line: told \"Curl all the way up to count.\" once, never counted.",
+      },
+    },
+    sha256: "b20875eeb66686ffb3c81343d74f739c411c91fd055ea718cfa31f2acdf7569e",
+    seen:
+      "2026-12-27 (54t-iii; Kd's crossfit/Barbell Snatch Balance4): the one woman half turned to the phone, facing the picture's right, a black top and " +
+      "leggings, red shoes, a white OPEX wall. The bar on her upper back 0 to 5.4 s, dips and drives 5.6 to 6.0, catches it overhead 6.3, a full squat 7.0 " +
+      "to 7.6, stands with it 9.1 to 10.0, lowers it to her back 10.9 and stands there to the end: one. Played to 13.6 s, before the last picture.",
   },
 ];

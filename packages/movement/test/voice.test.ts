@@ -31,6 +31,8 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     ["an apostrophe the reader leaves out", "The camera cant see you.", "The camera can't see you."],
     ["a curly apostrophe", "That’s the set.", "That's the set."],
     ["a number of two words written as a figure", "45 degree hip extension.", "Forty-five degree hip extension."],
+    ["on to written as one word", "Hold the dumbbell in the hand, nearer your phone, side onto it.", "Hold the dumbbell in the hand nearer your phone, side on to it."],
+    ["onto written as two", "Rise higher on to your toes to count.", "Rise higher onto your toes to count."],
   ] as const)("the same words written another way are the same: %s", (_, heard, wording) => {
     expect(saysIt(heard, wording)).toBe(true);
     expect(wordsOf(heard)).toEqual(wordsOf(wording));
@@ -141,7 +143,7 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the upper body in view, for the arm exercises, 53l)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the snatches' and the snatch balance's, 54t-iii; the upper body in view, for the arm exercises, 53l)", () => {
     expect(ruleWords(readFiles())).toEqual([
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
@@ -158,6 +160,7 @@ describe("the lines file and the movement files agree", () => {
       "Bar on your shoulders, elbows forward. Dip your knees a little, drive up and press the bar overhead.",
       "Bar on your shoulders. Dip and drive, drop under the bar with straight arms, then stand tall.",
       "Bar on your shoulders. Dip and drive, split your feet as you punch under, then step them together.",
+      "Bar on your upper back, wide grip. Dip and drive, then drop into a full squat with your arms locked.",
       "Bar on your upper chest, grip just outside your shoulders. Press straight up and lock out overhead.",
       "Bar over the middle of your feet, back flat. Push the floor away and stand tall.",
       "Bar over your shoulders, elbows pointing up. Lower it toward your forehead, then straighten your arms.",
@@ -166,6 +169,7 @@ describe("the lines file and the movement files agree", () => {
       "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
       "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
       "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "Catch it in a full squat to count.",
       "Catch it on your shoulders to count.",
       "Curl all the way up to count.",
       "Curl up until your torso is upright, then lower back down slowly.",
@@ -202,6 +206,7 @@ describe("the lines file and the movement files agree", () => {
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
       "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
       "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
       "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
       "Pipe across the front of your shoulders, elbows up. Bend your knees and push your hips back together.",
@@ -227,12 +232,15 @@ describe("the lines file and the movement files agree", () => {
       "Take a long step forward. Lower your hips straight down, chest up.",
       "Take a wide grip, shoulder blades pinched. Lower the bar to your mid-chest, then press it back up.",
       "Take a wide stance, toes turned out. Keep your chest up as you sit down.",
+      "Take it all the way overhead to count.",
       "Thumb up, upper arm on the pad. Curl up and lower slowly, keeping the grip the same.",
       "Upper arm flat on the pad. Curl the weight up, then lower it slowly without locking out.",
       "Upper arms flat on the pad. Curl the bar up, and lower it slowly without resting the stack.",
       "Upper back on the bench, bar in your hip crease. Drive your hips up until your body is level.",
       "Upper back on the bench. Drive your hips up until your body is level.",
       "Wide grip, arms locked overhead. Sit down between your heels, keeping the bar over your feet.",
+      "Wide grip, bar on the floor, back flat. Drive up with your legs and punch the bar overhead into a quarter squat.",
+      "Wide grip, bar on the floor, back flat. Drive up, then drop under the bar into a full squat, arms locked.",
       "Wide grip, pipe locked overhead in line with your ears. Push your hips back, chest up.",
       "Wide grip, the pipe at your hip crease. Push your hips back and slide it down your thighs.",
       "Wide stance, narrow grip. Drive up with your legs, then pull the bar to your upper chest, elbows at shoulder height.",
@@ -252,7 +260,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 27 }, () => 12), 7]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 28 }, () => 12), 9]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

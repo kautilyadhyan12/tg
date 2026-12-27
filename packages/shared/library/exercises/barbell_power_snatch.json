@@ -1,0 +1,346 @@
+{
+  "id": "barbell_power_snatch",
+  "status": "live",
+  "kind": "strength",
+  "level": "advanced",
+  "muscles": {
+    "main": [
+      "glute_max",
+      "biceps_femoris",
+      "inner_hamstrings",
+      "rectus_femoris",
+      "vastus_lateralis",
+      "vastus_medialis",
+      "calves"
+    ],
+    "also": [
+      "upper_traps",
+      "middle_traps",
+      "front_delts",
+      "side_delts",
+      "triceps_long",
+      "triceps_lateral"
+    ],
+    "steady": [
+      "lower_back",
+      "lats",
+      "rhomboids",
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "rotator_cuff",
+      "glute_med",
+      "forearm_flexors"
+    ]
+  },
+  "equipment": [
+    "barbell"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 4,
+      "reps": 3
+    }
+  },
+  "energy": {
+    "compendium": "02052"
+  },
+  "text": {
+    "en": {
+      "name": "Barbell Power Snatch",
+      "otherNames": [
+        "Power snatch"
+      ],
+      "about": "You lift the bar from the floor to overhead in one fast movement and catch it with your knees slightly bent. It trains power and speed through your whole body, and is the simpler way into the full snatch.",
+      "steps": [
+        "Stand with your feet hip-width apart, the bar over the middle of your feet. Hold it wide, so that it sits at the crease of your hips when you stand up.",
+        "Set your hips a little higher than your knees, back flat, chest up, arms straight.",
+        "Push the floor away with your legs, the bar close to your shins. Your hips and shoulders rise together.",
+        "As the bar passes your knees, bring them forward under it and let it brush your thighs.",
+        "Straighten your hips and legs hard, as if to jump, and shrug, your arms still straight.",
+        "Pull yourself under the bar with your elbows high, then punch it overhead.",
+        "Catch it on straight arms with your knees slightly bent, your hips above your knees, the bar over the back of your head.",
+        "Stand up tall and hold it for a moment, then lower the bar under control or drop it on bumper plates."
+      ],
+      "mistakes": [
+        {
+          "id": "hips_rise_first",
+          "says": "Hips shoot up before your chest, which overloads your lower back. Let your hips and shoulders rise together."
+        },
+        {
+          "id": "weight_swings_away",
+          "says": "Bar swings away from you and pulls you off balance. Keep it brushing your legs."
+        },
+        {
+          "id": "arms_pull_early",
+          "says": "Arms pull too early, which wastes the power of your legs. Keep them straight until your hips and legs are straight."
+        },
+        {
+          "id": "back_rounds",
+          "says": "Lower back rounds, which is a serious injury risk. Keep your chest up and your back flat."
+        },
+        {
+          "id": "leans_back_top",
+          "says": "Leaning back at the top, which strains your lower back. Finish tall, with your glutes squeezed."
+        },
+        {
+          "id": "presses_out",
+          "says": "Pressing the bar up slowly, so it lands too far forward. Drive hard with your legs, then punch up under it."
+        },
+        {
+          "id": "soft_catch_elbows",
+          "says": "Catching with bent elbows, which leaves the bar unsteady and strains your shoulders. Lock your arms as you catch."
+        },
+        {
+          "id": "catch_too_deep",
+          "says": "Dropping into a full squat, which makes it a squat snatch. Pull the bar higher and catch it with your hips above your knees."
+        },
+        {
+          "id": "bar_crashes_overhead",
+          "says": "Bar crashes down onto your arms. Keep pushing up and lock your arms before it settles."
+        },
+        {
+          "id": "neck_crank",
+          "says": "Head tips back, which costs you your balance. Look straight ahead."
+        }
+      ],
+      "cautions": [
+        "This is a technical lift. Learn it in parts first (snatch-grip deadlift, overhead squat, hang power snatch), and have a coach watch you if you can.",
+        "Use a PVC pipe or an empty bar until every rep looks the same, and bumper plates so you can drop the bar safely.",
+        "If you miss a lift, push the bar away and step the other way. Never try to save it. Keep the space around you clear.",
+        "If you have had shoulder, wrist, knee or lower back problems, or cannot reach straight overhead comfortably, check with a doctor or physiotherapist first."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "CrossFit, Essentials: The Power Snatch",
+      "url": "https://www.crossfit.com/essentials/the-power-snatch"
+    },
+    {
+      "name": "CrossFit, Essentials: The Snatch",
+      "url": "https://www.crossfit.com/essentials/the-snatch"
+    }
+  ],
+  "clip": {
+    "file": "aa9c5668b81089189e3e68d8ad699ed5618dc84a566a0a8c31128d1945011a90.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 165331,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCECF",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0"
+      ],
+      "right": [
+        "#CDCED0",
+        "#CCCDCF",
+        "#CCCDCF",
+        "#CCCDCF",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0",
+        "#CDCED0"
+      ]
+    },
+    "floor": {
+      "at": 448,
+      "colour": "#898A8D"
+    }
+  },
+  "picture": {
+    "file": "5ff8599ca4b764941ad567618fc7a913f33f4502276f3512f83d9f0646022b94.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21694,
+    "ground": "#CDCED0",
+    "wall": {
+      "left": [
+        "#CDCED0",
+        "#CDCDCF",
+        "#CDCED0",
+        "#CDCDCF",
+        "#CDCED0",
+        "#CDCECF",
+        "#CDCDCF",
+        "#CDCED0",
+        "#CDCDCF"
+      ],
+      "right": [
+        "#CDCED0",
+        "#CDCECF",
+        "#CDCED0",
+        "#CECED0",
+        "#CDCED0",
+        "#CDCED0",
+        "#CECED0",
+        "#CECED0",
+        "#CDCDCF"
+      ]
+    },
+    "floor": {
+      "at": 466,
+      "colour": "#8F8E8F"
+    },
+    "small": {
+      "file": "815b7e7a4824bb7039d9091f749d67ef4635b137ef84da47aaf9699b698c414b.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 3264
+    }
+  },
+  "tracked": {
+    "file": "9e432edc8851e4483152409ff63c2a04b6efc5e06578faa07f34a022f44e2b30.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 12652,
+    "points": [
+      [
+        0.55,
+        0.399
+      ],
+      [
+        0.554,
+        0.383
+      ],
+      [
+        0.557,
+        0.382
+      ],
+      [
+        0.56,
+        0.381
+      ],
+      [
+        0.546,
+        0.383
+      ],
+      [
+        0.544,
+        0.383
+      ],
+      [
+        0.541,
+        0.383
+      ],
+      [
+        0.563,
+        0.384
+      ],
+      [
+        0.538,
+        0.385
+      ],
+      [
+        0.557,
+        0.412
+      ],
+      [
+        0.546,
+        0.411
+      ],
+      [
+        0.59,
+        0.434
+      ],
+      [
+        0.517,
+        0.434
+      ],
+      [
+        0.629,
+        0.377
+      ],
+      [
+        0.478,
+        0.375
+      ],
+      [
+        0.66,
+        0.296
+      ],
+      [
+        0.447,
+        0.294
+      ],
+      [
+        0.669,
+        0.278
+      ],
+      [
+        0.44,
+        0.276
+      ],
+      [
+        0.667,
+        0.274
+      ],
+      [
+        0.443,
+        0.271
+      ],
+      [
+        0.663,
+        0.279
+      ],
+      [
+        0.445,
+        0.276
+      ],
+      [
+        0.579,
+        0.627
+      ],
+      [
+        0.529,
+        0.624
+      ],
+      [
+        0.624,
+        0.669
+      ],
+      [
+        0.487,
+        0.667
+      ],
+      [
+        0.603,
+        0.774
+      ],
+      [
+        0.503,
+        0.775
+      ],
+      [
+        0.594,
+        0.786
+      ],
+      [
+        0.51,
+        0.788
+      ],
+      [
+        0.62,
+        0.82
+      ],
+      [
+        0.488,
+        0.82
+      ]
+    ]
+  },
+  "starter": true
+}

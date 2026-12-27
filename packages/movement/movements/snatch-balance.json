@@ -1,0 +1,198 @@
+{
+  "format": 1,
+  "name": "snatch-balance",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, facing you or half turned, the whole body and the bar in the picture, overhead included.",
+  "drive": {
+    "measure": "hips height",
+    "toward": "lower",
+    "read": "either",
+    "begins": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left knee",
+          "right knee"
+        ]
+      },
+      "atLeast": 160,
+      "from": "Standing tall: the knees within 20 degrees of straight (the usual definition; not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "from": "Standing tall: the trunk within 20 degrees of upright (the usual definition; not fitted)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.36,
+      "seen": "always",
+      "standard": {
+        "at": 0.36,
+        "room": "none",
+        "source": "Received in a full squat, the squat snatch's own line (0.36 of a leg). The shallowest snatch balance sinks 0.53 as filmed and 0.45 done twice as slowly (Kd's three people). A split jerk's catch, up to 0.40 (Barbell Clean and Jerk4), is kept out by its legs. The research file: \"The purpose is a deep catch, so go all the way down.\""
+      },
+      "short": "Catch it in a full squat to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.36 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.46."
+    },
+    {
+      "name": "arms overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher upper arm lean"
+        ]
+      },
+      "atLeast": 110,
+      "seen": "or another movement",
+      "standard": {
+        "at": 110,
+        "room": "none",
+        "source": "The bar overhead at the bottom of the squat, on a snatch's wide grip: the upper arm at least 110 degrees from hanging. The least a snatch balance reads is 121 as filmed (Barbell Snatch Balance2); a thruster holds the weight at the shoulders there, 72 at the most (Kd's nine people)."
+      },
+      "from": "Set by movement-check from its standard, 110 (its source beside it), used as it is. The people's furthest rep reads 120.53."
+    },
+    {
+      "name": "arms straight",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "higher arm elbow"
+        ]
+      },
+      "atLeast": 104,
+      "seen": "or another movement",
+      "standard": {
+        "at": 104,
+        "room": "none",
+        "source": "Half way from the straightest elbow of a prisoner squat, its hands behind the head and its upper arms as high, 77 degrees, to the most bent of a snatch balance, 131 (Barbell Snatch Balance3, half turned, where a straight arm reads bent), as filmed."
+      },
+      "from": "Set by movement-check from its standard, 104 (its source beside it), used as it is. The people's furthest rep reads 130.43."
+    },
+    {
+      "name": "from the shoulders",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "gap",
+              "from": [
+                "left wrist height",
+                "right wrist height"
+              ],
+              "less": [
+                "shoulders height",
+                "shoulders height"
+              ]
+            },
+            "atLeast": -0.3
+          },
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "higher upper arm lean"
+              ]
+            },
+            "atMost": 90
+          }
+        ]
+      },
+      "atLeast": 0.7,
+      "seen": "or another movement",
+      "standard": {
+        "at": 0.7,
+        "room": "none",
+        "source": "Begun with the bar on the upper back: in the two seconds before the squat the hands are at the shoulders, the upper arms no higher than level, for at least 0.7 s. Kd's three people hold it there 1.57 to 1.93 s as filmed, 1.27 at the least at any pace; an overhead squat, its bar overhead all through, 0; a squat snatch passing it twice as slowly, 0.40 at the most."
+      },
+      "before": 2000,
+      "from": "Set by movement-check from its standard, 0.7 (its source beside it), used as it is. The people's furthest rep reads 1.40."
+    },
+    {
+      "name": "never hanging",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "gap",
+              "from": [
+                "left wrist height",
+                "right wrist height"
+              ],
+              "less": [
+                "shoulders height",
+                "shoulders height"
+              ]
+            },
+            "atMost": -0.4
+          }
+        ]
+      },
+      "atMost": 0.1,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.1,
+        "room": "none",
+        "source": "Never lifted from the thighs or the floor: in the two seconds before the squat the hands hang 0.4 of a leg or more under the shoulders for at most 0.1 s. A snatch balance's never do (0 on every one of Kd's); a squat snatch's hang there 0.87 to 1.83 s."
+      },
+      "before": 2000,
+      "from": "Set by movement-check from its standard, 0.1 (its source beside it), used as it is. The people's furthest rep reads 0."
+    },
+    {
+      "name": "legs side by side",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "apart",
+        "measure": "shins, left against right"
+      },
+      "atMost": 22,
+      "seen": "when-seen",
+      "standard": {
+        "at": 22,
+        "room": "none",
+        "source": "The feet side by side: the two shins lean within 22 degrees of each other at the bottom. Half way from the most an overhead squat's differ, 18 (pvc overhead squat6), and a snatch balance's, 7, to the least a split jerk's do, 27 (Barbell Split Jerk7), as filmed."
+      },
+      "from": "Set by movement-check from its standard, 22 (its source beside it), used as it is. The people's furthest rep reads 7.10."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0 of their set's own best (20 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": null,
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}
