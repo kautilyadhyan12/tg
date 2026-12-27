@@ -26,7 +26,7 @@ import { SALE_MENU_WORDS, saleSaidNow, salesWaitOnSquare } from './saleRefundVie
 import { useReadWhileSquareWaits } from './useReadWhileSquareWaits';
 import { RECEIPT_BUTTON, receiptButtonLabel } from './receiptView';
 import { discountOption, offeredDiscounts, oldMoneySaleLine } from './sellDiscountsView';
-import { addToBasket, applyBasketCode, basketBody, basketCodeNote, basketView, withFriendGift, withLineDiscount, withoutDiscount } from './sellBasketView';
+import { addToBasket, applyBasketCode, basketBody, basketCodeNote, basketCountWords, basketView, withFriendGift, withLineDiscount, withoutDiscount } from './sellBasketView';
 import { FriendGiftNote, MemberGiftNote } from './FriendGift';
 import TerminalPayBox from './TerminalPayBox';
 import { cardTerminalSerial } from './memberCardView';
@@ -34,6 +34,7 @@ import { TERMINAL_METHOD, TERMINAL_SALE_HINT, TERMINAL_SALE_LOST, mayHavePaid, p
 import { CARD_REFUND_LATE_LINE, SALE_LINES_MAX, formatMinor, saleBaskets } from '@app/shared';
 import {
   NO_SELLING_LINE,
+  methodWords,
   payChoicesFor,
   productsMatching,
   saleHint,
@@ -71,6 +72,8 @@ import {
 
 const LINE = { borderTop: '1px solid var(--line)' };
 const newKey = () => globalThis.crypto.randomUUID();
+/** How long the page has to be still before the sale's own Take payment answers a press that follows the bar's. */
+const STILL_MS = 700;
 /** How many of today's rows are drawn before "Show all". The total above counts every one. */
 const TAKINGS_FOLDED = 10;
 const REFUND_SALE_NOT_SHOWN = 'This sale is too far down that day to be shown here. Check it in your Square Dashboard.';
@@ -80,9 +83,15 @@ const REFUND_SALE_NOT_SHOWN = 'This sale is too far down that day to be shown he
 function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, addMemberTo }) {
   const group = useId();
   const member = mustPick || who === 'member';
+  // The box to find them in opens under the press, which can be behind the bar at the foot of the window.
+  const finder = useRef(null);
+  const finding = !mustPick && member && person === null;
+  useEffect(() => {
+    if (finding) finder.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [finding]);
 
   return (
-    <fieldset className="flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
+    <fieldset className="c-buyer flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="c-label">{mustPick ? 'Who is it for?' : 'Who is buying?'}</legend>
       {!mustPick ? (
         <div className="flex flex-wrap gap-x-6">
@@ -107,13 +116,15 @@ function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, 
         </div>
       ) : null}
       {member && person === null ? (
-        <PersonFinder
-          gymId={gymId}
-          onPick={setPerson}
-          disabled={disabled}
-          addMemberTo={addMemberTo}
-          nobody={mustPick ? 'Nobody on your list matches. Add them to your list first.' : 'Nobody on your list matches. Add them to your list first, or choose Walk-in.'}
-        />
+        <div ref={finder} className="c-find-buyer">
+          <PersonFinder
+            gymId={gymId}
+            onPick={setPerson}
+            disabled={disabled}
+            addMemberTo={addMemberTo}
+            nobody={mustPick ? 'Nobody on your list matches. Add them to your list first.' : 'Nobody on your list matches. Add them to your list first, or choose Walk-in.'}
+          />
+        </div>
       ) : null}
     </fieldset>
   );
@@ -151,20 +162,33 @@ function SaleRecorded({ words, note, onNew, children, below = null }) {
   );
 }
 
+/** How it was paid: each method a button of its own, all of them in sight, the chosen one marked (33a). */
 function PayPicker({ method, setMethod, choices, disabled }) {
   const id = useId();
   return (
-    <div className="c-field">
-      <label className="c-label" htmlFor={id}>
+    <div className="flex flex-col gap-1.5">
+      <span id={id} className="c-label">
         Payment method
-      </label>
-      <select id={id} className="c-input" style={{ maxWidth: 280 }} value={method} disabled={disabled} onChange={(e) => setMethod(e.target.value)}>
+      </span>
+      <div role="radiogroup" aria-labelledby={id} className="c-ways" style={{ '--ways': choices.length }}>
         {choices.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
-          </option>
+          <label key={c.value} className="c-way">
+            <input
+              type="radio"
+              name={id}
+              value={c.value}
+              checked={method === c.value}
+              disabled={disabled}
+              onChange={() => setMethod(c.value)}
+              // Pressing the one already marked is choosing it too: a Terminal found a moment later must not replace it.
+              onClick={() => {
+                if (method === c.value) setMethod(c.value);
+              }}
+            />
+            <span className="c-way-face">{c.label}</span>
+          </label>
         ))}
-      </select>
+      </div>
     </div>
   );
 }
@@ -317,24 +341,57 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const codeId = useId();
   const terminalPickId = useId();
   const saleBox = useRef(null);
+  const takeButton = useRef(null);
+  const answerBox = useRef(null);
+  const payPart = useRef(null);
+  const phone = usePhone();
+  /** Whether the sale's own Take payment is in sight: the bar at the foot of the window then steps aside. */
+  const [takeSeen, setTakeSeen] = useState(false);
+  /** What a wheel over the sale moves: 'later' the page, 'own' the sale alone, 'both' the sale and then the page. */
+  const [scrolls, setScrolls] = useState('both');
+  /** Goes up with each press of the bar, and with each too soon after it; 0 while the sale's own button answers. */
+  const [tooSoon, setTooSoon] = useState(0);
   const noProducts = gymPage.products.length === 0;
   const saleOpen = state.done === null;
-  // Beside the products, the sale stays in view as they are scrolled: from its top where it fits the window, and where it
-  // is longer, from its end, so no line of it is ever out of reach and nothing scrolls inside it.
+  const hasLines = lines.length > 0;
+  // Beside the products, the sale and the page scroll apart (Kd, 2026-12-27). While the foot of the sale is still below the
+  // window, a wheel over it moves the page, which brings all of it up; from then on it moves only the sale.
   useEffect(() => {
     const el = saleBox.current;
-    if (el === null || typeof ResizeObserver !== 'function') return undefined;
-    const place = () => {
-      el.style.top = `${String(Math.min(16, window.innerHeight - el.offsetHeight - 16))}px`;
-    };
-    const grows = new ResizeObserver(place);
-    grows.observe(el);
-    window.addEventListener('resize', place);
+    if (el === null || typeof IntersectionObserver !== 'function') return undefined;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if ((seen.at(-1)?.intersectionRatio ?? 0) >= 0.99) setScrolls('own');
+        else setScrolls(el.scrollTop > 0 ? 'both' : 'later');
+      },
+      // Its top may be above the window: only its foot counts.
+      { threshold: [0, 0.99], rootMargin: '4000px 0px 0px 0px' },
+    );
+    watch.observe(el);
+    // The keys can scroll it inside before the page has brought it up: its top must stay in a wheel's reach.
+    const inside = () => setScrolls((was) => (was === 'own' ? was : el.scrollTop > 0 ? 'both' : 'later'));
+    el.addEventListener('scroll', inside, { passive: true });
     return () => {
-      grows.disconnect();
-      window.removeEventListener('resize', place);
+      watch.disconnect();
+      el.removeEventListener('scroll', inside);
     };
-  }, [noProducts, saleOpen]);
+  }, [noProducts]);
+  // The bar's press brings the sale's own button under the same finger, so the second press of a double one would record the
+  // sale by a method nobody has looked at. That button waits until the page has been still for a moment.
+  useEffect(() => {
+    if (tooSoon === 0) return undefined;
+    let timer;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setTooSoon(0), STILL_MS);
+    };
+    wait();
+    document.addEventListener('scroll', wait, { capture: true, passive: true });
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('scroll', wait, { capture: true });
+    };
+  }, [tooSoon]);
 
   useEffect(() => {
     let live = true;
@@ -350,6 +407,18 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
       live = false;
     };
   }, [gymId]);
+  // Behind a phone's tabs (64 px) is not in sight.
+  useEffect(() => {
+    const el = takeButton.current;
+    if (!hasLines || el === null || typeof IntersectionObserver !== 'function') return undefined;
+    const watch = new IntersectionObserver((seen) => setTakeSeen((seen.at(-1)?.intersectionRatio ?? 0) >= 0.95), {
+      threshold: [0, 0.95],
+      rootMargin: phone ? '0px 0px -64px 0px' : '0px',
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [hasLines, saleOpen, phone]);
+
   const terminals = till?.terminals ?? [];
   const payChoices = payChoicesFor(org.country);
   const methodChoices = terminals.length > 0 ? [{ value: TERMINAL_METHOD, label: 'Card on Terminal' }, ...payChoices] : payChoices;
@@ -362,6 +431,17 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const buyerName = who === 'member' && person !== null ? person.name : null;
 
   const view = basketView({ page, lines: shownLines, who, person, memberGift, giftRemoved, country: org.country ?? null });
+  // What came of a press is under the button: brought into sight, as the sale recorded is, and again where the page read
+  // after a refusal puts a line above it (what is out of stock) and pushes it down.
+  const answer = state.error ?? lostKey ?? (onTill === null ? null : `${onTill.payment.id} ${onTill.payment.step === 'done' ? 'ended' : 'waiting'}`);
+  const refusedWhy = state.error === null ? null : view.problem;
+  useEffect(() => {
+    if (answer !== null) answerBox.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [answer, refusedWhy]);
+
+  // The button names the total and the method that are sent when it is pressed (33a).
+  const takeName = onTerminal ? 'Take payment on Terminal' : 'Take payment';
+  const takeWords = view.summary === null ? takeName : `${takeName} · ${view.summary.total}${onTerminal ? '' : ` · ${methodWords(chosen)}`}`;
   const offered = offeredDiscounts(page).length > 0;
   const hasCodes = offeredDiscounts(page).some((d) => d.code !== null);
   const codeNote = basketCodeNote(page, view.rows, code);
@@ -379,6 +459,13 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
     if (found.discount !== null) setLines(found.lines);
     setCode((was) => ({ ...was, note: found.note, appliedId: found.discount === null ? null : found.discount.id }));
     touched();
+  };
+
+  /** The bar's Take payment: the payment method and the sale's own button come into sight. Nothing is recorded by it. */
+  const showPayment = () => {
+    setTooSoon((n) => n + 1);
+    takeButton.current?.scrollIntoView?.({ block: 'nearest' });
+    payPart.current?.querySelector('input:checked')?.focus({ preventScroll: true });
   };
 
   /** A new sale: the form as it first opened. */
@@ -454,6 +541,8 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
       const answer = await registerService.sell(gymId, basketBody(view, { requestKey: key, entryId: buyerId, method: chosen }));
       const sold = saleBaskets(answer.register.sales).find((b) => b.receiptNumber === answer.receiptNumber);
       setState({ busy: false, error: null, done: sold === undefined ? 'Sold.' : soldWords(sold), receiptNumber: answer.receiptNumber, receiptOpen: false });
+      // A Terminal payment that did not go through was this sale's: the next one does not open on it.
+      setOnTill((was) => (was === null || mayHavePaid(was.payment) ? was : null));
       clearForm();
       onPage(answer.register);
     } catch (err) {
@@ -510,7 +599,8 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
     setFind('');
   };
   return (
-    <div className={empty ? 'c-till c-till-empty' : 'c-till'}>
+    <div className="c-till-wrap">
+      <div className={empty ? 'c-till c-till-empty' : 'c-till'}>
       <section className="c-card p-4 md:p-5 flex flex-col gap-4 c-till-pick" aria-label="Pick a product">
         {empty ? (
           <>
@@ -580,7 +670,15 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
 
       {empty ? null : (
 
-      <section ref={saleBox} className="c-card c-till-sale" aria-label="New sale">
+      <section
+        ref={saleBox}
+        className={scrolls === 'both' ? 'c-card c-till-sale' : `c-card c-till-sale c-till-sale-${scrolls}`}
+        aria-label="New sale"
+        // A browser does not scroll for a field it takes to be in the window, though the bar is over it.
+        onKeyUp={(e) => {
+          if (e.key === 'Tab') e.target.scrollIntoView?.({ block: 'nearest' });
+        }}
+      >
         {recorded !== null ? (
           <div className="c-sale-b">
             <h2 className="c-h2">New sale</h2>
@@ -702,31 +800,6 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
             </div>
 
             <div className="c-sale-f" data-testid="sale-foot">
-              <PayPicker
-                method={chosen}
-                setMethod={(next) => {
-                  setMethod(next);
-                  setMethodPicked(true);
-                  touched();
-                }}
-                choices={methodChoices}
-                disabled={still}
-              />
-              {onTerminal && terminals.length > 1 ? (
-                <div className="c-field">
-                  <label className="c-label" htmlFor={terminalPickId}>
-                    Terminal
-                  </label>
-                  <select id={terminalPickId} className="c-input" value={terminalId ?? ''} disabled={still} onChange={(e) => setTerminalId(e.target.value === '' ? null : e.target.value)}>
-                    <option value="">Choose a Terminal</option>
-                    {terminals.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
               {setup !== null ? (
                 <div className="c-strip c-strip-plain" data-testid="sell-terminal-setup">
                   <p className="c-strip-words c-s14 c-t1 m-0">{setup.line}</p>
@@ -749,21 +822,61 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                 </dl>
               ) : null}
 
-              {/* This alone stays at the bottom of the screen while the sale is in view. */}
-              <div className="c-sale-take">
-                <button type="button" className="c-btn c-btn-p c-btn-lg c-btn-take" disabled={still || view.problem !== null || view.summary === null} onClick={() => void sell()}>
-                  {state.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-                  {state.busy ? (onTerminal ? 'Sending…' : 'Recording…') : `${onTerminal ? 'Take payment on Terminal' : 'Take payment'}${view.summary !== null ? ` · ${view.summary.total}` : ''}`}
-                </button>
+              {/* The payment method, what to collect, then the button: nobody comes to the button without passing the method it
+                  records (33a). Nothing here is held over the rest of the sale: the bar below does that. */}
+              <div ref={payPart} className={hasLines ? 'c-sale-pay c-sale-pay-on' : 'c-sale-pay'} data-testid="sale-pay">
+                <PayPicker
+                  method={chosen}
+                  setMethod={(next) => {
+                    setMethod(next);
+                    setMethodPicked(true);
+                    touched();
+                  }}
+                  choices={methodChoices}
+                  disabled={still}
+                />
+                {onTerminal && terminals.length > 1 ? (
+                  <div className="c-field">
+                    <label className="c-label" htmlFor={terminalPickId}>
+                      Terminal
+                    </label>
+                    <select id={terminalPickId} className="c-input" value={terminalId ?? ''} disabled={still} onChange={(e) => setTerminalId(e.target.value === '' ? null : e.target.value)}>
+                      <option value="">Choose a Terminal</option>
+                      {terminals.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                {onTerminal ? (
+                  <p className="c-s14 c-t3 m-0">{TERMINAL_SALE_HINT}</p>
+                ) : saleHint(chosen, view.summary === null ? null : view.summary.total) !== null ? (
+                  <p className="c-s14 c-t2 m-0" data-testid="sale-hint">
+                    {saleHint(chosen, view.summary === null ? null : view.summary.total)}
+                  </p>
+                ) : null}
+                {view.problem !== null && lines.length > 0 && view.rows.every((r) => r.problem === null) ? <TabLine text={view.problem} onOpenTab={onOpenTab} /> : null}
+                <div className="c-sale-take">
+                  <button
+                    ref={takeButton}
+                    type="button"
+                    className="c-btn c-btn-p c-btn-lg c-btn-take"
+                    disabled={still || view.problem !== null || view.summary === null}
+                    aria-disabled={tooSoon === 0 ? undefined : true}
+                    onClick={() => {
+                      if (tooSoon === 0) void sell();
+                      else setTooSoon((n) => n + 1);
+                    }}
+                  >
+                    {state.busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+                    {state.busy ? (onTerminal ? 'Sending…' : 'Recording…') : takeWords}
+                  </button>
+                </div>
               </div>
-              {view.problem !== null && lines.length > 0 && view.rows.every((r) => r.problem === null) ? <TabLine text={view.problem} onOpenTab={onOpenTab} /> : null}
-              {onTerminal ? (
-                <p className="c-s14 c-t3 m-0">{TERMINAL_SALE_HINT}</p>
-              ) : saleHint(chosen, view.summary === null ? null : view.summary.total) !== null ? (
-                <p className="c-s14 c-t2 m-0" data-testid="sale-hint">
-                  {saleHint(chosen, view.summary === null ? null : view.summary.total)}
-                </p>
-              ) : null}
+
+              <div ref={answerBox} className="c-sale-after">
               {lostKey !== null ? (
                 <div className="c-strip c-strip-warn" data-testid="terminal-pay-lost">
                   <p className="c-strip-words c-s14 c-t1 m-0" role="alert">
@@ -830,6 +943,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                 </div>
               ) : null}
               {state.error !== null ? <Refusal>{state.error}</Refusal> : null}
+              </div>
             </div>
           </>
         )}
@@ -838,6 +952,21 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
       )}
 
       <div className="c-till-below">{below}</div>
+      </div>
+
+      {/* This bar stays at the foot of the window until the sale's own button is in sight: beside the products a sale can be
+          longer than the window, and on a tablet and a phone it is under every product. It records nothing. */}
+      {hasLines && saleOpen ? (
+        <section className={takeSeen ? 'c-till-bar c-till-bar-off' : 'c-till-bar'} aria-label="Sale so far">
+          <p className="c-till-bar-words m-0">
+            {view.summary !== null ? <span className="c-s16 c-w7 c-t1 c-num">{view.summary.total}</span> : null}
+            <span className="c-s14 c-t2">{basketCountWords(view.rows)}</span>
+          </p>
+          <button type="button" className="c-btn c-btn-p c-btn-lg" onClick={showPayment}>
+            Take payment
+          </button>
+        </section>
+      ) : null}
     </div>
   );
 }

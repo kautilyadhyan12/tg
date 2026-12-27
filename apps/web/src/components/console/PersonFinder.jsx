@@ -49,8 +49,7 @@ export default function PersonFinder({ gymId, onPick, disabled = false, addMembe
             <li key={p.entryId}>
               <button
                 type="button"
-                className="c-btn c-btn-s w-full justify-start text-left"
-                style={{ height: 'auto', minHeight: 44, padding: '8px 14px' }}
+                className="c-btn c-btn-s c-person-found"
                 disabled={disabled}
                 onClick={() => {
                   onPick(p);
