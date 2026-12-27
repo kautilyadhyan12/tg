@@ -1640,7 +1640,7 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    rule come from measuring the videos, since an article's angle is not measured the way
    the camera measures it. A safety claim is checked against one proper source (§11.3
    step 5).
-5. The proof of §12.5, then the voice script (§12.6), then the clip (§11.3 step 8). **Two lines are
+5. The proof of §12.5, then the voice script (§12.6); the clip (§11.3 step 8) is the page job's (the list below). **Two lines are
    recorded for every exercise, together: its how-to (`how_<exercise>`) and its name
    (`name_<exercise>`, written as it is said, "Easy bar curl.")**, which the coach says after "Next
    exercise." (Kd, 2026-12-17, 53j). An exercise with no name recorded fails GitHub's checks
@@ -1659,10 +1659,12 @@ and to the check where a test can see it.
 phone and the walk cost a job nearly the same for two exercises as for fourteen, so they are done for many exercises together.
 
 - **A camera job** is the camera's work alone: the parts marked "camera" below. It makes no Library page, picture or clip. It names
-  each of its exercises in `apps/mobile/test/waitingForPage.ts` (`WAITING_FOR_PAGE`); where it brings a movement, its plan names that
+  each of its exercises in `apps/mobile/test/waitingForPage.ts` (`WAITING_FOR_PAGE`): by its camera file's id, or, for a hold, which has
+  no camera file, by the `key` of its line in `CAMERA_EXERCISES`. Where it brings a movement, its plan names that
   movement's free exercise and writes it there too (`FREE_EXERCISE`).
 - **A page job** makes the parts marked "page" for the exercises that wait, as many as Kd says, when he says, in whichever exercise
-  folder he asks. It takes each off the waiting list. A movement's free exercise gets its page with or before the movement's others
+  folder he asks. It takes each off the waiting list, and marks `starter` the exercise the camera job chose, never another of its
+  movement. A movement's free exercise gets its page with or before the movement's others
   (`cameraStarters.test.ts`).
 - **No member meets an exercise that waits**: the camera opens only from an exercise's page (`cameraFor`), and Try the camera is in a
   folder's own copy alone. Every exercise job's plan and its last message say how many wait, by name.
@@ -1685,7 +1687,9 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 | Its pictures and clips copied to the online server before the next update's seed | page | `RUNBOOK/test-server.md` | named in the job's handoff |
 
 `finishedExercise.test.ts` (`apps/mobile/test`) starts from the camera files on the disk, so no hand-kept list can leave one out: a
-camera file with no page is red unless `WAITING_FOR_PAGE` names it, and there it owes every "camera" part a test can see. One named
+camera file with no page is red unless `WAITING_FOR_PAGE` names it, and there it owes every "camera" part a test can see. So is a
+line of `CAMERA_EXERCISES` with no camera file and no page, but the four that were in Try the camera alone before 2026-12-28 (the
+plain lunge, sit-up and hip thrust, and the L-sit). One named
 there that has a page is red, so the list is always what is true and a half-made page is never let through as waiting. An
 exercise is let off the camera there only by Kd's own ruling that it is counted by hand.
 
@@ -5052,7 +5056,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the job that first brings its movement into the Library; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the camera job that brings the movement (`FREE_EXERCISE`, §12.4), and marked by the page job that makes its page; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the

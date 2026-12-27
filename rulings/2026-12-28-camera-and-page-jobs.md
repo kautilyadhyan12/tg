@@ -33,3 +33,7 @@ What was done: `handoff/2026-12-28-camera-and-page-jobs.md`.
   the app reads them: a member cannot reach an exercise with no page as it is.
 - A page job is done in whichever exercise folder Kd asks, for either folder's exercises, as 65c to 65g were.
 - A page job makes a movement's free exercise's page with or before that movement's others (`cameraStarters.test.ts` held it already).
+- A hold, which has no camera file, is named as waiting by the `key` of its line in `CAMERA_EXERCISES` (round one, L2).
+- Four lines were in Try the camera alone before this rule, with no camera file and no page: the plain lunge, sit-up and hip thrust,
+  whose Library exercises have camera files of their own, and the L-sit. The check does not count them as waiting; whether the L-sit
+  gets a page is 54q-ii's and Kd's.
