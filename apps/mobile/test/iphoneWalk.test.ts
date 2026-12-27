@@ -284,8 +284,12 @@ describe("what the walk keeps and talks to", () => {
     expect(SETUP_BEFORE_43B).toHaveLength(13);
     const SETUP_43B = ["10-setup-about", "10-setup-about-answered", "11-setup-week", "11-setup-week-answered", "12-setup-health", "12-setup-health-answered", "14-setup-all-set", "14-setup-all-set-lower"];
     expect(expectedPictures(all)).toEqual(expect.arrayContaining([...ON_IOS_26.filter((name) => !SETUP_BEFORE_43B.includes(name)), ...SETUP_43B]));
+    // One more since 41k-ii, a new picture and never one of iOS 26's moved there: what is on the screen when Apple's box is
+    // not read the first time KWAZO asks for it (screens/33-apple-health.yaml).
+    const FIRST_ASK = "33-apple-health-first-ask";
+    expect(ON_IOS_26).not.toContain(FIRST_ASK);
     expect(walk.slice(walk.indexOf("const ASKED_ONLY"), walk.indexOf("]);", walk.indexOf("const ASKED_ONLY"))).match(/"[0-9a-z-]+"/g)).toEqual(
-      ASKED_ONLY_ON_IOS_26.map((name) => `"${name}"`),
+      [...ASKED_ONLY_ON_IOS_26, FIRST_ASK].sort().map((name) => `"${name}"`),
     );
     // No part is skipped or shortened for one iPhone: a flow never asks which iPhone, which iOS or what size it runs on.
     for (const flow of all) expect(code(flow)).not.toMatch(/Duo|iOS ?2[67]|platform:|maestro\.platform|DEVICE|SHAPE|TEXT_SIZE/);
@@ -297,11 +301,11 @@ describe("what the walk keeps and talks to", () => {
     // walk spent its time on Apple's own boxes (Kd, 2026-12-27, rulings/2026-12-27-41k-ii.md).
     const larger = iphones.find((iphone) => iphone.key === "larger-text")?.text ?? "";
     expect(larger).toBe("extra-extra-extra-large");
-    expect(larger.startsWith("accessibility")).toBe(false);
     expect(iphones.find((iphone) => iphone.key === "duo")?.devices).toBe("iPhone Duo");
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
-    // All four at once: the account has five Macs, and one is left for another folder's iPhone check (41k-ii).
-    expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 4\n");
+    // Three Macs at a time: the account has five, and every other folder's iPhone check needs one. Four at once lost the
+    // fourth walk to "not acquired" (41k-ii, run 52071860394).
+    expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
     // An iPhone marked owed is walked and pictured, named as owed, its red not the run's (none is since 41j-i).
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");

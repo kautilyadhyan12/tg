@@ -33,13 +33,17 @@ appId: ${APP_ID}
     visible: "Health Access"
     timeout: 60000
     optional: true
-# Apple's box can be on the screen and still not be read, the first time an app asks on a pretend iPhone just set up (41k-ii,
-# a small iPhone and the Duo: drawn, and nothing of it read in 30 s; asked for again, read in under 10). As the walk's helper
-# does (../health-seed.yaml): the app opened once more and Set up pressed again.
+# Apple's box is on the screen and still not read, the first time KWAZO asks on a pretend iPhone just set up (41k-ii: on all
+# four iPhones, drawn, and nothing under it or of it read in a minute; asked for again, read in under 10 s). As the walk's
+# helper does (../health-seed.yaml): the app opened once more and Set up pressed again. Never a way to pass a Set up that
+# opened nothing: Apple's box covers KWAZO's own, so its Not now must no longer be read, and what is on the screen is
+# pictured to be looked at.
 - runFlow:
     when:
       notVisible: "Health Access"
     commands:
+      - assertNotVisible: "Not now"
+      - takeScreenshot: 33-apple-health-first-ask
       - launchApp:
           stopApp: true
       - extendedWaitUntil:

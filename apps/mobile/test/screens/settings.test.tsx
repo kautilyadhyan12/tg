@@ -299,13 +299,25 @@ describe("Account", () => {
     const page = within(await screen.findByTestId("settings-page"));
     expect(await page.findByText("Member since October 2026")).toBeTruthy();
     expect(page.getByText(RAVI.email)).toBeTruthy();
-    expect(page.getByText(signInWays())).toBeTruthy();
   });
 
   // An iPhone offers Sign in with Apple too (41k-i): its Settings named an email code and Google alone (41k-ii's walk).
-  it("names every way to sign in that the phone offers: Apple too on an iPhone, never on Android", () => {
-    expect(signInWays("ios")).toBe("Email code, Apple or Google");
-    expect(signInWays("android")).toBe("Email code or Google");
+  // The page is drawn as each phone and read by its words written out, never by the function that wrote them.
+  it.each([
+    ["an iPhone", "ios", "Email code, Apple or Google", "Email code or Google"],
+    ["an Android phone", "android", "Email code or Google", "Email code, Apple or Google"],
+  ] as const)("names every way to sign in that %s offers, and no other", async (_, os, says, never) => {
+    const was = Platform.OS;
+    Object.defineProperty(Platform, "OS", { value: os, configurable: true });
+    try {
+      await openSettings(fakeServer(routes()).ask);
+      const page = within(await screen.findByTestId("settings-page"));
+      expect(await page.findByText(says)).toBeTruthy();
+      expect(page.queryByText(never)).toBeNull();
+      expect(signInWays()).toBe(says);
+    } finally {
+      Object.defineProperty(Platform, "OS", { value: was, configurable: true });
+    }
   });
 
   it("shows the date of birth given on Before you start; Change opens its wheels on it, and Save waits for another date (14e-i-c)", async () => {
