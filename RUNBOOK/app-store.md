@@ -13,7 +13,7 @@ and what must change with the app. Why it is done this way: `rulings/2026-12-05-
 | The key | KWAZO's App Store Connect key, a team key with Admin access named "Expo KWAZO": `~/.kwazo/AuthKey_<Key ID>.p8` with `app-store-connect.json` beside it (the Key ID, Issuer ID, Team ID and team type, none secret); a copy in Kd's Google Drive. Expo's tool signs in to Apple with it, never with Kd's password. Never in git (`.gitignore` refuses `.p8` files), a message or a picture |
 | Build numbers | Expo's, one higher each build (`eas.json`, `appVersionSource: remote`) |
 | The tool | Expo's `eas-cli`, pinned in `apps/mobile/tools/eas` (outside the workspace, so no check installs it): `corepack pnpm --filter mobile eas-setup` once per folder |
-| Testers | None yet: friends with iPhones are asked in at 41k-iv, after the full walk on all four iPhones (41k-ii, green 2026-12-27), when Apple reviews the test once |
+| Testers | TestFlight group "Friends" (41k-iv, 2026-12-27): one public link, at most 100; it opens once Apple has reviewed the test. The test's words and the review's details are Kd's to write (`rulings/2026-12-27-41k-iv.md`) |
 
 Kd's Expo account holds KWAZO's signing, so it keeps two-step sign-in on (expo.dev → **Account settings** → **Security**).
 

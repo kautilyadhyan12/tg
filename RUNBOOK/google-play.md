@@ -16,7 +16,7 @@ where they live, never by value: the reviewers' pair is `~/.kwazo/review.txt` on
 
 ## Sending an update
 
-1. Build it on the laptop with no other folder testing or building (its bundler and Gradle each took up to 2.2 GB on 2026-12-05, and another folder's tests took free memory under 1 GB): `corepack pnpm --filter mobile store-version` (about 40 minutes; refuses uncommitted changes; the
+1. Build it on the laptop, in a folder whose `apps/mobile/google-services.json` names `com.kwazo.app` (git ignores the file: feature folder 1 has it, 41k-iv copied it to feature folder 2), with no other folder testing or building (its bundler and Gradle each took up to 2.2 GB on 2026-12-05, and another folder's tests took free memory under 1 GB): `corepack pnpm --filter mobile store-version` (about 40 minutes; refuses uncommitted changes; the
    files land in `apps/mobile/store-builds/<build number>/`). Its check (`scripts/storeCheck.mjs`) stops a build with the wrong
    id, below Android 16, built-in settings other than the online server, plain http, debugging, another key, a library not on
    16 KB pages, **a permission the Data safety answers do not cover**, or (21h-i) code shrunk with a class a native library or
