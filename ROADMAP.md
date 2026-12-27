@@ -717,7 +717,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 **Feature folder 1 — `D:\Projects\ai-home-gym`: getting into the app, and the member's gym.**
 
 10. [x] **The empty app, on Kd's phone** — merged 2026-10-13 (PR #237; ticked with 11b, on Kd's look at the phone).
-    - 10a. [ ] **The website styles' speed test** (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md`, `rulings/2026-12-25-q13d.md`): the ten website styles that move, measured on this laptop and Kd's Android phone; the steps are at the end of `handoff/2026-12-23-q13b.md`. Before the live server is next updated. Risk: none to a person; Opus high.
+    - 10a. [ ] **The website styles' speed test** (Kd, 2026-12-24, `rulings/2026-12-23-q13b.md`, `rulings/2026-12-24-q13c.md`, `rulings/2026-12-25-q13d.md`): the ten website styles that move, measured on this laptop and Kd's Android phone; the steps are at the end of `handoff/2026-12-23-q13b.md`. Before the live server is next updated (the update of 2026-12-27 went without it: Kd, `rulings/2026-12-27-41k-iv.md`). Risk: none to a person; Opus high.
 11. **The look, and five tabs**: Dashboard · Workout · Food · Gym · Me (the first was "Today" until Kd's word on 2026-10-13; split 2026-10-13: the pictures first, as the console's were). The look is the MEMBER WEB's own, fitted to a phone, dark only (`rulings/2026-10-13-stage5-11a-phone-look-pictures.md`).
     - 11a. [x] **The look as pictures** — merged 2026-10-13 (PR #246).
     - 11b. [x] **The look in the app** — merged 2026-10-13 (PR #250).
@@ -1027,7 +1027,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 41k-i. [x] **Sign in with Apple and with Google on iPhone** — merged 2026-12-16 (PR #840).
       - 41k-iii. [x] **The two extra passes over sign-in and notifications on iPhone** — merged 2026-12-26 (PR #911).
       - 41k-ii. [x] **The iPhone walk put right, and green on all four iPhones** — merged 2026-12-27 (PR #922).
-      - 41k-iv. [ ] **The online server updated and friends asked in to TestFlight**: Apple's two keys on the server, the App Store profile made again, a build, then friends with iPhones, Apple reviewing the test once (41i's). A fresh terminal (Kd, 2026-12-27, `rulings/2026-12-27-41k-ii.md`); the walk's fourth iPhone at its new size, `larger-text`, not yet walked. Ordinary.
+      - 41k-iv. [x] **The online server updated, Android's store version 519078 and the iPhone's build 12 at TestFlight** — merged 2026-12-27 (PR #923).
     - 41l. **Paying through the App Store**, in two (41l-i's round one, 2026-12-16):
       - 41l-i. [x] **Paying through the App Store** — merged 2026-12-16 (PR #841).
       - 41l-ii. [x] **Online classes and Apple's rule** — merged 2026-12-17 (PR #844).

@@ -61,10 +61,12 @@ console) and swapping the folders:
 ```
 cd /srv/kwazo && for f in api.env db.env .env; do cp -p app/infra/$f app.new/infra/; done && cp -a app/infra/web app.new/infra/web
 rm -rf app.old && mv app app.old && mv app.new app && cd app
-$C build api && $C up -d --force-recreate caddy api live worker
+$C build api && $C up -d --no-deps --force-recreate caddy api live worker
 ```
 
-The api, worker and live share one image. Caddy is recreated as well: it reads its two files through
+`--no-deps` leaves Postgres and Redis running (41k-iv: the compose file pins Postgres's image, and the running one is an
+earlier pull of the same tag). Run the migrations after the build and before the `up`, so the old code meets the new tables for
+seconds only. The api, worker and live share one image. Caddy is recreated as well: it reads its two files through
 single-file mounts, and an update that writes a new file leaves the running Caddy on the old one,
 even after a reload. `app.old` is the way back until the next update.
 
