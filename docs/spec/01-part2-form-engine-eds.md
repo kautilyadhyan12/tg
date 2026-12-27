@@ -1651,27 +1651,42 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    records its two lines, "Step back until ..." and "Move the phone back until ...", in its own job.
 
 **What every finished camera exercise has** (Kd, 2026-12-27, `rulings/2026-12-27-exercise-list.md`). Both exercise folders. An
-exercise job's plan shows Kd this list as a small table, each part marked done or planned; the job is not finished while one is
-missing. **A job in any folder that gives exercises something new adds its line here in the same pull request**, and to the check
-where a test can see it.
+exercise job's plan shows Kd this list as a small table, each part marked done, planned or left to the page job; an exercise is not
+finished while one is missing. **A job in any folder that gives exercises something new adds its line here in the same pull request**,
+and to the check where a test can see it.
 
-| The part | Where it is | What catches it missing |
-|---|---|---|
-| The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | `packages/movement/movements`, `exercises` | the proof |
-| Every common mistake of its research file, checked or marked with why; its page shows the same list | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
-| Its line in the app: what of the body the camera needs, who moves back, where the phone goes | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |
-| Its Library page: the name, other names, what it is in plain words, steps, muscles, equipment, level, sources (§13.2) | `packages/shared/library/exercises` | `finishedExercise.test.ts` |
-| Its picture, its clip, and the picture with the body's lines, shown before the camera starts | `apps/api/tools/library-media.ts`, from Kd's `final` folder | `finishedExercise.test.ts` |
-| The coach's voice: its name and how to do it, recorded by Kd | `packages/movement/voice` | `finishedExercise.test.ts` |
-| Free or Pro: one exercise of each movement is counted on the free plan, named in the plan of the job that brings the movement | `starter` in its Library file | `finishedExercise.test.ts`, `cameraStarters.test.ts` |
-| The form score: how far, how steady, how still a proper rep is, from the real videos (§13.10) | `quality` in the movement's file, by `quality-check` | the file is refused without it |
-| The form report: the words for a rep that went less far | `RANGE_WORDS` | `finishedExercise.test.ts`, `formReport.test.ts` |
-| The form report's tags on the right parts of its picture | the report's page | by eye, on the phone |
-| A lift counted with the weight in the near hand is one hand a set | `changeHandsEachSet` | `cameraLibraryJoin.test.ts` |
-| Walked on Kd's phone in four shapes: the page, the picture before the camera, the camera opened, and its report from a sample workout | | by eye, in the job's own sheet |
-| Its pictures and clips copied to the online server before the next update's seed | `RUNBOOK/test-server.md` | named in the job's handoff |
+**Two kinds of job make it, never one job both** (Kd, 2026-12-28, `rulings/2026-12-28-camera-and-page-jobs.md`). The page, the pictures, the app on the
+phone and the walk cost a job nearly the same for two exercises as for fourteen, so they are done for many exercises together.
 
-`finishedExercise.test.ts` (`apps/mobile/test`) starts from the camera files on the disk, so no hand-kept list can leave one out. An
+- **A camera job** is the camera's work alone: the parts marked "camera" below. It makes no Library page, picture or clip. It names
+  each of its exercises in `apps/mobile/test/waitingForPage.ts` (`WAITING_FOR_PAGE`); where it brings a movement, its plan names that
+  movement's free exercise and writes it there too (`FREE_EXERCISE`).
+- **A page job** makes the parts marked "page" for the exercises that wait, as many as Kd says, when he says, in whichever exercise
+  folder he asks. It takes each off the waiting list. A movement's free exercise gets its page with or before the movement's others
+  (`cameraStarters.test.ts`).
+- **No member meets an exercise that waits**: the camera opens only from an exercise's page (`cameraFor`), and Try the camera is in a
+  folder's own copy alone. Every exercise job's plan and its last message say how many wait, by name.
+
+| The part | Its job | Where it is | What catches it missing |
+|---|---|---|---|
+| The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | camera | `packages/movement/movements`, `exercises` | the proof |
+| Every common mistake of its research file, checked or marked with why; its page shows the same list | camera; its page shows the list once the page job makes it | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
+| Its line in the app: what of the body the camera needs, who moves back, where the phone goes | camera, with `libraryId: null`; the page job joins it to its page | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |
+| Its Library page: the name, other names, what it is in plain words, steps, muscles, equipment, level, sources (§13.2) | page | `packages/shared/library/exercises` | `finishedExercise.test.ts` |
+| Its picture, its clip, and the picture with the body's lines, shown before the camera starts | page | `apps/api/tools/library-media.ts`, from Kd's `final` folder | `finishedExercise.test.ts` |
+| The coach's voice: its name and how to do it, recorded by Kd | camera | `packages/movement/voice` | `finishedExercise.test.ts` |
+| Free or Pro: one exercise of each movement is counted on the free plan, named in the plan of the job that brings the movement | camera names it (`FREE_EXERCISE`); the page job marks it | `starter` in its Library file | `finishedExercise.test.ts`, `cameraStarters.test.ts` |
+| The form score: how far, how steady, how still a proper rep is, from the real videos (§13.10) | camera | `quality` in the movement's file, by `quality-check` | the file is refused without it |
+| The form report: the words for a rep that went less far | camera | `RANGE_WORDS` | `finishedExercise.test.ts`, `formReport.test.ts` |
+| The form report's tags on the right parts of its picture | page | the report's page | by eye, on the phone |
+| A lift counted with the weight in the near hand is one hand a set | page | `changeHandsEachSet` | `cameraLibraryJoin.test.ts` |
+| A short look on Kd's phone, in the folder's own copy: each new exercise opens its camera screen from Try the camera | camera | | by eye, in the job's own sheet |
+| Walked on Kd's phone in four shapes: the page, the picture before the camera, the camera opened, and its report from a sample workout | page |  | by eye, in the job's own sheet |
+| Its pictures and clips copied to the online server before the next update's seed | page | `RUNBOOK/test-server.md` | named in the job's handoff |
+
+`finishedExercise.test.ts` (`apps/mobile/test`) starts from the camera files on the disk, so no hand-kept list can leave one out: a
+camera file with no page is red unless `WAITING_FOR_PAGE` names it, and there it owes every "camera" part a test can see. One named
+there that has a page is red, so the list is always what is true and a half-made page is never let through as waiting. An
 exercise is let off the camera there only by Kd's own ruling that it is counted by hand.
 
 ### 12.5 The proof table (it replaces §11.2 tool 4 and §11.6)

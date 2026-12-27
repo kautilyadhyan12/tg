@@ -86,7 +86,8 @@ const inclineFly = FILES.find((f) => f.id === "incline_dumbbell_chest_fly");
 if (inclineFly === undefined) throw new Error("the incline fly's camera file is gone");
 const whole = hasOf(inclineFly);
 const page = whole.page;
-if (page === undefined || whole.voice === null) throw new Error("the incline fly's page or voice is gone");
+const voice = whole.voice;
+if (page === undefined || voice === null) throw new Error("the incline fly's page or voice is gone");
 /** The incline fly as its camera job would leave it: every part that job gives, no page, named as waiting. */
 const waits: Has = { ...whole, page: undefined, opens: false, waiting: true };
 
@@ -161,8 +162,8 @@ describe("each part, taken away, is the one named", () => {
     ["no clip on its page", { ...whole, page: { ...page, clip: null } }],
     ["no picture with the body's lines", { ...whole, page: { ...page, tracked: null } }],
     ["its page does not open its own camera file", { ...whole, opens: false }],
-    ["its name is not recorded", { ...whole, voice: { ...whole.voice, name: null } }],
-    ["how to do it is not recorded", { ...whole, voice: { ...whole.voice, howTo: null } }],
+    ["its name is not recorded", { ...whole, voice: { ...voice, name: null } }],
+    ["how to do it is not recorded", { ...whole, voice: { ...voice, howTo: null } }],
     ["no words for how far a rep went", { ...whole, reportWords: false }],
     ["no exercise of its movement is marked for the free plan", { ...whole, free: false }],
   ])("%s", (what, has) => {
@@ -177,8 +178,8 @@ describe("each part, taken away, is the one named", () => {
 
   it.each<readonly [string, Has]>([
     ["the app does not carry its camera file", { ...waits, carried: false }],
-    ["its name is not recorded", { ...waits, voice: { ...whole.voice, name: null } }],
-    ["how to do it is not recorded", { ...waits, voice: { ...whole.voice, howTo: null } }],
+    ["its name is not recorded", { ...waits, voice: { ...voice, name: null } }],
+    ["how to do it is not recorded", { ...waits, voice: { ...voice, howTo: null } }],
     ["no words for how far a rep went", { ...waits, reportWords: false }],
     ["no exercise of its movement is marked for the free plan", { ...waits, free: false }],
   ])("waiting for its page: %s", (what, has) => {
