@@ -1650,6 +1650,30 @@ videos, or which source). Adding or removing an exercise changes no engine code.
    exercise that needs something else in view (the legs alone, at a machine) adds that word to `BodyNeeded` (`inPicture.ts`) and
    records its two lines, "Step back until ..." and "Move the phone back until ...", in its own job.
 
+**What every finished camera exercise has** (Kd, 2026-12-27, `rulings/2026-12-27-exercise-list.md`). Both exercise folders. An
+exercise job's plan shows Kd this list as a small table, each part marked done or planned; the job is not finished while one is
+missing. **A job in any folder that gives exercises something new adds its line here in the same pull request**, and to the check
+where a test can see it.
+
+| The part | Where it is | What catches it missing |
+|---|---|---|
+| The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | `packages/movement/movements`, `exercises` | the proof |
+| Every common mistake of its research file, checked or marked with why; its page shows the same list | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
+| Its line in the app: what of the body the camera needs, who moves back, where the phone goes | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |
+| Its Library page: the name, other names, what it is in plain words, steps, muscles, equipment, level, sources (§13.2) | `packages/shared/library/exercises` | `finishedExercise.test.ts` |
+| Its picture, its clip, and the picture with the body's lines, shown before the camera starts | `apps/api/tools/library-media.ts`, from Kd's `final` folder | `finishedExercise.test.ts` |
+| The coach's voice: its name and how to do it, recorded by Kd | `packages/movement/voice` | `finishedExercise.test.ts` |
+| Free or Pro: one exercise of each movement is counted on the free plan, named in the plan of the job that brings the movement | `starter` in its Library file | `finishedExercise.test.ts`, `cameraStarters.test.ts` |
+| The form score: how far, how steady, how still a proper rep is, from the real videos (§13.10) | `quality` in the movement's file, by `quality-check` | the file is refused without it |
+| The form report: the words for a rep that went less far | `RANGE_WORDS` | `finishedExercise.test.ts`, `formReport.test.ts` |
+| The form report's tags on the right parts of its picture | the report's page | by eye, on the phone |
+| A lift counted with the weight in the near hand is one hand a set | `changeHandsEachSet` | `cameraLibraryJoin.test.ts` |
+| Walked on Kd's phone in four shapes: the page, the picture before the camera, the camera opened, and its report from a sample workout | | by eye, in the job's own sheet |
+| Its pictures and clips copied to the online server before the next update's seed | `RUNBOOK/test-server.md` | named in the job's handoff |
+
+`finishedExercise.test.ts` (`apps/mobile/test`) starts from the camera files on the disk, so no hand-kept list can leave one out. An
+exercise is let off the camera there only by Kd's own ruling that it is counted by hand.
+
 ### 12.5 The proof table (it replaces §11.2 tool 4 and §11.6)
 
 For every exercise, on real videos:
