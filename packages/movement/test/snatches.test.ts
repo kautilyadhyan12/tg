@@ -264,11 +264,10 @@ describe("how long the bar rested on the shoulders tells a snatch from a clean a
     const rule = SNATCH.rules.find((r) => r.name === "one lift");
     if (rule === undefined || rule.read.kind !== "held") throw new Error("the snatch has no one lift");
     const withRule = (r: object): boolean => movementSchema.safeParse({ ...SNATCH, rules: SNATCH.rules.map((x) => (x.name === "one lift" ? r : x)) }).success;
-    const { before: _before, ...noMoment } = rule;
     const [first] = rule.read.position;
     expect(withRule(rule)).toBe(true);
     expect(withRule({ ...rule, at: "rep" })).toBe(false);
-    expect(withRule(noMoment)).toBe(false);
+    expect(withRule({ ...rule, before: undefined })).toBe(false);
     expect(withRule({ ...rule, read: { kind: "held", position: [] } })).toBe(false);
     expect(withRule({ ...rule, read: { kind: "held", position: [{ ...first, atMost: 1 }] } })).toBe(false);
   });

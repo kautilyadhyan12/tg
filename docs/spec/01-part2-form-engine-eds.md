@@ -4612,7 +4612,8 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
 - **Measured:** as filmed every judged set counts by eye under its own files, nothing marked and the coach saying only the count; the two squat
   snatches' files count each other's sets (twins); under every replay that must hold every snatch and snatch balance counts by eye, each
   person's own videos left out of the numbers too; every other video of the 314 counts 0 under the three, but the rows written. The form score:
-  every proper set 100, as filmed and under every replay (179 runs, none moved). PHONE
+  every proper set 100, as filmed and under every replay (179 runs, none moved). On Kd's phone's own reading of the 15 videos (898 s of phone time, 50 ms a picture) every set is counted, marked and told as on the laptop, under the four files
+  and under the clean and jerk, the clean, the push press, the kettlebell snatch and the squat: no difference to write.
 - **Limits, in plain sight, each written on its video:** a dumbbell in the hand away from the phone is not counted (two of Kd's five sets); the
   snatch counts every squat snatch, the same lift caught lower, and a kettlebell snatch caught in a dip (one as filmed, reported; another under five replays); the squat counts a
   snatch's catch on 7 videos as filmed and a snatch balance's squat on one, and under some replays on 3 more (Kd ruled 2026-12-22 that a
