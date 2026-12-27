@@ -203,7 +203,7 @@ describe('what the basket comes to', () => {
   });
 });
 
-describe('how many are in the sale, for the bar on a tablet or a phone (33a)', () => {
+describe('how many are in the sale, for the bar at the foot of the window (33a)', () => {
   const words = (...lines) => basketCountWords(basketView({ page: page(), lines, who: 'walkin', person: null }).rows);
   it.each([
     [[['p-water', '1']], '1 item'],

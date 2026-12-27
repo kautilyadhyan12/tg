@@ -2284,7 +2284,7 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
   });
 
-  it('the method, what to collect and the button are one block, in that order, kept in sight once a product is in the sale', async () => {
+  it('the method, what to collect and the button are one part, in that order, and why the button is off is read there', async () => {
     open();
     await screen.findByRole('region', { name: 'New sale' });
     const block = () => within(newSale()).getByTestId('sale-pay');
@@ -2299,20 +2299,43 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     // Why the button is off is read there too, not under it.
     fireEvent.click(screen.getByLabelText('A member'));
     expect(within(block()).getByText('Find and pick the member, or choose Walk-in.')).toBeTruthy();
-    // While the member is being found the button is off, and the block must not cover the box to find them in.
     expect(takeButton().disabled).toBe(true);
-    expect(block().className).not.toContain('c-sale-pay-on');
-    fireEvent.change(within(newSale()).getByLabelText('Find them by name or member number'), { target: { value: 'maya' } });
-    fireEvent.click(await within(newSale()).findByRole('button', { name: 'Maya Patel · No. 1042' }));
-    expect(takeButton().disabled).toBe(false);
-    expect(block().className).toContain('c-sale-pay-on');
   });
 
-  it('on a tablet or a phone the bar says how many and the total; its Take payment only shows the sale, and records nothing', async () => {
+  it('the people found are drawn to stay inside the sale box', async () => {
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    fireEvent.click(within(newSale()).getByRole('radio', { name: 'A member' }));
+    fireEvent.change(within(newSale()).getByLabelText('Find them by name or member number'), { target: { value: 'maya' } });
+    const maya = await within(newSale()).findByRole('button', { name: 'Maya Patel · No. 1042' });
+    expect(maya.className).toContain('c-person-found');
+    expect(maya.closest('fieldset').classList.contains('c-buyer')).toBe(true);
+  });
+
+  it('pressing A member brings the box to find them in into sight, clear of the bar', async () => {
+    const shown = vi.fn();
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(options) {
+      shown(this.className, this.querySelector('input') !== null, options);
+    };
+    try {
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      expect(shown).not.toHaveBeenCalled();
+      fireEvent.click(within(newSale()).getByRole('radio', { name: 'A member' }));
+      expect(shown.mock.calls).toEqual([['c-find-buyer', true, { block: 'nearest' }]]);
+      fireEvent.click(within(newSale()).getByRole('radio', { name: /^Walk-in/ }));
+      expect(shown).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
+  it('the bar says how many and the total; its Take payment only brings the payment method and the button into sight, and records nothing', async () => {
     const shown = vi.fn();
     const had = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function scrollIntoView() {
-      shown(this.getAttribute('aria-label'));
+      shown(this);
     };
     try {
       open();
@@ -2330,8 +2353,9 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       fireEvent.change(screen.getAllByLabelText('How many')[0], { target: { value: '2' } });
       shown.mockClear();
       fireEvent.click(within(bar()).getByRole('button', { name: 'Take payment' }));
-      expect(shown.mock.calls).toEqual([['New sale']]);
-      expect(document.activeElement).toBe(newSale());
+      expect(shown.mock.calls).toEqual([[takeButton()]]);
+      // The keys go to the method marked, just above the button.
+      expect(document.activeElement).toBe(ways().find((r) => r.checked));
       expect(svc.sell).not.toHaveBeenCalled();
       expect(within(newSale()).getAllByTestId('basket-line')).toHaveLength(2);
       fireEvent.click(takeButton());

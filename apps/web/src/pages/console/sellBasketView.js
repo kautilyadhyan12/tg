@@ -200,7 +200,7 @@ function basketSummary(page, rows) {
   return { totalMinor: total, total: money(total), lines };
 }
 
-/** How many are in the sale, for the bar at the foot of a tablet or a phone. A number still being typed counts as one. */
+/** How many are in the sale, for the bar at the foot of the window. A number still being typed counts as one. */
 export function basketCountWords(rows) {
   const count = rows.reduce((n, row) => n + (Number.isInteger(row.quantity) && row.quantity > 0 ? row.quantity : 1), 0);
   return count === 1 ? '1 item' : `${String(count)} items`;

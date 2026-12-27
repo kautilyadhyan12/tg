@@ -4109,17 +4109,19 @@ payment, one receipt.
   on a sale of several asks "Which product was it for?" first; each refund line under the sale
   names its product, and the sale's receipt says "given back for Water".
 
-**As built, 33a (2026-12-27; `docs/design/console-sweep/plan.md`, job 1).** **How it was paid is in sight before Take
+**As built, 33a (2026-12-27; `docs/design/console-sweep/plan.md`, job 1).** **How it was paid is met before Take
 payment.** At Kd's window (1366 × 609) the method was a list under the button and under the window, so one press recorded any
 sale as cash.
 - **Payment method** is a row of buttons, the chosen one marked: Cash first, or Card on Terminal where the business has one, as
-  before. With a product in the sale, the method, the line that says what to collect and Take payment are one block held at the
-  foot of the window: the button is never reached before the methods. While a member is being found the button is off, and only
-  it is held there, so the box to find them in is not covered.
+  before. The method, the line that says what to collect and Take payment are the last part of the sale, in that order: the
+  button is never reached before the methods. They are held over nothing: held at the foot of the window as one block, they
+  folded the sale away under them (Kd's click-through: *"sale box on right colpases with scroll"*).
 - **The button names what it records**: "Take payment · ₹20.00 · UPI", and "Take payment on Terminal · $5.00" for the Terminal.
-- **On a tablet and a phone** (1100 px and under, where the sale is under every product) a bar stays at the foot of the window
-  with the total and how many items. Its Take payment opens the sale and records nothing; it steps aside while the sale's own
-  button is in sight.
+- **A small bar** stays at the foot of the window at every size once a product is in the sale, with the total and how many
+  items: beside the products a sale can be longer than the window, and at 1100 px and under it is under every product. Its Take
+  payment brings the methods and the sale's own button into sight and records nothing; it steps aside while that button is in
+  sight.
+- **A member** is found in a box brought into sight above the bar when it opens; a long name and email wraps inside the sale.
 - **What came of a press** (a refusal, the Terminal's box) is brought into sight under the button, and again when the page read
   after a refusal pushes it down.
 - What each method records, and what is sent, did not change. The next sale starts on the method used last, as before.

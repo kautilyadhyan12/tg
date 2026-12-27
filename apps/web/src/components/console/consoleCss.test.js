@@ -189,22 +189,26 @@ describe("Payments' lists never stretch the page (V11-b)", () => {
   });
 });
 
-// 33a: a sale was recorded as cash in one press, its payment method out of sight under the button. The two are one block
-// at the foot of the window, and a tablet and a phone keep a bar there until that block's button is in sight.
-describe('Sell: the payment method and Take payment stay in sight together (33a)', () => {
-  const NARROW = '(max-width: 1100px)';
-  it('with a product in the sale, the whole block is held at the foot of the window, above a phone’s tabs', () => {
-    expect(declarations('.c-sale-pay-on')).toMatchObject({ position: 'sticky', bottom: '0' });
-    expect(declarations('.c-sale-pay-on', PHONE).bottom).toBe(declarations('.c-tabbar').height);
-    // Its button is not held on its own as well: that is how it came to stand in sight without the method.
+// 33a: a sale was recorded as cash in one press, its payment method out of sight under a button held at the foot of the
+// window. Only a small bar is held there now, which records nothing. Kd, 2026-12-27, of the payment part held there whole:
+// "sale box on right colpases with scroll".
+describe('Sell: the payment method is met before Take payment (33a)', () => {
+  it('with a product in the sale, the methods and the button lie in the sale and are held over nothing', () => {
+    for (const media of [null, '(max-width: 1100px)', PHONE]) expect(declarations('.c-sale-pay-on', media).position).toBeUndefined();
     expect(declarations('.c-sale-pay-on .c-sale-take').position).toBe('static');
   });
 
-  it('the bar shows on a tablet and a phone only, held at the foot of the window, and keeps its place while it is hidden', () => {
-    expect(declarations('.c-till-bar').display).toBe('none');
-    expect(declarations('.c-till-bar', NARROW)).toMatchObject({ display: 'flex', position: 'sticky' });
+  it('a long name and email found for the sale wraps inside the sale box, never past the window', () => {
+    expect(declarations('.c-buyer')).toEqual({ 'min-width': '0' });
+    expect(declarations('.c-btn.c-person-found')).toMatchObject({ 'white-space': 'normal', 'overflow-wrap': 'anywhere', 'justify-content': 'flex-start', height: 'auto' });
+  });
+
+  it('the bar is held at the foot of the window at every size, above a phone’s tabs, and keeps its place while it is hidden', () => {
+    expect(declarations('.c-till-bar')).toMatchObject({ display: 'flex', position: 'sticky', bottom: '0' });
     expect(Number.parseInt(declarations('.c-till-bar', PHONE).bottom, 10)).toBeGreaterThanOrEqual(64);
     expect(declarations('.c-till-bar-off')).toEqual({ visibility: 'hidden' });
+    // The box a member is found in is brought into sight above it, with room for the names it finds.
+    expect(Number.parseInt(declarations('.c-find-buyer')['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(200);
   });
 
   it('a payment method is a full-size press', () => {

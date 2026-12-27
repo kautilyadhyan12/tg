@@ -81,9 +81,15 @@ const REFUND_SALE_NOT_SHOWN = 'This sale is too far down that day to be shown he
 function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, addMemberTo }) {
   const group = useId();
   const member = mustPick || who === 'member';
+  // The box to find them in opens under the press, which can be behind the bar at the foot of the window.
+  const finder = useRef(null);
+  const finding = !mustPick && member && person === null;
+  useEffect(() => {
+    if (finding) finder.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [finding]);
 
   return (
-    <fieldset className="flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
+    <fieldset className="c-buyer flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="c-label">{mustPick ? 'Who is it for?' : 'Who is buying?'}</legend>
       {!mustPick ? (
         <div className="flex flex-wrap gap-x-6">
@@ -108,13 +114,15 @@ function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, 
         </div>
       ) : null}
       {member && person === null ? (
-        <PersonFinder
-          gymId={gymId}
-          onPick={setPerson}
-          disabled={disabled}
-          addMemberTo={addMemberTo}
-          nobody={mustPick ? 'Nobody on your list matches. Add them to your list first.' : 'Nobody on your list matches. Add them to your list first, or choose Walk-in.'}
-        />
+        <div ref={finder} className="c-find-buyer">
+          <PersonFinder
+            gymId={gymId}
+            onPick={setPerson}
+            disabled={disabled}
+            addMemberTo={addMemberTo}
+            nobody={mustPick ? 'Nobody on your list matches. Add them to your list first.' : 'Nobody on your list matches. Add them to your list first, or choose Walk-in.'}
+          />
+        </div>
       ) : null}
     </fieldset>
   );
@@ -333,8 +341,9 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const saleBox = useRef(null);
   const takeButton = useRef(null);
   const answerBox = useRef(null);
+  const payPart = useRef(null);
   const phone = usePhone();
-  /** Whether the sale's own Take payment is in sight: the bar at the foot of a tablet or a phone then steps aside. */
+  /** Whether the sale's own Take payment is in sight: the bar at the foot of the window then steps aside. */
   const [takeSeen, setTakeSeen] = useState(false);
   const noProducts = gymPage.products.length === 0;
   const saleOpen = state.done === null;
@@ -392,7 +401,6 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const waiting = onTill !== null && onTill.payment.step !== 'done';
   const setup = tillSetupView(till, org.name);
   const buyerName = who === 'member' && person !== null ? person.name : null;
-  const finding = who === 'member' && person === null;
 
   const view = basketView({ page, lines: shownLines, who, person, memberGift, giftRemoved, country: org.country ?? null });
   // What came of a press is under the button: brought into sight, as the sale recorded is, and again where the page read
@@ -424,10 +432,10 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
     touched();
   };
 
-  /** The bar's Take payment (a tablet, a phone): the sale, with how it is paid. Nothing is recorded by it. */
-  const showSale = () => {
-    saleBox.current?.scrollIntoView?.({ block: 'start' });
-    saleBox.current?.focus?.({ preventScroll: true });
+  /** The bar's Take payment: the payment method and the sale's own button come into sight. Nothing is recorded by it. */
+  const showPayment = () => {
+    takeButton.current?.scrollIntoView?.({ block: 'nearest' });
+    payPart.current?.querySelector('input:checked')?.focus({ preventScroll: true });
   };
 
   /** A new sale: the form as it first opened. */
@@ -630,7 +638,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
 
       {empty ? null : (
 
-      <section ref={saleBox} tabIndex={-1} className="c-card c-till-sale" aria-label="New sale">
+      <section ref={saleBox} className="c-card c-till-sale" aria-label="New sale">
         {recorded !== null ? (
           <div className="c-sale-b">
             <h2 className="c-h2">New sale</h2>
@@ -774,10 +782,9 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                 </dl>
               ) : null}
 
-              {/* The payment method, what to collect and the button are one block, held at the foot of the window once there is
-                  something to pay for: the button is never in sight without the method it records (33a). While a member is
-                  being found the button is off, and the block would cover the box to find them in. */}
-              <div className={hasLines && !finding ? 'c-sale-pay c-sale-pay-on' : 'c-sale-pay'} data-testid="sale-pay">
+              {/* The payment method, what to collect, then the button: nobody comes to the button without passing the method it
+                  records (33a). Nothing here is held over the rest of the sale: the bar below does that. */}
+              <div ref={payPart} className={hasLines ? 'c-sale-pay c-sale-pay-on' : 'c-sale-pay'} data-testid="sale-pay">
                 <PayPicker
                   method={chosen}
                   setMethod={(next) => {
@@ -897,15 +904,15 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
       <div className="c-till-below">{below}</div>
       </div>
 
-      {/* A tablet and a phone have the sale under every product: this bar stays at the foot of the window until the sale's
-          own button is in sight. It opens the sale and records nothing. */}
+      {/* This bar stays at the foot of the window until the sale's own button is in sight: beside the products a sale can be
+          longer than the window, and on a tablet and a phone it is under every product. It records nothing. */}
       {hasLines && saleOpen ? (
         <section className={takeSeen ? 'c-till-bar c-till-bar-off' : 'c-till-bar'} aria-label="Sale so far">
           <p className="c-till-bar-words m-0">
             {view.summary !== null ? <span className="c-s16 c-w7 c-t1 c-num">{view.summary.total}</span> : null}
             <span className="c-s14 c-t2">{basketCountWords(view.rows)}</span>
           </p>
-          <button type="button" className="c-btn c-btn-p c-btn-lg" onClick={showSale}>
+          <button type="button" className="c-btn c-btn-p c-btn-lg" onClick={showPayment}>
             Take payment
           </button>
         </section>
