@@ -35,5 +35,12 @@ What was done: `handoff/2026-12-27-screen-sweep.md`. The jobs, the findings and 
   DISCADING OR REMOVING PLANNED THINGS WHILE REDUCING , HOWEVER QUALITY IS IMPORTANT WOULD NOT COMPROMISE ON QUALITY"*).
   Joined into eight, 33a to 33h, and 17j.
 - 2026-12-27 · *The terminal's own, Kd's to overrule:* which jobs were joined and their order · Sell first, because it is
-  the one fault that writes money down wrongly · a job of item 33 starts when Kd types "Fix the screen sweep as planned";
-  "build the next thing" does not take them until he places them in the web folder's order.
+  the one fault that writes money down wrongly · 17j straight after
+  33h, as the ninth of the nine jobs he was shown.
+- 2026-12-27 · **These jobs are next in the web folder, all of them, and then the rest of its list** (Kd: *"will say build
+  the next thing in a new terminal and will build them all after that remiining job will be done"*). So "build the next
+  thing" there takes 33a → 33h → 17j, then 30d and the list as it stood. "Fix the screen sweep as planned" starts the same.
+- 2026-12-27 · **These jobs go first and 32a-i merges after them** (Kd, told that 33b, 33c and 33d change the same files as
+  the second web folder's staff hours: *"32ai will be merged later first these jobs"*). 32a-i is built and open as pull request #920. No job of
+  item 33 waits for it. Merging second, it takes `master` in, puts its own pages into the new look and the new controls,
+  and renumbers its migration if 33h or another job has taken the number (CLAUDE.md §2.7 and §8).

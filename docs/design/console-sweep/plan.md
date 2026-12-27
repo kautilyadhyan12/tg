@@ -1,6 +1,7 @@
 # The screen sweep: the fixes, as jobs (2026-12-27, the web folder)
 
-Kd starts each with one line in a new terminal in this folder: **Fix the screen sweep as planned**. The terminal reads
+Kd starts each in a new terminal in this folder with **build the next thing** (these jobs are next in its list, Kd,
+2026-12-27) or **Fix the screen sweep as planned**. The terminal reads
 this file and `docs/design/console-sweep/findings.md` (the letters A1 to J2 below are its findings), takes the first job of ROADMAP Stage 2 item 33 not ticked, in the order they are written (job 1 is the one fault that writes money
 down wrongly), and builds it as any job (CLAUDE.md §2: a plan of ten lines to Kd, his "go", build, prove,
 click-through, pull request). A job is done when its line in ROADMAP Stage 2 item 33 is ticked, on
@@ -15,9 +16,10 @@ says so in one line, and its click-through names each control that moved and whe
 **Before building, each job** looks at what the second web folder is changing (FOLDER.md), and says in one line where
 both touch the same file. On 2026-12-27 it was on the branch `32a-i` (staff hours), which changes 22 web files, among them `ConsoleLayout.jsx`,
 `console.css`, `consoleCss.test.js`, `Members.jsx`, `MembersStaffTab.jsx`, `MembersStaffPanels.jsx` and `More.jsx`: the
-same files jobs 2, 3 and 4 change. So job 2 starts from `origin/master` AFTER 32a-i has merged (check with
-`git log origin/master --oneline | Select-String 32a-i`); if it has not, tell Kd and recommend waiting for it, since
-two jobs redrawing one layout file is the costly kind of clash. Job 1 and job 5 touch none of those files, so job 5 may be taken before job 2 while 32a-i is still open.
+same files jobs 2, 3 and 4 change. **No job here waits for it** (Kd,
+2026-12-27: *"32ai will be merged later first these jobs"*): 32a-i is built, pull request #920, and merges after these jobs,
+taking `master` in and putting its own pages into the new look. Should it merge sooner after all, the job then open takes
+`master` in, as any job.
 
 **The tool.** `apps/api/.cost/sweep/` (ignored by git) holds what the sweep used: `serve.ps1` starts this folder's two
 servers until a file named `stop` appears beside it; `b.mjs` keeps one Chrome open and drives it a step at a time with a
@@ -42,7 +44,7 @@ one job, one after another, which is why the order below is kept. Nothing was dr
 | 1. Sell | 33a | S10 | alone: a money form, one core rule |
 | 2. The new look | 33b | S11, S8, and the new pieces of S4 | one job draws the look, its pieces and both looks' switch, and walks both looks once |
 | 3. Every page uses the new controls | 33c | the rest of S4 | the pieces exist; this puts them on every page |
-| 4. Pages that fit the window | 33d | S1, S2, and S7's calendar, week and plan-notice parts | the same files (the frame, Members, Classes), the same wait for 32a-i, the same measuring walk |
+| 4. Pages that fit the window | 33d | S1, S2, and S7's calendar, week and plan-notice parts | the same files (the frame, Members, Classes), the same measuring walk |
 | 5. A person's page | 33e | S3 | alone: two very long files |
 | 6. The words, and the missing next steps | 33f | S5, and the rest of S7 | both add or change the sentence or button a page is missing |
 | 7. Getting in and out | 33g | S6 | alone: signing in and out, one core rule |

@@ -8,5 +8,5 @@ Kd's decisions: `rulings/2026-12-27-screen-sweep.md`. No code, no test, no packa
 - **Verified:** by script, each of the 67 findings is named under a job of the plan; the folder's git status was clean after each sitting.
 - **Not pressed:** a card payment (it needs Square's test mode and Kd's own say) and signing a membership agreement on the screen.
 - **Not measured:** the approved picture's new colours against the 7 to 1 rule; 33b's test does it before a page uses them.
-- **Next:** Kd types "Fix the screen sweep as planned" in a new terminal in the web folder: 33a, then the first of item 33 not ticked. 33b, 33c and 33d wait for 32a-i of the second web folder, which changes the same layout files; 33e may go before them.
+- **Next** (Kd placed them first in the web folder's list): "build the next thing" in a new terminal there takes 33a, then the first of item 33 not ticked whose needs are met, then 17j, then 30d and the rest of the list. None waits for the second web folder's 32a-i (pull request #920, built): it merges after them and mends the clash (Kd).
 - **On the web laptop only, not in git:** the pictures (`reviews/screen-sweep-pics`) and the tool that drove Chrome (`apps/api/.cost/sweep`).
