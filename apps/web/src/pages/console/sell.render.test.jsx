@@ -2388,15 +2388,51 @@ describe('Payment method, in sight before Take payment (33a)', () => {
       open();
       await screen.findByRole('region', { name: 'New sale' });
       pick('Add a product', 'p-water');
-      const live = () => watching.filter((w) => w.el !== null);
+      const live = () => watching.filter((w) => w.el === takeButton());
       expect(live()).toHaveLength(1);
-      expect(live()[0].el).toBe(takeButton());
       const bar = document.querySelector('.c-till-bar');
       expect(bar.className).not.toContain('c-till-bar-off');
       act(() => live()[0].tell([{ intersectionRatio: 0 }, { intersectionRatio: 1 }]));
       expect(bar.className).toContain('c-till-bar-off');
       act(() => live()[0].tell([{ intersectionRatio: 0.4 }]));
       expect(bar.className).not.toContain('c-till-bar-off');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the sale scrolls by itself once all of it is in the window, and until then the page brings it up', async () => {
+    const watching = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(tell) {
+          this.tell = tell;
+        }
+        observe(el) {
+          this.el = el;
+          watching.push(this);
+        }
+        disconnect() {
+          this.el = null;
+        }
+      },
+    );
+    try {
+      open();
+      await screen.findByRole('region', { name: 'New sale' });
+      pick('Add a product', 'p-water');
+      const box = () => watching.filter((w) => w.el === newSale());
+      expect(box()).toHaveLength(1);
+      act(() => box()[0].tell([{ intersectionRatio: 0.4 }]));
+      expect(newSale().className).toContain('c-till-sale-later');
+      act(() => box()[0].tell([{ intersectionRatio: 0.4 }, { intersectionRatio: 1 }]));
+      expect(newSale().className).toContain('c-till-sale-own');
+      expect(newSale().className).not.toContain('c-till-sale-later');
+      // Scrolled part of the way down when the page takes it off its place: it can still be scrolled back up.
+      newSale().scrollTop = 80;
+      act(() => box()[0].tell([{ intersectionRatio: 0.4 }]));
+      expect(newSale().className).not.toMatch(/c-till-sale-(own|later)/);
     } finally {
       vi.unstubAllGlobals();
     }

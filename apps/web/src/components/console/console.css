@@ -3069,11 +3069,12 @@ button.c-ov-money-who {
 }
 
 /* Sell's Register (V4a-i; the Sell and PhoneSell boards): a till. The products to press on the
-   left, the sale on the right, as long as what is in it: nothing scrolls inside it (Kd,
-   2026-12-25: it was "getting sqezed with scroll" in his laptop's window). It follows the page
-   (Sell.jsx sets `top`). With a product in it, a small bar with the total stays at the bottom of
-   the screen, above the phone's tab bar, until the payment method and Take payment are in sight
-   (33a). Under 1100 px the sale comes under the products. */
+   left, the sale on the right, up to the height of the window, and each scrolls by itself (Kd,
+   2026-12-27: "main page scroling and the side page scroling should be different"). All of the
+   sale scrolls, never a strip of it under a held part: that was "getting sqezed with scroll"
+   (Kd, 2026-12-25). With a product in it, a small bar with the total stays at the bottom of the
+   screen, above the phone's tab bar, until the payment method and Take payment are in sight
+   (33a). Under 1100 px the sale comes under the products and scrolls with the page. */
 .c-till {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
@@ -3089,11 +3090,20 @@ button.c-ov-money-who {
   min-width: 0;
   position: sticky;
   top: 16px;
+  box-sizing: border-box;
+  max-height: calc(100vh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--raise-line) transparent;
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 20px;
 }
+.c-till-sale > * { flex: none; }
+.c-till-sale-own { overscroll-behavior: contain; }
+.c-till-sale-later { overflow-y: hidden; }
 .c-sale-b { display: flex; flex-direction: column; gap: 16px; }
 /* The foot's parts are the card's own, so Take payment can stay at the bottom of the screen for as long as the sale is in
    view. */
@@ -3113,7 +3123,7 @@ button.c-ov-money-who {
 .c-sale-pay { display: contents; }
 .c-sale-pay-on { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .c-sale-pay-on .c-sale-take { position: static; margin: 0; padding: 0; border-top: 0; }
-.c-btn-take { scroll-margin: 24px 0 32px; }
+.c-btn-take { scroll-margin: 24px 0 36px; }
 /* Room above the bar for the names it finds. */
 .c-find-buyer { scroll-margin-bottom: 240px; }
 /* A long name and email wraps inside the sale box: a fieldset is otherwise as wide as its longest line. */
@@ -3159,7 +3169,7 @@ button.c-ov-money-who {
 @media (hover: hover) and (pointer: fine) {
   .c-way input:not(:disabled):not(:checked):hover + .c-way-face { border-color: var(--soft-line); }
 }
-/* As wide as the sale beside the products, and over its foot. */
+/* As wide as the sale beside the products, and over its foot: it takes no room of its own there. */
 .c-till-bar {
   display: flex;
   align-items: center;
@@ -3170,7 +3180,8 @@ button.c-ov-money-who {
   z-index: 16;
   box-sizing: border-box;
   width: 400px;
-  margin: 12px 0 0 auto;
+  min-height: 73px;
+  margin: -73px 0 0 auto;
   padding: 12px 20px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -3226,11 +3237,12 @@ button.c-ov-money-who {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "pick" "sale" "below";
   }
-  .c-till-sale { position: static; }
+  .c-till-sale,
+  .c-till-sale-later { position: static; max-height: none; overflow: visible; }
   .c-till-bar {
     bottom: 12px;
     width: auto;
-    margin-left: 0;
+    margin: 12px 0 0;
     padding: 12px 12px 12px 20px;
     background: var(--sheet);
     border: 1px solid var(--soft-line);

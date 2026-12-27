@@ -4117,6 +4117,11 @@ sale as cash.
   button is never reached before the methods. They are held over nothing: held at the foot of the window as one block, they
   folded the sale away under them (Kd's click-through: *"sale box on right colpases with scroll"*).
 - **The button names what it records**: "Take payment · ₹20.00 · UPI", and "Take payment on Terminal · $5.00" for the Terminal.
+- **The sale and the page scroll apart** (Kd, `rulings/2026-12-27-33a.md`). Beside the products the sale is up to the height of
+  the window and all of it scrolls by itself, no part of it held over the rest: a wheel over it moves only the sale, and one over
+  the products moves only them. While its foot is still below the window (the top of the page) a wheel over it moves the page,
+  which brings all of it up. At 1100 px and under it is under the products and scrolls with the page. This replaces the sale
+  that followed the page with nothing scrolling inside it (2026-12-25, 30a-i).
 - **A small bar** stays at the foot of the window at every size once a product is in the sale, with the total and how many
   items: beside the products a sale can be longer than the window, and at 1100 px and under it is under every product. Its Take
   payment brings the methods and the sale's own button into sight and records nothing; it steps aside while that button is in

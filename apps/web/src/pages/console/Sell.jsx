@@ -345,25 +345,27 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   const phone = usePhone();
   /** Whether the sale's own Take payment is in sight: the bar at the foot of the window then steps aside. */
   const [takeSeen, setTakeSeen] = useState(false);
+  /** What a wheel over the sale moves: 'later' the page, 'own' the sale alone, 'both' the sale and then the page. */
+  const [scrolls, setScrolls] = useState('both');
   const noProducts = gymPage.products.length === 0;
   const saleOpen = state.done === null;
   const hasLines = lines.length > 0;
-  // Beside the products, the sale stays in view as they are scrolled: from its top where it fits the window, and where it
-  // is longer, from its end, so no line of it is ever out of reach and nothing scrolls inside it.
+  // Beside the products, the sale and the page scroll apart (Kd, 2026-12-27). While the foot of the sale is still below the
+  // window, a wheel over it moves the page, which brings all of it up; from then on it moves only the sale.
   useEffect(() => {
     const el = saleBox.current;
-    if (el === null || typeof ResizeObserver !== 'function') return undefined;
-    const place = () => {
-      el.style.top = `${String(Math.min(16, window.innerHeight - el.offsetHeight - 16))}px`;
-    };
-    const grows = new ResizeObserver(place);
-    grows.observe(el);
-    window.addEventListener('resize', place);
-    return () => {
-      grows.disconnect();
-      window.removeEventListener('resize', place);
-    };
-  }, [noProducts, saleOpen]);
+    if (el === null || typeof IntersectionObserver !== 'function') return undefined;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if ((seen.at(-1)?.intersectionRatio ?? 0) >= 0.99) setScrolls('own');
+        else setScrolls(el.scrollTop > 0 ? 'both' : 'later');
+      },
+      // Its top may be above the window: only its foot counts.
+      { threshold: [0, 0.99], rootMargin: '4000px 0px 0px 0px' },
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [noProducts]);
 
   useEffect(() => {
     let live = true;
@@ -638,7 +640,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
 
       {empty ? null : (
 
-      <section ref={saleBox} className="c-card c-till-sale" aria-label="New sale">
+      <section ref={saleBox} className={scrolls === 'both' ? 'c-card c-till-sale' : `c-card c-till-sale c-till-sale-${scrolls}`} aria-label="New sale">
         {recorded !== null ? (
           <div className="c-sale-b">
             <h2 className="c-h2">New sale</h2>

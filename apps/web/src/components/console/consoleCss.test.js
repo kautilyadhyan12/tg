@@ -198,6 +198,16 @@ describe('Sell: the payment method is met before Take payment (33a)', () => {
     expect(declarations('.c-sale-pay-on .c-sale-take').position).toBe('static');
   });
 
+  // Kd, 2026-12-27: "main page scroling and the side page scroling should be different".
+  it('beside the products the sale is as tall as the window and scrolls by itself; under them it scrolls with the page', () => {
+    expect(declarations('.c-till-sale')).toMatchObject({ position: 'sticky', top: '16px', 'max-height': 'calc(100vh - 32px)', 'overflow-y': 'auto' });
+    expect(declarations('.c-till-sale-own')).toEqual({ 'overscroll-behavior': 'contain' });
+    expect(declarations('.c-till-sale-later')).toEqual({ 'overflow-y': 'hidden' });
+    for (const box of ['.c-till-sale', '.c-till-sale-later']) {
+      expect(declarations(box, '(max-width: 1100px)')).toMatchObject({ position: 'static', 'max-height': 'none', overflow: 'visible' });
+    }
+  });
+
   it('a long name and email found for the sale wraps inside the sale box, never past the window', () => {
     expect(declarations('.c-buyer')).toEqual({ 'min-width': '0' });
     expect(declarations('.c-btn.c-person-found')).toMatchObject({ 'white-space': 'normal', 'overflow-wrap': 'anywhere', 'justify-content': 'flex-start', height: 'auto' });
@@ -207,6 +217,9 @@ describe('Sell: the payment method is met before Take payment (33a)', () => {
     expect(declarations('.c-till-bar')).toMatchObject({ display: 'flex', position: 'sticky', bottom: '0' });
     expect(Number.parseInt(declarations('.c-till-bar', PHONE).bottom, 10)).toBeGreaterThanOrEqual(64);
     expect(declarations('.c-till-bar-off')).toEqual({ visibility: 'hidden' });
+    // Beside the products it lies over the sale's foot and takes no room under it, or the page's end pushes the sale off the top.
+    expect(declarations('.c-till-bar')).toMatchObject({ 'min-height': '73px', margin: '-73px 0 0 auto' });
+    expect(declarations('.c-till-bar', '(max-width: 1100px)').margin).toBe('12px 0 0');
     // The box a member is found in is brought into sight above it, with room for the names it finds.
     expect(Number.parseInt(declarations('.c-find-buyer')['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(200);
   });
