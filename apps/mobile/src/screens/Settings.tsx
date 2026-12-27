@@ -9,7 +9,6 @@ import {
   dateOfBirthChangedSchema,
   dateOfBirthText,
   deleteAccountResponseSchema,
-  displayNameSchema,
   dpdpExportSchema,
   GYM_COMMENTS_CHANNEL,
   GYM_PAYMENTS_CHANNEL,
@@ -52,8 +51,7 @@ import { forgetStores } from "../library/myWorkout";
 import { SIGNED_OUT_NOTES } from "../session/session";
 import { useSession } from "../session/SessionProvider";
 import { HideMe, useHideMe } from "./gym/hideMe";
-import { askMyPictureAgain, useMyPicture } from "./gym/myPicture";
-import { MyPictureBox } from "./gym/MyPictureBox";
+import { askMyPictureAgain } from "./gym/myPicture";
 import { MyAvatar } from "./gym/MyPictureCircle";
 import { CanSee } from "./Invitation";
 import { tabWord } from "./placesHeading";
@@ -208,8 +206,6 @@ function SettingsBody({ onClose }: { onClose: () => void }) {
     <View testID="settings-page" style={styles.page}>
       <Profile since={since} />
       <SubscriptionPart subscription={subscription} />
-      <PhotoPart />
-      <NamePart saves={saves} />
       <UnitsPart saves={saves} />
       <HeartMonitorPart />
       <HealthConnectPart />
@@ -268,70 +264,6 @@ function Said({ words, bad }: { words: string | null; bad: boolean }) {
     <Txt kind="small" colour={bad ? "badText" : "goodText"}>
       {words}
     </Txt>
-  );
-}
-
-/** A photo the check refused, with the staff (44e). Each place's staff answer for their own members. */
-const PHOTO_WAITS = {
-  all: "The staff are checking your photo. Other members see your initials until they allow it.",
-  some: "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it.",
-} as const;
-
-/** Your photo (44d). Under 18 there is none to add, and nothing here. */
-function PhotoPart() {
-  const { state } = useSession();
-  const mine = useMyPicture(true);
-  const [open, setOpen] = useState(false);
-  const has = mine !== null && mine.pictureId !== null;
-  if (state.kind !== "in" || mine === null || !(has || mine.mayAdd)) return null;
-  return (
-    <Part title="Your photo" icon="camera">
-      <View style={styles.photoRow}>
-        <MyAvatar name={state.user.displayName} size={56} />
-        <Button label={has ? "Change photo" : "Add a photo"} kind="plain" small onPress={() => { setOpen(true); }} />
-      </View>
-      {mine.waiting === null ? null : <Txt kind="small">{PHOTO_WAITS[mine.waiting]}</Txt>}
-      <MyPictureBox open={open} has={has} onClose={() => { setOpen(false); }} />
-    </Part>
-  );
-}
-
-function NamePart({ saves }: { saves: RefObject<number> }) {
-  const { session, state } = useSession();
-  const now = state.kind === "in" ? state.user.displayName : "";
-  const [name, setName] = useState(now);
-  const [typing, setTyping] = useState(false);
-  const [busy, setBusy] = useState(false);
-  // A name changed elsewhere (the browser) shows here once the server has said it, unless the person is typing.
-  useEffect(() => {
-    if (!typing) setName(now);
-  }, [now, typing]);
-  const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null);
-  const typed = displayNameSchema.safeParse(name);
-  const changed = typed.success && typed.data !== now;
-  const save = async () => {
-    if (!typed.success || !changed || busy) return;
-    saves.current += 1;
-    setBusy(true);
-    setSaid(null);
-    const answer = await session.signedIn({ method: "PATCH", path: "/v1/users/me", body: { displayName: typed.data } }, userProfileResponseSchema);
-    setBusy(false);
-    if (answer.kind === "ok") {
-      await session.keepName(answer.data.user.displayName);
-      setName(answer.data.user.displayName);
-      setTyping(false);
-      setSaid({ words: "Your name is saved.", bad: false });
-    } else {
-      setSaid({ words: answer.kind === "refused" ? answer.message : NO_ANSWER, bad: true });
-    }
-  };
-  return (
-    <Part title="Your name" icon="user">
-      <Field label="Full name" bare placeholder="First and last name" value={name} onChange={(v) => { setName(v); setTyping(true); setSaid(null); }} name maxLength={100} onDone={() => void save()} />
-      {typed.success ? null : <Txt kind="small" colour="badText">Enter your name.</Txt>}
-      <Said words={said?.words ?? null} bad={said?.bad ?? false} />
-      {changed ? <Button label="Save name" small busy={busy} onPress={() => void save()} style={styles.start} /> : null}
-    </Part>
   );
 }
 

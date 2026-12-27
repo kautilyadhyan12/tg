@@ -58,6 +58,25 @@ export const ACHIEVEMENTS: readonly AchievementSeed[] = [
   { code: "photo_meal", nameKey: "achievement.photo_meal", icon: "📸", tier: "bronze", criteria: { stat: "photo_meals_logged", gte: 1 } },
 ];
 
+/** What another member may be shown of a person's medals (38b): those judged on training alone. Food and calories are
+ *  the person's own (Kd, 2026-11-01), so a medal judged on anything else, one this list has never heard of included,
+ *  is shown to nobody else. */
+const STATS_OTHERS_MAY_SEE: ReadonlySet<string> = new Set([
+  "total_workouts",
+  "current_streak",
+  "perfect_form_count",
+  "avg_form_last5",
+  "morning_workouts",
+  "night_workouts",
+  "families_tried",
+]);
+const STAT_BY_CODE: ReadonlyMap<string, string> = new Map(ACHIEVEMENTS.map((a) => [a.code, a.criteria.stat]));
+
+export function medalOthersMaySee(code: string): boolean {
+  const stat = STAT_BY_CODE.get(code);
+  return stat !== undefined && STATS_OTHERS_MAY_SEE.has(stat);
+}
+
 /** code → tier, built once from the catalog so the two cannot drift. */
 const TIER_BY_CODE: ReadonlyMap<string, BadgeTier> = new Map(
   ACHIEVEMENTS.map((a) => [a.code, a.tier]),

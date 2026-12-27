@@ -165,7 +165,7 @@ describe("Hide me in Settings is the leaderboards' own (the worst thing: Setting
     await waitFor(() => {
       expect(screen.getByLabelText("Hide me on leaderboards").props.value).toBe(true);
     });
-    expect(await screen.findByDisplayValue("Ravi Kumar")).toBeTruthy();
+    expect((await within(screen.getByTestId("settings-page")).findAllByText("Ravi Kumar")).length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(screen.getByLabelText("Pounds, feet and inches").props.accessibilityState).toMatchObject({ selected: true });
     });
@@ -198,42 +198,18 @@ describe("Hide me in Settings is the leaderboards' own (the worst thing: Setting
   });
 });
 
-describe("Your name", () => {
-  it("saves a new name, and Me calls the person by it", async () => {
-    const acct = account();
-    const server = fakeServer(routes({ [ME]: acct.me }));
-    const store = await openSettings(server.ask);
-    const box = await screen.findByDisplayValue("Ravi");
-    expect(screen.queryByLabelText("Save name")).toBeNull();
-    await fireEvent.changeText(box, "  Ravi Kumar ");
-    await fireEvent.press(screen.getByLabelText("Save name"));
-    expect(await screen.findByText("Your name is saved.")).toBeTruthy();
-    expect(server.asked.filter((a) => a.path === ME && a.method === "PATCH").map((a) => a.body)).toEqual([{ displayName: "Ravi Kumar" }]);
-    expect((JSON.parse(store.value ?? "{}") as { user: { displayName: string } }).user.displayName).toBe("Ravi Kumar");
-    await fireEvent.press(screen.getByLabelText("Close"));
-    expect(await screen.findByText("Ravi Kumar")).toBeTruthy();
-  });
-
+describe("A name changed elsewhere", () => {
   it("a name and units changed on another device show when Settings opens", async () => {
     const acct = account();
     acct.held.displayName = "Ravi Kumar";
     acct.held.units = "imperial";
     const server = fakeServer(routes({ [ME]: acct.me }));
     const store = await openSettings(server.ask);
-    expect(await screen.findByDisplayValue("Ravi Kumar")).toBeTruthy();
+    expect((await within(screen.getByTestId("settings-page")).findAllByText("Ravi Kumar")).length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(screen.getByLabelText("Pounds, feet and inches").props.accessibilityState).toMatchObject({ selected: true });
     });
     expect((JSON.parse(store.value ?? "{}") as { user: { displayName: string; units: string } }).user).toMatchObject({ displayName: "Ravi Kumar", units: "imperial" });
-  });
-
-  it("a blank name is never sent", async () => {
-    const server = fakeServer(routes());
-    await openSettings(server.ask);
-    await fireEvent.changeText(await screen.findByDisplayValue("Ravi"), "   ");
-    expect(screen.getByText("Enter your name.")).toBeTruthy();
-    expect(screen.queryByLabelText("Save name")).toBeNull();
-    expect(server.asked.some((a) => a.path === ME && a.method === "PATCH")).toBe(false);
   });
 });
 
@@ -366,9 +342,16 @@ describe("Account", () => {
     saveIs("off");
     await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
     saveIs("on");
+    const pictureReads = () => server.asked.filter((a) => a.method === "GET" && a.path === MY_PICTURE_PATH).length;
+    const before = pictureReads();
     await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
     expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
     expect(dob.asked[0]).toMatchObject({ dateOfBirth: `${String(THIS_YEAR - 17)}-04-21`, parent: "v1" });
+    // Under 18 they may have no photo (44d): what the phone holds of their own is asked for again at once, so Edit profile
+    // and every circle of theirs follow without the app being opened again.
+    await waitFor(() => {
+      expect(pictureReads()).toBe(before + 1);
+    });
   });
 
   it("saved under 18, the Leaderboards switch on the same page reads the server again and shows them hidden (round one H1)", async () => {
@@ -398,47 +381,6 @@ describe("Account", () => {
       expect(screen.getByLabelText("Hide me on leaderboards").props.value).toBe(true);
     });
     expect(screen.getByText("You’re under 18, so you’re hidden until you switch this off.")).toBeTruthy();
-  });
-
-  // At "some", the members of another place see it already: "other members see your initials" would be false.
-  it.each([
-    ["all", "The staff are checking your photo. Other members see your initials until they allow it."],
-    ["some", "Some of the places you belong to are still checking your photo. Members there see your initials until they allow it."],
-    [null, null],
-  ])("Your photo says whose staff are still checking it: %s (44e)", async (waiting, words) => {
-    const server = fakeServer(routes({ [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: IRON.id, mayAdd: true, waiting } }) }));
-    await openSettings(server.ask);
-    const page = within(await screen.findByTestId("settings-page"));
-    expect(await page.findByLabelText("Change photo")).toBeTruthy();
-    expect(page.queryAllByText(/checking your photo/).map((line) => line.props.children as string)).toEqual(words === null ? [] : [words]);
-  });
-
-  it("saved under 18, Your photo and its button go from the same page: they may have none (44d)", async () => {
-    const dob = bornOn("1994-04-21");
-    const teen = { now: false };
-    const change = dob.change();
-    const server = fakeServer(
-      routes({
-        [ME]: dob.me,
-        [MY_PICTURE_PATH]: () => ({ status: 200, body: { pictureId: teen.now ? null : IRON.id, mayAdd: !teen.now } }),
-        [DOB]: (body) => {
-          teen.now = true;
-          return change(body);
-        },
-      }),
-    );
-    await openSettings(server.ask);
-    const page = within(await screen.findByTestId("settings-page"));
-    expect(await page.findByLabelText("Change photo")).toBeTruthy();
-    await fireEvent.press(page.getByRole("button", { name: START_WORDS.changeDate }));
-    await spin(START_WORDS.year, 1994 - (THIS_YEAR - 17));
-    await fireEvent.press(screen.getByRole("checkbox", { name: START_WORDS.parentTick }));
-    await fireEvent.press(screen.getByRole("button", { name: START_WORDS.saveDate }));
-    expect(await page.findByText(START_WORDS.dateSaved)).toBeTruthy();
-    await waitFor(() => {
-      expect(page.queryByText("Your photo")).toBeNull();
-    });
-    expect(page.queryByLabelText(/Change photo|Add a photo/)).toBeNull();
   });
 
   it("under 18 by the date they gave, an adult's date says to write to us, Save stays off and nothing is sent", async () => {
@@ -585,7 +527,7 @@ describe("Google Health Connect", () => {
   it("Set up here asks Android once for runs and steps, and the line says Connected; Disconnect asks first and stops both", async () => {
     await openSettings(fakeServer(routes()).ask);
     // The Me page's Settings line names it, where it sits on the Settings page.
-    expect(screen.getByText("Subscription, name, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
+    expect(screen.getByText("Subscription, units, heart rate monitor, Google Health Connect, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText(HC)).toBeTruthy();
     expect(screen.getByText("Runs, workouts, steps and weight")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();
@@ -719,7 +661,7 @@ describe("Settings on an iPhone", () => {
       openHealth: () => true,
     });
     await openSettings(fakeServer(routes()).ask);
-    expect(screen.getByText("Subscription, name, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
+    expect(screen.getByText("Subscription, units, heart rate monitor, Apple Health, notifications, privacy and account")).toBeTruthy();
     expect(await screen.findByText("Apple Health")).toBeTruthy();
     expect(await screen.findByText("Runs, workouts, steps and weight")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();

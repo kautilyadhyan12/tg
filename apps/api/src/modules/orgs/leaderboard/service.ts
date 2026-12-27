@@ -47,10 +47,10 @@ export interface LeaderboardDeps {
   now: () => Date;
 }
 
-const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
+export const notFound = (): OrgsError => new OrgsError(404, "org_not_found", "Organisation not found.");
 
 /** The gym, for a live app member of it; 404 for everybody else. */
-async function gymForMember(deps: LeaderboardDeps, gymId: string, userId: string, now: Date): Promise<repo.BoardGym> {
+export async function gymForMember(deps: LeaderboardDeps, gymId: string, userId: string, now: Date): Promise<repo.BoardGym> {
   const gym = await repo.boardGym(deps.sql, gymId, now);
   if (gym === null) throw notFound();
   const me = await repo.memberFacts(deps.sql, gymId, userId, now.toISOString());

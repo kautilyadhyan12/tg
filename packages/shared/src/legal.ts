@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-26";
+export const LEGAL_UPDATED_ON = "2026-12-27";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -616,8 +616,8 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           h3("7.7. Leaving a Business or Deleting Your Account"),
           p("If you leave a participating business or delete your KWAZO account, the business retains its own records relating to the period during which you were associated with it, subject to the retention terms in Section 10."),
           h3("7.8. Information Visible to Other Members"),
-          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page."),
-          p("You can hide yourself from the business's leaderboards at any time through:"),
+          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, your own photo, if you add one, and the posts and comments you publish on its page. On your profile they can also see how many workouts you have saved, the reps the camera counted, the distance you have run, your day streak, and the badges you earned for training. They are never shown your food, your weight, your calories, your run maps, or the badges you earned for food or calories."),
+          p("You can hide yourself from the business's leaderboards, and hide your training numbers and badges on your profile from its other members, at any time through:"),
           strong("Me → Settings → Hide me"),
         ],
       },
@@ -1134,7 +1134,7 @@ export function washingtonHealthDataPolicy(facts: LegalFacts = LEGAL_FACTS): Leg
           list("Workout information.", "Exercise form scores.", "Training streaks and participation in challenges."),
           p("The following is shared with the business only with your permission:"),
           list("Meals and nutritional information.", "Body weight.", "Body measurements."),
-          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, unless you hide yourself through Me → Settings → Hide me."),
+          p("Other members of the business can see your name, your position, and your counts of gym days, workout days, and streaks on its leaderboards, and on your profile your counts of workouts, reps the camera counted, distance run, your day streak, and the badges you earned for training, unless you hide yourself through Me → Settings → Hide me."),
           h3("4.4. Cards You Share"),
           p("When you share a run, workout, or meal as a card, any consumer health data on it, such as calories or heart rate, goes from your device only to the application or person you choose; KWAZO does not send it. If you choose Add to Instagram story, Instagram also receives KWAZO's application identifier at Meta, which tells Instagram that the card came from KWAZO. On an iPhone, Instagram takes the card from your device's clipboard, where it stays on that device only, until you return to KWAZO and for no longer than five minutes. Your last two cards stay in the Application's temporary storage on your device until you make newer ones, sign out, or delete your account."),
         ],
