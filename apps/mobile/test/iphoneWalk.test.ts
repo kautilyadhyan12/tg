@@ -296,8 +296,8 @@ describe("what the walk keeps and talks to", () => {
     expect(iphones.find((iphone) => iphone.key === "largest-text")?.text).toBe("accessibility-extra-extra-extra-large");
     expect(iphones.find((iphone) => iphone.key === "duo")?.devices).toBe("iPhone Duo");
     expect(walkJob).toContain("include: ${{ fromJSON(needs.iphone.outputs.iphones) }}");
-    // Three Macs at a time: the account has five, and every other folder's iPhone check needs one.
-    expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 3\n");
+    // All four at once: the account has five Macs, and one is left for another folder's iPhone check (41k-ii).
+    expect(walkJob).toContain("      fail-fast: false\n      max-parallel: 4\n");
     // An iPhone marked owed is walked and pictured, named as owed, its red not the run's (none is since 41j-i).
     expect(workflow).toContain("continue-on-error: ${{ matrix.owed != '' }}");
     expect(workflow).toContain("${{ matrix.owed != '' && ' (owed)' || '' }}");

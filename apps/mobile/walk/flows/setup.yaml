@@ -14,6 +14,11 @@ appId: ${APP_ID}
       id: "setup-about"
     timeout: 60000
 - takeScreenshot: 10-setup-about
+# Your name starts empty and Continue asks for it (43b): typed as a person types it, the keyboard put away by its own
+# return key, which keeps the name.
+- tapOn: "Your name"
+- inputText: "Sam Walker"
+- runFlow: iphone-asks.yaml
 - tapOn: "Prefer not to say"
 - scrollUntilVisible:
     element:

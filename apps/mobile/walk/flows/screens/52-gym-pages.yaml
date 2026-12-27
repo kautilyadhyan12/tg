@@ -1,16 +1,18 @@
 # The pages the Gym tab opens, each from the tab. Each of the business's buttons is read with the business's name
 # ("Updates at Harbour Strength"). Since 44a each is a sticker on a shelf under the place's card; the walker trains at one
-# place, so no other place's card looks out behind it.
+# place, so no other place's card looks out behind it. Opened by the button's whole name: a shelf also holds its name once
+# more where nobody sees it, to measure its words (look/Shelves.tsx), wider than the screen, and a page asked for as
+# "Updates.*" was looked for there and scrolled past (41k-ii, a small iPhone and the Duo).
 appId: ${APP_ID}
 ---
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Inbox.*", NAME: 52-gym-inbox, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Updates.*", NAME: 52-gym-updates, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Classes.*", NAME: 53-gym-classes, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Events.*", NAME: 54-gym-events, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Leaderboard.*", NAME: 55-gym-leaderboard, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Challenges.*", NAME: 56-gym-challenges, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Personal training.*", NAME: 57-gym-personal-training, HIDES: "Show my pass" } }
-- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "My membership.*", NAME: 58-gym-my-membership, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Inbox at .*", NAME: 52-gym-inbox, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Updates at .*", NAME: 52-gym-updates, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Classes at .*", NAME: 53-gym-classes, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Events at .*", NAME: 54-gym-events, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Leaderboard at .*", NAME: 55-gym-leaderboard, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Challenges at .*", NAME: 56-gym-challenges, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "Personal training at .*", NAME: 57-gym-personal-training, HIDES: "Show my pass" } }
+- runFlow: { file: ../page.yaml, env: { TAB: Gym, OPEN: "My membership at .*", NAME: 58-gym-my-membership, HIDES: "Show my pass" } }
 # The pages My membership's own lines open (44b), each over it and left by its own Back.
 - runFlow: ../start.yaml
 - tapOn:
@@ -18,10 +20,10 @@ appId: ${APP_ID}
 - runFlow: ../loaded.yaml
 - scrollUntilVisible:
     element:
-      text: "My membership.*"
+      text: "My membership at .*"
     visibilityPercentage: 100
     timeout: 10000
-- tapOn: "My membership.*"
+- tapOn: "My membership at .*"
 - runFlow: ../loaded.yaml
 - scrollUntilVisible:
     element:

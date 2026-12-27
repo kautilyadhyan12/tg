@@ -11,15 +11,38 @@ appId: ${APP_ID}
 - tapOn: "Turn On All|Select All [0-9]+ Topics"
 # iOS 27 puts Allow and Don't Allow at the foot of the box's list, and keeps a pair of its own at the top that nothing
 # draws, both on one line, where a press misses (the line to the Duo, 2026-12-16). The pair drawn is one above the other.
+# Where an app asks to read, the first is named Continue and a second page follows (41k-ii, the line to a small iPhone).
 - scrollUntilVisible:
     element:
       text: "Don.t Allow"
       below:
-        text: "Allow"
+        text: "Allow|Continue"
     direction: DOWN
     # The list is three screens long at the largest text, and a swipe takes about 5 s on a busy Mac.
     timeout: 120000
 - tapOn:
-    text: "Allow"
+    text: "Allow|Continue"
     above:
       text: "Don.t Allow"
+# The second page, for an app that reads: "How much data would you like to share?", its Allow grey until one of the two is
+# chosen. The first, the past 30 days, which is what KWAZO says it starts with; brought to the middle before it is pressed,
+# as Allow and Don't Allow float over the list's foot and a press under them chooses nothing (a small iPhone).
+- extendedWaitUntil:
+    visible: "How much data would you like to share.*"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "How much data would you like to share.*"
+    commands:
+      - scrollUntilVisible:
+          element:
+            text: "Past 30 Days and Future Data"
+          direction: DOWN
+          centerElement: true
+          timeout: 60000
+      - tapOn: "Past 30 Days and Future Data"
+      - tapOn:
+          text: "Allow"
+          above:
+            text: "Don.t Allow"

@@ -12,8 +12,10 @@ appId: ${APP_ID}
     id: tab-Me
 - runFlow: ../loaded.yaml
 - tapOn: "Your profile, .*"
+# The page is known by its own button: its numbers are read as one line ("1 workout, 20 reps counted by the camera, ..."),
+# never "Day streak" alone.
 - extendedWaitUntil:
-    visible: "Day streak"
+    visible: "Edit profile"
     timeout: 15000
 - takeScreenshot: 66-me-profile
 - tapOn: "Edit profile"

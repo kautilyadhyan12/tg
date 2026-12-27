@@ -491,8 +491,10 @@ jobs:
     continue-on-error: ${{ matrix.owed != '' }}
     strategy:
       fail-fast: false
-      # Three Macs at a time, never the account's five: a full walk once left none for any other folder's check.
-      max-parallel: 3
+      # All four iPhones at once, never the account's five Macs: one is always left for another folder's check. Three at a
+      # time kept the fourth iPhone waiting an hour for a Mac (run 49513548482), and a walk is asked for by hand only, twice
+      # (Kd, 2026-12-16), so that hour was Kd's (41k-ii).
+      max-parallel: 4
       matrix:
         include: ${{ fromJSON(needs.iphone.outputs.iphones) }}
     env:

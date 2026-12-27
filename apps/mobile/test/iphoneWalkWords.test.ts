@@ -39,6 +39,9 @@ const APPLES_OWN = [
   "t Allow",
   "Open in ",
   "Open",
+  "Continue",
+  "How much data would you like to share",
+  "Past 30 Days and Future Data",
 ];
 
 /** Words no screen shows, on purpose: a wait for them is the walk's pause (flows/screens/63-try-camera.yaml). */
@@ -53,6 +56,7 @@ const SETUP = `\`setup-\${screen.id}\``;
 const PAGE = `\`page-\${screen.kind}\``;
 const CLOSE = `\`close-\${title}\``;
 const FROM = `\`From \${`;
+const SHELF = `\`\${label} at \${org.name}\``;
 const HEALTH_SEED = "<string>Health Seed</string>";
 const BUILT: Record<string, string[]> = {
   // look/TabBar.tsx names a tab by its route.
@@ -77,6 +81,13 @@ const BUILT: Record<string, string[]> = {
   "setup-plan": [SETUP, 'id: "plan"'],
   "45 minutes": [`\`\${String(m)} minutes\``],
   "3 meals a day": [`\`\${String(n)} meals a day\``],
+  // A shelf's button on the Gym tab (screens/GymTab.tsx), named with the business.
+  "Updates at ": [SHELF, '"Updates"'],
+  "Classes at ": [SHELF, '"Classes"'],
+  "Events at ": [SHELF, '"Events"'],
+  "Leaderboard at ": [SHELF, '"Leaderboard"'],
+  "Challenges at ": [SHELF, '"Challenges"'],
+  "Personal training at ": [SHELF, '"Personal training"'],
   // My membership's own pages (screens/gym/Membership.tsx) and their Close (look/CoverPage.tsx).
   "page-fees": [PAGE, 'kind: "fees"'],
   "page-purchases": [PAGE, 'kind: "purchases"'],
