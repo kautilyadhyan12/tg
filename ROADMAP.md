@@ -842,6 +842,10 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 21k. [x] **A declined card's third try is never lost** · merged 2026-12-19 · PR #860
     - 21l. [x] **India's own price for KWAZO Pro, and 150 extra photo scans for $1.99 (₹99 in India) in every country** · merged 2026-12-26 · PR #906
     - 21m. [x] **The KWAZO sun: a new logo in the wizard's place, on the icon, the opening screen, notifications, the stores and the website's tab** · merged 2026-12-27 · PR #917
+    - 21n. **KWAZO made fast and light** (Kd, 2026-12-27, `rulings/2026-12-27-21n-plan.md`; what was measured and the plan of each job in `handoff/2026-12-27-21n-plan.md`): feature folder 1's, three jobs; nothing removed from any feature, no new package, no cost; 21n-i before the next store version (21i-iii).
+      - 21n-i. [ ] **A fast start and a lighter download**: the phone measured first, on a sheet every later job runs again; a page's code loaded when it is first used, the payment library's website code and the 14 unused font files out of the app, a size check at every store build; each change kept only if the sheet shows it saves.
+      - 21n-ii. [ ] **Pages show at once**: a page's last answer kept on the phone for its own person, shown at once and read again behind, and not asked again within a short time; only the person's own numbers on the phone's files, nothing of another person's or a business's; all of it gone at sign-out.
+      - 21n-iii. [ ] **Smooth screens and a limit on storage**: the three slowest screens of 21n-i's sheet put right and measured again; the map's, the pictures' and the web view's own stores at set sizes, so the whole app stays under 200 MB on a member's phone.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
 
