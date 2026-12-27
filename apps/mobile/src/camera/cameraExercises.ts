@@ -60,6 +60,8 @@ import pvcSnatchGripDeadliftCamera from "@app/movement/exercises/pvc_snatch_grip
 import seatedDumbbellCurlCamera from "@app/movement/exercises/seated_dumbbell_curl.json";
 import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thrust.json";
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
+import machineChestFlyCamera from "@app/movement/exercises/machine_chest_fly.json";
+import machineChestPressCamera from "@app/movement/exercises/machine_chest_press.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatCamera from "@app/movement/exercises/squat.json";
@@ -77,6 +79,8 @@ import plateOverheadPressCamera from "@app/movement/exercises/weight_plate_overh
 import plateSitUpCamera from "@app/movement/exercises/weight_plate_sit_up.json";
 import benchPress from "@app/movement/movements/bench-press.json";
 import chestFly from "@app/movement/movements/chest-fly.json";
+import machineFly from "@app/movement/movements/machine-fly.json";
+import machinePress from "@app/movement/movements/machine-press.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
@@ -281,6 +285,11 @@ const closeGripKettlebellFloorPressWithCamera = withCamera(benchPress, closeGrip
 // again. The camera counts them. The incline fly's phone goes in front of the bench, though its picture shows the man from behind.
 const declineDumbbellChestFlyWithCamera = withCamera(chestFly, declineDumbbellChestFlyCamera);
 const inclineDumbbellChestFlyWithCamera = withCamera(chestFly, inclineDumbbellChestFlyCamera);
+// The machine chest fly and the machine chest press (54n-iii), two movements of their own, sat at a machine: the fly's hands come
+// together from wide open, seen from in front; the press's elbows straighten from the chest, seen from in front and a little to one
+// side. Each picture shows where its phone stands. The camera counts them.
+const machineChestFlyWithCamera = withCamera(machineFly, machineChestFlyCamera);
+const machineChestPressWithCamera = withCamera(machinePress, machineChestPressCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
@@ -349,6 +358,8 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "kettlebell-floor-press", name: "Close-Grip Kettlebell Floor Press", ...closeGripKettlebellFloorPressWithCamera, libraryId: "close_grip_kettlebell_floor_press", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "decline-dumbbell-chest-fly", name: "Decline Dumbbell Chest Fly", ...declineDumbbellChestFlyWithCamera, libraryId: "decline_dumbbell_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "incline-dumbbell-chest-fly", name: "Incline Dumbbell Chest Fly", ...inclineDumbbellChestFlyWithCamera, libraryId: "incline_dumbbell_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "in front" },
+  { key: "machine-chest-fly", name: "Machine Chest Fly", ...machineChestFlyWithCamera, libraryId: "machine_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "machine-chest-press", name: "Machine Chest Press", ...machineChestPressWithCamera, libraryId: "machine_chest_press", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },

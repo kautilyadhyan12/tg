@@ -1,0 +1,242 @@
+{
+  "format": 1,
+  "name": "machine-fly",
+  "counting": "rep",
+  "phone": "Raised on a bench, a box or a shelf, 2 to 3 metres in front of the machine, facing the person, both hands in the picture as the arms open wide. Never from the side: there the far hand is hidden, a fly looks like a press, and nothing counts.",
+  "drive": {
+    "measure": "hands apart",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atLeast": 1.5,
+      "from": "The arms open wide, where the machine starts a fly: the hands at least 1.5 trunks apart (not fitted), well past where a fly's end (0.53 at the most) and under Kd's machine flyer's open arms, 2.12 to 2.39, so somebody who opens less wide still starts."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 125,
+      "seen": "when-seen",
+      "from": "The arms nearly straight, a soft bend in the elbows (the research file): his open arms read 158 to 167 on the picture, a machine press's elbows at the chest 72 to 119 with both hands seen (not fitted)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 60,
+      "from": "The arms held up and level, never hanging: the forearms at least 60 degrees from hanging (not fitted; his read 77 to 79)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 120,
+      "from": "The arms held up and level, never raised overhead: the forearms at most 120 degrees from hanging, as far above level as 60 lies under it (not fitted; his read 77 to 79)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 35,
+      "from": "The upper arms held out from the sides (not fitted): about half way between hanging, 10, and his open arms, 56 to 64."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 1,
+      "seen": "always",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "Not fitted: one man is filmed from in front. The hands must come at least 1 trunk nearer, about half of what his do (1.62 to 2.04), so somebody whose arms open less wide still counts; how near they must end is the next rule's."
+      },
+      "short": "Bring the handles together to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 1 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 1.56."
+    },
+    {
+      "name": "hands together",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 0.9,
+      "seen": "always",
+      "standard": {
+        "at": 0.9,
+        "room": "none",
+        "source": "Not fitted: a rep ends \"when the handles or pads meet in front of your chest\" (the research file). Within 0.9 of a trunk, a little more than the shoulders are wide, so a machine whose handles stop apart still counts; his end at 0.32 to 0.35."
+      },
+      "short": "Bring the handles together to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 0.9 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.40."
+    },
+    {
+      "name": "elbows do not open",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 15,
+      "seen": "when-seen",
+      "standard": {
+        "at": 15,
+        "room": "none",
+        "source": "Not fitted: a fly keeps its soft bend, and from in front the elbows read closing as the hands meet, by 49 to 53 degrees (Kd's machine flyer). A press opens them, by 56 or more. 15 leaves the camera room above nothing."
+      },
+      "from": "Set by movement-check from its standard, 15 (its source beside it), used as it is. The people's furthest rep reads -40.91."
+    },
+    {
+      "name": "arms stay level",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 105,
+      "seen": "when-seen",
+      "standard": {
+        "at": 105,
+        "room": "none",
+        "source": "Not fitted: half way, to 5 degrees, between the highest a machine fly's upper arms read, 64 degrees from hanging, and a dumbbell fly's over the chest, 150 or more: lying on a bench the hands come together above, not in front."
+      },
+      "from": "Set by movement-check from its standard, 105 (its source beside it), used as it is. The people's furthest rep reads 67.32."
+    },
+    {
+      "name": "forearms stay level",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 120,
+      "seen": "when-seen",
+      "standard": {
+        "at": 120,
+        "room": "none",
+        "source": "Not fitted: as standing ready asks. A machine fly's forearms read 81 to 83 degrees from hanging as the hands meet; hands brought together over a bench, 150 or more."
+      },
+      "from": "Set by movement-check from its standard, 120 (its source beside it), used as it is. The people's furthest rep reads 83.29."
+    },
+    {
+      "name": "hands stay up",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 40,
+      "seen": "when-seen",
+      "standard": {
+        "at": 40,
+        "room": "none",
+        "source": "Not fitted: read over the whole rep, half way, to 5 degrees, between the lowest a machine fly's forearms read in one, 66 degrees from hanging (under the replays that set numbers), and arms let down, 3 to 12: Kd turning round and walking to his phone, his hands coming together, and a one-handed kettlebell snatch facing the phone, down between her legs."
+      },
+      "from": "Set by movement-check from its standard, 45 (its source beside it), used as it is. The people's furthest rep reads 65.63."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: the back stays on the pad (the research file), the dumbbell fly's and the bench press's own line; his moves 2.5 at the most."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 3.39."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the dumbbell fly's and the bench press's half second; his quickest takes 1.17 s from half way in to back open, and hands thrown together for a picture or two are no rep."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.33."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0 of their set's own best (27 reps of 1 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Arms not opened fully",
+      "next": "Open your arms all the way on every rep.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.02 of where their set's first ones did, as a share of how far they go (18 reps of 1 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Back moved",
+        "next": "Keep your back flat against the pad.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.06 of the rule's line or less (27 reps of 1 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

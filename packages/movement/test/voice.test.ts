@@ -141,7 +141,7 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the upper body in view, for the arm exercises, 53l)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the machine chest fly's and press's, 54n-iii; the upper body in view, for the arm exercises, 53l)", () => {
     expect(ruleWords(readFiles())).toEqual([
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
@@ -166,6 +166,7 @@ describe("the lines file and the movement files agree", () => {
       "Bells at your chest, elbows tucked in. Push your hips back and bend your knees together.",
       "Bells at your shoulders, elbows tucked in. Press straight up until your arms are locked out.",
       "Bench at about thirty degrees. Lower the bar to your upper chest, then press it back over your shoulders.",
+      "Bring the handles together to count.",
       "Catch it on your shoulders to count.",
       "Curl all the way up to count.",
       "Curl up until your torso is upright, then lower back down slowly.",
@@ -211,12 +212,15 @@ describe("the lines file and the movement files agree", () => {
       "Press the plate straight up from your chest until your arms are straight.",
       "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
       "Pull the bar up to your upper chest to count.",
+      "Push until your arms are almost straight to count.",
       "Push your hips higher to count.",
       "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
       "Raise the plate to shoulder height.",
       "Rise higher onto your toes to count.",
       "Set the bench to about thirty degrees. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
       "Sink into a half squat, then jump straight up. Land softly with bent knees.",
+      "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
       "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
       "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
       "Sit up higher to count.",
@@ -252,7 +256,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 27 }, () => 12), 7]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 28 }, () => 12), 3]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

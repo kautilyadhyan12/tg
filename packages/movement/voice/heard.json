@@ -1,5 +1,5 @@
 {
-  "version": 27,
+  "version": 28,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -2981,6 +2981,42 @@
       "sha256": "44bd1b9bfbcf0417680f2193cb65f9294449204bb7227cfd2bc9d6627147faa7",
       "seconds": 2.62,
       "lufs": -16.1
+    },
+    {
+      "file": "name_machine_chest_fly_1.m4a",
+      "words": "Machine chest fly.",
+      "heard": "Machine chest fly.",
+      "by": "ggml-base.en",
+      "sha256": "4f9ce126544bae5039e62c162b94deabc3d6e419051ba24f938d587a13bce7c0",
+      "seconds": 1.54,
+      "lufs": -16
+    },
+    {
+      "file": "name_machine_chest_press_1.m4a",
+      "words": "Machine chest press.",
+      "heard": "Machine Chest Press",
+      "by": "ggml-base.en",
+      "sha256": "c01cd1bbe7a115e56de84e6f54c4e1a38c385d259bcfe0f794825c59e73ca525",
+      "seconds": 1.67,
+      "lufs": -16
+    },
+    {
+      "file": "how_machine_chest_fly_1.m4a",
+      "words": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "heard": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "by": "ggml-base.en",
+      "sha256": "2e96ff10b2cea319b3c1451dc53163bdae4c6bda78ca9b0cfd32590eb6657289",
+      "seconds": 7.6,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_machine_chest_press_1.m4a",
+      "words": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+      "heard": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "5c3293f390a5232935fc5ea21122dbbf0f8c72268573fccf2e242385449dac76",
+      "seconds": 7.45,
+      "lufs": -16
     }
   ]
 }

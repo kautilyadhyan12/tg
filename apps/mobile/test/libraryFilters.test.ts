@@ -222,6 +222,9 @@ describe("the rule, case by case", () => {
       // 54n-ii: the flies check nothing yet either.
       "decline-dumbbell-chest-fly": "counts",
       "incline-dumbbell-chest-fly": "counts",
+      // 54n-iii: the machine chest fly and press check nothing yet either.
+      "machine-chest-fly": "counts",
+      "machine-chest-press": "counts",
       // 54s-i: the push presses and the jerks check nothing yet, so the camera counts them only.
       "barbell-push-press": "counts",
       "kettlebell-push-press": "counts",

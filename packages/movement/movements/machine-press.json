@@ -1,0 +1,291 @@
+{
+  "format": 1,
+  "name": "machine-press",
+  "counting": "rep",
+  "phone": "Raised on a bench, a box or a shelf, 2 to 3 metres away, in front of the machine and a little to one side, both hands in the picture. Never straight in front: there the arms point at the phone and hardly seem to move. Never from the side: there the far hand is hidden. From either, nothing counts.",
+  "still": {
+    "at": 6,
+    "from": "Between two presses the elbows of Kd's three pressers move 0.8 to 4.2 degrees in their stillest 0.2 s: the shared 3 found no start for two of their seven rests. 6 leaves a live phone's shake room."
+  },
+  "drive": {
+    "measure": "straighter elbow",
+    "toward": "higher",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "straighter elbow"
+        ]
+      },
+      "atMost": 115,
+      "from": "The hands at the chest, the elbows bent: at most 115 degrees (not fitted), under where a press's way back is still out, 41 past the chest's 91 in the middle, and over the pressers' own there, 72 to 119."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 70,
+      "from": "The upper arms down or half way up, at most 70 degrees from hanging (not fitted), between the highest the pressers hold them at the chest, 64, and the lowest pressed out, 79."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 75,
+      "from": "The hands level with the elbows or above, never hanging: the forearms at least 75 degrees from hanging (not fitted; the pressers' read 102 to 139 at the chest)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 150,
+      "from": "The hands set to push forwards, never held up in a rack: the forearms at most 150 degrees from hanging (not fitted), between the pressers' 139 at the most and a bar held at the shoulders, 160 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atLeast": 0.7,
+      "from": "Both hands seen, about the shoulders' width apart or more (not fitted): the pressers' read 0.83 to 1.76 at the chest, a machine fly's as they meet 0.53 at the most. Unseen, side on, nothing begins: there a fly is one arm going out and back, as a press is."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atLeast": 30,
+      "seen": "when-seen",
+      "from": "Sat down: the thighs at least 30 degrees from hanging where the camera sees them (not fitted), about half way between the pressers' least, 55, and somebody standing, 10 or less: a good morning and a push press hold the hands at the shoulders as a press does."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 41,
+      "seen": "always",
+      "short": "Push until your arms are almost straight to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from 3 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 90 reps: a quarter of the way back towards standing from the shallowest rep (55.96; standing 0)."
+    },
+    {
+      "name": "arms almost straight",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "straighter elbow"
+        ]
+      },
+      "atLeast": 125,
+      "seen": "always",
+      "standard": {
+        "at": 125,
+        "room": "none",
+        "source": "Not fitted: the research file ends a press at 160 to 170 degrees from about 90. Half way between the least a full press reads, 158 (Kd's three pressers, as filmed and under the replays that set numbers), and their elbows at the chest, 91 in the middle: a press begun with the elbows folded further must still come past half way out."
+      },
+      "short": "Push until your arms are almost straight to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from the form standard, 125 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 158.01."
+    },
+    {
+      "name": "arms come up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "moved",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 10,
+      "seen": "when-seen",
+      "standard": {
+        "at": 10,
+        "room": "none",
+        "source": "Not fitted: a press stopped short, the elbows opened as far as a rep that tried (31 degrees of the depth's 41), has brought the upper arms up about 20, in step with a full press's least, 45.8 over 56. Half way between that and an elbow opened with the upper arm still, 0 (a triceps extension, a curl let down), so a short press is still told so."
+      },
+      "from": "Set by movement-check from its standard, 10 (its source beside it), used as it is. The people's furthest rep reads 45.80."
+    },
+    {
+      "name": "hands stay up",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 55,
+      "seen": "when-seen",
+      "standard": {
+        "at": 55,
+        "room": "none",
+        "source": "Not fitted: half way, to 5 degrees, between the lowest a press's forearms read pressed out, 97.7 from hanging, and an arm let down straight, about 10."
+      },
+      "from": "Set by movement-check from its standard, 55 (its source beside it), used as it is. The people's furthest rep reads 97.65."
+    },
+    {
+      "name": "forearms level",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 140,
+      "seen": "when-seen",
+      "standard": {
+        "at": 140,
+        "room": "none",
+        "source": "Not fitted: half way, to 5 degrees, between the most a press's forearms read pressed out, 117.8 from hanging, and a press overhead, 160 or more."
+      },
+      "from": "Set by movement-check from its standard, 140 (its source beside it), used as it is. The people's furthest rep reads 117.81."
+    },
+    {
+      "name": "arms not overhead",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 123,
+      "seen": "when-seen",
+      "standard": {
+        "at": 123,
+        "room": "none",
+        "source": "Not fitted: the overhead press's own line, whose upper arms must pass 123 degrees from hanging; the machine press that goes up as well as out ends at 115."
+      },
+      "from": "Set by movement-check from its standard, 123 (its source beside it), used as it is. The people's furthest rep reads 115.04."
+    },
+    {
+      "name": "hands stay narrow",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hands apart"
+        ]
+      },
+      "atMost": 1.7,
+      "seen": "or another movement",
+      "standard": {
+        "at": 1.7,
+        "room": "none",
+        "source": "Not fitted: half way, to a tenth, between the widest a press's hands read pressed out, 1.38 trunks, and a machine fly's open arms, 2.12. Unseen, it is another movement: with the far arm lost for a moment the near arm alone seemed to press while a man rested."
+      },
+      "from": "Set by movement-check from its standard, 1.7 (its source beside it), used as it is. The people's furthest rep reads 1.35."
+    },
+    {
+      "name": "stays sat down",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atLeast": 30,
+      "seen": "when-seen",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: standing ready's own line. A lifter caught a clean in a squat, his thighs level, and stood up with the bar at his shoulders: his thighs read 0 to 30 as he stood."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 60.18."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 20,
+      "seen": "when-seen",
+      "standard": {
+        "at": 20,
+        "room": "none",
+        "source": "Not fitted: the whole back stays on the pad (the research file), the bench press's own line; the pressers' move 8.4 at the most."
+      },
+      "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 8.36."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the bench press's half second; the quickest machine press takes 1.67 s from half way out to back."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.67."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.02 of their set's own best (83 reps of 3 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Handles not back to your chest",
+      "next": "Bring the handles back to your chest every time.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.02 of where their set's first ones did, as a share of how far they go (45 reps of 2 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Back moved",
+        "next": "Keep your back flat against the pad.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.15 of the rule's line or less (63 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

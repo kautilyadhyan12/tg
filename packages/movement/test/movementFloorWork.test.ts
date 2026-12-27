@@ -153,12 +153,12 @@ describe("a body lying or seated low: the drive rises or falls, on an angle or a
     ]);
   });
 
-  it("refuses a drive on a width or a left-against-right measure, by its name: their units are not a rep's", () => {
-    for (const measure of ["feet apart", "knees, left against right"]) {
+  it("refuses a drive on the hips' own line or a left-against-right measure, by its name: only a turn, or one side against the other, changes them", () => {
+    for (const measure of ["hips apart", "knees, left against right"]) {
       const m: Movement = { ...SIT_UP, drive: { measure, toward: "lower" } };
       expect(() => {
         checkMovement(m);
-      }).toThrow(new RegExp(`the drive, ${measure}, is not a height or an angle`));
+      }).toThrow(new RegExp(`the drive, ${measure}, is not a height, an angle or a width`));
       expect(() => new MovementMatcher(m)).toThrow();
     }
   });

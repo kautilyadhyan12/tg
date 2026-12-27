@@ -18,8 +18,8 @@ const NOT_KNOWN: CameraReach = { here: true, starterOnly: false };
 const FREE: CameraReach = { here: true, starterOnly: true };
 const NO_CAMERA: CameraReach = { here: false, starterOnly: false };
 
-/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, the Dumbbell Step-Up of 65c, 65d's three, 65e's four, 65f's one and 65g's eight. */
-const KDS_STARTERS = ["barbell_clean_and_jerk", "barbell_curl", "barbell_good_morning", "barbell_push_press", "barbell_sots_press", "barbell_sumo_deadlift_high_pull", "calf_raise", "dumbbell_overhead_triceps_extension", "dumbbell_power_clean", "dumbbell_romanian_deadlift", "dumbbell_shoulder_press", "dumbbell_step_up", "flat_bench_press_medium_grip", "hip_extension_45_degree", "incline_dumbbell_chest_fly", "kettlebell_snatch", "kettlebell_thruster", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump", "two_handed_kettlebell_swing", "weight_plate_front_raise", "weight_plate_sit_up"];
+/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, the Dumbbell Step-Up of 65c, 65d's three, 65e's four, 65f's one, 65g's eight and 54n-iii's two. */
+const KDS_STARTERS = ["barbell_clean_and_jerk", "barbell_curl", "barbell_good_morning", "barbell_push_press", "barbell_sots_press", "barbell_sumo_deadlift_high_pull", "calf_raise", "dumbbell_overhead_triceps_extension", "dumbbell_power_clean", "dumbbell_romanian_deadlift", "dumbbell_shoulder_press", "dumbbell_step_up", "flat_bench_press_medium_grip", "hip_extension_45_degree", "incline_dumbbell_chest_fly", "kettlebell_snatch", "kettlebell_thruster", "machine_chest_fly", "machine_chest_press", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump", "two_handed_kettlebell_swing", "weight_plate_front_raise", "weight_plate_sit_up"];
 /** The rest the camera counts, by hand on the free plan. */
 const BY_HAND_ON_FREE = [
   "barbell_back_squat",

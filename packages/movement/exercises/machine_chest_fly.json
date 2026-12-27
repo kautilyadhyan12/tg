@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "machine_chest_fly",
+  "version": 1,
+  "movement": "machine-fly",
+  "research": "Kd's research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\" (his folder, Multi-Gym/Multi-Gym Chest Fly), its twelve common mistakes, the too-heavy, short one split in two; its clip is made from Multi-Gym Chest Fly5.mp4, filmed from in front (54n-iii).",
+  "cue": {
+    "words": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+    "source": "Research file, \"Multi-Gym Chest Fly\", procedure: back, hips and head flat against the pad, lift your chest; grip the handles with a slight bend in your elbows; bring your arms together in an arc in front of your chest; return slowly over 2 to 3 seconds."
+  },
+  "mistakes": [
+    {
+      "id": "arms_too_far_back",
+      "name": "Letting the arms go too far back",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Letting your arms travel too far back behind your torso. This overstretches the front of the shoulder and is the main injury risk with this exercise.\"",
+      "camera": "not checked",
+      "why": "From in front, arms drawn back behind the body point away from the phone, so how far back they go is not read; and no video in Kd's folders shows them too far back to set a line from."
+    },
+    {
+      "id": "shoulders_roll_or_shrug",
+      "name": "Rolling or shrugging the shoulders",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Shoulders rolling forward or shrugging toward the ears, which shifts the load to the front delts and upper traps.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they roll forward or shrug against a pad."
+    },
+    {
+      "id": "back_or_hips_off_pad",
+      "name": "Lifting the back or hips off the pad",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Lifting your back or hips off the pad to heave the weight.\"",
+      "camera": "not checked",
+      "why": "A body that swings 20 degrees or more is another movement and is not counted, with no word. Less is not checked: the pad is not a body point, and no video shows it to set a line from."
+    },
+    {
+      "id": "elbows_too_straight",
+      "name": "Arms locked straight",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Locking your elbows straight on the handle version. This stresses the elbow and biceps tendon.\"",
+      "camera": "not checked",
+      "why": "Kd's proper machine flyer reads his open elbows at 173 to 180 degrees on the picture, as straight as locked ones would read: no line parts them."
+    },
+    {
+      "id": "slams_handles",
+      "name": "Using momentum or slamming the handles",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Using momentum or slamming the handles together.\"",
+      "camera": "not checked",
+      "why": "How fast the hands meet is not timed for form: no video in Kd's folders shows the handles slammed to set a line from."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Using too much weight with a short range of motion.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight stack. What a weight too heavy does to the rep (a short one, the back leaving the pad) is judged as its own mistake."
+    },
+    {
+      "id": "partial_range",
+      "name": "Cutting the range short",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Using too much weight with a short range of motion.\"",
+      "camera": "counting",
+      "rule": "hands together"
+    },
+    {
+      "id": "seat_height",
+      "name": "Setting the seat at the wrong height",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Seat set at the wrong height, so the arms travel up or down at the wrong angle and strain the shoulders.\"",
+      "camera": "cannot see",
+      "why": "The seat and the handles are not body points, and no video in Kd's folders shows the seat set wrong to set a line from."
+    },
+    {
+      "id": "wrists_bend",
+      "name": "Bending the wrists",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Bending your wrists or gripping the handles too hard.\"",
+      "camera": "cannot see",
+      "why": "How the wrist bends is not read for form: the hand's points are too small and too often behind the handle."
+    },
+    {
+      "id": "bends_into_press",
+      "name": "Bending and straightening the elbows",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Pressing instead of flying. Keep the movement an arc, not a push.\"",
+      "camera": "not checked",
+      "why": "Elbows that open 15 degrees or more as the hands come together make it a press, another movement, not counted and told nothing. Less is not checked: on Kd's proper machine flyer they read closing by 49 to 53 degrees as his arms turn towards the phone, so no line parts it."
+    },
+    {
+      "id": "head_off_pad",
+      "name": "Lifting the head off the pad",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Craning your neck forward or lifting your head off the pad.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head, and the pad is not a body point."
+    },
+    {
+      "id": "one_arm_leads",
+      "name": "One arm leading the other",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Uneven pushing, with one arm leading.\"",
+      "camera": "not checked",
+      "why": "The count reads how far apart the hands are, not which moved first: no video in Kd's folders shows one arm leading to set a line from."
+    },
+    {
+      "id": "weights_drop",
+      "name": "Dropping the weights quickly",
+      "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Dropping the weight on the return instead of controlling it.\"",
+      "camera": "not checked",
+      "why": "How fast the arms open is not timed for form: no video in Kd's folders shows the weight dropped to set a line from."
+    }
+  ]
+}
