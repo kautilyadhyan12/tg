@@ -601,6 +601,7 @@ describe("what is said, and shown", () => {
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],
       ["dumbbell-squat-snatch", "near hand, dumbbell"],
+      ["bar-facing-burpee", "side on"],
     ]);
   });
 

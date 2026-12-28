@@ -254,7 +254,15 @@ export class OnePerson {
    *  with them (52d-ii). */
   private here: { readonly middle: readonly [number, number]; readonly size: number } | null = null;
 
-  constructor(limits: PersonLimits = PERSON_LIMITS) {
+  /** For a movement that travels (`Movement.travels`, 54u), the person's looks over the last `trail` ms followed, once the set has
+   *  counted: lost for a moment, they are found again anywhere they were followed then, never only where they last were. */
+  private path: Look[] = [];
+
+  /** `trail`: how long a movement that travels keeps where the person has been, ms; 0, no such places, for every other. */
+  constructor(
+    limits: PersonLimits = PERSON_LIMITS,
+    private readonly trail = 0,
+  ) {
     this.limits = limits;
   }
 
@@ -310,6 +318,7 @@ export class OnePerson {
     this.other = null;
     this.holds = [];
     this.recent = [];
+    this.path = [];
     this.placed = null;
     this.here = null;
     this.lastFrame = null;
@@ -334,6 +343,7 @@ export class OnePerson {
       this.recent = [...this.recent.filter((l) => l.t > t - this.limits.place), look];
       // Once the set has counted, where they are goes with them.
       if (this.placed !== null) this.here = placeOf(this.recent);
+      if (this.placed !== null && this.trail > 0) this.path = [...this.path.filter((l) => l.t > t - this.trail), look];
     }
     return { t, person, status: "person", fresh, waiting: false };
   }
@@ -357,7 +367,14 @@ export class OnePerson {
         const d = fromPlace(x.look, at);
         return d.metres <= this.limits.room && d.size <= this.limits.sizeRoom;
       };
-      const atPlace = (x: Seen & { readonly look: Look }): boolean => within(x, placed) || (here !== null && within(x, here));
+      // And, for a movement that travels, anywhere they were followed over the last `trail`, for as long (54u): a burpee over a bar
+      // carries the trunk about 2 m from lying on one side to lying on the other, out of the room of either place.
+      const onPath = (x: Seen & { readonly look: Look }): boolean => this.path.some((l) => within(x, l));
+      const atPlace = (x: Seen & { readonly look: Look }): boolean => within(x, placed) || (here !== null && (within(x, here) || onPath(x)));
+      // Later than that, a body that has kept to that ground for `takeOver` is the person too, as one that has stood so long in a place is:
+      // doing burpees over a bar nobody ever stands 3 s in one, and Kd's man in grey, held as another after a misread turn, was
+      // refused for the rest of his set.
+      const kept = this.holds.filter((h) => h.inPlace !== null && t - h.inPlace >= this.limits.takeOver);
       // Every body held as another: kept across pictures with nobody or whose size cannot be read (a phone loses a walking
       // body for a picture), ended once it has stood in a place for `takeOver` or has not been seen for as long.
       const active = this.holds.filter((h) => t - h.look.t <= this.limits.takeOver && (h.inPlace === null || t - h.inPlace < this.limits.takeOver));
@@ -404,14 +421,14 @@ export class OnePerson {
       // look a moment before, picture by picture (`walks`), the one going on first, as before the set has counted.
       const going = readable.filter((x) => !held.includes(x) && goesOn(x));
       if (person !== null && going.length > 0) return give(nearest(going, person.middle));
-      const there = readable.filter((x) => !held.includes(x) && atPlace(x));
+      const there = readable.filter((x) => !held.includes(x) && (atPlace(x) || (onPath(x) && kept.some((h) => reaches(h, x)))));
       if (there.length > 0) return give(nearest(there, (here ?? placed).middle));
       if (readable.length === 0) return none("unsure");
       // Every body in the picture is another, the person found away from their places after losing them for longer than
       // `walkGap` included: each held, going on from its hold or from its first picture here, so that in a place it is the
       // person only after `takeOver` there (one found in a place after a moment of nobody is the person at once unless it
       // lies within a held body's reach); a hold not seen in this picture is kept.
-      const inView = holdAll(readable, (x, before) => (atPlace(x) ? (before?.inPlace ?? t) : null));
+      const inView = holdAll(readable, (x, before) => (atPlace(x) || onPath(x) ? (before?.inPlace ?? t) : null));
       this.holds = [...active.filter((h) => !pairs.some((q) => q.hold === h)), ...inView];
       // Waiting only for a body in this picture: a hold kept from an earlier picture may stand in a place nobody is now.
       return { ...none("other"), waiting: inView.some((h) => h.inPlace !== null) };

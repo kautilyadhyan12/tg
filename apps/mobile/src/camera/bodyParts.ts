@@ -33,6 +33,8 @@ const PART_OF: Readonly<Record<MeasureName, BodyPart>> = {
   "right shoulder": "shoulders",
   "shoulders, left against right": "shoulders",
   "shoulders height": "shoulders",
+  "shoulders up the picture": "shoulders",
+  "shoulders over hands": "shoulders",
   "trunk lean": "trunk",
   "left hip": "hips",
   "right hip": "hips",

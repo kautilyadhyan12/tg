@@ -187,6 +187,8 @@ class Space {
       readonly world: readonly (Vec | null)[];
       readonly downShown: number;
     } | null = null,
+    /** The middle of the picture, in this space's units; null where the body is not placed on it. */
+    readonly middle: Vec | null = null,
   ) {}
 
   reset(): void {
@@ -569,6 +571,47 @@ const FOOT_DEFS = [
   { name: "hips up the picture", unit: "legs", of: hipsUp },
 ] as const satisfies readonly Measure[];
 
+/** How high the shoulders stand over the middle of the picture, along "down", in legs (54u): as the hips' place on it (`hipsUp`), but
+ *  counted from the middle and not from the top. The body's size on the picture is misread now and then, 1.15 times too large in a
+ *  fast turn (Kd's man in grey), and a place 4 legs from the top then moves 0.6 of a leg; near the middle it moves 0.1. */
+const shouldersUp: Of = (s) => {
+  const d = s.down();
+  const middle = s.middle;
+  const seen = [KP.left_shoulder, KP.right_shoulder].flatMap((i) => {
+    const p = s.point(i);
+    return p === null || d === null || middle === null ? [] : [dot(middle, d) - dot(p, d)];
+  });
+  return seen.length === 0 || s.leg === null ? null : seen.reduce((a, b) => a + b, 0) / seen.length / s.perMetre / s.leg;
+};
+
+/** How high the shoulders stand over the hands, along "down", in legs: each shoulder over its own hand, the mean of the sides read
+ *  (54u). Two parts of one body on one picture, so no floor, no foot and no standing are needed, and the person's place on the
+ *  picture does not matter. */
+const overHands: Of = (s) => {
+  const d = s.down();
+  if (d === null || s.leg === null) return null;
+  const sides = [LEFT, RIGHT].flatMap((side) => {
+    const shoulder = s.point(side.shoulder);
+    const hand = s.point(side.wrist);
+    return shoulder === null || hand === null ? [] : [dot(hand, d) - dot(shoulder, d)];
+  });
+  return sides.length === 0 ? null : sides.reduce((a, b) => a + b, 0) / sides.length / s.perMetre / s.leg;
+};
+
+/**
+ * The shoulders' place on the picture itself (54u, the burpee; `shouldersUp`), kept out of the engine's own
+ * limits as a foot's own measures are. A height over the floor needs a foot in the picture, and a person who stands filling most of
+ * an upright phone's picture lies down with their feet out of the side of it: in Kd's Bar-Facing Burpee1 and 2 no height is given at
+ * the bottom of some of the burpees, where the shoulders themselves are read in every picture. And the shoulders, not the hips, say how
+ * low a person went: with the hands on the floor and the hips up they are as low as in a push-up's start. And the shoulders over the
+ * hands: 0.05 to 0.25 lying with the chest on the floor on Kd's four people's burpees, 0.6 and more with the arms straight either
+ * side of it (measured 2026-12-28).
+ */
+const PICTURE_DEFS = [
+  { name: "shoulders up the picture", unit: "legs", of: shouldersUp },
+  { name: "shoulders over hands", unit: "legs", of: overHands },
+] as const satisfies readonly Measure[];
+
 /**
  * Measures of both sides as one, read from the two sides' own readings (54d): the arms whose rep is the movement, side
  * on, where the far arm is hidden behind the body, and facing the phone, where the arm raised straight towards it is
@@ -628,12 +671,13 @@ const ARMS: readonly { readonly lean: (typeof DEFS)[number]["name"]; readonly el
 export type MeasureName =
   | (typeof DEFS)[number]["name"]
   | (typeof FOOT_DEFS)[number]["name"]
+  | (typeof PICTURE_DEFS)[number]["name"]
   | (typeof BOTH_SIDES)[number]["name"]
   | (typeof HIGHER_ARM)[number]["name"]
   | (typeof STRAIGHTER_ELBOW)[number]["name"];
 
 /** The fixed list, in order, with each measure's unit. */
-export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW].map((m) => ({ name: m.name, unit: m.unit }));
+export const MEASURE_LIST: readonly { readonly name: MeasureName; readonly unit: Unit }[] = [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS, ...BOTH_SIDES, ...HIGHER_ARM, ...STRAIGHTER_ELBOW].map((m) => ({ name: m.name, unit: m.unit }));
 
 /** The measures of both sides (`BOTH_SIDES`), by name. */
 export const BOTH_SIDES_MEASURES: ReadonlySet<string> = new Set<string>(BOTH_SIDES.map((b) => b.name));
@@ -1027,14 +1071,15 @@ export class BodyMeasures {
             length,
             world,
             downShown,
-          });
+          }, [aspect / 2, 0.5, 0]);
     // Without the body placed on the picture the 3D points have no floor: their heights wait.
     const worldFloor =
       offset === null || perMetre === null ? null : this.worldFloor.next(t, lowestFeet(placed, down), drops, perMetre, 1, hipsAlong(placed, down), lift, limits, tall);
-    const worldSpace = new Space(placed, down, worldFloor, 1, leg, trunk);
+    const middle: Vec | null = offset === null || perMetre === null ? null : [aspect / 2 / perMetre, 0.5 / perMetre, 0];
+    const worldSpace = new Space(placed, down, worldFloor, 1, leg, trunk, null, middle);
 
     const readings = new Map<MeasureName, Reading>();
-    for (const m of [...DEFS, ...FOOT_DEFS]) {
+    for (const m of [...DEFS, ...FOOT_DEFS, ...PICTURE_DEFS]) {
       const measure: Measure = m;
       const inWorld = finite(measure.of(worldSpace));
       let onPicture: number | null = null;

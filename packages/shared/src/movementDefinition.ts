@@ -127,6 +127,12 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
         .max(4),
     })
     .strict(),
+  /** How far both feet rose and came down again once the person was back up from the rep's bottom: a jump that ends a rep, metres
+   *  against the body's size while standing: the lower foot's height over the line from the ground they left to the ground they land
+   *  on. Unlike "lift" it asks nothing of the feet during the rep, which may leave the picture while the person lies on the
+   *  floor, nor that they land where they took off. 54u, a bar-facing burpee: Kd's four people's feet rise 0.31 to 0.5 m over
+   *  the bar. */
+  z.object({ kind: z.literal("hop"), points: z.literal("feet") }).strict(),
 ]);
 
 /** Where a number came from, in a line: which videos and which rule, or which source. */
@@ -179,8 +185,11 @@ export const movementRuleSchema = z
      *  depth", over the moment before the rep
      *  (`before` long) and the rep until it first goes as deep as its depth line, its furthest: a push press's dip is never a
      *  thruster's squat, which is over before the arms pass level (one woman's elbows rise in the rack as she sinks, and her rep
-     *  begins in the squat), and a split jerk's own catch, the hips sinking into the split as the bar locks out, is no dip (54s-ii). */
-    at: z.enum(["bottom", "lower half", "rep", "before the bottom", "after the bottom", "before the depth"]),
+     *  begins in the squat), and a split jerk's own catch, the hips sinking into the split as the bar locks out, is no dip (54s-ii).
+     *  Or "reached", a count rule only: the furthest the rep went the way the rule asks, anywhere it was down, held for a tenth of a
+     *  second: a burpee's chest is on the floor when the shoulders are nearest the hands, which from a phone standing higher is not
+     *  when they are lowest on the picture (54u, Kd's man in the cap: lowest with his hands just down, and lying 0.3 of a leg above that). */
+    at: z.enum(["bottom", "lower half", "rep", "before the bottom", "after the bottom", "before the depth", "reached"]),
     read: movementReadSchema,
     atLeast: z.number().optional(),
     atMost: z.number().optional(),
@@ -199,6 +208,11 @@ export const movementRuleSchema = z
     standard: z.object({ at: z.number(), room: z.enum(["camera", "none"]), source: from }).strict().optional(),
     /** For a count rule: what the screen says when a rep that tried falls short of it. */
     short: words.optional(),
+    /** For a count rule: a rep short of it is told so however little of it was done, where it went far enough by every other count
+     *  rule. Left out, a rep under three quarters of the way to any count rule is another movement, with no word. 54u, a burpee: a
+     *  person who goes down to a plank and never lowers the chest, or gets up and steps over the bar, has not done a smaller part of
+     *  either, and is told what to do. Never how far the drive went: something must have been tried. */
+    shortAlways: z.literal(true).optional(),
     /** For a change over the whole rep: read over the moment before the rep began as well, up to this long before it, ms,
      *  never before the person was first found standing still. A push press dips its knees just before the arms rise,
      *  and the arms are what starts the rep (54k-ii: on 12 dips of Kd's push presses, his push jerk and two kettlebell
@@ -235,7 +249,10 @@ export const movementRuleSchema = z
   })
   .refine((r) => r.read.kind !== "sink" || r.at === "rep", { message: "a sink below the rep's own highest is read over the rep" })
   .refine((r) => r.read.kind !== "held" || r.at === "before the bottom", { message: "how long a position was held is read up to the rep's bottom" })
-  .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it" })
+  .refine((r) => r.at !== "reached" || (r.role === "count" && ["value", "most", "least", "gap"].includes(r.read.kind)), { message: "how far a rep reached is a count rule's, on a body measure as standing ready reads it" })
+  .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap", "hop"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it, or a hop" })
+  .refine((r) => r.read.kind !== "hop" || (r.at === "after the bottom" && r.atLeast !== undefined && r.seen === "always"), { message: "a hop is asked for after the bottom, at least so high, and the camera must see it" })
+  .refine((r) => r.shortAlways === undefined || (r.role === "count" && r.read.kind !== "drop"), { message: "only a count rule, and never how far the drive went, tells every rep short of it" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
   .refine((r) => (r.seen === "always") === (r.unseen !== undefined), { message: "a rule the camera must see, and only such a rule, says what to do when it could not" })
   .refine((r) => r.seen !== "or another movement" || r.role === "match", { message: "only a match rule makes a rep it cannot see another movement" })
@@ -341,13 +358,20 @@ export const movementSchema = z
     /** How long the moment after a rep is read before the rep is judged, ms: left out, the matcher's own (`MatchLimits.after`,
      *  0.4 s, where a jump from the top shows). 54s-ii, a thruster: its press straightens the elbows overhead 0.13 to 0.47 s
      *  after its squat is back up, and up to twice that done twice as slowly, so it reads a second and its count comes as
-     *  the bar locks out. */
-    after: z.object({ ms: z.number().int().min(400).max(1500), from }).strict().optional(),
+     *  the bar locks out. A movement that ends in a hop (54u) is judged as soon as the hop is seen, so its moment is only how
+     *  long the person may stand before it. */
+    after: z.object({ ms: z.number().int().min(400).max(4000), from }).strict().optional(),
     /** The longest a rep may take before it is another movement, ms: left out, the matcher's own (`MatchLimits.longest`, 15 s).
      *  54t-ii, a clean and jerk: the bar pulled from the floor, held on the shoulders while the lifter stands and sets for the
      *  jerk, driven overhead, held there and lowered back to the floor, 7.7 to 13.2 s on Kd's three, the longest with the bar
      *  4 s on her shoulders. */
     longest: z.object({ ms: z.number().int().min(15000).max(30000), from }).strict().optional(),
+    /** The person travels in each rep, further than the room one place on the picture gives them (the lock's, 0.95 m): how long where
+     *  they were followed stays theirs, ms, so that lost for a moment they are found again anywhere along it (`OnePerson`). Left out,
+     *  they are found again only where they exercise and where they last were. 54u, a bar-facing burpee: from lying on one side of the
+     *  bar to lying on the other the trunk moves about 2 m, and a man lost for one picture there was somebody else for the rest of
+     *  his set. */
+    travels: z.object({ ms: z.number().int().min(1000).max(15000), from }).strict().optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
      *  the hip thrust's rise), an angle (the sit-up's trunk lean falls as the trunk comes up from lying) or a width (a machine
      *  fly's hands come together from wide open, 54n-iii), `toward` the way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
@@ -390,6 +414,7 @@ export const movementSchema = z
   .refine((m) => m.counting !== "jump" || !m.rules.some((r) => r.read.kind === "lift" && r.atMost !== undefined), {
     message: "a jump movement does not also ask that the feet stay down",
   })
+  .refine((m) => m.after === undefined || m.after.ms <= 1500 || m.rules.some((r) => r.read.kind === "hop"), { message: "only a movement that ends in a hop waits longer than 1.5 s after a rep" })
   .refine((m) => new Set(m.rules.map((r) => r.name)).size === m.rules.length, { message: "every rule has its own name" })
   .refine((m) => m.rules.filter((r) => r.read.kind === "drop" && r.role === "count").length === 1, {
     message: "a rep movement has exactly one count rule on how far the drive goes",
