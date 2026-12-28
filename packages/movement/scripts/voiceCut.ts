@@ -141,11 +141,12 @@ const NUMBERS: Readonly<Record<string, string>> = {
   "90": "ninety",
 };
 
-/** Two words a reader may write as one, which sound the same (54o-i: "free hand on a bench" was heard as "freehand on a bench"). */
-const ONE_WORD: Readonly<Record<string, string>> = { freehand: "free hand" };
+/** Words a reader writes as one or as two, which sound the same, each read as the two (54t-iii: "side on to it" was heard as "side onto it"
+ *  by both models; 54o-i: "free hand on a bench" as "freehand on a bench"). */
+const ONE_WORD: Readonly<Record<string, string>> = { onto: "on to", freehand: "free hand" };
 
-/** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word, and two words written
- *  as one as the two (`ONE_WORD`). */
+/** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word, and a word of
+ *  `ONE_WORD` as the two it sounds like. */
 export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()

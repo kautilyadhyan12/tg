@@ -268,6 +268,36 @@ describe("two reps at the same time are one, judged as the side judged furthest 
   });
 });
 
+// 54t-iii, round one, H1: Kd's Barbell Squat Snatch1 with the phone 18 to 26 degrees further round. One arm's reading went out and back for a
+// picture as the lift began, and the other arm's rep was joined with that stray, the first it lay together with, not with the rep the
+// two arms did: its own arm's rep then counted alone, and one snatch counted as two.
+describe("a stray of a picture or two on one arm never parts the two arms' one rep in two", () => {
+  /** Both arms curl once, the left `lag` ms behind; `at`, the left forearm is thrown up and back for `wide` ms. */
+  const thrown = (lag: number, at: number, wide: number) => (t: number): Arms => ({ left: t >= at && t < at + wide ? 95 : curl(1500 + lag, 150)(t), right: curl(1500)(t) });
+  const lows = (lag: number): number[] => Array.from({ length: 110 }, (_, k) => 1000 + k * STEP).filter((at) => curl(1500 + lag)(at) < 25 && curl(1500 + lag)(at + 100) < 45);
+
+  it.each([-300, -200, -100, 0, 100, 200, 300, 400])("the left arm %i ms behind the right, thrown at every picture before and after its own curl: one count", (lag) => {
+    const wrong = [34, 67, 100].flatMap((wide) => lows(lag).flatMap((at) => { const n = play(thrown(lag, at, wide)).count; return n === 1 ? [] : [`${String(Math.round(at))} for ${String(wide)}: ${String(n)}`]; }));
+    expect(lows(lag).length).toBeGreaterThan(30);
+    expect(wrong).toEqual([]);
+  });
+
+  // As on his snatch: the right arm goes first and comes back last, or at the same moment, the left's own rep inside it, the stray before it.
+  it.each([-400, -200, -67, -34, 0, 34, 67, 200])("the left arm's rep inside the right's, back %i ms after it, the stray as the lift begins: one count", (back) => {
+    const ramp = (t: number, from: number, to: number): number => Math.max(0, Math.min(1, (t - from) / (to - from)));
+    const right = (t: number): number => 20 + 130 * ramp(t, 1500, 1900) * (1 - ramp(t, 3500, 4100));
+    const left = (t: number): number => 20 + 130 * ramp(t, 2050, 2450) * (1 - ramp(t, 3500 + back, 4100 + back));
+    const strays = Array.from({ length: 16 }, (_, k) => 1500 + k * STEP).filter((at) => at < 2000);
+    const wrong = [34, 67].flatMap((wide) => strays.flatMap((at) => { const n = play((t) => ({ left: t >= at && t < at + wide ? 95 : left(t), right: right(t) }), 8000).count; return n === 1 ? [] : [`${String(Math.round(at))} for ${String(wide)}: ${String(n)}`]; }));
+    expect(wrong).toEqual([]);
+  });
+
+  it("the same for arms taking turns: each curl its own count, the stray none", () => {
+    const wrong = lows(0).filter((at) => at > 1500).flatMap((at) => { const n = play((t) => ({ ...thrown(0, at, 67)(t), right: curl(3700)(t) }), 8000).count; return n === 2 ? [] : [`${String(Math.round(at))}: ${String(n)}`]; });
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe("a new stream, and the set's end", () => {
   it("a new person in the picture while one arm's curl is held for the other's: nothing of the person before is told, and the count starts again", () => {
     const both = (t: number): number => Math.max(curl(1500)(t), curl(5000)(t));

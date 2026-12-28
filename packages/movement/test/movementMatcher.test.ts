@@ -88,9 +88,24 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
       ["sumo_deadlift_high_pull_7", 0],
       ["clean_and_jerk_barbell_3", 1],
       ["usual_v08", 0],
+      // 54t-iii: a snatch's catch, stood up from as an overhead squat or a quarter squat with the bar overhead, and a snatch balance's.
+      ["snatch_power_barbell_1", 1],
+      ["snatch_power_barbell_2", 3],
+      ["snatch_squat_barbell_1 0-9.85 s", 2],
+      ["snatch_squat_barbell_3", 1],
+      ["snatch_squat_dumbbell_2 1.5-10.28 s", 4],
+      ["snatch_squat_dumbbell_4 0-5.9 s", 1],
+      ["snatch_squat_dumbbell_5", 1],
+      ["snatch_balance_barbell_1 0-7.9 s", 2],
     ]);
-    // Never more than its reps by eye; the reported clean and jerk, whose camera moves, has none written, and is one by eye.
-    expect(TABLE.rows.filter((r) => r.entry.open !== undefined && r.count > (r.entry.reps ?? 0)).map((r) => [r.label, r.entry.reps, r.count])).toEqual([["clean_and_jerk_barbell_3", null, 1]]);
+    // Never more than its reps by eye, but three reported videos, which have none written, and a man whose knees give a quarter squat
+    // as he lowers the bar to his back after his snatch balance.
+    expect(TABLE.rows.filter((r) => r.entry.open !== undefined && r.count > (r.entry.reps ?? 0)).map((r) => [r.label, r.entry.reps, r.count])).toEqual([
+      ["clean_and_jerk_barbell_3", null, 1],
+      ["snatch_squat_dumbbell_2 1.5-10.28 s", null, 4],
+      ["snatch_squat_dumbbell_5", null, 1],
+      ["snatch_balance_barbell_1 0-7.9 s", 1, 2],
+    ]);
     expect(row("fresh_push_press_kettlebell").count).toBe(0);
   });
 
@@ -178,10 +193,10 @@ describe("the worst thing: no other movement is ever counted as a squat", () => 
     }
   });
 
-  it("the ones told: the push presses' dips and three cleans' catches or dips (54t-ii), a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
+  it("the ones told: the push presses' dips, three cleans' catches or dips (54t-ii) and two snatch balancers' knees giving as they lower the bar (54t-iii), a quarter squat to the camera, are told to go lower as a quarter squat is, and none counts", () => {
     const told = others.filter((r) => r.entry.told !== undefined);
     // Since 54s-i every push press and jerk is the push press's own video: those whose dips the squat tells so.
-    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_4", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s", "hang_power_clean_barbell_3 0-7.75 s", "hang_power_clean_barbell_5 0-2.6 s", "power_clean_dumbbell_1 1.5-7.6 s"]);
+    expect(told.map((r) => r.label)).toEqual(["push_press_barbell_2 1.63-9.3 s", "push_press_barbell_4", "push_press_barbell_5 2.3-8.6 s", "push_press_kettlebell_1", "fresh_push_press_kettlebell", "split_jerk_barbell_6 0-1.97 s", "hang_power_clean_barbell_3 0-7.75 s", "hang_power_clean_barbell_5 0-2.6 s", "power_clean_dumbbell_1 1.5-7.6 s", "snatch_balance_barbell_3 0-14.5 s", "snatch_balance_barbell_4 0-13.6 s"]);
     // One is told so at 8 pictures a second alone (heldReplayCases.ts), and nothing as filmed.
     expect(told.filter((r) => r.reps.every((x) => x.reason === null)).map((r) => r.label)).toEqual(["hang_power_clean_barbell_3 0-7.75 s"]);
     for (const r of told) {

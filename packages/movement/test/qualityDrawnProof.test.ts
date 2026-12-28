@@ -43,10 +43,17 @@ type Long = ReturnType<typeof longSets>[number];
 /** Every proper set of three reps or more, done twice over. */
 const LONG = longSets(3, 2);
 
+/** How many times the set's own pace its last rep takes, never under 1: a snatch held overhead as the video ends takes 1.7 of it, and only made as
+ *  much faster again is it a rushed one (54t-iii; the score holds a rep against its set's pace, never against itself). */
+const slowerThanItsSet = (f: Long, last: RepResult): number => {
+  const times = f.reps.slice(0, -1).map((r) => r.end - r.start).sort((a, b) => a - b);
+  return Math.max(1, (last.end - last.start) / (times[Math.floor(times.length / 2)] ?? Number.POSITIVE_INFINITY));
+};
+
 describe("one rep of a set done badly costs that rep its own part, and nobody else's", () => {
   it.each([
     ["three tenths less deep", "range", (f: Long, last: RepResult) => shallower(f.movement, f.video, [last], 0.7)],
-    ["two and a half times as fast", "tempo", (f: Long, last: RepResult) => faster(f.video, last, 2.5)],
+    ["two and a half times as fast as the set's own pace", "tempo", (f: Long, last: RepResult) => faster(f.video, last, 2.5 * slowerThanItsSet(f, last))],
   ] as const)("the last rep of six or more done %s: its %s falls, in 85 sets of 100 or more", (_name, part, draw) => {
     const sets = LONG.flatMap((f) => {
       const last = f.reps[f.reps.length - 1];

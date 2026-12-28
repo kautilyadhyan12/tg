@@ -4,6 +4,7 @@ import { readFiles, readHeard } from "../../../packages/movement/scripts/voiceLi
 import { checkedOf } from "@app/movement";
 import { NAME, exerciseVoiceOf } from "@app/shared";
 import { tryClipOf } from "../src/camera/tryHowTos";
+import { inNearHand } from "../src/camera/setUpGuide";
 import { VOICE, fileOf } from "../src/camera/voice";
 import { countedBy } from "../src/library/filters";
 import { COUNTED_WORDS } from "../src/library/words";
@@ -357,6 +358,26 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     expect(e !== null && "movement" in e.counts ? e.counts.movement.name : null).toBe(movement);
   });
 
+  // 54t-iii: three snatches caught lower or higher, or with a bar or a dumbbell, and a fourth begun on the back: a twin's camera would refuse
+  // a proper power snatch for not being a full squat.
+  const SNATCHES = [
+    ["barbell_power_snatch", "barbell-power-snatch", "Barbell Power Snatch", "snatch"],
+    ["barbell_snatch_balance", "barbell-snatch-balance", "Barbell Snatch Balance", "snatch-balance"],
+    ["barbell_squat_snatch", "barbell-squat-snatch", "Barbell Squat Snatch", "squat-snatch"],
+    ["dumbbell_squat_snatch", "dumbbell-squat-snatch", "Dumbbell Squat Snatch", "squat-snatch"],
+  ] as const;
+
+  it.each(SNATCHES)("54t-iii, the worst thing: %s opens its own camera file on its own movement, never a twin's", (libraryId, key, name, movement) => {
+    expect(LIBRARY.find((l) => l.id === libraryId)?.text.en.name, `${libraryId} is in the Library`).toBe(name);
+    const e = cameraFor(libraryId, "reps");
+    expect([e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id]).toEqual([key, name, libraryId, libraryId]);
+    expect(e !== null && "movement" in e.counts ? e.counts.movement.name : null).toBe(movement);
+  });
+
+  it("54t-iii: one starter for each of the three movements it brings (the plan Kd said go to, 2026-12-27)", () => {
+    expect(SNATCHES.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual(["barbell_power_snatch", "barbell_snatch_balance", "dumbbell_squat_snatch"]);
+  });
+
   it("65g: one starter for each of the eight movements it brings (the plan Kd said go to, 2026-12-25)", () => {
     expect(SIXTY_FIVE_G.map(([id]) => id).filter((id) => LIBRARY.find((l) => l.id === id)?.starter === true)).toEqual([
       "barbell_clean_and_jerk",
@@ -382,8 +403,8 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
   });
 
   it("65g: a lift the camera counts only with the weight in the hand nearer the phone is one hand a set, never half each side within one", () => {
-    const nearHand = CAMERA_EXERCISES.filter((e) => e.side === "near hand" && e.libraryId !== null);
-    expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["kettlebell_snatch", "one_handed_kettlebell_swing"]);
+    const nearHand = CAMERA_EXERCISES.filter((e) => inNearHand(e.side) && e.libraryId !== null);
+    expect(nearHand.map((e) => e.libraryId).sort()).toEqual(["dumbbell_squat_snatch", "kettlebell_snatch", "one_handed_kettlebell_swing"]);
     for (const e of nearHand) {
       const set = LIBRARY.find((l) => l.id === e.libraryId)?.set;
       expect([set?.changeHandsEachSet, set?.eachSide, set?.sidesTakeTurns], String(e.libraryId)).toEqual([true, false, false]);
@@ -417,12 +438,15 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["barbell_hip_thrust", "30cfba3e", "aa372a20", "5da844f4", "569fecc1"],
     ["barbell_overhead_press", "b796aa3e", "765ef765", "329d7db1", "5d433af2"],
     ["barbell_overhead_squat", "0614360d", "c7675ae6", "ee04248b", "037262b8"],
+    ["barbell_power_snatch", "aa9c5668", "5ff8599c", "815b7e7a", "9e432edc"],
     ["barbell_push_jerk", "e5bb8ed5", "8c2a2824", "50925e2e", "227e61e0"],
     ["barbell_push_press", "b8995b12", "ba21ce90", "dacd4e92", "358c32ed"],
     ["barbell_rack_pull", "a9141265", "bfe512c9", "16590e85", "473c960c"],
     ["barbell_romanian_deadlift", "3e498d74", "6e88e8b8", "4599dee3", "6fce57ca"],
+    ["barbell_snatch_balance", "27c392a8", "e61c34a5", "67db261d", "3cf0aafc"],
     ["barbell_sots_press", "c441acd2", "838b051f", "5f3ffe08", "f8e5f594"],
     ["barbell_split_jerk", "46e9e290", "7f454ad0", "cde0172d", "be16b6d1"],
+    ["barbell_squat_snatch", "76d4fd63", "c5e1f7d1", "1cbf4ea7", "87925bae"],
     ["barbell_sumo_deadlift_high_pull", "d43f4a31", "ad7da2db", "56639135", "0507a62c"],
     ["barbell_thruster", "774fa6fc", "8e36584e", "9ebf6223", "6a1df2fd"],
     ["barbell_zercher_squat", "59ec41a7", "8b9144c5", "816553b9", "1e14fda8"],
@@ -442,6 +466,7 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["dumbbell_reverse_lunge", "05ede055", "48a23224", "581b8598", "509a492e"],
     ["dumbbell_romanian_deadlift", "90d7747b", "7af3c473", "cd9f24fc", "a81312af"],
     ["dumbbell_shoulder_press", "40fea0ab", "30df5c67", "b9dced67", "ffe9b540"],
+    ["dumbbell_squat_snatch", "646c8b0e", "6fa5a75b", "69a6b4f7", "b1ca29d7"],
     ["dumbbell_step_up", "6028b8fe", "95da88e6", "99dfed9f", "d09833dd"],
     ["ez_bar_preacher_curl", "559d15c5", "5fef273a", "6893dc2e", "829f0127"],
     ["flat_bench_press_close_grip", "9cde281e", "9802e063", "74afe1ee", "37d33db1"],

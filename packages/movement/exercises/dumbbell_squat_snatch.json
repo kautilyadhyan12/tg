@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "id": "dumbbell_squat_snatch",
+  "version": 1,
+  "movement": "squat-snatch",
+  "research": "Kd's research file \"Dumbbell Squat Snatch\" (his folder, crossfit/Dumbbell Squat Snatch), its twelve common mistakes; its clip is made from Dumbbell Squat Snatch4.mp4, filmed side on, the dumbbell in the hand nearer the phone (54t-iii, 2026-12-27).",
+  "cue": {
+    "words": "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
+    "source": "Research file, correct procedure: the dumbbell between the feet, back flat; extend and shrug; punch it overhead and catch it with a locked arm in a full overhead squat."
+  },
+  "mistakes": [
+    {
+      "id": "hips_rise_first",
+      "name": "Hips rising before the chest",
+      "source": "Research file: \"Hips rising faster than shoulders: This turns the first pull into a stiff-leg deadlift and overloads the lower back.\"",
+      "camera": "not checked",
+      "why": "The first pull from the floor raises the hips and the shoulders together on every one of Kd's pulls; no video shows the hips shooting up first, so no line can be set from his videos."
+    },
+    {
+      "id": "weight_swings_away",
+      "name": "Letting the weight swing away from the body",
+      "source": "Research file: \"Dumbbell swinging away from the body: It pulls you off balance. Keep it close and brushing the legs.\"",
+      "camera": "not checked",
+      "why": "The weight is not a body point: the camera sees the hands that hold it, and side on the plate or the bell hides them as they pass the thighs; no video in Kd's folders shows the weight swinging away to set a line from."
+    },
+    {
+      "id": "arms_pull_early",
+      "name": "Pulling with the arms early",
+      "source": "Research file: \"Pulling with the arm early: This kills power. The arm stays straight until the hips finish.\"",
+      "camera": "not checked",
+      "why": "The camera sees the elbows bend, not what the hips are doing at that instant: on Kd's snatches the elbows bend as the hips finish their drive, inside a tenth of a second or two, and no video in his folders shows an early pull to set a line from."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file: \"Rounded back: This is a serious injury risk, so keep the spine neutral.\"",
+      "camera": "cannot see",
+      "why": "The pose model gives no point along the spine or on the pelvis, only the shoulders and the hips, so the back's own shape is not in what it sees."
+    },
+    {
+      "id": "leans_back_top",
+      "name": "Leaning back at the top",
+      "source": "Research file: \"Leaning back at the top or jumping backward: Finish tall and jump slightly up, not away.\"",
+      "camera": "not checked",
+      "why": "The camera's lean of the trunk has no direction, so side on a lean back at the top reads as a lean forward (54k-ii); standing tall at the top is the movement's own, and the lower back's arch is not in what the pose model gives."
+    },
+    {
+      "id": "curls_weights",
+      "name": "Curling the weights up",
+      "source": "Research file: \"Curling the dumbbell instead of punching under it: This makes the lift a slow press and the weight lands too far forward. Punch up and under it.\"",
+      "camera": "not checked",
+      "why": "A slow press overhead and a quick punch under the weight put the hands in the same place; how fast the arms finish is read over a few pictures only, and no video in Kd's folders shows a weight pressed out to set a line from."
+    },
+    {
+      "id": "soft_catch_elbows",
+      "name": "Soft elbows at the catch",
+      "source": "Research file: \"Soft or bent elbow in the catch: The dumbbell is unstable and risks shoulder injury. Lock the arm before you squat.\"",
+      "camera": "not checked",
+      "why": "A soft catch stops a few degrees short of straight, and the pose model reads the elbows of Kd's proper snatches at the top anywhere from 127 to 179 degrees (measured 2026-12-27), so no line between a soft and a locked elbow can be set."
+    },
+    {
+      "id": "dumbbell_off_line",
+      "name": "Dumbbell too far forward or behind",
+      "source": "Research file: \"Dumbbell not over the mid-foot: Too far forward or behind pulls you off balance. Stack it over the shoulder and mid-foot.\"",
+      "camera": "not checked",
+      "why": "The weight's place over the feet is the hands' distance in front of or behind the feet, which no measure reads yet; from the front it points at the phone, and no video in Kd's folders shows a weight held off its line."
+    },
+    {
+      "id": "leans_sideways",
+      "name": "Leaning sideways under the weight",
+      "source": "Research file: \"Leaning sideways under the load: This stresses the spine and shoulder. Keep the torso upright and the ribs down.\"",
+      "camera": "not checked",
+      "why": "Side on, where this exercise is counted, a lean to the side points at the phone; and no video in Kd's folders shows one to set a line from."
+    },
+    {
+      "id": "heels_lift_or_knees_cave",
+      "name": "Heels lifting or knees caving in",
+      "source": "Research file: \"Heels lifting or knees caving in the catch: This points to a mobility or stability problem and is risky under load.\"",
+      "camera": "not checked",
+      "why": "From the front a heel lies behind its own foot, so its lifting is not seen, and the squat's own check of the knees reads a squat begun from standing still; in a snatch's catch the feet step out as the weight goes overhead, and no video in Kd's folders shows heels lifting or knees caving there to set a line from."
+    },
+    {
+      "id": "chest_collapses",
+      "name": "Chest collapsing forward at the bottom",
+      "source": "Research file: \"Chest collapsing forward in the bottom: The dumbbell drifts ahead and the lift usually fails.\"",
+      "camera": "not checked",
+      "why": "Only side on does the picture show how far the chest leans, and Kd's proper lifters catch leaning up to 35 degrees with the weight overhead (measured 2026-12-27); no video shows a chest collapsing to set a line from."
+    },
+    {
+      "id": "drops_from_overhead",
+      "name": "Dropping the dumbbell from overhead",
+      "source": "Research file: \"Dropping the dumbbell from overhead onto the floor: This is dangerous without bumper protection. Lower it under control, or drop it safely to the side, away from your feet.\"",
+      "camera": "cannot see",
+      "why": "The weight is not a body point: once it has left the hand the camera sees only the arm coming down."
+    }
+  ]
+}

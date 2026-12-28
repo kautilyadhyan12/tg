@@ -47,6 +47,10 @@ import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_sq
 import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
 import kettlebellPushPressCamera from "@app/movement/exercises/kettlebell_push_press.json";
 import kettlebellSnatchCamera from "@app/movement/exercises/kettlebell_snatch.json";
+import barbellPowerSnatchCamera from "@app/movement/exercises/barbell_power_snatch.json";
+import barbellSnatchBalanceCamera from "@app/movement/exercises/barbell_snatch_balance.json";
+import barbellSquatSnatchCamera from "@app/movement/exercises/barbell_squat_snatch.json";
+import dumbbellSquatSnatchCamera from "@app/movement/exercises/dumbbell_squat_snatch.json";
 import barbellCleanAndJerkCamera from "@app/movement/exercises/barbell_clean_and_jerk.json";
 import barbellHangPowerCleanCamera from "@app/movement/exercises/barbell_hang_power_clean.json";
 import barbellSumoDeadliftHighPullCamera from "@app/movement/exercises/barbell_sumo_deadlift_high_pull.json";
@@ -95,6 +99,9 @@ import goodMorning from "@app/movement/movements/good-morning.json";
 import hipExtension from "@app/movement/movements/hip-extension.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import kettlebellSnatch from "@app/movement/movements/kettlebell-snatch.json";
+import snatch from "@app/movement/movements/snatch.json";
+import snatchBalance from "@app/movement/movements/snatch-balance.json";
+import squatSnatch from "@app/movement/movements/squat-snatch.json";
 import clean from "@app/movement/movements/clean.json";
 import cleanAndJerk from "@app/movement/movements/clean-and-jerk.json";
 import highPull from "@app/movement/movements/high-pull.json";
@@ -257,6 +264,14 @@ const barbellHangPowerCleanWithCamera = withCamera(clean, barbellHangPowerCleanC
 const dumbbellPowerCleanWithCamera = withCamera(clean, dumbbellPowerCleanCamera);
 const barbellSumoDeadliftHighPullWithCamera = withCamera(highPull, barbellSumoDeadliftHighPullCamera);
 const barbellCleanAndJerkWithCamera = withCamera(cleanAndJerk, barbellCleanAndJerkCamera);
+// The snatches (54t-iii), three movements of their own: the snatch, the weight lifted from the thighs or the floor to straight arms
+// overhead in one lift, never resting on the shoulders, and caught as the hips drop under it; the squat snatch, the same caught in a
+// full squat, with a bar or one dumbbell, each arm read by itself; and the snatch balance, begun with the bar on the upper back and
+// caught overhead at the bottom of a full squat, counted from the hips as the squat is.
+const barbellPowerSnatchWithCamera = withCamera(snatch, barbellPowerSnatchCamera);
+const barbellSquatSnatchWithCamera = withCamera(squatSnatch, barbellSquatSnatchCamera);
+const dumbbellSquatSnatchWithCamera = withCamera(squatSnatch, dumbbellSquatSnatchCamera);
+const barbellSnatchBalanceWithCamera = withCamera(snatchBalance, barbellSnatchBalanceCamera);
 
 // The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
 // bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
@@ -388,6 +403,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "dumbbell-power-clean", name: "Dumbbell Power Clean", ...dumbbellPowerCleanWithCamera, libraryId: "dumbbell_power_clean", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free" },
   { key: "barbell-sumo-deadlift-high-pull", name: "Barbell Sumo Deadlift High Pull", ...barbellSumoDeadliftHighPullWithCamera, libraryId: "barbell_sumo_deadlift_high_pull", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "fixed" },
   { key: "barbell-clean-and-jerk", name: "Barbell Clean and Jerk", ...barbellCleanAndJerkWithCamera, libraryId: "barbell_clean_and_jerk", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
+  { key: "barbell-power-snatch", name: "Barbell Power Snatch", ...barbellPowerSnatchWithCamera, libraryId: "barbell_power_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "fixed" },
+  { key: "barbell-squat-snatch", name: "Barbell Squat Snatch", ...barbellSquatSnatchWithCamera, libraryId: "barbell_squat_snatch", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
+  { key: "dumbbell-squat-snatch", name: "Dumbbell Squat Snatch", ...dumbbellSquatSnatchWithCamera, libraryId: "dumbbell_squat_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free", side: "near hand, dumbbell" },
+  { key: "barbell-snatch-balance", name: "Barbell Snatch Balance", ...barbellSnatchBalanceWithCamera, libraryId: "barbell_snatch_balance", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 

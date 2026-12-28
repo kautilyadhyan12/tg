@@ -7,7 +7,7 @@ import { movementFileSchema } from "@app/shared/movement";
 import { MOVEMENTS } from "../scripts/movementCheck.js";
 import { qualityProof } from "./helpers/qualityProofs.js";
 
-qualityProof(["curl", "triceps-extension", "bench-press", "chest-fly", "machine-fly", "machine-press", "front-raise", "overhead-press", "push-press", "sots-press", "thruster", "clean", "clean-and-jerk", "high-pull"], 110);
+qualityProof(["curl", "triceps-extension", "bench-press", "chest-fly", "machine-fly", "machine-press", "front-raise", "overhead-press", "push-press", "sots-press", "thruster", "clean", "clean-and-jerk", "high-pull", "snatch", "squat-snatch"], 119);
 
 it("every movement counted by reps is proven in one of the three files", () => {
   const every = readdirSync(MOVEMENTS).flatMap((f) => {

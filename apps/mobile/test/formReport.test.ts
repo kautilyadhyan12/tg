@@ -392,7 +392,7 @@ describe("the words are there for every exercise the camera scores", () => {
     "machine-press": ["elbows", "trunk"],
     "bent-over-row": ["elbows", "trunk"],
     "seated-row": ["elbows", "trunk"],
-    curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], "calf-raise": ["feet", "knees"],
+    curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], snatch: ["hands", null], "squat-snatch": ["hands", null], "snatch-balance": ["hips", null], "calf-raise": ["feet", "knees"],
   };
 
   it("every exercise's picture is tagged at the part that moves and the part that stays still, each green when all held", () => {
