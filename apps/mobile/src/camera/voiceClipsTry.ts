@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 30) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 31) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -83,6 +83,7 @@ import clip_how_barbell_power_snatch_1 from "@app/movement/voice/clips/how_barbe
 import clip_how_barbell_squat_snatch_1 from "@app/movement/voice/clips/how_barbell_squat_snatch_1.m4a";
 import clip_how_dumbbell_squat_snatch_1 from "@app/movement/voice/clips/how_dumbbell_squat_snatch_1.m4a";
 import clip_how_barbell_snatch_balance_1 from "@app/movement/voice/clips/how_barbell_snatch_balance_1.m4a";
+import clip_how_bar_facing_burpee_1 from "@app/movement/voice/clips/how_bar_facing_burpee_1.m4a";
 import clip_how_bent_over_barbell_row_1 from "@app/movement/voice/clips/how_bent_over_barbell_row_1.m4a";
 import clip_how_one_arm_kettlebell_row_1 from "@app/movement/voice/clips/how_one_arm_kettlebell_row_1.m4a";
 import clip_how_seated_cable_row_1 from "@app/movement/voice/clips/how_seated_cable_row_1.m4a";
@@ -173,6 +174,7 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_barbell_squat_snatch: [clip_how_barbell_squat_snatch_1],
   how_dumbbell_squat_snatch: [clip_how_dumbbell_squat_snatch_1],
   how_barbell_snatch_balance: [clip_how_barbell_snatch_balance_1],
+  how_bar_facing_burpee: [clip_how_bar_facing_burpee_1],
   how_bent_over_barbell_row: [clip_how_bent_over_barbell_row_1],
   how_one_arm_kettlebell_row: [clip_how_one_arm_kettlebell_row_1],
   how_seated_cable_row: [clip_how_seated_cable_row_1],

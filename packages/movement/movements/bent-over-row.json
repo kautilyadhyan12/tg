@@ -135,6 +135,26 @@
       "from": "Set by movement-check from its standard, 20 (its source beside it), used as it is. The people's furthest rep reads 43.76."
     },
     {
+      "name": "stays on the feet",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atMost": 60,
+      "seen": "when-seen",
+      "standard": {
+        "at": 60,
+        "room": "none",
+        "source": "Not fitted: half way between the most a rower's thighs lean with the elbow back, 42 degrees from hanging, and a burpee's with the chest on the floor, 76 (54o-i): let down slowly on planted hands, the elbows go back as in a row. The thighs, never the shins, which a knee on a bench lays level."
+      },
+      "from": "Set by movement-check from its standard, 60 (its source beside it), used as it is. The people's furthest rep reads 41.99."
+    },
+    {
       "name": "trunk still",
       "role": "match",
       "at": "rep",

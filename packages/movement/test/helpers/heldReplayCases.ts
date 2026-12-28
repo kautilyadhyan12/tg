@@ -211,10 +211,10 @@ export const HELD_CASES: readonly HeldCase[] = [
   // Three of the four fill the picture already and cannot be drawn nearer (measured 2026-12-28): 13 of 14 rows tried, and 40 of 42.
   { name: "machine-fly", videos: 1, untried: ["nearer: fly_machine_5"] },
   { name: "machine-press", videos: 3, untried: ["nearer: chest_press_machine_2", "nearer: chest_press_machine_3 6-15.15 s"] },
-  // The rows (ROADMAP 54o-i): Kd's five row folders, two movements. Two moments of his floor videos are told a word under one replay each,
+  // The rows (ROADMAP 54o-i): Kd's five row folders, two movements. A moment of a floor video and one of a burpee are told a word under one replay each,
   // each written on its video. Seven of the rows' own videos fill the picture already and cannot be drawn nearer (measured 2026-12-28):
   // 111 of 112 rows tried, and 120 of 126.
-  { name: "bent-over-row", videos: 8, told: ["tilted right: usual_v06", "twice as slow: usual_v07"], untried: ["nearer: row_barbell"] },
+  { name: "bent-over-row", videos: 8, told: ["tilted right: usual_v06", "twice as slow: burpee_bar_facing_1 2.95-15.2 s"], untried: ["nearer: row_barbell"] },
   {
     name: "seated-row",
     videos: 9,
@@ -305,6 +305,8 @@ export const HELD_CASES: readonly HeldCase[] = [
     ],
   },
   { name: "snatch-balance", videos: 4 },
+  // The burpee (ROADMAP 54u): no other movement lies down face first and jumps, so nothing of any other's is written.
+  { name: "burpee", videos: 4, untried: ["nearer: burpee_bar_facing_1 2.95-15.2 s", "nearer: burpee_bar_facing_2 1.9-10.15 s", "nearer: burpee_bar_facing_4 0-9.3 s"] },
 ];
 
 /** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".

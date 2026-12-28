@@ -251,6 +251,8 @@ describe("each match rule: another movement is not counted, and is told nothing"
   it.each<readonly [string, Partial<Pose>, Partial<Pose>]>([
     ["elbow bends", { elbow: 122 }, { elbow: 128 }],
     ["forearm hangs", { forearm: 63 }, { forearm: 68 }],
+    // A burpee let down slowly on planted hands (54u): its elbows go back as a row's do, its body to the floor.
+    ["stays on the feet", { thigh: 57 }, { thigh: 63 }],
     ["trunk still", { trunk: 22 }, { trunk: 17 }],
   ])("the bent-over row's %s: counted just inside its line, another movement just outside", (rule, inside, outside) => {
     const got = [reps(BENT, drawn(HANGS, { ...BACK, ...inside })), reps(BENT, drawn(HANGS, { ...BACK, ...outside }))];

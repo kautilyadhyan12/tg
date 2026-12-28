@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 30,
+  "version": 31,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -234,6 +234,10 @@
     { "id": "place_phone_near_hand_dumbbell", "when": "place the phone near hand, dumbbell", "wordings": ["Stand side on to your phone, the dumbbell in the hand nearer it.", "Hold the dumbbell in the hand nearer your phone, side on to it."] },
     { "id": "catch_in_full_squat", "when": "rule", "wordings": ["Catch it in a full squat to count.", "Sit all the way down under it to count."] },
     { "id": "take_overhead", "when": "rule", "wordings": ["Take it all the way overhead to count.", "Punch it all the way overhead to count."] },
+    { "id": "name_bar_facing_burpee", "when": "name", "wordings": ["Bar-facing burpee."] },
+    { "id": "how_bar_facing_burpee", "when": "rule", "wordings": ["Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it."] },
+    { "id": "chest_to_floor", "when": "rule", "wordings": ["Lower your chest to the floor to count.", "Take your chest all the way to the floor to count."] },
+    { "id": "jump_over_bar", "when": "rule", "wordings": ["Jump over the bar with both feet to count.", "Finish with a two-foot jump over the bar to count."] },
     { "id": "name_bent_over_barbell_row", "when": "name", "wordings": ["Bent-over barbell row."] },
     { "id": "name_one_arm_kettlebell_row", "when": "name", "wordings": ["One-arm kettlebell row."] },
     { "id": "name_seated_cable_row", "when": "name", "wordings": ["Seated cable row."] },

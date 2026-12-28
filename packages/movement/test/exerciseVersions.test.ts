@@ -25,8 +25,8 @@ const PINS = [
   ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
   ["machine_chest_fly", 1, "efa1992b9c2e02d03ff894ad54a00ca838ee21655c689f9133ce36f987fa0521"],
   ["machine_chest_press", 2, "edec8ce2107aeed83460615d2cca738c5a738575b2bc74c35f9f362dcec01acc"],
-  ["bent_over_barbell_row", 1, "5fd125dbf2574cb19e95af3824f66cad18ad630cb0baaefc392402b6c84fc903"],
-  ["one_arm_kettlebell_row", 1, "b2ddf2f21e101514ac5a3cf7589a80bbf6d4281f278f57440013c1af03fe8970"],
+  ["bent_over_barbell_row", 1, "e7e0d3c3ffe3a2cdd81a7b32de7c7efc3fc63c9533a21ac6f8f502bb736f0590"],
+  ["one_arm_kettlebell_row", 1, "5cd2e7fc08b5c36928af689559fefa9053812960a3b267f26e4d13e775e45eba"],
   ["seated_cable_row", 1, "393f386a31822f8bf96dd67a67e2b1f52406b7aed8055edb9ee45f8adab48cbe"],
   ["plate_loaded_low_row", 1, "018dc34a6b5dec3c966d6592e7d94bfb4cc64ce61e1650b62f87e689e5fe307c"],
 ] as const;

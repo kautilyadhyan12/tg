@@ -253,6 +253,7 @@ describe("the rule, case by case", () => {
       "barbell-squat-snatch": "counts",
       "dumbbell-squat-snatch": "counts",
       "barbell-snatch-balance": "counts",
+      "bar-facing-burpee": "counts",
       "l-sit": "counts",
     });
     // The squat jump has a camera file now, its research file's every mistake marked, none checked yet.

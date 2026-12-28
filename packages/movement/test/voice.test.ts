@@ -173,6 +173,7 @@ describe("the lines file and the movement files agree", () => {
       "Bring the handles together to count.",
       "Catch it in a full squat to count.",
       "Catch it on your shoulders to count.",
+      "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
       "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
       "Curl all the way up to count.",
       "Curl up until your torso is upright, then lower back down slowly.",
@@ -202,6 +203,7 @@ describe("the lines file and the movement files agree", () => {
       "Hold the bell close to your chest. Squat down with your elbows inside your knees.",
       "Hook your ankles under the pads. Open your arms wide, elbows slightly bent, then bring the dumbbells together.",
       "Hook your feet under the pads, knees bent. Curl up until your torso is upright, then lower slowly.",
+      "Jump over the bar with both feet to count.",
       "Jump your feet out wide into a squat, then jump them back together.",
       "Keep your chest up.",
       "Keep your elbows at your sides.",
@@ -212,6 +214,7 @@ describe("the lines file and the movement files agree", () => {
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
       "Lie back on the bench, arms hanging straight. Keep your upper arms still and curl up.",
       "Lie back, arms straight up, palms facing in. Lower the weights beside your head, then straighten your arms.",
+      "Lower your chest to the floor to count.",
       "One dumbbell between your feet, back flat. Drive up, punch it overhead, and catch it in a full squat.",
       "One hand on the bell, shoulders square. Hike it back, snap your hips and let it float to chest height.",
       "Pad just below your hips, arms crossed. Bend at the hips, then rise until your body is straight.",
@@ -271,7 +274,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 30 }, () => 12), 4]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 30 }, () => 12), 10]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

@@ -130,6 +130,7 @@ export const RANGE_WORDS: Readonly<Record<string, RangeWords>> = {
   snatch: RAISED,
   "squat-snatch": RAISED,
   "snatch-balance": DEEP,
+  burpee: { said: (by) => `Went down ${by} less`, next: "Go down as far as you did in your best reps." },
   "high-pull": PULLED,
   "calf-raise": { said: (by) => `Rose ${by} less`, next: "Rise as high as you did in your best reps." },
   "hip-thrust": { said: (by) => `Lifted ${by} less`, next: "Lift your hips as high as you did in your best reps." },

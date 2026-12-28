@@ -47,6 +47,7 @@ import kettlebellGobletCamera from "@app/movement/exercises/kettlebell_goblet_sq
 import kettlebellOverheadPressCamera from "@app/movement/exercises/kettlebell_overhead_press.json";
 import kettlebellPushPressCamera from "@app/movement/exercises/kettlebell_push_press.json";
 import kettlebellSnatchCamera from "@app/movement/exercises/kettlebell_snatch.json";
+import barFacingBurpeeCamera from "@app/movement/exercises/bar_facing_burpee.json";
 import barbellPowerSnatchCamera from "@app/movement/exercises/barbell_power_snatch.json";
 import barbellSnatchBalanceCamera from "@app/movement/exercises/barbell_snatch_balance.json";
 import barbellSquatSnatchCamera from "@app/movement/exercises/barbell_squat_snatch.json";
@@ -96,6 +97,7 @@ import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
 import frontRaise from "@app/movement/movements/front-raise.json";
 import goodMorning from "@app/movement/movements/good-morning.json";
+import burpee from "@app/movement/movements/burpee.json";
 import hipExtension from "@app/movement/movements/hip-extension.json";
 import hipThrust from "@app/movement/movements/hip-thrust.json";
 import kettlebellSnatch from "@app/movement/movements/kettlebell-snatch.json";
@@ -272,6 +274,9 @@ const barbellPowerSnatchWithCamera = withCamera(snatch, barbellPowerSnatchCamera
 const barbellSquatSnatchWithCamera = withCamera(squatSnatch, barbellSquatSnatchCamera);
 const dumbbellSquatSnatchWithCamera = withCamera(squatSnatch, dumbbellSquatSnatchCamera);
 const barbellSnatchBalanceWithCamera = withCamera(snatchBalance, barbellSnatchBalanceCamera);
+// The burpee (54u), a movement of its own: the chest to the floor, back up, and a jump over the bar, with no still moment between
+// two. Seen side on, from the end of the bar; the bar stays where it lies, so it is the phone that moves back.
+const barFacingBurpeeWithCamera = withCamera(burpee, barFacingBurpeeCamera);
 
 // The curls (54m-i), a movement of their own read on each arm by itself: from the arm extended, the forearm rises as the elbow
 // bends, the upper arm staying where it is, and back down; standing, seated, on an incline bench or at a preacher bench, both
@@ -407,6 +412,7 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "barbell-squat-snatch", name: "Barbell Squat Snatch", ...barbellSquatSnatchWithCamera, libraryId: "barbell_squat_snatch", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
   { key: "dumbbell-squat-snatch", name: "Dumbbell Squat Snatch", ...dumbbellSquatSnatchWithCamera, libraryId: "dumbbell_squat_snatch", picture: null, measuredIn: "reps", target: 5, needs: "whole", spot: "free", side: "near hand, dumbbell" },
   { key: "barbell-snatch-balance", name: "Barbell Snatch Balance", ...barbellSnatchBalanceWithCamera, libraryId: "barbell_snatch_balance", picture: null, measuredIn: "reps", target: 3, needs: "whole", spot: "fixed" },
+  { key: "bar-facing-burpee", name: "Bar-Facing Burpee", ...barFacingBurpeeWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed", side: "side on" },
   { key: "l-sit", name: "L-sit", counts: counted(lSit), camera: null, libraryId: null, picture: null, measuredIn: "time", target: 20, needs: "whole", spot: "fixed" },
 ];
 

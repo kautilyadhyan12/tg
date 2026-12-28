@@ -103,6 +103,9 @@ export const MEASURING_HANDS = 0.6;
  *  held open they read 0.2 apart from picture to picture, as the picture's reading and the 3D points' hand over to each other. */
 export const MEASURING_WIDTH = 0.6;
 
+/** The same for a drive on the shoulders' place on the picture (54u, the burpee), legs: a rep starts at half of it, 0.4. Kd's
+ *  burpees lower the shoulders 1.07 to 1.42 of a leg, and between two of them a person bends over the bar, lands bent and turns. */
+export const MEASURING_SHOULDERS = 0.8;
 /** The same for a drive on both elbows closing (54o-i, the seated row), degrees: a rep starts at half of it, 20, and is back within
  *  20 of where the arm was held out. Kd's seated rowers close the elbow 58 to 132 degrees in a row, and with the arms out one settles
  *  back into his seat with his elbow moving 27 (his green machine, 9.2 to 10.4 s); measured with the trunk's 15, that was a row to set
@@ -118,6 +121,7 @@ export function measuringDepthOf(movement: Movement): number {
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   if (movement.drive.measure === "wrists height") return MEASURING_HANDS;
   if (movement.drive.measure === "hands apart") return MEASURING_WIDTH;
+  if (movement.drive.measure === "shoulders up the picture") return MEASURING_SHOULDERS;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
 
@@ -247,7 +251,7 @@ export function runMovement(movement: Movement, video: Video, exercise: Exercise
     if (frame.rep !== null) reps.push(frame.rep);
     if (counted === null && frame.rep?.verdict === "counted") counted = i;
   }
-  if (counted !== null && !lockAgrees(lead.frames, counted)) return cameraRun(movement, lead, exercise, limits);
+  if (counted !== null && !lockAgrees(lead.frames, counted, movement.travels?.ms ?? 0)) return cameraRun(movement, lead, exercise, limits);
   for (let last = matcher.finish(); last !== null; last = matcher.finish()) {
     count = last.count;
     if (last.rep !== null) reps.push(last.rep);

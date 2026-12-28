@@ -4871,7 +4871,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     ...floorOther("usual_v07", "floor", "side", "The phone on the floor, on its long side: he lies on the floor, raises a leg, sits up."),
-    under: { "bent-over-row": { told: "54o-i: under the bent-over row done twice as slowly, bent over as he lets himself down to the floor (4.9 to 7.5 s) one arm goes back 41 of the row's 50 degrees: told \"Pull your elbows further back to count.\" once, never counted; as filmed and under every other replay nothing is said." }, curl: { replayOpen: { replays: ["twice as slow"], why: "Sitting up from the floor a forearm rises 134 degrees with the elbow bent: played twice as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." } } },
+    under: { curl: { replayOpen: { replays: ["twice as slow"], why: "Sitting up from the floor a forearm rises 134 degrees with the elbow bent: played twice as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:
@@ -5276,5 +5276,75 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-27 (54t-iii; Kd's crossfit/Barbell Snatch Balance4): the one woman half turned to the phone, facing the picture's right, a black top and " +
       "leggings, red shoes, a white OPEX wall. The bar on her upper back 0 to 5.4 s, dips and drives 5.6 to 6.0, catches it overhead 6.3, a full squat 7.0 " +
       "to 7.6, stands with it 9.1 to 10.0, lowers it to her back 10.9 and stands there to the end: one. Played to 13.6 s, before the last picture.",
+  },
+  // The bar-facing burpee (54u, 2026-12-28), Kd's crossfit folder. Four of its six videos: he took two out that day, and nothing is kept of them.
+  {
+    file: "movement-points/burpee_bar_facing_1",
+    movement: "burpee",
+    under: { "bent-over-row": { told: "54o-i: under the bent-over row with the burpees done twice as slowly, bent over on planted hands as he lets himself down, one elbow goes back and out of sight: told \"Keep your upper body in view.\", never counted; as filmed and under every other replay nothing is said." } },
+    cut: [2.95, 15.2],
+    person: "man, burpee, black T-shirt, blue wall",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "ba4c8a870ac306566263e800c03703f1bcf6de3a0a737e52c2b7c6a88ee3879a",
+    seen:
+      "2026-12-28 (54u; Kd's crossfit/Bar-Facing Burpee1): the one man side on to the phone, small in an upright picture, a black T-shirt and grey shorts, a " +
+      "bar with black plates end-on, a blue gym wall. Lands from a jump 3.0 s, chest on the floor 4.7 to 5.1, over the bar 6.7; down 8.6 to 9.0, over 10.4; " +
+      "down 12.5 to 12.9, over 14.3, turned round 15.0: three. Played from 2.95 s, where he first stands: before it he is already bent to the floor as the " +
+      "video begins. His feet leave the side of the picture each time he lies on the right.",
+  },
+  {
+    file: "movement-points/burpee_bar_facing_2",
+    movement: "burpee",
+    cut: [1.9, 10.15],
+    person: "man, burpee, grey T-shirt, purple wall",
+    view: "side",
+    reps: 4,
+    sets: false,
+    under: {
+      burpee: {
+        replayOpen: {
+          replays: ["8 a second"],
+          why: "54u: at 8 pictures a second his third jump, 5.8 to 6.1 s, turning fast in the air, is given in two pictures and reads 0.14 m against 0.16, his feet not seen for long enough to say so, and he is told to keep his whole body in view: 3 of 4. At 10 and 12 a second, begun on another picture, one is lost in 2 of 6 and 2 of 8 starts (the reviews' L1 and N5). On the phone's own reading all four count at 8 to 18 a second. A small, blurred picture (416 across), the worst of the four; for a sharper video of a fast burpee.",
+        },
+      },
+    },
+    sha256: "bcba7fa6d6e6c6816dbc93ea2f6ebc527b9da387c1182304ddbed0f6bb4b8266",
+    seen:
+      "2026-12-28 (54u; Kd's crossfit/Bar-Facing Burpee2): the one man side on to the phone, small in an upright picture, a grey T-shirt and dark shorts, a bar " +
+      "with green plates end-on, a purple gym wall, words under him. Fast, never upright between two: over the bar 2.0 s, chest on the floor 3.0, over 4.0; " +
+      "4.9 and 5.9; 6.9 and 7.9; 8.9 and 9.9; landing 10.1: four. Played from 1.9 to 10.15 s: he is already going down as the video " +
+      "begins, and it ends with him in the air over a fifth. " +
+      "The model finds nobody in one picture, 6.77 s, so it sets no number.",
+  },
+  {
+    file: "movement-points/burpee_bar_facing_3",
+    movement: "burpee",
+    cut: [1.8, 9.6],
+    person: "man, burpee, white cap, green turf",
+    view: "side",
+    reps: 2,
+    sets: false,
+    sha256: "c20df6c898cde397f68e5c1ea23463c8f8e21397335a477f705abd9e3ab93930",
+    seen:
+      "2026-12-28 (54u; Kd's crossfit/Bar-Facing Burpee3): the one man side on to a phone a little above him, a white cap, a dark T-shirt and grey trousers, a " +
+      "bar with black plates end-on, green turf. Over the bar 2.1 s, chest on the floor 3.4 to 3.8, over 5.3; down 6.7 to 7.1, over 8.6, standing 9.3: two. " +
+      "Played from 1.8 s, where he first stands: the video begins with him on the floor. " +
+      "The model finds nobody in one picture, 9.4 s, so it sets no number.",
+  },
+  {
+    file: "movement-points/burpee_bar_facing_4",
+    movement: "burpee",
+    cut: [0, 9.3],
+    person: "man, burpee, red T-shirt, bald",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "8e08112ca3fa8c0c2b502269851a8153e70418f4b546c986d0a10ae462015a8a",
+    seen:
+      "2026-12-28 (54u; Kd's crossfit/Bar-Facing Burpee4, the video the clip members are shown was made from): the one bald man side on to the phone, a red " +
+      "T-shirt and blue shorts, a bar with green plates end-on, a dark gym. Stands 0 to 0.4 s, chest on the floor 1.2 to 1.5, over the bar 2.7; stands and " +
+      "bends 3.3 to 4.0, down 4.8 to 5.4, over 8.1, standing 9.0: two. Played to 9.3 s, before the picture fades out.",
   },
 ];
