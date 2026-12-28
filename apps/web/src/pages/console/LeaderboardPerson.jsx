@@ -97,7 +97,7 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
                         type="button"
                         onClick={() => onRemove(v, day, d)}
                         aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone)}`}
-                        className="c-btn c-btn-link c-btn-sm flex-shrink-0"
+                        className="c-btn c-btn-quiet c-btn-away c-btn-sm flex-shrink-0"
                       >
                         Remove
                       </button>
@@ -420,6 +420,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     <SidePanel
       title={title}
       avatar={box === null && profile !== null ? profile.initials : null}
+      avatarName={profile?.name ?? null}
       testId="person-box"
       saveLabel={null}
       busy={saving}

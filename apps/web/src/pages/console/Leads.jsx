@@ -29,9 +29,12 @@ import {
   showsEmailDue,
   leadSourceLine,
   statusChips,
+  statusTone,
   statusWord,
   wantsTag,
 } from './leadsView';
+import EmptyPage from '../../components/console/EmptyPage';
+import StatusPill from '../../components/console/StatusPill';
 
 // A gym's leads (ROADMAP 20c-i; spec Part 3 §16.3): people who asked about the gym and
 // have not joined. Search, the status chips with the server's counts, Add lead, and
@@ -490,12 +493,11 @@ export default function Leads() {
           {!page.loading && page.error !== null ? <ConsoleFailed message={page.error} onRetry={() => setTick((n) => n + 1)} newLook /> : null}
 
           {!page.loading && page.error === null && noLeads ? (
-            <section className="c-card p-5 md:p-6 flex flex-col gap-1">
-              <p className="c-s15 c-w6 c-t1">No leads yet.</p>
-              <p className="c-s14 c-t2">
-                When somebody asks about joining, add them here with how to reach them, and keep track of them until they join. Leads kept in
-                other software or a spreadsheet can be brought in with Import leads.
-              </p>
+            <section className="c-card p-5 md:p-6">
+              <EmptyPage
+                page="leads"
+                words="No leads yet. When somebody asks about joining, add them here with how to reach them, and keep track of them until they join. Leads kept in other software or a spreadsheet can be brought in with Import leads."
+              />
             </section>
           ) : null}
 
@@ -523,7 +525,7 @@ export default function Leads() {
                 {page.leads.map((lead, i) => (
                   <li
                     key={lead.id}
-                    className={`flex items-start md:items-center ${canTick ? 'pl-1' : ''} ${i > 0 ? 'border-t' : 'md:border-t'} ${rowPicked(lead.id) ? 'c-picked' : ''}`}
+                    className={`c-lit flex items-start md:items-center ${canTick ? 'pl-1' : ''} ${i > 0 ? 'border-t' : 'md:border-t'} ${rowPicked(lead.id) ? 'c-picked' : ''}`}
                     style={{ borderColor: 'var(--line)' }}
                   >
                     {canTick ? (
@@ -554,7 +556,7 @@ export default function Leads() {
                         className="self-start md:self-center justify-self-end md:justify-self-start flex flex-wrap justify-end md:justify-start gap-1.5"
                         style={{ gridArea: 'tag' }}
                       >
-                        <span className="c-s14 c-t1 whitespace-nowrap" data-testid="lead-status">{statusWord(lead.status)}</span>
+                        <StatusPill tone={statusTone(lead.status)} data-testid="lead-status">{statusWord(lead.status)}</StatusPill>
                         {showsEmailDue(lead) ? <span className="c-tag c-tag-warn">{DUE_CHIP_LABEL}</span> : null}
                         {EMAIL_PROBLEM_TAG[lead.emailProblem] ? <span className="c-tag c-tag-bad">{EMAIL_PROBLEM_TAG[lead.emailProblem]}</span> : null}
                         {wantsTag(lead) !== null ? (

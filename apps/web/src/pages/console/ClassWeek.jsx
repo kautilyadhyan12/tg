@@ -289,7 +289,7 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
         <button type="button" onClick={() => setMode('online')} className="c-btn c-btn-s c-btn-lg">
           {onlineButton(session)}
         </button>
-        <button type="button" onClick={() => setMode('cancel')} className="c-btn c-btn-ghost c-btn-lg">
+        <button type="button" onClick={() => setMode('cancel')} className="c-btn c-btn-d c-btn-lg">
           Cancel class
         </button>
       </>
@@ -523,7 +523,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
             disabled={loading || lists.weekStart === ''}
             aria-label="Week before"
             className="c-icon-btn c-t1"
-            style={{ border: '1px solid var(--ctl-line)', width: 44, height: 44 }}
+            style={{ background: 'var(--btn)', width: 44, height: 44 }}
           >
             <ChevronLeft aria-hidden="true" className="w-[18px] h-[18px]" />
           </button>
@@ -535,7 +535,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
             aria-label="Week after"
             className="c-icon-btn c-t1"
             style={{
-              border: '1px solid var(--ctl-line)',
+              background: 'var(--btn)',
               width: 44,
               height: 44,
               opacity: canGoForward(lists.weekStart, lists.lastWeekStart) ? 1 : 0.35,

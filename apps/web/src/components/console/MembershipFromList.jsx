@@ -57,7 +57,7 @@ function Names({ preview, group }) {
       <ul
         data-testid={`give-names-${group}`}
         className="flex flex-col rounded-[10px] m-0 p-0 list-none"
-        style={{ border: '1px solid var(--line)', ...(opened ? { maxHeight: '18rem', overflowY: 'auto' } : {}) }}
+        style={{ background: 'var(--inner)', ...(opened ? { maxHeight: '18rem', overflowY: 'auto' } : {}) }}
       >
         {rows.map((row, i) => (
           <li

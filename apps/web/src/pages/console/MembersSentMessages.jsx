@@ -16,6 +16,7 @@ import { Refusal } from './MemberListTags';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { initialsOf, sentByDay, sentGoneWords, sentTime, sentToWords, sentTodayWords } from './memberListPeople';
 import { KindTag } from './MessageReadyMade';
+import { avatarClass } from './personTone';
 
 // SENT MESSAGES (spec Part 3 §16.8; ROADMAP 20f-ii): the messages this gym sent to the
 // people it chose, newest first under a heading for each day, twenty at a time: who sent
@@ -251,8 +252,8 @@ export default function MembersSentMessages() {
 
       {may && !page.loading && page.error === null && first ? (
         <section className="c-card px-6 py-12 flex flex-col items-center gap-3 text-center" data-testid="sent-messages-none">
-          <span className="c-avatar" aria-hidden="true" style={{ width: 56, height: 56 }}>
-            <MessageSquare className="w-6 h-6" />
+          <span className="c-empty-ic" aria-hidden="true">
+            <MessageSquare size={28} />
           </span>
           <h2 className="c-h2">You haven&apos;t sent a message yet</h2>
           <p className="c-s15 c-t2 max-w-[460px]">{`To send one, tick the ${words.people} you want on your list, then press Send message.`}</p>
@@ -286,7 +287,7 @@ export default function MembersSentMessages() {
                 <article key={one.id} className="c-card p-4 md:p-5 grid grid-cols-[minmax(0,1fr)_auto] gap-3" data-testid="sent-message">
                   {/* On a phone the button sits under the words; beside the sender on a computer. */}
                   <div className="flex items-center gap-3 min-w-0 col-span-2 md:col-span-1">
-                    <span className="c-avatar" aria-hidden="true" style={{ width: 40, height: 40, fontSize: 14 }}>
+                    <span className={avatarClass(one.sentByName, 'c-avatar-sm')} aria-hidden="true">
                       {one.sentByName === null ? <User className="w-[18px] h-[18px]" /> : initialsOf(one.sentByName)}
                     </span>
                     <p className="m-0 flex flex-col flex-1 min-w-0" data-testid="sent-message-by">

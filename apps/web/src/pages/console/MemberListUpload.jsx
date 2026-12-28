@@ -229,7 +229,7 @@ function Names({ page, note, onMore, onRetry }) {
   if (page === undefined) return null;
   const today = gymToday();
   return (
-    <div className="rounded-xl overflow-hidden border" style={{ background: 'var(--raise)', borderColor: 'var(--raise-line)' }}>
+    <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--raise)' }}>
       {note ? <div className="px-4 pt-3 c-s13 c-t2">{note}</div> : null}
       <ul className="py-1 max-h-[360px] overflow-y-auto">
         {page.people.map((p, i) => {
@@ -288,7 +288,7 @@ function Choice({ on, title, sub, onClick, disabled }) {
       aria-checked={on}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-xl px-4 py-3 min-h-[44px] text-center border disabled:opacity-50 ${on ? 'c-picked' : ''}`}
+      className={`c-mayoff rounded-xl px-4 py-3 min-h-[44px] text-center border ${on ? 'c-picked' : ''}`}
       style={{ background: on ? undefined : 'var(--card)', borderColor: on ? 'var(--accent)' : 'var(--ctl-line)' }}
     >
       <span className="block c-s15 c-w6 c-t1">{title}</span>
@@ -484,7 +484,7 @@ function SoftwarePick({ labelId, choice, onChoose }) {
           aria-labelledby={labelId}
           onKeyDown={onKey}
           className="absolute left-0 right-0 top-full mt-1.5 rounded-[14px] p-1.5 z-10 flex flex-col max-h-[320px] overflow-y-auto"
-          style={{ background: 'var(--sheet)', border: '1px solid var(--card-line)', boxShadow: 'var(--pop)' }}
+          style={{ background: 'var(--sheet)', border: '1px solid var(--raise-line)', boxShadow: 'var(--pop)' }}
         >
           {SOFTWARE_CHOICES.map(([value, label]) => (
             <button
@@ -1511,7 +1511,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
           tabIndex={-1}
           onKeyDown={keepFocusInside}
           className="c-sheet w-full sm:max-w-[660px] min-h-[100dvh] sm:min-h-0 sm:rounded-[20px] sm:border p-4 sm:p-7 flex flex-col gap-4 outline-none"
-          style={{ borderColor: 'var(--card-line)' }}
+          style={{ borderColor: 'var(--raise-line)' }}
         >
           <div className="flex items-center gap-3">
             {stage === 'review' ? (

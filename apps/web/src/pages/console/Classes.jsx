@@ -68,6 +68,7 @@ import {
 import { bookingsAsked, endingMark } from './bookingsEndView';
 import { openSessionName } from './membershipTypesView';
 import { sessionsAsked } from './trainerSessionsView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // CLASSES — the gym's timetable (Part 3 §13.3). Its words are gym software's
 // (Kd, RULINGS 2026-09-23): a class, its time slots, Cancel, Archive, Restore;
@@ -983,7 +984,7 @@ export default function Classes() {
         <>
           {lists.entries.length === 0 ? (
             <section className="c-card p-5 md:p-6">
-              <p className="c-s15 c-t2">No classes yet.</p>
+              <EmptyPage page="classes" words="No classes yet." />
             </section>
           ) : null}
 
@@ -1189,7 +1190,7 @@ export default function Classes() {
                                       }}
                                       disabled={busy !== null}
                                       aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-quiet"
+                                      className="c-btn c-btn-quiet c-btn-away"
                                     >
                                       {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel'}
                                     </button>

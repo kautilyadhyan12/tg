@@ -305,7 +305,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
                     }}
                     disabled={busy !== null}
                     aria-expanded={asking === terminal.id}
-                    className="c-btn c-btn-s c-btn-sm"
+                    className="c-btn c-btn-d c-btn-sm"
                   >
                     Remove
                   </button>

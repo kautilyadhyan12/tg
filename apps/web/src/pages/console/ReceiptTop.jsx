@@ -318,7 +318,7 @@ export default function ReceiptTop({ gymId, org, country, page, locked, onPage, 
                         <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ key, what: 'edit' })} aria-label={`Edit ${name}`}>
                           Edit
                         </button>
-                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={off} onClick={() => show({ key, what: 'remove' })} aria-label={`Remove ${name}`}>
+                        <button type="button" className="c-btn c-btn-d c-btn-sm" disabled={off} onClick={() => show({ key, what: 'remove' })} aria-label={`Remove ${name}`}>
                           Remove
                         </button>
                       </div>

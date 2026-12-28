@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { cwd } from 'node:process';
 import { describe, expect, it } from 'vitest';
+import { LEAD_STATUSES } from '@app/shared';
 import {
   leadSourceLine,
   addedDay,
@@ -26,6 +30,8 @@ import {
   addMembershipFrom,
   wantsLine,
   wantsTag,
+  statusTone,
+  statusWord,
 } from './leadsView';
 
 const WORDS = { people: 'members', person: 'member', peopleCap: 'Members' };
@@ -403,5 +409,20 @@ describe('who invited a lead (20e-ii-a)', () => {
     [{ source: 'friend', invitedBy: { name: null, member: false } }, 'Invited by a member who has since deleted their account'],
   ])('%j reads %s', (lead, words) => {
     expect(leadSourceLine(lead)).toBe(words);
+  });
+});
+
+// 33b: the pill each status is drawn in. Its word is always on it (`statusWord`); a colour that is not in the stylesheet
+// would leave the word on nothing.
+describe('the colour of a lead’s status', () => {
+  const css = readFileSync(resolve(cwd(), 'src/components/console/console.css'), 'utf8');
+  it('is one of the stylesheet’s own for every status, and says no more than the word', () => {
+    expect(LEAD_STATUSES.map((status) => [status, statusTone(status)])).toEqual([['new', 'info'], ['contacted', 'plain'], ['on_trial', 'violet'], ['joined', 'good'], ['lost', 'plain']]);
+    for (const status of LEAD_STATUSES) {
+      expect(css, status).toContain(`\n.c-tag-${statusTone(status)} { background:`);
+      expect(statusWord(status)).toMatch(/\w/);
+    }
+    // One the app does not know yet: plain, never a guess.
+    expect(statusTone('waiting')).toBe('plain');
   });
 });

@@ -2,18 +2,18 @@
 // link is not a key: the invitation hangs on the address, so this page only sends the
 // person to sign in with it. Signed in already, they go to the console's front page, where
 // the invitation is waiting. Drawn in the console's third look (V5-d, board `StaffInvite`).
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { ArrowRight, Dumbbell, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { consoleLook } from './console/consoleMenu';
+import { useConsoleLook } from '../components/console/useConsoleLook';
 
 export default function StaffInvitationLink() {
   const { user, loading } = useAuth();
-  const location = useLocation();
+  const look = useConsoleLook();
   if (loading) return null;
   if (user) return <Navigate to="/console" replace />;
   return (
-    <div className={`c-console t-${consoleLook(location.search, import.meta.env.DEV)} c-door-page`}>
+    <div className={`c-console t-${look} c-door-page`}>
       <div className="c-door-side">
         <div className="c-door-col c-stack-m">
           <div className="c-door-brand">

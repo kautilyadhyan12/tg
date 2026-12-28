@@ -4,17 +4,21 @@ import { useAuth } from '../../context/AuthContext';
 import { PAGE_ICONS } from '../../components/console/consoleIcons';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useConsoleSignOut } from './consoleSignOut';
-import { MENU_GROUPS, consoleMenu, menuGroups } from './consoleMenu';
+import { MENU_GROUPS, consoleMenu, menuGroups, partClass } from './consoleMenu';
 import { roleLabel, viewerPrivileges } from './consoleView';
 import { initialsOf } from './memberListPeople';
 import { useAttention } from './useAttention';
 import MenuCount from '../../components/console/MenuCount';
 import SetupTag from '../../components/console/SetupTag';
+import { avatarClass } from './personTone';
+import LookChoice from '../../components/console/LookChoice';
 
 function Row({ to, icon: Icon, label, count, setup = false }) {
   return (
     <Link to={to} className="c-more-row">
-      <Icon size={20} className="c-t2" />
+      <span className="c-part-ic" aria-hidden="true">
+        <Icon size={18} />
+      </span>
       <span className="c-s15 c-w5" style={{ flexGrow: 1, minWidth: 0 }}>
         {label}
       </span>
@@ -62,7 +66,7 @@ export default function More() {
 
       {name ? (
         <div data-testid="console-more-me" className="c-card c-more-me">
-          <span className="c-avatar" aria-hidden="true">
+          <span className={avatarClass(name)} aria-hidden="true">
             {initialsOf(name)}
           </span>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
@@ -74,7 +78,7 @@ export default function More() {
 
       <nav aria-label="More" data-testid="console-more" className="c-more-groups">
         {moreGroups(menu, orgSlug).map((group) => (
-          <section key={group.key} aria-labelledby={`more-grp-${group.key}`} className="c-more-group">
+          <section key={group.key} aria-labelledby={`more-grp-${group.key}`} className={`c-more-group ${partClass(group.key)}`}>
             <h2 id={`more-grp-${group.key}`} className="c-more-grp">
               {group.label}
             </h2>
@@ -97,6 +101,7 @@ export default function More() {
           <LogOut size={18} />
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
+        <LookChoice />
       </div>
     </div>
   );

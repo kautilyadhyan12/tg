@@ -612,7 +612,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 32d. [ ] **The two extra passes over 32a to 32c**, once, before a business uses it.
 33. **The console, easier for a person** (Kd, 2026-12-27, `rulings/2026-12-27-screen-sweep.md`; each job's plan in `docs/design/console-sweep/plan.md`, the findings and the approved picture beside it). No feature, button, field or permission is removed or made to work differently. The web folder, next, in this order; the second web folder's 32a-i (pull request #920) merges after them (Kd, the same day).
    - 33a. [x] **Sell: the payment method above Take payment, named on the button** — merged 2026-12-28 (PR #926).
-   - 33b. [ ] **The new look**: the approved boxes, buttons and lists, the console's own controls built once, and the Light · Dark · Auto switch. Screen job; Opus high.
+   - 33b. [x] **The new look, and the Light · Dark · Auto switch** — merged 2026-12-28 (PR #930).
    - 33c. [ ] **Every page uses the new controls**: no list, dot, tick box, date, time or number box of the browser's own is left. After 33b. Ordinary; Opus high.
    - 33d. [ ] **Pages that fit the window**: the menu, notices and title block; Members, Classes and Memberships as shorter lines; the calendar's next class. After 33b. Ordinary; Opus high.
    - 33e. [ ] **A person's page**: two columns, the payment form under its button, a waiver signed over the whole window with no staff notes in sight. Waits for nothing. Ordinary; Opus high.

@@ -442,7 +442,8 @@ describe('Failed payments', () => {
   it('none: says so; Square not connected: the owner gets Connect Square, other staff are told who can', async () => {
     svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [] }));
     open();
-    await screen.findByText('No failed payments. When a payment to a card on file fails, it is listed here.');
+    await screen.findByText('No failed payments.');
+    screen.getByText('When a payment to a card on file fails, it is listed here.');
     cleanup();
     resetConsoleOrgs();
     svc.list.mockResolvedValue(answer({ count: 0, totals: [], payments: [], square: false }));
