@@ -69,7 +69,7 @@ describe("somebody standing still does not", () => {
   });
 
   it("an exercise is the arms' work where its movement is driven by an arm", () => {
-    expect(["curl", "triceps-extension", "bench-press", "overhead-press", "push-press", "front-raise"].map((m) => worksOf(readMovement(m)))).toEqual(Array.from({ length: 6 }, () => "arms"));
+    expect(["curl", "triceps-extension", "bench-press", "overhead-press", "push-press", "front-raise", "machine-fly", "machine-press"].map((m) => worksOf(readMovement(m)))).toEqual(Array.from({ length: 8 }, () => "arms"));
     expect(["squat", "deadlift", "calf-raise", "sit-up", "hip-thrust", "lunge", "thruster"].map((m) => worksOf(readMovement(m)))).toEqual(Array.from({ length: 7 }, () => "body"));
   });
 

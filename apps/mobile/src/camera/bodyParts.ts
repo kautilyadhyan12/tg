@@ -13,6 +13,7 @@ const PART_OF: Readonly<Record<MeasureName, BodyPart>> = {
   "right elbow": "elbows",
   "both elbows": "elbows",
   "higher arm elbow": "elbows",
+  "straighter elbow": "elbows",
   "elbows, left against right": "elbows",
   "left upper arm lean": "elbows",
   "right upper arm lean": "elbows",

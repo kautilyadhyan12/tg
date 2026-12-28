@@ -98,12 +98,18 @@ export const MEASURING_UPPER_ARM = 40;
  *  read as one, and her standing up with the bar before them, 0.34, as a pull (round one, L4). */
 export const MEASURING_HANDS = 0.6;
 
+/** The same for a drive on how far apart the hands are (54n-iii, a machine fly), trunks: a rep starts at half of it, 0.3, and is
+ *  back within that of where the hands were wide open. Kd's machine flyer brings his hands 1.8 to 2 trunks nearer in a rep, and
+ *  held open they read 0.2 apart from picture to picture, as the picture's reading and the 3D points' hand over to each other. */
+export const MEASURING_WIDTH = 0.6;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
   if (UPPER_ARM_DRIVES.has(movement.drive.measure) && movement.drive.toward === "lower") return MEASURING_UPPER_ARM;
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   if (movement.drive.measure === "wrists height") return MEASURING_HANDS;
+  if (movement.drive.measure === "hands apart") return MEASURING_WIDTH;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
 

@@ -1,5 +1,5 @@
 {
-  "version": 28,
+  "version": 29,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -2981,6 +2981,78 @@
       "sha256": "44bd1b9bfbcf0417680f2193cb65f9294449204bb7227cfd2bc9d6627147faa7",
       "seconds": 2.62,
       "lufs": -16.1
+    },
+    {
+      "file": "name_machine_chest_fly_1.m4a",
+      "words": "Machine chest fly.",
+      "heard": "Machine chest fly.",
+      "by": "ggml-base.en",
+      "sha256": "4f9ce126544bae5039e62c162b94deabc3d6e419051ba24f938d587a13bce7c0",
+      "seconds": 1.54,
+      "lufs": -16
+    },
+    {
+      "file": "name_machine_chest_press_1.m4a",
+      "words": "Machine chest press.",
+      "heard": "Machine Chest Press",
+      "by": "ggml-base.en",
+      "sha256": "c01cd1bbe7a115e56de84e6f54c4e1a38c385d259bcfe0f794825c59e73ca525",
+      "seconds": 1.67,
+      "lufs": -16
+    },
+    {
+      "file": "how_machine_chest_fly_1.m4a",
+      "words": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "heard": "Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly.",
+      "by": "ggml-base.en",
+      "sha256": "2e96ff10b2cea319b3c1451dc53163bdae4c6bda78ca9b0cfd32590eb6657289",
+      "seconds": 7.6,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_machine_chest_press_1.m4a",
+      "words": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+      "heard": "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "5c3293f390a5232935fc5ea21122dbbf0f8c72268573fccf2e242385449dac76",
+      "seconds": 7.45,
+      "lufs": -16
+    },
+    {
+      "file": "handles_together_1.m4a",
+      "words": "Bring the handles together to count.",
+      "heard": "Bring the handles together to count.",
+      "by": "ggml-base.en",
+      "sha256": "6666f4017d2a4abd4db726770161e8c0a8bb54c2f9ab9555ced73a3136e4b7dd",
+      "seconds": 2.3,
+      "lufs": -16
+    },
+    {
+      "file": "handles_together_2.m4a",
+      "words": "Bring your hands closer together to count.",
+      "heard": "Bring your hands closer together to count.",
+      "by": "ggml-base.en",
+      "sha256": "9220d999f7194425d527ffac7ecbe2bdaea617d2b05921e4e5cab86b8b20ff0a",
+      "seconds": 2.55,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_further_1.m4a",
+      "words": "Push until your arms are almost straight to count.",
+      "heard": "Push until your arms are almost straight to count.",
+      "by": "ggml-base.en",
+      "sha256": "501fb6647664fb7daddd7ff3c1dafad27a96827e20900147fa3e3faab577ba41",
+      "seconds": 3.12,
+      "lufs": -16.1
+    },
+    {
+      "file": "push_further_2.m4a",
+      "words": "Push the handles further forward to count.",
+      "heard": "Push the handles further forward to count.",
+      "by": "ggml-base.en",
+      "sha256": "5d95a8aa254be3f772ed2427d019c022c69a42accaf4ea901c406a026f41e444",
+      "seconds": 2.77,
+      "lufs": -16.2
     },
     {
       "file": "name_barbell_power_snatch_1.m4a",

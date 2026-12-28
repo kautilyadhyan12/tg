@@ -80,6 +80,8 @@ export interface MatchLimits {
   readonly still: number;
   /** The same, degrees, for a drive on an angle (the sit-up's trunk lean). */
   readonly stillAngle: number;
+  /** The same, trunks, for a drive on a width (54n-iii: how far apart the hands are, a machine fly). */
+  readonly stillWidth: number;
   readonly stillFor: number;
   /** A rep begins when the drive has fallen this share of the movement's depth, and is back once it has come within
    *  `endShare` of standing: of the movement's depth, or of the rep's own deepest, whichever is more. */
@@ -125,7 +127,7 @@ export interface MatchLimits {
  * top (½·9.81·0.1² = 5 cm, about 0.06 of a leg). `stillAngle`: 3 degrees, the same stillness at the end of a trunk
  * (a trunk about 0.6 of a leg long, turning so its shoulders move 0.03 of a leg, turns 2.9 degrees); measured (52c-ii) on
  * six still spans of Kd's floor and hold videos, a lying, seated or held body's trunk lean moves at most 1.2 degrees within
- * any 0.2 s. `stillFor`: 0.2 s of seen time, six frames at 30 a second; at the slowest
+ * any 0.2 s. `stillWidth`: 0.05 of a trunk, the same 0.03 of a leg against a trunk about 0.6 of it. `stillFor`: 0.2 s of seen time, six frames at 30 a second; at the slowest
  * the engine takes, 8 a second, the frames spanning it are three (the window always keeps the newest frame older than
  * it, so a slow phone is never refused standing). `startShare` and `endShare`: halfway down starts a rep, so the shake of standing never does, and a
  * quarter of the way is back up (of a deep rep, a quarter of its own depth), but never below the line where a rep starts:
@@ -149,6 +151,7 @@ export interface MatchLimits {
 export const MATCH_LIMITS: MatchLimits = {
   still: 0.03,
   stillAngle: 3,
+  stillWidth: 0.05,
   stillFor: 200,
   startShare: 0.5,
   endShare: 0.25,
@@ -498,9 +501,13 @@ const isLeftAgainstRight = (name: string): boolean => name.includes("left agains
 /** An angle of the body, degrees, a joint's or a lean's (never left against right): a drive may read one (its still limit
  *  in degrees: the sit-up's trunk lean). */
 const isAngle = (name: string): boolean => UNIT.get(name) === "degrees" && !isLeftAgainstRight(name);
+/** How far apart two parts are, in trunks: a drive may read one (its still limit in trunks: a machine fly's hands coming
+ *  together from wide open, 54n-iii). Never the hips' own line across the picture ("hips apart"), which only a turn of the
+ *  body changes. */
+const isWidth = (name: string): boolean => UNIT.get(name) === "trunks" && name !== "hips apart";
 
 /** Refuses a movement the engine cannot read rightly: a measure it does not have would read nothing and decide
- *  nothing; a drive on anything but a height or an angle, a rise on anything but a height, or "apart" on anything but a
+ *  nothing; a drive on anything but a height, an angle or a width, a rise on anything but a height, or "apart" on anything but a
  *  left-against-right measure, would read in the wrong unit. */
 export function checkMovement(movement: Movement): void {
   const names = [
@@ -512,7 +519,7 @@ export function checkMovement(movement: Movement): void {
   const unknown = names.filter((n) => !KNOWN.has(n));
   if (unknown.length > 0) throw new Error(`${movement.name} names measures the engine does not have: ${unknown.join(", ")}.`);
   const wrong = [
-    ...(isHeight(movement.drive.measure) || isAngle(movement.drive.measure) ? [] : [`the drive, ${movement.drive.measure}, is not a height or an angle`]),
+    ...(isHeight(movement.drive.measure) || isAngle(movement.drive.measure) || isWidth(movement.drive.measure) ? [] : [`the drive, ${movement.drive.measure}, is not a height, an angle or a width`]),
     ...movement.rules.flatMap((r) => {
       if (r.read.kind === "rise") return r.read.measures.filter((n) => !isHeight(n)).map((n) => `"${r.name}" rises on ${n}, not a height`);
       if (r.read.kind === "apart" && !isLeftAgainstRight(r.read.measure)) return [`"${r.name}" reads ${r.read.measure}, not left against right`];
@@ -526,8 +533,10 @@ export function checkMovement(movement: Movement): void {
       return [];
     }),
     ...(movement.side === undefined || isLeftAgainstRight(movement.side.measure) ? [] : [`its side is told by ${movement.side.measure}, not left against right`]),
-    // Its own stillness in the drive's own unit: at most 30 degrees for an angle (the schema's bound), 0.3 of a leg for a height.
+    // Its own stillness in the drive's own unit: at most 30 degrees for an angle (the schema's bound), 0.3 of a leg for a height, 0.5
+    // of a trunk for a width.
     ...(movement.still !== undefined && isHeight(movement.drive.measure) && movement.still.at > STILL_HEIGHT_MOST ? [`its stillness, ${String(movement.still.at)}, is more than ${String(STILL_HEIGHT_MOST)} of a leg`] : []),
+    ...(movement.still !== undefined && isWidth(movement.drive.measure) && movement.still.at > STILL_WIDTH_MOST ? [`its stillness, ${String(movement.still.at)}, is more than ${String(STILL_WIDTH_MOST)} of a trunk`] : []),
     // Read on each side (`Movement.drive.sides`): a drive of both sides, and a rep that is either side's, never one told by side.
     ...(movement.drive.sides === "each" && !BOTH_SIDES_MEASURES.has(movement.drive.measure) ? [`its drive is read on each side, but ${movement.drive.measure} is not a measure of both sides`] : []),
     ...(movement.drive.sides === "each" && movement.counting === "one side at a time" ? ["its drive is read on each side, so it is not also counted one side at a time"] : []),
@@ -687,6 +696,8 @@ function conditionOf(rule: MovementRule, only: NonNullable<MovementRule["only"]>
 
 /** The most a height drive's own stillness may be, legs (`Movement.still`; an angle's is bound by the schema, 30 degrees). */
 const STILL_HEIGHT_MOST = 0.3;
+/** The same for a drive on a width, trunks: the same length, a trunk about 0.6 of a leg. */
+const STILL_WIDTH_MOST = 0.5;
 
 /** How long a reading of the moment before a rep is taken over, ms (`changeBefore`). */
 const DIP_HELD = 100;
@@ -954,7 +965,7 @@ export class MovementMatcher {
   /** The drive is kept so that a rep is always its fall: its reading as it is for a drive toward "lower", turned round
    *  for one toward "higher" (the hip thrust's hips rise). Every drive the matcher keeps is so turned (`driveOf`). */
   private readonly sign: 1 | -1;
-  /** How still the drive must stay to be still, in its own unit (`still`, legs; `stillAngle`, degrees). */
+  /** How still the drive must stay to be still, in its own unit (`still`, legs; `stillAngle`, degrees; `stillWidth`, trunks). */
   private readonly stillBy: number;
   /** The movement's start position holds all through its rep (`Movement.startPosition`): its drive alone says where a
    *  rep is (`standsTall`, `judgedAs`). */
@@ -974,7 +985,7 @@ export class MovementMatcher {
   /** The drive is the heels' lift (`HEEL_MEASURES`), which facing the phone squarely is not read (`FACING_HIDES_HEELS`). */
   private readonly heelDrive: boolean;
   /** Whether the drive is a height: only then does standing ready wait for the feet on the floor line (the floor under
-   *  a height). An angle stands on no floor: a lying trunk's lean is read wherever the feet are. */
+   *  a height). An angle or a width stands on no floor: a lying trunk's lean is read wherever the feet are. */
   private readonly driveIsHeight: boolean;
   /** Whether standing ready waits for the feet on the floor line: a drive on a height above the floor does; the hips' place
    *  on the picture itself stands on no floor (54k-iii, a step-up: with one foot up on the box, the floor line settles
@@ -1030,7 +1041,7 @@ export class MovementMatcher {
     this.driveIsHeight = isHeight(movement.drive.measure);
     this.waitsForFloor = this.driveIsHeight && movement.drive.measure !== HIPS_ON_PICTURE;
     this.driveRead = movement.drive.read ?? "flat";
-    this.stillBy = movement.still?.at ?? (this.driveIsHeight ? limits.still : limits.stillAngle);
+    this.stillBy = movement.still?.at ?? (this.driveIsHeight ? limits.still : isWidth(movement.drive.measure) ? limits.stillWidth : limits.stillAngle);
     this.facingOnly = movement.rules.some((r) => (r.read.kind === "spread" || r.read.kind === "outward") && r.atLeast !== undefined);
     this.drivesAlone = movement.startPosition === "held all through the rep";
     this.fromPosition = movement.startPosition === "left as the rep begins";

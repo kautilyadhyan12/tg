@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 28,
+  "version": 29,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -217,6 +217,12 @@
     { "id": "pull_to_chest", "when": "rule", "wordings": ["Pull the bar up to your upper chest to count.", "Pull it up to your upper chest to count."] },
     { "id": "name_plank", "when": "name", "wordings": ["Plank."] },
     { "id": "name_lying_ez_bar_triceps_extension", "when": "name", "wordings": ["Lying easy bar triceps extension."] },
+    { "id": "name_machine_chest_fly", "when": "name", "wordings": ["Machine chest fly."] },
+    { "id": "name_machine_chest_press", "when": "name", "wordings": ["Machine chest press."] },
+    { "id": "how_machine_chest_fly", "when": "rule", "wordings": ["Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly."] },
+    { "id": "how_machine_chest_press", "when": "rule", "wordings": ["Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly."] },
+    { "id": "handles_together", "when": "rule", "wordings": ["Bring the handles together to count.", "Bring your hands closer together to count."] },
+    { "id": "push_further", "when": "rule", "wordings": ["Push until your arms are almost straight to count.", "Push the handles further forward to count."] },
     { "id": "name_barbell_power_snatch", "when": "name", "wordings": ["Barbell power snatch."] },
     { "id": "name_barbell_squat_snatch", "when": "name", "wordings": ["Barbell squat snatch."] },
     { "id": "name_dumbbell_squat_snatch", "when": "name", "wordings": ["Dumbbell squat snatch."] },

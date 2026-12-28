@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkedMistakeSchema, exerciseCameraSchema, exerciseFileSchema, mistakeMark, type CheckedMistake } from "@app/shared/movement";
 import { FORM_SEEN_FOR, MATCH_LIMITS, checkedOf, formOf, parseExercise, type FormFrame } from "../src/index.js";
+import type { Video } from "../scripts/bodyCheck.js";
 import { formRows } from "../scripts/formCheck.js";
 import { proofVideos, readExercise, readMovement, runMovement } from "../scripts/movementCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
@@ -18,6 +19,9 @@ import { countOf } from "../scripts/videoCounts.js";
 const SQUAT = readMovement("squat");
 const EXERCISE = readExercise("squat");
 const VIDEOS = proofVideos();
+/** Played from a copy of its pictures, so that what was read of it goes when it is done (as `proofTable` plays each other movement's
+ *  video, 54n-ii): kept for every video at once it came to 4.1 GB of a test's 4 with the machine chest videos (54n-iii). */
+const once = (video: Video): Video => ({ ...video, frames: [...video.frames] });
 
 describe("the worst thing: nobody squatting properly is told to change their form", () => {
   const rows = formRows(SQUAT, EXERCISE, [], VIDEOS);
@@ -36,8 +40,7 @@ describe("the worst thing: nobody squatting properly is told to change their for
 
   it("52b-ii-b's worst thing: on no video Kd's folders hold, as filmed, is any rep told \"Keep your chest up.\"", () => {
     expect(VIDEOS.length).toBe(countOf("proof videos"));
-    // Played from a copy of its pictures, so that each video's reading is let go: kept for all 314 at once they passed Node's 4 GB (54t-iii).
-    const told = VIDEOS.flatMap((v) => runMovement(SQUAT, { ...v.video, frames: [...v.video.frames] }, EXERCISE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${((r.start - 1000) / 1000).toFixed(1)} s`));
+    const told = VIDEOS.flatMap((v) => runMovement(SQUAT, once(v.video), EXERCISE).reps.filter((r) => r.verdict === "refused").map((r) => `${v.video.label} ${((r.start - 1000) / 1000).toFixed(1)} s`));
     expect(told).toEqual([]);
   });
 
@@ -63,7 +66,7 @@ describe("a mistake is judged only inside a counted rep", () => {
     const others = VIDEOS.filter((v) => v.entry.movement !== "squat");
     expect(others.length).toBeGreaterThan(50);
     for (const v of others) {
-      const run = runMovement(SQUAT, v.video, EXERCISE);
+      const run = runMovement(SQUAT, once(v.video), EXERCISE);
       if (v.entry.open === undefined) expect(run.count, v.video.label).toBe(0);
       expect(run.reps.filter((r) => r.verdict !== "counted" && r.form.length > 0), v.video.label).toEqual([]);
     }

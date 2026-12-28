@@ -23,6 +23,8 @@ const PINS = [
   ["incline_dumbbell_chest_fly", 3, "084b813e477e74492600a4c381616e8086afcd1e48891cb84c8b42999a14a6e4"],
   ["incline_dumbbell_triceps_extension", 4, "43cffdd451888eca7c2cfe60786c0c3552cfd0a3f514705d2a5b578679095eb9"],
   ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
+  ["machine_chest_fly", 1, "efa1992b9c2e02d03ff894ad54a00ca838ee21655c689f9133ce36f987fa0521"],
+  ["machine_chest_press", 1, "b05d8d17ea37053637c0111fa873617b34cd16eeafe446b0cbf6d6afa5c0257b"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {
@@ -33,7 +35,7 @@ describe("each camera file's version is raised whenever it or its movement chang
   it("every exercise's file is pinned here or beside its own tests", () => {
     const tests = readdirSync(import.meta.dirname).filter((f) => f.endsWith(".test.ts")).map((f) => readFileSync(join(import.meta.dirname, f), "utf8")).join("\n");
     const ids = readdirSync(EXERCISES).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -".json".length));
-    expect(ids.length).toBeGreaterThanOrEqual(77);
+    expect(ids.length).toBeGreaterThanOrEqual(79);
     expect(ids.filter((id) => !tests.includes(madeOf(id)))).toEqual([]);
   });
 });

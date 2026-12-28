@@ -2,11 +2,13 @@
 // counts, then the same rep with exactly one thing changed, which each rule alone must refuse, by its own name and in
 // its own way ("short" with its reason for how far, silence for what kind, nothing decided for what was not seen).
 // A table over every class of case, as CLAUDE.md §4 asks of a rule that thresholds.
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { engineSetSummarySchema, movementSchema, type ExerciseCamera } from "@app/shared/movement";
+import { engineSetSummarySchema, movementFileSchema, movementSchema, type ExerciseCamera } from "@app/shared/movement";
 import { KP } from "@app/shared/movement";
 import { MATCH_LIMITS, MEASURE_LIST, MovementMatcher, SetRecord, parseMovement, type MeasureName, type MeasuredBody, type Reading, type SteadyBody, type SteadyPoint } from "../src/index.js";
-import { readExercise, readMovement } from "../scripts/movementCheck.js";
+import { MOVEMENTS, readExercise, readMovement } from "../scripts/movementCheck.js";
 
 const SQUAT = readMovement("squat");
 const EXERCISE = readExercise("squat", SQUAT);
@@ -430,16 +432,32 @@ describe("a movement file the engine cannot use rightly is refused before it is 
     expect([depth?.short, chest?.unseen]).toEqual(["Go lower to count.", "Keep your whole body in view."]);
   });
 
+  it("every rule set from its form standard says that standard's own number", () => {
+    // 54n-iii, round one, L5: a line lowered to 40 by hand still said it was set from 45.
+    const told = readdirSync(MOVEMENTS).flatMap((f) => {
+      const m = movementFileSchema.parse(JSON.parse(readFileSync(join(MOVEMENTS, f), "utf8")));
+      if (m.counting === "hold" || m.counting === "timed only") return [];
+      return m.rules.flatMap((r) => {
+        const words = /from (?:its|the form) standard, (-?[\d.]+)/.exec(r.from);
+        return words === null ? [] : [{ at: `${m.name}, ${r.name}`, says: Number(words[1]), is: r.standard?.at }];
+      });
+    });
+    expect(told.length).toBeGreaterThan(100);
+    expect(told.filter((x) => x.says !== x.is)).toEqual([]);
+  });
+
   it("refuses a time read at the bottom", () => {
     const pace = { name: "pace", role: "match", at: "bottom", read: { kind: "time" }, atLeast: 0.3, seen: "always", unseen: "Keep your whole body in view.", from: "a test of the file's shape" };
     expect(movementSchema.safeParse({ ...SQUAT, rules: [...SQUAT.rules, pace] }).success).toBe(false);
     expect(movementSchema.safeParse({ ...SQUAT, rules: [...SQUAT.rules, { ...pace, at: "rep" }] }).success).toBe(true);
   });
 
-  it("refuses a drive on anything but a height or an angle, a rise on anything but a height, and apart on anything but left against right", () => {
-    // Since 52c-ii a drive may be an angle (the sit-up's trunk lean), never a width or a left-against-right measure.
-    expect(() => parseMovement({ ...SQUAT, drive: { measure: "feet apart", toward: "lower" } })).toThrow(/not a height or an angle/);
-    expect(() => parseMovement({ ...SQUAT, drive: { measure: "knees, left against right", toward: "lower" } })).toThrow(/not a height or an angle/);
+  it("refuses a drive on anything but a height, an angle or a width, a rise on anything but a height, and apart on anything but left against right", () => {
+    // Since 52c-ii a drive may be an angle (the sit-up's trunk lean), and since 54n-iii how far apart two parts are (a machine fly's
+    // hands): never the hips' own line, which only a turn of the body changes, nor a left-against-right measure.
+    expect(() => parseMovement({ ...SQUAT, drive: { measure: "hips apart", toward: "lower" } })).toThrow(/not a height, an angle or a width/);
+    expect(() => parseMovement({ ...SQUAT, drive: { measure: "knees, left against right", toward: "lower" } })).toThrow(/not a height, an angle or a width/);
+    expect(() => parseMovement({ ...SQUAT, drive: { measure: "feet apart", toward: "lower" } })).not.toThrow();
     expect(() => parseMovement({ ...SQUAT, drive: { measure: "left knee", toward: "lower" } })).not.toThrow();
     expect(() => parseMovement(withRule(at("chest up"), { read: { kind: "rise", measures: ["left knee"] } }))).toThrow(/not a height/);
     expect(() => parseMovement(withRule(at("hips alike"), { read: { kind: "apart", measure: "trunk lean" } }))).toThrow(/not left against right/);
