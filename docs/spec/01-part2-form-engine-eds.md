@@ -4282,7 +4282,7 @@ front. Reported: two flies under 3 s with no whole rep. With one flyer every lin
   is the press's arm movement begun from the other end: 54o-i measures the two against each other. The fly's phone may stand about 30 degrees off facing: turned further to one side
   its open hands are read in 3D only and no rep begins (3 counted at 12 degrees more than filmed, 2 at 14, none from 16; the other way 3 still at 40). A press with the hands nearer than about 31 cm or
   wider than about 75 (0.7 and 1.7 of a trunk of 44 cm) counts nothing and is told nothing. After a full first rep, reps that stop well short of the start run together and are told nothing, as in
-  every movement (the matcher's quarter rule): a press 25 degrees or more short of the chest, a fly 0.5 of a trunk or more short of open.
+  every movement (the matcher's quarter rule): a press about 30 degrees or more short of the chest, a fly 0.5 of a trunk or more short of open.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push

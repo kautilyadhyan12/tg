@@ -1136,7 +1136,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54n. **Pressing from a bench** (exercise folder 2)**:**
         - 54n-i. [x] **Bench presses** — merged 2026-12-13 (PR #808).
         - 54n-ii. [x] **The dumbbell chest flies** (2: decline, incline) — merged 2026-12-22 (PR #875).
-        - 54n-iii. [ ] **The machine chest fly and the machine chest press** (2; `rulings/2026-12-22-54n-ii.md`), and a spoken line for where the decline fly's phone goes.
+        - 54n-iii. [x] **The machine chest fly and the machine chest press** (2) — merged 2026-12-28 (PR #927).
     - 54o. **Pulling** (exercise folder 2)**:**
         - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
         - 54o-ii. [ ] **Pulls from above** (4): lat pulldown, reverse-grip, straight-arm, cable face pull.
