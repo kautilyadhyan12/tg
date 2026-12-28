@@ -1,5 +1,5 @@
 {
-  "version": 29,
+  "version": 30,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3179,6 +3179,60 @@
       "sha256": "61484e9bd36a859d1bcdbf2afdfcc6e8eb44f75e0e8ca5ec87d0a2a7f0622a7e",
       "seconds": 3,
       "lufs": -16.1
+    },
+    {
+      "file": "name_bar_facing_burpee_1.m4a",
+      "words": "Bar-facing burpee.",
+      "heard": "Bar Facing Burpee",
+      "by": "ggml-base.en",
+      "sha256": "0f68bb46872ba1d0273450b01cc65f8e64b14ddd05eebd913f355e8c08680d52",
+      "seconds": 1.51,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_bar_facing_burpee_1.m4a",
+      "words": "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
+      "heard": "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
+      "by": "ggml-base.en",
+      "sha256": "aa01dbc1f5da1611d3b7536c63997a15139a23c8caa3ba162282bc288a3b1515",
+      "seconds": 5.93,
+      "lufs": -16.1
+    },
+    {
+      "file": "chest_to_floor_1.m4a",
+      "words": "Lower your chest to the floor to count.",
+      "heard": "Lower your chest to the floor to count.",
+      "by": "ggml-base.en",
+      "sha256": "2aed816d5434f6d052776d56b9733e3b3a6f3781a22c8110bccaae4c6bf68111",
+      "seconds": 2.01,
+      "lufs": -16.1
+    },
+    {
+      "file": "chest_to_floor_2.m4a",
+      "words": "Take your chest all the way to the floor to count.",
+      "heard": "Take your chest all the way to the floor to count.",
+      "by": "ggml-base.en",
+      "sha256": "f7d45bb74728fc9d4e015277ac61ac64b75f2af72f34739ef644a924e275b232",
+      "seconds": 2.8,
+      "lufs": -16.1
+    },
+    {
+      "file": "jump_over_bar_1.m4a",
+      "words": "Jump over the bar with both feet to count.",
+      "heard": "Jump over the bar with both feet to count.",
+      "by": "ggml-base.en",
+      "sha256": "8de9858df354078c559d86f5c6cffc11dcb0a1ac94468fa195845f2e40a4557b",
+      "seconds": 2.61,
+      "lufs": -16.1
+    },
+    {
+      "file": "jump_over_bar_2.m4a",
+      "words": "Finish with a two-foot jump over the bar to count.",
+      "heard": "Finish with a two foot jump over the bar to count.",
+      "by": "ggml-base.en",
+      "sha256": "b421c20ed5461f2a6fc263259b802ac5c99271ba6954dca810c035220422aca3",
+      "seconds": 3.06,
+      "lufs": -16.2
     }
   ]
 }

@@ -68,6 +68,22 @@
    "kept": "747d56ed458085f8a4d930b9b72380dd0a71bd04f948c131dfb2f543f1bafe3c",
    "pictures": "3c55f5fe754ae3fe5bb31cca8e64cbedab152ffd53b9c61189515e66988dd36c"
   },
+  "burpee_bar_facing_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "ba4c8a870ac306566263e800c03703f1bcf6de3a0a737e52c2b7c6a88ee3879a",
+   "pictures": "abe29a19d65b470da375b1f07e8295e6575654a26d09d7b709e0b8e8e40fb511"
+  },
+  "burpee_bar_facing_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "bcba7fa6d6e6c6816dbc93ea2f6ebc527b9da387c1182304ddbed0f6bb4b8266",
+   "pictures": "8915f18f7bdb02c25bc72621d319d0a341fa3dc9fd4ffce28bdb465bacf94415"
+  },
+  "burpee_bar_facing_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "c20df6c898cde397f68e5c1ea23463c8f8e21397335a477f705abd9e3ab93930",
+   "pictures": "c305ff288f0c7ee7495c1d2cbc3549d3f4da907d562da8f9803a68f19b4479b3"
+  },
+  "burpee_bar_facing_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "8e08112ca3fa8c0c2b502269851a8153e70418f4b546c986d0a10ae462015a8a",
+   "pictures": "242b193548021897f4df8f53ed892c9cf97de3f6a85bb2c4e040b8d00dbd11a0"
+  },
   "calf_raise_dumbbell.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "6ae8925d551043f612c2a21cb1262abe8568e41b7caa904de31d733e86510ff1",
    "pictures": "4c6cb83137a22ff4a8be390c63fa6892ff3a0f273cc7cad63b360292715b4a0b"

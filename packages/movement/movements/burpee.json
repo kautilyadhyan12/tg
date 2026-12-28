@@ -1,0 +1,191 @@
+{
+  "format": 1,
+  "name": "burpee",
+  "counting": "fast rhythm",
+  "phone": "On the floor or a low stand, 3 to 4 metres away, side-on, at the end of the bar, with room in the picture on both sides of it.",
+  "after": {
+    "ms": 8000,
+    "standing": [
+      {
+        "read": {
+          "kind": "value",
+          "measures": [
+            "trunk lean"
+          ]
+        },
+        "atMost": 30,
+        "from": "Standing up, not bent over with the hands on the knees, which leans the trunk 45 degrees and more: a person at rest so has not finished getting up."
+      }
+    ],
+    "from": "How long a person may stand upright between getting up and jumping: Kd's four people take up to 1.3 s (measured 2026-12-28), and a tired one catches their breath first. The rep is judged as they land; one never jumped is judged at the end of this, or as they go down again."
+  },
+  "longest": {
+    "ms": 30000,
+    "from": "A tired person rests on the floor or bent over before getting up; Kd's four take 1.0 to 2.2 s from half way down to back up (measured 2026-12-28), and the matcher's own 15 s would refuse a rest."
+  },
+  "travels": {
+    "ms": 10000,
+    "from": "A burpee over a bar carries the person about 2 m, from lying on one side of it to lying on the other, further than the lock's room round one place (0.95 m). Two burpees, there and back, take under 10 s."
+  },
+  "drive": {
+    "measure": "shoulders up the picture",
+    "toward": "lower",
+    "read": "either"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "hips height"
+        ]
+      },
+      "atLeast": 0.6,
+      "from": "On the feet, not lying or sitting: the hips at least 0.6 of a leg above the floor, the push press's line (54s-i)."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "wrists height"
+        ]
+      },
+      "atLeast": 0.5,
+      "from": "The hands off the floor: at least half a leg above it. Nothing is asked of the trunk or the knees: between two burpees Kd's man in grey never stands upright, his trunk 40 degrees and more forward (measured 2026-12-28)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 0.7,
+      "seen": "always",
+      "standard": {
+        "at": 0.7,
+        "room": "none",
+        "source": "The shoulders sink at least as far as putting the hands on the floor takes them: standing they are about 1.6 of a leg up, bent over the bar 1.35, and over straight arms on the floor 0.65 (Kd's four people, measured 2026-12-28), so 0.7. Whether the chest went on down to the floor is \"chest down\"."
+      },
+      "short": "Go lower to count.",
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.7 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 1.33."
+    },
+    {
+      "name": "chest down",
+      "role": "count",
+      "at": "reached",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "shoulders over hands"
+        ]
+      },
+      "atMost": 0.44,
+      "seen": "always",
+      "standard": {
+        "at": 0.44,
+        "room": "none",
+        "source": "The research file: lower the chest and thighs to the floor; not touching it is a fault. Half way from the shoulders over the hands with the chest on the floor, 0.26 of a leg at the most (Kd's four people, as filmed and replayed, measured 2026-12-28), to over straight arms, 0.62: a plank never reaches it."
+      },
+      "short": "Lower your chest to the floor to count.",
+      "shortAlways": true,
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.44 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.26."
+    },
+    {
+      "name": "jump",
+      "role": "count",
+      "at": "after the bottom",
+      "read": {
+        "kind": "hop",
+        "points": "feet"
+      },
+      "atLeast": 0.16,
+      "seen": "always",
+      "standard": {
+        "at": 0.16,
+        "room": "none",
+        "source": "The research file: both feet leave the floor together and clear the bar. Half way from a step or a shuffle over it, which leaves one foot down, 0, to the lowest of Kd's four people's jumps as filmed, 0.31 m, Bar-Facing Burpee3's, whose video sets no number of its own (measured 2026-12-28). The camera does not see the bar."
+      },
+      "short": "Jump over the bar with both feet to count.",
+      "shortAlways": true,
+      "unseen": "Keep your whole body in view.",
+      "from": "Set by movement-check from the form standard, 0.16 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.33."
+    },
+    {
+      "name": "trunk level",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atLeast": 50,
+      "seen": "when-seen",
+      "standard": {
+        "at": 50,
+        "room": "none",
+        "source": "Lying face down, not bent over: a squat leans its trunk under 40 degrees at its bottom on Kd's videos, and his four burpeers' reads 77 or more there, as filmed and replayed (measured 2026-12-28). Below half way, since from a phone half turned a lying trunk points partly at the lens and reads more upright than it is."
+      },
+      "from": "Set by movement-check from its standard, 50 (its source beside it), used as it is. The people's furthest rep reads 80.16."
+    },
+    {
+      "name": "not head down",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 135,
+      "seen": "when-seen",
+      "standard": {
+        "at": 135,
+        "room": "none",
+        "source": "Lying, not bent over with the head below the hips: half way from lying level, 90 degrees from upright, to upside down, 180. Kd's four burpeers' trunks read 100 at the most there, as filmed and replayed, and 115 with the phone 24 degrees round (measured 2026-12-28); a man bending down to pick up his phone, 168."
+      },
+      "from": "Set by movement-check from its standard, 135 (its source beside it), used as it is. The people's furthest rep reads 85.39."
+    },
+    {
+      "name": "legs back",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "least",
+        "measures": [
+          "left shin lean",
+          "right shin lean"
+        ]
+      },
+      "atLeast": 67,
+      "seen": "when-seen",
+      "standard": {
+        "at": 67,
+        "room": "none",
+        "source": "The legs stretched out behind, both shins far from upright: half way from the most any other exercise's two shins lie back at such a bottom, 57 degrees (a thruster with a caption over his legs; a squat 50), to the least of Kd's four burpeers', 78, as filmed and replayed (measured 2026-12-28)."
+      },
+      "from": "Set by movement-check from its standard, 67 (its source beside it), used as it is. The people's furthest rep reads 102.73."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "met": "chest down",
+      "from": "A rep counts only with \"chest down\" met, the movement's whole way, so every counted rep has all of it."
+    },
+    "back": null,
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": []
+  }
+}

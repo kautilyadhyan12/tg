@@ -4706,6 +4706,61 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
   power snatch and Catalyst Athletics' on the snatch balance, BarBend's on a missed snatch and the NSCA's on lowering the dumbbell; ExRx's refuse a reader without a browser and are not named. Starters: the Barbell
   Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance, one for each movement.
 
+**As built, the bar-facing burpee (54u, 2026-12-28; `rulings/2026-12-28-54u.md`).** Kd's crossfit folder Bar-Facing Burpee, one exercise on
+a movement of its own (`movements/burpee.json`), with its camera file of its research file's every mistake and its how-to
+(`exercises/bar_facing_burpee.json`, 10; voice lines version 30, Kd's recording). The first camera job (§12.4): no Library page, picture or
+clip; it waits for a page job (`waitingForPage.ts`) and is its movement's free exercise. Its reference is its clip's source, Bar-Facing
+Burpee4, side on from the end of the bar. **The videos:** four, all new, each counted by eye from 16 pictures drawn with the model's points:
+11 burpees of 4 men, all side on. The folder held six; Kd took two out that day, and nothing is kept of them, so no video is filmed from
+half in front.
+- **The shoulders' place on the picture is the drive** (`shoulders up the picture`, a new measure for every movement; toward lower,
+  "either"): a person who stands filling an upright phone's picture lies down with their feet out of the side of it, and no height over the
+  floor is read without a foot. Counted from the picture's middle, not its top as the hips' place is, so a body's size misread in a fast
+  turn moves it little.
+- **Nobody stands still, and one of the four never stands upright:** a burpee starts on the feet with the hands off the floor (the hips 0.6
+  of a leg up, the hands 0.5), read on the move as a squat jump's is, with no floor line asked of a drive that stands on none.
+- **Its lines,** each from a stated reason, never fitted: depth, the shoulders down 0.7 of a leg, where hands on the floor put them ("Go
+  lower to count.", hardly ever said: a rep that never got so low was no burpee, and is another movement with no word, below); **chest
+  down**, the shoulders within 0.44 of a leg of the hands (`shoulders over hands`, new: 0.05 to 0.26 on the floor, 0.62 over straight arms;
+  "Lower your chest to the floor to count."); **the jump**, 0.16 m ("Jump over the bar with both feet to count."); and, another movement and
+  silent, the trunk 50 to 135 degrees from upright (never head down, as somebody who bends to pick up their phone) and both shins 67 or more
+  at the bottom (his four's 78 at the least; the most of any other exercise 57).
+- **What every movement may use:** a **hop** that ends a rep: how far both ankles rise over the line from where they left the floor to where
+  they land, once the person is up, whatever the feet did before. An ankle the camera loses lies between where it was read before and after,
+  so a step's standing foot stays down; one it never read on one side of the hop leaves the other to count only as far as the hips rose with
+  it. Where no foot was seen to stay down for longer than a break, the camera may have missed the jump, and says so, never that there was
+  none. `reached`, the furthest a rep went anywhere it was down; `shortAlways`, a rule told however little of it was done, since somebody
+  who steps over the bar has not half jumped it. A rep that ends in a hop is judged as the person lands. It waits for their jump for 8 s of
+  standing upright (`after.standing`), and bent over, hands on the knees, for as long as the rep may last, 30 s: tired people rest there
+  first. Only a rep that has been the movement until then is waited for, as low as it asks and breaking no rule that says it was another:
+  any other is judged another movement, with no word, as soon as the person is up, so squats done with the burpee chosen are three other
+  movements in a row and the member is told how to do a burpee (98 of 100 such kept sets). One never jumped is told so at the end of that
+  wait, or as they go down again.
+- **`travels`, for a movement that carries the person about (the burpee alone):** the lock gives a person 0.95 m round one place, and a
+  burpee moves the trunk about 2 m. Lost for a picture or two (0.25 s, not counting the time somebody passes in front of them), they are
+  found again anywhere they were followed in the last 10 s, and nobody who comes there later is. Without it one man was somebody else for
+  the rest of his set under three replays. Every other movement's lock is as it was.
+- **The report's range** is whole for every counted burpee (`quality.range.met`): it counts only with the chest on the floor, and how low
+  the shoulders lie on the picture beside another rep's says where the phone stands.
+- **Measured:** as filmed each set counts by eye, nothing marked, the coach saying only the count, with each person left out too; under
+  every replay that must hold, but one row; from a phone on the floor at six leans, 3 to 14.5 degrees; every point shaken 1 cm, twenty
+  draws; the phone 2 to 24 degrees further round either way. Every other movement's video counts 0 under it, and no other movement counts a
+  burpee or says a word, as filmed and under every held replay. On the phone's own reading of the four (Kd's phone, 227 s, 69 ms a picture)
+  every set counts by eye as filmed, under every held replay, under the twenty shakes and at every turn to 24 degrees. The form score: every
+  set 100, none moved.
+- **Drawn, since no video shows it:** the jumps taken out, one foot always down: 0, told to jump; six tenths of each jump: all counted;
+  stopped in the plank: not counted, told to lower the chest; the standing foot unread for up to 0.4 s of a step, as filmed, and stepped
+  over from the floor at 6 to 15 degrees: 0, on both readings; a rest bent over for 1 to 20 s before the jump: all counted; the feet hidden
+  through a jump: "Keep your whole body in view.", never that they did not jump.
+- **Limits, in plain sight:** the camera does not see the bar, so a burpee that ends in a jump on the spot counts, and landing on the bar is
+  not seen; a leap off one foot counts as a jump does. A step whose standing foot stays hidden for 0.3 s or more seen from the floor, or 0.8
+  s and more as filmed, may count: of three men's drawn steps one man's did, and another's with it hidden for 1.6 s. Lost whole for longer
+  than 0.25 s in the middle of a burpee, the person may be held as somebody else for some reps, as in every movement (the longest real loss
+  on the four videos is 67 ms); and a partner doing burpees 1.2 to 2.2 m beside them, right by the bar, read in their stead in the next
+  pictures as they are lost, can be taken for them. All four are filmed side on: turned 26 degrees and more by drawing, some reps are lost,
+  and the most a member is told is to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's
+  reading, not on the phone's (written on his video). A person lying side on needs about 4 m of width, so the phone stands 3 to 4 m away.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 **Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an
@@ -5034,7 +5089,7 @@ measurement, never read from this table.
 | 54t-i | The kettlebell swing and snatch, new | Two-Handed Kettlebell Swing (3) · One-Handed Kettlebell Swing (3) · Kettlebell Snatch (3) | 3 | 9 |
 | 54t-ii | The clean, new | Barbell Clean and Jerk (5) · Barbell Hang Power Clean (5) · Dumbbell Power Clean (3) · Barbell Sumo Deadlift High Pull (7) | 4 | 20 |
 | 54t-iii | The snatch, new | Barbell Power Snatch (2) · Barbell Squat Snatch (4) · Dumbbell Squat Snatch (5) · Barbell Snatch Balance (4) | 4 | 15 |
-| 54u | The burpee, new | Bar-Facing Burpee (6) | 1 | 6 |
+| 54u | The burpee, new | Bar-Facing Burpee (6; Kd took two out on 2026-12-28, 4 used) | 1 | 6 |
 
 Written here for their jobs: three pairs of folders read as one exercise under two names (the two Incline Barbell Bench
 Press folders; Barbell Overhead Press and Barbell Strict Shoulder Press; Dumbbell Shoulder Press standing and Dumbbell
