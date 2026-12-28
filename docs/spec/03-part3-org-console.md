@@ -8622,8 +8622,10 @@ words, buttons, permissions and Inter are §17.11's; still flat colour, no gradi
   (`consoleCss.test.js`).
 - **The ways to pay** (`PayWays`, 33c-ii) are buttons all in sight, wherever a payment, a refund or a charge asks. In a box
   each keeps its place: one that comes while the box is open goes after the others and takes no press for its first
-  second, and one that goes away stays, switched off, and is no longer the one chosen. On Sell they are one line, Terminal
-  first. Enter on one chooses it and never sends the form.
+  second, and one that goes away stays, switched off, and is no longer the one chosen, even if it comes back. The same for a
+  saved card that another has replaced, and for a Terminal picked and since unpaired: staff choose again
+  (`payFormView.js`). On Sell they are one line, Terminal first. Enter on a way, a chip or a card chooses it, the one already
+  marked too, and never sends the form.
 - **What opens is seen whole** (33c-i): a list opens where it has room, a calendar keeps seven days of 44 px and moves left
   only to stay inside its box, and a box, a question or a row just added comes into sight clear of a pinned bar
   (`floating.js`, `intoView.js`).
