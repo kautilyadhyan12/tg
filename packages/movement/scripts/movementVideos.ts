@@ -2271,6 +2271,14 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/fly_machine_5",
     movement: "machine-fly",
+    under: {
+      "seated-row": {
+        replayOpen: {
+          replays: ["8 a second"],
+          why: "54o-i: at 8 pictures a second, from in front, one arm opening is read as an elbow closing 79 degrees and coming back, and counts one row; as filmed and under every other replay none. A pec machine used with Seated Row chosen; no job yet.",
+        },
+      },
+    },
     person: "man, white vest, blue trousers, machine fly",
     view: "front",
     reps: 3,
@@ -2308,6 +2316,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     movement: "machine-fly",
     under: {
       "machine-fly": { open: "Counted 0 of 1, told nothing: side on, as the woman's (fly_machine_1): how far apart his hands are is read nowhere." },
+      "seated-row": {
+        open:
+          "54o-i: counted 1: side on, his hands together out in front and one arm then opening, the camera sees one arm held out, its elbow closing and " +
+          "coming back to the body, as a seated row's does; how far apart the hands are is read nowhere from there. Its hands meet higher than a row's, 75 to 80 " +
+          "degrees from hanging against the row's 74, but the arm comes down past that line slowly enough to be read held out. No line tried parts them " +
+          "without losing real rows. A pec machine used with Seated Row chosen; no job yet.",
+      },
     },
     person: "man, white vest, black cap, machine fly",
     view: "side",
@@ -4316,8 +4331,262 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "squat 2.0, stands 2.9, holds it there 3.8 to 7.6, dips 8.6, splits under it overhead 9.6, brings her feet together under it 10.5 to 12.4, lowers it 13.4 and puts it " +
       "on the floor 14.3 as it ends: one. Played to 13.85 s: as she lowers the bar and bends after it, fast, the plain sign of a changed body fires at 13.90.",
   },
+  // ── The rows (54o-i), two movements of their own: the bent-over row (Kd's Bent-Over Barbell Row and One-Arm Kettlebell Row folders) and the
+  //    seated row (his low row cable, seated plate loaded low row and "seated row variation look at vid"), each counted by eye from pictures
+  //    at 2 to 6 a second with the time printed on each, the model's points drawn on 8 of them, 2026-12-28. A rep is from the arm hanging or
+  //    held out straight, the elbow back, and the arm straight again. ──────────
+  {
+    file: "movement-points/row_barbell",
+    movement: "bent-over-row",
+    person: "man, black T-shirt, red shorts, barbell row",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "b1f7f3deedb90cdbdee5f9829d46708e69880005fa33dc2d93899097efef3f55",
+    seen:
+      "2026-12-28 (54o-i; Kd's Bent-Over Barbell Row2, the source of the barbell row clip members are shown; kept since 52a as another movement's): " +
+      "from his left and a little in front. Arms straight (0 to 0.6 s), bar at his belly (1.0 to 1.3), straight (1.9 to 2.4), belly (2.9 to 3.1), " +
+      "straight (4.0 to 4.4), belly (4.8 to 5.1), straight (5.8 to 6.1): three. He stands up with the bar from 6.2 s.",
+  },
+  {
+    file: "movement-points/row_barbell_3",
+    cut: [0, 4.37],
+    movement: "bent-over-row",
+    person: "man, maroon vest, barbell row",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "4748b289ae3654017c25ed41584af822ad8efeba588ae529e4164ae11c1da043",
+    seen:
+      "2026-12-28 (54o-i; Kd's Bent-Over Barbell Row3, \"Correct form\"): side on, facing right. Arms straight (0 s), bar at his belly (0.7 to 1.0), " +
+      "straight (2.0 to 2.4), belly (3.1 to 3.5) and all but straight as the picture changes to another take (4.37): two.",
+  },
+  {
+    file: "movement-points/row_barbell_1",
+    cut: [15.45, 17.5],
+    movement: "bent-over-row",
+    person: "man, black cap and vest, barbell row",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "a502f2a70834c901435b9d72f76bf1356337b36b5ed79d1e606a1efc5ffe381f",
+    seen:
+      "2026-12-28 (54o-i; Kd's Bent-Over Barbell Row1, a coach's video of many short takes; this one ticked as the right path): side on. Arms " +
+      "straight (15.5 s), bar at his belly (16.2 to 16.4), straight (17.3): one.",
+  },
+  {
+    file: "movement-points/row_barbell_1",
+    cut: [17.6, 20.0],
+    movement: "bent-over-row",
+    person: "man, black cap and vest, barbell row",
+    view: "between",
+    reps: 1,
+    sets: true,
+    sha256: "a502f2a70834c901435b9d72f76bf1356337b36b5ed79d1e606a1efc5ffe381f",
+    seen:
+      "2026-12-28 (54o-i; the same video's next take): half turned to the phone, a drawing of the back's muscles beside him. Arms straight (17.7 " +
+      "s), bar at his belly (18.7 to 18.9), straight (19.9): one.",
+  },
+  {
+    file: "movement-points/row_kettlebell_correct",
+    cut: [1.4, 4.07],
+    movement: "bent-over-row",
+    person: "woman, black cap, burgundy leggings, kettlebell row",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "fed4f1524babde8d3be1d56493ea02eeaf6e57729278bfa8ae0d8a83e01a4e5a",
+    seen:
+      "2026-12-28 (54o-i; Kd's One-Arm Kettlebell Row correct, the source of the kettlebell row clip members are shown): side on, the bell in the " +
+      "hand nearer the phone, the other on a bench. Bell at her hip (0 to 0.3 s), arm straight (1.6 to 2.1), hip (2.8 to 3.1), straight (4.0): one " +
+      "from straight to straight, played from 1.4 s. The video jumps to a wrong-form take at 4.10 s.",
+    checked: { kinds: ["camera"], why: "The camera drifts 4 cm in its 4 s, slowly." },
+  },
+  {
+    file: "movement-points/row_kettlebell_wrong",
+    cut: [1.4, 4.93],
+    movement: "bent-over-row",
+    person: "woman, black cap, burgundy leggings, kettlebell row",
+    view: "side",
+    reps: 1,
+    sets: false,
+    sha256: "89c7cb9d54ef5b5c0acc5f8965243c98fe93d4ca4c8933b46fda117d3647164b",
+    seen:
+      "2026-12-28 (54o-i; Kd's One-Arm Kettlebell Row wrong): the same woman, pulling the bell straight up to her chest, not to her hip. On its way " +
+      "up as it begins; arm straight (1.6 to 1.9 s), bell up (2.5), straight (3.6 to 3.9), up (4.5) and not yet down as it ends: one from straight " +
+      "to straight, played from 1.4 s.",
+  },
+  {
+    file: "movement-points/fresh_row_kettlebell",
+    movement: "bent-over-row",
+    person: "man, blue T-shirt, yellow shorts, kettlebell row",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "fcd4ea393923358bd344d3ec64cd55fb80e3761c4d4f9a095c36902e7537383b",
+    seen:
+      "2026-12-28 (54o-i; Kd's One-Arm Kettlebell Row1; kept since 52a as another movement's): side on, facing right, the bell in the hand nearer " +
+      "the phone, one foot forward, a play button over him to 0.4 s. Arm straight (0.2 to 1.1 s), bell at his hip (1.6 to 1.8), straight (2.4 to " +
+      "2.7), hip (3.1 to 3.4), straight (4.0 to 4.3), hip (4.7 to 4.9), straight (5.4): three.",
+  },
+  {
+    file: "movement-points/row_kettlebell_2",
+    movement: "bent-over-row",
+    person: "man, blue T-shirt, white wall, kettlebell row",
+    view: "side",
+    reps: 2,
+    sets: true,
+    sha256: "578bd4b2154f9aa5fd5aa7b9ad063fd0e2b4e9b9efde1b66b4750d6669c27fc6",
+    seen:
+      "2026-12-28 (54o-i; Kd's One-Arm Kettlebell Row2): side on, facing left, the bell in the hand nearer the phone, one foot forward, a play " +
+      "button over him to 0.6 s. Arm straight (0 to 2.1 s), bell at his hip (2.6 to 3.3), straight (4.2 to 5.2), hip (5.7 to 6.6), straight (7.2 to " +
+      "8.2) and at his hip again as the video ends (8.7 to 9.8): two.",
+  },
+  {
+    file: "movement-points/row_cable_1",
+    cut: [3.5, 14.35],
+    movement: "seated-row",
+    person: "man, blue vest, red shorts, cable row",
+    view: "side",
+    reps: 5,
+    sets: true,
+    sha256: "d987409bf948ed0eb37b98c5c29a0d7fbfbb6ed3a95fedd1605c9d7126f6cefd",
+    seen:
+      "2026-12-28 (54o-i; Kd's low row cable, the source of the cable row clip members are shown): side on, facing left, his back swinging about 70 " +
+      "degrees with each pull. After a close-up of the handle (to 1.57 s): arms out (1.7), pulled (2.6 to 2.8), out (3.6 to 4.0), pulled (4.8), out " +
+      "(5.7 to 6.2), pulled (7.1), out (8.0 to 8.4), pulled (9.2), out (10.2 to 10.6), pulled (11.4), out (12.3 to 12.7), pulled (13.5) and out " +
+      "(14.3): six. He bends his knees to put the handle down after 14.4 s.",
+  },
+  {
+    file: "movement-points/row_cable_3",
+    movement: "seated-row",
+    person: "man, black vest, grey shorts, cable row",
+    view: "side",
+    reps: 1,
+    sets: true,
+    sha256: "a26d7eee298fef1c7572cff4937e123854496756bce196acb779a56d8073d13c",
+    seen:
+      "2026-12-28 (54o-i; Kd's seated row3): side on and a little from the front, facing right. Pulled (0 to 0.7 s), arms out (2.1 to 3.3), pulled " +
+      "(4.2 to 5.1) and out (6.2 to 6.6): one from out to out.",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it slides and drifts beside him. A row is read from the arm's own angles, which a camera sliding along beside a person does not change." },
+  },
+  {
+    file: "movement-points/row_cable_wide_bar",
+    movement: "seated-row",
+    person: "man, black cap, dark gym, cable row",
+    view: "side",
+    reps: 7,
+    sets: true,
+    sha256: "ec6813d565d2ec07c176f927ef360eb84b6dc5913988f4605f392b8590781890",
+    seen:
+      "2026-12-28 (54o-i; the left half of Kd's seated row1, one man filmed twice side by side, cut apart on the laptop and never kept): facing " +
+      "right, a wide bar, elbows out, his shins below the picture. Pulled (0 to 0.4 s), then out and pulled, the pulls at 3.0, 6.0, 9.0, 12.1, " +
+      "15.1, 18.2 and 21.2 s and out again at 22.7: seven.",
+  },
+  {
+    file: "movement-points/row_cable_close_grip",
+    movement: "seated-row",
+    person: "man, black cap, dark gym, cable row",
+    view: "side",
+    reps: 7,
+    sets: true,
+    sha256: "62b76a9fd2090960aaa613b71c0bac0e15711580ca955859f4426f425d1ce013",
+    seen:
+      "2026-12-28 (54o-i; the right half of the same video): the same man, a close grip, elbows by his sides. Pulled (0 to 0.4 s), then out and " +
+      "pulled, the pulls at 3.2, 6.0, 9.3, 12.1, 15.3, 18.1 and 21.4 s and out again at 22.7: seven.",
+  },
+  {
+    file: "movement-points/row_cable_two_handles",
+    movement: "seated-row",
+    person: "man, black cap, dark gym, cable row",
+    view: "side",
+    reps: 4,
+    sets: true,
+    sha256: "55d25309ebc931b34576ddd7fac09c13aa8ed2d372181e305be7016790b80de1",
+    seen:
+      "2026-12-28 (54o-i; the top half of Kd's seated row2, the same man filmed twice one above the other, cut apart on the laptop and never kept): " +
+      "two single handles. Arms out (0 s), the pulls at 1.2, 4.7, 7.5 and 10.8 s, and out again at 12.2: four; he begins another as it ends.",
+  },
+  {
+    file: "movement-points/row_cable_rope",
+    movement: "seated-row",
+    under: {
+      "seated-row": {
+        replayOpen: {
+          replays: ["8 a second"],
+          why:
+            "54o-i: with 8 pictures a second, and some ways of dropping pictures unevenly, his third pull is lost, 3 of 4: his elbows out and high, the picture gives neither elbow " +
+            "from the arms out to the rope at his chest, and a rep begins only on the picture's own reading. As filmed, at 15 a second and shaken all four count. The " +
+            "phone answers 17 to 20 a second.",
+        },
+      },
+    },
+    person: "man, black cap, dark gym, cable row",
+    view: "side",
+    reps: 4,
+    sets: true,
+    sha256: "53f67fbd2f7957a5d5aab611d06eb86a155e9defd52a83d749e6a33c49504dd6",
+    seen:
+      "2026-12-28 (54o-i; the bottom half of the same video): the same man, a rope, elbows high and out. Arms out (0 s), the pulls at 1.4, 5.0, 7.8 " +
+      "and 11.2 s, and out again at 12.4: four.",
+  },
+  {
+    file: "movement-points/row_plate_1",
+    cut: [0, 12.65],
+    movement: "seated-row",
+    person: "man, grey vest, black cap, Technogym plate row",
+    view: "side",
+    reps: 4,
+    sets: true,
+    sha256: "d03d0da6326e8289d5368df2bc0432b3a856551be0043bf508f5a2c962632b98",
+    seen:
+      "2026-12-28 (54o-i; Kd's seated plate loaded low row1): side on, facing left, his chest at the pad, the big plate over his head. Pulled (0 to " +
+      "0.6 s), out (1.7 to 2.2), then the pulls at 2.7, 4.9, 7.2 and 10.3 s, each out again after, the last at 11.9 to 12.6: four. A fifth is not yet all the way out as the video jumps to another take (14.37 s).",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it slides and drifts beside him. A row is read from the arm's own angles, which a camera sliding along beside a person does not change." },
+  },
+  {
+    file: "movement-points/row_plate_2",
+    cut: [0, 6.83],
+    movement: "seated-row",
+    person: "man, black vest, brown shorts, plate row",
+    view: "between",
+    reps: null,
+    sets: false,
+    sha256: "d0f80d97549fe6ed781d6dbaaa97ba8b426048c4a508af5cb5e31a413420b68c",
+    seen:
+      "2026-12-28 (54o-i; Kd's seated plate loaded low row2): from behind him and to his right, the camera walking round him and back (it slides up " +
+      "to 10 cm a second from 3.8 s) and then jumping to another take (6.87 s). A moving camera, reported, never judged.",
+  },
+  {
+    file: "movement-points/row_plate_3",
+    movement: "seated-row",
+    person: "man, black hoodie, maroon shorts, plate row",
+    view: "side",
+    reps: 3,
+    sets: true,
+    sha256: "375bcca73efa3e5a91c69e7d9fcc1bb3b710c0d20df7d7cffa3b5e4bbc18e03b",
+    seen:
+      "2026-12-28 (54o-i; Kd's seated plate loaded low row3, the source of the plate-loaded row clip members are shown): side on, facing left, the " +
+      "big plate over his face with the arms out. Pulled (0 to 0.5 s), out (1.5 to 1.9), pulled (2.6), out (3.7 to 4.1), pulled (4.6 to 4.8), out " +
+      "(5.9 to 6.4), pulled (6.9) and out (8.0 to 8.6): three; he begins another as it ends.",
+    checked: { kinds: ["fade", "camera"], why: "A phone held by hand: it slides and drifts beside him. A row is read from the arm's own angles, which a camera sliding along beside a person does not change." },
+  },
+  {
+    file: "movement-points/row_plate_4",
+    cut: [0, 16.2],
+    movement: "seated-row",
+    person: "man, black T-shirt, green machine, plate row",
+    view: "side",
+    reps: 5,
+    sets: true,
+    sha256: "189f865faec1796c49999339e68fbc710513fec824b46fb21c02266e6b5bca5f",
+    seen:
+      "2026-12-28 (54o-i; Kd's seated plate loaded low row4): side on, facing left, a play button over him to 0.4 s. Arms out (0 s), pulled (1.0), " +
+      "out (2.1 to 3.1), pulled (4.0), out (4.9 to 6.0), pulled (6.8), out (7.5 to 8.9), then he sits back with his arms all but straight to show " +
+      "the start (9.2 to 10.4), out (11.0 to 11.6), pulled (12.1), out (13.2 to 14.2), pulled (14.8) and out (15.7 to 16.2): five.",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it slides and drifts beside him. A row is read from the arm's own angles, which a camera sliding along beside a person does not change." },
+  },
   // ── Every other movement: 0 and silence ──────────────────────────────────────────────────────────────
-  other("movement-points/row_barbell", "barbell row", "side", "A bent-over barbell row."),
   {
     file: "movement-points/split_squat_smith",
     floor: true,
@@ -4493,7 +4762,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   other("movement-points/halo_kettlebell", "kettlebell halo", "front", "A kettlebell halo."),
   other("movement-points/halo_plate", "weight-plate halo", "front", "2026-12-02 (54d), 16 frames drawn: Kd's Weight-Plate Halo, the one woman facing the phone, the plate circled round her head with her elbows bent, its sides at her chest between circles."),
   other("body-points/bicycle_crunch_reference", "Kd's bicycle crunch", "side", "Kd's bicycle crunch reference, on the floor."),
-  other("movement-points/fresh_row_kettlebell", "fresh: one-arm kettlebell row, one", "side", "Fresh: a one-arm kettlebell row."),
   other("movement-points/fresh_step_up_dumbbell_0", "fresh: woman rowing a dumbbell by a box", "side", "Fresh (Kd's first Dumbbell Step-Up.mp4, no longer in his folder): a woman bent over beside a box rowing a dumbbell with one arm for most of it, stepping a foot onto the box in its last second."),
   {
     file: "movement-points/fresh_split_squat_smith_0",
@@ -4552,10 +4820,13 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   floorOther("usual_v02", "floor", "front", "The phone on the floor, upright: he stands and turns round slowly."),
   { ...floorOther("usual_v03", "floor", "front", "The phone on the floor, on its long side: he stands and turns round."), under: { curl: { replayOpen: { replays: ["slower", "twice as slow"], why: "He stands and turns round, an arm swinging up 116 degrees with the elbow bent: played 1.5 or 2 times as slowly it lasts a curl's time and counts 1. No job yet (54m-i's handoff, for Kd)." } } } },
   { ...floorOther("usual_v05", "floor", "front", "The phone on the floor, upright: he sits cross-legged and turns round."), under: { curl: { open: "Counted 2 under the curl: sitting cross-legged on the floor he raises a hand to his chin twice, the forearm rising 93 and 132 degrees with the upper arm still, his legs hidden: a curl's movement with no weight (54m-i's limit, no job yet (its handoff, for Kd): the camera cannot see a weight in the hand)." } } },
-  floorOther("usual_v06", "floor", "side", "The phone on the floor, on its long side: on all fours, he turns round."),
+  {
+    ...floorOther("usual_v06", "floor", "side", "The phone on the floor, on its long side: on all fours, he turns round."),
+    under: { "bent-over-row": { told: "54o-i: under the bent-over row with the phone tilted 15 degrees right, getting up off all fours, bent over with one arm hanging, the arm goes back 46 degrees and out of sight (38.0 to 38.8 s): told \"Keep your upper body in view.\" once, never counted; as filmed and under every other replay nothing is said." } },
+  },
   {
     ...floorOther("usual_v07", "floor", "side", "The phone on the floor, on its long side: he lies on the floor, raises a leg, sits up."),
-    under: { curl: { replayOpen: { replays: ["twice as slow"], why: "Sitting up from the floor a forearm rises 134 degrees with the elbow bent: played twice as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." } } },
+    under: { "bent-over-row": { told: "54o-i: under the bent-over row done twice as slowly, bent over as he lets himself down to the floor (4.9 to 7.5 s) one arm goes back 41 of the row's 50 degrees: told \"Pull your elbows further back to count.\" once, never counted; as filmed and under every other replay nothing is said." }, curl: { replayOpen: { replays: ["twice as slow"], why: "Sitting up from the floor a forearm rises 134 degrees with the elbow bent: played twice as slowly it counts 1. No job yet (54m-i's handoff, for Kd)." } } },
     movement: "sit-up",
     reps: 2,
     seen:

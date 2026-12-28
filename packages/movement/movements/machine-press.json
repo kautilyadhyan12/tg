@@ -131,6 +131,35 @@
       "from": "Set by movement-check from its standard, 10 (its source beside it), used as it is. The people's furthest rep reads 47.81."
     },
     {
+      "name": "arms end near level",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 74,
+      "seen": "when-seen",
+      "standard": {
+        "at": 74,
+        "room": "none",
+        "source": "Not fitted: half way between the highest a seated row holds the upper arms with the arms out, 70 from hanging (54o-i), and the lowest a machine press ends with them, 78. Until then the way back of a seated row, its hands both seen, was counted as a press (14 of Kd's 22 cable rows filmed from the side and a little in front)."
+      },
+      "only": {
+        "read": {
+          "kind": "value",
+          "measures": [
+            "straighter elbow"
+          ]
+        },
+        "atLeast": 125,
+        "from": "Asked only of a rep whose arms came almost straight, \"arms almost straight\"'s own line: a press stopped short has not brought the upper arms up yet, and is told how to make it count."
+      },
+      "from": "Set by movement-check from its standard, 74 (its source beside it), used as it is. The people's furthest rep reads 79.32."
+    },
+    {
       "name": "hands stay up",
       "role": "match",
       "at": "bottom",

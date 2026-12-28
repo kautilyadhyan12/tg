@@ -112,26 +112,47 @@ export function drawn(frames: Frames, move: (world: World, bend: number, down: V
   });
 }
 
+/** The body above the hips turned by `degrees` about the line through them, further from upright or nearer it, as far as `bendBy` says;
+ *  the arms turned with it, or only carried by their shoulder, still pointing where they did (`arms`: a weight hangs straight down). */
+function trunkTurned(degrees: Size, towards: "level" | "upright", bendBy: (world: World) => number, arms: "turned" | "carried" = "turned") {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, bend, down, t) => {
+        const l = world[HIP[0]];
+        const r = world[HIP[1]];
+        const ls = world[11];
+        const rs = world[12];
+        if (l === undefined || r === undefined || ls === undefined || rs === undefined) return world;
+        const hips = middle(l, r);
+        const axis = unit(minus(r, l));
+        if (axis === null) return world;
+        const trunk = minus(middle(ls, rs), hips);
+        const up = times(down, -1);
+        const radians = (degrees(t) * bend * Math.PI) / 180;
+        const leanOf = (a: number): number => angle(plus(up, hips), hips, turnedAbout(plus(hips, trunk), hips, axis, a));
+        const way = leanOf(radians) >= leanOf(-radians) === (towards === "level") ? 1 : -1;
+        const shoulderOf = (i: number): number | null => (arms === "turned" ? null : ([0, 1] as const).flatMap((s) => (i === ELBOW[s] || HAND[s].some((h) => h === i) ? [SHOULDER[s]] : []))[0] ?? null);
+        return world.map((w, i): V3 => {
+          if (!ABOVE_HIPS.includes(i)) return [w[0], w[1], w[2]];
+          const by = shoulderOf(i);
+          const shoulder = by === null ? undefined : world[by];
+          return shoulder === undefined ? turnedAbout(w, hips, axis, way * radians) : plus(w, minus(turnedAbout(shoulder, hips, axis, way * radians), shoulder));
+        });
+      },
+      bendBy,
+    );
+}
+
 /** Leaning further forward by `degrees` at the bottom. */
 export function leanForward(degrees: Size) {
-  return (frames: Frames): MovementFrame[] =>
-    drawn(frames, (world, bend, down, t) => {
-      const l = world[HIP[0]];
-      const r = world[HIP[1]];
-      const ls = world[11];
-      const rs = world[12];
-      if (l === undefined || r === undefined || ls === undefined || rs === undefined) return world;
-      const hips = middle(l, r);
-      const axis = unit(minus(r, l));
-      if (axis === null) return world;
-      const trunk = minus(middle(ls, rs), hips);
-      const up = times(down, -1);
-      const radians = (degrees(t) * bend * Math.PI) / 180;
-      // The way that leans the trunk further from upright.
-      const leanOf = (a: number): number => angle(plus(up, hips), hips, turnedAbout(plus(hips, trunk), hips, axis, a));
-      const way = leanOf(radians) >= leanOf(-radians) ? 1 : -1;
-      return world.map((w, i): V3 => (ABOVE_HIPS.includes(i) ? turnedAbout(w, hips, axis, way * radians) : [w[0], w[1], w[2]]));
-    });
+  return trunkTurned(degrees, "level", bendOf);
+}
+
+/** Standing up by `degrees` as the arm pulls (54o-i, a bent-over row): the trunk comes nearer upright as the elbow bends, the arms
+ *  carried with the shoulders. */
+export function standUpPulling(degrees: Size) {
+  return trunkTurned(degrees, "upright", (world) => Math.max(...curlOf(world)), "carried");
 }
 
 /** Each knee carried towards the other by `metres` at the bottom. */

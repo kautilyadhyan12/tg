@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "id": "one_arm_kettlebell_row",
+  "version": 1,
+  "movement": "bent-over-row",
+  "research": "Kd's research file, \"One-Arm Kettlebell Row\" (his folder, Kettlebells/One-Arm Kettlebell Row), its ten common mistakes; its clip is made from One-Arm Kettlebell Row correct.mp4, filmed from the side, the bell in the hand nearer the phone (54o-i).",
+  "cue": {
+    "words": "Hinge forward, back flat, free hand on a bench. Pull the bell to your hip, then lower it slowly.",
+    "source": "Research file, \"One-Arm Kettlebell Row\", procedure: push your hips back until your torso is about 45 degrees to parallel to the floor; place your free hand on a bench, a rack or your front thigh; pull the bell toward your hip and lower ribs, leading with your elbow; lower it slowly over about 2 to 3 seconds until your arm is fully extended."
+  },
+  "mistakes": [
+    {
+      "id": "torso_twists",
+      "name": "Twisting the torso or hips toward the bell",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Twisting your torso: Rotating your chest toward the ceiling to lift the bell shifts the work off your back. Keep your shoulders and hips square.\"",
+      "camera": "not checked",
+      "why": "From the side a chest that turns toward the ceiling moves toward the phone, which the picture does not show, and no video in Kd's folders shows a twist to set a line from."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Shrugging your shoulder toward your ear: This moves the work to your upper traps. Keep your shoulder down and away from your ear.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "pulls_with_arm",
+      "name": "Pulling with the arm instead of the back",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Pulling with your biceps and hand: This tires your arm and leaves your back underworked. Think of your hand as a hook, and pull with your elbow.\"",
+      "camera": "cannot see",
+      "why": "Which muscle does the work is not something the body's points show: a row led by the hand and one led by the elbow bend the arm alike."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Rounding your lower back: This puts the load on your spine. Keep your back flat and your hips back, and lower the weight if you can't hold the position.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat or round."
+    },
+    {
+      "id": "rises_as_pulls",
+      "name": "Standing up as you pull",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Standing up out of the hinge: Rising as you pull turns the row into a jerk. Keep your torso angle fixed.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atLeast": -23,
+      "coach": {
+        "words": "Keep your torso still as you pull."
+      },
+      "from": "Set by form-check: the furthest proper rep that reads it, as filmed and as each replay that sets numbers (-16.61; 8 reps as filmed, 4 people), minus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (72 reps): 5.57; rounded outward."
+    },
+    {
+      "id": "uses_momentum",
+      "name": "Using momentum",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Using momentum or jerking the bell: This removes tension from your lats. Slow down and use a lighter bell.\"",
+      "camera": "not checked",
+      "why": "How fast the bell starts is not timed for form: no video in Kd's folders shows it jerked to set a line from."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Flaring your elbow out: This shifts the work toward your rear delts and strains the shoulder. Keep your elbow close to your side.\"",
+      "camera": "not checked",
+      "why": "From the side an elbow that flares points at the phone, where its angle cannot be read."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Cutting the range of motion short: A half rep misses the stretch at the bottom and the squeeze at the top.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "dropping_bell",
+      "name": "Dropping the bell on the way down",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Dropping the bell on the way down: Control the lowering phase.\"",
+      "camera": "not checked",
+      "why": "How fast the bell comes down is not timed for form: no video in Kd's folders shows it dropped to set a line from."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"One-Arm Kettlebell Row\": \"Going too heavy: A bell that's too heavy twists your torso and pulls your form apart.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."
+    }
+  ]
+}

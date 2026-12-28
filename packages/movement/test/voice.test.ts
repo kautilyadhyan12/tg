@@ -31,6 +31,7 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     ["an apostrophe the reader leaves out", "The camera cant see you.", "The camera can't see you."],
     ["a curly apostrophe", "That’s the set.", "That's the set."],
     ["a number of two words written as a figure", "45 degree hip extension.", "Forty-five degree hip extension."],
+    ["two words written as one", "Hinge forward, back flat, freehand on a bench.", "Hinge forward, back flat, free hand on a bench."],
   ] as const)("the same words written another way are the same: %s", (_, heard, wording) => {
     expect(saysIt(heard, wording)).toBe(true);
     expect(wordsOf(heard)).toEqual(wordsOf(wording));

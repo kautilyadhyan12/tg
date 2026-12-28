@@ -597,6 +597,10 @@ describe("what is said, and shown", () => {
     // Only these say it yet: every other exercise keeps what it said.
     expect(CAMERA_EXERCISES.filter((e) => e.side !== undefined).map((e) => [e.key, e.side])).toEqual([
       ["incline-dumbbell-chest-fly", "in front"],
+      ["bent-over-barbell-row", "side on"],
+      ["one-arm-kettlebell-row", "near hand"],
+      ["seated-cable-row", "side on"],
+      ["plate-loaded-low-row", "side on"],
       ["two-handed-kettlebell-swing", "side on"],
       ["one-handed-kettlebell-swing", "near hand"],
       ["kettlebell-snatch", "near hand"],

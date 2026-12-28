@@ -1,0 +1,263 @@
+{
+  "format": 1,
+  "name": "seated-row",
+  "counting": "rep",
+  "phone": "On the floor or a low stand, 2 to 3 metres away, side on, your head, arms and thighs in the picture.",
+  "startPosition": "left as the rep begins",
+  "still": {
+    "at": 5,
+    "from": "With the arms held out Kd's rowers' elbows move 0 to 4.5 degrees in their stillest 0.2 s, at all but 2 of 48 rests as filmed: the shared 3 found no start for the three rows of his plate-loaded row with pictures dropped unevenly."
+  },
+  "drive": {
+    "measure": "both elbows",
+    "toward": "lower",
+    "read": "either",
+    "sides": "each"
+  },
+  "ready": [
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atLeast": 135,
+      "from": "The arm held out all but straight: the elbow within 45 degrees of straight (not fitted); the rowers' read 144 or more with the arms out, 142 with few pictures."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 35,
+      "from": "The hands out in front, never hanging: the forearm at least 35 degrees from hanging (not fitted); the rowers' read 47 or more in 95 pictures of 100, a low machine's the least."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 95,
+      "from": "The hands no higher than level: the forearm at most 95 degrees from hanging (not fitted), between the rowers' 87 (95 pictures of 100) and a machine press pushed out, 97 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atLeast": 25,
+      "from": "The arm held out in front of the body, not hanging beside it: at least 25 degrees from hanging, half way between the rowers' 29 (all but 5 pictures of 100) and a preacher curl's arm at rest on its pad, 20."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 74,
+      "from": "The arm held out below the shoulder: at most 74 degrees from hanging, half way between the rowers' 68 (95 pictures of 100; 73 at the most) and a machine press pushed out, 78 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 48,
+      "from": "Sat up or leaning forward from the hips, never lying back on a bench: at most 48 degrees from upright, half way between the rowers' most, 43, and an incline curler's back, 52 or more."
+    },
+    {
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atLeast": 30,
+      "seen": "when-seen",
+      "from": "Sat down: the thighs at least 30 degrees from hanging where the camera sees them (the machine press's own line)."
+    }
+  ],
+  "rules": [
+    {
+      "name": "depth",
+      "role": "count",
+      "at": "bottom",
+      "read": {
+        "kind": "drop"
+      },
+      "atLeast": 44,
+      "seen": "always",
+      "short": "Pull your elbows further back to count.",
+      "unseen": "Keep your upper body in view.",
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 399 reps: a quarter of the way back towards standing from the shallowest rep (58.91; standing 0)."
+    },
+    {
+      "name": "forearm stays level",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atMost": 125,
+      "seen": "when-seen",
+      "standard": {
+        "at": 125,
+        "room": "none",
+        "source": "Not fitted: half way between the most a row leans the forearm with the elbow back, 119 degrees from hanging (a wide bar from a phone on the floor; 113 as filmed), and a preacher curl's top, 130 or more."
+      },
+      "from": "Set by movement-check from its standard, 125 (its source beside it), used as it is. The people's furthest rep reads 112.55."
+    },
+    {
+      "name": "forearm not hanging",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": 45,
+      "seen": "when-seen",
+      "standard": {
+        "at": 45,
+        "room": "none",
+        "source": "Not fitted: half way, to 5 degrees, between the least a row leans the forearm with the elbow back, 58 degrees from hanging, and an arm bent with the hand near the hip, about 30."
+      },
+      "from": "Set by movement-check from its standard, 45 (its source beside it), used as it is. The people's furthest rep reads 61.26."
+    },
+    {
+      "name": "elbow does the bending",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "fold",
+        "measures": [
+          "forearms lean"
+        ]
+      },
+      "atLeast": -0.7,
+      "seen": "when-seen",
+      "standard": {
+        "at": -0.7,
+        "room": "none",
+        "source": "Not fitted: how far the forearm turns up for each degree the elbow closes: half way between the most in a row, 0.48, and the least in a curl, 0.89 (1 over its elbow's 1.12 for each degree of the forearm): in a row the elbow goes back, in a curl the forearm turns about it."
+      },
+      "from": "Set by movement-check from its standard, -0.7 (its source beside it), used as it is. The people's furthest rep reads -0.42."
+    },
+    {
+      "name": "arm comes back",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "upper arms lean"
+        ]
+      },
+      "atMost": 62,
+      "seen": "when-seen",
+      "standard": {
+        "at": 62,
+        "room": "none",
+        "source": "Not fitted: the elbow has come back to the body: half way between the most a row's upper arm leans with the elbow back, 52 degrees from hanging (a rope pulled high, the elbows out), and with the arms still held out high, 72."
+      },
+      "from": "Set by movement-check from its standard, 62 (its source beside it), used as it is. The people's furthest rep reads 50.32."
+    },
+    {
+      "name": "stays sat down",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "left thigh lean",
+          "right thigh lean"
+        ]
+      },
+      "atLeast": 30,
+      "seen": "when-seen",
+      "standard": {
+        "at": 30,
+        "room": "none",
+        "source": "Not fitted: standing ready's own line."
+      },
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 62.99."
+    },
+    {
+      "name": "trunk still",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "change",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "atMost": 50,
+      "seen": "when-seen",
+      "standard": {
+        "at": 50,
+        "room": "none",
+        "source": "Not fitted: half way between the most a rower's trunk moves, 40 degrees (the cable row's own clip, his back swinging with each pull: it counts), and sitting up from lying down, 60 or more."
+      },
+      "from": "Set by movement-check from its standard, 50 (its source beside it), used as it is. The people's furthest rep reads 36.90."
+    },
+    {
+      "name": "takes its time",
+      "role": "match",
+      "at": "rep",
+      "read": {
+        "kind": "time"
+      },
+      "atLeast": 0.5,
+      "seen": "when-seen",
+      "standard": {
+        "at": 0.5,
+        "room": "none",
+        "source": "Not fitted: the curl's half second."
+      },
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 0.77."
+    }
+  ],
+  "quality": {
+    "range": {
+      "room": 0.1,
+      "from": "Set by quality-check: 95 in 100 proper reps lie within 0.08 of their set's own best (363 reps of 8 sets, as filmed and as each replay that sets numbers), never under 0.1 nor over 0.19."
+    },
+    "back": {
+      "room": 0.1,
+      "said": "Arms not straightened",
+      "next": "Let your arms straighten fully on every rep.",
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.02 of where their set's first ones did, as a share of how far they go (288 reps of 8 sets), never under 0.1."
+    },
+    "tempo": {
+      "full": 0.6,
+      "none": 0.2,
+      "from": "The same for every movement: 995 in 1000 proper reps take 0.62 of their set's own middle time or longer (2,908 reps of every movement, 2026-12-25); at a third of `full` nothing is left."
+    },
+    "steady": [
+      {
+        "rule": "trunk still",
+        "room": 0.45,
+        "said": "Torso moved",
+        "next": "Keep your torso still as you pull.",
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.19 of the rule's line or less (363 reps of 8 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+      }
+    ]
+  }
+}

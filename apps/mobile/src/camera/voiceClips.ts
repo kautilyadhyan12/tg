@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 28) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 29) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_go_lower_1 from "../../assets/voice/go_lower_1.m4a";
 import clip_go_lower_2 from "../../assets/voice/go_lower_2.m4a";
 import clip_go_lower_3 from "../../assets/voice/go_lower_3.m4a";
@@ -180,9 +180,13 @@ import clip_handles_together_1 from "../../assets/voice/handles_together_1.m4a";
 import clip_handles_together_2 from "../../assets/voice/handles_together_2.m4a";
 import clip_push_further_1 from "../../assets/voice/push_further_1.m4a";
 import clip_push_further_2 from "../../assets/voice/push_further_2.m4a";
+import clip_pull_further_back_1 from "../../assets/voice/pull_further_back_1.m4a";
+import clip_pull_further_back_2 from "../../assets/voice/pull_further_back_2.m4a";
+import clip_torso_still_1 from "../../assets/voice/torso_still_1.m4a";
+import clip_torso_still_2 from "../../assets/voice/torso_still_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
-export const VOICE_CLIPS_VERSION = 28;
+export const VOICE_CLIPS_VERSION = 29;
 
 /** Each line's clips, one a wording, in the line's own order, by the line's id; an exercise's own lines are not here, but
  *  downloaded with it (53k). */
@@ -240,4 +244,6 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   pull_to_chest: [clip_pull_to_chest_1, clip_pull_to_chest_2],
   handles_together: [clip_handles_together_1, clip_handles_together_2],
   push_further: [clip_push_further_1, clip_push_further_2],
+  pull_further_back: [clip_pull_further_back_1, clip_pull_further_back_2],
+  torso_still: [clip_torso_still_1, clip_torso_still_2],
 };

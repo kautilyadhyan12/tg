@@ -141,7 +141,11 @@ const NUMBERS: Readonly<Record<string, string>> = {
   "90": "ninety",
 };
 
-/** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word. */
+/** Two words a reader may write as one, which sound the same (54o-i: "free hand on a bench" was heard as "freehand on a bench"). */
+const ONE_WORD: Readonly<Record<string, string>> = { freehand: "free hand" };
+
+/** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word, and two words written
+ *  as one as the two (`ONE_WORD`). */
 export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
@@ -150,7 +154,7 @@ export function wordsOf(text: string): string[] {
     .replace(/-/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 0)
-    .flatMap((w) => (NUMBERS[w] ?? w).split(" "));
+    .flatMap((w) => (NUMBERS[w] ?? ONE_WORD[w] ?? w).split(" "));
 }
 
 /** Whether a clip's read-back says exactly its own wording: every word, in order, nothing more. Never near enough: a

@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 28,
+  "version": 29,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -222,6 +222,16 @@
     { "id": "how_machine_chest_fly", "when": "rule", "wordings": ["Sit back, chest up, a soft bend in your elbows. Bring the handles together in front of your chest, then open slowly."] },
     { "id": "how_machine_chest_press", "when": "rule", "wordings": ["Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly."] },
     { "id": "handles_together", "when": "rule", "wordings": ["Bring the handles together to count.", "Bring your hands closer together to count."] },
-    { "id": "push_further", "when": "rule", "wordings": ["Push until your arms are almost straight to count.", "Push the handles further forward to count."] }
+    { "id": "push_further", "when": "rule", "wordings": ["Push until your arms are almost straight to count.", "Push the handles further forward to count."] },
+    { "id": "name_bent_over_barbell_row", "when": "name", "wordings": ["Bent-over barbell row."] },
+    { "id": "name_one_arm_kettlebell_row", "when": "name", "wordings": ["One-arm kettlebell row."] },
+    { "id": "name_seated_cable_row", "when": "name", "wordings": ["Seated cable row."] },
+    { "id": "name_plate_loaded_low_row", "when": "name", "wordings": ["Plate-loaded low row."] },
+    { "id": "how_bent_over_barbell_row", "when": "rule", "wordings": ["Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly."] },
+    { "id": "how_one_arm_kettlebell_row", "when": "rule", "wordings": ["Hinge forward, back flat, free hand on a bench. Pull the bell to your hip, then lower it slowly."] },
+    { "id": "how_seated_cable_row", "when": "rule", "wordings": ["Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly."] },
+    { "id": "how_plate_loaded_low_row", "when": "rule", "wordings": ["Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly."] },
+    { "id": "pull_further_back", "when": "rule", "wordings": ["Pull your elbows further back to count.", "Pull a little further back to count."] },
+    { "id": "torso_still", "when": "rule", "wordings": ["Keep your torso still as you pull.", "Hold your hinge. Don't stand up as you pull."] }
   ]
 }

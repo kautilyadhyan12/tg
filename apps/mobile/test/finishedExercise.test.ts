@@ -248,7 +248,7 @@ describe("the waiting list, held to the files", () => {
 describe("the free exercise a camera job chooses for the movement it brings", () => {
   /** The chest fly as a camera job would bring it: its starter's page not made yet. */
   const brought = left(REAL, INCLINE);
-  const chosen: World = { ...brought, free: { [FLY]: INCLINE } };
+  const chosen: World = { ...brought, free: { ...REAL.free, [FLY]: INCLINE } };
   const marked = (w: World, id: string): World => ({ ...w, library: w.library.map((e) => (e.id === id ? { ...e, starter: true } : e)) });
 
   it("a movement with no starter and none chosen is red for each of its exercises; chosen, nothing is wrong", () => {
@@ -261,14 +261,14 @@ describe("the free exercise a camera job chooses for the movement it brings", ()
   });
 
   it("the chosen exercise's page is made and not marked: red", () => {
-    const unmarked: World = { ...REAL, library: REAL.library.map((e) => (e.id === INCLINE ? { ...e, starter: false } : e)), free: { [FLY]: INCLINE } };
+    const unmarked: World = { ...REAL, library: REAL.library.map((e) => (e.id === INCLINE ? { ...e, starter: false } : e)), free: { ...REAL.free, [FLY]: INCLINE } };
     expect(faultsOf(unmarked)).toEqual([`${INCLINE}: chosen as the free exercise of ${FLY}, and its page is not marked starter`]);
-    expect(faultsOf({ ...REAL, free: { [FLY]: INCLINE } })).toEqual([]);
+    expect(faultsOf({ ...REAL, free: { ...REAL.free, [FLY]: INCLINE } })).toEqual([]);
   });
 
   it("the chosen exercise has no page and is not named as waiting, or is of another movement: red", () => {
-    expect(faultsOf({ ...unjoined(without(REAL, INCLINE), INCLINE), free: { [FLY]: INCLINE } })).toContain(`${INCLINE}: chosen as the free exercise of ${FLY}, with no page, and not named as waiting for one`);
-    expect(faultsOf({ ...REAL, free: { "no-such-movement": INCLINE } })).toEqual([`${INCLINE}: chosen as the free exercise of no-such-movement, and it is not an exercise of that movement`]);
+    expect(faultsOf({ ...unjoined(without(REAL, INCLINE), INCLINE), free: { ...REAL.free, [FLY]: INCLINE } })).toContain(`${INCLINE}: chosen as the free exercise of ${FLY}, with no page, and not named as waiting for one`);
+    expect(faultsOf({ ...REAL, free: { ...REAL.free, "no-such-movement": INCLINE } })).toEqual([`${INCLINE}: chosen as the free exercise of no-such-movement, and it is not an exercise of that movement`]);
   });
 });
 

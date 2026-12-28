@@ -1,5 +1,5 @@
 {
-  "version": 28,
+  "version": 29,
   "voice": "Korina, Eleven v4",
   "reader": "whisper.cpp 1.9.5: ggml-base.en, then ggml-small.en where the one before did not hear the clip",
   "clips": [
@@ -3053,6 +3053,114 @@
       "sha256": "5d95a8aa254be3f772ed2427d019c022c69a42accaf4ea901c406a026f41e444",
       "seconds": 2.77,
       "lufs": -16.2
+    },
+    {
+      "file": "name_bent_over_barbell_row_1.m4a",
+      "words": "Bent-over barbell row.",
+      "heard": "Bent over barbell row.",
+      "by": "ggml-small.en",
+      "sha256": "311a0bf9efb2e7bd4cfe3abed9f1d0727d96f365a89db5b8ac2c5c70f389e294",
+      "seconds": 1.8,
+      "lufs": -16
+    },
+    {
+      "file": "name_one_arm_kettlebell_row_1.m4a",
+      "words": "One-arm kettlebell row.",
+      "heard": "One-arm kettlebell row.",
+      "by": "ggml-base.en",
+      "sha256": "7a8b3f4a6e6c238e8ae1e823928dace75edeb148c75e7952119e9da3ae75c8f0",
+      "seconds": 1.67,
+      "lufs": -16.1
+    },
+    {
+      "file": "name_seated_cable_row_1.m4a",
+      "words": "Seated cable row.",
+      "heard": "Seated cable row",
+      "by": "ggml-base.en",
+      "sha256": "6e37ef3ccfd027355c20425035400d43e6c345465ad4a7dfe5ff0aa9cf25e8ae",
+      "seconds": 1.49,
+      "lufs": -16
+    },
+    {
+      "file": "name_plate_loaded_low_row_1.m4a",
+      "words": "Plate-loaded low row.",
+      "heard": "Plate-loaded low row.",
+      "by": "ggml-base.en",
+      "sha256": "768d2e98d191bcd176ba54e8811ec404ad07ef10a806004ff30c2104204b655f",
+      "seconds": 1.65,
+      "lufs": -16
+    },
+    {
+      "file": "how_bent_over_barbell_row_1.m4a",
+      "words": "Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly.",
+      "heard": "Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly.",
+      "by": "ggml-base.en",
+      "sha256": "7b704181ac4368eb228a68351792c84fe522676410d74e81a6771ca8b1e6b441",
+      "seconds": 6.52,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_one_arm_kettlebell_row_1.m4a",
+      "words": "Hinge forward, back flat, free hand on a bench. Pull the bell to your hip, then lower it slowly.",
+      "heard": "Hinge forward, back flat, freehand on a bench. Pull the bell to your hip, then lower it slowly.",
+      "by": "ggml-small.en",
+      "sha256": "dd5e55883797e3a9fca5a09a4a689f517309818ee4304b19131300b58a4ea6df",
+      "seconds": 6.36,
+      "lufs": -16.2
+    },
+    {
+      "file": "how_seated_cable_row_1.m4a",
+      "words": "Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly.",
+      "heard": "Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly.",
+      "by": "ggml-base.en",
+      "sha256": "06aa9d02fb65958581da26a9275954c4167190d2ebac12017c4a311d26a0b4d2",
+      "seconds": 7.25,
+      "lufs": -16.1
+    },
+    {
+      "file": "how_plate_loaded_low_row_1.m4a",
+      "words": "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
+      "heard": "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
+      "by": "ggml-base.en",
+      "sha256": "2b6dc977d92edb521eb72e65bfce7635b2c02b6041afed5e24bb143f251760f4",
+      "seconds": 6.7,
+      "lufs": -16.2
+    },
+    {
+      "file": "pull_further_back_1.m4a",
+      "words": "Pull your elbows further back to count.",
+      "heard": "Pull your elbows further back to count.",
+      "by": "ggml-base.en",
+      "sha256": "6ece38c8a5894dfbfa8554d3555330db1be2d4435284033af7295a9f59fcb204",
+      "seconds": 2.25,
+      "lufs": -16.2
+    },
+    {
+      "file": "pull_further_back_2.m4a",
+      "words": "Pull a little further back to count.",
+      "heard": "Pull a little further back to count.",
+      "by": "ggml-base.en",
+      "sha256": "4ce7e2b7db8ef7976960b1f6d2c54eebcdfedc980438ead8c885e0a323c22ac4",
+      "seconds": 2.08,
+      "lufs": -16.1
+    },
+    {
+      "file": "torso_still_1.m4a",
+      "words": "Keep your torso still as you pull.",
+      "heard": "Keep your torso still as you pull.",
+      "by": "ggml-base.en",
+      "sha256": "6da5bba469a2a5e49a9a5b18dd2e303081479ed158dd1fbb78cb780d0b9fe8c3",
+      "seconds": 2.12,
+      "lufs": -16.1
+    },
+    {
+      "file": "torso_still_2.m4a",
+      "words": "Hold your hinge. Don't stand up as you pull.",
+      "heard": "Hold your hinge. Don't stand up as you pull.",
+      "by": "ggml-base.en",
+      "sha256": "9c4f4fd118c0dcfedd91d0c30843972eb325e138c4ca2d255a59c0122a8c5531",
+      "seconds": 2.82,
+      "lufs": -16
     }
   ]
 }
