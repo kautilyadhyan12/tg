@@ -4731,11 +4731,13 @@ half in front.
   none. `reached`, the furthest a rep went anywhere it was down; `shortAlways`, a rule told however little of it was done, since somebody
   who steps over the bar has not half jumped it. A rep that ends in a hop is judged as the person lands. It waits for their jump for 8 s of
   standing upright (`after.standing`), and bent over, hands on the knees, for as long as the rep may last, 30 s: tired people rest there
-  first. One never jumped is told so at the end of that wait, or as they go down again.
+  first. Only a rep that has been the movement until then is waited for, as low as it asks and breaking no rule that says it was another:
+  any other is judged another movement, with no word, as soon as the person is up, so squats done with the burpee chosen are three other movements in a row and the member
+  is told how to do a burpee (98 of 100 such kept sets). One never jumped is told so at the end of that wait, or as they go down again.
 - **`travels`, for a movement that carries the person about (the burpee alone):** the lock gives a person 0.95 m round one place, and a
-  burpee moves the trunk about 2 m. Lost for a picture or two (0.25 s), they are found again anywhere they were followed in the last 10 s,
-  and nobody who comes there later is. Without it one man was somebody else for the rest of his set under two replays. Every other
-  movement's lock is as it was.
+  burpee moves the trunk about 2 m. Lost for a picture or two (0.25 s, not counting the time somebody passes in front of them), they are
+  found again anywhere they were followed in the last 10 s, and nobody who comes there later is. Without it one man was somebody else for
+  the rest of his set under three replays. Every other movement's lock is as it was.
 - **The report's range** is whole for every counted burpee (`quality.range.met`): it counts only with the chest on the floor, and how low
   the shoulders lie on the picture beside another rep's says where the phone stands.
 - **Measured:** as filmed each set counts by eye, nothing marked, the coach saying only the count, with each person left out too; under
@@ -4749,11 +4751,13 @@ half in front.
   over from the floor at 6 to 15 degrees: 0, on both readings; a rest bent over for 1 to 20 s before the jump: all counted; the feet hidden
   through a jump: "Keep your whole body in view.", never that they did not jump.
 - **Limits, in plain sight:** the camera does not see the bar, so a burpee that ends in a jump on the spot counts, and landing on the bar is
-  not seen; a leap off one foot counts as a jump does. A step whose standing foot stays hidden for 0.4 s or more seen from the floor, or 0.8
-  s and more as filmed, may count: of three men's drawn steps one man's did, and another's with it hidden for 1.6 s. All four are filmed
-  side on: turned 26 degrees and more by drawing, some reps are lost, and the most a member is told is to keep the whole body in view. At 8
-  pictures a second the fastest man counts 3 of 4 on the laptop's reading, not on the phone's (written on his video). A person lying side on
-  needs about 4 m of width, so the phone stands 3 to 4 m away.
+  not seen; a leap off one foot counts as a jump does. A step whose standing foot stays hidden for 0.3 s or more seen from the floor, or 0.8
+  s and more as filmed, may count: of three men's drawn steps one man's did, and another's with it hidden for 1.6 s. Lost whole for longer
+  than 0.25 s in the middle of a burpee, the person may be held as somebody else for some reps, as in every movement (the longest real loss
+  on the four videos is 67 ms); and a partner doing burpees 1.6 to 2 m beside them, read in their stead in the very next picture, can be
+  taken for them. All four are filmed side on: turned 26 degrees and more by drawing, some reps are lost, and the most a member is told is
+  to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's reading, not on the phone's (written
+  on his video). A person lying side on needs about 4 m of width, so the phone stands 3 to 4 m away.
 
 ### 12.6 The coach's voice (added to §11.8)
 

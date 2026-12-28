@@ -257,6 +257,9 @@ export class OnePerson {
   /** For a movement that travels (`Movement.travels`, 54u), the person's looks over the last `trail` ms, once the set has counted:
    *  lost for a picture or two, they are found again anywhere they were followed then, never only where they last were. */
   private path: Look[] = [];
+  /** While some body has been found in every picture or two since the person was lost, another's or one whose size cannot be read, when it
+   *  last was: somebody is passing in front of them, and they have gone nowhere. Null once they are given. */
+  private covered: number | null = null;
 
   /** `trail`: how long a movement that travels keeps where the person has been, ms; 0, no such places, for every other. */
   constructor(
@@ -319,6 +322,7 @@ export class OnePerson {
     this.holds = [];
     this.recent = [];
     this.path = [];
+    this.covered = null;
     this.placed = null;
     this.here = null;
     this.lastFrame = null;
@@ -337,6 +341,7 @@ export class OnePerson {
   private given(person: SeenPerson, look: Look | null, t: number, fresh: boolean): PersonFrame {
     this.seenAt = t;
     this.other = null;
+    this.covered = null;
     if (look !== null) {
       this.before = fresh ? null : this.person;
       this.person = look;
@@ -371,8 +376,12 @@ export class OnePerson {
       // And, for a movement that travels, a body found where they were followed over the last `trail`, no more than `walkGap` after they were
       // last seen (54u): a burpee over a bar carries the trunk about 2 m from lying on one side to lying on the other, out of the room of
       // either place, and one misread turn there made Kd's man in grey somebody else. Never a body held as another, nor one that comes there
-      // later: somebody who walked past, or did burpees beside the bar once the member had gone, was them (round one, H3).
-      const onPath = (x: Seen & { readonly look: Look }): boolean => person !== null && t - person.t <= this.limits.walkGap && this.path.some((l) => t - l.t <= this.trail && within(x, l));
+      // later: somebody who walked past, or did burpees beside the bar once the member had gone, was them (round one, H3). While somebody
+      // walks across in front of them (`covered`) they have gone nowhere: the time runs from the last picture of that, for `takeOver` at the
+      // most (a passer-by who hid the man in grey for 0.3 s cost him every burpee after it).
+      const lostAt = person === null ? null : Math.max(person.t, this.covered ?? person.t);
+      const onPath = (x: Seen & { readonly look: Look }): boolean =>
+        person !== null && lostAt !== null && t - lostAt <= this.limits.walkGap && t - person.t < this.limits.takeOver && this.path.some((l) => t - l.t <= this.trail && within(x, l));
       // Every body held as another: kept across pictures with nobody or whose size cannot be read (a phone loses a walking
       // body for a picture), ended once it has stood in a place for `takeOver` or has not been seen for as long.
       const active = this.holds.filter((h) => t - h.look.t <= this.limits.takeOver && (h.inPlace === null || t - h.inPlace < this.limits.takeOver));
@@ -421,6 +430,7 @@ export class OnePerson {
       if (person !== null && going.length > 0) return give(nearest(going, person.middle));
       const there = readable.filter((x) => !held.includes(x) && (atPlace(x) || onPath(x)));
       if (there.length > 0) return give(nearest(there, (here ?? placed).middle));
+      if (lostAt !== null && t - lostAt <= this.limits.walkGap) this.covered = t;
       if (readable.length === 0) return none("unsure");
       // Every body in the picture is another, the person found away from their places after losing them for longer than
       // `walkGap` included: each held, going on from its hold or from its first picture here, so that in a place it is the

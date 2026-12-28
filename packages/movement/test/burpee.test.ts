@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KP, movementSchema, type MovementFrame } from "@app/shared/movement";
 import { BODY_MEASURES, CAMERA_SETTINGS, CameraSet, OnePerson, PERSON_LIMITS, lookAt, qualityOf } from "../src/index.js";
-import { MOVEMENTS, proofVideos, readExercise, readMovement, runMovement, seedOf, withLeadIn } from "../scripts/movementCheck.js";
+import { MOVEMENTS, proofVideos, readExercise, readMovement, replayTable, runMovement, withLeadIn } from "../scripts/movementCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
 import { FLOOR_LENS, REPLAYS, onTheFloor } from "../scripts/replays.js";
@@ -181,6 +181,23 @@ describe("when the count comes: as they land, and a rest before the jump is wait
 
 // Round one, H4: a counted burpee has had the chest on the floor, and the report told a member to lower it there, their shoulders a
 // little higher on the picture that time.
+// The re-check's N1: the longer wait held every squat, swing and deadlift open for 8 s of standing, as a burpee that wanted its jump, and
+// three in a row were never three.
+describe("somebody doing another exercise with the burpee chosen is told how to do a burpee", () => {
+  it("each kept set of three reps or more of every other movement, whole: told in 95 of 100, and none counted", () => {
+    const OTHERS = proofVideos(MOVEMENT_VIDEOS.filter((e) => e.movement !== null && !["burpee", "l-sit", "support-hold", "calf-raise"].includes(e.movement))).filter((v) => (v.entry.reps ?? 0) >= 3);
+    const runs = OTHERS.map((v) => {
+      const set = new CameraSet({ movement: BURPEE, exercise: null }, CAMERA_SETTINGS);
+      const seen = withLeadIn(v.video).frames.map((f) => set.next(f));
+      return { label: v.video.label, told: seen.some((x) => x.others !== null), counted: seen.some((x) => (x.match?.count ?? 0) > 0) };
+    });
+    expect(runs.length).toBeGreaterThanOrEqual(100);
+    expect(runs.filter((x) => x.counted)).toEqual([]);
+    const missed = runs.filter((x) => !x.told).map((x) => x.label);
+    expect(missed.length / runs.length, missed.join(" ")).toBeLessThanOrEqual(0.05);
+  }, 240_000);
+});
+
 describe("the form report: every counted burpee went the whole way", () => {
   it("each has all of its range, the phone up to 24 degrees round, on both readings; held against each other by the picture, one had not", () => {
     const byPicture = movementSchema.parse({ ...BURPEE, quality: { ...BURPEE.quality, range: { room: BURPEE.quality.range.room, from: "Drawn." } } });
@@ -197,14 +214,11 @@ describe("a person who travels is found again where they have been (`travels`)",
 
   // Kd's man in grey: in a fast blurred turn his legs are misread and his size with them, and he is found again on the far side of the bar,
   // over a stride from any one place: somebody else, and nothing he did after it counted.
-  it("the man in grey, under every replay that must hold: without it he is somebody else for the rest of his set under two of them, and with it under none (a passer-by hides one, as one may)", () => {
+  it("the man in grey, under every replay that must hold: without it he is somebody else for the rest of his set under three of them, and with it under none (a passer-by hides one, as one may)", () => {
     const v = video(2);
-    const counts = (movement: typeof BURPEE): string[] =>
-      REPLAYS.filter((r) => r.hold).flatMap((r) => {
-        const { count } = runMovement(movement, { ...v.video, frames: r.edit(v.video.frames, seedOf(v.video.label, r.name), []) });
-        return count === 4 ? [] : [`${r.name}: ${String(count)}`];
-      });
-    expect([counts(BURPEE), counts(stays)]).toEqual([["8 a second: 3", "passer-by: 3"], ["8 a second: 3", "passer-by: 3", "faster: 1", "twice as slow: 2"]]);
+    // As the proof plays them (`replayTable`): the passer-by comes where the counted reps say, between two of them.
+    const counts = (movement: typeof BURPEE): string[] => replayTable(movement, [v], REPLAYS.filter((r) => r.hold)).flatMap((r) => (r.count === 4 ? [] : [`${r.replay.name}: ${String(r.count)}`]));
+    expect([counts(BURPEE), counts(stays)]).toEqual([["8 a second: 3", "passer-by: 3"], ["8 a second: 3", "passer-by: 2", "faster: 1", "twice as slow: 2"]]);
   });
 
   /** The set played with the burpee's file, then these pictures: how many counted, and whether anybody was the member once it was over. */

@@ -61,7 +61,7 @@ export const PROOF_FILES = [
 export const PROOF_PARTS: Record<string, string[]> = {
   "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts"],
   "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts"],
-  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts", "test/replayTables.test.ts"],
+  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
   "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
@@ -72,7 +72,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],
-  camera: ["test/movementCamera.test.ts", "test/phoneMovedProof.test.ts"],
+  // The replays' tables are here for the time (54u): their own part took 23.8 of its 25 minutes, this one 5.9.
+  camera: ["test/movementCamera.test.ts", "test/phoneMovedProof.test.ts", "test/replayTables.test.ts"],
   // The holds' replays and the floor view, the two longest files "rest" held.
   "holds-floor": ["test/movementHoldReplays.test.ts", "test/movementFloorView.test.ts"],
   // The form score on every proper video, as filmed and under every held replay, and drawn on them (65i-a).
