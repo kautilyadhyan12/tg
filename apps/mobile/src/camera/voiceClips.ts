@@ -189,7 +189,6 @@ import clip_take_overhead_2 from "../../assets/voice/take_overhead_2.m4a";
 import clip_pull_further_back_1 from "../../assets/voice/pull_further_back_1.m4a";
 import clip_pull_further_back_2 from "../../assets/voice/pull_further_back_2.m4a";
 import clip_torso_still_1 from "../../assets/voice/torso_still_1.m4a";
-import clip_torso_still_2 from "../../assets/voice/torso_still_2.m4a";
 
 /** The lines file's version the clips were recorded for. */
 export const VOICE_CLIPS_VERSION = 30;
@@ -254,5 +253,5 @@ export const VOICE_CLIPS: Readonly<Record<string, readonly number[]>> = {
   catch_in_full_squat: [clip_catch_in_full_squat_1, clip_catch_in_full_squat_2],
   take_overhead: [clip_take_overhead_1, clip_take_overhead_2],
   pull_further_back: [clip_pull_further_back_1, clip_pull_further_back_2],
-  torso_still: [clip_torso_still_1, clip_torso_still_2],
+  torso_still: [clip_torso_still_1],
 };

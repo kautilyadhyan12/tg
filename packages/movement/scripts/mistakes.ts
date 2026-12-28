@@ -233,6 +233,39 @@ export function elbowsForward(degrees: Size) {
     );
 }
 
+/** Both arms held `degrees` higher in front all through (lower where negative), as a machine whose handles start higher or lower asks
+ *  (54o-i, round one, H1): each arm turned whole about its shoulder, about the line through both shoulders. No mistake: a proper rep
+ *  on another machine than the videos'. */
+export function armsRaised(degrees: number) {
+  return (frames: Frames): MovementFrame[] =>
+    drawn(
+      frames,
+      (world, _bend, down) => {
+        const ls = world[SHOULDER[0]];
+        const rs = world[SHOULDER[1]];
+        const axis = ls === undefined || rs === undefined ? null : unit(minus(rs, ls));
+        const ahead = axis === null ? null : unit(cross(axis, down));
+        if (axis === null || ahead === null) return world;
+        const out = world.map((w): V3 => [w[0], w[1], w[2]]);
+        // Forward is where the hands lie in front of the elbows; higher turns a hanging arm that way.
+        const hands = ([0, 1] as const).reduce<number>((sum, s) => sum + dot(minus(world[HAND[s][0]] ?? [], world[ELBOW[s]] ?? []), ahead), 0);
+        const forward = hands >= 0 ? ahead : times(ahead, -1);
+        const radians = (degrees * Math.PI) / 180;
+        const way = dot(turnedAbout(down, [0, 0, 0], axis, Math.abs(radians)), forward) >= 0 ? 1 : -1;
+        for (const s of [0, 1] as const) {
+          const sh = world[SHOULDER[s]];
+          if (sh === undefined) continue;
+          for (const i of [ELBOW[s], ...HAND[s]]) {
+            const w = world[i];
+            if (w !== undefined) out[i] = turnedAbout(w, sh, axis, way * radians);
+          }
+        }
+        return out;
+      },
+      () => 1,
+    );
+}
+
 /** The body's own trunk in 3D, metres: the middle over the video of its shoulders' middle to its hips' middle. */
 export function trunkOf(frames: Frames): number {
   const lengths = frames.flatMap((f) => {

@@ -100,6 +100,10 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
    *  angles), each as "value" reads it, then and now: whatever the rep's depth. 54n-ii: in a press the forearm stays upright,
    *  so the elbow closes as far as the upper arm comes down, about 1; in a fly the elbow keeps its bend, 0 to 0.9. */
   z.object({ kind: z.literal("fold"), measures }).strict(),
+  /** What these measures were while the person stood ready, each as "value" reads it: where the rep began, whatever it did after.
+   *  54o-i, round one, H1: a row pulled from high handles goes the way a chest press machine's comes back, and the arms tell the two
+   *  apart nowhere; but a rower reaches forward with the hips bent, and a presser's back lies against its pad. */
+  z.object({ kind: z.literal("stood"), measures }).strict(),
   /** How long the body held a position on the way to the rep's bottom, the longest it did so in one stretch, seconds: every
    *  condition of `position` read and met in the same pictures, each as standing ready reads it. Read over the moment before the
    *  rep and the rep until its bottom (`at` "before the bottom"). 54t-iii: a clean and jerk rests the bar on the shoulders before
@@ -214,7 +218,7 @@ export const movementRuleSchema = z
       .object({ read: movementReadSchema, atLeast: z.number().optional(), atMost: z.number().optional(), from })
       .strict()
       .refine((o) => (o.atLeast === undefined) !== (o.atMost === undefined), { message: "what a rule is asked only of has exactly one bound" })
-      .refine((o) => ["drop", "value", "most", "least", "gap", "apart", "moved", "fold"].includes(o.read.kind), { message: "what a rule is asked only of is how far the drive went, a body measure, or one against where the person stood" })
+      .refine((o) => ["drop", "value", "most", "least", "gap", "apart", "moved", "fold", "stood"].includes(o.read.kind), { message: "what a rule is asked only of is how far the drive went, a body measure, or one against where the person stood" })
       .optional(),
     from,
   })

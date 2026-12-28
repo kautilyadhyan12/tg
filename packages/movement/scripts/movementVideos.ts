@@ -2287,14 +2287,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/fly_machine_5",
     movement: "machine-fly",
-    under: {
-      "seated-row": {
-        replayOpen: {
-          replays: ["8 a second"],
-          why: "54o-i: at 8 pictures a second, from in front, one arm opening is read as an elbow closing 79 degrees and coming back, and counts one row; as filmed and under every other replay none. A pec machine used with Seated Row chosen; no job yet.",
-        },
-      },
-    },
     person: "man, white vest, blue trousers, machine fly",
     view: "front",
     reps: 3,

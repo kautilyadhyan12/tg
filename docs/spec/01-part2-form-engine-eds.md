@@ -4301,28 +4301,39 @@ people, 14 rows, and 9 seated sets of 6 people, 40 rows; a plate row filmed by s
   further back to count."). Another movement, silent: the elbow not bent (125), the forearm raised as in a curl (65), standing up out of it (the trunk under 20 from
   upright, or moved 45).
 - **The seated row** begins straight from the arms held out (`startPosition` "left as the rep begins", its stillness 5 degrees), sat down, the back no more than 48 degrees
-  from upright, the upper arm 25 to 74 from hanging. **Depth** 44 degrees, the same words. Another movement, silent: the forearm turning more than 0.7 for each degree the
+  from upright, the upper arm 10 to 92 from hanging, the forearm 35 to 112. **Depth** 44 degrees, the same words. Another movement, silent: the forearm turning more than 0.7 for each degree the
   elbow closes (a curl's 0.89 or more, a row's 0.48 at the most), the forearm past 125 or under 45, the arm not come back (62), standing up, the back moved 50.
+- **High or low handles (round one, H1).** The start was first set to his four machines (the upper arm 25 to 74, the forearm to 95): drawn with the handles 6 to 10 degrees higher or lower
+  (`armsRaised`), sets counted nothing. A row from high handles goes as a chest press machine's comes back, and the arms part them nowhere; the hips do. With the arms held out Kd's rowers' hips read 54 to 109
+  degrees, reaching forward, and a machine press's or fly's 110 or more from where it was filmed, the back on its pad. So the hips where the rep began (a reading of its own, `stood`) are at most 130, and at most 105
+  where it began with the upper arms 74 or more from hanging or the forearms 95 or more. Handles 14 degrees higher or lower now count on every set but the lowest machine's, which loses one of 5 from 6 lower and
+  3 of 5 at 14 lower on the phone's reading.
+- **One row, not two (round one, H2).** The phone 28 to 45 degrees further round, the hidden far elbow is read out and back once more as the near arm lets the bar go: seven rows counted eleven. Two arms' reps
+  are one now too where one is at most 0.6 as long as the other and at least 0.45 of it lies inside it (`MatchLimits` `brief`, `inside`; the misread ones 0.24 to 0.54 as long). Two arms taking turns make reps as long as each
+  other, and still count two.
 - **One correction, on the two bent-over rows:** the trunk rising 23 degrees or more from where the row began, side on: "Keep your torso still as you pull." after the second. The
   furthest proper row rises 17.1, the camera's room 5.6; nothing is marked on any good row, each person left out too. Drawn on three real sets, rows rising 30 count and are told,
   rows rising 19.5 are not. No video shows it: the coach's own take of it is not read by the model.
 - **None on the cable row for swinging the back** (the plan he agreed to): the clip members are shown swings about 60 degrees, his research file allows 5 to 10.
-- **Two older movements mended.** The machine press counted 12 of 22 cable rows filmed from the side and a little in front, the way back from a pull being a push: arms that end straight
-  (157 or more) must end with the upper arms at least 72 degrees from hanging ("arms end near level"; rows 69 at the most, presses 79 at the least); a press stopped part way
-  is not asked. The curl told rowers "Curl all the way up to count.": "forearm does the bending", the elbow closing at most 1.6 degrees for each the forearm rises (curls 1.12 at the
-  most, rows 1.96 at the least). Its "elbow bends" is the tool's 130 now (133), the rows on its list; no real curl reads over 121.3. Their nine camera files go up a version.
-- **The tools:** a drive on both elbows is measured in steps of 40 degrees (`MEASURING_ELBOW`); a row standing up can be drawn (`standUpPulling`); the voice reader takes "freehand" as "free hand".
+- **Two older movements mended.** The machine press counted 12 of 22 cable rows filmed from the side and a little in front, the way back from a pull being a push: a rep whose
+  upper arms end 78 degrees or less from hanging must end with the hips at least 110 ("back on the pad where the arms end low"; rows hold the arms out at 70 at the most, presses end at 79 at the least, their hips 111 to 116).
+  Its first line, on the arms alone, lost presses from handles 15 degrees lower (round one, L2). As filmed no row counts as a press; from 20 degrees further in front the rope row still counts 2 or 3 of its 4. The curl told rowers "Curl all the way up to count.": "forearm does the bending", the elbow closing at most 1.6 degrees for each the forearm rises (curls 1.12 at the
+  most, rows 1.96 at the least). So as filmed; from a phone 10 to 20 degrees further round the rope row still counts 1 or 2 curls of
+  its 4, the wide bar 1 or 2 of 7 at 20, and one plate set is told to curl higher (round one, L1). Its "elbow bends" is the tool's 130 now (133), the rows on its list; no real curl reads over 121.3. Their nine camera files go up a version.
+- **The tools:** a drive on both elbows is measured in steps of 40 degrees (`MEASURING_ELBOW`); a row standing up can be drawn (`standUpPulling`), and both arms held higher or lower (`armsRaised`); the voice reader takes "freehand" as "free hand".
 - **Measured:** every judged set counts by eye under both its files, as filmed, with its person left out, under every replay that must hold but one row written on its video, from a phone
   on the floor, and done three and four times as slowly; nothing marked or said. Every other movement's video counts 0 under both and is told nothing, as filmed and under every held
-  replay (8,064 rows), but the four written below; no other movement counts a row under any (7,140 rows), and one word is told (the curl, the rope row at half speed).
-- **Shaken and turned** (`test/helpers/shakenAndTurned.ts`): with every point shaken 1 cm afresh, 20 draws of the laptop's reading and 20 of the phone's for each of the 17 sets, and with the phone 8 to 16
-  degrees further round either way, no row is ever counted twice; one of the green machine's five is lost in a few draws. The phone's own reading of the 15 new files (Kd's phone, 810 s, `phone-test --kind
+  replay (8,064 rows), but the three written below; no other movement counts a row under any (7,140 rows), and one word is told (the curl, the rope row at half speed).
+- **Shaken and turned** (`test/helpers/shakenAndTurned.ts`): with every point shaken 1 cm afresh, 20 draws of the laptop's reading and 20 of the phone's for each of the 17 sets, and with the phone 8 to 35
+  degrees further round either way, no row is ever counted twice; one of the green machine's five is lost in a few draws. Every bent-over set holds its count at every such angle; the seated ones but where `rowsProof.test.ts`
+  writes it, angle by angle: four of the nine sets, all with the phone carried the one way. The phone's own reading of the 15 new files (Kd's phone, 810 s, `phone-test --kind
   rows`, kept by `keep-phone-points`) counts and says what the laptop's does on all 18 sets under the four files. Every proper set scores 100, but one whose first row is shorter, 94.
-- **Written open, each on its video:** the rope row at 8 pictures a second loses one of 4 (the picture gives neither elbow as he pulls). A pec machine used with Seated Row chosen: filmed from the side it
-  counts one as filmed, and from in front one at 8 pictures a second; from the side one arm opening is an arm pulling back, and every line that kept it out lost real rows. Two moments of Kd's floor
+- **Written open, each on its video:** the rope row at 8 pictures a second loses one of 4 (the picture gives neither elbow as he pulls). A pec machine used with Seated Row chosen, filmed from the side, counts
+  one: one arm opening is an arm pulling back there, and every line that kept it out lost real rows (from in front it never counts since round one: its hips). Two moments of Kd's floor
   videos are told a word by the bent-over row, one replay each.
 - **What the camera does not check** (each with why in its file): the back's shape, the shoulder blades, which muscle pulls, the bar's path, flared elbows, a twist, the pace, the pad, the seat, the grip and the weight.
-- **Limits, in plain sight:** from the side only, or half turned. With the bell in the far hand nothing counts and nothing is said, so the coach says before the first set to hold it in the hand nearer the phone.
+- **Limits, in plain sight:** the bent-over row from the side or up to 35 degrees off where Kd's were filmed. The seated row from the side, to about 45 degrees round in front and about 20 behind; the rope row,
+  its elbows high, to about 20 in front. Handles more than about 14 degrees above or below his machines', or above the shoulders, are not tried, and a rower sat with the hips opened past 105 degrees at high handles counts nothing. With the bell in the far hand nothing counts and nothing is said, so the coach says before the first set to hold it in the hand nearer the phone.
   A row with the back nearer upright than 30 degrees never begins.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),

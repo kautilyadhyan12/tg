@@ -24,11 +24,11 @@ const PINS = [
   ["incline_dumbbell_triceps_extension", 4, "43cffdd451888eca7c2cfe60786c0c3552cfd0a3f514705d2a5b578679095eb9"],
   ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
   ["machine_chest_fly", 1, "efa1992b9c2e02d03ff894ad54a00ca838ee21655c689f9133ce36f987fa0521"],
-  ["machine_chest_press", 2, "3f594773ac9cf06f55ae79a9881f12910b34fb397db43dc3a19cc4cfea88cb59"],
+  ["machine_chest_press", 2, "edec8ce2107aeed83460615d2cca738c5a738575b2bc74c35f9f362dcec01acc"],
   ["bent_over_barbell_row", 1, "5fd125dbf2574cb19e95af3824f66cad18ad630cb0baaefc392402b6c84fc903"],
   ["one_arm_kettlebell_row", 1, "b2ddf2f21e101514ac5a3cf7589a80bbf6d4281f278f57440013c1af03fe8970"],
-  ["seated_cable_row", 1, "2500025e96b84d9b5b18f22a24f7b32f6876a4f667de56a621688fd38c20ddbd"],
-  ["plate_loaded_low_row", 1, "add73b07635fa9ecf91c43ca52e5d78647239558e9e823a91c9ac8c4763d8007"],
+  ["seated_cable_row", 1, "bc198606cb0745c51d8333825d03639ce16bd41cdb09eda7b4a3a116ebce9f20"],
+  ["plate_loaded_low_row", 1, "57547c534820534058cdf1c191aa38ed7d8945e68f1170c8c2725a23cee998a4"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

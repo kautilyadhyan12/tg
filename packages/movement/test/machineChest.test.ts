@@ -73,6 +73,8 @@ interface Pose {
   thigh: number | null;
   /** The hands' distance, trunks; null where the camera does not see both. */
   hands: number | null;
+  /** The hips' angle; left out where not seen. */
+  hip?: number;
 }
 const STEP = 1000 / 30;
 /** How far into a rep, 0 to 1: at the start until 1.5 s, all the way by 2.5 s, held 0.3 s, back by `backAt`, 3.8 s unless said. */
@@ -91,7 +93,7 @@ const drawn =
   (t) => {
     const k = inTo(t, backAt);
     const mix = (a: number | null, b: number | null): number | null => (a === null || b === null ? null : from(a, b, k));
-    return { upper: mix(start.upper, end.upper), forearm: mix(start.forearm, end.forearm), elbow: mix(start.elbow, end.elbow), trunk: mix(start.trunk, end.trunk), thigh: mix(start.thigh, end.thigh), hands: mix(start.hands, end.hands), ...over(k, t) };
+    return { upper: mix(start.upper, end.upper), forearm: mix(start.forearm, end.forearm), elbow: mix(start.elbow, end.elbow), trunk: mix(start.trunk, end.trunk), thigh: mix(start.thigh, end.thigh), hands: mix(start.hands, end.hands), ...(end.hip === undefined ? {} : { hip: end.hip }), ...over(k, t) };
   };
 
 function reps(movement: Movement, shape: Shape, until = 6000): { verdict: string; rule: string | null; reason: string | null }[] {
@@ -116,6 +118,7 @@ function reps(movement: Movement, shape: Shape, until = 6000): { verdict: string
       ...["left thigh lean", "right thigh lean"].map((k): [string, Reading] => [k, reading(d.thigh)]),
       ["trunk lean", reading(d.trunk)],
       ["hands apart", reading(d.hands)],
+      ...["left hip", "right hip", "both hips"].map((k): [string, Reading] => [k, reading(d.hip ?? null)]),
       ["hips apart", { flat: 0.4, world: 0.4, shown: 1, off: 0 }],
     ]);
     const readings = new Map<MeasureName, Reading>(MEASURE_LIST.map(({ name }) => [name, given.get(name) ?? reading(null)]));
@@ -192,8 +195,8 @@ describe("each match rule: another movement is not counted, and is told nothing"
 
   it.each<readonly [string, Partial<Pose>, Partial<Pose>]>([
     ["arms come up", { upper: 52, elbow: 155 }, { upper: 48, elbow: 155 }],
-    // Since 54o-i, asked only of arms held out straight: a seated row's way back ends so, its upper arms lower than a press's.
-    ["arms end near level", { upper: 74 }, { upper: 69 }],
+    // Since 54o-i, asked only where the arms end low: a seated row's way back ends so, its hips bent, a press's back on the pad.
+    ["back on the pad where the arms end low", { upper: 70, hip: 112 }, { upper: 70, hip: 108 }],
     ["hands stay up", { forearm: 58 }, { forearm: 52 }],
     ["forearms level", { forearm: 138 }, { forearm: 143 }],
     ["arms not overhead", { upper: 121 }, { upper: 126 }],

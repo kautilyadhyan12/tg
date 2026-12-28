@@ -42,8 +42,8 @@
           "forearms lean"
         ]
       },
-      "atMost": 95,
-      "from": "The hands no higher than level: the forearm at most 95 degrees from hanging (not fitted), between the rowers' 87 (95 pictures of 100) and a machine press pushed out, 97 or more."
+      "atMost": 112,
+      "from": "The hands about level with the elbow or a little above: the forearm at most 112 degrees from hanging (not fitted). The rowers' read 87 or less in 95 pictures of 100; above 95, where a machine press pushed out begins, the hips are asked too."
     },
     {
       "read": {
@@ -52,8 +52,8 @@
           "upper arms lean"
         ]
       },
-      "atLeast": 25,
-      "from": "The arm held out in front of the body, not hanging beside it: at least 25 degrees from hanging, half way between the rowers' 29 (all but 5 pictures of 100) and a preacher curl's arm at rest on its pad, 20."
+      "atLeast": 10,
+      "from": "The arm held out in front, not hanging beside the body: at least 10 degrees from hanging (not fitted). Kd's lowest machine reads 19 to 29; drawn with its handles 14 degrees lower every row still begins (54o-i, round one: 25 lost it at 8)."
     },
     {
       "read": {
@@ -62,8 +62,8 @@
           "upper arms lean"
         ]
       },
-      "atMost": 74,
-      "from": "The arm held out below the shoulder: at most 74 degrees from hanging, half way between the rowers' 68 (95 pictures of 100; 73 at the most) and a machine press pushed out, 78 or more."
+      "atMost": 92,
+      "from": "The arm held out no higher than level: at most 92 degrees from hanging (not fitted). Kd's rowers' read 68 or less in 95 pictures of 100; a machine with higher handles reads more, and above 74 the hips are asked too (54o-i, round one: 74 lost rows drawn 6 to 10 degrees higher)."
     },
     {
       "read": {
@@ -197,6 +197,83 @@
         "source": "Not fitted: standing ready's own line."
       },
       "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 62.99."
+    },
+    {
+      "name": "sits with the hips bent",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "stood",
+        "measures": [
+          "both hips"
+        ]
+      },
+      "atMost": 130,
+      "seen": "when-seen",
+      "standard": {
+        "at": 130,
+        "room": "none",
+        "source": "Not fitted: under the pec machine's 132 or more (its back against the pad, its thighs low), nearer it than the rowers' 54 to 109, so that no row is lost: from a phone 40 degrees further round one man's hips read 127."
+      },
+      "from": "Set by movement-check from its standard, 130 (its source beside it), used as it is. The people's furthest rep reads 107.97."
+    },
+    {
+      "name": "hips bent where the arms start high",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "stood",
+        "measures": [
+          "both hips"
+        ]
+      },
+      "atMost": 105,
+      "seen": "when-seen",
+      "standard": {
+        "at": 105,
+        "room": "none",
+        "source": "Not fitted: a rower reaches forward with the hips bent, a chest machine's back lies against its pad: between the rowers' most from side on, 97 degrees, and a machine press's or fly's least with the arms held out, 110 (54o-i, round one). The way back of a press goes as a row from high handles does, and the arms part them nowhere."
+      },
+      "only": {
+        "read": {
+          "kind": "stood",
+          "measures": [
+            "upper arms lean"
+          ]
+        },
+        "atLeast": 74,
+        "from": "Asked only of a rep begun with the upper arms 74 degrees or more from hanging: Kd's rowers' 68 (95 pictures of 100), a machine press pushed out 78 or more."
+      },
+      "from": "Set by movement-check from its standard, 105 (its source beside it), used as it is. The people's furthest rep reads 107.97."
+    },
+    {
+      "name": "hips bent where the hands start high",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "stood",
+        "measures": [
+          "both hips"
+        ]
+      },
+      "atMost": 105,
+      "seen": "when-seen",
+      "standard": {
+        "at": 105,
+        "room": "none",
+        "source": "Not fitted: a rower reaches forward with the hips bent, a chest machine's back lies against its pad: between the rowers' most from side on, 97 degrees, and a machine press's or fly's least with the arms held out, 110 (54o-i, round one). The way back of a press goes as a row from high handles does, and the arms part them nowhere."
+      },
+      "only": {
+        "read": {
+          "kind": "stood",
+          "measures": [
+            "forearms lean"
+          ]
+        },
+        "atLeast": 95,
+        "from": "Asked only of a rep begun with the forearms 95 degrees or more from hanging: Kd's rowers' 87 (95 pictures of 100), a machine press pushed out 97 or more."
+      },
+      "from": "Set by movement-check from its standard, 105 (its source beside it), used as it is. The people's furthest rep reads 107.97."
     },
     {
       "name": "trunk still",

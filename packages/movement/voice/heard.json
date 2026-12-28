@@ -3278,15 +3278,6 @@
       "sha256": "6da5bba469a2a5e49a9a5b18dd2e303081479ed158dd1fbb78cb780d0b9fe8c3",
       "seconds": 2.12,
       "lufs": -16.1
-    },
-    {
-      "file": "torso_still_2.m4a",
-      "words": "Hold your hinge. Don't stand up as you pull.",
-      "heard": "Hold your hinge. Don't stand up as you pull.",
-      "by": "ggml-base.en",
-      "sha256": "9c4f4fd118c0dcfedd91d0c30843972eb325e138c4ca2d255a59c0122a8c5531",
-      "seconds": 2.82,
-      "lufs": -16
     }
   ]
 }

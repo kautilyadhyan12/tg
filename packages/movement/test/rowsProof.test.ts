@@ -12,7 +12,7 @@ import type { Movement, MovementFrame } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
 import { REPLAYS, shaken } from "../scripts/replays.js";
 import { saidOf } from "../scripts/coachCheck.js";
-import { drawnTo, perRep, standUpPulling } from "../scripts/mistakes.js";
+import { armsRaised, drawnTo, perRep, standUpPulling } from "../scripts/mistakes.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
 import { phoneFrames, turnedBy } from "./helpers/shakenAndTurned.js";
@@ -57,7 +57,7 @@ describe("under every replay that must hold", () => {
   });
 });
 
-describe("one row never counts as two: shaken, and the phone further round", () => {
+describe("one row never counts as two, and none is lost unseen: shaken, and the phone further round", () => {
   /** How many of its draws a set may give one row fewer than by eye: his green machine's rows, his far arm hidden. */
   const MISSED: Readonly<Record<string, number>> = { "row_plate_4 0-16.2 s": 6 };
 
@@ -71,10 +71,44 @@ describe("one row never counts as two: shaken, and the phone further round", () 
     expect([fewer.length <= (MISSED[label] ?? 0), fewer.filter((n) => n < eye - 1)]).toEqual([true, []]);
   });
 
-  it.each(SETS)("%s, the phone 8 to 16 degrees further round, either way: never more than by eye", (_label, own, _other, v) => {
-    const counts = [-16, -12, -8, 8, 12, 16].flatMap((degrees) => [v.video.frames, phoneFrames(v.entry) ?? []].map((frames) => runMovement(own, { ...v.video, frames: turnedBy(frames, degrees) }).count));
-    expect(counts.filter((n) => n > (v.entry.reps ?? 0))).toEqual([]);
-    expect(Math.max(...counts)).toBe(v.entry.reps);
+  // Round one: the best of the angles alone was held to the eye's count, and none past 16 degrees tried: from 28 on seven rows counted
+  // eleven, and a set could have lost every row but at one angle unseen.
+  /** Every angle at which a set counts fewer than by eye, or says a word, and how many it counts there. His far-round places are really
+   *  further round still: each video was filmed up to 35 degrees off side on already (spec §12.5, the rows' limits). */
+  const FEWER: Readonly<Record<string, readonly string[]>> = {
+    row_cable_3: ["laptop 35: 0", "phone 35: 0"],
+    // His elbows come up high and out: from in front his forearm points at the phone as he pulls.
+    row_cable_rope: ["laptop 12: 2", "laptop 16: 2", "laptop 25: 1", "laptop 35: 0", "phone 16: 3", "phone 25: 0", "phone 35: 0"],
+    "row_plate_1 0-12.65 s": ["laptop 35: 3", "phone 35: 2"],
+    "row_plate_4 0-16.2 s": ["laptop 8: 4", "laptop 12: 4", "laptop 16: 4", "laptop 25: 4", "laptop 35: 2, told", "phone 8: 4", "phone 12: 4", "phone 16: 4", "phone 25: 4", "phone 35: 2, told"],
+  };
+  const readings = (v: (typeof SETS)[number][3]) => [["laptop", v.video.frames], ["phone", phoneFrames(v.entry) ?? []]] as const;
+
+  it.each(SETS)("%s, the phone 8 to 35 degrees further round, either way: its own count, never more, but where written", (label, own, _other, v) => {
+    const got = readings(v).flatMap(([who, frames]) =>
+      [-35, -25, -16, -12, -8, 8, 12, 16, 25, 35].map((degrees) => {
+        const run = runMovement(own, { ...v.video, frames: turnedBy(frames, degrees) });
+        return { at: `${who} ${String(degrees)}: ${String(run.count)}${told(run.reps).length > 0 ? ", told" : ""}`, count: run.count, said: told(run.reps) };
+      }),
+    );
+    expect(got.filter((g) => g.count > (v.entry.reps ?? 0)).map((g) => g.at)).toEqual([]);
+    expect(got.filter((g) => g.count !== v.entry.reps || g.said.length > 0).map((g) => g.at)).toEqual(FEWER[label] ?? []);
+  });
+});
+
+describe("a machine whose handles start higher or lower than Kd's (round one, H1)", () => {
+  /** His green machine is the lowest of the four, his far arm hidden: 10 lower still loses one of its five. */
+  const FEWER: Readonly<Record<string, readonly string[]>> = { "row_plate_4 0-16.2 s": ["laptop -14: 4", "laptop -10: 4", "phone -14: 2", "phone -10: 4"] };
+
+  it.each(SETS.filter(([, own]) => own.name === "seated-row"))("%s, both arms held 10 and 14 degrees higher and lower all through: its own count, nothing said, but where written", (label, own, _other, v) => {
+    const got = ([["laptop", v.video.frames], ["phone", phoneFrames(v.entry) ?? []]] as const).flatMap(([who, frames]) =>
+      [-14, -10, 10, 14].map((degrees) => {
+        const run = runMovement(own, { ...v.video, frames: armsRaised(degrees)(frames) });
+        return { at: `${who} ${String(degrees)}: ${String(run.count)}`, right: run.count === v.entry.reps, said: told(run.reps) };
+      }),
+    );
+    expect(got.flatMap((g) => g.said)).toEqual([]);
+    expect(got.filter((g) => !g.right).map((g) => g.at)).toEqual(FEWER[label] ?? []);
   });
 });
 

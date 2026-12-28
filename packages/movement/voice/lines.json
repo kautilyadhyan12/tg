@@ -243,6 +243,6 @@
     { "id": "how_seated_cable_row", "when": "rule", "wordings": ["Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly."] },
     { "id": "how_plate_loaded_low_row", "when": "rule", "wordings": ["Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly."] },
     { "id": "pull_further_back", "when": "rule", "wordings": ["Pull your elbows further back to count.", "Pull a little further back to count."] },
-    { "id": "torso_still", "when": "rule", "wordings": ["Keep your torso still as you pull.", "Hold your hinge. Don't stand up as you pull."] }
+    { "id": "torso_still", "when": "rule", "wordings": ["Keep your torso still as you pull."] }
   ]
 }

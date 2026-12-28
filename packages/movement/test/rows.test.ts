@@ -114,6 +114,8 @@ interface Pose {
   elbow: number | null;
   trunk: number | null;
   thigh: number | null;
+  /** The hips' angle; left out where not seen. */
+  hip?: number;
 }
 const STEP = 1000 / 30;
 /** How far into a rep, 0 to 1: at the start until 1.5 s, all the way by 2.5 s, held 0.3 s, back by `backAt`, 3.8 s unless said. */
@@ -129,7 +131,7 @@ const IN: Pose = { upper: 14, forearm: 92, elbow: 75, trunk: 18, thigh: 95 };
 type Shape = (t: number) => Pose;
 const mixed = (a: Pose, b: Pose, k: number): Pose => {
   const mix = (x: number | null, y: number | null): number | null => (x === null || y === null ? null : between(x, y, k));
-  return { upper: mix(a.upper, b.upper), forearm: mix(a.forearm, b.forearm), elbow: mix(a.elbow, b.elbow), trunk: mix(a.trunk, b.trunk), thigh: mix(a.thigh, b.thigh) };
+  return { upper: mix(a.upper, b.upper), forearm: mix(a.forearm, b.forearm), elbow: mix(a.elbow, b.elbow), trunk: mix(a.trunk, b.trunk), thigh: mix(a.thigh, b.thigh), ...(a.hip === undefined || b.hip === undefined ? {} : { hip: between(a.hip, b.hip, k) }) };
 };
 const drawn =
   (start: Pose, end: Pose, over: (k: number, t: number) => Partial<Pose> = () => ({}), backAt?: number): Shape =>
@@ -172,6 +174,7 @@ function reps(movement: Movement, right: Shape, left: Shape = right, until = 600
       ["left thigh lean", reading(r.thigh)],
       ["right thigh lean", reading(r.thigh)],
       ["trunk lean", reading(r.trunk)],
+      ...["left hip", "right hip", "both hips"].map((k): [string, Reading] => [k, reading(r.hip ?? null)]),
       ["hands apart", reading(0.9)],
       ["hips apart", { flat: 0.4, world: 0.4, shown: 0.4, off: 0 }],
     ]);
@@ -203,6 +206,26 @@ describe("a bent-over row and a seated row, drawn as Kd's people do them", () =>
 
   it.each([5800, 8800])("the way back taken slowly, over seconds, to %d ms: one row, never two", (backAt) => {
     expect([reps(BENT, drawn(HANGS, BACK, undefined, backAt), undefined, backAt + 2000), reps(SEATED, drawn(OUT, IN, undefined, backAt), undefined, backAt + 2000)]).toEqual([COUNTED, COUNTED]);
+  });
+});
+
+describe("two arms: one row, or two", () => {
+  /** The far arm hidden behind the body, misread as the near arm lets the bar go: out and back once more, shallow, from `from` ms. */
+  const misread =
+    (from: number, long: number): Shape =>
+    (t) => (t < from || t > from + long ? OUT : mixed(OUT, IN, 0.8 * Math.sin((Math.PI * (t - from)) / long)));
+  const late = (shape: Shape, by: number): Shape => (t) => shape(Math.max(0, t - by));
+
+  // Round one, H2: the phone about a third of a turn round, seven rows counted eleven.
+  it.each([2700, 2850, 3000])("a far arm misread for a moment as the row ends, from %d ms: one row, whichever arm it is", (from) => {
+    expect([reps(SEATED, drawn(OUT, IN), misread(from, 900)), reps(SEATED, misread(from, 900), drawn(OUT, IN))]).toEqual([COUNTED, COUNTED]);
+  });
+
+  it("two arms taking turns, the second pulling as the first lets go: two rows, seated or bent over", () => {
+    const twice = [...COUNTED, ...COUNTED];
+    for (const by of [1200, 1500, 2300]) {
+      expect([by, reps(SEATED, drawn(OUT, IN), late(drawn(OUT, IN), by), 9000), reps(BENT, late(drawn(HANGS, BACK), by), drawn(HANGS, BACK), 9000)]).toEqual([by, twice, twice]);
+    }
   });
 });
 
@@ -259,8 +282,22 @@ describe("each match rule: another movement is not counted, and is told nothing"
     expect([reps(SEATED, drawn({ ...OUT, forearm: 60 }, curled(94))), reps(SEATED, drawn({ ...OUT, forearm: 60 }, curled(100)))]).toEqual([COUNTED, otherBy("elbow does the bending")]);
   });
 
-  it("the arms held out as high as a machine press's, or lying back on a bench: no seated row begins", () => {
-    expect([reps(SEATED, drawn({ ...OUT, upper: 79 }, IN)), reps(SEATED, drawn({ ...OUT, trunk: 54 }, { ...IN, trunk: 54 }))]).toEqual([[], []]);
+  it("the arms held out above level, hanging beside the body, or lying back on a bench: no seated row begins", () => {
+    expect([reps(SEATED, drawn({ ...OUT, upper: 97 }, IN)), reps(SEATED, drawn({ ...OUT, forearm: 118 }, IN)), reps(SEATED, drawn({ ...OUT, upper: 5 }, IN)), reps(SEATED, drawn({ ...OUT, trunk: 54 }, { ...IN, trunk: 54 }))]).toEqual([[], [], [], []]);
+  });
+
+  // Round one, H1: a line set to Kd's four machines lost every row on a machine whose handles start a little higher or lower.
+  it.each<readonly [string, Partial<Pose>, unknown]>([
+    ["level with the shoulders, the hips bent as a rower's", { upper: 88, hip: 90 }, COUNTED],
+    ["level with the shoulders, the back on a pad, as a machine press comes back", { upper: 88, hip: 113 }, otherBy("hips bent where the arms start high")],
+    ["the hands above the elbows, the hips bent", { forearm: 106, hip: 90 }, COUNTED],
+    ["the hands above the elbows, the back on a pad", { forearm: 106, hip: 113 }, otherBy("hips bent where the hands start high")],
+    ["at Kd's height, sat upright on low thighs: the hips are not asked so much", { hip: 113 }, COUNTED],
+    ["at Kd's height, the back on a pad and the thighs low, as in a pec machine", { hip: 134 }, otherBy("sits with the hips bent")],
+    ["low down, near the lap", { upper: 13, forearm: 45, hip: 90 }, COUNTED],
+    ["level with the shoulders, the hips not seen", { upper: 88 }, COUNTED],
+  ])("the handles %s", (_name, start, want) => {
+    expect(reps(SEATED, drawn({ ...OUT, ...start }, { ...IN, ...(start.hip === undefined ? {} : { hip: start.hip }) }))).toEqual(want);
   });
 
   it("the arms held out, let go, and the elbow bent a second later: no row begins but straight from the arms held out", () => {
@@ -270,10 +307,11 @@ describe("each match rule: another movement is not counted, and is told nothing"
 });
 
 describe("the two movements mended for the rows", () => {
-  it("the machine press: arms that end no higher than a seated row's are no press; one stopped short is still told how to count", () => {
+  it("the machine press: arms that end as low as a seated row's are a press only with the back on the pad; one stopped short is still told how to count", () => {
     const chest: Pose = { upper: 40, forearm: 118, elbow: 91, trunk: 16, thigh: 65 };
     const out: Pose = { upper: 92, forearm: 110, elbow: 162, trunk: 16, thigh: 65 };
-    expect([reps(PRESS, drawn(chest, out)), reps(PRESS, drawn(chest, { ...out, upper: 74 })), reps(PRESS, drawn(chest, { ...out, upper: 69 }))]).toEqual([COUNTED, COUNTED, otherBy("arms end near level")]);
+    const low = (hip: number) => reps(PRESS, drawn({ ...chest, hip }, { ...out, upper: 62, hip }));
+    expect([reps(PRESS, drawn(chest, out)), low(112), low(97)]).toEqual([COUNTED, COUNTED, otherBy("back on the pad where the arms end low")]);
     expect(reps(PRESS, drawn(chest, mixed(chest, out, 0.46))).map((r) => [r.verdict, r.reason])).toEqual([["short", "Push until your arms are almost straight to count."]]);
   });
 
