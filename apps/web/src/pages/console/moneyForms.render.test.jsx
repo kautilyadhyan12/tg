@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
-import { answered, pickLine, pickWay, pickedLine, pickedWay, wayValues, wayWords } from '../../test-pickers';
+import { answered, linesOf, pickLine, pickWay, pickedLine, pickedWay, wayValues, wayWords } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -162,6 +162,36 @@ describe('the worst thing: the way recorded is the way that is marked', () => {
     fireEvent.click(send(form));
     await waitFor(() => expect(sent()).toEqual([way]));
     expect(orgService.changeHeldMembership.mock.calls[0][4].reason).toBe('paid_twice');
+  });
+
+  // Kd's own refund in the click-through was saved as "Paid twice" where the sheet said "Charged too much": every reason, then.
+  it.each([
+    ['Note a refund', 'Why it was refunded', 'Paid twice', 'paid_twice'],
+    ['Note a refund', 'Why it was refunded', 'Charged too much', 'charged_too_much'],
+    ['Note a refund', 'Why it was refunded', 'Leaving or cancelled', 'leaving'],
+    ['Note a refund', 'Why it was refunded', 'Something else', 'other'],
+    ['Void payment', 'Why are you voiding it?', 'Recorded by mistake', 'mistake'],
+    ['Void payment', 'Why are you voiding it?', 'Wrong amount', 'wrong_amount'],
+    ['Void payment', 'Why are you voiding it?', 'Wrong person', 'wrong_person'],
+    ['Void payment', 'Why are you voiding it?', 'Something else', 'other'],
+  ])('%s: the reason saved is the one marked, "%s" %s', async (item, question, words, reason) => {
+    orgService.getHeldMemberships.mockResolvedValue(page([held(true)]));
+    draw('IN');
+    const m = await row();
+    fireEvent.click(m.getByRole('button', { name: /^More for the payment/ }));
+    fireEvent.click(m.getByRole('menuitem', { name: new RegExp(`^${item}`) }));
+    const refund = item === 'Note a refund';
+    if (refund) {
+      fireEvent.change(screen.getByLabelText('Amount given back (USD)'), { target: { value: '2' } });
+      pickWay(screen.getByLabelText('How you gave it back'), 'cash');
+    }
+    // Every other reason first, so the last one pressed is the one that must be saved.
+    for (const other of linesOf(question)) if (other !== words) pickLine(question, other);
+    pickLine(question, words);
+    expect(pickedLine(question)).toBe(words);
+    fireEvent.click(screen.getByRole('button', { name: refund ? 'Note refund' : 'Void payment' }));
+    await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
+    expect(orgService.changeHeldMembership.mock.calls[0][4]).toMatchObject(refund ? { reason, method: 'cash', amountMinor: 200 } : { reason });
   });
 
   it('the last way pressed is the one recorded, and nothing chosen records nothing', async () => {
