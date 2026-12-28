@@ -107,13 +107,13 @@
         },
         {
           "id": "saves_bad_lift",
-          "says": "Trying to save a missed lift. Push the bar behind you and step forward, or let it drop in front and step back."
+          "says": "Trying to save a missed lift. Bar in front: push yourself back. Bar behind: let go and move forward."
         }
       ],
       "cautions": [
         "Learn the overhead squat first, and begin with a PVC pipe or an empty bar.",
         "Use a rack, and bumper plates so you can drop the bar safely. Keep the space around you clear.",
-        "Do it early in your session, while you are fresh, and stop when you slow down.",
+        "Do it after your snatches, cleans or jerks and before heavy squats, and stop when you slow down.",
         "If you have had shoulder, wrist, knee or lower back problems, or cannot reach straight overhead comfortably, check with a doctor or physiotherapist first."
       ]
     }
@@ -126,6 +126,10 @@
     {
       "name": "CrossFit, Essentials: The Snatch Balance",
       "url": "https://www.crossfit.com/essentials/the-snatch-balance"
+    },
+    {
+      "name": "BarBend, How to (Safely) Miss Your Lifts",
+      "url": "https://barbend.com/how-to-safely-miss-lifts/"
     }
   ],
   "clip": {

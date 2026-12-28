@@ -5,15 +5,18 @@
 //     Snatch4, side on). Under every replay that must hold and from a phone on the floor: every rep counted by eye, nothing marked,
 //     nothing said, but what LOST writes.
 //   - Every judged set from a phone on the floor, at each lean a real one stood at.
+//   - Every judged set, on the laptop's reading and the phone's own, with every point shaken twenty times over and with the phone up to
+//     24 degrees further round the person either way (round one, T2: one snatch counted as two, and one was never begun).
 //   - Every snatch video as the phone's own pose model read it (test/phone-points): counted, marked and said as the laptop's
 //     reading is, under each exercise's file, and under the movements nearest to them.
 import { describe, expect, it } from "vitest";
 import type { ExerciseCamera } from "@app/shared/movement";
 import { proofVideos, readExercise, readMovement, replayTable, runMovement } from "../scripts/movementCheck.js";
-import { FLOOR_LENS, REPLAYS, onTheFloor } from "../scripts/replays.js";
+import { FLOOR_LENS, REPLAYS, onTheFloor, shaken } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
+import { phoneFrames, turnedBy } from "./helpers/shakenAndTurned.js";
 
 const VIDEOS = proofVideos();
 const SNATCH = readMovement("snatch");
@@ -71,6 +74,35 @@ describe("every judged set from a phone on the floor, at each lean a real one st
     expect(judged.length).toBeGreaterThanOrEqual(2);
     const rows = judged.flatMap((v) => [6.4, 12.6, 14, 14.5].map((lean) => [v.video.label, lean, runMovement(movement, { ...v.video, frames: onTheFloor(FLOOR_LENS, lean)(v.video.frames) }), v.entry.reps] as const));
     expect(rows.filter(([, , run, reps]) => run.count !== reps || run.reps.some((r) => r.reason !== null)).map(([label, lean, run]) => [label, lean, run.count])).toEqual([]);
+  });
+});
+
+// The held replays shake a set once and never turn the phone (helpers/shakenAndTurned.ts). Turned 18 to 26 degrees, Barbell Squat Snatch1
+// counted 3 of its 2; turned 3 to 8, in steps no wider than 2, Dumbbell Squat Snatch4 counted 0 of its 1, and at 12 it was right again.
+describe("one snatch is one, and none is lost: shaken, and the phone further round, on both readings", () => {
+  const SETS = VIDEOS.filter((v) => v.entry.reps !== null).flatMap((v) => {
+    const own = [SNATCH, SQUAT_SNATCH, BALANCE].find((m) => m.name === v.entry.movement);
+    return own === undefined ? [] : [[v.video.label, own, v] as const];
+  });
+  const TURNS = [...Array.from({ length: 25 }, (_, k) => 2 * k - 24), -7, -5, -3, 3, 5, 7].filter((d) => d !== 0);
+  const readings = (v: (typeof SETS)[number][2]) => {
+    const phone = phoneFrames(v.entry);
+    if (phone === null) throw new Error(`the phone has not read ${v.video.label}`);
+    return [["laptop", v.video.frames], ["phone", phone]] as const;
+  };
+
+  it("tries every judged set: 2 of the power snatch, 7 of the squat snatch, 4 of the snatch balance", () => {
+    expect([SNATCH, SQUAT_SNATCH, BALANCE].map((m) => SETS.filter(([, own]) => own === m).length)).toEqual([2, 7, 4]);
+  });
+
+  it.each(SETS)("%s, every point shaken 1 cm afresh, twenty draws of each reading: its count by eye", (_label, own, v) => {
+    const off = readings(v).flatMap(([by, frames]) => Array.from({ length: 20 }, (_, k) => [by, k + 1, runMovement(own, { ...v.video, frames: shaken(0.01)(frames, k + 1) }).count] as const));
+    expect(off.filter(([, , n]) => n !== v.entry.reps)).toEqual([]);
+  });
+
+  it.each(SETS)("%s, the phone to 24 degrees further round either way: its count by eye", (_label, own, v) => {
+    const off = readings(v).flatMap(([by, frames]) => TURNS.map((d) => [by, d, runMovement(own, { ...v.video, frames: turnedBy(frames, d) }).count] as const));
+    expect(off.filter(([, , n]) => n !== v.entry.reps)).toEqual([]);
   });
 });
 

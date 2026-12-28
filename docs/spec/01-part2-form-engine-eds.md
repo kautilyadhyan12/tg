@@ -4653,8 +4653,8 @@ sets of 6, 10; 4 snatch balance sets of 3, 5. Reported, never judged: Dumbbell S
 its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
 - **The snatch and the squat snatch, counted from each hand's own height** (`drive` "wrists height", "each"; toward higher, "either"), so a bar
   and one dumbbell are one movement: standing ready as a clean's (the forearm within 45 degrees of hanging, the elbow within 40 of straight, the
-  hips 0.3 of a leg up or more: a lifter sets up at the bar with them at 0.39), the hand still within 0.1 of a leg (`still`: a dumbbell swung
-  between the legs is never stiller). Their lines: depth, the hands rising 1.0 of a leg ("Take it all the way overhead to count."; the least, from
+  hips 0.3 of a leg up or more: a lifter sets up at the bar with them at 0.39), the hand still within 0.15 of a leg (`still`: a dumbbell lowered and
+  lifted again within half a second is never stiller, and at 0.1 the set was lost with the phone 3 to 8 degrees further round). Their lines: depth, the hands rising 1.0 of a leg ("Take it all the way overhead to count."; the least, from
   the hang, 1.38); the upper arm 115 degrees from hanging or more at the top (a snatch 130.60 at the least, a wide overhead squat 119); one lift
   (below); standing tall from the top on. **The snatch** has two more, each telling it from a pull: the elbows straight (141, the high pull's own
   line the other way) and a catch, the hips sinking 0.1 of a leg or more. **The squat snatch** has two: the clean's own catch, the
@@ -4676,9 +4676,15 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
 - **Never forgotten behind the plates (every movement whose start position is left as the rep begins):** as a bar leaves the floor its plates can
   hide a half-turned lifter's feet, and no height is read without a foot. Over half a second of it the person was waited for afresh, though the
   arms were plainly hanging, and Barbell Squat Snatch4 pulled 1.5 times as slowly counted 0. In the start position the person is now never lost.
+- **Two arms' reps joined by the longest they share (every movement read on each arm: the curls, the triceps extensions, the two snatches;
+  round one, H1):** one arm's reading went out and back for a picture as the lift began, and the other arm's rep was joined with that stray, the first
+  it lay together with; its own arm's rep then counted alone, and with the phone 18 to 26 degrees further round one snatch was two (Barbell Squat
+  Snatch1). A rep is now joined with the one of the other arm it shares the longest time with, judged before it, in the same picture or still in progress.
+- **Shaken and turned:** no held replay turns the phone, so the snatches' proof does: every judged set on both readings, twenty shakes of 1 cm and the phone to
+  24 degrees further round either way, in steps of 2 and less, counts by eye. At 30 one is lost (Barbell Squat Snatch4).
 - **Measured:** as filmed every judged set counts by eye under its own files, nothing marked and the coach saying only the count; the two squat
   snatches' files count each other's sets (twins); under every replay that must hold every snatch and snatch balance counts by eye, each
-  person's own videos left out of the numbers too; every other video of the 314 counts 0 under the three, but the rows written. The form score:
+  person's own videos left out of the numbers too; every other video of the 323 counts 0 under the three, but the rows written. The form score:
   every proper set 100, as filmed and under every replay (179 runs, none moved). On Kd's phone's own reading of the 15 videos (898 s of phone time, 50 ms a picture) every set is counted, marked and told as on the laptop, under the four files
   and under the clean and jerk, the clean, the push press, the kettlebell snatch and the squat: no difference to write.
 - **Limits, in plain sight, each written on its video:** a dumbbell in the hand away from the phone is not counted (two of Kd's five sets); the
@@ -4691,11 +4697,12 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
   short of a full squat is told so under the squat snatch; the kettlebell snatch counts one dumbbell snatch swung from between the legs, the
   good morning one bend and the calf raise one drive onto the toes of a snatch balance; and under some replays the thruster one power snatch,
   the swing one dumbbell snatch, and the curl's "Curl all the way up to count." is told to one snatch balancer. A catch higher than 0.1 of a
-  leg is a muscle snatch, another lift, silent.
+  leg is a muscle snatch, another lift, silent. A bar pressed up from the upper back and, within 0.6 s, taken down in an overhead squat counts as
+  a snatch balance (drawn, on no video): only how long the bar stands overhead parts the two.
 - **The coach says where the dumbbell goes:** `Place.side` "near hand, dumbbell": "Stand side on to your phone, the dumbbell in the hand nearer
   it." (`place_phone_near_hand_dumbbell`), the kettlebell's line saying "bell". The Dumbbell Squat Snatch is one hand a set (`changeHandsEachSet`).
 - **Their Library pages** came with them (the list of §12.4): checked against CrossFit's pages on the power snatch, the snatch and the dumbbell
-  power snatch and Catalyst Athletics' on the snatch balance; ExRx's refuse a reader without a browser and are not named. Starters: the Barbell
+  power snatch and Catalyst Athletics' on the snatch balance, BarBend's on a missed snatch and the NSCA's on lowering the dumbbell; ExRx's refuse a reader without a browser and are not named. Starters: the Barbell
   Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance, one for each movement.
 
 ### 12.6 The coach's voice (added to §11.8)

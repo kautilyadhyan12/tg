@@ -2761,18 +2761,17 @@ class BothSides {
     return overlapOf(a, b) >= this.share * Math.min(a.end - a.start, b.end - b.start);
   }
 
-  /** Each side's rep judged this frame: joined with a held rep of the other side at the same time, then with the other side's
-   *  rep judged in this frame, held while the other side is in a rep that could still be one with it, or else told. */
+  /** Each side's rep judged this frame: joined with the rep of the other side it shares the longest time with (`pairOf`), then with
+   *  the other side's rep judged in this frame, held while the other side is in a rep that could still be one with it, or else told. */
   private take(left: RepResult | null, right: RepResult | null, t: number): void {
     const judged = [
       { rep: left, side: 0 as const, arm: "left" as const },
       { rep: right, side: 1 as const, arm: "right" as const },
     ].flatMap(({ rep, side, arm }) => (rep === null ? [] : [{ rep: { ...rep, drive: { ...rep.drive, arm, before: rep.drive.before.map((b) => ({ ...b, arm })) } }, side }]));
     const rest = judged.filter(({ rep, side }) => {
-      const pair = this.held.findIndex((h) => h.side !== side && this.together(h.rep, rep));
-      const held = this.held[pair];
-      if (held === undefined) return true;
-      this.held.splice(pair, 1);
+      const held = this.pairOf(rep, side, t, judged.find((j) => j.side !== side)?.rep ?? null);
+      if (held === null) return true;
+      this.held.splice(this.held.indexOf(held), 1);
       this.told.push(joinedRep(held.rep, rep, this.depth));
       return false;
     });
@@ -2785,6 +2784,22 @@ class BothSides {
       if (this.joinable(r.rep, r.side, t)) this.held.push(r);
       else this.told.push(r.rep);
     }
+  }
+
+  /** The held rep of the other side this one is one with: of those it lies together with, the one it shares the longest time with, never the
+   *  first; none while the other side has another it shares longer with, judged in this same frame (`beside`) or still in progress.
+   *  54t-iii, round one, H1: one arm's reading went out and back for a picture as the lift began, the other arm's rep was joined with
+   *  that stray, and its own arm's rep then counted alone: one snatch was two (Barbell Squat Snatch1, the phone 18 degrees further round). */
+  private pairOf(rep: RepResult, side: 0 | 1, t: number, beside: RepResult | null): (typeof this.held)[number] | null {
+    const best = this.held
+      .filter((h) => h.side !== side && this.together(h.rep, rep))
+      .reduce<(typeof this.held)[number] | null>((a, h) => (a === null || overlapOf(h.rep, rep) > overlapOf(a.rep, rep) ? h : a), null);
+    if (best === null) return null;
+    const shared = overlapOf(best.rep, rep);
+    if (beside !== null && this.together(beside, rep) && overlapOf(beside, rep) > shared) return null;
+    const other = this.matchers[side === 0 ? 1 : 0];
+    if (other.repStart === null || !this.joinable(rep, side, t)) return best;
+    return Math.min(rep.end, other.repBack ?? t) - Math.max(rep.start, other.repStart) > shared ? null : best;
   }
 
   /** Tells each held rep that can no longer be one with the other side's rep in progress. */

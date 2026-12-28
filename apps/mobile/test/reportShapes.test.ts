@@ -149,9 +149,13 @@ describe("the tags, on every exercise's own picture and every shape of phone", (
     }
     const both = entries.find((e) => e.id === "barbell_power_snatch")?.tracked?.points ?? [];
     expect(placesOf("hands", both, false)).toHaveLength(2);
-    // The hand it was held in unread: no tag, sooner than one on the other arm.
-    const hidden = (oneHand.find((e) => e.id === "kettlebell_push_press")?.tracked?.points ?? []).map((p, i) => (i === LEFT.elbows ? null : p));
-    expect(placesOf("elbows", hidden, true)).toEqual([]);
+    // The holding arm's own elbow or hand unread, or its shoulder: no tag, sooner than one on the empty arm (round one, L3).
+    for (const [id, arm] of Object.entries(HOLDS)) {
+      const points = oneHand.find((e) => e.id === id)?.tracked?.points ?? [];
+      const without = (k: number): StillPoint[] => points.map((p, i) => (i === k ? null : p));
+      expect(placesOf("elbows", without(arm.elbows), true), `${id}, its elbow unread`).toEqual([]);
+      for (const part of ["hands", "elbows"] as const) for (const k of [arm.hands, arm === LEFT ? 11 : 12]) expect(placesOf(part, without(k), true), `${id} ${part}, point ${String(k)} unread`).toEqual([]);
+    }
   });
 
   it("a part the picture does not show has no tag, and the others keep theirs", () => {

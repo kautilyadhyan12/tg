@@ -114,13 +114,13 @@
         },
         {
           "id": "bails_wrong_way",
-          "says": "Trying to save a missed lift. Push the bar behind you and step forward, or let it drop in front and step back."
+          "says": "Trying to save a missed lift. Bar in front: push yourself back. Bar behind: let go and move forward."
         }
       ],
       "cautions": [
         "This is a technical lift. Learn it in parts first (snatch-grip deadlift, overhead squat, hang power snatch), and have a coach watch you if you can.",
         "Use a PVC pipe or an empty bar until every rep looks the same, and bumper plates so you can drop the bar safely.",
-        "If you miss a lift, push the bar away and step the other way. Never try to save it. Keep the space around you clear.",
+        "If you miss a lift, do not try to save it. Bar in front: push yourself back. Bar behind: let go and move forward. Keep the space around you clear.",
         "If you have had shoulder, wrist, knee or lower back problems, or cannot reach straight overhead comfortably, check with a doctor or physiotherapist first."
       ]
     }
@@ -133,6 +133,10 @@
     {
       "name": "CrossFit, Essentials: What Is a Snatch?",
       "url": "https://www.crossfit.com/essentials/foundational-movement-snatch"
+    },
+    {
+      "name": "BarBend, How to (Safely) Miss Your Lifts",
+      "url": "https://barbend.com/how-to-safely-miss-lifts/"
     }
   ],
   "clip": {
