@@ -880,13 +880,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   });
 
   // V11-d: up to 20 devices and up to 500 names scroll inside their own box, never taller than the window; Save stays at
-  // the window's foot; a disabled choice keeps its words' colours (only its round button is greyed).
-  it('the devices and the names scroll in their own box, Save stays pinned, a disabled choice keeps its words', () => {
+  // the window's foot.
+  it('the devices and the names scroll in their own box, and Save stays pinned', () => {
     expect(declarations('.c-setdev-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-setnames-all')).toMatchObject({ 'max-height': 'min(420px, 60vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-box-foot')).toMatchObject({ position: 'sticky', bottom: '64px' });
-    expect(declarations('.c-setbk-choice:has(input:disabled)').opacity).toBeUndefined();
-    expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
   });
 
   // Q9-a: a tick on Your website that cannot be pressed yet keeps words a person can read, in the switched-off colour
@@ -933,14 +931,35 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   it('an opened join code form clears the phone tabs, and Share fits a short window', () => {
     expect(declarations('.c-jcodes-edit', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
     expect(declarations('.c-share-words')['max-height']).toBe('max(66px, calc(100dvh - 320px))');
-    expect(declarations('.c-dp-day', '(pointer: coarse)').height).toBe('44px');
-    expect(declarations('.c-dp-nav', '(pointer: coarse)')).toMatchObject({ width: '44px', height: '44px' });
-    expect(declarations('.c-dp-cal', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
+    // A day is as big for a mouse as for a thumb (33c), and seven of them fit the calendar: 7 of 44, 6 gaps of 4, its edges.
+    expect(declarations('.c-dp-day').height).toBe('44px');
+    expect(declarations('.c-dp-nav')).toMatchObject({ width: '44px', height: '44px' });
+    expect(Number.parseInt(declarations('.c-dp-cal').width, 10)).toBeGreaterThanOrEqual(7 * 44 + 6 * 4 + 2 * 12 + 2);
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
     const text = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);
+  });
+
+  // 33c: the browser's own list, dots, ticks, number arrows, date box and clock are drawn by nobody but the shared pieces. The
+  // forms about money are the next job's, 33c-ii: a file leaves this list as it is done, and none may join it.
+  it("no console screen draws the browser's own controls, but the money forms still waiting", () => {
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const shared = ['./ChoiceCards.jsx', './PickList.jsx', './TickBox.jsx', './TickLine.jsx', './TimePick.jsx'];
+    const waiting = [
+      './BillSettingsCard.jsx', './MembershipFromList.jsx', './MembershipTypesPanel.jsx', './PaymentsPanel.jsx', './ReferralPanel.jsx',
+      '../../pages/console/CardRefundBox.jsx', '../../pages/console/MemberCard.jsx', '../../pages/console/MemberMemberships.jsx', '../../pages/console/MemberPayer.jsx',
+      '../../pages/console/MembershipChoice.jsx', '../../pages/console/MembershipDiscount.jsx', '../../pages/console/ReceiptTop.jsx', '../../pages/console/SaleRefunds.jsx',
+      '../../pages/console/Sell.jsx', '../../pages/console/SellDiscounts.jsx', '../../pages/console/SellProducts.jsx', '../../pages/console/TaxRates.jsx',
+    ];
+    const found = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ]
+      .filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !shared.includes(n))
+      .filter((n) => /<select\b|\btype=["'{]+(radio|checkbox|number|date|time|datetime-local|month|week)["'}]/.test(readFileSync(dir(n), 'utf8')));
+    expect(found.sort()).toEqual(waiting.sort());
   });
 
   // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { MEMBER_LIST_SELECTION_CHANGED_WORDS } from '@app/shared';
+import { pickLine } from '../../test-pickers';
 
 const meals = { list: vi.fn(), previewSelected: vi.fn(), giveSelected: vi.fn(), forRecord: vi.fn() };
 const runs = { list: vi.fn(), previewSelected: vi.fn(), giveSelected: vi.fn(), forRecord: vi.fn() };
@@ -43,11 +44,13 @@ describe('the Members bar’s Fitness plan box', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('Assign a fitness plan')).toBeTruthy();
-    const pick = await sheet().findByRole('combobox', { name: 'Plan' });
-    expect(within(pick).getByRole('group', { name: 'Meal plans' })).toBeTruthy();
-    expect(within(pick).getByRole('group', { name: 'Run plans' })).toBeTruthy();
+    const field = await sheet().findByRole('combobox', { name: 'Plan' });
+    fireEvent.click(field);
+    const lines = (group) => within(screen.getByRole('group', { name: group })).getAllByRole('option').map((line) => line.textContent);
+    expect([lines('Meal plans'), lines('Run plans')]).toEqual([['Lean week', 'Muscle week'], ['5K starter']]);
+    fireEvent.click(field);
     expect(sheet().getByRole('button', { name: 'Give it' }).hasAttribute('disabled')).toBe(true);
-    fireEvent.change(pick, { target: { value: 'meal:p2' } });
+    pickLine('Plan', 'Muscle week', sheet());
     expect(await sheet().findByText('2 members will get Muscle week:')).toBeTruthy();
     expect(sheet().getByText('Ann Lee')).toBeTruthy();
     expect(sheet().getByText('1 of them gets another meal plan now. Muscle week takes its place.')).toBeTruthy();
@@ -73,7 +76,8 @@ describe('the Members bar’s Fitness plan box', () => {
         <GivePlanSheet gymId="g1" gymSlug="iron-house" selection={TICKED} words={WORDS} onClose={() => {}} />
       </MemoryRouter>,
     );
-    fireEvent.change(await sheet().findByRole('combobox', { name: 'Plan' }), { target: { value: 'run:r1' } });
+    await sheet().findByRole('combobox', { name: 'Plan' });
+    pickLine('Plan', '5K starter', sheet());
     expect(await sheet().findByText('1 of them gets another run plan now. 5K starter takes its place.')).toBeTruthy();
     expect(runs.previewSelected).toHaveBeenCalledWith('g1', 'r1', TICKED);
     fireEvent.click(sheet().getByRole('button', { name: 'Give to 3 members' }));
@@ -97,7 +101,8 @@ describe('the Members bar’s Fitness plan box', () => {
         <GivePlanSheet gymId="g1" gymSlug="iron-house" selection={{ kind: 'all', filter: {}, count: 4, digest: 'b'.repeat(64) }} words={WORDS} onSelectionChanged={onSelectionChanged} onClose={() => {}} />
       </MemoryRouter>,
     );
-    fireEvent.change(await sheet().findByRole('combobox', { name: 'Plan' }), { target: { value: 'run:r1' } });
+    await sheet().findByRole('combobox', { name: 'Plan' });
+    pickLine('Plan', '5K starter', sheet());
     expect(await sheet().findByText(MEMBER_LIST_SELECTION_CHANGED_WORDS)).toBeTruthy();
     expect(onSelectionChanged).toHaveBeenCalledWith({ count: 5, digest: 'a'.repeat(64) });
     expect(runs.giveSelected).not.toHaveBeenCalled();
@@ -136,9 +141,9 @@ describe('a person’s page', () => {
     expect(run.getByText('Given to everybody')).toBeTruthy();
     fireEvent.click(run.getByRole('button', { name: 'Change run plan' }));
     expect(screen.getByText('Assign run plan')).toBeTruthy();
-    const pick = await sheet().findByRole('combobox', { name: 'Run plan' });
+    await sheet().findByRole('combobox', { name: 'Run plan' });
     expect(meals.list).not.toHaveBeenCalled();
-    fireEvent.change(pick, { target: { value: 'run:r2' } });
+    pickLine('Run plan', '10K builder', sheet());
     expect(runs.previewSelected).toHaveBeenCalledWith('g1', 'r2', { kind: 'ticked', entryIds: ['e7'] });
     expect(meals.previewSelected).not.toHaveBeenCalled();
   });

@@ -4,6 +4,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { pickDay } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -200,9 +201,10 @@ describe('a change typed in one section is kept while staff look at another', ()
   });
 
   // Round one, L4: a closed date picked and not marked closed yet is a change too.
-  it('a closed date typed and not marked closed is marked Not saved', async () => {
+  it('a closed date picked and not marked closed is marked Not saved', async () => {
     drawAt('/console/iron-house/settings#opening-hours');
-    fireEvent.change(await screen.findByLabelText('Date to close'), { target: { value: '2026-12-25' } });
+    await screen.findByLabelText('Date to close');
+    pickDay('Date to close', '2027-01-25');
     await waitFor(() => expect(within(item("When we're open")).getByText('Not saved')).toBeTruthy());
   });
 

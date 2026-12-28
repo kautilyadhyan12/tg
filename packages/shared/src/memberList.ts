@@ -452,6 +452,15 @@ export const MEMBER_LIST_FIELD_LABELS: Readonly<Record<MemberListField, string>>
   dateOfBirth: "Date of birth",
 };
 
+/** The file Import offers as an example: its headings are the names above, each one read as its own field
+ *  (`memberList.understandFiles.unit.test.ts` imports it). Both people are invented. */
+export const MEMBER_LIST_SAMPLE_ROWS: readonly (readonly string[])[] = [
+  ["Name", "Email", "Phone", "Member number", "Status", "Membership", "Join date", "End or renewal date", "Payment status", "Date of birth"],
+  ["Ada Lovelace", "ada@example.com", "+1 202 555 0123", "1001", "Active", "Monthly", "2026-01-15", "2027-01-15", "Paid", "1990-12-10"],
+  ["Ben Carter", "ben@example.com", "+1 202 555 0145", "1002", "Frozen", "Annual", "2025-06-01", "2027-06-01", "Unpaid", "1985-03-22"],
+];
+export const MEMBER_LIST_SAMPLE_CSV: string = MEMBER_LIST_SAMPLE_ROWS.map((row) => `${row.join(",")}\r\n`).join("");
+
 /** One problem as a person's page shows it, with the field's name as staff know it (the
  *  gym's own heading for one of its columns). */
 export const memberListReviewLineSchema = memberListReviewItemSchema.extend({ label: z.string().max(200) }).strict();

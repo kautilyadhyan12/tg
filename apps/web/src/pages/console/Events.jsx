@@ -9,7 +9,9 @@ import EventPeople from '../../components/console/EventPeople';
 import TimePick from '../../components/console/TimePick';
 import { intoView } from '../../components/console/intoView';
 import { eventIsOn, eventWhen } from '../../components/gym/eventsView';
-import { DateField, Field, Tick } from './ClassFields';
+import CountInput from '../../components/console/CountInput';
+import TickLine from '../../components/console/TickLine';
+import { DateField, Field } from './ClassFields';
 import {
   EVENT_LIMITS,
   EVENT_NOTES,
@@ -55,7 +57,7 @@ function TimeField({ label, value, clockFormat, onChange, disabled }) {
   return (
     <div className="c-field">
       <span className="c-label">{label}</span>
-      <TimePick label={label} kind="opens" value={value} clockFormat={clockFormat} onChange={onChange} disabled={disabled} newLook />
+      <TimePick label={label} kind="opens" value={value} clockFormat={clockFormat} onChange={onChange} disabled={disabled} />
     </div>
   );
 }
@@ -145,7 +147,7 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
       onSave={() => void save()}
       busy={saving}
       saveDisabled={preparing}
-      cancelLabel="Close"
+      cancelLabel="Cancel"
       testId="event-form"
       foot={said !== null ? <SaidHere said={{ text: said, bad: true }} className="w-full" style={{ order: -1 }} /> : null}
     >
@@ -167,18 +169,10 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
       <div className="c-field">
         <span className="c-label">Places</span>
         <div className="flex flex-wrap items-center gap-4">
-          <input
-            value={draft.places}
-            onChange={(e) => set({ places: e.target.value })}
-            aria-label="Places"
-            disabled={busy || draft.unlimited}
-            inputMode="numeric"
-            className="c-input"
-            style={{ width: 104, opacity: draft.unlimited ? 0.5 : 1 }}
-          />
-          <Tick checked={draft.unlimited} onChange={(on) => set({ unlimited: on })} disabled={busy}>
+          <CountInput label="Places" min={1} max={EVENT_LIMITS.places} value={draft.places} onChange={(places) => set({ places })} disabled={busy || draft.unlimited} />
+          <TickLine checked={draft.unlimited} onChange={(on) => set({ unlimited: on })} disabled={busy}>
             No limit
-          </Tick>
+          </TickLine>
         </div>
         {placesNote !== null ? <span className="c-hint">{placesNote}</span> : null}
       </div>
@@ -573,7 +567,13 @@ export default function Events() {
 
           {list !== null && list.coming.length === 0 && saidIn('coming') === null ? (
             <section className="c-card p-5 md:p-6">
-              <EmptyPage page="events" words={readOnly ? 'No events coming up.' : 'No events coming up. Add your first one with Add event.'} />
+              <EmptyPage page="events" words={`No events coming up. An event is a one-off, such as an open day or a workshop. Your ${words.people} see it in their app and say they are coming.`}>
+                {readOnly ? null : (
+                  <button type="button" onClick={() => open(null)} className="c-btn c-btn-p">
+                    Add an event
+                  </button>
+                )}
+              </EmptyPage>
             </section>
           ) : null}
 

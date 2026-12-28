@@ -17,6 +17,7 @@ import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import EmptyPage from '../../components/console/EmptyPage';
+import { intoView } from '../../components/console/intoView';
 
 // PLANS: the meal plans a gym gives its members (ROADMAP Stage 2 24a-i; spec Part 6 §16.6), the Meal
 // plans tab of Fitness plans (Run plans beside it, 24c: `RunPlans.jsx`). The
@@ -79,7 +80,7 @@ function NewPlanBox({ gymId, onMade, onClose }) {
     }
   };
   return (
-    <section className="c-card p-5 flex flex-col gap-3" data-testid="new-plan">
+    <section className="c-card p-5 flex flex-col gap-3" data-testid="new-plan" ref={intoView}>
       <h2 className="c-s16 c-w6 c-t1">New meal plan</h2>
       <Field label="Name">
         <input
@@ -161,7 +162,13 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
           {!state.loading && plans === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
           {plans !== null && plans.length === 0 && !adding ? (
             <section className="c-card p-5 md:p-6">
-              <EmptyPage page="plans" words={readOnly ? 'No meal plans yet.' : PLAN_WORDS.none} />
+              <EmptyPage page="plans" words={PLAN_WORDS.none}>
+                {readOnly ? null : (
+                  <button type="button" onClick={() => setAdding(true)} className="c-btn c-btn-p">
+                    Write your first meal plan
+                  </button>
+                )}
+              </EmptyPage>
             </section>
           ) : null}
           {plans !== null && plans.length > 0 ? (
@@ -484,7 +491,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
 
   return (
     <Page>
-      <Link to={listTo} className="c-s14 c-w6 c-lk inline-flex items-center gap-1 self-start">
+      <Link to={listTo} className="c-btn c-btn-s c-btn-sm self-start">
         <ChevronLeft aria-hidden="true" className="w-4 h-4" />
         All meal plans
       </Link>

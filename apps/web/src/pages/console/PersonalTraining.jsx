@@ -10,7 +10,10 @@ import DatePick from '../../components/console/DatePick';
 import BookingRulesLine from '../../components/console/BookingRulesLine';
 import PlaceLink from '../../components/console/PlaceLink';
 import TimePick from '../../components/console/TimePick';
-import { DateField, Tick } from './ClassFields';
+import CountInput from '../../components/console/CountInput';
+import PickList from '../../components/console/PickList';
+import TickLine from '../../components/console/TickLine';
+import { DateField } from './ClassFields';
 import { useConsoleOrg } from './useConsoleOrg';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
@@ -120,7 +123,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
             Save hours
           </button>
           <button type="button" onClick={() => closeRef.current?.close()} disabled={saving} className="c-btn c-btn-s c-btn-lg">
-            Close
+            Cancel
           </button>
           {error !== null ? (
             <p className="c-s14 c-w5 m-0 w-full" role="alert" style={{ color: 'var(--bad)' }}>
@@ -136,24 +139,22 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
       }
     >
     <div className="flex flex-col gap-5" data-testid="pt-hours-form">
-      <Tick checked={draft.offers} onChange={(on) => setDraft({ ...draft, offers: on })} disabled={saving}>
+      <TickLine checked={draft.offers} onChange={(on) => setDraft({ ...draft, offers: on })} disabled={saving}>
         Takes personal training sessions
-      </Tick>
+      </TickLine>
 
       <div className="c-field">
         <label className="c-label" htmlFor="pt-session-length">
           How long is one session? (minutes)
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <CountInput
             id="pt-session-length"
+            label="How long is one session? (minutes)"
+            step={5}
             value={draft.sessionMinutes}
-            onChange={(e) => setDraft({ ...draft, sessionMinutes: e.target.value })}
+            onChange={(typed) => setDraft({ ...draft, sessionMinutes: typed.slice(0, 3) })}
             disabled={saving}
-            inputMode="numeric"
-            maxLength={3}
-            className="c-input"
-            style={{ width: 104 }}
           />
           {SESSION_LENGTH_USUAL.map((minutes) => (
             <button
@@ -207,7 +208,6 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                       clockFormat={clockFormat}
                       onChange={(value) => setDraft(setRange(draft, day.iso, index, { from: value }))}
                       disabled={saving}
-                      newLook
                     />
                   </div>
                   <div className="c-field">
@@ -219,7 +219,6 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                       clockFormat={clockFormat}
                       onChange={(value) => setDraft(setRange(draft, day.iso, index, { to: value }))}
                       disabled={saving}
-                      newLook
                     />
                   </div>
                   <button
@@ -368,7 +367,8 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
             </button>
           )}
           <button type="button" onClick={() => closeRef.current?.close()} disabled={busy} className="c-btn c-btn-s c-btn-lg">
-            Close
+            {/* With nothing typed there is nothing to cancel: the panel is then a list of the time off coming. */}
+            {locked || untouched ? 'Close' : 'Cancel'}
           </button>
           {error !== null ? (
             <p className="c-s14 c-w5 m-0 w-full" role="alert" style={{ color: 'var(--bad)' }}>
@@ -478,11 +478,11 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
               <>
                 <div className="c-field">
                   <span className="c-label">From</span>
-                  <TimePick label="Time off from" kind="opens" value={draft.from} clockFormat={clockFormat} onChange={(value) => change({ from: value })} disabled={busy} newLook />
+                  <TimePick label="Time off from" kind="opens" value={draft.from} clockFormat={clockFormat} onChange={(value) => change({ from: value })} disabled={busy} />
                 </div>
                 <div className="c-field">
                   <span className="c-label">To</span>
-                  <TimePick label="Time off to" kind="closes" value={draft.to} clockFormat={clockFormat} onChange={(value) => change({ to: value })} disabled={busy} newLook />
+                  <TimePick label="Time off to" kind="closes" value={draft.to} clockFormat={clockFormat} onChange={(value) => change({ to: value })} disabled={busy} />
                 </div>
               </>
             )}
@@ -749,7 +749,7 @@ function SessionRow({
         </div>
         {!locked && appointment.cancel !== null && !asking ? (
           <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-d flex-shrink-0">
-            Cancel
+            Cancel session
           </button>
         ) : null}
       </div>
@@ -1537,18 +1537,20 @@ export default function PersonalTraining() {
 
           {!readOnly && groups.others.length > 0 && editingTrainer === null && timeOffPanel === null ? (
             <div className="flex flex-col gap-2 pt-3" style={{ borderTop: '1px solid var(--line)' }}>
-              <label className="c-label" htmlFor="pt-add-trainer">
+              <span className="c-label" aria-hidden="true">
                 {`Add ${aCoach(org.orgType)}`}
-              </label>
+              </span>
               <div className="flex flex-wrap items-center gap-2">
-                <select id="pt-add-trainer" value={adding} onChange={(e) => setAdding(e.target.value)} className="c-input" style={{ maxWidth: 320 }}>
-                  <option value="">Choose a member of staff</option>
-                  {groups.others.map((t) => (
-                    <option key={t.userId} value={t.userId}>
-                      {trainerName(t)}
-                    </option>
-                  ))}
-                </select>
+                <div className="min-w-0" style={{ flex: '0 1 320px' }}>
+                  <PickList
+                    chips={false}
+                    label={`Add ${aCoach(org.orgType)}`}
+                    placeholder="Choose a member of staff"
+                    options={[...(adding === '' ? [] : [{ value: '', label: 'Nobody' }]), ...groups.others.map((t) => ({ value: t.userId, label: trainerName(t) }))]}
+                    value={adding}
+                    onChange={setAdding}
+                  />
+                </div>
                 <button type="button" onClick={() => openHours(adding)} disabled={adding === ''} className="c-btn c-btn-p">
                   Set their hours
                 </button>

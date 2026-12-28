@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { pickLine, pickedLine } from '../../test-pickers';
 
 const svc = {
   list: vi.fn(), get: vi.fn(), create: vi.fn(), change: vi.fn(), remove: vi.fn(), putDay: vi.fn(), addWeek: vi.fn(), removeWeek: vi.fn(),
@@ -108,8 +109,9 @@ describe('Fitness plans’ Run plans tab', () => {
   it('with none, says how to write the first; staff without the tick are told who can', async () => {
     svc.list.mockResolvedValue({ plans: [] });
     open('/console/iron-house/plans/runs');
-    expect(await screen.findByText('No run plans yet.')).toBeTruthy();
-    expect(screen.getByText('Write your first one with New run plan.')).toBeTruthy();
+    expect(await screen.findByText(/^No run plans yet\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Write your first run plan' }));
+    expect(screen.getByTestId('new-run-plan')).toBeTruthy();
     cleanup();
     resetConsoleOrgs();
     svc.list.mockRejectedValue(refusal(403, 'forbidden', 'x'));
@@ -171,10 +173,10 @@ describe('a run plan’s weeks', () => {
     expect(dayRow(3).getByTestId('day-box')).toBeTruthy();
     expect(box().getByRole('button', { name: 'Save Wednesday' }).hasAttribute('disabled')).toBe(true);
     fireEvent.click(box().getByRole('radio', { name: 'Interval run' }));
-    expect(box().getByRole('combobox', { name: 'Repeats' }).value).toBe('6');
+    expect(pickedLine('Repeats', box())).toBe('6 ×');
     expect(box().getByRole('radio', { name: 'Hard' }).checked).toBe(true);
-    fireEvent.change(box().getByRole('combobox', { name: 'Repeats' }), { target: { value: '8' } });
-    fireEvent.change(box().getByRole('combobox', { name: 'Recovery' }), { target: { value: '120' } });
+    pickLine('Repeats', '8 ×', box());
+    pickLine('Recovery', '2 min', box());
     fireEvent.change(box().getByRole('textbox', { name: 'Coach’s note' }), { target: { value: 'Track, lane 2.' } });
     expect(box().getByTestId('day-detail').textContent).toMatch(/^10\smin warm-up, 8 × 400 m with 2\smin recovery, 10\smin cool-down$/);
     fireEvent.click(box().getByRole('button', { name: 'Save Wednesday' }));
@@ -196,7 +198,7 @@ describe('a run plan’s weeks', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change Sunday' }));
     const distance = box().getByRole('combobox', { name: 'Distance' });
     expect(distance.value).toBe('3300');
-    expect(distance.selectedOptions[0].textContent).toBe('3.3 km');
+    expect(distance.textContent).toBe('3.3 km');
     // Saved untouched, it stays 3.3 km.
     fireEvent.change(box().getByRole('textbox', { name: 'Coach’s note' }), { target: { value: 'Easy all the way.' } });
     fireEvent.click(box().getByRole('button', { name: 'Save Sunday' }));
@@ -206,7 +208,7 @@ describe('a run plan’s weeks', () => {
     for (const name of ['Warm-up', 'Cool-down']) {
       const warm = box().getByRole('combobox', { name });
       expect(warm.value).toBe('1380');
-      expect(warm.selectedOptions[0].textContent).toMatch(/^23\smin$/);
+      expect(warm.textContent).toMatch(/^23\smin$/);
     }
   });
 
@@ -216,7 +218,7 @@ describe('a run plan’s weeks', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change Monday' }));
     const distance = box().getByRole('combobox', { name: 'Distance' });
     expect(distance.value).toBe('5000');
-    expect(distance.selectedOptions[0].textContent).toBe('3.1 mi');
+    expect(distance.textContent).toBe('3.1 mi');
   });
 
   it('an easy run set by time, a walk and run, and a rest day', async () => {
@@ -226,13 +228,13 @@ describe('a run plan’s weeks', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add run on Monday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Easy run' }));
     fireEvent.click(box().getByRole('radio', { name: 'Time' }));
-    fireEvent.change(box().getByRole('combobox', { name: 'Time' }), { target: { value: '2700' } });
+    pickLine('Time', '45 min', box());
     fireEvent.click(box().getByRole('radio', { name: 'Steady' }));
     fireEvent.click(box().getByRole('button', { name: 'Save Monday' }));
     await waitFor(() => expect(svc.putDay).toHaveBeenCalledWith('g1', 'r1', 1, 1, expect.objectContaining({ run: { kind: 'easy', go: { s: 2700 }, effort: 'steady', note: '' } })));
     fireEvent.click(screen.getByRole('button', { name: 'Add run on Tuesday' }));
     fireEvent.click(box().getByRole('radio', { name: 'Walk and run' }));
-    fireEvent.change(box().getByRole('combobox', { name: 'Couch to 5K' }), { target: { value: '4' } });
+    pickLine('Couch to 5K', 'Week 2 · Run 2', box());
     expect(box().getByTestId('day-detail').textContent).toMatch(/^5\smin warm-up walk, then alternate 1½\smin running and 2\smin walking \(6 runs\)/);
     fireEvent.click(box().getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add run on Wednesday' }));

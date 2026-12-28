@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ClipboardPaste,
+  Download,
   Columns3,
   ExternalLink,
   FileSpreadsheet,
@@ -23,6 +24,7 @@ import {
   MEMBER_FILE_MAX_BYTES,
   MEMBER_LIST_EVERYBODY_WORDS,
   MEMBER_LIST_NOT_IN_A_FILE_WORDS,
+  MEMBER_LIST_SAMPLE_CSV,
   MEMBER_LIST_OTHER_SOFTWARE_STEPS,
   MEMBER_LIST_PERMISSION_WORDS,
   MEMBER_LIST_SAVE_XLS_WORDS,
@@ -35,6 +37,7 @@ import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import {
   addedHere,
   FIELDS,
+  COLUMNS_READ_WORDS,
   FIELD_LABELS,
   bytesToBase64,
   columnName,
@@ -72,7 +75,10 @@ import {
   withDateOrder,
 } from './memberListView';
 import { goneWords, gymToday } from './memberListPeople';
+import PickList from '../../components/console/PickList';
 import SentencePlace from '../../components/console/SentencePlace';
+import TickLine from '../../components/console/TickLine';
+import { saveFile } from './saveFile';
 import PlaceLink from '../../components/console/PlaceLink';
 import { afterImportSteps } from './membershipWordsView';
 import { ASK_CARDS_WORDS, billingElsewhereLine } from './paymentsView';
@@ -297,20 +303,12 @@ function Choice({ on, title, sub, onClick, disabled }) {
   );
 }
 
-/** A tick box in the console's look; the real checkbox underneath keeps the label, the
- *  keyboard and screen readers working. */
+/** The console's own tick, by the name the forms that share it use. */
 export function Tick({ checked, onChange, children }) {
   return (
-    <label className="flex items-center gap-3 cursor-pointer min-h-[44px] c-s15 c-w5 c-t1">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="sr-only peer" />
-      <span
-        aria-hidden="true"
-        className={`${checked ? 'c-check c-check-on' : 'c-check'} peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--accent)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[color:var(--sheet)]`}
-      >
-        {checked ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : null}
-      </span>
-      <span>{children}</span>
-    </label>
+    <TickLine checked={checked} onChange={onChange}>
+      {children}
+    </TickLine>
   );
 }
 
@@ -897,6 +895,13 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
         <p className="c-s14 c-t2 -mt-1" data-testid="file-kinds">
           Works with CSV and Excel (.xlsx) files, or rows pasted from a spreadsheet.
         </p>
+        <div className="c-card p-4 flex flex-col items-start gap-3" data-testid="columns-read">
+          <p className="c-s14 c-t1 m-0">{COLUMNS_READ_WORDS}</p>
+          <button type="button" onClick={() => saveFile(new Blob([MEMBER_LIST_SAMPLE_CSV], { type: 'text/csv;charset=utf-8' }), 'sample-member-list.csv')} className="c-btn c-btn-s c-btn-sm">
+            <Download aria-hidden="true" className="w-4 h-4" />
+            Download a sample file
+          </button>
+        </div>
         <SoftwareSteps />
         {/* Two ways in, both in plain sight: a quiet second tab went unseen at Kd's
             click-through, so each carries its icon and full-strength words. */}
@@ -1242,7 +1247,7 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
           </section>
         ) : null}
 
-        <div className="c-card overflow-hidden">
+        <div className="c-card">
           <div>
             <Line
               testId="columns-line"
@@ -1301,21 +1306,18 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
                             <Lock aria-hidden="true" className="w-3.5 h-3.5" /> Never stored
                           </span>
                         ) : (
-                          <select
-                            aria-label={`${columnName(c)} imports as`}
-                            value={roleOfColumn(mapping, c.index)}
-                            onChange={(e) => setMapping((m) => withColumnRole(m, c.index, e.target.value))}
-                            className="c-input flex-shrink-0 max-w-[48%]"
-                            style={{ width: 'auto' }}
-                          >
-                            {FIELDS.map((field) => (
-                              <option key={field} value={field}>
-                                {FIELD_LABELS[field]}
-                              </option>
-                            ))}
-                            <option value="extra">Keep as its own column</option>
-                            <option value="dontKeep">Don&apos;t import</option>
-                          </select>
+                          <div className="flex-shrink-0 w-[48%] max-w-[260px]">
+                            <PickList
+                              label={`${columnName(c)} imports as`}
+                              options={[
+                                ...FIELDS.map((field) => ({ value: field, label: FIELD_LABELS[field] })),
+                                { value: 'extra', label: 'Keep as its own column' },
+                                { value: 'dontKeep', label: "Don't import" },
+                              ]}
+                              value={roleOfColumn(mapping, c.index)}
+                              onChange={(role) => setMapping((m) => withColumnRole(m, c.index, role))}
+                            />
+                          </div>
                         )}
                       </div>
                     );

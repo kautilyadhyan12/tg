@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { orgWords } from '@app/shared';
 import { Archive, Clock, Loader2, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import {
@@ -21,7 +22,6 @@ import {
   RunFields,
   SizeField,
   StartTimePick,
-  Tick,
 } from './ClassFields';
 import ClassWeek from './ClassWeek';
 import { OnlineBox, OnlineFields } from './ClassOnline';
@@ -69,6 +69,7 @@ import { bookingsAsked, endingMark } from './bookingsEndView';
 import { openSessionName } from './membershipTypesView';
 import { sessionsAsked } from './trainerSessionsView';
 import EmptyPage from '../../components/console/EmptyPage';
+import TickLine from '../../components/console/TickLine';
 
 // CLASSES — the gym's timetable (Part 3 §13.3). Its words are gym software's
 // (Kd, RULINGS 2026-09-23): a class, its time slots, Cancel, Archive, Restore;
@@ -78,8 +79,8 @@ import EmptyPage from '../../components/console/EmptyPage';
 // instant against the gym's zone, and the dates beside a time slot are the ones
 // the server wrote.
 //
-// "Cancel" on this screen only ever takes classes off the calendar, and it asks
-// first, under what was pressed (Kd, 2026-09-22). Add class, Edit class, a new time
+// What takes classes off the calendar says so in full ("Cancel time slot", "Cancel class") and asks
+// first, under what was pressed (Kd, 2026-09-22); a form's own "Cancel" only shuts the form. Add class, Edit class, a new time
 // slot, Edit on a time slot and Bulk edit open from the right with Save at the foot;
 // the bookings a change would end are named in the middle (V8; the boards `Classes`,
 // `ClassAdd`, `ClassTimeSlot`, `ClassSlotEdit`).
@@ -160,9 +161,9 @@ function ClassForm({ draft, setDraft, orgType, staff, disabled, problem, ask = n
         </div>
       </div>
 
-      <Tick checked={draft.openGym} onChange={(on) => set({ openGym: on })} disabled={disabled}>
+      <TickLine checked={draft.openGym} onChange={(on) => set({ openGym: on })} disabled={disabled}>
         {openSessionName(orgType)} (not a taught class)
-      </Tick>
+      </TickLine>
 
       <Problem text={problem} />
       {ask}
@@ -262,9 +263,9 @@ function RepeatEditForm({ schedule, draft, setDraft, bounds, today, staff, clock
 function BulkChange({ label, on, onToggle, disabled, children }) {
   return (
     <div className="flex flex-col gap-2">
-      <Tick checked={on} onChange={onToggle} disabled={disabled}>
+      <TickLine checked={on} onChange={onToggle} disabled={disabled}>
         {label}
-      </Tick>
+      </TickLine>
       {on ? <div className="pl-7">{children}</div> : null}
     </div>
   );
@@ -280,26 +281,22 @@ function BulkEditForm({ slots, draft, setDraft, bounds, today, staff, clockForma
       <div className="c-field">
         <span className="c-label">Time slots</span>
         {slots.map((slot) => (
-          <label key={slot.id} className="flex items-start gap-2.5 py-1.5 c-s15 c-w6 c-t1">
-            <input
-              type="checkbox"
-              className="mt-0.5 w-[18px] h-[18px] flex-shrink-0"
-              style={{ accentColor: 'var(--accent)' }}
-              checked={draft.ticked.includes(slot.id)}
-              onChange={() => setDraft(toggleBulkSlot(draft, slot.id))}
-              disabled={disabled}
-            />
-            <span>
-              {weekdayLine(slot.weekdays)} ·{' '}
-              <span className="whitespace-nowrap">
-                {timeRange(slot.startMinute, slot.minutes, clockFormat)}
-              </span>
-              <span className="block c-s14 c-w5 c-t2">{peopleLine(slot)}</span>
-              {/* Its dates, so the two halves of a time slot changed from a
-                  date can be told apart (round one, L-1). */}
-              <span className="block c-s14 c-w5 c-t2">{repeatDatesLine(slot)}</span>
-            </span>
-          </label>
+          <TickLine
+            key={slot.id}
+            checked={draft.ticked.includes(slot.id)}
+            onChange={() => setDraft(toggleBulkSlot(draft, slot.id))}
+            disabled={disabled}
+            note={
+              <>
+                {peopleLine(slot)}
+                {/* Its dates, so the two halves of a time slot changed from a date can be told apart. */}
+                <span className="block">{repeatDatesLine(slot)}</span>
+              </>
+            }
+          >
+            {weekdayLine(slot.weekdays)} ·{' '}
+            <span className="whitespace-nowrap">{timeRange(slot.startMinute, slot.minutes, clockFormat)}</span>
+          </TickLine>
         ))}
       </div>
       <BulkChange
@@ -728,13 +725,13 @@ export default function Classes() {
   const panelError = panel === null ? null : actionError;
   const drawPanel = () => {
     if (panel === null || locked || !listReady) return null;
-    const common = { onClose: closePanel, cancelLabel: 'Close', testId: 'class-panel' };
+    const common = { onClose: closePanel, cancelLabel: 'Cancel', testId: 'class-panel' };
     if (panel.kind === 'add') {
       const problem = classProblem(addDraft);
       return (
         <SidePanel
           {...common}
-          title="New class"
+          title="Add class"
           sub="Then add its time slots: the days and times it runs."
           unsaved={!same(addDraft, JSON.parse(panel.start))}
           unsavedNote={false}
@@ -783,7 +780,7 @@ export default function Classes() {
       return (
         <SidePanel
           {...common}
-          title="New time slot"
+          title="Add time slot"
           sub={type.name}
           unsaved={!same(repeatDraftState, JSON.parse(panel.start))}
           unsavedNote={false}
@@ -837,7 +834,7 @@ export default function Classes() {
             sub={`${type.name} · ${slotName(schedule)}`}
             unsaved={!same(repeatEditState, JSON.parse(panel.start))}
             saveLabel={ask === null && moveAsk === null && moveEnds === null ? 'Save' : null}
-            cancelLabel={moveAsk === null ? 'Close' : null}
+            cancelLabel={moveAsk === null ? 'Cancel' : null}
             foot={moveAsk}
             onSave={() => void saveRepeatEdit(schedule)}
             busy={busy === `repeatEdit:${schedule.id}`}
@@ -984,7 +981,13 @@ export default function Classes() {
         <>
           {lists.entries.length === 0 ? (
             <section className="c-card p-5 md:p-6">
-              <EmptyPage page="classes" words="No classes yet." />
+              <EmptyPage page="classes" words={`No classes yet. A class has its days, times, coach and places, and your ${orgWords(org?.orgType).people} book it in the app.`}>
+                {showAdd ? (
+                  <button type="button" onClick={openAdd} className="c-btn c-btn-p">
+                    Add your first class
+                  </button>
+                ) : null}
+              </EmptyPage>
             </section>
           ) : null}
 
@@ -1192,7 +1195,7 @@ export default function Classes() {
                                       aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
                                       className="c-btn c-btn-quiet c-btn-away"
                                     >
-                                      {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel'}
+                                      {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel time slot'}
                                     </button>
                                   </div>
                                 )}

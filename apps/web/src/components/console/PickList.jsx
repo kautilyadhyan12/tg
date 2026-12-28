@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { roomAround, useFloating } from './floating';
 import { findTyped, moveTo } from './pickKeys';
 
 /** With this many or fewer to pick from there is no list to open: they are buttons side by side. */
@@ -9,28 +10,16 @@ const LINE_PX = 44;
 const GAP_PX = 8;
 const TYPING_MS = 700;
 
-/** The space the list has over and under the field: to the end of the window, or of the box that scrolls round it. */
-function roomAround(field) {
-  const at = field.getBoundingClientRect();
-  let top = 0;
-  let bottom = window.innerHeight;
-  for (let box = field.parentElement; box !== null; box = box.parentElement) {
-    if (!/auto|scroll|hidden/.test(getComputedStyle(box).overflowY) || box === document.body || box === document.documentElement) continue;
-    const edge = box.getBoundingClientRect();
-    top = Math.max(top, edge.top);
-    bottom = Math.min(bottom, edge.bottom);
-  }
-  return { over: at.top - top - GAP_PX * 2, under: bottom - at.bottom - GAP_PX * 2 };
-}
-
 /** Pick one from a list. Four or fewer are chips; more open the console's own list, each line full size and the chosen one
  *  ticked. Keys as in the browser's own list: Space, Enter or an arrow opens it, the arrows and typing move, Enter, Space
- *  or Tab picks, Escape leaves it as it was. `options`: `{ value, label, disabled }`; `onChange` is given the value. */
-export default function PickList({ label, value, onChange, options, placeholder = 'Choose', disabled = false, chips = options.length <= CHIPS_AT_MOST, testId }) {
+ *  or Tab picks, Escape leaves it as it was. `options`: `{ value, label, disabled, group }`, those of one `group` together
+ *  under its words; `onChange` is given the value. `chips` false keeps a list where buttons have no room: a row of filters. `width`: the most a list
+ *  takes of its line. */
+export default function PickList({ label, value, onChange, options, placeholder = 'Choose', disabled = false, chips = options.length <= CHIPS_AT_MOST && !options.some((o) => o.group), width, id, testId }) {
   return chips ? (
     <PickChips label={label} value={value} onChange={onChange} options={options} disabled={disabled} testId={testId} />
   ) : (
-    <PickMenu label={label} value={value} onChange={onChange} options={options} placeholder={placeholder} disabled={disabled} testId={testId} />
+    <PickMenu label={label} value={value} onChange={onChange} options={options} placeholder={placeholder} disabled={disabled} width={width} id={id} testId={testId} />
   );
 }
 
@@ -52,7 +41,7 @@ function PickChips({ label, value, onChange, options, disabled, testId }) {
   );
 }
 
-function PickMenu({ label, value, onChange, options, placeholder, disabled, testId }) {
+function PickMenu({ label, value, onChange, options, placeholder, disabled, width, id, testId }) {
   const listId = useId();
   const field = useRef(null);
   const list = useRef(null);
@@ -62,10 +51,12 @@ function PickMenu({ label, value, onChange, options, placeholder, disabled, test
   // The line the keys are on. The focus itself stays on the field, as in the browser's own list.
   const [at, setAt] = useState(-1);
   const [room, setRoom] = useState({ up: false, max: 320 });
+  useFloating(open);
 
   const show = () => {
     const { over, under } = roomAround(field.current);
-    const wants = Math.min(320, options.length * LINE_PX + 16);
+    const groups = new Set(options.map((o) => o.group).filter(Boolean)).size;
+    const wants = Math.min(320, (options.length + groups) * LINE_PX + 16);
     const up = wants > under && over > under;
     setRoom({ up, max: Math.max(3 * LINE_PX + 16, Math.min(320, up ? over : under)) });
     setAt(chosen);
@@ -92,8 +83,8 @@ function PickMenu({ label, value, onChange, options, placeholder, disabled, test
   useLayoutEffect(() => {
     if (!open || at === -1) return;
     const box = list.current;
-    const line = box?.children[at];
-    if (box === null || line === undefined) return;
+    const line = box?.querySelector(`[data-line="${String(at)}"]`) ?? null;
+    if (box === null || line === null) return;
     if (line.offsetTop < box.scrollTop) box.scrollTop = line.offsetTop - GAP_PX;
     else if (line.offsetTop + line.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = line.offsetTop + line.offsetHeight - box.clientHeight + GAP_PX;
   }, [open, at]);
@@ -138,11 +129,45 @@ function PickMenu({ label, value, onChange, options, placeholder, disabled, test
     }
   };
 
+  // Lines of one `group` that follow each other are under its name, in sight and to a screen reader.
+  const runs = [];
+  options.forEach((option, i) => {
+    const group = option.group ?? null;
+    if (runs.length > 0 && runs[runs.length - 1].group === group) runs[runs.length - 1].lines.push(i);
+    else runs.push({ group, lines: [i] });
+  });
+  const line = (i) => {
+    const option = options[i];
+    return (
+      <div
+        key={String(option.value)}
+        data-line={i}
+        id={`${listId}-${String(i)}`}
+        role="option"
+        aria-selected={i === chosen}
+        aria-disabled={option.disabled === true ? 'true' : undefined}
+        className={`c-opt c-pickline${i === at ? ' c-pickline-at' : ''}`}
+        onPointerMove={() => setAt(option.disabled === true ? at : i)}
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={(event) => {
+          // Never passed on to a label round the field, which would press the field again.
+          event.preventDefault();
+          if (option.disabled !== true) pick(i);
+        }}
+      >
+        <span className="min-w-0">{option.label}</span>
+        {i === chosen ? <Check aria-hidden="true" className="w-[18px] h-[18px] flex-shrink-0" /> : null}
+      </div>
+    );
+  };
+
   return (
-    <div className="c-picklist">
+    <div className="c-picklist" style={width === undefined ? undefined : { maxWidth: width }}>
       <button
         ref={field}
+        id={id}
         type="button"
+        value={String(value ?? '')}
         role="combobox"
         className="c-sel text-left"
         aria-label={label}
@@ -160,26 +185,18 @@ function PickMenu({ label, value, onChange, options, placeholder, disabled, test
       </button>
       {open ? (
         <div ref={list} id={listId} role="listbox" aria-label={label} className={`c-sel-list c-picklist-list${room.up ? ' c-picklist-up' : ''}`} style={{ maxHeight: room.max }}>
-          {options.map((option, i) => (
-            <div
-              key={String(option.value)}
-              id={`${listId}-${String(i)}`}
-              role="option"
-              aria-selected={i === chosen}
-              aria-disabled={option.disabled === true ? 'true' : undefined}
-              className={`c-opt c-pickline${i === at ? ' c-pickline-at' : ''}`}
-              onPointerMove={() => setAt(option.disabled === true ? at : i)}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={(event) => {
-                // Never passed on to a label round the field, which would press the field again.
-                event.preventDefault();
-                if (option.disabled !== true) pick(i);
-              }}
-            >
-              <span className="min-w-0">{option.label}</span>
-              {i === chosen ? <Check aria-hidden="true" className="w-[18px] h-[18px] flex-shrink-0" /> : null}
-            </div>
-          ))}
+          {runs.map((run) =>
+            run.group === null ? (
+              run.lines.map(line)
+            ) : (
+              <div key={`${run.group}-${String(run.lines[0])}`} role="group" aria-label={run.group}>
+                <div aria-hidden="true" className="c-pickgroup">
+                  {run.group}
+                </div>
+                {run.lines.map(line)}
+              </div>
+            ),
+          )}
         </div>
       ) : null}
     </div>

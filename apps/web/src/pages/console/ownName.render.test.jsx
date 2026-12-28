@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { pickZone } from '../../test-pickers';
 
 const calls = [];
 const updateProfile = vi.fn();
@@ -67,6 +68,7 @@ describe('an owner types their name in Create your organisation', () => {
     type(screen.getByLabelText('City'), 'Toronto');
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByRole('option', { name: 'Canada' }));
+    pickZone('Timezone', 'Toronto, Canada');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     fireEvent.click(within(screen.getByTestId('terms-tick')).getByRole('checkbox'));
   };

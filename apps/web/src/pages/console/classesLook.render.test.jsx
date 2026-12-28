@@ -229,11 +229,11 @@ describe('the Calendar tab keeps every control', () => {
     expect(button('Add class')).toBeNull();
   });
 
-  it('Add class on the Calendar opens the new class form on the Classes tab', async () => {
+  it('Add class on the Calendar opens the Add class form on the Classes tab', async () => {
     draw('?view=week');
     await screen.findByText('Changed');
     fireEvent.click(screen.getByRole('button', { name: 'Add class' }));
-    await screen.findByRole('heading', { name: 'New class' });
+    await screen.findByRole('heading', { name: 'Add class' });
     expect(screen.getByRole('tab', { name: /^Classes/ }).getAttribute('aria-selected')).toBe('true');
     expect(button('Week before')).toBeNull();
   });

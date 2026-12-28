@@ -25,7 +25,10 @@ import {
   bookingRulesSideLine,
   overduePartLine,
 } from '../../pages/console/bookingsEndView';
+import ChoiceCards from './ChoiceCards';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import CountInput from './CountInput';
+import PickList from './PickList';
 import SettingsNames from './SettingsNames';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
@@ -40,29 +43,16 @@ import { useInSettings, useSettingsState } from './settingsSectionState';
 
 function NumberBox({ id, value, onChange, disabled, label }) {
   return (
-    <input
-      id={id}
-      type="text"
-      inputMode="numeric"
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
-      disabled={disabled}
-      className="c-input c-setbk-num"
-    />
+    <CountInput id={id} label={label} value={value} onChange={(typed) => onChange(typed.slice(0, 5))} disabled={disabled} />
   );
 }
 
 /** `one`: the number beside it is 1, so the units read "minute", "hour", "day". */
 function UnitPick({ value, onChange, disabled, label, one }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} className="c-input c-set-native c-setbk-unit">
-      {BOOKING_TIME_UNITS.map((unit) => (
-        <option key={unit} value={unit}>
-          {one ? unit.slice(0, -1) : unit}
-        </option>
-      ))}
-    </select>
+    <div className="c-setbk-unit">
+      <PickList chips={false} label={label} value={value} onChange={onChange} disabled={disabled} options={BOOKING_TIME_UNITS.map((unit) => ({ value: unit, label: one ? unit.slice(0, -1) : unit }))} />
+    </div>
   );
 }
 
@@ -449,24 +439,14 @@ export default function BookingSettingsPanel({ org, orgSlug, privileges, readOnl
               <Part title="Overdue payments" intro={`Choose what happens when a member with an overdue payment tries to book in the app. ${overdueHint(overdue.afterDays)}`}>
                 <fieldset className="c-setbk-pick" aria-label="New bookings">
                   <p className="c-s15 c-w6 c-t1">New bookings</p>
-                  <div className="c-stack-s">
-                    {OVERDUE_BOOKING_CHOICES.map((choice) => (
-                      <label key={choice.value} className={`c-choice c-setbk-choice${overdueDraft === choice.value ? ' c-choice-on' : ''}`}>
-                        <input
-                          type="radio"
-                          name="overdue-bookings"
-                          value={choice.value}
-                          checked={overdueDraft === choice.value}
-                          onChange={() => pickOverdue(choice.value)}
-                          disabled={feesOff}
-                        />
-                        <span className="c-stack-xs">
-                          <span className="c-s15 c-w6">{choice.label}</span>
-                          {choice.value === 'stop' ? <span className="c-s14 c-t2">{OVERDUE_BOOKING_HINT}</span> : null}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
+                  <ChoiceCards
+                    stack
+                    label="New bookings"
+                    choices={OVERDUE_BOOKING_CHOICES.map((choice) => ({ value: choice.value, title: choice.label, line: choice.value === 'stop' ? OVERDUE_BOOKING_HINT : null }))}
+                    value={overdueDraft}
+                    onChange={pickOverdue}
+                    disabled={feesOff}
+                  />
                 </fieldset>
                 <div className="c-setmsg-row" data-testid="overdue-grace">
                   <p className="c-s14 c-t2 c-setmsg-row-words">The grace period is set in Billing rules on Memberships.</p>

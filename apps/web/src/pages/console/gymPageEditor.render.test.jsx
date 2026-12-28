@@ -12,6 +12,7 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-li
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { COACH_WORDS, SECTION_WORDS, leadSchema } from '@app/shared';
 import { PUBLIC_PAGE_BACKGROUND } from '../gymPublicView';
+import { linesOf, pickLine } from '../../test-pickers';
 
 const api = {
   getGymPage: vi.fn(),
@@ -610,7 +611,7 @@ describe('the questions, for a website never saved (Kd, 2026-12-09: one question
     // on the website yet, and not named on the timetable, until it is ticked that they agreed.
     expect(heading()).toBe('Your trainers');
     press('Add a trainer');
-    fireEvent.change(screen.getByLabelText('Who this trainer is'), { target: { value: SAM_USER } });
+    pickLine('Who this trainer is', 'Samira Okafor');
     expect(screen.getByLabelText('Name of Samira Okafor').value).toBe('Samira Okafor');
     fireEvent.change(screen.getByLabelText('Name of Samira Okafor'), { target: { value: 'Sam O.' } });
     pickIn('Choose a photo of Sam O.', 'sam.jpg');
@@ -2114,9 +2115,9 @@ describe('the coaches and the classes (Q11)', () => {
     expect(within(box).getByText('Not shown: no longer on your staff.')).toBeTruthy();
     // Still named in its list as who they were, so nobody else is put in their place by a press nobody made.
     expect(within(box).getByLabelText('Who Sam O. is').value).toBe(SAM_USER);
-    expect(within(within(box).getByLabelText('Who Sam O. is')).getByRole('option', { name: 'Sam O. (has left)' })).toBeTruthy();
+    expect(linesOf('Who Sam O. is', within(box))).toContain('Sam O. (has left)');
     // Picked again as somebody on the staff: the tick comes off, since the agreement was the last person's.
-    fireEvent.change(within(box).getByLabelText('Who Sam O. is'), { target: { value: KIM_USER } });
+    pickLine('Who Sam O. is', 'Kim Lee', within(box));
     expect(tick('Sam O. agreed to be on our website', box).getAttribute('aria-checked')).toBe('false');
     expect(within(frame()).getByText('Not shown')).toBeTruthy();
     expect(within(frame()).queryByText(/with Sam O\./)).toBeNull();

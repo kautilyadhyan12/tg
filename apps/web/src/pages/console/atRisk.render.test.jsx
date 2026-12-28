@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { pickLine, pickedLine } from '../../test-pickers';
 
 const svc = { list: vi.fn(), saveSettings: vi.fn(), sendMessage: vi.fn(), sendOwnMessage: vi.fn() };
 const orgApi = { getMine: vi.fn(), getMemberList: vi.fn() };
@@ -257,7 +258,7 @@ describe('the gym’s two numbers', () => {
     await screen.findByTestId('at-risk-headline');
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Not come in for'), { target: { value: '21' } });
+    pickLine('Not come in for', '21 days');
     expect(save.disabled).toBe(false);
     expect(screen.getByText('Not saved yet.')).toBeTruthy();
     expect(svc.saveSettings).not.toHaveBeenCalled();
@@ -274,10 +275,10 @@ describe('the gym’s two numbers', () => {
     svc.saveSettings.mockRejectedValue({ response: { status: 500, data: {} } });
     open();
     await screen.findByTestId('at-risk-headline');
-    fireEvent.change(screen.getByLabelText('After coming in at least'), { target: { value: '3' } });
+    pickLine('After coming in at least', '3 of their last 4 weeks');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe("We couldn't save that. Try again.");
-    expect(screen.getByLabelText('After coming in at least').value).toBe('3');
+    expect(pickedLine('After coming in at least')).toBe('3 of their last 4 weeks');
   });
 
   it('staff who cannot change them have no pickers and are told who can', async () => {

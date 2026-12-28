@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { orgWords } from '@app/shared';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react';
 import { orgService, errorText, isRetryable } from '../../api/orgsApi';
 import { useConsoleOrg } from './useConsoleOrg';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import DatePick from '../../components/console/DatePick';
 import { addDays, closureDateLabel, gymToday } from './hoursView';
 import {
   dayTotalsLine,
@@ -623,34 +624,14 @@ function AttendanceDay({ org }) {
           <button type="button" onClick={() => setDay((d) => addDays(d, -1))} aria-label="Previous day" className="c-icon-btn">
             <ChevronLeft aria-hidden="true" className="w-4 h-4" />
           </button>
-          {/* A LABEL, not a div: a click on the icon or the padding reaches the input, so the whole box
-              opens the calendar (Kd, 2026-09-02: *"make it obvious"*). */}
-          <label className="c-attend-date">
-            <CalendarDays aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--link)' }} />
-            <input
-              type="date"
-              value={day}
-              /* An empty box is refused here (T3 round 1, C/H-2): `day` must stay a calendar date, or
-                 both arrows, the read and Try again all break. React puts the held day back. No `min`
-                 or `max`: attendance is a history, and an HTML `min` refuses silently. */
-              onChange={(e) => {
-                if (e.target.value !== '') setDay(e.target.value);
-              }}
-              aria-label="Day"
-              onClick={(e) => {
-                try {
-                  e.currentTarget.showPicker();
-                } catch {
-                  /* older browser, or not user-activated — typing still works */
-                }
-              }}
-            />
-            <ChevronDown aria-hidden="true" className="w-4 h-4 flex-shrink-0" />
-          </label>
+          {/* No `min` or `max`: attendance is a history. No way to empty it: both arrows and the read need a day. */}
+          <div className="c-attend-pick">
+            <DatePick floating label="Day" value={day} today={gymToday(timezone)} yearSelect onChange={setDay} />
+          </div>
           <button type="button" onClick={() => setDay((d) => addDays(d, 1))} aria-label="Next day" className="c-icon-btn">
             <ChevronRight aria-hidden="true" className="w-4 h-4" />
           </button>
-          <span className="c-s15 c-t2">{day === gymToday(timezone) ? 'Today' : closureDateLabel(day)}</span>
+          {day === gymToday(timezone) ? <span className="c-s15 c-t2">Today</span> : null}
         </div>
 
         {/* THE THREE ARMS ALL ASK `fresh` FIRST. A held answer that belongs to

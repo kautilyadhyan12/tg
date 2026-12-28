@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { pickDay, pickLine } from '../../test-pickers';
 
 const svc = {
   board: vi.fn(),
@@ -174,7 +175,7 @@ describe('the board for staff', () => {
     expect(screen.getAllByTestId('board-row').map((r) => r.querySelectorAll('.c-flame').length)).toEqual([7, 7, 7, 7, 7, 7]);
     expect(lit()).toEqual([3, 3, 3, 2, 1, 1]);
     svc.board.mockResolvedValue(answer({ period: 'all_time', from: null }));
-    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'all_time' } });
+    pickLine('Period', 'All time');
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'gym_days', 'all_time', 1));
     // All time draws the same row: seven flames each, and the line says which week they are.
     await waitFor(() => expect(screen.getByTestId('board-dates').textContent).toContain('the flames are this week'));
@@ -651,6 +652,15 @@ describe('fixing a visit from a person’s panel', () => {
     workoutsNotCounted: [],
     weeks: [],
   });
+  // The day after the last one the fixture holds: a visit is added for a day of the 62 before today.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-08T06:00:00.000Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const openCounted = async (org) => {
     svc.counted.mockResolvedValue(gymDays());
     open(org);
@@ -718,7 +728,7 @@ describe('fixing a visit from a person’s panel', () => {
     // Outside the day's own label, so a press opens Attendance and not the calendar.
     expect(link.closest('label')).toBeNull();
     // With a day picked, the press asks before it leaves the box.
-    fireEvent.change(box.getByTestId('add-visit-day'), { target: { value: '2026-10-07' } });
+    pickDay('Day they came', '2026-10-07', box);
     expect(asked.queryByRole('link', { name: 'Open Attendance' })).toBeNull();
     fireEvent.click(asked.getByRole('button', { name: 'Open Attendance' }));
     expect(asked.getByRole('link', { name: 'Leave this page' }).getAttribute('href')).toBe('/console/iron-house/attendance');
@@ -739,16 +749,16 @@ describe('fixing a visit from a person’s panel', () => {
     expect(within(asked).queryByRole('button', { name: 'Open Attendance' })).toBeNull();
     // A press on the box opens the calendar: the day is picked, not typed.
     const dayBox = box.getByTestId('add-visit-day');
-    dayBox.showPicker = vi.fn();
     fireEvent.click(dayBox);
-    expect(dayBox.showPicker).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Day they came: pick a date')).toBeTruthy();
+    fireEvent.click(dayBox);
 
     // A day that already counts cannot be pressed either.
-    fireEvent.change(box.getByTestId('add-visit-day'), { target: { value: '2026-10-06' } });
+    pickDay('Day they came', '2026-10-06', box);
     expect(asked.textContent).toContain('Chen Wu already has a visit that counts on Tue 6 Oct. Nothing will be added.');
     expect(box.getByTestId('visit-press').disabled).toBe(true);
 
-    fireEvent.change(box.getByTestId('add-visit-day'), { target: { value: '2026-10-07' } });
+    pickDay('Day they came', '2026-10-07', box);
     expect(asked.textContent).toContain('Chen Wu — a visit is added for Wed 7 Oct.');
     expect(asked.textContent).toContain('Their visits, this week, go from 2 to 3.');
     fireEvent.click(box.getByTestId('visit-press'));
@@ -761,7 +771,8 @@ describe('fixing a visit from a person’s panel', () => {
     orgApi.addVisit.mockResolvedValue({ data: { result: 'already', person: { name: 'Chen Wu' }, day: '2026-09-30' } });
     const box = await openCounted(FIXER);
     fireEvent.click(box.getByTestId('add-visit-open'));
-    fireEvent.change(await box.findByTestId('add-visit-day'), { target: { value: '2026-09-30' } });
+    await box.findByTestId('add-visit-day');
+    pickDay('Day they came', '2026-09-30', box);
     fireEvent.click(box.getByTestId('visit-press'));
     expect(await screen.findByText('Chen Wu already had a visit that counts on that day. Nothing was added.')).toBeTruthy();
   });
@@ -769,7 +780,8 @@ describe('fixing a visit from a person’s panel', () => {
   it('with a day picked and not added, the X asks before the panel closes, and nothing is sent', async () => {
     const box = await openCounted(FIXER);
     fireEvent.click(box.getByTestId('add-visit-open'));
-    fireEvent.change(await box.findByTestId('add-visit-day'), { target: { value: '2026-10-07' } });
+    await box.findByTestId('add-visit-day');
+    pickDay('Day they came', '2026-10-07', box);
     const panel = screen.getByTestId('person-box');
     const x = within(panel).getAllByRole('button', { name: 'Close' }).find((b) => b.classList.contains('c-icon-btn'));
     fireEvent.click(x);
@@ -864,7 +876,7 @@ describe('V9b: the third look keeps every person it acts on', () => {
     expect(later()).toBe(0);
     expect(screen.queryByRole('button', { name: /^View all/ })).toBeNull();
     // Another period is another list: its first 10 again.
-    fireEvent.change(screen.getByRole('combobox', { name: 'Period' }), { target: { value: 'this_month' } });
+    pickLine('Period', 'This month');
     await waitFor(() => expect(svc.board).toHaveBeenLastCalledWith('g1', 'gym_days', 'this_month', 1));
     await waitFor(() => expect(later()).toBe(90));
   });

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { closureDateLabel } from './hoursView';
+import { pickTime } from '../../test-pickers';
 
 const svc = { list: vi.fn(), add: vi.fn(), change: vi.fn(), setCancelled: vi.fn(), people: vi.fn(), removePerson: vi.fn() };
 const orgApi = { getMine: vi.fn() };
@@ -93,10 +94,6 @@ const pickDate = (label, day) => {
   }
   fireEvent.click(screen.getByRole('button', { name: dayName }));
 };
-const pickTime = (label, hour, minute) => {
-  fireEvent.change(form().getByLabelText(`${label} hour`), { target: { value: String(hour) } });
-  fireEvent.change(form().getByLabelText(`${label} minute`), { target: { value: String(minute) } });
-};
 const type = (label, text) => fireEvent.change(form().getByLabelText(label), { target: { value: text } });
 const openAdd = async () => {
   open();
@@ -105,8 +102,8 @@ const openAdd = async () => {
 const fillOpenDay = () => {
   type('Event name', 'Saturday Open Day');
   pickDate('Starts on', '2026-10-17');
-  pickTime('Start time', 10, 0);
-  pickTime('End time', 13, 0);
+  pickTime('Start time', { hour: '10', minute: '00' }, form());
+  pickTime('End time', { hour: '13', minute: '00' }, form());
 };
 
 beforeEach(() => {
@@ -154,7 +151,12 @@ describe('the page', () => {
     svc.list.mockResolvedValue(listOf([], { past: [event('old', 'Summer Fair', { startsAt: '2026-08-01T09:00:00.000Z', endsAt: '2026-08-01T12:00:00.000Z' })], pastTotal: 1 }));
     open();
     expect(await screen.findByText('No events coming up.')).toBeTruthy();
-    expect(screen.getByText('Add your first one with Add event.')).toBeTruthy();
+    expect(screen.getByText('An event is a one-off, such as an open day or a workshop. Your members see it in their app and say they are coming.')).toBeTruthy();
+    // Its own button opens the form, as the page's does; nothing is sent by it.
+    fireEvent.click(screen.getByRole('button', { name: 'Add an event' }));
+    expect(form().getByLabelText('Event name').value).toBe('');
+    expect(svc.add).not.toHaveBeenCalled();
+    fireEvent.click(form().getByRole('button', { name: 'Cancel' }));
     expect(cards()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Past events (1)' }));
     expect(screen.getByText("Events that have ended. Your members no longer see them, and they can't be changed.")).toBeTruthy();
@@ -221,8 +223,8 @@ describe('adding an event', () => {
     fireEvent.click(form().getByRole('button', { name: 'Add event' }));
     expect(form().getByRole('alert').textContent).toBe('Pick the day it starts.');
     pickDate('Starts on', '2026-10-17');
-    pickTime('Start time', 10, 0);
-    pickTime('End time', 9, 0);
+    pickTime('Start time', { hour: '10', minute: '00' }, form());
+    pickTime('End time', { hour: '09', minute: '00' }, form());
     fireEvent.click(form().getByRole('button', { name: 'Add event' }));
     expect(form().getByRole('alert').textContent).toBe('The end must be after the start.');
     expect(svc.add).not.toHaveBeenCalled();
@@ -308,11 +310,10 @@ describe('adding an event', () => {
     expect(svc.change).not.toHaveBeenCalled();
   });
 
-  it('Close sends nothing', async () => {
+  it('Cancel sends nothing', async () => {
     await openAdd();
     fillOpenDay();
-    // The panel's foot has Close; its X is named Close too.
-    fireEvent.click(form().getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(form().getByRole('button', { name: 'Cancel' }));
     // What was typed is asked about first, at the panel's foot.
     fireEvent.click(form().getByRole('button', { name: 'Close without saving' }));
     expect(screen.queryByTestId('event-form')).toBeNull();
@@ -332,7 +333,7 @@ describe('changing an event', () => {
     expect(form().getByText('Saturday Open Day')).toBeTruthy();
     expect(form().getByLabelText('Event name').value).toBe('Saturday Open Day');
     expect(form().getByLabelText('Places').value).toBe('40');
-    expect(form().getByLabelText('Start time hour').value).toBe('10');
+    expect(form().getByLabelText('Start time').value).toBe('10:00');
     expect(form().getByAltText("The event's poster").getAttribute('src')).toBe('http://api.test/v1/orgs/g1/events/a/poster/p1');
     // The other event stays a card behind the panel, which is the one box open.
     expect(cardOf('Winter Social')).toBeTruthy();
@@ -361,7 +362,7 @@ describe('changing an event', () => {
     expect(await screen.findByText('Event cancelled. Your members see it marked Cancelled.')).toBeTruthy();
     expect(form().getByLabelText('Event name').value).toBe('Half typed');
     // Closed, Add event is offered again; what was typed is asked about first.
-    fireEvent.click(form().getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(form().getByRole('button', { name: 'Cancel' }));
     fireEvent.click(form().getByRole('button', { name: 'Close without saving' }));
     expect(screen.getByRole('button', { name: 'Add event' })).toBeTruthy();
   });

@@ -25,6 +25,7 @@ import {
   rowTag,
 } from './leaderboardStaffView';
 import EmptyPage from '../../components/console/EmptyPage';
+import PickList from '../../components/console/PickList';
 
 // The gym's leaderboard, for staff (ROADMAP 19a-iii; spec Part 3 §15.5): everyone with a
 // number by full name, the people members do not see marked with the reason; a person's
@@ -317,14 +318,8 @@ export default function Leaderboard() {
               ))}
             </div>
             {boardId !== 'streak' ? (
-              <div className="w-full lg:w-[200px] lg:flex-shrink-0">
-                <select aria-label="Period" value={period} onChange={(e) => pick(boardId, e.target.value)} className="c-sel">
-                  {PERIODS.map((p) => (
-                    <option key={p.id} value={p.id} className="c-opt">
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="w-full lg:w-auto lg:flex-shrink-0">
+                <PickList label="Period" value={period} onChange={(next) => pick(boardId, next)} options={PERIODS.map((p) => ({ value: p.id, label: p.label }))} />
               </div>
             ) : null}
           </div>

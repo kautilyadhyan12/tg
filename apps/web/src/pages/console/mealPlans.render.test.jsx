@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FOOD_ALLERGY_CAUTION } from '@app/shared';
+import { pickLine, pickedLine } from '../../test-pickers';
 
 const svc = {
   list: vi.fn(), get: vi.fn(), create: vi.fn(), rename: vi.fn(), remove: vi.fn(), putDay: vi.fn(), measures: vi.fn(), searchFoods: vi.fn(),
@@ -101,7 +102,7 @@ describe('a meal is saved to the day and the meal it was opened on, the rest of 
     fireEvent.click(dayTab('Tuesday'));
     fireEvent.click(within(mealCard('Lunch')).getByRole('button', { name: 'Change Lunch' }));
     await waitFor(() => expect(svc.measures).toHaveBeenCalledWith('g1', 'p1', 2, 1));
-    const grams = await box().findByRole('spinbutton', { name: 'How much Rice (white, cooked)' });
+    const grams = await box().findByRole('textbox', { name: 'How much Rice (white, cooked)' });
     fireEvent.change(grams, { target: { value: '200' } });
     fireEvent.click(box().getByRole('button', { name: 'Save to plan' }));
     await screen.findByText('Lunch saved to Tuesday.');
@@ -125,7 +126,7 @@ describe('a meal is saved to the day and the meal it was opened on, the rest of 
     fireEvent.click(within(screen.getByTestId('pick-meal')).getByRole('button', { name: 'Breakfast' }));
     fireEvent.change(box().getByRole('searchbox', { name: 'Search food' }), { target: { value: 'banana' } });
     fireEvent.click(await box().findByRole('button', { name: 'Add Banana' }, { timeout: 2000 }));
-    expect(box().getByRole('combobox', { name: 'Measure of Banana' }).value).toBe('piece-1');
+    expect(pickedLine('Measure of Banana', box())).toBe('medium banana (118 g)');
     // Picked, the list closes: Save sits under the meal's foods.
     expect(box().queryByRole('searchbox', { name: 'Search food' })).toBeNull();
     expect(box().getByRole('button', { name: 'Add another food' })).toBeTruthy();
@@ -176,13 +177,13 @@ describe('a meal is saved to the day and the meal it was opened on, the rest of 
     fireEvent.click(box().getByRole('button', { name: 'Add your own food' }));
     const own = within(screen.getByTestId('own-food'));
     fireEvent.change(own.getByRole('textbox', { name: 'Name' }), { target: { value: 'Chicken curry' } });
-    fireEvent.change(own.getByRole('spinbutton', { name: 'Grams' }), { target: { value: '100' } });
-    fireEvent.change(own.getByRole('spinbutton', { name: 'Protein (g)' }), { target: { value: '60' } });
-    fireEvent.change(own.getByRole('spinbutton', { name: 'Carbs (g)' }), { target: { value: '50' } });
+    fireEvent.change(own.getByRole('textbox', { name: 'Grams' }), { target: { value: '100' } });
+    fireEvent.change(own.getByRole('textbox', { name: 'Protein (g)' }), { target: { value: '60' } });
+    fireEvent.change(own.getByRole('textbox', { name: 'Carbs (g)' }), { target: { value: '50' } });
     fireEvent.click(own.getByRole('button', { name: 'Add to this meal' }));
     expect(own.getByRole('alert').textContent).toBe('Protein, carbs and fat together can’t weigh more than the food.');
-    fireEvent.change(own.getByRole('spinbutton', { name: 'Carbs (g)' }), { target: { value: '10' } });
-    fireEvent.change(own.getByRole('spinbutton', { name: 'Fat (g)' }), { target: { value: '5' } });
+    fireEvent.change(own.getByRole('textbox', { name: 'Carbs (g)' }), { target: { value: '10' } });
+    fireEvent.change(own.getByRole('textbox', { name: 'Fat (g)' }), { target: { value: '5' } });
     fireEvent.click(own.getByRole('button', { name: 'Add to this meal' }));
     fireEvent.click(box().getByRole('button', { name: 'Save to plan' }));
     await screen.findByText('Dinner saved to Monday.');
@@ -217,8 +218,9 @@ describe('the page', () => {
   it('with no plans, says how to write the first', async () => {
     svc.list.mockResolvedValue({ plans: [] });
     open('/console/iron-house/plans');
-    expect(await screen.findByText('No meal plans yet.')).toBeTruthy();
-    expect(screen.getByText('Write your first one with New meal plan.')).toBeTruthy();
+    expect(await screen.findByText(/^No meal plans yet\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Write your first meal plan' }));
+    expect(screen.getByTestId('new-plan')).toBeTruthy();
   });
 
   it('Remove asks first; Keep it changes nothing, Remove meal sends the day without it', async () => {
@@ -244,7 +246,7 @@ describe('the page', () => {
     open();
     await screen.findByRole('heading', { name: 'Lean week' });
     fireEvent.click(within(mealCard('Lunch')).getByRole('button', { name: 'Change Lunch' }));
-    fireEvent.change(await box().findByRole('spinbutton', { name: 'How much Rice (white, cooked)' }), { target: { value: '150' } });
+    fireEvent.change(await box().findByRole('textbox', { name: 'How much Rice (white, cooked)' }), { target: { value: '150' } });
     fireEvent.click(box().getByRole('button', { name: 'Save to plan' }));
     // Refused, the box closes and the page says why, beside the day as it is now.
     expect((await screen.findByRole('alert')).textContent).toBe('This day was changed by someone else. Open it again to make this change.');
@@ -288,7 +290,7 @@ describe('a meal box is never saved over a day changed since, and its unsaved fo
     open();
     await screen.findByRole('heading', { name: 'Lean week' });
     fireEvent.click(within(mealCard('Lunch')).getByRole('button', { name: 'Change Lunch' }));
-    fireEvent.change(await box().findByRole('spinbutton', { name: 'How much Rice (white, cooked)' }), { target: { value: '150' } });
+    fireEvent.change(await box().findByRole('textbox', { name: 'How much Rice (white, cooked)' }), { target: { value: '150' } });
   };
 
   it('somebody else removes breakfast while lunch is open: the save is sent on the day as it was opened, refused, the box closes and says why', async () => {
@@ -324,7 +326,7 @@ describe('a meal box is never saved over a day changed since, and its unsaved fo
     const ask = screen.getByRole('dialog', { name: 'Save your changes?' });
     expect(within(ask).getByText('Your changes to Lunch on Monday aren’t saved yet.')).toBeTruthy();
     fireEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
-    expect(box().getByRole('spinbutton', { name: 'How much Rice (white, cooked)' }).value).toBe('150');
+    expect(box().getByRole('textbox', { name: 'How much Rice (white, cooked)' }).value).toBe('150');
     expect(dayTab('Monday').getAttribute('aria-selected')).toBe('true');
     for (const press of [
       () => fireEvent.click(within(mealCard('Dinner')).getByRole('button', { name: 'Change Dinner' })),
@@ -333,7 +335,7 @@ describe('a meal box is never saved over a day changed since, and its unsaved fo
     ]) {
       press();
       fireEvent.click(within(screen.getByRole('dialog', { name: 'Save your changes?' })).getByRole('button', { name: 'Keep editing' }));
-      expect(box().getByRole('spinbutton', { name: 'How much Rice (white, cooked)' }).value).toBe('150');
+      expect(box().getByRole('textbox', { name: 'How much Rice (white, cooked)' }).value).toBe('150');
     }
     fireEvent.click(dayTab('Tuesday'));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Save your changes?' })).getByRole('button', { name: 'Leave without saving' }));
@@ -362,8 +364,8 @@ describe('a meal box is never saved over a day changed since, and its unsaved fo
     fireEvent.click(screen.getByRole('link', { name: 'All meal plans' }));
     expect(svc.list).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Save your changes?' })).getByRole('button', { name: 'Leave without saving' }));
-    expect(await screen.findByText('No meal plans yet.')).toBeTruthy();
-    expect(screen.getByText('Write your first one with New meal plan.')).toBeTruthy();
+    expect(await screen.findByText(/^No meal plans yet\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Write your first meal plan' })).toBeTruthy();
     expect(svc.putDay).not.toHaveBeenCalled();
   });
 
@@ -375,7 +377,7 @@ describe('a meal box is never saved over a day changed since, and its unsaved fo
     fireEvent.click(within(mealCard('Lunch')).getByRole('button', { name: 'Change Lunch' }));
     expect(await box().findByText('We couldn’t load the amounts.')).toBeTruthy();
     fireEvent.click(box().getByRole('button', { name: 'Try again' }));
-    expect(await box().findByRole('spinbutton', { name: 'How much Rice (white, cooked)' })).toBeTruthy();
+    expect(await box().findByRole('textbox', { name: 'How much Rice (white, cooked)' })).toBeTruthy();
     expect(box().queryByText('We couldn’t load the amounts.')).toBeNull();
   });
 });
@@ -436,7 +438,7 @@ describe('who gets a plan', () => {
     // Everybody is the first choice, asked about at once.
     expect(await box.findByText('7 members will get Lean week:')).toBeTruthy();
     fireEvent.click(box.getByRole('radio', { name: 'A tag' }));
-    fireEvent.change(box.getByRole('combobox', { name: 'Tag' }), { target: { value: 'g2' } });
+    pickLine('Tag', 'Seniors', box);
     expect(await box.findByText('The Seniors tag had Muscle week. Lean week takes its place there.')).toBeTruthy();
     expect(box.getByText('2 of them get another meal plan now. Lean week takes its place.')).toBeTruthy();
     expect(box.getByText('Anyone given this tag later gets it too.')).toBeTruthy();

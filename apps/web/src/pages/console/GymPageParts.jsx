@@ -39,6 +39,7 @@ import {
 import { Question } from '../../components/console/ConsoleBoxes';
 import PhotoViewer from '../../components/common/PhotoViewer';
 import DatePick from '../../components/console/DatePick';
+import PickList from '../../components/console/PickList';
 import PlaceLink from '../../components/console/PlaceLink';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
@@ -917,8 +918,7 @@ export function OfferControls({ g, off }) {
           max={dayAfter(today, GYM_PAGE_OFFER_MAX_DAYS)}
           today={today}
           onChange={(ends) => g.edit(editOffer(draft, 'ends', ends))}
-          disabled={off}
-          newLook
+          disabled={off}
         />
         <span className="c-hint">Visitors see it until the end of this day, then it comes off your website by itself.</span>
         <Problem id="offer-ends-problem" text={problems['offer-ends']} />
@@ -1209,32 +1209,28 @@ export function CoachControls({ g, gym, off, mayChange, id, index, count }) {
           onChange={() => g.edit(toggleCoachAgreed(draft, id))}
         />
       </div>
-      <label className="c-field">
-        <span className="c-label">Who is it</span>
-        <select
-          className="c-sel"
-          aria-label={`Who ${who} is`}
+      <div className="c-field">
+        <span className="c-label" aria-hidden="true">
+          Who is it
+        </span>
+        <PickList
+          chips={false}
+          label={`Who ${who} is`}
+          options={[
+            { value: '', label: 'Someone not on your staff list' },
+            ...(listed ? [] : [{ value: c.staffUserId, label: name === '' ? 'Somebody who has left' : `${name} (has left)` }]),
+            ...staff.map((s) => ({ value: s.userId, label: s.name })),
+          ]}
           value={c.staffUserId ?? ''}
           disabled={off}
-          onChange={(e) => {
-            const person = staff.find((s) => s.userId === e.target.value) ?? null;
-            g.edit(pickCoachPerson(draft, id, person, staff));
-          }}
-        >
-          <option value="">Someone not on your staff list</option>
-          {!listed ? <option value={c.staffUserId}>{name === '' ? 'Somebody who has left' : `${name} (has left)`}</option> : null}
-          {staff.map((s) => (
-            <option key={s.userId} value={s.userId}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          onChange={(userId) => g.edit(pickCoachPerson(draft, id, staff.find((s) => s.userId === userId) ?? null, staff))}
+        />
         <span className="c-hint">
           {c.staffUserId === null
             ? `Pick them if they are on your staff, so they come off your website when they leave.`
             : 'They come off your website by themselves if they leave your staff.'}
         </span>
-      </label>
+      </div>
       <label className="c-field">
         <span className="c-label">Name on your website</span>
         <input

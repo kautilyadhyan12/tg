@@ -61,6 +61,18 @@ export function yearsBetween(min, max) {
   return years;
 }
 
+const YEARS_BACK = 20;
+const YEARS_AHEAD = 5;
+
+/** The years the calendar's list offers. Where a side has no end (a day the business was closed may be any day), it runs
+ *  from twenty years back to five ahead, and the arrows still go past them: a list never stops a day being picked. */
+export function yearsToPick(min, max, today, month) {
+  const year = Number((isDay(today) ? today : month).slice(0, 4));
+  const years = yearsBetween(isDay(min) ? min : `${String(year - YEARS_BACK)}-01-01`, isDay(max) ? max : `${String(year + YEARS_AHEAD)}-12-31`);
+  const shown = Number(month.slice(0, 4));
+  return years.includes(shown) ? years : [...years, shown].sort((a, b) => b - a);
+}
+
 /** The same month in another year. */
 export function withYear(monthStart, year) {
   return isDay(monthStart) ? `${String(year).padStart(4, '0')}${monthStart.slice(4)}` : monthStart;

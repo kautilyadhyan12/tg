@@ -7,6 +7,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { linesOf, pickLine, pickTime, pickedLine } from '../../test-pickers';
 
 const api = {
   getMine: vi.fn(),
@@ -172,11 +173,10 @@ const pickDate = (label, day) => {
   fireEvent.click(screen.getByRole('button', { name: dayName }));
 };
 
-/** The panel open from the right (V8). Its X and its foot both say Close; the foot's is pressed,
- *  and a form holding changes is closed without saving when it asks. */
+/** The panel open from the right (V8), shut by the Cancel at its foot; a form holding changes is
+ *  closed without saving when it asks. */
 const closePanel = () => {
-  const all = within(screen.getByTestId('class-panel')).getAllByRole('button', { name: 'Close' });
-  fireEvent.click(all[all.length - 1]);
+  fireEvent.click(within(screen.getByTestId('class-panel')).getByRole('button', { name: 'Cancel' }));
   const lose = screen.queryByRole('button', { name: 'Close without saving' });
   if (lose !== null) fireEvent.click(lose);
 };
@@ -189,9 +189,9 @@ const slotHeading = (text) =>
 const withSlot = (slot) => timetable({ entries: [{ type: YOGA, schedules: [{ ...REPEAT, ...slot }] }] });
 
 // THE WORST THING THIS SCREEN'S WORDS COULD DO (17b-ii-w): a button whose word
-// does something else — classes taken off by a tap that read "Close", or a time
-// slot's classes cleared without a question. "Cancel" on this screen only ever
-// takes classes off, so no form offers a button of that name.
+// does something else — classes taken off by a tap meant to shut a form, or a time
+// slot's classes cleared without a question. A form's "Cancel" only shuts it, so
+// what takes classes off never reads just "Cancel".
 describe('closing and backing out never change the timetable', () => {
   const nothingSent = () => {
     for (const call of [
@@ -217,31 +217,39 @@ describe('closing and backing out never change the timetable', () => {
     api.getBookingSettings.mockReset();
   });
 
-  it('every form closes with Close, sends nothing, and never offers a button named Cancel', async () => {
+  it('every form closes with Cancel and sends nothing, and what takes classes off says so in full', async () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
+    // The page's own buttons, no form open: none reads just "Cancel".
+    const bare = () => screen.queryAllByText('Cancel');
+    expect(bare()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Cancel the Mon & Wed 18:30 time slot of Sunrise Yoga' }).textContent).toBe('Cancel time slot');
 
-    // Each form is closed holding something it COULD save, so a Close wired to
+    // Each form is closed holding something it COULD save, so a Cancel wired to
     // Save would send it.
     fireEvent.click(screen.getByRole('button', { name: 'Add class' }));
     fireEvent.change(screen.getByPlaceholderText('Sunrise Yoga'), { target: { value: 'Spin' } });
     expect(screen.getByRole('button', { name: 'Add class' }).disabled).toBe(false);
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(bare()).toHaveLength(1);
     closePanel();
+    expect(bare()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Sunrise Yoga' }));
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(bare()).toHaveLength(1);
     closePanel();
+    expect(bare()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Add time slot' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
     expect(screen.getByRole('button', { name: 'Add time slot' }).disabled).toBe(false);
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(bare()).toHaveLength(1);
     closePanel();
+    expect(bare()).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(bare()).toHaveLength(1);
     closePanel();
+    expect(bare()).toEqual([]);
 
     nothingSent();
     expect(slotHeading('Mon & Wed · 18:30–19:15')).toBeTruthy();
@@ -388,6 +396,10 @@ describe('reading the timetable', () => {
     api.getClasses.mockResolvedValue(timetable({ entries: [] }));
     drawScreen();
     await screen.findByText('No classes yet.');
+    // Its own button opens the same form as Add class, and sends nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Add your first class' }));
+    expect(screen.getByRole('heading', { name: 'Add class' })).toBeTruthy();
+    expect(api.createClass).not.toHaveBeenCalled();
     cleanup();
 
     api.getClasses.mockRejectedValue(new Error('down'));
@@ -409,7 +421,7 @@ describe('adding a class', () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     const save = await openAddForm();
-    expect(screen.getByText('New class')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add class' })).toBeTruthy();
 
     fireEvent.change(screen.getByPlaceholderText('Sunrise Yoga'), { target: { value: 'Spin' } });
     fireEvent.change(screen.getByLabelText('Default length (minutes)'), { target: { value: '45' } });
@@ -481,10 +493,8 @@ describe('adding a class', () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     await openAddForm();
-    const picker = screen.getByLabelText('Default coach (optional)');
-    expect(picker.value).toBe('');
-    expect(screen.getByRole('option', { name: 'No coach' })).toBeTruthy();
-    expect(screen.getByRole('option', { name: 'Priya Sharma' })).toBeTruthy();
+    expect(pickedLine('Default coach (optional)')).toBe('No coach');
+    expect(linesOf('Default coach (optional)')).toEqual(['No coach', 'Priya Sharma']);
   });
 
   // The coach list needs `staff.manage`, which somebody setting the timetable
@@ -494,7 +504,7 @@ describe('adding a class', () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     await openAddForm();
-    expect(screen.getByRole('option', { name: 'No coach' })).toBeTruthy();
+    expect(linesOf('Default coach (optional)')).toEqual(['No coach']);
     expect(screen.queryByText("We couldn't load your timetable.")).toBeNull();
   });
 });
@@ -509,12 +519,11 @@ describe('adding a time slot', () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
     const save = await openSlotForm();
-    expect(screen.getByText('New time slot')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add time slot' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thu' }));
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '7' } });
-    fireEvent.change(screen.getByLabelText('Start time minute'), { target: { value: '15' } });
+    pickTime('Start time', { hour: '07', minute: '15' });
     pickDate('Start date', addDays(gymToday('Europe/London'), 8));
     fireEvent.click(save);
 
@@ -534,6 +543,31 @@ describe('adding a time slot', () => {
     expect('endsOn' in body).toBe(false);
   });
 
+  // The worst thing (33c-i): a class at another time than the one picked. Each end of the day, on both clocks.
+  it.each([
+    ['24h', { hour: '00', minute: '00' }, 0],
+    ['24h', { hour: '12', minute: '05' }, 725],
+    ['24h', { hour: '23', minute: '55' }, 1435],
+    ['12h', { hour: '12', minute: '00', meridiem: 'AM' }, 0],
+    ['12h', { hour: '12', minute: '30', meridiem: 'PM' }, 750],
+    ['12h', { hour: '7', minute: '05', meridiem: 'AM' }, 425],
+    ['12h', { hour: '7', minute: '05', meridiem: 'PM' }, 1145],
+    ['12h', { hour: '11', minute: '55', meridiem: 'PM' }, 1435],
+  ])('on a %s clock, %o is the minute sent', async (clockFormat, time, minute) => {
+    api.getMine.mockResolvedValue({ data: { orgs: [{ ...ORG, clockFormat }], formerOrgs: [] } });
+    api.getClasses.mockResolvedValue(timetable({ clockFormat }));
+    drawScreen();
+    await screen.findByText('Sunrise Yoga');
+    const save = await openSlotForm();
+    fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
+    pickTime('Start time', time);
+    const said = screen.getByLabelText('Start time').textContent;
+    expect(said).toBe(clockFormat === '24h' ? `${time.hour}:${time.minute}` : `${time.hour}:${time.minute} ${time.meridiem}`);
+    fireEvent.click(save);
+    await waitFor(() => expect(api.addClassRepeat).toHaveBeenCalledTimes(1));
+    expect(api.addClassRepeat.mock.calls[0][2]).toMatchObject({ weekdays: [2], startMinute: minute });
+  });
+
   // A class whose default coach has left: the server keeps the id and stops
   // naming them, and copying the id would be refused on the first Save.
   it('starts a new time slot with no coach when the class s coach has left', async () => {
@@ -547,7 +581,7 @@ describe('adding a time slot', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tue' }));
     pickDate('Start date', addDays(gymToday('Europe/London'), 8));
     expect(screen.getByLabelText('Length (minutes)').value).toBe('60');
-    expect(screen.getByLabelText('Coach (optional)').value).toBe('');
+    expect(pickedLine('Coach (optional)')).toBe('No coach');
     fireEvent.click(save);
 
     await waitFor(() => expect(api.addClassRepeat).toHaveBeenCalledTimes(1));
@@ -565,7 +599,7 @@ describe('adding a time slot', () => {
     expect(screen.getByLabelText('Class size').value).toBe('20');
     fireEvent.change(screen.getByLabelText('Length (minutes)'), { target: { value: '90' } });
     fireEvent.click(screen.getByLabelText('No limit'));
-    fireEvent.change(screen.getByLabelText('Coach (optional)'), { target: { value: '' } });
+    pickLine('Coach (optional)', 'No coach');
     fireEvent.click(save);
 
     await waitFor(() => expect(api.addClassRepeat).toHaveBeenCalledTimes(1));
@@ -624,9 +658,8 @@ describe('editing a time slot', () => {
 
     expect((await screen.findByLabelText('Length (minutes)')).value).toBe('45');
     expect(screen.getByLabelText('Class size').value).toBe('12');
-    expect(screen.getByLabelText('Coach (optional)').value).toBe('u8');
-    expect(screen.getByLabelText('Start time hour').value).toBe('18');
-    expect(screen.getByLabelText('Start time minute').value).toBe('30');
+    expect(pickedLine('Coach (optional)')).toBe('Dana Okafor');
+    expect(screen.getByLabelText('Start time').value).toBe('18:30');
     expect(screen.getByRole('button', { name: 'Mon' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Tue' }).getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByLabelText('Update from').value).toBe(today());
@@ -637,7 +670,7 @@ describe('editing a time slot', () => {
     ).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Length (minutes)'), { target: { value: '30' } });
-    fireEvent.change(screen.getByLabelText('Coach (optional)'), { target: { value: 'u9' } });
+    pickLine('Coach (optional)', 'Priya Sharma');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(api.updateClassRepeat).toHaveBeenCalledTimes(1));
@@ -663,8 +696,7 @@ describe('editing a time slot', () => {
     await screen.findByLabelText('Update from');
 
     fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '19' } });
-    fireEvent.change(screen.getByLabelText('Start time minute'), { target: { value: '0' } });
+    pickTime('Start time', { hour: '19', minute: '00' });
     const later = addDays(today(), 7);
     pickDate('Update from', later);
     // A move says only what is true of a move.
@@ -727,7 +759,7 @@ describe('editing a time slot', () => {
     await screen.findByText('Sunrise Yoga');
     openEdit();
     await screen.findByLabelText('Update from');
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '7' } });
+    pickTime('Start time', { hour: '07' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     const question = await screen.findByText(/^2 classes from .+ on were changed or cancelled on their own\. Move anyway\?$/);
@@ -822,7 +854,7 @@ describe('bulk edit', () => {
     expect(api.bulkEditClass).not.toHaveBeenCalled();
 
     tick('Change coach');
-    fireEvent.change(screen.getByLabelText('Coach (optional)'), { target: { value: 'u9' } });
+    pickLine('Coach (optional)', 'Priya Sharma');
     tick(/Tue & Thu/);
     const later = addDays(today(), 7);
     pickDate('Update from', later);
@@ -920,7 +952,7 @@ describe('editing, archiving and restoring a class', () => {
     expect(name.value).toBe('Sunrise Yoga');
     expect(screen.getByLabelText('Default length (minutes)').value).toBe('60');
     expect(screen.getByLabelText('Default class size').value).toBe('20');
-    expect(screen.getByLabelText('Default coach (optional)').value).toBe('u9');
+    expect(pickedLine('Default coach (optional)')).toBe('Priya Sharma');
 
     fireEvent.change(name, { target: { value: 'Sunrise Yoga (Reformer)' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -1004,7 +1036,7 @@ describe('editing, archiving and restoring a class', () => {
     await screen.findByText('Sunrise Yoga');
     fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
     await screen.findByLabelText('Update from');
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '7' } });
+    pickTime('Start time', { hour: '07' });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('2 people are booked and 1 is on the waitlist')).toBeTruthy();
     expect(screen.getByText(/^Bookings for classes before .+ don't change.$/)).toBeTruthy();
@@ -1136,8 +1168,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add time slot' }));
     const add = await screen.findByRole('button', { name: 'Add time slot' });
     fireEvent.click(screen.getByRole('button', { name: 'Fri' }));
-    fireEvent.change(screen.getByLabelText('Start time hour'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Start time minute'), { target: { value: '30' } });
+    pickTime('Start time', { hour: '10', minute: '30' });
     fireEvent.click(add);
 
     expect(await screen.findByText(TITLE)).toBeTruthy();
@@ -1151,7 +1182,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
     expect(screen.queryByText(TITLE)).toBeNull();
     expect(api.addClassRepeat).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText('Start time hour').value).toBe('10');
+    expect(screen.getByLabelText('Start time').value).toBe('10:30');
 
     api.addClassRepeat.mockRejectedValueOnce(overSessions(1, [overSession(1, { name: 'Maya Lopez' })]));
     fireEvent.click(screen.getByRole('button', { name: 'Add time slot' }));
@@ -1162,7 +1193,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     expect(first).toMatchObject({ weekdays: [5], startMinute: 630 });
     expect(api.addClassRepeat.mock.calls[2][2]).toEqual({ ...first, confirmTrainerSessions: OVER_MARK });
     // Saved: the form has closed.
-    await waitFor(() => expect(screen.queryByText('New time slot')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Add time slot' })).toBeNull());
   });
 
   it('changing the form takes the question away: it was about what the form held then', async () => {
@@ -1212,7 +1243,7 @@ describe("a class saved over its coach's personal training sessions", () => {
     await screen.findByText('Sunrise Yoga');
     fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
     await screen.findByLabelText('Update from');
-    fireEvent.change(screen.getByLabelText('Coach (optional)'), { target: { value: 'u9' } });
+    pickLine('Coach (optional)', 'Priya Sharma');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(TITLE);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
@@ -1392,16 +1423,16 @@ describe('opened from New (`?open=add`)', () => {
       </MemoryRouter>,
     );
 
-  it('opens the New class form once the timetable is read, and the address forgets it, so a reload does not open it again', async () => {
+  it('opens the Add class form once the timetable is read, and the address forgets it, so a reload does not open it again', async () => {
     drawAt('/console/iron-house/classes?open=add');
-    expect(await screen.findByText('New class')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Add class' })).toBeTruthy();
     expect(screen.getByPlaceholderText('Sunrise Yoga')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
   });
 
   it('pressed again while the form is being filled in, keeps what was typed', async () => {
     drawAt('/console/iron-house/classes?open=add');
-    await screen.findByText('New class');
+    await screen.findByRole('heading', { name: 'Add class' });
     fireEvent.change(screen.getByPlaceholderText('Sunrise Yoga'), { target: { value: 'Spin' } });
     fireEvent.click(screen.getByRole('link', { name: 'New, Add class again' }));
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
@@ -1416,7 +1447,7 @@ describe('opened from New (`?open=add`)', () => {
     });
     drawAt('/console/iron-house/classes?open=add');
     await screen.findByText('Sunrise Yoga');
-    expect(screen.queryByText('New class')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add class' })).toBeNull();
   });
 
   it('staff who may not change the timetable are not given the form, whatever the address says', async () => {
@@ -1425,7 +1456,7 @@ describe('opened from New (`?open=add`)', () => {
     });
     drawAt('/console/iron-house/classes?open=add');
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
-    expect(screen.queryByText('New class')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add class' })).toBeNull();
     expect(screen.queryByPlaceholderText('Sunrise Yoga')).toBeNull();
   });
 });
@@ -1462,7 +1493,7 @@ describe('a box opened for one time slot acts on that time slot only (V8)', () =
     fireEvent.click(screen.getByRole('button', { name: 'Edit the Sat 09:00 time slot of Sunrise Yoga' }));
     const panel = within(screen.getByTestId('class-panel'));
     expect(panel.getByText('Sunrise Yoga · Sat 09:00')).toBeTruthy();
-    fireEvent.change(panel.getByLabelText('Start time hour'), { target: { value: '10' } });
+    pickTime('Start time', { hour: '10' }, panel);
     fireEvent.click(panel.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.updateClassRepeat).toHaveBeenCalledTimes(1));
     expect(api.updateClassRepeat.mock.calls[0][1]).toBe('s2');
@@ -1515,7 +1546,7 @@ describe('a refused save for a time slot or class that is gone (V8 review, H-1)'
     await screen.findByText('Sunrise Yoga');
     fireEvent.click(screen.getByRole('button', { name: 'Edit the Mon & Wed 18:30 time slot of Sunrise Yoga' }));
     const panel = within(screen.getByTestId('class-panel'));
-    fireEvent.change(panel.getByLabelText('Start time hour'), { target: { value: '7' } });
+    pickTime('Start time', { hour: '07' }, panel);
     api.getClasses.mockResolvedValue(timetable({ entries: [{ type: YOGA, schedules: [] }] }));
     fireEvent.click(panel.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/That time slot is no longer on the timetable.|We couldn't save that./)).toBeTruthy();

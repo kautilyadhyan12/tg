@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { ChevronDown, Copy, Loader2, Plus } from 'lucide-react';
+import ChoiceCards from './ChoiceCards';
 import { ConsoleFailed } from './ConsoleStates';
+import DatePick from './DatePick';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
 // `_ _ : _ _`, shared with the Classes screen since 17b-i — see its own header.
@@ -370,23 +372,16 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                 {/* "Time format", the word calendars and gym software use for it (Kd asked, 2026-11-29). */}
                 <legend className="c-label">Time format</legend>
                 <span className="c-hint">How times are shown to you and to your {words.people}.</span>
-                <div className="c-set-radios">
-                  {[
-                    ['12h', '12-hour'],
-                    ['24h', '24-hour'],
-                  ].map(([value, label]) => (
-                    <label key={value} className={`c-choice c-set-radio${clockFormat === value ? ' c-choice-on' : ''}`}>
-                      <input
-                        type="radio"
-                        name="clock-format"
-                        checked={clockFormat === value}
-                        onChange={() => void changeClock(value)}
-                        disabled={!allowed || readOnly || clockSaving}
-                      />
-                      <span className="c-s15 c-w6">{label}</span>
-                    </label>
-                  ))}
-                </div>
+                <ChoiceCards
+                  label="Time format"
+                  choices={[
+                    { value: '12h', title: '12-hour' },
+                    { value: '24h', title: '24-hour' },
+                  ]}
+                  value={clockFormat}
+                  onChange={(clock) => void changeClock(clock)}
+                  disabled={!allowed || readOnly || clockSaving}
+                />
               </fieldset>
 
               {/* THE THREE STATES, AND `unset` IS SHOWN AS A SENTENCE RATHER THAN OFFERED AS A
@@ -399,17 +394,16 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                     You haven&apos;t said yet. Until you do, your {words.people} aren&apos;t shown anything about your opening times.
                   </span>
                 ) : null}
-                <div className="c-set-radios">
-                  {[
-                    ['open_24h', 'Open 24 hours'],
-                    ['scheduled', 'Set opening times'],
-                  ].map(([value, label]) => (
-                    <label key={value} className={`c-choice c-set-radio${draft?.mode === value ? ' c-choice-on' : ''}`}>
-                      <input type="radio" name="hours-mode" checked={draft?.mode === value} onChange={() => setMode(value)} disabled={controlsOff} />
-                      <span className="c-s15 c-w6">{label}</span>
-                    </label>
-                  ))}
-                </div>
+                <ChoiceCards
+                  label={`When is your ${words.it} open?`}
+                  choices={[
+                    { value: 'open_24h', title: 'Open 24 hours' },
+                    { value: 'scheduled', title: 'Set opening times' },
+                  ]}
+                  value={draft?.mode}
+                  onChange={setMode}
+                  disabled={controlsOff}
+                />
               </fieldset>
 
               {draft?.mode === 'scheduled' ? (
@@ -454,7 +448,6 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                   clockFormat={clockFormat}
                                   onChange={(v) => editSession(weekday.iso, session.id, 'opens', v)}
                                   disabled={controlsOff}
-                                  newLook
                                 />
                                 <span className="c-s14 c-t2 h-11 flex items-center">to</span>
                                 <TimePick
@@ -464,7 +457,6 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                   clockFormat={clockFormat}
                                   onChange={(v) => editSession(weekday.iso, session.id, 'closes', v)}
                                   disabled={controlsOff}
-                                  newLook
                                 />
                                 <button
                                   type="button"
@@ -540,30 +532,20 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
               </div>
 
               <form onSubmit={closeDay} className="c-set-close">
-                <label className="c-field">
+                <div className="c-field">
                   <span className="c-label">Date</span>
-                  <input
-                    type="date"
+                  {/* No `min` and no `max`: the server takes a day that has passed on purpose, and
+                      `closureAbsentReason` says what became of it. */}
+                  <DatePick
+                    label="Date to close"
                     value={closureDay}
-                    onChange={(e) => setClosureDay(e.target.value)}
-                    /* THE WHOLE BOX OPENS THE CALENDAR (Kd, 2026-09-01: "for date i have to hand
-                       type men"). `showPicker` throws where it is unsupported or not
-                       user-activated, and typing must keep working then. */
-                    onClick={(e) => {
-                      try {
-                        e.currentTarget.showPicker();
-                      } catch {
-                        /* older browser, or not user-activated — typing still works */
-                      }
-                    }}
-                    /* NO `min` AND NO `max`: an HTML `min` silently refuses the form, which
-                       made a past closure impossible to record, and the server takes one on
-                       purpose. `closureAbsentReason` says what became of it instead. */
+                    today={today}
+                    yearSelect
+                    onChange={setClosureDay}
+                    onClear={() => setClosureDay('')}
                     disabled={!allowed || readOnly || closureBusy}
-                    aria-label="Date to close"
-                    className="c-input c-set-native"
                   />
-                </label>
+                </div>
                 <label className="c-field c-set-close-why">
                   <span className="c-label">Reason (optional)</span>
                   <input

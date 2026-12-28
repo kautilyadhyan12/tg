@@ -1,189 +1,110 @@
-import { useState } from 'react';
-import {
-  hourChoices,
-  joinClock,
-  minuteChoices,
-  splitClock,
-} from '../../pages/console/hoursView';
+import { useId, useRef, useState } from 'react';
+import { Clock } from 'lucide-react';
+import { clockLabel, clockToMinutes, hourChoices, joinClock, minuteChoices, splitClock } from '../../pages/console/hoursView';
+import { OpenUnder } from './ConsoleBoxes';
 
-// `_ _ : _ _` — the console's ONE time control.
-//
-// **IT LIVED INSIDE `OpeningHoursPanel` UNTIL 17b-i, and it moved here rather
-// than being written a second time for the Classes screen.** A gym sets a class
-// start time the same way it sets an opening time, and two implementations of
-// one control is two places for Kd's ruling below to be half-applied — the
-// shape :1239 records and the reason `ConsoleStates` exists at all. Nothing
-// about the markup, the aria labels or the state handling changed in the move;
-// `openingHours.render.test.jsx` drives it through the same labels it always
-// did.
+// The console's one time control: a field that says the time on the business's own clock, and under it the hours and the
+// minutes to press (Kd, 2026-09-01: the hour, then the minute, never one long list of times made for them). Classes,
+// events, trainers' hours and opening hours all use it.
 
-/** The input skin, shared with the boxes around it on both screens. */
-const inputStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
+const TWO = (n) => (n === null ? '--' : String(n).padStart(2, '0'));
 
-/** The word under a box. Kd, at 17b-ii-b-i's click-through: *"there is no hour"* —
- *  the two boxes showed `18` and `00` and nothing said which was which. Hidden
- *  from screen readers, which already hear each box's own label. */
-function Caption({ children, newLook }) {
-  if (newLook) {
-    return (
-      <span aria-hidden="true" className="c-s14 c-t2">
-        {children}
-      </span>
-    );
-  }
+/** What the field says: the time, or as much of it as has been picked. */
+function shownTime(value, parts, clockFormat) {
+  const minutes = clockToMinutes(value);
+  if (minutes !== null) return clockLabel(minutes, clockFormat);
+  if (parts.hour === null && parts.minute === null && parts.meridiem === null) return 'Pick a time';
+  const hour = parts.hour === null ? '--' : clockFormat === '12h' ? String(parts.hour) : TWO(parts.hour);
+  return `${hour}:${TWO(parts.minute)}${clockFormat === '12h' ? ` ${parts.meridiem ?? '--'}` : ''}`;
+}
+
+function Numbers({ label, words, options, value, onPick, disabled = false, wide = false }) {
+  const name = useId();
   return (
-    <span aria-hidden="true" className="text-[11px]" style={{ color: 'rgba(255,255,255,0.45)' }}>
-      {children}
-    </span>
+    <div className="c-stack-xs">
+      <span aria-hidden="true" className="c-label">
+        {words}
+      </span>
+      <div role="radiogroup" aria-label={label} className={wide ? 'c-flow-s' : 'c-clock-grid'}>
+        {options.map((option) => {
+          const on = option.value === value;
+          return (
+            <label key={String(option.value)} className={`c-chip c-pickchip c-clock-n c-num${on ? ' c-chip-on' : ''}${option.value === 24 ? ' c-clock-end' : ''}`}>
+              <input type="radio" className="c-unseen" name={name} checked={on} disabled={disabled} onChange={() => onPick(option.value)} />
+              {option.label}
+            </label>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
-/** `_ _ : _ _` — HOUR, MINUTE, and AM/PM when the gym reads on a 12-hour clock.
- *
- *  Kd, 2026-09-01: *"in the time select this is what i meant _ _ : _ _ here when
- *  the gym clicks they can set the time theself by selecting number but you have
- *  give soem already set time"*. **The first version was ONE dropdown of 96
- *  pre-made times and he was right that it is the wrong shape** — a person
- *  setting a clock picks an hour and then a minute, and a 96-item list is a
- *  scroll where three short lists are three glances.
- *
- *  **Every box starts EMPTY and shows `--`.** Nothing is chosen on the gym's
- *  behalf, and `hoursProblem` refuses to save while any part is unfilled — a box
- *  sitting on the first option would be the screen answering a question nobody
- *  asked.
- *
- *  **24:00 lives in the HOUR list on the closing end only**, spelled out as
- *  midnight at the end of the day, and its minute is fixed at `00` because there
- *  is no 24:15.
- *
- *  `newLook` draws the boxes from `console.css` (spec Part 3 §17) on a page
- *  already restyled; Settings keeps the old look until R6. */
-export default function TimePick({ label, kind, value, clockFormat, onChange, disabled, newLook = false }) {
-  /** **THE THREE BOXES HOLD THEIR OWN HALF-FINISHED STATE, and they have to.**
-   *
-   *  The draft stores one string per end (`"06:30"`), which cannot express
-   *  *"the hour is 6 and the minute is not chosen yet"*. Deriving all three
-   *  boxes from that string meant picking the hour produced `''` — nothing is
-   *  complete — and the hour box snapped straight back to `--`. **The first
-   *  version did exactly that and the control was unusable: neither box would
-   *  hold what you picked.** Caught by the render test that drives the two
-   *  boxes separately, which is how a person uses them.
-   *
-   *  So the parts live here and the joined string goes OUT. `hoursProblem` is
-   *  still what refuses to save a row that is half-filled — nothing here
-   *  invents the missing half. */
+/** `value` is "06:30", or '' until the whole time is picked; `onChange` is given the same after each press. Nothing is
+ *  chosen for the person: a time half picked is '' to the form, which refuses it. `kind` "closes" also offers 24, midnight
+ *  at the end of the day, whose minutes are always 00. */
+export default function TimePick({ label, kind, value, clockFormat, onChange, disabled }) {
+  const field = useRef(null);
+  const [open, setOpen] = useState(false);
+  // The hour, the minute and AM or PM as picked so far: `value` cannot say "6, and no minute yet".
   const [parts, setParts] = useState(() => splitClock(value, clockFormat));
   const [lastValue, setLastValue] = useState(value);
   const [lastFormat, setLastFormat] = useState(clockFormat);
 
-  // The prop moved under us — a save came back, the week was copied across, or
-  // the gym switched clock. React's own pattern for state derived from a prop,
-  // so there is no frame in which the boxes and the row disagree.
+  // The value was changed from outside: a save came back, the week was copied, the business changed its clock.
   if (value !== lastValue || clockFormat !== lastFormat) {
     setLastValue(value);
     setLastFormat(clockFormat);
     setParts(splitClock(value, clockFormat));
   }
 
-  const hours = hourChoices(kind, clockFormat);
-  const minutes = minuteChoices();
   const endOfDay = parts.hour === 24;
-
-  const emit = (next) => {
-    const merged = { ...parts, ...next };
+  const emit = (merged) => {
     setParts(merged);
     const joined = joinClock(merged, clockFormat);
-    // `lastValue` is moved with it so the sync above does not immediately
-    // overwrite a half-finished pick with the row's still-empty string.
+    // Moved with it, so a time half picked is not wiped by the '' the form still holds.
     setLastValue(joined);
     onChange(joined);
+    // The press that completes an empty time closes the box; one that changes a time leaves it open.
+    if (value === '' && joined !== '') setOpen(false);
   };
-
-  // The new look sets its widths inline: `c-input` is 100% wide, and which of
-  // two one-class rules wins depends on the order the stylesheets load in.
-  const box = (width) => (newLook ? 'c-input c-num' : `${width} rounded-lg px-2 py-1.5 text-sm`);
-  const skin = (width, dim) =>
-    newLook
-      ? // A page may narrow the boxes on the smallest phones (`--tp-num`, `--tp-ampm`; Settings at 280 px).
-        { width: width === 'w-20' ? 'var(--tp-ampm, 88px)' : 'var(--tp-num, 72px)', padding: '0 8px', opacity: dim ? 0.5 : 1 }
-      : { ...inputStyle, opacity: dim ? 0.5 : 1 };
+  const picked = parts.hour !== null || parts.minute !== null || parts.meridiem !== null;
 
   return (
-    // `flex-nowrap` and `shrink-0`: the three boxes are ONE control and must
-    // never break across lines. Kd's screen wrapped them one per line — nine
-    // stacked fragments reading `--`, `:`, `--` — because the row had eight
-    // shrinkable children and no widths.
-    <span className="inline-flex flex-nowrap shrink-0 items-start gap-1">
-      <span className="inline-flex flex-col items-center gap-0.5">
-        <select
-          value={parts.hour === null ? '' : String(parts.hour)}
-          onChange={(e) => {
-            const hour = e.target.value === '' ? null : Number(e.target.value);
-            // The end-of-day entry has no minutes to choose, and picking it must
-            // not leave a stale `:45` behind it.
-            emit(hour === 24 ? { hour, minute: 0 } : { hour });
-          }}
-          disabled={disabled}
-          aria-label={`${label} hour`}
-          className={box('w-16')}
-          style={skin('w-16', disabled)}
-        >
-          <option value="">--</option>
-          {hours.map((h) => (
-            <option key={h.value} value={h.value}>
-              {h.label}
-            </option>
-          ))}
-        </select>
-        <Caption newLook={newLook}>Hour</Caption>
-      </span>
-
-      {newLook ? (
-        <span className="c-s15 c-t3 h-11 flex items-center">:</span>
-      ) : (
-        <span className="text-sm py-1.5" style={{ color: 'rgba(255,255,255,0.45)' }}>
-          :
-        </span>
-      )}
-
-      <span className="inline-flex flex-col items-center gap-0.5">
-        <select
-          value={parts.minute === null ? '' : String(parts.minute)}
-          onChange={(e) => emit({ minute: e.target.value === '' ? null : Number(e.target.value) })}
-          disabled={disabled || endOfDay}
-          aria-label={`${label} minute`}
-          className={box('w-16')}
-          style={skin('w-16', disabled || endOfDay)}
-        >
-          <option value="">--</option>
-          {minutes.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-        <Caption newLook={newLook}>Minute</Caption>
-      </span>
-
-      {/* AM/PM ONLY ON THE 12-HOUR CLOCK — it is meaningless on the other one,
-          and the end-of-day entry already says "midnight" in its own label. */}
-      {clockFormat === '12h' && !endOfDay ? (
-        <select
-          value={parts.meridiem ?? ''}
-          onChange={(e) => emit({ meridiem: e.target.value === '' ? null : e.target.value })}
-          disabled={disabled}
-          aria-label={`${label} AM or PM`}
-          className={box('w-20')}
-          style={skin('w-20', disabled)}
-        >
-          <option value="">--</option>
-          <option value="AM">AM</option>
-          <option value="PM">PM</option>
-        </select>
+    <span className="c-timepick">
+      <button
+        ref={field}
+        type="button"
+        value={value}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        className={`c-sel c-num text-left ${picked ? 'c-t1' : 'c-t3'}`}
+      >
+        <span className="c-ell">{shownTime(value, parts, clockFormat)}</span>
+        <Clock aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--link)' }} />
+      </button>
+      {open ? (
+        <OpenUnder anchorRef={field} label={`${label}: pick a time`} onClose={() => setOpen(false)}>
+          {/* The end of the day has no minutes to pick, and never keeps a :45 from before it. */}
+          <Numbers label={`${label} hour`} words="Hour" options={hourChoices(kind, clockFormat)} value={parts.hour} onPick={(hour) => emit(hour === 24 ? { ...parts, hour, minute: 0 } : { ...parts, hour })} />
+          <Numbers label={`${label} minute`} words="Minute" options={minuteChoices()} value={parts.minute} onPick={(minute) => emit({ ...parts, minute })} disabled={endOfDay} />
+          {clockFormat === '12h' && !endOfDay ? (
+            <Numbers wide label={`${label} AM or PM`} words="AM or PM" options={[{ value: 'AM', label: 'AM' }, { value: 'PM', label: 'PM' }]} value={parts.meridiem} onPick={(meridiem) => emit({ ...parts, meridiem })} />
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="c-btn c-btn-p" onClick={() => setOpen(false)}>
+              Done
+            </button>
+            {picked ? (
+              <button type="button" className="c-btn c-btn-s" onClick={() => emit({ hour: null, minute: null, meridiem: null })}>
+                Clear
+              </button>
+            ) : null}
+          </div>
+        </OpenUnder>
       ) : null}
     </span>
   );

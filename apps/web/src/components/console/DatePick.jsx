@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { closureDateLabel } from '../../pages/console/hoursView';
-import { dayAllowed, monthGrid, monthOf, monthTitle, openingMonth, shiftMonth, withYear, yearsBetween } from './datePickView';
+import PickList from './PickList';
+import { dayAllowed, monthGrid, monthOf, monthTitle, openingMonth, shiftMonth, withYear, yearsToPick } from './datePickView';
+import { bringInSight, useFloating } from './floating';
 
 // A date, picked from a month calendar in the console's colours and never
 // typed (Kd, 17b-ii-b-ii-b's click-through). The button's value is the picked
@@ -10,38 +12,18 @@ import { dayAllowed, monthGrid, monthOf, monthTitle, openingMonth, shiftMonth, w
 
 const WEEKDAY_HEADS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-const boxStyle = {
-  background: '#0A0908',
-  border: '1px solid rgba(255,255,255,0.10)',
-  color: '#fff',
-};
-
-// `yearSelect` adds a list of the years between `min` and `max`, for a date many
+// `yearSelect` adds a list of years, those between `min` and `max` where both are given, for a date many
 // years back such as a date of birth; with it, an empty calendar opens on today's
-// month rather than on the earliest allowed one. `newLook` draws it from `console.css`
-// (spec Part 3 §17) on a page already restyled; other pages keep the old look until
-// their own R-job. `floating` opens the calendar over the page instead of pushing what is
+// month rather than on the earliest allowed one. `floating` opens the calendar over the page instead of pushing what is
 // under it down, for a picker in a row of buttons. `button`: the words of a plain button that opens the
 // calendar ("View another day"), in place of the field showing the day picked; it floats.
-export default function DatePick({
-  label,
-  value,
-  min,
-  max,
-  today,
-  onChange,
-  disabled,
-  emptyText,
-  onClear,
-  yearSelect,
-  newLook = false,
-  floating = false,
-  button = null,
-}) {
+export default function DatePick({ label, value, min, max, today, onChange, disabled, emptyText, onClear, yearSelect, floating = false, button = null, testId }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => openingMonth(value, yearSelect ? '' : min, today, max));
   const wrap = useRef(null);
   const sheet = useRef(null);
+  const floats = floating || button !== null;
+  useFloating(open);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -59,13 +41,11 @@ export default function DatePick({
     };
   }, [open]);
 
-  // In the console's look the calendar comes whole into view as it opens, also inside a box that scrolls on
-  // its own (a join code's Limits in its list, V11-f), clear of a phone's bars (`.c-dp-cal`).
+  // The whole month comes into sight as it opens, also inside a box that scrolls on its own (a join code's Limits, a
+  // panel), clear of a panel's foot, a form's Save bar and a phone's tabs: on 27 December the days left to pick are its last row.
   useEffect(() => {
-    if (!open || !newLook || floating || button !== null) return;
-    const el = sheet.current;
-    if (el !== null && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
-  }, [open, newLook, floating, button]);
+    if (open && sheet.current !== null) bringInSight(sheet.current);
+  }, [open]);
 
   const show = () => {
     if (disabled) return;
@@ -77,39 +57,27 @@ export default function DatePick({
   const text = value ? closureDateLabel(value) : (emptyText ?? 'Pick a date');
 
   return (
-    <div ref={wrap} className={floating || button !== null ? 'relative' : undefined}>
+    <div ref={wrap} className={floats ? 'relative' : undefined}>
       {button !== null ? (
-        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={show} disabled={disabled} className="c-btn c-btn-s">
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={show} disabled={disabled} className="c-btn c-btn-s" data-testid={testId}>
           <Calendar aria-hidden="true" className="w-4 h-4" />
           {button}
         </button>
       ) : (
-      <button
-        type="button"
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        value={value ?? ''}
-        onClick={show}
-        disabled={disabled}
-        className={
-          newLook
-            ? `c-sel text-left ${value ? 'c-t1' : 'c-t3'}`
-            : 'w-full rounded-lg px-3 py-2 text-sm inline-flex items-center justify-between gap-2 text-left'
-        }
-        style={
-          newLook
-            ? { opacity: disabled ? 0.5 : 1 }
-            : { ...boxStyle, color: value ? '#fff' : 'rgba(255,255,255,0.45)', opacity: disabled ? 0.5 : 1 }
-        }
-      >
-        <span>{text}</span>
-        <Calendar
-          aria-hidden="true"
-          className="w-4 h-4 flex-shrink-0"
-          style={{ color: newLook ? 'var(--link)' : '#FF8A1F' }}
-        />
-      </button>
+        <button
+          type="button"
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          value={value ?? ''}
+          onClick={show}
+          disabled={disabled}
+          className={`c-sel text-left ${value ? 'c-t1' : 'c-t3'}`}
+          data-testid={testId}
+        >
+          <span>{text}</span>
+          <Calendar aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--link)' }} />
+        </button>
       )}
 
       {open ? (
@@ -117,12 +85,8 @@ export default function DatePick({
           ref={sheet}
           role="dialog"
           aria-label={`${label}: pick a date`}
-          className={`${newLook ? 'c-sheet c-dp-cal mt-2 w-80 rounded-xl p-3' : 'mt-2 w-72 rounded-xl p-3'} ${floating || button !== null ? 'absolute z-30 left-0 md:left-auto md:right-0 max-w-[calc(100vw-32px)]' : 'max-w-full'}`}
-          style={
-            newLook
-              ? { border: '1px solid var(--raise-line)' }
-              : { background: '#141210', border: '1px solid rgba(255,255,255,0.10)' }
-          }
+          className={`c-sheet c-dp-cal mt-2 rounded-xl p-3 ${floats ? 'absolute z-30 left-0 md:left-auto md:right-0 max-w-[calc(100vw-32px)]' : 'max-w-full'}`}
+          style={{ border: '1px solid var(--raise-line)' }}
         >
           <div className="flex items-center justify-between mb-2">
             <button
@@ -130,30 +94,23 @@ export default function DatePick({
               aria-label="Previous month"
               onClick={() => setMonth(shiftMonth(month, -1))}
               disabled={!canBack}
-              className={newLook ? 'c-icon-btn c-dp-nav' : 'rounded-lg p-1.5'}
-              style={newLook ? { color: 'var(--link)', opacity: canBack ? 1 : 0.35 } : { color: canBack ? '#FF8A1F' : 'rgba(255,255,255,0.2)' }}
+              className="c-icon-btn c-dp-nav"
+              style={{ color: 'var(--link)', opacity: canBack ? 1 : 0.35 }}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span
-              className={newLook ? 'c-s15 c-w6 c-t1 flex items-center gap-2' : 'text-sm font-semibold flex items-center gap-2'}
-              style={newLook ? undefined : { color: '#fff' }}
-            >
+            <span className="c-s15 c-w6 c-t1 flex items-center gap-2">
               {yearSelect ? monthTitle(month).split(' ')[0] : monthTitle(month)}
               {yearSelect ? (
-                <select
-                  aria-label="Year"
-                  value={Number(month.slice(0, 4))}
-                  onChange={(e) => setMonth(withYear(month, e.target.value))}
-                  className={newLook ? 'c-input c-s14' : 'rounded-md px-1 py-0.5 text-sm'}
-                  style={newLook ? { width: 'auto', height: 36, padding: '0 8px' } : boxStyle}
-                >
-                  {yearsBetween(min, max).map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
+                <span className="c-dp-year">
+                  <PickList
+                    label="Year"
+                    chips={false}
+                    options={yearsToPick(min, max, today, month).map((year) => ({ value: year, label: String(year) }))}
+                    value={Number(month.slice(0, 4))}
+                    onChange={(year) => setMonth(withYear(month, year))}
+                  />
+                </span>
               ) : null}
             </span>
             <button
@@ -161,24 +118,15 @@ export default function DatePick({
               aria-label="Next month"
               onClick={() => setMonth(shiftMonth(month, 1))}
               disabled={!canForward}
-              className={newLook ? 'c-icon-btn c-dp-nav' : 'rounded-lg p-1.5'}
-              style={
-                newLook
-                  ? { color: 'var(--link)', opacity: canForward ? 1 : 0.35 }
-                  : { color: canForward ? '#FF8A1F' : 'rgba(255,255,255,0.2)' }
-              }
+              className="c-icon-btn c-dp-nav"
+              style={{ color: 'var(--link)', opacity: canForward ? 1 : 0.35 }}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center">
             {WEEKDAY_HEADS.map((head) => (
-              <span
-                key={head}
-                aria-hidden="true"
-                className={newLook ? 'c-s14 c-t2 py-1' : 'text-[11px] py-1'}
-                style={newLook ? undefined : { color: 'rgba(255,255,255,0.45)' }}
-              >
+              <span key={head} aria-hidden="true" className="c-s14 c-t2 py-1">
                 {head}
               </span>
             ))}
@@ -200,23 +148,14 @@ export default function DatePick({
                       onChange(day);
                       setOpen(false);
                     }}
-                    className={newLook ? 'rounded-lg c-dp-day c-s14 c-num' : 'rounded-lg py-1.5 text-sm'}
-                    style={
-                      newLook
-                        ? {
-                            background: picked ? 'var(--accent)' : 'transparent',
-                            color: picked ? 'var(--on-accent)' : 'var(--t1)',
-                            opacity: allowed ? 1 : 0.3,
-                            border: isToday && !picked ? '1px solid var(--accent)' : '1px solid transparent',
-                            fontWeight: picked ? 600 : 400,
-                          }
-                        : {
-                            background: picked ? '#FF8A1F' : 'transparent',
-                            color: picked ? '#0A0908' : allowed ? '#fff' : 'rgba(255,255,255,0.2)',
-                            border: isToday && !picked ? '1px solid rgba(255,138,31,0.5)' : '1px solid transparent',
-                            fontWeight: picked ? 600 : 400,
-                          }
-                    }
+                    className="rounded-lg c-dp-day c-s14 c-num"
+                    style={{
+                      background: picked ? 'var(--accent)' : 'transparent',
+                      color: picked ? 'var(--on-accent)' : 'var(--t1)',
+                      opacity: allowed ? 1 : 0.3,
+                      border: isToday && !picked ? '1px solid var(--accent)' : '1px solid transparent',
+                      fontWeight: picked ? 600 : 400,
+                    }}
                   >
                     {Number(day.slice(8))}
                   </button>
@@ -230,8 +169,7 @@ export default function DatePick({
                 onClear();
                 setOpen(false);
               }}
-              className={newLook ? 'c-btn c-btn-ghost mt-2 !px-0' : 'mt-2 text-sm'}
-              style={newLook ? undefined : { color: 'rgba(255,255,255,0.65)' }}
+              className="c-btn c-btn-ghost mt-2 !px-0"
             >
               {emptyText ?? 'Clear'}
             </button>

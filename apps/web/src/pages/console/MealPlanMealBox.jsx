@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { errorText } from '../../api/orgsApi';
 import { mealPlansService } from '../../api/mealPlansApi';
+import AmountInput from '../../components/console/AmountInput';
+import { intoView } from '../../components/console/intoView';
+import PickList from '../../components/console/PickList';
 import { Field } from './ClassFields';
 import {
   MEAL_MOST_FOODS, PLAN_WORDS, allergensLine, foodLine, formatAmount, measureLabel, mealTypeName, ownFoodProblem, rowOfFood, rowOfOwn,
@@ -18,18 +21,7 @@ function AmountBox({ row, onChange, disabled }) {
   if (row.kind === 'own') {
     return (
       <label className="flex items-center gap-2 c-s14 c-t2">
-        <input
-          type="number"
-          min="1"
-          step="any"
-          inputMode="decimal"
-          aria-label={`Grams of ${row.name}`}
-          value={row.grams}
-          disabled={disabled}
-          onChange={(e) => onChange({ grams: Number(e.target.value), changed: true })}
-          className="c-input"
-          style={{ width: 96 }}
-        />
+        <AmountInput label={`Grams of ${row.name}`} value={row.grams} disabled={disabled} onChange={(grams) => onChange({ grams: Number(grams), changed: true })} style={{ width: 96 }} />
         g
       </label>
     );
@@ -37,38 +29,23 @@ function AmountBox({ row, onChange, disabled }) {
   if (row.measures === null) return <span className="c-s14 c-t2">{row.measure === 'g' ? `${formatAmount(row.amount)} g` : formatAmount(row.amount)}</span>;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <input
-        type="number"
-        min="0"
-        step="any"
-        inputMode="decimal"
-        aria-label={`How much ${row.name}`}
-        value={row.amount}
-        disabled={disabled}
-        onChange={(e) => onChange({ amount: Number(e.target.value), changed: true })}
-        className="c-input"
-        style={{ width: 96 }}
-      />
-      <select
-        aria-label={`Measure of ${row.name}`}
-        value={row.measure}
-        disabled={disabled}
-        onChange={(e) => {
-          const next = row.measures.find((m) => m.id === e.target.value);
-          const before = row.measures.find((m) => m.id === row.measure);
-          // The same weight in the new measure, so changing what it is counted in does not change how much.
-          const grams = (before?.grams ?? 1) * row.amount;
-          onChange({ measure: e.target.value, amount: next === undefined ? row.amount : Math.round((grams / next.grams) * 100) / 100 || 1, changed: true });
-        }}
-        className="c-sel"
-        style={{ maxWidth: 260 }}
-      >
-        {row.measures.map((m) => (
-          <option key={m.id} value={m.id}>
-            {measureLabel(m)}
-          </option>
-        ))}
-      </select>
+      <AmountInput label={`How much ${row.name}`} value={row.amount} disabled={disabled} onChange={(amount) => onChange({ amount: Number(amount), changed: true })} style={{ width: 96 }} />
+      <div className="min-w-0" style={{ flex: '1 1 180px', maxWidth: 260 }}>
+        <PickList
+          chips={false}
+          label={`Measure of ${row.name}`}
+          options={row.measures.map((m) => ({ value: m.id, label: measureLabel(m) }))}
+          value={row.measure}
+          disabled={disabled}
+          onChange={(measure) => {
+            const next = row.measures.find((m) => m.id === measure);
+            const before = row.measures.find((m) => m.id === row.measure);
+            // The same weight in the new measure, so changing what it is counted in does not change how much.
+            const grams = (before?.grams ?? 1) * row.amount;
+            onChange({ measure, amount: next === undefined ? row.amount : Math.round((grams / next.grams) * 100) / 100 || 1, changed: true });
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -90,7 +67,7 @@ function OwnFoodForm({ onAdd, onCancel }) {
   };
   const number = (key, label) => (
     <Field label={label}>
-      <input type="number" min="0" step="any" inputMode="decimal" value={own[key]} onChange={(e) => set({ [key]: e.target.value })} className="c-input" />
+      <AmountInput label={label} value={own[key]} onChange={(amount) => set({ [key]: amount })} />
     </Field>
   );
   return (
@@ -304,7 +281,7 @@ export default function MealPlanMealBox({ gymId, planId, day, dayName, at, mealT
   }
 
   return (
-    <div className="c-card p-5 flex flex-col gap-4" data-testid="meal-box">
+    <div className="c-card p-5 flex flex-col gap-4" data-testid="meal-box" ref={intoView}>
       <div className="flex items-start justify-between gap-3">
         <h3 className="c-s16 c-w6 c-t1">{`${mealName} · ${dayName}`}</h3>
         <button type="button" onClick={close} className="c-icon-btn" aria-label="Close">

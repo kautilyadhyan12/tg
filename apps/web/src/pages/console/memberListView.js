@@ -9,6 +9,10 @@ const LIST_FIELDS = ['email', 'phone'];
 /** Each field as the column dropdown names it. */
 export const FIELD_LABELS = MEMBER_LIST_FIELD_LABELS;
 
+const ALSO_READ = FIELDS.filter((field) => !['fullName', 'firstName', 'lastName', 'email', 'phone'].includes(field)).map((field) => FIELD_LABELS[field].toLowerCase());
+/** Import's first screen: the columns it knows, before a file is chosen. */
+export const COLUMNS_READ_WORDS = `Your file needs a column for each person's name, and one for their email or phone. It can also have ${ALSO_READ.slice(0, -1).join(', ')} and ${ALSO_READ.at(-1)}. You check every column before anybody is added.`;
+
 // ── Columns ─────────────────────────────────────────────────────────────────
 
 /** What a column is used for in a mapping: a field name, 'extra' (kept as the gym's

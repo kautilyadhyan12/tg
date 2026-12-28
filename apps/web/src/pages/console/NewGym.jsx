@@ -7,6 +7,8 @@ import { ConsoleFailed } from '../../components/console/ConsoleStates';
 import { StepsPage } from '../../components/console/ConsoleBoxes';
 import { AgreeTick } from '../../components/console/BusinessTerms';
 import OwnNameField from '../../components/console/OwnNameField';
+import ZonePick from '../../components/console/ZonePick';
+import { zoneForCountry } from '../../components/console/timeZoneWords';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { refreshConsoleOrgs } from './consoleOrgs';
 import { useConsoleSignOut } from './consoleSignOut';
@@ -82,6 +84,17 @@ export default function NewGym() {
   // whatever it detected is in the list, so the prefill cannot be silently
   // replaced by the first alphabetical zone.
   const [timezone, setTimezone] = useState(detected ?? '');
+  const heldZones = useMemo(() => [detected], [detected]);
+  // The country picked fills in the time zone, until the person picks one themselves (33c).
+  const [zonePicked, setZonePicked] = useState(false);
+  const pickZone = (zone) => {
+    setTimezone(zone);
+    setZonePicked(true);
+  };
+  const pickCountry = (next) => {
+    setCountry(next);
+    if (!zonePicked) setTimezone(zoneForCountry(next, detected, zones));
+  };
   // "Do you train here too?" (spec Part 3 §10.4): null until answered, never guessed.
   // Yes gives the owner the member app on one of the places; no, the console only.
   const [trainsHere, setTrainsHere] = useState(null);
@@ -226,7 +239,7 @@ export default function NewGym() {
       </Field>
 
       <Field label="Country">
-        <Select newLook value={country} onChange={setCountry} options={countries} ariaLabel="Country" placeholder="Choose a country" />
+        <Select newLook value={country} onChange={pickCountry} options={countries} ariaLabel="Country" placeholder="Choose a country" />
       </Field>
 
       {inIndia ? (
@@ -251,29 +264,15 @@ export default function NewGym() {
 
       <Field label="Timezone">
         {zones.length > 0 ? (
-          // A native select for ~400 options: the OS picker scrolls and type-ahead
-          // searches, which the app's own dropdown does not, and on a phone it is the
-          // right control. `Select.jsx` is used for the 24-item country list.
-          <select value={timezone} onChange={(e) => setTimezone(e.target.value)} aria-label="Timezone" className="c-sel">
-            {/* A browser that gives no zone: the list says so, never its first zone as if it were picked. */}
-            {timezone === '' ? (
-              <option value="" disabled>
-                Choose a timezone
-              </option>
-            ) : null}
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </select>
+          // Where nothing says which zone it is, the box asks: never the first zone as if it were picked.
+          <ZonePick label="Timezone" value={timezone} onChange={pickZone} zones={zones} held={heldZones} country={country} />
         ) : (
           // This browser cannot enumerate zones. Typing one is better than being handed
           // a default — the server proves it names a real zone and refuses it otherwise.
           <input
             type="text"
             value={timezone}
-            onChange={(e) => setTimezone(e.target.value)}
+            onChange={(e) => pickZone(e.target.value)}
             aria-label="Timezone"
             className="c-input"
           />

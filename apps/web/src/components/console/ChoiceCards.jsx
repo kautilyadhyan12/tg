@@ -2,11 +2,11 @@ import { useId } from 'react';
 
 /** One of two or more to pick, as cards pressed anywhere; the chosen one is outlined. The browser's own radio buttons are
  *  underneath, so Tab, the arrows and Space work as they always did. `choices`: `{ value, title, line, disabled }`;
- *  `onChange` is given the value itself, a number still a number. */
-export default function ChoiceCards({ label, value, onChange, choices, disabled = false, testId }) {
+ *  `onChange` is given the value itself, a number still a number. `stack`: one under the other, where each has a line. */
+export default function ChoiceCards({ label, value, onChange, choices, disabled = false, stack = false, testId }) {
   const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="c-cards" data-testid={testId}>
+    <div role="radiogroup" aria-label={label} className={stack ? 'c-cards c-cards-stack' : 'c-cards'} data-testid={testId}>
       {choices.map((choice) => {
         const on = choice.value === value;
         return (

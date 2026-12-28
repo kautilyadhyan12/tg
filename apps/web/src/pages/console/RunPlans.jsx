@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { errorCode, errorStatus, errorText } from '../../api/orgsApi';
 import { runPlansService } from '../../api/runPlansApi';
+import ChoiceCards from '../../components/console/ChoiceCards';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import PickField from '../../components/console/PickField';
 import { Field } from './ClassFields';
 import { GivenSection } from './MealPlanGiving';
 import PlanTabs from './PlanTabs';
@@ -18,6 +20,7 @@ import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import EmptyPage from '../../components/console/EmptyPage';
+import { intoView } from '../../components/console/intoView';
 
 // RUN PLANS: the run plans a gym gives its members (ROADMAP Stage 2 24c; spec Part 6 §16.6), a tab of
 // Fitness plans beside Meal plans. A plan starts from Couch to 5K, a 5K, 10K or half-marathon builder, or
@@ -61,43 +64,11 @@ function useReadOnReturn(load) {
   }, [load]);
 }
 
-/** Radio buttons in a row, each a label a finger can hit. */
-function Choice({ legend, options, value, onChange, disabled }) {
-  const name = useId();
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="c-label">{legend}</legend>
-      <div className="flex flex-wrap gap-x-5">
-        {options.map((o) => (
-          <label key={o.value} className="flex items-center gap-2 c-s15 c-t1" style={{ minHeight: 44 }}>
-            <input type="radio" name={name} checked={value === o.value} disabled={disabled} onChange={() => onChange(o.value)} />
-            {o.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /** A list to pick from, under its label. A value the list does not offer (a ready-made plan's 3.3 km, or a
  *  run after the units changed) is added in its place, so the list always shows the run as it is. */
 function Pick({ label, value, rows, shown, onChange, disabled, width = 200 }) {
-  const id = useId();
   const all = rows.includes(value) ? rows : [...rows, value].sort((a, b) => a - b);
-  return (
-    <div className="c-field">
-      <label className="c-label" htmlFor={id}>
-        {label}
-      </label>
-      <select id={id} className="c-input" style={{ maxWidth: width }} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
-        {all.map((r) => (
-          <option key={r} value={r}>
-            {shown(r)}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  return <PickField chips={false} label={label} width={width} style={{ flex: `0 1 ${String(width)}px` }} options={all.map((r) => ({ value: r, label: shown(r) }))} value={value} disabled={disabled} onChange={onChange} />;
 }
 
 function NewPlanBox({ gymId, onMade, onClose }) {
@@ -120,9 +91,8 @@ function NewPlanBox({ gymId, onMade, onClose }) {
       setSaving(false);
     }
   };
-  const radio = useId();
   return (
-    <section className="c-card p-5 flex flex-col gap-4" data-testid="new-run-plan">
+    <section className="c-card p-5 flex flex-col gap-4" data-testid="new-run-plan" ref={intoView}>
       <h2 className="c-s16 c-w6 c-t1">New run plan</h2>
       <Field label="Name">
         <input
@@ -137,18 +107,12 @@ function NewPlanBox({ gymId, onMade, onClose }) {
           placeholder="5K starter"
         />
       </Field>
-      <fieldset className="flex flex-col gap-2">
-        <legend className="c-label">{RUN_PLAN_WORDS.startLabel}</legend>
-        {STARTS.map((s) => (
-          <label key={s.start} className="flex items-start gap-3 c-t1" style={{ minHeight: 44 }}>
-            <input type="radio" name={radio} className="mt-1" checked={start === s.start} disabled={saving} onChange={() => setStart(s.start)} />
-            <span className="flex flex-col">
-              <span className="c-s15 c-w6">{s.name}</span>
-              <span className="c-s14 c-t2">{s.line}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <div className="c-field">
+        <span className="c-label" aria-hidden="true">
+          {RUN_PLAN_WORDS.startLabel}
+        </span>
+        <ChoiceCards stack label={RUN_PLAN_WORDS.startLabel} choices={STARTS.map((s) => ({ value: s.start, title: s.name, line: s.line }))} value={start} onChange={setStart} disabled={saving} />
+      </div>
       <Notice notice={null} error={error} />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={create} disabled={saving} className="c-btn c-btn-p">
@@ -216,7 +180,13 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
           {!state.loading && plans === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
           {plans !== null && plans.length === 0 && !adding ? (
             <section className="c-card p-5 md:p-6">
-              <EmptyPage page="plans" words={readOnly ? 'No run plans yet.' : RUN_PLAN_WORDS.none} />
+              <EmptyPage page="plans" words={RUN_PLAN_WORDS.none}>
+                {readOnly ? null : (
+                  <button type="button" onClick={() => setAdding(true)} className="c-btn c-btn-p">
+                    Write your first run plan
+                  </button>
+                )}
+              </EmptyPage>
             </section>
           ) : null}
           {plans !== null && plans.length > 0 ? (
@@ -261,11 +231,11 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
   const repTimed = run !== null && (run.kind === 'steady' || run.kind === 'fast') && 's' in run.reps.each;
   return (
     <div className="c-callout flex flex-col gap-4" data-testid="day-box" role="group" aria-label={dayName}>
-      <Choice legend="Type of run" options={RUN_KINDS.map((k) => ({ value: k.kind, label: k.name }))} value={run?.kind ?? null} disabled={busy} onChange={(k) => setRun(runAs(k, run, units))} />
+      <PickField chips label="Type of run" options={RUN_KINDS.map((k) => ({ value: k.kind, label: k.name }))} value={run?.kind ?? null} disabled={busy} onChange={(k) => setRun(runAs(k, run, units))} />
       {run !== null && (run.kind === 'easy' || run.kind === 'long') ? (
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-          <Choice
-            legend="How long"
+          <PickField
+            label="How long"
             options={[{ value: 'm', label: 'Distance' }, { value: 's', label: 'Time' }]}
             value={timed ? 's' : 'm'}
             disabled={busy}
@@ -283,8 +253,8 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <Pick label="Warm-up" value={run.warmS} rows={WARM_ROWS} shown={(s) => (s === 0 ? 'None' : minutes(s))} disabled={busy} onChange={(warmS) => set({ warmS })} width={140} />
             <Pick label="Repeats" value={run.reps.count} rows={COUNT_ROWS} shown={(n) => `${String(n)} ×`} disabled={busy} onChange={(count) => set({ reps: { ...run.reps, count } })} width={120} />
-            <Choice
-              legend="Repeat length"
+            <PickField
+              label="Repeat length"
               options={[{ value: 'm', label: 'Distance' }, { value: 's', label: 'Time' }]}
               value={repTimed ? 's' : 'm'}
               disabled={busy}
@@ -309,7 +279,7 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
       {isRunDay(run) ? (
         <>
           <div className="flex flex-col gap-1">
-            <Choice legend="Effort" options={EFFORTS.map((e) => ({ value: e.effort, label: e.name }))} value={run.effort} disabled={busy} onChange={(effort) => set({ effort })} />
+            <PickField label="Effort" options={EFFORTS.map((e) => ({ value: e.effort, label: e.name }))} value={run.effort} disabled={busy} onChange={(effort) => set({ effort })} />
             <p className="c-s14 c-t2">{effortLine(run.effort)}</p>
           </div>
           <div className="c-field">
@@ -552,7 +522,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
 
   return (
     <Page>
-      <Link to={listTo} className="c-s14 c-w6 c-lk inline-flex items-center gap-1 self-start">
+      <Link to={listTo} className="c-btn c-btn-s c-btn-sm self-start">
         <ChevronLeft aria-hidden="true" className="w-4 h-4" />
         All run plans
       </Link>
