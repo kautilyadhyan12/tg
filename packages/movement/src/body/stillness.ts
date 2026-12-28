@@ -20,7 +20,8 @@ export const HAND_MOVED_M = 0.2;
 
 /** Which parts do an exercise's work, by what drives its reps (`Movement.drive`). */
 export type Works = "body" | "arms";
-export const worksOf = (movement: Pick<Movement, "drive">): Works => (movement.drive.measure.includes("arm") ? "arms" : "body");
+const ARMS_OWN = /arm|elbow|hands/;
+export const worksOf = (movement: Pick<Movement, "drive">): Works => (ARMS_OWN.test(movement.drive.measure) ? "arms" : "body");
 
 const BODY: readonly number[] = [KP.left_shoulder, KP.right_shoulder, KP.left_hip, KP.right_hip, KP.left_knee, KP.right_knee];
 const HANDS: readonly number[] = [KP.left_wrist, KP.right_wrist];

@@ -416,8 +416,9 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
       "wrists height",
       "higher upper arm lean",
       "higher arm elbow",
+      "straighter elbow",
     ]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 14);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 15);
   });
 });
 

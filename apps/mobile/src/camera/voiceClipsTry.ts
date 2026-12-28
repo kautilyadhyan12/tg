@@ -1,5 +1,5 @@
 // Made by voice-cut (packages/movement/scripts/voice-cut.ts) from the coach's lines (packages/movement/voice/lines.json,
-// version 27) and Kd's recording, every clip read back saying its own words: never edited by hand.
+// version 28) and Kd's recording, every clip read back saying its own words: never edited by hand.
 import clip_how_squat_1 from "@app/movement/voice/clips/how_squat_1.m4a";
 import clip_how_prisoner_squat_1 from "@app/movement/voice/clips/how_prisoner_squat_1.m4a";
 import clip_how_sumo_squat_1 from "@app/movement/voice/clips/how_sumo_squat_1.m4a";
@@ -77,6 +77,8 @@ import clip_how_decline_dumbbell_bench_press_1 from "@app/movement/voice/clips/h
 import clip_how_decline_dumbbell_chest_fly_1 from "@app/movement/voice/clips/how_decline_dumbbell_chest_fly_1.m4a";
 import clip_how_incline_dumbbell_chest_fly_1 from "@app/movement/voice/clips/how_incline_dumbbell_chest_fly_1.m4a";
 import clip_how_kettlebell_floor_press_1 from "@app/movement/voice/clips/how_kettlebell_floor_press_1.m4a";
+import clip_how_machine_chest_fly_1 from "@app/movement/voice/clips/how_machine_chest_fly_1.m4a";
+import clip_how_machine_chest_press_1 from "@app/movement/voice/clips/how_machine_chest_press_1.m4a";
 
 /** Every exercise's how-to, by its line's id, for Try the camera in a folder's copy: taken only by tryHowTos.ts. */
 export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
@@ -157,4 +159,6 @@ export const TRY_CLIPS: Readonly<Record<string, readonly number[]>> = {
   how_decline_dumbbell_chest_fly: [clip_how_decline_dumbbell_chest_fly_1],
   how_incline_dumbbell_chest_fly: [clip_how_incline_dumbbell_chest_fly_1],
   how_kettlebell_floor_press: [clip_how_kettlebell_floor_press_1],
+  how_machine_chest_fly: [clip_how_machine_chest_fly_1],
+  how_machine_chest_press: [clip_how_machine_chest_press_1],
 };

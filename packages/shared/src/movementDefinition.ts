@@ -307,7 +307,7 @@ export const movementSchema = z
     startPosition: z.enum(["held all through the rep", "left as the rep begins"]).optional(),
     /** How still the drive must stay to be still, in its own unit, over the matcher's still moment (`MatchLimits.stillFor`):
      *  where a person stands ready before a set's first rep. Left out, the matcher's own (`still`, 0.03 of a leg for a
-     *  height; `stillAngle`, 3 degrees for an angle). Set from the movement's own people (54k-ii: proper pressers' arms
+     *  height; `stillAngle`, 3 degrees for an angle; `stillWidth`, 0.05 of a trunk for a width). Set from the movement's own people (54k-ii: proper pressers' arms
      *  move 3 to 7 degrees in their stillest 0.2 s at the chest, and the shared 3 refused their first press). */
     still: z.object({ at: z.number().positive().max(30), from }).strict().optional(),
     /** How long the moment after a rep is read before the rep is judged, ms: left out, the matcher's own (`MatchLimits.after`,
@@ -321,8 +321,8 @@ export const movementSchema = z
      *  4 s on her shoulders. */
     longest: z.object({ ms: z.number().int().min(15000).max(30000), from }).strict().optional(),
     /** The measure whose move from the start position is the rep, read on the picture: a height (the squat's hips fall,
-     *  the hip thrust's rise) or an angle (the sit-up's trunk lean falls as the trunk comes up from lying), `toward` the
-     *  way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
+     *  the hip thrust's rise), an angle (the sit-up's trunk lean falls as the trunk comes up from lying) or a width (a machine
+     *  fly's hands come together from wide open, 54n-iii), `toward` the way the rep goes. Every rule that reads the drive ("drop") reads how far it went that way. */
     drive: z
       .object({
         measure: measureName,
