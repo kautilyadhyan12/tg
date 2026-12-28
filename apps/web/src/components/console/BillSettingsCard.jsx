@@ -226,7 +226,7 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
             </span>
           </label>
           {expiryBox !== null ? (
-            <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--raise)', border: '1px solid var(--raise-line)' }} data-testid="card-expiry-box">
+            <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--inner)' }} data-testid="card-expiry-box">
               <span className="c-s14 c-w6 c-t1">{expiryBox.heading}</span>
               {expiryBox.empty !== null ? <span className="c-s14 c-t2">{expiryBox.empty}</span> : null}
               {expiryBox.groups.map((group) => (

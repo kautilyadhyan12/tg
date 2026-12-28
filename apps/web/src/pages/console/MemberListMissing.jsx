@@ -26,7 +26,7 @@ export default function MemberListMissing({ people, ticked, onTicked, tickLabel,
   };
 
   return (
-    <div className="rounded-xl overflow-hidden border" style={{ background: 'var(--raise)', borderColor: 'var(--raise-line)' }} data-testid={testId}>
+    <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--raise)' }} data-testid={testId}>
       <ul className="py-1 max-h-[360px] overflow-y-auto">
         {people.slice(0, shown).map((p) => {
           const gone = p.onList === null ? null : goneWords(p, today);

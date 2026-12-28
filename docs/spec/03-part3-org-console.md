@@ -8358,6 +8358,12 @@ line icons the app already uses (`lucide-react`), never emoji.
 
 ### 17.7 Both looks, and the switch
 
+**As built, 33b (2026-12-28).** **Appearance: Light · Dark · Auto** sits in the menu that opens under your name on a
+computer, and on More on a phone. It is kept on the device (`kwazo.console.look`), not on the account; Auto follows the
+device as it changes; nobody chose is Dark, as before. Every console page, the sign-in page, the invitation and alert
+pages, the check-in desk, `/admin` and the shared computer's lock follow it (`useConsoleLook.js`). Pages outside the
+console (the legal pages, a business's website) keep their own look. What is below is how it was planned.
+
 A page is drawn once; `.t-dark` or `.t-light` on the shell's root picks the colours. The
 switch — **Light · Dark · Auto**, Auto following the device — sits at the bottom of the
 menu on a computer and on More on a phone, as drawn, and is built by whichever of R2–R8
@@ -8582,6 +8588,32 @@ one stands; anything it does not mention stays as §17 says.
   and three things are new: search, the counts' route, and Payments overview.
 - **A phone and every screen shape.** Each job draws its pages on a phone too and walks them
   at the shapes of `rulings/2026-11-16-v1-a.md`.
+
+### 17.12 The new look (Kd, 2026-12-27, *"EXCELLENT DESIGN"*; built by 33b, 2026-12-28)
+
+The picture: `docs/design/console-sweep/approved-look.html`. The pieces, working: `/console-kit` on a local copy. Where
+this differs from §17.11, this stands: it replaces "the rest are outlined" and "the normal state is plain words". Layout,
+words, buttons, permissions and Inter are §17.11's; still flat colour, no gradient, no glow.
+
+- **Boxes** are told apart by a soft fill, never an outline: 22 px corners, 14 to 18 inside one. An input, a tick and
+  the one chosen keep an edge of 3 to 1.
+- **Buttons.** 44 px, the page's main one 48, never under 36 on a crowded line. One orange a box, a second one pale
+  orange, the rest a soft grey fill (a shade further off on a grey or coloured box, `--btn-in`). Red (`c-btn-d`, or
+  `c-btn-away` for a small one) only for what ends or removes something kept; taking a line off a form not yet saved, or
+  undoing, is grey. A button dips a little when pressed, and a press at its very edge still counts.
+- **Each part of the menu has its colour** (`c-part-…`): Overview orange, Today amber, People blue, Money green,
+  Community violet, Manage pink. It colours the group's heading, its lit line, its page's small label, its icons' tiles
+  and its empty pages. Orange stays the main button's.
+- **A person's initials** keep one of six soft colours, worked out from the name (`personTone.js`), so it is the same on
+  every page and device and nothing is stored.
+- **A status is a pill with a dot, and always its word** (`StatusPill`): green Active, Paid, Joined; amber Payment due;
+  red Overdue; blue Frozen, New; violet On trial; grey Ended, Not in the app. `statusWords.render.test.jsx` holds that no
+  status is told by colour alone, and that each reads at 7 to 1 in both looks.
+- **An empty page** has a picture in its part's colour and its plain line (`EmptyPage`); its button is the page's own.
+- **What cannot be pressed just now** turns the "off" colour (4.5 to 1), never a whole line faded.
+- **One slim round scroll bar**, wider under the mouse; Your website's two long panes keep their wide one.
+- **The new controls**, built and tested here, put on the pages by 33c: `PickList` (chips when four or fewer),
+  `ChoiceCards`, `TickLine`, `CountInput`. Each sends the value the browser's own control sent, and works by keys.
 
 ## 18. Members, redesigned (5b-v)
 

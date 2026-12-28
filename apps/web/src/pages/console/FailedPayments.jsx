@@ -28,6 +28,7 @@ import {
   rowWhat,
   tryAgainDetail,
 } from './failedPaymentsView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // FAILED PAYMENTS (ROADMAP 18d-iii-ii-b; spec Part 3 §14.8): every card payment that was declined
 // and is still owed, the newest first, each with Try again where the card can be charged now, Add a
@@ -161,7 +162,7 @@ function Row({ row, read, readsBegun, org, readOnly, onOpenPerson, onTakePayment
       ) : null}
 
       {charging ? (
-        <div className="flex flex-col gap-3 p-4" style={{ border: '1px solid var(--line)', borderRadius: 12 }} data-testid="failed-payment-box">
+        <div className="flex flex-col gap-3 p-4" style={{ background: 'var(--inner)', borderRadius: 16 }} data-testid="failed-payment-box">
           <p className="c-s15 c-w6 c-t1">{shown === 'saved' ? `Card saved. Charge ${row.name}'s new card now?` : `Charge ${row.name}'s card again`}</p>
           <p className="c-s14 c-t2">{tryAgainDetail(row)}</p>
           <div className="flex flex-wrap gap-2">
@@ -336,7 +337,7 @@ export default function FailedPayments() {
           {list.count === 0 && list.payments.length === 0 ? (
             list.square ? (
               <section className="c-card p-5 md:p-6">
-                <p className="c-s15 c-t2" data-testid="failed-payments-none">{FAILED_NONE}</p>
+                <EmptyPage page="failed-payments" words={FAILED_NONE} testId="failed-payments-none" />
               </section>
             ) : null
           ) : (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Loader2, UserCheck } from 'lucide-react';
 import { orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import ScrollJump from '../../components/console/ScrollJump';
@@ -163,6 +163,9 @@ export default function MembersDuplicates() {
 
       {!page.loading && page.error === null && page.total === 0 ? (
         <section className="c-card px-6 py-12 flex flex-col items-center gap-3 text-center" data-testid="duplicates-none">
+          <span className="c-empty-ic" aria-hidden="true">
+            <UserCheck size={28} />
+          </span>
           <h2 className="c-h2">No possible duplicates to review</h2>
           <p className="c-s15 c-t2 max-w-[460px]">Pairs you marked as different people aren&apos;t shown again.</p>
           <Link to={back} className="c-btn c-btn-s c-btn-lg mt-2">

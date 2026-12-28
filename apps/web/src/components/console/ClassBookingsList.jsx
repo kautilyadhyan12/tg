@@ -113,7 +113,7 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                   data-testid="class-remove-ask"
                   className="c-cls-ask flex flex-col gap-2 rounded-xl p-3"
                   ref={intoView}
-                  style={{ border: '1px solid var(--card-line)', background: 'var(--raise)' }}
+                  style={{ background: 'var(--raise)' }}
                 >
                   <p className="c-s15 c-w6 c-t1 m-0">{remove.title}</p>
                   <ul className="m-0 pl-4 flex flex-col gap-1">

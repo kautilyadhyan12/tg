@@ -25,6 +25,7 @@ import { gymToday } from './hoursView';
 import { addVisitWindow } from './leaderboardStaffView';
 import { initialsOf } from './memberListPeople';
 import { msToGymMidnight, useLiveNews } from './liveNews';
+import { avatarClass } from './personTone';
 
 const SEARCH_WAIT_MS = 250;
 /** Today's check-ins listed on a tablet or a phone before View all. */
@@ -322,7 +323,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
             return (
               <li key={key} className="min-w-0">
                 <div className="c-attend-row items-center flex-wrap">
-                  <span className="c-avatar c-avatar-sm c-avatar-md" aria-hidden="true">
+                  <span className={avatarClass(person.name, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
                     {initialsOf(person.name)}
                   </span>
                   <span className="grow" style={{ flexBasis: 200 }}>
@@ -609,7 +610,7 @@ export function CheckedInToday({ gymId, words, refreshSignal, canFix, onRemoved 
                         setRemoveError(null);
                       }}
                       aria-label={`Remove ${name}'s ${time} check-in`}
-                      className="c-btn c-btn-s c-btn-sm flex-shrink-0"
+                      className="c-btn c-btn-d c-btn-sm flex-shrink-0"
                     >
                       Remove
                     </button>

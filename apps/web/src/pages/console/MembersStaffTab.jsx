@@ -10,6 +10,7 @@ import { initialsOf } from './memberListPeople';
 import { staffRoleText } from './consoleView';
 import { StaffInvitePanel, StaffPersonPanel } from './MembersStaffPanels';
 import { handOverNote, privilegesDiffer, sentAgainNotice, staffCountLabel, staffInviteView, staffSeatsNote, viewerIsGymOwner } from './staffView';
+import { avatarClass } from './personTone';
 
 // The Members screen's Staff tab (spec Part 3 §10.3, §18; ROADMAP 4a-ii, 23c-ii): everyone
 // who runs the gym, the owner first, and the invitations still out. Invite staff opens the
@@ -26,7 +27,7 @@ import { handOverNote, privilegesDiffer, sentAgainNotice, staffCountLabel, staff
 /** Initials beside a row, from 768 px (as on In the app); an invitation's from its address. */
 function RowInitials({ name }) {
   return (
-    <span className="c-avatar c-avatar-sm c-avatar-md flex-shrink-0" aria-hidden="true">
+    <span className={avatarClass(name, 'c-avatar-sm c-avatar-md flex-shrink-0')} aria-hidden="true">
       {initialsOf(name)}
     </span>
   );
@@ -533,7 +534,7 @@ export default function MembersStaffTab({ gymId, gym = null, orgType, words, rea
             {count !== null ? <h2 className="c-s14 c-t2 px-5 pt-4 pb-3">{count}</h2> : null}
             <ul className="flex flex-col m-0 p-0 list-none">
               {staff.list.map((person) => (
-                <li key={person.userId} className="border-t" style={{ borderColor: 'var(--line)' }}>
+                <li key={person.userId} className="c-lit border-t" style={{ borderColor: 'var(--line)' }}>
                   <button
                     type="button"
                     data-testid={`staff-tab-${person.userId}`}

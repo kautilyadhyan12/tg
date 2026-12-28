@@ -43,6 +43,7 @@ import { orgWords, viewerPrivileges } from './consoleView';
 import { canManageChallenges } from './challengesView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import { GYM_POST_STOPS_SHOWN } from '@app/shared';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // The gym's Updates, for staff (ROADMAP 19b-i, 19b-ii-a; spec Part 3 §15.2, §15.3): write a
 // post with up to four photos, pin it to the top, remove it; let members post, answer the
@@ -658,7 +659,7 @@ export default function Updates() {
 
             {none && postsSaid.at === -1 ? (
               <section className="c-card p-5 md:p-6">
-                <p className="c-s15 c-t2">{readOnly ? 'No posts yet.' : 'No posts yet. Write your first one above.'}</p>
+                <EmptyPage page="updates" words={readOnly ? 'No posts yet.' : 'No posts yet. Write your first one above.'} />
               </section>
             ) : null}
 

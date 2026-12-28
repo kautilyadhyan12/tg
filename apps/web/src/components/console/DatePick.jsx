@@ -120,7 +120,7 @@ export default function DatePick({
           className={`${newLook ? 'c-sheet c-dp-cal mt-2 w-80 rounded-xl p-3' : 'mt-2 w-72 rounded-xl p-3'} ${floating || button !== null ? 'absolute z-30 left-0 md:left-auto md:right-0 max-w-[calc(100vw-32px)]' : 'max-w-full'}`}
           style={
             newLook
-              ? { border: '1px solid var(--card-line)' }
+              ? { border: '1px solid var(--raise-line)' }
               : { background: '#141210', border: '1px solid rgba(255,255,255,0.10)' }
           }
         >

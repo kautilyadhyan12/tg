@@ -24,6 +24,7 @@ import CoveredPhoto from './CoveredPhoto';
 import PostReactions from './PostReactions';
 import { CommentsPanel } from './UpdatesComments';
 import SaidHere from './SaidHere';
+import { avatarClass } from './personTone';
 
 // ONE POST, AS STAFF READ IT (spec Part 3 §15.2, §15.3): on the console's Updates page, its
 // reported list, and a person's own list.
@@ -122,7 +123,7 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {/* A member's picture and name are one thing to press: both open their posts. */}
         <Who className="c-com-who flex items-center gap-3 min-w-0 flex-grow text-left" style={{ flexBasis: 200 }} {...(opens ? { type: 'button', onClick: () => onPerson(post), 'aria-label': personLink(post) } : {})}>
-          <span className="c-avatar" style={{ width: 40, height: 40, fontSize: 14 }} aria-hidden="true">
+          <span className={avatarClass(authorName(post, gymName), 'c-avatar-sm')} aria-hidden="true">
             {authorInitials(post, gymName)}
           </span>
           <span className="min-w-0 flex-grow block">
@@ -234,12 +235,12 @@ export default function PostCard({ gymId, gymName, post, pinnedCount = 0, words,
               Keep post
             </button>
           )}
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             Remove post
           </button>
           {canStop && !post.authorStopped ? (
-            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
               <UserX aria-hidden="true" className="w-4 h-4" />
               Stop posting and commenting
             </button>

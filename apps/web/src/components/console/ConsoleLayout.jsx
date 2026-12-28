@@ -15,7 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from '../../pages/console/useConsoleOrg';
 import { useConsoleSignOut } from '../../pages/console/consoleSignOut';
 import { needsName } from '../../pages/console/useOwnName';
-import { consoleLook, consoleMenu, menuGroups, moreIsCurrent, readFolded, writeFolded } from '../../pages/console/consoleMenu';
+import { consoleMenu, menuGroups, moreIsCurrent, partClass, readFolded, writeFolded } from '../../pages/console/consoleMenu';
 import { newMenu } from '../../pages/console/consoleNew';
 import { attentionLines, bellLabel, countText, menuCounts, moreCount, seesAnyPart } from '../../pages/console/attentionView';
 import { AttentionContext, useAttentionRead } from '../../pages/console/useAttention';
@@ -28,7 +28,10 @@ import { searchFindsPeople, searchPlaceholder } from '../../pages/console/search
 import { initialsOf } from '../../pages/console/memberListPeople';
 import { orgTypeLabel, roleLabel, viewerPrivileges } from '../../pages/console/consoleView';
 import { PageOverContext, pageLabelFor, usePageOverShell } from './pageOver';
+import LookChoice from './LookChoice';
+import { useConsoleLook } from './useConsoleLook';
 import './console.css';
+import { avatarClass, withTone } from '../../pages/console/personTone';
 
 // The console's own shell (spec Part 3 §3.1, §17): the menu on the left from 768 px; below
 // that the gym's name on top and four tabs plus More at the bottom. It is not `AppLayout`,
@@ -70,7 +73,7 @@ function GymSwitcher({ org, fallback, compact }) {
 function RailLink({ page, dot }) {
   const Icon = PAGE_ICONS[page.key];
   return (
-    <NavLink to={page.to} end={page.end} className={({ isActive }) => `c-nav${isActive ? ' c-nav-on' : ''}`}>
+    <NavLink to={page.to} end={page.end} className={({ isActive }) => `c-nav ${partClass(page.group)}${isActive ? ' c-nav-on' : ''}`}>
       <Icon size={18} />
       <span className="c-ell">{page.label}</span>
       {dot}
@@ -104,7 +107,7 @@ function RailGroup({ group, folded, onToggle, dot }) {
   const listId = `rail-list-${group.key}`;
   const waiting = folded ? (group.pages.map((page) => dot(page)).find((d) => d !== null) ?? null) : null;
   return (
-    <div role="group" aria-labelledby={`rail-grp-${group.key}`} className="c-rail-group">
+    <div role="group" aria-labelledby={`rail-grp-${group.key}`} className={`c-rail-group ${partClass(group.key)}`}>
       <p className="c-rail-grp">
         <button
           type="button"
@@ -147,7 +150,7 @@ function SignedInAs({ name, role }) {
   return (
     <span className="c-who" data-testid="signed-in-as">
       <span className="sr-only">Signed in as </span>
-      <span className="c-avatar c-who-av" aria-hidden="true">
+      <span className={avatarClass(name, 'c-who-av')} aria-hidden="true">
         {initialsOf(name)}
       </span>
       <span className="c-who-text">
@@ -175,7 +178,7 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
       >
-        <span className="c-rail-av" aria-hidden="true">
+        <span className={withTone(name, 'c-rail-av')} aria-hidden="true">
           {name ? initialsOf(name) : <UserRound size={16} />}
         </span>
         <span className="c-rail-you">
@@ -211,6 +214,7 @@ function YouMenu({ name, role, accountTo, onAccount, withOrganisations, signOut,
               {signingOut ? 'Signing out…' : 'Sign out'}
             </button>
           </div>
+          <LookChoice />
         </OpenUnder>
       ) : null}
     </>
@@ -330,15 +334,15 @@ function NewButton({ offer }) {
  *  your organisation open without it: an invitation and that form ask it themselves. */
 export default function ConsoleLayout({ children }) {
   const { user } = useAuth();
-  const { search } = useLocation();
   const { orgSlug } = useParams();
-  if (orgSlug !== undefined && needsName(user)) return <AskName look={consoleLook(search, import.meta.env.DEV)} />;
-  return <ConsoleShell>{children}</ConsoleShell>;
+  const look = useConsoleLook();
+  if (orgSlug !== undefined && needsName(user)) return <AskName look={look} />;
+  return <ConsoleShell look={look}>{children}</ConsoleShell>;
 }
 
-function ConsoleShell({ children }) {
+function ConsoleShell({ look, children }) {
   const { orgSlug } = useParams();
-  const { pathname, search, key: visit } = useLocation();
+  const { pathname, key: visit } = useLocation();
   const { user } = useAuth();
   // Nothing is asked on `/console` and `/console/new`, which have no gym. A failed read is
   // the screen's to show; here it only means no role yet.
@@ -447,7 +451,7 @@ function ConsoleShell({ children }) {
   }, [pathname, pageCount]);
 
   return (
-    <div className={`c-console t-${consoleLook(search, import.meta.env.DEV)}`}>
+    <div className={`c-console t-${look}`}>
       {/* ── The menu, on a computer ─────────────────────────────────────────── */}
       <aside ref={railRef} className="c-rail" data-testid="console-rail">
         {menu ? <GymSwitcher org={org} fallback={consoleName} /> : <div className="c-rail-title">{consoleName}</div>}
@@ -487,7 +491,7 @@ function ConsoleShell({ children }) {
         </div>
       </aside>
 
-      <main className="c-main">
+      <main className={`c-main ${partClass(currentGroup)}`}>
 
         {/* ── The top bar, on a phone. With a gym it holds the gym's name, and Sign out is
                under More; without one (your organisations, create) Sign out is here. ── */}
@@ -504,7 +508,7 @@ function ConsoleShell({ children }) {
                 {showBell ? <BellButton lines={lines} onOpen={reloadAttention} /> : null}
                 {name ? (
                   <Link to={menu.moreTo} className="c-topbar-me" aria-label={`${name}: your account and Sign out, under More`}>
-                    <span className="c-rail-av" aria-hidden="true">
+                    <span className={withTone(name, 'c-rail-av')} aria-hidden="true">
                       {initialsOf(name)}
                     </span>
                   </Link>
@@ -588,7 +592,7 @@ function ConsoleShell({ children }) {
                 key={page.key}
                 to={page.to}
                 end={page.end}
-                className={({ isActive }) => `c-tab${isActive ? ' c-tab-on' : ''}`}
+                className={({ isActive }) => `c-tab ${partClass(page.group)}${isActive ? ' c-tab-on' : ''}`}
               >
                 <span className="c-tab-icon">
                   <Icon size={22} />
@@ -600,7 +604,7 @@ function ConsoleShell({ children }) {
           })}
           <Link
             to={menu.moreTo}
-            className={`c-tab${moreOn ? ' c-tab-on' : ''}`}
+            className={`c-tab ${partClass(currentGroup)}${moreOn ? ' c-tab-on' : ''}`}
             aria-current={moreOn ? 'page' : undefined}
           >
             <span className="c-tab-icon">

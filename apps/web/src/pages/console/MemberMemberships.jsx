@@ -156,9 +156,9 @@ import {
 // question, notice or form of the one before stays. An answer is kept with the record it
 // is about and drawn only for that record.
 
-const TAG_TONES = { green: 'c-tag-good', orange: 'c-tag-warn', red: 'c-tag-bad', soft: 'c-tag-soft', plain: 'c-tag-plain' };
+const TAG_TONES = { green: 'c-tag-good', blue: 'c-tag-info', orange: 'c-tag-warn', red: 'c-tag-bad', soft: 'c-tag-soft', plain: 'c-tag-plain' };
 /** The same tones as the edge of a bill's box and the colour of a line of words. */
-const TONE_COLOURS = { green: 'var(--good)', orange: 'var(--warn)', red: 'var(--bad)', soft: 'var(--soft-t)', plain: 'var(--raise-line)' };
+const TONE_COLOURS = { green: 'var(--good)', blue: 'var(--info)', orange: 'var(--warn)', red: 'var(--bad)', soft: 'var(--soft-t)', plain: 'var(--raise-line)' };
 const MAIN = 'c-btn c-btn-p';
 const PLAIN = 'c-btn c-btn-s';
 const REFUND_NOT_SHOWN = "This payment isn't on this page. It may be too old, or it may have changed.";
@@ -1252,7 +1252,7 @@ export default function MemberMemberships({
               <li
                 key={row.id}
                 className="flex flex-col rounded-[12px]"
-                style={{ border: '1px solid var(--raise-line)', borderLeft: `3px solid ${TONE_COLOURS[row.tone]}` }}
+                style={{ background: 'var(--inner)', borderLeft: `3px solid ${TONE_COLOURS[row.tone]}` }}
                 data-testid="held-fee"
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
@@ -2010,7 +2010,7 @@ export default function MemberMemberships({
               <li
                 key={row.id}
                 className="flex flex-col rounded-[12px]"
-                style={{ border: '1px solid var(--raise-line)', borderLeft: `3px solid ${TONE_COLOURS[row.tone]}` }}
+                style={{ background: 'var(--inner)', borderLeft: `3px solid ${TONE_COLOURS[row.tone]}` }}
                 data-testid="held-bill"
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">

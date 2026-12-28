@@ -108,7 +108,8 @@ describe('Fitness plans’ Run plans tab', () => {
   it('with none, says how to write the first; staff without the tick are told who can', async () => {
     svc.list.mockResolvedValue({ plans: [] });
     open('/console/iron-house/plans/runs');
-    expect(await screen.findByText('No run plans yet. Write your first one with New run plan.')).toBeTruthy();
+    expect(await screen.findByText('No run plans yet.')).toBeTruthy();
+    expect(screen.getByText('Write your first one with New run plan.')).toBeTruthy();
     cleanup();
     resetConsoleOrgs();
     svc.list.mockRejectedValue(refusal(403, 'forbidden', 'x'));

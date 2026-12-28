@@ -1,13 +1,20 @@
 import { useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { Bell, CalendarDays, CreditCard, LayoutList, Palette, Type } from 'lucide-react';
+import { Bell, CalendarDays, CreditCard, LayoutList, Palette, SquareCheck, Type } from 'lucide-react';
 import '../components/console/console.css';
-import { consoleLook } from '../pages/console/consoleMenu';
+import { useConsoleLook } from '../components/console/useConsoleLook';
 import { OpenUnder, Question, SidePanel, StepsPage } from '../components/console/ConsoleBoxes';
 import SideList from '../components/console/SideList';
+import ChoiceCards from '../components/console/ChoiceCards';
+import CountInput from '../components/console/CountInput';
+import EmptyPage from '../components/console/EmptyPage';
+import LookChoice from '../components/console/LookChoice';
+import PickList from '../components/console/PickList';
+import StatusPill from '../components/console/StatusPill';
+import TickLine from '../components/console/TickLine';
+import { avatarClass } from '../pages/console/personTone';
 
-/* The second look's building blocks on one page, for the terminal's walks and Kd's
-   click-through (V1-b). A development build only: App.jsx adds its address only when
+/* The console's building blocks on one page, for the terminal's walks and Kd's
+   click-through. A development build only: App.jsx adds its address only when
    `import.meta.env.DEV`, so a production build has no such page. The person and the gym
    are made up. Nothing here saves or sends anything. */
 
@@ -15,6 +22,7 @@ const PARTS = [
   { id: 'text', label: 'Text and buttons', icon: Type },
   { id: 'status', label: 'Status words', icon: Palette },
   { id: 'form', label: 'A form', icon: LayoutList },
+  { id: 'pick', label: 'Lists, ticks, numbers', icon: SquareCheck },
   { id: 'boxes', label: 'Where boxes open', icon: CalendarDays },
   { id: 'setup', label: 'A page of its own', icon: CreditCard },
 ];
@@ -148,15 +156,77 @@ function CancelQuestion() {
           onCancel={() => setOpen(false)}
         >
           <p className="c-body">Maya Patel's Monthly Unlimited ends today. She won't be charged again.</p>
-          <p className="c-s13 c-t3">Nobody else changes.</p>
+          <p className="c-s14 c-t3">Nobody else changes.</p>
         </Question>
       ) : null}
     </div>
   );
 }
 
+const WAYS = ['Cash', 'UPI', 'Card at the desk', 'Bank transfer', 'Cheque', 'Other'].map((w) => ({ value: w.toLowerCase(), label: w }));
+const LENGTHS = [15, 30, 45, 60].map((n) => ({ value: n, label: `${String(n)} minutes` }));
+const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h % 12 === 0 ? 12 : h % 12)}:00 ${h < 12 ? 'AM' : 'PM'}` }));
+
+/** The controls that take the place of the browser's own grey ones, page by page, in 33c. */
+function NewControls() {
+  const [way, setWay] = useState('cash');
+  const [length, setLength] = useState(30);
+  const [hour, setHour] = useState(null);
+  const [who, setWho] = useState('walk-in');
+  const [stock, setStock] = useState(true);
+  const [read, setRead] = useState(false);
+  const [many, setMany] = useState('2');
+  return (
+    <>
+      <div className="c-frow">
+        <div className="c-field">
+          <span className="c-label">Paid by</span>
+          <PickList label="Paid by" value={way} onChange={setWay} options={WAYS} />
+        </div>
+        <div className="c-field">
+          <span className="c-label">Opens at</span>
+          <PickList label="Opens at" value={hour} onChange={setHour} options={HOURS} placeholder="Choose a time" />
+        </div>
+      </div>
+      <div className="c-field">
+        <span className="c-label">Session length</span>
+        <PickList label="Session length" value={length} onChange={setLength} options={LENGTHS} />
+      </div>
+      <div className="c-field">
+        <span className="c-label">Who is buying</span>
+        <ChoiceCards
+          label="Who is buying"
+          value={who}
+          onChange={setWho}
+          choices={[
+            { value: 'walk-in', title: 'Walk-in', line: 'Not on your list' },
+            { value: 'member', title: 'A member', line: 'Find them by name' },
+          ]}
+        />
+      </div>
+      <div className="c-stack-xs">
+        <TickLine checked={read} onChange={setRead}>
+          I have read this waiver and I agree to it.
+        </TickLine>
+        <TickLine checked={stock} onChange={setStock} note="Take one off each time it is sold.">
+          Count how many are in stock
+        </TickLine>
+        <TickLine checked={false} onChange={() => {}} disabled>
+          Sell in the app
+        </TickLine>
+      </div>
+      <div className="c-field">
+        <span className="c-label">Quantity</span>
+        <CountInput label="Quantity" value={many} onChange={setMany} min={1} max={99} />
+      </div>
+    </>
+  );
+}
+
+const SAMPLE_PEOPLE = ['Arjun Das', 'Karan Bora', 'Neha Kalita', 'Maya Patel', 'Jordan Hayes', 'Fatima Khan', 'Tom Baker', 'Ivy Lee', 'Omar Haddad', 'Lena Fischer', 'Rui Costa', 'Ana Silva'];
+
 export default function ConsoleKit() {
-  const { search } = useLocation();
+  const look = useConsoleLook();
   const [part, setPart] = useState('text');
   const [kind, setKind] = useState(null);
   const pick = (id) => {
@@ -165,20 +235,21 @@ export default function ConsoleKit() {
   };
 
   return (
-    <div className={`c-console t-${consoleLook(search, import.meta.env.DEV)}`}>
+    <div className={`c-console t-${look}`}>
       <main className="c-page">
         <div className="c-stack-xs">
           <h1 className="c-h1">Building blocks</h1>
-          <p className="c-sub">The second look's pieces, on one page. A sample: nothing here is saved.</p>
+          <p className="c-sub">The console's pieces, on one page. A sample: nothing here is saved.</p>
         </div>
+        <LookChoice />
         <SideList title="On this page" items={PARTS} current={part} onPick={pick}>
           <section id="kit-text" className="c-card c-stack" style={{ padding: 24 }}>
             <div className="c-stack-xs">
-              <span className="c-s13 c-t3">Page title 32 · box title 18 · words 15 · small print 13 · the number 40</span>
+              <span className="c-s14 c-t3">Page title 32 · box title 18 · words 15 · small print 14 · the number 40</span>
               <span className="c-big c-num">$10,400</span>
               <h2 className="c-h2">Box title</h2>
               <p className="c-body">Words people read, and buttons.</p>
-              <p className="c-s13 c-t3">Small print and hints.</p>
+              <p className="c-s14 c-t3">Small print and hints.</p>
             </div>
             <div className="c-flow">
               <button type="button" className="c-btn c-btn-p">
@@ -198,7 +269,7 @@ export default function ConsoleKit() {
               <button type="button" className="c-btn c-btn-p" disabled>
                 Save changes
               </button>
-              <span className="c-s13 c-t3">Type an amount first.</span>
+              <span className="c-s14 c-t3">Type an amount first.</span>
             </div>
             <div className="c-flow">
               <button type="button" className="c-btn c-btn-d">
@@ -216,14 +287,37 @@ export default function ConsoleKit() {
           <section id="kit-status" className="c-card c-stack" style={{ padding: 24 }}>
             <h2 className="c-h2">Status words</h2>
             <div className="c-flow-s">
-              <span className="c-tag c-tag-good">Active</span>
-              <span className="c-tag c-tag-good">Paid</span>
-              <span className="c-tag c-tag-warn">Payment due</span>
-              <span className="c-tag c-tag-bad">Overdue</span>
-              <span className="c-tag c-tag-info">Frozen</span>
-              <span className="c-tag c-tag-plain">Ended</span>
-              <span className="c-tag c-tag-line">Not in the app</span>
-              <span className="c-tag c-tag-soft">New</span>
+              <StatusPill tone="good">Active</StatusPill>
+              <StatusPill tone="good">Paid</StatusPill>
+              <StatusPill tone="warn">Payment due</StatusPill>
+              <StatusPill tone="bad">Overdue</StatusPill>
+              <StatusPill tone="info">Frozen</StatusPill>
+              <StatusPill>Ended</StatusPill>
+              <StatusPill tone="line">Not in the app</StatusPill>
+              <StatusPill tone="soft">New</StatusPill>
+            </div>
+            <h3 className="c-h3">A line of a list</h3>
+            <ul className="m-0 p-0 list-none" style={{ maxHeight: 268, overflowY: 'auto' }}>
+              {SAMPLE_PEOPLE.map((name) => (
+                <li key={name} className="c-lit flex items-center gap-3 px-4 py-3 border-t" style={{ borderColor: 'var(--line)' }}>
+                  <span className={avatarClass(name)} aria-hidden="true">
+                    {name
+                      .split(' ')
+                      .map((w) => w[0])
+                      .join('')}
+                  </span>
+                  <span className="c-s15 c-w6 c-t1 flex-grow">{name}</span>
+                  <StatusPill tone="good">Active · Paid</StatusPill>
+                </li>
+              ))}
+            </ul>
+            <h3 className="c-h3">A page with nothing on it yet</h3>
+            <div className="c-part-people">
+              <EmptyPage page="leads" words="No leads yet. When somebody asks about joining, add them here.">
+                <button type="button" className="c-btn c-btn-p">
+                  Add lead
+                </button>
+              </EmptyPage>
             </div>
             <div className="c-callout">
               <Bell aria-hidden="true" className="w-5 h-5" style={{ color: 'var(--warn)' }} />
@@ -264,25 +358,30 @@ export default function ConsoleKit() {
             </div>
           </section>
 
+          <section id="kit-pick" className="c-card c-form" style={{ padding: 24 }}>
+            <h2 className="c-h2">Lists, tick boxes, choices and numbers</h2>
+            <NewControls />
+          </section>
+
           <section id="kit-boxes" className="c-card c-stack" style={{ padding: 24 }}>
             <h2 className="c-h2">Where boxes open</h2>
             <div className="c-stack-xs">
               <h3 className="c-h3">Under the button</h3>
-              <p className="c-s13 c-t3">One to three questions. On a phone it rises from the bottom.</p>
+              <p className="c-s14 c-t3">One to three questions. On a phone it rises from the bottom.</p>
               <div className="c-flow">
                 <PaymentUnder />
               </div>
             </div>
             <div className="c-stack-xs">
               <h3 className="c-h3">From the right</h3>
-              <p className="c-s13 c-t3">A form of four fields or more. Change the name, then press X.</p>
+              <p className="c-s14 c-t3">A form of four fields or more. Change the name, then press X.</p>
               <div className="c-flow">
                 <EditPanel />
               </div>
             </div>
             <div className="c-stack-xs">
               <h3 className="c-h3">In the middle</h3>
-              <p className="c-s13 c-t3">A question before a change to people or money, naming who changes.</p>
+              <p className="c-s14 c-t3">A question before a change to people or money, naming who changes.</p>
               <CancelQuestion />
             </div>
           </section>
