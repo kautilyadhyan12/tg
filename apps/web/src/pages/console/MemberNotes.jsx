@@ -333,7 +333,7 @@ export default function MemberNotes({ gymId, entryId, name, readOnly, timeZone =
                     {note.authorName ?? MEMBER_NOTE_NO_AUTHOR_WORDS} · {noteDay(note.createdAt, timeZone)}
                   </span>
                   {readOnly || deleting === note.id ? null : (
-                    <button type="button" className="c-btn c-btn-quiet c-btn-away c-btn-sm" disabled={busy} onClick={() => setDeleting(note.id)}>
+                    <button type="button" className="c-btn c-btn-d c-btn-sm" disabled={busy} onClick={() => setDeleting(note.id)}>
                       Delete
                     </button>
                   )}

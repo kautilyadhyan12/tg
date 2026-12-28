@@ -497,7 +497,11 @@ export default function Leads() {
               <EmptyPage
                 page="leads"
                 words="No leads yet. When somebody asks about joining, add them here with how to reach them, and keep track of them until they join. Leads kept in other software or a spreadsheet can be brought in with Import leads."
-              />
+              >
+                <button type="button" onClick={() => openLead(null)} disabled={readOnly} className="c-btn c-btn-p">
+                  Add your first lead
+                </button>
+              </EmptyPage>
             </section>
           ) : null}
 

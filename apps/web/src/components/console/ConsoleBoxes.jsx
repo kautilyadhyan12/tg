@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ConfirmInline } from './ConsoleStates';
 import { fitsUnder, placeUnder } from './consoleBoxesView';
+import { isFloating } from './floating';
 import { avatarClass } from '../../pages/console/personTone';
 
 /* The four ways a box opens in the second look (spec Part 3 §17.10; the Main board): under
@@ -63,6 +64,8 @@ function useBoxKeys(boxRef, onEscape, ready, opener = null) {
       const el = boxRef.current;
       if (el === null || OPEN_BOXES[OPEN_BOXES.length - 1] !== me) return;
       if (event.key === 'Escape') {
+        // An open list or calendar in the box takes it, and closes alone.
+        if (isFloating()) return;
         event.stopPropagation();
         escape.current?.();
         return;

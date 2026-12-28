@@ -6,6 +6,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { pickZone, zoneLines } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -474,7 +475,7 @@ describe('the gym’s own details', () => {
 
   it('sends a time-zone change on its own', async () => {
     await openSettings();
-    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Europe/Paris' } });
+    pickZone('Time zone', 'France');
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(orgService.updateOrg).toHaveBeenCalledTimes(1));
     expect(orgService.updateOrg).toHaveBeenCalledWith(ORG.id, { timezone: 'Europe/Paris' });
@@ -555,11 +556,8 @@ describe('the gym’s own details', () => {
     const listed = Intl.supportedValuesOf('timeZone').filter((z) => z !== 'America/Chicago');
     vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(listed);
     await openSettings();
-    const picker = screen.getByLabelText('Time zone');
-    expect(picker.value).toBe('America/Chicago');
-    expect(
-      [...picker.options].some((o) => o.value === 'America/Chicago'),
-    ).toBe(true);
+    expect(screen.getByLabelText('Time zone').value).toBe('America/Chicago');
+    expect(zoneLines('Time zone').filter((line) => line.startsWith('Chicago, United States · '))).toHaveLength(1);
     vi.restoreAllMocks();
   });
 
@@ -820,8 +818,7 @@ describe('when the gym changes underneath the form', () => {
     fireEvent(window, new Event('focus'));
 
     await waitFor(() => expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata'));
-    const picker = screen.getByLabelText('Time zone');
-    expect([...picker.options].some((o) => o.value === 'Asia/Kolkata')).toBe(true);
+    expect(zoneLines('Time zone')).toContain('India · GMT+5:30');
   });
 
   /** T3 ROUND 2, C/H-1 — and it is round 1's OWN FIX doing it. Round 1 re-anchored
@@ -841,18 +838,21 @@ describe('when the gym changes underneath the form', () => {
     await drawGym();
     expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata');
 
-    fireEvent.change(screen.getByLabelText('Time zone'), { target: { value: 'Europe/Paris' } });
+    pickZone('Time zone', 'France');
     expect(screen.getByLabelText('Time zone').value).toBe('Europe/Paris');
 
     // THE ASSERTION: the gym's own zone is still in the list. This runtime does
     // not enumerate it, so it is there only because the picker injects it — and
     // without it an owner who opened the dropdown to look has silently lost the
     // ability to put their gym's day back where it was.
-    const options = [...screen.getByLabelText('Time zone').options].map((o) => o.value);
-    expect(options).toContain('Asia/Kolkata');
-    // Positive control: the one they picked is there too, so "inject everything"
-    // and "inject nothing" are both refused by this pair.
-    expect(options).toContain('Europe/Paris');
+    const lines = zoneLines('Time zone');
+    expect(lines.filter((line) => line === 'India · GMT+5:30')).toHaveLength(1);
+    // Positive control: the one they picked is there too.
+    expect(lines.filter((line) => line.startsWith('France · '))).toHaveLength(1);
+    // Picked back, it is spelled as the gym holds it, so there is nothing to save.
+    fireEvent.click(screen.getByRole('option', { name: 'India · GMT+5:30' }));
+    expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata');
+    expect(screen.getByRole('button', { name: 'Save changes' }).disabled).toBe(true);
   });
 
   /** T3 ROUND 3, C/H-1 — AND THIS ONE IS OLDER THAN ROUNDS 1 AND 2, not caused
@@ -963,9 +963,8 @@ describe('when the gym changes underneath the form', () => {
 
     // The box still shows the gym's OLD zone, which this runtime does not
     // enumerate — so it is in the list only because the picker was asked for it.
-    const picker = screen.getByLabelText('Time zone');
-    expect(picker.value).toBe('Asia/Kolkata');
-    expect([...picker.options].map((o) => o.value)).toContain('Asia/Kolkata');
+    expect(screen.getByLabelText('Time zone').value).toBe('Asia/Kolkata');
+    expect(zoneLines('Time zone')).toContain('India · GMT+5:30');
   });
 
   /** T3 round 2, Low-1. The follow block swaps what is in the boxes and left

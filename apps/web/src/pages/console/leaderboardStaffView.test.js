@@ -103,8 +103,8 @@ describe('the lines above and under the table', () => {
   });
 
   it('an empty board says what would put somebody on it', () => {
-    expect(emptyLine(board())).toBe('Nobody was checked in during this period.');
-    expect(emptyLine(board({ board: 'workout_days' }))).toBe('Nobody finished a workout in the app during this period.');
+    expect(emptyLine(board())).toBe('Nobody was checked in during this period. Everybody checked in at the front desk is counted here.');
+    expect(emptyLine(board({ board: 'workout_days' }))).toBe('Nobody finished a workout in the app during this period. A workout is counted once it is finished in the app.');
     expect(emptyLine(board({ board: 'streak' }))).toMatch(/^Nobody has a streak yet/);
     expect(emptyLine(board({ board: 'streak', checkingIn: false }))).toMatch(/no one has been checked in at the front desk in the last 30 days/);
   });

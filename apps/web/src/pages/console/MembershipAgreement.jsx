@@ -251,7 +251,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
                     Email a copy
                   </button>
                 ) : null}
-                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-ghost">
+                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-s">
                   Close
                 </button>
               </div>
@@ -259,21 +259,21 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
           ) : box.agreement === null ? (
             <>
               <p className="c-s14 c-t2 m-0">{box.gymName} is not asking for a membership agreement right now. There is nothing to sign.</p>
-              <button type="button" onClick={close} className="c-btn c-btn-ghost self-start">
+              <button type="button" onClick={close} className="c-btn c-btn-s self-start">
                 Close
               </button>
             </>
           ) : box.past ? (
             <>
               <p className="c-s14 c-t2 m-0">{box.personName === '' ? 'This person is' : `${box.personName} is`} no longer on your list, so there is nothing to sign.</p>
-              <button type="button" onClick={close} className="c-btn c-btn-ghost self-start">
+              <button type="button" onClick={close} className="c-btn c-btn-s self-start">
                 Close
               </button>
             </>
           ) : box.facts === null ? (
             <>
               <p className="c-s14 c-t2 m-0">This membership is over, cancelled or frozen, so it can&apos;t be signed now.</p>
-              <button type="button" onClick={close} className="c-btn c-btn-ghost self-start">
+              <button type="button" onClick={close} className="c-btn c-btn-s self-start">
                 Close
               </button>
             </>
@@ -340,15 +340,15 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
                   {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                   {busy ? 'Signing…' : 'Sign'}
                 </button>
-                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-ghost">
+                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-s">
                   {justGiven ? 'Sign later' : 'Cancel'}
                 </button>
-                {linkButton('c-btn c-btn-ghost')}
+                {linkButton('c-btn c-btn-s')}
               </div>
             </>
           )}
           {loadError !== null ? (
-            <button type="button" onClick={close} className="c-btn c-btn-ghost self-start">
+            <button type="button" onClick={close} className="c-btn c-btn-s self-start">
               Close
             </button>
           ) : null}

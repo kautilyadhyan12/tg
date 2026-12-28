@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useInSettings, useSettingsUnsaved } from './settingsSectionState';
+import ChoiceCards from './ChoiceCards';
 import PlaceLink from './PlaceLink';
 import { orgService, errorText } from '../../api/orgsApi';
 import {
@@ -93,23 +94,18 @@ export default function AgreementBookingsPart({ gymId, readOnly, membersTo, vers
       <fieldset className="c-setbk-pick">
         <legend className="c-setbk-h">Before they book</legend>
         <p className="c-s14 c-t2">{UNSIGNED_BOOKING_INTRO}</p>
-        {UNSIGNED_BOOKING_CHOICES.map((choice) => (
-          <label key={choice.value} className={draft === choice.value ? 'c-choice c-choice-on c-setbk-choice' : 'c-choice c-setbk-choice'}>
-            <input
-              type="radio"
-              name="agreement-bookings"
-              value={choice.value}
-              checked={draft === choice.value}
-              onChange={() => {
-                setDraft(choice.value);
-                setSaved(false);
-                setSaveError(null);
-              }}
-              disabled={readOnly || saving}
-            />
-            <span className="c-s15 c-t1">{choice.label}</span>
-          </label>
-        ))}
+        <ChoiceCards
+          stack
+          label="Before they book"
+          choices={UNSIGNED_BOOKING_CHOICES.map((choice) => ({ value: choice.value, title: choice.label }))}
+          value={draft}
+          onChange={(rule) => {
+            setDraft(rule);
+            setSaved(false);
+            setSaveError(null);
+          }}
+          disabled={readOnly || saving}
+        />
         <p className="c-s14 c-t2">{UNSIGNED_BOOKING_HINT}</p>
       </fieldset>
       {words !== null ? (

@@ -25,6 +25,8 @@ import {
 } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import DatePick from '../../components/console/DatePick';
+import PickList from '../../components/console/PickList';
+import TickLine from '../../components/console/TickLine';
 import PtSessionsEnding from '../../components/console/PtSessionsEnding';
 import { ptEndingAction, ptSessionsAsked } from './ptSessionsEndView';
 import MemberMemberships from './MemberMemberships';
@@ -1264,7 +1266,6 @@ export default function MemberListPerson({
     <div key={f.key} className="c-field">
       <span className="c-label">{f.label}</span>
       <DatePick
-        newLook
         label={f.label}
         value={form[f.key]}
         min={ranges[f.key].min}
@@ -1276,10 +1277,15 @@ export default function MemberListPerson({
         emptyText="Not set"
       />
       {f.key === 'endsOn' && form.endsOn !== '' ? (
-        <select aria-label="Ends or renews" value={form.endsOnKind} onChange={(e) => setField('endsOnKind', e.target.value)} className="c-sel">
-          <option value="ends">Membership ends on this date</option>
-          <option value="renews">Membership renews on this date</option>
-        </select>
+        <PickList
+          label="Ends or renews"
+          options={[
+            { value: 'ends', label: 'Membership ends on this date' },
+            { value: 'renews', label: 'Membership renews on this date' },
+          ]}
+          value={form.endsOnKind}
+          onChange={(kind) => setField('endsOnKind', kind)}
+        />
       ) : null}
     </div>
   );
@@ -1302,10 +1308,7 @@ export default function MemberListPerson({
         <div className="flex-1 min-w-0 flex flex-col gap-2">
           <p className="c-s14 c-w6 c-t1 m-0">{leadMatchLine(leadFound)}</p>
           {!leadFound.sameName ? (
-            <label className="flex items-center gap-2 c-s14 c-t1">
-              <input type="checkbox" checked={leadSame} onChange={(e) => setLeadSame(e.target.checked)} />
-              {`This is ${leadFound.fullName}: mark them Joined in Leads`}
-            </label>
+            <TickLine checked={leadSame} onChange={setLeadSame}>{`This is ${leadFound.fullName}: mark them Joined in Leads`}</TickLine>
           ) : null}
         </div>
       </div>

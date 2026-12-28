@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { GYM_MESSAGE_OWN_LINE_WORDS, memberBillState, paymentNoticeAfterDays } from '@app/shared';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 const getMessageSettings = vi.fn();
 const updateMessageSettings = vi.fn();
@@ -110,9 +111,9 @@ describe('Automatic messages', () => {
     expect(preview('payment_overdue')).toBe("Hi [member's first name], this is a reminder that your payment to Iron House is overdue. Please get in touch with us so we can help you settle it.");
     // No date and no amount of money stands in any example.
     expect(KINDS.map(preview).join(' ')).not.toMatch(/January|2026|[$£€₹]/);
-    expect(within(box('Trial check-in')).getByLabelText('Day of the trial').value).toBe('2');
-    expect(within(box('Trial ending')).getByLabelText('Days before a trial ends').value).toBe('2');
-    expect(within(box('Membership ending')).getByLabelText('Days before a membership ends').value).toBe('7');
+    expect(pickedLine('Day of the trial', within(box('Trial check-in')))).toBe('day 2');
+    expect(pickedLine('Days before a trial ends', within(box('Trial ending')))).toBe('2 days');
+    expect(pickedLine('Days before a membership ends', within(box('Membership ending')))).toBe('7 days');
     expect(within(box('Payment overdue')).getByText(/^Sent in the morning, 3 days after its due date: by then the bill reads Overdue on a member's page, and it never goes sooner than 3 days after\. One message covers every bill of theirs that is overdue that morning\./)).toBeTruthy();
     expect(within(box('Payment overdue')).getByText(/Never for a bill that is paid, cancelled or refunded, a membership that is frozen, cancelled or over, a membership taken from your own list with no payment recorded for it here, or a bill more than 30 days past that day\./)).toBeTruthy();
     expect(within(box('Membership ending')).getByText(/One shorter than twice the notice you pick here is told halfway through instead: a month with 30 days picked is told 15 days before\./)).toBeTruthy();
@@ -138,7 +139,7 @@ describe('Automatic messages', () => {
     expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.checked)).toEqual([false, false, true, true, false, false, false]);
     // The box is hidden: the chip lit is the only thing that shows a number is ticked.
     expect(within(box('Visit milestone')).getAllByRole('checkbox').map((c) => c.closest('label').className.split(' ').includes('c-chip-on'))).toEqual([false, false, true, true, false, false, false]);
-    expect(within(box('We miss you')).getByLabelText('Days without a check-in').value).toBe('10');
+    expect(pickedLine('Days without a check-in', within(box('We miss you')))).toBe('10 days');
     expect(save().disabled).toBe(true);
     expect(screen.queryByText(/This one counts check-ins/)).toBeNull();
   });
@@ -153,11 +154,11 @@ describe('Automatic messages', () => {
     await loaded();
     fireEvent.click(theSwitch('Birthday'));
     fireEvent.click(within(box('Visit milestone')).getByLabelText('10 visits'));
-    fireEvent.change(within(box('We miss you')).getByLabelText('Days without a check-in'), { target: { value: '14' } });
+    pickLine('Days without a check-in', '14 days', within(box('We miss you')));
     fireEvent.change(line('We miss you'), { target: { value: '  Your first class back is on us. ' } });
-    fireEvent.change(within(box('Trial check-in')).getByLabelText('Day of the trial'), { target: { value: '3' } });
-    fireEvent.change(within(box('Trial ending')).getByLabelText('Days before a trial ends'), { target: { value: '1' } });
-    fireEvent.change(within(box('Membership ending')).getByLabelText('Days before a membership ends'), { target: { value: '14' } });
+    pickLine('Day of the trial', 'day 3', within(box('Trial check-in')));
+    pickLine('Days before a trial ends', '1 day', within(box('Trial ending')));
+    pickLine('Days before a membership ends', '14 days', within(box('Membership ending')));
     // The words follow what is typed, before any save.
     expect(preview('miss_you')).toBe("Hi [member's first name], we haven't seen you at Iron House in a while and wanted to check in. We'd be glad to see you back whenever you're ready.\nYour first class back is on us.");
     expect(preview('milestone')).toBe("Congratulations, [member's first name]! You've now made 10 visits to Iron House. Well done.");
@@ -331,18 +332,17 @@ describe('the class reminder', () => {
       'Sent before a class or a personal training session a member has booked, as long before it starts as you pick here. It names the class and its time, like "Yoga today at 18:00"; for personal training it names the trainer. None is sent at night, between 21:00 and 08:00. One whose time falls late in the evening goes at 18:00 that evening; one whose time falls after midnight goes at 08:00 that morning, or at 18:00 the evening before for a class before 09:00. ';
     const REST = ' Nobody still waiting for a place gets it. It is sent as well as any other message that day.';
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last 2 hours before it starts gets none.${REST}`)).toBeTruthy();
-    const pick = row.getByLabelText('Hours before it starts');
-    expect(pick.value).toBe('2');
-    expect([...pick.options].map((o) => o.textContent)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
+    expect(pickedLine('Hours before it starts', row)).toBe('2 hours');
+    expect(linesOf('Hours before it starts', row)).toEqual(['1 hour', '2 hours', '3 hours', '12 hours', '24 hours']);
     expect(screen.queryByTestId('missing-class_reminder')).toBeNull();
     // Nothing is sent before Save.
     // Save stays at the foot of the window; "You have changes…" appears only once something changed.
     expect(screen.getByTestId('message-settings-save').className).toContain('c-box-foot');
     expect(screen.queryByText("You have changes that aren't saved.")).toBeNull();
     // What a late booking gets follows the hours picked, as the sender's rule has it.
-    fireEvent.change(pick, { target: { value: '1' } });
+    pickLine('Hours before it starts', '1 hour', row);
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, in the last hour before it starts gets none.${REST}`)).toBeTruthy();
-    fireEvent.change(pick, { target: { value: '24' } });
+    pickLine('Hours before it starts', '24 hours', row);
     expect(row.getByText(`${WHEN}Somebody who books, or gets a place from the waitlist, closer to the start than that is reminded 2 hours before instead; in the last 2 hours, they get none.${REST}`)).toBeTruthy();
     expect(updateMessageSettings).not.toHaveBeenCalled();
     expect(screen.getByText("You have changes that aren't saved.")).toBeTruthy();
@@ -421,8 +421,7 @@ describe('ask for a review', () => {
       ),
     ).toBeTruthy();
     expect(reviewBox().getByText('The page where people write a review of you. On Google, open your Business Profile, press Ask for reviews and copy the link.')).toBeTruthy();
-    const pick = reviewBox().getByLabelText('Visits before asking');
-    expect([pick.value, [...pick.options].map((o) => o.textContent)]).toEqual(['10', ['5 visits', '10 visits', '20 visits', '30 visits', '50 visits']]);
+    expect([pickedLine('Visits before asking', reviewBox()), linesOf('Visits before asking', reviewBox())]).toEqual(['10 visits', ['5 visits', '10 visits', '20 visits', '30 visits', '50 visits']]);
     expect(link().value).toBe('');
     expect(reviewBox().queryByRole('alert')).toBeNull();
   });
@@ -455,7 +454,7 @@ describe('ask for a review', () => {
     await loaded();
     fireEvent.click(theSwitch('Ask for a review'));
     fireEvent.change(link(), { target: { value: `  ${LINK} ` } });
-    fireEvent.change(reviewBox().getByLabelText('Visits before asking'), { target: { value: '20' } });
+    pickLine('Visits before asking', '20 visits', reviewBox());
     expect(reviewBox().queryByRole('alert')).toBeNull();
     fireEvent.click(save());
     await screen.findByText('Saved. It holds from the next message sent.');
@@ -473,13 +472,13 @@ describe('the box\'s own rules', () => {
     updateMessageSettings.mockRejectedValueOnce({ response: { status: 409, data: { error: 'message_settings_changed', message: changed } } });
     draw();
     await loaded();
-    fireEvent.change(within(box('We miss you')).getByLabelText('Days without a check-in'), { target: { value: '14' } });
+    pickLine('Days without a check-in', '14 days', within(box('We miss you')));
     fireEvent.click(save());
     expect(await screen.findByText(changed)).toBeTruthy();
     // Read again: Birthday as the other tab left it, We miss you as it is kept.
     await screen.findByText('8 of 10 on');
     expect(theSwitch('Birthday').getAttribute('aria-checked')).toBe('false');
-    expect(within(box('We miss you')).getByLabelText('Days without a check-in').value).toBe('10');
+    expect(pickedLine('Days without a check-in', within(box('We miss you')))).toBe('10 days');
     expect(getMessageSettings).toHaveBeenCalledTimes(2);
   });
 

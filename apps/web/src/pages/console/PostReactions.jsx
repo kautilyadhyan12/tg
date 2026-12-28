@@ -63,7 +63,7 @@ export default function PostReactions({ thing, readWho, quiet = false }) {
           <div className="flex items-center gap-3">
             {/* Once the names have arrived the number is theirs, so the two always agree. */}
             <p className="c-s14 c-w6 c-t1 flex-grow">{reactorsTitle({ word: shown.word, count: state.who?.total ?? shown.count })}</p>
-            <button type="button" onClick={() => setOpen(null)} className="c-btn c-btn-quiet c-s14">
+            <button type="button" onClick={() => setOpen(null)} className="c-btn c-btn-s c-s14">
               Close
             </button>
           </div>

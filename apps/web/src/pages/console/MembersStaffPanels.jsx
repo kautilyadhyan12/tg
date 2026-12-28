@@ -3,6 +3,8 @@ import { STAFF_ROLE_NAME_MAX } from '@app/shared';
 import { Check, Loader2, Plus, X } from 'lucide-react';
 import { ConfirmInline, ConsoleFailed } from '../../components/console/ConsoleStates';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
+import { intoView } from '../../components/console/intoView';
+import TickLine from '../../components/console/TickLine';
 import { readOnlyNote } from './billingView';
 import { formatJoinedAt, orgWords, staffRoleText } from './consoleView';
 import {
@@ -28,14 +30,13 @@ import { Tick } from './MemberListPanel';
 // runs the gym. Both open from the right (`SidePanel`; the whole screen on a phone), their
 // buttons at the foot, which is always on screen.
 
-const TICK = { accentColor: 'var(--accent)' };
 const LINE = { borderColor: 'var(--line)' };
 
-/** Bring a question into view when it opens: it is drawn under the button that asked. */
+/** Bring a question into view when it opens, its answers clear of the panel's foot: it is drawn under the button that asked. */
 function useInView(open) {
   const ref = useRef(null);
   useEffect(() => {
-    if (open) ref.current?.scrollIntoView?.({ block: 'nearest' });
+    if (open) intoView(ref.current);
   }, [open]);
   return ref;
 }
@@ -57,27 +58,13 @@ function TickList({ choices, orgType, ticked, disabled, onToggle, testId }) {
   return (
     <div className="flex flex-col gap-4" data-testid={testId}>
       {groupedChoices(choices, orgType).map((group) => (
-        <div key={group.key} className="flex flex-col" role="group" aria-label={group.title}>
-          <span className="c-eyebrow pb-1">{group.title}</span>
-          {group.choices.map((choice) => {
-            const on = ticked.includes(choice.value);
-            return (
-              <label key={choice.value} className="flex items-start gap-3 min-h-11 py-1.5 c-s15 c-t1">
-                <input
-                  type="checkbox"
-                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                  style={TICK}
-                  checked={on}
-                  disabled={disabled}
-                  onChange={() => onToggle(choice.value)}
-                />
-                <span className="flex flex-col gap-0.5 min-w-0">
-                  <span>{choice.label}</span>
-                  <span className="c-s14 c-t2">{choice.hint}</span>
-                </span>
-              </label>
-            );
-          })}
+        <div key={group.key} className="flex flex-col gap-2" role="group" aria-label={group.title}>
+          <span className="c-eyebrow">{group.title}</span>
+          {group.choices.map((choice) => (
+            <TickLine key={choice.value} checked={ticked.includes(choice.value)} disabled={disabled} onChange={() => onToggle(choice.value)} note={choice.hint}>
+              {choice.label}
+            </TickLine>
+          ))}
         </div>
       ))}
     </div>

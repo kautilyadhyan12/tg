@@ -49,7 +49,6 @@ function RestrictionFields({ endDate, setEndDate, limit, setLimit, disabled, idP
       <div className="c-field">
         <span className="c-label">Stop working after (optional)</span>
         <DatePick
-          newLook
           label="Stop working after (optional)"
           value={endDate}
           min={today}

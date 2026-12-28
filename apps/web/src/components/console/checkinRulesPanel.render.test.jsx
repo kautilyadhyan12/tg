@@ -80,18 +80,18 @@ describe('what the front desk follows', () => {
     const picked = (group) =>
       within(screen.getByRole('group', { name: group }))
         .getAllByRole('radio')
-        .map((radio) => [radio.value, radio.checked, radio.closest('label').className.includes('c-choice-on')]);
+        .map((radio) => [radio.closest('label').firstElementChild.nextElementSibling.textContent, radio.checked, radio.closest('label').className.includes('c-pickcard-on')]);
     expect(picked('Who the front desk checks in')).toEqual([
-      ['everyone', false, false],
-      ['current_membership', true, true],
+      ['Everyone on your list', false, false],
+      ['Only people with a current membership', true, true],
     ]);
     expect(picked('Someone with an overdue payment')).toEqual([
-      ['let_in', false, false],
-      ['see_staff', true, true],
+      ['Check them in', false, false],
+      ['Send them to staff', true, true],
     ]);
     expect(picked('Someone who has not signed your waiver')).toEqual([
-      ['let_in', false, false],
-      ['see_staff', true, true],
+      ['Check them in', false, false],
+      ['Send them to staff', true, true],
     ]);
     expect(screen.getByText('Only people with a current membership · overdue payments and waivers not signed sent to staff')).toBeTruthy();
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('checkin-rules', 'main', { line: 'Only people with a current membership', attention: false, unsaved: false }));

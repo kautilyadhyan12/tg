@@ -2,6 +2,7 @@ import { orgWords } from '@app/shared';
 import { DETAILS_SECTIONS, SETTINGS_SECTION } from './consolePlaces';
 import { agreementOfSection } from './agreementView';
 import { memberContactTitle } from './memberContactView';
+import { zoneWords } from '../../components/console/timeZoneWords';
 
 // SETTINGS' SIDE LIST (V11-a; boards `Settings`, `PhoneSettings`): the sections in four groups,
 // each with a short line of its state, and one section shown at a time.
@@ -73,11 +74,11 @@ export function shownSection(named, ids) {
   return { id: id ?? ids[0] ?? null, chosen: id !== null };
 }
 
-/** Gym details' line in the side list: where the gym is and the zone its day ends on. */
-export function detailsLine(org) {
+/** Gym details' line in the side list: where the gym is and the zone its day ends on, as a place. */
+export function detailsLine(org, now) {
   const city = typeof org?.city === 'string' ? org.city.trim() : '';
   const zone = typeof org?.timezone === 'string' ? org.timezone.trim() : '';
-  return [city, zone].filter((part) => part !== '').join(' · ');
+  return [city, zone === '' ? '' : zoneWords(zone, now)].filter((part) => part !== '').join(' · ');
 }
 
 /** When we're open's line in the side list, short: the section's own sentence says the rest. */

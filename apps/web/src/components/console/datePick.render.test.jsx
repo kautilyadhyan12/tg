@@ -2,6 +2,7 @@
 // picked (Kd, 17b-ii-b-ii-b's click-through: a calendar, never a typed date).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { pickLine } from '../../test-pickers';
 import DatePick from './DatePick';
 import { dayAllowed, monthGrid, monthTitle, openingMonth, shiftMonth } from './datePickView';
 
@@ -132,7 +133,7 @@ describe('a date many years back (5b-i: a date of birth)', () => {
     const onChange = vi.fn();
     render(<DatePick label="Date of birth" value="" min="1900-01-01" max="2026-09-25" today="2026-09-25" yearSelect onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Date of birth' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Year' }), { target: { value: '1988' } });
+    pickLine('Year', '1988');
     fireEvent.click(screen.getByRole('button', { name: /\b14 Sep/ }));
     expect(onChange).toHaveBeenCalledWith('1988-09-14');
   });
@@ -142,7 +143,7 @@ describe('a date many years back (5b-i: a date of birth)', () => {
     const was = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = into;
     try {
-      render(<DatePick newLook label="Stop working after" value="" min="2026-11-30" today="2026-11-30" onChange={vi.fn()} />);
+      render(<DatePick label="Stop working after" value="" min="2026-11-30" today="2026-11-30" onChange={vi.fn()} />);
       expect(into).not.toHaveBeenCalled();
       fireEvent.click(screen.getByLabelText("Stop working after"));
       const sheet = screen.getByRole("dialog", { name: "Stop working after: pick a date" });

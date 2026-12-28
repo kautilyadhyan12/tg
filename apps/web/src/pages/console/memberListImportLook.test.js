@@ -53,6 +53,6 @@ it.each(FILES)('%s writes no colour of its own', (name) => {
 
 it('the box and its pieces are drawn with the console look', () => {
   const upload = source('MemberListUpload.jsx');
-  for (const piece of ['c-sheet', 'c-card', 'c-btn-p', 'c-check', 'c-tag', 'c-input']) expect(upload).toContain(piece);
-  expect(source('MemberListMissing.jsx')).toContain('c-check');
+  for (const piece of ['c-sheet', 'c-card', 'c-btn-p', '<TickLine', 'c-tag', 'c-input']) expect(upload).toContain(piece);
+  expect(source('MemberListMissing.jsx')).toMatch(/<Tick(Line|Box)/);
 });

@@ -862,7 +862,13 @@ export default function Members() {
             page="members"
             words="Nobody has joined yet."
             note={canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join.'}
-          />
+          >
+            {canSeeList ? (
+              <button type="button" onClick={() => showTab('list')} className="c-btn c-btn-p">
+                Open Your list
+              </button>
+            ) : null}
+          </EmptyPage>
         </section>
       ) : null}
 

@@ -29,9 +29,11 @@ import {
   toggleMilestone,
 } from '../../pages/console/messageSettingsView';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
+import PickList from './PickList';
 import PlaceLink from './PlaceLink';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
+import { TickChip } from './TickBox';
 
 // AUTOMATIC MESSAGES (ROADMAP 20b-i, 20b-ii, 20b-iii; spec Part 3 §16.2; the third look, V11-c):
 // the messages the app sends a gym's members by itself. Each has a switch, the words a member will
@@ -86,39 +88,28 @@ function Message({ kind, org, draft, edit, locked, use, attendanceTo, guard }) {
           {GYM_MESSAGE_MILESTONE_CHOICES.map((visits) => {
             const ticked = draft.milestones.includes(visits);
             return (
-              <label key={visits} className={`c-chip c-setmsg-chip${ticked ? ' c-chip-on' : ''}`}>
-                <input
-                  type="checkbox"
-                  className="sr-only"
-                  checked={ticked}
-                  disabled={locked}
-                  onChange={() => edit((was) => ({ ...was, milestones: toggleMilestone(was.milestones, visits) }))}
-                />
+              <TickChip key={visits} checked={ticked} disabled={locked} onChange={() => edit((was) => ({ ...was, milestones: toggleMilestone(was.milestones, visits) }))}>
                 {visits.toLocaleString('en')} visits
-              </label>
+              </TickChip>
             );
           })}
         </div>
       ) : null}
 
       {picker !== null ? (
-        <label className="c-setmsg-pick c-s14 c-t2">
+        <div className="c-setmsg-pick c-s14 c-t2">
           {picker.before}
-          <select
-            aria-label={picker.label}
-            value={draft[picker.field]}
-            disabled={locked}
-            onChange={(e) => edit((was) => ({ ...was, [picker.field]: Number(e.target.value) }))}
-            className="c-input c-set-native c-setmsg-sel"
-          >
-            {picker.choices.map((n) => (
-              <option key={n} value={n}>
-                {picker.option(n)}
-              </option>
-            ))}
-          </select>
+          <div className="c-setmsg-sel">
+            <PickList
+              label={picker.label}
+              value={draft[picker.field]}
+              disabled={locked}
+              onChange={(n) => edit((was) => ({ ...was, [picker.field]: n }))}
+              options={picker.choices.map((n) => ({ value: n, label: picker.option(n) }))}
+            />
+          </div>
           {picker.after}
-        </label>
+        </div>
       ) : null}
 
       {kind === 'review' ? (
