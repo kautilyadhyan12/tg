@@ -4284,6 +4284,43 @@ front. Reported: two flies under 3 s with no whole rep. With one flyer every lin
   its open hands are read in 3D only and no rep begins (3 counted at 12 degrees more than filmed, 2 at 14, none from 16; the other way 3 still at 40). A press with the hands nearer than about 31 cm or
   wider than about 75 (0.7 and 1.7 of a trunk of 44 cm) counts nothing and is told nothing. After a full first rep, reps that stop well short of the start run together and are told nothing, as in
   every movement (the matcher's quarter rule): a press about 30 degrees or more short of the chest, a fly 0.5 of a trunk or more short of open.
+**As built, the rows (54o-i, 2026-12-28; `rulings/2026-12-28-54o-i.md`).** Kd's Bent-Over Barbell Row, One-Arm Kettlebell Row, low row cable
+and seated plate loaded low row folders, four exercises on two movements of their own (`movements/bent-over-row.json`, `movements/seated-row.json`),
+each a camera file of its research file's every mistake with its how-to (voice lines version 30, Kd's recording): the Bent-Over Barbell Row
+(`exercises/bent_over_barbell_row.json`, 6), the One-Arm Kettlebell Row (`one_arm_kettlebell_row.json`, 10), the Seated Cable Row
+(`seated_cable_row.json`, 11, the one on weight and range split in two) and the Plate-Loaded Low Row (`plate_loaded_low_row.json`, 10). His fifth folder,
+"seated row variation look at vid", is the cable row with other handles (his go to the plan): its two videos, each one man filmed twice in one picture, were cut
+into their four views on the laptop, never kept, and make that row's count stronger. The first camera job: no page, picture or clip; the four wait for theirs.
+**The videos:** 15, two kept before as other movements' and 13 measured, each counted by eye from pictures at 2 to 6 a second. Judged: 8 bent-over sets of 6
+people, 14 rows, and 9 seated sets of 6 people, 40 rows; a plate row filmed by somebody walking round the man is reported.
+- **Two movements, measured first.** Bent over, the arm hangs and the elbow goes up: the upper arm turns from 2 to 32 degrees from hanging to 82 to 108, the forearm
+  hanging all through. Seated, the arm is held out and the elbow comes back past the body, so the upper arm's lean falls and rises again: there the elbow's own
+  angle is the rep, 144 to 180 degrees held out and 40 to 97 pulled (one short first row 115).
+- **Each arm by itself** (`drive.sides` "each", the curl's): one arm rowing with the other braced on a bench, two arms on one bar, or the far arm hidden, is one row.
+- **The bent-over row** begins only bent over (the trunk 30 to 110 degrees from upright), the arm hanging and all but straight. **Depth** 50 degrees ("Pull your elbows
+  further back to count."). Another movement, silent: the elbow not bent (125), the forearm raised as in a curl (65), standing up out of it (the trunk under 20 from
+  upright, or moved 45).
+- **The seated row** begins straight from the arms held out (`startPosition` "left as the rep begins", its stillness 5 degrees), sat down, the back no more than 48 degrees
+  from upright, the upper arm 25 to 74 from hanging. **Depth** 44 degrees, the same words. Another movement, silent: the forearm turning more than 0.7 for each degree the
+  elbow closes (a curl's 0.89 or more, a row's 0.48 at the most), the forearm past 125 or under 45, the arm not come back (62), standing up, the back moved 50.
+- **One correction, on the two bent-over rows:** the trunk rising 23 degrees or more from where the row began, side on: "Keep your torso still as you pull." after the second. The
+  furthest proper row rises 17.1, the camera's room 5.6; nothing is marked on any good row, each person left out too. Drawn on three real sets, rows rising 30 count and are told,
+  rows rising 19.5 are not. No video shows it: the coach's own take of it is not read by the model.
+- **None on the cable row for swinging the back** (the plan he agreed to): the clip members are shown swings about 60 degrees, his research file allows 5 to 10.
+- **Two older movements mended.** The machine press counted 12 of 22 cable rows filmed from the side and a little in front, the way back from a pull being a push: arms that end straight
+  (157 or more) must end with the upper arms at least 72 degrees from hanging ("arms end near level"; rows 69 at the most, presses 79 at the least); a press stopped part way
+  is not asked. The curl told rowers "Curl all the way up to count.": "forearm does the bending", the elbow closing at most 1.6 degrees for each the forearm rises (curls 1.12 at the
+  most, rows 1.96 at the least). Its "elbow bends" is the tool's 130 now (133), the rows on its list; no real curl reads over 121.3. Their nine camera files go up a version.
+- **The tools:** a drive on both elbows is measured in steps of 40 degrees (`MEASURING_ELBOW`); a row standing up can be drawn (`standUpPulling`); the voice reader takes "freehand" as "free hand".
+- **Measured:** every judged set counts by eye under both its files, as filmed, with its person left out, under every replay that must hold but one row written on its video, from a phone
+  on the floor, and done three and four times as slowly; nothing marked or said. Every other movement's video counts 0 under both and is told nothing, as filmed and under every held
+  replay (8,064 rows), but the four written below; no other movement counts a row under any (7,140 rows), and one word is told (the curl, the rope row at half speed).
+- **Written open, each on its video:** the rope row at 8 pictures a second loses one of 4 (the picture gives neither elbow as he pulls). A pec machine used with Seated Row chosen: filmed from the side it
+  counts one as filmed, and from in front one at 8 pictures a second; from the side one arm opening is an arm pulling back, and every line that kept it out lost real rows. Two moments of Kd's floor
+  videos are told a word by the bent-over row, one replay each.
+- **What the camera does not check** (each with why in its file): the back's shape, the shoulder blades, which muscle pulls, the bar's path, flared elbows, a twist, the pace, the pad, the seat, the grip and the weight.
+- **Limits, in plain sight:** from the side only, or half turned. With the bell in the far hand nothing counts and nothing is said, so the coach says before the first set to hold it in the hand nearer the phone.
+  A row with the back nearer upright than 30 degrees never begins.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
@@ -5024,7 +5061,7 @@ measurement, never read from this table.
 | 54n-i | The bench press, new: lying, the arms press up | Flat Barbell Bench Press (1) · Incline Barbell Bench Press (1) · Incline Barbell Bench Press (with a suitable rack) (2) · Decline Barbell Bench Press (with a suitable rack) (3) · Decline Dumbbell Bench Press (3) · Close-Grip Kettlebell Floor Press (3) | 6 | 13 |
 | 54n-ii | The dumbbell chest fly, new | Incline Dumbbell Chest Fly (1, and 3 Kd found for 54n-ii) · Decline Dumbbell Chest Fly (3) | 2 | 4 |
 | 54n-iii | The chest fly and the press at a machine, new (measured apart from the dumbbell flies 2026-12-22) | Multi-Gym Chest Fly (5) · Multi-Gym Chest Press (4) | 2 | 9 |
-| 54o-i | The row, new: bent over or seated, the elbows pull back | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable (2) · seated plate loaded low row (4) · seated row variation look at vid (2) | 5 | 15 |
+| 54o-i | The row, new: bent over and seated, two movements (measured 2026-12-28) | Bent-Over Barbell Row (3) · One-Arm Kettlebell Row (4) · low row cable, with seated row variation look at vid (4) · seated plate loaded low row (4) | 4 | 15 |
 | 54o-ii | The pull from above, new | Multi-Gym Lat Pulldown (3) · reverse grip Lat Pulldown (4) · atraught arm Lat Pulldown (4) · cable face pull (5) | 4 | 16 |
 | 54p | Straight arms, new: the halo, the pass-through, the reverse fly | Weight-Plate Halo (3) · Kettlebell Halo (3) · PVC Shoulder Pass-Through (4) · Chest-Supported Dumbbell Reverse Fly (3) | 4 | 13 |
 | 54q-i | The leg raise, new: the body held up or lying, the legs rise | Captain's Chair Knee Raise (2) · Captain's Chair Oblique Knee Raise (1) · Captain's Chair Straight-Leg Raise (3) · Parallel-Bar Knee Raise (4) · Parallel-Bar Leg Raise (3) · Decline-Bench Reverse Crunch (5) | 6 | 18 |
