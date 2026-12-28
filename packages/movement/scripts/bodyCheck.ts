@@ -13,7 +13,7 @@
 // tried, never used to set a number.
 import { createHash } from "node:crypto";
 import type { MovementFrame, SeenPerson } from "@app/shared/movement";
-import { LIMITS, MAIN_JOINTS, OnePerson, POINT_NAMES, STEADY, bodySize, type CheckedBody, type Refusal, type Smoothing, type SteadyBody } from "../src/index.js";
+import { LIMITS, MAIN_JOINTS, OnePerson, PERSON_LIMITS, POINT_NAMES, STEADY, bodySize, type CheckedBody, type Refusal, type Smoothing, type SteadyBody } from "../src/index.js";
 import { lockedOf, runChecks, runSteady } from "./bodyReading.js";
 import { decodeBodyPoints, type BodyPoints } from "./bodyPoints.js";
 import { bodyChanges } from "./follow.js";
@@ -76,8 +76,8 @@ export function videoOf(file: KeptFile, kept: Readonly<Record<string, KeptVideo>
  *  new person, as the lock told nothing: then a run made once with the lock told nothing (`runOf`) is the set's own run,
  *  and only a set where it is not (a stranger the confirmed lock refuses) is run again whole (`CameraSet`). False too when
  *  the lock could not be told (no look of the person in the second before). */
-export function lockAgrees(frames: readonly MovementFrame[], at: number): boolean {
-  const lock = new OnePerson();
+export function lockAgrees(frames: readonly MovementFrame[], at: number, trail = 0): boolean {
+  const lock = new OnePerson(PERSON_LIMITS, trail);
   const told = lockedOf(frames);
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i];

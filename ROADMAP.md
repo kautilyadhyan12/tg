@@ -1154,7 +1154,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54t-i. [x] **Kettlebell swings and the kettlebell snatch** — merged 2026-12-21 (PR #869).
         - 54t-ii. [x] **Cleans** — merged 2026-12-22 (PR #873).
         - 54t-iii. [x] **Snatches** — merged 2026-12-28 (PR #928).
-    - 54u. [ ] **The bar-facing burpee** (1).
+    - 54u. [x] **The bar-facing burpee** — merged 2026-12-28 (PR #934).
 55. Folded into 54 on 2026-11-16.
 
 **Exercise folder 2 — `D:\Projects\ai-home-gym-ex2`: the Exercise Library and the Workout section** (spec Part 2 §13, which wins over §11 where they differ and never over §12). **Re-planned 2026-11-16** (Kd; `rulings/2026-11-16-exercise-library.md`): made fresh; new code never uses the old exercise code, which only the web's old pages keep; nothing a member can do today is lost (§13.8). Built in this order: 60, 61, 63, 64a, 62, 64b, with 65 alongside from 60. **Since 2026-12-10 it builds job 54's families 54m to 54r first** (Kd; `rulings/2026-12-10-exercise-split.md`; the list is under item 54, and spec Part 2 §12 is read whole before any plan): its own open jobs, 62c, 63d, 64d and 65, wait until those are done. **Since 2026-12-24 65c, 62d and 65d to 65g come first** (Kd; `rulings/2026-12-24-65c.md`), then 54n-iii and on.

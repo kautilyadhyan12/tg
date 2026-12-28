@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "id": "bar_facing_burpee",
+  "version": 1,
+  "movement": "burpee",
+  "research": "Kd's research file \"Bar-Facing Burpee\" (his folder, crossfit/Bar-Facing Burpee), its ten common mistakes; its clip is made from Bar-Facing Burpee4.mp4, filmed side on (54u, 2026-12-28).",
+  "cue": {
+    "words": "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
+    "source": "Research file, correct procedure: lower the chest and thighs to the floor; jump the feet back toward the hands; jump with both feet over the bar; turn around to face it again."
+  },
+  "mistakes": [
+    {
+      "id": "hips_sag",
+      "name": "Hips sagging or lower back arching",
+      "source": "Research file: \"Sagging hips or an arched lower back in the plank: This stresses the spine. Squeeze the glutes and keep the core braced.\"",
+      "camera": "not checked",
+      "why": "A burpee passes through the plank in a few tenths of a second, the body folding or unfolding all the while, and Kd's four people press up with the chest first, the hips following; no video in his folder shows hips sagging to set a line from."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file: \"Flaring the elbows wide: This overloads the shoulders. Keep the elbows about 45° from the torso.\"",
+      "camera": "not checked",
+      "why": "From the side, where the phone stands, the elbows' width points at the lens and is not read."
+    },
+    {
+      "id": "chest_not_down",
+      "name": "Not touching the chest and thighs to the floor",
+      "source": "Research file: \"Not touching the chest and thighs to the floor: This shortens the rep. Lower fully every time.\"",
+      "camera": "counting",
+      "rule": "chest down"
+    },
+    {
+      "id": "lands_on_bar",
+      "name": "Landing on the bar",
+      "source": "Research file: \"Landing on the bar: Jump high enough to clear the plates, because catching a foot on the bar can cause a fall or ankle injury.\"",
+      "camera": "cannot see",
+      "why": "The bar is not a body point, so the camera sees both feet leave the floor and land, never what lies under them."
+    },
+    {
+      "id": "one_foot_jump",
+      "name": "Jumping from one foot",
+      "source": "Research file: \"Jumping from one foot: This breaks the standard and raises the risk of a stumble. Take off and land with both feet.\"",
+      "camera": "not checked",
+      "why": "A step over the bar, one foot always down, is not counted; but a leap off one foot carries both feet up as a jump does, and no video in Kd's folder shows one to tell them apart by."
+    },
+    {
+      "id": "landing_locked",
+      "name": "Landing with straight or locked knees",
+      "source": "Research file: \"Landing with straight, stiff legs: This jars the knees and spine. Bend the knees to absorb the landing.\"",
+      "camera": "not checked",
+      "why": "The feet land behind the bar's plates, turning, and the knees go unread for part of each landing; Kd's four people all land soft, and no video shows a stiff landing to set a line from."
+    },
+    {
+      "id": "jumps_early",
+      "name": "Jumping before standing up",
+      "source": "Research file: \"Jumping too early: If you haven't stood up with the hips under you, you lose power and balance.\"",
+      "camera": "not checked",
+      "why": "Kd's fast man in grey jumps still bent forward on proper burpees, his trunk 40 degrees and more forward, so no line between early and fast can be set from these videos."
+    },
+    {
+      "id": "turns_slowly",
+      "name": "Turning too slowly",
+      "source": "Research file: \"Turning too slowly: Rushing or stumbling during the turn costs time and invites mistakes. Turn with small, controlled steps.\"",
+      "camera": "not checked",
+      "why": "How long a turn may take is no fault of form, and the file gives no time; Kd's four people turn in the air or in one or two steps."
+    },
+    {
+      "id": "head_drops",
+      "name": "Dropping the head or craning the neck",
+      "source": "Research file: \"Letting the head drop in the plank: This strains the neck. Keep the head neutral.\"",
+      "camera": "cannot see",
+      "why": "No body measure reads the head: the pose model's points on it are the face's, hidden towards the floor in a plank."
+    },
+    {
+      "id": "rushing",
+      "name": "Rushing the reps",
+      "source": "Research file: \"Pace that is too fast to control: Rushing leads to sloppy landings and form breakdown, especially when fatigued.\"",
+      "camera": "not checked",
+      "why": "Kd's proper burpees take 1.0 to 2.2 seconds from half way down to back up, and no source gives a pace that is too fast."
+    }
+  ]
+}

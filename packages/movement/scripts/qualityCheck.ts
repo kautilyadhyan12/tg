@@ -120,8 +120,11 @@ export function quality(fitted: QualityFitted, file: MovementQuality, leftOut = 
   return {
     range: {
       room: range.room,
+      ...(file.range.met === undefined ? {} : { met: file.range.met }),
       from:
-        range.reps === 0
+        file.range.met !== undefined
+          ? `A rep counts only with "${file.range.met}" met, the movement's whole way, so every counted rep has all of it.`
+          : range.reps === 0
           ? `Set by quality-check: no proper set of two reps or more, so the least room, ${String(RANGE_LEAST)}.`
           : `Set by quality-check: 95 in 100 proper reps lie within ${hundredths(range.seen)} of their set's own best (${String(range.reps)} reps of ${String(range.sets)} sets, as filmed and as each replay that sets numbers), never under ${String(RANGE_LEAST)} nor over ${String(RANGE_MOST)}.`,
     },

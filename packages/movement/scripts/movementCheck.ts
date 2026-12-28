@@ -103,6 +103,10 @@ export const MEASURING_HANDS = 0.6;
  *  held open they read 0.2 apart from picture to picture, as the picture's reading and the 3D points' hand over to each other. */
 export const MEASURING_WIDTH = 0.6;
 
+/** The same for a drive on the shoulders' place on the picture (54u, the burpee), legs: a rep starts at half of it, 0.4. Kd's
+ *  burpees lower the shoulders 1.07 to 1.42 of a leg, and between two of them a person bends over the bar, lands bent and turns. */
+export const MEASURING_SHOULDERS = 0.8;
+
 /** The measuring depth in the drive's own unit. */
 export function measuringDepthOf(movement: Movement): number {
   if (FOREARM_DRIVES.has(movement.drive.measure)) return MEASURING_FOREARM;
@@ -110,6 +114,7 @@ export function measuringDepthOf(movement: Movement): number {
   if (isAngleDrive(movement)) return MEASURING_ANGLE;
   if (movement.drive.measure === "wrists height") return MEASURING_HANDS;
   if (movement.drive.measure === "hands apart") return MEASURING_WIDTH;
+  if (movement.drive.measure === "shoulders up the picture") return MEASURING_SHOULDERS;
   return footDrive(movement) ? MEASURING_FOOT : MEASURING_DEPTH;
 }
 
@@ -239,7 +244,7 @@ export function runMovement(movement: Movement, video: Video, exercise: Exercise
     if (frame.rep !== null) reps.push(frame.rep);
     if (counted === null && frame.rep?.verdict === "counted") counted = i;
   }
-  if (counted !== null && !lockAgrees(lead.frames, counted)) return cameraRun(movement, lead, exercise, limits);
+  if (counted !== null && !lockAgrees(lead.frames, counted, movement.travels?.ms ?? 0)) return cameraRun(movement, lead, exercise, limits);
   for (let last = matcher.finish(); last !== null; last = matcher.finish()) {
     count = last.count;
     if (last.rep !== null) reps.push(last.rep);

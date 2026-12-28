@@ -404,7 +404,7 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
   });
 
   it("is read from its sides, so the engine's own limits are set from the measures read from the body alone, the list before it", () => {
-    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture"];
+    const own = ["left heel lift", "right heel lift", "left hip over toes", "right hip over toes", "hips up the picture", "shoulders up the picture", "shoulders over hands"];
     expect(MEASURE_LIST.map((m) => m.name).filter((n) => !BODY_MEASURES.some((b) => b.name === n))).toEqual([
       ...own,
       "upper arms lean",
@@ -418,7 +418,7 @@ describe("both upper arms as one lean (54d): the arms the picture shows, flat an
       "higher arm elbow",
       "straighter elbow",
     ]);
-    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 15);
+    expect(BODY_MEASURES.length).toBe(MEASURE_LIST.length - 17);
   });
 });
 
@@ -568,7 +568,7 @@ describe("the same body, seen differently, measures the same", () => {
   // But the hips' place on the picture itself (54h), which is where the picture has them and nothing of the body: only how
   // far it moves while the phone stands still means anything.
   const same = (other: MeasuredBody, which: "flat" | "world" | "both"): void => {
-    for (const { name } of MEASURE_LIST.filter((m) => m.name !== "hips up the picture")) {
+    for (const { name } of MEASURE_LIST.filter((m) => m.name !== "hips up the picture" && m.name !== "shoulders up the picture")) {
       const a = read(base, name);
       const b = read(other, name);
       // Within a ten-thousandth of a degree (or of a length): an angle near 0 or 180 is where
@@ -899,6 +899,13 @@ describe("the heels' lift and the hips over the toes (54h): each read against th
     const lower = once(standingSide(), { at: [0.6, 0.95] });
     expect(flat(here, "hips up the picture") - flat(lower, "hips up the picture")).toBeCloseTo(0.05 / LEG, 6);
     expect(flat(here, "hips over toes") - flat(lower, "hips over toes")).toBeCloseTo(0, 6);
+  });
+
+  it("the shoulders up the picture (54u) is its own place too, and the shoulders over the hands is not: the same body drawn lower on the picture", () => {
+    const here = once(standingSide());
+    const lower = once(standingSide(), { at: [0.6, 0.95] });
+    expect(flat(here, "shoulders up the picture") - flat(lower, "shoulders up the picture")).toBeCloseTo(0.05 / LEG, 6);
+    expect(flat(here, "shoulders over hands")).toBeCloseTo(flat(lower, "shoulders over hands"), 6);
   });
 
   it("a heel drawn higher than its 3D place (the phone above it, the heel further away) reads higher on the picture, the 3D reading not", () => {

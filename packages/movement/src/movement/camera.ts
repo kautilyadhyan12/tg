@@ -72,7 +72,7 @@ class Stages {
   /** `countedBefore`: made afresh once the phone stands again in a set that had counted a rep: the new matcher's own count
    *  starts at 0, and its advice must not wait for one more rep (the engine hunt's A5). */
   constructor(counts: CameraCounts, settings: CameraSettings, lock: OnePerson | null = null, countedBefore = false) {
-    this.lock = lock ?? new OnePerson(settings.person);
+    this.lock = lock ?? new OnePerson(settings.person, "movement" in counts ? (counts.movement.travels?.ms ?? 0) : 0);
     this.body = new PossibleBody(settings.body);
     this.steady = new SteadyPoints(settings.steady);
     this.measures = new BodyMeasures(settings.measures);

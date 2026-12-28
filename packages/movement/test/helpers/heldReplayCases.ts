@@ -294,6 +294,8 @@ export const HELD_CASES: readonly HeldCase[] = [
     ],
   },
   { name: "snatch-balance", videos: 4 },
+  // The burpee (ROADMAP 54u): no other movement lies down face first and jumps, so nothing of any other's is written.
+  { name: "burpee", videos: 4, untried: ["nearer: burpee_bar_facing_1 2.95-15.2 s", "nearer: burpee_bar_facing_2 1.9-10.15 s", "nearer: burpee_bar_facing_4 0-9.3 s"] },
 ];
 
 /** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".
