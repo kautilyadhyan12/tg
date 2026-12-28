@@ -4308,16 +4308,18 @@ people, 14 rows, and 9 seated sets of 6 people, 40 rows; a plate row filmed by s
   degrees, reaching forward, and a machine press's or fly's 110 or more from where it was filmed, the back on its pad. So the hips where the rep began (a reading of its own, `stood`) are at most 130, and at most 105
   where it began with the upper arms 74 or more from hanging or the forearms 95 or more. Handles 14 degrees higher or lower now count on every set but the lowest machine's, which loses one of 5 from 6 lower and
   3 of 5 at 14 lower on the phone's reading.
-- **One row, not two (round one, H2).** The phone 28 to 45 degrees further round, the hidden far elbow is read out and back once more as the near arm lets the bar go: seven rows counted eleven. Two arms' reps
-  are one now too where one is at most 0.6 as long as the other and at least 0.45 of it lies inside it (`MatchLimits` `brief`, `inside`; the misread ones 0.24 to 0.54 as long). Two arms taking turns make reps as long as each
-  other, and still count two.
+- **One row, not two (round one, H2).** The phone 28 to 45 degrees further round, the hidden far elbow is read out and back once more as the near arm lets the bar go: seven rows counted eleven. Where a movement
+  says its hidden arm may be misread (`drive.hiddenArm`, the seated row alone, both hands on one handle), two arms' reps are one too where one is at most 0.6 as long as the other and at least 0.45 of it lies inside it (`MatchLimits`
+  `brief`, `inside`; the misread ones 0.24 to 0.54 as long). Every other movement joins as before: on the curl it took a quick curl of one arm, begun as the other was let down, for part of that one (the re-check, B1). Two arms
+  taking turns at the seated row still count two. Past about 50 degrees off side on, the wide bar can still count one too many.
 - **One correction, on the two bent-over rows:** the trunk rising 23 degrees or more from where the row began, side on: "Keep your torso still as you pull." after the second. The
   furthest proper row rises 17.1, the camera's room 5.6; nothing is marked on any good row, each person left out too. Drawn on three real sets, rows rising 30 count and are told,
   rows rising 19.5 are not. No video shows it: the coach's own take of it is not read by the model.
 - **None on the cable row for swinging the back** (the plan he agreed to): the clip members are shown swings about 60 degrees, his research file allows 5 to 10.
 - **Two older movements mended.** The machine press counted 12 of 22 cable rows filmed from the side and a little in front, the way back from a pull being a push: a rep whose
   upper arms end 78 degrees or less from hanging must end with the hips at least 110 ("back on the pad where the arms end low"; rows hold the arms out at 70 at the most, presses end at 79 at the least, their hips 111 to 116).
-  Its first line, on the arms alone, lost presses from handles 15 degrees lower (round one, L2). As filmed no row counts as a press; from 20 degrees further in front the rope row still counts 2 or 3 of its 4. The curl told rowers "Curl all the way up to count.": "forearm does the bending", the elbow closing at most 1.6 degrees for each the forearm rises (curls 1.12 at the
+  Its first line, on the arms alone, lost presses from handles 15 degrees lower (round one, L2). As filmed no row counts as a press; from 20 degrees further in front the rope row still counts 2 or 3 of its 4,
+  and from about 40 the row with two handles 1. The curl told rowers "Curl all the way up to count.": "forearm does the bending", the elbow closing at most 1.6 degrees for each the forearm rises (curls 1.12 at the
   most, rows 1.96 at the least). So as filmed; from a phone 10 to 20 degrees further round the rope row still counts 1 or 2 curls of
   its 4, the wide bar 1 or 2 of 7 at 20, and one plate set is told to curl higher (round one, L1). Its "elbow bends" is the tool's 130 now (133), the rows on its list; no real curl reads over 121.3. Their nine camera files go up a version.
 - **The tools:** a drive on both elbows is measured in steps of 40 degrees (`MEASURING_ELBOW`); a row standing up can be drawn (`standUpPulling`), and both arms held higher or lower (`armsRaised`); the voice reader takes "freehand" as "free hand".

@@ -404,6 +404,15 @@ describe("each side reads its own measures", () => {
     });
   });
 
+  it("a short rep about half inside the other arm's is a curl of its own, and part of the one row only where the movement says its hidden arm may be misread (54o-i)", () => {
+    const quick = (at: number) => (t: number): number => (t < at ? 20 : t < at + 200 ? 20 + 130 * ((t - at) / 200) : t < at + 300 ? 150 : t < at + 600 ? 150 - 130 * ((t - at - 300) / 300) : 20);
+    const told = movementSchema.parse({ ...CURL, drive: { ...CURL.drive, hiddenArm: "may be misread" } });
+    const count = (movement: Movement): number => play((t) => ({ left: curl(1500)(t), right: quick(2900)(t) }), 5000, { movement }).count;
+    expect([count(CURL), count(told)]).toEqual([2, 1]);
+    const { sides: _each, ...both } = CURL.drive;
+    expect(movementSchema.safeParse({ ...CURL, drive: { ...both, hiddenArm: "may be misread" } }).error?.issues.map((i) => i.message)).toEqual(["a hidden arm may be misread only where each side is read by itself"]);
+  });
+
   it("a drive read on each side must be a measure of both sides, and is never also counted one side at a time", () => {
     expect(() => {
       checkMovement({ ...CURL, drive: { ...CURL.drive, measure: "left forearm lean" } });

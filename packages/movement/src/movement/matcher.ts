@@ -119,8 +119,8 @@ export interface MatchLimits {
   /** For a movement driven by each side (`BothSides`): a rep of each side is one rep when they lie at the same time for at
    *  least this share of the shorter one. */
   readonly together: number;
-  /** ... or when one is `brief`, at most this share as long as the other, and at least `inside` of it lies within the other: a
-   *  far arm hidden behind the body, misread for a moment, never an arm taking its turn, whose rep is as long as the other's. */
+  /** ... or, only where the movement says its hidden arm may be misread (`Movement.drive.hiddenArm`), when one is `brief`, at most
+   *  this share as long as the other, and at least `inside` of it lies within the other. */
   readonly brief: number;
   readonly inside: number;
 }
@@ -2695,10 +2695,11 @@ function joinedRep(a: RepResult, b: RepResult, depth: string): RepResult {
   return { ...told, drive: { ...told.drive, before: [...a.drive.before, ...b.drive.before], other: told === a ? b : a } };
 }
 
-/** Whether two reps of the two sides, this long and lying together this long, ms, are one (`MatchLimits.together`, `brief`, `inside`). */
-function areOne(overlap: number, a: number, b: number, l: MatchLimits): boolean {
+/** Whether two reps of the two sides, this long and lying together this long, ms, are one (`MatchLimits.together`; `brief` and
+ *  `inside` where the hidden arm may be `misread`). */
+function areOne(overlap: number, a: number, b: number, l: MatchLimits, misread: boolean): boolean {
   const [shorter, longer] = [Math.min(a, b), Math.max(a, b)];
-  return overlap >= l.together * shorter || (shorter <= l.brief * longer && overlap >= l.inside * shorter);
+  return overlap >= l.together * shorter || (misread && shorter <= l.brief * longer && overlap >= l.inside * shorter);
 }
 
 /** How long two reps lie at the same time, each from where its drive passed half its depth to where it came back, ms. */
@@ -2725,11 +2726,13 @@ class BothSides {
   private readonly depth: string;
   /** When two reps are one (`areOne`). */
   private readonly limits: MatchLimits;
+  private readonly misread: boolean;
   /** The set has ended (`finish`): each side's last frame, while what is left is given a rep a call. */
   private ended: readonly [MatchFrame, MatchFrame] | null = null;
 
   constructor(movement: Movement, limits: MatchLimits, exercise: ExerciseCamera | null, countedBefore: boolean) {
     this.limits = limits;
+    this.misread = movement.drive.hiddenArm === "may be misread";
     this.depth = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
     this.matchers = [
       new MovementMatcher(movementOnSide(movement, "left"), limits, exerciseOnSide(exercise, "left"), countedBefore),
@@ -2776,7 +2779,7 @@ class BothSides {
 
   /** Whether two judged reps of the two sides are one. */
   private together(a: RepResult, b: RepResult): boolean {
-    return areOne(overlapOf(a, b), a.end - a.start, b.end - b.start, this.limits);
+    return areOne(overlapOf(a, b), a.end - a.start, b.end - b.start, this.limits, this.misread);
   }
 
   /** Each side's rep judged this frame: joined with the rep of the other side it shares the longest time with (`pairOf`), then with
@@ -2838,7 +2841,7 @@ class BothSides {
     if (other.repBack !== null) return true;
     const overlap = rep.end - Math.max(rep.start, start);
     const length = rep.end - rep.start;
-    return areOne(overlap, length, t - start, this.limits) || overlap >= this.limits.inside * length;
+    return areOne(overlap, length, t - start, this.limits, this.misread) || (this.misread && overlap >= this.limits.inside * length);
   }
 
   /** The next joined rep to tell, counted as it is told. */

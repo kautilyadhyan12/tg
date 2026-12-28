@@ -12,7 +12,8 @@
     "measure": "both elbows",
     "toward": "lower",
     "read": "either",
-    "sides": "each"
+    "sides": "each",
+    "hiddenArm": "may be misread"
   },
   "ready": [
     {

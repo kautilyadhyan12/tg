@@ -376,6 +376,11 @@ export const movementSchema = z
          *  degrees from hanging, the working arm's 30 at its lowest and up to 130 at the top), so the two arms read together
          *  rise half as far. */
         sides: z.literal("each").optional(),
+        /** "may be misread": where the two sides work as one on one bar or handle, a side's rep much shorter than the other's and
+         *  about half inside it is that rep, the far arm misread behind the body (54o-i, the seated row: seven rows counted eleven
+         *  from a phone about a third of a turn round). Left out, it is a rep of its own: an arm's quick curl, begun as the other
+         *  is let down. */
+        hiddenArm: z.literal("may be misread").optional(),
       })
       .strict(),
     ready: z.array(movementReadySchema).min(1).max(8),
@@ -387,6 +392,7 @@ export const movementSchema = z
     message: "what is compared for staying still is one of the movement's own rules on what stays still over the whole rep",
   })
   .refine((m) => m.drive.begins === undefined || m.drive.read === "either", { message: "a rep begins in 3D only where the drive is read there" })
+  .refine((m) => m.drive.hiddenArm === undefined || m.drive.sides === "each", { message: "a hidden arm may be misread only where each side is read by itself" })
   .refine((m) => (m.counting === "one side at a time") === (m.side !== undefined), { message: "a movement counted one side at a time, and only it, says how a rep's side is told" })
   .refine((m) => (m.counting === "jump") === m.rules.some((r) => r.read.kind === "lift" && r.atLeast !== undefined), {
     message: "a jump movement, and only it, asks that the feet leave the floor",
