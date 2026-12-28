@@ -4710,7 +4710,7 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
 movement of its own (`movements/burpee.json`), with its camera file of its research file's every mistake and its how-to
 (`exercises/bar_facing_burpee.json`, 10; voice lines version 30, Kd's recording). The first camera job (§12.4): no Library page, picture or
 clip; it waits for a page job (`waitingForPage.ts`) and is its movement's free exercise. Its reference is its clip's source, Bar-Facing Burpee4,
-side on from the end of the bar. **The videos:** four, all new, each counted by eye from 16 pictures drawn with the model's points: 12 burpees of 4
+side on from the end of the bar. **The videos:** four, all new, each counted by eye from 16 pictures drawn with the model's points: 11 burpees of 4
 men, all side on. The folder held six; Kd took two out that day, and nothing is kept of them, so no video is filmed from half in front.
 - **The shoulders' place on the picture is the drive** (`shoulders up the picture`, a new measure for every movement; toward lower, "either"): a person
   who stands filling an upright phone's picture lies down with their feet out of the side of it, and no height over the floor is read without a
@@ -4729,16 +4729,17 @@ men, all side on. The folder held six; Kd took two out that day, and nothing is 
 - **`travels`, for a movement that carries the person about (the burpee alone):** the lock gives a person 0.95 m round one place, and a burpee moves the
   trunk about 2 m. Lost for a moment, they are found again anywhere they were followed in the last 10 s, for 3 s after they were last seen; and a
   body held as another is them again once it has kept 3 s to that ground, since nobody doing burpees stands 3 s in one place.
-  Without it one man was somebody else for the rest of his set under two replays (1 and 3 of his 5). Every other movement's lock is as it was.
+  Without it one man was somebody else for the rest of his set under two replays. Every other movement's lock is as it was.
 - **Measured:** as filmed each set counts by eye, nothing marked, the coach saying only the count, with each person left out too; under every
   replay that must hold, but one row; from a phone on the floor at six leans, 3 to 14.5 degrees; every point shaken 1 cm, twenty draws; the phone
   2 to 24 degrees further round either way. Every other movement's video counts 0 under it, and no other movement counts a burpee or says a word,
-  as filmed and under every held replay. PHONE. The form score: every set 100, none moved.
+  as filmed and under every held replay. On the phone's own reading of the four (Kd's phone, 227 s, 69 ms a picture) every set
+  counts by eye as filmed, under every held replay, under the twenty shakes and at every turn to 24 degrees. The form score: every set 100, none moved.
 - **Drawn, since no video shows it:** the jumps taken out, one foot always down: 0, told to jump; six tenths of each jump: all counted; stopped in the
   plank: not counted, told to lower the chest; the feet hidden through a jump: "Keep your whole body in view.", never that they did not jump.
 - **Limits, in plain sight:** the camera does not see the bar, so a burpee that ends in a jump on the spot counts, and landing on the bar is not seen;
   a leap off one foot counts as a jump does. All four are filmed side on: turned 26 degrees and more by drawing, some reps are lost, and the
-  most a member is told is to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 5 (written on his video). A person lying side on
+  most a member is told is to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's reading, not on the phone's (written on his video). A person lying side on
   needs about 4 m of width, so the phone stands 3 to 4 m away.
 
 ### 12.6 The coach's voice (added to §11.8)

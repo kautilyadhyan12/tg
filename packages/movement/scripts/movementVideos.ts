@@ -5027,16 +5027,16 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   {
     file: "movement-points/burpee_bar_facing_2",
     movement: "burpee",
-    cut: [1.9, 12],
+    cut: [1.9, 10.15],
     person: "man, burpee, grey T-shirt, purple wall",
     view: "side",
-    reps: 5,
+    reps: 4,
     sets: false,
     under: {
       burpee: {
         replayOpen: {
           replays: ["8 a second"],
-          why: "54u: at 8 pictures a second his third jump, 5.8 to 6.1 s, turning fast in the air, is given in two pictures and reads 0.14 m against 0.16, and his next burpee, his legs misread as he bends down, is one with it: 3 of 5. A small, blurred picture (416 across), the worst of the four; for a sharper video of a fast burpee.",
+          why: "54u: at 8 pictures a second his third jump, 5.8 to 6.1 s, turning fast in the air, is given in two pictures and reads 0.14 m against 0.16, and he is told to jump: 3 of 4. On the phone's own reading all four count at 8 a second too. A small, blurred picture (416 across), the worst of the four; for a sharper video of a fast burpee.",
         },
       },
     },
@@ -5044,7 +5044,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-28 (54u; Kd's crossfit/Bar-Facing Burpee2): the one man side on to the phone, small in an upright picture, a grey T-shirt and dark shorts, a bar " +
       "with green plates end-on, a purple gym wall, words under him. Fast, never upright between two: over the bar 2.0 s, chest on the floor 3.0, over 4.0; " +
-      "4.9 and 5.9; 6.9 and 7.9; 8.9 and 9.9; 10.8 and 11.9, over the bar as the video ends: five. Played from 1.9 s: he is already going down as it begins. " +
+      "4.9 and 5.9; 6.9 and 7.9; 8.9 and 9.9; landing 10.1: four. Played from 1.9 to 10.15 s: he is already going down as the video " +
+      "begins, and it ends with him in the air over a fifth. " +
       "The model finds nobody in one picture, 6.77 s, so it sets no number.",
   },
   {
