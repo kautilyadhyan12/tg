@@ -80,7 +80,7 @@
         },
         {
           "id": "too_heavy",
-          "says": "Weight too heavy, so your shoulders take over. Choose one you can control for every rep."
+          "says": "Weight too heavy, so your reps get short. Choose one you can control for every rep."
         },
         {
           "id": "partial_range",
@@ -108,7 +108,7 @@
         },
         {
           "id": "weights_drop",
-          "says": "Weight drops back fast, a common way to hurt your shoulders. Take 2 to 3 seconds to open your arms."
+          "says": "Weight drops back fast, which strains your shoulders. Take 2 to 3 seconds to open your arms."
         }
       ],
       "cautions": [

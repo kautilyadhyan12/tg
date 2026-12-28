@@ -4247,7 +4247,11 @@ front. Reported: two flies under 3 s with no whole rep. With one flyer every lin
 - **What every movement gets:** a drive may read how far apart two parts are (`drive.measure` "hands apart"; its stillness 0.05 of a trunk, `stillWidth`),
   never the hips' own line, which only a turn changes; and a body measure, **the straighter elbow** (`STRAIGHTER_ELBOW`): of two arms pushing one
   machine's handles, the near one points at the lens and its reading comes and goes on the picture, nearly 60 degrees more bent than the far arm's when
-  it comes, which threw the middle of the two and cut one press in two. Where the picture gives neither, the middle of both in 3D.
+  it comes, which threw the middle of the two and cut one press in two. Where the picture gives neither, the middle of both in 3D. **No reading while
+  the likely straighter arm is lost for a moment** (`straighterNow`, round one, 2026-12-28): the far arm, still straight, went unread on the way back, the near one read
+  105 where it had read 162, and one press ended and another began: Press3 counted 4 or 5 of its 3 in 14 of 20 copies of the phone's reading with every point shaken
+  1 cm, and 4 with the phone 8 degrees or more further round. So nothing is read, for at most 0.4 s, where the elbow read bends 10 degrees or more below what was
+  read just before and the arm unread was itself that much straighter then, or still lies so in 3D. The other movements do not read it.
 - **The fly is counted from how far apart the hands are,** from open (2.12 to 2.39 trunks) to together (0.32 to 0.35): standing ready, the hands 1.5
   apart or more, the forearms level and the elbows nearly straight; **depth** 1 trunk and **hands together** within 0.9 ("Bring the handles together to
   count."). Another movement, silent: the elbows opening 15 or more (a press), the upper arms past 105 or the forearms past 120 (a dumbbell fly on a
@@ -4268,11 +4272,17 @@ front. Reported: two flies under 3 s with no whole rep. With one flyer every lin
   0 on the nine videos, as filmed and under every held replay; the curl tells one, done twice as slowly, "Curl all the way up to count." (written on it).
   The phone's own reading of the nine (Kd's phone, 306 s, `phone-test --kind machine`, kept by `keep-phone-points`) counts and says what the laptop's does
   under both files.
+- **Shaken and turned** (round one; `test/helpers/shakenAndTurned.ts`, held by `machineChestProof.test.ts`): with every point shaken 1 cm afresh, 40 draws of the laptop's reading
+  and 40 of the phone's for each presser, and with the phone 6 to 18 degrees further round either way, no press is counted twice; the first of Press2's four is
+  lost in 3 of 40 and at most turns (he rests 0.7 s before it, his far arm hidden). The fly counts its 3 in 20 draws of each reading.
 - **The form score:** every proper set scores 100, as filmed and under every replay that sets numbers; the rooms are the least the rule gives.
 - **Limits, in plain sight:** the fly counts from in front only and the press from in front and a little to one side, where each one's picture shows
   the phone; from the side a fly and a press are one arm going out and back, so neither begins; almost straight in front the arms point at the lens and a press counts nothing. A pec deck with
   pads for the forearms, the elbows square, is not counted: the page says so. One arm at a time is not counted. The fly rests on one man. A seated row
-  is the press's arm movement begun from the other end: 54o-i measures the two against each other.
+  is the press's arm movement begun from the other end: 54o-i measures the two against each other. The fly's phone may stand about 30 degrees off facing: turned further to one side
+  its open hands are read in 3D only and no rep begins (3 counted at 12 degrees more than filmed, 2 at 14, none from 16; the other way 3 still at 40). A press with the hands nearer than about 31 cm or
+  wider than about 75 (0.7 and 1.7 of a trunk of 44 cm) counts nothing and is told nothing. After a full first rep, reps that stop well short of the start run together and are told nothing, as in
+  every movement (the matcher's quarter rule): a press 25 degrees or more short of the chest, a fly 0.5 of a trunk or more short of open.
 **As built, the push press and the jerks (54s-i, 2026-12-11; `rulings/2026-12-11-54s-i.md`).** Kd's Barbell Push Press, Kettlebell
 Push Press, Barbell Push Jerk and Barbell Split Jerk folders, four exercises on one movement of their own (`movements/push-press.json`),
 each a camera file of its research file's every mistake with its how-to (voice lines version 18 with the curls' elbows correction, Kd's recording): the Barbell Push
@@ -6489,7 +6499,7 @@ with `--write`, and add it to one of the three `quality*Proof.test.ts` files (a 
 | the same under the 14 held replays, 3,010 runs | 2,951 the same score, 3,000 within 5 points; 2 under 80, one kettlebell lunge whose video begins in the middle of a step |
 | each person left out of the numbers | the same lines hold |
 | the last rep of six or more drawn three tenths less deep | its Range falls in 54 of 59 sets |
-| drawn two and a half times as fast | its Tempo falls in 71 of 82; in 72 of 85 since the machine fly and press (54n-iii): where a set's own reps take 1.2 to 1.6 s, one drawn so fast is read as long as 0.63 of its pace, which a proper rep may take, and loses nothing |
+| drawn two and a half times as fast | its Tempo falls in 71 of 82, and in 73 of 85 since the machine fly and press (54n-iii). The fly's does not: his own reps take 1.2 to 1.6 s, and the fast one is read as 0.63 of his pace, which a proper rep may take |
 | every rep from the fourth on held 2 s at its furthest (the bar rested on the floor, a squat paused) | the first three lose nothing, no set under 90 |
 | the elbows drawn swinging in a set's second half | the strict reps lose nothing; Stability falls where the swing goes far enough |
 | 161 proper sets done four times over | 95 or more in over 98 of 100; under 90 only the video that jumps |

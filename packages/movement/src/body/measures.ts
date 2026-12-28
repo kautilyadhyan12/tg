@@ -710,6 +710,12 @@ const HIGHER_HOLD = 500;
  *  tens of degrees below her bell's arm (54 to 67 from hanging, her bell's arm 166 to 178, Kettlebell Push Press2). */
 const HIGHER_GAP = 10;
 
+/** How long a straighter arm gone unread holds its place (`BodyMeasures.straighterNow`), ms: less than the half second a rep whose
+ *  drive goes unread is waited for (matcher.ts `lost`), so what holds a rep never ends it. */
+const STRAIGHTER_HOLD = 400;
+/** How much more bent the elbow read instead must be for that hold, degrees: as `HIGHER_GAP`. */
+const STRAIGHTER_GAP = 10;
+
 export interface MeasuredBody {
   readonly t: number;
   /** The body's own lengths, metres, the middle of the last minute (the leg only while straight; `own`); null while unknown. */
@@ -906,6 +912,10 @@ export class BodyMeasures {
   private lastT: number | null = null;
   /** The arm last read as the higher one, when, and how high (`higherNow`). */
   private higherLast: { readonly side: number; readonly t: number; readonly at: number } | null = null;
+  /** Each arm's elbow as the picture last gave it, and when (`straighterNow`). */
+  private elbowsLast: ({ readonly t: number; readonly at: number } | null)[] = ARMS.map(() => null);
+  /** The straighter elbow as given on the picture over the last `STRAIGHTER_HOLD` (`straighterNow`). */
+  private straighterGiven: { readonly t: number; readonly at: number }[] = [];
   private lengths = new Map<number, Memory>();
   private readonly flatFloor = new Floor();
   private readonly worldFloor = new Floor();
@@ -935,11 +945,36 @@ export class BodyMeasures {
     return found;
   }
 
+  /** The straighter elbow (`straighterElbow`), no reading while the arm that is likely the straighter goes unread for a moment. As a man
+   *  let a machine's handles back, his far arm, still straight, went unread on the picture, and the near one, pointing at the phone, read
+   *  105 where the far had read 162; the far came back at 145, and one press had ended and another begun (Machine Chest Press3 with every
+   *  point shaken 1 cm, or the phone 8 degrees further round: 4 and 5 counted of his 3; round one, H1). So nothing is read where the
+   *  elbow read bends `STRAIGHTER_GAP` or more below what was read within `STRAIGHTER_HOLD`, and an arm unread now either was itself read
+   *  that much straighter in that time, or still lies that much straighter in 3D. */
+  private straighterNow(t: number, readings: ReadonlyMap<MeasureName, Reading>): Reading {
+    const elbows = ARMS.flatMap((a) => readings.get(a.elbow) ?? []);
+    const found = straighterElbow(elbows);
+    elbows.forEach((r, side) => {
+      if (r.flat !== null && r.world !== null) this.elbowsLast[side] = { t, at: r.flat };
+    });
+    const at = found.flat;
+    if (at === null) return found;
+    const straighter = (x: number | null): boolean => x !== null && x > at + STRAIGHTER_GAP;
+    this.straighterGiven = this.straighterGiven.filter((g) => t - g.t <= STRAIGHTER_HOLD);
+    const wasRead = this.elbowsLast.some((last) => last !== null && last.t < t && t - last.t <= STRAIGHTER_HOLD && straighter(last.at));
+    const stillLies = this.straighterGiven.some((g) => straighter(g.at)) && elbows.some((r) => r.flat === null && straighter(r.world));
+    if (wasRead || stillLies) return { flat: null, world: null, shown: null, off: null };
+    this.straighterGiven.push({ t, at });
+    return found;
+  }
+
   next(body: SteadyBody): MeasuredBody {
     const { t, aspect, size: perMetre, points, fresh } = body;
     const limits = this.limits;
     if (fresh || (this.lastT !== null && t < this.lastT)) {
       this.higherLast = null;
+      this.elbowsLast = ARMS.map(() => null);
+      this.straighterGiven = [];
       this.lengths = new Map();
       this.flatFloor.reset();
       this.worldFloor.reset();
@@ -1024,7 +1059,7 @@ export class BodyMeasures {
     const none: Reading = { flat: null, world: null, shown: null, off: null };
     readings.set("higher upper arm lean", higher?.lean ?? none);
     readings.set("higher arm elbow", higher?.elbow ?? none);
-    readings.set("straighter elbow", straighterElbow(ARMS.flatMap((a) => readings.get(a.elbow) ?? [])));
+    readings.set("straighter elbow", this.straighterNow(t, readings));
     return { t, leg, trunk, onFloor: flatSpace !== null && this.flatFloor.settled, readings, fresh };
   }
 

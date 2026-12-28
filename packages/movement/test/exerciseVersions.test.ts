@@ -23,8 +23,8 @@ const PINS = [
   ["incline_dumbbell_chest_fly", 3, "084b813e477e74492600a4c381616e8086afcd1e48891cb84c8b42999a14a6e4"],
   ["incline_dumbbell_triceps_extension", 4, "43cffdd451888eca7c2cfe60786c0c3552cfd0a3f514705d2a5b578679095eb9"],
   ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
-  ["machine_chest_fly", 1, "1a63e6f95ffd343a82d93298ca7c3c334a2ed331bb4900bd675f1a6b24e66e0a"],
-  ["machine_chest_press", 1, "247cf152dcfd7bbe3d31bb2a941503d6cd4c95097ad1bedaa5fc20fdb09eefd0"],
+  ["machine_chest_fly", 1, "efa1992b9c2e02d03ff894ad54a00ca838ee21655c689f9133ce36f987fa0521"],
+  ["machine_chest_press", 1, "b05d8d17ea37053637c0111fa873617b34cd16eeafe446b0cbf6d6afa5c0257b"],
 ] as const;
 
 describe("each camera file's version is raised whenever it or its movement changes", () => {

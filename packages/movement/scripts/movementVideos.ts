@@ -2371,7 +2371,8 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Press2): from low down at his front right, the handles going up as well as out. Hands at his chest (0 to " +
       "0.7 s), out (1.3 to 2.5), chest (3.5 to 5.0), out (5.6 to 6.4), chest (7.4 to 9.0), out (9.6 to 10.6), chest (11.7 to 13.2), out (13.6 to 14.7) and " +
-      "chest (15.7): four.",
+      "chest (15.7): four. His first is easily lost (round one, L1): he rests 0.7 s before it, his far arm hidden, the near elbow read in 3D alone, 144 falling " +
+      "to 81. As filmed all four count; with every point shaken 1 cm three do in 3 draws of 40, and with the phone 8 degrees or more further round.",
   },
   {
     file: "movement-points/chest_press_machine_3",

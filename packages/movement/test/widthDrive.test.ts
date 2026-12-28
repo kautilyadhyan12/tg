@@ -6,6 +6,8 @@ import { MATCH_LIMITS, MovementMatcher } from "../src/index.js";
 import { checkMovement } from "../src/movement/matcher.js";
 import { proofVideos, readMovement } from "../scripts/movementCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
+import { shaken } from "../scripts/replays.js";
+import { phoneFrames } from "./helpers/shakenAndTurned.js";
 
 const FLY = readMovement("machine-fly");
 const SQUAT = readMovement("squat");
@@ -38,7 +40,7 @@ describe("the straighter elbow", () => {
   const VIDEOS = proofVideos();
   const readOf = (label: string) => VIDEOS.filter((v) => v.video.label.startsWith(label)).flatMap((v) => runOf(v.video).measured).map((m) => {
     const get = (name: "left elbow" | "right elbow" | "both elbows" | "straighter elbow") => m.readings.get(name) ?? { flat: null, world: null, shown: null, off: null };
-    return { left: get("left elbow"), right: get("right elbow"), both: get("both elbows"), straighter: get("straighter elbow") };
+    return { t: m.t, left: get("left elbow"), right: get("right elbow"), both: get("both elbows"), straighter: get("straighter elbow") };
   });
   const read = readOf("chest_press_machine_3");
 
@@ -47,10 +49,21 @@ describe("the straighter elbow", () => {
     // Kd's second press loses both elbows on the picture as his far arm hides, resting with the handles at his chest.
     const neither = readOf("chest_press_machine_2").filter((r) => r.left.flat === null && r.right.flat === null && r.both.world !== null);
     expect([pictured.length > 200, neither.length > 0]).toEqual([true, true]);
-    for (const r of pictured) {
+    const given = pictured.filter((r) => r.straighter.flat !== null);
+    for (const r of given) {
       const best = Math.max(r.left.flat ?? 0, r.right.flat ?? 0);
       expect(r.straighter).toEqual(r.left.flat === best ? r.left : r.right);
     }
+    // Not given only while an arm is unread on the picture (`straighterNow`), and never for as long as a rep is waited for.
+    const held = pictured.filter((r) => r.straighter.flat === null);
+    expect(held.filter((r) => r.straighter.world !== null || (r.left.flat !== null && r.right.flat !== null))).toEqual([]);
+    expect(held.length).toBeGreaterThan(0);
+    let since: number | null = null;
+    const breaks = pictured.map((r) => {
+      since = r.straighter.flat === null ? (since ?? r.t) : null;
+      return since === null ? 0 : r.t - since;
+    });
+    expect(Math.max(...breaks)).toBeLessThan(MATCH_LIMITS.lost - 100);
     for (const r of neither) expect(r.straighter).toEqual(r.both);
   });
 
@@ -58,5 +71,23 @@ describe("the straighter elbow", () => {
     const throws = read.filter((r) => r.left.flat !== null && r.right.flat !== null && Math.abs(r.left.flat - r.right.flat) > 40);
     expect(throws.length).toBeGreaterThan(0);
     for (const r of throws) expect((r.straighter.flat ?? 0) - (r.both.flat ?? 0)).toBeGreaterThan(20);
+  });
+
+  // Round one, H1: the far arm, still straight, unread for a moment on the way back, and the near one read instead: 162, then 105, then 145.
+  it("never falls as no arm bends, from one picture to the next, where the straighter arm is lost for a moment: a press filmed, as the phone read it, and shaken", () => {
+    const videos = VIDEOS.filter((v) => /^chest_press_machine_[123]/.test(v.video.label));
+    expect(videos.length).toBe(3);
+    const falls = videos.flatMap((v) => {
+      const phone = phoneFrames(v.entry) ?? [];
+      return [v.video.frames, phone, ...[1, 2, 3, 4, 5, 6].map((seed) => shaken(0.01)(phone, seed))].map((frames) => {
+        const given = runOf({ ...v.video, frames: [...frames] }).measured.flatMap((m) => {
+          const at = m.readings.get("straighter elbow")?.flat ?? null;
+          return at === null ? [] : [{ t: m.t, at }];
+        });
+        return Math.max(...given.map((g, k) => (k > 0 && g.t - (given[k - 1]?.t ?? 0) <= 100 ? (given[k - 1]?.at ?? 0) - g.at : 0)));
+      });
+    });
+    expect(falls.length).toBe(24);
+    expect(falls.filter((fall) => fall > 25)).toEqual([]);
   });
 });

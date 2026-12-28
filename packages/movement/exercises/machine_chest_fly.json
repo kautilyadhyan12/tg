@@ -35,7 +35,7 @@
       "name": "Arms locked straight",
       "source": "Research file, \"Multi-Gym Chest Fly (Pec Deck / Butterfly)\": \"Locking your elbows straight on the handle version. This stresses the elbow and biceps tendon.\"",
       "camera": "not checked",
-      "why": "Kd's proper machine flyer reads his open elbows at 173 to 180 degrees on the picture, as straight as locked ones would read: no line parts them."
+      "why": "Kd's proper machine flyer, a soft bend in both elbows, reads 168 to 180 degrees on the picture in his left with the arms open and 143 to 158 in his right: his left reads as a locked one would, so no line parts them."
     },
     {
       "id": "slams_handles",

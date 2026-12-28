@@ -5,13 +5,16 @@
 //   - Real reps turned round part way: far enough counts, short of it is told how to make it count.
 //   - Real sets done three and four times as slowly: one rep stays one.
 //   - Every video of both, as the phone's own pose model read it (test/phone-points): counted and said as the laptop's reading is.
+//   - The laptop's and the phone's readings with every point shaken 1 cm, twenty draws of each, and with the phone further round: no rep
+//     is ever counted as two (round one, H1: one draw a video, and a phone that never turns, had let it by).
 import { describe, expect, it } from "vitest";
-import type { Movement, MovementFrame } from "@app/shared/movement";
+import { KP, type Movement, type MovementFrame } from "@app/shared/movement";
 import { LEAD_IN, proofVideos, readExercise, readMovement, replayTables, runMovement, type ProofVideo } from "../scripts/movementCheck.js";
-import { REPLAYS } from "../scripts/replays.js";
+import { REPLAYS, shaken } from "../scripts/replays.js";
 import { asWritten, phoneTable } from "../scripts/phoneCounts.js";
 import { MOVEMENT_VIDEOS, forMovement, labelOf } from "../scripts/movementVideos.js";
 import { turnedRound } from "./helpers/flies.js";
+import { phoneFrames, turnedBy } from "./helpers/shakenAndTurned.js";
 
 const FLY = readMovement("machine-fly");
 const PRESS = readMovement("machine-press");
@@ -48,6 +51,49 @@ describe("under every replay that must hold", () => {
       ["chest_press_machine_2", 3, 4, []],
       ["chest_press_machine_3 6-15.15 s", 3, 3, []],
     ]);
+  });
+});
+
+describe("one rep never counts as two, the worst thing: shaken, and the phone further round", () => {
+  /** How many reps fewer than by eye a set may give, and in how many of its draws: Kd's second presser rests 0.7 s before his first press,
+   *  his far arm hidden, and that one press is lost now and then (round one, L1). */
+  const MISSED: Readonly<Record<string, number>> = { chest_press_machine_2: 4 };
+
+  it.each(SETS)("%s, every point shaken 1 cm afresh, twenty draws of the laptop's reading and twenty of the phone's: its own count", (label, own, _other, v) => {
+    const phone = phoneFrames(v.entry);
+    expect(phone).not.toBeNull();
+    const counts = [v.video.frames, phone ?? []].flatMap((frames) => Array.from({ length: 20 }, (_, k) => runMovement(own, { ...v.video, frames: shaken(0.01)(frames, k + 1) }).count));
+    const eye = v.entry.reps ?? 0;
+    expect(counts.filter((n) => n > eye)).toEqual([]);
+    const fewer = counts.filter((n) => n < eye);
+    expect([fewer.length <= (MISSED[label] ?? 0), fewer.filter((n) => n < eye - 1)]).toEqual([true, []]);
+  });
+
+  it.each(SETS)("%s, the phone 8 to 16 degrees further round, either way: never more than by eye", (_label, own, _other, v) => {
+    const counts = [-16, -12, -8, 8, 10, 12, 14, 16].flatMap((degrees) => [v.video.frames, phoneFrames(v.entry) ?? []].map((frames) => runMovement(own, { ...v.video, frames: turnedBy(frames, degrees) }).count));
+    expect(counts.filter((n) => n > (v.entry.reps ?? 0))).toEqual([]);
+    // One way at least each still counts by eye, or all but the first of the second presser's.
+    expect(Math.max(...counts)).toBeGreaterThanOrEqual((v.entry.reps ?? 0) - 1);
+  });
+
+  it("the arm that reads straighter lost for a tenth of a second anywhere on the way back: its own count", () => {
+    const presses = SETS.filter(([, own]) => own === PRESS);
+    const lost = presses.flatMap(([label, own, , v]) =>
+      runMovement(own, v.video)
+        .reps.filter((r) => r.verdict === "counted")
+        .flatMap((r) =>
+          [KP.left_elbow, KP.right_elbow].flatMap((elbow) =>
+            [0.1, 0.3, 0.5, 0.7, 0.9].map((share) => {
+              const bottom = (r.bottom ?? r.end) - LEAD_IN;
+              const at = bottom + share * (r.end - LEAD_IN - bottom);
+              const frames = v.video.frames.map((f) => (f.t < at || f.t > at + 100 ? f : { ...f, people: f.people.map((p) => ({ ...p, points: p.points.map((q, i): typeof q => (i === elbow ? [q[0], q[1], q[2], 0, 0] : q)) })) }));
+              return { label, elbow, share, eye: v.entry.reps, count: runMovement(own, { ...v.video, frames }).count };
+            }),
+          ),
+        ),
+    );
+    expect(lost.length).toBe(90);
+    expect(lost.filter((x) => x.count !== x.eye)).toEqual([]);
   });
 });
 

@@ -54,7 +54,7 @@
         "Breathe out and push the handles forward smoothly until your arms are almost straight.",
         "Squeeze your chest for a second.",
         "Breathe in and let the handles come back slowly, for 2 to 3 seconds.",
-        "Stop when you feel a stretch across your chest. Start the next rep before the weights touch down."
+        "Stop when the handles are level with your chest and you feel a stretch. Start the next rep before the weights touch down."
       ],
       "mistakes": [
         {
@@ -75,7 +75,7 @@
         },
         {
           "id": "arms_too_far_back",
-          "says": "Handles come too far back, which overstretches your shoulders. Stop when you feel a stretch in your chest."
+          "says": "Handles come too far back, which overstretches your shoulders. Stop when they are level with your chest."
         },
         {
           "id": "back_or_hips_off_pad",

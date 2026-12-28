@@ -61,7 +61,7 @@
         ]
       },
       "atLeast": 0.7,
-      "from": "Both hands seen, about the shoulders' width apart or more (not fitted): the pressers' read 0.83 to 1.76 at the chest, a machine fly's as they meet 0.53 at the most. Unseen, side on, nothing begins: there a fly is one arm going out and back, as a press is."
+      "from": "Both hands seen, about the shoulders' width apart or more (not fitted): the pressers' read 0.64 to 1.70 at the chest, 0.76 or more in 95 of 100 pictures of each; a machine fly's as they meet 0.53 at the most. Unseen, side on, nothing begins: there a fly is one arm going out and back, as a press is."
     },
     {
       "read": {
@@ -109,7 +109,7 @@
       },
       "short": "Push until your arms are almost straight to count.",
       "unseen": "Keep your upper body in view.",
-      "from": "Set by movement-check from the form standard, 125 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 158.01."
+      "from": "Set by movement-check from the form standard, 125 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 158.16."
     },
     {
       "name": "arms come up",
@@ -128,7 +128,7 @@
         "room": "none",
         "source": "Not fitted: a press stopped short, the elbows opened as far as a rep that tried (31 degrees of the depth's 41), has brought the upper arms up about 20, in step with a full press's least, 45.8 over 56. Half way between that and an elbow opened with the upper arm still, 0 (a triceps extension, a curl let down), so a short press is still told so."
       },
-      "from": "Set by movement-check from its standard, 10 (its source beside it), used as it is. The people's furthest rep reads 45.80."
+      "from": "Set by movement-check from its standard, 10 (its source beside it), used as it is. The people's furthest rep reads 47.81."
     },
     {
       "name": "hands stay up",
@@ -224,7 +224,7 @@
         "room": "none",
         "source": "Not fitted: standing ready's own line. A lifter caught a clean in a squat, his thighs level, and stood up with the bar at his shoulders: his thighs read 0 to 30 as he stood."
       },
-      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 60.18."
+      "from": "Set by movement-check from its standard, 30 (its source beside it), used as it is. The people's furthest rep reads 59.99."
     },
     {
       "name": "trunk still",
@@ -257,9 +257,9 @@
       "standard": {
         "at": 0.5,
         "room": "none",
-        "source": "Not fitted: the bench press's half second; the quickest machine press takes 1.67 s from half way out to back."
+        "source": "Not fitted: the bench press's half second; the pressers' quickest takes 1.50 s as it is counted."
       },
-      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.67."
+      "from": "Set by movement-check from its standard, 0.5 (its source beside it), used as it is. The people's furthest rep reads 1.80."
     }
   ],
   "quality": {
@@ -271,7 +271,7 @@
       "room": 0.1,
       "said": "Handles not back to your chest",
       "next": "Bring the handles back to your chest every time.",
-      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.02 of where their set's first ones did, as a share of how far they go (45 reps of 2 sets), never under 0.1."
+      "from": "Set by quality-check: 95 in 100 proper reps with another after them come back to within 0.01 of where their set's first ones did, as a share of how far they go (36 reps of 2 sets), never under 0.1."
     },
     "tempo": {
       "full": 0.6,
@@ -284,7 +284,7 @@
         "room": 0.45,
         "said": "Back moved",
         "next": "Keep your back flat against the pad.",
-        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.15 of the rule's line or less (63 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
+        "from": "Set by quality-check: 99 in 100 proper reps pass their set's other reps by 0.18 of the rule's line or less (63 reps of 2 sets), never under 0.45, what 99 in 100 of every movement's rules' reps stay within."
       }
     ]
   }
