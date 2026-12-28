@@ -968,10 +968,6 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 .c-btn-ghost { color: var(--t2); }
 .c-btn-lg { height: 48px; padding: 0 24px; font-size: 15px; }
 .c-btn-sm { height: 40px; padding: 0 16px; font-size: 14px; }
-/* Two big buttons side by side on the smallest phone: room for their words. */
-@media (max-width: 319px) {
-  .c-btn-lg { padding: 0 12px; }
-}
 /* The smallest: a row of actions under one name in a list (still 44 px tall on a phone). */
 .c-btn-xs { height: 36px; padding: 0 12px; font-size: 14px; }
 /* An action written as a word, with no box: a time slot's Edit and Cancel, Add time slot.
