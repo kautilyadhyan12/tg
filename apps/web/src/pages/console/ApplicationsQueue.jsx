@@ -10,6 +10,7 @@ import {
   waitingCountLabel,
   waitingForLabel,
 } from './consoleView';
+import { avatarClass } from './personTone';
 
 // WHO IS WAITING TO JOIN — the front desk's half of the door (Kd ruling
 // 2026-08-19: typing a code applies, it does not join).
@@ -85,7 +86,7 @@ function ApplicantRow({ applicant, busy, readOnly, onConfirm, onReject }) {
       data-testid="applicant-row"
     >
       <div className="flex items-start gap-3 flex-1 min-w-0">
-        <span className="c-avatar c-avatar-sm c-avatar-md flex-shrink-0" aria-hidden="true">
+        <span className={avatarClass(applicant.displayName, 'c-avatar-sm c-avatar-md flex-shrink-0')} aria-hidden="true">
           {initialsOf(applicant.displayName)}
         </span>
         <div className="flex flex-col gap-0.5 flex-1 min-w-0">

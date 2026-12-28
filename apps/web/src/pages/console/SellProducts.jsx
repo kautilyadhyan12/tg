@@ -260,7 +260,7 @@ export default function SellProducts({ gymId, country = null, page, locked, lock
       ) : (
         <ul className="list-none m-0 p-0 flex flex-col gap-2">
           {page.products.map((product) => (
-            <li key={product.id} className="flex flex-col gap-3 px-4 py-3" style={{ border: '1px solid var(--line)', borderRadius: 14 }} data-testid="product-row">
+            <li key={product.id} className="flex flex-col gap-3 px-4 py-3" style={{ background: 'var(--inner)', borderRadius: 16 }} data-testid="product-row">
               <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                 <div className="flex flex-col min-w-0">
                   <p className="c-s15 c-w6 c-t1 m-0">{product.name}</p>

@@ -748,7 +748,7 @@ export default function MemberCard({ gymId, gym, entryId, name, readOnly, checkE
           {box.canRemove ? (
             <button
               type="button"
-              className={SMALL}
+              className="c-btn c-btn-d c-btn-sm"
               onClick={() => {
                 setDone(null);
                 setOpen('remove');

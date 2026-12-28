@@ -18,6 +18,11 @@ permission a page has stays.
   page, and its look and words from `kit3.css` and the word list (`Main`, spec §17.11), until
   V0-d draws it.
 
+**Since 33b (2026-12-28) the boxes, buttons, colours and statuses are the new look's** (spec §17.12):
+`docs/design/console-sweep/approved-look.html` is its picture and `/console-kit`, on a local copy, its pieces working.
+These boards still give a page's layout, order and words; where a board draws an outline, a plain-word status or a
+browser's own list, dot or tick, the new piece stands in its place.
+
 | Board | What it shows | Built in |
 |---|---|---|
 | `Main` | The eight rules, the building blocks, the word list | V1-c (the blocks) |

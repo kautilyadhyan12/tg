@@ -37,6 +37,7 @@ import { saidPlace } from './saidPlace';
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // The gym's Events, for staff (ROADMAP 19c-i, 19c-ii; spec Part 3 §15.4): add an event with
 // its day, time, place, places and a poster; edit it; cancel or un-cancel it; see who is
@@ -331,12 +332,12 @@ function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, a
             </button>
           ) : null}
           {canChange && !event.cancelled ? (
-            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm sm:ml-auto" aria-label={`Cancel ${event.name}`}>
+            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm sm:ml-auto" aria-label={`Cancel ${event.name}`}>
               Cancel event
             </button>
           ) : null}
           {canRemovePoster ? (
-            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm sm:ml-auto" aria-label={`Remove the poster from ${event.name}`}>
+            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm sm:ml-auto" aria-label={`Remove the poster from ${event.name}`}>
               Remove poster
             </button>
           ) : null}
@@ -572,7 +573,7 @@ export default function Events() {
 
           {list !== null && list.coming.length === 0 && saidIn('coming') === null ? (
             <section className="c-card p-5 md:p-6">
-              <p className="c-s15 c-t2">{readOnly ? 'No events coming up.' : 'No events coming up. Add your first one with Add event.'}</p>
+              <EmptyPage page="events" words={readOnly ? 'No events coming up.' : 'No events coming up. Add your first one with Add event.'} />
             </section>
           ) : null}
 

@@ -313,7 +313,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                     {g.gets < g.size ? <p className="c-s14 c-t2">{gw.newer(g)}</p> : null}
                   </div>
                   {!readOnly && asking !== g.audienceId ? (
-                    <button type="button" onClick={() => setAsking(g.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+                    <button type="button" onClick={() => setAsking(g.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
                       {gw.stop}
                     </button>
                   ) : null}
@@ -337,7 +337,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
           <div className="flex items-center justify-between gap-3">
             <h3 className="c-s15 c-w6 c-t1">{gw.chosen(given.members.length)}</h3>
             {!readOnly && given.members.length > 1 && asking !== 'members' ? (
-              <button type="button" onClick={() => setAsking('members')} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+              <button type="button" onClick={() => setAsking('members')} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
                 {gw.stopAll}
               </button>
             ) : null}
@@ -359,7 +359,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                     {m.instead !== null ? <p className="c-s14 c-t2">{gw.instead(m.instead)}</p> : null}
                   </div>
                   {!readOnly && asking !== m.audienceId ? (
-                    <button type="button" onClick={() => setAsking(m.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+                    <button type="button" onClick={() => setAsking(m.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
                       {gw.stop}
                     </button>
                   ) : null}

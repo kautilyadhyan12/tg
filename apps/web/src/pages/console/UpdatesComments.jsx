@@ -26,6 +26,7 @@ import {
 import PostReactions from './PostReactions';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
+import { avatarClass } from './personTone';
 
 // A POST'S COMMENTS, AS STAFF READ THEM (ROADMAP Stage 5 17e-ii; spec Part 3 §15.2), and the reported
 // comments at the top of the page. `posts.manage`'s; the server refuses anyone else.
@@ -128,7 +129,7 @@ function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, wher
         </Link>
       ) : null}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="c-avatar" style={{ width: 32, height: 32, fontSize: 14 }} aria-hidden="true">
+        <span className={avatarClass(authorName(comment, gymName))} style={{ width: 32, height: 32, borderRadius: 12, fontSize: 14 }} aria-hidden="true">
           {authorInitials(comment, gymName)}
         </span>
         <span className="min-w-0 flex-grow">
@@ -180,12 +181,12 @@ function CommentRow({ gymId, gymName, post, comment, words, readOnly, busy, wher
                   Reply
                 </button>
               ) : null}
-              <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+              <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
                 <Trash2 aria-hidden="true" className="w-4 h-4" />
                 {comment.parentId === null ? 'Remove comment' : 'Remove reply'}
               </button>
               {canStop && !comment.authorStopped ? (
-                <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+                <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
                   <UserX aria-hidden="true" className="w-4 h-4" />
                   Stop posting and commenting
                 </button>
@@ -476,7 +477,7 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="c-avatar" style={{ width: 40, height: 40, fontSize: 14 }} aria-hidden="true">
+        <span className={avatarClass(authorName(comment, gymName), 'c-avatar-sm')} aria-hidden="true">
           {authorInitials(comment, gymName)}
         </span>
         <span className="min-w-0 flex-grow" style={{ flexBasis: 160 }}>
@@ -507,12 +508,12 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
             <Check aria-hidden="true" className="w-4 h-4" />
             Keep comment
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             {box.confirm}
           </button>
           {canStop && !comment.authorStopped ? (
-            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+            <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
               <UserX aria-hidden="true" className="w-4 h-4" />
               Stop posting and commenting
             </button>

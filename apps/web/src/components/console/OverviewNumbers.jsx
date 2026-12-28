@@ -15,6 +15,7 @@ import {
   numbersState,
   previewPeople,
 } from '../../pages/console/overviewView';
+import { avatarClass } from '../../pages/console/personTone';
 
 // WHO IS TURNING UP, on Overview (Part 3 §4.1; V5-a, board `Overview`): today's check-ins with
 // each person's times, and visits a week for the last 8 weeks with how many different people
@@ -69,7 +70,7 @@ function PersonRow({ person, timezone, clockFormat }) {
   const chips = personTimes(person, { timezone, clockFormat });
   return (
     <div className="c-ov-line" data-testid="checkin-person">
-      <span className="c-avatar c-avatar-sm" aria-hidden="true">
+      <span className={avatarClass(person.displayName, 'c-avatar-sm')} aria-hidden="true">
         {initials(person.displayName)}
       </span>
       <span className="c-s15 c-w5 c-t1 c-ell" style={{ flex: '1 1 120px', minWidth: 0 }}>

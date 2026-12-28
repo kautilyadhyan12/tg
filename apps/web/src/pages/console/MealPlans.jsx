@@ -16,6 +16,7 @@ import {
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // PLANS: the meal plans a gym gives its members (ROADMAP Stage 2 24a-i; spec Part 6 §16.6), the Meal
 // plans tab of Fitness plans (Run plans beside it, 24c: `RunPlans.jsx`). The
@@ -160,7 +161,7 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
           {!state.loading && plans === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
           {plans !== null && plans.length === 0 && !adding ? (
             <section className="c-card p-5 md:p-6">
-              <p className="c-s15 c-t2">{readOnly ? 'No meal plans yet.' : PLAN_WORDS.none}</p>
+              <EmptyPage page="plans" words={readOnly ? 'No meal plans yet.' : PLAN_WORDS.none} />
             </section>
           ) : null}
           {plans !== null && plans.length > 0 ? (
@@ -204,7 +205,7 @@ function MealCard({ meal, at, dayName, readOnly, busy, onChange, onRemove, askin
             <button type="button" onClick={() => onChange(at)} disabled={busy} className="c-btn c-btn-s c-btn-sm" aria-label={`Change ${name}`}>
               Change
             </button>
-            <button type="button" onClick={() => onAsk(at)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm" aria-label={`Remove ${name}`}>
+            <button type="button" onClick={() => onAsk(at)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm" aria-label={`Remove ${name}`}>
               Remove
             </button>
           </div>
@@ -512,7 +513,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                 say(null);
                 setOpen({ kind: 'delete' });
               })}
-              className="c-btn c-btn-quiet c-btn-sm"
+              className="c-btn c-btn-quiet c-btn-away c-btn-sm"
             >
               <Trash2 aria-hidden="true" className="w-4 h-4" />
               Delete

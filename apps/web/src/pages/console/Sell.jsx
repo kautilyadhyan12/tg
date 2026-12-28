@@ -63,6 +63,7 @@ import {
   saleVoidedWords,
   voidSaleQuestion,
 } from './sellView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // SELL (spec Part 3 §14.3; ROADMAP 18b-i, 18b-ii-a): the desk's register. Staff pick what
 // is sold, who it is for, a discount if there is one, and how it was paid, and press once. Where
@@ -605,7 +606,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
         {empty ? (
           <>
             <h2 className="c-h2">Products</h2>
-            <p className="c-s15 c-t2 m-0">You have no products yet. Add what you sell at the desk, such as water or a towel, and it appears here.</p>
+            <EmptyPage page="sell" words="You have no products yet. Add what you sell at the desk, such as water or a towel, and it appears here." />
             {canAdd ? (
               <button type="button" className="c-btn c-btn-p c-btn-lg self-start" disabled={locked} onClick={onAddProduct}>
                 Add your first product

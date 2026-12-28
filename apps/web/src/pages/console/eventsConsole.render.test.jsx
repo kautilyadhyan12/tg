@@ -153,7 +153,8 @@ describe('the page', () => {
   it('says so when nothing is coming, and keeps past events behind a button, unchangeable', async () => {
     svc.list.mockResolvedValue(listOf([], { past: [event('old', 'Summer Fair', { startsAt: '2026-08-01T09:00:00.000Z', endsAt: '2026-08-01T12:00:00.000Z' })], pastTotal: 1 }));
     open();
-    expect(await screen.findByText('No events coming up. Add your first one with Add event.')).toBeTruthy();
+    expect(await screen.findByText('No events coming up.')).toBeTruthy();
+    expect(screen.getByText('Add your first one with Add event.')).toBeTruthy();
     expect(cards()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Past events (1)' }));
     expect(screen.getByText("Events that have ended. Your members no longer see them, and they can't be changed.")).toBeTruthy();

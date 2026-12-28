@@ -24,6 +24,7 @@ import {
   pageLine,
   rowTag,
 } from './leaderboardStaffView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // The gym's leaderboard, for staff (ROADMAP 19a-iii; spec Part 3 §15.5): everyone with a
 // number by full name, the people members do not see marked with the reason; a person's
@@ -349,7 +350,7 @@ export default function Leaderboard() {
 
               {board.rows.length === 0 ? (
                 <section className="c-card p-5 md:p-6">
-                  <p className="c-s15 c-t2">{emptyLine(board)}</p>
+                  <EmptyPage page="leaderboard" words={emptyLine(board)} />
                 </section>
               ) : (
                 <section className="c-card overflow-hidden">
@@ -376,7 +377,7 @@ export default function Leaderboard() {
                     {board.rows.map((r, i) => {
                       const said = rowTag(r, board);
                       return (
-                      <li key={r.userId} className={`${i > 0 ? 'border-t' : 'lg:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
+                      <li key={r.userId} className={`c-lit ${i > 0 ? 'border-t' : 'lg:border-t'}${i >= ROWS_FIRST && !all ? ' c-lb-later' : ''}`} style={{ borderColor: 'var(--line)' }}>
                         <button
                           type="button"
                           data-testid="board-row"
@@ -384,8 +385,7 @@ export default function Leaderboard() {
                             setNotice(null);
                             setOpen(r);
                           }}
-                          className="c-board-grid grid w-full text-left min-h-11 px-4 md:px-5 py-3"
-                          style={r.hidden !== null ? { opacity: 0.62 } : undefined}
+                          className={`c-board-grid grid w-full text-left min-h-11 px-4 md:px-5 py-3${r.hidden !== null ? ' c-board-hid' : ''}`}
                         >
                           <span className="c-s15 c-w6 c-num c-t1" style={{ gridArea: 'place' }}>
                             {r.place === null ? '—' : ordinal(r.place)}
