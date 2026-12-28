@@ -58,7 +58,9 @@ line, next to the model and effort. When in doubt, the bigger size.
    **An exercise job, in either exercise folder** (Kd, 2026-12-27, `rulings/2026-12-27-exercise-list.md`): before its
    plan the terminal takes the newest `master` and reads the rulings and handoffs merged since its folder's last job.
    Beside the ten lines the plan shows Kd the list of spec Part 2 §12.4, "What every finished camera exercise has", as a
-   small table, each part marked done or planned.
+   small table, each part marked done, planned or left to the page job. **It is a camera job or a page job, never both**
+   (Kd, 2026-12-28, `rulings/2026-12-28-camera-and-page-jobs.md`; §4 "Exercises"), and its plan and its last message each say how many
+   exercises wait for their page, by name (`apps/mobile/test/waitingForPage.ts`).
 2. **Kd says go.** No code before that. If he answers a different question than the one
    asked, ask again in one line; never treat a musing as a ruling and never treat your
    own suggestion as his decision.
@@ -395,7 +397,15 @@ exercise is done when it passes the proof table (spec §12.5) and its generated 
 its own rules, and it has every part of the list in spec Part 2 §12.4, "What every finished camera exercise has",
 which GitHub checks (`finishedExercise.test.ts`); a job in ANY folder that gives exercises something new adds its line to
 that list, and to that check where a test can see it, in the same pull request (Kd, 2026-12-27,
-`rulings/2026-12-27-exercise-list.md`). One that does not pass is published as "count by hand". Kd tries one
+`rulings/2026-12-27-exercise-list.md`). **Two kinds of job make that list, never one job both** (Kd, 2026-12-28,
+`rulings/2026-12-28-camera-and-page-jobs.md`). A camera job is the camera's work alone: the movement and its numbers, the proof, the
+phone's own reading of the videos, the form score and the report's words, the coach's voice, the exercise's line in the app, and
+a short look on the phone that each new exercise's camera screen opens. It makes no Library page, picture or clip: it names each
+of its exercises in `apps/mobile/test/waitingForPage.ts` (a hold, which has no camera file, by its line's `key`), with the free
+exercise of a movement it brings. A page job makes the
+page, pictures and clip of the exercises that wait, as many as Kd says, when he says; it marks the free exercise, takes each off
+that list, and walks every one on the phone as the list of §12.4 says. No member can open an exercise that waits, and GitHub is
+red for a camera file with no page that is not named there, and for one named there that has a page. An exercise that does not pass the proof is published as "count by hand". Kd tries one
 exercise of each kind of movement on the phone, never each exercise. The coach's lines are
 in proper coaching language; one that says how the member did (a correction, "Good form") plays only for what the
 camera has just seen, while encouragement and how to do the exercise may go by the clock, and a line heard every set has

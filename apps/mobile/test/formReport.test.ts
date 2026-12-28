@@ -46,12 +46,12 @@ const setOf = (q: RepNumbers | null, over: Partial<FormSet> = {}): FormSet => ({
   numbers: q,
   ...over,
 });
-const report = (sets: readonly FormSet[], exercise = sets[0]?.exercise ?? "") => {
-  const r = reportOf(exercise, sets, filesOf(exercise));
+const report = (sets: readonly FormSet[], exercise = sets[0]?.exercise ?? "", files: ReportFiles = filesOf(exercise)) => {
+  const r = reportOf(exercise, sets, files);
   if (r === null) throw new Error("no report");
   return r;
 };
-const rows = (sets: readonly FormSet[], exercise?: string) => report(sets, exercise).stood.map((s) => (s.where === "" ? s.what : `${s.what} · ${s.where}`));
+const rows = (sets: readonly FormSet[], exercise?: string, files?: ReportFiles) => report(sets, exercise, files).stood.map((s) => (s.where === "" ? s.what : `${s.what} · ${s.where}`));
 const held = (sets: readonly FormSet[]) => report(sets).held.map((h) => `${h.part} ${String(h.held)} of ${String(h.of)}`);
 /** A rep's range at this share of the best, as the engine works it out with the squat's room of 0.1. */
 const rangeAt = (share: number): number => Math.round(Math.max(0, Math.min(1, (share / 100 - 0.5) / 0.4)) * 100);
@@ -69,17 +69,20 @@ describe("the worst thing first: a good rep called poor, or a number the camera 
     "thruster_barbell_4 0.3-7.2 s": ["20% less deep · Rep 3"],
     calf_raise_dumbbell: ["Too short to count · 1 rep"],
   };
-  const quiet = new Map<string, { exercise: string; label: string; numbers: RepNumbers }>();
-  const loud: { exercise: string; label: string; numbers: RepNumbers }[] = [];
+  const quiet = new Map<string, { exercise: string; files: ReportFiles; label: string; numbers: RepNumbers }>();
+  const loud: { exercise: string; files: ReportFiles; label: string; numbers: RepNumbers }[] = [];
   for (const v of proofVideos()) {
-    const exercise = CAMERA_EXERCISES.find((e) => coaches(e) && "movement" in e.counts && e.counts.movement.name === v.entry.movement)?.libraryId ?? null;
-    const movement = exercise === null ? null : movementOf(exercise);
-    if (exercise === null || movement === null || /wrong/.test(v.video.label)) continue;
+    // By its camera file, never its Library page: a movement whose exercises still wait for their page is read too.
+    const line = CAMERA_EXERCISES.find((e) => coaches(e) && "movement" in e.counts && e.counts.movement.name === v.entry.movement);
+    if (line === undefined || line.camera === null || !("movement" in line.counts) || /wrong/.test(v.video.label)) continue;
+    const exercise = line.camera.id;
+    const movement = line.counts.movement;
+    const files: ReportFiles = { movement, camera: line.camera };
     const known = v.video.label in SAID;
     if (!known && (v.video.frames.length > 400 || (quiet.get(movement.name)?.numbers.range.length ?? 0) >= 2)) continue;
     const n = numbersOf(played(movement, v, null).reps, movement, v.video.frames[0]?.t ?? 0);
-    if (known) loud.push({ exercise, label: v.video.label, numbers: n });
-    else if (n.range.length > (quiet.get(movement.name)?.numbers.range.length ?? 0)) quiet.set(movement.name, { exercise, label: v.video.label, numbers: n });
+    if (known) loud.push({ exercise, files, label: v.video.label, numbers: n });
+    else if (n.range.length > (quiet.get(movement.name)?.numbers.range.length ?? 0)) quiet.set(movement.name, { exercise, files, label: v.video.label, numbers: n });
   }
 
   it("has a real set for nearly every movement, and every one that has something to say", () => {
@@ -88,7 +91,7 @@ describe("the worst thing first: a good rep called poor, or a number the camera 
   });
 
   it.each([...quiet.values()].map((r) => [r.label, r] as const))("%s: a proper set, and nothing said against it", (_, r) => {
-    const got = report([setOf(r.numbers, { exercise: r.exercise })]);
+    const got = report([setOf(r.numbers, { exercise: r.exercise })], r.exercise, r.files);
     expect(got.stood.filter((s) => s.tone === "fault")).toEqual([]);
     expect(got.next).toBeNull();
     for (const h of got.held) expect([h.part, h.held]).toEqual([h.part, h.of]);
@@ -96,7 +99,7 @@ describe("the worst thing first: a good rep called poor, or a number the camera 
   });
 
   it.each(loud.map((r) => [r.label, r] as const))("%s: only what its own numbers hold", (label, r) => {
-    expect(rows([setOf(r.numbers, { exercise: r.exercise })])).toEqual(SAID[label]);
+    expect(rows([setOf(r.numbers, { exercise: r.exercise })], r.exercise, r.files)).toEqual(SAID[label]);
   });
 
   it.each<[string, Partial<RepNumbers>]>([
