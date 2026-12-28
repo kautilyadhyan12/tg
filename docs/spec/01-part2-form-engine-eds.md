@@ -4641,6 +4641,71 @@ Reported, never judged: two high pulls that reach only the lower chest or the be
   middle of both hands (its how-to says dumbbells). A clean and jerk quicker than 4 s, bar down and all, is not counted, silent.
   Try the camera has the four; none has a Library page yet.
 
+**As built, the snatches (54t-iii, 2026-12-27; `rulings/2026-12-27-54t-iii.md`).** Kd's crossfit folders Barbell Power Snatch, Barbell Squat
+Snatch, Dumbbell Squat Snatch and Barbell Snatch Balance, four exercises on three movements of their own (`movements/snatch.json`,
+`movements/squat-snatch.json`, `movements/snatch-balance.json`), each a camera file of its research file's every mistake with its how-to (voice
+lines version 29, Kd's recording): the Barbell Power Snatch (`exercises/barbell_power_snatch.json`, 10), the Barbell Squat Snatch
+(`barbell_squat_snatch.json`, 12), the Dumbbell Squat Snatch (`dumbbell_squat_snatch.json`, 12) and the Barbell Snatch Balance
+(`barbell_snatch_balance.json`, 11, one of them, a half squat, the counting's own). Their references, each its clip's source: Barbell Power
+Snatch1 and Barbell Snatch Balance1 (facing), Barbell Squat Snatch1 (half turned), Dumbbell Squat Snatch4 (side on). **The videos:** 15, all
+new, each counted by eye from 16 pictures drawn with the model's points. Judged: 2 power snatch sets of 2 people, 4 snatches; 7 squat snatch
+sets of 6, 10; 4 snatch balance sets of 3, 5. Reported, never judged: Dumbbell Squat Snatch2 and 5, the dumbbell in the hand away from the phone,
+its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
+- **The snatch and the squat snatch, counted from each hand's own height** (`drive` "wrists height", "each"; toward higher, "either"), so a bar
+  and one dumbbell are one movement: standing ready as a clean's (the forearm within 45 degrees of hanging, the elbow within 40 of straight, the
+  hips 0.3 of a leg up or more: a lifter sets up at the bar with them at 0.39), the hand still within 0.15 of a leg (`still`: a dumbbell lowered and
+  lifted again within half a second is never stiller, and at 0.1 the set was lost with the phone 3 to 8 degrees further round). Their lines: depth, the hands rising 1.0 of a leg ("Take it all the way overhead to count."; the least, from
+  the hang, 1.38); the upper arm 115 degrees from hanging or more at the top (a snatch 130.60 at the least, a wide overhead squat 119); one lift
+  (below); standing tall from the top on. **The snatch** has two more, each telling it from a pull: the elbows straight (141, the high pull's own
+  line the other way) and a catch, the hips sinking 0.1 of a leg or more. **The squat snatch** has two: the clean's own catch, the
+  knees bending again 24 degrees or more, so that a high pull is told nothing; and a full squat, the hips sinking 0.36 or more ("Catch it in a
+  full squat to count."), between a power snatch's most, 0.31, and a squat snatch's least, 0.39.
+- **"One lift", and a new reading for every movement ("held"):** how long, seconds, in one stretch, the body held a position on the way to the
+  rep's bottom, a break shorter than a break may be bridged. The position here is the hand at shoulder height with the arm below overhead. A
+  snatch passes it in 0.13 to 0.33 s; a clean and jerk rests the bar there 3.87 to 7.13. No other reading parts the two: a snatch caught in a
+  full squat holds the bar no higher above the floor than a clean racked by somebody standing. Until this job the clean and jerk counted three of
+  the four barbell squat snatch videos; it now asks a rest of 1 s or more ("rests on the shoulders") and the snatches one of 1 s or less, so
+  every lift is one or the other.
+- **The snatch balance, counted from the hips as the squat is:** depth 0.36, the squat snatch's line; at the bottom the arms overhead (110) and
+  straight (104, half way to a prisoner squat's 77); in the two seconds before, the bar on the shoulders for 0.7 s or more ("held") and the hands
+  never hanging (at most 0.1 s, "held"); the shins within 22 degrees of each other, half way between an overhead squat's 18 and a split jerk's 27.
+- **Begun in 3D where a movement says so (`drive.begins` "either", the snatch balance alone):** from a phone standing nearly upright on the floor she
+  drops so fast that the picture stops giving the hips' height before they are half way to the line, and a rep began only on the picture: Barbell
+  Snatch Balance4 counted 0 at five of nine leans tried, 3 to 14.5 degrees. Its rep now also begins once the hips have read past that line
+  in 3D for longer than a break, the picture refusing them; one picture's 3D throw, or three, begins nothing. She counts at all nine.
+- **Never forgotten behind the plates (every movement whose start position is left as the rep begins):** as a bar leaves the floor its plates can
+  hide a half-turned lifter's feet, and no height is read without a foot. Over half a second of it the person was waited for afresh, though the
+  arms were plainly hanging, and Barbell Squat Snatch4 pulled 1.5 times as slowly counted 0. In the start position the person is now never lost.
+- **Two arms' reps joined by the longest they share (every movement read on each arm: the curls, the triceps extensions, the two snatches;
+  round one, H1):** one arm's reading went out and back for a picture as the lift began, and the other arm's rep was joined with that stray, the first
+  it lay together with; its own arm's rep then counted alone, and with the phone 18 to 26 degrees further round one snatch was two (Barbell Squat
+  Snatch1). A rep is now joined with the one of the other arm it shares the longest time with, judged before it, in the same picture or still in progress.
+- **Shaken and turned:** no held replay turns the phone, so the snatches' proof does: every judged set on both readings, twenty shakes of 1 cm and the phone to
+  24 degrees further round either way, in steps of 2 and less, counts by eye. At 30 one is lost (Barbell Squat Snatch4).
+- **Measured:** as filmed every judged set counts by eye under its own files, nothing marked and the coach saying only the count; the two squat
+  snatches' files count each other's sets (twins); under every replay that must hold every snatch and snatch balance counts by eye, each
+  person's own videos left out of the numbers too; every other video of the 323 counts 0 under the three, but the rows written. The form score:
+  every proper set 100, as filmed and under every replay (179 runs, none moved). On Kd's phone's own reading of the 15 videos (898 s of phone time, 50 ms a picture) every set is counted, marked and told as on the laptop, under the four files
+  and under the clean and jerk, the clean, the push press, the kettlebell snatch and the squat: no difference to write.
+- **Limits, in plain sight, each written on its video:** a dumbbell in the hand away from the phone is not counted (two of Kd's five sets); the
+  snatch counts every squat snatch, the same lift caught lower, and a kettlebell snatch caught in a dip (one as filmed, reported; another under seven replays); the squat counts a
+  snatch's catch on 7 videos as filmed and a snatch balance's squat on one, and under some replays on 3 more, one of them from the
+  floor view too (Kd ruled 2026-12-22 that a
+  clean's catch counts as a squat, and said go to a plan that said a snatch's does), and tells two snatch balancers "Go lower to count." as
+  their knees give under the bar coming down; the push press counts each snatch balance facing or half turned the same way as the jerk it
+  begins as: a line on how far the hips drop would refuse a deep split jerk (0.48 of a leg against a snatch balance's 0.51); a power snatch
+  short of a full squat is told so under the squat snatch; the kettlebell snatch counts one dumbbell snatch swung from between the legs, the
+  good morning one bend and the calf raise one drive onto the toes of a snatch balance; and under some replays the thruster one power snatch,
+  the swing one dumbbell snatch, and the curl's "Curl all the way up to count." is told to one snatch balancer. A catch higher than 0.1 of a
+  leg is a muscle snatch, another lift, silent. On the phone's own reading one split jerk (Barbell Split Jerk7, filmed by a sliding
+  camera) counts one under the snatch and is told to catch it in a full squat under the squat snatch. A bar pressed up from the upper back and, within 0.6 s, taken down in an overhead squat counts as
+  a snatch balance (drawn, on no video): only how long the bar stands overhead parts the two.
+- **The coach says where the dumbbell goes:** `Place.side` "near hand, dumbbell": "Stand side on to your phone, the dumbbell in the hand nearer
+  it." (`place_phone_near_hand_dumbbell`), the kettlebell's line saying "bell". The Dumbbell Squat Snatch is one hand a set (`changeHandsEachSet`).
+- **Their Library pages** came with them (the list of §12.4): checked against CrossFit's pages on the power snatch, the snatch and the dumbbell
+  power snatch and Catalyst Athletics' on the snatch balance, BarBend's on a missed snatch and the NSCA's on lowering the dumbbell; ExRx's refuse a reader without a browser and are not named. Starters: the Barbell
+  Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance, one for each movement.
+
 ### 12.6 The coach's voice (added to §11.8)
 
 **Amended 2026-12-16 and 2026-12-17 (Kd, `rulings/2026-12-16-53j-plan.md`, `rulings/2026-12-17-53j.md`):** encouragement and an
@@ -5104,7 +5169,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the camera job that brings the movement (`FREE_EXERCISE`, §12.4), and marked by the page job that makes its page; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk; since 54n-iii the Machine Chest Fly and the Machine Chest Press |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the camera job that brings the movement (`FREE_EXERCISE`, §12.4), and marked by the page job that makes its page; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk; since 54n-iii the Machine Chest Fly and the Machine Chest Press; since 54t-iii the Barbell Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the

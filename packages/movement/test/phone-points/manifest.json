@@ -852,6 +852,22 @@
    "kept": "ed2eb891d210dd75e5a6344b5c53949234a853c74681f0a0bd5c44bfc0a91c3a",
    "pictures": "679b0f776f327c3d6b8acb1dd08820882bda2d44214fbfb2080c84226c478999"
   },
+  "snatch_balance_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "0cb68e2e4bb5fe6172ae1dbbaea71e11559217c4596c35d78f4b49ad724787a8",
+   "pictures": "ccddb6c68f4f69aae0277f0e71b4e277fac6e510baed91694e9c888cb8dfe4c5"
+  },
+  "snatch_balance_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "e26b2fd6d8149a737f648ca092b7131e4af055706aa9d6ee127e8b232ea732bd",
+   "pictures": "ef8893a2705b0f2adb12c788d739a10f747249305dae749c8def53380db3724d"
+  },
+  "snatch_balance_barbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "bea4ab1ad5753c3229981bd19dba6b2eb706d3412dbb24f61715ad0da2936af0",
+   "pictures": "d49149e9dfe285a0b5a6db846c43088d96ef78d27450c779f9b980b353434a43"
+  },
+  "snatch_balance_barbell_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "b20875eeb66686ffb3c81343d74f739c411c91fd055ea718cfa31f2acdf7569e",
+   "pictures": "c353fec267ff3cc0645446108b85ac027dab0454323d96f50f62ab481b14ff09"
+  },
   "snatch_kettlebell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "5fb72e58466c52f6d38912da2c3d156e401022e2a7a6ea49c15b08d726938b4b",
    "pictures": "ae6fd650ae340ed288be5742509aa36b7b498dd6f45915fe9851b19f669bb992"
@@ -859,6 +875,50 @@
   "snatch_kettlebell_2.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "83306e8a09a18997fdb9dad63f0aab0bc2f2553d19283c1d32f828e563a7e195",
    "pictures": "f602412932ee4147d080793fa0b5695ac12d6c4bb48e50ad08ab5467bf314645"
+  },
+  "snatch_power_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "f3663adc965f7c4a7bc4f2174a794d154ffcd78a3b6fccf9372f0c54ce401af1",
+   "pictures": "617271ec5e740f6daef96b47fd5a48ec039184533658185d11e1902b09d6be2f"
+  },
+  "snatch_power_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "57c09ba6e4ebde2d109ecf6f624d32fe14f857ca041bf3b38a0d4040b7264684",
+   "pictures": "f22850a1573c43f5d2e13cb02934168280241e5c8334e42006ca0ed645d8c2e9"
+  },
+  "snatch_squat_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "b1fd88b25fde41e153106362908f6e272d3f284b4c281a363b9b397b0b098267",
+   "pictures": "4b225ccfb25a157d08e86025af071a60eb87a6d6a886068ba14d870a403d159b"
+  },
+  "snatch_squat_barbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "5d5c14e19fca3d2b8a08493708627e26ac83767ef75cf942ac43b0fea8a8292e",
+   "pictures": "4318758e27bb9297a6cfd0d41abdfb9b9215635fc68b7509b9fd7ff0c15cb945"
+  },
+  "snatch_squat_barbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "49f70a68f16efab77392308a9026370a02cee0d13c5030266c7118edc446dd73",
+   "pictures": "2908c6cdacab689ad94adad3b5e6b3c23563f7201f8ff036ad28605c04e8e5e5"
+  },
+  "snatch_squat_barbell_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "c39e5156a82a0a87f84b138b0c8334049d04a7e3339f091742ffd5046f6d0556",
+   "pictures": "dbca04f9e68a713e215cb93332aa835db74a1deba66023a222675e96637cf6c6"
+  },
+  "snatch_squat_dumbbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "f71824f2faee0bf518b015c0a5973436ff04bc76b2b1c9df0b8d477b94f85c98",
+   "pictures": "cf4dcaedf81b8580090a8e06ed7d38805be266c418d631b626518012b187a022"
+  },
+  "snatch_squat_dumbbell_2.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "e5c5322dc505c048b5f8a117f966f06bf344a333b7efddd693025ddd231b2057",
+   "pictures": "4919be1beb4a3a12f891d6847167028b3ef3c33190df26836449ff79da52a4a0"
+  },
+  "snatch_squat_dumbbell_3.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "b965d342804a49acd30fd0eb5f40e57891e485edc38dc24cde5018d281cc3c1b",
+   "pictures": "a391d94749407159b12bc1309525f3610c833dc311f880ec206a24d3f9e39f33"
+  },
+  "snatch_squat_dumbbell_4.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "b0bd66c48cd135b6323efa1d69158c9c28275a811714cf36568736689a47331d",
+   "pictures": "2c062fe3a407f35befc27d85895a14d427af27a1bac297eda76076987e722ad2"
+  },
+  "snatch_squat_dumbbell_5.pose_landmarker_full.cpu.t4.bodypoints": {
+   "kept": "61a62c27873de0bc04ee92ee645702780cd73d0ffa78d38ecd0484ff701f7a24",
+   "pictures": "686796bdb4d4189a01025de25bef0537760921fa9223090406b086aebce22b20"
   },
   "sots_press_barbell_1.pose_landmarker_full.cpu.t4.bodypoints": {
    "kept": "98279f959ecddb1969a29b2c1bdb632c367779a270d09232387d0151a3321221",

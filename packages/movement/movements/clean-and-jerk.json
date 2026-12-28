@@ -144,6 +144,48 @@
       },
       "before": 1500,
       "from": "Set by movement-check from its standard, 24 (its source beside it), used as it is. The people's furthest rep reads 64.93."
+    },
+    {
+      "name": "rests on the shoulders",
+      "role": "match",
+      "at": "before the bottom",
+      "read": {
+        "kind": "held",
+        "position": [
+          {
+            "read": {
+              "kind": "gap",
+              "from": [
+                "left wrist height",
+                "right wrist height"
+              ],
+              "less": [
+                "shoulders height",
+                "shoulders height"
+              ]
+            },
+            "atLeast": -0.3
+          },
+          {
+            "read": {
+              "kind": "value",
+              "measures": [
+                "higher upper arm lean"
+              ]
+            },
+            "atMost": 110
+          }
+        ]
+      },
+      "atLeast": 1,
+      "seen": "or another movement",
+      "standard": {
+        "at": 1,
+        "room": "none",
+        "source": "Two lifts, the bar resting on the shoulders between them: the hands at shoulder height with the arms below overhead for at least 1 s, the snatch's own line the other way (54t-iii), so every lift is one or the other. Kd's five clean and jerks rest it 4.23 to 7.13 s, 3.17 at the least done faster; a snatch, counted here until then, 0.13 to 0.33, up to 0.60 done twice as slowly."
+      },
+      "before": 1500,
+      "from": "Set by movement-check from its standard, 1 (its source beside it), used as it is. The people's furthest rep reads 4.13."
     }
   ],
   "quality": {

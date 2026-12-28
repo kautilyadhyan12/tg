@@ -259,8 +259,12 @@ describe("every proof video seen through the floor view, shown: the numbers the 
     expect([rows.length, rows.filter((r) => r.tried).length]).toEqual([countOf("other videos judged under the squat"), countOf("other videos the floor view tries")]);
     expect(rows.filter((r) => r.tried && ((r.count > 0 && !openRow(r)) || (r.entry.told === undefined && r.reps.some((x) => x.verdict === "short")))).map((r) => r.label)).toEqual([]);
     // But the rows written on their videos as known under the floor view (`replayOpen`), each in plain sight, exactly these, one rep
-    // at the most: a one-handed swing of 54t-i, which the squat, reading no arms, takes for a squat from a phone on the floor.
-    expect(rows.filter((r) => r.tried && openRow(r)).map((r) => [r.label, r.count])).toEqual([["swing_one_hand_1", 1]]);
+    // at the most: a one-handed swing of 54t-i, which the squat, reading no arms, takes for a squat from a phone on the floor, and a
+    // dumbbell squat snatch's catch, a full squat stood up from (54t-iii).
+    expect(rows.filter((r) => r.tried && openRow(r)).map((r) => [r.label, r.count])).toEqual([
+      ["swing_one_hand_1", 1],
+      ["snatch_squat_dumbbell_3 0-6.2 s", 1],
+    ]);
   });
 
   it(`of the ${String(countOf("squat sets the floor view tries"))} squat sets tried, all but five count by eye; those that do not, as written in the spec`, () => {

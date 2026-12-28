@@ -100,6 +100,33 @@ export const movementReadSchema = z.discriminatedUnion("kind", [
    *  angles), each as "value" reads it, then and now: whatever the rep's depth. 54n-ii: in a press the forearm stays upright,
    *  so the elbow closes as far as the upper arm comes down, about 1; in a fly the elbow keeps its bend, 0 to 0.9. */
   z.object({ kind: z.literal("fold"), measures }).strict(),
+  /** How long the body held a position on the way to the rep's bottom, the longest it did so in one stretch, seconds: every
+   *  condition of `position` read and met in the same pictures, each as standing ready reads it. Read over the moment before the
+   *  rep and the rep until its bottom (`at` "before the bottom"). 54t-iii: a clean and jerk rests the bar on the shoulders before
+   *  it is driven overhead; a snatch's passes them without stopping, and no other reading parts the two, since a snatch caught in
+   *  a full squat holds the bar no higher above the floor than a clean racked by somebody standing. */
+  z
+    .object({
+      kind: z.literal("held"),
+      position: z
+        .array(
+          z
+            .object({
+              read: z.discriminatedUnion("kind", [
+                z.object({ kind: z.literal("value"), measures }).strict(),
+                z.object({ kind: z.literal("gap"), from: measures, less: measures }).strict(),
+              ]),
+              atLeast: z.number().optional(),
+              atMost: z.number().optional(),
+            })
+            .strict()
+            .refine((c) => (c.atLeast === undefined) !== (c.atMost === undefined), { message: "a condition of a held position has exactly one bound" })
+            .refine((c) => c.read.kind !== "gap" || c.read.from.length === c.read.less.length, { message: "a gap pairs its measures one to one" }),
+        )
+        .min(1)
+        .max(4),
+    })
+    .strict(),
 ]);
 
 /** Where a number came from, in a line: which videos and which rule, or which source. */
@@ -192,8 +219,8 @@ export const movementRuleSchema = z
     from,
   })
   .strict()
-  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom" || r.at === "before the depth")) || (r.read.kind === "sink" && r.at === "rep"), {
-    message: "only a change, a fall or a sink over the whole rep, or a change or a fall up to its bottom, reads the moment before it",
+  .refine((r) => r.before === undefined || ((r.read.kind === "change" || r.read.kind === "fall") && (r.at === "rep" || r.at === "before the bottom" || r.at === "before the depth")) || (r.read.kind === "sink" && r.at === "rep") || r.read.kind === "held", {
+    message: "only a change, a fall or a sink over the whole rep, or a change, a fall or a held position up to its bottom, reads the moment before it",
   })
   .refine((r) => (r.at !== "before the bottom" && r.at !== "before the depth") || r.before !== undefined, { message: "a rule read before the bottom or the rep says how long before the rep" })
   .refine((r) => r.read.kind !== "fall" || r.at === "before the bottom" || r.at === "before the depth", { message: "a fall is read from the moment before the rep, to its bottom or to its depth" })
@@ -207,6 +234,7 @@ export const movementRuleSchema = z
     message: "only a match rule read at the bottom or over the lower half, where seen, is asked of some reps only",
   })
   .refine((r) => r.read.kind !== "sink" || r.at === "rep", { message: "a sink below the rep's own highest is read over the rep" })
+  .refine((r) => r.read.kind !== "held" || r.at === "before the bottom", { message: "how long a position was held is read up to the rep's bottom" })
   .refine((r) => r.at !== "after the bottom" || ["value", "most", "least", "gap"].includes(r.read.kind), { message: "after the bottom reads a body measure as standing ready reads it" })
   .refine((r) => (r.role === "count") === (r.short !== undefined), { message: "a count rule, and only a count rule, says what to do when a rep falls short of it" })
   .refine((r) => (r.seen === "always") === (r.unseen !== undefined), { message: "a rule the camera must see, and only such a rule, says what to do when it could not" })
@@ -332,6 +360,11 @@ export const movementSchema = z
          *  his upper arms refused on the picture for 1.3 s as it and his 3D points disagreed by more than 30 degrees, and
          *  the press was lost). */
         read: z.enum(["flat", "either"]).optional(),
+        /** Where a rep begins: on the picture only (the default: one picture's 3D throw would begin one nobody made), or, "either",
+         *  also once the drive, refused by the picture, has read past the line a rep starts at in 3D for longer than a break
+         *  (54t-iii). From a phone standing nearly upright on the floor a snatch balance drops so fast that the picture stops
+         *  giving the hips' height 0.18 of a leg down, and the whole rep was never begun (Barbell Snatch Balance4). */
+        begins: z.literal("either").optional(),
         /** "each": a drive on a measure of both sides is read side by side (54m-i, the curl), each side its own drive from its
          *  own start position, and every measure of both sides the movement or its exercise reads is read on that side alone:
          *  a rep of either side is a rep, and reps of both sides at once are one. A one-arm preacher curl's other arm rests
@@ -349,6 +382,7 @@ export const movementSchema = z
   .refine((m) => m.quality.steady.every((s) => m.rules.some((r) => r.name === s.rule && r.role === "match" && r.at === "rep" && r.atMost !== undefined && ["change", "travel", "lift"].includes(r.read.kind))), {
     message: "what is compared for staying still is one of the movement's own rules on what stays still over the whole rep",
   })
+  .refine((m) => m.drive.begins === undefined || m.drive.read === "either", { message: "a rep begins in 3D only where the drive is read there" })
   .refine((m) => (m.counting === "one side at a time") === (m.side !== undefined), { message: "a movement counted one side at a time, and only it, says how a rep's side is told" })
   .refine((m) => (m.counting === "jump") === m.rules.some((r) => r.read.kind === "lift" && r.atLeast !== undefined), {
     message: "a jump movement, and only it, asks that the feet leave the floor",
