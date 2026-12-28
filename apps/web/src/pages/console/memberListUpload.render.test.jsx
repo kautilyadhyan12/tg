@@ -784,11 +784,12 @@ describe('every part of the box, in its order', () => {
 
   it('Upload names the columns it reads, and saves a sample file that has them; nothing is sent by either', async () => {
     const saved = [];
-    const [make, drop, press] = [URL.createObjectURL, URL.revokeObjectURL, HTMLAnchorElement.prototype.click];
+    const [make, press] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
     URL.createObjectURL = (blob) => {
       saved.push({ blob });
       return 'blob:sample';
     };
+    // Left in place: `saveFile` calls it a second later, after this test has ended.
     URL.revokeObjectURL = () => {};
     HTMLAnchorElement.prototype.click = function click() {
       saved.at(-1).name = this.download;
@@ -808,7 +809,7 @@ describe('every part of the box, in its order', () => {
       expect(text).toBe(MEMBER_LIST_SAMPLE_CSV);
       expect(orgService.uploadMemberList).not.toHaveBeenCalled();
     } finally {
-      [URL.createObjectURL, URL.revokeObjectURL, HTMLAnchorElement.prototype.click] = [make, drop, press];
+      [URL.createObjectURL, HTMLAnchorElement.prototype.click] = [make, press];
     }
   });
 
