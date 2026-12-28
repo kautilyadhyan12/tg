@@ -918,7 +918,7 @@ export function OfferControls({ g, off }) {
           max={dayAfter(today, GYM_PAGE_OFFER_MAX_DAYS)}
           today={today}
           onChange={(ends) => g.edit(editOffer(draft, 'ends', ends))}
-          disabled={off}
+          disabled={off}
         />
         <span className="c-hint">Visitors see it until the end of this day, then it comes off your website by itself.</span>
         <Problem id="offer-ends-problem" text={problems['offer-ends']} />

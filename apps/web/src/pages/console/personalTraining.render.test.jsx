@@ -764,6 +764,19 @@ describe('hours', () => {
     expect(screen.getByTestId('pt-trainer').textContent).toContain('20-minute sessions');
   });
 
+  it("a session's length: plus and minus stop at the longest and the shortest, and never make a big number a small one", async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const form = within(screen.getByTestId('pt-hours-panel'));
+    const length = form.getByLabelText('How long is one session? (minutes)');
+    const press = (way) => fireEvent.click(form.getByRole('button', { name: `How long is one session? (minutes): ${way}` }));
+    for (const [typed, way, then] of [['995', 'one more', '995'], ['235', 'one more', '240'], ['240', 'one more', '240'], ['15', 'one less', '10'], ['10', 'one less', '10']]) {
+      fireEvent.change(length, { target: { value: typed } });
+      press(way);
+      expect(length.value, `${typed}, ${way}`).toBe(then);
+    }
+  });
+
   it('hours that cannot be saved say why, and Cancel puts nothing through', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));

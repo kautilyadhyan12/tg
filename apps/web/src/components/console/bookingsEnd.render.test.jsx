@@ -145,6 +145,17 @@ describe('Settings → Booking rules', () => {
     api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT } });
   });
 
+  it('plus never makes the biggest number a small one', async () => {
+    await open();
+    const label = 'Days before a class that booking opens';
+    const days = screen.getByLabelText(label);
+    for (const [typed, then] of [['99999', '99999'], ['41', '42']]) {
+      fireEvent.change(days, { target: { value: typed } });
+      fireEvent.click(screen.getByRole('button', { name: `${label}: one more` }));
+      expect(days.value).toBe(then);
+    }
+  });
+
   // THE WORST THING (V11-d's plan): a rule or a fee on screen is not the one saved (it reads "no
   // late cancel fee" while members are charged, or Let them book while they are stopped), or Save
   // sends a rule nobody changed.

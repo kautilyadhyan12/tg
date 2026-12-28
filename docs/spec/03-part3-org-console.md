@@ -8623,6 +8623,9 @@ words, buttons, permissions and Inter are §17.11's; still flat colour, no gradi
 - **What opens is seen whole** (33c-i): a list opens where it has room, a calendar keeps seven days of 44 px and moves left
   only to stay inside its box, and a box, a question or a row just added comes into sight clear of a pinned bar
   (`floating.js`, `intoView.js`).
+- **The keys keep their place** (33c-i): an arrow key picks every number it passes, so only a mouse or a thumb closes the time
+  box by completing a time, and the keys end with Done or Escape; a day picked, cleared or left with Escape puts the keys
+  back on the date, and the time box opens with them on the hour that is picked.
 - **A time zone** reads as a place and its hours from GMT, "India · GMT+5:30" (`timeZoneWords.js`, `ZonePick`, `ZoneNow`), and is
   saved as the same code. A new business gets its country's where the country has one main zone; the United States, Canada
   and Australia take the computer's own if it is one of theirs, or ask. Never worked out from the city's name.

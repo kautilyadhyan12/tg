@@ -343,7 +343,7 @@ export default function MembershipAgreement({ gymId, entryId, membership, inUse,
                 <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-s">
                   {justGiven ? 'Sign later' : 'Cancel'}
                 </button>
-                {linkButton('c-btn c-btn-ghost')}
+                {linkButton('c-btn c-btn-s')}
               </div>
             </>
           )}

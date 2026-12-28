@@ -23,9 +23,15 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => openingMonth(value, yearSelect ? '' : min, today, max));
   const wrap = useRef(null);
+  const field = useRef(null);
   const sheet = useRef(null);
   const floats = floating || button !== null;
   useFloating(open);
+  /** Shut from inside it: the keys go back to the date, as the browser's own date box keeps them. */
+  const leave = () => {
+    setOpen(false);
+    field.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -33,7 +39,10 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
       if (wrap.current !== null && !wrap.current.contains(e.target)) setOpen(false);
     };
     const escape = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      const inside = sheet.current?.contains(document.activeElement);
+      setOpen(false);
+      if (inside) field.current?.focus();
     };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', escape);
@@ -63,12 +72,13 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
   return (
     <div ref={wrap} className={floats ? 'relative' : undefined}>
       {button !== null ? (
-        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={show} disabled={disabled} className="c-btn c-btn-s" data-testid={testId}>
+        <button ref={field} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={show} disabled={disabled} className="c-btn c-btn-s" data-testid={testId}>
           <Calendar aria-hidden="true" className="w-4 h-4" />
           {button}
         </button>
       ) : (
         <button
+          ref={field}
           type="button"
           aria-label={label}
           aria-haspopup="dialog"
@@ -103,7 +113,7 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="c-s15 c-w6 c-t1 flex items-center gap-2">
+            <span className="c-s15 c-w6 c-t1 flex items-center gap-2 c-dp-title">
               {yearSelect ? monthTitle(month).split(' ')[0] : monthTitle(month)}
               {yearSelect ? (
                 <span className="c-dp-year">
@@ -150,7 +160,7 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
                     disabled={!allowed}
                     onClick={() => {
                       onChange(day);
-                      setOpen(false);
+                      leave();
                     }}
                     className="rounded-lg c-dp-day c-s14 c-num"
                     style={{
@@ -171,7 +181,7 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
               type="button"
               onClick={() => {
                 onClear();
-                setOpen(false);
+                leave();
               }}
               className="c-btn c-btn-s c-btn-sm mt-2"
             >

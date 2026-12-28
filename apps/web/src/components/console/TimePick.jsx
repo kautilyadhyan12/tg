@@ -18,10 +18,11 @@ function shownTime(value, parts, clockFormat) {
   return `${hour}:${TWO(parts.minute)}${clockFormat === '12h' ? ` ${parts.meridiem ?? '--'}` : ''}`;
 }
 
-function Numbers({ label, words, options, value, onPick, disabled = false, wide = false }) {
+/** One row of numbers. The one picked is where the keys start as the box opens (`data-autofocus`): from 18, an arrow is 19. */
+function Numbers({ label, words, options, value, onPick, onKeys, disabled = false, wide = false }) {
   const name = useId();
   return (
-    <div className="c-stack-xs">
+    <div className="c-stack-xs" onKeyDown={() => onKeys(true)} onPointerDown={() => onKeys(false)}>
       <span aria-hidden="true" className="c-label">
         {words}
       </span>
@@ -30,7 +31,7 @@ function Numbers({ label, words, options, value, onPick, disabled = false, wide 
           const on = option.value === value;
           return (
             <label key={String(option.value)} className={`c-chip c-pickchip c-clock-n c-num${on ? ' c-chip-on' : ''}${option.value === 24 ? ' c-clock-end' : ''}`}>
-              <input type="radio" className="c-unseen" name={name} checked={on} disabled={disabled} onChange={() => onPick(option.value)} />
+              <input type="radio" className="c-unseen" name={name} checked={on} disabled={disabled} data-autofocus={on ? '' : undefined} onChange={() => onPick(option.value)} />
               {option.label}
             </label>
           );
@@ -45,6 +46,8 @@ function Numbers({ label, words, options, value, onPick, disabled = false, wide 
  *  at the end of the day, whose minutes are always 00. */
 export default function TimePick({ label, kind, value, clockFormat, onChange, disabled }) {
   const field = useRef(null);
+  // Whether the last press was the keyboard's: an arrow key picks every number it passes.
+  const byKeys = useRef(false);
   const [open, setOpen] = useState(false);
   // The hour, the minute and AM or PM as picked so far: `value` cannot say "6, and no minute yet".
   const [parts, setParts] = useState(() => splitClock(value, clockFormat));
@@ -65,8 +68,11 @@ export default function TimePick({ label, kind, value, clockFormat, onChange, di
     // Moved with it, so a time half picked is not wiped by the '' the form still holds.
     setLastValue(joined);
     onChange(joined);
-    // The press that completes an empty time closes the box; one that changes a time leaves it open.
-    if (value === '' && joined !== '') setOpen(false);
+    // The press that completes an empty time closes the box; one that changes a time, or a key, leaves it open.
+    if (value === '' && joined !== '' && !byKeys.current) setOpen(false);
+  };
+  const onKeys = (keys) => {
+    byKeys.current = keys;
   };
   const picked = parts.hour !== null || parts.minute !== null || parts.meridiem !== null;
 
@@ -89,10 +95,10 @@ export default function TimePick({ label, kind, value, clockFormat, onChange, di
       {open ? (
         <OpenUnder anchorRef={field} label={`${label}: pick a time`} onClose={() => setOpen(false)}>
           {/* The end of the day has no minutes to pick, and never keeps a :45 from before it. */}
-          <Numbers label={`${label} hour`} words="Hour" options={hourChoices(kind, clockFormat)} value={parts.hour} onPick={(hour) => emit(hour === 24 ? { ...parts, hour, minute: 0 } : { ...parts, hour })} />
-          <Numbers label={`${label} minute`} words="Minute" options={minuteChoices()} value={parts.minute} onPick={(minute) => emit({ ...parts, minute })} disabled={endOfDay} />
+          <Numbers onKeys={onKeys} label={`${label} hour`} words="Hour" options={hourChoices(kind, clockFormat)} value={parts.hour} onPick={(hour) => emit(hour === 24 ? { ...parts, hour, minute: 0 } : { ...parts, hour })} />
+          <Numbers onKeys={onKeys} label={`${label} minute`} words="Minute" options={minuteChoices()} value={parts.minute} onPick={(minute) => emit({ ...parts, minute })} disabled={endOfDay} />
           {clockFormat === '12h' && !endOfDay ? (
-            <Numbers wide label={`${label} AM or PM`} words="AM or PM" options={[{ value: 'AM', label: 'AM' }, { value: 'PM', label: 'PM' }]} value={parts.meridiem} onPick={(meridiem) => emit({ ...parts, meridiem })} />
+            <Numbers onKeys={onKeys} wide label={`${label} AM or PM`} words="AM or PM" options={[{ value: 'AM', label: 'AM' }, { value: 'PM', label: 'PM' }]} value={parts.meridiem} onPick={(meridiem) => emit({ ...parts, meridiem })} />
           ) : null}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="c-btn c-btn-p" onClick={() => setOpen(false)}>

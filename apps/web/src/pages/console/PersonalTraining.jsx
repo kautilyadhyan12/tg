@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, ChevronRight, Circle, Loader2, Plus, Search, X } from 'lucide-react';
-import { aCoach, orgWords } from '@app/shared';
+import { PT_SESSION_MINUTES_MAX, PT_SESSION_MINUTES_MIN, aCoach, orgWords } from '@app/shared';
 import { orgService, errorText } from '../../api/orgsApi';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { OpenUnder, SidePanel } from '../../components/console/ConsoleBoxes';
@@ -154,6 +154,8 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
           <CountInput
             id="pt-session-length"
             label="How long is one session? (minutes)"
+            min={PT_SESSION_MINUTES_MIN}
+            max={PT_SESSION_MINUTES_MAX}
             step={5}
             value={draft.sessionMinutes}
             onChange={(typed) => setDraft({ ...draft, sessionMinutes: typed.slice(0, 3) })}

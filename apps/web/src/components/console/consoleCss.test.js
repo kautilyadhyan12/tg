@@ -935,6 +935,9 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(declarations('.c-dp-day').height).toBe('44px');
     expect(declarations('.c-dp-nav')).toMatchObject({ width: '44px', height: '44px' });
     expect(Number.parseInt(declarations('.c-dp-cal').width, 10)).toBeGreaterThanOrEqual(7 * 44 + 6 * 4 + 2 * 12 + 2);
+    // A year is one word in its list, and on a 280 px cover it goes under the month, so both arrows stay in the calendar.
+    expect(declarations('.c-dp-year .c-pickline')['white-space']).toBe('nowrap');
+    expect(declarations('.c-dp-title', '(max-width: 319px)')['flex-direction']).toBe('column');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
@@ -964,28 +967,47 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
 
   // 33c: a question that opens in the page (no `aria-modal`: it is not over the page) brings its answer buttons into sight.
   it('a question that opens in the page comes into sight', () => {
+    // The whole tag, also where an arrow function or a comparison in it has a ">" of its own.
+    const tagAt = (text, start) => {
+      let depth = 0;
+      let quote = '';
+      for (let i = start; i < text.length; i += 1) {
+        const c = text[i];
+        if (quote !== '') quote = c === quote ? '' : quote;
+        else if (c === '"' || c === '`' || (c === "'" && depth > 0)) quote = c;
+        else if (c === '{') depth += 1;
+        else if (c === '}') depth -= 1;
+        else if (c === '>' && depth === 0) return text.slice(start, i + 1);
+      }
+      return text.slice(start);
+    };
+    const unseen = (text) =>
+      [...text.matchAll(/<(?:div|section|form)\b/g)]
+        .map((at) => tagAt(text, at.index))
+        .filter((tag) => /role="(?:dialog|alertdialog)"|aria-label=\{(?:box|stop)\.title\}/.test(tag))
+        .filter((tag) => !/aria-modal|ref=\{intoView\}/.test(tag));
+    // The check itself: an arrow function before the role hides nothing, and another ref is not enough.
+    expect(unseen('<div onClick={() => close()} role="dialog">')).toHaveLength(1);
+    expect(unseen('<div ref={box} role="alertdialog">')).toHaveLength(1);
+    expect(unseen('<div onClick={() => close()} ref={intoView} role="dialog">')).toEqual([]);
     const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
     const files = [
       ...readdirSync(dir('./')).map((n) => `./${n}`),
       ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
     ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !['./DatePick.jsx', './ConsoleBoxes.jsx'].includes(n));
-    const hidden = files.flatMap((n) =>
-      (readFileSync(dir(n), 'utf8').match(/<(?:div|section)\b[^>]*?(?:role="(?:dialog|alertdialog)"|aria-label=\{(?:box|stop)\.title\})[^>]*>/g) ?? [])
-        .filter((tag) => !/aria-modal|ref=\{/.test(tag))
-        .map((tag) => `${n}: ${tag}`),
-    );
+    const hidden = files.flatMap((n) => unseen(readFileSync(dir(n), 'utf8')).map((tag) => `${n}: ${tag}`));
     expect(hidden).toEqual([]);
   });
 
-  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an
-  // old-look branch for a caller outside the console (the admin page's DatePick) may.
+  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared loading and failed lines, which
+  // keep the old look for a caller outside the console, may.
   it("no console screen writes the old look's fixed white or orange", () => {
     const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
     const files = [
       ...readdirSync(dir('./')).map((n) => `./${n}`),
       ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
     ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n));
-    const kept = ['./ConsoleStates.jsx', './DatePick.jsx', './TimePick.jsx'];
+    const kept = ['./ConsoleStates.jsx'];
     const found = files
       .filter((n) => !kept.includes(n))
       .filter((n) => /rgba\(255, ?255, ?255|#FF8A1F|#121110|#0A0908/i.test(readFileSync(dir(n), 'utf8')));

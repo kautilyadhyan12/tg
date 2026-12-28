@@ -41,9 +41,12 @@ import { useInSettings, useSettingsState } from './settingsSectionState';
 // training's own (18h-ii), which only staff who record members' payments can change; so
 // does whether a member books while a payment is overdue (17i), which names who it stops today.
 
+/** The most the box takes: five figures. */
+const NUMBER_MAX = 99999;
+
 function NumberBox({ id, value, onChange, disabled, label }) {
   return (
-    <CountInput id={id} label={label} value={value} onChange={(typed) => onChange(typed.slice(0, 5))} disabled={disabled} />
+    <CountInput id={id} label={label} max={NUMBER_MAX} value={value} onChange={(typed) => onChange(typed.slice(0, 5))} disabled={disabled} />
   );
 }
 

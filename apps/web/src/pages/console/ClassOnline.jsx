@@ -95,7 +95,7 @@ export function OnlineBox({ holder, kind, busy, onSave, onClose, readAffected, c
           Save
         </button>
         <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
-          Close
+          Cancel
         </button>
       </div>
     </div>

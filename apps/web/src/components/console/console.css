@@ -4320,7 +4320,6 @@ button.c-ov-money-who {
   .c-set-card-h { padding: 18px 12px 14px; }
   .c-set-card-b { padding: 0 12px 4px; }
   .c-set-day-b { padding: 0 6px 12px; }
-  .c-set-session { --tp-num: 58px; --tp-ampm: 66px; }
 }
 /* Overview's join code and Join codes (V11-f): the code to hand out large; every code a row with its state
    tag and its buttons. Up to 100 codes (the server's limit) scroll in their own box, never taller than the
@@ -4366,7 +4365,16 @@ button.c-ov-money-who {
 .c-dp-nav { width: 44px; height: 44px; }
 .c-dp-year { width: 112px; font-weight: 500; }
 .c-dp-year .c-sel { height: 44px; padding: 0 12px; }
-.c-dp-year .c-pickline { padding: 8px 10px; }
+.c-dp-year .c-pickline { padding: 8px 10px; white-space: nowrap; }
+.c-dp-year .c-picklist-list { left: -16px; right: -16px; }
+@media (max-width: 359px) {
+  .c-dp-year { width: 88px; }
+  .c-dp-year .c-sel { padding: 0 8px; }
+}
+/* A folded phone's 280 px cover: the year goes under the month, so both arrows stay inside the calendar. */
+@media (max-width: 319px) {
+  .c-dp-title { flex-direction: column; gap: 2px; }
+}
 /* Share the invitation (V11-f): in a short window (a phone turned sideways, a laptop zoomed in) the invitation's
    words shrink and scroll inside their box, so Copy and Back stay in the window; Copy still copies all of them. */
 .c-share-words { max-height: max(66px, calc(100dvh - 320px)); }

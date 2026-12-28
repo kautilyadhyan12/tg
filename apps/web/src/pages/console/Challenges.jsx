@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Gift, ListOrdered, Medal, Pencil, Plus, Trophy, Users, X } from 'lucide-react';
@@ -891,11 +891,6 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
   const top = challenge.top ?? [];
   const about = challenge.prize !== '' || challenge.details !== '';
   const posted = resultPostNote(challenge, updatesLink !== null, words, readOnly);
-  /** The question before cancelling opens under Cancel challenge and comes fully into the window. */
-  const askRef = useRef(null);
-  useEffect(() => {
-    if (asking) askRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [asking]);
   return (
     <div className="flex flex-col gap-4" data-testid="challenge-detail">
       <button type="button" onClick={onBack} className="c-btn c-btn-s c-btn-sm self-start">
@@ -956,7 +951,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
         {box === null ? <SaidHere said={said} /> : null}
 
         {box !== null ? (
-          <div ref={askRef} className="c-callout c-com-ask flex-col" role="group" aria-label={box.title}>
+          <div ref={intoView} className="c-callout c-com-ask flex-col" role="group" aria-label={box.title}>
             <p className="c-s15 c-w6 c-t1">{box.title}</p>
             {box.lines.map((line) => (
               <p key={line} className="c-s14 c-t1">

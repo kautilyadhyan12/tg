@@ -110,6 +110,55 @@ describe('a time is saved as it was picked', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
+  // An arrow key picks every number it passes, so the first whole time it makes is on the way to the one that is wanted.
+  const arrow = (part, words) => {
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
+    const to = within(screen.getByRole('radiogroup', { name: `Start time ${part}` })).getByRole('radio', { name: words });
+    to.focus();
+    fireEvent.click(to);
+  };
+  it('by the arrow keys, the box stays open on the way to the time that is wanted, until Done', () => {
+    const heard = drawTime();
+    fireEvent.click(field());
+    arrow('hour', '18');
+    for (const minute of ['05', '10', '15', '20', '25', '30']) arrow('minute', minute);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(last(heard)).toBe('18:30');
+  });
+
+  it('the keys start on the hour that is picked, or on the first where none is', () => {
+    const at = () => document.activeElement.closest('label').textContent;
+    drawTime({ start: '18:45' });
+    fireEvent.click(field());
+    expect(at()).toBe('18');
+    cleanup();
+    drawTime();
+    fireEvent.click(field());
+    expect(at()).toBe('00');
+  });
+
+  it('by the arrow keys, going round to midnight at the end of the day leaves the box open too', () => {
+    const heard = drawTime({ kind: 'closes' });
+    fireEvent.click(field());
+    arrow('hour', '24');
+    expect(last(heard)).toBe('24:00');
+    expect(screen.getByRole('dialog', { name: 'Start time: pick a time' })).toBeTruthy();
+    arrow('hour', '23');
+    expect(last(heard)).toBe('23:00');
+  });
+
+  it('a mouse or a thumb closes it with the press that completes the time, also after the keys were used', () => {
+    const heard = drawTime();
+    fireEvent.click(field());
+    arrow('hour', '06');
+    const half = within(screen.getByRole('radiogroup', { name: 'Start time minute' })).getByRole('radio', { name: '30' });
+    fireEvent.pointerDown(half.closest('label'));
+    fireEvent.click(half);
+    expect(last(heard)).toBe('06:30');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('switched off, it does not open', () => {
     drawTime({ disabled: true });
     fireEvent.click(field());
@@ -239,17 +288,23 @@ describe('Escape inside a panel closes what is open in it first', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('the clock and the time zones too, in a box in the middle', () => {
+  it.each([
+    ['the clock', <TimePick key="t" label="Start time" kind="opens" value="18:00" clockFormat="24h" onChange={() => {}} />, 'Start time', () => screen.queryByRole('radiogroup', { name: 'Start time hour' })],
+    ['the time zones', <ZonePick key="z" label="Time zone" value="Asia/Tokyo" zones={['Asia/Tokyo', 'Europe/London']} held={[]} country="JP" onChange={() => {}} />, 'Time zone', () => screen.queryByRole('combobox', { name: 'Search time zones' })],
+  ])('%s too, in a box in the middle', (_name, control, label, inside) => {
     const onClose = vi.fn();
     render(
       <MiddleBox label="Edit" onClose={onClose}>
-        <TimePick label="Start time" kind="opens" value="18:00" clockFormat="24h" onChange={() => {}} />
+        {control}
       </MiddleBox>,
     );
-    fireEvent.click(field());
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(inside()).not.toBeNull();
     fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    expect(screen.queryByRole('radiogroup', { name: 'Start time hour' })).toBeNull();
+    expect(inside()).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -274,6 +329,37 @@ describe('a number that is not a whole one', () => {
 });
 
 describe('the calendar', () => {
+  // The browser's own date box kept the keys on itself; without this the next Tab started again at the top of the panel.
+  it.each([
+    ['a day is picked', (sheet) => fireEvent.click(sheet.getByRole('button', { name: 'Tue 29 Dec 2026' }))],
+    ['it is cleared', (sheet) => fireEvent.click(sheet.getByRole('button', { name: 'No end date' }))],
+    ['Escape shuts it', () => fireEvent.keyDown(document.activeElement, { key: 'Escape' })],
+  ])('the keys are back on the date when %s', (_what, leave) => {
+    render(<Held start="2026-12-28">{(value, set) => <DatePick label="End date" value={value} today="2026-12-28" emptyText="No end date" onChange={set} onClear={() => set('')} />}</Held>);
+    const date = screen.getByRole('button', { name: 'End date' });
+    fireEvent.click(date);
+    const sheet = within(screen.getByRole('dialog', { name: 'End date: pick a date' }));
+    sheet.getByRole('button', { name: 'Tue 29 Dec 2026' }).focus();
+    leave(sheet);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(date);
+  });
+
+  it('pressing something else on the page shuts it and leaves the keys on what was pressed', () => {
+    render(
+      <>
+        <DatePick label="End date" value="" today="2026-12-28" onChange={() => {}} />
+        <input aria-label="Name" />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'End date' }));
+    const name = screen.getByLabelText('Name');
+    fireEvent.mouseDown(name);
+    name.focus();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(name);
+  });
+
   it('a day of any year can be picked where the form takes any day: the list of years never stops it', () => {
     const heard = vi.fn();
     render(<Held start="" heard={heard}>{(value, set) => <DatePick label="Date to close" value={value} today="2026-12-27" yearSelect onChange={set} />}</Held>);

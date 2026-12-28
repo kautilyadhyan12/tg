@@ -1361,7 +1361,7 @@ describe('an online time slot', () => {
     // Nothing changed yet, so there is nothing to save.
     expect(box.getByRole('button', { name: 'Save' }).disabled).toBe(true);
     fireEvent.click(box.getByLabelText('Online class'));
-    fireEvent.click(box.getByRole('button', { name: 'Close' }));
+    fireEvent.click(box.getByRole('button', { name: 'Cancel' }));
     expect(api.setClassRepeatOnline).not.toHaveBeenCalled();
 
     api.setClassRepeatOnline.mockResolvedValue(withSlot({ online: true, onlineLink: LINK }));
