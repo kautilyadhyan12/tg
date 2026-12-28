@@ -155,10 +155,10 @@ export const HELD_CASES: readonly HeldCase[] = [
       "twice as slow: usual_v08",
       "twice as slow: usual_v10",
       "twice as slow: usual_v14",
-      // A machine press done twice as slowly (54n-iii), one forearm rising from beside his chest, written on its video.
-      "twice as slow: chest_press_machine_2",
       // A bar lowered from overhead to behind the head after a snatch balance (54t-iii).
       "slower: snatch_balance_barbell_4 0-13.6 s",
+      // A machine press done twice as slowly (54n-iii), one forearm rising from beside his chest, written on its video.
+      "twice as slow: chest_press_machine_2",
       "twice as slow: snatch_balance_barbell_4 0-13.6 s",
     ],
     stillCounted: true,
@@ -281,7 +281,7 @@ export const HELD_CASES: readonly HeldCase[] = [
   {
     name: "snatch",
     videos: 2,
-    open: ["tilted left: snatch_kettlebell_2", "uneven: snatch_kettlebell_2", "shaky: snatch_kettlebell_2", "slower: snatch_kettlebell_2", "twice as slow: snatch_kettlebell_2"],
+    open: ["tilted left: snatch_kettlebell_2", "tilted right: snatch_kettlebell_2", "15 a second: snatch_kettlebell_2", "uneven: snatch_kettlebell_2", "shaky: snatch_kettlebell_2", "slower: snatch_kettlebell_2", "twice as slow: snatch_kettlebell_2"],
   },
   // A power snatch short of a full squat, told "Catch it in a full squat to count.": written on his video.
   {

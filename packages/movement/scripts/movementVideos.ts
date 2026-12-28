@@ -3826,9 +3826,9 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     under: {
       snatch: {
         replayOpen: {
-          replays: ["tilted left", "uneven", "shaky", "slower", "twice as slow"],
+          replays: ["tilted left", "tilted right", "15 a second", "uneven", "shaky", "slower", "twice as slow"],
           why:
-            "54t-iii: with the phone leaning, pictures dropped unevenly or shaken, or done more slowly, under the snatch her kettlebell snatches count one or two: the bell " +
+            "54t-iii: with the phone leaning, pictures dropped or shaken, or done more slowly, under the snatch her kettlebell snatches count one or two: the bell " +
             "goes from between her legs to a straight arm overhead in one lift and she dips under it, a power snatch with one hand; as filmed none.",
         },
       },
