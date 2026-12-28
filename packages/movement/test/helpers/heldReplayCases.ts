@@ -155,8 +155,11 @@ export const HELD_CASES: readonly HeldCase[] = [
       "twice as slow: usual_v08",
       "twice as slow: usual_v10",
       "twice as slow: usual_v14",
+      // A bar lowered from overhead to behind the head after a snatch balance (54t-iii).
+      "slower: snatch_balance_barbell_4 0-13.6 s",
       // A machine press done twice as slowly (54n-iii), one forearm rising from beside his chest, written on its video.
       "twice as slow: chest_press_machine_2",
+      "twice as slow: snatch_balance_barbell_4 0-13.6 s",
     ],
     stillCounted: true,
   },
@@ -229,6 +232,8 @@ export const HELD_CASES: readonly HeldCase[] = [
     name: "thruster",
     videos: 8,
     untried: ["nearer: thruster_barbell_4 0.3-7.2 s"],
+    // A power snatch's first pull from the floor and the bar's way overhead after it, read as one squat into a press (54t-iii).
+    open: ["uneven: snatch_power_barbell_2", "faster: snatch_power_barbell_2"],
     told: ["nearer: sumo_deadlift_high_pull_5 1.45-7.7 s", "farther: sumo_deadlift_high_pull_5 1.45-7.7 s", "tilted left: sumo_deadlift_high_pull_5 1.45-7.7 s", "tilted right: sumo_deadlift_high_pull_5 1.45-7.7 s", "15 a second: sumo_deadlift_high_pull_5 1.45-7.7 s", "8 a second: sumo_deadlift_high_pull_5 1.45-7.7 s", "uneven: sumo_deadlift_high_pull_5 1.45-7.7 s", "shaky: sumo_deadlift_high_pull_5 1.45-7.7 s", "chip's gap: sumo_deadlift_high_pull_5 1.45-7.7 s", "passer-by: sumo_deadlift_high_pull_5 1.45-7.7 s", "passer-by at the bottom: sumo_deadlift_high_pull_5 1.45-7.7 s", "faster: sumo_deadlift_high_pull_5 1.45-7.7 s", "slower: sumo_deadlift_high_pull_5 1.45-7.7 s", "twice as slow: sumo_deadlift_high_pull_5 1.45-7.7 s"],
   },
   // The Sots press (ROADMAP 54s-ii): Kd's two Sots press videos.
@@ -236,7 +241,8 @@ export const HELD_CASES: readonly HeldCase[] = [
   // The swing (ROADMAP 54t-i): Kd's two-handed and one-handed swings, six people. One row written on another movement's video:
   // the bearded man's kettlebell snatch done twice as slowly, his bell locking out after the swing's one second's look, counted
   // two (scripts/movementVideos.ts says why).
-  { name: "swing", videos: 6, open: ["twice as slow: fresh_snatch_kettlebell"] },
+  // A dumbbell snatch swung from between the legs (54t-iii), its arm overhead read at the swing's own line or after its one second's look.
+  { name: "swing", videos: 6, open: ["faster: snatch_squat_dumbbell_4 0-5.9 s", "twice as slow: fresh_snatch_kettlebell", "twice as slow: snatch_squat_dumbbell_4 0-5.9 s"] },
   // The kettlebell snatch (ROADMAP 54t-i): the bearded man's four snatches, side on; the woman facing the phone is written on
   // her video, never judged as filmed by the replays. His snatches fill the picture, his feet and his bell beyond it, and cannot
   // be drawn nearer (the replay grows a body only while it stays whole).
@@ -269,6 +275,25 @@ export const HELD_CASES: readonly HeldCase[] = [
   },
   // The clean and jerk (ROADMAP 54t-ii): Kd's three judged clean and jerks; two whose camera moves are reported, never judged.
   { name: "clean-and-jerk", videos: 3 },
+  // The snatches (ROADMAP 54t-iii): Kd's two power snatch sets; his four barbell and three dumbbell squat snatch sets, two more with
+  // the dumbbell in the far hand reported, never judged; and his four snatch balance sets.
+  // A woman's kettlebell snatches facing the phone, a power snatch with one hand: written on her video.
+  {
+    name: "snatch",
+    videos: 2,
+    open: ["tilted left: snatch_kettlebell_2", "tilted right: snatch_kettlebell_2", "15 a second: snatch_kettlebell_2", "uneven: snatch_kettlebell_2", "shaky: snatch_kettlebell_2", "slower: snatch_kettlebell_2", "twice as slow: snatch_kettlebell_2"],
+  },
+  // A power snatch short of a full squat, told "Catch it in a full squat to count.": written on his video.
+  {
+    name: "squat-snatch",
+    videos: 7,
+    // Three fill the picture already, the weight overhead, and cannot be drawn nearer.
+    untried: ["nearer: snatch_squat_barbell_4 3.6-7.2 s", "nearer: snatch_squat_dumbbell_1 0.4-3.2 s", "nearer: snatch_squat_dumbbell_4 0-5.9 s"],
+    told: [
+      "nearer: snatch_power_barbell_2", "farther: snatch_power_barbell_2", "tilted left: snatch_power_barbell_2", "tilted right: snatch_power_barbell_2", "15 a second: snatch_power_barbell_2", "uneven: snatch_power_barbell_2", "shaky: snatch_power_barbell_2", "chip's gap: snatch_power_barbell_2", "passer-by: snatch_power_barbell_2", "passer-by at the bottom: snatch_power_barbell_2", "faster: snatch_power_barbell_2", "slower: snatch_power_barbell_2", "twice as slow: snatch_power_barbell_2",
+    ],
+  },
+  { name: "snatch-balance", videos: 4 },
 ];
 
 /** The squat on every other movement's video (helpers/replayProofs.ts): the rows written on them, "<replay>: <label>".
@@ -280,7 +305,10 @@ export const HELD_CASES: readonly HeldCase[] = [
  *  some replays, each written on its video: Kd ruled 2026-12-22 that it counts, as a thruster's squat does (54s-ii). */
 export const SQUAT_OTHERS_OPEN: readonly string[] = [
   "uneven: deadlift_sumo_3 1-8.1 s",
-  "15 a second: hang_power_clean_barbell_3 0-7.75 s", "8 a second: hang_power_clean_barbell_3 0-7.75 s", "uneven: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s", "twice as slow: clean_and_jerk_barbell_5 0-13.85 s",
+  // With the snatches' catches and snatch balances' squats (54t-iii), written on their videos as the cleans' are.
+  "15 a second: hang_power_clean_barbell_3 0-7.75 s", "8 a second: hang_power_clean_barbell_3 0-7.75 s", "8 a second: snatch_balance_barbell_4 0-13.6 s", "uneven: hang_power_clean_barbell_3 0-7.75 s", "uneven: snatch_squat_dumbbell_3 0-6.2 s",
+  "faster: snatch_squat_dumbbell_3 0-6.2 s", "slower: snatch_squat_dumbbell_3 0-6.2 s", "slower: snatch_balance_barbell_4 0-13.6 s",
+  "twice as slow: hang_power_clean_barbell_3 0-7.75 s", "twice as slow: clean_and_jerk_barbell_1 0-10.15 s", "twice as slow: clean_and_jerk_barbell_5 0-13.85 s", "twice as slow: snatch_squat_dumbbell_3 0-6.2 s", "twice as slow: snatch_balance_barbell_3 0-14.5 s", "twice as slow: snatch_balance_barbell_4 0-13.6 s",
 ];
 
 /** Floor work (ROADMAP 52c-ii), the same replays: helpers/floorWorkReplays.ts says what each must hold. */

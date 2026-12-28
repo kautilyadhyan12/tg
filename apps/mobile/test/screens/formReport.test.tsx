@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Directory, File, Paths } from "expo-file-system";
+import { Dimensions } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import type { HistorySet, HistoryWorkout } from "@app/shared";
 import { colours } from "../../src/look/colours";
@@ -48,10 +49,10 @@ function SignedIn() {
   return state.kind === "in" ? <PastWorkout workoutId={LEGS} units="metric" onClose={() => undefined} /> : null;
 }
 
-function open(w: HistoryWorkout, form: () => Reply = () => past([[EARLIER, "2026-12-15", 84], [LEGS, "2026-12-20", 89], [LATER, "2026-12-22", 91]])) {
+function open(w: HistoryWorkout, form: () => Reply = () => past([[EARLIER, "2026-12-15", 84], [LEGS, "2026-12-20", 89], [LATER, "2026-12-22", 91]]), clock = 40) {
   const s = fakeServer({ "/v1/auth/refresh": () => ({ status: 200, body: { tokens: tokens(2) } }), [`/v1/training/workouts/${LEGS}`]: () => ({ status: 200, body: w }), [FORM]: form });
   return { s, drawn: render(
-    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 432, height: 960 }, insets: { top: 40, bottom: 20, left: 0, right: 0 } }}>
+    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 432, height: 960 }, insets: { top: clock, bottom: 20, left: 0, right: 0 } }}>
       <SessionProvider server={{ apiUrl: "http://localhost:3000", ask: s.ask }} store={memoryStore(kept(1))} google={noGoogle}>
         <SignedIn />
       </SessionProvider>
@@ -64,9 +65,9 @@ const openReport = async () => {
 };
 const stood = () => screen.queryAllByTestId(/^report-stood-/).map((r) => String(r.props["accessibilityLabel"]));
 
-/** The Library this phone keeps, and the back squat's own picture as the camera sees it. */
-function keepLibrary() {
-  const entry = JSON.parse(readFileSync(`${FOLDER}barbell_back_squat.json`, "utf8")) as { tracked: { file: string } };
+/** The Library this phone keeps, and an exercise's own picture as the camera sees it: the back squat's, or the one named. */
+function keepLibrary(id = "barbell_back_squat") {
+  const entry = JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as { tracked: { file: string } };
   const file = new File(Paths.document, `library-${RAVI.id}.json`);
   if (file.exists) file.delete();
   file.create();
@@ -76,6 +77,8 @@ function keepLibrary() {
   new File(folder, entry.tracked.file).write("its picture");
 }
 
+const WINDOW = Dimensions.get("window");
+afterEach(() => { Dimensions.set({ window: WINDOW }); });
 beforeEach(() => {
   for (const one of Paths.document.list()) if (one.name.startsWith("library-")) one.delete();
   forgetHeldCopy();
@@ -224,6 +227,17 @@ describe("its picture and How to do it", () => {
     expect(light("stability")).toBe(colours.ledGreen);
     // It checks one mistake from the front and one from the side, and the camera saw one of them: none made, so neither is lit.
     expect(screen.queryByTestId("report-tag-mistake")).toBeNull();
+  });
+
+  it("one hand a set (54t-iii): the Dumbbell Squat Snatch's Range points at the hand with the dumbbell, not the empty one held out in front", async () => {
+    keepLibrary("dumbbell_squat_snatch");
+    // A small phone with large text, as reportShapes.test.ts draws one: at some sizes the tag finds the right hand by itself.
+    Dimensions.set({ window: { ...WINDOW, width: 360, height: 760, fontScale: 1.3 } });
+    await open(workout([set(0, numbers(6, { technique: null, stability: null }), 100, {}, "dumbbell_squat_snatch", "Dumbbell Squat Snatch")], 100), undefined, 24).drawn;
+    await fireEvent.press(await screen.findByRole("button", { name: /^Dumbbell Squat Snatch, .*Open its form report$/ }));
+    const at = await screen.findByTestId("report-at-range");
+    // The dumbbell is overhead; the empty hand is as low as the hips.
+    expect(at.props["cy"]).toBeLessThan(90);
   });
 
   it("a mistake the camera saw made: its own part, in amber", async () => {

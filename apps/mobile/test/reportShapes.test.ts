@@ -79,7 +79,7 @@ describe("each set's reps as waves", () => {
 
 describe("the tags, on every exercise's own picture and every shape of phone", () => {
   const FOLDER = join(import.meta.dirname, "..", "..", "..", "packages", "shared", "library", "exercises");
-  interface Entry { id: string; tracked?: { width: number; height: number; points: StillPoint[] | null } }
+  interface Entry { id: string; set: { changeHandsEachSet?: boolean }; tracked?: { width: number; height: number; points: StillPoint[] | null } }
   const entries = readdirSync(FOLDER).map((f) => JSON.parse(readFileSync(join(FOLDER, f), "utf8")) as Entry).filter((e) => e.tracked !== undefined && movementOf(e.id) !== null);
   // Kd's phone, a small one at the largest text, an opened folding phone, a tall narrow one.
   const PHONES: readonly (readonly [string, number, number, number, number])[] = [["Kd's phone", 432, 960, 40, 1.15], ["a small phone, largest text", 360, 760, 24, 1.3], ["an opened folding phone", 690, 829, 32, 1], ["a cover screen", 280, 650, 24, 1.3]];
@@ -100,7 +100,7 @@ describe("the tags, on every exercise's own picture and every shape of phone", (
     const all = (v: number): number[] => Array.from({ length: 6 }, () => v);
     const q: RepNumbers = { range: all(100), tempo: all(100), stability: m?.quality.steady.length === 0 ? null : all(100), technique: checks ? all(100) : null, depth: all(100), back: null, at: all(0), outMs: all(900), backMs: all(900), steadyRule: null, short: {} };
     const tags = reportOf(e.id, [{ exercise: e.id, score: 100, check: { repsJudged: 6, mistakes: {} }, numbers: q }], { movement: m, camera: cameraFileOf(e.id) })?.tags ?? [];
-    const toPlace = tags.map((x) => ({ key: x.key, width: tagWidth(x.label, scale), at: placesOf(x.part, points).map(on) }));
+    const toPlace = tags.map((x) => ({ key: x.key, width: tagWidth(x.label, scale), at: placesOf(x.part, points, e.set.changeHandsEachSet === true).map(on) }));
     const tall = tagHeight(scale);
     const got = placeTags(toPlace, tall, band.room, [band.back], { ...body, head: headOf(points, on, place.scale * t.height) });
     return { band, toPlace, got, tall, body };
@@ -132,6 +132,30 @@ describe("the tags, on every exercise's own picture and every shape of phone", (
     // Only a folding phone's cover, 280 points wide at the largest text, has too little room for a few: one joint at the most.
     expect(hiding.length).toBeLessThanOrEqual(width < 300 ? 5 : 0);
     expect(hiding.filter((h) => !h.endsWith("hides 1"))).toEqual([]);
+  });
+
+  // By eye on each picture (54t-iii's walk: the Dumbbell Squat Snatch's Range pointed at the empty hand held out in front).
+  it("the worst thing here: an exercise of one hand a set is pointed at on the arm that holds the weight, never the empty one", () => {
+    const LEFT = { hands: 15, elbows: 13 };
+    const RIGHT = { hands: 16, elbows: 14 };
+    const HOLDS = { dumbbell_squat_snatch: RIGHT, kettlebell_push_press: LEFT, kettlebell_snatch: RIGHT, one_handed_kettlebell_swing: LEFT };
+    const oneHand = entries.filter((e) => e.set.changeHandsEachSet === true);
+    expect(oneHand.map((e) => e.id).sort()).toEqual(Object.keys(HOLDS).sort());
+    for (const [id, arm] of Object.entries(HOLDS)) {
+      const points = oneHand.find((e) => e.id === id)?.tracked?.points ?? [];
+      for (const part of ["hands", "elbows"] as const) expect(placesOf(part, points, true), `${id} ${part}`).toEqual([points[arm[part]]]);
+      // The rest of the body has no empty side, and an exercise of both hands is pointed at on either.
+      for (const part of ["trunk", "shoulders", "hips", "knees", "feet"] as const) expect(placesOf(part, points, true)).toEqual(placesOf(part, points));
+    }
+    const both = entries.find((e) => e.id === "barbell_power_snatch")?.tracked?.points ?? [];
+    expect(placesOf("hands", both, false)).toHaveLength(2);
+    // The holding arm's own elbow or hand unread, or its shoulder: no tag, sooner than one on the empty arm (round one, L3).
+    for (const [id, arm] of Object.entries(HOLDS)) {
+      const points = oneHand.find((e) => e.id === id)?.tracked?.points ?? [];
+      const without = (k: number): StillPoint[] => points.map((p, i) => (i === k ? null : p));
+      expect(placesOf("elbows", without(arm.elbows), true), `${id}, its elbow unread`).toEqual([]);
+      for (const part of ["hands", "elbows"] as const) for (const k of [arm.hands, arm === LEFT ? 11 : 12]) expect(placesOf(part, without(k), true), `${id} ${part}, point ${String(k)} unread`).toEqual([]);
+    }
   });
 
   it("a part the picture does not show has no tag, and the others keep theirs", () => {

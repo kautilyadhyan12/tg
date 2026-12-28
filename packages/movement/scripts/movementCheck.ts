@@ -350,6 +350,7 @@ function step(rule: MovementRule, movement: Movement): number {
   const unit = (name: string): string | undefined => MEASURE_LIST.find((m) => m.name === name)?.unit;
   switch (rule.read.kind) {
     case "time":
+    case "held":
       return 0.05;
     case "value":
     case "most":

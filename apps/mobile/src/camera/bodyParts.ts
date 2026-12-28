@@ -108,12 +108,29 @@ const IN_THE_MIDDLE: ReadonlySet<BodyPart> = new Set<BodyPart>(["shoulders", "hi
 
 const middleOf = (at: readonly At[]): At => [at.reduce((n, p) => n + p[0], 0) / at.length, at.reduce((n, p) => n + p[1], 0) / at.length];
 
-/** Where on the picture a part may be pointed at, as the points themselves are given; none where the picture shows none of it. */
-export function placesOf(part: BodyPart, points: readonly StillPoint[]): readonly At[] {
+/** The arm holding the weight in an exercise of one hand a set, 0 the left and 1 the right: the higher hand, the picture being the rep at its
+ *  furthest, and one raised to its own shoulder at least. The empty hand hangs or reaches out below it, so with the holding hand unread
+ *  there is none (54t-iii, round one, L3). */
+const holdingArm = (points: readonly StillPoint[]): 0 | 1 | null => {
+  const raised = ([0, 1] as const).flatMap((arm) => {
+    const [hand, shoulder] = [points[PAIRS.hands[arm]] ?? null, points[PAIRS.shoulders[arm]] ?? null];
+    return hand === null || shoulder === null || hand[1] > shoulder[1] ? [] : [{ arm, height: hand[1] }];
+  });
+  return raised.reduce<(typeof raised)[number] | null>((a, r) => (a === null || r.height < a.height ? r : a), null)?.arm ?? null;
+};
+
+/** Where on the picture a part may be pointed at, as the points themselves are given; none where the picture shows none of it. `oneHand`:
+ *  an exercise of one hand a set, whose hand and elbow are the holding arm's alone, never the empty one's (54t-iii). */
+export function placesOf(part: BodyPart, points: readonly StillPoint[], oneHand = false): readonly At[] {
   const seen = (pair: readonly [number, number]): At[] => pair.flatMap((k) => { const p = points[k]; return p === null || p === undefined ? [] : [p]; });
   if (part === "trunk") {
     const [top, foot] = [seen(PAIRS.shoulders), seen(PAIRS.hips)];
     return top.length === 0 || foot.length === 0 ? [] : [middleOf([middleOf(top), middleOf(foot)])];
+  }
+  if (oneHand && (part === "hands" || part === "elbows")) {
+    const arm = holdingArm(points);
+    const holds = arm === null ? null : (points[PAIRS[part][arm]] ?? null);
+    return holds === null ? [] : [holds];
   }
   const at = seen(PAIRS[part]);
   return at.length === 0 ? [] : IN_THE_MIDDLE.has(part) ? [middleOf(at)] : at;
