@@ -189,6 +189,60 @@ describe("Payments' lists never stretch the page (V11-b)", () => {
   });
 });
 
+// 33a: a sale was recorded as cash in one press, its payment method out of sight under a button held at the foot of the
+// window. Only a small bar is held there now, which records nothing. Kd, 2026-12-27, of the payment part held there whole:
+// "sale box on right colpases with scroll".
+describe('Sell: the payment method is met before Take payment (33a)', () => {
+  it('with a product in the sale, the methods and the button lie in the sale and are held over nothing', () => {
+    for (const media of [null, '(max-width: 1100px)', PHONE]) expect(declarations('.c-sale-pay-on', media).position).toBeUndefined();
+    expect(declarations('.c-sale-pay-on .c-sale-take').position).toBe('static');
+  });
+
+  // Kd, 2026-12-27: "main page scroling and the side page scroling should be different".
+  it('beside the products the sale is as tall as the window and scrolls by itself; under them it scrolls with the page', () => {
+    expect(declarations('.c-till-sale')).toMatchObject({ position: 'sticky', top: '16px', 'max-height': 'calc(100vh - 32px)', 'overflow-y': 'auto' });
+    expect(declarations('.c-till-sale-own')).toEqual({ 'overscroll-behavior': 'contain' });
+    expect(declarations('.c-till-sale-later')).toEqual({ 'overflow-y': 'hidden' });
+    for (const box of ['.c-till-sale', '.c-till-sale-later']) {
+      expect(declarations(box, '(max-width: 1100px)')).toMatchObject({ position: 'static', 'max-height': 'none', overflow: 'visible' });
+    }
+  });
+
+  it('the button that waits after the bar’s press looks off, as any button not ready does', () => {
+    expect(declarations(".c-btn-take[aria-disabled='true']")).toEqual(declarations('.c-btn:disabled'));
+  });
+
+  it('what has the keys in the sale is brought out from behind the bar, above a phone’s tabs too', () => {
+    const fields = ':where(.c-till-sale) :is(input, select, button, a)';
+    expect(Number.parseInt(declarations(fields)['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(80);
+    expect(Number.parseInt(declarations(fields, PHONE)['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(150);
+  });
+
+  it('in Windows high contrast the chosen payment method is still marked', () => {
+    expect(declarations('.c-way input:checked + .c-way-face', '(forced-colors: active)')).toEqual({ 'forced-color-adjust': 'none', color: 'HighlightText', background: 'Highlight', 'border-color': 'Highlight' });
+  });
+
+  it('a long name and email found for the sale wraps inside the sale box, never past the window', () => {
+    expect(declarations('.c-buyer')).toEqual({ 'min-width': '0' });
+    expect(declarations('.c-btn.c-person-found')).toMatchObject({ 'white-space': 'normal', 'overflow-wrap': 'anywhere', 'justify-content': 'flex-start', height: 'auto' });
+  });
+
+  it('the bar is held at the foot of the window at every size, above a phone’s tabs, and keeps its place while it is hidden', () => {
+    expect(declarations('.c-till-bar')).toMatchObject({ display: 'flex', position: 'sticky', bottom: '0' });
+    expect(Number.parseInt(declarations('.c-till-bar', PHONE).bottom, 10)).toBeGreaterThanOrEqual(64);
+    expect(declarations('.c-till-bar-off')).toEqual({ visibility: 'hidden' });
+    // Beside the products it lies over the sale's foot and takes no room under it, or the page's end pushes the sale off the top.
+    expect(declarations('.c-till-bar')).toMatchObject({ 'min-height': '73px', margin: '-73px 0 0 auto' });
+    expect(declarations('.c-till-bar', '(max-width: 1100px)').margin).toBe('12px 0 0');
+    // The box a member is found in is brought into sight above it, with room for the names it finds.
+    expect(Number.parseInt(declarations('.c-find-buyer')['scroll-margin-bottom'], 10)).toBeGreaterThanOrEqual(200);
+  });
+
+  it('a payment method is a full-size press', () => {
+    expect(Number.parseInt(declarations('.c-way-face')['min-height'], 10)).toBeGreaterThanOrEqual(44);
+  });
+});
+
 describe('the Review needed dot (5b-v-d-iv)', () => {
   it("is drawn in the looks' named amber, the menu's own on the menu, and keeps still", () => {
     expect(declarations('.c-glow-dot').color).toBe('var(--warn)');

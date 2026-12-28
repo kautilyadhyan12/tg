@@ -611,7 +611,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 32c. [ ] **Staff pay: adjustments, paid, the statement and the download**: Bonus, Advance and Deduction, Mark as paid locks the period, a pay statement to print, each person reads their own. After 32b. Risky; Opus xhigh.
    - 32d. [ ] **The two extra passes over 32a to 32c**, once, before a business uses it.
 33. **The console, easier for a person** (Kd, 2026-12-27, `rulings/2026-12-27-screen-sweep.md`; each job's plan in `docs/design/console-sweep/plan.md`, the findings and the approved picture beside it). No feature, button, field or permission is removed or made to work differently. The web folder, next, in this order; the second web folder's 32a-i (pull request #920) merges after them (Kd, the same day).
-   - 33a. [ ] **Sell: the payment method above Take payment, always in sight**; the button names it, so a sale is never recorded as cash unseen; on a tablet and a phone the sale stays at the foot of the window. Risky; Opus xhigh.
+   - 33a. [x] **Sell: the payment method above Take payment, named on the button** — merged 2026-12-28 (PR #926).
    - 33b. [ ] **The new look**: the approved boxes, buttons and lists, the console's own controls built once, and the Light · Dark · Auto switch. Screen job; Opus high.
    - 33c. [ ] **Every page uses the new controls**: no list, dot, tick box, date, time or number box of the browser's own is left. After 33b. Ordinary; Opus high.
    - 33d. [ ] **Pages that fit the window**: the menu, notices and title block; Members, Classes and Memberships as shorter lines; the calendar's next class. After 33b. Ordinary; Opus high.
@@ -1118,6 +1118,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54v. [x] **The proof keeps what it has read** — merged 2026-12-04 (PR #736).
     - 54h. [x] **The calf raises** (Smith machine, plain and dumbbell) — merged 2026-12-04 (PR #739).
     - **After 54h, one movement a job, with all its exercises, in this order** (54i, 2026-12-03, `rulings/2026-12-03-54i.md`; spec Part 2 §12.8 "The families" names every folder and its videos):
+    - **Since 2026-12-28 a job here is a camera job** (Kd; `rulings/2026-12-28-camera-and-page-jobs.md`; spec Part 2 §12.4): the camera's work, the phone's own reading, the voice, the form score and a short look that each new camera screen opens; no Library page, picture or clip. Its exercises wait, named in `apps/mobile/test/waitingForPage.ts`, for a page job (65). 54t-iii and 54n-iii, open that day, finish with their own pages.
     - **Since 2026-12-10, in two folders at once** (Kd; `rulings/2026-12-10-exercise-split.md`; spec Part 2 §12.8 "Two folders"): exercise folder 1 builds 54l-ii, 54s-i, 54s-ii, 54t-i, 54t-ii, 54t-iii and 54u, in that order; exercise folder 2 builds 54m-i, 54m-ii, 54n-i, 54n-ii, 54n-iii, 54o-i, 54o-ii, 54p, 54q-i, 54q-ii and 54r, in that order. Folder 1, done first, takes folder 2's from the bottom (54r, 54q-ii, 54q-i). The folder that merges second mends a clash, and a mend made after the review goes back to that reviewer.
     - 54k. **On movements the camera already counts:**
         - 54k-i. [x] **Squats with a weight** — merged 2026-12-08 (PR #768).
@@ -1196,6 +1197,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 65a. [x] **The squat's family in the Library** — merged 2026-12-03 (PR #718).
     - 65b. [x] **The Smith machine's four exercises and the plain Calf Raise in the Library** — merged 2026-12-05 (PR #749).
     - **Before 54n-iii and the rest of job 54 in this folder** (Kd, 2026-12-24, `rulings/2026-12-24-65c.md`): the 63 finished camera exercises with no page.
+    - **Page jobs, since 2026-12-28** (Kd; `rulings/2026-12-28-camera-and-page-jobs.md`): the page, pictures and clip of the exercises named in `apps/mobile/test/waitingForPage.ts`, with the walk on the phone; as many as Kd says, when he says, in whichever exercise folder he asks, numbered 65l and on as he calls them. It replaces "each camera job adds its own exercises' Library pages" of 2026-12-24.
     - 65c. [x] **Squats, lunges and the step-up in the Library** (13) — merged 2026-12-24 (PR #888).
     - 65d. [x] **Deadlifts, hip thrusts, the good morning, the hip extension and sit-ups in the Library** (12) — merged 2026-12-24 (PR #893).
     - 65e. [x] **Shoulder presses, the front raise, bench presses and chest flies in the Library** (14) — merged 2026-12-24 (PR #896).
