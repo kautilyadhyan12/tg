@@ -1671,6 +1671,7 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 
 | The part | Its job | Where it is | What catches it missing |
 |---|---|---|---|
+| Its reference, the clip and picture members see, watched whole and held against its research file and the real videos: the right exercise, good form, where the phone stands; what is wrong told to Kd, who decides whether it is made again (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`) | camera, before its plan; the page job again, before it uses them | Kd's `final` folder, `D:\vidoe referene\<exercise>\final` | by eye, named clip by clip in the plan |
 | The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | camera | `packages/movement/movements`, `exercises` | the proof |
 | Every common mistake of its research file, checked or marked with why; its page shows the same list | camera; its page shows the list once the page job makes it | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
 | Its line in the app: what of the body the camera needs, who moves back, where the phone goes | camera, with `libraryId: null`; the page job joins it to its page | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |

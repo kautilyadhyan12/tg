@@ -60,7 +60,12 @@ line, next to the model and effort. When in doubt, the bigger size.
    Beside the ten lines the plan shows Kd the list of spec Part 2 §12.4, "What every finished camera exercise has", as a
    small table, each part marked done, planned or left to the page job. **It is a camera job or a page job, never both**
    (Kd, 2026-12-28, `rulings/2026-12-28-camera-and-page-jobs.md`; §4 "Exercises"), and its plan and its last message each say how many
-   exercises wait for their page, by name (`apps/mobile/test/waitingForPage.ts`).
+   exercises wait for their page, by name (`apps/mobile/test/waitingForPage.ts`). **Before it plans it watches what members
+   will see** (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`): the whole clip and the picture in each exercise's own
+   `final` folder (`D:\vidoe referene\<exercise>\final`), held against its research file and his real videos: the right
+   exercise, good form, where the phone stands. The plan says of each "right" or what is wrong, with the real video a new
+   one should be made from; Kd decides. The counting is still made from the real videos alone, never from that clip, and no
+   terminal changes a clip, or bends a rule or a page's words to fit one.
 2. **Kd says go.** No code before that. If he answers a different question than the one
    asked, ask again in one line; never treat a musing as a ruling and never treat your
    own suggestion as his decision.
