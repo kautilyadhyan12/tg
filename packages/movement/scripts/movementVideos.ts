@@ -4681,7 +4681,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     reps: 2,
     sets: true,
     replayOpen:
-      { replays: ["uneven", "faster", "slower", "twice as slow"], why: SQUAT_COUNTS_A_SNATCH("with pictures dropped unevenly or done at another pace, under the squat her catches count one or two squats; as filmed none") },
+      { replays: ["uneven", "faster", "slower", "twice as slow", "on the floor"], why: SQUAT_COUNTS_A_SNATCH("with pictures dropped unevenly, done at another pace or drawn as a phone on the floor would see them, under the squat her catches count one or two squats; as filmed none") },
     under: {
       snatch: {
         open:

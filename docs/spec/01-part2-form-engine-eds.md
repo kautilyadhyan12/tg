@@ -4616,7 +4616,8 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
   and under the clean and jerk, the clean, the push press, the kettlebell snatch and the squat: no difference to write.
 - **Limits, in plain sight, each written on its video:** a dumbbell in the hand away from the phone is not counted (two of Kd's five sets); the
   snatch counts every squat snatch, the same lift caught lower, and a kettlebell snatch caught in a dip (one as filmed, reported; another under five replays); the squat counts a
-  snatch's catch on 7 videos as filmed and a snatch balance's squat on one, and under some replays on 3 more (Kd ruled 2026-12-22 that a
+  snatch's catch on 7 videos as filmed and a snatch balance's squat on one, and under some replays on 3 more, one of them from the
+  floor view too (Kd ruled 2026-12-22 that a
   clean's catch counts as a squat, and said go to a plan that said a snatch's does), and tells two snatch balancers "Go lower to count." as
   their knees give under the bar coming down; the push press counts each snatch balance facing or half turned the same way as the jerk it
   begins as: a line on how far the hips drop would refuse a deep split jerk (0.48 of a leg against a snatch balance's 0.51); a power snatch
