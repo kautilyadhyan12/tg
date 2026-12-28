@@ -1,0 +1,335 @@
+{
+  "id": "machine_chest_press",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "lower_chest",
+      "upper_chest"
+    ],
+    "also": [
+      "front_delts",
+      "triceps_long",
+      "triceps_lateral",
+      "serratus"
+    ],
+    "steady": [
+      "biceps",
+      "rotator_cuff",
+      "abs",
+      "obliques",
+      "transverse_abdominis"
+    ]
+  },
+  "equipment": [
+    "machine"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Machine Chest Press",
+      "otherNames": [
+        "Seated chest press",
+        "Chest press machine",
+        "Seated machine press"
+      ],
+      "about": "You sit at a machine and push two handles forward from your chest. The machine guides the path and holds the weight, so it is a good way to learn to press. It works your chest, with help from your shoulders and triceps.",
+      "steps": [
+        "Set the seat so the handles are level with the middle of your chest.",
+        "Sit with your whole back, hips and head against the pad and your feet flat on the floor.",
+        "Hold the handles with your wrists straight. Keep your elbows a little below your shoulders, not straight out to the sides.",
+        "Pull your shoulder blades back and down, lift your chest and tighten your abs.",
+        "Breathe out and push the handles forward smoothly until your arms are almost straight.",
+        "Squeeze your chest for a second.",
+        "Breathe in and let the handles come back slowly, for 2 to 3 seconds.",
+        "Stop when the handles are level with your chest and you feel a stretch. Start the next rep before the weights touch down."
+      ],
+      "mistakes": [
+        {
+          "id": "seat_height",
+          "says": "Seat too high or too low, so your shoulders do the work. Set the handles level with the middle of your chest."
+        },
+        {
+          "id": "shoulders_roll",
+          "says": "Shoulders roll forward as you push, which strains them. Keep your shoulder blades back against the pad."
+        },
+        {
+          "id": "flared_elbows",
+          "says": "Elbows straight out to the sides, which strains your shoulders. Bring them down to about halfway."
+        },
+        {
+          "id": "locks_out_hard_top",
+          "says": "Elbows snap straight at the end, which jars them. Stop just before they lock."
+        },
+        {
+          "id": "arms_too_far_back",
+          "says": "Handles come too far back, which overstretches your shoulders. Stop when they are level with your chest."
+        },
+        {
+          "id": "back_or_hips_off_pad",
+          "says": "Back or hips come off the pad, a sign the weight is too heavy. Use less and stay against it."
+        },
+        {
+          "id": "wrists_bend",
+          "says": "Wrists bend back, which strains them. Keep your knuckles in line with your forearms."
+        },
+        {
+          "id": "jerks_handles",
+          "says": "Jerking or bouncing the handles. Start each push smoothly."
+        },
+        {
+          "id": "weights_drop",
+          "says": "Weight drops back fast, so you lose half the work. Take 2 to 3 seconds to come back."
+        },
+        {
+          "id": "head_off_pad",
+          "says": "Head comes off the pad, which strains your neck. Rest it there and look straight ahead."
+        },
+        {
+          "id": "too_heavy",
+          "says": "Weight too heavy, so your form breaks down. Choose one you can control for the whole set."
+        },
+        {
+          "id": "holds_breath",
+          "says": "Holding your breath. Breathe out as you push and in as you come back."
+        }
+      ],
+      "cautions": [
+        "Do a light set first to warm up your shoulders.",
+        "If you have shoulder, elbow, wrist or chest problems, check with a doctor or physiotherapist first. Stop if you feel sharp pain."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "National Academy of Sports Medicine (NASM), Exercise Library: Chest Press Machine",
+      "url": "https://www.nasm.org/resource-center/exercise-library/chest-press-machine"
+    },
+    {
+      "name": "PureGym, Exercises: Seated Chest Press",
+      "url": "https://www.puregym.com/exercises/chest/bench-press/seated-chest-press/"
+    }
+  ],
+  "clip": {
+    "file": "08e8a4c9c00f83a77d09d157c6a9a74b4acb14d15a6689d9d1867e29e9af5acd.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 165914,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D4D3D8",
+        "#D4D3D9",
+        "#D4D3D9",
+        "#D3D3D8",
+        "#D4D3D8",
+        "#D4D3D9",
+        "#D4D3D9",
+        "#D4D3D9",
+        "#D4D2D8"
+      ],
+      "right": [
+        "#D4D3D8",
+        "#D4D3D8",
+        "#D4D2D8",
+        "#D4D3D8",
+        "#D3D3D8",
+        "#D4D2D8",
+        "#D4D3D9",
+        "#D4D2D8",
+        "#D4D2D8"
+      ]
+    }
+  },
+  "picture": {
+    "file": "9bb201d1745be213b249e5d70112b53e34570adb23fc6015f0afb266e1b53687.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 40330,
+    "ground": "#D4D3D8",
+    "wall": {
+      "left": [
+        "#D4D3D8",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D3D8",
+        "#D4D4D8",
+        "#D4D3D8",
+        "#D4D3D8",
+        "#D4D3D8",
+        "#D4D4D8"
+      ],
+      "right": [
+        "#D4D3D8",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D3D7",
+        "#D4D4D8"
+      ]
+    },
+    "small": {
+      "file": "8b6d186050ae7a5f4ed04402ddb6039e141175dab1b420b28144396f83e686cf.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 6684
+    }
+  },
+  "tracked": {
+    "file": "9f40a028f1e6eaf5992230c253030ec3480da14d407e77262dcf7b00617fdd6f.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 21814,
+    "points": [
+      [
+        0.514,
+        0.217
+      ],
+      [
+        0.523,
+        0.196
+      ],
+      [
+        0.528,
+        0.196
+      ],
+      [
+        0.533,
+        0.196
+      ],
+      [
+        0.516,
+        0.197
+      ],
+      [
+        0.514,
+        0.197
+      ],
+      [
+        0.513,
+        0.198
+      ],
+      [
+        0.548,
+        0.209
+      ],
+      [
+        0.521,
+        0.211
+      ],
+      [
+        0.522,
+        0.24
+      ],
+      [
+        0.513,
+        0.241
+      ],
+      [
+        0.59,
+        0.329
+      ],
+      [
+        0.491,
+        0.335
+      ],
+      [
+        0.655,
+        0.424
+      ],
+      [
+        0.448,
+        0.43
+      ],
+      [
+        0.613,
+        0.375
+      ],
+      [
+        0.387,
+        0.383
+      ],
+      [
+        0.606,
+        0.378
+      ],
+      [
+        0.369,
+        0.379
+      ],
+      [
+        0.595,
+        0.368
+      ],
+      [
+        0.372,
+        0.367
+      ],
+      [
+        0.593,
+        0.368
+      ],
+      [
+        0.379,
+        0.367
+      ],
+      [
+        0.538,
+        0.584
+      ],
+      [
+        0.48,
+        0.575
+      ],
+      [
+        0.477,
+        0.601
+      ],
+      [
+        0.368,
+        0.599
+      ],
+      [
+        0.486,
+        0.859
+      ],
+      [
+        0.355,
+        0.846
+      ],
+      [
+        0.498,
+        0.894
+      ],
+      [
+        0.365,
+        0.884
+      ],
+      [
+        0.448,
+        0.936
+      ],
+      [
+        0.301,
+        0.91
+      ]
+    ]
+  },
+  "starter": true
+}

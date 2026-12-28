@@ -2264,6 +2264,153 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-22 (54n-ii; Kd's own incline_fly_original, the source of the incline fly clip members will be shown): on an incline bench, from " +
       "behind it. He sits back (0 to 0.5 s), the dumbbells up (1.0 to 2.5), wide (4.0 to 4.5), up (5.7 to 6.0), wide (7.5 to 8.0) and up (9.0): two.",
   },
+  // ── The machine chest fly and the machine chest press (54n-iii), two movements of their own: Kd's Multi-Gym Chest Fly and Multi-Gym
+  //    Chest Press folders, each counted by eye from pictures at 3 or 4 a second with the time printed on each, the model's points
+  //    drawn on 8 of them, 2026-12-27. A rep starts the way the machine does: a fly from the arms open, a press from the hands at the
+  //    chest. The fly is counted from in front alone: from the side the camera sees one arm go out and back, as in a press. ──────────
+  {
+    file: "movement-points/fly_machine_5",
+    movement: "machine-fly",
+    person: "man, white vest, blue trousers, machine fly",
+    view: "front",
+    reps: 3,
+    sets: true,
+    sha256: "3c43ee1fd9d3f30e01b8e2f4b71025b5f59a36f7fc5a2ae4e1d864760d7105bc",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym/Multi-Gym Chest Fly5, the source of the machine fly clip members are shown): sat at the machine, from in " +
+      "front, his whole body in the picture. Arms open (0 s), hands together (0.8 to 1.1), open (2.0 to 3.2), together (4.0 to 4.3), open (5.3 " +
+      "to 6.4), together (7.2 to 7.5) and open (8.5 to 8.8): three.",
+    checked: { kinds: ["fade"], why: "From 2.3 s a small picture of another video lies over the ceiling at the top right; the man, the machine and the camera go on without a jump." },
+  },
+  {
+    file: "movement-points/fly_machine_1",
+    cut: [0, 8.0],
+    movement: "machine-fly",
+    under: {
+      "machine-fly": {
+        open:
+          "Counted 0 of 1, told nothing: side on her far hand is hidden behind her, so how far apart the hands are is read nowhere. The machine " +
+          "fly's phone stands in front, where its clip does.",
+      },
+    },
+    person: "woman, brown leggings, machine fly",
+    view: "side",
+    reps: 1,
+    sets: false,
+    sha256: "13a85ca09c774ba1722effd902219d92efd6618522ed4d79f98ce07974f8ee36",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Fly1): side on. Hands together (0 s), open (1.3 to 2.0), together (3.0 to 4.5), open (5.9 to 6.3) and " +
+      "together (7.5 to 8.0): one from open to open. The video jumps to another take at 8.07 s.",
+  },
+  {
+    file: "movement-points/fly_machine_2",
+    cut: [0, 7.1],
+    movement: "machine-fly",
+    under: {
+      "machine-fly": { open: "Counted 0 of 1, told nothing: side on, as the woman's (fly_machine_1): how far apart his hands are is read nowhere." },
+    },
+    person: "man, white vest, black cap, machine fly",
+    view: "side",
+    reps: 1,
+    sets: false,
+    sha256: "ad0077e50b4fdc7851dfb22f9fe3809a3c17ad57e524a3da57b969ad4b73affe",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Fly2): side on, his arm drawn over in green. Half open (0 s), hands together (0.5 to 1.7), open (3.0 " +
+      "to 3.7), together (4.5 to 5.7) and open (7.0): one from open to open. The video jumps to another take at 7.13 s.",
+  },
+  {
+    file: "movement-points/fly_machine_3",
+    cut: [0, 1.7],
+    movement: "machine-fly",
+    person: "man, K-27 gym, machine fly",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "be37738ef8884a7d6c6b6e0b38f2d1fb36ecc90acfb717573ea5aabfa819c55b",
+    seen: "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Fly3): side on, 1.7 s of one opening, the camera zooming, then a whirl to him sitting with his hands down: no whole rep.",
+  },
+  {
+    file: "movement-points/fly_machine_4",
+    cut: [0, 2.5],
+    movement: "machine-fly",
+    person: "man, K-27 gym, machine fly",
+    view: "side",
+    reps: null,
+    sets: false,
+    sha256: "75f08f5af800488796a53833f58c4b674ee8a3bb498b9a4d7cb5b7791fdd4d69",
+    seen: "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Fly4): the same man side on, his hands together and one opening before the video jumps to another take at 2.53 s: no whole rep.",
+  },
+  {
+    file: "movement-points/chest_press_machine_1",
+    cut: [0.4, 7.4],
+    movement: "machine-press",
+    person: "man, black top, home multi-gym, machine press",
+    view: "between",
+    reps: 2,
+    sets: true,
+    sha256: "a731aa457b516a712b7e1231b5208e0936602b546649686535e16ece835a1bf6",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Press1): sat at a home multi-gym, from his front right, his whole body in the picture. Half way out as it begins, so it is played from " +
+      "0.4 s, where his arms are out: out (0.4 to 0.7), hands at his chest (1.5 to 2.4), out (3.1 to 3.4), at his chest (4.4 to 5.0), out (5.8 to 6.4) and at his chest (7.1 to 7.4): two.",
+  },
+  {
+    file: "movement-points/chest_press_machine_2",
+    movement: "machine-press",
+    under: {
+      curl: {
+        told:
+          "54n-iii: done twice as slowly, one forearm rising from beside his chest as he pushes up and out reads as a curl 39 degrees up of the curl's 47, and it " +
+          "tells that \"Curl all the way up to count.\". As filmed and under every other replay the curl says nothing. No job yet.",
+      },
+    },
+    person: "man, white vest, black trousers, plate machine press",
+    view: "between",
+    reps: 4,
+    sets: true,
+    sha256: "84b475b5d135a02d5b90d38eff537b4d39889b8d821d78eac32a4de47cb63f10",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Press2): from low down at his front right, the handles going up as well as out. Hands at his chest (0 to " +
+      "0.7 s), out (1.3 to 2.5), chest (3.5 to 5.0), out (5.6 to 6.4), chest (7.4 to 9.0), out (9.6 to 10.6), chest (11.7 to 13.2), out (13.6 to 14.7) and " +
+      "chest (15.7): four. His first is easily lost (round one, L1): he rests 0.7 s before it, his far arm hidden, the near elbow read in 3D alone, 144 falling " +
+      "to 81. As filmed all four count; with every point shaken 1 cm three do in 3 draws of 40, and with the phone 8 degrees or more further round.",
+  },
+  {
+    file: "movement-points/chest_press_machine_3",
+    cut: [6.0, 15.15],
+    movement: "machine-press",
+    person: "man, black T-shirt, white machine, machine press",
+    view: "between",
+    reps: 3,
+    sets: true,
+    sha256: "534c17ebceede05144e290a6bc1185c283ed78a8cf340a30bc7f4c1d569e72b4",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Press3, the source of the machine press clip members are shown): from his front right, his feet below the " +
+      "picture. He talks, a play button over him, pushes once with open palms and then closes his hands (0 to 5.7 s), so it is played from 6.0 s, his hands at his " +
+      "chest: out (6.7 to 7.5), chest (8.7 to 9.1), out (9.6 to 10.5), chest (11.8 to 12.4), out (12.8 to 13.8) and chest (14.7 to 15.15): three. A fourth is out at " +
+      "15.6 to 16.1 s and not yet all the way back as the video ends.",
+  },
+  {
+    file: "movement-points/chest_press_machine_4",
+    cut: [0, 7.2],
+    movement: "machine-press",
+    under: {
+      "machine-press": {
+        open:
+          "Counted 0 of 2, told nothing: almost straight in front of her, her arms point at the lens and her elbows read 125 to 141 degrees at the chest and 144 to " +
+          "165 pushed out, a third of what the three pressers filmed from one side show. A line low enough for her counted a man's rests as presses. The machine " +
+          "press's phone stands a little to one side, where its clip does.",
+      },
+    },
+    person: "woman, black top, pink shoes, machine press",
+    view: "front",
+    reps: 2,
+    sets: false,
+    sha256: "8577f711df55716b2d5bb24052eb76c4f7198ea67f243badef4757bafe7ce4e6",
+    seen:
+      "2026-12-27 (54n-iii; Kd's Multi-Gym Chest Press4): nearly facing the phone, her elbows out at the height of her shoulders, a play button over her at the " +
+      "start. Arms out (0 to 0.4 s), hands at her chest (1.3 to 2.1), out (2.8 to 3.3), chest (4.0 to 4.8), out (5.5 to 6.1) and chest (6.7 to 7.2): two. The " +
+      "camera drifts 5 cm over them, and the video fades to a sign on the machine at 7.3 s.",
+  },
   // ── The sit-up (52c-ii), floor work: Kd's weighted sit-ups and decline sit-ups (Weight plates/Weight-Plate Weighted
   //    Sit-Up, Parallel-Bar Dip/decline sit up), each a different person, counted by eye from 16 pictures drawn with the
   //    model's points. A sit-up is from lying back, up, and back down; a video that starts sat up does not count its first

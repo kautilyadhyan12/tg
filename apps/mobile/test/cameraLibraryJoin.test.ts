@@ -390,6 +390,18 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     }
   });
 
+  // 54n-iii: a machine fly and a machine press are both done sat at a machine and look alike from the side: a mixed-up join would count
+  // nothing for a member doing it right.
+  it.each([
+    ["machine_chest_fly", "machine-chest-fly", "Machine Chest Fly", "machine-fly"],
+    ["machine_chest_press", "machine-chest-press", "Machine Chest Press", "machine-press"],
+  ] as const)("54n-iii, the worst thing: %s opens its own camera file on its own movement, never the other's, and is its movement's starter", (libraryId, key, name, movement) => {
+    const page = LIBRARY.find((l) => l.id === libraryId);
+    const e = cameraFor(libraryId, "reps");
+    expect([page?.text.en.name, page?.starter, e?.key, e?.name, e?.camera?.id, cameraFileOf(libraryId)?.id]).toEqual([name, true, key, name, libraryId, libraryId]);
+    expect(e !== null && "movement" in e.counts ? e.counts.movement.name : null).toBe(movement);
+  });
+
   // The first characters of the names of each exercise's clip, picture, small picture and question picture, written here once they were looked
   // at beside its name (the three flat bench presses' questions have no lines, so nothing else tells a twin's apart)
   // (62d, 2026-12-24: all made again with KWAZO on the wall behind the person): a clip swapped with a twin's is caught, and one made
@@ -452,6 +464,8 @@ describe("65a, the worst thing: each Library exercise opens its own camera rules
     ["one_handed_kettlebell_swing", "e4f2ad8b", "8820fd6d", "5041f2f6", "08b87779"],
     ["prisoner_squat", "d563ad5a", "894897f8", "a7bbdf7e", "377a0d79"],
     ["pvc_front_squat", "11dfe689", "e685105c", "6bf8df17", "88239c2f"],
+    ["machine_chest_fly", "8b2a5aa7", "5087dc35", "f84f55c4", "8fbf6554"],
+    ["machine_chest_press", "08e8a4c9", "9bb201d1", "8b6d1860", "9f40a028"],
     ["pvc_overhead_squat", "762a89f7", "986f2b2a", "f1d9aec6", "bc3973e9"],
     ["pvc_snatch_grip_deadlift", "451c769c", "04a4377a", "48b853a7", "02e81c67"],
     ["seated_dumbbell_curl", "6be5d2f1", "96d9d671", "38462291", "3e67a75b"],

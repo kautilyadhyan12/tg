@@ -116,8 +116,15 @@ describe("the worst thing: nobody doing it right is told to move", () => {
       const again = kinds(said).filter((k) => k === "how to").length > 1;
       return moved.length > 0 || again || said[0]?.kind !== "place" ? [`${label}: ${kinds(said).join(", ")}`] : [];
     });
-    // A set the camera counts none of (a phone at his feet, written on its video): its reps are other movements to it.
-    expect(wrong).toEqual(["barbell_bench_press_reference: place, how to, how to"]);
+    // The sets the camera counts none of, each filmed from where its phone does not stand and written on its video: a bench press from
+    // his feet, whose reps are other movements to it; and (54n-iii) two machine flies from the side and a machine press from almost
+    // straight in front, never read in their start position, so told to copy the picture, which shows the phone's place too.
+    expect(wrong).toEqual([
+      "barbell_bench_press_reference: place, how to, how to",
+      "fly_machine_1 0-8 s: place, how to, start position",
+      "fly_machine_2 0-7.1 s: place, how to, start position",
+      "chest_press_machine_4 0-7.2 s: place, how to, start position",
+    ]);
   }, 180_000);
 
   // The review's H1: the same people, who walked back from the phone and began at once.
