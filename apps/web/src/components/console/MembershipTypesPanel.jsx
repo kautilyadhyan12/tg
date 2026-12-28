@@ -196,7 +196,7 @@ function ReminderField({ gymId, draft, set, problem, id, when }) {
       <p className="c-s14 c-t3 m-0">{words.hint}</p>
       {previewFailed ? <p className="c-s14 c-t2 m-0">{"We couldn't load who gets the reminder. You can still save."}</p> : null}
       {box !== null ? (
-        <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--raise)', border: '1px solid var(--raise-line)' }} data-testid={`reminder-box-${when}`}>
+        <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--inner)' }} data-testid={`reminder-box-${when}`}>
           <span className="c-s14 c-w6 c-t1">{box.heading}</span>
           {box.empty !== null ? <span className="c-s14 c-t2">{box.empty}</span> : null}
           {box.groups.map((group) => (
@@ -343,7 +343,7 @@ function RaiseField({ gymId, draft, setDraft, currency, problem, id, busy }) {
           {box.loading ? (
             <p className="c-s14 c-t2 m-0">Loading who is on it…</p>
           ) : (
-            <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--raise)', border: '1px solid var(--raise-line)' }} data-testid="raise-box">
+            <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--inner)' }} data-testid="raise-box">
               <span className="c-s14 c-w6 c-t1">Who pays the new price</span>
               {box.groups.map((group) => (
                 <RaiseGroup key={group.key} group={group} busy={busy} onTick={tick} />

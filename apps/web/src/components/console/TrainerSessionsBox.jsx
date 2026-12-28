@@ -32,7 +32,7 @@ export default function TrainerSessionsBox({ sessions, clockFormat, kind = 'save
       role="group"
       aria-label="Personal training sessions at this time"
       className="rounded-xl p-4 flex flex-col gap-3"
-      style={{ background: 'var(--raise)', border: '1px solid var(--card-line)' }}
+      style={{ background: 'var(--raise)' }}
     >
       <p className="c-s15 c-w6 c-t1">{overTitle(sessions)}</p>
       <ul

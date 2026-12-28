@@ -286,7 +286,7 @@ export default function MessageReadyMade({ gymId, list, listError, onRetry, askF
                         }}
                         disabled={busy}
                         aria-label={`Remove ${message.title}`}
-                        className="c-btn c-btn-s c-btn-sm"
+                        className="c-btn c-btn-d c-btn-sm"
                         data-testid="ready-remove-open"
                       >
                         Remove

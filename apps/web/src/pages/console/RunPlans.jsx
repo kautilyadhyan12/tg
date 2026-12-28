@@ -17,6 +17,7 @@ import {
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // RUN PLANS: the run plans a gym gives its members (ROADMAP Stage 2 24c; spec Part 6 §16.6), a tab of
 // Fitness plans beside Meal plans. A plan starts from Couch to 5K, a 5K, 10K or half-marathon builder, or
@@ -215,7 +216,7 @@ function PlanList({ org, gymId, readOnly, words, notice: startNotice }) {
           {!state.loading && plans === null ? <ConsoleFailed message={state.error} onRetry={load} newLook /> : null}
           {plans !== null && plans.length === 0 && !adding ? (
             <section className="c-card p-5 md:p-6">
-              <p className="c-s15 c-t2">{readOnly ? 'No run plans yet.' : RUN_PLAN_WORDS.none}</p>
+              <EmptyPage page="plans" words={readOnly ? 'No run plans yet.' : RUN_PLAN_WORDS.none} />
             </section>
           ) : null}
           {plans !== null && plans.length > 0 ? (
@@ -580,7 +581,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                 say(null);
                 setOpen({ kind: 'delete' });
               })}
-              className="c-btn c-btn-quiet c-btn-sm"
+              className="c-btn c-btn-quiet c-btn-away c-btn-sm"
             >
               <Trash2 aria-hidden="true" className="w-4 h-4" />
               Delete
@@ -699,7 +700,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                     setOpen({ kind: 'removeWeek' });
                   })}
                   disabled={busy}
-                  className="c-btn c-btn-quiet c-btn-sm"
+                  className="c-btn c-btn-quiet c-btn-away c-btn-sm"
                 >
                   <Trash2 aria-hidden="true" className="w-4 h-4" />
                   {RUN_PLAN_WORDS.removeWeek(weekNo)}

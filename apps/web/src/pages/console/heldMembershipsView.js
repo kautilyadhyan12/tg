@@ -30,7 +30,7 @@ import { dayHeading } from './classesView';
 import { clockLabel } from './hoursView';
 import { dayWords } from './memberListView';
 
-const TONES = { upcoming: 'plain', active: 'green', frozen: 'orange', ended: 'plain', cancelled: 'plain' };
+const TONES = { upcoming: 'plain', active: 'green', frozen: 'blue', ended: 'plain', cancelled: 'plain' };
 
 /** The word beside a membership's name. A past member's memberships are kept and not in
  *  use, so one that would be running says so instead of "Active". */

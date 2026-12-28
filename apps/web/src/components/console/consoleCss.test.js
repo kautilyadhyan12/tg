@@ -101,12 +101,13 @@ describe('every text colour is readable on every surface, in both looks', () => 
     return (hi + 0.05) / (lo + 0.05);
   };
   const TEXT = ['--t1', '--t2', '--t3', '--link', '--good', '--warn', '--bad', '--info'];
-  const SURFACE = ['--page', '--card', '--raise', '--sheet'];
+  const SURFACE = ['--page', '--card', '--raise', '--sheet', '--inner'];
   const PAIRS = [
     ['--good', '--good-bg'],
     ['--warn', '--warn-bg'],
     ['--bad', '--bad-bg'],
     ['--soft-t', '--soft'],
+    ['--soft-t', '--card'],
     // Your card's box (Q4): its words on the soft orange.
     ['--t1', '--soft'],
     ['--t2', '--soft'],
@@ -115,6 +116,19 @@ describe('every text colour is readable on every surface, in both looks', () => 
     ['--info', '--info-bg'],
     ['--on-bad', '--bad'],
     ['--dis-t', '--dis-bg'],
+    // A line switched off inside a card, a panel or an open form.
+    ['--dis-t', '--card'],
+    ['--dis-t', '--sheet'],
+    ['--dis-t', '--inner'],
+    ['--dis-t', '--raise'],
+    // 33b. A person's initials, a page's picture, and the words on a coloured callout.
+    ['--violet', '--violet-bg'],
+    ['--pink', '--pink-bg'],
+    ...['--good-bg', '--warn-bg', '--bad-bg', '--info-bg'].flatMap((bg) => [['--t1', bg], ['--t2', bg]]),
+    // The everyday grey button, a row of tabs, and the orange button under the mouse.
+    ...['--btn', '--btn-on', '--btn-in', '--btn-in-on', '--seg'].flatMap((bg) => [['--t1', bg], ['--t2', bg]]),
+    ['--t1', '--seg-on'],
+    ['--on-accent', '--accent-on'],
   ];
 
   it.each(['.t-dark', '.t-light'])('%s', (look) => {
@@ -147,6 +161,18 @@ describe('every text colour is readable on every surface, in both looks', () => 
     // A field's edge is a thing to see, not words: 3 to 1 on the page and in a box.
     expect(ratio(own['--input-line'], own['--page'])).toBeGreaterThanOrEqual(3);
     expect(ratio(own['--input-line'], own['--card'])).toBeGreaterThanOrEqual(3);
+    // So is a tick box's edge in a box, the scroll bar on the page, and the edge of the one chosen.
+    expect(ratio(own['--input-line'], own['--inner'])).toBeGreaterThanOrEqual(3);
+    expect(ratio(own['--scroll'], own['--page'])).toBeGreaterThanOrEqual(3);
+    expect(ratio(own['--scroll'], own['--card'])).toBeGreaterThanOrEqual(3);
+    expect(ratio(own['--choice-on'], own['--card'])).toBeGreaterThanOrEqual(3);
+    // Each part of the menu's own colour, in words over its lines, on its lit line and in its picture (33b).
+    for (const part of ['home', 'today', 'people', 'money', 'community', 'manage']) {
+      const names = declarations(`.c-part-${part}`);
+      const [words, fill] = [names['--part'], names['--part-bg']].map((v) => own[/^var\((--[\w-]+)\)$/.exec(v)?.[1]]);
+      expect(ratio(words, fill), `${part} on its own fill`).toBeGreaterThanOrEqual(BAR);
+      for (const under of ['--rail-bg', '--page', '--card']) expect(ratio(words, own[under]), `${part} on ${under}`).toBeGreaterThanOrEqual(BAR);
+    }
   });
 
   it('the light look has a light menu, the dark look a dark one', () => {
@@ -255,12 +281,10 @@ describe('the Review needed dot (5b-v-d-iv)', () => {
 
 describe("the second look's building blocks (V1-b)", () => {
   // The worst thing: a red button that takes something away looking like an everyday one.
-  it('a red button is red and outlined, unlike the outlined everyday one; solid red only in the question', () => {
-    const everyday = declarations('.c-btn-s');
-    const red = declarations('.c-btn-d');
-    expect(red.color).toBe('var(--bad)');
-    expect(red['border-color']).toBe('var(--bad-line)');
-    expect(red['border-color']).not.toBe(everyday['border-color']);
+  it('a red button is red words on a red fill, the everyday one a grey fill (33b); solid red only in the question', () => {
+    expect(declarations('.c-btn-s')).toEqual({ background: 'var(--btn)' });
+    for (const red of ['.c-btn-d', '.c-btn-danger']) expect(declarations(red), red).toMatchObject({ color: 'var(--bad)', background: 'var(--bad-bg)' });
+    expect(declarations('.c-btn-away').color).toBe('var(--bad)');
     expect(declarations('.c-btn-ds')).toMatchObject({ background: 'var(--bad)', color: 'var(--on-bad)' });
   });
 
@@ -276,7 +300,7 @@ describe("the second look's building blocks (V1-b)", () => {
     expect(declarations('.c-big')['font-size']).toBe('32px');
     expect(declarations('.c-big', COMPUTER)['font-size']).toBeUndefined();
     expect(declarations('.c-h2')['font-size']).toBe('17px');
-    expect(declarations('.c-eyebrow')).toMatchObject({ 'font-size': '12px', 'text-transform': 'uppercase', color: 'var(--link)' });
+    expect(declarations('.c-eyebrow')).toMatchObject({ 'font-size': '12px', 'text-transform': 'uppercase', color: 'var(--part, var(--link))' });
     expect(declarations('.c-field').gap).toBe('8px');
   });
 
@@ -364,7 +388,7 @@ describe('the third look', () => {
     expect(declarations('.c-rail-grp-btn')['min-height']).toBe('44px');
     expect(declarations('.c-rail-grp-btn', MOUSE)['min-height']).toBe('32px');
     expect(declarations('.c-utab').height).toBe('44px');
-    expect(declarations('.c-utab', MOUSE).height).toBe('34px');
+    expect(declarations('.c-utab', MOUSE).height).toBe('36px');
     expect(declarations('.c-menu-row')['min-height']).toBe('44px');
     expect(declarations('.c-rail-me')['min-height']).toBe('52px');
   });
@@ -377,6 +401,136 @@ describe('the third look', () => {
   it('the bar across the top shows from 768 px only: a phone has its own top bar', () => {
     expect(declarations('.c-pagebar').display).toBe('none');
     expect(declarations('.c-pagebar', COMPUTER).display).toBe('flex');
+  });
+});
+
+// The new look (33b; Kd, 2026-12-27, docs/design/console-sweep/approved-look.html).
+describe('the new look', () => {
+  const MOUSE = '(hover: hover) and (pointer: fine)';
+  const size = (d) => Number.parseInt(d.height ?? d['min-height'], 10);
+
+  it('a button is 44 px, the main one 48, and none is under 36', () => {
+    expect(size(declarations('.c-btn'))).toBe(44);
+    expect(size(declarations('.c-btn-p'))).toBe(48);
+    expect(size(declarations('.c-btn-lg'))).toBe(48);
+    const small = [];
+    root.walkRules((rule) => {
+      if (rule.parent.type === 'atrule' && /keyframes/.test(rule.parent.name)) return;
+      if (!rule.selectors.some((s) => /\.c-btn(-[a-z]+)?$/.test(s))) return;
+      rule.walkDecls(/^(min-)?height$/, (d) => {
+        const px = /^(\d+)px$/.exec(d.value);
+        if (px !== null && Number(px[1]) < 36) small.push(`${rule.selector}: ${d.value}`);
+      });
+    });
+    expect(small).toEqual([]);
+  });
+
+  it('a button dips when pressed, and a press at its very edge is still a press on it', () => {
+    let dip = null;
+    let edge = null;
+    root.walkRules((rule) => {
+      const pressed = rule.selectors.length === 1 && rule.selectors[0].includes('.c-btn:not(.c-btn-link, .c-btn-quiet)');
+      if (pressed && rule.selectors[0].endsWith(':active')) dip = declarations(rule.selectors[0]);
+      if (pressed && rule.selectors[0].endsWith(':active::after')) edge = declarations(rule.selectors[0]);
+    });
+    const kept = Number(/^scale\((0\.\d+)\)$/.exec(dip?.transform)?.[1]);
+    expect(kept).toBeGreaterThan(0.9);
+    expect(edge).toMatchObject({ content: "''", position: 'absolute', inset: '-8px' });
+    // 8 px a side covers what the dip takes from a button up to this wide, the widest a phone or a side box has.
+    expect((8 * 2) / (1 - kept)).toBeGreaterThanOrEqual(500);
+    expect(declarations('.c-btn', '(prefers-reduced-motion: reduce)').transition).toBe('none');
+  });
+
+  // 33b's round one: a role the business made is a chip that holds two buttons, and the dip covered both, so the mouse
+  // could press neither. Only a thing that is itself pressed may dip or grow.
+  it('only what is itself pressed dips: a box holding buttons never covers them', () => {
+    const loose = [];
+    root.walkRules((rule) => {
+      const grows = rule.selectors.some((s) => /:active::after$/.test(s));
+      let dips = false;
+      rule.walkDecls('transform', (d) => (dips ||= d.value.startsWith('scale')));
+      if (!grows && !dips) return;
+      for (const s of rule.selectors) if (s.includes(':active') && !s.startsWith(':is(button, a, label, summary)')) loose.push(s);
+    });
+    expect(loose).toEqual([]);
+    const nested = [];
+    for (const rel of ['./', '../../pages/console/', '../../pages/checkin/', '../../pages/admin/']) {
+      const dir = new URL(rel, import.meta.url);
+      for (const name of readdirSync(dir).filter((n) => n.endsWith('.jsx') && !n.includes('.test.'))) {
+        for (const m of readFileSync(new URL(name, dir), 'utf8').matchAll(/<label\b(?:[^>]|=>)*c-(?:btn|chip|icon-btn)\b[\s\S]*?<\/label>/g)) if (m[0].includes('<button')) nested.push(name);
+      }
+    }
+    expect(nested).toEqual([]);
+  });
+
+  it('Windows high contrast takes every colour away, so what is chosen has the system’s own edge', () => {
+    for (const chosen of ['.c-chip-on', '.c-pickcard-on', '.c-tile-on', '.c-plan-row-on', '.c-choice-on', '.c-wb-idea-on', '.c-card-thumb-on', ".c-seg2 button[aria-checked='true']", ".c-pt-day-tab[aria-pressed='true']"]) {
+      expect(declarations(chosen, '(forced-colors: active)').outline, chosen).toBe('3px solid Highlight');
+    }
+  });
+
+  it('boxes are told apart by a fill: a card and what sits in it have no outline of their own in the dark look', () => {
+    const own = {};
+    root.walkRules((rule) => {
+      if (rule.parent.type === 'root' && rule.selectors.length === 1 && rule.selectors[0] === '.t-dark') rule.walkDecls((d) => (own[d.prop] = d.value));
+    });
+    expect(own['--card-line']).toBe(own['--card']);
+    expect(own['--inner-line']).toBe(own['--inner']);
+    expect(declarations('.c-card')['border-radius']).toBe('22px');
+  });
+
+  it('every box that scrolls, and the page, has the slim bar: no arrows, wider under the mouse, and none drawn another way', () => {
+    const bar = (part) => {
+      const found = {};
+      root.walkRules((rule) => {
+        if (rule.parent.type === 'root' && rule.selectors.includes(`:is(.c-console, .c-lock) ::-webkit-scrollbar${part}`)) {
+          // Chrome draws the page's own bar from <body>, where the app's old thin orange one is set too.
+          for (const page of ['html[data-console-look]', 'html[data-console-look] body']) expect(rule.selectors, part).toContain(`${page}::-webkit-scrollbar${part}`);
+          rule.walkDecls((d) => (found[d.prop] = d.value));
+        }
+      });
+      return found;
+    };
+    expect(bar('')).toEqual({ width: '14px', height: '10px' });
+    expect(bar('-button')).toMatchObject({ display: 'none' });
+    expect(bar('-track').background).toBe('transparent');
+    const edgeOf = (d) => Number.parseInt(d['border-width'] ?? d.border, 10);
+    expect(bar('-thumb')['border-radius']).toBe('999px');
+    expect(edgeOf(bar('-thumb'))).toBeGreaterThan(edgeOf(bar('-thumb:hover')));
+    // One box setting `scrollbar-width` or `scrollbar-color` would switch the bar above off for itself. Your website's
+    // three panes do on purpose: theirs is the wide one (Kd's Q13).
+    const others = [];
+    root.walkDecls(/^scrollbar-(width|color)$/, (d) => {
+      if (d.parent.parent.type === 'atrule' && d.parent.parent.name === 'supports') return;
+      if (d.value !== 'none') others.push(d.parent.selector);
+    });
+    expect([...new Set(others)]).toEqual(['.c-wb-body, .c-wb-scroll, .c-wb-view']);
+  });
+
+  it('a grey button keeps its own edge on every box: its fill is never the box’s', () => {
+    for (const look of ['.t-dark', '.t-light']) {
+      const own = {};
+      root.walkRules((rule) => {
+        if (rule.parent.type === 'root' && rule.selectors.length === 1 && rule.selectors[0] === look) rule.walkDecls((d) => (own[d.prop] = d.value));
+      });
+      const apart = (a, b) => [1, 3, 5].reduce((sum, i) => sum + Math.abs(parseInt(own[a].slice(i, i + 2), 16) - parseInt(own[b].slice(i, i + 2), 16)), 0);
+      for (const box of ['--page', '--card', '--sheet', '--inner']) expect(apart('--btn', box), `${look}: on ${box}`).toBeGreaterThanOrEqual(24);
+      for (const box of ['--raise', '--warn-bg', '--bad-bg', '--good-bg', '--info-bg']) expect(apart('--btn-in', box), `${look}: on ${box}`).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it('a line that opens something is lit under a mouse only: a finger leaves no line lit behind it', () => {
+    expect(declarations('.c-lit:hover::before')).toEqual({});
+    expect(declarations('.c-lit:hover::before', MOUSE).background).toBe('var(--raise)');
+  });
+
+  it('the new controls are full size: a list line 44, its field 48, a tick line 48, a minus and a plus 44', () => {
+    expect(size(declarations('.c-pickline'))).toBe(44);
+    expect(size(declarations('.c-sel'))).toBe(48);
+    expect(size(declarations('.c-tickline'))).toBe(48);
+    expect(size(declarations('.c-pickcard'))).toBe(48);
+    expect(declarations('.c-count-btn')).toMatchObject({ width: '44px', height: '44px' });
+    expect(declarations('.c-seg2 button').height).toBe('44px');
   });
 });
 
@@ -393,12 +547,8 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     '.c-snav-t': 12,
     '.c-count': 12,
     '.c-bell-pip': 12,
-    '.c-part-n': 12,
-    '.c-tag': 12,
     '.c-setup-tag': 12,
     '.c-rail-av': 12,
-    '.c-find-av': 12,
-    '.c-avatar-sm': 12, // initials beside a name on the Members list
     '.c-tab': 11, // five tab names on a folding phone's 280 px cover
     '.c-findbar-keys': 12,
     '.c-s12': 12,
@@ -423,6 +573,14 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   // The pages already in the third look use no size under 14 for words. Each redesign job adds its
   // own files here.
   const REDESIGNED = [
+    './ChoiceCards.jsx',
+    './CountInput.jsx',
+    './EmptyPage.jsx',
+    './LookChoice.jsx',
+    './PickList.jsx',
+    './StatusPill.jsx',
+    './TickLine.jsx',
+    '../../dev/ConsoleKit.jsx',
     '../../pages/console/PaymentsOverview.jsx',
     './ConsoleLayout.jsx',
     './ConsolePageGuard.jsx',

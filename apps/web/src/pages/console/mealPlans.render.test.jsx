@@ -217,7 +217,8 @@ describe('the page', () => {
   it('with no plans, says how to write the first', async () => {
     svc.list.mockResolvedValue({ plans: [] });
     open('/console/iron-house/plans');
-    expect(await screen.findByText('No meal plans yet. Write your first one with New meal plan.')).toBeTruthy();
+    expect(await screen.findByText('No meal plans yet.')).toBeTruthy();
+    expect(screen.getByText('Write your first one with New meal plan.')).toBeTruthy();
   });
 
   it('Remove asks first; Keep it changes nothing, Remove meal sends the day without it', async () => {
@@ -361,7 +362,8 @@ describe('a meal box is never saved over a day changed since, and its unsaved fo
     fireEvent.click(screen.getByRole('link', { name: 'All meal plans' }));
     expect(svc.list).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Save your changes?' })).getByRole('button', { name: 'Leave without saving' }));
-    expect(await screen.findByText('No meal plans yet. Write your first one with New meal plan.')).toBeTruthy();
+    expect(await screen.findByText('No meal plans yet.')).toBeTruthy();
+    expect(screen.getByText('Write your first one with New meal plan.')).toBeTruthy();
     expect(svc.putDay).not.toHaveBeenCalled();
   });
 

@@ -227,7 +227,7 @@ function PaidForRow({ gymId, gym, person, payerName, canBill, canChange, members
           {person.past ? <span className="c-tag c-tag-plain">Past member</span> : null}
         </span>
         {canChange ? (
-          <button type="button" className={SMALL} onClick={onRemove}>
+          <button type="button" className="c-btn c-btn-d c-btn-sm" onClick={onRemove}>
             Remove
           </button>
         ) : null}
@@ -450,7 +450,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
           ) : (
             <button
               type="button"
-              className={SMALL}
+              className="c-btn c-btn-d c-btn-sm"
               onClick={() => {
                 setDone(null);
                 setOpen({ kind: 'remove' });

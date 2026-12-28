@@ -35,6 +35,8 @@ import { AGREEMENT_NOT_SIGNED_SHOW, NO_CARD_SHOW, PAST_PAYMENT_DUE_SHOW, PAST_SH
 import { canManageStaff } from './staffView';
 import PlanChoiceDialog from '../../components/console/PlanChoiceDialog';
 import ApplicationsQueue from './ApplicationsQueue';
+import { avatarClass } from './personTone';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // The Members screen (spec Part 3 §4.3, §18.2), drawn from `console.css` (spec §17):
 // the title with the plan meter, Import and Add member, Waiting to join (drawn only while
@@ -60,7 +62,7 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
   const off = offListView(member.offList);
   return (
     <li
-      className={`flex items-center border-t first:border-t-0 ${picked === null ? '' : 'pl-1'} ${picked ? 'c-picked' : ''}`}
+      className={`c-lit flex items-center border-t first:border-t-0 ${picked === null ? '' : 'pl-1'} ${picked ? 'c-picked' : ''}`}
       style={{ borderColor: 'var(--line)' }}
       data-testid={off ? 'member-off-list' : undefined}
     >
@@ -73,7 +75,7 @@ function RosterRow({ member, words, onOpen, picked = null, onTick }) {
         style={{ gridTemplateColumns: 'minmax(0, 1fr) auto 18px' }}
       >
         <span className="flex items-center gap-3 min-w-0">
-          <span className="c-avatar c-avatar-sm c-avatar-md flex-shrink-0" aria-hidden="true">
+          <span className={avatarClass(member.displayName, 'c-avatar-sm c-avatar-md flex-shrink-0')} aria-hidden="true">
             {initialsOf(member.displayName)}
           </span>
           <span className="flex flex-col gap-0.5 min-w-0">
@@ -182,7 +184,7 @@ function RosterSheet({ member, words, seesList, canRemove, managesStaff, viewer,
                 greys it rather than hiding it (the server's 403 enforces both). Staff and
                 the owner only for someone who manages staff. */}
             {mayRemove && !asking ? (
-              <button type="button" onClick={() => setAsking(true)} disabled={busy || readOnly} className="c-btn c-btn-s">
+              <button type="button" onClick={() => setAsking(true)} disabled={busy || readOnly} className="c-btn c-btn-d">
                 Remove
               </button>
             ) : null}
@@ -251,7 +253,7 @@ function AlreadyInApp({ items, words, onOpen }) {
       </h2>
       <ul>
         {items.map((m) => (
-          <li key={m.userId} className="border-t" style={{ borderColor: 'var(--line)' }}>
+          <li key={m.userId} className="c-lit border-t" style={{ borderColor: 'var(--line)' }}>
             <button
               type="button"
               onClick={() => onOpen(m)}
@@ -855,11 +857,12 @@ export default function Members() {
       ) : null}
 
       {tab === 'app' && !state.loading && state.error === null && state.items.length === 0 && rosterQuery === '' ? (
-        <section className="c-card p-5 md:p-6 flex flex-col gap-1">
-          <p className="c-s15 c-w6 c-t1">Nobody has joined yet.</p>
-          <p className="c-s14 c-t2">
-            {canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join.'}
-          </p>
+        <section className="c-card p-5 md:p-6">
+          <EmptyPage
+            page="members"
+            words="Nobody has joined yet."
+            note={canSeeList ? `Invite ${words.people} from Your list. They appear here once they join.` : 'They appear here once they join.'}
+          />
         </section>
       ) : null}
 

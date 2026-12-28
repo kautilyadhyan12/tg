@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { authService } from '../api/authApi';
-import { consoleLook } from '../pages/console/consoleMenu';
+import { useLook } from '../components/console/useConsoleLook';
 import { deviceStore, lastReport, lastUse, lockLine, lockPhase, noteReport, noteSignedOutUnused, noteUse, reportDue } from './sharedComputer';
 import '../components/console/console.css';
 
@@ -24,7 +24,7 @@ async function endSignIn(ending, latest, unused) {
  *  is open only its buttons answer, so a mouse knocked in passing does not keep the computer open. */
 export default function SharedComputerLock({ active, logout }) {
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const look = useLook();
   const [left, setLeft] = useState(null);
   const own = useRef({ use: 0, report: 0 });
   const warning = useRef(false);
@@ -103,7 +103,7 @@ export default function SharedComputerLock({ active, logout }) {
 
   if (!active || left === null) return null;
   return createPortal(
-    <div className={`t-${consoleLook(search, import.meta.env.DEV)} c-lock`} data-testid="shared-computer-lock">
+    <div className={`t-${look} c-lock`} data-testid="shared-computer-lock">
       <div className="c-scrim" />
       <div
         role="alertdialog"

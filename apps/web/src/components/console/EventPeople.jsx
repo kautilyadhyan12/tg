@@ -26,7 +26,7 @@ function PersonRow({ person, place, waiting, eventName, later, canRemove, busy, 
         <span className="min-w-0">{name}</span>
       </span>
       {canRemove && !asking ? (
-        <button type="button" onClick={() => onAsk({ person, waiting, index: place - 1 })} disabled={busy} className="c-btn c-btn-quiet c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
+        <button type="button" onClick={() => onAsk({ person, waiting, index: place - 1 })} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm flex-shrink-0" aria-label={`Remove ${name} from ${eventName}`}>
           Remove
         </button>
       ) : null}

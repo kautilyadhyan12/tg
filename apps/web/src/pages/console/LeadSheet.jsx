@@ -90,7 +90,7 @@ function MayEmailTick({ checked, hasEmail, disabled, onChange }) {
       aria-label={MAY_EMAIL_LABEL}
       disabled={disabled || !hasEmail}
       onClick={() => onChange(!checked)}
-      className="self-start flex items-start gap-3 min-h-11 text-left disabled:opacity-50"
+      className="c-mayoff self-start flex items-start gap-3 min-h-11 text-left"
     >
       <span className={checked ? 'c-check c-check-on mt-px' : 'c-check mt-px'}>
         {checked ? <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={3} /> : null}
@@ -527,6 +527,7 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
       title={title}
       sub={lead !== null ? `${addedWords(lead.createdAt)} · ${leadSourceLine(lead)}` : null}
       avatar={lead !== null ? initialsOf(lead.fullName) : null}
+      avatarName={lead?.fullName ?? null}
       ask={{
         question: adding && lead === null ? 'This lead is not added yet.' : `Your changes to ${lead?.fullName ?? ''} are not saved.`,
         confirm: 'Discard changes',

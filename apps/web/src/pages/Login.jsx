@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTransition } from '../context/TransitionContext';
 import { Dumbbell, ArrowRight, Loader2, Mail } from 'lucide-react';
@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/shared';
 import { afterSignIn } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
-import { consoleLook } from './console/consoleMenu';
+import { useConsoleLook } from '../components/console/useConsoleLook';
 import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
@@ -54,7 +54,6 @@ const TOO_SOON_WORDS = `You asked for a code ${TOO_SOON.when} ${TOO_SOON.next}`;
 export default function Login() {
   const { sendCode, verifyCode } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const { triggerTransition } = useTransition();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -245,7 +244,7 @@ export default function Login() {
     setProblem('');
   };
 
-  const look = consoleLook(location.search, import.meta.env.DEV);
+  const look = useConsoleLook();
 
   return (
     <div className={`c-console t-${look} c-door-page`}>

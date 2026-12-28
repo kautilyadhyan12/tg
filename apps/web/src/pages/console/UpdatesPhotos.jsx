@@ -10,6 +10,7 @@ import { postedText, reportNotesTitle, reportedLine, stopBox } from '../../compo
 import CoveredPhoto from './CoveredPhoto';
 import SaidHere from './SaidHere';
 import { saidPlace } from './saidPlace';
+import { avatarClass } from './personTone';
 
 // PEOPLE'S OWN PHOTOS IN THE CONSOLE (ROADMAP Stage 5 item 44d): the reported ones on Updates, under the reported
 // comments, and one person's in the box of their posts. `posts.manage`'s; the server refuses anyone else whatever
@@ -20,10 +21,10 @@ const REPORTED_FIRST = 3;
 /** A person's photo, or their initials once it cannot be shown. */
 export function PersonPhoto({ gymId, pictureId, name, initials, size }) {
   const [gone, setGone] = useState(false);
-  const box = { width: size, height: size, fontSize: Math.round(size * 0.34) };
+  const box = { width: size, height: size, borderRadius: Math.round(size * 0.34), fontSize: Math.max(14, Math.round(size * 0.34)) };
   if (gone || pictureId === null) {
     return (
-      <span className="c-avatar flex-shrink-0" style={box} aria-hidden="true">
+      <span className={avatarClass(name, 'flex-shrink-0')} style={box} aria-hidden="true">
         {initials === '' ? 'M' : initials}
       </span>
     );
@@ -33,8 +34,8 @@ export function PersonPhoto({ gymId, pictureId, name, initials, size }) {
       src={personPhotoUrl({ gymId, pictureId })}
       alt={`${photoPersonName(name)}'s photo`}
       onError={() => setGone(true)}
-      className="rounded-full object-cover flex-shrink-0"
-      style={{ width: size, height: size }}
+      className="object-cover flex-shrink-0"
+      style={box}
       data-testid="person-photo"
     />
   );
@@ -106,11 +107,11 @@ function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRem
             <Check aria-hidden="true" className="w-4 h-4" />
             Keep photo
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             Remove photo
           </button>
-          <button type="button" disabled={busy} onClick={() => (item.stopped ? onStop(item, false) : setAsking('stop'))} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => (item.stopped ? onStop(item, false) : setAsking('stop'))} className={item.stopped ? 'c-btn c-btn-s c-btn-sm' : 'c-btn c-btn-d c-btn-sm'}>
             {item.stopped ? <UserCheck aria-hidden="true" className="w-4 h-4" /> : <UserX aria-hidden="true" className="w-4 h-4" />}
             {item.stopped ? 'Let them post and comment again' : 'Stop posting and commenting'}
           </button>
@@ -284,7 +285,7 @@ export function PersonPhotoRow({ gymId, person, words, readOnly, onChanged }) {
                   Allow photo
                 </button>
               ) : null}
-              <button type="button" disabled={busy} onClick={() => setAsking(true)} className="c-btn c-btn-s c-btn-sm">
+              <button type="button" disabled={busy} onClick={() => setAsking(true)} className="c-btn c-btn-d c-btn-sm">
                 <Trash2 aria-hidden="true" className="w-4 h-4" />
                 Remove photo
               </button>

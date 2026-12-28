@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CheckCircle2, Dumbbell, Loader2, ShieldAlert, Smartphone } from 'lucide-react';
 import { SIGN_IN_ALERT_WORDS as W } from '@app/shared';
 import { signInAlertService } from '../api/signInAlertApi';
 import { errorStatus } from '../api/orgsApi';
-import { consoleLook } from './console/consoleMenu';
+import { useConsoleLook } from '../components/console/useConsoleLook';
 import { doneLine, factRows, nextLine, signInAlertTokenFromHash } from './signInAlertView';
 import { SIGN_IN_AGAIN } from './signInAgain';
 
@@ -32,7 +32,7 @@ function SignInAgain() {
 }
 
 export default function SignInAlert() {
-  const location = useLocation();
+  const look = useConsoleLook();
   const [token] = useState(() => (typeof window === 'undefined' ? null : signInAlertTokenFromHash(window.location.hash)));
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.hash !== '') window.history.replaceState(window.history.state, '', window.location.pathname);
@@ -168,7 +168,7 @@ export default function SignInAlert() {
   }
 
   return (
-    <div className={`c-console t-${consoleLook(location.search, import.meta.env.DEV)} c-door-page`}>
+    <div className={`c-console t-${look} c-door-page`}>
       <div className="c-door-side">
         <main className="c-door-col c-stack-m">
           <div className="c-door-brand">

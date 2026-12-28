@@ -5,7 +5,7 @@ import { CHECKIN_WORDS } from '@app/shared';
 import { checkinService } from '../../api/checkinApi';
 import { useAuth } from '../../context/AuthContext';
 import useScreenAwake from '../../hooks/useScreenAwake';
-import { consoleLook } from '../console/consoleMenu';
+import { useConsoleLook } from '../../components/console/useConsoleLook';
 import DeskCamera from './DeskCamera';
 import { playDeskSound, wakeDeskSound } from './deskSound';
 import {
@@ -421,7 +421,7 @@ function Desk({ look }) {
 export default function CheckinDesk() {
   const location = useLocation();
   const { user, logout } = useAuth();
-  const look = consoleLook(location.search, import.meta.env.DEV);
+  const look = useConsoleLook();
   const setUp = location.pathname === '/check-in/setup';
   // Read once and kept in memory, so a set-up held back by a signed-in browser goes ahead
   // after Sign out without the link being opened again.

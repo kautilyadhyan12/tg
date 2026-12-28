@@ -58,6 +58,9 @@ import {
   untickFromAll,
 } from './memberListPeople';
 import { quickFilters } from './memberQuickFilters';
+import { avatarClass } from './personTone';
+import { memberStatus } from './memberStatus';
+import StatusPill from '../../components/console/StatusPill';
 
 // The gym's own list on the Members screen (spec Part 3 §18.2–18.4; ROADMAP 5b-v-a-i),
 // drawn from `console.css` as `MembersList`, `MembersPhone` and `MembersFilter` show it:
@@ -865,7 +868,9 @@ export default function MemberListPanel({
     return (
       <div className="flex flex-col gap-5 md:gap-6" data-testid="member-list-panel">
         <section className="c-card px-6 py-12 flex flex-col items-center gap-3 text-center">
-          <UserPlus aria-hidden="true" className="w-7 h-7 c-t3" />
+          <span className="c-empty-ic" aria-hidden="true">
+            <UserPlus size={28} />
+          </span>
           <h2 className="c-h2">Your list is empty</h2>
           {goneLine ? <p className="c-s15 c-t1 max-w-[460px]" data-testid="members-gone-for-good">{goneLine}</p> : null}
           <p className="c-s15 c-t2 max-w-[460px]">Import your {words.people} from a spreadsheet, or add them one at a time.</p>
@@ -1384,14 +1389,16 @@ export default function MemberListPanel({
               const past = e.formerAt !== null;
               // What the membership they hold says, or the gym's own words (23a-i).
               const cells = rowCells(e, today);
-              // Status in plain words when all is well ("Active · Paid"); a payment due or
-              // overdue is the exception, and a tag.
-              const payPlain = !past && cells.payment !== null && !cells.owes;
-              const payTag = !past && cells.owes;
+              // One pill when all is well ("Active · Paid"); a payment due or overdue is a
+              // pill of its own, amber or red.
+              const { status, pay } = memberStatus(cells, past, (e.held ?? null) !== null);
+              // A phone's one line ends with the payment; one that is owed is its pill there too.
+              const owed = !past && cells.owes ? pay : null;
+              const line = rowWords(e, today, words.person);
               return (
                 <li
                   key={e.entryId}
-                  className={`flex flex-col ${i > 0 ? 'border-t' : 'md:border-t'} ${rowPicked(e.entryId) ? 'c-picked' : ''}`}
+                  className={`c-lit flex flex-col ${i > 0 ? 'border-t' : 'md:border-t'} ${rowPicked(e.entryId) ? 'c-picked' : ''}`}
                   style={{ borderColor: 'var(--line)' }}
                 >
                   <div className="flex items-start md:items-center pl-1">
@@ -1402,10 +1409,10 @@ export default function MemberListPanel({
                     type="button"
                     data-testid="list-row"
                     onClick={() => setOpenId(e.entryId)}
-                    className={`c-member-grid ${past ? 'c-member-grid-past' : ''} grid flex-grow min-w-0 text-left min-h-11 pr-4 py-3.5 md:pr-5 md:py-3`}
+                    className={`c-member-grid ${past ? 'c-member-grid-past' : ''} grid flex-grow min-w-0 text-left min-h-11 pr-4 py-3.5 md:pr-5 md:py-2`}
                   >
                     <span className="flex items-center gap-3 min-w-0" style={{ gridArea: 'who' }}>
-                    <span className="c-avatar c-avatar-sm c-avatar-md" aria-hidden="true">
+                    <span className={avatarClass(e.fullName, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
                       {initialsOf(e.fullName || '')}
                     </span>
                     <span className="flex flex-col gap-0.5 min-w-0">
@@ -1432,27 +1439,28 @@ export default function MemberListPanel({
                       ) : null}
                     </span>
                     </span>
-                    <span className="md:hidden c-s14 c-t2" style={{ gridArea: 'words' }}>
-                      {rowWords(e, today, words.person).join(' · ')}
+                    <span className="md:hidden min-w-0 c-s14 c-t2" style={{ gridArea: 'words' }}>
+                      {(owed === null ? line : line.slice(0, -1)).join(' · ')}{' '}
+                      {owed !== null ? <StatusPill tone={owed.tone}>{owed.words}</StatusPill> : null}
                     </span>
                     <span className="hidden md:flex flex-col gap-0.5 min-w-0" style={{ gridArea: 'type' }}>
                       <span className="c-s14 c-t1 c-ell">{cells.membership ?? <span className="c-t3">—</span>}</span>
                       {!past && cells.ends !== null ? <span className="c-s14 c-t2 c-ell" data-testid="row-ends">{cells.ends}</span> : null}
                     </span>
                     <span className="hidden md:flex flex-col items-start gap-1 min-w-0" style={{ gridArea: 'status' }}>
-                      {cells.status !== null || payPlain ? (
-                        <span className="c-s14 c-t1 c-ell max-w-full">
+                      {status !== null ? (
+                        <StatusPill tone={status.tone} title={status.words}>
                           {cells.status}
-                          {cells.status !== null && payPlain ? ' · ' : null}
-                          {payPlain ? <span data-testid="row-pay">{cells.payment}</span> : null}
-                        </span>
+                          {cells.status !== null && status.settled !== null ? ' · ' : null}
+                          {status.settled !== null ? <span data-testid="row-pay">{status.settled}</span> : null}
+                        </StatusPill>
                       ) : null}
-                      {payTag ? (
-                        <span className={`c-tag ${cells.overdue ? 'c-tag-bad' : 'c-tag-warn'}`} data-testid="row-pay">
-                          {cells.payment}
-                        </span>
+                      {pay !== null ? (
+                        <StatusPill tone={pay.tone} title={pay.words} data-testid="row-pay">
+                          {pay.words}
+                        </StatusPill>
                       ) : null}
-                      {cells.status === null && !payPlain && !payTag ? <span className="c-s14 c-t3">—</span> : null}
+                      {status === null && pay === null ? <span className="c-s14 c-t3">—</span> : null}
                     </span>
                     {past ? (
                       <span className="hidden md:block c-s14 c-t2 c-ell" style={{ gridArea: 'ends' }}>

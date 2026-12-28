@@ -49,7 +49,7 @@ function StartCharges({ gymId, id, onStarted }) {
   const shown = all ? box.people : box.people.slice(0, START_NAMES_SHOWN);
   const more = box.people.length - shown.length;
   return (
-    <div className="flex flex-col gap-2 rounded-lg p-3" style={{ border: '1px solid var(--line)' }} data-testid="chargeback-start-box">
+    <div className="flex flex-col gap-2 rounded-[14px] p-3" style={{ background: 'var(--inner)' }} data-testid="chargeback-start-box">
       <span className="c-s14 c-w6 c-t1">{box.title}</span>
       <span className="c-s14 c-t2">{box.lead}</span>
       {shown.map((person, at) => (

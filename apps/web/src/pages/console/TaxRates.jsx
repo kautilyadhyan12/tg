@@ -473,7 +473,7 @@ export default function TaxRates({ gymId, org = null, country = null, page, lock
                         <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => edit(rate)} aria-label={`Edit ${rate.name}`}>
                           Edit
                         </button>
-                        <button type="button" className="c-btn c-btn-s c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setAsking(rate.id); setChoosing(null); clear(); }} aria-label={`Remove ${rate.name}`}>
+                        <button type="button" className="c-btn c-btn-d c-btn-sm" disabled={locked || state.busy || draft !== null} onClick={() => { setAsking(rate.id); setChoosing(null); clear(); }} aria-label={`Remove ${rate.name}`}>
                           Remove
                         </button>
                       </div>

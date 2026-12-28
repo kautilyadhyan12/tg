@@ -52,11 +52,11 @@ function OwnPhoto({ gymId, item, readOnly, busy, said, onAllow, onRemove, onStop
             <Check aria-hidden="true" className="w-4 h-4" />
             Allow photo
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             Remove photo
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('stop')} className="c-btn c-btn-d c-btn-sm">
             <UserX aria-hidden="true" className="w-4 h-4" />
             Stop posting and commenting
           </button>

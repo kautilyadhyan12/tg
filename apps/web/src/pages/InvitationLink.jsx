@@ -4,14 +4,13 @@
 // hangs on the address, never on this link. The email's button will open the app itself
 // once the app is in the stores (ROADMAP Stage 5 item 13b). Drawn in the console's third
 // look, as the staff invitation's page is.
-import { useLocation } from 'react-router-dom';
 import { Dumbbell, Smartphone } from 'lucide-react';
-import { consoleLook } from './console/consoleMenu';
+import { useConsoleLook } from '../components/console/useConsoleLook';
 
 export default function InvitationLink() {
-  const location = useLocation();
+  const look = useConsoleLook();
   return (
-    <div className={`c-console t-${consoleLook(location.search, import.meta.env.DEV)} c-door-page`}>
+    <div className={`c-console t-${look} c-door-page`}>
       <div className="c-door-side">
         <div className="c-door-col c-stack-m">
           <div className="c-door-brand">

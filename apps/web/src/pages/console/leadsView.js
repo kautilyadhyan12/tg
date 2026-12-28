@@ -97,6 +97,8 @@ export const STATUS_CHOICES = ['new', 'contacted', 'on_trial', 'lost'].map((stat
 }));
 
 export const statusWord = (status) => LEAD_STATUS_WORDS[status] ?? status;
+/** The colour of a lead's status pill: new is blue, on trial violet, joined green, the rest grey. Its word is always in it. */
+export const statusTone = (status) => ({ new: 'info', on_trial: 'violet', joined: 'good' })[status] ?? 'plain';
 export const sourceWord = (source) => LEAD_SOURCE_WORDS[source] ?? source;
 
 /** Where a lead came from as Leads says it: the member who invited them, by name, where

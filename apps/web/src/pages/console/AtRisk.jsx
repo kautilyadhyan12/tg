@@ -36,6 +36,7 @@ import {
   rowFacts,
   shownName,
 } from './atRiskView';
+import { avatarClass } from './personTone';
 
 // AT RISK (spec Part 3 §16.4; ROADMAP 20d-i): the people who used to come and have
 // stopped, each with their last check-in and one press to send them a come-back message.
@@ -151,7 +152,7 @@ function Row({ person, org, readOnly, canWrite, onOpenPerson, onSent }) {
   return (
     <li className="flex flex-col gap-3 px-4 py-4 md:px-5" style={{ borderTop: '1px solid var(--line)' }} data-testid="at-risk-row">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="c-avatar c-avatar-sm c-avatar-md" aria-hidden="true">
+        <span className={avatarClass(name.full, 'c-avatar-sm c-avatar-md')} aria-hidden="true">
           {initialsOf(name.full)}
         </span>
         <div className="flex flex-col gap-1 min-w-[200px] flex-1">

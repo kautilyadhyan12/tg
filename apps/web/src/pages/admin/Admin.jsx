@@ -1,10 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import { CalendarDays, Check, Globe, Lock, LogOut, Search, Users } from 'lucide-react';
 import { adminService, isDoorShut } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
-import { consoleLook } from '../console/consoleMenu';
+import { useConsoleLook } from '../../components/console/useConsoleLook';
 import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
 import AdminWebsites from './AdminWebsites';
@@ -283,7 +282,7 @@ function People({ onShut }) {
 
 export default function Admin() {
   const { user, logout } = useAuth();
-  const { search: address } = useLocation();
+  const look = useConsoleLook();
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState('people');
   const userId = user?.id ?? null;
@@ -365,7 +364,7 @@ export default function Admin() {
   }
 
   return (
-    <div className={`c-console t-${consoleLook(address, import.meta.env.DEV)}`}>
+    <div className={`c-console t-${look}`}>
       <main className="c-page" style={{ maxWidth: 1240, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h1 className="c-h1" style={{ margin: 0 }}>Admin</h1>
