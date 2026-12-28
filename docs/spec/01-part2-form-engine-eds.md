@@ -4507,7 +4507,7 @@ rows in the same order: 1,008 rows of 18 movements on 4 videos took 231 s the ol
 what has not changed": counted run by run from GitHub's own times, that would have saved 34 in 100, and nothing on a run
 that changed the engine, as 8 of the last 12 exercise jobs did). **The proof files:** one for each group of videos
 (`test/helpers/videoGroups.ts`: the squat's; the squat's kin, set from the squat's people too; the presses; the hinges; the
-arms; everyday clips; and "rest", every other video, a new movement's too), each playing its videos under every replay for
+arms; since 54o-i the chest and back; everyday clips; and "rest", every other video, a new movement's too), each playing its videos under every replay for
 every movement (`test/helpers/replayProofs.ts`): the 15 movements of `test/helpers/heldReplayCases.ts`, which holds what
 each one's own file held (how many videos, the rows written on other movements' videos, the rows a replay leaves untried),
 the two floor-work movements, the squat with its camera file on every other movement, and the weight-plate lunge's file on
@@ -5106,7 +5106,7 @@ that movements that look alike are measured in one folder, one after the other:
 - Each folder measures its own videos into its own `measured/` folder; nothing is copied between them.
 - Since 54x a new movement has no replay file of its own: it is one entry in `test/helpers/heldReplayCases.ts` (how many
   of its own videos, and each row written on another movement's video), its videos join the "rest" group by themselves
-  (`test/helpers/videoGroups.ts`), and its exercises' references join one of the "references" parts of
+  (`test/helpers/videoGroups.ts`; a chest or back movement is named for "chest-and-back" there, since "rest" is the longest), and its exercises' references join one of the "references" parts of
   `packages/movement/vitest.config.ts`. A branch begun before 54x that brings a `movementKindsReplays<Movement>.test.ts`
   turns it into that entry when it takes `master` in.
 
