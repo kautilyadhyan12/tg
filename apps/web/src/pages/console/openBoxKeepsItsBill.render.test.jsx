@@ -7,7 +7,7 @@
 // person as another desk would leave them, and checks what the box shows and what its press sends.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { pickLine, pickWay, wayValues } from '../../test-pickers';
+import { answered, pickLine, pickWay, wayValues } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership, terminalPaymentSchema } from '@app/shared';
 
@@ -145,7 +145,11 @@ const draw = () =>
       <MemberMemberships gymId={GYM} entryId={TARA} name="Tara Singh" readOnly={false} checkEveryMs={5} />
     </MemoryRouter>,
   );
-const rowSoon = async () => (await screen.findAllByTestId('held-membership'))[0];
+const rowSoon = async () => {
+  const [row] = await screen.findAllByTestId('held-membership');
+  await answered(orgService.getTerminalPayments);
+  return row;
+};
 /** Opens Record payment on the membership's bill. */
 const openPay = async () => {
   fireEvent.click(within(await rowSoon()).getByRole('button', { name: 'Record payment' }));

@@ -36,5 +36,6 @@ export function findTyped(options, at, typed) {
 export function pickNotSend(event) {
   if (event.key !== 'Enter') return;
   event.preventDefault();
-  if (!event.currentTarget.checked) event.currentTarget.click();
+  // The one already marked too, as a press on it does: on Sell that keeps Cash when a Terminal is found.
+  event.currentTarget.click();
 }

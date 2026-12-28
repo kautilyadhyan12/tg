@@ -6,7 +6,7 @@
 // on screen, nothing is recorded by hand, and the bill reads paid only on the server's "paid".
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { pickLine, pickWay, wayWords } from '../../test-pickers';
+import { answered, pickLine, pickWay, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, terminalPaymentSchema } from '@app/shared';
 
@@ -114,7 +114,11 @@ const draw = () =>
       <MemberMemberships gymId={GYM} entryId={TARA} name="Tara Singh" readOnly={false} checkEveryMs={5} />
     </MemoryRouter>,
   );
-const rowSoon = async () => (await screen.findAllByTestId('held-membership'))[0];
+const rowSoon = async () => {
+  const [row] = await screen.findAllByTestId('held-membership');
+  await answered(orgService.getTerminalPayments);
+  return row;
+};
 /** Opens Record payment on the bill. */
 const openPay = async () => {
   const row = await rowSoon();
@@ -285,6 +289,7 @@ describe('Take payment on Terminal for a fee', () => {
   /** Opens Record payment on the fee. */
   const openFeePay = async () => {
     const item = within(await screen.findByTestId('held-fee'));
+    await answered(orgService.getTerminalPayments);
     fireEvent.click(item.getByRole('button', { name: 'Record payment · $10.00' }));
     return { item, form: within(item.getByTestId('held-fee-pay')) };
   };

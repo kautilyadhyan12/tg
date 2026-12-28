@@ -2308,7 +2308,10 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
   });
 
-  it('Cash pressed while the Terminals are still being read stays Cash when one is found', async () => {
+  it.each([
+    ['pressed', (way) => fireEvent.click(way)],
+    ['chosen with Enter', (way) => fireEvent.keyDown(way, { key: 'Enter' })],
+  ])('Cash %s while the Terminals are still being read stays Cash when one is found', async (_name, choose) => {
     let found;
     orgApi.getTerminalSales.mockReturnValue(new Promise((resolve) => (found = resolve)));
     open();
@@ -2316,7 +2319,7 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     pick('Add a product', 'p-water');
     // Cash is marked already: pressing it is still staff choosing it.
     expect(chosenWay()).toBe('cash');
-    pick('Payment method', 'cash');
+    choose(ways().find((r) => r.value === 'cash'));
     await act(async () => found(till()));
     expect(wayNames()).toEqual(['Card on Terminal', 'Cash', 'Card at the desk', 'Bank transfer']);
     expect(chosenWay()).toBe('cash');
@@ -2325,6 +2328,19 @@ describe('Payment method, in sight before Take payment (33a)', () => {
     await waitFor(() => expect(svc.sell).toHaveBeenCalledTimes(1));
     expect(svc.sell.mock.calls[0][1].method).toBe('cash');
     expect(orgApi.startTerminalSale).not.toHaveBeenCalled();
+  });
+
+  it('How many: plus stops at what is left in stock, and more typed than that is not sold', async () => {
+    svc.get.mockResolvedValue(page({ products: [product({ stock: 2 })] }));
+    open();
+    await screen.findByRole('region', { name: 'New sale' });
+    pick('Add a product', 'p-water');
+    for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByLabelText('How many: one more'));
+    expect(screen.getByLabelText('How many').value).toBe('2');
+    fireEvent.change(screen.getByLabelText('How many'), { target: { value: '3' } });
+    expect(within(newSale()).getByText('Only 2 left in stock.')).toBeTruthy();
+    fireEvent.click(takeButton());
+    expect(svc.sell).not.toHaveBeenCalled();
   });
 
   it('a double press on the bar records nothing: the sale’s own button waits until the page has been still, and a press too soon waits again', async () => {

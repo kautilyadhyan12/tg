@@ -7,7 +7,7 @@
 // "paid".
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
-import { pickWay, pickedWay, wayWords } from '../../test-pickers';
+import { answered, pickedWay, pickWay, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { cardChargeSchema, giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
 
@@ -130,6 +130,7 @@ const draw = () =>
   );
 const openPay = async () => {
   const row = (await screen.findAllByTestId('held-membership'))[0];
+  await answered(orgService.getTerminalPayments);
   fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
   return within(await screen.findByTestId('held-pay'));
 };

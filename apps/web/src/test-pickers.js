@@ -1,7 +1,7 @@
 // How a test uses the console's own controls, as a person does: the field is pressed, then what is wanted. `scope` finds
 // the field; what opens over the page (the clock) is looked for in the whole document. Found by their labels, which is
 // many times quicker than by role on a whole page.
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 const rowOf = (label, scope) => scope.queryAllByLabelText(label).find((el) => el.getAttribute('role') === 'radiogroup') ?? null;
 const listOf = (label) => screen.getAllByLabelText(label).find((el) => el.getAttribute('role') === 'listbox');
@@ -88,6 +88,16 @@ export const pickWay = (row, value) => {
   const way = ways(row).find((w) => w.value === value);
   if (!way.disabled) fireEvent.click(way);
 };
+/** Waits until the page has drawn every answer `ask` has given it. A payment's box opened after that has Square's ways from
+ *  the start; one that comes while the box is open takes no press for a second, and a test in a hurry would miss it. */
+export async function answered(ask) {
+  await waitFor(() => {
+    if (ask.mock.results.length === 0) throw new Error('The page has not asked yet.');
+  });
+  await act(async () => {
+    await Promise.allSettled(ask.mock.results.map((result) => result.value));
+  });
+}
 /** The way marked in `row`; '' when none is. */
 export const pickedWay = (row) => ways(row).find((way) => way.checked)?.value ?? '';
 /** Every way in `row`, in the order drawn: what each sends, and its words. */

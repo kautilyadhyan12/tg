@@ -17,6 +17,7 @@ import { Tick } from './MemberListUpload';
 import TerminalPayBox from './TerminalPayBox';
 import { cardTerminalSerial } from './memberCardView';
 import { TERMINAL_LOST_ANSWER, TERMINAL_METHOD, keepCardTickLine, mayHavePaid, payTerminalName, terminalKeepLine, terminalPayDetail, terminalPayOutcomeLine } from './terminalPayView';
+import { asksTerminal, heldAgainst, terminalToUse } from './payFormView';
 import { CARD_CHARGE_LOST_ANSWER, CARD_ON_FILE_METHOD, cardChargeOutcome, cardOnFileDetail, cardOnFileLabel, cardOnFileStoppedLine } from './cardChargeView';
 import { JoiningFeeTick, MembershipDiscountPicker, MembershipTotal } from './MembershipDiscount';
 import { NO_CODE, discountsForType, heldDiscountLine, heldTaxLine, membershipSummary, pickedDiscount } from './sellDiscountsView';
@@ -425,7 +426,11 @@ export default function MemberMemberships({
     orgService.getTerminalPayments(gymId, entryId).then(
       (res) => {
         if (!live) return;
-        setTerminals({ entryId, list: res.data.terminals, square: res.data.square, isOwner: res.data.isOwner, cardOnFile: res.data.cardOnFile ?? null, keepsCard: res.data.keepsCard === true });
+        const now = { terminals: res.data.terminals, cardOnFile: res.data.cardOnFile ?? null };
+        setTerminals({ entryId, list: now.terminals, square: res.data.square, isOwner: res.data.isOwner, cardOnFile: now.cardOnFile, keepsCard: res.data.keepsCard === true });
+        // A payment is never sent by a way, a card or a Terminal other than the one staff chose.
+        setPayForm((f) => heldAgainst(f, now));
+        setFeeForm((f) => heldAgainst(f, now));
         // One waiting for this person, pressed here before or on another screen: its box is open.
         const waiting = res.data.waiting[0];
         if (waiting !== undefined) {
@@ -451,9 +456,8 @@ export default function MemberMemberships({
     ...(cardOnFile !== null ? [{ value: CARD_ON_FILE_METHOD, label: cardOnFileLabel(cardOnFile), disabled: cardOnFile.stopped === true }] : []),
     ...payMethods,
   ];
-  /** The way a form holds, while it can still be pressed: '' once Square has taken it away (a Terminal unpaired, the card
-   *  stopped or removed), so a payment is never sent by a way the form no longer shows as chosen. */
-  const wayStill = (method) => (payMethodsWithSquare.some((way) => way.value === method && way.disabled !== true) ? method : '');
+  /** A way chosen in a form, with the card it was chosen for. */
+  const wayChosen = (method) => ({ method, cardRef: cardOnFile?.ref });
   /** Which Terminal, where the gym has several; `form` holds its id. */
   const renderTerminalPick = (form, setForm) => (
     <PickField
@@ -999,11 +1003,10 @@ export default function MemberMemberships({
       return feeForm.what === 'payFee' ? box : middle(box);
     }
     if (feeForm.what === 'payFee') {
-      const way = wayStill(feeForm.method);
-      const onTerminal = way === TERMINAL_METHOD;
-      const onCard = way === CARD_ON_FILE_METHOD;
-      const { problem, body } = onTerminal || onCard ? { problem: null, body: { requestKey: feeForm.requestKey, amountMinor: feeForm.amountMinor } } : feePayBody({ ...feeForm, method: way }, fee);
-      const pickedTerminal = terminalList.length === 1 ? terminalList[0] : terminalList.find((t) => t.id === feeForm.terminalId);
+      const onTerminal = feeForm.method === TERMINAL_METHOD;
+      const onCard = feeForm.method === CARD_ON_FILE_METHOD;
+      const { problem, body } = onTerminal || onCard ? { problem: null, body: { requestKey: feeForm.requestKey, amountMinor: feeForm.amountMinor } } : feePayBody(feeForm, fee);
+      const pickedTerminal = terminalToUse(terminalList, feeForm.terminalId);
       const terminalProblem = onTerminal && pickedTerminal === undefined ? 'Choose a Terminal.' : null;
       const said = chargeSaid !== null && chargeSaid.feeBillId === fee.id ? chargeSaid.line : null;
       const take = feeTakeWords(fee, m.currency);
@@ -1033,9 +1036,9 @@ export default function MemberMemberships({
           <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{onTerminal || onCard ? take.title : `Record ${formatMinor(fee.amountMinor, m.currency)} for the ${MEMBER_FEE_WORDS[fee.fee].toLowerCase()}`}</p>
           {onTerminal ? <p className="c-s14 c-t2 m-0">{terminalPayDetail(name, take.about)}</p> : null}
           {onCard ? <p className="c-s14 c-t2 m-0">{cardOnFileDetail(cardOnFile, fee.amountMinor, m.currency, name)}</p> : null}
-          <PayWays value={way} onChange={(method) => setFeeForm((f) => ({ ...f, method }))} choices={payMethodsWithSquare} />
+          <PayWays value={feeForm.method} onChange={(method) => setFeeForm((f) => ({ ...f, ...wayChosen(method) }))} choices={payMethodsWithSquare} />
           {cardOnFileStoppedLine(cardOnFile) !== null ? <p className="c-s14 c-t2 m-0">{cardOnFileStoppedLine(cardOnFile)}</p> : null}
-          {onTerminal && terminalList.length > 1 ? renderTerminalPick(feeForm, setFeeForm) : null}
+          {onTerminal && asksTerminal(terminalList, feeForm.terminalId) ? renderTerminalPick(feeForm, setFeeForm) : null}
           {feeForm.tried && (problem ?? terminalProblem) !== null ? (
             <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
               {problem ?? terminalProblem}
@@ -1738,11 +1741,10 @@ export default function MemberMemberships({
       return renderChanged(line, payOpens(m) ? () => startPay(m) : null);
     }
     const words = paymentWords(m, name, today, target);
-    const way = wayStill(payForm.method);
-    const onTerminal = way === TERMINAL_METHOD;
-    const onCard = way === CARD_ON_FILE_METHOD;
-    const { problem, body } = paymentBody(m, { ...payForm, method: way });
-    const pickedTerminal = terminalList.length === 1 ? terminalList[0] : terminalList.find((t) => t.id === payForm.terminalId);
+    const onTerminal = payForm.method === TERMINAL_METHOD;
+    const onCard = payForm.method === CARD_ON_FILE_METHOD;
+    const { problem, body } = paymentBody(m, payForm);
+    const pickedTerminal = terminalToUse(terminalList, payForm.terminalId);
     const terminalProblem = onTerminal && pickedTerminal === undefined ? 'Choose a Terminal.' : null;
     // A membership that renews, paid by the person themselves: the card they pay with can be kept (18d-vi-c).
     const keepOffered = onTerminal && m.kind === 'recurring' && m.view.renewsOn !== null && terminals.keepsCard;
@@ -1783,10 +1785,10 @@ export default function MemberMemberships({
             onChange={(e) => setPayForm((f) => ({ ...f, amount: e.target.value.slice(0, 12) }))}
           />
         </label>
-        <PayWays value={way} onChange={(method) => setPayForm((f) => ({ ...f, method }))} choices={payMethodsWithSquare} />
+        <PayWays value={payForm.method} onChange={(method) => setPayForm((f) => ({ ...f, ...wayChosen(method) }))} choices={payMethodsWithSquare} />
         {renderSquareLine()}
         {cardOnFileStoppedLine(cardOnFile) !== null ? <p className="c-s14 c-t2 m-0">{cardOnFileStoppedLine(cardOnFile)}</p> : null}
-        {onTerminal && terminalList.length > 1 ? renderTerminalPick(payForm, setPayForm) : null}
+        {onTerminal && asksTerminal(terminalList, payForm.terminalId) ? renderTerminalPick(payForm, setPayForm) : null}
         {keepOffered ? (
           <Tick checked={keepTicked} onChange={(keepCard) => setPayForm((f) => ({ ...f, keepCard }))}>
             {keepCardTickLine(cardOnFile)}

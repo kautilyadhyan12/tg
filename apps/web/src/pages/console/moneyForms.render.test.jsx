@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
-import { pickLine, pickWay, pickedWay, wayValues, wayWords } from '../../test-pickers';
+import { answered, pickLine, pickWay, pickedLine, pickedWay, wayValues, wayWords } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -37,7 +37,10 @@ const MAYA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TODAY = '2026-10-20';
 const GOLD = { id: '22222222-2222-4222-8222-000000000001', name: 'Gold Monthly', kind: 'recurring', priceMinor: 4999, currency: 'USD', termCount: 1, termUnit: 'month', packClasses: null, packDays: null, taxes: [] };
 const VISA = { brand: 'VISA', last4: '1111', expired: false, payerName: null, ref: `${MAYA}:2026-10-01T10:00:00.000Z` };
+/** Another card saved in its place: the same person's, another number, another reference. */
+const NEW_CARD = { ...VISA, last4: '2222', ref: `${MAYA}:2026-10-20T09:00:00.000Z` };
 const DESK = { id: '33333333-3333-4333-8333-000000000001', serial: '108CS1234567', practice: null };
+const BACK_ROOM = { id: '33333333-3333-4333-8333-000000000002', serial: '108CS7654321', practice: null };
 const FEE = {
   id: '77777777-7777-4777-8777-000000000001', fee: 'late_cancel', forName: 'Spin', on: '2026-10-14', amountMinor: 500, taxes: [], dueOn: '2026-10-14', state: 'overdue', waived: null, payments: [], voidedPayments: [],
   can: { pay: true, waive: true, voidPaymentId: null },
@@ -67,13 +70,30 @@ const draw = (country = 'US') =>
 /** The person's membership, once Square's own ways have been answered too: a form opened before that has them last. */
 const row = async () => {
   const [first] = await screen.findAllByTestId('held-membership');
-  await waitFor(() => expect(orgService.getTerminalPayments).toHaveBeenCalled());
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  await answered(orgService.getTerminalPayments);
   return within(first);
 };
-const openPay = async () => {
-  fireEvent.click((await row()).getByRole('button', { name: 'Record payment' }));
+const openPay = async (m) => {
+  fireEvent.click((m ?? (await row())).getByRole('button', { name: 'Record payment' }));
   return within(await screen.findByTestId('held-pay'));
+};
+const openFeePay = async () => {
+  orgService.getHeldMemberships.mockResolvedValue(page([held(true, [FEE])]));
+  draw();
+  fireEvent.click((await row()).getByRole('button', { name: 'Record payment · $5.00' }));
+  return within(screen.getByTestId('held-fee-pay'));
+};
+/** The two boxes Square's ways are offered in, each drawn and opened with `had` on the screen; `answer` gives Square's next
+ *  answer while the box is open. */
+const BOXES = [
+  ['Record payment', async () => (draw(), openPay())],
+  ["a fee's Record payment", openFeePay],
+];
+const openWith = async (openBox, had) => {
+  let give;
+  orgService.getTerminalPayments.mockResolvedValueOnce(offered(had)).mockReturnValue(new Promise((resolve) => (give = resolve)));
+  const form = await openBox();
+  return { form, answer: (next) => act(async () => give(offered(next))) };
 };
 const howPaid = (form) => form.getByLabelText('Payment method');
 const send = (form) => form.getAllByRole('button').find((b) => b.getAttribute('type') === 'submit');
@@ -163,7 +183,8 @@ describe("Square's ways, while the form is open", () => {
     let answer;
     orgService.getTerminalPayments.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     draw();
-    const form = await openPay();
+    // Opened before Square has answered.
+    const form = await openPay(within((await screen.findAllByTestId('held-membership'))[0]));
     expect(wayValues(howPaid(form))).toEqual(['cash', 'card_at_desk', 'bank_transfer']);
     pickWay(howPaid(form), 'cash');
     vi.useFakeTimers();
@@ -175,39 +196,86 @@ describe("Square's ways, while the form is open", () => {
     pickWay(howPaid(form), 'card_on_file');
     expect(pickedWay(howPaid(form))).toBe('cash');
     expect(send(form).textContent).toBe('Record payment');
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => vi.advanceTimersByTime(999));
+    pickWay(howPaid(form), 'card_on_file');
+    expect(pickedWay(howPaid(form))).toBe('cash');
+    act(() => vi.advanceTimersByTime(1));
     pickWay(howPaid(form), 'card_on_file');
     expect(pickedWay(howPaid(form))).toBe('card_on_file');
     expect(send(form).textContent).toBe('Charge $49.99');
   });
 
-  it.each([
+  const GONE = [
     ['the card, removed', 'card_on_file', { terminals: [DESK] }],
     ['the card, stopped by its bank', 'card_on_file', { terminals: [DESK], cardOnFile: { ...VISA, stopped: true } }],
     ['the Terminal, unpaired', 'terminal', { cardOnFile: VISA }],
-  ])('%s after it was chosen: nothing is marked, nothing moves, and nothing is sent until another is chosen', async (_name, way, then) => {
-    orgService.getTerminalPayments.mockResolvedValueOnce(offered({ terminals: [DESK], cardOnFile: VISA }));
-    draw();
-    await row();
-    let answer;
-    orgService.getTerminalPayments.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const form = await openPay();
-    const before = wayValues(howPaid(form));
-    expect(before).toEqual(['terminal', 'card_on_file', 'cash', 'card_at_desk', 'bank_transfer']);
-    pickWay(howPaid(form), way);
-    expect(pickedWay(howPaid(form))).toBe(way);
-    await act(async () => answer(offered(then)));
-    expect(wayValues(howPaid(form))).toEqual(before);
+  ];
+  it.each(BOXES.flatMap(([box, openBox]) => GONE.map(([name, way, next]) => [box, name, openBox, way, next])))(
+    '%s: %s after it was chosen: nothing is marked, nothing moves, and nothing is sent until another is chosen',
+    async (_box, _name, openBox, way, next) => {
+      const { form, answer } = await openWith(openBox, { terminals: [DESK], cardOnFile: VISA });
+      const before = wayValues(howPaid(form));
+      expect(before).toEqual(['terminal', 'card_on_file', 'cash', 'card_at_desk', 'bank_transfer']);
+      pickWay(howPaid(form), way);
+      expect(pickedWay(howPaid(form))).toBe(way);
+      await answer(next);
+      expect(wayValues(howPaid(form))).toEqual(before);
+      expect(pickedWay(howPaid(form))).toBe('');
+      pickWay(howPaid(form), way);
+      expect(pickedWay(howPaid(form))).toBe('');
+      expect(send(form).textContent).toBe('Record payment');
+      fireEvent.click(send(form));
+      expect(form.getByRole('alert').textContent).toBe('Choose a payment method.');
+      expect(sent()).toEqual([]);
+      pickWay(howPaid(form), 'cash');
+      fireEvent.click(send(form));
+      await waitFor(() => expect(sent()).toEqual(['cash']));
+    },
+  );
+
+  it.each(BOXES)('%s: another card saved in place of the one chosen is not charged until it is chosen', async (_box, openBox) => {
+    const { form, answer } = await openWith(openBox, { cardOnFile: VISA });
+    pickWay(howPaid(form), 'card_on_file');
+    await answer({ cardOnFile: NEW_CARD });
+    expect(wayWords(howPaid(form))[0]).toBe('Card on file · Visa ending 2222');
     expect(pickedWay(howPaid(form))).toBe('');
-    pickWay(howPaid(form), way);
-    expect(pickedWay(howPaid(form))).toBe('');
-    expect(send(form).textContent).toBe('Record payment');
     fireEvent.click(send(form));
     expect(form.getByRole('alert').textContent).toBe('Choose a payment method.');
     expect(sent()).toEqual([]);
-    pickWay(howPaid(form), 'cash');
+    pickWay(howPaid(form), 'card_on_file');
     fireEvent.click(send(form));
-    await waitFor(() => expect(sent()).toEqual(['cash']));
+    await waitFor(() => expect(sent()).toEqual(['card_on_file']));
+    const [call] = [...orgService.chargeCardOnFile.mock.calls, ...orgService.chargeFeeToCardOnFile.mock.calls];
+    expect(call.at(-1).cardRef).toBe(NEW_CARD.ref);
+  });
+
+  it.each(BOXES)('%s: with two Terminals, the one picked unpaired: the other is asked for, never taken', async (_box, openBox) => {
+    const { form, answer } = await openWith(openBox, { terminals: [DESK, BACK_ROOM] });
+    pickWay(howPaid(form), 'terminal');
+    pickLine('Terminal', /108CS7654321/, form);
+    expect(pickedLine('Terminal', form)).toContain('108CS7654321');
+    await answer({ terminals: [DESK] });
+    expect(pickedWay(howPaid(form))).toBe('terminal');
+    expect(pickedLine('Terminal', form)).toBe('');
+    fireEvent.click(send(form));
+    expect(form.getByRole('alert').textContent).toBe('Choose a Terminal.');
+    expect(sent()).toEqual([]);
+    pickLine('Terminal', /108CS1234567/, form);
+    // The question stays where it was: the button must not move up under the finger.
+    expect(pickedLine('Terminal', form)).toContain('108CS1234567');
+    fireEvent.click(send(form));
+    await waitFor(() => expect(sent()).toEqual(['terminal']));
+    const [call] = [...orgService.startTerminalPayment.mock.calls, ...orgService.startTerminalFeePayment.mock.calls];
+    expect(call.at(-1).terminalId).toBe(DESK.id);
+  });
+
+  it.each(BOXES)('%s: the same answer again changes nothing that was chosen', async (_box, openBox) => {
+    const { form, answer } = await openWith(openBox, { terminals: [DESK, BACK_ROOM], cardOnFile: VISA });
+    pickWay(howPaid(form), 'terminal');
+    pickLine('Terminal', /108CS7654321/, form);
+    await answer({ terminals: [DESK, BACK_ROOM], cardOnFile: VISA });
+    expect(pickedWay(howPaid(form))).toBe('terminal');
+    expect(pickedLine('Terminal', form)).toContain('108CS7654321');
   });
 
   it("a card box says Cancel, and pressing it records nothing", async () => {
@@ -272,6 +340,13 @@ describe('the ⋯ beside a payment', () => {
     const over = openMenu();
     expect(over.className).toContain('bottom-full');
     expect(over.style.maxHeight).toBe('');
+  });
+
+  it('opens under its button in a low window whose room over it is the smaller', () => {
+    sizes(40, 400, 340);
+    const low = openMenu();
+    expect(low.className).toContain('top-full');
+    expect(low.style.overflowY).toBe('auto');
   });
 
   it('scrolls inside itself where neither side holds it, and Escape shuts it alone and gives the keys back', () => {
