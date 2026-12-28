@@ -15,6 +15,7 @@ import {
   workoutCountText,
 } from '../../components/gym/leaderboardView';
 import { gymToday } from './hoursView';
+import DatePick from '../../components/console/DatePick';
 import PlaceLink from '../../components/console/PlaceLink';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { viewerPrivileges } from './consoleView';
@@ -38,15 +39,6 @@ import PersonPosts from './PersonPosts';
 // happens a box names who changes and what is kept. From the right, as every panel about one
 // person. Staff who check people in also fix a visit here
 // (19a-iv): Remove beside each visit and Add a visit under Visits, each behind its own box.
-
-// A click anywhere on the box opens the calendar, not only its small icon.
-const openCalendar = (e) => {
-  try {
-    e.currentTarget.showPicker();
-  } catch {
-    // An older browser: the box is still typed into.
-  }
-};
 
 function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
   const [state, setState] = useState({ loading: true, error: null, data: null });
@@ -97,7 +89,7 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
                         type="button"
                         onClick={() => onRemove(v, day, d)}
                         aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone)}`}
-                        className="c-btn c-btn-quiet c-btn-away c-btn-sm flex-shrink-0"
+                        className="c-btn c-btn-d c-btn-sm flex-shrink-0"
                       >
                         Remove
                       </button>
@@ -263,27 +255,28 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
     body = (
       <div className="flex flex-col gap-5" data-testid={fix !== null ? 'visit-box' : 'take-off-box'}>
         {fix?.kind === 'add' ? (
-          <label className="c-field">
+          <div className="c-field">
             <span className="c-label">Day they came</span>
-            <input
-              type="date"
-              className="c-input"
+            <DatePick
+              label="Day they came"
               value={fixDay}
               min={addWindow.min}
               max={addWindow.max}
-              onChange={(e) => setFixDay(e.target.value)}
-              onClick={openCalendar}
-              data-testid="add-visit-day"
+              today={gymToday(gym.timezone)}
+              yearSelect
+              emptyText="Pick a date"
+              onChange={setFixDay}
+              onClear={() => setFixDay('')}
+              testId="add-visit-day"
             />
             <span className="c-s14 c-t2">
               {attendanceTo === null
-                ? 'Press the box to pick from a calendar: an earlier day, up to 62 days back. For today, ask somebody who checks people in.'
-                : 'Press the box to pick from a calendar: an earlier day, up to 62 days back. For today, use Check in on Attendance.'}
+                ? 'Pick an earlier day, up to 62 days back. For today, ask somebody who checks people in.'
+                : 'Pick an earlier day, up to 62 days back. For today, use Check in on Attendance.'}
             </span>
-          </label>
+          </div>
         ) : null}
-        {/* Outside the label, so pressing it opens Attendance and not the calendar. It leaves
-            this box, so it asks first once a day is picked. */}
+        {/* It leaves this box, so it asks first once a day is picked. */}
         {fix?.kind === 'add' ? (
           <PlaceLink to={attendanceTo} guard={fixDay !== ''}>
             Open Attendance
@@ -337,7 +330,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
                       {panelPlace(b, profile.hidden) ?? ordinal(b.place)} · {valueText(b.value, b.board)}
                     </span>
                   </div>
-                  <button type="button" aria-expanded={isOpen} onClick={() => setCounted(isOpen ? null : b.board)} className="c-btn c-btn-link c-btn-sm">
+                  <button type="button" aria-expanded={isOpen} onClick={() => setCounted(isOpen ? null : b.board)} className="c-btn c-btn-s c-btn-sm">
                     {isOpen ? 'Hide' : 'What counted'}
                   </button>
                 </div>

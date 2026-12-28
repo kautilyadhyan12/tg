@@ -19,6 +19,7 @@ import {
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useInSettings, useSettingsState } from './settingsSectionState';
+import TickLine from './TickLine';
 
 // FOLLOW-UP EMAILS TO LEADS (ROADMAP 20c-v; RULINGS 2026-09-27; the third look, V11-c): the
 // owner's "Send them for me". Off until they turn it on; then the app sends each new lead's three
@@ -158,16 +159,19 @@ export default function LeadEmailsPanel({ org, readOnly }) {
             ) : null}
 
             <div className="c-stack-xs">
-              <label className={`c-choice${draft.sendForMe ? ' c-choice-on' : ''}`}>
-                <input type="checkbox" checked={draft.sendForMe} onChange={(e) => edit(tickSendForMe(draft, e.target.checked, user?.email))} disabled={readOnly || saving} />
-                <span className="c-stack-xs min-w-0">
-                  <span className="c-s15 c-w6 c-t1">Send them for me</span>
-                  <span className="c-s14 c-t2">
+              <TickLine
+                checked={draft.sendForMe}
+                onChange={(on) => edit(tickSendForMe(draft, on, user?.email))}
+                disabled={readOnly || saving}
+                note={
+                  <>
                     They come from &ldquo;{org.name} via KWAZO&rdquo;, from 8 in the morning by your clock. Up to {settings.perMonth} new leads a month; after that, the rest wait for
                     you on the Leads page as they do now.
-                  </span>
-                </span>
-              </label>
+                  </>
+                }
+              >
+                Send them for me
+              </TickLine>
               {/* Outside the label, so pressing it opens Leads and ticks nothing. */}
               <PlaceLink to={placeFor(org.slug, viewerPrivileges(org), 'leads')} guard={guard} className={LINK}>
                 Open Leads

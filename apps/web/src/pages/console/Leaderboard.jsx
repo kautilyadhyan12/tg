@@ -11,6 +11,7 @@ import { gymToday } from './hoursView';
 import { canManagePosts } from '../../components/gym/postsView';
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
+import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import {
   WHAT_IT_COUNTS,
@@ -25,6 +26,7 @@ import {
   rowTag,
 } from './leaderboardStaffView';
 import EmptyPage from '../../components/console/EmptyPage';
+import PickList from '../../components/console/PickList';
 
 // The gym's leaderboard, for staff (ROADMAP 19a-iii; spec Part 3 §15.5): everyone with a
 // number by full name, the people members do not see marked with the reason; a person's
@@ -110,6 +112,8 @@ export default function Leaderboard() {
   /** The board, period and page whose every row is shown under View all; any other shows its first few. */
   const [allFor, setAllFor] = useState(null);
   const [period, setPeriod] = useState('this_week');
+  // Checking somebody in puts nobody on the workout board, nor on a week or a month that is over.
+  const checkInTo = readOnly || boardId === 'workout_days' || period.startsWith('last_') ? null : placeFor(orgSlug, viewerPrivileges(org), 'checkIn');
   const [pageNo, setPageNo] = useState(1);
   // Each answer carries what it was asked for, so a slow answer to an earlier tab is never
   // drawn under a later one.
@@ -317,14 +321,8 @@ export default function Leaderboard() {
               ))}
             </div>
             {boardId !== 'streak' ? (
-              <div className="w-full lg:w-[200px] lg:flex-shrink-0">
-                <select aria-label="Period" value={period} onChange={(e) => pick(boardId, e.target.value)} className="c-sel">
-                  {PERIODS.map((p) => (
-                    <option key={p.id} value={p.id} className="c-opt">
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="w-full lg:w-auto lg:flex-shrink-0">
+                <PickList label="Period" value={period} onChange={(next) => pick(boardId, next)} options={PERIODS.map((p) => ({ value: p.id, label: p.label }))} />
               </div>
             ) : null}
           </div>
@@ -350,7 +348,13 @@ export default function Leaderboard() {
 
               {board.rows.length === 0 ? (
                 <section className="c-card p-5 md:p-6">
-                  <EmptyPage page="leaderboard" words={emptyLine(board)} />
+                  <EmptyPage page="leaderboard" words={emptyLine(board)}>
+                    {checkInTo !== null ? (
+                      <Link to={checkInTo} className="c-btn c-btn-p">
+                        Check in
+                      </Link>
+                    ) : null}
+                  </EmptyPage>
                 </section>
               ) : (
                 <section className="c-card overflow-hidden">

@@ -22,3 +22,10 @@ export function countTyped(text) {
 
 /** Whether the box holds a whole number, or nothing yet. */
 export const isCount = (typed) => /^[0-9]*$/.test(typed);
+
+/** What the browser's own number box gives a form for what is typed in it: the words, or nothing while they are not a
+ *  number yet ("-", "1e"). "1,5" is one and a half; "1,500" could be either, so it is no number, never a guess. */
+export function amountOf(typed) {
+  const text = typed.trim().replace(/^([+-]?\d+),(\d{1,2})$/, '$1.$2');
+  return text !== '' && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text) ? text.replace(/\.$/, '') : '';
+}

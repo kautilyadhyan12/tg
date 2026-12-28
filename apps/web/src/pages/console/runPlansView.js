@@ -154,7 +154,7 @@ export const weeksCount = (n) => `${String(n)} ${n === 1 ? 'week' : 'weeks'}`;
 export const isRunDay = (d) => d !== null && d.kind !== 'rest';
 
 export const RUN_PLAN_WORDS = {
-  none: 'No run plans yet. Write your first one with New run plan.',
+  none: 'No run plans yet. Write the runs for each week once, then give the plan to one person or to everyone.',
   startLabel: 'Start from',
   created: (name) => `${name} is ready. Change any day to make the plan your own.`,
   renamed: 'Name saved.',

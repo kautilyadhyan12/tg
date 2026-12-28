@@ -5,6 +5,7 @@ import Select from '../common/Select';
 import { ConsoleFailed } from './ConsoleStates';
 import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
+import ZonePick from './ZonePick';
 import { closedCountryLine, countryOptions, detectTimezone, viewerPrivileges } from '../../pages/console/consoleView';
 import {
   canManageOrg,
@@ -153,9 +154,11 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
     () => timezoneChoices(detected, draft.timezone, org?.timezone),
     [detected, draft.timezone, org?.timezone],
   );
+  const heldZones = useMemo(() => [org?.timezone, draft.timezone], [org?.timezone, draft.timezone]);
 
+  const [now] = useState(() => new Date());
   // The side list's line is what the gym holds; Not saved while the boxes differ from it.
-  useSettingsState({ line: detailsLine(serverOrg), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
+  useSettingsState({ line: detailsLine(serverOrg, now), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
 
   if (!allowed) return null;
 
@@ -285,15 +288,7 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
 
         <Field label="Time zone">
           {zones.length > 0 ? (
-            // A native select for ~400 options: the system's picker scrolls and searches as you
-            // type, which the app's own dropdown does not.
-            <select value={draft.timezone} onChange={(e) => edit('timezone', e.target.value)} aria-label="Time zone" className="c-input c-set-native">
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
+            <ZonePick label="Time zone" value={draft.timezone} onChange={(zone) => edit('timezone', zone)} zones={zones} held={heldZones} country={draft.country} />
           ) : (
             // This browser cannot list zones. Typing one beats a list without the gym's own; the
             // server refuses a zone that does not exist.

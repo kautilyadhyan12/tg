@@ -11,7 +11,8 @@ import { cwd } from 'node:process';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { memberListConfirmedSchema, memberListLeaversSchema, memberListMissingSchema, memberListPreviewSchema, memberListRowsPageSchema } from '@app/shared';
+import { MEMBER_LIST_SAMPLE_CSV, memberListConfirmedSchema, memberListLeaversSchema, memberListMissingSchema, memberListPreviewSchema, memberListRowsPageSchema } from '@app/shared';
+import { pickLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -587,7 +588,7 @@ describe('the worst thing: nobody leaves who was not answered for', () => {
     fireEvent.click(await card.findByLabelText('Olivia Walker has left'));
     fireEvent.click(choice(/They've left/));
     fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
-    fireEvent.change(screen.getByLabelText('Status imports as'), { target: { value: 'membershipType' } });
+    pickLine('Status imports as', 'Membership');
     orgService.uploadMemberList.mockResolvedValueOnce({ data: { preview: oneMissing() } });
     orgService.getMemberListMissing.mockResolvedValueOnce(missingRead([olivia]));
     fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
@@ -781,6 +782,37 @@ describe('every part of the box, in its order', () => {
     }
   };
 
+  it('Upload names the columns it reads, and saves a sample file that has them; nothing is sent by either', async () => {
+    const saved = [];
+    const [make, press] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
+    URL.createObjectURL = (blob) => {
+      saved.push({ blob });
+      return 'blob:sample';
+    };
+    // Left in place: `saveFile` calls it a second later, after this test has ended.
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = function click() {
+      saved.at(-1).name = this.download;
+    };
+    try {
+      renderBox();
+      const read = within(screen.getByTestId('columns-read'));
+      expect(read.getByText('Everybody needs a name, and an email or a phone. The file can also have member number, status, membership, join date, end or renewal date, payment status and date of birth.')).toBeTruthy();
+      fireEvent.click(read.getByRole('button', { name: 'Download a sample file' }));
+      expect(saved.map((file) => file.name)).toEqual(['sample-member-list.csv']);
+      const text = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsText(saved[0].blob);
+      });
+      expect(text.split('\r\n')[0]).toBe('Name,Email,Phone,Member number,Status,Membership,Join date,End or renewal date,Payment status,Date of birth');
+      expect(text).toBe(MEMBER_LIST_SAMPLE_CSV);
+      expect(orgService.uploadMemberList).not.toHaveBeenCalled();
+    } finally {
+      [URL.createObjectURL, HTMLAnchorElement.prototype.click] = [make, press];
+    }
+  });
+
   it('Upload: both ways in, the drop box and its words, and pasted rows with Continue', async () => {
     renderBox();
     expect(screen.getByRole('heading', { name: 'Import members' })).toBeTruthy();
@@ -879,7 +911,7 @@ describe('every part of the box, in its order', () => {
     expect(screen.getByLabelText('Name imports as').value).toBe('fullName');
     expect(within(screen.getByTestId('column-3')).getByRole('button', { name: 'Change to 4 March 2026' })).toBeTruthy();
     expect(within(screen.getByTestId('column-4')).getByText('Never stored')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Status imports as'), { target: { value: 'dontKeep' } });
+    pickLine('Status imports as', "Don't import");
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Apply changes' })).toBeTruthy();
     expect(at('Apply your column changes first.')).toBeTruthy();
@@ -1096,7 +1128,7 @@ describe('the checks', () => {
   it("a changed column is sent back as staff's mapping, and Import waits until it is applied", async () => {
     await reviewWith(preview());
     fireEvent.click(screen.getByRole('button', { name: 'See columns' }));
-    fireEvent.change(screen.getByLabelText('Status imports as'), { target: { value: 'membershipType' } });
+    pickLine('Status imports as', 'Membership');
     tickPermission();
     expect(importButton().disabled).toBe(true);
     expect(screen.getByText('Apply your column changes first.')).toBeTruthy();

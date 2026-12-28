@@ -3,6 +3,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { pickLine } from '../../test-pickers';
 
 const api = {
   getEndingBookings: vi.fn(),
@@ -144,6 +145,17 @@ describe('Settings → Booking rules', () => {
     api.getBookingSettings.mockResolvedValue({ data: { settings: START, pt: PT } });
   });
 
+  it('plus never makes the biggest number a small one', async () => {
+    await open();
+    const label = 'Days before a class that booking opens';
+    const days = screen.getByLabelText(label);
+    for (const [typed, then] of [['99999', '99999'], ['41', '42']]) {
+      fireEvent.change(days, { target: { value: typed } });
+      fireEvent.click(screen.getByRole('button', { name: `${label}: one more` }));
+      expect(days.value).toBe(then);
+    }
+  });
+
   // THE WORST THING (V11-d's plan): a rule or a fee on screen is not the one saved (it reads "no
   // late cancel fee" while members are charged, or Let them book while they are stopped), or Save
   // sends a rule nobody changed.
@@ -173,7 +185,7 @@ describe('Settings → Booking rules', () => {
     const stop = screen.getByRole('radio', { name: /^Stop new bookings until they pay/ });
     const letBook = screen.getByRole('radio', { name: 'Let them book' });
     expect([stop.checked, letBook.checked]).toEqual([true, false]);
-    expect([stop.closest('label').className.includes('c-choice-on'), letBook.closest('label').className.includes('c-choice-on')]).toEqual([true, false]);
+    expect([stop.closest('label').className.includes('c-pickcard-on'), letBook.closest('label').className.includes('c-pickcard-on')]).toEqual([true, false]);
     expect(screen.getByText("They can't book classes or personal training in the app until they pay.")).toBeTruthy();
     // The side list's line, and nothing to save yet.
     await waitFor(() => expect(report).toHaveBeenLastCalledWith('booking-rules', 'main', { line: 'Classes open 9 days before', attention: false, unsaved: false }));
@@ -241,7 +253,7 @@ describe('Settings → Booking rules', () => {
     await open();
     fireEvent.change(screen.getByLabelText(PT_OPENS), { target: { value: '14' } });
     fireEvent.change(screen.getByLabelText(PT_FREE), { target: { value: '45' } });
-    fireEvent.change(screen.getByLabelText(PT_FREE_UNIT), { target: { value: 'minutes' } });
+    pickLine(PT_FREE_UNIT, 'minutes');
     expect(api.updateBookingSettings).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(api.updateBookingSettings).toHaveBeenCalledWith('g1', { ...START, pt: next }));
@@ -266,9 +278,9 @@ describe('Settings → Booking rules', () => {
     await open();
     fireEvent.change(screen.getByLabelText('Days before a class that booking opens'), { target: { value: '14' } });
     fireEvent.change(screen.getByLabelText('How long before a class cancelling is free'), { target: { value: '90' } });
-    fireEvent.change(screen.getByLabelText('Free cancelling, in'), { target: { value: 'minutes' } });
+    pickLine('Free cancelling, in', 'minutes');
     fireEvent.change(screen.getByLabelText('How long before a class a free place goes to the waitlist automatically'), { target: { value: '3' } });
-    fireEvent.change(screen.getByLabelText('The waitlist time, in'), { target: { value: 'hours' } });
+    pickLine('The waitlist time, in', 'hours');
     fireEvent.change(screen.getByLabelText('How many people a waitlist holds'), { target: { value: '5' } });
     expect(api.updateBookingSettings).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -283,7 +295,8 @@ describe('Settings → Booking rules', () => {
   it('a save that moved waiting people in says how many', async () => {
     api.updateBookingSettings.mockResolvedValue({ data: { settings: { opensDays: 7, freeCancelMinutes: 120, handoverMinutes: 60, waitlistMax: 20 }, pt: PT, movedIn: 4 } });
     await open();
-    fireEvent.change(screen.getByLabelText('The waitlist time, in'), { target: { value: 'hours' } });
+    // 1 day to 1 hour: beside a 1 the units read "day", "hour".
+    pickLine('The waitlist time, in', 'hour');
     // A shorter time typed says, before Save, what saving it does to people waiting.
     expect(screen.getByText('Saving a shorter time books people from the waitlist into places that are open now.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));

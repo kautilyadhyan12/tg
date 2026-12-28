@@ -34,6 +34,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within, configure } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { attendanceDay, overview } from './__fixtures__/overview';
+import { pickZone } from '../../test-pickers';
 
 /** Create (15c): its one tick for KWAZO's Business Terms and Data Processing Agreement, then Create. */
 const pressCreate = () => {
@@ -569,6 +570,7 @@ describe('a gym the moment it is created', () => {
     fireEvent.change(screen.getByLabelText('Gym name'), { target: { value: 'Iron House' } });
     fireEvent.click(screen.getByLabelText('Country'));
     fireEvent.click(await screen.findByRole('option', { name: 'United States' }));
+    pickZone('Timezone', 'New York, United States');
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }));
     pressCreate();
   };

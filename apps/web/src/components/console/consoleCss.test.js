@@ -880,13 +880,11 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   });
 
   // V11-d: up to 20 devices and up to 500 names scroll inside their own box, never taller than the window; Save stays at
-  // the window's foot; a disabled choice keeps its words' colours (only its round button is greyed).
-  it('the devices and the names scroll in their own box, Save stays pinned, a disabled choice keeps its words', () => {
+  // the window's foot.
+  it('the devices and the names scroll in their own box, and Save stays pinned', () => {
     expect(declarations('.c-setdev-list')).toMatchObject({ 'max-height': 'min(560px, 65vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-setnames-all')).toMatchObject({ 'max-height': 'min(420px, 60vh)', 'overflow-y': 'auto' });
     expect(declarations('.c-box-foot')).toMatchObject({ position: 'sticky', bottom: '64px' });
-    expect(declarations('.c-setbk-choice:has(input:disabled)').opacity).toBeUndefined();
-    expect(declarations('.c-setbk-choice input:disabled').opacity).toBe('0.5');
   });
 
   // Q9-a: a tick on Your website that cannot be pressed yet keeps words a person can read, in the switched-off colour
@@ -933,9 +931,13 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
   it('an opened join code form clears the phone tabs, and Share fits a short window', () => {
     expect(declarations('.c-jcodes-edit', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
     expect(declarations('.c-share-words')['max-height']).toBe('max(66px, calc(100dvh - 320px))');
-    expect(declarations('.c-dp-day', '(pointer: coarse)').height).toBe('44px');
-    expect(declarations('.c-dp-nav', '(pointer: coarse)')).toMatchObject({ width: '44px', height: '44px' });
-    expect(declarations('.c-dp-cal', '(max-width: 767px)')['scroll-margin']).toBe('72px 0 84px');
+    // A day is as big for a mouse as for a thumb (33c), and seven of them fit the calendar: 7 of 44, 6 gaps of 4, its edges.
+    expect(declarations('.c-dp-day').height).toBe('44px');
+    expect(declarations('.c-dp-nav')).toMatchObject({ width: '44px', height: '44px' });
+    expect(Number.parseInt(declarations('.c-dp-cal').width, 10)).toBeGreaterThanOrEqual(7 * 44 + 6 * 4 + 2 * 12 + 2);
+    // A year is one word in its list, and on a 280 px cover it goes under the month, so both arrows stay in the calendar.
+    expect(declarations('.c-dp-year .c-pickline')['white-space']).toBe('nowrap');
+    expect(declarations('.c-dp-title', '(max-width: 319px)')['flex-direction']).toBe('column');
   });
 
   it.each(REDESIGNED)('%s has no 12 or 13 px words', (file) => {
@@ -943,15 +945,69 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);
   });
 
-  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an
-  // old-look branch for a caller outside the console (the admin page's DatePick) may.
+  // 33c: the browser's own list, dots, ticks, number arrows, date box and clock are drawn by nobody but the shared pieces. The
+  // forms about money are the next job's, 33c-ii: a file leaves this list as it is done, and none may join it.
+  it("no console screen draws the browser's own controls, but the money forms still waiting", () => {
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const shared = ['./ChoiceCards.jsx', './PickList.jsx', './TickBox.jsx', './TickLine.jsx', './TimePick.jsx'];
+    const waiting = [
+      './BillSettingsCard.jsx', './MembershipFromList.jsx', './MembershipTypesPanel.jsx', './PaymentsPanel.jsx', './ReferralPanel.jsx',
+      '../../pages/console/CardRefundBox.jsx', '../../pages/console/MemberCard.jsx', '../../pages/console/MemberMemberships.jsx', '../../pages/console/MemberPayer.jsx',
+      '../../pages/console/MembershipChoice.jsx', '../../pages/console/MembershipDiscount.jsx', '../../pages/console/ReceiptTop.jsx', '../../pages/console/SaleRefunds.jsx',
+      '../../pages/console/Sell.jsx', '../../pages/console/SellDiscounts.jsx', '../../pages/console/SellProducts.jsx', '../../pages/console/TaxRates.jsx',
+    ];
+    const found = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ]
+      .filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !shared.includes(n))
+      .filter((n) => /<select\b|\btype=["'{]+(radio|checkbox|number|date|time|datetime-local|month|week)["'}]/.test(readFileSync(dir(n), 'utf8')));
+    expect(found.sort()).toEqual(waiting.sort());
+  });
+
+  // 33c: a question that opens in the page (no `aria-modal`: it is not over the page) brings its answer buttons into sight.
+  it('a question that opens in the page comes into sight', () => {
+    // The whole tag, also where an arrow function or a comparison in it has a ">" of its own.
+    const tagAt = (text, start) => {
+      let depth = 0;
+      let quote = '';
+      for (let i = start; i < text.length; i += 1) {
+        const c = text[i];
+        if (quote !== '') quote = c === quote ? '' : quote;
+        else if (c === '"' || c === '`' || (c === "'" && depth > 0)) quote = c;
+        else if (c === '{') depth += 1;
+        else if (c === '}') depth -= 1;
+        else if (c === '>' && depth === 0) return text.slice(start, i + 1);
+      }
+      return text.slice(start);
+    };
+    const unseen = (text) =>
+      [...text.matchAll(/<(?:div|section|form)\b/g)]
+        .map((at) => tagAt(text, at.index))
+        .filter((tag) => /role="(?:dialog|alertdialog)"|aria-label=\{(?:box|stop)\.title\}/.test(tag))
+        .filter((tag) => !/aria-modal|ref=\{intoView\}/.test(tag));
+    // The check itself: an arrow function before the role hides nothing, and another ref is not enough.
+    expect(unseen('<div onClick={() => close()} role="dialog">')).toHaveLength(1);
+    expect(unseen('<div ref={box} role="alertdialog">')).toHaveLength(1);
+    expect(unseen('<div onClick={() => close()} ref={intoView} role="dialog">')).toEqual([]);
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const files = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !['./DatePick.jsx', './ConsoleBoxes.jsx'].includes(n));
+    const hidden = files.flatMap((n) => unseen(readFileSync(dir(n), 'utf8')).map((tag) => `${n}: ${tag}`));
+    expect(hidden).toEqual([]);
+  });
+
+  // V11-f: no console screen writes the old look's fixed white or orange. Only the shared loading and failed lines, which
+  // keep the old look for a caller outside the console, may.
   it("no console screen writes the old look's fixed white or orange", () => {
     const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
     const files = [
       ...readdirSync(dir('./')).map((n) => `./${n}`),
       ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
     ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n));
-    const kept = ['./ConsoleStates.jsx', './DatePick.jsx', './TimePick.jsx'];
+    const kept = ['./ConsoleStates.jsx'];
     const found = files
       .filter((n) => !kept.includes(n))
       .filter((n) => /rgba\(255, ?255, ?255|#FF8A1F|#121110|#0A0908/i.test(readFileSync(dir(n), 'utf8')));

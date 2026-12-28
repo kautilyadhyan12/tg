@@ -3,7 +3,7 @@ import { countStep, countTyped, isCount } from './countStep';
 
 /** A counted number: a minus and a plus beside it, and the number itself still typed. `onChange` is given the words in the
  *  box, as the browser's number box gives them. The arrow keys count too. `label` names it: "Quantity". */
-export default function CountInput({ value, onChange, label, min = 0, max = null, step = 1, disabled = false, id, testId }) {
+export default function CountInput({ value, onChange, label, min = 0, max = null, step = 1, disabled = false, placeholder, id, testId }) {
   const typed = String(value ?? '');
   const limits = { min, max, step };
   const go = (way) => {
@@ -34,6 +34,7 @@ export default function CountInput({ value, onChange, label, min = 0, max = null
         aria-invalid={isCount(typed) ? undefined : true}
         aria-valuemin={min ?? undefined}
         aria-valuemax={max ?? undefined}
+        placeholder={placeholder}
         value={typed}
         disabled={disabled}
         onChange={(event) => onChange(countTyped(event.target.value))}

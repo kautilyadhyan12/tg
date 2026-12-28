@@ -214,14 +214,14 @@ export default function DeskWaiver({ gymId, entry, readOnly, when, onSigned, ask
                   {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
                   {busy ? 'Signing…' : 'Sign'}
                 </button>
-                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-ghost">
+                <button type="button" onClick={close} disabled={busy} className="c-btn c-btn-s">
                   Cancel
                 </button>
               </div>
             </>
           )}
           {loadError !== null || box?.waiver === null ? (
-            <button type="button" onClick={close} className="c-btn c-btn-ghost self-start">
+            <button type="button" onClick={close} className="c-btn c-btn-s self-start">
               Close
             </button>
           ) : null}

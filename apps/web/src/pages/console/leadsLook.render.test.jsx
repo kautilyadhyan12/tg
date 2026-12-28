@@ -257,6 +257,17 @@ describe('the list keeps every control', () => {
     await screen.findByText('No leads yet.');
     expect(screen.queryByRole('group', { name: 'Status' })).toBeNull();
     expect(button('Add lead')).not.toBeNull();
+    // Its own button opens the same box as Add lead.
+    fireEvent.click(button('Add your first lead'));
+    expect(within(panel()).getByLabelText('Email').value).toBe('');
+    // Cancel shuts it as its X does: at once when nothing is typed, and asking first when something is.
+    fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Rae Hill' } });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Cancel' }));
+    expect(within(panel()).getByText('This lead is not added yet.')).toBeTruthy();
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Keep editing' }));
+    fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: '' } });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('a failed read says so and Try again asks again', async () => {

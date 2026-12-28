@@ -12,10 +12,12 @@ export function eventDay(day, today) {
 }
 
 /** "Sat 17 Oct · 10:00 am – 1:00 pm", or for one that runs past its day
- *  "Sat 17 Oct, 10:00 am – Sun 18 Oct, 4:00 pm". A day in another year says its year. */
-export function eventWhen(event, today) {
-  const from = clockText(event.startMinute);
-  const to = clockText(event.endMinute);
+ *  "Sat 17 Oct, 10:00 am – Sun 18 Oct, 4:00 pm". A day in another year says its year. The console gives the business's own
+ *  clock: "10:00 – 13:00" on a 24-hour one. */
+export function eventWhen(event, today, clockFormat = '12h') {
+  const clock = (minute) => (clockFormat === '24h' ? `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}` : clockText(minute));
+  const from = clock(event.startMinute);
+  const to = clock(event.endMinute);
   if (event.startsOn === event.endsOn) return `${eventDay(event.startsOn, today)} · ${from} – ${to}`;
   return `${eventDay(event.startsOn, today)}, ${from} – ${eventDay(event.endsOn, today)}, ${to}`;
 }

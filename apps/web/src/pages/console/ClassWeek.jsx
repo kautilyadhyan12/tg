@@ -8,6 +8,7 @@ import ClassBookingsList from '../../components/console/ClassBookingsList';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
 import { intoView } from '../../components/console/intoView';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import PickList from '../../components/console/PickList';
 import { bookingsAsked, endingMark } from './bookingsEndView';
 import { sessionsAsked } from './trainerSessionsView';
 import { RunFields, StartTimePick } from './ClassFields';
@@ -189,7 +190,7 @@ function DayPanel({ gymId, session, clockFormat, staff, locked, busy, error, peo
       disabled={busy}
       className="c-btn c-btn-s c-btn-lg"
     >
-      Close
+      Cancel
     </button>
   );
 
@@ -552,38 +553,24 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
 
         {lists.sessions.length === 0 && filter === EMPTY_FILTER ? null : (
           <div className="grid grid-cols-2 gap-2 xl:flex xl:ml-auto">
-            <select
-              aria-label="Show which class"
-              value={filter.classTypeId}
-              onChange={(e) => {
-                const choice = choices.classes.find((c) => c.value === e.target.value);
-                setFilter({ ...filter, classTypeId: e.target.value, className: choice?.label ?? '' });
-              }}
-              className="c-input xl:!w-[200px]"
-            >
-              <option value="">All classes</option>
-              {choices.classes.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Show which coach"
-              value={filter.coach}
-              onChange={(e) => {
-                const choice = choices.coaches.find((c) => c.value === e.target.value);
-                setFilter({ ...filter, coach: e.target.value, coachLabel: choice?.label ?? '' });
-              }}
-              className="c-input xl:!w-[200px]"
-            >
-              <option value="">All coaches</option>
-              {choices.coaches.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-0 xl:w-[200px]">
+              <PickList
+                chips={false}
+                label="Show which class"
+                options={[{ value: '', label: 'All classes' }, ...choices.classes]}
+                value={filter.classTypeId}
+                onChange={(classTypeId) => setFilter({ ...filter, classTypeId, className: choices.classes.find((c) => c.value === classTypeId)?.label ?? '' })}
+              />
+            </div>
+            <div className="min-w-0 xl:w-[200px]">
+              <PickList
+                chips={false}
+                label="Show which coach"
+                options={[{ value: '', label: 'All coaches' }, ...choices.coaches]}
+                value={filter.coach}
+                onChange={(coach) => setFilter({ ...filter, coach, coachLabel: choices.coaches.find((c) => c.value === coach)?.label ?? '' })}
+              />
+            </div>
           </div>
         )}
       </div>
