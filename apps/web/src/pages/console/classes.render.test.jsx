@@ -298,7 +298,7 @@ describe('reading the timetable', () => {
   it('says which clock the times are on, in gym words', async () => {
     drawScreen();
     await screen.findByText('Sunrise Yoga');
-    expect(screen.getByText('Iron House · Europe/London time')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Classes' }).nextElementSibling.textContent).toMatch(/^Iron House · United Kingdom · GMT/);
     expect(screen.getByRole('tab', { name: /^Classes/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Calendar' })).toBeTruthy();
     // Struck by Kd on 2026-09-22 and 2026-09-23: nothing explains how dates are

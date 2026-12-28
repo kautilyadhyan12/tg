@@ -86,6 +86,7 @@ import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import EmptyPage from '../../components/console/EmptyPage';
 import PickField from '../../components/console/PickField';
 import PickList from '../../components/console/PickList';
+import { intoView } from '../../components/console/intoView';
 
 // The gym's Challenges, for staff (ROADMAP 19d-i; spec Part 3 §15.6): set one up, change
 // it, cancel or un-cancel it, and see its board with everybody's full name.
@@ -177,7 +178,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
     setError(null);
   };
   const chars = detailsLine(draft.details);
-  const title = adding ? 'Add a challenge' : `Edit ${challenge.name}`;
+  const title = adding ? 'Add challenge' : `Edit ${challenge.name}`;
   // What this gym may pick, asked each time the form opens: null while it is on its way.
   const [offered, setOffered] = useState(null);
   const [offeredFailed, setOfferedFailed] = useState(false);
@@ -318,7 +319,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
               setError(null);
             }}
             disabled={saving || locked}
-            emptyText="Pick a day"
+            emptyText="Pick a date"
           />
           <DateField
             label="Last day"
@@ -328,7 +329,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
             today={list.today}
             onChange={(endsOn) => set({ endsOn })}
             disabled={saving}
-            emptyText="Pick a day"
+            emptyText="Pick a date"
           />
         </div>
         <span className="c-hint">{`Both days count. It runs on ${list.gymName}'s own clock, to midnight on the last day.`}</span>
@@ -398,7 +399,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
                         setError(null);
                       }}
                       disabled={saving}
-                      className="c-btn c-btn-quiet c-btn-sm flex-shrink-0"
+                      className="c-btn c-btn-s c-btn-sm flex-shrink-0"
                       aria-label={`Remove team ${i + 1}${team.name.trim() === '' ? '' : `, ${team.name.trim()}`}`}
                     >
                       <X aria-hidden="true" className="w-4 h-4" />
@@ -483,7 +484,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
           <button type="button" onClick={save} disabled={saving} className="c-btn c-btn-p">
             {saving ? 'Saving…' : adding ? 'Add challenge' : 'Save changes'}
           </button>
-          <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-s">
+          <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-s c-btn-lg">
             Cancel
           </button>
           {changed && !leaving ? (
@@ -773,7 +774,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
         </div>
       ) : null}
       {box !== null ? (
-        <div className="c-callout c-chl-ask flex-col" role="group" aria-label={box.title}>
+        <div className="c-callout c-chl-ask flex-col" role="group" aria-label={box.title} ref={intoView}>
           <p className="c-s15 c-w6 c-t1">{box.title}</p>
           {box.lines.map((line, at) => (
             <p key={`${String(at)}:${line}`} className="c-s14 c-t1">
@@ -943,7 +944,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                   {busy ? 'Saving…' : 'Un-cancel'}
                 </button>
               ) : (
-                <button type="button" onClick={() => onAsk(challenge.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm" aria-label={`Cancel ${challenge.name}`}>
+                <button type="button" onClick={() => onAsk(challenge.id)} disabled={busy} className="c-btn c-btn-d c-btn-sm" aria-label={`Cancel ${challenge.name}`}>
                   Cancel challenge
                 </button>
               )}

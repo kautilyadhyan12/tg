@@ -22,6 +22,7 @@ import {
 } from '../../pages/console/paymentsView';
 import { ConsoleFailed } from './ConsoleStates';
 import { AskSheet, OpenUnder } from './ConsoleBoxes';
+import { intoView } from './intoView';
 import ScreenWords from './ScreenWords';
 import { useSettingsShown } from './settingsSectionState';
 
@@ -343,7 +344,7 @@ export default function SquareTerminals({ org, terminals, owner, readOnly, onPay
       {pendingHere && lastPress === 'remove' && asking === null ? doneAndError : null}
 
       {pendingHere ? (
-        <div role="group" aria-label="Pair a Square Terminal" className="c-callout c-callout-plain c-stack">
+        <div role="group" aria-label="Pair a Square Terminal" className="c-callout c-callout-plain c-stack" ref={intoView}>
           {pairBody}
           <div className="c-flow-s">
             {newCodeButton}

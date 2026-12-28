@@ -50,6 +50,8 @@ describe('an event in words', () => {
     expect(eventWhen({ ...EVENT, startMinute: 0, endMinute: 725 })).toBe('Sat 17 Oct · 12:00 am – 12:05 pm');
     // The year is said only where it is not the year of the gym's today.
     expect(eventWhen(EVENT, '2026-10-07')).toBe('Sat 17 Oct · 10:00 am – 1:00 pm');
+    expect(eventWhen(EVENT, '2026-10-07', '24h')).toBe('Sat 17 Oct · 10:00 – 13:00');
+    expect(eventWhen({ ...EVENT, startMinute: 0, endMinute: 725 }, '2026-10-07', '24h')).toBe('Sat 17 Oct · 00:00 – 12:05');
     expect(eventWhen({ ...EVENT, startsOn: '2027-10-16', endsOn: '2027-10-16' }, '2026-10-07')).toBe('Sat 16 Oct 2027 · 10:00 am – 1:00 pm');
     expect(eventWhen({ ...EVENT, startsOn: '2026-12-31', endsOn: '2027-01-01', endMinute: 60 }, '2026-10-07')).toBe('Thu 31 Dec, 10:00 am – Fri 1 Jan 2027, 1:00 am');
   });

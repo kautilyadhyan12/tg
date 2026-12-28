@@ -255,7 +255,7 @@ describe('one section at a time, beside the side list', () => {
     drawAt();
     await screen.findByRole('textbox', { name: 'Gym name' });
     await waitFor(() => expect(within(item("When we're open")).getByText('Not set yet')).toBeTruthy());
-    expect(within(item('Gym details')).getByText('Austin · America/Chicago')).toBeTruthy();
+    expect(within(item('Gym details')).getByText(/^Austin · Chicago, United States · GMT-[56]$/)).toBeTruthy();
     expect(within(item('How members reach you')).getByText(/^Not added yet. Your members have no phone number/)).toBeTruthy();
     // The groups, in their order.
     expect(screen.getAllByRole('list').map((l) => l.getAttribute('aria-labelledby'))).toEqual(

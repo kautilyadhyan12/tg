@@ -3,13 +3,15 @@ import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { closureDateLabel } from '../../pages/console/hoursView';
 import PickList from './PickList';
 import { dayAllowed, monthGrid, monthOf, monthTitle, openingMonth, shiftMonth, withYear, yearsToPick } from './datePickView';
-import { bringInSight, useFloating } from './floating';
+import { bringInSight, keepWidth, useFloating } from './floating';
 
 // A date, picked from a month calendar in the console's colours and never
 // typed (Kd, 17b-ii-b-ii-b's click-through). The button's value is the picked
 // `YYYY-MM-DD`, or '' for none. The calendar opens in place, under the button,
 // so a card that clips its edges never cuts it off.
 
+/** Seven full-size days across: `.c-dp-cal`. */
+const CALENDAR_PX = 358;
 const WEEKDAY_HEADS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 // `yearSelect` adds a list of years, those between `min` and `max` where both are given, for a date many
@@ -44,8 +46,10 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
   // The whole month comes into sight as it opens, also inside a box that scrolls on its own (a join code's Limits, a
   // panel), clear of a panel's foot, a form's Save bar and a phone's tabs: on 27 December the days left to pick are its last row.
   useEffect(() => {
-    if (open && sheet.current !== null) bringInSight(sheet.current);
-  }, [open]);
+    if (!open || sheet.current === null) return;
+    if (wrap.current !== null) keepWidth(sheet.current, wrap.current, CALENDAR_PX, floats ? 'left' : 'marginLeft');
+    bringInSight(sheet.current);
+  }, [open, floats]);
 
   const show = () => {
     if (disabled) return;
@@ -85,7 +89,7 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
           ref={sheet}
           role="dialog"
           aria-label={`${label}: pick a date`}
-          className={`c-sheet c-dp-cal mt-2 rounded-xl p-3 ${floats ? 'absolute z-30 left-0 md:left-auto md:right-0 max-w-[calc(100vw-32px)]' : 'max-w-full'}`}
+          className={`c-sheet c-dp-cal mt-2 rounded-xl p-3 ${floats ? 'absolute z-30 left-0 max-w-[calc(100vw-32px)]' : 'relative max-w-full'}`}
           style={{ border: '1px solid var(--raise-line)' }}
         >
           <div className="flex items-center justify-between mb-2">
@@ -169,7 +173,7 @@ export default function DatePick({ label, value, min, max, today, onChange, disa
                 onClear();
                 setOpen(false);
               }}
-              className="c-btn c-btn-ghost mt-2 !px-0"
+              className="c-btn c-btn-s c-btn-sm mt-2"
             >
               {emptyText ?? 'Clear'}
             </button>

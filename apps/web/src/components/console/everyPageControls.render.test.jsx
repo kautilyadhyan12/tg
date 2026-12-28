@@ -4,11 +4,17 @@
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bookingSettingsDraft, bookingSettingsProblem } from '../../pages/console/bookingsEndView';
+import { challengeProblem, newChallengeDraft } from '../../pages/console/challengesView';
+import { runFieldsProblem } from '../../pages/console/classesView';
+import { eventProblem, newEventDraft } from '../../pages/console/eventsView';
+import { hoursDraft, hoursFormProblem } from '../../pages/console/personalTrainingView';
 import { linesOf, pickDay, pickLine, pickTime } from '../../test-pickers';
 import AmountInput from './AmountInput';
 import { amountOf } from './countStep';
 import { MiddleBox, SidePanel } from './ConsoleBoxes';
 import DatePick from './DatePick';
+import { keepWidth } from './floating';
 import PickField from './PickField';
 import PickList from './PickList';
 import TickBox, { TickChip } from './TickBox';
@@ -247,6 +253,26 @@ describe('Escape inside a panel closes what is open in it first', () => {
   });
 });
 
+describe('a number that is not a whole one', () => {
+  // The number box gives a form what was typed ("1.5", never 15), so each form it is in has to refuse it.
+  const event = { ...newEventDraft(), name: 'Open Day', startsOn: '2026-10-17', startTime: '10:00', endsOn: '2026-10-17', endTime: '13:00', unlimited: false };
+  const challenge = { ...newChallengeDraft(), name: 'January', startsOn: '2027-01-01', endsOn: '2027-01-31', win: 'target' };
+  const rules = { opensDays: 7, freeCancelMinutes: 120, handoverMinutes: 1440, waitlistMax: 10 };
+  const booking = bookingSettingsDraft(rules, { opensDays: 7, freeCancelMinutes: 120 });
+  const FORMS = [
+    ["a class's length", (n) => runFieldsProblem({ minutes: n, places: '10', unlimited: false }), '45'],
+    ["a class's places", (n) => runFieldsProblem({ minutes: '45', places: n, unlimited: false }), '10'],
+    ["an event's places", (n) => eventProblem({ ...event, places: n }), '10'],
+    ["a challenge's target", (n) => challengeProblem({ ...challenge, target: n }, '2026-12-28'), '10'],
+    ["a trainer's session", (n) => (hoursFormProblem({ ...hoursDraft(null), offers: false, sessionMinutes: n }) ?? null), '45'],
+    ['the days booking opens', (n) => bookingSettingsProblem({ ...booking, opensDays: n }), '10'],
+  ];
+  it.each(FORMS)('%s refuses it, and takes a whole one', (_what, problem, whole) => {
+    expect(problem(whole)).toBeNull();
+    for (const typed of ['1.5', '-5', '10.5', '1,5', '-', '', '0.1']) expect(problem(typed), typed).not.toBeNull();
+  });
+});
+
 describe('the calendar', () => {
   it('a day of any year can be picked where the form takes any day: the list of years never stops it', () => {
     const heard = vi.fn();
@@ -259,6 +285,30 @@ describe('the calendar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thu 31 Jan 2008' }));
     expect(last(heard)).toBe('2008-01-31');
     expect(screen.getByRole('button', { name: 'Date to close' }).textContent).toBe('Thu 31 Jan 2008');
+  });
+
+  // Half a row is 257 px in a panel, and seven full-size days are 358.
+  it.each([
+    ['a field on the left opens to the right', { left: 20, width: 257 }, { width: '358px', marginLeft: '0px' }],
+    ['a field on the right moves back as far as it must', { left: 290, width: 257 }, { width: '358px', marginLeft: '-101px' }],
+    ['a field wide enough is left alone', { left: 20, width: 529 }, { width: '', marginLeft: '' }],
+  ])('keeps its days full size: %s', (_what, at, style) => {
+    render(
+      <div data-testid="panel" style={{ overflowY: 'auto', paddingLeft: '20px', paddingRight: '20px' }}>
+        <div data-testid="half" />
+        <div data-testid="days" />
+      </div>,
+    );
+    const [panel, half, days] = ['panel', 'half', 'days'].map((id) => screen.getByTestId(id));
+    Object.defineProperty(panel, 'clientWidth', { value: 567 });
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1366, configurable: true });
+    panel.getBoundingClientRect = () => ({ left: 0, width: 567 });
+    half.getBoundingClientRect = () => at;
+    keepWidth(days, half, 358);
+    expect({ width: days.style.width, marginLeft: days.style.marginLeft }).toEqual(style);
+    // One that floats over the page is placed the same way.
+    keepWidth(days, half, 358, 'left');
+    expect(days.style.left).toBe(style.marginLeft);
   });
 });
 

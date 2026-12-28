@@ -418,10 +418,19 @@ describe('the board for staff', () => {
     expect(screen.queryByTestId('board-switches')).toBeNull();
   });
 
-  it('an empty board says so', async () => {
+  it('an empty board says so and what is counted, with Check in for staff who may', async () => {
     svc.board.mockResolvedValue(answer({ rows: [], total: 0, ranked: 0, memberStatus: 'too_few', notInApp: 0 }));
     open();
     expect(await screen.findByText('Nobody was checked in during this period.')).toBeTruthy();
+    expect(screen.getByText('Everybody checked in at the front desk is counted here.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Check in' })).toBeNull();
+    cleanup();
+    resetConsoleOrgs();
+    open({ ...ORG, privileges: [...ORG.privileges, 'attendance.mark'] });
+    expect((await screen.findByRole('link', { name: 'Check in' })).getAttribute('href')).toBe('/console/iron-house/attendance#check-in');
+    // A week that is over cannot be checked into.
+    pickLine('Period', 'Last week');
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Check in' })).toBeNull());
     expect(screen.queryByTestId('not-in-app')).toBeNull();
   });
 });

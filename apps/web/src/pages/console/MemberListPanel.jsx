@@ -864,6 +864,24 @@ export default function MemberListPanel({
     change({ ...EMPTY_FILTERS, app: [word] });
   };
 
+  // One box for both pages below, by its key: a first import turns the empty page into the list, and the box must stay on
+  // what was imported, not start again.
+  const importBox = importing ? (
+    <MemberListUpload
+      key="import"
+      gymId={gymId}
+      gym={gym}
+      words={words}
+      readOnly={readOnly}
+      onClose={() => setImporting(false)}
+      onImported={() => {
+        setTick((n) => n + 1);
+        onRosterChanged();
+      }}
+      onShowNoCard={showNoCard}
+    />
+  ) : null;
+
   if (!page.loading && page.error === null && noList) {
     return (
       <div className="flex flex-col gap-5 md:gap-6" data-testid="member-list-panel">
@@ -886,20 +904,7 @@ export default function MemberListPanel({
           </div>
         </section>
         {emptyExtra}
-        {importing ? (
-          <MemberListUpload
-            gymId={gymId}
-            gym={gym}
-            words={words}
-            readOnly={readOnly}
-            onClose={() => setImporting(false)}
-            onImported={() => {
-              setTick((n) => n + 1);
-              onRosterChanged();
-            }}
-            onShowNoCard={showNoCard}
-          />
-        ) : null}
+        {importBox}
         {openId !== undefined ? (
           <MemberListPerson
             key={openId ?? 'new'}
@@ -1068,7 +1073,7 @@ export default function MemberListPanel({
               </button>
             ) : null}
             {page.total > 0 && picked === 0 ? (
-              <button type="button" onClick={() => void download(null)} disabled={downloading} data-testid="download-shown" className="c-btn c-btn-quiet c-btn-lg">
+              <button type="button" onClick={() => void download(null)} disabled={downloading} data-testid="download-shown" className="c-btn c-btn-s c-btn-lg">
                 {downloading ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Download aria-hidden="true" className="w-4 h-4" />}
                 Export CSV
               </button>
@@ -1076,7 +1081,7 @@ export default function MemberListPanel({
             {/* What the gym has sent (20f-ii), for staff who may send: `sentMessagesTo` is its
                 page, given only to them. It stays with people ticked: it acts on nobody. */}
             {current && sentMessagesTo !== null ? (
-              <Link to={sentMessagesTo} data-testid="sent-messages" className="c-btn c-btn-quiet c-btn-lg">
+              <Link to={sentMessagesTo} data-testid="sent-messages" className="c-btn c-btn-s c-btn-sm">
                 <MessageSquare aria-hidden="true" className="w-4 h-4" />
                 Sent messages
               </Link>
@@ -1341,20 +1346,7 @@ export default function MemberListPanel({
         />
       ) : null}
 
-      {importing ? (
-        <MemberListUpload
-          gymId={gymId}
-          gym={gym}
-          words={words}
-          readOnly={readOnly}
-          onClose={() => setImporting(false)}
-          onImported={() => {
-            setTick((n) => n + 1);
-            onRosterChanged();
-          }}
-          onShowNoCard={showNoCard}
-        />
-      ) : null}
+      {importBox}
 
       {tidyNote !== null ? (
         <p className="c-s14 c-t1" role="status" data-testid="tidy-note" ref={tidyNoteRef}>

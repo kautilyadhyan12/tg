@@ -111,14 +111,14 @@ function NewPlanBox({ gymId, onMade, onClose }) {
         <span className="c-label" aria-hidden="true">
           {RUN_PLAN_WORDS.startLabel}
         </span>
-        <ChoiceCards stack label={RUN_PLAN_WORDS.startLabel} choices={STARTS.map((s) => ({ value: s.start, title: s.name, line: s.line }))} value={start} onChange={setStart} disabled={saving} />
+        <ChoiceCards two label={RUN_PLAN_WORDS.startLabel} choices={STARTS.map((s) => ({ value: s.start, title: s.name, line: s.line }))} value={start} onChange={setStart} disabled={saving} />
       </div>
       <Notice notice={null} error={error} />
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={create} disabled={saving} className="c-btn c-btn-p">
           {saving ? 'Creating…' : 'Create plan'}
         </button>
-        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-quiet">
+        <button type="button" onClick={onClose} disabled={saving} className="c-btn c-btn-s">
           Cancel
         </button>
       </div>
@@ -230,7 +230,7 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
   const timed = run !== null && (run.kind === 'easy' || run.kind === 'long') && 's' in run.go;
   const repTimed = run !== null && (run.kind === 'steady' || run.kind === 'fast') && 's' in run.reps.each;
   return (
-    <div className="c-callout flex flex-col gap-4" data-testid="day-box" role="group" aria-label={dayName}>
+    <div className="c-callout flex flex-col gap-4" data-testid="day-box" role="group" aria-label={dayName} ref={intoView}>
       <PickField chips label="Type of run" options={RUN_KINDS.map((k) => ({ value: k.kind, label: k.name }))} value={run?.kind ?? null} disabled={busy} onChange={(k) => setRun(runAs(k, run, units))} />
       {run !== null && (run.kind === 'easy' || run.kind === 'long') ? (
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -301,17 +301,17 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
         </>
       ) : null}
       {leaving ? (
-        <div className="flex flex-col gap-2" role="alertdialog" aria-label={RUN_PLAN_WORDS.leaveAsk}>
+        <div className="flex flex-col gap-2" role="alertdialog" aria-label={RUN_PLAN_WORDS.leaveAsk} ref={intoView}>
           <p className="c-s15 c-w6 c-t1">{RUN_PLAN_WORDS.leaveAsk}</p>
           <p className="c-s14 c-t2">{RUN_PLAN_WORDS.leaveWhy(dayName)}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => onSave(run)} disabled={busy} className="c-btn c-btn-p c-btn-sm">
               Save
             </button>
-            <button type="button" onClick={onLeave} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+            <button type="button" onClick={onLeave} disabled={busy} className="c-btn c-btn-s c-btn-sm">
               Discard
             </button>
-            <button type="button" onClick={onStay} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+            <button type="button" onClick={onStay} disabled={busy} className="c-btn c-btn-s c-btn-sm">
               Keep editing
             </button>
           </div>
@@ -321,7 +321,7 @@ function DayBox({ dayName, start, units, busy, leaving, onSave, onClose, onDirty
           <button type="button" onClick={() => onSave(run)} disabled={busy || !dirty} className="c-btn c-btn-p">
             {busy ? 'Saving…' : `Save ${dayName}`}
           </button>
-          <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-quiet">
+          <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
             Cancel
           </button>
         </div>
@@ -551,7 +551,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                 say(null);
                 setOpen({ kind: 'delete' });
               })}
-              className="c-btn c-btn-quiet c-btn-away c-btn-sm"
+              className="c-btn c-btn-d c-btn-sm"
             >
               <Trash2 aria-hidden="true" className="w-4 h-4" />
               Delete
@@ -561,7 +561,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
       </header>
 
       {open?.kind === 'rename' ? (
-        <section className="c-card p-5 flex flex-col gap-3">
+        <section className="c-card p-5 flex flex-col gap-3" ref={intoView}>
           <Field label="Name">
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={GYM_RUN_PLAN_NAME_MAX} disabled={busy} className="c-input" />
           </Field>
@@ -570,14 +570,14 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
             <button type="button" onClick={rename} disabled={busy || name.trim() === ''} className="c-btn c-btn-p">
               Save name
             </button>
-            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-quiet">
+            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-s">
               Cancel
             </button>
           </div>
         </section>
       ) : null}
       {open?.kind === 'delete' ? (
-        <section className="c-card p-5 flex flex-col gap-3" role="dialog" aria-label={RUN_PLAN_WORDS.deleteAsk(plan.name)}>
+        <section className="c-card p-5 flex flex-col gap-3" role="dialog" aria-label={RUN_PLAN_WORDS.deleteAsk(plan.name)} ref={intoView}>
           <h2 className="c-s16 c-w6 c-t1">{RUN_PLAN_WORDS.deleteAsk(plan.name)}</h2>
           <p className="c-s14 c-t2">{GIVE.deleteWhy(given?.gets ?? 0, words)}</p>
           <Notice notice={null} error={error} />
@@ -585,7 +585,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
             <button type="button" onClick={remove} disabled={busy} className="c-btn c-btn-danger">
               Delete plan
             </button>
-            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-quiet">
+            <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-s">
               Keep it
             </button>
           </div>
@@ -670,7 +670,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                     setOpen({ kind: 'removeWeek' });
                   })}
                   disabled={busy}
-                  className="c-btn c-btn-quiet c-btn-away c-btn-sm"
+                  className="c-btn c-btn-d c-btn-sm"
                 >
                   <Trash2 aria-hidden="true" className="w-4 h-4" />
                   {RUN_PLAN_WORDS.removeWeek(weekNo)}
@@ -681,14 +681,14 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
         </div>
         {full && !readOnly ? <p className="c-s14 c-t2">{RUN_PLAN_WORDS.weeksMost}</p> : null}
         {open?.kind === 'removeWeek' ? (
-          <div className="c-callout flex flex-col gap-3" role="dialog" aria-label={RUN_PLAN_WORDS.removeAsk(weekNo)}>
+          <div className="c-callout flex flex-col gap-3" role="dialog" aria-label={RUN_PLAN_WORDS.removeAsk(weekNo)} ref={intoView}>
             <p className="c-s15 c-w6 c-t1">{RUN_PLAN_WORDS.removeAsk(weekNo)}</p>
             <p className="c-s14 c-t2">{RUN_PLAN_WORDS.removeWhy(weekNo, plan.weeks)}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void removeWeek()} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
                 Remove week
               </button>
-              <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+              <button type="button" onClick={() => setOpen(null)} disabled={busy} className="c-btn c-btn-s c-btn-sm">
                 Keep it
               </button>
             </div>

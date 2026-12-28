@@ -99,7 +99,7 @@ export default function TimePick({ label, kind, value, clockFormat, onChange, di
               Done
             </button>
             {picked ? (
-              <button type="button" className="c-btn c-btn-s" onClick={() => emit({ hour: null, minute: null, meridiem: null })}>
+              <button type="button" className="c-btn c-btn-s c-btn-lg" onClick={() => emit({ hour: null, minute: null, meridiem: null })}>
                 Clear
               </button>
             ) : null}

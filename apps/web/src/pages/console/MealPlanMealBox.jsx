@@ -91,7 +91,7 @@ function OwnFoodForm({ onAdd, onCancel }) {
         <button type="button" onClick={add} className="c-btn c-btn-s c-btn-sm">
           Add to this meal
         </button>
-        <button type="button" onClick={onCancel} className="c-btn c-btn-quiet c-btn-sm">
+        <button type="button" onClick={onCancel} className="c-btn c-btn-s c-btn-sm">
           Cancel
         </button>
       </div>
@@ -249,7 +249,7 @@ export default function MealPlanMealBox({ gymId, planId, day, dayName, at, mealT
 
   if (asking || leaving) {
     return (
-      <div className="c-card p-5 flex flex-col gap-3" role="dialog" aria-label={PLAN_WORDS.leaveAsk}>
+      <div className="c-card p-5 flex flex-col gap-3" role="dialog" aria-label={PLAN_WORDS.leaveAsk} ref={intoView}>
         <h3 className="c-s16 c-w6 c-t1">{PLAN_WORDS.leaveAsk}</h3>
         <p className="c-s14 c-t2">{PLAN_WORDS.leaveWhy(mealName, dayName)}</p>
         {error !== null ? (
@@ -261,7 +261,7 @@ export default function MealPlanMealBox({ gymId, planId, day, dayName, at, mealT
           <button type="button" onClick={save} disabled={saving} className="c-btn c-btn-p">
             Save to plan
           </button>
-          <button type="button" onClick={leaving ? onLeave : onClose} disabled={saving} className="c-btn c-btn-quiet">
+          <button type="button" onClick={leaving ? onLeave : onClose} disabled={saving} className="c-btn c-btn-s">
             Leave without saving
           </button>
           <button
@@ -271,7 +271,7 @@ export default function MealPlanMealBox({ gymId, planId, day, dayName, at, mealT
               if (leaving) onStay?.();
             }}
             disabled={saving}
-            className="c-btn c-btn-link"
+            className="c-btn c-btn-s"
           >
             Keep editing
           </button>
@@ -340,7 +340,7 @@ export default function MealPlanMealBox({ gymId, planId, day, dayName, at, mealT
             }}
             disabled={saving}
           />
-          <button type="button" onClick={() => setOwning(true)} className="c-btn c-btn-link self-start">
+          <button type="button" onClick={() => setOwning(true)} className="c-btn c-btn-s self-start">
             Add your own food
           </button>
         </div>
@@ -360,7 +360,7 @@ export default function MealPlanMealBox({ gymId, planId, day, dayName, at, mealT
         <button type="button" onClick={save} disabled={saving || rows.length === 0} className="c-btn c-btn-p">
           {saving ? 'Saving…' : 'Save to plan'}
         </button>
-        <button type="button" onClick={close} disabled={saving} className="c-btn c-btn-quiet">
+        <button type="button" onClick={close} disabled={saving} className="c-btn c-btn-s">
           Cancel
         </button>
       </div>

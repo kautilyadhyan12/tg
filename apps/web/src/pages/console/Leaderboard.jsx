@@ -11,6 +11,7 @@ import { gymToday } from './hoursView';
 import { canManagePosts } from '../../components/gym/postsView';
 import { useConsoleOrg } from './useConsoleOrg';
 import { orgWords, viewerPrivileges } from './consoleView';
+import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import {
   WHAT_IT_COUNTS,
@@ -111,6 +112,8 @@ export default function Leaderboard() {
   /** The board, period and page whose every row is shown under View all; any other shows its first few. */
   const [allFor, setAllFor] = useState(null);
   const [period, setPeriod] = useState('this_week');
+  // Checking somebody in puts nobody on the workout board, nor on a week or a month that is over.
+  const checkInTo = readOnly || boardId === 'workout_days' || period.startsWith('last_') ? null : placeFor(orgSlug, viewerPrivileges(org), 'checkIn');
   const [pageNo, setPageNo] = useState(1);
   // Each answer carries what it was asked for, so a slow answer to an earlier tab is never
   // drawn under a later one.
@@ -345,7 +348,13 @@ export default function Leaderboard() {
 
               {board.rows.length === 0 ? (
                 <section className="c-card p-5 md:p-6">
-                  <EmptyPage page="leaderboard" words={emptyLine(board)} />
+                  <EmptyPage page="leaderboard" words={emptyLine(board)}>
+                    {checkInTo !== null ? (
+                      <Link to={checkInTo} className="c-btn c-btn-p">
+                        Check in
+                      </Link>
+                    ) : null}
+                  </EmptyPage>
                 </section>
               ) : (
                 <section className="c-card overflow-hidden">

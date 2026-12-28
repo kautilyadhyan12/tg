@@ -7,6 +7,7 @@ import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleS
 import { OpenUnder, SidePanel } from '../../components/console/ConsoleBoxes';
 import { intoView } from '../../components/console/intoView';
 import DatePick from '../../components/console/DatePick';
+import ZoneNow from '../../components/console/ZoneNow';
 import BookingRulesLine from '../../components/console/BookingRulesLine';
 import PlaceLink from '../../components/console/PlaceLink';
 import TimePick from '../../components/console/TimePick';
@@ -102,6 +103,8 @@ const TIMES_FIRST = 8;
 /** One trainer's hours, as a form from the right. Everything in it waits for Save. */
 function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClose }) {
   const [draft, setDraft] = useState(() => hoursDraft(trainer));
+  /** The hours just added, which come into sight; the ones there when the panel opened do not. */
+  const [added, setAdded] = useState(null);
   const problem = hoursFormProblem(draft);
   const closeRef = useRef(null);
   return (
@@ -187,7 +190,10 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
                 {canAddRange(draft, day.iso) ? (
                   <button
                     type="button"
-                    onClick={() => setDraft(addRange(draft, day.iso))}
+                    onClick={() => {
+                      setDraft(addRange(draft, day.iso));
+                      setAdded(`${String(day.iso)}-${String(ranges.length)}`);
+                    }}
                     disabled={saving}
                     aria-label={`Add hours on ${day.label}`}
                     className="c-btn c-btn-sm c-btn-s"
@@ -198,7 +204,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
               </div>
               {ranges.length === 0 ? <span className="c-s14 c-t2">Not training this day</span> : null}
               {ranges.map((range, index) => (
-                <div key={`${String(day.iso)}-${String(index)}`} className="flex flex-wrap items-end gap-3">
+                <div key={`${String(day.iso)}-${String(index)}`} ref={added === `${String(day.iso)}-${String(index)}` ? intoView : null} className="flex flex-wrap items-end gap-3">
                   <div className="c-field">
                     <span className="c-label">From</span>
                     <TimePick
@@ -1391,7 +1397,12 @@ export default function PersonalTraining() {
         <h1 className="c-h1">{PT_TITLE}</h1>
         <p className="c-sub">
           {org.name}
-          {list?.timezone ? ` · ${list.timezone} time` : ''}
+          {list?.timezone ? (
+            <>
+              {' · '}
+              <ZoneNow zone={list.timezone} />
+            </>
+          ) : null}
         </p>
         {list !== null ? <p className="c-s15 c-t2 m-0">{list.canManage ? ptIntroManager(org.orgType) : PT_INTRO_OWN}</p> : null}
         {list !== null ? <BookingRulesLine org={org} orgSlug={orgSlug} privileges={privileges} of="pt" freeCancelMinutes={list.freeCancelMinutes} /> : null}

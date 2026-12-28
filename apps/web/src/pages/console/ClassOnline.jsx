@@ -94,7 +94,7 @@ export function OnlineBox({ holder, kind, busy, onSave, onClose, readAffected, c
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           Save
         </button>
-        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-ghost">
+        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
           Close
         </button>
       </div>

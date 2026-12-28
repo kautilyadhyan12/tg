@@ -8,6 +8,7 @@ import { SettingsCard } from './SettingsSection';
 import { useSettingsState } from './settingsSectionState';
 // `_ _ : _ _`, shared with the Classes screen since 17b-i — see its own header.
 import TimePick from './TimePick';
+import { intoView } from './intoView';
 import {
   WEEKDAYS,
   closureAbsentReason,
@@ -89,6 +90,8 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
    *  **Everything starts FOLDED**, because the folded row already shows the
    *  day's times — the point was a shorter screen, not a hidden one. */
   const [openDays, setOpenDays] = useState(() => new Set());
+  /** The times just added, which come into sight. */
+  const [added, setAdded] = useState(null);
   const [clockSaving, setClockSaving] = useState(false);
   // Closed on a date lists the next few; View all lists every one, in a box that scrolls.
   const [allClosures, setAllClosures] = useState(false);
@@ -198,6 +201,8 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
 
   const addSession = (weekday) => {
     if (draft === null) return;
+    const id = mintSessionId();
+    setAdded(id);
     edit({
       ...draft,
       days: draft.days.map((day) =>
@@ -208,7 +213,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
               // ITS OWN IDENTITY FROM THE MOMENT IT EXISTS — see `mintSessionId`.
               // A row identified by its position hands its contents to whichever
               // row moves into that position when another one is deleted.
-              sessions: [...day.sessions, { id: mintSessionId(), opens: '', closes: '' }],
+              sessions: [...day.sessions, { id, opens: '', closes: '' }],
             },
       ),
     });
@@ -439,7 +444,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                  with an index, deleting a row handed the next row's data to the
                                  deleted row's still-mounted boxes. The row wraps between the
                                  two times, never inside one. */
-                              <div key={session.id} className="c-set-session">
+                              <div key={session.id} ref={added === session.id ? intoView : null} className="c-set-session">
                                 {/* The label carries the session number: a day can hold many. */}
                                 <TimePick
                                   label={`${weekday.label} session ${String(index + 1)} opens`}
@@ -463,7 +468,7 @@ export default function OpeningHoursPanel({ org, privileges, readOnly = false })
                                   onClick={() => removeSession(weekday.iso, session.id)}
                                   disabled={controlsOff}
                                   aria-label={`Remove ${weekday.label} session ${String(index + 1)}`}
-                                  className="c-btn c-btn-quiet c-btn-sm"
+                                  className="c-btn c-btn-s c-btn-sm self-center"
                                 >
                                   Remove
                                 </button>

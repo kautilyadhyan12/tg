@@ -8615,9 +8615,19 @@ words, buttons, permissions and Inter are §17.11's; still flat colour, no gradi
 - **An empty page** has a picture in its part's colour and its plain line (`EmptyPage`); its button is the page's own.
 - **What cannot be pressed just now** turns the "off" colour (4.5 to 1), never a whole line faded.
 - **One slim round scroll bar**, wider under the mouse; Your website's two long panes keep their wide one.
-- **The new controls**, built and tested here, put on the pages by 33c: `PickList` (chips when four or fewer),
-  `ChoiceCards`, `TickLine`, `CountInput`. Each sends the value the browser's own control sent, and works by keys. In
-  Windows high contrast, which drops every fill, the one chosen has the system's own edge.
+- **The new controls**: `PickList` (chips when four or fewer; `PickField` with its label; a unit beside a number stays a
+  list), `ChoiceCards`, `TickLine`, `TickBox`, `CountInput`, `AmountInput`, `DatePick` and `TimePick`. Each sends the
+  value the browser's own control sent, and works by keys. In Windows high contrast, which drops every fill, the one
+  chosen has the system's own edge. On every page but the money forms since 33c-i; those are 33c-ii's
+  (`consoleCss.test.js` lists them, and no other file may draw a browser's own).
+- **What opens is seen whole** (33c-i): a list opens where it has room, a calendar keeps seven days of 44 px and moves left
+  only to stay inside its box, and a box, a question or a row just added comes into sight clear of a pinned bar
+  (`floating.js`, `intoView.js`).
+- **A time zone** reads as a place and its hours from GMT, "India · GMT+5:30" (`timeZoneWords.js`, `ZonePick`, `ZoneNow`), and is
+  saved as the same code. A new business gets its country's where the country has one main zone; the United States, Canada
+  and Australia take the computer's own if it is one of theirs, or ask. Never worked out from the city's name.
+- **A panel is titled with its button's words, and its second button is "Cancel"**; one that only shows or lists keeps
+  "Close". Taking away a time slot or a session is named whole, "Cancel time slot", so the two are never confused.
 
 ## 18. Members, redesigned (5b-v)
 

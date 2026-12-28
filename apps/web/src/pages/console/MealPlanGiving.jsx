@@ -11,6 +11,7 @@ import ChoiceCards from '../../components/console/ChoiceCards';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import PickField from '../../components/console/PickField';
 import { FITNESS_PLAN_WORDS, GIVE_WORDS, giveWordsFor, groupLabel, peopleCount, planPath, plansPath, throughLine, toLabel } from './mealPlansView';
+import { intoView } from '../../components/console/intoView';
 
 // WHO GETS A MEAL PLAN (ROADMAP Stage 2 24a-ii; spec Part 6 §16.6) OR A RUN PLAN (24c). On a plan's
 // page: who it is given to, Give to members (everybody, a membership, a tag, or members chosen on
@@ -110,7 +111,7 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
   };
 
   return (
-    <section className="c-card p-5 flex flex-col gap-4" data-testid="give-box" aria-label={gw.choose(plan.name)}>
+    <section className="c-card p-5 flex flex-col gap-4" data-testid="give-box" aria-label={gw.choose(plan.name)} ref={intoView}>
       <h3 className="c-s16 c-w6 c-t1">{gw.choose(plan.name)}</h3>
       {choices === null && error === null ? <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin" /> : null}
       {choices !== null ? (
@@ -182,7 +183,7 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
             {busy ? 'Giving…' : gw.press(preview?.count ?? 0, words)}
           </button>
         ) : null}
-        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-quiet">
+        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
           Cancel
         </button>
       </div>
@@ -193,14 +194,14 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
 /** Stop giving, asked first in the place it was pressed. */
 function StopAsk({ question, why, busy, onStop, onKeep }) {
   return (
-    <div className="flex flex-col gap-2 pt-2" role="group" aria-label={question}>
+    <div className="flex flex-col gap-2 pt-2" role="group" aria-label={question} ref={intoView}>
       <p className="c-s15 c-w6 c-t1">{question}</p>
       <p className="c-s14 c-t2">{why}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onStop} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
           Stop giving
         </button>
-        <button type="button" onClick={onKeep} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+        <button type="button" onClick={onKeep} disabled={busy} className="c-btn c-btn-s c-btn-sm">
           Keep it
         </button>
       </div>
@@ -291,7 +292,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                     {g.gets < g.size ? <p className="c-s14 c-t2">{gw.newer(g)}</p> : null}
                   </div>
                   {!readOnly && asking !== g.audienceId ? (
-                    <button type="button" onClick={() => setAsking(g.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+                    <button type="button" onClick={() => setAsking(g.audienceId)} disabled={busy} className="c-btn c-btn-d c-btn-sm">
                       {gw.stop}
                     </button>
                   ) : null}
@@ -315,7 +316,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
           <div className="flex items-center justify-between gap-3">
             <h3 className="c-s15 c-w6 c-t1">{gw.chosen(given.members.length)}</h3>
             {!readOnly && given.members.length > 1 && asking !== 'members' ? (
-              <button type="button" onClick={() => setAsking('members')} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+              <button type="button" onClick={() => setAsking('members')} disabled={busy} className="c-btn c-btn-d c-btn-sm">
                 {gw.stopAll}
               </button>
             ) : null}
@@ -337,7 +338,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                     {m.instead !== null ? <p className="c-s14 c-t2">{gw.instead(m.instead)}</p> : null}
                   </div>
                   {!readOnly && asking !== m.audienceId ? (
-                    <button type="button" onClick={() => setAsking(m.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+                    <button type="button" onClick={() => setAsking(m.audienceId)} disabled={busy} className="c-btn c-btn-d c-btn-sm">
                       {gw.stop}
                     </button>
                   ) : null}

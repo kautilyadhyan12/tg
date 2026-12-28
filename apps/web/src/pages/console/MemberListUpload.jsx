@@ -895,8 +895,8 @@ export default function MemberListUpload({ gymId, gym = null, words, readOnly, o
         <p className="c-s14 c-t2 -mt-1" data-testid="file-kinds">
           Works with CSV and Excel (.xlsx) files, or rows pasted from a spreadsheet.
         </p>
-        <div className="c-card p-4 flex flex-col items-start gap-3" data-testid="columns-read">
-          <p className="c-s14 c-t1 m-0">{COLUMNS_READ_WORDS}</p>
+        <div className="flex flex-col items-start gap-2.5 -mt-2" data-testid="columns-read">
+          <p className="c-s14 c-t2 m-0">{COLUMNS_READ_WORDS}</p>
           <button type="button" onClick={() => saveFile(new Blob([MEMBER_LIST_SAMPLE_CSV], { type: 'text/csv;charset=utf-8' }), 'sample-member-list.csv')} className="c-btn c-btn-s c-btn-sm">
             <Download aria-hidden="true" className="w-4 h-4" />
             Download a sample file

@@ -133,14 +133,14 @@ describe('the page', () => {
     expect(svc.list).toHaveBeenCalledWith('g1');
     expect(screen.getByRole('heading', { name: 'Coming events (2)' })).toBeTruthy();
     const first = within(cardOf('Saturday Open Day'));
-    expect(first.getByText('Sat 17 Oct · 10:00 am – 1:00 pm')).toBeTruthy();
+    expect(first.getByText('Sat 17 Oct · 10:00 – 13:00')).toBeTruthy();
     expect(first.getByText('Main hall')).toBeTruthy();
     expect(first.getByText('40 places')).toBeTruthy();
     expect(first.getByText('Bring a friend.')).toBeTruthy();
     expect(first.getByAltText('Poster for Saturday Open Day').getAttribute('src')).toBe('http://api.test/v1/orgs/g1/events/a/poster/p1');
     expect(first.queryByText('Cancelled')).toBeNull();
     const second = within(cardOf('Winter Social'));
-    expect(second.getByText('Sat 5 Dec, 7:00 pm – Sun 6 Dec, 1:00 am')).toBeTruthy();
+    expect(second.getByText('Sat 5 Dec, 19:00 – Sun 6 Dec, 01:00')).toBeTruthy();
     expect(second.getByText('No limit on places')).toBeTruthy();
     expect(second.getByText('Cancelled')).toBeTruthy();
     expect(second.getByRole('button', { name: 'Un-cancel Winter Social' })).toBeTruthy();
@@ -163,7 +163,7 @@ describe('the page', () => {
     const past = within(cardOf('Summer Fair'));
     expect(past.queryByRole('button')).toBeNull();
     // In another year than the gym's today, it says which.
-    expect(within(cardOf('Summer Fair')).getByText('Sat 17 Oct · 10:00 am – 1:00 pm')).toBeTruthy();
+    expect(within(cardOf('Summer Fair')).getByText('Sat 17 Oct · 10:00 – 13:00')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Hide past events' }));
     expect(cards()).toHaveLength(0);
   });

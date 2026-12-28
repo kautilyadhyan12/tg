@@ -962,6 +962,21 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(found.sort()).toEqual(waiting.sort());
   });
 
+  // 33c: a question that opens in the page (no `aria-modal`: it is not over the page) brings its answer buttons into sight.
+  it('a question that opens in the page comes into sight', () => {
+    const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
+    const files = [
+      ...readdirSync(dir('./')).map((n) => `./${n}`),
+      ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
+    ].filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !['./DatePick.jsx', './ConsoleBoxes.jsx'].includes(n));
+    const hidden = files.flatMap((n) =>
+      (readFileSync(dir(n), 'utf8').match(/<(?:div|section)\b[^>]*?(?:role="(?:dialog|alertdialog)"|aria-label=\{(?:box|stop)\.title\})[^>]*>/g) ?? [])
+        .filter((tag) => !/aria-modal|ref=\{/.test(tag))
+        .map((tag) => `${n}: ${tag}`),
+    );
+    expect(hidden).toEqual([]);
+  });
+
   // V11-f: no console screen writes the old look's fixed white or orange. Only the shared pieces that keep an
   // old-look branch for a caller outside the console (the admin page's DatePick) may.
   it("no console screen writes the old look's fixed white or orange", () => {

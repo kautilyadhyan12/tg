@@ -582,6 +582,32 @@ describe('a lapsed gym', () => {
  *  **BOTH CASES ARE DRIVEN, because either alone can be satisfied by the wrong
  *  thing**: the screen (what the owner is looking at) and the WIRE (what the
  *  gym actually publishes to its members), which is where the damage lands. */
+describe('adding a time row', () => {
+  it('the row just added comes into sight; the others and an edit move nothing', async () => {
+    const had = Element.prototype.scrollIntoView;
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      orgService.getHours.mockResolvedValue(answer());
+      render(<OpeningHoursPanel org={ORG} privileges={OWNER} />);
+      await screen.findByText(/closed every day of the week/i);
+      await openSection();
+      openDay('Wednesday');
+      into.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: /Add a time/i }));
+      expect(into.mock.instances).toHaveLength(1);
+      expect(within(into.mock.instances[0]).getByRole('button', { name: 'Wednesday session 1 opens' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /Add a time/i }));
+      expect(into.mock.instances).toHaveLength(2);
+      expect(within(into.mock.instances[1]).getByRole('button', { name: 'Wednesday session 2 opens' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Wednesday session 1' }));
+      expect(into.mock.instances).toHaveLength(2);
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+});
+
 describe('removing a time row', () => {
   const twoHalfFinishedRows = async () => {
     orgService.getHours.mockResolvedValue(answer());

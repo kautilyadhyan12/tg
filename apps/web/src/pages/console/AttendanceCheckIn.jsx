@@ -253,6 +253,7 @@ export function CheckSomeoneIn({ gymId, words, keepsList, timezone, clearSignal,
         <div className="c-field min-w-0">
           <span className="c-label">Day they came</span>
           <DatePick
+            floating
             label="Day they came"
             value={day}
             min={range.min}

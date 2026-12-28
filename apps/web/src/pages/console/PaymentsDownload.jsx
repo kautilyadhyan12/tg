@@ -137,7 +137,7 @@ export default function PaymentsDownload({ gymId, period, today, openFirst = fal
               {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : <Download aria-hidden="true" className="w-4 h-4" />}
               Export
             </button>
-            <button type="button" className="c-btn c-btn-ghost" onClick={() => setOpen(false)}>
+            <button type="button" className="c-btn c-btn-s" onClick={() => setOpen(false)}>
               {note?.ok ? 'Done' : 'Cancel'}
             </button>
           </div>

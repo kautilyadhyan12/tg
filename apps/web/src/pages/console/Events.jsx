@@ -156,9 +156,9 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <DateField label="Starts on" value={draft.startsOn} min={adding ? today : undefined} max={dayAfter(today, 730)} today={today} onChange={(day) => { setDraft((d) => withStartDay(d, day)); setProblem(null); setError(null); }} disabled={busy} emptyText="Pick a day" />
+        <DateField label="Starts on" value={draft.startsOn} min={adding ? today : undefined} max={dayAfter(today, 730)} today={today} onChange={(day) => { setDraft((d) => withStartDay(d, day)); setProblem(null); setError(null); }} disabled={busy} emptyText="Pick a date" />
         <TimeField label="Start time" value={draft.startTime} clockFormat={clockFormat} onChange={(startTime) => set({ startTime })} disabled={busy} />
-        <DateField label="Ends on" value={draft.endsOn} min={draft.startsOn === '' ? today : draft.startsOn} max={dayAfter(draft.startsOn === '' ? today : draft.startsOn, EVENT_LIMITS.days)} today={today} onChange={(endsOn) => set({ endsOn })} disabled={busy} emptyText="Pick a day" />
+        <DateField label="Ends on" value={draft.endsOn} min={draft.startsOn === '' ? today : draft.startsOn} max={dayAfter(draft.startsOn === '' ? today : draft.startsOn, EVENT_LIMITS.days)} today={today} onChange={(endsOn) => set({ endsOn })} disabled={busy} emptyText="Pick a date" />
         <TimeField label="End time" value={draft.endTime} clockFormat={clockFormat} onChange={(endTime) => set({ endTime })} disabled={busy} />
       </div>
 
@@ -208,7 +208,7 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
             {preparing ? 'Adding…' : posterSrc === null ? 'Add a poster' : 'Change poster'}
           </button>
           {posterSrc !== null ? (
-            <button type="button" onClick={removePoster} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+            <button type="button" onClick={removePoster} disabled={busy} className="c-btn c-btn-s c-btn-sm">
               Remove poster
             </button>
           ) : null}
@@ -237,7 +237,7 @@ function DateLeaf({ day }) {
   );
 }
 
-function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, asking, said, onEdit, onAsk, onCancel, onUncancel, onRemovePoster, onPeopleChanged }) {
+function EventCard({ gymId, event, words, today, clockFormat, past, readAt, readOnly, busy, asking, said, onEdit, onAsk, onCancel, onUncancel, onRemovePoster, onPeopleChanged }) {
   const on = !past && !event.cancelled && eventIsOn(event, readAt);
   const peopleCount = eventPeopleCount(event);
   const [showPeople, setShowPeople] = useState(false);
@@ -275,7 +275,7 @@ function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, a
             </div>
             <p className="c-s14 c-t1 flex items-start gap-2">
               <CalendarDays aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0 c-t3" />
-              <span className="min-w-0">{eventWhen(event, today)}</span>
+              <span className="min-w-0">{eventWhen(event, today, clockFormat)}</span>
             </p>
             {event.place !== '' ? (
               <p className="c-s14 c-t2 flex items-start gap-2">
@@ -326,12 +326,12 @@ function EventCard({ gymId, event, words, today, past, readAt, readOnly, busy, a
             </button>
           ) : null}
           {canChange && !event.cancelled ? (
-            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm sm:ml-auto" aria-label={`Cancel ${event.name}`}>
+            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-d c-btn-sm sm:ml-auto" aria-label={`Cancel ${event.name}`}>
               Cancel event
             </button>
           ) : null}
           {canRemovePoster ? (
-            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm sm:ml-auto" aria-label={`Remove the poster from ${event.name}`}>
+            <button type="button" onClick={() => onAsk(event.id)} disabled={busy} className="c-btn c-btn-d c-btn-sm sm:ml-auto" aria-label={`Remove the poster from ${event.name}`}>
               Remove poster
             </button>
           ) : null}
@@ -517,6 +517,7 @@ export default function Events() {
     gymId,
     words,
     today: list.today,
+    clockFormat: org.clockFormat,
     past,
     readAt: state.readAt,
     readOnly,

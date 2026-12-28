@@ -796,7 +796,7 @@ describe('every part of the box, in its order', () => {
     try {
       renderBox();
       const read = within(screen.getByTestId('columns-read'));
-      expect(read.getByText("Your file needs a column for each person's name, and one for their email or phone. It can also have member number, status, membership, join date, end or renewal date, payment status and date of birth. You check every column before anybody is added.")).toBeTruthy();
+      expect(read.getByText('Everybody needs a name, and an email or a phone. The file can also have member number, status, membership, join date, end or renewal date, payment status and date of birth.')).toBeTruthy();
       fireEvent.click(read.getByRole('button', { name: 'Download a sample file' }));
       expect(saved.map((file) => file.name)).toEqual(['sample-member-list.csv']);
       const text = await new Promise((resolve) => {

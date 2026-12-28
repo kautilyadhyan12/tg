@@ -69,6 +69,7 @@ import { bookingsAsked, endingMark } from './bookingsEndView';
 import { openSessionName } from './membershipTypesView';
 import { sessionsAsked } from './trainerSessionsView';
 import EmptyPage from '../../components/console/EmptyPage';
+import ZoneNow from '../../components/console/ZoneNow';
 import TickLine from '../../components/console/TickLine';
 
 // CLASSES — the gym's timetable (Part 3 §13.3). Its words are gym software's
@@ -918,7 +919,12 @@ export default function Classes() {
           <h1 className="c-h1">Classes</h1>
           <p className="c-sub">
             {org.name}
-            {timezone ? ` · ${timezone} time` : ''}
+            {timezone ? (
+              <>
+                {' · '}
+                <ZoneNow zone={timezone} />
+              </>
+            ) : null}
           </p>
           {allowed ? <BookingRulesLine org={org} orgSlug={orgSlug} privileges={privileges} /> : null}
         </div>
@@ -1070,7 +1076,7 @@ export default function Classes() {
                             }}
                             disabled={busy !== null}
                             aria-label={`Archive ${type.name}`}
-                            className="c-btn c-btn-sm c-btn-ghost"
+                            className="c-btn c-btn-sm c-btn-s"
                           >
                             {busy === `archive:${type.id}` ? (
                               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />
@@ -1130,8 +1136,8 @@ export default function Classes() {
                           const later = index >= SLOTS_FIRST && !allSlots;
                           return (
                             <div key={schedule.id} className={later ? 'c-cls-slot c-cls-later' : 'c-cls-slot'} data-testid="class-slot">
-                              <div className="flex flex-col gap-1 md:flex-row md:items-start md:gap-3">
-                                <div className="min-w-0 flex items-start gap-2.5 md:gap-3 flex-grow">
+                              <div className="flex flex-col gap-3">
+                                <div className="min-w-0 flex items-start gap-2.5 md:gap-3">
                                   <Clock
                                     aria-hidden="true"
                                     className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
@@ -1157,7 +1163,7 @@ export default function Classes() {
                                   </div>
                                 </div>
                                 {locked || askingThis || onlineThis ? null : (
-                                  <div className="flex flex-wrap items-center gap-5 md:gap-3.5 flex-shrink-0 pl-7 md:pl-0">
+                                  <div className="flex flex-wrap items-center gap-2 pl-7">
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -1166,7 +1172,7 @@ export default function Classes() {
                                       }}
                                       disabled={busy !== null}
                                       aria-label={`${onlineButton(schedule)}: the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-link"
+                                      className="c-btn c-btn-s c-btn-sm"
                                     >
                                       {onlineButton(schedule)}
                                     </button>
@@ -1180,7 +1186,7 @@ export default function Classes() {
                                           openPanel('repeatEdit', schedule.id, start);
                                         }}
                                         aria-label={`Edit the ${days} ${startsAt} time slot of ${type.name}`}
-                                        className="c-btn c-btn-link"
+                                        className="c-btn c-btn-s c-btn-sm"
                                       >
                                         Edit
                                       </button>
@@ -1193,7 +1199,7 @@ export default function Classes() {
                                       }}
                                       disabled={busy !== null}
                                       aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-quiet c-btn-away"
+                                      className="c-btn c-btn-d c-btn-sm"
                                     >
                                       {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel time slot'}
                                     </button>
@@ -1268,7 +1274,7 @@ export default function Classes() {
                             setRepeatDraftState(start);
                             openPanel('repeat', type.id, start);
                           }}
-                          className="c-btn c-btn-link self-start gap-1.5 mt-1"
+                          className="c-btn c-btn-s c-btn-sm self-start mt-1"
                         >
                           <Plus aria-hidden="true" className="w-4 h-4" />
                           Add time slot
@@ -1307,7 +1313,7 @@ export default function Classes() {
                             onClick={() => void run(`restore:${type.id}`, () => orgService.restoreClass(gymId, type.id))}
                             disabled={busy !== null}
                             aria-label={`Restore ${type.name}`}
-                            className="c-btn c-btn-link gap-1.5 flex-shrink-0"
+                            className="c-btn c-btn-s c-btn-sm flex-shrink-0"
                           >
                             {busy === `restore:${type.id}` ? (
                               <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" />

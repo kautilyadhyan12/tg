@@ -84,7 +84,9 @@ export function emptyLine(board) {
       ? 'Nobody has a streak yet. A streak is weeks in a row with at least one check-in.'
       : 'Nobody has a streak: no one has been checked in at the front desk in the last 30 days.';
   }
-  return board.board === 'gym_days' ? 'Nobody was checked in during this period.' : 'Nobody finished a workout in the app during this period.';
+  return board.board === 'gym_days'
+    ? 'Nobody was checked in during this period. Everybody checked in at the front desk is counted here.'
+    : 'Nobody finished a workout in the app during this period. A workout is counted once it is finished in the app.';
 }
 
 /** People on the list who cannot be on a board. */

@@ -89,7 +89,7 @@ function Counted({ gymId, userId, boardId, period, canFix, onRemove, onAdd }) {
                         type="button"
                         onClick={() => onRemove(v, day, d)}
                         aria-label={`Remove the visit on ${dayLabel(day.day)}: ${visitText(v, d.timezone)}`}
-                        className="c-btn c-btn-quiet c-btn-away c-btn-sm flex-shrink-0"
+                        className="c-btn c-btn-d c-btn-sm flex-shrink-0"
                       >
                         Remove
                       </button>
@@ -264,7 +264,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
               max={addWindow.max}
               today={gymToday(gym.timezone)}
               yearSelect
-              emptyText="Pick a day"
+              emptyText="Pick a date"
               onChange={setFixDay}
               onClear={() => setFixDay('')}
               testId="add-visit-day"
@@ -330,7 +330,7 @@ export default function LeaderboardPerson({ gymId, gym, orgSlug, row, period, wo
                       {panelPlace(b, profile.hidden) ?? ordinal(b.place)} · {valueText(b.value, b.board)}
                     </span>
                   </div>
-                  <button type="button" aria-expanded={isOpen} onClick={() => setCounted(isOpen ? null : b.board)} className="c-btn c-btn-link c-btn-sm">
+                  <button type="button" aria-expanded={isOpen} onClick={() => setCounted(isOpen ? null : b.board)} className="c-btn c-btn-s c-btn-sm">
                     {isOpen ? 'Hide' : 'What counted'}
                   </button>
                 </div>

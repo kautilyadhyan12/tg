@@ -156,8 +156,9 @@ export default function GymDetailsPanel({ org, privileges, readOnly = false }) {
   );
   const heldZones = useMemo(() => [org?.timezone, draft.timezone], [org?.timezone, draft.timezone]);
 
+  const [now] = useState(() => new Date());
   // The side list's line is what the gym holds; Not saved while the boxes differ from it.
-  useSettingsState({ line: detailsLine(serverOrg), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
+  useSettingsState({ line: detailsLine(serverOrg, now), unsaved: allowed && gymDetailsPatch(draft, serverOrg) !== null });
 
   if (!allowed) return null;
 

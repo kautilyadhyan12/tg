@@ -1057,6 +1057,8 @@ describe('The gym', () => {
     drawOverview();
     const details = within(await screen.findByRole('region', { name: 'Details' }));
     expect(details.getByText('Currency').nextSibling.textContent).toBe('CAD');
+    // The place and its hours, never the code; Chicago's hours follow the season.
+    expect(details.getByText('Time zone').nextSibling.textContent).toMatch(/^Chicago, United States · GMT-[56]$/);
   });
 
   it('shows the join code read back from the server, not remembered from creation', async () => {

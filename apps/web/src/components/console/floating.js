@@ -50,6 +50,27 @@ export function roomAround(field) {
   return { over: at.top - top - EDGE_PX * 2, under: bottom - at.bottom - EDGE_PX * 2 };
 }
 
+/** What opens under a field narrower than itself (half a row) keeps its own width and starts at the field's left, moved
+ *  back only as far as it must to stay inside the boxes round it. `side`: `left` where it floats over the page. */
+export function keepWidth(el, field, width, side = 'marginLeft') {
+  const at = field.getBoundingClientRect();
+  if (at.width === 0 || at.width >= width) return;
+  let left = EDGE_PX;
+  let right = document.documentElement.clientWidth - EDGE_PX;
+  for (let box = field.parentElement; box !== null && box !== document.body; box = box.parentElement) {
+    const style = getComputedStyle(box);
+    if (!/auto|scroll|hidden/.test(style.overflowX + style.overflowY)) continue;
+    const edge = box.getBoundingClientRect();
+    left = Math.max(left, edge.left + (parseFloat(style.paddingLeft) || 0));
+    right = Math.min(right, edge.left + box.clientWidth - (parseFloat(style.paddingRight) || 0));
+  }
+  const wide = Math.min(width, right - left);
+  if (wide <= at.width) return;
+  el.style.maxWidth = 'none';
+  el.style.width = `${String(Math.round(wide))}px`;
+  el.style[side] = `${String(Math.round(Math.max(left, Math.min(at.left, right - wide)) - at.left))}px`;
+}
+
 /** Brings what has just opened whole into sight, clear of the bars pinned over it; one taller than the room shows its top. */
 export function bringInSight(el) {
   if (typeof el.scrollIntoView !== 'function') return;

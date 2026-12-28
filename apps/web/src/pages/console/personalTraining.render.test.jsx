@@ -727,6 +727,21 @@ describe('cancelling', () => {
 });
 
 describe('hours', () => {
+  it('hours just added come into sight, and only those', async () => {
+    const had = Element.prototype.scrollIntoView;
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Add hours on Tuesday' }));
+      expect(into.mock.instances).toHaveLength(1);
+      expect(within(into.mock.instances[0]).getByRole('button', { name: 'Tuesday from' })).toBeTruthy();
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
   it('Edit hours opens the form as saved; a typed length that is not one is said, and Save waits', async () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [ana, owner, { ...sam, sessionMinutes: 20 }] }) });
     open();
