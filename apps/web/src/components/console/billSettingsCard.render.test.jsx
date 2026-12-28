@@ -2,6 +2,7 @@
 // said with a real date, and waits for Save; staff without the payments tick read it only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { pickLine, pickedLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -12,6 +13,8 @@ const { orgService } = await import('../../api/orgsApi');
 const BillSettingsCard = (await import('./BillSettingsCard')).default;
 
 const GYM = '11111111-1111-4111-8111-111111111111';
+const GRACE = 'Grace period before an unpaid bill reads Overdue';
+const DAY = 'Billing day for new memberships';
 
 afterEach(() => {
   cleanup();
@@ -24,22 +27,23 @@ describe('one Save never puts back what another manager saved', () => {
     orgService.getBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: null, freezeFeeMinor: 1000, cardExpiryReminders: false, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
     orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 7, billDay: 1, freezeFeeMinor: 500, cardExpiryReminders: false, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
     render(<BillSettingsCard gymId={GYM} readOnly={false} />);
-    const grace = (await screen.findAllByRole('combobox'))[0];
-    fireEvent.change(grace, { target: { value: '7' } });
+    await screen.findByTestId('bill-day');
+    pickLine(GRACE, '7 days');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledTimes(1));
     expect(orgService.saveBillSettings.mock.calls[0]).toEqual([GYM, { overdueAfterDays: 7 }]);
     // The page now shows what the server holds, the other manager's changes among it.
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(screen.getByTestId('freeze-fee').value).toBe('5.00');
-    expect(screen.getByTestId('bill-day').value).toBe('1');
+    expect(pickedLine(DAY)).toBe('The 1st of each month');
   });
 
   it('each setting changed is sent, and only those', async () => {
     orgService.getBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: null, freezeFeeMinor: 1000, cardExpiryReminders: false, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
     orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: 15, freezeFeeMinor: 1000, cardExpiryReminders: true, cardExpiry: { month: '2026-11', people: [] }, currency: 'USD', canChange: true } });
     render(<BillSettingsCard gymId={GYM} readOnly={false} />);
-    fireEvent.change(await screen.findByTestId('bill-day'), { target: { value: '15' } });
+    await screen.findByTestId('bill-day');
+    pickLine(DAY, 'The 15th of each month');
     fireEvent.click(screen.getByTestId('card-expiry-reminders'));
     // Changed and changed back: not sent.
     fireEvent.change(screen.getByTestId('freeze-fee'), { target: { value: '12' } });
@@ -55,12 +59,12 @@ describe('the billing day in Billing rules', () => {
     orgService.getBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: null, canChange: true } });
     orgService.saveBillSettings.mockResolvedValue({ data: { overdueAfterDays: 3, billDay: 1, canChange: true } });
     render(<BillSettingsCard gymId={GYM} readOnly={false} />);
-    const select = await screen.findByTestId('bill-day');
-    expect(select.value).toBe('');
+    await screen.findByTestId('bill-day');
+    expect(pickedLine(DAY)).toBe('The day each membership starts');
     expect(screen.getByText('Each membership is billed on the day of the month it started.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' }).disabled).toBe(true);
 
-    fireEvent.change(select, { target: { value: '1' } });
+    pickLine(DAY, 'The 1st of each month');
     expect(screen.getByText(/Somebody who joins on 20 Mar pays for 20 Mar to 31 Mar first, then the full price on the 1st: each month for a monthly membership, each year for a yearly one\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(orgService.saveBillSettings).toHaveBeenCalledWith(GYM, { billDay: 1 }));

@@ -3,6 +3,8 @@ import { useInRouterContext } from 'react-router-dom';
 import { Check, Loader2 } from 'lucide-react';
 import { orgService, errorText } from '../../api/orgsApi';
 import { useSectionLink } from '../../pages/console/useSectionLink';
+import PickField from './PickField';
+import TickLine from './TickLine';
 import { formatMinor } from '@app/shared';
 import {
   NO_PAYMENTS_LINE,
@@ -29,7 +31,6 @@ function ToBills({ ready }) {
   return null;
 }
 
-const TICK = { accentColor: 'var(--accent)' };
 
 /** One group of the reminder's list: a few names, then See all. */
 function ExpiryGroup({ group }) {
@@ -135,51 +136,31 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
       <p className="c-s14 c-t2 m-0">
         A membership with a price gets a bill for each period, by itself. You record what a person paid on their page, under Memberships.
       </p>
-      <div className="c-field">
-        <label className="c-field">
-          <span className="c-label">Grace period before an unpaid bill reads Overdue</span>
-          <select
-            className="c-sel"
-            style={{ maxWidth: 280 }}
-            value={String(days)}
-            disabled={!canChange || busy}
-            onChange={(e) => {
-              setNotice(null);
-              setDays(Number(e.target.value));
-            }}
-          >
-            {graceChoices(saved.overdueAfterDays).map((choice) => (
-              <option key={choice.value} value={String(choice.value)}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="c-hint">{graceExample(days)}</span>
-      </div>
-      <div className="c-field">
-        <label className="c-field">
-          <span className="c-label">Billing day for new memberships</span>
-          <select
-            className="c-sel"
-            style={{ maxWidth: 280 }}
-            value={billDay === null ? '' : String(billDay)}
-            disabled={!canChange || busy}
-            data-testid="bill-day"
-            onChange={(e) => {
-              setNotice(null);
-              setBillDay(e.target.value === '' ? null : Number(e.target.value));
-            }}
-          >
-            {billDayChoices().map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="c-hint">{billDayExample(billDay)}</span>
-      </div>
+      <PickField
+        label="Grace period before an unpaid bill reads Overdue"
+        options={graceChoices(saved.overdueAfterDays)}
+        value={days}
+        disabled={!canChange || busy}
+        width={280}
+        hint={graceExample(days)}
+        onChange={(value) => {
+          setNotice(null);
+          setDays(value);
+        }}
+      />
+      <PickField
+        label="Billing day for new memberships"
+        options={billDayChoices()}
+        value={billDay === null ? '' : String(billDay)}
+        disabled={!canChange || busy}
+        width={280}
+        hint={billDayExample(billDay)}
+        testId="bill-day"
+        onChange={(value) => {
+          setNotice(null);
+          setBillDay(value === '' ? null : Number(value));
+        }}
+      />
       {hasFreezeFee ? (
         <div className="c-field">
           <label className="c-field">
@@ -207,24 +188,18 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
       ) : null}
       {hasReminders ? (
         <div className="flex flex-col gap-2">
-          <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
-            <input
-              type="checkbox"
-              className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-              style={TICK}
-              checked={reminders}
-              disabled={!canChange || busy}
-              data-testid="card-expiry-reminders"
-              onChange={(e) => {
-                setNotice(null);
-                setReminders(e.target.checked);
-              }}
-            />
-            <span className="flex flex-col gap-0.5">
-              <span>{CARD_EXPIRY_WORDS.label}</span>
-              <span className="c-s14 c-t2">{CARD_EXPIRY_WORDS.hint}</span>
-            </span>
-          </label>
+          <TickLine
+            checked={reminders}
+            disabled={!canChange || busy}
+            testId="card-expiry-reminders"
+            note={CARD_EXPIRY_WORDS.hint}
+            onChange={(on) => {
+              setNotice(null);
+              setReminders(on);
+            }}
+          >
+            {CARD_EXPIRY_WORDS.label}
+          </TickLine>
           {expiryBox !== null ? (
             <div className="rounded-[14px] p-3 flex flex-col gap-2" style={{ background: 'var(--inner)' }} data-testid="card-expiry-box">
               <span className="c-s14 c-w6 c-t1">{expiryBox.heading}</span>

@@ -963,6 +963,10 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 :is(.c-banner, .c-callout, .c-strip, .c-inbox, .c-how, .c-setpay-setup, .c-setnames, .c-ev-people, [style*='var(--raise)']) {
   --btn: var(--btn-in);
   --btn-on: var(--btn-in-on);
+  /* The same for a chip and a way to pay (`--pill`), and for a card or a tick line to pick (`--well`). */
+  --pill: var(--btn-in);
+  --pill-on: var(--btn-in-on);
+  --well: var(--card);
 }
 .c-btn-danger { background: var(--bad-bg); color: var(--bad); }
 .c-btn-ghost { color: var(--t2); }
@@ -1039,7 +1043,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--raise);
+  background: var(--pill, var(--raise));
   color: var(--t2);
   font-size: 14px;
   font-weight: 500;
@@ -1239,7 +1243,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   box-sizing: border-box;
   border: 1px solid var(--inner-line);
   border-radius: 14px;
-  background: var(--inner);
+  background: var(--well, var(--inner));
   color: var(--t1);
   font-size: 15px;
   line-height: 22px;
@@ -1263,7 +1267,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   box-sizing: border-box;
   border: 2px solid var(--choice-line);
   border-radius: 16px;
-  background: var(--inner);
+  background: var(--well, var(--inner));
   color: var(--t1);
   overflow-wrap: anywhere;
   cursor: pointer;
@@ -2239,8 +2243,10 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   .c-person .c-inbox-a .c-btn { width: 100%; height: auto; min-height: 44px; white-space: normal; }
   /* Scrolled to (by the keys or the page), a box's button and field stop above the 64 px menu at the foot. */
   .c-person .c-inbox .c-btn,
-  .c-person .c-inbox input,
-  .c-person .c-inbox select { scroll-margin-bottom: 80px; }
+  .c-person .c-inbox .c-sel,
+  .c-person .c-inbox input { scroll-margin-bottom: 80px; }
+  /* The browser's own box is at the top of its chip, its card or its tick line. */
+  .c-person .c-inbox .c-unseen { scroll-margin-bottom: 160px; }
 }
 /* A search field with its magnifier inside, at its left (Merge duplicate's search). */
 .c-input.c-input-icon { padding-left: 36px; }
@@ -3442,6 +3448,9 @@ button.c-ov-money-who {
 .c-sale-after { display: flex; flex-direction: column; gap: 12px; scroll-margin-bottom: 16px; }
 .c-sale-after:empty { display: none; }
 .c-ways { display: grid; grid-template-columns: repeat(var(--ways, 4), minmax(0, 1fr)); gap: 8px; }
+/* In a payment's or a refund's box: as many to a line as fit, however many there are, so one that comes late or goes away
+   moves none of the others. */
+.c-ways-kept { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); }
 .c-way { position: relative; display: flex; min-width: 0; cursor: pointer; }
 .c-way input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .c-way-face {
@@ -3458,7 +3467,7 @@ button.c-ov-money-who {
   line-height: 18px;
   font-weight: 600;
   color: var(--t1);
-  background: var(--raise);
+  background: var(--pill, var(--raise));
   border: 1px solid transparent;
   border-radius: 16px;
   overflow-wrap: anywhere;
@@ -3473,7 +3482,7 @@ button.c-ov-money-who {
 .c-way input:disabled + .c-way-face { color: var(--dis-t); background: var(--dis-bg); }
 @media (hover: hover) and (pointer: fine) {
   .c-way input:not(:disabled):not(:checked):hover + .c-way-face {
-    background: var(--btn); }
+    background: var(--pill-on, var(--btn)); }
 }
 /* As wide as the sale beside the products, and over its foot: it takes no room of its own there. */
 .c-till-bar {
@@ -4140,8 +4149,7 @@ button.c-ov-money-who {
 /* A section whose insides are still in the old look (V11-b to -e): its words are written for a dark
    ground, so in the light look they sit on the old card's own dark box until their part redraws them. */
 .t-light .c-set-old { padding: 16px; border-radius: 12px; background: #121110; color-scheme: dark; }
-.c-set-native { color-scheme: dark; }
-.t-light .c-set-native { color-scheme: light; }
+
 /* When we're open: a day folds on its own and its folded row still says its times. */
 .c-set-day { border: 1px solid var(--inner-line); border-radius: 16px; min-width: 0; background: var(--inner); }
 .c-set-day-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px; box-sizing: border-box; border: 0; background: transparent; text-align: left; cursor: pointer; }
@@ -4175,10 +4183,8 @@ button.c-ov-money-who {
 .c-setpay-term + .c-setpay-term { border-top: 1px solid var(--line); }
 .c-setpay-term-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 14px; background: var(--raise); color: var(--t2); }
 .c-setpay-term-words { display: flex; flex-direction: column; gap: 2px; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-.c-setpay-pick { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.c-setpay-pick > legend { padding: 0; margin-bottom: 12px; }
-.c-setpay-locs { display: flex; flex-direction: column; gap: 8px; max-height: min(440px, 55vh); overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
-.c-setpay-locs > .c-choice { align-items: center; min-height: 48px; flex: none; }
+.c-setpay-pick { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.c-setpay-locs { max-height: min(440px, 55vh); overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
 .c-setpay-setup { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: var(--raise); }
 .c-setpay-setup > .c-btn { align-self: flex-start; margin-top: 4px; }
 .c-setpay-wrap { height: auto; min-height: 44px; padding-top: 8px; padding-bottom: 8px; white-space: normal; text-align: left; }

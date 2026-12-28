@@ -5,6 +5,7 @@
 // button names the amount and the card, and the press sends exactly the membership, payment and amount on screen, once.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { linesOf, pickLine, pickWay } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema } from '@app/shared';
 
@@ -193,13 +194,13 @@ describe('Refund to card on a fee', () => {
     const words = box.getByText(/^This is for the \$10\.00 paid on/).textContent;
     expect(words).toContain('for Yoga on');
     expect(words).not.toContain('keeps the membership');
-    expect(within(box.getByLabelText('Why it is being refunded')).queryByRole('option', { name: 'Leaving or cancelled' })).toBeNull();
+    expect(linesOf('Why it is being refunded', box)).not.toContain('Leaving or cancelled');
 
     fireEvent.click(box.getByRole('button', { name: 'Refund $10.00 to Visa ending 1111' }));
     expect(box.getByRole('alert').textContent).toBe('Pick why it is being refunded.');
     expect(orgService.refundToCard).not.toHaveBeenCalled();
 
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'other' } });
+    pickLine('Why it is being refunded', 'Something else', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $10.00 to Visa ending 1111' }));
     await waitFor(() => expect(orgService.refundToCard).toHaveBeenCalledTimes(1));
     const [gymId, entryId, membershipId, paymentId, body] = orgService.refundToCard.mock.calls[0];
@@ -227,9 +228,9 @@ describe('Refund to card on a fee', () => {
     const form = within(await screen.findByTestId('held-refund-form'));
     expect(form.getByText("Note a refund for Tara Singh's no-show fee")).toBeTruthy();
     expect(within(screen.getByRole('alertdialog')).getByTestId('held-refund-form')).toBeTruthy();
-    expect(within(form.getByLabelText('Why it was refunded')).queryByRole('option', { name: 'Leaving or cancelled' })).toBeNull();
-    fireEvent.change(form.getByLabelText('How you gave it back'), { target: { value: 'cash' } });
-    fireEvent.change(form.getByLabelText('Why it was refunded'), { target: { value: 'other' } });
+    expect(linesOf('Why it was refunded', form)).not.toContain('Leaving or cancelled');
+    pickWay(form.getByLabelText('How you gave it back'), 'cash');
+    pickLine('Why it was refunded', 'Something else', form);
     fireEvent.click(form.getByRole('button', { name: 'Note refund' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership.mock.calls[0][3]).toBe(`payments/${FEE_PAYMENT}/refunds`);
@@ -265,7 +266,7 @@ describe('Refund to card on a fee', () => {
     await screen.findByTestId('card-refund-box');
     await waitFor(() => expect(screen.queryByText('Checking this payment with Square.')).toBeNull());
     const box = within(screen.getByTestId('card-refund-box'));
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'other' } });
+    pickLine('Why it is being refunded', 'Something else', box);
     orgService.getHeldMemberships.mockResolvedValue(feePage({ refundableMinor: 0, refunds: [waiting] }, { state: 'refunded', refundedMinor: 1000 }));
     fireEvent.click(box.getByRole('button', { name: 'Refund $10.00 to Visa ending 1111' }));
     await within(await screen.findByTestId('held-fee')).findByText('Refund pending');
@@ -335,7 +336,7 @@ describe('Refund to card: the worst thing first', () => {
     expect(orgService.refundToCard).not.toHaveBeenCalled();
 
     fireEvent.change(box.getByLabelText('Amount to refund (USD)'), { target: { value: '60' } });
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'paid_twice' } });
+    pickLine('Why it is being refunded', 'Paid twice', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $60.00 to Visa ending 1111' }));
     expect(box.getByRole('alert').textContent).toBe('That is more than can be refunded. $49.99 is the most.');
     expect(orgService.refundToCard).not.toHaveBeenCalled();
@@ -360,7 +361,8 @@ describe('Refund to card: the worst thing first', () => {
     );
     draw();
     const box = await openBox();
-    fireEvent.change(await box.findByLabelText('Why it is being refunded'), { target: { value: 'other' } });
+    await box.findByLabelText('Why it is being refunded');
+    pickLine('Why it is being refunded', 'Something else', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 to Visa ending 1111' }));
     await waitFor(() => expect(orgService.refundToCard).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -380,7 +382,8 @@ describe('Refund to card: the worst thing first', () => {
     orgService.refundToCard.mockRejectedValue(refusal);
     draw();
     const box = await openBox();
-    fireEvent.change(await box.findByLabelText('Why it is being refunded'), { target: { value: 'other' } });
+    await box.findByLabelText('Why it is being refunded');
+    pickLine('Why it is being refunded', 'Something else', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 to Visa ending 1111' }));
     await waitFor(() => expect(box.getByRole('alert').textContent).toContain('No money went back'));
     expect(screen.getByTestId('card-refund-box')).toBeTruthy();
@@ -399,7 +402,8 @@ describe('Refund to card: the worst thing first', () => {
     orgService.refundToCard.mockResolvedValue({ data: { step: 'pending', amountMinor: 4999, currency: 'USD', card: VISA } });
     draw();
     const box = await openBox();
-    fireEvent.change(await box.findByLabelText('Why it is being refunded'), { target: { value: 'other' } });
+    await box.findByLabelText('Why it is being refunded');
+    pickLine('Why it is being refunded', 'Something else', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 to Visa ending 1111' }));
     await waitFor(() => expect(box.getByRole('alert').textContent).toContain('may not have gone through'));
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 to Visa ending 1111' }));
@@ -428,7 +432,7 @@ describe('Refund to card: the worst thing first', () => {
     await waitFor(() => expect(screen.queryByText('Checking this payment with Square.')).toBeNull());
     const box = within(screen.getByTestId('card-refund-box'));
     expect(box.getByRole('button', { name: 'Refund $49.99 to Cash App' })).toBeTruthy();
-    fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'paid_twice' } });
+    pickLine('Why it is being refunded', 'Paid twice', box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 to Cash App' }));
     await waitFor(() => expect(orgService.refundToCard).toHaveBeenCalledTimes(1));
     expect(orgService.refundToCard.mock.calls[0][3]).toBe(PAYMENT_ID());
@@ -456,7 +460,7 @@ describe('What the box and the page say', () => {
     onTerminal: { terminal: DESK, pickedUp: false, stopping: false, tooLate: false, ended: null, ...over },
     ...press,
   });
-  const pickReason = (box) => fireEvent.change(box.getByLabelText('Why it is being refunded'), { target: { value: 'paid_twice' } });
+  const pickReason = (box) => pickLine('Why it is being refunded', 'Paid twice', box);
 
   it('an Interac debit card: it says the person must be here, Note a refund stays beside it, and the press names the Terminal', async () => {
     orgService.getCardRefund.mockResolvedValue(interacCheck());
@@ -482,7 +486,7 @@ describe('What the box and the page say', () => {
     fireEvent.click(await box.findByRole('button', { name: 'Refund $49.99 on the Terminal' }));
     await box.findByText('Choose the Terminal.');
     expect(orgService.refundToCard).not.toHaveBeenCalled();
-    fireEvent.change(box.getByLabelText('Which Terminal'), { target: { value: FRONT.id } });
+    pickLine('Which Terminal', /R5WNWB5BKNG9S/, box);
     orgService.refundToCard.mockResolvedValue({ data: onTerminal() });
     orgService.checkCardRefund.mockResolvedValue({ data: onTerminal() });
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 on the Terminal' }));
@@ -539,7 +543,7 @@ describe('What the box and the page say', () => {
     draw();
     const box = await openBox();
     pickReason(box);
-    fireEvent.change(box.getByLabelText('Which Terminal'), { target: { value: DESK.id } });
+    pickLine('Which Terminal', /R5WNWB5BKNG9R/, box);
     fireEvent.click(box.getByRole('button', { name: 'Refund $49.99 on the Terminal' }));
     await box.findByText(/no longer paired, so nothing was sent/);
     await waitFor(() => expect(box.queryByLabelText('Which Terminal')).toBeNull());
@@ -579,7 +583,7 @@ describe('What the box and the page say', () => {
     expect(box.getByText('Square shows $49.99 of this payment was already refunded there. It will appear here by itself within the hour.')).toBeTruthy();
     expect(box.queryByText(/Note that refund here/)).toBeNull();
     expect(box.queryByRole('button', { name: 'Note a refund' })).toBeNull();
-    expect(box.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(box.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
   it('a refund waiting on Square with more refunded inside Square: the same sentence, no Note a refund (M7)', async () => {

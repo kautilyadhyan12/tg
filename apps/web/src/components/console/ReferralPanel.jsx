@@ -5,6 +5,8 @@ import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { readOnlyNote } from '../../pages/console/billingView';
 import { viewerPrivileges } from '../../pages/console/consoleView';
 import { placeFor } from '../../pages/console/consolePlaces';
+import CountInput from './CountInput';
+import PickList from './PickList';
 import PlaceLink from './PlaceLink';
 import {
   GIFT_DAYS_MOST,
@@ -36,12 +38,18 @@ import { useInSettings, useSettingsState } from './settingsSectionState';
 /** What a gift is: none, a percentage or an amount off, or (for the member) free days. */
 function GiveSelect({ title, gift, currency, days = false, disabled, onPick }) {
   return (
-    <select value={gift.give} onChange={(e) => onPick(e.target.value)} disabled={disabled} aria-label={`${title}: what they get`} className="c-input c-set-native">
-      <option value="none">No gift</option>
-      <option value="percent">A percentage off</option>
-      <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
-      {days ? <option value="days">Free days on their membership</option> : null}
-    </select>
+    <PickList
+      label={`${title}: what they get`}
+      options={[
+        { value: 'none', label: 'No gift' },
+        { value: 'percent', label: 'A percentage off' },
+        { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currency})` },
+        ...(days ? [{ value: 'days', label: 'Free days on their membership' }] : []),
+      ]}
+      value={gift.give}
+      onChange={onPick}
+      disabled={disabled}
+    />
   );
 }
 
@@ -61,13 +69,9 @@ function AmountRow({ label, sep = ': ', give, value, on, choices, disabled, onVa
       {offWords !== null ? (
         <span className="c-s14 c-t2 c-setref-off">{offWords}</span>
       ) : (
-        <select value={on} onChange={(e) => onOn(e.target.value)} disabled={disabled} aria-label={`${label}: off`} className="c-input c-set-native c-setref-on">
-          {choices.map((c) => (
-            <option key={c.key} value={c.key}>
-              off {c.label}
-            </option>
-          ))}
-        </select>
+        <div className="c-setref-on">
+          <PickList chips={false} label={`${label}: off`} options={choices.map((c) => ({ value: c.key, label: `off ${c.label}` }))} value={on} onChange={onOn} disabled={disabled} />
+        </div>
       )}
     </div>
   );
@@ -119,30 +123,25 @@ function MemberGiftBox({ gift, currency, disabled, onChange }) {
       {gift.give === 'none' ? null : gift.give === 'days' ? (
         <>
           <div className="c-setref-row">
-            <input
-              value={gift.days}
-              onChange={(e) => set({ days: e.target.value })}
-              disabled={disabled}
-              inputMode="numeric"
-              aria-label={`${title}: days`}
-              placeholder="14"
-              className="c-input c-setref-num"
-            />
+            <CountInput label={`${title}: days`} min={1} max={GIFT_DAYS_MOST} value={gift.days} onChange={(days) => set({ days })} disabled={disabled} invalid={problem !== null && gift.days !== ''} placeholder="14" />
             <span className="c-s14 c-t2 c-setref-off">{`free days, up to ${String(GIFT_DAYS_MOST)}`}</span>
           </div>
           <p className="c-s14 c-t2">Their next renewal, or the last day of their membership, moves later by these days. What they owe now stays the same.</p>
           <p className="c-s14 c-w6 c-t1">A member with no membership then gets instead:</p>
           <div className="c-setref-row">
-            <select
-              value={gift.backupGive}
-              onChange={(e) => set({ backupGive: e.target.value })}
-              disabled={disabled}
-              aria-label={`${title}: with no membership, what they get`}
-              className="c-input c-set-native c-setref-on"
-            >
-              <option value="percent">A percentage off</option>
-              <option value="amount">{currency === null ? 'An amount off' : `An amount off (${currency})`}</option>
-            </select>
+            <div className="c-setref-on">
+              <PickList
+                chips={false}
+                label={`${title}: with no membership, what they get`}
+                options={[
+                  { value: 'percent', label: 'A percentage off' },
+                  { value: 'amount', label: currency === null ? 'An amount off' : `An amount off (${currency})` },
+                ]}
+                value={gift.backupGive}
+                onChange={(backupGive) => set({ backupGive })}
+                disabled={disabled}
+              />
+            </div>
             <AmountRow
               label={`${title}: with no membership`}
               sep=", "

@@ -17,7 +17,12 @@ import SellProducts from './SellProducts';
 import TaxRates from './TaxRates';
 import ReceiptBox from '../../components/console/ReceiptBox';
 import DatePick from '../../components/console/DatePick';
+import ChoiceCards from '../../components/console/ChoiceCards';
+import CountInput from '../../components/console/CountInput';
 import MoreMenu from '../../components/console/MoreMenu';
+import PayWays from '../../components/console/PayWays';
+import PickField from '../../components/console/PickField';
+import PickList from '../../components/console/PickList';
 import { MiddleBox } from '../../components/console/ConsoleBoxes';
 import { usePhone } from '../../components/console/usePhone';
 import { BasketRefundBox, SaleRefundLines, SquareRefundsToPlace } from './SaleRefunds';
@@ -82,7 +87,6 @@ const REFUND_SALE_NOT_SHOWN = 'This sale is too far down that day to be shown he
 /** Who is buying: a walk-in, or a member found by name. `mustPick`: a membership has to be
  *  somebody's. */
 function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, addMemberTo }) {
-  const group = useId();
   const member = mustPick || who === 'member';
   // The box to find them in opens under the press, which can be behind the bar at the foot of the window.
   const finder = useRef(null);
@@ -95,16 +99,16 @@ function WhoPicker({ gymId, who, setWho, person, setPerson, mustPick, disabled, 
     <fieldset className="c-buyer flex flex-col gap-2" style={{ border: 0, padding: 0, margin: 0 }}>
       <legend className="c-label">{mustPick ? 'Who is it for?' : 'Who is buying?'}</legend>
       {!mustPick ? (
-        <div className="flex flex-wrap gap-x-6">
-          <label className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-            <input type="radio" name={group} checked={who === 'walkin'} disabled={disabled} onChange={() => setWho('walkin')} />
-            Walk-in (not on your list)
-          </label>
-          <label className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-            <input type="radio" name={group} checked={who === 'member'} disabled={disabled} onChange={() => setWho('member')} />
-            A member
-          </label>
-        </div>
+        <ChoiceCards
+          label="Who is buying?"
+          choices={[
+            { value: 'walkin', title: 'Walk-in', line: 'Not on your list' },
+            { value: 'member', title: 'A member', line: 'Find them by name' },
+          ]}
+          value={who}
+          onChange={setWho}
+          disabled={disabled}
+        />
       ) : null}
       {member && person !== null ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -163,36 +167,6 @@ function SaleRecorded({ words, note, onNew, children, below = null }) {
   );
 }
 
-/** How it was paid: each method a button of its own, all of them in sight, the chosen one marked (33a). */
-function PayPicker({ method, setMethod, choices, disabled }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span id={id} className="c-label">
-        Payment method
-      </span>
-      <div role="radiogroup" aria-labelledby={id} className="c-ways" style={{ '--ways': choices.length }}>
-        {choices.map((c) => (
-          <label key={c.value} className="c-way">
-            <input
-              type="radio"
-              name={id}
-              value={c.value}
-              checked={method === c.value}
-              disabled={disabled}
-              onChange={() => setMethod(c.value)}
-              // Pressing the one already marked is choosing it too: a Terminal found a moment later must not replace it.
-              onClick={() => {
-                if (method === c.value) setMethod(c.value);
-              }}
-            />
-            <span className="c-way-face">{c.label}</span>
-          </label>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** One product in the basket: how many, its discount if the gym has any, what it comes to, and
  *  Remove. */
@@ -214,8 +188,6 @@ function TabLine({ text, onOpenTab, role }) {
 }
 
 function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, onOpenTab }) {
-  const quantityId = useId();
-  const discountId = useId();
   const { product } = row;
   if (product === null) {
     return (
@@ -239,43 +211,30 @@ function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, 
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2">
-          <label className="c-label" htmlFor={quantityId}>
+          <span className="c-label" aria-hidden="true">
             How many
-          </label>
-          <input
-            id={quantityId}
-            className="c-input"
-            style={{ width: 76 }}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={quantityMax(product)}
-            value={row.quantityText}
-            disabled={disabled}
-            onChange={(e) => onQuantity(e.target.value)}
-          />
+          </span>
+          <CountInput label="How many" min={1} max={quantityMax(product)} value={row.quantityText} disabled={disabled} onChange={onQuantity} />
         </div>
         <button type="button" className="c-btn c-btn-s c-btn-sm ml-auto" disabled={disabled} aria-label={`Remove ${product.name}`} onClick={onRemove}>
           Remove
         </button>
         {offered && row.gift === null ? (
           <div className="c-field w-full">
-            <label className="c-label" htmlFor={discountId}>
+            <span className="c-label" aria-hidden={row.usable.length === 0 ? undefined : true}>
               Discount
-            </label>
+            </span>
             {row.usable.length === 0 ? (
-              <p id={discountId} className="c-s14 c-t2 m-0">
-                No discount applies to this product today.
-              </p>
+              <p className="c-s14 c-t2 m-0">No discount applies to this product today.</p>
             ) : (
-              <select id={discountId} className="c-input" value={row.discount === null ? '' : row.discount.id} disabled={disabled} onChange={(e) => onDiscount(e.target.value)}>
-                <option value="">No discount</option>
-                {row.usable.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {discountOption(d)}
-                  </option>
-                ))}
-              </select>
+              <PickList
+                chips={false}
+                label="Discount"
+                options={[{ value: '', label: 'No discount' }, ...row.usable.map((d) => ({ value: d.id, label: discountOption(d) }))]}
+                value={row.discount === null ? '' : row.discount.id}
+                disabled={disabled}
+                onChange={onDiscount}
+              />
             )}
           </div>
         ) : null}
@@ -340,7 +299,7 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
   // picked, until staff press Remove.
   const shownLines = gift !== null && !friendGiftRemoved ? withFriendGift(lines, page, gift.discount.id) : lines;
   const codeId = useId();
-  const terminalPickId = useId();
+
   const saleBox = useRef(null);
   const takeButton = useRef(null);
   const answerBox = useRef(null);
@@ -826,9 +785,10 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
               {/* The payment method, what to collect, then the button: nobody comes to the button without passing the method it
                   records (33a). Nothing here is held over the rest of the sale: the bar below does that. */}
               <div ref={payPart} className={hasLines ? 'c-sale-pay c-sale-pay-on' : 'c-sale-pay'} data-testid="sale-pay">
-                <PayPicker
-                  method={chosen}
-                  setMethod={(next) => {
+                <PayWays
+                  row
+                  value={chosen}
+                  onChange={(next) => {
                     setMethod(next);
                     setMethodPicked(true);
                     touched();
@@ -837,19 +797,14 @@ function ProductSale({ gymId, org, page: gymPage, locked, firstPerson, addMember
                   disabled={still}
                 />
                 {onTerminal && terminals.length > 1 ? (
-                  <div className="c-field">
-                    <label className="c-label" htmlFor={terminalPickId}>
-                      Terminal
-                    </label>
-                    <select id={terminalPickId} className="c-input" value={terminalId ?? ''} disabled={still} onChange={(e) => setTerminalId(e.target.value === '' ? null : e.target.value)}>
-                      <option value="">Choose a Terminal</option>
-                      {terminals.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}`}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <PickField
+                    label="Terminal"
+                    placeholder="Choose a Terminal"
+                    options={terminals.map((t) => ({ value: t.id, label: cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}` }))}
+                    value={terminalId ?? ''}
+                    disabled={still}
+                    onChange={setTerminalId}
+                  />
                 ) : null}
                 {onTerminal ? (
                   <p className="c-s14 c-t3 m-0">{TERMINAL_SALE_HINT}</p>
@@ -1369,17 +1324,7 @@ function Takings({ gymId, org, page, pick, onDay, between = null, locked, canOpe
                       >
                         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{question.title}</p>
                         {question.body !== null ? <p className="c-s14 c-t2 m-0">{question.body}</p> : null}
-                        <label className="c-field">
-                          <span className="c-label">Why are you voiding it?</span>
-                          <select className="c-sel" value={voidReason.reason} onChange={(e) => setVoidReason({ reason: e.target.value, tried: false })}>
-                            <option value="">Choose one</option>
-                            {SALE_VOID_CHOICES.map((reason) => (
-                              <option key={reason.value} value={reason.value}>
-                                {reason.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <PickField label="Why are you voiding it?" placeholder="Choose one" options={SALE_VOID_CHOICES} value={voidReason.reason} onChange={(reason) => setVoidReason({ reason, tried: false })} />
                         {voidReason.tried ? (
                           <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
                             Pick why you are voiding it.

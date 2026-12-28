@@ -23,7 +23,10 @@ import {
   tieButton,
   undoWords,
 } from '../../pages/console/membershipWordsView';
+import ChoiceCards from './ChoiceCards';
 import { ConfirmInline } from './ConsoleStates';
+import PickList from './PickList';
+import TickLine from './TickLine';
 import { AskSheet } from './ConsoleBoxes';
 
 // THE MEMBER LIST'S MEMBERSHIPS, on the Memberships page (spec Part 3 §13.2; ROADMAP
@@ -40,7 +43,7 @@ import { AskSheet } from './ConsoleBoxes';
 //
 // Drawn from `console.css` (spec Part 3 §17).
 
-const TICK = { accentColor: 'var(--accent)' };
+
 const BAD = { color: 'var(--bad)' };
 const LINE = { borderTop: '1px solid var(--line)' };
 
@@ -112,7 +115,7 @@ export function GiveBox({ preview, counted, busy, error, taxLine = null, onGive,
   const renew = renewNote(preview);
   const lead = renewLead(preview);
   const labels = boxLabels(preview);
-  const id = (name) => `membership-give-${name}-${preview.type.id}`;
+
   const footer = (
     <>
       {words.button !== null ? (
@@ -149,41 +152,27 @@ export function GiveBox({ preview, counted, busy, error, taxLine = null, onGive,
           <p className="c-th m-0">{labels.gets}</p>
           {groups.map((g) => (
             <div key={g.key} className="flex flex-col gap-1">
-              <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
-                <input
-                  type="checkbox"
-                  className="w-[18px] h-[18px] mt-0.5 flex-shrink-0"
-                  style={TICK}
-                  checked={ticks[g.key]}
-                  onChange={() => setTicks((t) => ({ ...t, [g.key]: !t[g.key] }))}
-                />
-                <span className="flex flex-col">
-                  <span className="c-w6">{g.title}</span>
-                  {g.detail !== null ? <span className="c-s14 c-t2">{g.detail}</span> : null}
-                </span>
-              </label>
+              <TickLine checked={ticks[g.key]} onChange={(on) => setTicks((t) => ({ ...t, [g.key]: on }))} note={g.detail}>
+                <span className="c-w6">{g.title}</span>
+              </TickLine>
               <div className="pl-[30px]">
                 <Names preview={preview} group={g.key} />
               </div>
               {g.key === 'ask' && asksPaid(preview, ticks) ? (
-                <div role="radiogroup" aria-label={question.question} className="pl-[30px] flex flex-col gap-1">
-                  <span className="c-label">{question.question}</span>
-                  {[
-                    { value: true, label: question.yes },
-                    { value: false, label: question.no },
-                  ].map((choice) => (
-                    <label key={String(choice.value)} className="flex items-center gap-3 min-h-11 c-s15 c-t1">
-                      <input
-                        type="radio"
-                        name={id('paid')}
-                        className="w-[18px] h-[18px] flex-shrink-0"
-                        style={TICK}
-                        checked={paid === choice.value}
-                        onChange={() => setPaid(choice.value)}
-                      />
-                      {choice.label}
-                    </label>
-                  ))}
+                <div className="pl-[30px] flex flex-col gap-2">
+                  <span className="c-label" aria-hidden="true">
+                    {question.question}
+                  </span>
+                  <ChoiceCards
+                    label={question.question}
+                    choices={[
+                      { value: true, title: question.yes },
+                      { value: false, title: question.no },
+                    ]}
+                    value={paid}
+                    onChange={setPaid}
+                    invalid={pressed && problem !== null}
+                  />
                   {pressed && problem !== null ? (
                     <p className="c-s14 m-0" style={BAD} role="alert">
                       {problem}
@@ -290,7 +279,7 @@ function SetUpChooser({ word, types, canCreate, busy, onExisting, onNew, onCance
   const [choice, setChoice] = useState(null);
   const [typeId, setTypeId] = useState('');
   const text = chooserWords(word);
-  const radio = `set-up-${word.word}`;
+
   const ready = choice === 'new' || (choice === 'existing' && typeId !== '');
 
   return (
@@ -301,31 +290,19 @@ function SetUpChooser({ word, types, canCreate, busy, onExisting, onNew, onCance
       style={{ background: 'var(--raise)' }}
     >
       <p className="c-s15 c-w6 c-t1 m-0">{text.question}</p>
-      <label className="flex items-center gap-3 min-h-11 c-s15 c-t1">
-        <input type="radio" name={radio} className="w-[18px] h-[18px] flex-shrink-0" style={TICK} checked={choice === 'existing'} onChange={() => setChoice('existing')} />
-        {text.existing}
-      </label>
+      <ChoiceCards
+        stack
+        label={text.question}
+        choices={[
+          { value: 'existing', title: text.existing },
+          { value: 'new', title: text.fresh, disabled: !canCreate },
+        ]}
+        value={choice}
+        onChange={setChoice}
+      />
       {choice === 'existing' ? (
-        <div className="pl-[30px]" style={{ maxWidth: '24rem' }}>
-          <select
-            aria-label={`Which membership ${word.word} is`}
-            value={typeId}
-            onChange={(event) => setTypeId(event.target.value)}
-            className="c-input"
-          >
-            <option value="">{text.pick}</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <PickList label={`Which membership ${word.word} is`} placeholder={text.pick} options={types.map((t) => ({ value: t.id, label: t.name }))} value={typeId} onChange={setTypeId} width={384} />
       ) : null}
-      <label className="flex items-center gap-3 min-h-11 c-s15 c-t1" style={{ opacity: canCreate ? 1 : 0.5 }}>
-        <input type="radio" name={radio} className="w-[18px] h-[18px] flex-shrink-0" style={TICK} checked={choice === 'new'} disabled={!canCreate} onChange={() => setChoice('new')} />
-        {text.fresh}
-      </label>
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           type="button"

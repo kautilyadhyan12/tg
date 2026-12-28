@@ -945,24 +945,17 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(text.match(/\bc-s1[23]\b|fontSize: '?1[0-3](px)?'?\b/g) ?? []).toEqual([]);
   });
 
-  // 33c: the browser's own list, dots, ticks, number arrows, date box and clock are drawn by nobody but the shared pieces. The
-  // forms about money are the next job's, 33c-ii: a file leaves this list as it is done, and none may join it.
-  it("no console screen draws the browser's own controls, but the money forms still waiting", () => {
+  // 33c: the browser's own list, dots, ticks, number arrows, date box and clock are drawn by nobody but the shared pieces.
+  it("no console screen draws the browser's own controls", () => {
     const dir = (rel) => fileURLToPath(new URL(rel, import.meta.url));
-    const shared = ['./ChoiceCards.jsx', './PickList.jsx', './TickBox.jsx', './TickLine.jsx', './TimePick.jsx'];
-    const waiting = [
-      './BillSettingsCard.jsx', './MembershipFromList.jsx', './MembershipTypesPanel.jsx', './PaymentsPanel.jsx', './ReferralPanel.jsx',
-      '../../pages/console/CardRefundBox.jsx', '../../pages/console/MemberCard.jsx', '../../pages/console/MemberMemberships.jsx', '../../pages/console/MemberPayer.jsx',
-      '../../pages/console/MembershipChoice.jsx', '../../pages/console/MembershipDiscount.jsx', '../../pages/console/ReceiptTop.jsx', '../../pages/console/SaleRefunds.jsx',
-      '../../pages/console/Sell.jsx', '../../pages/console/SellDiscounts.jsx', '../../pages/console/SellProducts.jsx', '../../pages/console/TaxRates.jsx',
-    ];
+    const shared = ['./ChoiceCards.jsx', './PayWays.jsx', './PickList.jsx', './TickBox.jsx', './TickLine.jsx', './TimePick.jsx'];
     const found = [
       ...readdirSync(dir('./')).map((n) => `./${n}`),
       ...readdirSync(dir('../../pages/console/')).map((n) => `../../pages/console/${n}`),
     ]
       .filter((n) => /\.jsx$/.test(n) && !/\.test\./.test(n) && !shared.includes(n))
       .filter((n) => /<select\b|\btype=["'{]+(radio|checkbox|number|date|time|datetime-local|month|week)["'}]/.test(readFileSync(dir(n), 'utf8')));
-    expect(found.sort()).toEqual(waiting.sort());
+    expect(found).toEqual([]);
   });
 
   // 33c: a question that opens in the page (no `aria-modal`: it is not over the page) brings its answer buttons into sight.

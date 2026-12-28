@@ -5,6 +5,7 @@ import { orgService, errorText } from '../../api/orgsApi';
 import { registerService } from '../../api/registerApi';
 import ReceiptBox from '../../components/console/ReceiptBox';
 import { MiddleBox } from '../../components/console/ConsoleBoxes';
+import PayWays from '../../components/console/PayWays';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
@@ -114,7 +115,7 @@ function AskBox({ words, busy, refusal, onYes, onBack, danger = false }) {
             {words.button}
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={onBack} data-autofocus>
-            Back
+            Cancel
           </button>
         </div>
       </div>
@@ -166,17 +167,7 @@ function PayForm({ gymId, country, item, person, payerName, today, onDone, onBac
           <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
         </label>
       ) : null}
-      <label className="c-field">
-        <span className="c-label">Payment method</span>
-        <select className="c-sel" value={draft.method} onChange={(e) => setDraft((d) => ({ ...d, method: e.target.value }))}>
-          <option value="">Choose one</option>
-          {paymentMethodsFor(country).map((method) => (
-            <option key={method.value} value={method.value}>
-              {method.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PayWays value={draft.method} onChange={(method) => setDraft((d) => ({ ...d, method }))} choices={paymentMethodsFor(country)} />
       {draft.tried && problem !== null ? (
         <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
           {problem}
@@ -193,7 +184,7 @@ function PayForm({ gymId, country, item, person, payerName, today, onDone, onBac
           Record payment
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onBack}>
-          Back
+          Cancel
         </button>
       </div>
     </form>
@@ -472,7 +463,7 @@ export default function MemberPayer({ gymId, gym, entryId, name, readOnly, onCha
           ) : null}
           <div className="c-inbox-a">
             <button type="button" className={PLAIN} onClick={close}>
-              Back
+              Cancel
             </button>
           </div>
         </div>

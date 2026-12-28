@@ -7,6 +7,7 @@
 // person as another desk would leave them, and checks what the box shows and what its press sends.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { pickLine, pickWay, wayValues } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, moveHeldMembership, terminalPaymentSchema } from '@app/shared';
 
@@ -195,8 +196,8 @@ describe('the worst thing: a card charged for a month the box did not show', () 
     orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
     draw();
     const form = await openPay();
-    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain('card_on_file'));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayValues(howPaid(form))).toContain('card_on_file'));
+    pickWay(howPaid(form), 'card_on_file');
     expect(form.getByRole('button', { name: 'Charge $49.99' })).toBeTruthy();
 
     await readAgain([OCTOBER_PAID()]);
@@ -212,8 +213,8 @@ describe('the worst thing: a card charged for a month the box did not show', () 
     const again = within(await screen.findByTestId('held-pay'));
     expect(again.getByText(/It is not due until 20 November 2026\./)).toBeTruthy();
     orgService.chargeCardOnFile.mockResolvedValue({ data: { charge: { id: '66666666-6666-4666-8666-000000000001', membershipId: OCTOBER_OWED().id, feeBillId: null, amountMinor: 4999, currency: 'USD', card: { brand: 'VISA', last4: '1111' }, step: 'done', outcome: 'paid', reason: null, receiptNumber: 12 } } });
-    await waitFor(() => expect([...howPaid(again).querySelectorAll('option')].map((o) => o.value)).toContain('card_on_file'));
-    fireEvent.change(howPaid(again), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayValues(howPaid(again))).toContain('card_on_file'));
+    pickWay(howPaid(again), 'card_on_file');
     fireEvent.click(again.getByRole('button', { name: 'Charge $49.99' }));
     await waitFor(() => expect(orgService.chargeCardOnFile).toHaveBeenCalledTimes(1));
     expect(orgService.chargeCardOnFile.mock.calls[0][3]).toMatchObject({ periodIndex: 1, amountMinor: 4999, cardRef: REF });
@@ -225,7 +226,7 @@ describe('Record payment keeps the bill it was opened for', () => {
     orgService.changeHeldMembership.mockRejectedValueOnce({ response: { status: 422, data: { error: 'payment_refused', message: 'That payment was not recorded. Try again.' } } });
     draw();
     const form = await openPay();
-    fireEvent.change(howPaid(form), { target: { value: 'cash' } });
+    pickWay(howPaid(form), 'cash');
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     const first = orgService.changeHeldMembership.mock.calls[0][4];
@@ -241,7 +242,7 @@ describe('Record payment keeps the bill it was opened for', () => {
     orgService.changeHeldMembership.mockResolvedValue(page([held(1, GOLD, TODAY, true)]));
     fireEvent.click(box.getByRole('button', { name: 'Open again' }));
     const again = within(await screen.findByTestId('held-pay'));
-    fireEvent.change(howPaid(again), { target: { value: 'cash' } });
+    pickWay(howPaid(again), 'cash');
     fireEvent.click(again.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(2));
     const second = orgService.changeHeldMembership.mock.calls[1][4];
@@ -253,8 +254,8 @@ describe('Record payment keeps the bill it was opened for', () => {
     orgService.getTerminalPayments.mockReturnValue(offered({ terminals: [DESK] }));
     draw();
     const form = await openPay();
-    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain('terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayValues(howPaid(form))).toContain('terminal'));
+    pickWay(howPaid(form), 'terminal');
     expect(form.getByRole('button', { name: 'Take payment on Terminal' })).toBeTruthy();
 
     await readAgain([OCTOBER_PAID()]);
@@ -313,7 +314,7 @@ describe('Record payment keeps the bill it was opened for', () => {
     );
     draw();
     const form = await openPay();
-    fireEvent.change(howPaid(form), { target: { value: 'cash' } });
+    pickWay(howPaid(form), 'cash');
     fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     await readAgain([OCTOBER_PAID()]);
@@ -349,7 +350,7 @@ describe('Void payment, Undo mark paid and Void bill keep what they were opened 
     draw();
     fromMenu(await rowSoon(), 'More for the payment of $49.99', 'Void payment');
     const ask = within(screen.getByTestId('held-void-payment'));
-    fireEvent.change(ask.getByRole('combobox'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', 'Recorded by mistake', ask);
 
     await readAgain([recordedAgain]);
     const box = await changedBox();
@@ -362,7 +363,7 @@ describe('Void payment, Undo mark paid and Void bill keep what they were opened 
     orgService.changeHeldMembership.mockResolvedValue(page([recordedAgain]));
     fireEvent.click(box.getByRole('button', { name: 'Open again' }));
     const fresh = within(await screen.findByTestId('held-void-payment'));
-    fireEvent.change(fresh.getByRole('combobox'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', 'Recorded by mistake', fresh);
     fireEvent.click(fresh.getByRole('button', { name: 'Void payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership.mock.calls[0][3]).toBe(`payments/${PAYMENT_B}/void`);
@@ -422,7 +423,7 @@ describe('Void payment, Undo mark paid and Void bill keep what they were opened 
     draw();
     fromMenu(await rowSoon(), /^More for the bill/, 'Void bill');
     const ask = within(screen.getByTestId('held-cancel-bill'));
-    fireEvent.change(ask.getByLabelText('Why are you voiding it?'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', 'Billed by mistake', ask);
 
     await readAgain([nextOne]);
     const box = await changedBox();
@@ -433,7 +434,7 @@ describe('Void payment, Undo mark paid and Void bill keep what they were opened 
     orgService.changeHeldMembership.mockResolvedValue(page([nextOne]));
     fireEvent.click(box.getByRole('button', { name: 'Open again' }));
     const fresh = within(await screen.findByTestId('held-cancel-bill'));
-    fireEvent.change(fresh.getByLabelText('Why are you voiding it?'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', 'Billed by mistake', fresh);
     fireEvent.click(fresh.getByRole('button', { name: 'Void bill' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership.mock.calls[0][3]).toBe(`bills/${second.id}/cancel`);
@@ -469,7 +470,7 @@ describe("a fee's boxes keep the fee and the payment they were opened for", () =
     draw();
     const item = within(await rowSoon()).getByTestId('held-fee');
     fromMenu(item, /^More for the payment/, 'Void payment');
-    fireEvent.change(within(screen.getByTestId('held-fee-void')).getByRole('combobox'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', 'Recorded by mistake', within(screen.getByTestId('held-fee-void')));
     await readAgain([paidB]);
     const box = await changedBox();
     expect(box.getByRole('alert').textContent).toBe('This payment changed since you opened it. Nothing was voided.');
@@ -486,8 +487,8 @@ describe("a fee's boxes keep the fee and the payment they were opened for", () =
     const item = within(await rowSoon()).getByTestId('held-fee');
     fireEvent.click(within(item).getByRole('button', { name: 'Record payment · $5.00' }));
     const form = within(screen.getByTestId('held-fee-pay'));
-    await waitFor(() => expect([...form.getByLabelText('Payment method').querySelectorAll('option')].map((o) => o.value)).toContain('card_on_file'));
-    fireEvent.change(form.getByLabelText('Payment method'), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayValues(form.getByLabelText('Payment method'))).toContain('card_on_file'));
+    pickWay(form.getByLabelText('Payment method'), 'card_on_file');
     fireEvent.click(form.getByRole('button', { name: 'Charge $5.00' }));
     await waitFor(() => expect(orgService.chargeFeeToCardOnFile).toHaveBeenCalledTimes(1));
     await readAgain([withFees(gold, [fee({ state: 'paid', payments: [feePayment(PAY_A)], can: { pay: false, waive: false, voidPaymentId: PAY_A } })])]);
@@ -510,7 +511,7 @@ describe("a fee's boxes keep the fee and the payment they were opened for", () =
     fireEvent.click(box.getByRole('button', { name: 'Open again' }));
     const fresh = within(await screen.findByTestId('held-fee-pay'));
     expect(fresh.getByText('Record $7.00 for the late cancel fee')).toBeTruthy();
-    fireEvent.change(fresh.getByLabelText('Payment method'), { target: { value: 'cash' } });
+    pickWay(fresh.getByLabelText('Payment method'), 'cash');
     fireEvent.click(fresh.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     expect(orgService.changeHeldMembership.mock.calls[0][4]).toMatchObject({ amountMinor: 700, method: 'cash' });
@@ -537,16 +538,16 @@ describe("the Terminal's Try again after a payment that was not made", () => {
     orgService.checkTerminalPayment.mockResolvedValue({ data: { payment: terminalPayment({ pickedUp: true, step: 'done', outcome: 'cancelled_on_terminal' }) } });
     draw();
     const form = await openPay();
-    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain('terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayValues(howPaid(form))).toContain('terminal'));
+    pickWay(howPaid(form), 'terminal');
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     const ended = within(await screen.findByTestId('terminal-pay-ended'));
-    expect(buttonsOf(ended)).toEqual(['Try again', 'Record another way', 'Back']);
+    expect(buttonsOf(ended)).toEqual(['Try again', 'Record another way', 'Close']);
 
     await readAgain([OCTOBER_PAID()]);
     await waitFor(() => expect(ended.queryByRole('button', { name: 'Try again' })).toBeNull());
     expect(ended.getByTestId('held-box-changed').textContent).toBe('This bill changed since this payment was sent. Check what is owed now before taking another payment.');
-    expect(buttonsOf(ended)).toEqual(['Record another way', 'Back']);
+    expect(buttonsOf(ended)).toEqual(['Record another way', 'Close']);
     expect(orgService.startTerminalPayment).toHaveBeenCalledTimes(1);
   });
 });
@@ -556,8 +557,8 @@ describe('a press whose answer was lost, then the page reads the change: never "
   async function pressAndLose(method, button, call) {
     draw();
     const form = await openPay();
-    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain(method));
-    fireEvent.change(howPaid(form), { target: { value: method } });
+    await waitFor(() => expect(wayValues(howPaid(form))).toContain(method));
+    pickWay(howPaid(form), method);
     fireEvent.click(form.getByRole('button', { name: button }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
     await act(async () => {
@@ -605,7 +606,7 @@ describe('a press whose answer was lost, then the page reads the change: never "
     draw();
     fromMenu(await rowSoon(), 'More for the payment of $49.99', 'Void payment');
     const ask = within(screen.getByTestId('held-void-payment'));
-    fireEvent.change(ask.getByRole('combobox'), { target: { value: 'mistake' } });
+    pickLine('Why are you voiding it?', 'Recorded by mistake', ask);
     fireEvent.click(ask.getByRole('button', { name: 'Void payment' }));
     await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
     await readAgain([{ ...paidOnce, billing: { ...paidOnce.billing, undo: null } }]);
@@ -619,7 +620,7 @@ describe('a press whose answer was lost, then the page reads the change: never "
     orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
     orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
     await pressAndLose('card_on_file', 'Charge $49.99', orgService.chargeCardOnFile);
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(within(await rowSoon()).getByRole('button', { name: 'Record payment' }));
     await screen.findByTestId('held-pay');
     await readAgain([OCTOBER_PAID()]);
@@ -632,7 +633,7 @@ describe('a press whose answer was lost, then the page reads the change: never "
     orgService.getTerminalPayments.mockReturnValue(offered({ cardOnFile: VISA }));
     orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
     await pressAndLose('card_on_file', 'Charge $49.99', orgService.chargeCardOnFile);
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     // The read shows the lost press never landed: October is still owed.
     await readAgain([OCTOBER_OWED()]);
     fireEvent.click(within(await rowSoon()).getByRole('button', { name: 'Record payment' }));
@@ -651,8 +652,8 @@ describe('a press that got no answer at all says the sentence written for that m
     orgService.chargeCardOnFile.mockRejectedValue(new Error('Network Error'));
     draw();
     const form = await openPay();
-    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain('card_on_file'));
-    fireEvent.change(howPaid(form), { target: { value: 'card_on_file' } });
+    await waitFor(() => expect(wayValues(howPaid(form))).toContain('card_on_file'));
+    pickWay(howPaid(form), 'card_on_file');
     fireEvent.click(form.getByRole('button', { name: 'Charge $49.99' }));
     expect((await form.findByTestId('card-charge-said')).textContent).toBe(
       "We couldn't get an answer. Press Charge again to see whether the card was charged: it is never charged twice.",
@@ -668,8 +669,8 @@ describe('a press that got no answer at all says the sentence written for that m
     orgService.startTerminalPayment.mockRejectedValue(new Error('Network Error'));
     draw();
     const form = await openPay();
-    await waitFor(() => expect([...howPaid(form).querySelectorAll('option')].map((o) => o.value)).toContain('terminal'));
-    fireEvent.change(howPaid(form), { target: { value: 'terminal' } });
+    await waitFor(() => expect(wayValues(howPaid(form))).toContain('terminal'));
+    pickWay(howPaid(form), 'terminal');
     fireEvent.click(form.getByRole('button', { name: 'Take payment on Terminal' }));
     expect((await form.findByTestId('card-charge-said')).textContent).toBe(
       "We couldn't get an answer. Press Take payment on Terminal again: if the Terminal already shows the amount, it is not sent twice.",

@@ -3,11 +3,11 @@ import { useId } from 'react';
 /** One of two or more to pick, as cards pressed anywhere; the chosen one is outlined. The browser's own radio buttons are
  *  underneath, so Tab, the arrows and Space work as they always did. `choices`: `{ value, title, line, disabled }`;
  *  `onChange` is given the value itself, a number still a number. `stack`: one under the other, where each has a line. `two`: two to
- *  a row where there is room, for a list that would push its form's buttons out of the window. */
-export default function ChoiceCards({ label, value, onChange, choices, disabled = false, stack = false, two = false, testId }) {
+ *  a row where there is room, for a list that would push its form's buttons out of the window. `invalid`: this is what the form refused. */
+export default function ChoiceCards({ label, value, onChange, choices, disabled = false, stack = false, two = false, invalid = false, testId }) {
   const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className={`c-cards${stack ? ' c-cards-stack' : ''}${two ? ' c-cards-two' : ''}`} data-testid={testId}>
+    <div role="radiogroup" aria-label={label} aria-invalid={invalid ? 'true' : undefined} className={`c-cards${stack ? ' c-cards-stack' : ''}${two ? ' c-cards-two' : ''}`} data-testid={testId}>
       {choices.map((choice) => {
         const on = choice.value === value;
         return (

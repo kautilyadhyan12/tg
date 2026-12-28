@@ -40,6 +40,8 @@ import {
   wholeShelves,
 } from './saleRefundView';
 import MoreMenu from '../../components/console/MoreMenu';
+import PayWays from '../../components/console/PayWays';
+import PickField from '../../components/console/PickField';
 import ReceiptBox from '../../components/console/ReceiptBox';
 import { RefundToCardBox } from './CardRefundBox';
 import { MiddleBox } from '../../components/console/ConsoleBoxes';
@@ -112,39 +114,10 @@ export function SaleRefundBox({ gymId, country = null, sale, who, onDone, onClos
         <span className="c-label">{`Amount given back (${sale.currency})`}</span>
         <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
       </label>
-      <label className="c-field">
-        <span className="c-label">How you gave it back</span>
-        <select className="c-sel" value={draft.method} onChange={(e) => setDraft((d) => ({ ...d, method: e.target.value }))}>
-          <option value="">Choose one</option>
-          {paymentMethodsFor(country).map((method) => (
-            <option key={method.value} value={method.value}>
-              {method.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="c-field">
-        <span className="c-label">Why it was refunded</span>
-        <select className="c-sel" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}>
-          <option value="">Choose one</option>
-          {SALE_REFUND_CHOICES.map((reason) => (
-            <option key={reason.value} value={reason.value}>
-              {reason.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PayWays label="How you gave it back" value={draft.method} onChange={(method) => setDraft((d) => ({ ...d, method }))} choices={paymentMethodsFor(country)} />
+      <PickField label="Why it was refunded" placeholder="Choose one" options={SALE_REFUND_CHOICES} value={draft.reason} onChange={(reason) => setDraft((d) => ({ ...d, reason }))} />
       {restock ? (
-        <label className="c-field">
-          <span className="c-label">How many went back on the shelf</span>
-          <select className="c-sel" value={draft.restock} onChange={(e) => setDraft((d) => ({ ...d, restock: e.target.value }))}>
-            {restockChoices(sale).map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField label="How many went back on the shelf" options={restockChoices(sale)} value={draft.restock} onChange={(count) => setDraft((d) => ({ ...d, restock: count }))} />
       ) : null}
       {draft.tried && problem !== null ? (
         <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
@@ -162,7 +135,7 @@ export function SaleRefundBox({ gymId, country = null, sale, who, onDone, onClos
           Note refund
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onClose}>
-          Back
+          Cancel
         </button>
       </div>
     </form>
@@ -255,39 +228,16 @@ function WholeNoteBox({ gymId, country, basket, lines, who, onDone, onClose, onS
     >
       <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{words.title}</p>
       <p className="c-s14 c-t2 m-0">{words.detail}</p>
-      <label className="c-field">
-        <span className="c-label">How you gave it back</span>
-        <select className="c-sel" value={draft.method} onChange={(e) => setDraft((d) => ({ ...d, method: e.target.value }))}>
-          <option value="">Choose one</option>
-          {paymentMethodsFor(country).map((method) => (
-            <option key={method.value} value={method.value}>
-              {method.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="c-field">
-        <span className="c-label">Why it was refunded</span>
-        <select className="c-sel" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}>
-          <option value="">Choose one</option>
-          {SALE_REFUND_CHOICES.map((reason) => (
-            <option key={reason.value} value={reason.value}>
-              {reason.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PayWays label="How you gave it back" value={draft.method} onChange={(method) => setDraft((d) => ({ ...d, method }))} choices={paymentMethodsFor(country)} />
+      <PickField label="Why it was refunded" placeholder="Choose one" options={SALE_REFUND_CHOICES} value={draft.reason} onChange={(reason) => setDraft((d) => ({ ...d, reason }))} />
       {wholeShelves(lines).map((shelf) => (
-        <label key={shelf.key} className="c-field">
-          <span className="c-label">{shelf.label}</span>
-          <select className="c-sel" value={draft.shelf[shelf.key] ?? '0'} onChange={(e) => setDraft((d) => ({ ...d, shelf: { ...d.shelf, [shelf.key]: e.target.value } }))}>
-            {shelf.choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField
+          key={shelf.key}
+          label={shelf.label}
+          options={shelf.choices}
+          value={draft.shelf[shelf.key] ?? '0'}
+          onChange={(count) => setDraft((d) => ({ ...d, shelf: { ...d.shelf, [shelf.key]: count } }))}
+        />
       ))}
       {draft.tried && problem !== null ? (
         <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
@@ -305,7 +255,7 @@ function WholeNoteBox({ gymId, country, basket, lines, who, onDone, onClose, onS
           Note refund
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onClose}>
-          Back
+          Cancel
         </button>
       </div>
     </form>
@@ -341,29 +291,20 @@ export function BasketRefundBox({ gymId, country = null, basket, who, toCard = f
     <div className="flex flex-col gap-4" data-testid="basket-refund">
       <div className="c-inbox flex flex-col gap-3">
         {line === null && !whole ? <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{SALE_MENU_WORDS.refund.label}</p> : null}
-        <label className="c-field">
-          <span className="c-label">Which product was it for?</span>
-          <select
-            className="c-sel"
-            value={lineId}
-            onChange={(e) => {
-              setLineId(e.target.value);
-              setNoting(false);
-            }}
-          >
-            <option value="">Choose one</option>
-            {open.length > 1 ? <option value={ALL}>{wholeRefundOption(open)}</option> : null}
-            {open.map((l) => (
-              <option key={l.id} value={l.id}>
-                {refundLineOption(l)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField
+          label="Which product was it for?"
+          placeholder="Choose one"
+          options={[...(open.length > 1 ? [{ value: ALL, label: wholeRefundOption(open) }] : []), ...open.map((l) => ({ value: l.id, label: refundLineOption(l) }))]}
+          value={lineId}
+          onChange={(id) => {
+            setLineId(id);
+            setNoting(false);
+          }}
+        />
         {line === null && !whole ? (
           <div className="c-inbox-a">
             <button type="button" className={PLAIN} onClick={onClose}>
-              Back
+              Cancel
             </button>
           </div>
         ) : null}
@@ -421,18 +362,13 @@ function PlaceRefundBox({ gymId, lines, press, currency, onDone, onClose, onSend
       <p className="c-s14 c-t2 m-0">{placeLine(press.amountMinor, currency, press.chargeback === true)}</p>
       {placeOverLine(lines, press) !== null ? <p className="c-s14 c-t2 m-0">{placeOverLine(lines, press)}</p> : null}
       {choices.length > 0 ? (
-        <label className="c-field">
-          <span className="c-label">Which product was it for?</span>
-          <select className="c-sel" value={draft.pick} onChange={(e) => setDraft((d) => ({ ...d, pick: e.target.value }))}>
-            <option value="">Choose one</option>
-            {choices.map((line) => (
-              <option key={line.id} value={line.id}>
-                {placeOption(line, press, lines)}
-              </option>
-            ))}
-            {open.length > 1 ? <option value={SEVERAL}>Several products</option> : null}
-          </select>
-        </label>
+        <PickField
+          label="Which product was it for?"
+          placeholder="Choose one"
+          options={[...choices.map((line) => ({ value: line.id, label: placeOption(line, press, lines) })), ...(open.length > 1 ? [{ value: SEVERAL, label: 'Several products' }] : [])]}
+          value={draft.pick}
+          onChange={(pick) => setDraft((d) => ({ ...d, pick }))}
+        />
       ) : null}
       {draft.pick === SEVERAL
         ? open.map((line) => (
@@ -443,16 +379,13 @@ function PlaceRefundBox({ gymId, lines, press, currency, onDone, onClose, onSend
           ))
         : null}
       {(press.chargeback === true ? [] : picked.filter(asksRestock)).map((line) => (
-        <label key={line.id} className="c-field">
-          <span className="c-label">{`${line.itemName}: how many went back on the shelf`}</span>
-          <select className="c-sel" value={draft.shelf[line.id] ?? '0'} onChange={(e) => setDraft((d) => ({ ...d, shelf: { ...d.shelf, [line.id]: e.target.value } }))}>
-            {restockChoices(line).map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField
+          key={line.id}
+          label={`${line.itemName}: how many went back on the shelf`}
+          options={restockChoices(line)}
+          value={draft.shelf[line.id] ?? '0'}
+          onChange={(count) => setDraft((d) => ({ ...d, shelf: { ...d.shelf, [line.id]: count } }))}
+        />
       ))}
       {draft.tried && problem !== null ? (
         <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
@@ -470,7 +403,7 @@ function PlaceRefundBox({ gymId, lines, press, currency, onDone, onClose, onSend
           Save
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onClose}>
-          Back
+          Cancel
         </button>
       </div>
     </form>
@@ -620,17 +553,7 @@ export function SaleRefundLines({ gymId, gym, sale, canAct, onDone, named = fals
               >
                 <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{questionParts(words.question).title}</p>
                 {questionParts(words.question).body !== null ? <p className="c-s14 c-t2 m-0">{questionParts(words.question).body}</p> : null}
-                <label className="c-field">
-                  <span className="c-label">Why are you voiding it?</span>
-                  <select className="c-sel" value={form.reason} onChange={(e) => setForm({ reason: e.target.value, tried: false })}>
-                    <option value="">Choose one</option>
-                    {SALE_REFUND_VOID_CHOICES.map((reason) => (
-                      <option key={reason.value} value={reason.value}>
-                        {reason.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <PickField label="Why are you voiding it?" placeholder="Choose one" options={SALE_REFUND_VOID_CHOICES} value={form.reason} onChange={(reason) => setForm({ reason, tried: false })} />
                 {form.tried ? (
                   <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
                     Pick why you are voiding it.

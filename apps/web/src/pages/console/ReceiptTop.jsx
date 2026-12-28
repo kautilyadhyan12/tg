@@ -3,7 +3,9 @@ import { Loader2, Plus } from 'lucide-react';
 import { REGISTERED_NAME_MAX, TAX_NUMBER_LABEL_MAX, TAX_NUMBER_MAX, taxNumberLabel } from '@app/shared';
 import { registerService } from '../../api/registerApi';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
+import ChoiceCards from '../../components/console/ChoiceCards';
 import { ConfirmInline } from '../../components/console/ConsoleStates';
+import TickLine from '../../components/console/TickLine';
 import { Refusal } from './MemberListTags';
 import { SavedNote } from './SellProducts';
 import { refreshConsoleOrgsAfterChange } from './consoleOrgs';
@@ -98,20 +100,21 @@ function OwnForm({ own, registeredName, gstRegistration, country, busy, error, f
       }}
     >
       {asksPick ? (
-        <fieldset className="flex flex-col gap-2 m-0 p-0 border-0" disabled={busy}>
-          <legend className="c-label p-0">{GST_REGISTRATION_TITLE}</legend>
-          <div className="c-choices">
-            {gstRegistrationChoices().map((choice) => (
-              <label key={choice.value} className={`c-choice${answer === choice.value ? ' c-choice-on' : ''}`}>
-                <input type="radio" name={`${id}-pick`} value={choice.value} checked={answer === choice.value} onChange={() => { setPick(gstRegistrationOf(choice.value, pick === 'composition')); setAsking(false); }} />
-                <span className="flex flex-col min-w-0">
-                  <span className="c-s15 c-w6 c-t1">{choice.name}</span>
-                  <span className="c-s14 c-t2">{choice.line}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <div className="c-field">
+          <span className="c-label" aria-hidden="true">
+            {GST_REGISTRATION_TITLE}
+          </span>
+          <ChoiceCards
+            label={GST_REGISTRATION_TITLE}
+            choices={gstRegistrationChoices().map((choice) => ({ value: choice.value, title: choice.name, line: choice.line }))}
+            value={answer}
+            onChange={(value) => {
+              setPick(gstRegistrationOf(value, pick === 'composition'));
+              setAsking(false);
+            }}
+            disabled={busy}
+          />
+        </div>
       ) : null}
       {own.name !== null && !noNumber ? (
         <div className="c-field">
@@ -123,13 +126,9 @@ function OwnForm({ own, registeredName, gstRegistration, country, busy, error, f
         </div>
       ) : null}
       {asksPick && answer === 'yes' ? (
-        <div className="flex flex-col gap-1">
-          <label className="flex items-start gap-3 min-h-11 c-s15 c-t1">
-            <input type="checkbox" className="w-[18px] h-[18px] mt-0.5 flex-shrink-0" style={{ accentColor: 'var(--accent)' }} checked={pick === 'composition'} disabled={busy} aria-describedby={`${id}-composition-hint`} onChange={(e) => setPick(gstRegistrationOf('yes', e.target.checked))} />
-            <span>{COMPOSITION_TICK}</span>
-          </label>
-          <p id={`${id}-composition-hint`} className="c-hint m-0">{COMPOSITION_TICK_HINT}</p>
-        </div>
+        <TickLine checked={pick === 'composition'} disabled={busy} onChange={(on) => setPick(gstRegistrationOf('yes', on))} note={COMPOSITION_TICK_HINT}>
+          {COMPOSITION_TICK}
+        </TickLine>
       ) : null}
       <div className="c-field">
         <label className="c-label" htmlFor={`${id}-name`}>

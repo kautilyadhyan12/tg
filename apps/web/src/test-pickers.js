@@ -79,3 +79,17 @@ export function pickDay(label, day, scope = screen) {
   }
   fireEvent.click(sheet.getByLabelText(new RegExp(`^[A-Z][a-z]{2} ${String(date)} `)));
 }
+
+// The ways to pay are found by what they send ("cash", "terminal"), as Square's own say the card in their words.
+const ways = (row) => [...row.querySelectorAll('input[type="radio"]')];
+/** Presses one way to pay in `row`, the group called "Payment method" or "How you gave it back". A way switched off takes no
+ *  press, as in a browser; `fireEvent` alone would choose it. */
+export const pickWay = (row, value) => {
+  const way = ways(row).find((w) => w.value === value);
+  if (!way.disabled) fireEvent.click(way);
+};
+/** The way marked in `row`; '' when none is. */
+export const pickedWay = (row) => ways(row).find((way) => way.checked)?.value ?? '';
+/** Every way in `row`, in the order drawn: what each sends, and its words. */
+export const wayValues = (row) => ways(row).map((way) => way.value);
+export const wayWords = (row) => ways(row).map((way) => way.closest('label').textContent);

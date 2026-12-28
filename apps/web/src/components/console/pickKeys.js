@@ -30,3 +30,11 @@ export function findTyped(options, at, typed) {
   }
   return at;
 }
+
+/** Enter on one of a row of buttons picks it, and is never passed on to the form round it: in a browser Enter on a radio
+ *  button sends the form, and a payment would be recorded by somebody who only meant to choose how it was paid. */
+export function pickNotSend(event) {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  if (!event.currentTarget.checked) event.currentTarget.click();
+}
