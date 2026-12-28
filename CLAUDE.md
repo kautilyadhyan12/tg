@@ -64,7 +64,8 @@ line, next to the model and effort. When in doubt, the bigger size.
    will see** (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`): the whole clip and the picture in each exercise's own
    `final` folder (`D:\vidoe referene\<exercise>\final`), held against its research file and his real videos: the right
    exercise, good form, where the phone stands. The plan says of each "right" or what is wrong, with the real video a new
-   one should be made from; Kd decides. The counting is still made from the real videos alone, never from that clip, and no
+   one should be made from; Kd decides. A clip is good enough when it gives the idea of where the phone stands and how the
+   exercise is done; a smaller fault is one line, never a request for a new clip. The counting is still made from the real videos alone, never from that clip, and no
    terminal changes a clip, or bends a rule or a page's words to fit one.
 2. **Kd says go.** No code before that. If he answers a different question than the one
    asked, ask again in one line; never treat a musing as a ruling and never treat your
