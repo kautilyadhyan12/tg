@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
-import { countStep, countTyped } from './countStep';
+import { countStep, countTyped, isCount } from './countStep';
 
 /** A counted number: a minus and a plus beside it, and the number itself still typed. `onChange` is given the words in the
  *  box, as the browser's number box gives them. The arrow keys count too. `label` names it: "Quantity". */
@@ -30,7 +30,8 @@ export default function CountInput({ value, onChange, label, min = 0, max = null
         autoComplete="off"
         role="spinbutton"
         aria-label={label}
-        aria-valuenow={typed === '' ? undefined : Number(typed)}
+        aria-valuenow={typed === '' || !Number.isFinite(Number(typed)) ? undefined : Number(typed)}
+        aria-invalid={isCount(typed) ? undefined : true}
         aria-valuemin={min ?? undefined}
         aria-valuemax={max ?? undefined}
         value={typed}

@@ -700,7 +700,7 @@ function PlanPage({ org, gymId, planId, readOnly, words, notice: startNotice }) 
                     setOpen({ kind: 'removeWeek' });
                   })}
                   disabled={busy}
-                  className="c-btn c-btn-quiet c-btn-sm"
+                  className="c-btn c-btn-quiet c-btn-away c-btn-sm"
                 >
                   <Trash2 aria-hidden="true" className="w-4 h-4" />
                   {RUN_PLAN_WORDS.removeWeek(weekNo)}

@@ -748,7 +748,7 @@ function SessionRow({
           )}
         </div>
         {!locked && appointment.cancel !== null && !asking ? (
-          <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-s flex-shrink-0">
+          <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-d flex-shrink-0">
             Cancel
           </button>
         ) : null}

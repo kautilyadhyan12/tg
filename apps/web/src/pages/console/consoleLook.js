@@ -17,11 +17,14 @@ export function readLook(storage) {
   }
 }
 
+/** Whether this device kept it. Where it did not, the look still changes, until the page is opened again. */
 export function writeLook(storage, choice) {
+  if (!storage) return false;
   try {
-    storage?.setItem(LOOK_KEY, choice);
+    storage.setItem(LOOK_KEY, choice);
+    return true;
   } catch {
-    // Not kept: the look still changes, until the page is opened again.
+    return false;
   }
 }
 

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HELD_PAYMENT_WORDS, HELD_STATUS_WORDS, MEMBER_LIST_OVERDUE_WORD } from '@app/shared';
 import StatusPill from './StatusPill';
 import { memberStatus } from '../../pages/console/memberStatus';
+import { rowCells } from '../../pages/console/memberListPeople';
 
 afterEach(cleanup);
 
@@ -34,7 +35,7 @@ const ratio = (a, b) => {
 };
 
 describe("a member's status is always a word", () => {
-  const statuses = [null, ...Object.values(HELD_STATUS_WORDS), 'Paused until June', 'OVERDUE (3 mths)'];
+  const statuses = [null, ...Object.values(HELD_STATUS_WORDS)];
   const payments = [
     { payment: null, owes: false, overdue: false },
     { payment: HELD_PAYMENT_WORDS.paid, owes: false, overdue: false },
@@ -42,13 +43,11 @@ describe("a member's status is always a word", () => {
     { payment: HELD_PAYMENT_WORDS.later, owes: false, overdue: false },
     { payment: HELD_PAYMENT_WORDS.due, owes: true, overdue: false },
     { payment: MEMBER_LIST_OVERDUE_WORD, owes: true, overdue: true },
-    // The gym's own words, from its file.
-    { payment: 'Defaulter', owes: false, overdue: false },
   ];
   const every = statuses.flatMap((status) => payments.map((p) => ({ status, ...p })));
 
   it.each(every)('$status with $payment', (cells) => {
-    const { status, pay } = memberStatus(cells, false);
+    const { status, pay } = memberStatus(cells, false, true);
     // Whatever the row says, both words are on it.
     const said = [status?.words, pay?.words].filter(Boolean).join(' · ');
     for (const word of [cells.status, cells.payment]) if (word !== null) expect(said).toContain(word);
@@ -60,8 +59,27 @@ describe("a member's status is always a word", () => {
     }
     // Money owed is never on a calm colour, and never folded into the status beside it.
     if (cells.owes) expect(pay?.tone).toBe(cells.overdue ? 'bad' : 'warn');
-    // A word the app does not know is said plainly: no colour is guessed for it.
-    if (cells.status !== null && !Object.values(HELD_STATUS_WORDS).includes(cells.status)) expect(status?.tone).toBe('plain');
+  });
+
+  // A business's own file says what it likes, and the app knows none of it: words from exports of other gym software and
+  // from front desks' own sheets, most of them in no list of ours. A calm green must never sit under one that means money owed.
+  const fileStatuses = ['Active', 'ACTIVE', 'Frozen', 'Ended', 'Cancelled', 'Not started', 'Current', 'Live', 'Paused until June', 'OVERDUE (3 mths)', null];
+  const filePayments = ['Overdue', 'Unpaid', 'Payment due', 'Past due', 'Defaulter', 'Outstanding balance', 'In arrears', 'DD failed', '3 months behind', 'Bounced cheque', 'Paid', 'PAID UP', null];
+  it.each(fileStatuses.flatMap((status) => filePayments.map((paymentStatus) => ({ status, paymentStatus }))))(
+    'from the file, $status with $paymentStatus: both words, no colour, and the payment in a pill of its own',
+    ({ status: said, paymentStatus }) => {
+      const entry = { held: null, status: said, membershipType: 'Gold', paymentStatus, endsOn: null, endsOnKind: null, formerAt: null, owedSince: null };
+      const { status, pay } = memberStatus(rowCells(entry), false, false);
+      expect(status?.words ?? null).toBe(said);
+      expect(pay?.words ?? null).toBe(paymentStatus);
+      for (const pill of [status, pay]) if (pill !== null) expect(pill.tone, pill.words).toBe('plain');
+    },
+  );
+
+  it('money the server says is owed keeps its colour beside the file’s own status', () => {
+    const entry = { held: null, status: 'Active', membershipType: 'Gold', paymentStatus: 'Paid', endsOn: null, endsOnKind: null, formerAt: null, owedSince: '2026-10-01' };
+    expect(memberStatus(rowCells(entry), false, false)).toMatchObject({ status: { words: 'Active', tone: 'plain' }, pay: { words: HELD_PAYMENT_WORDS.due, tone: 'warn' } });
+    expect(memberStatus(rowCells({ ...entry, overdue: true }), false, false)).toMatchObject({ status: { tone: 'plain' }, pay: { words: MEMBER_LIST_OVERDUE_WORD, tone: 'bad' } });
   });
 
   it.each([null, undefined, '', '   ', false])('a pill with no word (%j) is not drawn at all, rather than a dot alone', (nothing) => {
@@ -84,7 +102,7 @@ describe("a member's status is always a word", () => {
 
 describe.each(['.t-dark', '.t-light'])('the words on a status can be read, %s', (look) => {
   const name = (value) => /^var\((--[\w-]+)\)$/.exec(value ?? '')?.[1];
-  it.each(['good', 'warn', 'bad', 'info', 'plain', 'soft'])('%s', (tone) => {
+  it.each(['good', 'warn', 'bad', 'info', 'violet', 'plain', 'line', 'soft'])('%s', (tone) => {
     const pill = own(`.c-tag-${tone}`);
     const colours = own(look);
     const words = colours[name(pill.color)];

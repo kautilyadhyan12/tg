@@ -292,4 +292,15 @@ describe('a counted number', () => {
     expect(heard.mock.calls.map(([v]) => v)).toEqual(['4', '5', '4', '3', '3', '']);
     expect(box.value).toBe('');
   });
+
+  // 33b's round one: 1.5 became 15. What was typed is what the form is given, a key at a time as a person types it, so
+  // the form can refuse it; a number is never quietly made into another one.
+  it.each(['1.5', '-5', '1e2', '1,5', '1,000', '12'])('%s, typed a key at a time, is never another number', (typed) => {
+    render(<Held start="">{(value, set) => <CountInput label="Quantity" min={0} value={value} onChange={set} />}</Held>);
+    const box = screen.getByRole('spinbutton', { name: 'Quantity' });
+    for (const key of typed) fireEvent.change(box, { target: { value: box.value + key } });
+    expect(box.value).toBe(typed);
+    expect(box.getAttribute('aria-invalid')).toBe(typed === '12' ? null : 'true');
+    expect(box.getAttribute('aria-valuenow')).toBe(/,/.test(typed) ? null : String(Number(typed)));
+  });
 });

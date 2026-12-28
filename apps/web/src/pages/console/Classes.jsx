@@ -1190,7 +1190,7 @@ export default function Classes() {
                                       }}
                                       disabled={busy !== null}
                                       aria-label={`Cancel the ${days} ${startsAt} time slot of ${type.name}`}
-                                      className="c-btn c-btn-quiet"
+                                      className="c-btn c-btn-quiet c-btn-away"
                                     >
                                       {busy === `stop:${schedule.id}` ? 'Cancelling…' : 'Cancel'}
                                     </button>

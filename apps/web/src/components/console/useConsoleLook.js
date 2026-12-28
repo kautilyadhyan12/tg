@@ -5,16 +5,19 @@ import { LOOK_KEY, consoleLook, readLook, writeLook } from '../../pages/console/
 
 const LIGHT = '(prefers-color-scheme: light)';
 const listeners = new Set();
-/** The choice in a browser that keeps nothing (a private window): held until the page is opened again. */
+/** A choice this device would not keep (a private window, or its storage is full): held until the page is opened again,
+ *  over an older one it still has. */
 let held = null;
 
 const deviceIsLight = () => globalThis.matchMedia?.(LIGHT)?.matches === true;
-const choiceNow = () => readLook(deviceStore()) ?? held ?? 'dark';
+const choiceNow = () => held ?? readLook(deviceStore()) ?? 'dark';
 
 function subscribe(changed) {
   // Another tab of this browser chose, or the device went from day to night.
   const onStorage = (event) => {
-    if (event.key === LOOK_KEY || event.key === null) changed();
+    if (event.key !== LOOK_KEY && event.key !== null) return;
+    held = null;
+    changed();
   };
   const device = globalThis.matchMedia?.(LIGHT);
   listeners.add(changed);
@@ -28,8 +31,7 @@ function subscribe(changed) {
 }
 
 function chooseLook(choice) {
-  held = choice;
-  writeLook(deviceStore(), choice);
+  held = writeLook(deviceStore(), choice) ? null : choice;
   for (const changed of listeners) changed();
 }
 

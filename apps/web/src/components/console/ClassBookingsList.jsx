@@ -67,7 +67,7 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                       onClick={() => onAsk(booking.bookingId)}
                       disabled={busy}
                       aria-label={remove.button.aria}
-                      className="c-btn c-btn-sm c-btn-s self-start flex-shrink-0"
+                      className="c-btn c-btn-sm c-btn-d self-start flex-shrink-0"
                       data-testid="class-remove"
                     >
                       {remove.button.label}
@@ -99,7 +99,7 @@ function People({ heading, help = null, rows, numbered = false, onOpen, list = n
                     onClick={() => onAsk(booking.bookingId)}
                     disabled={busy}
                     aria-label={remove.button.aria}
-                    className="c-btn c-btn-sm c-btn-s"
+                    className="c-btn c-btn-sm c-btn-d"
                     data-testid="class-remove"
                   >
                     {remove.button.label}

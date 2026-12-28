@@ -214,7 +214,7 @@ function EventPanel({ gymId, event, today, clockFormat, words, onSaved, onClose 
             {preparing ? 'Adding…' : posterSrc === null ? 'Add a poster' : 'Change poster'}
           </button>
           {posterSrc !== null ? (
-            <button type="button" onClick={removePoster} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+            <button type="button" onClick={removePoster} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
               Remove poster
             </button>
           ) : null}

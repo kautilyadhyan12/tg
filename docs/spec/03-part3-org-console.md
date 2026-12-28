@@ -8600,20 +8600,24 @@ words, buttons, permissions and Inter are §17.11's; still flat colour, no gradi
 - **Buttons.** 44 px, the page's main one 48, never under 36 on a crowded line. One orange a box, a second one pale
   orange, the rest a soft grey fill (a shade further off on a grey or coloured box, `--btn-in`). Red (`c-btn-d`, or
   `c-btn-away` for a small one) only for what ends or removes something kept; taking a line off a form not yet saved, or
-  undoing, is grey. A button dips a little when pressed, and a press at its very edge still counts.
+  undoing, is grey. A button dips a little when pressed, and a press at its very edge still counts; only what is itself pressed dips, never
+  a chip that holds buttons.
 - **Each part of the menu has its colour** (`c-part-…`): Overview orange, Today amber, People blue, Money green,
   Community violet, Manage pink. It colours the group's heading, its lit line, its page's small label, its icons' tiles
   and its empty pages. Orange stays the main button's.
 - **A person's initials** keep one of six soft colours, worked out from the name (`personTone.js`), so it is the same on
   every page and device and nothing is stored.
-- **A status is a pill with a dot, and always its word** (`StatusPill`): green Active, Paid, Joined; amber Payment due;
-  red Overdue; blue Frozen, New; violet On trial; grey Ended, Not in the app. `statusWords.render.test.jsx` holds that no
-  status is told by colour alone, and that each reads at 7 to 1 in both looks.
+- **A status is a pill, and always its word** (`StatusPill`): green Active, Paid, Joined; amber Payment due; red Overdue;
+  blue Frozen, New; violet On trial, each with a dot; grey Ended, Cancelled, Contacted, Lost, Not in the app and pale
+  orange Not started, with none. **Only a status the app itself gives has a colour**: the business's own words from its
+  file ("Active" beside "Defaulter") are plain pills, one for each word, since the app cannot know what they mean.
+  `statusWords.render.test.jsx` holds this, that no status is told by colour alone, and that each reads at 7 to 1 in both looks.
 - **An empty page** has a picture in its part's colour and its plain line (`EmptyPage`); its button is the page's own.
 - **What cannot be pressed just now** turns the "off" colour (4.5 to 1), never a whole line faded.
 - **One slim round scroll bar**, wider under the mouse; Your website's two long panes keep their wide one.
 - **The new controls**, built and tested here, put on the pages by 33c: `PickList` (chips when four or fewer),
-  `ChoiceCards`, `TickLine`, `CountInput`. Each sends the value the browser's own control sent, and works by keys.
+  `ChoiceCards`, `TickLine`, `CountInput`. Each sends the value the browser's own control sent, and works by keys. In
+  Windows high contrast, which drops every fill, the one chosen has the system's own edge.
 
 ## 18. Members, redesigned (5b-v)
 

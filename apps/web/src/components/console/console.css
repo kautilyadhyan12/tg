@@ -996,19 +996,14 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   .c-btn-ghost:not(:disabled):hover { background: var(--btn); color: var(--t1); }
 }
 /* A button dips a little when pressed. While it does, the room it gave up at its edge is still the button, so a press at
-   the very edge is not lost. */
+   the very edge is not lost. Only what is itself pressed: a chip that holds two buttons (a role the business made, and its
+   X) would cover them both, and neither would hear the press. */
 .c-btn,
 .c-icon-btn,
 .c-chip,
 .c-bell { transition: transform 0.08s ease-out; }
-.c-btn:not(:disabled, .c-btn-link, .c-btn-quiet):active,
-.c-icon-btn:not(:disabled):active,
-.c-chip:not(:disabled):active,
-.c-bell:active { transform: scale(0.97); }
-.c-btn:not(:disabled, .c-btn-link, .c-btn-quiet):active::after,
-.c-icon-btn:not(:disabled):active::after,
-.c-chip:not(:disabled):active::after,
-.c-bell:active::after { content: ''; position: absolute; inset: -8px; }
+:is(button, a, label, summary):is(.c-btn:not(.c-btn-link, .c-btn-quiet), .c-icon-btn, .c-chip, .c-bell):not(:disabled, :has(:disabled)):active { transform: scale(0.97); }
+:is(button, a, label, summary):is(.c-btn:not(.c-btn-link, .c-btn-quiet), .c-icon-btn, .c-chip, .c-bell):not(:disabled, :has(:disabled)):active::after { content: ''; position: absolute; inset: -8px; }
 @media (prefers-reduced-motion: reduce) {
   .c-btn,
   .c-icon-btn,
@@ -4599,4 +4594,17 @@ button.c-ov-money-who {
   body.c-printing-card > *:not(.c-card-print) { display: none !important; }
   body.c-printing-card > .c-card-print { display: block !important; }
   .c-card-print img { display: block; width: 100%; height: 100vh; object-fit: contain; }
+}
+
+/* Windows high contrast draws its own colours and drops every fill and shadow, so the one chosen has the system's own edge. */
+@media (forced-colors: active) {
+  .c-chip-on,
+  .c-pickcard-on,
+  .c-tile-on,
+  .c-plan-row-on,
+  .c-choice-on,
+  .c-wb-idea-on,
+  .c-card-thumb-on,
+  .c-seg2 button[aria-checked='true'],
+  .c-pt-day-tab[aria-pressed='true'] { outline: 3px solid Highlight; outline-offset: -3px; }
 }

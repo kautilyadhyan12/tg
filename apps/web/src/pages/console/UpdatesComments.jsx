@@ -508,7 +508,7 @@ function ReportedComment({ gymId, gymName, item, words, readOnly, busy, said, on
             <Check aria-hidden="true" className="w-4 h-4" />
             Keep comment
           </button>
-          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => setAsking('remove')} className="c-btn c-btn-d c-btn-sm">
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             {box.confirm}
           </button>

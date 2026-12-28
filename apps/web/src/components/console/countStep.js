@@ -13,7 +13,12 @@ export function countStep(typed, way, { min = null, max = null, step = 1 } = {})
   return String(next);
 }
 
-/** Only what a whole number can hold is kept as it is typed. */
+/** What the box keeps of what is typed: letters are dropped, as the browser's own number box drops them, and everything a
+ *  number is written with stays. So 1.5 or -5 is given to the form as it was typed, for the form to refuse, and is never
+ *  made into 15 or 5. */
 export function countTyped(text) {
-  return text.replace(/[^0-9]/g, '');
+  return text.replace(/[^0-9.,eE+-]/g, '');
 }
+
+/** Whether the box holds a whole number, or nothing yet. */
+export const isCount = (typed) => /^[0-9]*$/.test(typed);

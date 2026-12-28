@@ -111,7 +111,7 @@ function ReportedPhoto({ gymId, item, words, readOnly, busy, said, onKeep, onRem
             <Trash2 aria-hidden="true" className="w-4 h-4" />
             Remove photo
           </button>
-          <button type="button" disabled={busy} onClick={() => (item.stopped ? onStop(item, false) : setAsking('stop'))} className="c-btn c-btn-s c-btn-sm">
+          <button type="button" disabled={busy} onClick={() => (item.stopped ? onStop(item, false) : setAsking('stop'))} className={item.stopped ? 'c-btn c-btn-s c-btn-sm' : 'c-btn c-btn-d c-btn-sm'}>
             {item.stopped ? <UserCheck aria-hidden="true" className="w-4 h-4" /> : <UserX aria-hidden="true" className="w-4 h-4" />}
             {item.stopped ? 'Let them post and comment again' : 'Stop posting and commenting'}
           </button>

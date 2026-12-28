@@ -45,7 +45,8 @@ describe('the choice is kept on this device', () => {
     expect(readLook(null)).toBeNull();
     const refuses = { getItem: () => { throw new Error('refused'); }, setItem: () => { throw new Error('refused'); } };
     expect(readLook(refuses)).toBeNull();
-    expect(() => writeLook(refuses, 'light')).not.toThrow();
-    expect(() => writeLook(null, 'light')).not.toThrow();
+    expect(writeLook(refuses, 'light')).toBe(false);
+    expect(writeLook(null, 'light')).toBe(false);
+    expect(writeLook(store(), 'light')).toBe(true);
   });
 });

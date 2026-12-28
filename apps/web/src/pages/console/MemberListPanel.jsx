@@ -1391,7 +1391,10 @@ export default function MemberListPanel({
               const cells = rowCells(e, today);
               // One pill when all is well ("Active · Paid"); a payment due or overdue is a
               // pill of its own, amber or red.
-              const { status, pay } = memberStatus(cells, past);
+              const { status, pay } = memberStatus(cells, past, (e.held ?? null) !== null);
+              // A phone's one line ends with the payment; one that is owed is its pill there too.
+              const owed = !past && cells.owes ? pay : null;
+              const line = rowWords(e, today, words.person);
               return (
                 <li
                   key={e.entryId}
@@ -1436,12 +1439,9 @@ export default function MemberListPanel({
                       ) : null}
                     </span>
                     </span>
-                    {/* A phone's one line; a payment due or overdue is its pill there too. */}
                     <span className="md:hidden min-w-0 c-s14 c-t2" style={{ gridArea: 'words' }}>
-                      {rowWords(e, today, words.person)
-                        .filter((w) => w !== pay?.words)
-                        .join(' · ')}{' '}
-                      {pay !== null ? <StatusPill tone={pay.tone}>{pay.words}</StatusPill> : null}
+                      {(owed === null ? line : line.slice(0, -1)).join(' · ')}{' '}
+                      {owed !== null ? <StatusPill tone={owed.tone}>{owed.words}</StatusPill> : null}
                     </span>
                     <span className="hidden md:flex flex-col gap-0.5 min-w-0" style={{ gridArea: 'type' }}>
                       <span className="c-s14 c-t1 c-ell">{cells.membership ?? <span className="c-t3">—</span>}</span>
@@ -1449,14 +1449,14 @@ export default function MemberListPanel({
                     </span>
                     <span className="hidden md:flex flex-col items-start gap-1 min-w-0" style={{ gridArea: 'status' }}>
                       {status !== null ? (
-                        <StatusPill tone={status.tone}>
+                        <StatusPill tone={status.tone} title={status.words}>
                           {cells.status}
                           {cells.status !== null && status.settled !== null ? ' · ' : null}
                           {status.settled !== null ? <span data-testid="row-pay">{status.settled}</span> : null}
                         </StatusPill>
                       ) : null}
                       {pay !== null ? (
-                        <StatusPill tone={pay.tone} data-testid="row-pay">
+                        <StatusPill tone={pay.tone} title={pay.words} data-testid="row-pay">
                           {pay.words}
                         </StatusPill>
                       ) : null}

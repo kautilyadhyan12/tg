@@ -429,8 +429,9 @@ describe('the new look', () => {
     let dip = null;
     let edge = null;
     root.walkRules((rule) => {
-      if (rule.selectors.includes('.c-btn:not(:disabled, .c-btn-link, .c-btn-quiet):active')) dip = declarations(rule.selectors[0]);
-      if (rule.selectors.includes('.c-btn:not(:disabled, .c-btn-link, .c-btn-quiet):active::after')) edge = declarations(rule.selectors[0]);
+      const pressed = rule.selectors.length === 1 && rule.selectors[0].includes('.c-btn:not(.c-btn-link, .c-btn-quiet)');
+      if (pressed && rule.selectors[0].endsWith(':active')) dip = declarations(rule.selectors[0]);
+      if (pressed && rule.selectors[0].endsWith(':active::after')) edge = declarations(rule.selectors[0]);
     });
     const kept = Number(/^scale\((0\.\d+)\)$/.exec(dip?.transform)?.[1]);
     expect(kept).toBeGreaterThan(0.9);
@@ -438,6 +439,34 @@ describe('the new look', () => {
     // 8 px a side covers what the dip takes from a button up to this wide, the widest a phone or a side box has.
     expect((8 * 2) / (1 - kept)).toBeGreaterThanOrEqual(500);
     expect(declarations('.c-btn', '(prefers-reduced-motion: reduce)').transition).toBe('none');
+  });
+
+  // 33b's round one: a role the business made is a chip that holds two buttons, and the dip covered both, so the mouse
+  // could press neither. Only a thing that is itself pressed may dip or grow.
+  it('only what is itself pressed dips: a box holding buttons never covers them', () => {
+    const loose = [];
+    root.walkRules((rule) => {
+      const grows = rule.selectors.some((s) => /:active::after$/.test(s));
+      let dips = false;
+      rule.walkDecls('transform', (d) => (dips ||= d.value.startsWith('scale')));
+      if (!grows && !dips) return;
+      for (const s of rule.selectors) if (s.includes(':active') && !s.startsWith(':is(button, a, label, summary)')) loose.push(s);
+    });
+    expect(loose).toEqual([]);
+    const nested = [];
+    for (const rel of ['./', '../../pages/console/', '../../pages/checkin/', '../../pages/admin/']) {
+      const dir = new URL(rel, import.meta.url);
+      for (const name of readdirSync(dir).filter((n) => n.endsWith('.jsx') && !n.includes('.test.'))) {
+        for (const m of readFileSync(new URL(name, dir), 'utf8').matchAll(/<label\b(?:[^>]|=>)*c-(?:btn|chip|icon-btn)\b[\s\S]*?<\/label>/g)) if (m[0].includes('<button')) nested.push(name);
+      }
+    }
+    expect(nested).toEqual([]);
+  });
+
+  it('Windows high contrast takes every colour away, so what is chosen has the system’s own edge', () => {
+    for (const chosen of ['.c-chip-on', '.c-pickcard-on', '.c-tile-on', '.c-plan-row-on', '.c-choice-on', '.c-wb-idea-on', '.c-card-thumb-on', ".c-seg2 button[aria-checked='true']", ".c-pt-day-tab[aria-pressed='true']"]) {
+      expect(declarations(chosen, '(forced-colors: active)').outline, chosen).toBe('3px solid Highlight');
+    }
   });
 
   it('boxes are told apart by a fill: a card and what sits in it have no outline of their own in the dark look', () => {
