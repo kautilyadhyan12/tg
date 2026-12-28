@@ -409,8 +409,8 @@ describe("each side reads its own measures", () => {
     const told = movementSchema.parse({ ...CURL, drive: { ...CURL.drive, hiddenArm: "may be misread" } });
     const count = (movement: Movement): number => play((t) => ({ left: curl(1500)(t), right: quick(2900)(t) }), 5000, { movement }).count;
     expect([count(CURL), count(told)]).toEqual([2, 1]);
-    const { sides: _each, ...both } = CURL.drive;
-    expect(movementSchema.safeParse({ ...CURL, drive: { ...both, hiddenArm: "may be misread" } }).error?.issues.map((i) => i.message)).toEqual(["a hidden arm may be misread only where each side is read by itself"]);
+    const { measure, toward } = CURL.drive;
+    expect(movementSchema.safeParse({ ...CURL, drive: { measure, toward, hiddenArm: "may be misread" } }).error?.issues.map((i) => i.message)).toEqual(["a hidden arm may be misread only where each side is read by itself"]);
   });
 
   it("a drive read on each side must be a measure of both sides, and is never also counted one side at a time", () => {
