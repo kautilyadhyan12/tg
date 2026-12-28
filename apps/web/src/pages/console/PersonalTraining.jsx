@@ -105,6 +105,7 @@ function HoursForm({ trainer, clockFormat, orgType, saving, error, onSave, onClo
     <SidePanel
       title={`Hours for ${trainerName(trainer)}`}
       avatar={initialsOf(trainer?.name ?? '') || null}
+      avatarName={trainer?.name ?? null}
       onClose={onClose}
       unsaved={JSON.stringify(draft) !== JSON.stringify(hoursDraft(trainer))}
       unsavedNote={false}
@@ -349,6 +350,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
       title={`Time off for ${trainerName(trainer)}`}
       sub={TIME_OFF_INTRO}
       avatar={initialsOf(trainer?.name ?? '') || null}
+      avatarName={trainer?.name ?? null}
       onClose={onClose}
       unsaved={!locked && !untouched}
       unsavedNote={false}
@@ -399,7 +401,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
                       }}
                       disabled={busy}
                       aria-label={`Remove time off ${line}`}
-                      className="c-btn c-btn-sm c-btn-s flex-shrink-0"
+                      className="c-btn c-btn-sm c-btn-d flex-shrink-0"
                     >
                       Remove
                     </button>
@@ -497,7 +499,7 @@ function TimeOffPanel({ gymId, trainer, clockFormat, orgType, today, locked, can
               aria-label="Sessions and classes in this time off"
               className="c-cls-ask rounded-xl p-4 flex flex-col gap-3"
               ref={intoView}
-              style={{ background: 'var(--raise)', border: '1px solid var(--card-line)' }}
+              style={{ background: 'var(--raise)' }}
               data-testid="pt-time-off-box"
             >
               <p className="c-s15 c-w6 c-t1 m-0">{timeOffBoxTitle(asked, trainer)}</p>
@@ -746,7 +748,7 @@ function SessionRow({
           )}
         </div>
         {!locked && appointment.cancel !== null && !asking ? (
-          <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-s flex-shrink-0">
+          <button type="button" onClick={onAsk} aria-label={`Cancel ${row.name}'s session`} className="c-btn c-btn-sm c-btn-d flex-shrink-0">
             Cancel
           </button>
         ) : null}

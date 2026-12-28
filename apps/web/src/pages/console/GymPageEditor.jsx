@@ -863,7 +863,7 @@ function PublishBar({ g, off, onOffline, onSave, teamTitle, onTeam, fixTitle = n
         </button>
       ) : null}
       {live && !g.changed ? (
-        <button type="button" onClick={onOffline} disabled={off} className="c-btn c-btn-s">
+        <button type="button" onClick={onOffline} disabled={off} className="c-btn c-btn-d">
           Take offline
         </button>
       ) : null}

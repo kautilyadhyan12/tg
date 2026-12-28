@@ -60,7 +60,7 @@ export function PtSessionsEndDialog({ name, ending, clockFormat, from = 'app', m
         aria-label={box.heading.replace(/\?$/, '')}
         data-testid="pt-sessions-end-box"
         className="c-sheet absolute inset-x-0 bottom-0 md:top-24 md:bottom-auto md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[560px] max-h-[calc(100%-64px)] flex flex-col rounded-t-[20px] md:rounded-[20px] border"
-        style={{ borderColor: 'var(--card-line)' }}
+        style={{ borderColor: 'var(--raise-line)' }}
       >
         <div className="flex items-center gap-3 pl-4 pr-2 pt-3 md:px-7 md:pt-6 md:pb-2">
           <h2 className="c-h2 flex-grow" style={{ fontSize: 22, lineHeight: '28px', fontWeight: 700 }}>

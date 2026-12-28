@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { ConfirmInline } from './ConsoleStates';
 import { fitsUnder, placeUnder } from './consoleBoxesView';
+import { avatarClass } from '../../pages/console/personTone';
 
 /* The four ways a box opens in the second look (spec Part 3 §17.10; the Main board): under
    its button, from the right, in the middle, and a page of its own (StepsPage). Each one
@@ -189,7 +190,7 @@ export function OpenUnder({ anchorRef, label, onClose, children }) {
  *  `cancelLabel` draws a button at the foot that closes it as the X does, asking first.
  *  `closeRef.current.close()` is that same close, for a button in the form that leaves it;
  *  `leave(then)` asks the same, and goes to `then` in place of `onClose`; `unsaved` is read
- *  by the page's own ways out (the browser's Back). `avatar`: initials beside the title (a lead). `accent`: a
+ *  by the page's own ways out (the browser's Back). `avatar`: initials beside the title (a lead), on the colour of `avatarName`. `accent`: a
  *  colour down the title's edge (a class, in its own colour). `closeLabel`: the X's spoken name.
  *  `ask`: the page's own words for that question (`{ question, confirm, cancel }`). `unsavedNote`:
  *  whether the foot says "You have changes that aren't saved." (by default, whenever `unsaved`). */
@@ -197,6 +198,7 @@ export function SidePanel({
   title,
   sub = null,
   avatar = null,
+  avatarName = null,
   accent = null,
   closeLabel = 'Close',
   ask = null,
@@ -242,7 +244,7 @@ export function SidePanel({
       <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="c-panel" data-testid={testId}>
         <div className="c-panel-h">
           {avatar !== null ? (
-            <span className="c-avatar" aria-hidden="true">
+            <span className={avatarClass(avatarName)} aria-hidden="true">
               {avatar}
             </span>
           ) : null}

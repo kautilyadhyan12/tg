@@ -77,7 +77,7 @@ describe('what a membership reads as', () => {
       expect(datesLine(m)).toBe(line);
     }
     expect(statusTag(cases[0][0]).tone).toBe('green');
-    expect(statusTag(cases[4][0]).tone).toBe('orange');
+    expect(statusTag(cases[4][0]).tone).toBe('blue');
     expect(cases.map(([m]) => isLive(m))).toEqual([true, true, true, true, true, true, false, false, false, false, false]);
     // A past member's are kept and not in use: one that would be running says so, one that is over keeps its word.
     expect(statusTag(cases[0][0], true)).toEqual({ tag: 'Not in use', tone: 'plain' });

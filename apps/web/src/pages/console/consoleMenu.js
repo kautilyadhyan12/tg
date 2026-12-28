@@ -100,6 +100,13 @@ export function menuGroups(pages) {
   return MENU_GROUPS.map((g) => ({ ...g, pages: pages.filter((p) => p.group === g.key) })).filter((g) => g.pages.length > 0);
 }
 
+/** The class that gives a page, its menu line and its empty page the colour of its part of the menu (`c-part-…` in
+ *  console.css): People blue, Money green, Community violet, Today amber, Manage pink. A page in no group (Overview, Your
+ *  account) has the console's own orange. */
+export function partClass(group) {
+  return `c-part-${MENU_GROUPS.some((g) => g.key === group) ? group : 'home'}`;
+}
+
 /** Whether the phone's More tab is the current one: on More itself, or on a page that is
  *  reached from it. */
 export function moreIsCurrent(menu, pathname) {
@@ -107,13 +114,6 @@ export function moreIsCurrent(menu, pathname) {
   // Your account is opened from More on a phone (19b-ii).
   if (pathname === `${menu.moreTo.slice(0, -'/more'.length)}/account`) return true;
   return menu.more.some((p) => pathname === p.to || pathname.startsWith(`${p.to}/`));
-}
-
-/** Dark, or light when a development build is opened with `?look=light`: how a page already
- *  drawn in both looks is checked before the Light · Dark · Auto switch exists. */
-export function consoleLook(search, isDev) {
-  if (!isDev) return 'dark';
-  return new URLSearchParams(search).get('look') === 'light' ? 'light' : 'dark';
 }
 
 /** WHICH OF THE MENU'S GROUPS THIS PERSON FOLDED, on this device (spec Part 3 §17.11): kept in

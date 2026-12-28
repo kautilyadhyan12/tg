@@ -783,6 +783,20 @@ describe('a row says what the person holds in the app (23a-i)', () => {
     expect(ashaRow.textContent).toContain('Bronze');
     expect(within(ashaRow).getByTestId('row-pay').textContent).toBe('Paid');
   });
+
+  // 33b's round one: "Active · Overdue", both from the business's own file, was one green pill.
+  it("never gives the file's own words a colour, and says a long one whole", async () => {
+    const debt = entry('Omar Haddad', { status: 'Active', membershipType: 'Gold', paymentStatus: 'Outstanding balance' });
+    orgService.getMemberListEntries.mockResolvedValue(pageOf([debt]));
+    draw();
+    const row = await rowOf('Omar Haddad');
+    const pay = within(row).getByTestId('row-pay');
+    expect(pay.textContent).toBe('Outstanding balance');
+    expect(pay.title).toBe('Outstanding balance');
+    for (const tag of row.querySelectorAll('.c-tag')) expect(tag.className).toMatch(/c-tag-plain/);
+    // Once in the Status column and once in a phone's line, never folded into the word beside it.
+    expect(row.querySelector('.c-tag').textContent).toBe('Active');
+  });
 });
 
 // 20d-ii: Overview's "See who" beside Payment due opens the list already showing them.

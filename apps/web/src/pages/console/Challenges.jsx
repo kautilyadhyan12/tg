@@ -82,6 +82,7 @@ import { useConsoleOrg } from './useConsoleOrg';
 import SaidHere from './SaidHere';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
+import EmptyPage from '../../components/console/EmptyPage';
 
 // The gym's Challenges, for staff (ROADMAP 19d-i; spec Part 3 §15.6): set one up, change
 // it, cancel or un-cancel it, and see its board with everybody's full name.
@@ -103,7 +104,7 @@ function Choice({ on, title, sub, onClick, disabled }) {
       aria-checked={on}
       onClick={onClick}
       disabled={disabled}
-      className={`flex flex-col justify-start rounded-xl px-4 py-3 min-h-[44px] text-left border disabled:opacity-60 ${on ? 'c-picked' : ''}`}
+      className={`c-mayoff flex flex-col justify-start rounded-xl px-4 py-3 min-h-[44px] text-left border ${on ? 'c-picked' : ''}`}
       style={{ background: on ? undefined : 'var(--card)', borderColor: on ? 'var(--accent)' : 'var(--ctl-line)' }}
     >
       <span className="flex items-center gap-2 c-s15 c-w6 c-t1">
@@ -675,7 +676,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
       {board.rows.length === 0 ? (
         empty !== null ? <p className="c-s14 c-t2">{empty}</p> : null
       ) : (
-        <ol className="rounded-[12px] overflow-hidden" style={{ border: '1px solid var(--line)' }}>
+        <ol className="rounded-[16px] overflow-hidden" style={{ background: 'var(--inner)' }}>
           {rows.map((row, i) => {
             const note = rowNote(row, challenge);
             return (
@@ -826,7 +827,7 @@ function ChallengeRow({ challenge, list, words, onOpen }) {
   const lead = rowLeader(challenge);
   return (
     <li className="c-card flex items-center gap-3 md:gap-4 p-4 md:px-5" data-testid="challenge">
-      <span className="c-avatar flex-shrink-0" aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 12 }}>
+      <span className="c-part-ic" aria-hidden="true" style={{ width: 44, height: 44 }}>
         <Medal className="w-5 h-5" />
       </span>
       <div className="flex flex-col gap-1 min-w-0 flex-grow">
@@ -911,7 +912,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
       <section className="c-card p-4 md:p-6 flex flex-col gap-5" aria-label={challenge.name}>
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between min-w-0">
           <div className="flex items-start gap-3 md:gap-4 min-w-0">
-            <span className="c-avatar flex-shrink-0" aria-hidden="true" style={{ width: 52, height: 52, borderRadius: 14 }}>
+            <span className="c-part-ic" aria-hidden="true" style={{ width: 52, height: 52, borderRadius: 18 }}>
               <Medal className="w-6 h-6" />
             </span>
             <div className="flex flex-col gap-1.5 min-w-0">
@@ -949,7 +950,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                   {busy ? 'Saving…' : 'Un-cancel'}
                 </button>
               ) : (
-                <button type="button" onClick={() => onAsk(challenge.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-sm" aria-label={`Cancel ${challenge.name}`}>
+                <button type="button" onClick={() => onAsk(challenge.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm" aria-label={`Cancel ${challenge.name}`}>
                   Cancel challenge
                 </button>
               )}
@@ -1315,13 +1316,16 @@ export default function Challenges() {
           ) : null}
 
           {view === 'list' && list !== null && list.current.length === 0 ? (
-            <section className="c-card p-5 md:p-6 flex flex-col gap-2">
-              <p className="c-s15 c-w6 c-t1">No challenge is running or coming up.</p>
-              <p className="c-s15 c-t2">
-                {readOnly
-                  ? 'Nothing to show yet.'
-                  : `A challenge is a contest with a start and an end, such as "Most visits in October" or "Most push-ups in a minute". The app counts check-ins and workouts for you, and your staff can count anything else. Press Add challenge to set one up.`}
-              </p>
+            <section className="c-card p-5 md:p-6">
+              <EmptyPage
+                page="challenges"
+                words="No challenge is running or coming up."
+                note={
+                  readOnly
+                    ? 'Nothing to show yet.'
+                    : `A challenge is a contest with a start and an end, such as "Most visits in October" or "Most push-ups in a minute". The app counts check-ins and workouts for you, and your staff can count anything else. Press Add challenge to set one up.`
+                }
+              />
             </section>
           ) : null}
 

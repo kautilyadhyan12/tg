@@ -88,6 +88,7 @@ import {
 import { personNextStep } from './personNextStepView';
 import { usePageOver } from '../../components/console/pageOver';
 import { MiddleBox, SidePanel } from '../../components/console/ConsoleBoxes';
+import { avatarClass } from './personTone';
 
 // One person on the gym's own list (ROADMAP 5b-i, 5b-v-c; spec Part 3 §18.7): everything
 // kept about them, the one button their state calls for, and under More, Remove (One
@@ -319,7 +320,7 @@ function CompareRecords({ first, second, fields, person, keepId, onChoose, disab
   return (
     <div data-testid="merge-compare" className="flex flex-col gap-2">
       <p className="c-s14 c-t2 m-0">{differ === 0 ? 'Every detail is the same.' : `${String(differ)} of ${String(rows.length)} details differ.`}</p>
-      <div className="rounded-[14px] overflow-hidden" style={{ border: '1px solid var(--card-line)' }} role="radiogroup" aria-label="Which one do you keep?">
+      <div className="rounded-[16px] overflow-hidden" style={{ background: 'var(--inner)' }} role="radiogroup" aria-label="Which one do you keep?">
         <table className="w-full" style={{ tableLayout: 'fixed' }}>
           <colgroup>
             <col style={{ width: '28%' }} />
@@ -1546,7 +1547,7 @@ export default function MemberListPerson({
             <AlertTriangle aria-hidden="true" className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--warn)' }} />
             <span className="c-s14 flex-1 min-w-[180px]">{invitationView(p, gymToday(gym?.timezone)).detail ?? `${p.fullName || 'They'} is still in the app through your ${words.it ?? 'gym'}.`}</span>
             {canRemove ? (
-              <button type="button" onClick={() => ask('takeOff')} disabled={busy || readOnly} className="c-btn c-btn-s c-btn-sm">
+              <button type="button" onClick={() => ask('takeOff')} disabled={busy || readOnly} className="c-btn c-btn-d c-btn-sm">
                 Remove from app
               </button>
             ) : null}
@@ -2163,7 +2164,7 @@ export default function MemberListPerson({
         <header className="c-card c-person-head">
           <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
             {viewing ? (
-              <span className="c-avatar c-avatar-lg" aria-hidden="true">
+              <span className={avatarClass(shown.fullName, 'c-avatar-lg')} aria-hidden="true">
                 {initialsOf(shown.fullName || '')}
               </span>
             ) : null}

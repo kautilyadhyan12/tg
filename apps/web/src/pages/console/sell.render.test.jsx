@@ -983,7 +983,8 @@ describe('products and tax', () => {
     svc.addProduct.mockResolvedValue(page({ products: [product({ stock: null, taxRateIds: [] })], tax: NO_TAX }));
     open();
     await screen.findByRole('region', { name: 'Pick a product' });
-    expect(within(pickBox()).getByText('You have no products yet. Add what you sell at the desk, such as water or a towel, and it appears here.')).toBeTruthy();
+    expect(within(pickBox()).getByText('You have no products yet.')).toBeTruthy();
+    expect(within(pickBox()).getByText('Add what you sell at the desk, such as water or a towel, and it appears here.')).toBeTruthy();
     const finder = screen.getByRole('region', { name: 'Sell a membership' });
     fireEvent.click(within(pickBox()).getByRole('button', { name: 'Add your first product' }));
     // It opens the Products tab, at its form.

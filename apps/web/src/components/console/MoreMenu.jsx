@@ -55,8 +55,8 @@ export default function MoreMenu({ items, disabled = false, label = 'More', aria
         <div
           ref={list}
           role="menu"
-          className={`absolute ${side} top-full mt-2 w-72 max-w-[calc(100vw-32px)] rounded-[14px] p-1.5 z-10 flex flex-col`}
-          style={{ background: 'var(--sheet)', border: '1px solid var(--card-line)', boxShadow: 'var(--pop)', transform: shift === 0 ? undefined : `translateX(${String(Math.round(shift))}px)` }}
+          className={`absolute ${side} top-full mt-2 w-72 max-w-[calc(100vw-32px)] rounded-[20px] p-2 z-10 flex flex-col`}
+          style={{ background: 'var(--sheet)', border: '1px solid var(--raise-line)', boxShadow: 'var(--pop)', transform: shift === 0 ? undefined : `translateX(${String(Math.round(shift))}px)` }}
         >
           {items.map((item) => (
             <button
@@ -69,7 +69,7 @@ export default function MoreMenu({ items, disabled = false, label = 'More', aria
                 button.current?.focus();
                 item.onPick();
               }}
-              className="w-full text-left rounded-[10px] px-3 py-2.5 min-h-[44px] flex items-start gap-3"
+              className="w-full text-left rounded-[14px] px-3 py-2.5 min-h-[44px] flex items-start gap-3"
               style={{ color: item.danger ? 'var(--bad)' : 'var(--t1)' }}
             >
               {item.icon ? <item.icon aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0" /> : <span className="w-4 flex-shrink-0" />}

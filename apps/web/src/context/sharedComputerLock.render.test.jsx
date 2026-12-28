@@ -81,6 +81,18 @@ describe('a shared computer nobody uses', () => {
     expect(box()).toBeNull();
   });
 
+  // 33b: the box is drawn over every page, and takes the look chosen on this device.
+  it.each([
+    ['light', 't-light'],
+    ['dark', 't-dark'],
+    [null, 't-dark'],
+  ])('the box is in the look chosen on this device (%s)', async (kept, look) => {
+    if (kept !== null) window.localStorage.setItem('kwazo.console.look', kept);
+    await signedIn(true);
+    await pass(29 * MIN);
+    expect(box().className.split(' ')).toContain(look);
+  });
+
   it('the reason is kept before the sign-out starts, so a page reloaded on the way still says it', async () => {
     let signingOut;
     authService.logout.mockReturnValue(new Promise((resolve) => (signingOut = resolve)));

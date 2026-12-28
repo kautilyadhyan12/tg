@@ -250,7 +250,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
                 aria-checked={selected}
                 disabled={off}
                 onClick={() => chooseRole(choice.value)}
-                className={`${selected ? 'c-chip c-chip-on' : 'c-chip'} disabled:opacity-50`}
+                className={`${selected ? 'c-chip c-chip-on' : 'c-chip'}`}
               >
                 {choice.label}
               </button>
@@ -260,7 +260,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
             const selected = newRole === null && role === r.id;
             return (
               <span key={r.id} className={selected ? 'c-chip c-chip-on' : 'c-chip'} style={{ paddingRight: 0 }}>
-                <button type="button" role="radio" aria-checked={selected} disabled={off} onClick={() => chooseRole(r.id)} className="self-stretch -my-px flex items-center disabled:opacity-50">
+                <button type="button" role="radio" aria-checked={selected} disabled={off} onClick={() => chooseRole(r.id)} className="c-mayoff self-stretch -my-px flex items-center">
                   {r.name}
                 </button>
                 <button
@@ -268,7 +268,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
                   aria-label={`Delete the role ${r.name}`}
                   disabled={off}
                   onClick={() => setDeleting(r.id)}
-                  className="self-stretch -my-px flex items-center justify-center w-11 md:w-8 disabled:opacity-50"
+                  className="c-mayoff self-stretch -my-px flex items-center justify-center w-11 md:w-8"
                 >
                   <X aria-hidden="true" className="w-3.5 h-3.5" />
                 </button>
@@ -283,7 +283,7 @@ export function StaffInvitePanel({ orgType, words, roles, canInviteCoOwner = fal
               setDeleting(null);
               setNewRole({ name: '', error: null });
             }}
-            className={`${newRole !== null ? 'c-chip c-chip-on' : 'c-chip'} disabled:opacity-50`}
+            className={`${newRole !== null ? 'c-chip c-chip-on' : 'c-chip'}`}
           >
             <Plus aria-hidden="true" className="w-3.5 h-3.5" />
             New role
@@ -534,7 +534,7 @@ function RemoveSection({ person, words, viewerIsOwner, off, error, onRemove }) {
       ) : person.role === 'owner' && !viewerIsOwner && person.isYou !== true ? (
         <p className="c-s14 c-t2 m-0">Only the owner can change or remove a co-owner.</p>
       ) : !asking ? (
-        <button type="button" onClick={() => setAsking(true)} disabled={off} className="c-btn c-btn-s self-start">
+        <button type="button" onClick={() => setAsking(true)} disabled={off} className="c-btn c-btn-d self-start">
           {leaving ? 'Leave the staff' : 'Remove from staff'}
         </button>
       ) : (

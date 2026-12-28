@@ -6,6 +6,7 @@ import { asksForPeople, peopleGroup } from '../../pages/console/searchPeople';
 import { gymToday } from '../../pages/console/memberListPeople';
 import { errorText, orgService } from '../../api/orgsApi';
 import { leaveOr } from './leaveGuard';
+import { avatarClass } from '../../pages/console/personTone';
 
 // SEARCH (spec Part 3 §17.11, the Search board). The box in the bar across the top IS the
 // search: click it and type, and the results drop down under it. Ctrl K (⌘K on a Mac) puts the
@@ -233,7 +234,7 @@ export default function SearchField({ orgSlug, catalogue, placeholder, people = 
                       {line.kind === 'person' ? (
                         <span className="c-find-person">
                           {line.initials !== null ? (
-                            <span className="c-avatar c-find-av" aria-hidden="true">
+                            <span className={avatarClass(line.title, 'c-find-av')} aria-hidden="true">
                               {line.initials}
                             </span>
                           ) : null}
