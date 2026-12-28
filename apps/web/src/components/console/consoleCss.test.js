@@ -992,6 +992,16 @@ describe('read without leaning in (Kd, 2026-11-19, V1-f): no words under 14 px',
     expect(hidden).toEqual([]);
   });
 
+  // 33c-ii: Square's ways can come while a payment's form is open. Places as wide as the box allows, however many ways there
+  // are (`auto-fill`), leave Cash where it was; `auto-fit`, or a column for each way, would move it under the finger.
+  it("a payment form's ways keep their width and place when another comes, and are two to a line at the least", () => {
+    const columns = [];
+    root.walkRules('.c-ways-kept', (rule) => rule.walkDecls('grid-template-columns', (d) => columns.push(d.value)));
+    expect(columns).toHaveLength(1);
+    expect(columns[0]).toMatch(/^repeat\(auto-fill, minmax\(min\(calc\(50% - 4px\), \d+px\), 1fr\)\)$/);
+    expect(columns[0]).not.toContain('--ways');
+  });
+
   // V11-f: no console screen writes the old look's fixed white or orange. Only the shared loading and failed lines, which
   // keep the old look for a caller outside the console, may.
   it("no console screen writes the old look's fixed white or orange", () => {

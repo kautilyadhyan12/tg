@@ -195,6 +195,18 @@ describe('a payment due', () => {
     expect(s.button).toBeNull();
   });
 
+  // Seen in Chrome, 33c-ii: a membership changed from the next payment date read "Since 28 Jan 2027" on 28 December 2026.
+  it.each([
+    ['2026-10-21', 'Due 21 Oct 2026 · Gold Monthly'],
+    ['2026-11-01', 'Due 1 Nov 2026 · Gold Monthly'],
+    ['2026-10-20', 'Since 20 Oct 2026 · Gold Monthly'],
+    ['2026-10-19', 'Since 19 Oct 2026 · Gold Monthly'],
+  ])('one that starts on %s, not paid, read on 20 October, says %s', (startsOn, detail) => {
+    const s = step(withoutBills(ADA, [held(6, GOLD, startsOn, false)]), person(), { canBill: false });
+    expect(s.title).toBe('Payment due');
+    expect(s.detail).toBe(detail);
+  });
+
   it('no Record payment while the member is paying it in the app, as the membership itself has none', () => {
     const m = OWED();
     const paying = { ...m, billing: { ...m.billing, appPayment: { id: '88888888-8888-4888-8888-000000000001', payerName: 'Ada Lovelace', closesAt: '2026-10-20T12:00:00.000Z' } } };

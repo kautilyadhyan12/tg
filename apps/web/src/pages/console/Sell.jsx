@@ -210,7 +210,7 @@ function BasketLine({ row, offered, disabled, onQuantity, onDiscount, onRemove, 
         {row.amount !== null ? <span className="c-s15 c-w6 c-t1 c-num whitespace-nowrap">{row.amount}</span> : null}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2">
+        <div className="c-line-count flex items-center gap-2">
           <span className="c-label" aria-hidden="true">
             How many
           </span>

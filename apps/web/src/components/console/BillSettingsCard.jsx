@@ -141,7 +141,7 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
         options={graceChoices(saved.overdueAfterDays)}
         value={days}
         disabled={!canChange || busy}
-        width={280}
+        width={340}
         hint={graceExample(days)}
         onChange={(value) => {
           setNotice(null);
@@ -153,7 +153,7 @@ export default function BillSettingsCard({ gymId, readOnly, readOnlyLine = null 
         options={billDayChoices()}
         value={billDay === null ? '' : String(billDay)}
         disabled={!canChange || busy}
-        width={280}
+        width={340}
         hint={billDayExample(billDay)}
         testId="bill-day"
         onChange={(value) => {

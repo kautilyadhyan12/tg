@@ -3435,6 +3435,12 @@ button.c-ov-money-who {
 .c-find-buyer { scroll-margin-bottom: 240px; }
 /* A long name and email wraps inside the sale box: a fieldset is otherwise as wide as its longest line. */
 .c-buyer { min-width: 0; }
+/* Walk-in and A member side by side, so the sale under them stays in sight. */
+.c-buyer .c-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); }
+.c-buyer > legend { margin-bottom: 8px; }
+/* A sale's own count goes to 99 at most: narrow enough that Remove stays beside it. */
+.c-line-count .c-count-in { gap: 6px; }
+.c-line-count .c-count-in .c-input { width: 58px; }
 .c-btn.c-person-found {
   justify-content: flex-start;
   width: 100%;
@@ -3449,8 +3455,8 @@ button.c-ov-money-who {
 .c-sale-after:empty { display: none; }
 .c-ways { display: grid; grid-template-columns: repeat(var(--ways, 4), minmax(0, 1fr)); gap: 8px; }
 /* In a payment's or a refund's box: as many to a line as fit, however many there are, so one that comes late or goes away
-   moves none of the others. */
-.c-ways-kept { grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); }
+   moves none of the others; two at the least, in a side box or on the narrowest phone. */
+.c-ways-kept { grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 4px), 132px), 1fr)); }
 .c-way { position: relative; display: flex; min-width: 0; cursor: pointer; }
 .c-way input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .c-way-face {
