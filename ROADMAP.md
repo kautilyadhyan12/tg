@@ -1152,7 +1152,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 54t. **The fast lifts:**
         - 54t-i. [x] **Kettlebell swings and the kettlebell snatch** — merged 2026-12-21 (PR #869).
         - 54t-ii. [x] **Cleans** — merged 2026-12-22 (PR #873).
-        - 54t-iii. [ ] **Snatches** (4): power, squat, dumbbell squat, snatch balance.
+        - 54t-iii. [x] **Snatches** — merged 2026-12-28 (PR #928).
     - 54u. [ ] **The bar-facing burpee** (1).
 55. Folded into 54 on 2026-11-16.
 

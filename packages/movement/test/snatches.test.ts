@@ -350,9 +350,9 @@ describe("a drop too fast for a low phone's picture: a rep begins in 3D once it 
 describe("each camera file's version, which a saved set names, is raised whenever it or its movement changes", () => {
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["barbell_power_snatch", "snatch", 1, "dc137bcda0fcef93d848901ce1959702360aa3bbaa23496cb7a67adb0dffae4b"],
-    ["barbell_squat_snatch", "squat-snatch", 1, "c957d7bc5530bc84a3a9e831e0ac3c5eef4825748e7606b1de3f67c63cdee834"],
-    ["dumbbell_squat_snatch", "squat-snatch", 1, "3dd5eb90ebb432f604b66a4df391e37781c4e2d180a28a43ee17a900a280352d"],
+    ["barbell_power_snatch", "snatch", 1, "7ad3e33494917989f44726b1fab268badcba5c88fb4364badc7a1c94b35ff0f3"],
+    ["barbell_squat_snatch", "squat-snatch", 1, "e5c008ea851fd6d67b5e281c0776e741506f6eee93abfa6c842dc58eadb688e9"],
+    ["dumbbell_squat_snatch", "squat-snatch", 1, "6d7e0e19a1cd229e2f1d676709daaf79c7b0d8b1200571375482a5debc2fcc29"],
     ["barbell_snatch_balance", "snatch-balance", 1, "a3b23be9433eefba123acfd29884989b7af3e50e8b90b552267bdf56d0b55457"],
   ] as const)("%s on the %s: its file and its movement's are what version %i was made from", (id, movement, version, sha) => {
     const madeOf = createHash("sha256").update(text(`exercises/${id}.json`)).update(text(`movements/${movement}.json`)).digest("hex");

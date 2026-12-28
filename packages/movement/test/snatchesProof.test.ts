@@ -115,6 +115,12 @@ describe("every snatch and snatch balance video, as the phone's own pose model r
     expect(rows.filter((r) => r.verdict !== "same" && !(r.entry.phoneOpen !== undefined && asWritten(r))).map((r) => [r.label, r.why])).toEqual([]);
   });
 
+  // Round one's re-check, L5: the one video of the 323 whose count or words under the two snatches the phone's own reading changes.
+  it.each([SNATCH, SQUAT_SNATCH].map((m) => [m.name, m] as const))("under the %s, a split jerk the phone reads as hanging first: only what is written on it", (name, movement) => {
+    const rows = phoneTable(movement, MOVEMENT_VIDEOS.filter((e) => e.file === "movement-points/split_jerk_barbell_7").map((e) => forMovement(e, name)));
+    expect(rows.map((r) => [r.verdict, r.entry.phoneOpen !== undefined && asWritten(r)])).toEqual([["differs", true]]);
+  });
+
   it.each(["clean-and-jerk", "clean", "push-press", "kettlebell-snatch", "squat"])("under the %s, the phone counts and says of them what the laptop does", (name) => {
     const movement = readMovement(name);
     const mine = new Set([SNATCH.name, SQUAT_SNATCH.name, BALANCE.name]);

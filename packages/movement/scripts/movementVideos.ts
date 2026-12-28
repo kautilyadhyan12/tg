@@ -3460,6 +3460,22 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     view: "side",
     reps: null,
     sets: false,
+    under: {
+      snatch: {
+        phoneOpen: {
+          why:
+            "54t-iii: on the phone's reading her hand seems to hang for half a second while the bar rests at her shoulders, still enough since a hand need be " +
+            "still only within 0.15 of a leg, so her jerk is taken for a lift from the hang: a snatch. At 0.1 it was not, and a proper dumbbell snatch was lost.",
+          differences: ["the laptop counts 0, the phone 1", "the phone also says 0.8 s counted"],
+        },
+      },
+      "squat-snatch": {
+        phoneOpen: {
+          why: "54t-iii: the same jerk, caught too high for a full squat: told so on the phone's reading alone.",
+          differences: ["the phone also says 0.8 s short (full squat)", 'the coach says "" on the laptop, "Catch it in a full squat to count." on the phone'],
+        },
+      },
+    },
     seen:
       "2026-12-11 (54s-i; Kd's crossfit/Barbell Split Jerk7): a woman side on, facing left, striped socks; her one split jerk (1.0 to 3.0 s) is filmed by a camera that slides up to 11 cm " +
       "a second until 2.0 s, and she drops the bar at the end: reported, never judged, as a moving camera's video is.",

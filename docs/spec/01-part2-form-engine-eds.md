@@ -4697,7 +4697,8 @@ its elbow read in 44 and 47 of 100 pictures (54t-i's near hand).
   short of a full squat is told so under the squat snatch; the kettlebell snatch counts one dumbbell snatch swung from between the legs, the
   good morning one bend and the calf raise one drive onto the toes of a snatch balance; and under some replays the thruster one power snatch,
   the swing one dumbbell snatch, and the curl's "Curl all the way up to count." is told to one snatch balancer. A catch higher than 0.1 of a
-  leg is a muscle snatch, another lift, silent. A bar pressed up from the upper back and, within 0.6 s, taken down in an overhead squat counts as
+  leg is a muscle snatch, another lift, silent. On the phone's own reading one split jerk (Barbell Split Jerk7, filmed by a sliding
+  camera) counts one under the snatch and is told to catch it in a full squat under the squat snatch. A bar pressed up from the upper back and, within 0.6 s, taken down in an overhead squat counts as
   a snatch balance (drawn, on no video): only how long the bar stands overhead parts the two.
 - **The coach says where the dumbbell goes:** `Place.side` "near hand, dumbbell": "Stand side on to your phone, the dumbbell in the hand nearer
   it." (`place_phone_near_hand_dumbbell`), the kettlebell's line saying "bell". The Dumbbell Squat Snatch is one hand a set (`changeHandsEachSet`).
