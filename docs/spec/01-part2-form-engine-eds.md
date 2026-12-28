@@ -4315,6 +4315,9 @@ people, 14 rows, and 9 seated sets of 6 people, 40 rows; a plate row filmed by s
 - **Measured:** every judged set counts by eye under both its files, as filmed, with its person left out, under every replay that must hold but one row written on its video, from a phone
   on the floor, and done three and four times as slowly; nothing marked or said. Every other movement's video counts 0 under both and is told nothing, as filmed and under every held
   replay (8,064 rows), but the four written below; no other movement counts a row under any (7,140 rows), and one word is told (the curl, the rope row at half speed).
+- **Shaken and turned** (`test/helpers/shakenAndTurned.ts`): with every point shaken 1 cm afresh, 20 draws of the laptop's reading and 20 of the phone's for each of the 17 sets, and with the phone 8 to 16
+  degrees further round either way, no row is ever counted twice; one of the green machine's five is lost in a few draws. The phone's own reading of the 15 new files (Kd's phone, 810 s, `phone-test --kind
+  rows`, kept by `keep-phone-points`) counts and says what the laptop's does on all 18 sets under the four files. Every proper set scores 100, but one whose first row is shorter, 94.
 - **Written open, each on its video:** the rope row at 8 pictures a second loses one of 4 (the picture gives neither elbow as he pulls). A pec machine used with Seated Row chosen: filmed from the side it
   counts one as filmed, and from in front one at 8 pictures a second; from the side one arm opening is an arm pulling back, and every line that kept it out lost real rows. Two moments of Kd's floor
   videos are told a word by the bent-over row, one replay each.
