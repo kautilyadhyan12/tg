@@ -32,8 +32,23 @@ export function steppedOver(frames: readonly MovementFrame[], jumps: readonly (r
   });
 }
 
+/** Each step's standing foot unread for `ms`, as the other foot is highest: side on, it stands behind the other leg or a plate. */
+export function standingFootHidden(frames: readonly MovementFrame[], jumps: readonly (readonly [number, number])[], ms: number): MovementFrame[] {
+  const LEFT = [KP.left_ankle, KP.left_heel, KP.left_foot_index];
+  const RIGHT = [KP.right_ankle, KP.right_heel, KP.right_foot_index];
+  const apart = (f: MovementFrame): number => y(f, KP.left_ankle) - y(f, KP.right_ankle);
+  const steps = jumps.flatMap(([a, b]) => frames.filter((f) => f.t >= a * 1000 && f.t <= b * 1000).reduce<MovementFrame[]>((m, f) => (m[0] === undefined || Math.abs(apart(f)) > Math.abs(apart(m[0])) ? [f] : m), []));
+  return frames.map((f) => {
+    const step = steps.find((s) => Math.abs(f.t - s.t) <= ms / 2);
+    if (step === undefined) return f;
+    const hidden: readonly number[] = apart(step) > 0 ? LEFT : RIGHT;
+    return { ...f, people: f.people.map((p) => ({ ...p, points: p.points.map(([px, py, z, v, pr], i): typeof p.points[number] => [px, py, z, hidden.includes(i) ? 0 : v, hidden.includes(i) ? 0 : pr]) })) };
+  });
+}
+
 /** The chest never lowered: from the last picture before, the hands on the floor, the arms straight and the legs already out behind, to the
- *  first such after, the nearer of the two is held: a burpee stopped in the plank. */
+ *  first such after, the nearer of the two is held: a burpee stopped in the plank. Only where the picture shows such a plank: in one of the
+ *  first man's three and one of the third's two; the others drop straight to the floor. */
 export function plankOnly(frames: readonly MovementFrame[]): MovementFrame[] {
   const size = sizeOf(frames);
   const mean = (f: MovementFrame, a: number, b: number): number => (y(f, a) + y(f, b)) / 2;

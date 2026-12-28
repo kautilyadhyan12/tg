@@ -615,6 +615,25 @@ export function positionNames(read: MovementRead): string[] {
  *  "least", the smallest (a one-arm push press's racked elbow, the free arm held out straight);
  *  "gap", pair by pair; "apart", how far from nothing a left-against-right measure lies, both readings seeing the sides
  *  differ. Null when not read, and for any other kind (a position reads the body, never a rep's way). */
+/** Where an ankle lay along "down" in the `i`-th of these pictures (`Sample.ankles`): as read, or, lost there, on the straight line
+ *  from where it was last read to where it was read next, each within `reach`; `gap`, how long it was lost for, ms, 0 where it was read. */
+function ankleAt(samples: readonly Sample[], i: number, k: number, reach: number): { readonly v: number; readonly gap: number } | null {
+  const now = samples[i];
+  if (now === undefined) return null;
+  const read = now.ankles[k] ?? null;
+  if (read !== null) return { v: read, gap: 0 };
+  const next = (step: 1 | -1): { readonly t: number; readonly v: number } | null => {
+    for (let j = i + step; ; j += step) {
+      const s = samples[j];
+      if (s === undefined || Math.abs(s.t - now.t) > reach) return null;
+      const v = s.ankles[k] ?? null;
+      if (v !== null) return { t: s.t, v };
+    }
+  };
+  const [a, b] = [next(-1), next(1)];
+  return a === null || b === null ? null : { v: a.v + ((b.v - a.v) * (now.t - a.t)) / (b.t - a.t), gap: b.t - a.t };
+}
+
 export function readPosition(read: MovementRead, measured: MeasuredBody): number | null {
   const get = (name: string): number | null => either(readingOf(measured, name));
   switch (read.kind) {
@@ -751,6 +770,16 @@ interface Standing {
   readonly values: ReadonlyMap<string, number>;
 }
 
+/** Where a movement that ends in a hop reads it, along "down" on the picture (picture heights). */
+type Hopping = Pick<Sample, "ankles" | "hips">;
+
+/** The lowest place either ankle was read on one side of a hop, when, and where the hips were then. */
+interface Ground {
+  readonly t: number;
+  readonly v: number;
+  readonly hips: number | null;
+}
+
 interface Sample {
   readonly t: number;
   readonly drop: number | null;
@@ -777,8 +806,9 @@ interface Sample {
    *  pictures and not others, and their middle jumps whenever it comes or goes. */
   readonly each: Readonly<Record<string, readonly (number | null)[]>>;
   /** For a movement that ends in a hop, each ankle along "down" on the picture (picture heights), left and right, whatever the feet
-   *  did before in the rep: null where not seen. Empty for any other movement. */
+   *  did before in the rep, and the middle of the hips: null where not seen. None for any other movement. */
   readonly ankles: readonly (number | null)[];
+  readonly hips: number | null;
   /** Whether the person was in the movement's start position in this frame (`MatchFrame.poised`). */
   readonly poised: boolean;
 }
@@ -793,6 +823,8 @@ interface Rep {
   lastSeen: number;
   /** When the drive came back; null while still down. */
   back: number | null;
+  /** Of the time since, how long the person has stood before their hop, ms (`Movement.after.standing`). */
+  stood: number;
   /** Since when the person has been back in the start position with the drive back too, in 3D where the picture refuses it (a
    *  movement whose start position is left as the rep begins); null while they are not. */
   inStart: number | null;
@@ -1200,7 +1232,7 @@ export class MovementMatcher {
     if (rep !== null) {
       const drop = drive === null ? null : rep.standing.drive - drive;
       const dropOnPicture = onPicture === null ? null : rep.standing.drive - onPicture;
-      rep.samples.push(this.sampleOf(t, drop, measured, rep, feet, raw, heights, this.anklesOf(body)));
+      rep.samples.push(this.sampleOf(t, drop, measured, rep, feet, raw, heights, this.hopping(body)));
       if (drop !== null) rep.lastSeen = t;
       if (drop !== null && drop > this.lowest) {
         this.lowest = drop;
@@ -1241,16 +1273,16 @@ export class MovementMatcher {
         }
         // Read on the move, the next rep stands where the person stood upright between the two (`movingStanding`).
         const origin = this.originOf(this.onTheMove ? (this.movingStanding() ?? rep.standing) : rep.standing);
-        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
+        const next: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
         this.tops = [];
         this.spreads = [];
         const fromOrigin = drive === null ? null : origin.drive - drive;
         this.lowest = fromOrigin ?? Number.NEGATIVE_INFINITY;
         this.lowestAt = t;
-        next.samples.push(this.sampleOf(t, fromOrigin, measured, next, feet, raw, heights, this.anklesOf(body)));
+        next.samples.push(this.sampleOf(t, fromOrigin, measured, next, feet, raw, heights, this.hopping(body)));
         this.rep = next;
         return this.frame(t, fromOrigin, judged);
-      } else if ((t - rep.back >= this.afterMs && !this.waitsOnHidden(rep)) || this.hopped(rep)) {
+      } else if ((this.waited(rep, t, measured) >= this.afterMs && !this.waitsOnHidden(rep)) || this.hopped(rep)) {
         judged = this.judgedAs(this.judge(rep));
         this.rep = null;
       }
@@ -1307,13 +1339,13 @@ export class MovementMatcher {
     if (standing !== null && drive !== null && begun && !this.standsTall() && this.beginsHere(t)) {
       this.outIn3D = null;
       const origin = this.originOf(standing);
-      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
+      const fresh: Rep = { start: t, standing: origin, samples: [], lastSeen: t, back: null, stood: 0, inStart: null, seenAt: [], lost: [], placed: [], before: this.topRest(), narrowest: this.narrowest(), span: this.span(), lead: this.leadBefore(t), leadFrom: this.leadStart(t), top: this.topOf(origin.drive), wayBack: this.beganAfter(t, drive) };
       // The next rep's moment before is its own: never a picture from before this one began (round one).
       this.tops = [];
       this.spreads = [];
       this.lowest = standing.drive - drive;
       this.lowestAt = t;
-      fresh.samples.push(this.sampleOf(t, standing.drive - drive, measured, fresh, feet, raw, heights, this.anklesOf(body)));
+      fresh.samples.push(this.sampleOf(t, standing.drive - drive, measured, fresh, feet, raw, heights, this.hopping(body)));
       this.rep = fresh;
       return this.frame(t, standing.drive - drive, judged);
     }
@@ -1450,7 +1482,7 @@ export class MovementMatcher {
     if (rep === null || last === null) return null;
     this.rep = null;
     if (rep.back === null) return this.heldOut(rep) ? this.frame(last, null, this.judge(rep)) : null;
-    return last - rep.back < this.afterMs ? null : this.frame(last, null, this.judge(rep));
+    return (this.hop === null ? last - rep.back : rep.stood) < this.afterMs ? null : this.frame(last, null, this.judge(rep));
   }
 
   /** A rep still out when the set ends, for a movement whose set may end there (`lastRep`: the sit-up's last sit-up, sat
@@ -1789,7 +1821,7 @@ export class MovementMatcher {
     feet: readonly ({ readonly x: number; readonly y: number } | null)[],
     raw: readonly ({ readonly x: number; readonly y: number } | null)[],
     heights: ReadonlyMap<string, number>,
-    ankles: readonly (number | null)[],
+    hopping: Hopping,
   ): Sample {
     const along = this.feetOf(rep, t, raw);
     if (rep.samples.length === 0) rep.placed = raw.map((p) => p !== null);
@@ -1813,7 +1845,7 @@ export class MovementMatcher {
     const dropEither = hips === null ? null : rep.standing.drive - hips;
     const each: Record<string, readonly (number | null)[]> = {};
     for (const rule of this.movement.rules) if (rule.read.kind === "sink") each[rule.name] = rule.read.measures.map((n) => readingOf(measured, n)?.flat ?? null);
-    return { t, drop, reads, seen, lone, feet: along, form: this.mistakes.map((m) => mistakeReading(m, measured)), turn: turnOf(measured), side, dropEither, each, ankles, poised: this.poisedNow };
+    return { t, drop, reads, seen, lone, feet: along, form: this.mistakes.map((m) => mistakeReading(m, measured)), turn: turnOf(measured), side, dropEither, each, ...hopping, poised: this.poisedNow };
   }
 
   /** The longest break in a rep's readings that decides nothing: `gap`, or one and a half of the rep's own frame step
@@ -1933,14 +1965,16 @@ export class MovementMatcher {
     return most;
   }
 
-  /** Each ankle along "down" on the picture, steadied, for the hop that ends a rep; none for a movement with no hop. */
-  private anklesOf(body: SteadyBody): (number | null)[] {
+  /** Each ankle along "down" on the picture, steadied, and the middle of the hips, for the hop that ends a rep; none for a movement
+   *  with no hop. */
+  private hopping(body: SteadyBody): Hopping {
     const d = this.flatDown;
-    if (this.hop === null) return [];
-    return [KP.left_ankle, KP.right_ankle].map((i) => {
+    if (this.hop === null || d === null) return { ankles: [], hips: null };
+    const along = (i: number): number | null => {
       const p = body.points[i] ?? null;
-      return p === null || d === null ? null : p.x * body.aspect * d[0] + p.y * d[1];
-    });
+      return p === null ? null : p.x * body.aspect * d[0] + p.y * d[1];
+    };
+    return { ankles: [along(KP.left_ankle), along(KP.right_ankle)], hips: mean([along(KP.left_hip), along(KP.right_hip)]) };
   }
 
   /**
@@ -1950,15 +1984,19 @@ export class MovementMatcher {
    * land, never the floor line nor where the feet stood before the rep: a person jumps over a bar, and from a phone half turned the
    * two places lie at two heights on the picture, one nearer the phone. A step over it always leaves one foot down.
    * Only with the person up: back over the line a rep starts at, or in the start position, so the feet hopped in from a plank, the
-   * hands on the floor, are no jump. Where one ankle alone is read (side on, the far leg behind the near one, or behind a plate), only with the shoulders
-   * carried above where the person stood, by more than the shake of standing: a step lifts one foot as high as a jump does, and
-   * carries the body no higher. Null where no picture was read so, or where both feet went unread for longer than a break may be
-   * and no hop was seen: the camera did not see whether they jumped. `lately`: only the hops whose landing the newest pictures may still
-   * show; every one before was looked for whole at the pictures before (`hopped`).
+   * hands on the floor, are no jump. An ankle the camera lost lies between where it was read before and after (`ankleAt`): a
+   * step's standing foot stays down, and never counts as a jump for going unread as the other foot is up (round one H1). Not read on both
+   * sides (Kd's first man, his far foot hidden from before he stands until he lands), the other counts only as far as the hips rose with it,
+   * over their own line from take-off to landing: a jump carries the whole body up, 0.19 m and more of three of Kd's four, and a step
+   * over the bar 0.10 or less as filmed (measured 2026-12-28; the shoulders tell nothing, since somebody bent over straightens them up in
+   * a step). Null, never
+   * short, where the camera may have missed the jump: for longer than a break may be, no ankle was seen to stay down. `lately`: only the
+   * hops whose landing the newest pictures may still show; every one before was looked for whole at the pictures before (`hopped`).
    */
   private hopOf(rep: Rep, lately = false): number | null {
     const size = rep.standing.size;
-    if (!(size > 0)) return null;
+    const line = this.hop?.atLeast;
+    if (!(size > 0) || line === undefined) return null;
     let deepest: Sample | null = null;
     for (const s of rep.samples) if (s.drop !== null && (deepest === null || s.drop > (deepest.drop ?? Number.NEGATIVE_INFINITY))) deepest = s;
     if (deepest === null) return null;
@@ -1970,32 +2008,46 @@ export class MovementMatcher {
     const newest = rep.samples[rep.samples.length - 1]?.t ?? upAt;
     const since = lately ? Math.max(upAt, newest - HOP_SIDE) : upAt;
     const after = rep.samples.filter((s) => s.t > from && s.t >= since - HOP_SIDE);
-    let most: number | null = null;
     // The ground on one side of a hop: the lowest place either ankle was read there (the most along "down"), and when. Of either, since
     // one foot may be read landing where the other was last read in the air (Kd's man in grey, at 15 pictures a second).
-    const ground = (side: readonly Sample[]): { readonly t: number; readonly v: number } | null =>
-      side.reduce<{ readonly t: number; readonly v: number } | null>((m, x) => x.ankles.reduce<{ readonly t: number; readonly v: number } | null>((n, v) => (v === null || (n !== null && n.v >= v) ? n : { t: x.t, v }), m), null);
+    // Only the pictures around the hop are looked at, however long the person rested first.
+    const ground = (i: number, step: 1 | -1): Ground | null => {
+      const at = after[i]?.t ?? 0;
+      let low: Ground | null = null;
+      for (let j = i + step; ; j += step) {
+        const x = after[j];
+        if (x === undefined || Math.abs(x.t - at) > HOP_SIDE) return low;
+        for (const v of x.ankles) if (v !== null && (low === null || v > low.v)) low = { t: x.t, v, hips: x.hips };
+      }
+    };
+    const longest = this.longestBreak(rep);
     // Up, or still up where the shoulders themselves go unread for a picture (a fast blurred turn in the air).
     let was = since - HOP_SIDE > upAt;
     const up = after.map((s) => (was = s.drop === null ? was : isUp(s)));
+    let most: number | null = null;
+    // When an ankle was last seen to be down, too low for a jump: with none for longer than a break, the jump may have been missed.
+    let down = upAt;
+    let missed = false;
     for (const [i, s] of after.entries()) {
-      if (up[i] !== true || s.t < since) continue;
-      const seen = s.ankles.flatMap((v) => (v === null ? [] : [v]));
-      const alone = seen.length === 1;
-      if (seen.length === 0 || (alone && (s.drop === null || s.drop > -this.stillBy))) continue;
-      const left = ground(after.filter((x) => x.t < s.t && s.t - x.t <= HOP_SIDE));
-      const lands = ground(after.filter((x) => x.t > s.t && x.t - s.t <= HOP_SIDE));
-      if (left === null || lands === null) continue;
-      const line = left.v + ((lands.v - left.v) * (s.t - left.t)) / (lands.t - left.t);
-      most = Math.max(most ?? 0, (line - Math.max(...seen)) / size);
+      if (s.t < since) continue;
+      const left = ground(i, -1);
+      const lands = ground(i, 1);
+      const near = left ?? lands;
+      const floor = left !== null && lands !== null ? left.v + ((lands.v - left.v) * (s.t - left.t)) / (lands.t - left.t) : near?.v;
+      const feet = [0, 1].map((k) => ankleAt(after, i, k, HOP_SIDE));
+      const rise = (v: number): number => (floor === undefined ? Number.POSITIVE_INFINITY : (floor - v) / size);
+      if (up[i] === true && left !== null && lands !== null) {
+        const rises = feet.flatMap((a) => (a === null ? [] : [rise(a.v)]));
+        const [a, b] = [left.hips, lands.hips];
+        if (rises.length === 1) rises.push(s.hips === null || a === null || b === null ? 0 : (a + ((b - a) * (s.t - left.t)) / (lands.t - left.t) - s.hips) / size);
+        if (rises.length === 2) most = Math.max(most ?? 0, Math.min(...rises));
+      }
+      if (s.t - down > longest) missed = true;
+      if (feet.some((a) => a !== null && a.gap <= longest && rise(a.v) < line)) down = s.t;
     }
-    if (lately || most === null || most >= (this.hop?.atLeast ?? 0)) return most;
-    // Short of the line only where the feet were watched all the while, from when the person was up: Kd's man in grey, his legs unread
-    // for a moment as he landed from a proper jump, was told to jump over the bar at 15 and 8 pictures a second.
-    const last = after[after.length - 1]?.t ?? upAt;
-    const marks = [upAt, ...after.flatMap((s) => (s.t >= upAt && s.ankles.some((v) => v !== null) ? [s.t] : [])), last];
-    const longest = this.longestBreak(rep);
-    return marks.some((t, k) => k > 0 && t - (marks[k - 1] ?? t) > longest) ? null : most;
+    if (lately || most === null || most >= line) return most;
+    // Kd's man in grey, his legs unread for a moment as he landed from a proper jump, was told to jump over the bar at 15 and 8 pictures a second.
+    return missed ? null : most;
   }
 
   /** The hop that ends the rep has been seen, up and down again: the rep is judged now, never at the end of its moment (a person
@@ -2005,6 +2057,17 @@ export class MovementMatcher {
     const line = this.hop?.atLeast;
     if (this.hop === null || line === undefined || !Number.isFinite(line) || this.deepest(rep) < this.depth) return false;
     return (this.hopOf(rep, true) ?? 0) >= line;
+  }
+
+  /** How much of the moment after a rep has gone by, ms: all of the time since the drive came back, or, before a hop, only what the
+   *  person has stood up in it (`Movement.after.standing`). Tired, they rest bent over with their hands on their knees for as long as
+   *  they need, then jump, and were told to jump 3 s into it, their burpee lost (54u, round one H2). */
+  private waited(rep: Rep, t: number, measured: MeasuredBody): number {
+    const standing = this.movement.after?.standing;
+    if (standing === undefined) return t - (rep.back ?? t);
+    const before = rep.samples[rep.samples.length - 2]?.t ?? t;
+    if (standing.every((c) => this.holds(c, measured))) rep.stood += t - before;
+    return rep.stood;
   }
 
   /** Whether a rule the camera must see over the whole rep has no reading in the rep's newest frame, the break no

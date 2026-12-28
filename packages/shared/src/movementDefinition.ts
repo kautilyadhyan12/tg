@@ -289,8 +289,10 @@ const said = z
  *  phone places, and proper people's reps span a fivefold range of time. */
 export const movementQualitySchema = z
   .object({
-    /** A rep that went at least 1 less `room` of the set's own best way loses nothing. */
-    range: z.object({ room: z.number().positive().max(0.4), from }).strict(),
+    /** A rep that went at least 1 less `room` of the set's own best way loses nothing. `met`: the count rule that is the movement's
+     *  whole way, so every counted rep went all of it and none loses anything (54u: a burpee counts only with the chest on the floor,
+     *  and how low its shoulders lie on the picture beside another's says where the phone stands, never how far the person went). */
+    range: z.object({ room: z.number().positive().max(0.4), met: z.string().min(1).max(60).optional(), from }).strict(),
     /** The other end of the same range (65k): a rep that came at least 1 less `room` of the way back to where the set's first reps
      *  did (the arms straightened, the person stood up) loses nothing. `said` and `next`: how it fell short, and what to do about
      *  it. Null where no proper video shows how nearly alike good reps come back: then nothing is asked of it. */
@@ -359,8 +361,9 @@ export const movementSchema = z
      *  0.4 s, where a jump from the top shows). 54s-ii, a thruster: its press straightens the elbows overhead 0.13 to 0.47 s
      *  after its squat is back up, and up to twice that done twice as slowly, so it reads a second and its count comes as
      *  the bar locks out. A movement that ends in a hop (54u) is judged as soon as the hop is seen, so its moment is only how
-     *  long the person may stand before it. */
-    after: z.object({ ms: z.number().int().min(400).max(4000), from }).strict().optional(),
+     *  long the person may stand before it: only while each condition of `standing` is read, one bent over with their hands on
+     *  their knees being at rest still. */
+    after: z.object({ ms: z.number().int().min(400).max(8000), standing: z.array(movementReadySchema).min(1).max(3).optional(), from }).strict().optional(),
     /** The longest a rep may take before it is another movement, ms: left out, the matcher's own (`MatchLimits.longest`, 15 s).
      *  54t-ii, a clean and jerk: the bar pulled from the floor, held on the shoulders while the lifter stands and sets for the
      *  jerk, driven overhead, held there and lowered back to the floor, 7.7 to 13.2 s on Kd's three, the longest with the bar
@@ -406,6 +409,9 @@ export const movementSchema = z
   .refine((m) => m.quality.steady.every((s) => m.rules.some((r) => r.name === s.rule && r.role === "match" && r.at === "rep" && r.atMost !== undefined && ["change", "travel", "lift"].includes(r.read.kind))), {
     message: "what is compared for staying still is one of the movement's own rules on what stays still over the whole rep",
   })
+  .refine((m) => m.quality.range.met === undefined || m.rules.some((r) => r.name === m.quality.range.met && r.role === "count" && r.read.kind !== "drop"), {
+    message: "a rep's whole way is one of the movement's own count rules, not how far the drive went",
+  })
   .refine((m) => m.drive.begins === undefined || m.drive.read === "either", { message: "a rep begins in 3D only where the drive is read there" })
   .refine((m) => (m.counting === "one side at a time") === (m.side !== undefined), { message: "a movement counted one side at a time, and only it, says how a rep's side is told" })
   .refine((m) => (m.counting === "jump") === m.rules.some((r) => r.read.kind === "lift" && r.atLeast !== undefined), {
@@ -415,6 +421,7 @@ export const movementSchema = z
     message: "a jump movement does not also ask that the feet stay down",
   })
   .refine((m) => m.after === undefined || m.after.ms <= 1500 || m.rules.some((r) => r.read.kind === "hop"), { message: "only a movement that ends in a hop waits longer than 1.5 s after a rep" })
+  .refine((m) => (m.after?.standing !== undefined) === m.rules.some((r) => r.read.kind === "hop"), { message: "a movement that ends in a hop, and only it, says what standing before it is" })
   .refine((m) => new Set(m.rules.map((r) => r.name)).size === m.rules.length, { message: "every rule has its own name" })
   .refine((m) => m.rules.filter((r) => r.read.kind === "drop" && r.role === "count").length === 1, {
     message: "a rep movement has exactly one count rule on how far the drive goes",

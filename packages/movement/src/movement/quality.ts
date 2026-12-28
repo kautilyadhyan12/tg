@@ -5,7 +5,7 @@
 // 95 degrees of range from two phone places, and proper people's reps span a fivefold range of time. Four parts, and a rep's
 // score is its lowest:
 //   - range: did it go as far as the set's first reps, and come back as far (the arms straightened, the person stood up): the lower
-//     of the two;
+//     of the two; whole for every rep where the count itself asks the whole way (`range.met`, the burpee's chest on the floor);
 //   - tempo: was it rushed against the set's own pace, its first reps' above all (a slow rep never loses anything);
 //   - stability: did what stays still stay as still as in the first reps; no part of it where the camera reads nothing of the
 //     movement that stays still steadily enough to compare;
@@ -243,7 +243,7 @@ export function qualityOf(judged: readonly RepResult[], movement: Movement): Set
   const compared = new Map<RepResult, Compared>();
   for (const key of new Set(both.map(alike))) {
     const same = both.filter((r) => alike(r) === key);
-    const depths = depthsOf(same, depthRule);
+    const depths = range.met === undefined ? depthsOf(same, depthRule) : same.map((r) => (r.drive.furthestSeen ? 1 : null));
     const backs = backsOf(same, depthRule, came);
     const moved = movedOf(same, movement, steady);
     same.forEach((r, k) => {

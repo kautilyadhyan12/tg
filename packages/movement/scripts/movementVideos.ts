@@ -5036,7 +5036,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       burpee: {
         replayOpen: {
           replays: ["8 a second"],
-          why: "54u: at 8 pictures a second his third jump, 5.8 to 6.1 s, turning fast in the air, is given in two pictures and reads 0.14 m against 0.16, and he is told to jump: 3 of 4. On the phone's own reading all four count at 8 a second too. A small, blurred picture (416 across), the worst of the four; for a sharper video of a fast burpee.",
+          why: "54u: at 8 pictures a second his third jump, 5.8 to 6.1 s, turning fast in the air, is given in two pictures and reads 0.14 m against 0.16, his feet not seen for long enough to say so, and he is told to keep his whole body in view: 3 of 4. At 12 a second, begun on another picture, one is lost in 2 of 8 starts (round one, L1). On the phone's own reading all four count at 8 to 18 a second. A small, blurred picture (416 across), the worst of the four; for a sharper video of a fast burpee.",
         },
       },
     },

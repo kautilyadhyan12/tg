@@ -7,14 +7,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KP, movementSchema, type MovementFrame } from "@app/shared/movement";
-import { BODY_MEASURES, CAMERA_SETTINGS, CameraSet, OnePerson, PERSON_LIMITS, lookAt } from "../src/index.js";
+import { BODY_MEASURES, CAMERA_SETTINGS, CameraSet, OnePerson, PERSON_LIMITS, lookAt, qualityOf } from "../src/index.js";
 import { MOVEMENTS, proofVideos, readExercise, readMovement, runMovement, seedOf, withLeadIn } from "../scripts/movementCheck.js";
 import { runOf } from "../scripts/measureCheck.js";
 import { MOVEMENT_VIDEOS } from "../scripts/movementVideos.js";
-import { REPLAYS } from "../scripts/replays.js";
+import { FLOOR_LENS, REPLAYS, onTheFloor } from "../scripts/replays.js";
 import { saidOf, speaking } from "../scripts/coachCheck.js";
-import { JUMPS, plankOnly, steppedOver } from "./helpers/burpees.js";
-import { turnedBy } from "./helpers/shakenAndTurned.js";
+import { JUMPS, plankOnly, standingFootHidden, steppedOver } from "./helpers/burpees.js";
+import { phoneFrames, turnedBy } from "./helpers/shakenAndTurned.js";
 
 const BURPEE = readMovement("burpee");
 const FILE = readExercise("bar_facing_burpee", BURPEE);
@@ -75,6 +75,27 @@ describe("what no video shows, drawn onto the real ones", () => {
     }
   });
 
+  // Round one, H1: with one ankle read, a person bent over between two burpees had only to stand up to step across.
+  it.each(DRAWN.map(([name, v, jumps]) => [name, v, jumps] as const))("%s stepped over, the standing foot lost for up to 0.4 s, as filmed and from the floor, on both readings: never counted", (name, v, jumps) => {
+    if (v === undefined) throw new Error(name);
+    const phone = phoneFrames(v.entry);
+    if (phone === null) throw new Error(`the phone has not read ${name}`);
+    for (const frames of [v.video.frames, phone]) {
+      const step = steppedOver(frames, jumps, 0);
+      const rows = [
+        ...[100, 200, 400].map((ms) => [`${String(ms)} ms`, standingFootHidden(step, jumps, ms)] as const),
+        ...[6.4, 10, 12.6, 14, 15].map((lean) => [`from the floor at ${String(lean)}`, onTheFloor(FLOOR_LENS, lean)(step)] as const),
+        ...[100, 200].map((ms) => [`from the floor, ${String(ms)} ms`, onTheFloor(FLOOR_LENS, 14)(standingFootHidden(step, jumps, ms))] as const),
+      ];
+      expect(rows.flatMap(([what, f]) => { const { count, reps } = run(v, f); return count === 0 && told(reps).length > 0 && told(reps).every((w) => w === JUMP || w === WHOLE) ? [] : [[what, count, told(reps)]]; })).toEqual([]);
+    }
+  });
+
+  it.each(DRAWN.map(([name, v, jumps]) => [name, v, jumps] as const))("%s, the far foot lost for up to 0.4 s in each real jump: every one counts, and nothing is said", (name, v, jumps) => {
+    if (v === undefined) throw new Error(name);
+    expect([100, 200, 400].map((ms) => { const { count, reps } = run(v, standingFootHidden(v.video.frames, jumps, ms)); return [count, told(reps)]; })).toEqual([100, 200, 400].map(() => [v.entry.reps, []]));
+  });
+
   it("a jump six tenths as high still counts, every one, and nothing is said", () => {
     for (const [name, v, jumps] of DRAWN) {
       if (v === undefined) throw new Error(name);
@@ -86,7 +107,7 @@ describe("what no video shows, drawn onto the real ones", () => {
   it.each([
     [1, 1],
     [3, 1],
-  ])("video %i, stopped in the plank in %i of its burpees: that one is not counted, and told to lower the chest", (n, planks) => {
+  ])("video %i, stopped in the plank in %i of its burpees, the one whose plank the pictures show: that one is not counted, and told to lower the chest", (n, planks) => {
     const v = video(n);
     const { count, reps } = run(v, plankOnly(v.video.frames));
     expect([count, told(reps)]).toEqual([(v.entry.reps ?? 0) - planks, Array.from({ length: planks }, () => CHEST)]);
@@ -106,10 +127,11 @@ describe("what no video shows, drawn onto the real ones", () => {
 });
 
 describe("when the count comes: as they land, and a rest before the jump is waited for", () => {
-  /** The picture at `at` seconds held for `ms` more. */
-  const rest = (frames: readonly MovementFrame[], at: number, ms: number): MovementFrame[] => {
+  /** The picture at `at` seconds, or the one at `as`, held there for `ms` more. */
+  const rest = (frames: readonly MovementFrame[], at: number, ms: number, as = at): MovementFrame[] => {
     const i = frames.findIndex((f) => f.t >= at * 1000);
-    const still = frames[i];
+    const [now, held] = [frames[i], frames.find((f) => f.t >= as * 1000)];
+    const still = now === undefined || held === undefined ? undefined : { ...held, t: now.t };
     if (still === undefined) throw new Error("no picture there");
     const n = Math.round(ms / 33.3);
     return [...frames.slice(0, i), ...Array.from({ length: n }, (_, k) => ({ ...still, t: still.t + k * 33.3 })), ...frames.slice(i).map((f) => ({ ...f, t: f.t + n * 33.3 }))];
@@ -129,15 +151,44 @@ describe("when the count comes: as they land, and a rest before the jump is wait
     });
   });
 
-  it("two seconds of rest, stood up, before the jump: it counts", () => {
-    const v = video(4);
-    expect([run(v, rest(v.video.frames, 2.4, 2000)).count, told(run(v, rest(v.video.frames, 2.4, 2000)).reps)]).toEqual([2, []]);
+  // Round one, H2: the wait ran while they rested bent over, and a tired person's jump came after it was over.
+  it.each([
+    [1, 6.2],
+    [1, 10],
+    [2, 3.7],
+    [2, 5.6],
+    [3, 8.35],
+    [4, 7.05],
+    [4, 7.3],
+  ])("video %i, a rest bent over from %d s, 1 to 20 seconds of it, then the jump: every burpee counts, and nothing is said", (n, at) => {
+    const v = video(n);
+    const rests = [1, 3, 4, 6, 10, 20];
+    expect(rests.map((s) => { const { count, reps } = run(v, rest(v.video.frames, at, s * 1000)); return [s, count, told(reps)]; })).toEqual(rests.map((s) => [s, v.entry.reps, []]));
   });
 
-  it("six seconds of standing there: told to jump, once", () => {
+  // He stands upright where he will jump from as the video begins: that picture held, once he is up again.
+  it("a rest stood upright, up to seven seconds, then the jump: it counts", () => {
     const v = video(4);
-    const { count, reps } = run(v, rest(v.video.frames, 2.4, 6000));
+    expect([2, 4, 7].map((s) => { const { count, reps } = run(v, rest(v.video.frames, 2.4, s * 1000, 0.2)); return [count, told(reps)]; })).toEqual([2, 4, 7].map(() => [2, []]));
+  });
+
+  it("ten seconds of standing there: told to jump, once", () => {
+    const v = video(4);
+    const { count, reps } = run(v, rest(v.video.frames, 2.4, 10000, 0.2));
     expect([count, told(reps)]).toEqual([1, [JUMP]]);
+  });
+});
+
+// Round one, H4: a counted burpee has had the chest on the floor, and the report told a member to lower it there, their shoulders a
+// little higher on the picture that time.
+describe("the form report: every counted burpee went the whole way", () => {
+  it("each has all of its range, the phone up to 24 degrees round, on both readings; held against each other by the picture, one had not", () => {
+    const byPicture = movementSchema.parse({ ...BURPEE, quality: { ...BURPEE.quality, range: { room: BURPEE.quality.range.room, from: "Drawn." } } });
+    const ranges = (movement: typeof BURPEE): number[] =>
+      VIDEOS.flatMap((v) => [v.video.frames, phoneFrames(v.entry) ?? []].flatMap((frames) => [-24, 0, 24].flatMap((d) => qualityOf(run(v, d === 0 ? frames : turnedBy(frames, d)).reps, movement).reps.map((q) => q.range))));
+    expect(ranges(BURPEE).filter((x) => x !== 100)).toEqual([]);
+    expect(ranges(BURPEE).length).toBe(11 * 2 * 3);
+    expect(ranges(byPicture).some((x) => x < 95)).toBe(true);
   });
 });
 
@@ -156,7 +207,49 @@ describe("a person who travels is found again where they have been (`travels`)",
     expect([counts(BURPEE), counts(stays)]).toEqual([["8 a second: 3", "passer-by: 3"], ["8 a second: 3", "passer-by: 3", "faster: 1", "twice as slow: 2"]]);
   });
 
-  it("the places are theirs for 3 s after they were last seen, and only for a movement that travels", () => {
+  /** The set played with the burpee's file, then these pictures: how many counted, and whether anybody was the member once it was over. */
+  const after = (movement: typeof BURPEE, more: (end: number) => readonly MovementFrame[]): readonly [count: number, taken: boolean] => {
+    const lead = withLeadIn(video(4).video).frames;
+    const end = lead.at(-1)?.t ?? 0;
+    const set = new CameraSet({ movement, exercise: null }, CAMERA_SETTINGS);
+    let count = 0;
+    let taken = false;
+    for (const f of [...lead, ...more(end)]) {
+      const now = set.next(f);
+      if (now.match?.rep?.verdict === "counted") count++;
+      if (f.t > end + 200 && now.person.status === "person") taken = true;
+    }
+    return [count, taken];
+  };
+  const SEEN = withLeadIn(video(4).video).frames;
+  const SIZE = SEEN.map((f) => { const p = f.people[0]; const l = p === undefined ? null : lookAt(p, f.aspect, f.t); return l?.size ?? 0; }).sort((a, b) => a - b)[Math.floor(SEEN.length / 2)] ?? 0;
+  /** These pictures, the person in them `metres` further along, from `t` on. */
+  const aside = (frames: readonly MovementFrame[], metres: number, t: number): MovementFrame[] =>
+    frames.map((f) => ({ ...f, t: f.t - (frames[0]?.t ?? 0) + t, people: f.people.map((p) => ({ ...p, points: p.points.map(([x, y, z, vis, pr]): (typeof p.points)[number] => [x + (metres * SIZE) / f.aspect, y, z, vis, pr]) })) }));
+  const pictures = (from: number, to: number, of: (t: number) => MovementFrame): MovementFrame[] => Array.from({ length: Math.max(0, Math.round((to - from) / 33.3)) }, (_, k) => of(from + k * 33.3));
+  const [standing, last] = [SEEN[3], SEEN.at(-1)];
+  if (standing === undefined || last === undefined) throw new Error("no picture");
+  const nobody = (from: number, to: number): MovementFrame[] => pictures(from, to, (t) => ({ ...standing, t, people: [] }));
+
+  // Round one, H3: the ground a member had covered stayed theirs for ever, and whoever stood on it 3 s was them.
+  it.each([0.5, 5, 60])("the member gone %d s, somebody else does burpees two strides along: they are never the member, and nothing of theirs counts", (gone) => {
+    const others = (end: number): MovementFrame[] => [...nobody(end + 33, end + gone * 1000), ...aside(SEEN, 2.2, end + gone * 1000 + 33)];
+    expect([after(BURPEE, others), after(stays, others)]).toEqual([[2, false], [2, false]]);
+  });
+
+  it("a stranger seen on that ground for one picture, then nobody for 20 s, then somebody there: never the member", () => {
+    const strangers = (end: number): MovementFrame[] => [...nobody(end + 33, end + 4000), ...aside([standing], 2, end + 4000), ...nobody(end + 4033, end + 24000), ...pictures(end + 24000, end + 30000, (t) => aside([standing], 2, t)[0] ?? standing)];
+    expect(after(BURPEE, strangers)).toEqual([2, false]);
+  });
+
+  it.each([0.8, -0.8, 1, -1, 1.4])("somebody walks past at %d m/s as the member goes out of sight: never the member", (speed) => {
+    const home = (last.people[0]?.points[KP.left_hip]?.[0] ?? 0) - (standing.people[0]?.points[KP.left_hip]?.[0] ?? 0);
+    const from = (home * last.aspect) / SIZE - Math.sign(speed) * 3;
+    const walk = (end: number): MovementFrame[] => pictures(end + 33, end + 33 + (6000 / Math.abs(speed)), (t) => aside([standing], from + (speed * (t - end)) / 1000, t)[0] ?? standing);
+    expect([after(BURPEE, walk), after(stays, walk)]).toEqual([[2, false], [2, false]]);
+  });
+
+  it("the ground is theirs for a picture or two after they were last seen, and only for a movement that travels", () => {
     const frames = video(4).video.frames;
     // The set counts as he lands on the far side, 2.9 s; he lies there at 5.2, and is back on the near side by 9.2, where he is lost. The
     // body found next lies where he lay at 5.2, over a stride from where he stood as it counted and from where he was last seen.
@@ -170,44 +263,7 @@ describe("a person who travels is found again where they have been (`travels`)",
       }
       return lock.next({ ...lying, t: (frames.at(-1)?.t ?? 0) + gap }).status;
     };
-    expect([found(10_000, 500), found(10_000, 3100), found(0, 500)]).toEqual(["person", "other", "other"]);
-  });
-
-  // The phone 30 degrees further round, his misread turn throws his size past the room: he is held as another, and in a burpee nobody
-  // stands 3 s in one place to be themselves again.
-  it("held as another after a misread turn, he is himself again once he has kept 3 s to the ground he was covering; without it, never", () => {
-    const v = video(2);
-    const frames = turnedBy(v.video.frames, 30);
-    const back = (movement: typeof BURPEE): number | null => {
-      const lead = withLeadIn({ ...v.video, frames });
-      const on = (lead.frames[0]?.t ?? 0) + 1000 - (v.video.frames[0]?.t ?? 0);
-      const set = new CameraSet({ movement, exercise: null }, CAMERA_SETTINGS);
-      const seen = lead.frames.map((f) => ({ t: (f.t - on) / 1000, status: set.next(f).person.status }));
-      const lost = seen.find((x) => x.t > 6 && x.status === "other")?.t;
-      if (lost === undefined) throw new Error("he was never held");
-      const again = seen.find((x) => x.t > lost && x.status === "person")?.t;
-      return again === undefined ? null : Math.round((again - lost) * 10) / 10;
-    };
-    expect([back(BURPEE), back(stays)]).toEqual([3.1, null]);
-  });
-
-  it("a stranger a stride and a half outside everywhere he has been is never him", () => {
-    const v = video(4);
-    const lock = new OnePerson(PERSON_LIMITS, 10_000);
-    const seen = v.video.frames.filter((f) => f.t <= 5300);
-    for (const f of seen) {
-      lock.next(f);
-      if (f.t < 40) lock.confirm();
-    }
-    const last = seen.at(-1);
-    const person = last?.people[0];
-    if (last === undefined || person === undefined) throw new Error("no picture");
-    const looks = seen.flatMap((f) => { const p = f.people[0]; const l = p === undefined ? null : lookAt(p, f.aspect, f.t); return l === null ? [] : [l]; });
-    const [left, size] = [Math.min(...looks.map((l) => l.middle[0])), Math.max(...looks.map((l) => l.size))];
-    const middle = looks.at(-1)?.middle[0] ?? 0;
-    const shift = (left - 1.5 * size - middle) / last.aspect;
-    const stranger = { ...last, t: last.t + 400, people: [{ ...person, points: person.points.map(([x, y, z, vis, pr]): (typeof person.points)[number] => [x + shift, y, z, vis, pr]) }] };
-    expect(lock.next(stranger).status).toBe("other");
+    expect([found(10_000, 200), found(10_000, 400), found(1_000, 200), found(0, 200)]).toEqual(["person", "other", "other", "other"]);
   });
 });
 
@@ -263,6 +319,18 @@ describe("what a movement file may say of a hop, of a rule told however little w
     expect(ok({ ...BURPEE, travels: { ms: 500, from: "x" } })).toBe(false);
     expect(ok({ ...BURPEE, travels: { ms: 20_000, from: "x" } })).toBe(false);
   });
+
+  it("a movement that ends in a hop, and only it, says what standing before it is", () => {
+    expect(ok({ ...BURPEE, after: { ms: 8000, from: "x" } })).toBe(false);
+    const squat = readMovement("squat");
+    expect(ok({ ...squat, after: { ms: 1000, from: "x" } })).toBe(true);
+    expect(ok({ ...squat, after: { ms: 1000, standing: BURPEE.after?.standing, from: "x" } })).toBe(false);
+  });
+
+  it("a rep's whole way is one of the movement's own count rules, never how far the drive went nor a rule it has not", () => {
+    const met = (rule: string) => ok({ ...BURPEE, quality: { ...BURPEE.quality, range: { ...BURPEE.quality.range, met: rule } } });
+    expect(["chest down", "depth", "legs back", "no such rule"].map(met)).toEqual([true, false, false, false]);
+  });
 });
 
 // A file not yet on master keeps its first version through the job that makes it (no saved set has named it): from its merge on, any
@@ -271,6 +339,6 @@ describe("the camera file's version, which a saved set names, is raised whenever
   const text = (path: string): string => readFileSync(join(import.meta.dirname, "..", path), "utf8").replace(/\r\n/g, "\n");
   it("bar_facing_burpee on the burpee: its file and its movement's are what version 1 was made from", () => {
     const made = createHash("sha256").update(text("exercises/bar_facing_burpee.json")).update(text("movements/burpee.json")).digest("hex");
-    expect([FILE.version, made]).toEqual([1, "61757e16eee3b05c43f8ff06c66580ae21afa9996a5887b8adbac3aff6aae648"]);
+    expect([FILE.version, made]).toEqual([1, "c571f308a20fdb91366d3aba07f93924f2698147368ab0d012755de948d12ae4"]);
   });
 });

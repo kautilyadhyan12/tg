@@ -604,7 +604,7 @@ const overHands: Of = (s) => {
  * an upright phone's picture lies down with their feet out of the side of it: in Kd's Bar-Facing Burpee1 and 2 no height is given at
  * the bottom of some of the burpees, where the shoulders themselves are read in every picture. And the shoulders, not the hips, say how
  * low a person went: with the hands on the floor and the hips up they are as low as in a push-up's start. And the shoulders over the
- * hands: 0.05 to 0.25 lying with the chest on the floor on Kd's four people's burpees, 0.6 and more with the arms straight either
+ * hands: 0.05 to 0.26 lying with the chest on the floor on Kd's four people's burpees, 0.6 and more with the arms straight either
  * side of it (measured 2026-12-28).
  */
 const PICTURE_DEFS = [
