@@ -11,6 +11,7 @@ import {
   razorpayBillOwed,
 } from '../../pages/console/billingView';
 import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
+import { intoView } from './intoView';
 
 // A GYM'S PLAN PAID THROUGH RAZORPAY, MANAGED FROM THE CONSOLE (ROADMAP Stage 3 item 1d-ii).
 // Pay now opens Razorpay's own page for the oldest bill owed; Update payment method opens
@@ -204,6 +205,7 @@ export default function RazorpayPlanActions({ org, cancel = false, openTab = () 
           role="group"
           aria-label={box.title}
           data-testid="cancel-box"
+          ref={intoView}
         >
           <div className="c-s15 c-w6 c-t1">
             {box.title}

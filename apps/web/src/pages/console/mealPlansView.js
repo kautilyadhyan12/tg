@@ -186,7 +186,7 @@ export function allergensLine(food) {
 export const PLAN_WORDS = {
   pageSub: (words) => `Plans you write once and give to your ${words.people}.`,
   refused: 'Only the owner, and staff the owner has given Write fitness plans on the Staff page, can open Fitness plans.',
-  none: 'No meal plans yet. Write your first one with New meal plan.',
+  none: 'No meal plans yet. Write the meals for each day once, then give the plan to one person or to everyone.',
   created: (name) => `${name} is ready. Add its meals, a day at a time.`,
   renamed: 'Name saved.',
   deleted: (name) => `${name} was deleted.`,

@@ -3,6 +3,7 @@ import { Check, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { LEAD_FILE_CHANGED_ERROR, LEAD_FILE_PERMISSION_WORDS, LEAD_FILE_WORDS, MEMBER_FILE_MAX_BYTES, leadFileRefusalWords } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
+import PickList from '../../components/console/PickList';
 import SentencePlace from '../../components/console/SentencePlace';
 import { bytesToBase64 } from './memberListView';
 import {
@@ -62,7 +63,7 @@ function ShortList({ items, render, testId }) {
  *  holds, and what it is saved as. */
 function Columns({ preview, mapping, onChange, disabled }) {
   return (
-    <div className="c-card overflow-hidden" style={{ background: 'var(--sheet)' }} data-testid="lead-file-columns">
+    <div className="c-card" style={{ background: 'var(--sheet)' }} data-testid="lead-file-columns">
       <p className="c-s14 c-t2 px-4 pt-3 md:px-5">Choose what each column in your file is. Nothing is saved until you add the leads.</p>
       <div className="c-th hidden md:grid grid-cols-[1fr_1fr_200px] gap-4 px-5 pt-3 pb-2">
         <span>Column in your file</span>
@@ -80,20 +81,13 @@ function Columns({ preview, mapping, onChange, disabled }) {
           >
             <span className="c-s14 c-w6 c-t1 c-ell">{columnName(column)}</span>
             <span className="c-s14 c-t2 c-ell">{exampleLine(column)}</span>
-            <select
-              aria-label={`What ${columnName(column)} holds`}
+            <PickList
+              label={`What ${columnName(column)} holds`}
+              options={['', ...COLUMN_ROLES].map((role) => ({ value: role, label: roleWord(role) }))}
               value={roleOf(mapping, column.index)}
-              onChange={(e) => onChange(column.index, e.target.value)}
+              onChange={(role) => onChange(column.index, role)}
               disabled={disabled}
-              className="c-input"
-            >
-              <option value="">{roleWord('')}</option>
-              {COLUMN_ROLES.map((role) => (
-                <option key={role} value={role}>
-                  {roleWord(role)}
-                </option>
-              ))}
-            </select>
+            />
           </li>
         ))}
       </ul>

@@ -5,6 +5,7 @@ import { orgService, errorCode, errorText, selectionChanged } from '../../api/or
 import { Names } from './MemberListRemove';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
 import { selectedWords, tagBoxWords, tagDoneLine, tagHolders } from './memberListPeople';
+import { intoView } from '../../components/console/intoView';
 
 // TAGS ON THE MEMBERS LIST (spec Part 3 §18.13; ROADMAP 5d-ii). Two boxes, each in the
 // middle on a computer and from the bottom on a phone:
@@ -379,7 +380,7 @@ export function MemberTagsManage({ gymId, gymTags, words, readOnly, onChanged, o
                 </form>
               ) : null}
               {mine === 'delete' ? (
-                <div className="c-callout flex-col items-start gap-3" data-testid="tags-delete-ask">
+                <div className="c-callout flex-col items-start gap-3" data-testid="tags-delete-ask" ref={intoView}>
                   <p className="c-s15 c-w6 c-t1">
                     {tag.people + tag.pastPeople === 0 ? `Delete “${tag.name}”? Nobody has it.` : `Delete “${tag.name}”? It comes off ${tagHolders(tag, words)}. They stay on your list.`}
                   </p>

@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from './useConsoleOrg';
 import { useSectionLink } from './useSectionLink';
 import { useAttention } from './useAttention';
+import ZoneNow from '../../components/console/ZoneNow';
 import { useCameBack } from './useCameBack';
 import { PLAN_SECTION, canOpenPlace, placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
@@ -586,7 +587,7 @@ export default function Overview() {
             <h2 className="c-h2 pb-1">Details</h2>
             {/* What its own prices are in; what KWAZO is paid in is beside its plans. */}
             {currency !== null ? <Fact label="Currency" value={currency} /> : null}
-            <Fact label="Time zone" value={org.timezone} />
+            <Fact label="Time zone" value={<ZoneNow zone={org.timezone} />} />
             <Fact label="Your role" value={roleLabel(org.staffRole, org.orgType, org.coOwner)} />
           </section>
         </div>

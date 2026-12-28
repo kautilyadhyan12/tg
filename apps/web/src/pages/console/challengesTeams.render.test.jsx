@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { offeredSubjects } from '@app/shared';
 import { closureDateLabel } from './hoursView';
 import { sentChallenge } from '../../components/gym/__fixtures__/sentChallenge';
+import { linesOf, pickLine } from '../../test-pickers';
 
 const svc = { list: vi.fn(), subjects: vi.fn(), board: vi.fn(), add: vi.fn(), change: vi.fn(), setCancelled: vi.fn(), setScores: vi.fn(), setTeamPeople: vi.fn() };
 const orgApi = { getMine: vi.fn() };
@@ -285,7 +286,8 @@ describe('putting people in teams', () => {
     await screen.findByTestId('challenge-board');
     return within(screen.getByTestId('challenge-detail').closest('.c-page'));
   };
-  const move = (board, name, teamId) => fireEvent.change(board.getByLabelText(`${name}: team`), { target: { value: teamId ?? '' } });
+  const TEAM_NAMES = { [RED]: 'Red Team', [BLUE]: 'Blue Team' };
+  const move = (board, name, teamId) => pickLine(`${name}: team`, teamId === null ? 'No team' : TEAM_NAMES[teamId], board);
 
   it('reading the board, each person carries their team; no box to pick one', async () => {
     svc.list.mockResolvedValue(listOf([challenge('a', 'October Week')]));
@@ -313,7 +315,7 @@ describe('putting people in teams', () => {
       ['Chen Wu: team', BLUE],
       ['Dev Shah: team', ''],
     ]);
-    expect(within(board.getByLabelText('Asha Rao: team')).getAllByRole('option').map((o) => o.textContent)).toEqual(['No team', 'Red Team', 'Blue Team']);
+    expect(linesOf('Asha Rao: team', board)).toEqual(['No team', 'Red Team', 'Blue Team']);
 
     // Nothing moved: said, no box, nothing sent.
     fireEvent.click(board.getByRole('button', { name: 'Save teams' }));
@@ -546,8 +548,11 @@ describe('round one', () => {
     const board = await openedBoard();
     const pickers = () => board.getAllByRole('combobox');
     await waitFor(() => expect(pickers()).toHaveLength(3));
-    fireEvent.change(pickers()[0], { target: { value: RED } });
-    fireEvent.change(pickers()[1], { target: { value: RED } });
+    for (const picker of pickers().slice(0, 2)) {
+      fireEvent.click(picker);
+      fireEvent.click(screen.getByRole('option', { name: 'Red Team' }));
+    }
+    expect(pickers().map((picker) => picker.value)).toEqual([RED, RED, '']);
     // The read before the box is held: until it answers, the pickers are off.
     let answer;
     svc.board.mockImplementation(() => new Promise((resolve) => (answer = () => resolve(boardOf(rows)))));

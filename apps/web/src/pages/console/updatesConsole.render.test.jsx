@@ -142,7 +142,7 @@ describe('the page', () => {
   it('says there are no posts yet, and says a failed read failed', async () => {
     open();
     expect(await screen.findByText('No posts yet.')).toBeTruthy();
-    expect(screen.getByText('Write your first one above.')).toBeTruthy();
+    expect(screen.getByText('A post is news or a photo your members see in their app. Write your first one above.')).toBeTruthy();
     cleanup();
     resetConsoleOrgs();
     svc.list.mockRejectedValue(new Error('down'));

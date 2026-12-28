@@ -10,8 +10,9 @@
 // the nav gate reads `attendance.read` out of the same kept answer the screen
 // resolves its gym from, exactly as in the browser.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { pickDay } from '../../test-pickers';
 
 const api = {
   getMine: vi.fn(),
@@ -328,7 +329,10 @@ describe('the day, and moving between days', () => {
     const opened = box.value;
     expect(opened).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    fireEvent.change(box, { target: { value: '' } });
+    // The calendar has nothing that empties the day, and shut with nothing picked it asks for nothing.
+    fireEvent.click(box);
+    expect(within(screen.getByLabelText('Day: pick a date')).queryByText(/clear|remove/i)).toBeNull();
+    fireEvent.click(box);
 
     expect(api.getAttendanceDay).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('Day').value).toBe(opened);
@@ -338,12 +342,13 @@ describe('the day, and moving between days', () => {
    *  because the assertion above cannot see them: a screen that swallowed the
    *  empty value into state while leaving the arrows reading from it would pass
    *  the first test and still be stranded. */
-  it('keeps both arrows working after somebody clears the box', async () => {
+  it('keeps both arrows working after the calendar is opened and shut with nothing picked', async () => {
     drawScreen();
     await waitFor(() => expect(api.getAttendanceDay).toHaveBeenCalled());
     const [, first] = api.getAttendanceDay.mock.calls[0];
 
-    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '' } });
+    fireEvent.click(screen.getByLabelText('Day'));
+    fireEvent.click(screen.getByLabelText('Day'));
     fireEvent.click(screen.getByLabelText(/previous day/i));
 
     await waitFor(() => expect(api.getAttendanceDay).toHaveBeenCalledTimes(2));
@@ -361,9 +366,12 @@ describe('the day, and moving between days', () => {
   it('puts no floor or ceiling on the date box', async () => {
     drawScreen();
     await waitFor(() => expect(screen.getByLabelText('Day')).toBeTruthy());
-    const box = screen.getByLabelText('Day');
-    expect(box.getAttribute('min')).toBeNull();
-    expect(box.getAttribute('max')).toBeNull();
+    // Four years back, and a day to come: each is picked and read.
+    for (const day of ['2024-02-29', '2027-01-04']) {
+      pickDay('Day', day);
+      await waitFor(() => expect(api.getAttendanceDay).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ day })));
+      expect(screen.getByLabelText('Day').value).toBe(day);
+    }
   });
 });
 
@@ -572,27 +580,13 @@ describe('the day picker announces itself', () => {
    *  *"make it obvious"*. **These pin the obvious-ness as BEHAVIOUR rather than
    *  as styling**, because a test that asserted an icon exists would pass on an
    *  icon nobody can click. */
-  it('opens the calendar when the icon beside the date is clicked, not just the box', async () => {
-    const showPicker = vi.fn();
-    const had = Object.prototype.hasOwnProperty.call(HTMLInputElement.prototype, 'showPicker');
-    const original = HTMLInputElement.prototype.showPicker;
-    HTMLInputElement.prototype.showPicker = showPicker;
-    try {
-      drawScreen();
-      await waitFor(() => expect(screen.getByLabelText('Day')).toBeTruthy());
-      // The icon is decorative, so it is reached through the control that wraps
-      // it — a <label>, which forwards a click on ANY of its area to the input.
-      const box = screen.getByLabelText('Day').closest('label');
-      expect(box).not.toBeNull();
-      const icon = box.querySelector('svg');
-      expect(icon).not.toBeNull();
-
-      fireEvent.click(icon);
-      expect(showPicker).toHaveBeenCalled();
-    } finally {
-      if (had) HTMLInputElement.prototype.showPicker = original;
-      else delete HTMLInputElement.prototype.showPicker;
-    }
+  it('opens the calendar when the icon beside the date is clicked, not just the words', async () => {
+    drawScreen();
+    await waitFor(() => expect(screen.getByLabelText('Day')).toBeTruthy());
+    const icon = screen.getByLabelText('Day').querySelector('svg');
+    expect(icon).not.toBeNull();
+    fireEvent.click(icon);
+    expect(screen.getByLabelText('Day: pick a date')).toBeTruthy();
   });
 
   /** THE ARROWS STAY, and this is the positive control on the decision above.
@@ -605,18 +599,16 @@ describe('the day picker announces itself', () => {
     expect(screen.getByLabelText(/next day/i)).toBeTruthy();
   });
 
-  /** A browser that has no `showPicker` must still let somebody TYPE a date —
-   *  the try/catch is what makes that true, and a throw escaping it would take
-   *  the click handler down with it. */
-  it('does not break on a browser with no calendar API', async () => {
+  /** The calendar is the console's own, so it needs nothing from the browser: one
+   *  that has no calendar of its own opens this one all the same. */
+  it('does not lean on the browser for its calendar', async () => {
     const had = Object.prototype.hasOwnProperty.call(HTMLInputElement.prototype, 'showPicker');
     const original = HTMLInputElement.prototype.showPicker;
     HTMLInputElement.prototype.showPicker = () => { throw new Error('unsupported'); };
     try {
       drawScreen();
       await waitFor(() => expect(screen.getByLabelText('Day')).toBeTruthy());
-      fireEvent.click(screen.getByLabelText('Day'));
-      fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-08-30' } });
+      pickDay('Day', '2026-08-30');
       await waitFor(() => expect(screen.getByLabelText('Day').value).toBe('2026-08-30'));
     } finally {
       if (had) HTMLInputElement.prototype.showPicker = original;

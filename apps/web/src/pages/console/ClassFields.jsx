@@ -1,27 +1,13 @@
+import CountInput from '../../components/console/CountInput';
 import DatePick from '../../components/console/DatePick';
+import PickField from '../../components/console/PickField';
+import TickLine from '../../components/console/TickLine';
 import TimePick from '../../components/console/TimePick';
 import { coachChoices } from './classesView';
 import { WEEKDAYS } from './hoursView';
 
 // The fields the Classes screen's forms share: a class, a time slot, and one
 // class on the calendar. Drawn from `console.css` (spec Part 3 §17.6).
-
-/** A tick with its words, 44 px tall so a thumb finds it. */
-export function Tick({ checked, onChange, disabled, children }) {
-  return (
-    <label className="flex items-center gap-2.5 min-h-11 c-s15 c-t1">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        disabled={disabled}
-        className="w-[18px] h-[18px] flex-shrink-0"
-        style={{ accentColor: 'var(--accent)' }}
-      />
-      {children}
-    </label>
-  );
-}
 
 export function Field({ label, children }) {
   return (
@@ -48,7 +34,6 @@ export function DateField({ label, value, min, max, today, onChange, disabled, e
         disabled={disabled}
         emptyText={emptyText}
         onClear={onClear}
-        newLook
       />
     </div>
   );
@@ -93,7 +78,6 @@ export function StartTimePick({ value, clockFormat, onChange, disabled }) {
         clockFormat={clockFormat}
         onChange={onChange}
         disabled={disabled}
-        newLook
       />
     </div>
   );
@@ -101,38 +85,23 @@ export function StartTimePick({ value, clockFormat, onChange, disabled }) {
 
 export function LengthField({ draft, set, disabled, label = 'Length (minutes)' }) {
   return (
-    <Field label={label}>
-      <input
-        value={draft.minutes}
-        onChange={(e) => set({ minutes: e.target.value })}
-        disabled={disabled}
-        inputMode="numeric"
-        className="c-input"
-      />
-    </Field>
+    <div className="c-field">
+      <span className="c-label">{label}</span>
+      <CountInput label={label} min={5} max={600} step={5} value={draft.minutes} onChange={(minutes) => set({ minutes })} disabled={disabled} />
+    </div>
   );
 }
 
 export function CoachField({ draft, set, staff, disabled, label = 'Coach (optional)' }) {
   return (
-    <Field label={label}>
-      <select
-        value={draft.coachUserId}
-        onChange={(e) => set({ coachUserId: e.target.value })}
-        disabled={disabled}
-        className="c-input"
-      >
-        <option value="">No coach</option>
-        {/* Whoever is already set is always an option: a select whose value
-            is not among its options renders blank, and the next Save would
-            send no coach (`coachChoices`). */}
-        {coachChoices(staff, draft).map((person) => (
-          <option key={person.userId} value={person.userId}>
-            {person.displayName}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <PickField
+      label={label}
+      // Whoever is already set is always a choice, or the next Save would send no coach (`coachChoices`).
+      options={[{ value: '', label: 'No coach' }, ...coachChoices(staff, draft).map((person) => ({ value: person.userId, label: person.displayName }))]}
+      value={draft.coachUserId}
+      onChange={(coachUserId) => set({ coachUserId })}
+      disabled={disabled}
+    />
   );
 }
 
@@ -142,21 +111,12 @@ export function SizeField({ draft, set, disabled, label = 'Class size' }) {
   return (
     <div className="c-field">
       <span className="c-label">{label}</span>
-      <div className="flex items-center gap-4">
-        <input
-          value={draft.places}
-          onChange={(e) => set({ places: e.target.value })}
-          aria-label={label}
-          // Disabled, not emptied, while "No limit" is ticked, so unticking it
-          // brings the number back.
-          disabled={disabled || draft.unlimited}
-          inputMode="numeric"
-          className="c-input"
-          style={{ width: 104, opacity: draft.unlimited ? 0.5 : 1 }}
-        />
-        <Tick checked={draft.unlimited} onChange={(on) => set({ unlimited: on })} disabled={disabled}>
+      <div className="flex flex-wrap items-center gap-4">
+        {/* Disabled, not emptied, while "No limit" is ticked, so unticking it brings the number back. */}
+        <CountInput label={label} min={1} max={500} value={draft.places} onChange={(places) => set({ places })} disabled={disabled || draft.unlimited} />
+        <TickLine checked={draft.unlimited} onChange={(on) => set({ unlimited: on })} disabled={disabled}>
           No limit
-        </Tick>
+        </TickLine>
       </div>
     </div>
   );

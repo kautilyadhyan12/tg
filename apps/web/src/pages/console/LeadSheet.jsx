@@ -243,7 +243,7 @@ function ChooseRecord({ name, choice, busy, onPick, onNew, onCancel, words }) {
         <button type="button" disabled={busy} onClick={onNew} className="c-btn c-btn-sm c-btn-soft">
           {`Add ${name} as someone new`}
         </button>
-        <button type="button" disabled={busy} onClick={onCancel} aria-label="Cancel choosing a record" className="c-btn c-btn-sm c-btn-quiet">
+        <button type="button" disabled={busy} onClick={onCancel} aria-label="Cancel choosing a record" className="c-btn c-btn-sm c-btn-s">
           Cancel
         </button>
       </div>
@@ -492,10 +492,15 @@ export default function LeadSheet({ gymId, gym, leadId, orgSlug, words, readOnly
     <>
       {messages}
       {adding && lead === null ? (
-        <button type="button" onClick={add} disabled={off} className="c-btn c-btn-p c-btn-lg">
-          {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
-          Add lead
-        </button>
+        <>
+          <button type="button" onClick={add} disabled={off} className="c-btn c-btn-p c-btn-lg">
+            {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
+            Add lead
+          </button>
+          <button type="button" onClick={() => panelRef.current?.close()} disabled={busy} className="c-btn c-btn-s c-btn-lg">
+            Cancel
+          </button>
+        </>
       ) : null}
       {lead !== null ? (
         <>

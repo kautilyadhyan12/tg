@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { GYM_CHALLENGE_WORDS, offeredSubjects } from '@app/shared';
 import { closureDateLabel } from './hoursView';
 import { sentChallenge } from '../../components/gym/__fixtures__/sentChallenge';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 const svc = { list: vi.fn(), subjects: vi.fn(), board: vi.fn(), add: vi.fn(), change: vi.fn(), setCancelled: vi.fn(), setScores: vi.fn() };
 /** What the server offers the form: its own list, and three of the library. */
@@ -132,6 +133,10 @@ describe("the console's Challenges page", () => {
     expect(screen.getByText(/A challenge is a contest with a start and an end/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add challenge' })).toBeTruthy();
     expect(svc.list).toHaveBeenCalledWith('g1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a challenge' }));
+    await aboutAsked();
+    expect(form().getByLabelText('Challenge name').value).toBe('');
+    expect(svc.add).not.toHaveBeenCalled();
   });
 
   it('draws each challenge: its tag, days, how it is won, who is in it and its prize', async () => {
@@ -425,10 +430,8 @@ describe("the console's Challenges page", () => {
     await openAdd();
     pick(ABOUT, 'An exercise');
     // A list to pick from, never a box to type in; nothing picked yet.
-    const which = form().getByLabelText('Which exercise');
-    expect(which.tagName).toBe('SELECT');
-    expect(which.value).toBe('');
-    expect(within(which).getAllByRole('option').map((o) => o.textContent)).toEqual(['Pick an exercise', 'Chair Squats', 'Plank', 'Squats']);
+    expect(pickedLine('Which exercise', form())).toBe('');
+    expect(linesOf('Which exercise', form())).toEqual(['Chair Squats', 'Plank', 'Squats']);
     // The app is shown switched off, with its reason; the staff count it.
     const app = within(form().getByRole('radiogroup', { name: 'Who counts it' })).getByRole('radio', { name: /^The app/ });
     expect(app.disabled).toBe(true);
@@ -442,7 +445,7 @@ describe("the console's Challenges page", () => {
     fireEvent.click(form().getByRole('button', { name: 'Add challenge' }));
     expect(form().getByRole('alert').textContent).toBe('Pick the exercise.');
     expect(svc.add).not.toHaveBeenCalled();
-    fireEvent.change(which, { target: { value: 'squat' } });
+    pickLine('Which exercise', 'Squats', form());
     expect(form().getByLabelText('What your staff count').value).toBe('squats');
     expect(app.textContent).toBe("The appThe camera can't count Squats yet, so your staff count it.");
     expect(within(screen.getByTestId('challenge-summary')).getAllByRole('definition')[2].textContent).toBe('Squats · counted by your staff');
@@ -752,27 +755,27 @@ describe('V9b: the third look keeps every person and challenge it acts on', () =
     expect(section.queryByRole('button', { name: /^View all/ })).toBeNull();
   });
 
-  it('Save and Close are in the bar at the foot; Close asks first only after a change, and nothing is sent', async () => {
+  it('Save and Cancel are in the bar at the foot; Cancel asks first only after a change, and nothing is sent', async () => {
     await openAdd();
     const bar = () => within(screen.getByTestId('challenge-form-bar'));
     expect(bar().getByRole('button', { name: 'Add challenge' })).toBeTruthy();
     // The bar is the page's own, pinned to the foot of the window.
     expect(screen.getByTestId('page-bar').classList.contains('c-save-stuck')).toBe(true);
     expect(screen.getByTestId('page-bar').contains(screen.getByTestId('challenge-form-bar'))).toBe(true);
-    // Nothing typed: Close closes.
-    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    // Nothing typed: Cancel closes.
+    fireEvent.click(bar().getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('challenge-form')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add challenge' }));
     await aboutAsked();
     type('Challenge name', 'Push-up minute');
     expect(bar().getByRole('status').textContent).toBe("You have changes that aren't saved.");
-    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    fireEvent.click(bar().getByRole('button', { name: 'Cancel' }));
     const ask = within(bar().getByRole('group', { name: 'Close without saving?' }));
     fireEvent.click(ask.getByRole('button', { name: 'Keep editing' }));
     expect(form().getByLabelText('Challenge name').value).toBe('Push-up minute');
     // Asked again, then a change to the form: they are editing, and the question goes.
-    fireEvent.click(bar().getByRole('button', { name: 'Close' }));
+    fireEvent.click(bar().getByRole('button', { name: 'Cancel' }));
     pick(ABOUT, 'Workouts in the app');
     expect(bar().queryByRole('group', { name: 'Close without saving?' })).toBeNull();
     // The way back at the top asks the same.

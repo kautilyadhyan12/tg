@@ -9,6 +9,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ROLE_PRIVILEGES } from '@app/shared';
+import { pickLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -254,6 +255,28 @@ describe('what is sent is exactly what is ticked', () => {
     expect(orgService.updateStaffPrivileges.mock.calls[0][0]).toBe(ORG.id);
     expect(orgService.updateStaffPrivileges.mock.calls[0][1]).toBe('u2');
     expect(sentPrivileges()).toEqual([...sent].sort());
+  });
+
+  // The lines are pressed anywhere (33c-i): a press on one line, its words or its note, ticks that one and no other.
+  it('every line, pressed in turn, changes its own permission alone, and what is saved is what is lit', async () => {
+    orgService.getStaff.mockResolvedValue({ data: { staff: [OWNER, MANAGER_TICKED] } });
+    const panel = await drawPerson();
+    const boxes = panel.getAllByRole('checkbox');
+    const lit = () => boxes.map((box) => box.checked);
+    expect(boxes.length).toBeGreaterThan(10);
+    for (const [i, box] of boxes.entries()) {
+      const before = lit();
+      const line = box.closest('label');
+      fireEvent.click(line.querySelector('.c-tickline-words').lastElementChild);
+      expect(lit(), line.textContent).toEqual(before.map((on, j) => (j === i ? !on : on)));
+      expect(line.classList.contains('c-tickline-on'), line.textContent).toBe(!before[i]);
+    }
+    fireEvent.click(panel.getByRole('button', { name: 'Save permissions' }));
+    await waitFor(() => expect(orgService.updateStaffPrivileges).toHaveBeenCalledTimes(1));
+    // It held one of the boxes and the join codes, which have none: every other box is on now, that one off.
+    expect(sentPrivileges()).not.toContain('members.read');
+    expect(sentPrivileges()).toContain('codes.invite');
+    expect(sentPrivileges()).toHaveLength(boxes.length);
   });
 
   it('after a save the boxes show what the SERVER now holds, read again', async () => {
@@ -1525,7 +1548,7 @@ describe('staff activity', () => {
     expect(await screen.findByText('Added a note to Amit Rao', { exact: false })).toBeTruthy();
     expect(screen.getByTestId('address').textContent).toBe('?view=activity');
     expect(activity.list).toHaveBeenLastCalledWith(ORG.id, { worker: null, from: null, to: null, after: null });
-    fireEvent.change(screen.getByLabelText('When'), { target: { value: '7' } });
+    pickLine('When', 'Last 7 days');
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=activity&when=7'));
     fireEvent.click(screen.getByRole('button', { name: 'Back to staff' }));
     await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?view=staff'));

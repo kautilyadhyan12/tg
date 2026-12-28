@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Gift, ListOrdered, Medal, Pencil, Plus, Trophy, Users, X } from 'lucide-react';
 import { staffChallengesService } from '../../api/challengesApi';
 import { errorStatus, errorText } from '../../api/orgsApi';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import CountInput from '../../components/console/CountInput';
 import { ordinal, updatedText } from '../../components/gym/leaderboardView';
 import { DateField, Field } from './ClassFields';
 import {
@@ -83,6 +84,9 @@ import SaidHere from './SaidHere';
 import { orgWords, viewerPrivileges } from './consoleView';
 import { consoleIsReadOnly, readOnlyNote } from './billingView';
 import EmptyPage from '../../components/console/EmptyPage';
+import PickField from '../../components/console/PickField';
+import PickList from '../../components/console/PickList';
+import { intoView } from '../../components/console/intoView';
 
 // The gym's Challenges, for staff (ROADMAP 19d-i; spec Part 3 §15.6): set one up, change
 // it, cancel or un-cancel it, and see its board with everybody's full name.
@@ -174,7 +178,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
     setError(null);
   };
   const chars = detailsLine(draft.details);
-  const title = adding ? 'Add a challenge' : `Edit ${challenge.name}`;
+  const title = adding ? 'Add challenge' : `Edit ${challenge.name}`;
   // What this gym may pick, asked each time the form opens: null while it is on its way.
   const [offered, setOffered] = useState(null);
   const [offeredFailed, setOfferedFailed] = useState(false);
@@ -234,7 +238,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
 
   return (
     <div className="flex flex-col gap-4">
-      <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-link self-start" aria-label="Back to all challenges">
+      <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-s c-btn-sm self-start" aria-label="Back to all challenges">
         <ChevronLeft aria-hidden="true" className="w-4 h-4" />
         All challenges
       </button>
@@ -268,19 +272,15 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
           <>
             <Choices label="What is the challenge about" choices={aboutChoices(offered)} value={draft.subject} onPick={(id) => changeCounts((d) => withSubject(d, id, offered))} disabled={saving || locked} />
             {subject?.pickExercise ? (
-              <label className="c-field">
-                <span className="c-label">Which exercise</span>
-                <select value={draft.exercise} onChange={(e) => changeCounts((d) => withExercise(d, e.target.value, offered))} disabled={saving || locked} className="c-sel" style={{ maxWidth: 320 }}>
-                  <option value="" disabled>
-                    Pick an exercise
-                  </option>
-                  {exerciseChoices(offered).map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <PickField
+                label="Which exercise"
+                placeholder="Pick an exercise"
+                width={320}
+                options={exerciseChoices(offered).map((e) => ({ value: e.id, label: e.title }))}
+                value={draft.exercise}
+                onChange={(exercise) => changeCounts((d) => withExercise(d, exercise, offered))}
+                disabled={saving || locked}
+              />
             ) : null}
             {byWho.line !== null ? (
               <p className="c-s14 c-t2" data-testid="counted-by-line">
@@ -319,7 +319,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
               setError(null);
             }}
             disabled={saving || locked}
-            emptyText="Pick a day"
+            emptyText="Pick a date"
           />
           <DateField
             label="Last day"
@@ -329,7 +329,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
             today={list.today}
             onChange={(endsOn) => set({ endsOn })}
             disabled={saving}
-            emptyText="Pick a day"
+            emptyText="Pick a date"
           />
         </div>
         <span className="c-hint">{`Both days count. It runs on ${list.gymName}'s own clock, to midnight on the last day.`}</span>
@@ -345,14 +345,12 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
           <div className="c-field">
             <span className="c-label">Target</span>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <input
+              <CountInput
+                label={unitAfter === '' ? 'Target' : `Target, in ${unitAfter}`}
+                min={1}
                 value={draft.target}
-                onChange={(e) => set({ target: e.target.value })}
-                aria-label={unitAfter === '' ? 'Target' : `Target, in ${unitAfter}`}
+                onChange={(target) => set({ target })}
                 disabled={saving || locked}
-                inputMode="numeric"
-                className="c-input"
-                style={{ width: 104 }}
                 placeholder={own ? '100' : teamed ? '60' : '12'}
               />
               {unitAfter !== '' ? (
@@ -401,7 +399,7 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
                         setError(null);
                       }}
                       disabled={saving}
-                      className="c-btn c-btn-quiet c-btn-sm flex-shrink-0"
+                      className="c-btn c-btn-s c-btn-sm flex-shrink-0"
                       aria-label={`Remove team ${i + 1}${team.name.trim() === '' ? '' : `, ${team.name.trim()}`}`}
                     >
                       <X aria-hidden="true" className="w-4 h-4" />
@@ -486,8 +484,8 @@ function ChallengeForm({ gymId, challenge, list, words, barSlot, onSaved, onClos
           <button type="button" onClick={save} disabled={saving} className="c-btn c-btn-p">
             {saving ? 'Saving…' : adding ? 'Add challenge' : 'Save changes'}
           </button>
-          <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-s">
-            Close
+          <button type="button" onClick={tryClose} disabled={saving} className="c-btn c-btn-s c-btn-lg">
+            Cancel
           </button>
           {changed && !leaving ? (
             <span role="status" className="c-s14 c-t2">
@@ -676,7 +674,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
       {board.rows.length === 0 ? (
         empty !== null ? <p className="c-s14 c-t2">{empty}</p> : null
       ) : (
-        <ol className="rounded-[16px] overflow-hidden" style={{ background: 'var(--inner)' }}>
+        <ol className="rounded-[16px]" style={{ background: 'var(--inner)' }}>
           {rows.map((row, i) => {
             const note = rowNote(row, challenge);
             return (
@@ -697,23 +695,19 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
                   ) : null}
                 </span>
                 {canTeam ? (
-                  <select
-                    value={moved[row.userId] === undefined ? (row.teamId ?? '') : (moved[row.userId] ?? '')}
-                    onChange={(e) => {
-                      setMoved((m) => ({ ...m, [row.userId]: e.target.value === '' ? null : e.target.value }));
-                      setSaid(null);
-                    }}
-                    aria-label={`${nameOf(row)}: team`}
-                    disabled={saving || asking || moving !== null}
-                    className="c-sel order-last lg:order-none basis-full lg:basis-auto lg:flex-shrink-0 lg:max-w-[180px]"
-                  >
-                    <option value="">No team</option>
-                    {(challenge.teamList ?? []).map((team) => (
-                      <option key={team.id} value={team.id}>
-                        {team.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="order-last lg:order-none basis-full lg:basis-auto lg:flex-shrink-0 lg:w-[180px] min-w-0">
+                    <PickList
+                      chips={false}
+                      label={`${nameOf(row)}: team`}
+                      options={[{ value: '', label: 'No team' }, ...(challenge.teamList ?? []).map((team) => ({ value: team.id, label: team.name }))]}
+                      value={moved[row.userId] === undefined ? (row.teamId ?? '') : (moved[row.userId] ?? '')}
+                      onChange={(teamId) => {
+                        setMoved((m) => ({ ...m, [row.userId]: teamId === '' ? null : teamId }));
+                        setSaid(null);
+                      }}
+                      disabled={saving || asking || moving !== null}
+                    />
+                  </div>
                 ) : null}
                 {row.reached ? (
                   <span className="c-tag c-tag-good flex-shrink-0">
@@ -780,7 +774,7 @@ function ChallengeBoard({ gymId, challenge, timezone, words, canType, canTeam, b
         </div>
       ) : null}
       {box !== null ? (
-        <div className="c-callout c-chl-ask flex-col" role="group" aria-label={box.title}>
+        <div className="c-callout c-chl-ask flex-col" role="group" aria-label={box.title} ref={intoView}>
           <p className="c-s15 c-w6 c-t1">{box.title}</p>
           {box.lines.map((line, at) => (
             <p key={`${String(at)}:${line}`} className="c-s14 c-t1">
@@ -897,14 +891,9 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
   const top = challenge.top ?? [];
   const about = challenge.prize !== '' || challenge.details !== '';
   const posted = resultPostNote(challenge, updatesLink !== null, words, readOnly);
-  /** The question before cancelling opens under Cancel challenge and comes fully into the window. */
-  const askRef = useRef(null);
-  useEffect(() => {
-    if (asking) askRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [asking]);
   return (
     <div className="flex flex-col gap-4" data-testid="challenge-detail">
-      <button type="button" onClick={onBack} className="c-btn c-btn-link self-start">
+      <button type="button" onClick={onBack} className="c-btn c-btn-s c-btn-sm self-start">
         <ChevronLeft aria-hidden="true" className="w-4 h-4" />
         All challenges
       </button>
@@ -950,7 +939,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
                   {busy ? 'Saving…' : 'Un-cancel'}
                 </button>
               ) : (
-                <button type="button" onClick={() => onAsk(challenge.id)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm" aria-label={`Cancel ${challenge.name}`}>
+                <button type="button" onClick={() => onAsk(challenge.id)} disabled={busy} className="c-btn c-btn-d c-btn-sm" aria-label={`Cancel ${challenge.name}`}>
                   Cancel challenge
                 </button>
               )}
@@ -962,7 +951,7 @@ function ChallengeDetail({ gymId, challenge, list, words, readOnly, busy, asking
         {box === null ? <SaidHere said={said} /> : null}
 
         {box !== null ? (
-          <div ref={askRef} className="c-callout c-com-ask flex-col" role="group" aria-label={box.title}>
+          <div ref={intoView} className="c-callout c-com-ask flex-col" role="group" aria-label={box.title}>
             <p className="c-s15 c-w6 c-t1">{box.title}</p>
             {box.lines.map((line) => (
               <p key={line} className="c-s14 c-t1">
@@ -1320,12 +1309,14 @@ export default function Challenges() {
               <EmptyPage
                 page="challenges"
                 words="No challenge is running or coming up."
-                note={
-                  readOnly
-                    ? 'Nothing to show yet.'
-                    : `A challenge is a contest with a start and an end, such as "Most visits in October" or "Most push-ups in a minute". The app counts check-ins and workouts for you, and your staff can count anything else. Press Add challenge to set one up.`
-                }
-              />
+                note={`A challenge is a contest with a start and an end, such as "Most visits in October" or "Most push-ups in a minute". The app counts check-ins and workouts for you, and your staff can count anything else.`}
+              >
+                {readOnly ? null : (
+                  <button type="button" onClick={() => open(null)} className="c-btn c-btn-p">
+                    Add a challenge
+                  </button>
+                )}
+              </EmptyPage>
             </section>
           ) : null}
 

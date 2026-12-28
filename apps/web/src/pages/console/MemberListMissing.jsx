@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import TickBox from '../../components/console/TickBox';
 import { goneWords, gymToday } from './memberListPeople';
 
 // The names of people a whole-list file leaves out, as the import's card has always shown
@@ -33,22 +33,7 @@ export default function MemberListMissing({ people, ticked, onTicked, tickLabel,
           const checked = ticked.has(p.entryId);
           return (
             <li key={p.entryId} className={`flex items-center gap-1 pl-1 pr-4 py-1 ${checked ? 'c-picked' : ''}`} data-testid={rowTestId}>
-              <label className="c-tickcell cursor-pointer">
-                <input
-                  type="checkbox"
-                  aria-label={tickLabel(p.fullName || 'No name')}
-                  checked={checked}
-                  disabled={disabled}
-                  onChange={(e) => tick(p.entryId, e.target.checked)}
-                  className="sr-only peer"
-                />
-                <span
-                  aria-hidden="true"
-                  className={`${checked ? 'c-check c-check-on' : 'c-check'} peer-focus-visible:ring-2 peer-focus-visible:ring-[color:var(--accent)] peer-disabled:opacity-50`}
-                >
-                  {checked ? <Check className="w-3.5 h-3.5" strokeWidth={3} /> : null}
-                </span>
-              </label>
+              <TickBox label={tickLabel(p.fullName || 'No name')} checked={checked} disabled={disabled} onChange={(on) => tick(p.entryId, on)} />
               <div className="min-w-0 flex-1 py-1.5">
                 <div className="c-s14 c-w6 c-t1 c-ell">{p.fullName || 'No name'}</div>
                 <div className="c-s13 c-t2 c-ell">{p.email ?? p.phone ?? ''}</div>

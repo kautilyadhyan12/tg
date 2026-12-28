@@ -3,6 +3,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { linesOf, pickLine, pickTime, pickedLine } from '../../test-pickers';
 
 const api = {
   getPtTrainers: vi.fn(),
@@ -383,9 +384,9 @@ describe('the page for whoever runs the timetable', () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [anaSet, owner, sam] }) });
     open();
     await screen.findAllByTestId('pt-trainer');
-    const add = screen.getByLabelText('Add a trainer');
-    expect([...add.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member of staff', 'Ana Diaz', 'Harbour Owner (you)']);
-    fireEvent.change(add, { target: { value: ANA } });
+    expect(linesOf('Add a trainer')).toEqual(['Ana Diaz', 'Harbour Owner (you)']);
+    expect(pickedLine('Add a trainer')).toBe('Choose a member of staff');
+    pickLine('Add a trainer', 'Ana Diaz');
     fireEvent.click(screen.getByRole('button', { name: 'Set their hours' }));
     const form = within(screen.getByTestId('pt-hours-panel'));
     expect(form.getByRole('heading', { name: 'Hours for Ana Diaz' })).toBeTruthy();
@@ -404,16 +405,21 @@ describe('the page for whoever runs the timetable', () => {
     await friday();
     expect(screen.getByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
     // Picked in the list, before any button.
-    fireEvent.change(screen.getByLabelText('Add a trainer'), { target: { value: OWNER } });
+    pickLine('Add a trainer', 'Harbour Owner (you)');
     expect(screen.queryByRole('heading', { name: /^Sam Reed · / })).toBeNull();
     expect(screen.queryByTestId('pt-day')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Hide .*week$/ })).toBeNull();
+    // Nobody puts the pick back, and the first trainer's week with it.
+    pickLine('Add a trainer', 'Nobody');
+    expect(pickedLine('Add a trainer')).toBe('Choose a member of staff');
+    expect(screen.getByRole('heading', { name: /^Sam Reed · / })).toBeTruthy();
+    pickLine('Add a trainer', 'Harbour Owner (you)');
     // And while their hours form is open.
     fireEvent.click(screen.getByRole('button', { name: 'Set their hours' }));
     expect(screen.getByRole('heading', { name: 'Hours for Harbour Owner (you)' })).toBeTruthy();
     expect(screen.queryByTestId('pt-day')).toBeNull();
     // Closing the form without saving, the list still names the person picked, so the week stays away.
-    fireEvent.click(within(screen.getByTestId('pt-hours-panel')).getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(within(screen.getByTestId('pt-hours-panel')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByTestId('pt-day')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: "View Sam Reed's week" }));
     expect((await screen.findAllByTestId('pt-day-tab')).length).toBe(7);
@@ -721,6 +727,21 @@ describe('cancelling', () => {
 });
 
 describe('hours', () => {
+  it('hours just added come into sight, and only those', async () => {
+    const had = Element.prototype.scrollIntoView;
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Add hours on Tuesday' }));
+      expect(into.mock.instances).toHaveLength(1);
+      expect(within(into.mock.instances[0]).getByRole('button', { name: 'Tuesday from' })).toBeTruthy();
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
   it('Edit hours opens the form as saved; a typed length that is not one is said, and Save waits', async () => {
     api.savePtTrainer.mockResolvedValue({ data: trainers({ trainers: [ana, owner, { ...sam, sessionMinutes: 20 }] }) });
     open();
@@ -743,7 +764,20 @@ describe('hours', () => {
     expect(screen.getByTestId('pt-trainer').textContent).toContain('20-minute sessions');
   });
 
-  it('hours that cannot be saved say why, and Close puts nothing through', async () => {
+  it("a session's length: plus and minus stop at the longest and the shortest, and never make a big number a small one", async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
+    const form = within(screen.getByTestId('pt-hours-panel'));
+    const length = form.getByLabelText('How long is one session? (minutes)');
+    const press = (way) => fireEvent.click(form.getByRole('button', { name: `How long is one session? (minutes): ${way}` }));
+    for (const [typed, way, then] of [['995', 'one more', '995'], ['235', 'one more', '240'], ['240', 'one more', '240'], ['15', 'one less', '10'], ['10', 'one less', '10']]) {
+      fireEvent.change(length, { target: { value: typed } });
+      press(way);
+      expect(length.value, `${typed}, ${way}`).toBe(then);
+    }
+  });
+
+  it('hours that cannot be saved say why, and Cancel puts nothing through', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit hours for Sam Reed' }));
     const form = within(screen.getByTestId('pt-hours-panel'));
@@ -752,7 +786,7 @@ describe('hours', () => {
     expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(true);
     fireEvent.click(form.getByLabelText('Takes personal training sessions'));
     expect(form.getByRole('button', { name: 'Save hours' }).disabled).toBe(false);
-    fireEvent.click(form.getAllByRole('button', { name: 'Close' }).at(-1));
+    fireEvent.click(form.getByRole('button', { name: 'Cancel' }));
     expect(api.savePtTrainer).not.toHaveBeenCalled();
     expect(screen.getByTestId('pt-trainer').textContent).toContain('Fri · 09:00 – 12:00');
   });
@@ -849,12 +883,8 @@ describe("a trainer's time off", () => {
     fireEvent.click(panel().getByRole('button', { name: 'Part of one day' }));
     pickDays('Fri 9 Oct 2026', undefined, 'Day');
     expect(panel().getByText('Pick a start and an end time.')).toBeTruthy();
-    const pick = (label, hour, minute) => {
-      fireEvent.change(panel().getByLabelText(`${label} hour`), { target: { value: hour } });
-      fireEvent.change(panel().getByLabelText(`${label} minute`), { target: { value: minute } });
-    };
-    pick('Time off from', '9', '0');
-    pick('Time off to', '12', '0');
+    pickTime('Time off from', { hour: '09', minute: '00' }, panel());
+    pickTime('Time off to', { hour: '12', minute: '00' }, panel());
     fireEvent.click(panel().getByRole('button', { name: 'Add time off' }));
     await waitFor(() => expect(api.addPtTimeOff).toHaveBeenCalledTimes(1));
     expect(api.addPtTimeOff.mock.calls[0][2]).toMatchObject({ fromDate: '2026-10-09', toDate: '2026-10-09', fromMinute: 540, toMinute: 720 });

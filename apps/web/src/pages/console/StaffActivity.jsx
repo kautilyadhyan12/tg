@@ -4,6 +4,7 @@ import { staffActivityService } from '../../api/staffActivityApi';
 import { errorText } from '../../api/orgsApi';
 import DatePick from '../../components/console/DatePick';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
+import PickField from '../../components/console/PickField';
 import { gymToday } from './hoursView';
 import { WHEN_CHOICES, addDays, emptyWords, groupByDay, noStaffYet, whenRange, workerChoices } from './staffActivityView';
 
@@ -76,40 +77,30 @@ export default function StaffActivity({ gymId, timezone, clockFormat, filters, o
       </div>
 
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
-        <label className="c-field md:w-[260px]">
-          <span className="c-label">Who</span>
-          <select className="c-sel" value={worker ?? ''} onChange={(e) => set({ worker: e.target.value === '' ? null : e.target.value })}>
-            <option value="">Everyone</option>
-            {people.current.map((w) => (
-              <option key={w.userId} value={w.userId}>
-                {w.name}
-              </option>
-            ))}
-            {people.former.length > 0 ? (
-              <optgroup label="No longer on staff">
-                {people.former.map((w) => (
-                  <option key={w.userId} value={w.userId}>
-                    {w.name}
-                  </option>
-                ))}
-              </optgroup>
-            ) : null}
-          </select>
-        </label>
-        <label className="c-field md:w-[200px]">
-          <span className="c-label">When</span>
-          <select className="c-sel" value={when} onChange={(e) => set({ when: e.target.value, day: e.target.value === 'day' ? (filters.day ?? null) : null })}>
-            {WHEN_CHOICES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField
+          chips={false}
+          className="md:w-[260px]"
+          label="Who"
+          options={[
+            { value: '', label: 'Everyone' },
+            ...people.current.map((w) => ({ value: w.userId, label: w.name })),
+            ...people.former.map((w) => ({ value: w.userId, label: w.name, group: 'No longer on staff' })),
+          ]}
+          value={worker ?? ''}
+          onChange={(userId) => set({ worker: userId === '' ? null : userId })}
+        />
+        <PickField
+          chips={false}
+          className="md:w-[200px]"
+          label="When"
+          options={WHEN_CHOICES}
+          value={when}
+          onChange={(next) => set({ when: next, day: next === 'day' ? (filters.day ?? null) : null })}
+        />
         {when === 'day' ? (
           <div className="c-field">
             <span className="c-label">Day</span>
-            <DatePick newLook label="Day" value={filters.day ?? ''} max={today} today={today} yearSelect min={addDays(today, -730)} emptyText="Choose a day" onChange={(day) => set({ day })} />
+            <DatePick label="Day" value={filters.day ?? ''} max={today} today={today} yearSelect min={addDays(today, -730)} emptyText="Choose a day" onChange={(day) => set({ day })} />
           </div>
         ) : null}
       </div>

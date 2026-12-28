@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 import { useOnlineDraft } from './useOnlineDraft';
 import { intoView } from '../../components/console/intoView';
-import { Tick } from './ClassFields';
+import TickLine from '../../components/console/TickLine';
 import {
   ONLINE_HELP,
   ONLINE_LINK_HELP,
@@ -22,9 +22,9 @@ export function OnlineFields({ draft, set, disabled, country = null }) {
   const iphone = onlineIphoneNote(country);
   return (
     <div className="c-field">
-      <Tick checked={draft.online === true} onChange={(online) => set({ online })} disabled={disabled}>
+      <TickLine checked={draft.online === true} onChange={(online) => set({ online })} disabled={disabled}>
         Online class
-      </Tick>
+      </TickLine>
       {draft.online === true ? (
         <>
           <p className="c-s14 c-t2 m-0">{ONLINE_HELP}</p>
@@ -94,8 +94,8 @@ export function OnlineBox({ holder, kind, busy, onSave, onClose, readAffected, c
           {busy ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin" /> : null}
           Save
         </button>
-        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-ghost">
-          Close
+        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
+          Cancel
         </button>
       </div>
     </div>

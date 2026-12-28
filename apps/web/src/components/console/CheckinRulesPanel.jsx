@@ -17,6 +17,7 @@ import {
   rulesSummary,
   waiverHint,
 } from '../../pages/console/checkinRulesView';
+import ChoiceCards from './ChoiceCards';
 import { ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import PlaceLink from './PlaceLink';
 import SettingsNames from './SettingsNames';
@@ -31,21 +32,11 @@ import { useInSettings, useSettingsState } from './settingsSectionState';
 
 /** One question: its choices as boxes, the picked one lit. `wide`: each choice has a line under
  *  it, so they stand one under the other. */
-function Choices({ legend, name, choices, value, onPick, disabled, hint, wide = false, children }) {
+function Choices({ legend, choices, value, onPick, disabled, hint, wide = false, children }) {
   return (
     <fieldset className="c-setbk-part" aria-label={legend}>
       <p className="c-s15 c-w6 c-t1">{legend}</p>
-      <div className={wide ? 'c-stack-s' : 'c-choices'}>
-        {choices.map((choice) => (
-          <label key={choice.value} className={`c-choice c-setbk-choice${value === choice.value ? ' c-choice-on' : ''}`}>
-            <input type="radio" name={name} value={choice.value} checked={value === choice.value} onChange={() => onPick(choice.value)} disabled={disabled} />
-            <span className="c-stack-xs">
-              <span className="c-s15 c-w6">{choice.label}</span>
-              {choice.hint ? <span className="c-s14 c-t2">{choice.hint}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
+      <ChoiceCards stack={wide} label={legend} choices={choices.map((choice) => ({ value: choice.value, title: choice.label, line: choice.hint }))} value={value} onChange={onPick} disabled={disabled} />
       {hint ? <p className="c-s14 c-t2">{hint}</p> : null}
       {children}
     </fieldset>
@@ -215,10 +206,9 @@ export default function CheckinRulesPanel({ org, readOnly, attendanceTo = '../at
           <p className="c-s14 c-t2 c-setmsg-intro">
             Choose who your front desk checks in when they scan a pass or key tag.
           </p>
-          <Choices legend="Who the front desk checks in" name={`checkin-who-${gymId}`} choices={WHO_CHOICES} value={draft.who} onPick={(value) => pick({ who: value })} disabled={off} wide />
+          <Choices legend="Who the front desk checks in" choices={WHO_CHOICES} value={draft.who} onPick={(value) => pick({ who: value })} disabled={off} wide />
           <Choices
             legend="Someone with an overdue payment"
-            name={`checkin-overdue-${gymId}`}
             choices={OVERDUE_CHOICES}
             value={draft.overdue}
             onPick={(value) => pick({ overdue: value })}
@@ -227,7 +217,6 @@ export default function CheckinRulesPanel({ org, readOnly, attendanceTo = '../at
           />
           <Choices
             legend="Someone who has not signed your waiver"
-            name={`checkin-waiver-${gymId}`}
             choices={WAIVER_CHOICES}
             value={draft.waiver}
             onPick={(value) => pick({ waiver: value })}

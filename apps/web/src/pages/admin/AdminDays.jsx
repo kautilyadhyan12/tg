@@ -272,7 +272,7 @@ export function ByDay({ onShut }) {
       </div>
       <div className="c-field" style={{ maxWidth: 260 }}>
         <span className="c-label">Day</span>
-        <DatePick label="Day" value={day} max={today} today={today} onChange={(d) => { setDay(d); setOpened(null); }} newLook />
+        <DatePick label="Day" value={day} max={today} today={today} onChange={(d) => { setDay(d); setOpened(null); }} />
       </div>
       {first.error ? <Problem text={first.error} onRetry={first.reload} /> : null}
       {first.data !== null ? (

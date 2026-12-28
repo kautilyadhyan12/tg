@@ -659,7 +659,7 @@ export default function Updates() {
 
             {none && postsSaid.at === -1 ? (
               <section className="c-card p-5 md:p-6">
-                <EmptyPage page="updates" words={readOnly ? 'No posts yet.' : 'No posts yet. Write your first one above.'} />
+                <EmptyPage page="updates" words={`No posts yet. A post is news or a photo your ${words.people} see in their app.${readOnly ? '' : ' Write your first one above.'}`} />
               </section>
             ) : null}
 

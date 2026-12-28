@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, UserPlus } from 'lucide-react';
 import { MEMBER_LIST_SELECTION_CHANGED_WORDS } from '@app/shared';
@@ -7,8 +7,11 @@ import { mealPlansService } from '../../api/mealPlansApi';
 import { runPlansService } from '../../api/runPlansApi';
 import { Names } from './MemberListRemove';
 import { Refusal } from './MemberListTags';
+import ChoiceCards from '../../components/console/ChoiceCards';
 import { AskSheet } from '../../components/console/ConsoleBoxes';
+import PickField from '../../components/console/PickField';
 import { FITNESS_PLAN_WORDS, GIVE_WORDS, giveWordsFor, groupLabel, peopleCount, planPath, plansPath, throughLine, toLabel } from './mealPlansView';
+import { intoView } from '../../components/console/intoView';
 
 // WHO GETS A MEAL PLAN (ROADMAP Stage 2 24a-ii; spec Part 6 §16.6) OR A RUN PLAN (24c). On a plan's
 // page: who it is given to, Give to members (everybody, a membership, a tag, or members chosen on
@@ -48,7 +51,6 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
   const [answered, setAnswered] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const name = useId();
 
   useEffect(() => {
     let live = true;
@@ -108,34 +110,31 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
     }
   };
 
-  const option = (value, label) => (
-    <label className="flex items-center gap-3 c-s15 c-t1" style={{ minHeight: 44 }}>
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        checked={kind === value}
-        disabled={busy}
-        onChange={() => {
-          setKind(value);
-          setError(null);
-        }}
-      />
-      {label}
-    </label>
-  );
-
   return (
-    <section className="c-card p-5 flex flex-col gap-4" data-testid="give-box" aria-label={gw.choose(plan.name)}>
+    <section className="c-card p-5 flex flex-col gap-4" data-testid="give-box" aria-label={gw.choose(plan.name)} ref={intoView}>
       <h3 className="c-s16 c-w6 c-t1">{gw.choose(plan.name)}</h3>
       {choices === null && error === null ? <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin" /> : null}
       {choices !== null ? (
-        <div className="flex flex-col">
-          {option('everyone', gw.everyone)}
-          {option('membership_type', gw.membership)}
+        <div className="flex flex-col gap-4">
+          <ChoiceCards
+            stack
+            label={gw.choose(plan.name)}
+            choices={[
+              { value: 'everyone', title: gw.everyone },
+              { value: 'membership_type', title: gw.membership },
+              { value: 'tag', title: gw.tag },
+              { value: 'members', title: gw.members },
+            ]}
+            value={kind}
+            onChange={(next) => {
+              setKind(next);
+              setError(null);
+            }}
+            disabled={busy}
+          />
           {kind === 'membership_type' ? (
             choices.membershipTypes.length === 0 ? (
-              <div className="flex flex-col gap-2 pl-7 pb-2">
+              <div className="flex flex-col gap-2">
                 <p className="c-s14 c-t2">{gw.noMemberships}</p>
                 {membershipsTo !== null ? (
                   <Link to={membershipsTo} className="c-btn c-btn-s c-btn-sm self-start">
@@ -146,22 +145,12 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
                 )}
               </div>
             ) : (
-              <label className="c-field pl-7 pb-2">
-                <span className="c-label">{gw.pickMembership}</span>
-                <select className="c-input" style={{ maxWidth: 320 }} value={typeId} disabled={busy} onChange={(e) => setTypeId(e.target.value)}>
-                  {choices.membershipTypes.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <PickField label={gw.pickMembership} width={320} options={choices.membershipTypes.map((t) => ({ value: t.id, label: t.name }))} value={typeId} disabled={busy} onChange={setTypeId} />
             )
           ) : null}
-          {option('tag', gw.tag)}
           {kind === 'tag' ? (
             choices.tags.length === 0 ? (
-              <div className="flex flex-col gap-2 pl-7 pb-2">
+              <div className="flex flex-col gap-2">
                 <p className="c-s14 c-t2">{gw.noTags}</p>
                 {membersTo !== null ? (
                   <Link to={membersTo} className="c-btn c-btn-s c-btn-sm self-start">
@@ -170,21 +159,11 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
                 ) : null}
               </div>
             ) : (
-              <label className="c-field pl-7 pb-2">
-                <span className="c-label">{gw.pickTag}</span>
-                <select className="c-input" style={{ maxWidth: 320 }} value={tagId} disabled={busy} onChange={(e) => setTagId(e.target.value)}>
-                  {choices.tags.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <PickField label={gw.pickTag} width={320} options={choices.tags.map((t) => ({ value: t.id, label: t.name }))} value={tagId} disabled={busy} onChange={setTagId} />
             )
           ) : null}
-          {option('members', gw.members)}
           {kind === 'members' ? (
-            <div className="flex flex-col gap-2 pl-7 pb-2">
+            <div className="flex flex-col gap-2">
               <p className="c-s14 c-t2">{gw.chooseHow}</p>
               {membersTo !== null ? (
                 <Link to={membersTo} className="c-btn c-btn-s c-btn-sm self-start">
@@ -204,7 +183,7 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
             {busy ? 'Giving…' : gw.press(preview?.count ?? 0, words)}
           </button>
         ) : null}
-        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-quiet">
+        <button type="button" onClick={onClose} disabled={busy} className="c-btn c-btn-s">
           Cancel
         </button>
       </div>
@@ -215,14 +194,14 @@ function GiveBox({ gymId, planKind, plan, words, membersTo, membershipsTo, onGiv
 /** Stop giving, asked first in the place it was pressed. */
 function StopAsk({ question, why, busy, onStop, onKeep }) {
   return (
-    <div className="flex flex-col gap-2 pt-2" role="group" aria-label={question}>
+    <div className="flex flex-col gap-2 pt-2" role="group" aria-label={question} ref={intoView}>
       <p className="c-s15 c-w6 c-t1">{question}</p>
       <p className="c-s14 c-t2">{why}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onStop} disabled={busy} className="c-btn c-btn-danger c-btn-sm">
           Stop giving
         </button>
-        <button type="button" onClick={onKeep} disabled={busy} className="c-btn c-btn-quiet c-btn-sm">
+        <button type="button" onClick={onKeep} disabled={busy} className="c-btn c-btn-s c-btn-sm">
           Keep it
         </button>
       </div>
@@ -313,7 +292,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                     {g.gets < g.size ? <p className="c-s14 c-t2">{gw.newer(g)}</p> : null}
                   </div>
                   {!readOnly && asking !== g.audienceId ? (
-                    <button type="button" onClick={() => setAsking(g.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+                    <button type="button" onClick={() => setAsking(g.audienceId)} disabled={busy} className="c-btn c-btn-d c-btn-sm">
                       {gw.stop}
                     </button>
                   ) : null}
@@ -337,7 +316,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
           <div className="flex items-center justify-between gap-3">
             <h3 className="c-s15 c-w6 c-t1">{gw.chosen(given.members.length)}</h3>
             {!readOnly && given.members.length > 1 && asking !== 'members' ? (
-              <button type="button" onClick={() => setAsking('members')} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+              <button type="button" onClick={() => setAsking('members')} disabled={busy} className="c-btn c-btn-d c-btn-sm">
                 {gw.stopAll}
               </button>
             ) : null}
@@ -359,7 +338,7 @@ export function GivenSection({ gymId, planKind = 'meal', plan, given, readOnly, 
                     {m.instead !== null ? <p className="c-s14 c-t2">{gw.instead(m.instead)}</p> : null}
                   </div>
                   {!readOnly && asking !== m.audienceId ? (
-                    <button type="button" onClick={() => setAsking(m.audienceId)} disabled={busy} className="c-btn c-btn-quiet c-btn-away c-btn-sm">
+                    <button type="button" onClick={() => setAsking(m.audienceId)} disabled={busy} className="c-btn c-btn-d c-btn-sm">
                       {gw.stop}
                     </button>
                   ) : null}
@@ -410,7 +389,6 @@ export function GivePlanSheet({ gymId, gymSlug, selection, words, planKind = nul
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
-  const fieldId = useId();
   const chosen = plans?.find((p) => pickValue(p) === picked) ?? null;
   const gw = giveWordsFor(chosen?.planKind ?? planKind ?? 'meal');
   const one = planKind === null ? null : giveWordsFor(planKind);
@@ -506,38 +484,22 @@ export function GivePlanSheet({ gymId, gymSlug, selection, words, planKind = nul
             </div>
           ) : null}
           {plans !== null && plans.length > 0 ? (
-            <div className="c-field">
-              <label className="c-label" htmlFor={fieldId}>
-                {one === null ? FITNESS_PLAN_WORDS.pick : one.pickPlan}
-              </label>
-              <select
-                id={fieldId}
-                className="c-input"
-                value={picked}
-                disabled={busy}
-                onChange={(e) => {
-                  setPicked(e.target.value);
-                  setError(null);
-                }}
-              >
-                <option value="">{one === null ? FITNESS_PLAN_WORDS.pickFirst : one.pickPlanFirst}</option>
-                {one !== null
-                  ? plans.map((p) => (
-                      <option key={pickValue(p)} value={pickValue(p)}>
-                        {p.name}
-                      </option>
-                    ))
-                  : PLAN_KINDS.filter((k) => byKind(k).length > 0).map((k) => (
-                      <optgroup key={k} label={FITNESS_PLAN_WORDS.group[k]}>
-                        {byKind(k).map((p) => (
-                          <option key={pickValue(p)} value={pickValue(p)}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-              </select>
-            </div>
+            <PickField
+              chips={false}
+              label={one === null ? FITNESS_PLAN_WORDS.pick : one.pickPlan}
+              placeholder={one === null ? FITNESS_PLAN_WORDS.pickFirst : one.pickPlanFirst}
+              options={
+                one !== null
+                  ? plans.map((p) => ({ value: pickValue(p), label: p.name }))
+                  : PLAN_KINDS.flatMap((k) => byKind(k).map((p) => ({ value: pickValue(p), label: p.name, group: FITNESS_PLAN_WORDS.group[k] })))
+              }
+              value={picked}
+              disabled={busy}
+              onChange={(plan) => {
+                setPicked(plan);
+                setError(null);
+              }}
+            />
           ) : null}
           {chosen !== null && preview === null && shown === null ? <Loader2 aria-hidden="true" className="w-5 h-5 animate-spin" /> : null}
           {preview !== null ? <PreviewLines preview={preview} words={words} kind={null} give={gw} /> : null}
