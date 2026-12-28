@@ -4720,10 +4720,11 @@ half in front.
 - **Nobody stands still, and one of the four never stands upright:** a burpee starts on the feet with the hands off the floor (the hips 0.6
   of a leg up, the hands 0.5), read on the move as a squat jump's is, with no floor line asked of a drive that stands on none.
 - **Its lines,** each from a stated reason, never fitted: depth, the shoulders down 0.7 of a leg, where hands on the floor put them ("Go
-  lower to count."); **chest down**, the shoulders within 0.44 of a leg of the hands (`shoulders over hands`, new: 0.05 to 0.26 on the
-  floor, 0.62 over straight arms; "Lower your chest to the floor to count."); **the jump**, 0.16 m ("Jump over the bar with both feet to
-  count."); and, another movement and silent, the trunk 50 to 135 degrees from upright (never head down, as somebody who bends to pick up
-  their phone) and both shins 67 or more at the bottom (his four's 78 at the least; the most of any other exercise 57).
+  lower to count.", hardly ever said: a rep that never got so low was no burpee, and is another movement with no word, below); **chest
+  down**, the shoulders within 0.44 of a leg of the hands (`shoulders over hands`, new: 0.05 to 0.26 on the floor, 0.62 over straight arms;
+  "Lower your chest to the floor to count."); **the jump**, 0.16 m ("Jump over the bar with both feet to count."); and, another movement and
+  silent, the trunk 50 to 135 degrees from upright (never head down, as somebody who bends to pick up their phone) and both shins 67 or more
+  at the bottom (his four's 78 at the least; the most of any other exercise 57).
 - **What every movement may use:** a **hop** that ends a rep: how far both ankles rise over the line from where they left the floor to where
   they land, once the person is up, whatever the feet did before. An ankle the camera loses lies between where it was read before and after,
   so a step's standing foot stays down; one it never read on one side of the hop leaves the other to count only as far as the hips rose with
@@ -4732,8 +4733,9 @@ half in front.
   who steps over the bar has not half jumped it. A rep that ends in a hop is judged as the person lands. It waits for their jump for 8 s of
   standing upright (`after.standing`), and bent over, hands on the knees, for as long as the rep may last, 30 s: tired people rest there
   first. Only a rep that has been the movement until then is waited for, as low as it asks and breaking no rule that says it was another:
-  any other is judged another movement, with no word, as soon as the person is up, so squats done with the burpee chosen are three other movements in a row and the member
-  is told how to do a burpee (98 of 100 such kept sets). One never jumped is told so at the end of that wait, or as they go down again.
+  any other is judged another movement, with no word, as soon as the person is up, so squats done with the burpee chosen are three other
+  movements in a row and the member is told how to do a burpee (98 of 100 such kept sets). One never jumped is told so at the end of that
+  wait, or as they go down again.
 - **`travels`, for a movement that carries the person about (the burpee alone):** the lock gives a person 0.95 m round one place, and a
   burpee moves the trunk about 2 m. Lost for a picture or two (0.25 s, not counting the time somebody passes in front of them), they are
   found again anywhere they were followed in the last 10 s, and nobody who comes there later is. Without it one man was somebody else for
@@ -4754,10 +4756,10 @@ half in front.
   not seen; a leap off one foot counts as a jump does. A step whose standing foot stays hidden for 0.3 s or more seen from the floor, or 0.8
   s and more as filmed, may count: of three men's drawn steps one man's did, and another's with it hidden for 1.6 s. Lost whole for longer
   than 0.25 s in the middle of a burpee, the person may be held as somebody else for some reps, as in every movement (the longest real loss
-  on the four videos is 67 ms); and a partner doing burpees 1.6 to 2 m beside them, read in their stead in the very next picture, can be
-  taken for them. All four are filmed side on: turned 26 degrees and more by drawing, some reps are lost, and the most a member is told is
-  to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's reading, not on the phone's (written
-  on his video). A person lying side on needs about 4 m of width, so the phone stands 3 to 4 m away.
+  on the four videos is 67 ms); and a partner doing burpees 1.2 to 2.2 m beside them, right by the bar, read in their stead in the next
+  pictures as they are lost, can be taken for them. All four are filmed side on: turned 26 degrees and more by drawing, some reps are lost,
+  and the most a member is told is to keep the whole body in view. At 8 pictures a second the fastest man counts 3 of 4 on the laptop's
+  reading, not on the phone's (written on his video). A person lying side on needs about 4 m of width, so the phone stands 3 to 4 m away.
 
 ### 12.6 The coach's voice (added to §11.8)
 
