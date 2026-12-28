@@ -29,11 +29,11 @@ describe("the worst thing: a proper row is never miscounted, nor told anything, 
       [
         ["row_barbell", 3],
         ["row_barbell_3 0-4.37 s", 2],
-        ["row_barbell_1 15.45-17.5 s", 1],
+        ["row_barbell_1 15.45-17.4 s", 1],
         ["row_barbell_1 17.6-20 s", 1],
         ["row_kettlebell_correct 1.4-4.07 s", 1],
         ["row_kettlebell_wrong 1.4-4.93 s", 1],
-        ["fresh_row_kettlebell", 3],
+        ["fresh_row_kettlebell 0-5.5 s", 3],
         ["row_kettlebell_2", 2],
       ],
       [
@@ -93,7 +93,7 @@ describe("the bell in the far hand, side on: the camera sees only the braced arm
   } as const;
   it.each([
     ["row_kettlebell_correct 1.4-4.07 s", "right"],
-    ["fresh_row_kettlebell", "right"],
+    ["fresh_row_kettlebell 0-5.5 s", "right"],
     ["row_kettlebell_2", "left"],
   ] as const)("%s, its %s (bell) arm unseen", (label, side) => {
     const v = VIDEOS.find((x) => x.video.label === label);
@@ -273,7 +273,7 @@ describe("the two movements mended for the rows", () => {
   it("the machine press: arms that end no higher than a seated row's are no press; one stopped short is still told how to count", () => {
     const chest: Pose = { upper: 40, forearm: 118, elbow: 91, trunk: 16, thigh: 65 };
     const out: Pose = { upper: 92, forearm: 110, elbow: 162, trunk: 16, thigh: 65 };
-    expect([reps(PRESS, drawn(chest, out)), reps(PRESS, drawn(chest, { ...out, upper: 76 })), reps(PRESS, drawn(chest, { ...out, upper: 71 }))]).toEqual([COUNTED, COUNTED, otherBy("arms end near level")]);
+    expect([reps(PRESS, drawn(chest, out)), reps(PRESS, drawn(chest, { ...out, upper: 74 })), reps(PRESS, drawn(chest, { ...out, upper: 69 }))]).toEqual([COUNTED, COUNTED, otherBy("arms end near level")]);
     expect(reps(PRESS, drawn(chest, mixed(chest, out, 0.46))).map((r) => [r.verdict, r.reason])).toEqual([["short", "Push until your arms are almost straight to count."]]);
   });
 

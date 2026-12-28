@@ -202,12 +202,13 @@ describe("a curl drawn as Kd's people do one, and the one rule that each case be
 });
 
 describe("the count's two rules: the forearm rises at least 47 degrees, and up to at least 78 from hanging", () => {
+  // The upper arm still, the elbow closes as far as the forearm rises (54o-i: closing much further, it is a row).
   it.each([
-    [140, "counted", null],
-    [80, "counted", null],
-    [72, "short", "Curl all the way up to count."],
-  ] as const)("the forearm up to %i degrees: %s", (top, verdict, reason) => {
-    expect(reps(curl(top, 70)).map((r) => [r.verdict, r.reason])).toEqual([[verdict, reason]]);
+    [140, 70, "counted", null],
+    [80, 100, "counted", null],
+    [72, 108, "short", "Curl all the way up to count."],
+  ] as const)("the forearm up to %i degrees, the elbow to %i: %s", (top, elbow, verdict, reason) => {
+    expect(reps(curl(top, elbow)).map((r) => [r.verdict, r.reason])).toEqual([[verdict, reason]]);
   });
 
   it("a rise under three quarters of the line (the hand lifted a little) never tried: another movement, no word", () => {

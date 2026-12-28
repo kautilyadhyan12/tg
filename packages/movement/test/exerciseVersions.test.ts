@@ -24,9 +24,9 @@ const PINS = [
   ["incline_dumbbell_triceps_extension", 4, "43cffdd451888eca7c2cfe60786c0c3552cfd0a3f514705d2a5b578679095eb9"],
   ["lying_ez_bar_triceps_extension", 4, "8195d90a9afa002f4e0b954b63362ccdcdd291adf58929174f96d3cee16699b7"],
   ["machine_chest_fly", 1, "efa1992b9c2e02d03ff894ad54a00ca838ee21655c689f9133ce36f987fa0521"],
-  ["machine_chest_press", 2, "260eb0b6c37fd62026aca430a47c8aba1bc010af909036957b1b3186d88bb6be"],
-  ["bent_over_barbell_row", 1, "2ec0f8a70c2f016b3538d6fbffbd568a9bca03190b0e5dc79486c62169509e6f"],
-  ["one_arm_kettlebell_row", 1, "8cbb7c3f46e3425d6b091db9abdb134f886170b087edf924140b2a84a130549e"],
+  ["machine_chest_press", 2, "3f594773ac9cf06f55ae79a9881f12910b34fb397db43dc3a19cc4cfea88cb59"],
+  ["bent_over_barbell_row", 1, "5fd125dbf2574cb19e95af3824f66cad18ad630cb0baaefc392402b6c84fc903"],
+  ["one_arm_kettlebell_row", 1, "b2ddf2f21e101514ac5a3cf7589a80bbf6d4281f278f57440013c1af03fe8970"],
   ["seated_cable_row", 1, "2500025e96b84d9b5b18f22a24f7b32f6876a4f667de56a621688fd38c20ddbd"],
   ["plate_loaded_low_row", 1, "add73b07635fa9ecf91c43ca52e5d78647239558e9e823a91c9ac8c4763d8007"],
 ] as const;

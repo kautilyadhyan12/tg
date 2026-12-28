@@ -140,12 +140,12 @@
           "upper arms lean"
         ]
       },
-      "atLeast": 74,
+      "atLeast": 72,
       "seen": "when-seen",
       "standard": {
-        "at": 74,
+        "at": 72,
         "room": "none",
-        "source": "Not fitted: half way between the highest a seated row holds the upper arms with the arms out, 70 from hanging (54o-i), and the lowest a machine press ends with them, 78. Until then the way back of a seated row, its hands both seen, was counted as a press (14 of Kd's 22 cable rows filmed from the side and a little in front)."
+        "source": "Not fitted: between the highest a seated row holds the upper arms with the arms out straight, 69 from hanging (54o-i), and the lowest a machine press ends with them, 79, nearer the row's, so that no press is lost. Until then the way back of a seated row, both its hands seen, was counted as a press: 12 of Kd's 22 cable rows filmed from the side and a little in front."
       },
       "only": {
         "read": {
@@ -154,10 +154,10 @@
             "straighter elbow"
           ]
         },
-        "atLeast": 125,
-        "from": "Asked only of a rep whose arms came almost straight, \"arms almost straight\"'s own line: a press stopped short has not brought the upper arms up yet, and is told how to make it count."
+        "atLeast": 157,
+        "from": "Asked only of a rep whose arms came straight, 157 degrees or more, as a rower's are when held out (every row counted as a press read 158 or more): bent more than that, a press on its way out holds the upper arms as low as a row, 55 degrees at 145 to 155, and one stopped there counts, or is told how to."
       },
-      "from": "Set by movement-check from its standard, 74 (its source beside it), used as it is. The people's furthest rep reads 79.32."
+      "from": "Set by movement-check from its standard, 72 (its source beside it), used as it is. The people's furthest rep reads 79.32."
     },
     {
       "name": "hands stay up",

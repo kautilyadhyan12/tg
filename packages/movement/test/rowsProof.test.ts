@@ -43,7 +43,9 @@ describe("under every replay that must hold", () => {
     expect(wrong.filter((r) => !written.includes(r.replay.name)).map((r) => `${r.replay.name}: ${String(r.count)}, left out ${String(r.leftOut)} ${told(r.reps).join(" / ")}`)).toEqual([]);
     // A known case is still one, never more than by eye, and told nothing.
     expect(wrong.filter((r) => written.includes(r.replay.name)).map((r) => [r.replay.name, r.most - r.count, told(r.reps)])).toEqual(written.map((name) => [name, 1, []]));
-    expect(theirs.flat().filter((r) => r.count !== 0 || told(r.reps).length > 0).map((r) => `${r.replay.name}: ${String(r.count)} ${told(r.reps).join(" / ")}`)).toEqual([]);
+    const theirWrong = theirs.flat().filter((r) => r.count !== 0 || told(r.reps).length > 0).map((r) => `${r.replay.name}: ${String(r.count)} ${told(r.reps).join(" / ")}`);
+    // The curl's one word on the rope rows, written on their video (helpers/heldReplayCases.ts has the row).
+    expect(theirWrong).toEqual(forMovement(v.entry, CURL.name).told === undefined ? [] : ["twice as slow: 0 Keep your upper body in view."]);
   });
 
   it("from a phone on the floor: every row of every set counts, nothing said", () => {
@@ -122,10 +124,10 @@ describe("standing up as you pull, drawn on Kd's proper side-on rows", () => {
     const run = runMovement(BENT, { ...v.video, frames }, file);
     return { eye: v.entry.reps, reps, count: run.count, said: saidOf(run.reps, file).map((x) => x.words) };
   };
-  const SIDE_ON = ["row_barbell_3 0-4.37 s", "fresh_row_kettlebell", "row_kettlebell_2"];
+  const SIDE_ON = ["row_barbell_3 0-4.37 s", "fresh_row_kettlebell 0-5.5 s", "row_kettlebell_2"];
 
-  it.each(SIDE_ON)("%s: each row drawn to rise 32 degrees (past 23) still counts, is marked, and the coach says it after the second", (label) => {
-    const { eye, reps, count, said } = drawnSet(label, -32);
+  it.each(SIDE_ON)("%s: each row drawn to rise 30 degrees (past 23) still counts, is marked, and the coach says it after the second", (label) => {
+    const { eye, reps, count, said } = drawnSet(label, -30);
     expect([count, reps.map((r) => r.made)]).toEqual([eye, reps.map(() => ["rises_as_pulls"])]);
     expect(said).toEqual([STILL]);
   });

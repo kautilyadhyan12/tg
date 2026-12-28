@@ -191,7 +191,9 @@ describe("each match rule: another movement is not counted, and is told nothing"
   });
 
   it.each<readonly [string, Partial<Pose>, Partial<Pose>]>([
-    ["arms come up", { upper: 52 }, { upper: 48 }],
+    ["arms come up", { upper: 52, elbow: 155 }, { upper: 48, elbow: 155 }],
+    // Since 54o-i, asked only of arms held out straight: a seated row's way back ends so, its upper arms lower than a press's.
+    ["arms end near level", { upper: 74 }, { upper: 69 }],
     ["hands stay up", { forearm: 58 }, { forearm: 52 }],
     ["forearms level", { forearm: 138 }, { forearm: 143 }],
     ["arms not overhead", { upper: 121 }, { upper: 126 }],

@@ -4410,7 +4410,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     file: "movement-points/row_barbell_1",
-    cut: [15.45, 17.5],
+    cut: [15.45, 17.4],
     movement: "bent-over-row",
     person: "man, black cap and vest, barbell row",
     view: "side",
@@ -4433,6 +4433,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-28 (54o-i; the same video's next take): half turned to the phone, a drawing of the back's muscles beside him. Arms straight (17.7 " +
       "s), bar at his belly (18.7 to 18.9), straight (19.9): one.",
+    checked: { kinds: ["camera"], why: "A phone held by hand: it slides and drifts beside him. A row is read from the arm's own angles, which a camera sliding along beside a person does not change." },
   },
   {
     file: "movement-points/row_kettlebell_correct",
@@ -4447,7 +4448,6 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
       "2026-12-28 (54o-i; Kd's One-Arm Kettlebell Row correct, the source of the kettlebell row clip members are shown): side on, the bell in the " +
       "hand nearer the phone, the other on a bench. Bell at her hip (0 to 0.3 s), arm straight (1.6 to 2.1), hip (2.8 to 3.1), straight (4.0): one " +
       "from straight to straight, played from 1.4 s. The video jumps to a wrong-form take at 4.10 s.",
-    checked: { kinds: ["camera"], why: "The camera drifts 4 cm in its 4 s, slowly." },
   },
   {
     file: "movement-points/row_kettlebell_wrong",
@@ -4465,6 +4465,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
   },
   {
     file: "movement-points/fresh_row_kettlebell",
+    cut: [0, 5.5],
     movement: "bent-over-row",
     person: "man, blue T-shirt, yellow shorts, kettlebell row",
     view: "side",
@@ -4474,7 +4475,7 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     seen:
       "2026-12-28 (54o-i; Kd's One-Arm Kettlebell Row1; kept since 52a as another movement's): side on, facing right, the bell in the hand nearer " +
       "the phone, one foot forward, a play button over him to 0.4 s. Arm straight (0.2 to 1.1 s), bell at his hip (1.6 to 1.8), straight (2.4 to " +
-      "2.7), hip (3.1 to 3.4), straight (4.0 to 4.3), hip (4.7 to 4.9), straight (5.4): three.",
+      "2.7), hip (3.1 to 3.4), straight (4.0 to 4.3), hip (4.7 to 4.9), straight (5.4): three. The video jumps to another take at 5.57 s.",
   },
   {
     file: "movement-points/row_kettlebell_2",
@@ -4558,6 +4559,11 @@ export const MOVEMENT_VIDEOS: readonly MovementVideo[] = [
     file: "movement-points/row_cable_rope",
     movement: "seated-row",
     under: {
+      curl: {
+        told:
+          "54o-i: under the curl, his rope rows done twice as slowly are told \"Keep your upper body in view.\" once, never counted: one forearm turns up as the rope " +
+          "comes to his chest, and the picture then gives neither elbow. As filmed and under every other replay the curl says nothing.",
+      },
       "seated-row": {
         replayOpen: {
           replays: ["8 a second"],

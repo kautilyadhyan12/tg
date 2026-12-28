@@ -75,7 +75,7 @@
       "seen": "always",
       "short": "Pull your elbows further back to count.",
       "unseen": "Keep your upper body in view.",
-      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 120 reps: a quarter of the way back towards standing from the shallowest rep (67.64; standing 0)."
+      "from": "Set by movement-check from 6 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 130 reps: a quarter of the way back towards standing from the shallowest rep (67.64; standing 0)."
     },
     {
       "name": "elbow bends",
@@ -94,7 +94,7 @@
         "room": "none",
         "source": "Not fitted: half way between the least a row bends the elbow at the top, 101 degrees (Kd's row to the chest, a passer-by near), and an arm raised out behind all but straight, 150."
       },
-      "from": "Set by movement-check from its standard, 125 (its source beside it), used as it is. The people's furthest rep reads 79.35."
+      "from": "Set by movement-check from its standard, 125 (its source beside it), used as it is. The people's furthest rep reads 89.64."
     },
     {
       "name": "forearm hangs",
@@ -113,7 +113,7 @@
         "room": "none",
         "source": "Not fitted: half way between the most a row leans the forearm at the top, 53 degrees from hanging, and the least a curl brings it up to, 78, its own line \"curled up\": a curl done bent over is no row."
       },
-      "from": "Set by movement-check from its standard, 65 (its source beside it), used as it is. The people's furthest rep reads 45.88."
+      "from": "Set by movement-check from its standard, 65 (its source beside it), used as it is. The people's furthest rep reads 50.49."
     },
     {
       "name": "stays bent over",

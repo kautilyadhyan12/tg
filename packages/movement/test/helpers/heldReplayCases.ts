@@ -159,6 +159,8 @@ export const HELD_CASES: readonly HeldCase[] = [
       "slower: snatch_balance_barbell_4 0-13.6 s",
       // A machine press done twice as slowly (54n-iii), one forearm rising from beside his chest, written on its video.
       "twice as slow: chest_press_machine_2",
+      // A rope row done twice as slowly (54o-i), written on its video.
+      "twice as slow: row_cable_rope",
       "twice as slow: snatch_balance_barbell_4 0-13.6 s",
     ],
     stillCounted: true,
