@@ -14,6 +14,7 @@ export const PROOF_FILES = [
   "test/replaysOnRest.test.ts",
   "test/replayTables.test.ts",
   "test/thrusterTable.test.ts",
+  "test/movementKinds.test.ts",
   "test/movementReplays.test.ts",
   "test/movementHops.test.ts",
   "test/movementHopsHidden.test.ts",
@@ -65,7 +66,8 @@ export const PROOF_PARTS: Record<string, string[]> = {
   "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts", "test/replaysOnChestAndBack.test.ts"],
   // The thruster's table is here for the time: 12.5 minutes, begun last, in a tests' part that took 22.6 of its 25 (54o-i).
   "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts", "test/thrusterTable.test.ts"],
-  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts"],
+  // The movements' kinds are here for the time: in the tests' part 4 of 7 with 54o-i's and 54u's files, they were cut off at 25 minutes.
+  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
   "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
