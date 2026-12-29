@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { roomAround, useFloating } from './floating';
-import { findTyped, moveTo } from './pickKeys';
+import { findTyped, moveTo, pickNotSend } from './pickKeys';
 
 /** With this many or fewer to pick from there is no list to open: they are buttons side by side. */
 export const CHIPS_AT_MOST = 4;
@@ -14,25 +14,25 @@ const TYPING_MS = 700;
  *  ticked. Keys as in the browser's own list: Space, Enter or an arrow opens it, the arrows and typing move, Enter, Space
  *  or Tab picks, Escape leaves it as it was. `options`: `{ value, label, disabled, group }`, those of one `group` together
  *  under its words; `onChange` is given the value. `chips` false keeps a list where buttons have no room: a row of filters. `width`: the most a list
- *  takes of its line. */
-export default function PickList({ label, value, onChange, options, placeholder = 'Choose', disabled = false, chips = options.length <= CHIPS_AT_MOST && !options.some((o) => o.group), width, id, testId }) {
+ *  takes of its line. `invalid`: this is what the form refused. */
+export default function PickList({ label, value, onChange, options, placeholder = 'Choose', disabled = false, chips = options.length <= CHIPS_AT_MOST && !options.some((o) => o.group), width, id, invalid = false, testId }) {
   return chips ? (
-    <PickChips label={label} value={value} onChange={onChange} options={options} disabled={disabled} testId={testId} />
+    <PickChips label={label} value={value} onChange={onChange} options={options} disabled={disabled} invalid={invalid} testId={testId} />
   ) : (
-    <PickMenu label={label} value={value} onChange={onChange} options={options} placeholder={placeholder} disabled={disabled} width={width} id={id} testId={testId} />
+    <PickMenu label={label} value={value} onChange={onChange} options={options} placeholder={placeholder} disabled={disabled} width={width} id={id} invalid={invalid} testId={testId} />
   );
 }
 
 /** Chips over the browser's own radio buttons. */
-function PickChips({ label, value, onChange, options, disabled, testId }) {
+function PickChips({ label, value, onChange, options, disabled, invalid, testId }) {
   const name = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="c-flow-s" data-testid={testId}>
+    <div role="radiogroup" aria-label={label} aria-invalid={invalid ? 'true' : undefined} className="c-flow-s" data-testid={testId}>
       {options.map((option) => {
         const on = option.value === value;
         return (
           <label key={String(option.value)} className={`c-chip c-pickchip${on ? ' c-chip-on' : ''}`}>
-            <input type="radio" className="c-unseen" name={name} checked={on} disabled={disabled || option.disabled === true} onChange={() => onChange(option.value)} />
+            <input type="radio" className="c-unseen" name={name} checked={on} disabled={disabled || option.disabled === true} onChange={() => onChange(option.value)} onKeyDown={pickNotSend} />
             {option.label}
           </label>
         );
@@ -41,7 +41,7 @@ function PickChips({ label, value, onChange, options, disabled, testId }) {
   );
 }
 
-function PickMenu({ label, value, onChange, options, placeholder, disabled, width, id, testId }) {
+function PickMenu({ label, value, onChange, options, placeholder, disabled, width, id, invalid, testId }) {
   const listId = useId();
   const field = useRef(null);
   const list = useRef(null);
@@ -171,6 +171,7 @@ function PickMenu({ label, value, onChange, options, placeholder, disabled, widt
         role="combobox"
         className="c-sel text-left"
         aria-label={label}
+        aria-invalid={invalid ? 'true' : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}

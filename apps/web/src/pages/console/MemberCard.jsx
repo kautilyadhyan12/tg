@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, Circle, CreditCard, Loader2 } from 'lucide-react';
 import { MEMBER_CARD_WORDS } from '@app/shared';
 import { orgService, errorStatus, errorText } from '../../api/orgsApi';
+import TickLine from '../../components/console/TickLine';
 import { viewerPrivileges } from './consoleView';
 import { placeFor } from './consolePlaces';
 import { consoleIsReadOnly } from './billingView';
@@ -73,7 +74,7 @@ function TerminalChoice({ terminals, busy, problem, onPick, onBack }) {
       ) : null}
       <div>
         <button type="button" className={PLAIN} disabled={busy} onClick={onBack}>
-          Back
+          Cancel
         </button>
       </div>
     </div>
@@ -234,7 +235,7 @@ function TerminalNotSaved({ line, busy, onAgain, onType, onBack }) {
           </button>
         ) : null}
         <button type="button" className={SMALL} disabled={busy} onClick={onBack}>
-          Back
+          Close
         </button>
       </div>
     </div>
@@ -255,7 +256,7 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
-  const tickId = useId();
+
   // The press sent when its answer said nothing of the card (M8): the next Save sends it again, and the server keeps the card
   // Square made for it, found by the press's mark, never a second one. Kept for this page only; typing in Square's boxes
   // again starts a new press.
@@ -343,22 +344,16 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
           {CARD_FORM_DIDNT_LOAD}
         </p>
       ) : null}
-      <div className="flex items-start gap-3">
-        <input
-          id={tickId}
-          type="checkbox"
-          className="mt-1 w-5 h-5 flex-shrink-0"
-          checked={agreed}
-          disabled={busy}
-          onChange={(e) => {
-            setAgreed(e.target.checked);
-            setProblem(null);
-          }}
-        />
-        <label htmlFor={tickId} className="c-s15 c-t1">
-          {view.agreement}
-        </label>
-      </div>
+      <TickLine
+        checked={agreed}
+        disabled={busy}
+        onChange={(on) => {
+          setAgreed(on);
+          setProblem(null);
+        }}
+      >
+        {view.agreement}
+      </TickLine>
       <p className="c-s14 c-t2 m-0">{words.tickHint}</p>
       {problem !== null ? (
         <p className="c-s14 m-0" style={BAD} role="alert">
@@ -371,7 +366,7 @@ function CardForm({ gymId, entryId, view, name, onSaved, onBack }) {
           Save card
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={() => onBack(kept.current !== null)}>
-          Back
+          Cancel
         </button>
       </div>
     </form>
@@ -396,7 +391,7 @@ function RemoveAsk({ view, name, busy, refusal, onYes, onBack }) {
           {words.button}
         </button>
         <button type="button" className={PLAIN} disabled={busy} onClick={onBack}>
-          Back
+          Cancel
         </button>
       </div>
     </div>

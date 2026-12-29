@@ -618,8 +618,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
    - 33a. [x] **Sell: the payment method above Take payment, named on the button** — merged 2026-12-28 (PR #926).
    - 33b. [x] **The new look, and the Light · Dark · Auto switch** — merged 2026-12-28 (PR #930).
    - 33c-i. [x] **Every page but the money forms uses the new controls** — merged 2026-12-28 (PR #933).
-   - 33c-ii. [ ] **The money forms use the new controls**: the 17 files `consoleCss.test.js` lists as waiting, and the "⋯" menu beside a payment that opens cut off. After 33c-i. Risky; Opus xhigh.
-   - 33d. [ ] **Pages that fit the window**: the menu, notices and title block; Members, Classes and Memberships as shorter lines; the calendar's next class. After 33b. Ordinary; Opus high.
+   - 33c-ii. [x] **The money forms use the new controls** — merged 2026-12-29 (PR #935).
+   - 33d. [ ] **Pages that fit the window**: the menu, notices and title block; Members, Classes and Memberships as shorter lines; the calendar's next class; a person's own link opens them on a slow start too (`handoff/2026-12-28-33c-ii.md`). After 33b. Ordinary; Opus high.
    - 33e. [ ] **A person's page**: two columns, the payment form under its button, a waiver signed over the whole window with no staff notes in sight. Waits for nothing. Ordinary; Opus high.
    - 33f. [ ] **The words, and the missing next steps**: standard words, one name for one thing, one way to write a date; the website builder keeps answers, Automatic messages as a list. After 33c to 33e. Ordinary; Opus high.
    - 33g. [ ] **Getting in and out**: one business opens straight after signing in; Switch person asks first. Risky; Opus xhigh.

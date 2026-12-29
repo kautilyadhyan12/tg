@@ -4,6 +4,9 @@ import { Link, useInRouterContext } from 'react-router-dom';
 import { Check, CreditCard, Loader2, Plus } from 'lucide-react';
 import { MEMBER_FEE_WORDS, UNDO_CANCEL_BUTTON, UNDO_CANCEL_WORDS, appCancelLine, formatMinor, memberGiftDaysLine, paidThroughSquare, undoCancelDoneLine } from '@app/shared';
 import { orgService, errorCode, errorText } from '../../api/orgsApi';
+import ChoiceCards from '../../components/console/ChoiceCards';
+import PayWays from '../../components/console/PayWays';
+import PickField from '../../components/console/PickField';
 import PlaceLink from '../../components/console/PlaceLink';
 import PtSessionsEnding from '../../components/console/PtSessionsEnding';
 import ReceiptBox from '../../components/console/ReceiptBox';
@@ -14,6 +17,7 @@ import { Tick } from './MemberListUpload';
 import TerminalPayBox from './TerminalPayBox';
 import { cardTerminalSerial } from './memberCardView';
 import { TERMINAL_LOST_ANSWER, TERMINAL_METHOD, keepCardTickLine, mayHavePaid, payTerminalName, terminalKeepLine, terminalPayDetail, terminalPayOutcomeLine } from './terminalPayView';
+import { asksTerminal, heldAgainst, terminalToUse } from './payFormView';
 import { CARD_CHARGE_LOST_ANSWER, CARD_ON_FILE_METHOD, cardChargeOutcome, cardOnFileDetail, cardOnFileLabel, cardOnFileStoppedLine } from './cardChargeView';
 import { JoiningFeeTick, MembershipDiscountPicker, MembershipTotal } from './MembershipDiscount';
 import { NO_CODE, discountsForType, heldDiscountLine, heldTaxLine, membershipSummary, pickedDiscount } from './sellDiscountsView';
@@ -144,8 +148,8 @@ import {
 // each item saying what it does: Note a refund and Void payment on a payment, Void refund
 // on a refund, Void bill on a bill (Kd's click-through of 18o). A payment, refund or bill
 // voided stays where it was, marked, with who voided it, when and why, each picked from a
-// list (ROADMAP 18o). "Cancel" is only ever a membership ending. What acts on the whole membership (Freeze, Cancel
-// membership) is in one bar under a line. Each press opens a box that names the person,
+// list (ROADMAP 18o). A button named "Cancel …" is only ever a membership ending; "Cancel" alone shuts the box it is in.
+// What acts on the whole membership (Freeze, Cancel membership) is in one bar under a line. Each press opens a box that names the person,
 // the amount and what does and does not change.
 //
 // Drawn only where there is something to show: a gym with no membership types, and a
@@ -422,7 +426,11 @@ export default function MemberMemberships({
     orgService.getTerminalPayments(gymId, entryId).then(
       (res) => {
         if (!live) return;
-        setTerminals({ entryId, list: res.data.terminals, square: res.data.square, isOwner: res.data.isOwner, cardOnFile: res.data.cardOnFile ?? null, keepsCard: res.data.keepsCard === true });
+        const now = { terminals: res.data.terminals, cardOnFile: res.data.cardOnFile ?? null };
+        setTerminals({ entryId, list: now.terminals, square: res.data.square, isOwner: res.data.isOwner, cardOnFile: now.cardOnFile, keepsCard: res.data.keepsCard === true });
+        // A payment is never sent by a way, a card or a Terminal other than the one staff chose.
+        setPayForm((f) => heldAgainst(f, now));
+        setFeeForm((f) => heldAgainst(f, now));
         // One waiting for this person, pressed here before or on another screen: its box is open.
         const waiting = res.data.waiting[0];
         if (waiting !== undefined) {
@@ -448,6 +456,18 @@ export default function MemberMemberships({
     ...(cardOnFile !== null ? [{ value: CARD_ON_FILE_METHOD, label: cardOnFileLabel(cardOnFile), disabled: cardOnFile.stopped === true }] : []),
     ...payMethods,
   ];
+  /** A way chosen in a form, with the card it was chosen for. */
+  const wayChosen = (method) => ({ method, cardRef: cardOnFile?.ref });
+  /** Which Terminal, where the gym has several; `form` holds its id. */
+  const renderTerminalPick = (form, setForm) => (
+    <PickField
+      label="Terminal"
+      placeholder="Choose one"
+      options={terminalList.map((t) => ({ value: t.id, label: cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}` }))}
+      value={form.terminalId ?? ''}
+      onChange={(terminalId) => setForm((f) => ({ ...f, terminalId }))}
+    />
+  );
   // Square not set up yet (18x, Kd 2026-10-22): the payment forms say so, with Connect Square for the owner.
   const squareLine = terminals.entryId === entryId ? squareSetUpLine(terminals.square, terminals.isOwner, gym?.name ?? 'this gym') : null;
   const renderSquareLine = () =>
@@ -984,11 +1004,10 @@ export default function MemberMemberships({
     }
     if (feeForm.what === 'payFee') {
       const onTerminal = feeForm.method === TERMINAL_METHOD;
-      const onCard = feeForm.method === CARD_ON_FILE_METHOD && cardOnFile !== null;
+      const onCard = feeForm.method === CARD_ON_FILE_METHOD;
       const { problem, body } = onTerminal || onCard ? { problem: null, body: { requestKey: feeForm.requestKey, amountMinor: feeForm.amountMinor } } : feePayBody(feeForm, fee);
-      const pickedTerminal = terminalList.length === 1 ? terminalList[0] : terminalList.find((t) => t.id === feeForm.terminalId);
+      const pickedTerminal = terminalToUse(terminalList, feeForm.terminalId);
       const terminalProblem = onTerminal && pickedTerminal === undefined ? 'Choose a Terminal.' : null;
-      const methods = payMethodsWithSquare;
       const said = chargeSaid !== null && chargeSaid.feeBillId === fee.id ? chargeSaid.line : null;
       const take = feeTakeWords(fee, m.currency);
       return (
@@ -1017,31 +1036,9 @@ export default function MemberMemberships({
           <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{onTerminal || onCard ? take.title : `Record ${formatMinor(fee.amountMinor, m.currency)} for the ${MEMBER_FEE_WORDS[fee.fee].toLowerCase()}`}</p>
           {onTerminal ? <p className="c-s14 c-t2 m-0">{terminalPayDetail(name, take.about)}</p> : null}
           {onCard ? <p className="c-s14 c-t2 m-0">{cardOnFileDetail(cardOnFile, fee.amountMinor, m.currency, name)}</p> : null}
-          <label className="c-field">
-            <span className="c-label">Payment method</span>
-            <select className="c-sel" value={feeForm.method} onChange={(e) => setFeeForm((f) => ({ ...f, method: e.target.value }))}>
-              <option value="">Choose one</option>
-              {methods.map((method) => (
-                <option key={method.value} value={method.value} disabled={method.disabled === true}>
-                  {method.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PayWays value={feeForm.method} onChange={(method) => setFeeForm((f) => ({ ...f, ...wayChosen(method) }))} choices={payMethodsWithSquare} />
           {cardOnFileStoppedLine(cardOnFile) !== null ? <p className="c-s14 c-t2 m-0">{cardOnFileStoppedLine(cardOnFile)}</p> : null}
-          {onTerminal && terminalList.length > 1 ? (
-            <label className="c-field">
-              <span className="c-label">Terminal</span>
-              <select className="c-sel" value={feeForm.terminalId ?? ''} onChange={(e) => setFeeForm((f) => ({ ...f, terminalId: e.target.value }))}>
-                <option value="">Choose one</option>
-                {terminalList.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+          {onTerminal && asksTerminal(terminalList, feeForm.terminalId) ? renderTerminalPick(feeForm, setFeeForm) : null}
           {feeForm.tried && (problem ?? terminalProblem) !== null ? (
             <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
               {problem ?? terminalProblem}
@@ -1373,17 +1370,7 @@ export default function MemberMemberships({
       >
         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{words.question}</p>
         <p className="c-s14 c-t2 m-0">{words.detail}</p>
-        <label className="c-field">
-          <span className="c-label">{words.label}</span>
-          <select className="c-sel" value={voidForm.reason} onChange={(e) => setVoidForm((f) => ({ ...f, reason: e.target.value }))}>
-            <option value="">Choose one</option>
-            {choices.map((reason) => (
-              <option key={reason.value} value={reason.value}>
-                {reason.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField label={words.label} placeholder="Choose one" options={choices} value={voidForm.reason} onChange={(reason) => setVoidForm((f) => ({ ...f, reason }))} />
         {voidForm.tried && problem !== null ? (
           <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
             {problem}
@@ -1429,17 +1416,7 @@ export default function MemberMemberships({
       >
         <p className="c-inbox-t c-s15 c-w6 c-t1 m-0">{words.question}</p>
         <p className="c-s14 c-t2 m-0">{words.detail}</p>
-        <label className="c-field">
-          <span className="c-label">Why are you voiding it?</span>
-          <select className="c-sel" value={billForm.reason} onChange={(e) => setBillForm((f) => ({ ...f, reason: e.target.value }))}>
-            <option value="">Choose one</option>
-            {CANCEL_REASONS.map((reason) => (
-              <option key={reason.value} value={reason.value}>
-                {reason.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField label="Why are you voiding it?" placeholder="Choose one" options={CANCEL_REASONS} value={billForm.reason} onChange={(reason) => setBillForm((f) => ({ ...f, reason }))} />
         {billForm.tried && problem !== null ? (
           <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
             {problem}
@@ -1497,28 +1474,14 @@ export default function MemberMemberships({
             onChange={(e) => setRefundForm((f) => ({ ...f, amount: e.target.value.slice(0, 12) }))}
           />
         </label>
-        <label className="c-field">
-          <span className="c-label">How you gave it back</span>
-          <select className="c-sel" value={refundForm.method} onChange={(e) => setRefundForm((f) => ({ ...f, method: e.target.value }))}>
-            <option value="">Choose one</option>
-            {payMethods.map((method) => (
-              <option key={method.value} value={method.value}>
-                {method.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="c-field">
-          <span className="c-label">Why it was refunded</span>
-          <select className="c-sel" value={refundForm.reason} onChange={(e) => setRefundForm((f) => ({ ...f, reason: e.target.value }))}>
-            <option value="">Choose one</option>
-            {refundReasonsFor(feeOfPayment(m, refundForm.paymentId), REFUND_REASON_CHOICES).map((reason) => (
-              <option key={reason.value} value={reason.value}>
-                {reason.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PayWays label="How you gave it back" value={refundForm.method} onChange={(method) => setRefundForm((f) => ({ ...f, method }))} choices={payMethods} />
+        <PickField
+          label="Why it was refunded"
+          placeholder="Choose one"
+          options={refundReasonsFor(feeOfPayment(m, refundForm.paymentId), REFUND_REASON_CHOICES)}
+          value={refundForm.reason}
+          onChange={(reason) => setRefundForm((f) => ({ ...f, reason }))}
+        />
         {refundForm.tried && problem !== null ? (
           <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
             {problem}
@@ -1530,7 +1493,7 @@ export default function MemberMemberships({
             Note refund
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={close} data-autofocus>
-            Back
+            Cancel
           </button>
         </div>
       </form>
@@ -1758,7 +1721,7 @@ export default function MemberMemberships({
               setAttempt((n) => n + 1);
             }}
           >
-            {paidMaybe ? 'Done' : 'Back'}
+            {paidMaybe ? 'Done' : 'Close'}
           </button>
         </div>
       </div>
@@ -1779,14 +1742,13 @@ export default function MemberMemberships({
     }
     const words = paymentWords(m, name, today, target);
     const onTerminal = payForm.method === TERMINAL_METHOD;
-    const onCard = payForm.method === CARD_ON_FILE_METHOD && cardOnFile !== null;
+    const onCard = payForm.method === CARD_ON_FILE_METHOD;
     const { problem, body } = paymentBody(m, payForm);
-    const pickedTerminal = terminalList.length === 1 ? terminalList[0] : terminalList.find((t) => t.id === payForm.terminalId);
+    const pickedTerminal = terminalToUse(terminalList, payForm.terminalId);
     const terminalProblem = onTerminal && pickedTerminal === undefined ? 'Choose a Terminal.' : null;
     // A membership that renews, paid by the person themselves: the card they pay with can be kept (18d-vi-c).
     const keepOffered = onTerminal && m.kind === 'recurring' && m.view.renewsOn !== null && terminals.keepsCard;
     const keepTicked = payForm.keepCard ?? cardOnFile === null;
-    const methods = payMethodsWithSquare;
     const said = chargeSaid !== null && chargeSaid.membershipId === m.id && chargeSaid.feeBillId === null ? chargeSaid.line : null;
     return (
       <form
@@ -1823,32 +1785,10 @@ export default function MemberMemberships({
             onChange={(e) => setPayForm((f) => ({ ...f, amount: e.target.value.slice(0, 12) }))}
           />
         </label>
-        <label className="c-field">
-          <span className="c-label">Payment method</span>
-          <select className="c-sel" value={payForm.method} onChange={(e) => setPayForm((f) => ({ ...f, method: e.target.value }))}>
-            <option value="">Choose one</option>
-            {methods.map((method) => (
-              <option key={method.value} value={method.value} disabled={method.disabled === true}>
-                {method.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PayWays value={payForm.method} onChange={(method) => setPayForm((f) => ({ ...f, ...wayChosen(method) }))} choices={payMethodsWithSquare} />
         {renderSquareLine()}
         {cardOnFileStoppedLine(cardOnFile) !== null ? <p className="c-s14 c-t2 m-0">{cardOnFileStoppedLine(cardOnFile)}</p> : null}
-        {onTerminal && terminalList.length > 1 ? (
-          <label className="c-field">
-            <span className="c-label">Terminal</span>
-            <select className="c-sel" value={payForm.terminalId ?? ''} onChange={(e) => setPayForm((f) => ({ ...f, terminalId: e.target.value }))}>
-              <option value="">Choose one</option>
-              {terminalList.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {cardTerminalSerial(t) === null ? payTerminalName(t) : `${payTerminalName(t)} · ${cardTerminalSerial(t)}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        {onTerminal && asksTerminal(terminalList, payForm.terminalId) ? renderTerminalPick(payForm, setPayForm) : null}
         {keepOffered ? (
           <Tick checked={keepTicked} onChange={(keepCard) => setPayForm((f) => ({ ...f, keepCard }))}>
             {keepCardTickLine(cardOnFile)}
@@ -1877,7 +1817,7 @@ export default function MemberMemberships({
             {onTerminal ? 'Take payment on Terminal' : onCard ? (body === null ? 'Charge card' : `Charge ${formatMinor(body.amountMinor, m.currency)}`) : 'Record payment'}
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={close}>
-            Back
+            Cancel
           </button>
         </div>
       </form>
@@ -2252,7 +2192,7 @@ export default function MemberMemberships({
             {asked.button}
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={close}>
-            Back
+            Cancel
           </button>
         </div>
       </div>
@@ -2280,7 +2220,7 @@ export default function MemberMemberships({
               </button>
             ) : null}
             <button type="button" className={PLAIN} disabled={busy} onClick={close}>
-              Back
+              Cancel
             </button>
           </div>
         </div>
@@ -2308,28 +2248,26 @@ export default function MemberMemberships({
           </>
         ) : (
           <>
-            <label className="c-field">
-              <span className="c-label">New membership</span>
-              <select className="c-sel" value={changeDraft.typeId} onChange={(e) => set({ typeId: e.target.value })}>
-                {choice.targets.length > 1 ? <option value="">Choose one</option> : null}
-                {choice.targets.map((t) => (
-                  <option key={t.id} value={t.id}>{`${t.name} · ${termLine(t)}`}</option>
-                ))}
-              </select>
-            </label>
+            <PickField
+              label="New membership"
+              placeholder="Choose one"
+              options={choice.targets.map((t) => ({ value: t.id, label: `${t.name} · ${termLine(t)}` }))}
+              value={changeDraft.typeId}
+              onChange={(typeId) => set({ typeId })}
+            />
             {choice.options.length > 0 ? (
-              <fieldset className="c-field m-0 p-0 border-0">
-                <legend className="c-label">When</legend>
-                {choice.options.map((o) => (
-                  <label key={o.value} className="flex gap-2 items-start py-1" style={o.ok ? undefined : { color: 'var(--t3)' }}>
-                    <input type="radio" name="change-when" value={o.value} checked={choice.when === o.value} disabled={!o.ok} onChange={() => set({ when: o.value })} />
-                    <span className="flex flex-col">
-                      <span className="c-s15 c-w5">{o.label}</span>
-                      <span className="c-s14 c-t2">{o.detail}</span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <div className="c-field">
+                <span className="c-label" aria-hidden="true">
+                  When
+                </span>
+                <ChoiceCards
+                  stack
+                  label="When"
+                  choices={choice.options.map((o) => ({ value: o.value, title: o.label, line: o.detail, disabled: !o.ok }))}
+                  value={choice.when}
+                  onChange={(when) => set({ when })}
+                />
+              </div>
             ) : null}
             {contractLine(choice.type) !== null ? (
               <p className="c-s14 c-t2 m-0" data-testid="held-change-minimum-term">
@@ -2351,19 +2289,7 @@ export default function MemberMemberships({
                 <Tick checked={changeDraft.paid} onChange={(paid) => set({ paid })}>
                   {choice.paidLabel}
                 </Tick>
-                {changeDraft.paid ? (
-                  <label className="c-field">
-                    <span className="c-label">Payment method</span>
-                    <select className="c-sel" value={changeDraft.method} onChange={(e) => set({ method: e.target.value })}>
-                      <option value="">Choose one</option>
-                      {payMethods.map((method) => (
-                        <option key={method.value} value={method.value}>
-                          {method.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
+                {changeDraft.paid ? <PayWays value={changeDraft.method} onChange={(method) => set({ method })} choices={payMethods} /> : null}
                 {renderSquareLine()}
               </div>
             ) : null}
@@ -2484,7 +2410,7 @@ export default function MemberMemberships({
             {words.button}
           </button>
           <button type="button" className={PLAIN} disabled={busy} onClick={close} data-autofocus>
-            {cancelling ? 'Keep it' : 'Back'}
+            {cancelling ? 'Keep it' : 'Cancel'}
           </button>
         </div>
       </div>
@@ -2547,25 +2473,16 @@ export default function MemberMemberships({
           </div>
         ) : null}
         <div className="flex flex-col gap-2 pt-2" data-testid="held-release">
-          <label htmlFor={`release-${m.id}`} className="c-label">
-            {words.releaseQuestion}
-          </label>
-          <select
-            id={`release-${m.id}`}
+          <PickField
+            label={words.releaseQuestion}
+            placeholder="Pick a reason"
+            options={RELEASE_CHOICES}
             value={release.reason}
-            aria-invalid={missing ? 'true' : undefined}
-            onChange={(e) => setRelease({ reason: e.target.value, tried: false })}
+            onChange={(reason) => setRelease({ reason, tried: false })}
             disabled={busy}
-            className="c-input"
-            style={{ maxWidth: 280 }}
-          >
-            <option value="">Pick a reason</option>
-            {RELEASE_CHOICES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
+            invalid={missing}
+            width={280}
+          />
           {missing ? (
             <p className="c-s14 c-w5 m-0" style={{ color: 'var(--bad)' }} role="alert">
               {words.releaseMissing}
@@ -2867,7 +2784,7 @@ export default function MemberMemberships({
           <PlaceLink to={membershipsTo}>Open Memberships</PlaceLink>
           <div>
             <button type="button" className={PLAIN} disabled={busy} onClick={close}>
-              Back
+              Close
             </button>
           </div>
         </div>

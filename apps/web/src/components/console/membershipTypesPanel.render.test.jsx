@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -201,6 +202,45 @@ describe('which agreement each line is signed with (18u-ii-a)', () => {
 });
 
 describe('adding a type', () => {
+  // Every counted number on the form (33c-ii). Each row: the number's name, what is pressed to bring it up, and a good number.
+  const NUMBERS = [
+    ['Charged every', () => undefined, '2'],
+    ['How many payments the minimum term runs for', () => pickLine('Minimum term', 'A minimum term'), '12'],
+    ['Notice to cancel', () => undefined, '30'],
+    ['Cooling-off period', () => undefined, '3'],
+    ['How many classes', () => pickLine('Classes', 'A limit on classes'), '8'],
+    [
+      'How many sessions',
+      () => {
+        fireEvent.click(screen.getByRole('checkbox', { name: /Includes personal training/ }));
+        pickLine('Personal training sessions', 'A limit on sessions');
+      },
+      '4',
+    ],
+    ['Classes in the pack', () => fireEvent.click(screen.getByRole('radio', { name: /^Class pack/ })), '10'],
+    ['Days to use them in', () => fireEvent.click(screen.getByRole('radio', { name: /^Class pack/ })), '90'],
+  ];
+  it.each(NUMBERS.flatMap(([name, bring, good]) => ['1.5', '-5', '0', '1e1'].map((typed) => [name, typed, bring, good])))(
+    '%s typed as %j is refused and marked, and nothing is saved until it is put right',
+    async (name, typed, bring, good) => {
+      orgService.createMembershipType.mockReturnValue(new Promise(() => undefined));
+      open(listOf());
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a membership type' }));
+      type_('Name', 'Gold Monthly');
+      type_('Price (GBP)', '49.99');
+      bring();
+      type_(name, typed);
+      fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
+      expect(screen.getByLabelText(name).value).toBe(typed);
+      expect(screen.getByLabelText(name).getAttribute('aria-invalid')).toBe('true');
+      expect(orgService.createMembershipType).not.toHaveBeenCalled();
+      type_(name, good);
+      fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
+      await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
+      expect(Object.values(orgService.createMembershipType.mock.calls[0][1])).toContain(Number(good));
+    },
+  );
+
   it('a notice to cancel (18v-ii-a): typed in days, said under the box, sent with the type and shown on its row', async () => {
     orgService.createMembershipType.mockResolvedValue({ data: listOf({ types: [type({ name: 'Gold Monthly', noticeDays: 30 })] }) });
     open(listOf());
@@ -242,8 +282,8 @@ describe('adding a type', () => {
     type_('Name', 'Gold 12 months');
     type_('Price (GBP)', '49.99');
     expect(screen.getByText('Members can cancel at any time.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Minimum term'), { target: { value: 'fixed' } });
-    fireEvent.change(screen.getByLabelText('After the minimum term'), { target: { value: 'ends' } });
+    pickLine('Minimum term', 'A minimum term');
+    pickLine('After the minimum term', 'it ends');
     expect(screen.getByText('They stay 12 months, then it ends.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
@@ -258,7 +298,7 @@ describe('adding a type', () => {
     type_('Name', 'Gold 12 months');
     type_('Price (GBP)', '49.99');
     expect(screen.queryByLabelText('Early cancellation fee (GBP)')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Minimum term'), { target: { value: 'fixed' } });
+    pickLine('Minimum term', 'A minimum term');
     expect(
       screen.getByText('Added once to the bills of a member you cancel early, inside the minimum term. Members you release for a reason, such as moving away, pay none. Leave it empty for none.'),
     ).toBeTruthy();
@@ -354,7 +394,7 @@ describe('adding a type', () => {
     expect(screen.queryByLabelText('Classes in the pack')).toBeNull();
     type_('Name', 'Day pass');
     type_('Price (GBP)', '15');
-    type_('Which classes', 'some');
+    pickLine('Which classes', 'Only the classes I tick');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     expect(screen.getByText('Tick at least one class, or choose Every class.')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Yoga'));
@@ -408,9 +448,9 @@ describe('the gym\x27s own options', () => {
     type_('Name', 'Twice a week');
     type_('Description (optional)', ' Two classes a week, any time ');
     type_('Price (GBP)', '35');
-    type_('Classes', 'limited');
+    pickLine('Classes', 'A limit on classes');
     type_('How many classes', '2');
-    type_('How many classes: a week or a month', 'week');
+    pickLine('How many classes: a week or a month', 'a week');
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
     expect(orgService.createMembershipType.mock.calls[0][1]).toMatchObject({
@@ -439,9 +479,9 @@ describe('a limit on personal training sessions', () => {
     // Nothing about a limit until the type includes personal training.
     expect(screen.queryByLabelText('Personal training sessions')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: /Includes personal training/ }));
-    expect(screen.getByLabelText('Personal training sessions').value).toBe('none');
+    expect(pickedLine('Personal training sessions')).toBe('No limit');
     expect(screen.queryByLabelText('How many sessions')).toBeNull();
-    type_('Personal training sessions', 'limited');
+    pickLine('Personal training sessions', 'A limit on sessions');
     expect(screen.getByLabelText('How many sessions').value).toBe('4');
     expect(screen.getByText(/A week is Monday to Sunday; a month is the calendar month\./)).toBeTruthy();
 
@@ -452,7 +492,7 @@ describe('a limit on personal training sessions', () => {
     expect(orgService.createMembershipType).not.toHaveBeenCalled();
 
     type_('How many sessions', '2');
-    fireEvent.change(screen.getByLabelText('How many sessions: a week or a month'), { target: { value: 'week' } });
+    pickLine('How many sessions: a week or a month', 'a week');
     orgService.createMembershipType.mockResolvedValue({ data: listOf({ types: [type({ name: 'Gold', includesPt: true, ptLimit: 2, ptPeriod: 'week' })] }) });
     fireEvent.click(screen.getByRole('button', { name: 'Add membership type' }));
     await waitFor(() => expect(orgService.createMembershipType).toHaveBeenCalledTimes(1));
@@ -484,7 +524,7 @@ describe('a limit on personal training sessions', () => {
     expect(within(rows[1]).getByText('Open studio or any class')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add a membership type' }));
     expect(screen.getByLabelText('Description (optional)').getAttribute('placeholder')).toBe('For example: All classes and open studio');
-    expect(screen.getByRole('option', { name: 'No classes, open studio only' })).toBeTruthy();
+    expect(linesOf('Classes')).toContain('No classes, open studio only');
     expect(screen.getByText('Charged every week, month or year until it is cancelled.')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\bgym\b/i);
   });
@@ -514,7 +554,7 @@ describe('a renewal reminder (18v-iv)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Yearly' }));
     // No minimum term: only before every renewal is offered.
     expect(screen.queryByLabelText('Reminder before the minimum term ends')).toBeNull();
-    type_('Reminder before every renewal', '30');
+    pickLine('Reminder before every renewal', '30 days before');
     const box = await screen.findByTestId('reminder-box-every_renewal');
     expect(within(box).getByText('Will be emailed (1)')).toBeTruthy();
     expect(within(box).getByText('Ana Ruiz · to be emailed 7 Nov · renews 7 Dec')).toBeTruthy();
@@ -537,8 +577,8 @@ describe('a renewal reminder (18v-iv)', () => {
     orgService.updateMembershipType.mockResolvedValue({ data: listOf({ types: [{ ...gold, renewalReminderDays: 7, termReminderDays: 30 }] }) });
     open(listOf({ types: [gold] }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Gold Term' }));
-    type_('Reminder before every renewal', '7');
-    type_('Reminder before the minimum term ends', '30');
+    pickLine('Reminder before every renewal', '7 days before');
+    pickLine('Reminder before the minimum term ends', '30 days before');
     expect(within(await screen.findByTestId('reminder-box-every_renewal')).getByText('Ana Ruiz · to be emailed 27 Nov · renews 3 Dec')).toBeTruthy();
     expect(within(await screen.findByTestId('reminder-box-term_end')).getByText('Ana Ruiz · to be emailed 4 Oct · term ends 2 Nov')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -608,7 +648,7 @@ describe('a higher price for members already on it (18w)', () => {
     type_('Price (GBP)', '54.99');
     const field = await screen.findByTestId('raise-field');
     fireEvent.click(within(field).getByRole('radio', { name: /^Move them to the new price/ }));
-    type_('Email them', '7');
+    pickLine('Email them', '7 days before');
     await waitFor(() => expect(orgService.previewPriceRaise).toHaveBeenLastCalledWith(ORG.id, gold.id, { priceMinor: 5499, noticeDays: 7 }));
     fireEvent.click(within(field).getByRole('radio', { name: /^Keep their price/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -685,7 +725,7 @@ describe('changing, archiving and putting back', () => {
     expect(screen.getByLabelText('Name').value).toBe('Gold Monthly');
     expect(screen.getByLabelText('Price (JPY)').value).toBe('4999');
     expect(screen.getByLabelText('Charged every').value).toBe('3');
-    for (const radio of screen.getAllByRole('radio')) expect(radio.disabled).toBe(true);
+    for (const radio of within(screen.getByRole('radiogroup', { name: 'How is it paid?' })).getAllByRole('radio')) expect(radio.disabled).toBe(true);
     expect(screen.getByRole('radio', { name: /^Recurring/ }).checked).toBe(true);
     expect(screen.getByText(/How it is paid can't be changed once it is saved/)).toBeTruthy();
 

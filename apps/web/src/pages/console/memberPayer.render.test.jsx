@@ -6,6 +6,7 @@
 // payment on Priya's page sends Aarav's own record and membership.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, cleanup, fireEvent, within } from '@testing-library/react';
+import { pickWay, pickedWay, wayWords } from '../../test-pickers';
 import { MemoryRouter } from 'react-router-dom';
 import { giveHeldMembership, heldMembershipView, heldMembershipsResponseSchema, memberPayersResponseSchema } from '@app/shared';
 
@@ -106,12 +107,12 @@ describe('Who pays', () => {
     const methods = async (gym) => {
       render(draw(PRIYA, 'Priya Sharma', gym));
       fireEvent.click(within(await screen.findByTestId('owed-item')).getByRole('button', { name: 'Record payment' }));
-      const shown = Array.from(within(screen.getByTestId('payer-pay')).getByLabelText('Payment method').options).map((o) => o.textContent);
+      const shown = wayWords(within(screen.getByTestId('payer-pay')).getByLabelText('Payment method'));
       cleanup();
       return shown;
     };
-    expect(await methods({ ...IRON, country: 'IN' })).toEqual(['Choose one', 'Cash', 'UPI', 'Card at the desk', 'Bank transfer']);
-    expect(await methods({ ...IRON, country: 'GB' })).toEqual(['Choose one', 'Cash', 'Card at the desk', 'Bank transfer']);
+    expect(await methods({ ...IRON, country: 'IN' })).toEqual(['Cash', 'UPI', 'Card at the desk', 'Bank transfer']);
+    expect(await methods({ ...IRON, country: 'GB' })).toEqual(['Cash', 'Card at the desk', 'Bank transfer']);
   });
 
   it("THE WORST THING: a late answer for the person opened before is never drawn, and Record payment on Priya's page sends Aarav's own record and membership", async () => {
@@ -136,7 +137,7 @@ describe('Who pays', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Record payment' }));
     const form = screen.getByTestId('payer-pay');
     expect(within(form).getByText(/The receipt says Priya Sharma paid\./)).toBeTruthy();
-    fireEvent.change(within(form).getByLabelText('Payment method'), { target: { value: 'cash' } });
+    pickWay(within(form).getByLabelText('Payment method'), 'cash');
     const paid = { ...aaravGold, billing: { ...aaravGold.billing, pay: null, bills: aaravGold.billing.bills.map((b) => ({ ...b, payments: [{ id: '55555555-5555-4555-8555-000000000001', amountMinor: 150_000, method: 'cash', paidOn: TODAY, by: 'Sam', refunds: [], voidedRefunds: [], refundableMinor: 150_000, receiptNumber: 41 }] })) } };
     orgService.changeHeldMembership.mockResolvedValue(heldAnswer([paid]));
     fireEvent.click(within(form).getByRole('button', { name: 'Record payment' }));
@@ -149,6 +150,20 @@ describe('Who pays', () => {
     expect(body).toMatchObject({ amountMinor: 150_000, method: 'cash', periodIndex: aaravGold.billing.pay.periodIndex });
     fireEvent.click(screen.getByRole('button', { name: 'View receipt' }));
     expect(screen.getByText('Receipt #41')).toBeTruthy();
+  });
+
+  it.each(['cash', 'upi', 'card_at_desk', 'bank_transfer'])('a family payment is recorded the way that is marked: %s (33c-ii)', async (way) => {
+    orgService.getPayers.mockResolvedValue(payers({ paysFor: [person(AARAV, 'Aarav Sharma')] }));
+    orgService.getHeldMemberships.mockResolvedValue(heldAnswer([held(1, TODAY)]));
+    orgService.changeHeldMembership.mockReturnValue(new Promise(() => undefined));
+    render(draw(PRIYA, 'Priya Sharma', { ...IRON, country: 'IN' }));
+    fireEvent.click(within(await screen.findByTestId('owed-item')).getByRole('button', { name: 'Record payment' }));
+    const form = within(screen.getByTestId('payer-pay'));
+    pickWay(form.getByLabelText('Payment method'), way);
+    expect(pickedWay(form.getByLabelText('Payment method'))).toBe(way);
+    fireEvent.click(form.getByRole('button', { name: 'Record payment' }));
+    await waitFor(() => expect(orgService.changeHeldMembership).toHaveBeenCalledTimes(1));
+    expect(orgService.changeHeldMembership.mock.calls[0][4].method).toBe(way);
   });
 
   it("Aarav's page names who pays, opening her page on Members, and says what it means once", async () => {

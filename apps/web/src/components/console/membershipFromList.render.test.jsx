@@ -4,6 +4,7 @@
 // box names who gets a membership before anybody is given it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { linesOf, pickLine, pickedLine } from '../../test-pickers';
 
 vi.mock('../../api/orgsApi', async (importOriginal) => {
   const actual = await importOriginal();
@@ -116,7 +117,7 @@ async function openBox(preview = previewOf(GOLD)) {
   orgService.previewMembershipLink.mockResolvedValue({ data: preview });
   fireEvent.click(await screen.findByRole('button', { name: 'Set up Gold' }));
   fireEvent.click(screen.getByLabelText('One of the memberships above'));
-  fireEvent.change(screen.getByLabelText('Which membership Gold is'), { target: { value: GOLD.id } });
+  pickLine('Which membership Gold is', 'Gold Monthly');
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   return await screen.findByRole('dialog', { name: BOX_GOLD });
 }
@@ -282,11 +283,11 @@ describe('Set up, in a gym that already has membership types', () => {
 
     // One of the memberships above: which one is asked, and Continue waits for it.
     fireEvent.click(existing);
-    const which = within(ask).getByLabelText('Which membership Gold is');
-    expect([...which.options].map((o) => o.textContent)).toEqual(['Choose one', 'Gold Monthly', 'Day Pass']);
+    expect(pickedLine('Which membership Gold is', within(ask))).toBe('');
+    expect(linesOf('Which membership Gold is', within(ask))).toEqual(['Gold Monthly', 'Day Pass']);
     expect(within(ask).getByRole('button', { name: 'Continue' }).disabled).toBe(true);
     orgService.previewMembershipLink.mockResolvedValue({ data: previewOf(GOLD) });
-    fireEvent.change(which, { target: { value: GOLD.id } });
+    pickLine('Which membership Gold is', 'Gold Monthly', within(ask));
     fireEvent.click(within(ask).getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(orgService.previewMembershipLink).toHaveBeenCalledWith(GYM, { word: 'Gold', typeId: GOLD.id }));
     expect(await screen.findByRole('dialog', { name: BOX_GOLD })).toBeTruthy();
@@ -681,7 +682,7 @@ describe('the box of who gets it', () => {
     orgService.previewMembershipLink.mockRejectedValue({ response: { status: 500, data: {} } });
     fireEvent.click(await screen.findByRole('button', { name: 'Set up Gold' }));
     fireEvent.click(screen.getByLabelText('One of the memberships above'));
-    fireEvent.change(screen.getByLabelText('Which membership Gold is'), { target: { value: GOLD.id } });
+    pickLine('Which membership Gold is', 'Gold Monthly');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText("We couldn't work out who would get that membership. Please try again.")).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: BOX_GOLD })).toBeNull();
