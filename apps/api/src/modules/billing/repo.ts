@@ -541,6 +541,8 @@ export async function applySnapshot(
     snapshot: Snapshot;
     checkoutId: string | null;
     now: Date;
+    /** Paid while Paddle or Razorpay is in its test mode (14d): it gives the plan and takes no money. */
+    sandbox: boolean;
     /** A bigger (1d-iii-a) or smaller (1d-iii-b) size's checkout: the gym's plan it takes the place
      *  of, and the end of that plan's paid month as it was when the window was opened. A smaller
      *  size (`afterRenewal`) also takes the place of that plan once it has renewed past that end
@@ -770,11 +772,11 @@ export async function applySnapshot(
         INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap,
                                    current_period_end, cancel_at_period_end, provider, provider_ref,
                                    provider_customer_ref, provider_updated_at, ended_at, cancel_reason,
-                                   past_due_since, follows_subscription_id)
+                                   past_due_since, follows_subscription_id, sandbox)
         VALUES ('gym', ${input.gymId}, ${s.planId}, ${status}, ${trialEndsAt}, ${trialSeatCap},
                 ${s.currentPeriodEnd}, ${s.cancelAtPeriodEnd}, ${input.provider}, ${input.subscriptionId}, ${input.customerId},
                 ${s.updatedAt}, ${ended}, ${decision.kind !== "duplicate" ? null : foreignCard ? FOREIGN_CARD : overSize !== null ? TOO_MANY_MEMBERS : "duplicate"},
-                ${pastDueSince}, ${followed !== null && status !== "expired" ? followed.id : null})
+                ${pastDueSince}, ${followed !== null && status !== "expired" ? followed.id : null}, ${input.sandbox})
         RETURNING id`;
       rowId = inserted[0]?.id ?? null;
       if (rowId === null) throw new Error("subscription insert returned no row");

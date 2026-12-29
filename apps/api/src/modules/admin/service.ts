@@ -17,6 +17,7 @@ import {
 } from "@app/shared";
 import { entitlementsOfMany } from "../entitlements/service.js";
 import { ownSubscriptionOf } from "../subscription/service.js";
+import { cursorOf, parseCursor } from "./cursor.js";
 import * as repo from "./repo.js";
 
 export interface AdminDeps {
@@ -24,16 +25,6 @@ export interface AdminDeps {
 }
 
 export const PAGE_SIZE = 50;
-
-function cursorOf(row: repo.PersonRow): string {
-  return `${row.created_us}_${row.id}`;
-}
-
-function parseCursor(after: string | undefined): { us: string; id: string } | null {
-  if (after === undefined) return null;
-  const cut = after.indexOf("_");
-  return { us: after.slice(0, cut), id: after.slice(cut + 1) };
-}
 
 /** The plan they bought, as their phone shows it, and whether it is a store's test purchase. */
 function ownOf(row: repo.PersonRow["own"]): AdminPerson["own"] {
@@ -88,6 +79,16 @@ function changeOf(row: repo.ChangeRow): AdminChange {
     case "website_put_back":
     case "report_done":
       return { ...base, kind, business: row.business };
+    case "trial_day":
+      if (row.day_from === null || row.day_to === null) throw new Error(`the admin's change ${row.id} was written without its days`);
+      return { ...base, kind, business: row.business, from: row.day_from, to: row.day_to };
+    case "trial_again":
+      if (row.day_to === null) throw new Error(`the admin's change ${row.id} was written without its day`);
+      return { ...base, kind, business: row.business, to: row.day_to };
+    case "codes_made":
+      return { ...base, kind, count: row.code_count ?? 1, days: row.code_days, note: row.code_note ?? "" };
+    case "code_cancelled":
+      return { ...base, kind, firstLetters: row.code_letters, note: row.code_note ?? "" };
   }
 }
 

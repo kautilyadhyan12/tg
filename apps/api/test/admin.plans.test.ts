@@ -217,11 +217,16 @@ d("how each person has the app (real Postgres)", () => {
       }
     };
     walk(new URL("../src/", import.meta.url));
+    // The four of 14d are for businesses alone: a business's own free trial, and codes a business types for one.
     expect([...writes].sort()).toEqual([
+      "post /v1/admin/businesses/:id/trial-day",
       "post /v1/admin/door/lock",
       "post /v1/admin/door/open",
       "post /v1/admin/door/password",
       "post /v1/admin/reports/:id/done",
+      "post /v1/admin/trial-codes",
+      "post /v1/admin/trial-codes/:id/cancel",
+      "post /v1/admin/trial-codes/second",
       "post /v1/admin/websites/:id/put-back",
       "post /v1/admin/websites/:id/take-down",
     ]);

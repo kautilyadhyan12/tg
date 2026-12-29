@@ -117,6 +117,10 @@ export const CHANGE_KINDS = {
   "org.page_taken_down": "website_taken_down",
   "org.page_put_back": "website_put_back",
   "admin.website_report_done": "report_done",
+  "admin.trial_day_set": "trial_day",
+  "admin.trial_started_again": "trial_again",
+  "admin.trial_codes_made": "codes_made",
+  "admin.trial_code_cancelled": "code_cancelled",
 } as const;
 export type ChangeAction = keyof typeof CHANGE_KINDS;
 
@@ -129,6 +133,14 @@ export interface ChangeRow {
   business: string | null;
   feature: "meal_scan" | "route_gen" | null;
   per_day: number | null;
+  /** A free trial's last day before and after (14d). */
+  day_from: string | null;
+  day_to: string | null;
+  /** The free trial codes made by one press, or the one cancelled (14d). */
+  code_count: number | null;
+  code_days: number | null;
+  code_letters: string | null;
+  code_note: string | null;
 }
 
 /** The changes this admin made on the admin page, newest first, before the row `before`. */
@@ -145,10 +157,16 @@ export async function listChanges(sql: Sql, opts: { actorUserId: string; before:
     )
     SELECT a.id::text AS id, a.at, a.action,
            CASE WHEN u.id IS NOT NULL THEN json_build_object('name', u.display_name, 'email', u.email::text) END AS person,
-           g.name AS business, a.meta->>'feature' AS feature, (a.meta->>'to')::int AS per_day
+           g.name AS business, a.meta->>'feature' AS feature,
+           CASE WHEN a.action = 'admin.usage_limit_set' THEN (a.meta->>'to')::int END AS per_day,
+           CASE WHEN a.target_type = 'gym' THEN a.meta->>'from' END AS day_from, CASE WHEN a.target_type = 'gym' THEN a.meta->>'to' END AS day_to,
+           (a.meta->>'count')::int AS code_count, c.trial_days AS code_days, c.first_letters AS code_letters, c.note AS code_note
     FROM page a
     LEFT JOIN users u ON u.id = CASE WHEN a.target_type = 'user' THEN a.target_id::uuid END AND u.status = 'active'
     LEFT JOIN gyms g ON g.id = CASE WHEN a.target_type = 'gym' THEN a.target_id::uuid END
+    -- A press's codes are alike but for their letters, so its first says what they are; a cancelled code is named itself.
+    LEFT JOIN second_trial_codes c ON c.id = CASE WHEN a.target_type = 'trial_code' THEN a.target_id::uuid END
+      OR (c.batch_id = CASE WHEN a.target_type = 'trial_codes' THEN a.target_id::uuid END AND c.batch_number = 1)
     ORDER BY a.id DESC`;
 }
 

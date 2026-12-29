@@ -1,20 +1,23 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarDays, Globe, History, Lock, LogOut, Search, Users } from 'lucide-react';
-import { adminService, isDoorShut } from '../../api/adminApi';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Building2, CalendarDays, Globe, History, Lock, LogOut, Search, Ticket, Users } from 'lucide-react';
+import { adminService } from '../../api/adminApi';
 import { errorText } from '../../api/orgsApi';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleLook } from '../../components/console/useConsoleLook';
 import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
+import AdminBusinesses from './AdminBusinesses';
 import AdminChanges from './AdminChanges';
+import AdminCodes from './AdminCodes';
 import AdminWebsites from './AdminWebsites';
 import { ADMIN_TABLE, PLAN_FILTERS, allowanceWords, dateTimeWords, dateWords, monthCostWords, myZone, openUntilWords, planWords } from './adminView';
-import { useBackToWindow, useRead } from './useRead';
+import { useBackToWindow, usePages, useRead } from './useRead';
 import '../../components/console/console.css';
 
 // THE ADMIN PAGE (ROADMAP Stage 2 item 14a-i; Kd, 2026-11-07 and 2026-11-08): Kd's own, on
 // the website only. The people using the app, newest first, with who pays and what each person's plan
-// gives them (14c). Nothing here gives a person a plan, scans or features (Kd, 2026-12-29). A plain page in the console's look (Kd:
+// gives them (14c); every business with its plan, a longer free trial for one, and the free trial codes (14d). Nothing here
+// gives a person a plan, scans or features (Kd, 2026-12-29). A plain page in the console's look (Kd:
 // "simple style is enough"). Its own door, never a gym's menu: a fresh sign-in code and his own
 // password open it for 12 hours (AdminDoor.jsx). Anybody else reads that the page is not there:
 // the server answers them "not found" whatever this page does.
@@ -23,58 +26,15 @@ import '../../components/console/console.css';
 const FIRST_PAGE = 50;
 const asked = (search, plan) => ({ search, ...(plan === null ? {} : { plan }) });
 
-const NOTHING_YET = { loading: true, error: null, people: [], next: null, more: false };
-
-/** The list, asked once the door is open; a refusal because the door shut sends it back to the door. What it holds belongs
- *  to one search and one filter (`key`): under another, the list starts empty, and a page asked for under the last one is
- *  dropped when it comes. */
-function usePeople(search, plan, onShut) {
-  const key = `${plan ?? 'everyone'}:${search}`;
-  const [state, setState] = useState({ ...NOTHING_YET, key });
-  const [attempt, setAttempt] = useState(0);
-  const lastRead = useRef(0);
-  useEffect(() => {
-    let cancelled = false;
-    lastRead.current = Date.now();
-    // Read again under the same search and filter, what is there stays while it reads.
-    setState((s) => (s.key === key ? { ...s, loading: true, error: null } : { ...NOTHING_YET, key }));
-    adminService
-      .people(asked(search, plan))
-      .then((page) => {
-        if (!cancelled) setState({ key, loading: false, error: null, people: page.people, next: page.next, more: false });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (isDoorShut(err)) onShut();
-        else setState({ key, loading: false, error: errorText(err, "We couldn't load the people."), people: [], next: null, more: false });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [search, plan, key, attempt, onShut]);
-  const here = state.key === key ? state : NOTHING_YET;
-  const showMore = async () => {
-    const { next } = here;
-    if (next === null) return;
-    // Only onto the list it was asked from: the same search and filter, ending where it did.
-    const onto = (change) => setState((s) => (s.key === key && s.next === next ? { ...s, ...change(s) } : s));
-    onto(() => ({ more: true, error: null }));
-    try {
-      const page = await adminService.people({ ...asked(search, plan), after: next });
-      onto((s) => ({ people: [...s.people, ...page.people], next: page.next, more: false }));
-    } catch (err) {
-      if (isDoorShut(err)) onShut();
-      else onto(() => ({ more: false, error: errorText(err, "We couldn't load more people.") }));
-    }
-  };
-  return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore };
-}
-
 function People({ onShut }) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [plan, setPlan] = useState(null);
-  const list = usePeople(search, plan, onShut);
+  const read = useCallback(
+    (after) => adminService.people({ ...asked(search, plan), ...(after === null ? {} : { after }) }).then((page) => ({ rows: page.people, next: page.next })),
+    [search, plan],
+  );
+  const list = usePages({ key: `${plan ?? 'everyone'}:${search}`, read, onShut, failed: "We couldn't load the people.", failedMore: "We couldn't load more people." });
   const zone = myZone();
   const count = useCallback(() => adminService.peopleSummary({ zone }), [zone]);
   const summary = useRead(count, onShut, "We couldn't count the people.");
@@ -83,7 +43,7 @@ function People({ onShut }) {
 
   // Back at the window, somebody may have bought it meanwhile: read again, unless he has opened more of the list.
   useBackToWindow(list.lastRead, () => {
-    if (opened === null && list.people.length <= FIRST_PAGE) list.reload();
+    if (opened === null && list.rows.length <= FIRST_PAGE) list.reload();
   });
 
   // A new search starts again from the top.
@@ -172,7 +132,7 @@ function People({ onShut }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {list.people.map((p) => (
+                  {list.rows.map((p) => (
                     <Fragment key={p.id}>
                     <tr className="c-s14" style={{ borderTop: '1px solid var(--line)' }}>
                       <td className="c-w6" style={{ padding: '10px 8px 10px 16px' }}>{p.name}</td>
@@ -206,7 +166,7 @@ function People({ onShut }) {
                 </tbody>
               </table>
               {list.loading ? <p className="c-hint" style={{ padding: 16, margin: 0 }}>Loading…</p> : null}
-              {!list.loading && !list.error && list.people.length === 0 ? (
+              {!list.loading && !list.error && list.rows.length === 0 ? (
                 <p className="c-s15" style={{ padding: 16, margin: 0 }}>
                   {search === '' ? PLAN_FILTERS.find((f) => f.plan === plan).nobody : `Nobody matches “${search}”.`}
                 </p>
@@ -294,6 +254,14 @@ export default function Admin() {
             <CalendarDays size={16} aria-hidden="true" />
             By day
           </button>
+          <button type="button" aria-pressed={view === 'businesses'} className={`c-btn c-btn-sm ${view === 'businesses' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('businesses')}>
+            <Building2 size={16} aria-hidden="true" />
+            Businesses
+          </button>
+          <button type="button" aria-pressed={view === 'codes'} className={`c-btn c-btn-sm ${view === 'codes' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('codes')}>
+            <Ticket size={16} aria-hidden="true" />
+            Free trial codes
+          </button>
           <button type="button" aria-pressed={view === 'websites'} className={`c-btn c-btn-sm ${view === 'websites' ? 'c-btn-p' : 'c-btn-s'}`} onClick={() => setView('websites')}>
             <Globe size={16} aria-hidden="true" />
             Business websites
@@ -305,6 +273,8 @@ export default function Admin() {
         </div>
         {view === 'people' ? <People onShut={readAgain} /> : null}
         {view === 'day' ? <ByDay onShut={readAgain} /> : null}
+        {view === 'businesses' ? <AdminBusinesses onShut={readAgain} /> : null}
+        {view === 'codes' ? <AdminCodes onShut={readAgain} /> : null}
         {view === 'websites' ? <AdminWebsites onShut={readAgain} /> : null}
         {view === 'changes' ? <AdminChanges onShut={readAgain} /> : null}
       </>

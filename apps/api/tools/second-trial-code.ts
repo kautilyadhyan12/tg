@@ -29,6 +29,7 @@ try {
   const code = makeSecondTrialCode();
   if (normaliseSecondTrialCode(code) !== code) throw new Error("a made code does not read back as itself");
   const saved = await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code) });
+  if (saved === null) throw new Error("the code was not kept");
   console.log(`Second-trial code for ${email}: ${showSecondTrialCode(code)}`);
   // In this computer's own time zone: Kd's.
   const until = saved.expiresAt.toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" });

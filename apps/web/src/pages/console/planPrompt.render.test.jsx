@@ -751,6 +751,55 @@ describe('the forced subscribe prompt', () => {
     expect(screen.queryByText(/on this computer/i)).toBeNull();
   });
 
+  it('a business that never had a trial types its code beside the free trial button, and the code starts it, not the usual 15 days (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    orgService.startTrial.mockRejectedValueOnce({
+      response: { status: 409, data: { error: 'trial_code_not_valid', message: "That code isn't valid. Check it and try again, or ask us for a new one." } },
+    });
+    orgService.startTrial.mockResolvedValueOnce({
+      data: { outcome: 'started', subscription: { status: 'trialing', trialEndsAt: daysFromNow(60), seatCap: 2000 } },
+    });
+    renderConsole(Overview);
+
+    const start = await screen.findByRole('button', { name: /^Start your 15-day free trial$/ });
+    const field = screen.getByLabelText('Have a free trial code from us?');
+    // Straight after the button that would start the usual trial, and before the plans.
+    expect(start.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(field.compareDocumentPosition(screen.getByTestId('trial-plans')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'abcde-fghjx' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText("That code isn't valid. Check it and try again, or ask us for a new one.")).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Start your 15-day free trial$/ })).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'abcde-fghjk' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull());
+    expect(orgService.startTrial.mock.calls).toEqual([[GYM_ID, 'abcde-fghjx'], [GYM_ID, 'abcde-fghjk']]);
+  });
+
+  it('a code for a first free trial, typed where the trial was spent meanwhile: the box says a plan is needed, and why the code did not work (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    const line = "That code is for a first free trial, and this gym's owner has already had one. Choose a plan, or write to us.";
+    orgService.startTrial.mockRejectedValue({ response: { status: 409, data: { error: 'trial_code_first_only', message: line } } });
+    renderConsole(Overview);
+    fireEvent.change(await screen.findByLabelText('Have a free trial code from us?'), { target: { value: 'ABCDE-FGHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Start your 15-day free trial$/ })).toBeNull();
+    expect(screen.getByText(/owner has already used their free trial/i)).toBeTruthy();
+  });
+
+  it('a code typed by an owner whose address was never confirmed: the first face says why, with the code sign-in in place of the form (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    const line = 'Confirm your email address to start the free trial. Sign in with a code sent to your email to confirm it.';
+    orgService.startTrial.mockRejectedValue({ response: { status: 409, data: { error: 'email_not_confirmed', message: line } } });
+    renderConsole(Overview);
+    fireEvent.change(await screen.findByLabelText('Have a free trial code from us?'), { target: { value: 'ABCDE-FGHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Sign in with an email code' })).toHaveLength(1);
+    expect(screen.queryByLabelText('Have a free trial code from us?')).toBeNull();
+  });
+
   it('says where to write to us, and a free trial code from us starts the trial and closes the prompt (2e-i)', async () => {
     orgService.getMine.mockResolvedValue(mineIs(spent));
     orgService.getPlans.mockResolvedValue({ data: { plans: PLANS, supportEmail: 'help@gmail.com' } });

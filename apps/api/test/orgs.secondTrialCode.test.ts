@@ -270,9 +270,14 @@ d("the second-trial code (real Postgres)", () => {
     const code = await kdMakesCode(owner.email);
     expect((await startTrial(owner, gym, code)).statusCode).toBe(200);
     expect((await codeRow(code))?.used_at).toBeNull();
-    // A wrong code typed beside a trial that would start anyway refuses nothing either.
+    // A wrong code beside a trial that would start anyway: refused, and the trial not started with its usual days, since the
+    // code typed may have been one for more (14d).
     const other = await makeOwner();
-    expect((await startTrial(other, await makeGym(other), "hello")).statusCode).toBe(200);
+    const theirs = await makeGym(other);
+    const wrong = await startTrial(other, theirs, "hello");
+    expect([wrong.statusCode, body(wrong).error]).toEqual([409, "trial_code_not_valid"]);
+    expect(await trialsOf(theirs)).toEqual([]);
+    expect((await startTrial(other, theirs)).statusCode).toBe(200);
   });
 
   it(
@@ -329,9 +334,10 @@ d("the second-trial code (real Postgres)", () => {
     const owner = await makeOwner();
     const hashes = [sha256Hex(makeSecondTrialCode()), sha256Hex(makeSecondTrialCode())];
     codesMade.push(...hashes);
-    expect((await saveSecondTrialCode(sql, { email: owner.email.toUpperCase(), codeHash: hashes[0] ?? "" })).hasAccount).toBe(true);
+    expect((await saveSecondTrialCode(sql, { email: owner.email.toUpperCase(), codeHash: hashes[0] ?? "" }))?.hasAccount).toBe(true);
     const nobody = `${TAG}${run}nobody${randomBytes(3).toString("hex")}@gmail.com`;
     const saved = await saveSecondTrialCode(sql, { email: nobody, codeHash: hashes[1] ?? "" });
+    if (saved === null) throw new Error("the code was not kept");
     expect(saved.hasAccount).toBe(false);
     const days = (saved.expiresAt.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(SECOND_TRIAL_CODE_DAYS - 0.01);

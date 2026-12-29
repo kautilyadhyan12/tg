@@ -49,3 +49,50 @@ export function useRead(load, onShut, failed) {
   const loading = !same || state.attempt !== attempt;
   return { loading, error: same && !loading ? state.error : null, data: same ? state.data : null, reload: () => setAttempt((n) => n + 1) };
 }
+
+const NOTHING_YET = { loading: true, error: null, rows: [], next: null, more: false };
+
+/** A list read a page at a time, with Show more. What it holds belongs to one asking (`key`: a search and a filter): under
+ *  another it starts empty, and a page asked for under the last one is dropped when it comes. `read(after)` answers
+ *  `{ rows, next }`; `failed` and `failedMore` are the words when it cannot. A door that shut sends the page back to it. */
+export function usePages({ key, read, onShut, failed, failedMore }) {
+  const [state, setState] = useState({ ...NOTHING_YET, key });
+  const [attempt, setAttempt] = useState(0);
+  const lastRead = useRef(0);
+  useEffect(() => {
+    let cancelled = false;
+    lastRead.current = Date.now();
+    // Read again under the same key, what is there stays while it reads.
+    setState((s) => (s.key === key ? { ...s, loading: true, error: null } : { ...NOTHING_YET, key }));
+    read(null)
+      .then((page) => {
+        if (!cancelled) setState({ key, loading: false, error: null, rows: page.rows, next: page.next, more: false });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (isDoorShut(err)) onShut();
+        else setState({ key, loading: false, error: errorText(err, failed), rows: [], next: null, more: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [read, key, attempt, onShut, failed]);
+  const here = state.key === key ? state : NOTHING_YET;
+  const showMore = async () => {
+    const { next } = here;
+    if (next === null) return;
+    // Only onto the list it was asked from: the same key, ending where it did.
+    const onto = (change) => setState((s) => (s.key === key && s.next === next ? { ...s, ...change(s) } : s));
+    onto(() => ({ more: true, error: null }));
+    try {
+      const page = await read(next);
+      onto((s) => ({ rows: [...s.rows, ...page.rows], next: page.next, more: false }));
+    } catch (err) {
+      if (isDoorShut(err)) onShut();
+      else onto(() => ({ more: false, error: errorText(err, failedMore) }));
+    }
+  };
+  /** One row changed by a press on it: shown as the server now has it, where it is. */
+  const change = (row) => setState((s) => ({ ...s, rows: s.rows.map((r) => (r.id === row.id ? row : r)) }));
+  return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore, change };
+}

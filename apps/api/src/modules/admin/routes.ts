@@ -9,13 +9,18 @@ import type { IncomingMessage } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Sql } from "postgres";
 import {
+  adminBusinessesQuerySchema,
   adminChangesQuerySchema,
+  adminCodesQuerySchema,
   adminDayQuerySchema,
+  adminMakeCodesRequestSchema,
   adminPagesQuerySchema,
   adminPasswordRequestSchema,
   adminPeopleQuerySchema,
   adminPeopleSummaryQuerySchema,
   adminPersonDaysQuerySchema,
+  adminSecondTrialRequestSchema,
+  adminTrialDayRequestSchema,
   calendarDaySchema,
 } from "@app/shared";
 import { knownTimeZone } from "../timeZones/repo.js";
@@ -28,7 +33,10 @@ import { argon2idHasher, type PasswordHasher } from "../auth/service.js";
 import { ACCESS_COOKIE, verifyAccessTokenClaims } from "../auth/tokens.js";
 import { DoorError, doorState, lock, makePassword, requireOpenDoor, UNAVAILABLE, unlock } from "./door.js";
 import { parseOr400 } from "../orgs/posts/routes.js";
+import * as businesses from "./businesses.js";
+import { AdminRefusal } from "./refusal.js";
 import * as service from "./service.js";
+import * as trialCodes from "./trialCodes.js";
 import { websiteServingOf } from "../orgs/gymPage/websiteRoutes.js";
 import * as websites from "./websites.js";
 
@@ -295,6 +303,66 @@ export function registerAdminRoutes(app: FastifyInstance, deps: AdminRouteDeps):
     if (!UUID.test(req.params.id)) return noWebsite(req, reply);
     const done = await websites.putBack(websiteDeps, adminUserId(req), req.params.id);
     return done === null ? noWebsite(req, reply) : noStore(reply).status(200).send(done);
+  });
+
+  // ── BUSINESSES AND THEIR PLANS, AND THE FREE TRIAL CODES (14d) ──
+  const now = deps.now ?? (() => new Date());
+  const businessDeps: businesses.BusinessesDeps = { sql: deps.sql, log: app.log, now };
+  const codeDeps: trialCodes.CodesDeps = { sql: deps.sql, now };
+  /** A change's answer, or the words of the one the server would not make. */
+  const changeReply = async (reply: FastifyReply, run: () => Promise<unknown>) => {
+    try {
+      return await noStore(reply).status(200).send(await run());
+    } catch (err) {
+      if (err instanceof AdminRefusal) return await noStore(reply).status(err.statusCode).send({ error: err.code, message: err.message, requestId: reply.request.id });
+      throw err;
+    }
+  };
+  const noSuch = async (req: FastifyRequest, reply: FastifyReply, what: string) =>
+    await reply.status(404).send({ error: "not_found", message: `${what} not found`, requestId: req.id });
+
+  app.get("/v1/admin/businesses", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminBusinessesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await businesses.listBusinesses(businessDeps, query));
+  });
+
+  app.get("/v1/admin/businesses/summary", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (_req, reply) =>
+    noStore(reply).status(200).send(await businesses.businessesSummary(businessDeps)),
+  );
+
+  /** One business's free trial: a new last day, or started again after it ended and it never paid. */
+  app.post<{ Params: { id: string } }>("/v1/admin/businesses/:id/trial-day", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Business");
+    const body = parseOr400(adminTrialDayRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, async () => ({ business: await businesses.setTrialDay(businessDeps, adminUserId(req), req.params.id, body) }));
+  });
+
+  app.get("/v1/admin/trial-codes", { constraints: ONLY_ADMIN, preHandler: [admin, open, readLimit] }, async (req, reply) => {
+    const query = parseOr400(adminCodesQuerySchema, req.query, req, reply);
+    if (query === null) return;
+    return noStore(reply).status(200).send(await trialCodes.listCodes(codeDeps, query.after));
+  });
+
+  /** Codes for a longer first free trial, for businesses only: shown in this answer and never again. */
+  app.post("/v1/admin/trial-codes", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminMakeCodesRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    const zone = await readableZone(body.zone);
+    return changeReply(reply, () => trialCodes.makeCodes(codeDeps, adminUserId(req), { ...body, zone }));
+  });
+
+  /** A code for one owner's second free trial. */
+  app.post("/v1/admin/trial-codes/second", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    const body = parseOr400(adminSecondTrialRequestSchema, req.body, req, reply);
+    if (body === null) return;
+    return changeReply(reply, () => trialCodes.makeSecondTrial(codeDeps, adminUserId(req), body));
+  });
+
+  app.post<{ Params: { id: string } }>("/v1/admin/trial-codes/:id/cancel", { constraints: ONLY_ADMIN, preHandler: [admin, open, writeLimit] }, async (req, reply) => {
+    if (!UUID.test(req.params.id)) return noSuch(req, reply, "Code");
+    return changeReply(reply, async () => ({ code: await trialCodes.cancelCode(codeDeps, adminUserId(req), req.params.id) }));
   });
 
   /** What you did (14c): every change made here, newest first. */

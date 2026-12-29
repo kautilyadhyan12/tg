@@ -129,7 +129,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
   // anybody else is told who can, with no button that cannot help them.
   const [needsCode, setNeedsCode] = useState(false);
   const [waitsForOwner, setWaitsForOwner] = useState(false);
-  // A second-trial code from us (2e-i): what is typed, the press under way, and the answer.
+  // A free trial code from us (2e-i, 14d): what is typed, the press under way, and the answer.
   const [code, setCode] = useState('');
   const [usingCode, setUsingCode] = useState(false);
   const [codeError, setCodeError] = useState(null);
@@ -308,8 +308,8 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
     }
   };
 
-  /** A second-trial code from us (2e-i) starts the free trial the door refused. Started, the
-   *  prompt closes as it does for the trial button; refused, the server's line shows here. */
+  /** A free trial code from us starts the free trial: a longer first one (14d), or the second the door refused (2e-i).
+   *  Started, the prompt closes as it does for the trial button; refused, the server's line shows here. */
   const submitCode = async (e) => {
     e.preventDefault();
     if (gymId === null || usingCode || code.trim() === '') return;
@@ -320,9 +320,16 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       applyStartedTrial(gymId, res.data?.subscription ?? null);
       refreshConsoleOrgsAfterChange();
     } catch (err) {
-      // An owner whose address was never confirmed confirms it by the code sign-in first.
+      const line = errorText(err, "We couldn't check that code. Please try again.");
+      // An owner whose address was never confirmed confirms it by the code sign-in first; on the first face that takes the
+      // form's place, with why above it.
       if (errorCode(err) === 'email_not_confirmed') setNeedsCode(true);
-      setCodeError(errorText(err, "We couldn't check that code. Please try again."));
+      if (errorCode(err) === 'owner_email_not_confirmed' && showing === 'trial') setWaitsForOwner(true);
+      if (showing === 'trial' && ['email_not_confirmed', 'owner_email_not_confirmed'].includes(errorCode(err))) setError(line);
+      else setCodeError(line);
+      // The trial was spent since this page was read: the face that says a plan is needed, with this line under its form.
+      if (errorCode(err) === 'trial_code_first_only') setTrialSpent(true);
+      if (errorCode(err) === 'payment_overdue') refreshConsoleOrgsAfterChange();
     } finally {
       setUsingCode(false);
     }
@@ -391,6 +398,38 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
         )
       ) : null}
     </div>
+  );
+
+  /** Where a free trial code from us is typed: under the first face's own free trial button (a longer one, 14d), and where a
+   *  plan is needed (a second one, 2e-i). The server knows which kind it is. */
+  const codeForm = (
+    <form onSubmit={submitCode} className="c-field">
+      <label htmlFor={`${titleId}-code`} className="c-label">
+        Have a free trial code from us?
+      </label>
+      <div className="flex gap-2">
+        <input
+          id={`${titleId}-code`}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="ABCDE-FGHJK"
+          maxLength={40}
+          autoComplete="off"
+          spellCheck={false}
+          className="c-input flex-1 min-w-0 uppercase"
+        />
+        <button type="submit" disabled={usingCode || code.trim() === ''} className="c-btn c-btn-s">
+          {usingCode ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
+          {usingCode ? 'Checking…' : 'Use code'}
+        </button>
+      </div>
+      {codeError !== null ? <p className="c-err m-0">{codeError}</p> : null}
+      {needsCode ? (
+        <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-p c-btn-w">
+          {signingOut ? 'Signing out…' : 'Sign in with an email code'}
+        </button>
+      ) : null}
+    </form>
   );
 
   return (
@@ -510,6 +549,9 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
           </p>
         )}
 
+        {/* A code for a longer free trial (14d): beside the button that would start the usual one, so it is seen first. */}
+        {showing === 'trial' && !needsCode && !waitsForOwner ? codeForm : null}
+
         {/* Or a plan now (Kd, 2026-12-16): every size, its price and its Subscribe, paid today. */}
         {showing === 'trial' && !needsCode && !waitsForOwner ? (
           <div className="c-plan-gate-part c-stack-s" data-testid="trial-plans">
@@ -537,7 +579,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
           </div>
         ) : null}
 
-        {/* How to reach us, and a second-trial code from us (2e-i): only where a plan is needed. */}
+        {/* How to reach us, and a code for a second free trial (2e-i): where a plan is needed. */}
         {showing === 'subscribe' ? (
           <div className="c-plan-gate-part c-stack-s">
             {plans.supportEmail !== null ? (
@@ -549,33 +591,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
                 .
               </p>
             ) : null}
-            <form onSubmit={submitCode} className="c-field">
-              <label htmlFor={`${titleId}-code`} className="c-label">
-                Have a free trial code from us?
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id={`${titleId}-code`}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="ABCDE-FGHJK"
-                  maxLength={40}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="c-input flex-1 min-w-0 uppercase"
-                />
-                <button type="submit" disabled={usingCode || code.trim() === ''} className="c-btn c-btn-s">
-                  {usingCode ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : null}
-                  {usingCode ? 'Checking…' : 'Use code'}
-                </button>
-              </div>
-              {codeError !== null ? <p className="c-err m-0">{codeError}</p> : null}
-              {needsCode ? (
-                <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-p c-btn-w">
-                  {signingOut ? 'Signing out…' : 'Sign in with an email code'}
-                </button>
-              ) : null}
-            </form>
+            {codeForm}
           </div>
         ) : null}
 

@@ -1,14 +1,21 @@
 import {
+  adminBusinessesResponseSchema,
+  adminBusinessesSummarySchema,
   adminChangesResponseSchema,
+  adminCodeResponseSchema,
+  adminCodesResponseSchema,
   adminDayResponseSchema,
   adminDoorStateSchema,
+  adminMakeCodesResponseSchema,
   adminPageResponseSchema,
   adminPagesResponseSchema,
   adminReportsResponseSchema,
   adminPeopleResponseSchema,
   adminPeopleSummarySchema,
   adminPersonDaysResponseSchema,
+  adminSecondTrialResponseSchema,
   adminTakeDownResponseSchema,
+  adminTrialDayResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
 
@@ -73,6 +80,29 @@ export const adminService = {
 
   /** How many people have the app each way, and what AI has cost this month in the admin's own zone (14c). */
   peopleSummary: async ({ zone }) => read(adminPeopleSummarySchema, (await authApi.get('/v1/admin/people/summary', { params: { zone } })).data, 'the counts'),
+
+  /** One page of the businesses, all of them or one kind (`plan`), newest first; `after` is the last page's `next` (14d). */
+  businesses: async ({ search = '', plan = null, after = null } = {}) => {
+    const params = {};
+    if (search.trim() !== '') params.search = search.trim();
+    if (plan !== null) params.plan = plan;
+    if (after !== null) params.after = after;
+    return read(adminBusinessesResponseSchema, (await authApi.get('/v1/admin/businesses', { params })).data, 'the businesses');
+  },
+  /** How many businesses there are of each kind (14d). */
+  businessesSummary: async () => read(adminBusinessesSummarySchema, (await authApi.get('/v1/admin/businesses/summary')).data, 'the counts'),
+  /** A business's free trial, given a new last day, or started again; `seen` is the last day the page showed, or null (14d). */
+  setTrialDay: async (gymId, { lastDay, seen }) =>
+    read(adminTrialDayResponseSchema, (await authApi.post(`/v1/admin/businesses/${encodeURIComponent(gymId)}/trial-day`, { lastDay, seen })).data, 'the business').business,
+
+  /** The free trial codes, newest first (14d). */
+  trialCodes: async ({ after = null } = {}) =>
+    read(adminCodesResponseSchema, (await authApi.get('/v1/admin/trial-codes', { params: after === null ? {} : { after } })).data, 'the codes'),
+  /** Codes for a longer first free trial: in this answer and never again. */
+  makeTrialCodes: async (body) => read(adminMakeCodesResponseSchema, (await authApi.post('/v1/admin/trial-codes', body)).data, 'the codes'),
+  /** A code for one owner's second free trial. */
+  makeSecondTrialCode: async (body) => read(adminSecondTrialResponseSchema, (await authApi.post('/v1/admin/trial-codes/second', body)).data, 'the code'),
+  cancelTrialCode: async (id) => read(adminCodeResponseSchema, (await authApi.post(`/v1/admin/trial-codes/${encodeURIComponent(id)}/cancel`)).data, 'the code').code,
 
   /** What you did, newest first; `before` is the last page's `next` (14c). */
   changes: async ({ before = null } = {}) =>

@@ -142,6 +142,12 @@ export const adminChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("website_taken_down"), ...changeBase, ...changedBusiness }).strict(),
   z.object({ kind: z.literal("website_put_back"), ...changeBase, ...changedBusiness }).strict(),
   z.object({ kind: z.literal("report_done"), ...changeBase, ...changedBusiness }).strict(),
+  /** A business's free trial, given a new last day, or started again after it had ended (14d): the business's own days. */
+  z.object({ kind: z.literal("trial_day"), ...changeBase, ...changedBusiness, from: calendarDaySchema, to: calendarDaySchema }).strict(),
+  z.object({ kind: z.literal("trial_again"), ...changeBase, ...changedBusiness, to: calendarDaySchema }).strict(),
+  /** Free trial codes made (`days` null: one owner's second free trial), and one cancelled, by its first letters. */
+  z.object({ kind: z.literal("codes_made"), ...changeBase, count: z.number().int().positive(), days: z.number().int().nullable(), note: z.string() }).strict(),
+  z.object({ kind: z.literal("code_cancelled"), ...changeBase, firstLetters: z.string().nullable(), note: z.string() }).strict(),
 ]);
 export type AdminChange = z.infer<typeof adminChangeSchema>;
 export const adminChangesResponseSchema = z.object({ changes: z.array(adminChangeSchema).max(ADMIN_CHANGES_PAGE), next: z.string().nullable() }).strict();

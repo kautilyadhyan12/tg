@@ -775,10 +775,11 @@ export async function listOrgsForUser(sql: SqlOrTx, userId: string, now: Date): 
            EXISTS (
              SELECT 1 FROM subscriptions fs
              WHERE fs.owner_type = 'gym' AND fs.owner_id = g.id AND fs.trial_check = 'ended'
-               -- Until a free trial a second-trial code started has followed it (2e-i).
+               -- Until a free trial a code of Kd's started, or one he gave himself, has followed it (2e-i, 14d).
                AND NOT EXISTS (
-                 SELECT 1 FROM subscriptions ls JOIN second_trial_codes c ON c.subscription_id = ls.id
+                 SELECT 1 FROM subscriptions ls LEFT JOIN second_trial_codes c ON c.subscription_id = ls.id
                  WHERE ls.owner_type = 'gym' AND ls.owner_id = g.id AND ls.created_at > fs.created_at
+                   AND (c.id IS NOT NULL OR ls.trial_given_at IS NOT NULL)
                )
            ) AND NOT EXISTS (
              SELECT 1 FROM subscriptions ps
@@ -2216,8 +2217,12 @@ export type StartTrialOutcome =
   // `byOwner`: whether the person who pressed is the owner, whose trial it was.
   | { kind: "trial_already_used"; byOwner: boolean; gymOnly: boolean }
   | { kind: "trial_used_on_device" }
-  // A second-trial code was typed that is not one Kd made for this owner, unused and in date.
+  // What was typed is no code of ours, one used, cancelled or out of date, or one Kd made for another owner.
   | { kind: "trial_code_not_valid" }
+  // A code for a longer first free trial (14d), where the owner, or (`gymOnly`) the gym itself, has had one: it is not used.
+  | { kind: "trial_code_first_only"; gymOnly: boolean }
+  // A code typed for a gym whose free trial is running already, started without it: it is not used.
+  | { kind: "trial_already_running" }
   // `byOwner`: whether the person who pressed is the owner, who can confirm it.
   | { kind: "email_not_confirmed"; byOwner: boolean }
   // No `currency` on this arm: it carried one for four commits and no caller
@@ -2311,7 +2316,7 @@ export async function startGymTrial(
   sql: Sql,
   // `deviceHash`: the SHA-256 of the browser's trial mark (2c), never the mark. The route always
   // sends one (a request with no mark is given a new one); null is a caller with no request.
-  // `code`: a second-trial code typed with the press (2e-i), as its SHA-256, or a null hash
+  // `code`: a free trial code typed with the press (2e-i, 14d), as its SHA-256, or a null hash
   // when what was typed cannot be a code; null when none was typed.
   input: { gymId: string; actorUserId: string; deviceHash: string | null; code: { hash: string | null } | null },
 ): Promise<StartTrialOutcome> {
@@ -2330,7 +2335,17 @@ export async function startGymTrial(
     if (toOrgStatus(gym.status) === "archived") return { kind: "org_archived" };
 
     const existing = await gymLiveSubscription(tx, input.gymId);
-    if (existing !== null) return { kind: "already_subscribed", subscription: existing };
+    if (existing !== null) {
+      // On its free trial already: said as it is, unless a code was typed that this trial did not start with, which would
+      // else look used while its days were never given (14d).
+      if (input.code !== null && existing.status === "trialing" && (existing.provider === "none" || existing.provider === "pilot")) {
+        const byIt = await tx`
+          SELECT 1 FROM second_trial_codes c JOIN subscriptions s ON s.id = c.subscription_id
+          WHERE c.code_hash = ${input.code.hash} AND s.owner_type = 'gym' AND s.owner_id = ${input.gymId} AND s.status = 'trialing'`;
+        if (byIt.length === 0) return { kind: "trial_already_running" };
+      }
+      return { kind: "already_subscribed", subscription: existing };
+    }
     // An unpaid plan its company still retries (4c): paying it opens it again, so it is paid, as Subscribe says too
     // (`beginCheckout`). A trial beside it would open the console with nothing paid, and stand in that plan's way.
     const overdue = await tx<{ provider: string }[]>`
@@ -2395,31 +2410,37 @@ export async function startGymTrial(
         LIMIT 1`;
       if (onDevice[0] !== undefined) refused = "trial_used_on_device";
     }
-    // A second-trial code (2e-i) lets past those two rules once: one Kd made for this owner's
-    // address, however spelled, unused and in date. It is spent only when it is needed, and
-    // only by a confirmed owner. The person's lock is held, so one code starts one trial.
+    if (refused !== null && input.code === null) {
+      return refused === "trial_already_used"
+        ? { kind: refused, byOwner: input.actorUserId === gym.owner_user_id, gymOnly: !usedHere.theirs }
+        : { kind: refused };
+    }
+    if (owner?.confirmed !== true || (input.code !== null && personKey === null)) {
+      return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
+    }
+    // A code from us, unused, not cancelled and in date. Its row is locked, so of two gyms that type one code at the same
+    // instant the second waits, and then finds it used. A code of the wrong kind for this gym is never spent.
+    //   A second free trial (2e-i): made for this owner's address, however spelled. It lets past both rules above, and is
+    //   spent only where one of them would have refused.
+    //   A longer first free trial (14d): for whichever business types it first. One free trial per person still holds; one
+    //   device, one trial does not (Kd gave the code by hand, often from his own computer).
     let codeId: string | null = null;
-    if (refused !== null) {
-      if (input.code === null) {
-        return refused === "trial_already_used"
-          ? { kind: refused, byOwner: input.actorUserId === gym.owner_user_id, gymOnly: !usedHere.theirs }
-          : { kind: refused };
-      }
-      if (personKey === null) {
-        return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
-      }
-      const codes = await tx<{ id: string }[]>`
-        SELECT id FROM second_trial_codes
-        WHERE code_hash = ${input.code.hash}
-          AND person_hash = encode(sha256(convert_to(${personKey}, 'UTF8')), 'hex')
-          AND used_at IS NULL AND expires_at > now()
+    let codeDays: number | null = null;
+    if (input.code !== null) {
+      const codes = await tx<{ id: string; trial_days: number | null; theirs: boolean | null }[]>`
+        SELECT id, trial_days, person_hash = encode(sha256(convert_to(${personKey}, 'UTF8')), 'hex') AS theirs
+        FROM second_trial_codes
+        WHERE code_hash = ${input.code.hash} AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > now()
         FOR UPDATE`;
       const code = codes[0];
-      if (code === undefined) return { kind: "trial_code_not_valid" };
-      codeId = code.id;
-    }
-    if (owner?.confirmed !== true) {
-      return { kind: "email_not_confirmed", byOwner: input.actorUserId === gym.owner_user_id };
+      if (code === undefined || (code.trial_days === null && code.theirs !== true)) return { kind: "trial_code_not_valid" };
+      if (code.trial_days !== null) {
+        if (refused === "trial_already_used") return { kind: "trial_code_first_only", gymOnly: !usedHere.theirs };
+        codeId = code.id;
+        codeDays = code.trial_days;
+      } else if (refused !== null) {
+        codeId = code.id;
+      }
     }
 
     /** THE TRIAL'S SIZE IS THE BIGGEST ONE OF THE GYM'S OWN LIST (Kd, 2026-12-16; the smallest at 100 members
@@ -2430,13 +2451,7 @@ export async function startGymTrial(
     if (plan === null) return { kind: "no_plan" };
 
     const trialSeatCap = plan.seatCap;
-    const inserted = await tx<{ id: string; status: string; trial_ends_at: Date | null }[]>`
-      INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider, trial_device_hash)
-      VALUES ('gym', ${input.gymId}, ${plan.id}, 'trialing',
-              now() + ${plan.trialDays} * INTERVAL '1 day', ${trialSeatCap}, ${GYM_TRIAL_SCANS}, 'none', ${input.deviceHash})
-      RETURNING id, status, trial_ends_at`;
-    const row = inserted[0];
-    if (row === undefined) throw new Error("subscription insert returned no row");
+    const row = await insertFreeTrial(tx, { gymId: input.gymId, plan, ends: { inDays: codeDays ?? plan.trialDays }, deviceHash: input.deviceHash, givenAt: null });
     if (codeId !== null) {
       await tx`UPDATE second_trial_codes SET used_at = now(), subscription_id = ${row.id} WHERE id = ${codeId}`;
     }
@@ -2485,13 +2500,30 @@ export async function startGymTrial(
         trialEndsAt: subscription.trialEndsAt?.toISOString() ?? null,
         seatCap: subscription.seatCap === null ? null : String(subscription.seatCap),
         currency: gym.currency_display,
-        // The second-trial code that let it start (2e-i), or null.
+        // The code from us it started with (2e-i, 14d), or null.
         secondTrialCode: codeId,
       },
     });
 
     return { kind: "started", subscription };
   });
+}
+
+/** The one place our own free trial is written: the gym's own press above, and Kd starting an ended one again
+ *  (`admin/businessesRepo.ts`, 14d). The caller holds the gym's lock (`lockOrgRow`) and has found no live plan. `givenAt`: when
+ *  Kd gave it himself, or null. */
+export async function insertFreeTrial(
+  tx: TransactionSql,
+  input: { gymId: string; plan: TrialPlanRow; ends: { inDays: number } | { at: Date }; deviceHash: string | null; givenAt: Date | null },
+): Promise<{ id: string; status: string; trial_ends_at: Date | null }> {
+  const endsAt = "at" in input.ends ? tx`${input.ends.at}::timestamptz` : tx`now() + ${input.ends.inDays} * INTERVAL '1 day'`;
+  const inserted = await tx<{ id: string; status: string; trial_ends_at: Date | null }[]>`
+    INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, trial_ends_at, trial_seat_cap, trial_member_scans, provider, trial_device_hash, trial_given_at)
+    VALUES ('gym', ${input.gymId}, ${input.plan.id}, 'trialing', ${endsAt}, ${input.plan.seatCap}, ${GYM_TRIAL_SCANS}, 'none', ${input.deviceHash}, ${input.givenAt})
+    RETURNING id, status, trial_ends_at`;
+  const row = inserted[0];
+  if (row === undefined) throw new Error("subscription insert returned no row");
+  return row;
 }
 
 /** THE TRIAL BELONGS TO THE GYM (Stage 3 item 2d): looks at the gym's people and ends its
@@ -2507,7 +2539,8 @@ export async function checkTrialFirstPeople(tx: TransactionSql, gymId: string): 
     WHERE owner_type = 'gym' AND owner_id = ${gymId}
       AND status = 'trialing' AND provider = 'none' AND (trial_check IS NULL OR trial_check = 'look')
       AND trial_ends_at > now()
-      -- A free trial a second-trial code started is one Kd has looked at (2e-i).
+      -- A free trial a code of Kd's started, or whose last day he set himself, is one he has looked at (2e-i, 14d).
+      AND trial_given_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM second_trial_codes c WHERE c.subscription_id = subscriptions.id)`;
   const sub = subs[0];
   if (sub === undefined) return { kind: "none" };

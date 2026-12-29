@@ -1,0 +1,247 @@
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
+import { ADMIN_TRIAL_DAYS_MOST, GYM_TRIAL_SCANS } from '@app/shared';
+import { adminService, isDoorShut } from '../../api/adminApi';
+import { errorText } from '../../api/apiErrors';
+import DatePick from '../../components/console/DatePick';
+import { ADMIN_TABLE, BUSINESS_FILTERS, addDays, businessPlanWords, calendarWords, dateWords, newDayWords } from './adminView';
+import { useBackToWindow, usePages, useRead } from './useRead';
+
+// BUSINESSES (ROADMAP Stage 2 item 14d; Kd, 2026-12-29): every business with its owner, its members and its plan. On one that is
+// on its free trial Kd moves the last day; on one whose trial ended and that never paid, the same box starts it again. The box
+// opens under the business, says what the day picked will do before it is saved, and what happened after. Nobody is emailed.
+
+/** The businesses one read answers with: past it, Show more was pressed. */
+const FIRST_PAGE = 50;
+const countThem = () => adminService.businessesSummary();
+/** The usual gifts, in days: on top of a running trial's last day, or from today for one that is over. */
+const GIFTS = [7, 15, 30];
+
+function TrialBox({ business, onChanged, onClose, onShut }) {
+  const again = business.give === 'again';
+  const from = again ? business.today : business.plan.lastDay;
+  const [picked, setPicked] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(null);
+  const furthest = addDays(business.today, ADMIN_TRIAL_DAYS_MOST);
+  const box = useRef(null);
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
+  const save = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      onChanged(await adminService.setTrialDay(business.id, { lastDay: picked, seen: again ? null : business.plan.lastDay }), again);
+    } catch (err) {
+      if (isDoorShut(err)) onShut();
+      setProblem(errorText(err, "We couldn't reach the server, so we don't know if that saved. Press it again: it is safe to press twice."));
+      setBusy(false);
+    }
+  };
+  return (
+    <section
+      ref={box}
+      tabIndex={-1}
+      aria-label={again ? `Start ${business.name}'s free trial again` : `${business.name}'s free trial`}
+      className="c-stack-s"
+      style={{ padding: 16, position: 'sticky', left: 0, width: '100cqw', maxWidth: 640, boxSizing: 'border-box', outline: 'none' }}
+    >
+      <h3 className="c-s15 c-w6 m-0">{again ? `Start ${business.name}'s free trial again` : `${business.name}'s free trial`}</h3>
+      <p className="c-s14 c-t2 m-0">{again ? `${businessPlanWords(business)}. Its members have the free app only.` : `Last day now: ${calendarWords(from)}.`}</p>
+      <div role="group" aria-label={again ? 'How many days from today' : 'How many more days'} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {GIFTS.map((n) => {
+          const day = addDays(from, n);
+          return day < business.today || day > furthest ? null : (
+            <button key={n} type="button" aria-pressed={picked === day} className={picked === day ? 'c-chip c-chip-on' : 'c-chip'} onClick={() => setPicked(day)}>
+              {again ? `${String(n)} days` : `${String(n)} more days`}
+            </button>
+          );
+        })}
+      </div>
+      <div className="c-field" style={{ maxWidth: 260 }}>
+        <span className="c-label">Or pick its last day</span>
+        <DatePick label="Last day of the free trial" value={picked} min={business.today} max={furthest} today={business.today} onChange={setPicked} />
+      </div>
+      {picked === '' ? null : (
+        <p className="c-s15 c-w6 m-0" role="status">
+          {newDayWords(business, picked)}
+        </p>
+      )}
+      <p className="c-s14 c-t2 m-0">
+        {again
+          ? `Its members get everything again, with ${String(GYM_TRIAL_SCANS)} photo scans each for the whole trial. Nobody is emailed, so tell the business yourself.`
+          : 'Its own page shows the new day at once. Nobody is emailed, so tell the business yourself.'}
+      </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="c-btn c-btn-sm c-btn-p" disabled={busy || picked === '' || (!again && picked === from)} onClick={() => void save()}>
+          {busy ? 'Saving…' : again ? 'Start free trial again' : 'Save last day'}
+        </button>
+        <button type="button" className="c-btn c-btn-sm c-btn-s" disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      {problem !== null ? (
+        <p className="c-err m-0" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+export default function AdminBusinesses({ onShut }) {
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
+  const [plan, setPlan] = useState(null);
+  const read = useCallback(
+    (after) => adminService.businesses({ search, ...(plan === null ? {} : { plan }), ...(after === null ? {} : { after }) }).then((page) => ({ rows: page.businesses, next: page.next })),
+    [search, plan],
+  );
+  const list = usePages({ key: `${plan ?? 'all'}:${search}`, read, onShut, failed: "We couldn't load the businesses.", failedMore: "We couldn't load more businesses." });
+  const summary = useRead(countThem, onShut, "We couldn't count the businesses.");
+  // The business whose box is open, and what the last press did, said under it.
+  const [opened, setOpened] = useState(null);
+  const [said, setSaid] = useState(null);
+
+  // Back at the window, one may have started or paid meanwhile: read again, unless a box is open or more of the list is.
+  useBackToWindow(list.lastRead, () => {
+    if (opened === null && list.rows.length <= FIRST_PAGE) list.reload();
+  });
+  // A new search starts again from the top.
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(typed.trim()), 300);
+    return () => clearTimeout(t);
+  }, [typed]);
+
+  const changed = (business, again) => {
+    list.change(business);
+    summary.reload();
+    setOpened(null);
+    setSaid({ id: business.id, text: again ? `Done. ${business.name}'s free trial has started again. Its last day is ${calendarWords(business.plan.lastDay)}.` : `Saved. ${business.name}'s free trial now ends on ${calendarWords(business.plan.lastDay)}.` });
+  };
+
+  return (
+    <>
+      <div>
+        <h2 className="c-s16 c-w6" style={{ margin: 0 }}>
+          Businesses
+        </h2>
+        <p className="c-hint" style={{ margin: '4px 0 0' }}>
+          Newest first. Give a business a longer free trial, or start one again after it ended.
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div role="group" aria-label="Show businesses by plan" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {BUSINESS_FILTERS.filter((f) => !f.onlyWithSome || plan === f.plan || summary.data?.[f.count] > 0).map((f) => (
+            <button key={f.label} type="button" aria-pressed={plan === f.plan} className={plan === f.plan ? 'c-chip c-chip-on' : 'c-chip'} onClick={() => setPlan(f.plan)}>
+              {f.label}
+              {summary.data !== null ? <span data-testid={`count-${f.count}`}>{summary.data[f.count].toLocaleString('en')}</span> : null}
+            </button>
+          ))}
+        </div>
+        {summary.error ? (
+          <p className="c-s14" style={{ margin: 0 }}>
+            {summary.error}{' '}
+            <button type="button" className="c-btn c-btn-link" onClick={summary.reload}>
+              Try again
+            </button>
+          </p>
+        ) : null}
+      </div>
+
+      <label className="c-search" style={{ maxWidth: 420 }}>
+        <Search size={18} aria-hidden="true" />
+        <span className="sr-only">Search by business, city or owner</span>
+        <input className="c-input" type="search" placeholder="Search by business, city or owner" value={typed} maxLength={100} onChange={(e) => setTyped(e.target.value)} />
+      </label>
+
+      {list.error ? (
+        <div className="c-card" style={{ padding: 16, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="c-s15">{list.error}</span>
+          <button type="button" className="c-btn c-btn-s" onClick={list.reload}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      <div className="c-card" style={{ ...ADMIN_TABLE, position: 'relative' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr className="c-th" style={{ textAlign: 'left' }}>
+              <th style={{ padding: '12px 8px 12px 16px' }}>Business</th>
+              <th style={{ padding: '12px 8px' }}>Owner</th>
+              <th style={{ padding: '12px 8px' }}>Signed up</th>
+              <th style={{ padding: '12px 8px' }}>Members</th>
+              <th style={{ padding: '12px 8px' }}>Plan</th>
+              <th style={{ padding: '12px 16px 12px 8px' }}>
+                <span className="sr-only">Change its free trial</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.rows.map((b) => (
+              <Fragment key={b.id}>
+                <tr className="c-s14" style={{ borderTop: '1px solid var(--line)' }}>
+                  <td style={{ padding: '10px 8px 10px 16px' }}>
+                    <span className="c-w6">{b.name}</span>
+                    {b.city ? <span className="c-t2" style={{ display: 'block' }}>{b.city}</span> : null}
+                  </td>
+                  <td style={{ padding: '10px 8px' }}>
+                    {b.ownerName ?? 'Account deleted'}
+                    {b.ownerEmail ? <span className="c-t2" style={{ display: 'block' }}>{b.ownerEmail}</span> : null}
+                  </td>
+                  <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{dateWords(b.signedUpAt)}</td>
+                  <td style={{ padding: '10px 8px' }}>{b.members.toLocaleString('en')}</td>
+                  <td style={{ padding: '10px 8px' }}>{businessPlanWords(b)}</td>
+                  <td style={{ padding: '6px 16px 6px 8px', textAlign: 'right' }}>
+                    {b.give === null ? null : (
+                      <button
+                        type="button"
+                        className="c-btn c-btn-s c-btn-sm"
+                        style={{ whiteSpace: 'nowrap' }}
+                        aria-expanded={opened === b.id}
+                        aria-label={b.give === 'again' ? `Start ${b.name}'s free trial again` : `Add days to ${b.name}'s free trial`}
+                        onClick={() => {
+                          setSaid(null);
+                          setOpened(opened === b.id ? null : b.id);
+                        }}
+                      >
+                        {b.give === 'again' ? 'Start trial again' : 'Add days'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+                {opened === b.id || said?.id === b.id ? (
+                  <tr>
+                    <td colSpan={6} style={{ background: 'var(--raise)' }}>
+                      {opened === b.id ? (
+                        <TrialBox business={b} onChanged={changed} onClose={() => setOpened(null)} onShut={onShut} />
+                      ) : (
+                        <p className="c-s14 c-w6 m-0" role="status" style={{ padding: '12px 16px' }}>
+                          {said.text}
+                        </p>
+                      )}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+        {list.loading ? <p className="c-hint" style={{ padding: 16, margin: 0 }}>Loading…</p> : null}
+        {!list.loading && !list.error && list.rows.length === 0 ? (
+          <p className="c-s15" style={{ padding: 16, margin: 0 }}>
+            {search === '' ? BUSINESS_FILTERS.find((f) => f.plan === plan).nobody : `No business matches “${search}”.`}
+          </p>
+        ) : null}
+      </div>
+      {list.next !== null ? (
+        <button type="button" className="c-btn c-btn-s" style={{ alignSelf: 'flex-start' }} disabled={list.more} onClick={list.showMore}>
+          {list.more ? 'Loading…' : 'Show more'}
+        </button>
+      ) : null}
+    </>
+  );
+}

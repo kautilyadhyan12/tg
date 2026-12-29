@@ -56,7 +56,8 @@ export const DIRECT_DELETE_TABLES = [
   // The person's own maximum heart rate (migration 0238, 37f-ii-a): their own, deleted and exported.
   "user_heart_max",
   // Kd's own number of meal scans or route plans a day for the person (migration 0226): emptied for good by 0303 (Kd,
-  // 2026-12-29), and dropped by 14d's migration, with its lines here, in `repo.ts` and in `exportRepo.ts`.
+  // 2026-12-29). Dropped, with its lines here, in `repo.ts` and in `exportRepo.ts`, by the first migration written once the
+  // online server runs 0303 or later: until then its version reads the table at every plan check while a migration runs.
   "usage_limits",
   // The admin door's password hash (migration 0226, 14a-i): deleted, never exported.
   "admin_passwords",
