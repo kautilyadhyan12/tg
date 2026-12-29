@@ -121,7 +121,7 @@ export const adminService = {
   /** The free trial codes, newest first (14d). */
   trialCodes: async ({ after = null } = {}) =>
     read(adminCodesResponseSchema, (await ask('get', '/v1/admin/trial-codes', { params: after === null ? {} : { after } })).data, 'the codes'),
-  /** Codes for a longer first free trial: in this answer and never again. */
+  /** Codes for a longer first free trial. */
   makeTrialCodes: async (body) => read(adminMakeCodesResponseSchema, (await ask('post', '/v1/admin/trial-codes', body)).data, 'the codes'),
   /** A code for one owner's second free trial. */
   makeSecondTrialCode: async (body) => read(adminSecondTrialResponseSchema, (await ask('post', '/v1/admin/trial-codes/second', body)).data, 'the code'),

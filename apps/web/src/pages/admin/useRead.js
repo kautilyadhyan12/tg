@@ -97,18 +97,20 @@ export function usePages({ key, read, onShut, failed, failedMore }) {
   return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore, change };
 }
 
-/** The id one press is sent with, for what must be made once: the same press sent again after a lost answer keeps it, and an
- *  answer of any kind ends it. */
+/** Sends what is asked for with an id of its own (`pressId`), for what must be made once: the same thing asked again after a
+ *  lost answer keeps the id. An answer of any kind ends it, and so does asking for anything else: an answer to the first
+ *  press must never be read as an answer to a different one. */
 export function usePress() {
-  const id = useRef(null);
-  return async (send) => {
-    id.current ??= crypto.randomUUID();
+  const last = useRef(null);
+  return async (asked, send) => {
+    const what = JSON.stringify(asked);
+    if (last.current?.what !== what) last.current = { what, pressId: crypto.randomUUID() };
     try {
-      const answer = await send(id.current);
-      id.current = null;
+      const answer = await send({ ...asked, pressId: last.current.pressId });
+      last.current = null;
       return answer;
     } catch (err) {
-      if (err?.response) id.current = null;
+      if (err?.response) last.current = null;
       throw err;
     }
   };

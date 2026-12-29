@@ -33,9 +33,15 @@ function newCode(box: CodeBox): { code: string; hash: string; locked: string; fi
   return { code, hash, locked: box.lock(code, hash), firstLetters: firstLettersOf(code) };
 }
 
-/** The codes a press has made already, for that press sent again after its answer was lost. */
-async function madeBefore(deps: CodesDeps, pressId: string): Promise<{ codes: string[]; usableUntil: string }> {
-  const rows = await repo.codesOfPress(deps.sql, pressId);
+/** The codes a press has made already, for that press sent again after its answer was lost: only where they are what is asked for
+ *  now (`same`, and as many), else the page would say of them what is true of others. */
+async function madeBefore(
+  deps: CodesDeps,
+  asked: { pressId: string; email: string | null; count: number; note: string },
+  same: (row: repo.PressCode) => boolean,
+): Promise<{ codes: string[]; usableUntil: string }> {
+  const kept = await repo.codesOfPress(deps.sql, asked.pressId, asked.email);
+  const rows = kept.length === asked.count && kept.every((row) => row.note === asked.note && same(row)) ? kept : [];
   const codes = rows.flatMap((row) => {
     const code = row.code_locked === null ? null : deps.box.open(row.code_locked, row.code_hash);
     return code === null ? [] : [showSecondTrialCode(code)];
@@ -59,7 +65,9 @@ export async function makeCodes(deps: CodesDeps, adminId: string, body: Omit<Adm
     expiresAt: end.at,
     codes,
   });
-  if (!kept) return await madeBefore(deps, body.pressId);
+  if (!kept) {
+    return await madeBefore(deps, { ...body, email: null }, (row) => row.trial_days === body.days && row.expires_at.getTime() === end.at.getTime());
+  }
   return { codes: codes.map((c) => showSecondTrialCode(c.code)), usableUntil: end.at.toISOString() };
 }
 
@@ -68,7 +76,7 @@ export async function makeSecondTrial(deps: CodesDeps, adminId: string, body: Ad
   const hasAccount = await hasConfirmedAccount(deps.sql, body.email);
   const until = await repo.saveSecond(deps.sql, { adminId, ...body, codeHash: hash, codeLocked: locked, firstLetters });
   if (until !== null) return { code: showSecondTrialCode(code), usableUntil: until.toISOString(), hasAccount };
-  const before = await madeBefore(deps, body.pressId);
+  const before = await madeBefore(deps, { ...body, count: 1 }, (row) => row.for_email);
   return { code: before.codes[0] ?? "", usableUntil: before.usableUntil, hasAccount };
 }
 

@@ -167,6 +167,31 @@ describe('Free trial codes, at the top of Businesses', () => {
     expect(ids[2]).not.toBe(ids[0]);
   });
 
+  it('a press whose answer was lost, and then something else asked: a press of its own, for either kind of code', async () => {
+    vi.mocked(adminService.makeTrialCodes).mockRejectedValue(lost());
+    vi.mocked(adminService.makeSecondTrialCode).mockRejectedValue(lost());
+    const box = await opened();
+    const press = async () => {
+      fireEvent.click(within(box).getByRole('button', { name: /^Make code/ }));
+      await within(box).findByRole('alert', {}, SLOW);
+    };
+    await press();
+    for (const [label, value] of [['Days of free trial', '60'], ['How many codes', '3'], ['Note (only you see it)', 'Pune']]) {
+      fireEvent.change(within(box).getByLabelText(label), { target: { value } });
+      await press();
+    }
+    const ids = adminService.makeTrialCodes.mock.calls.map(([body]) => body.pressId);
+    expect(new Set(ids).size).toBe(4);
+    fireEvent.click(within(box).getByRole('button', { name: 'An owner who had a free trial' }));
+    for (const email of ['asha@example.com', 'ben@example.com', 'ben@example.com']) {
+      fireEvent.change(within(box).getByLabelText("Owner's email"), { target: { value: email } });
+      await press();
+    }
+    const [asha, ben, benAgain] = adminService.makeSecondTrialCode.mock.calls.map(([body]) => body);
+    expect(ben.pressId).not.toBe(asha.pressId);
+    expect(benAgain).toEqual(ben);
+  });
+
   it('a second free trial for one owner: by their email, saying who it is for and whether they have an account', async () => {
     vi.mocked(adminService.makeSecondTrialCode).mockResolvedValue({ code: 'ABCDE-FGHJK', usableUntil: until, hasAccount: false });
     const box = await opened();

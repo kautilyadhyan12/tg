@@ -133,6 +133,8 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
   const [code, setCode] = useState('');
   const [usingCode, setUsingCode] = useState(false);
   const [codeError, setCodeError] = useState(null);
+  // The free trial had started already, so the code was not used (14d): said here, with the way on beside it.
+  const [runningAlready, setRunningAlready] = useState(false);
   const [plans, setPlans] = useState({ loading: true, error: null, retryable: true, list: null, payOnline: 'unavailable', supportEmail: null });
   const [attempt, setAttempt] = useState(0);
   const gymId = org?.id ?? null;
@@ -329,6 +331,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
       else setCodeError(line);
       // The trial was spent since this page was read: the face that says a plan is needed, with this line under its form.
       if (errorCode(err) === 'trial_code_first_only') setTrialSpent(true);
+      if (errorCode(err) === 'trial_already_running') setRunningAlready(true);
       if (errorCode(err) === 'payment_overdue') refreshConsoleOrgsAfterChange();
     } finally {
       setUsingCode(false);
@@ -424,6 +427,12 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
         </button>
       </div>
       {codeError !== null ? <p className="c-err m-0">{codeError}</p> : null}
+      {/* Read again, the business is on its free trial and this box closes. */}
+      {runningAlready ? (
+        <button type="button" onClick={() => refreshConsoleOrgsAfterChange()} className="c-btn c-btn-p self-start">
+          Continue
+        </button>
+      ) : null}
       {needsCode ? (
         <button type="button" onClick={onSignOut} disabled={signingOut} className="c-btn c-btn-lg c-btn-p c-btn-w">
           {signingOut ? 'Signing out…' : 'Sign in with an email code'}

@@ -58,7 +58,7 @@ function ForNewBusiness({ onMade, onShut }) {
     setProblem(null);
     setMade(null);
     try {
-      const answer = await press((pressId) => adminService.makeTrialCodes({ pressId, days: whole(days), count: whole(count), note: note.trim(), lastDay, zone }));
+      const answer = await press({ days: whole(days), count: whole(count), note: note.trim(), lastDay, zone }, adminService.makeTrialCodes);
       setMade({ codes: answer.codes, days: whole(days), until: answer.usableUntil });
       setNote('');
     } catch (err) {
@@ -127,7 +127,7 @@ function ForOwner({ onMade, onShut }) {
     setProblem(null);
     setMade(null);
     try {
-      const answer = await press((pressId) => adminService.makeSecondTrialCode({ pressId, email: email.trim(), note: note.trim() }));
+      const answer = await press({ email: email.trim(), note: note.trim() }, adminService.makeSecondTrialCode);
       setMade({ ...answer, email: email.trim() });
       setEmail('');
       setNote('');

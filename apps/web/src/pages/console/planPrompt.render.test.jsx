@@ -788,6 +788,19 @@ describe('the forced subscribe prompt', () => {
     expect(screen.getByText(/owner has already used their free trial/i)).toBeTruthy();
   });
 
+  it('a code typed where the free trial had started already: said that it was not used, and Continue opens the page (14d)', async () => {
+    orgService.getMine.mockResolvedValue(mineIs(ORG));
+    const line = "This gym's free trial has already started, so the code wasn't used. Write to us if it should give you more days.";
+    orgService.startTrial.mockRejectedValue({ response: { status: 409, data: { error: 'trial_already_running', message: line } } });
+    renderConsole(Overview);
+    fireEvent.change(await screen.findByLabelText('Have a free trial code from us?'), { target: { value: 'ABCDE-FGHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use code' }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    orgService.getMine.mockResolvedValue(mineIs({ ...ORG, ownerTrialUsed: true, subscription: { status: 'trialing', trialEndsAt: daysFromNow(15), seatCap: 2000 } }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByTestId('plan-modal')).toBeNull());
+  });
+
   it('a code typed by an owner whose address was never confirmed: the first face says why, with the code sign-in in place of the form (14d)', async () => {
     orgService.getMine.mockResolvedValue(mineIs(ORG));
     const line = 'Confirm your email address to start the free trial. Sign in with a code sent to your email to confirm it.';

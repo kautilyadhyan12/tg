@@ -27,6 +27,7 @@ import { bustEntitlements } from "../src/modules/entitlements/service.js";
 import { dayInTz } from "../src/modules/gamification/streak.js";
 import { checkTrialFirstPeople, lockOrgRow } from "../src/modules/orgs/repo.js";
 import { expireLapsedGymTrials } from "../src/modules/orgs/trialSweep.js";
+import { deleteAddressKeyedRows } from "../src/modules/privacy/repo.js";
 import { AGREED_TERMS } from "./agreedTerms.js";
 
 const url = process.env["DATABASE_URL"];
@@ -532,7 +533,7 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const all = kept.map((k) => k.whole).join(" ");
     for (const code of codes) expect(all).not.toContain(code.replace("-", ""));
     // Again, one after the other and two at once.
-    expect(adminMakeCodesResponseSchema.parse((await makeCodes({ pressId, count: 50, days: 365 })).json())).toEqual({ codes, usableUntil });
+    expect(adminMakeCodesResponseSchema.parse((await makeCodes({ pressId, count: 50, days: 365, note: "A14d fifty" })).json())).toEqual({ codes, usableUntil });
     const twice = randomUUID();
     const [one, two] = await Promise.all([makeCodes({ pressId: twice, count: 7 }), makeCodes({ pressId: twice, count: 7 })]);
     expect(adminMakeCodesResponseSchema.parse(one.json()).codes).toEqual(adminMakeCodesResponseSchema.parse(two.json()).codes);
@@ -615,6 +616,104 @@ d("businesses and their plans on the admin page (real Postgres)", () => {
     const summary = await summaryNow();
     expect(summary.trial + summary.paying + summary.test + summary.ended + summary.none + summary.closed).toBe(summary.everyone);
     expect(summary.everyone).toBeGreaterThanOrEqual(cases.length);
+  });
+
+  it("a press sent again with something else asked is never answered with the first one's codes, and makes none", SLOW, async () => {
+    const [asha, ben] = [await onTrial(), await onTrial()];
+    const second = (pressId: string, email: string, note = "A14d") => asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId, email, note } });
+    const madeBy = async (pressId: string) => (await sql`SELECT 1 FROM second_trial_codes WHERE batch_id = ${pressId}`).length;
+    const already = { status: 409, error: "codes_already_made" };
+    const first = randomUUID();
+    const code = adminSecondTrialResponseSchema.parse((await second(first, asha.owner.email)).json()).code;
+    expect(said(await second(first, ben.owner.email))).toMatchObject(already);
+    expect(said(await second(first, asha.owner.email, "A14d another note"))).toMatchObject(already);
+    // The other kind of code, by that press.
+    expect(said(await makeCodes({ pressId: first }))).toMatchObject(already);
+    // As it was asked, however the address is spelled: the same code.
+    expect(adminSecondTrialResponseSchema.parse((await second(first, asha.owner.email.toUpperCase())).json()).code).toBe(code);
+    expect(await madeBy(first)).toBe(1);
+
+    const longer = randomUUID();
+    const asked = { pressId: longer, days: 30, count: 2 };
+    const { codes } = adminMakeCodesResponseSchema.parse((await makeCodes(asked)).json());
+    for (const changed of [{ days: 365 }, { count: 1 }, { count: 3 }, { note: "A14d another" }, { lastDay: dayIn("Asia/Kolkata", 31) }]) {
+      expect({ changed, ...said(await makeCodes({ ...asked, ...changed })) }).toMatchObject({ changed, ...already });
+    }
+    expect(said(await second(longer, ben.owner.email))).toMatchObject(already);
+    expect(adminMakeCodesResponseSchema.parse((await makeCodes(asked)).json()).codes).toEqual(codes);
+    expect(await madeBy(longer)).toBe(2);
+    // Two different things asked by one press at the same instant: one is made.
+    const both = randomUUID();
+    const pair = await Promise.all([makeCodes({ pressId: both, count: 5 }), makeCodes({ pressId: both, count: 9 })]);
+    expect(pair.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect([5, 9]).toContain(await madeBy(both));
+  });
+
+  it("Kd's press on a closed business, on one whose trial ended while the page still showed it, and beside the night's run: nothing is given", SLOW, async () => {
+    const to = dayIn("America/Chicago", 40);
+    const closed = await onTrial();
+    const seen = await lastDayOf(closed.gym);
+    await sql`UPDATE gyms SET status = 'archived', archived_at = now() WHERE id = ${closed.gym.id}`;
+    // The trial's row says running still: only the business is closed.
+    const whole = await plansOf(closed.gym);
+    for (const claimed of [seen, null]) expect(said(await setDay(closed.gym, to, claimed))).toMatchObject({ status: 409, error: "business_closed" });
+    expect(await plansOf(closed.gym)).toEqual(whole);
+
+    const ended = await onTrial();
+    await end(ended.gym);
+    const over = await plansOf(ended.gym);
+    expect(said(await setDay(ended.gym, to, seen))).toMatchObject({ status: 409, error: "trial_changed" });
+    expect(await plansOf(ended.gym)).toEqual(over);
+
+    // The night's run has ended the trial and not yet finished when Kd presses: his press waits for it, and finds it ended.
+    const beside = await onTrial();
+    const was = await lastDayOf(beside.gym);
+    let pressed: ReturnType<typeof setDay> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`UPDATE subscriptions SET status = 'expired', ended_at = now() WHERE owner_id = ${beside.gym.id}`;
+      pressed = setDay(beside.gym, to, was);
+      // Long enough for the press to reach the row the run holds: it cannot answer before the run is done.
+      const early = await Promise.race([pressed.then(() => "answered"), new Promise((r) => setTimeout(() => { r("waiting"); }, 700))]);
+      expect(early).toBe("waiting");
+    });
+    if (pressed === undefined) throw new Error("not pressed");
+    expect(said(await pressed)).toMatchObject({ status: 409, error: "trial_changed" });
+    expect((await plansOf(beside.gym)).map((r) => [r["status"], r["trial_given_at"]])).toEqual([["expired", null]]);
+  });
+
+  it("an ended free trial names its own last day, not the morning the night's run ended it", SLOW, async () => {
+    const { gym } = await onTrial();
+    const lastDay = dayIn("America/Chicago", -4);
+    // 04:00 UTC the day after next, as the run comes.
+    await sql`
+      UPDATE subscriptions SET status = 'expired', trial_ends_at = ((${lastDay}::date + 1)::timestamp AT TIME ZONE 'America/Chicago') - interval '1 second',
+             ended_at = ((${lastDay}::date + 2)::timestamp AT TIME ZONE 'UTC') + interval '4 hours'
+      WHERE owner_id = ${gym.id}`;
+    expect((await rowOf(gym)).plan).toEqual({ kind: "ended", on: lastDay, paid: "never" });
+  });
+
+  it("a note naming somebody goes with their account, on either kind of code; another business's note stays", SLOW, async () => {
+    const asha = await makeOwner("Asha");
+    const other = await makeOwner();
+    const theirs: string[] = [];
+    for (const owner of [asha, other]) {
+      const code = await oneCode({ note: `A14d for ${owner.email}` });
+      expect((await startTrial(owner, await makeGym(owner), code)).statusCode).toBe(200);
+      theirs.push(code);
+    }
+    const [hers, his] = theirs;
+    if (hers === undefined || his === undefined) throw new Error("no codes");
+    await sql.begin((tx) => deleteAddressKeyedRows(tx, asha.userId));
+    expect(await listed(hers)).toMatchObject({ note: "", state: "used" });
+    expect(await listed(his)).toMatchObject({ note: `A14d for ${other.email}` });
+    // Cleaned up by its note no more, so by its own row.
+    await sql`UPDATE second_trial_codes SET note = 'A14d' WHERE code_hash = ${hashOf(hers)}`;
+  });
+
+  it("a null character, which the database cannot keep, is refused and never an error of the server's", SLOW, async () => {
+    for (const path of ["businesses?search=a%00b", "people?search=a%00b", "websites?q=a%00b"]) expect({ path, status: (await asAdmin({ url: `/v1/admin/${path}` })).statusCode }).toEqual({ path, status: 400 });
+    expect((await makeCodes({ note: "A14d \u0000" })).statusCode).toBe(400);
+    expect((await asAdmin({ method: "POST", url: "/v1/admin/trial-codes/second", body: { pressId: randomUUID(), email: "raj@example.com", note: "a\u0000" } })).statusCode).toBe(400);
   });
 
   it("how many codes are not used: up by those made, down by one used, cancelled or out of date", SLOW, async () => {

@@ -28,20 +28,21 @@ export function showSecondTrialCode(code: string): string {
 export const firstLettersOf = (code: string): string => code.slice(0, 3);
 
 /** Keeps a second-trial code for the person whose address this is, however it is spelled, and answers until when it works.
- *  Null: this press (`pressId`) has made its code already. */
+ *  One code a press (`pressId`): the database refuses a second. */
 export async function saveSecondTrialCode(
   sql: Sql | TransactionSql,
   input: { email: string; codeHash: string; codeLocked: string; firstLetters: string; note: string; pressId: string },
-): Promise<Date | null> {
+): Promise<Date> {
   const rows = await sql<{ expires_at: Date }[]>`
     INSERT INTO second_trial_codes (code_hash, code_locked, person_hash, first_letters, note, batch_id, batch_number, expires_at)
     VALUES (${input.codeHash}, ${input.codeLocked},
             encode(sha256(convert_to(trial_person_key(${input.email}), 'UTF8')), 'hex'),
             ${input.firstLetters}, ${input.note}, ${input.pressId}, 1,
             now() + ${SECOND_TRIAL_CODE_DAYS} * INTERVAL '1 day')
-    ON CONFLICT (batch_id, batch_number) DO NOTHING
     RETURNING expires_at`;
-  return rows[0]?.expires_at ?? null;
+  const row = rows[0];
+  if (row === undefined) throw new Error("second-trial code insert returned no row");
+  return row.expires_at;
 }
 
 /** Whether a confirmed account with this address exists yet, however it is spelled: a second-trial code works for no other. */

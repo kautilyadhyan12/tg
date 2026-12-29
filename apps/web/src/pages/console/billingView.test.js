@@ -63,6 +63,7 @@ import {
   trialDaysLeft,
   trialEndDateLabel,
 } from './billingView';
+import { planState } from './paymentsOverviewView';
 import { setCurrentUserId } from '../../utils/storage';
 
 /** A fixed instant with plenty of room either side of local midnight, so a
@@ -250,6 +251,36 @@ describe('trialDaysLeft', () => {
     const lateEvening = new Date('2026-09-01T17:00:00.000Z').getTime(); // 22:30 IST
     const nextMorning = new Date('2026-09-02T03:30:00.000Z').getTime(); // 09:00 IST
     expect(trialDaysLeft(new Date(nextMorning).toISOString(), lateEvening)).toBe(1);
+  });
+});
+
+describe("a free trial's last day is the business's own (14d, round one's H2)", () => {
+  // The last second of 28 January in Chicago, as Kd's day is kept: already the 29th in New York, London and Kolkata.
+  const lastSecond = '2027-01-29T05:59:59.000Z';
+  const noonBefore = Date.parse('2027-01-27T18:00:00.000Z');
+  const shown = new Date(Date.UTC(2027, 0, 28)).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+  it('whoever reads it, wherever they are: the day Kd picked, and the days left to it', () => {
+    expect(trialEndDateLabel(lastSecond, 'America/Chicago')).toBe(shown);
+    expect(trialDaysLeft(lastSecond, noonBefore, 'America/Chicago')).toBe(1);
+    // It is the zone asked for that decides, not this computer's: a day later on a clock further east.
+    expect(trialEndDateLabel(lastSecond, 'Asia/Kolkata')).not.toBe(shown);
+    expect(trialDaysLeft(lastSecond, noonBefore, 'Asia/Kolkata')).toBe(2);
+    // From late evening in Chicago to the end of that same day.
+    expect(trialDaysLeft(lastSecond, Date.parse('2027-01-29T04:00:00.000Z'), 'America/Chicago')).toBe(0);
+  });
+
+  it('every place that says it asks for the business\'s zone', () => {
+    const org = { orgType: 'gym', timezone: 'America/Chicago', privileges: ['billing.manage'], subscription: { status: 'trialing', trialEndsAt: lastSecond, subscribed: false } };
+    expect(bannerFor(org, noonBefore).text).toMatch(new RegExp(`^Trial ends ${shown}\\.`));
+    expect(bannerFor({ ...org, timezone: 'Asia/Kolkata' }, noonBefore).text).not.toContain(shown);
+    expect(bannerFor(org, Date.parse('2027-01-08T18:00:00.000Z')).text).toBe('Free trial — 20 days left.');
+    expect(planState(org, noonBefore).text).toBe(`Free trial · ends ${shown}`);
+  });
+
+  it('a zone this browser cannot read falls back to the reader\'s own day, never to nothing', () => {
+    expect(trialEndDateLabel(lastSecond, 'Not/AZone')).toBe(trialEndDateLabel(lastSecond));
+    expect(trialDaysLeft(lastSecond, noonBefore, 'Not/AZone')).toBe(trialDaysLeft(lastSecond, noonBefore));
   });
 });
 

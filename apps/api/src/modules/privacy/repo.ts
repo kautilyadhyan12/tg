@@ -285,6 +285,11 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
   await tx`
     UPDATE second_trial_codes SET note = '', person_hash = encode(sha256(convert_to(id::text, 'UTF8')), 'hex')
     WHERE person_hash = encode(sha256(convert_to((SELECT trial_person_key FROM users WHERE id = ${userId}), 'UTF8')), 'hex')`;
+  // The note on any code that started a free trial of theirs goes too: Kd may have written their name in it (14d).
+  await tx`
+    UPDATE second_trial_codes c SET note = ''
+    FROM subscriptions s
+    WHERE s.id = c.subscription_id AND s.trial_started_by = ${userId}`;
 }
 
 /** §5.2: "anonymize `users` row to a tombstone (email→null, display_name→

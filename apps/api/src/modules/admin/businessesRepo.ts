@@ -30,7 +30,9 @@ const classified = (sql: SqlOrTx): PendingQuery<Row[]> => sql`
     LIMIT 1
   ) live ON true
   LEFT JOIN LATERAL (
-    SELECT count(*) > 0 AS had, max(COALESCE(s.ended_at, s.trial_ends_at)) AS ended_at,
+    -- Our own free trial ended on its last day, though the nightly run that ends it comes some hours after.
+    SELECT count(*) > 0 AS had,
+           max(CASE WHEN s.provider IN ('none','pilot') THEN LEAST(s.ended_at, s.trial_ends_at) ELSE COALESCE(s.ended_at, s.trial_ends_at) END) AS ended_at,
            bool_or(s.paid_at IS NOT NULL AND NOT s.sandbox) AS paid, bool_or(s.cancel_reason = ${GRACE_EXPIRED}) AS owes
     FROM subscriptions s
     WHERE live.id IS NULL AND s.owner_type = 'gym' AND s.owner_id = g.id AND (s.trial_ends_at IS NOT NULL OR s.paid_at IS NOT NULL)

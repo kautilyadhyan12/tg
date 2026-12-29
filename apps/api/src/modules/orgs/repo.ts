@@ -1936,9 +1936,10 @@ export type RestoreGymOutcome =
  *  **IT EXISTS BECAUSE THE AUTOMATIC WAY BACK CANNOT BE BUILT YET, and Kd was
  *  told that before he ruled the four months.** Part 3 §4.2 says an archived gym
  *  is *"restorable by reactivating"* — i.e. by paying — and nothing in this
- *  product can put a gym back on a plan: `subscriptions` has exactly two writers
+ *  product could put a gym back on a plan then: `subscriptions` had exactly two writers
  *  in `apps/api/src`, the INSERT in `startGymTrial` and the UPDATE in
- *  `trialSweep.ts` (re-measured 2026-08-31). So the trigger for the automatic
+ *  `trialSweep.ts` (measured 2026-08-31; since then the payment code writes it, and
+ *  Kd's own press, `admin/businessesRepo.ts` `setTrialDay`, which refuses a closed gym). So the trigger for the automatic
  *  half belongs to the payment card and is on its `OWED.md` line; this is the
  *  operator's hand in the meantime, driven by `tools/gym-restore.ts`.
  *

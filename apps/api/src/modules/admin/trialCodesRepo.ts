@@ -14,22 +14,25 @@ export async function endOfDay(sql: Sql, input: { day: string; zone: string; day
   return row;
 }
 
+/** One press is one press, however many times it is sent: the second waits here, and then finds the first's codes. */
+async function pressMadeCodes(tx: TransactionSql, pressId: string): Promise<boolean> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${`trial-codes-press:${pressId}`}))`;
+  return (await tx`SELECT 1 FROM second_trial_codes WHERE batch_id = ${pressId} LIMIT 1`).length > 0;
+}
+
 /** Keeps one press's codes for a longer first free trial, all of them or none. False: that press has made its codes already. */
 export async function saveCodes(
   sql: Sql,
   input: { adminId: string; pressId: string; days: number; note: string; expiresAt: Date; codes: readonly { hash: string; locked: string; firstLetters: string }[] },
 ): Promise<boolean> {
   return await sql.begin(async (tx) => {
-    const made = await tx`
+    if (await pressMadeCodes(tx, input.pressId)) return false;
+    await tx`
       INSERT INTO second_trial_codes (code_hash, code_locked, first_letters, trial_days, note, batch_id, batch_number, expires_at)
       SELECT c.hash, c.locked, c.letters, ${input.days}, ${input.note}, ${input.pressId}, c.n, ${input.expiresAt}
       FROM unnest(${input.codes.map((c) => c.hash)}::text[], ${input.codes.map((c) => c.locked)}::text[], ${input.codes.map((c) => c.firstLetters)}::text[])
-        WITH ORDINALITY AS c(hash, locked, letters, n)
-      ON CONFLICT (batch_id, batch_number) DO NOTHING
-      RETURNING id`;
-    if (made.length === 0) return false;
-    if (made.length !== input.codes.length) throw new Error("one press's codes were kept only in part");
-    await noteMade(tx, input.adminId, input.pressId, made.length);
+        WITH ORDINALITY AS c(hash, locked, letters, n)`;
+    await noteMade(tx, input.adminId, input.pressId, input.codes.length);
     return true;
   });
 }
@@ -40,16 +43,29 @@ export async function saveSecond(
   input: { adminId: string; pressId: string; email: string; note: string; codeHash: string; codeLocked: string; firstLetters: string },
 ): Promise<Date | null> {
   return await sql.begin(async (tx) => {
-    const saved = await saveSecondTrialCode(tx, input);
-    if (saved !== null) await noteMade(tx, input.adminId, input.pressId, 1);
-    return saved;
+    if (await pressMadeCodes(tx, input.pressId)) return null;
+    const until = await saveSecondTrialCode(tx, input);
+    await noteMade(tx, input.adminId, input.pressId, 1);
+    return until;
   });
 }
 
-/** The codes one press made, in the order it made them: that press sent again is answered with them. */
-export async function codesOfPress(sql: Sql, pressId: string): Promise<{ code_hash: string; code_locked: string | null; expires_at: Date }[]> {
-  return await sql<{ code_hash: string; code_locked: string | null; expires_at: Date }[]>`
-    SELECT code_hash, code_locked, expires_at FROM second_trial_codes WHERE batch_id = ${pressId} ORDER BY batch_number`;
+export interface PressCode {
+  code_hash: string;
+  code_locked: string | null;
+  expires_at: Date;
+  trial_days: number | null;
+  note: string;
+  /** Whether it is a second free trial for `email`, however spelled. */
+  for_email: boolean;
+}
+
+/** The codes one press made, in the order it made them, and what each was made for. */
+export async function codesOfPress(sql: Sql, pressId: string, email: string | null): Promise<PressCode[]> {
+  return await sql<PressCode[]>`
+    SELECT code_hash, code_locked, expires_at, trial_days, note,
+           COALESCE(person_hash = encode(sha256(convert_to(trial_person_key(${email}::text), 'UTF8')), 'hex'), false) AS for_email
+    FROM second_trial_codes WHERE batch_id = ${pressId} ORDER BY batch_number`;
 }
 
 /** How many codes a business could still use at `now`. */
@@ -59,7 +75,8 @@ export async function countUnused(sql: Sql, now: Date): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
-/** For What you did. The note Kd typed is read from the codes, never copied here: it goes when a person's account does. */
+/** For What you did. The note Kd typed is read from the codes, never copied here: where it can name somebody, it goes when their
+ *  account does (`privacy/repo.ts`, `deleteAddressKeyedRows`). */
 async function noteMade(tx: TransactionSql, adminId: string, pressId: string, count: number): Promise<void> {
   await tx`
     INSERT INTO audit_log (actor_user_id, action, target_type, target_id, meta)

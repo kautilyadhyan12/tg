@@ -15,10 +15,13 @@ import { websiteReportReasonSchema } from "./websiteSafety.js";
 // Take this website down: a complaint about a business's website is acted on in a minute, before any server company's
 // deadline. Found by its address, pasted whole as a complaint quotes it, or by the business's name.
 
+/** Text the database can keep: a null character is refused, never an error of the server's. */
+export const adminTextSchema = z.string().refine((text) => !text.includes("\u0000"), "A null character can't be used here.");
+
 /** The most businesses one search lists. */
 export const ADMIN_PAGES_LISTED = 20;
 /** `q` left out or empty: the websites changed most recently, so a complaint can be acted on without knowing the address. */
-export const adminPagesQuerySchema = z.object({ q: z.string().trim().max(200).optional() }).strict();
+export const adminPagesQuerySchema = z.object({ q: adminTextSchema.trim().max(200).optional() }).strict();
 export type AdminPagesQuery = z.infer<typeof adminPagesQuerySchema>;
 
 /** Live: visitors see it. Not live: the business has not published it, or the business is closed or has no plan. Taken down:
@@ -75,7 +78,7 @@ export type AdminPlanKind = z.infer<typeof adminPlanKindSchema>;
 
 export const adminPeopleQuerySchema = z
   .object({
-    search: z.string().trim().min(1).max(100).optional(),
+    search: adminTextSchema.trim().min(1).max(100).optional(),
     plan: adminPlanKindSchema.optional(),
     after: adminPeopleCursorSchema.optional(),
   })

@@ -31,7 +31,7 @@ function OwnerCode({ business, onCodeMade, onShut }) {
     setBusy(true);
     setProblem(null);
     try {
-      setMade(await press((pressId) => adminService.makeSecondTrialCode({ pressId, email: business.ownerEmail, note: business.name.slice(0, ADMIN_CODE_NOTE_MOST) })));
+      setMade(await press({ email: business.ownerEmail, note: business.name.slice(0, ADMIN_CODE_NOTE_MOST) }, adminService.makeSecondTrialCode));
       onCodeMade();
     } catch (err) {
       if (isDoorShut(err)) onShut();
@@ -114,7 +114,7 @@ function TrialBox({ business, onChanged, onCodeMade, onClose, onShut }) {
       <p className="c-s14 c-t2 m-0">
         {again
           ? `Its members get everything again, with ${String(GYM_TRIAL_SCANS)} photo scans each for the whole trial. Nobody is emailed, so tell the business yourself.`
-          : 'Its own page shows the new day at once. Nobody is emailed, so tell the business yourself.'}
+          : 'Its own page shows the new day when it is next opened. Nobody is emailed, so tell the business yourself.'}
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="c-btn c-btn-sm c-btn-p" disabled={busy || picked === '' || (!again && picked === from)} onClick={() => void save()}>

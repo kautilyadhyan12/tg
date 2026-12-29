@@ -4,7 +4,7 @@ import { z } from "zod";
 import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
 import { GYM_TRIAL_DAYS } from "./orgs.js";
-import { adminPeopleCursorSchema } from "./admin.js";
+import { adminPeopleCursorSchema, adminTextSchema } from "./admin.js";
 
 /** The furthest ahead a free trial's last day or a code's last day can be set: a guard against a typing slip. */
 export const ADMIN_TRIAL_DAYS_MOST = 365;
@@ -54,7 +54,7 @@ export type AdminBusiness = z.infer<typeof adminBusinessSchema>;
 
 export const adminBusinessesQuerySchema = z
   .object({
-    search: z.string().trim().min(1).max(100).optional(),
+    search: adminTextSchema.trim().min(1).max(100).optional(),
     plan: adminBusinessKindSchema.optional(),
     after: adminPeopleCursorSchema.optional(),
   })
@@ -87,7 +87,7 @@ export const ADMIN_CODES_AT_ONCE = 50;
 export const ADMIN_CODE_NOTE_MOST = 100;
 export const ADMIN_CODES_PAGE = 50;
 
-const codeNote = z.string().trim().max(ADMIN_CODE_NOTE_MOST);
+const codeNote = adminTextSchema.trim().max(ADMIN_CODE_NOTE_MOST);
 /** `pressId`: made by the page for one press, so that press sent twice makes its codes once. */
 export const adminMakeCodesRequestSchema = z
   .object({
@@ -101,7 +101,7 @@ export const adminMakeCodesRequestSchema = z
   })
   .strict();
 export type AdminMakeCodesRequest = z.infer<typeof adminMakeCodesRequestSchema>;
-/** The codes made. That press sent again is answered with the same ones. */
+/** The codes made. That press sent again, asking the same, is answered with the same ones. */
 export const adminMakeCodesResponseSchema = z.object({ codes: z.array(z.string()).min(1).max(ADMIN_CODES_AT_ONCE), usableUntil: z.iso.datetime() }).strict();
 export type AdminMakeCodesResponse = z.infer<typeof adminMakeCodesResponseSchema>;
 

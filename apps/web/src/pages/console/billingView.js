@@ -848,23 +848,36 @@ export function isTrialing(org) {
  *  past its own end date indefinitely"; since 2026-08-28 the 04:00 sweep ends one
  *  (:22341), so a gym is past its end date only until that job next runs. The
  *  case is smaller and it is not gone, so the negative is still returned and
- *  `bannerFor` below still decides the words. */
-export function trialDaysLeft(trialEndsAt, now = Date.now()) {
+ *  `bannerFor` below still decides the words.
+ *
+ *  `timeZone`: the business's own, for our own free trial (`freeTrialZone`). */
+export function trialDaysLeft(trialEndsAt, now = Date.now(), timeZone = undefined) {
   const at = new Date(trialEndsAt ?? '');
   if (Number.isNaN(at.getTime()) || !Number.isFinite(now)) return null;
-  return calendarDaysBetween(now, at.getTime());
+  return calendarDaysBetween(now, at.getTime(), timeZone);
 }
 
-/** The date the trial runs out, in the VIEWER's own locale.
+/** Whose clock a free trial's last day is read on: the business's. A trial Kd gave days to runs to the last second of its
+ *  day there (14d), so on the clock of anybody further east it is already the next day, and the page would name a day later
+ *  than the one given. A trial paid for ends at a payment, an instant on the viewer's clock as every payment's date is. */
+export const freeTrialZone = (org) => (isSubscribed(org) ? undefined : org?.timezone);
+
+/** The date the trial runs out, in the VIEWER's own locale, on `timeZone`'s clock (the viewer's own where none is given).
  *
  *  The locale argument is left `undefined` deliberately, exactly as
  *  `formatJoinedAt` leaves it: four sites in this app force `'en-IN'` or
  *  `'en-US'` on every user on earth and have their own owed line naming each of
  *  them. This is not the place to add a fifth. */
-export function trialEndDateLabel(trialEndsAt) {
+export function trialEndDateLabel(trialEndsAt, timeZone = undefined) {
   const at = new Date(trialEndsAt ?? '');
   if (Number.isNaN(at.getTime())) return null;
-  return at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const asked = { day: 'numeric', month: 'short' };
+  try {
+    return at.toLocaleDateString(undefined, { ...asked, timeZone });
+  } catch {
+    // A zone this browser cannot read.
+    return at.toLocaleDateString(undefined, asked);
+  }
 }
 
 /** §4.2's own threshold, quoted not recalled: *"Seat pressure | members ≥ 90 %
@@ -1019,9 +1032,9 @@ export function bannerFor(org, now = Date.now()) {
 
   // A trial the gym has paid for needs no warning: the plan it chose starts by itself.
   if (isTrialing(org) && !isSubscribed(org)) {
-    const days = trialDaysLeft(sub.trialEndsAt, now);
+    const days = trialDaysLeft(sub.trialEndsAt, now, freeTrialZone(org));
     if (days !== null && days <= TRIAL_URGENT_DAYS) {
-      const date = trialEndDateLabel(sub.trialEndsAt);
+      const date = trialEndDateLabel(sub.trialEndsAt, freeTrialZone(org));
       // §4.2: "amber, not dismissible". The second sentence is the spec's own
       // ("Members keep Pro features only if a plan is active") in the words this
       // product actually uses — nothing on this surface is called Pro, and a
@@ -1074,7 +1087,7 @@ export function bannerFor(org, now = Date.now()) {
   }
 
   if (isTrialing(org)) {
-    const days = trialDaysLeft(sub.trialEndsAt, now);
+    const days = trialDaysLeft(sub.trialEndsAt, now, freeTrialZone(org));
     if (days === null) return null;
     // §4.2: "(dismissible/day)". The only dismissible state, and the only one
     // where dismissing is honest — the other three are about something the
