@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { LEGAL_PATHS } from '@app/shared';
+import { noteIfBlocked } from '../context/blockedNotice';
 
 // P2.8 web repoint (Card 1) — auth on the NEW /v1 API with httpOnly-cookie
 // sessions (v1 §6.1: "rotating refresh tokens (httpOnly cookie on web)").
@@ -89,8 +90,9 @@ authApi.interceptors.response.use(
       config._retried = true;
       try {
         await refreshSession();
-      } catch {
-        // Refresh itself failed → the session is truly gone.
+      } catch (renewing) {
+        // Refresh itself failed → the session is truly gone; a block's own words go with the person to the sign-in page.
+        noteIfBlocked(renewing?.response?.data);
         redirectToLogin();
         return Promise.reject(error);
       }

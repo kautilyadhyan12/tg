@@ -1,4 +1,5 @@
 import {
+  ACCOUNT_BLOCKED,
   SIGNED_IN_ELSEWHERE,
   applePhoneStartResponseSchema,
   googlePhoneStartResponseSchema,
@@ -335,7 +336,13 @@ export function createSession({
       await forget();
       show({
         kind: "out",
-        note: answer.error === SIGNED_IN_ELSEWHERE.error ? SIGNED_OUT_NOTES.elsewhere : SIGNED_OUT_NOTES.ended,
+        // A person KWAZO has blocked reads the server's own words, with the reason (Stage 2 item 14e).
+        note:
+          answer.error === SIGNED_IN_ELSEWHERE.error
+            ? SIGNED_OUT_NOTES.elsewhere
+            : answer.error === ACCOUNT_BLOCKED && answer.message !== ""
+              ? answer.message
+              : SIGNED_OUT_NOTES.ended,
       });
     }
     return "done";

@@ -12,7 +12,8 @@
 // inside ONE transaction per user (§5.2), supplied by the caller.
 import { UNUSED_CODE_NOTE_KEEP_DAYS } from "../../retention.js";
 import type { Sql, TransactionSql } from "postgres";
-import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
+import { BLOCKED_SIGN_IN_KEEP_DAYS, WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
+import { blockedEmailHash, blockedLinkHash } from "../auth/blockedKeys.js";
 
 type SqlOrTx = Sql | TransactionSql;
 
@@ -100,6 +101,7 @@ export async function deleteUserOwnedRows(tx: TransactionSql, userId: string): P
   await tx`DELETE FROM meal_logs WHERE user_id = ${userId}`; // +corrections, CASCADE
   await tx`DELETE FROM meal_removed_ids WHERE user_id = ${userId}`;
   await tx`DELETE FROM email_changes WHERE user_id = ${userId}`;
+  await tx`DELETE FROM person_blocks WHERE user_id = ${userId}`;
   await tx`DELETE FROM user_dishware WHERE user_id = ${userId}`;
   await tx`DELETE FROM member_label_foods WHERE user_id = ${userId}`;
   await tx`DELETE FROM runs WHERE user_id = ${userId}`;
@@ -260,6 +262,31 @@ export async function queueMemberPostPhotoFiles(tx: TransactionSql, userId: stri
     ON CONFLICT (storage_key) DO NOTHING`;
 }
 
+/** A blocked person's address, and each Google or Apple account linked to theirs, kept as hashes for a year from the deletion
+ *  (14e), so that none of them starts a new account: nothing for anybody else. The hash is `auth/blockedKeys.ts`', which a
+ *  sign-in reads. One kept already, from another account of theirs, stays until the later day. */
+export async function keepBlockedSignIns(tx: TransactionSql, userId: string): Promise<void> {
+  await tx`
+    INSERT INTO blocked_sign_ins (block_id, kind, key_hash, reason, expires_at)
+    SELECT b.id, k.kind, k.key_hash, b.reason, u.deleted_at + make_interval(days => ${BLOCKED_SIGN_IN_KEEP_DAYS})
+    FROM users u
+    JOIN person_blocks b ON b.user_id = u.id AND b.ended_at IS NULL
+    CROSS JOIN LATERAL (
+      SELECT 'email' AS kind, ${blockedEmailHash(tx, tx`u.email::text`)} AS key_hash WHERE u.email IS NOT NULL
+      UNION ALL
+      SELECT i.provider, ${blockedLinkHash(tx, tx`i.provider`, tx`i.subject`)} FROM auth_identities i WHERE i.user_id = u.id AND i.provider IN ('google','apple')
+    ) k
+    WHERE u.id = ${userId} AND u.blocked_at IS NOT NULL AND u.deleted_at IS NOT NULL
+    ON CONFLICT (kind, key_hash) DO UPDATE
+      SET block_id = EXCLUDED.block_id, reason = EXCLUDED.reason, expires_at = GREATEST(blocked_sign_ins.expires_at, EXCLUDED.expires_at)`;
+}
+
+/** Those kept until a day that has passed. */
+export async function deleteExpiredBlockedSignIns(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`DELETE FROM blocked_sign_ins WHERE expires_at <= ${now} RETURNING id`;
+  return rows.length;
+}
+
 /** Rows keyed on the person's ADDRESS rather than their id — `sign_in_codes`
  *  (migration 0023) has no user_id and no foreign key, because a code is sent
  *  to an address that may have no account yet. §5.2 nulls `users.email` at
@@ -312,7 +339,7 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
 export async function anonymizeUser(tx: TransactionSql, userId: string): Promise<void> {
   await tx`
     UPDATE users
-    SET email = NULL, display_name = ${TOMBSTONE_DISPLAY_NAME}, date_of_birth = NULL
+    SET email = NULL, display_name = ${TOMBSTONE_DISPLAY_NAME}, date_of_birth = NULL, blocked_at = NULL
     WHERE id = ${userId}`;
 }
 

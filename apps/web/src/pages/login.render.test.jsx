@@ -38,6 +38,8 @@ const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
 const { rememberReturn } = await import('./landingRoute');
+const { noteIfBlocked } = await import('../context/blockedNotice');
+const { accountBlockedWords } = await import('@app/shared');
 const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
 
 /** A refusal shaped the way axios hands it back — the server's words are the
@@ -48,9 +50,9 @@ const refusal = (status, error, message, extra = {}) =>
 // Landing markers. Asserting on these rather than on a spied `useNavigate` means
 // the real router resolves the real path — a destination that does not exist as
 // a route would fail here rather than pass as a string comparison.
-const drawLogin = () =>
+const drawLogin = (path = '/login') =>
   render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/dashboard" element={<p>MEMBER APP</p>} />
@@ -555,8 +557,36 @@ describe('Shared computer, on the sign-in page', () => {
     expect(screen.queryByTestId('signed-out-unused')).toBeNull();
   });
 
+  it("a person KWAZO has blocked reads why, whether their sign-in was ended or Google's was refused, and not on the next visit (14e)", () => {
+    const words = accountBlockedWords('abuse');
+    noteIfBlocked({ error: 'account_blocked', message: words });
+    drawLogin();
+    expect(screen.getByTestId('account-blocked').textContent).toBe(words);
+    cleanup();
+    drawLogin();
+    expect(screen.queryByTestId('account-blocked')).toBeNull();
+    cleanup();
+    drawLogin('/login?error=account_blocked&reason=spam');
+    expect(screen.getByTestId('account-blocked').textContent).toBe(accountBlockedWords('spam'));
+    // It stays on the page: never the passing word as well.
+    expect(toast.error).not.toHaveBeenCalled();
+    cleanup();
+    // A reason that is not one of ours says no more than any other sign-in that failed.
+    drawLogin('/login?error=account_blocked&reason=%3Cb%3Eugly');
+    expect(screen.queryByTestId('account-blocked')).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith('Sign-in failed. Please try again.');
+  });
+
+  it('a sign-in that ended for anything else keeps nothing of the kind', () => {
+    noteIfBlocked({ error: 'invalid_refresh', message: 'Invalid refresh token' });
+    noteIfBlocked(undefined);
+    drawLogin();
+    expect(screen.queryByTestId('account-blocked')).toBeNull();
+  });
+
   it('says nothing of the kind on an ordinary visit', () => {
     drawLogin();
     expect(screen.queryByTestId('signed-out-unused')).toBeNull();
+    expect(screen.queryByTestId('account-blocked')).toBeNull();
   });
 });

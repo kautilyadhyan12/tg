@@ -61,7 +61,7 @@ const toPost = (r: RawPost): PostRow => ({
 });
 
 /** The gym's posts. `visible`: not removed and, for a member's own post, its writer still a
- *  live app member of the gym with an active account. A member who leaves, is removed or
+ *  live app member of the gym with an active account that Kd has not blocked (14e). A member who leaves, is removed or
  *  deletes their account takes their posts and photos off the page with them. `hidden`:
  *  five people reported it (`hideIfReported`) and staff have not kept it since, or it waits
  *  for them to allow a photo the check refused (`photos_asked`). */
@@ -69,7 +69,7 @@ export function posts(sql: SqlOrTx, gymId: string) {
   return sql`
     SELECT p.id, p.body, p.pinned_at, p.created_at, p.post_key, p.removed_at IS NOT NULL AS removed,
            p.author_user_id AS author_id, p.by_member,
-           p.removed_at IS NULL AND (NOT p.by_member OR (u.status = 'active' AND am.user_id IS NOT NULL) IS TRUE) AS visible,
+           p.removed_at IS NULL AND (NOT p.by_member OR (u.status = 'active' AND u.blocked_at IS NULL AND am.user_id IS NOT NULL) IS TRUE) AS visible,
            p.hidden_at IS NOT NULL OR p.photos_asked_at IS NOT NULL AS hidden, p.photos_asked_at IS NOT NULL AS photos_asked, p.photos_asked_at, p.challenge_id,
            CASE WHEN u.status = 'active' THEN u.display_name END AS author_name,
            CASE WHEN u.status = 'active' THEN u.email::text END AS author_email,
@@ -179,14 +179,14 @@ export async function photosOf(sql: SqlOrTx, gymId: string, postIds: readonly st
 }
 
 /** A reaction counts, and its giver is named, only while they are a live app member of the
- *  gym with an active account: the number and the names staff see always agree. Joins `m`
+ *  gym with an active account that Kd has not blocked (14e): the number and the names staff see always agree. Joins `m`
  *  (the membership) and `u` (the account) to the reaction `r`. */
 function liveReactor(sql: SqlOrTx) {
   // Nor does a reaction to the post of somebody its giver has blocked: a block deletes
   // those, and one sent at the same moment can land after the delete.
   return sql`
     JOIN gym_members m ON m.gym_id = r.gym_id AND m.user_id = r.user_id AND m.removed_at IS NULL
-    JOIN users u ON u.id = r.user_id AND u.status = 'active'
+    JOIN users u ON u.id = r.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     JOIN gym_posts rp ON rp.gym_id = r.gym_id AND rp.id = r.post_id
       AND NOT (rp.by_member AND EXISTS (
         SELECT 1 FROM gym_post_blocks rb

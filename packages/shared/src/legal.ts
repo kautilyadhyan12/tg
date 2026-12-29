@@ -11,7 +11,7 @@
 // A job that makes the app collect or send something new changes these words in the same pull request
 // (Kd, 2026-11-08, rulings/2026-11-08-21b-i.md), and they are read again whole before publishing.
 // KWAZO is a fitness and nutrition app, never called a health app (Kd, 2026-11-08).
-import { ACCOUNT_UNDO_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
+import { ACCOUNT_UNDO_DAYS, BLOCKED_SIGN_IN_KEEP_DAYS, GYM_GONE_AFTER_MONTHS, GYM_GONE_FIRST_NOTICE_DAYS, GYM_GONE_LAST_NOTICE_DAYS } from "./privacy.js";
 import { SHARED_COMPUTER_RULES } from "./auth.js";
 import { OWNER_ALERT_KEEP_DAYS } from "./ownerAlerts.js";
 import { KNOWN_BROWSER_KEEP_DAYS, SIGN_IN_ALERT_KEEP_DAYS } from "./signInAlerts.js";
@@ -26,7 +26,7 @@ export const LEGAL_PATHS = {
 } as const;
 
 /** The day the words below last changed, `YYYY-MM-DD`. */
-export const LEGAL_UPDATED_ON = "2026-12-27";
+export const LEGAL_UPDATED_ON = "2026-12-29";
 
 /** A report made with Report this page on a business's website is deleted this many days after it was sent, looked at or
  *  not (round one of Q6, H2): the 180 days India's IT Rules (rule 3(1)(g)) keep the records behind a removed page. */
@@ -278,6 +278,11 @@ export const KEPT_AFTER_DELETION = [
     howLong: `Deleted ${String(OWNER_ALERT_KEEP_DAYS)} days after the change.`,
   },
   {
+    id: "blocked_sign_in",
+    what: "If the account was blocked by KWAZO when it was deleted, a one-way coded form (a hash) of its email address and of the Google or Apple account linked to it, with the reason for the block and without the user's name or email address, so that the same sign-in does not open a new account",
+    howLong: `Deleted ${String(BLOCKED_SIGN_IN_KEEP_DAYS)} days after the account deletion request.`,
+  },
+  {
     id: "totals",
     what: "Aggregated information without personal names, including daily business statistics, KWAZO's operating costs, and leaderboards with names removed",
     howLong: "Retained in a form that does not identify the individual and is therefore no longer associated with that person's identity.",
@@ -358,6 +363,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
           ),
           p("If you sign in with Apple, KWAZO keeps a token that Apple gives for that sign-in, stored encrypted. KWAZO sends the token back to Apple, to end KWAZO's access to that Apple sign-in, and then deletes it, when you delete your account, when a change of your email address (or undoing one) ends the Apple sign-in, when the sign-in is not completed, and when you authorize KWAZO again at Apple and a new token replaces it."),
           p(`KWAZO's servers also record the IP address of each request in server logs, to keep the Services secure. These logs are kept on a rolling basis: each part of KWAZO's server software keeps no more than ${String(SERVER_LOG_MOST_MEGABYTES)} megabytes of stored log files, and older entries are deleted automatically.`),
+          p("If KWAZO blocks your account for breaking the Terms of Use, KWAZO keeps the date, the reason, which is given to you, the date the block ends, and any note KWAZO makes about its decision, for as long as you have your account."),
           h3("3.3. Fitness Profile and Onboarding Information"),
           p("During account setup, and afterwards on the pages that first use them, we collect information used to personalize fitness and nutrition features:"),
           list(
@@ -657,6 +663,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.",
             "The businesses they belong to.",
             "Their device's time zone.",
+            "Whether KWAZO has blocked the account, with the date, the reason, and KWAZO's own note.",
           ),
           p("The administration page does not include the content of what a user records, such as:"),
           list(
@@ -979,7 +986,7 @@ export function termsOfUse(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
         heading: "10. Account Deletion, Suspension, and Termination",
         blocks: [
           p("10.1. You may delete your account at any time, in the Application through Me → Settings → Delete account, or on the KWAZO website. If you own a business that uses KWAZO, you first make someone else the owner of each business you own. Your information is then handled as Section 10 of the Privacy Policy describes."),
-          p("10.2. KWAZO may suspend or terminate an account that materially violates these Terms, or where applicable law requires it."),
+          p("10.2. KWAZO may suspend (block) or terminate an account that materially violates these Terms, or where applicable law requires it. While an account is blocked, its user cannot sign in, and its posts, comments, photo, and leaderboard entries are not shown to other members. Nothing in the account is deleted because it is blocked, and its user may still delete it on the KWAZO website."),
           p("10.3. Where an account is suspended or terminated for a violation, KWAZO will provide the affected user with an explanation of the reason for that action, except where applicable law prohibits it."),
           p("10.4. Sections 3, 8.1, 9.3, 12, 13, and 14 survive the deletion or termination of an account."),
         ],

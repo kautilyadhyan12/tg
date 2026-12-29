@@ -6,16 +6,17 @@ import { useAuth } from '../../context/AuthContext';
 import { useConsoleLook } from '../../components/console/useConsoleLook';
 import { CodeStep, PasswordStep } from './AdminDoor';
 import { ByDay, PersonDays } from './AdminDays';
+import PersonBlock, { KeptBlock } from './AdminBlock';
 import AdminBusinesses from './AdminBusinesses';
 import AdminChanges from './AdminChanges';
 import AdminWebsites from './AdminWebsites';
-import { ADMIN_TABLE, PLAN_FILTERS, allowanceWords, dateTimeWords, dateWords, monthCostWords, myZone, openUntilWords, planWords } from './adminView';
+import { ADMIN_TABLE, PEOPLE_FILTERS, allowanceWords, dateTimeWords, dateWords, monthCostWords, myZone, openUntilWords, personName, planWords } from './adminView';
 import { useBackToWindow, usePages, useRead } from './useRead';
 import '../../components/console/console.css';
 
 // THE ADMIN PAGE (ROADMAP Stage 2 item 14a-i; Kd, 2026-11-07 and 2026-11-08): Kd's own, on
 // the website only. The people using the app, newest first, with who pays and what each person's plan
-// gives them (14c); every business with its plan, a longer free trial for one, and the free trial codes, all on Businesses (14d). Nothing here
+// gives them (14c), and Block for one who is abusive (14e, `AdminBlock.jsx`); every business with its plan, a longer free trial for one, and the free trial codes, all on Businesses (14d). Nothing here
 // gives a person a plan, scans or features (Kd, 2026-12-29). A plain page in the console's look (Kd:
 // "simple style is enough"). Its own door, never a gym's menu: a fresh sign-in code and his own
 // password open it for 12 hours (AdminDoor.jsx). Anybody else reads that the page is not there:
@@ -23,22 +24,33 @@ import '../../components/console/console.css';
 
 /** The people one read answers with: past it, Show more was pressed. */
 const FIRST_PAGE = 50;
-const asked = (search, plan) => ({ search, ...(plan === null ? {} : { plan }) });
+const asked = (search, show) => ({ search, ...(show === null ? {} : { show }) });
 
 function People({ onShut }) {
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
-  const [plan, setPlan] = useState(null);
+  const [show, setShow] = useState(null);
   const read = useCallback(
-    (after) => adminService.people({ ...asked(search, plan), ...(after === null ? {} : { after }) }).then((page) => ({ rows: page.people, next: page.next })),
-    [search, plan],
+    (after) => adminService.people({ ...asked(search, show), ...(after === null ? {} : { after }) }).then((page) => ({ rows: page.people, next: page.next, extra: page.kept })),
+    [search, show],
   );
-  const list = usePages({ key: `${plan ?? 'everyone'}:${search}`, read, onShut, failed: "We couldn't load the people.", failedMore: "We couldn't load more people." });
+  const list = usePages({ key: `${show ?? 'everyone'}:${search}`, read, onShut, failed: "We couldn't load the people.", failedMore: "We couldn't load more people." });
   const zone = myZone();
   const count = useCallback(() => adminService.peopleSummary({ zone }), [zone]);
   const summary = useRead(count, onShut, "We couldn't count the people.");
-  // The person whose days are open under their row.
+  // What is open under one person's row, their days or the box that blocks or unblocks them, and what the last press did.
   const [opened, setOpened] = useState(null);
+  const [said, setSaid] = useState(null);
+  const open = (id, what) => {
+    setSaid(null);
+    setOpened(opened?.id === id && opened.what === what ? null : { id, what });
+  };
+  const blockDone = (person, text) => {
+    list.change(person);
+    summary.reload();
+    setOpened(null);
+    setSaid({ id: person.id, text });
+  };
 
   // Back at the window, somebody may have bought it meanwhile: read again, unless he has opened more of the list.
   useBackToWindow(list.lastRead, () => {
@@ -58,19 +70,19 @@ function People({ onShut }) {
                 People using the app
               </h2>
               <p className="c-hint" style={{ margin: '4px 0 0' }}>
-                Newest first. Press Days to see what somebody used each day.
+                Newest first. Press Days to see what somebody used each day, or Block to stop somebody using KWAZO.
               </p>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div role="group" aria-label="Show people by plan" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {PLAN_FILTERS.filter((f) => !f.onlyWithSome || plan === f.plan || summary.data?.[f.count] > 0).map((f) => (
+              <div role="group" aria-label="Show people" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {PEOPLE_FILTERS.filter((f) => !f.onlyWithSome || show === f.show || summary.data?.[f.count] > 0).map((f) => (
                   <button
                     key={f.label}
                     type="button"
-                    aria-pressed={plan === f.plan}
-                    className={plan === f.plan ? 'c-chip c-chip-on' : 'c-chip'}
-                    onClick={() => setPlan(f.plan)}
+                    aria-pressed={show === f.show}
+                    className={show === f.show ? 'c-chip c-chip-on' : 'c-chip'}
+                    onClick={() => setShow(f.show)}
                   >
                     {f.label}
                     {summary.data !== null ? <span data-testid={`count-${f.count}`}>{summary.data[f.count].toLocaleString('en')}</span> : null}
@@ -114,6 +126,23 @@ function People({ onShut }) {
               </div>
             ) : null}
 
+            {list.extra !== null ? (
+              <KeptBlock
+                key={list.extra.email}
+                kept={list.extra}
+                onShut={onShut}
+                onLifted={(email) => {
+                  setSaid({ id: email, text: `Done. ${email} can be used again.` });
+                  list.reload();
+                }}
+              />
+            ) : null}
+            {said !== null && said.id === search.toLowerCase() ? (
+              <p className="c-s14 c-w6 m-0" role="status">
+                {said.text}
+              </p>
+            ) : null}
+
             <div className="c-card" style={{ ...ADMIN_TABLE, position: 'relative' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
@@ -126,7 +155,7 @@ function People({ onShut }) {
                     <th style={{ padding: '12px 8px' }}>Meal scans</th>
                     <th style={{ padding: '12px 8px' }}>Route plans</th>
                     <th style={{ padding: '12px 16px 12px 8px' }}>
-                      <span className="sr-only">Days</span>
+                      <span className="sr-only">Days and Block</span>
                     </th>
                   </tr>
                 </thead>
@@ -134,7 +163,14 @@ function People({ onShut }) {
                   {list.rows.map((p) => (
                     <Fragment key={p.id}>
                     <tr className="c-s14" style={{ borderTop: '1px solid var(--line)' }}>
-                      <td className="c-w6" style={{ padding: '10px 8px 10px 16px' }}>{p.name}</td>
+                      <td className="c-w6" style={{ padding: '10px 8px 10px 16px' }}>
+                        {p.name}
+                        {p.block !== null ? (
+                          <span className="c-tag c-tag-bad" style={{ display: 'flex', width: 'fit-content', marginTop: 4, whiteSpace: 'nowrap' }}>
+                            Blocked · {dateWords(p.block.at)}
+                          </span>
+                        ) : null}
+                      </td>
                       <td style={{ padding: '10px 8px' }}>{p.email ?? 'No email'}</td>
                       <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{dateWords(p.signedUpAt)}</td>
                       <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{dateTimeWords(p.lastSeenAt)}</td>
@@ -142,21 +178,42 @@ function People({ onShut }) {
                       <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{allowanceWords(p.mealScans)}</td>
                       <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>{allowanceWords(p.routePlans)}</td>
                       <td style={{ padding: '6px 16px 6px 8px' }}>
-                        <button
-                          type="button"
-                          className="c-btn c-btn-s c-btn-sm"
-                          aria-expanded={opened === p.id}
-                          aria-label={`${p.name || p.email || 'This person'}'s days`}
-                          onClick={() => setOpened(opened === p.id ? null : p.id)}
-                        >
-                          Days
-                        </button>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="c-btn c-btn-s c-btn-sm"
+                            aria-expanded={opened?.id === p.id && opened.what === 'days'}
+                            aria-label={`${p.name || p.email || 'This person'}'s days`}
+                            onClick={() => open(p.id, 'days')}
+                          >
+                            Days
+                          </button>
+                          {p.you ? null : (
+                            <button
+                              type="button"
+                              className="c-btn c-btn-s c-btn-sm"
+                              aria-expanded={opened?.id === p.id && opened.what === 'block'}
+                              aria-label={`${p.block === null ? 'Block' : 'Unblock'} ${personName(p)}`}
+                              onClick={() => open(p.id, 'block')}
+                            >
+                              {p.block === null ? 'Block' : 'Unblock'}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                    {opened === p.id ? (
+                    {opened?.id === p.id || said?.id === p.id ? (
                       <tr>
                         <td colSpan={8} style={{ background: 'var(--raise)' }}>
-                          <PersonDays person={p} onShut={onShut} onClose={() => setOpened(null)} />
+                          {opened?.id !== p.id ? (
+                            <p className="c-s14 c-w6 m-0" role="status" style={{ padding: '12px 16px' }}>
+                              {said.text}
+                            </p>
+                          ) : opened.what === 'days' ? (
+                            <PersonDays person={p} onShut={onShut} onClose={() => setOpened(null)} />
+                          ) : (
+                            <PersonBlock person={p} onDone={blockDone} onShut={onShut} onClose={() => setOpened(null)} />
+                          )}
                         </td>
                       </tr>
                     ) : null}
@@ -167,7 +224,7 @@ function People({ onShut }) {
               {list.loading ? <p className="c-hint" style={{ padding: 16, margin: 0 }}>Loading…</p> : null}
               {!list.loading && !list.error && list.rows.length === 0 ? (
                 <p className="c-s15" style={{ padding: 16, margin: 0 }}>
-                  {search === '' ? PLAN_FILTERS.find((f) => f.plan === plan).nobody : `Nobody matches “${search}”.`}
+                  {search === '' ? PEOPLE_FILTERS.find((f) => f.show === show).nobody : `Nobody matches “${search}”.`}
                 </p>
               ) : null}
             </div>

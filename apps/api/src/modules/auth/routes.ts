@@ -15,7 +15,7 @@ import { refusalReason, type GooglePhoneVerifier, type GoogleVerifier } from "./
 import { AppleRefused, AppleUnreachable, type AppleIdentity, type AppleTokenService, type AppleVerifier } from "./apple.js";
 import type { AppleTokenBox } from "./appleTokenBox.js";
 import { googleWordSecondsLeft, mintGoogleWord } from "./googleWord.js";
-import { AuthError, WrongGuessError } from "./errors.js";
+import { AccountBlockedError, AuthError, WrongGuessError } from "./errors.js";
 import { createDualRateLimit } from "./rateLimit.js";
 import { createCodeDoor } from "./codeDoor.js";
 import type { RobotCheck } from "../orgs/gymPage/robotCheck.js";
@@ -539,6 +539,9 @@ export function registerAuthRoutes(
       // error — a gaxios failure carries client_secret + the auth code on
       // .config, which pino's redact paths do not cover (T3 finding).
       app.log.warn({ event: "auth.google.callback_failed", reason: refusalReason(err) }, "google sign-in failed");
+      // Google said yes and the person is blocked (14e): the sign-in page says so, from the reason's own name, and the
+      // internet address is not charged for it.
+      if (err instanceof AccountBlockedError) return loginRedirect(reply, `${err.code}&reason=${err.reason}`);
       await deps.redis.incrWithTtl(googleRefusedKey(req), GOOGLE_REFUSED_WINDOW_S);
       return loginRedirect(reply, "google_failed");
     }

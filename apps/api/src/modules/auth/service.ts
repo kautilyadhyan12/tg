@@ -10,14 +10,20 @@ import bcrypt from "bcryptjs";
 import { hash as argon2Hash, hashSync as argon2HashSync, verify as argon2Verify } from "@node-rs/argon2";
 import type { FastifyBaseLogger } from "fastify";
 import type { Sql } from "postgres";
-import { APPLE_PHONE_WORDS, EMAIL_CHANGE_WORDS, SIGNED_IN_ELSEWHERE, type SessionClient, type SignInAlertMethod } from "@app/shared";
+import {
+  APPLE_PHONE_WORDS,
+  EMAIL_CHANGE_WORDS,
+  SIGNED_IN_ELSEWHERE,
+  type SessionClient,
+  type SignInAlertMethod,
+} from "@app/shared";
 import type { AppConfig } from "../../config.js";
 import { maskedAddress } from "../../email/templates.js";
 import { DPDP_RETENTION_MS } from "../../retention.js";
 import * as codes from "./codes.js";
 import type { CodePurpose, CodeSender } from "./codes.js";
 import type { EmailSender } from "./email.js";
-import { AuthError } from "./errors.js";
+import { AccountBlockedError, AuthError } from "./errors.js";
 import * as repo from "./repo.js";
 import type { HashAlgo } from "./repo.js";
 import { mintOpaqueToken, newFamilyId, sha256Hex, signAccessToken } from "./tokens.js";
@@ -197,6 +203,9 @@ export async function register(
   deps: AuthDeps,
   input: { email: string; password: string; displayName: string },
 ): Promise<{ userId: string }> {
+  // Nobody has proved this address, so a blocked person's reads as any address that is taken.
+  const taken = () => new AuthError(400, "email_taken", "An account with this email already exists");
+  if ((await repo.blockedSignIn(deps.sql, { email: input.email, link: null })) !== null) throw taken();
   const passwordHash = await deps.hasher.hash(input.password);
   const userId = await repo.createUser(deps.sql, {
     email: input.email,
@@ -206,7 +215,7 @@ export async function register(
   });
   if (userId === null) {
     // Ported semantics (authController.js:65-70): register reveals duplicates.
-    throw new AuthError(400, "email_taken", "An account with this email already exists");
+    throw taken();
   }
   const rawToken = mintOpaqueToken();
   await repo.createOneTimeToken(deps.sql, {
@@ -242,6 +251,7 @@ export async function login(
   }
   const ok = await deps.hasher.verify(input.password, user.passwordHash, user.hashAlgo);
   if (!ok) throw invalidCredentials();
+  if (user.blocked !== null) throw new AccountBlockedError(user.blocked);
   const checked = [user.passwordHash];
   // Transparent upgrade to argon2id (v1 §6.1). BEST-EFFORT: a rehash write
   // failure must NEVER fail an already-valid login — swallowed + logged, same
@@ -326,6 +336,14 @@ async function refuseIfMovedOff(deps: AuthDeps, email: string): Promise<void> {
   if (moved !== null) throw new AuthError(409, "email_moved", EMAIL_CHANGE_WORDS.movedOff(maskedAddress(moved.newEmail)));
 }
 
+/** No new account for a blocked person's address, however it is spelled, or their Google or Apple account, whether their own
+ *  account is still here or was deleted within the year (14e). Asked once the address or the link is proved, and only where
+ *  no account was found. */
+async function refuseIfBlocked(deps: AuthDeps, email: string, link: repo.SignInLink | null): Promise<void> {
+  const reason = await repo.blockedSignIn(deps.sql, { email, link });
+  if (reason !== null) throw new AccountBlockedError(reason);
+}
+
 /** How many times a sign-in looks an address up while other requests move or take it. */
 const ADDRESS_LOOKS = 3;
 
@@ -383,6 +401,7 @@ async function outsideSignIn(
     if (linkedUserId !== null) {
       const user = await repo.findUserById(deps.sql, linkedUserId);
       if (user === null || user.status !== "active") throw outsideUnavailable(provider);
+      if (user.blocked !== null) throw new AccountBlockedError(user.blocked);
       // A link saved before 12d's fix could lack its proof: the company still vouches for this
       // address, so it is proved now (once; a no-op when it already is).
       if (vouched !== null && user.email?.toLowerCase() === vouched.toLowerCase() && !(await ensureEmailVerified(deps, user.id, vouched))) continue;
@@ -399,6 +418,7 @@ async function outsideSignIn(
     const byEmail = await repo.findUserByEmail(deps.sql, vouched);
     if (byEmail !== null) {
       if (byEmail.status !== "active") throw outsideUnavailable(provider);
+      if (byEmail.blocked !== null) throw new AccountBlockedError(byEmail.blocked);
       if (!(await ensureEmailVerified(deps, byEmail.id, vouched, link))) continue;
       const issued = await issueSession(deps, byEmail.id, vouched, meta, client, sharedComputer, how, link);
       if (issued === null) continue;
@@ -406,6 +426,7 @@ async function outsideSignIn(
     }
 
     // 3. Brand-new user from the company's profile.
+    await refuseIfBlocked(deps, vouched, link);
     await refuseIfMovedOff(deps, vouched);
     const newUserId = await repo.createLinkedUser(deps.sql, {
       email: vouched,
@@ -458,7 +479,7 @@ export async function keepAppleToken(
 }
 
 /** A sign-in the server refused after Apple's box had already said yes to KWAZO (a deleted account, no address for a new
- *  one): the code is exchanged and its token owed to Apple at once, so KWAZO is not left in the person's Apple Account
+ *  one, a blocked person with no Apple link of ours): the code is exchanged and its token owed to Apple at once, so KWAZO is not left in the person's Apple Account
  *  with nothing to give back (41k-i, round one L1). Never throws: the refusal is what the person is told. */
 export async function forgetAppleCode(
   deps: Pick<AuthDeps, "sql" | "log">,
@@ -467,6 +488,10 @@ export async function forgetAppleCode(
 ): Promise<void> {
   if (apple === null) return;
   try {
+    // A blocked person's own Apple link stands, for when they are unblocked (14e): giving this code back would end it.
+    const linkedId = await repo.findUserIdByAuthIdentity(deps.sql, "apple", input.subject);
+    const linked = linkedId === null ? null : await repo.findUserById(deps.sql, linkedId);
+    if (linked !== null && linked.blocked !== null) return;
     const answer = await apple.tokens.exchange(input.code, input.subject);
     if (answer.kind === "refused") {
       deps.log.warn({ event: "auth.apple.refused_code_not_given_back", reason: answer.reason }, "a refused Apple sign-in's code could not be exchanged");
@@ -523,6 +548,7 @@ export async function signInWithCode(
     let user = await repo.findUserByEmail(deps.sql, input.email);
     let isNewAccount = false;
     if (user === null) {
+      await refuseIfBlocked(deps, input.email, null);
       await refuseIfMovedOff(deps, input.email);
       const newUserId = await repo.createPasswordlessUser(deps.sql, {
         email: input.email,
@@ -543,6 +569,7 @@ export async function signInWithCode(
         "This account is being deleted. Use the link in the email we sent you to restore it, then try again.",
       );
     }
+    if (user.blocked !== null) throw new AccountBlockedError(user.blocked);
     if (!(await ensureEmailVerified(deps, user.id, input.email))) continue;
     const issued = await issueSession(deps, user.id, input.email, meta, input.client ?? "web", input.sharedComputer === true, {
       browserKey: input.client === "phone" ? (input.deviceKey ?? null) : browserKey,
@@ -653,6 +680,14 @@ const invalidRefresh = () => new AuthError(401, "invalid_refresh", "Invalid refr
 
 const signedInElsewhere = () => new AuthError(401, SIGNED_IN_ELSEWHERE.error, SIGNED_IN_ELSEWHERE.message);
 
+/** The refusal of a sign-in ended for a reason its holder is told: a newer phone sign-in, or a block that still stands (14e).
+ *  One that has been lifted since only ended the session: they sign in again. */
+async function endedRefusal(deps: AuthDeps, userId: string, why: repo.EndedFor): Promise<AuthError> {
+  if (why === "signed_in_elsewhere") return signedInElsewhere();
+  const blocked = (await repo.findUserById(deps.sql, userId))?.blocked ?? null;
+  return blocked === null ? invalidRefresh() : new AccountBlockedError(blocked, 401);
+}
+
 /** `from`: how the token arrived, the browser's cookie or the phone's request body. A
  *  token is taken only the way its own sign-in was made, so a phone's token never
  *  becomes a browser's cookies and a browser's never comes back in a reply. */
@@ -667,13 +702,13 @@ export async function refresh(
   if (row === null || row.client !== from) throw invalidRefresh();
   // A newer phone sign-in ended this one: no theft, so nothing more to end, and the
   // phone is told why (spec Part 3 §10.5).
-  if (row.revokedReason === "signed_in_elsewhere") throw signedInElsewhere();
+  if (row.revokedReason !== null) throw await endedRefusal(deps, row.userId, row.revokedReason);
   /** The phone's lost reply (repo.reissueAfterLostReply); null where it is not one. A token
    *  answered as often as a lost reply may be is refused, and nothing is ended. */
   const afterLostReply = async (): Promise<SessionTokens | null> => {
     if (row.client !== "phone") return null;
     const owner = await repo.findUserById(deps.sql, row.userId);
-    if (owner === null || owner.status !== "active") return null;
+    if (owner === null || owner.status !== "active" || owner.blocked !== null) return null;
     const again = mintOpaqueToken();
     const reissued = await repo.reissueAfterLostReply(deps.sql, {
       oldId: row.id,
@@ -693,9 +728,8 @@ export async function refresh(
   if (row.revokedAt !== null) {
     const tokens = await afterLostReply();
     if (tokens !== null) return refreshed(tokens);
-    if (row.client === "phone" && (await repo.successorSignedInElsewhere(deps.sql, { tokenId: row.id, userId: row.userId }))) {
-      throw signedInElsewhere();
-    }
+    const ended = row.client === "phone" ? await repo.successorEndedFor(deps.sql, { tokenId: row.id, userId: row.userId }) : null;
+    if (ended !== null) throw await endedRefusal(deps, row.userId, ended);
     // Reuse of a rotated-out/revoked member: the family is compromised —
     // kill it all (Part 4 §3.1).
     await repo.revokeFamily(deps.sql, row.userId, row.familyId);
@@ -713,6 +747,7 @@ export async function refresh(
   if (user === null || user.status !== "active") {
     throw invalidRefresh();
   }
+  if (user.blocked !== null) throw new AccountBlockedError(user.blocked, 401);
   const refreshToken = mintOpaqueToken();
   try {
     await repo.rotateRefreshToken(deps.sql, {
@@ -728,9 +763,9 @@ export async function refresh(
   } catch (err) {
     if (err instanceof repo.RefreshRotationRaceError) {
       // The token was ended between the read above and the rotation. By a newer phone
-      // sign-in: say so, as above.
+      // sign-in or a block: say so, as above.
       const now = await repo.findRefreshTokenByHash(deps.sql, tokenHash);
-      if (now?.revokedReason === "signed_in_elsewhere") throw signedInElsewhere();
+      if (now !== null && now.revokedReason !== null) throw await endedRefusal(deps, row.userId, now.revokedReason);
       // The phone's own second try, sent while its first was still being answered.
       const tokens = await afterLostReply();
       if (tokens !== null) return refreshed(tokens);
@@ -786,7 +821,7 @@ export async function verifyEmail(
  *  (authController.js:200-204). The route sends one fixed 200 body. */
 export async function forgotPassword(deps: AuthDeps, email: string): Promise<void> {
   const user = await repo.findUserByEmail(deps.sql, email);
-  if (user === null || user.status !== "active") return;
+  if (user === null || user.status !== "active" || user.blocked !== null) return;
   const rawToken = mintOpaqueToken();
   await repo.createOneTimeToken(deps.sql, {
     userId: user.id,

@@ -102,7 +102,7 @@ function under18(sql: SqlOrTx, at: string) {
   return sql`(u.leaderboard_shown_at IS NULL AND ${boardUnder18Sql(sql, at)})`;
 }
 
-/** The live app members of the gym, at the instant `at`. */
+/** The live app members of the gym, at the instant `at`; one Kd has blocked is on no board and has no page (14e). */
 function members(sql: SqlOrTx, gymId: string, at: string) {
   return sql`
     SELECT m.user_id, u.display_name, u.email::text AS email,
@@ -113,7 +113,7 @@ function members(sql: SqlOrTx, gymId: string, at: string) {
            u.leaderboard_opt_out AS hide_me,
            ${under18(sql, at)} AS under_18
     FROM gym_members m
-    JOIN users u ON u.id = m.user_id AND u.status = 'active'
+    JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     LEFT JOIN gym_member_list_entries e ON e.gym_id = m.gym_id AND e.id = m.entry_id
     WHERE m.gym_id = ${gymId} AND m.removed_at IS NULL`;
 }

@@ -267,6 +267,8 @@ d("DPDP Day-14 purge (real Postgres)", () => {
       VALUES (${mealId}, 'grams', ${sql.json({ g: 100 })}, ${sql.json({ g: 120 })})
       RETURNING id`;
     await sql`INSERT INTO meal_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
+    // Blocked once and let back in (14e): the note is Kd's own.
+    await sql`INSERT INTO person_blocks (user_id, reason, note, blocked_at, ended_at) VALUES (${userId}, 'spam', 'a note of Kd''s', now() - interval '2 days', now())`;
     await sql`INSERT INTO email_changes (id, user_id, old_email, new_email, token_hash, expires_at) VALUES (gen_random_uuid(), ${userId}, ${`old-purge-${userId}@example.com`}, ${`new-purge-${userId}@example.com`}, md5(random()::text), now() + interval '14 days')`;
     await sql`INSERT INTO body_measurement_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
     await sql`INSERT INTO run_removed_ids (id, user_id) VALUES (gen_random_uuid(), ${userId})`;
@@ -1127,6 +1129,7 @@ describe("purge shortfall (no database)", () => {
     cardAgreementsExpired: 0,
     websiteReportsExpired: 0,
     codeNotesEmptied: 0,
+    blockedSignInsExpired: 0,
     consentProofExpiryFailed: false,
     photoFilesLeft: 0,
     dryRun: false,

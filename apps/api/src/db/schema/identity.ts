@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { citext, createdAt } from "./common.js";
@@ -53,6 +54,8 @@ export const users = pgTable(
     // 2026-09-10; the cache column was dropped by migration 0027).
     status: text("status").notNull().default("active"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    // 0305 (14e): set while Kd has them blocked; the account stays 'active' (`personBlocks` holds why).
+    blockedAt: timestamp("blocked_at", { withTimezone: true }),
     legacyMongoId: text("legacy_mongo_id").unique(), // migration traceability (§7); drop after 6 months
     lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
     // When the app's starter goals were given; they are given once (0100).
@@ -65,6 +68,51 @@ export const users = pgTable(
     check("users_recent_pushes_check", sql`cardinality(${t.recentPushes}) <= 3`),
     check("users_date_of_birth_check", sql`${t.dateOfBirth} IS NULL OR ${t.dateOfBirth} >= DATE '1900-01-01'`),
     index("users_trial_person_key_idx").on(t.trialPersonKey).where(sql`${t.trialPersonKey} IS NOT NULL`),
+    index("users_blocked_idx").on(t.trialPersonKey).where(sql`${t.blockedAt} IS NOT NULL`),
+  ],
+);
+
+/** Each time Kd blocked this person (14e, 0305): the reason they are told, his own note, and when it ended. */
+export const personBlocks = pgTable(
+  "person_blocks",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    note: text("note").notNull().default(""),
+    blockedAt: timestamp("blocked_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("person_blocks_reason_check", sql`${t.reason} IN ('abuse','nudity','spam','illegal','terms')`),
+    check("person_blocks_note_check", sql`char_length(${t.note}) <= 300`),
+    check("person_blocks_ended_check", sql`${t.endedAt} IS NULL OR ${t.endedAt} >= ${t.blockedAt}`),
+    uniqueIndex("person_blocks_live_uq").on(t.userId).where(sql`${t.endedAt} IS NULL`),
+    index("person_blocks_user_idx").on(t.userId, t.blockedAt),
+  ],
+);
+
+/** The sign-ins of a blocked person whose deleted account was purged (14e, 0305): the same address, Google account or Apple
+ *  Account starts no new account until `expires_at`. A hash of each and why, with no account and no name. */
+export const blockedSignIns = pgTable(
+  "blocked_sign_ins",
+  {
+    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+    /** The block they were kept for: lifted together. */
+    blockId: uuid("block_id").notNull(),
+    kind: text("kind").notNull(),
+    keyHash: text("key_hash").notNull(),
+    reason: text("reason").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check("blocked_sign_ins_kind_check", sql`${t.kind} IN ('email','google','apple')`),
+    check("blocked_sign_ins_reason_check", sql`${t.reason} IN ('abuse','nudity','spam','illegal','terms')`),
+    unique("blocked_sign_ins_key_uq").on(t.kind, t.keyHash),
+    index("blocked_sign_ins_block_idx").on(t.blockId),
+    index("blocked_sign_ins_expires_idx").on(t.expiresAt),
   ],
 );
 
@@ -227,7 +275,7 @@ export const refreshTokens = pgTable(
     ),
     check(
       "refresh_tokens_revoked_reason_check",
-      sql`${t.revokedReason} IS NULL OR (${t.revokedAt} IS NOT NULL AND ${t.revokedReason} IN ('signed_in_elsewhere'))`,
+      sql`${t.revokedReason} IS NULL OR (${t.revokedAt} IS NOT NULL AND ${t.revokedReason} IN ('signed_in_elsewhere','blocked'))`,
     ),
   ],
 );

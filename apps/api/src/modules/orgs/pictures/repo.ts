@@ -1,7 +1,8 @@
 // PEOPLE'S OWN PICTURES, in the database (ROADMAP Stage 5 item 44d).
 //
 // `shownHere` is the one rule for whose picture may be shown at a business, and every read of one goes through it: the
-// person is a live member there with an active account, and is not under 18 by the app's one answer.
+// person is a live member there with an active account that Kd has not blocked (14e), and is not under 18 by the app's one
+// answer.
 import type { Sql, TransactionSql } from "postgres";
 import { GYM_POST_REPORTS_TO_HIDE, type GymPostReportReason } from "@app/shared";
 import { boardUnder18Sql } from "../../users/age.js";
@@ -22,7 +23,7 @@ function shownHere(sql: SqlOrTx, gymId: string, at: Date) {
            p.asked_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM user_picture_allows w WHERE w.gym_id = ${gymId} AND w.picture_id = p.id) AS asked, p.asked_at,
            u.display_name, u.email::text AS email, nullif(btrim(e.full_name), '') AS record_name
     FROM user_pictures p
-    JOIN users u ON u.id = p.user_id AND u.status = 'active'
+    JOIN users u ON u.id = p.user_id AND u.status = 'active' AND u.blocked_at IS NULL
     JOIN gym_members m ON m.gym_id = ${gymId} AND m.user_id = p.user_id AND m.removed_at IS NULL
     LEFT JOIN gym_member_list_entries e ON e.gym_id = m.gym_id AND e.id = m.entry_id
     WHERE NOT ${boardUnder18Sql(sql, at.toISOString())}`;

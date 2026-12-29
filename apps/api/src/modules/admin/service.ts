@@ -5,6 +5,8 @@ import {
   ADMIN_DAY_PEOPLE_PAGE,
   ADMIN_DAYS_PAGE,
   ADMIN_CHANGES_PAGE,
+  authEmailSchema,
+  blockReasonSchema,
   type AdminChange,
   type AdminChangesResponse,
   type AdminDayResponse,
@@ -18,6 +20,7 @@ import {
 import { entitlementsOfMany } from "../entitlements/service.js";
 import { ownSubscriptionOf } from "../subscription/service.js";
 import { cursorOf, parseCursor } from "./cursor.js";
+import { keptBlock } from "./blocksRepo.js";
 import * as repo from "./repo.js";
 
 export interface AdminDeps {
@@ -32,16 +35,10 @@ function ownOf(row: repo.PersonRow["own"]): AdminPerson["own"] {
   return own === null || row === null ? null : { ...own, test: row.sandbox };
 }
 
-export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Promise<AdminPeopleResponse> {
-  const rows = await repo.listPeople(deps.sql, {
-    search: query.search ?? null,
-    plan: query.plan ?? null,
-    after: parseCursor(query.after),
-    limit: PAGE_SIZE + 1,
-  });
-  const page = rows.slice(0, PAGE_SIZE);
+/** The rows as the page shows them; `adminId` is whose page it is. */
+async function peopleOf(deps: AdminDeps, page: repo.PersonRow[], adminId: string): Promise<AdminPerson[]> {
   const plans = await entitlementsOfMany(deps.sql, page.map((row) => row.id));
-  const people = page.map((row): AdminPerson => {
+  return page.map((row): AdminPerson => {
     const entitlements = plans.get(row.id);
     if (entitlements === undefined) throw new Error("entitlementsOfMany answers for every person asked");
     return {
@@ -55,10 +52,40 @@ export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Prom
       // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
       mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit },
       routePlans: { window: entitlements.route_gen.window, limit: entitlements.route_gen.limit },
+      block: row.blocked_at === null ? null : { at: row.blocked_at.toISOString(), reason: row.block_reason ?? "terms", note: row.block_note ?? "" },
+      owns: row.owns,
+      emailProved: row.email_proved,
+      you: row.id === adminId,
     };
   });
+}
+
+export async function listPeople(deps: AdminDeps, adminId: string, query: AdminPeopleQuery): Promise<AdminPeopleResponse> {
+  const email = query.search === undefined ? null : (authEmailSchema.safeParse(query.search).data ?? null);
+  const [rows, kept] = await Promise.all([
+    repo.listPeople(deps.sql, {
+      search: query.search ?? null,
+      show: query.show ?? null,
+      only: null,
+      after: parseCursor(query.after),
+      limit: PAGE_SIZE + 1,
+    }),
+    // A whole address searched for may be a blocked person's whose account is gone (14e): no row says so.
+    email === null || query.after !== undefined ? null : keptBlock(deps.sql, email),
+  ]);
+  const page = rows.slice(0, PAGE_SIZE);
   const last = page[page.length - 1];
-  return { people, next: rows.length > PAGE_SIZE && last !== undefined ? cursorOf(last) : null };
+  return {
+    people: await peopleOf(deps, page, adminId),
+    next: rows.length > PAGE_SIZE && last !== undefined ? cursorOf(last) : null,
+    kept: kept === null || email === null ? null : { email, reason: kept.reason, until: kept.until.toISOString() },
+  };
+}
+
+/** One person as their row shows them, or null when they are not a person using the app. */
+export async function personRow(deps: AdminDeps, adminId: string, userId: string): Promise<AdminPerson | null> {
+  const rows = await repo.listPeople(deps.sql, { search: null, show: null, only: userId, after: null, limit: 1 });
+  return (await peopleOf(deps, rows, adminId))[0] ?? null;
 }
 
 /** How many people have the app each way, and the month's AI cost (14c). */
@@ -87,6 +114,12 @@ function changeOf(row: repo.ChangeRow): AdminChange {
       return { ...base, kind, business: row.business, to: row.day_to };
     case "codes_made":
       return { ...base, kind, count: row.code_count ?? 1, days: row.code_days, note: row.code_note ?? "" };
+    case "person_blocked":
+      return { ...base, kind, person: row.person, reason: blockReasonSchema.parse(row.block_reason), note: row.block_note ?? "" };
+    case "person_unblocked":
+      return { ...base, kind, person: row.person };
+    case "sign_in_unblocked":
+      return { ...base, kind };
     case "code_cancelled":
       return { ...base, kind, firstLetters: row.code_letters, note: row.code_note ?? "" };
   }

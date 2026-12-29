@@ -51,13 +51,13 @@ const toComment = (r: RawComment): CommentRow => ({
   hidden: r.hidden,
 });
 
-/** A member's writing shows only while they are a live app member with an active account. */
+/** A member's writing shows only while they are a live app member with an active account that Kd has not blocked (14e). */
 const liveWriter = (sql: SqlOrTx, alias: string) =>
   sql`
     (NOT ${sql(alias)}.by_member OR EXISTS (
       SELECT 1 FROM users wu
       JOIN gym_members wm ON wm.user_id = wu.id AND wm.removed_at IS NULL
-      WHERE wu.id = ${sql(alias)}.author_user_id AND wu.status = 'active' AND wm.gym_id = ${sql(alias)}.gym_id))`;
+      WHERE wu.id = ${sql(alias)}.author_user_id AND wu.status = 'active' AND wu.blocked_at IS NULL AND wm.gym_id = ${sql(alias)}.gym_id))`;
 
 /** Whether this reader is sent the one row: never a removed one, one whose writer has left, or for
  *  a member one reported until hidden that they did not write, or a blocked member's. */
@@ -163,11 +163,11 @@ export async function replyCounts(sql: SqlOrTx, gymId: string, parentIds: readon
   return new Map(rows.map((r) => [r.parent_id, r.n]));
 }
 
-/** A reaction counts while its giver is a live app member of the gym who has not blocked the comment's writer, or the
+/** A reaction counts while its giver is a live app member of the gym, not blocked by Kd (14e), who has not blocked the comment's writer, or the
  *  writer of the comment it sits under: they can no longer see it to take the reaction off. */
 const countedReaction = (sql: SqlOrTx) => sql`
   JOIN gym_members m ON m.gym_id = r.gym_id AND m.user_id = r.user_id AND m.removed_at IS NULL
-  JOIN users u ON u.id = r.user_id AND u.status = 'active'
+  JOIN users u ON u.id = r.user_id AND u.status = 'active' AND u.blocked_at IS NULL
   JOIN gym_post_comments rc ON rc.gym_id = r.gym_id AND rc.id = r.comment_id
     AND NOT (rc.by_member AND EXISTS (
       SELECT 1 FROM gym_post_blocks rb
