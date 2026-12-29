@@ -25,7 +25,8 @@ What was done, the plan for 63h and the six faults Kd named: `handoff/2026-12-29
   - With equipment, by lifts logged on Strength Level (read 2026-12-29): Flat Bench Press, Medium Grip · Barbell Back
     Squat · Conventional Barbell Deadlift · Barbell Overhead Press · Barbell Curl · Incline Barbell Bench Press · Dumbbell
     Shoulder Press · Barbell Front Squat · Barbell Hip Thrust · Barbell Romanian Deadlift · Sumo Barbell Deadlift · Machine
-    Chest Press · Machine Chest Fly · Barbell Clean and Jerk.
+    Chest Press · Machine Chest Fly · Barbell Clean and Jerk. *(Amended later that day: the Bent-Over Barbell Row and the Seated
+    Cable Row in place of the last two, `rulings/2026-12-29-63h.md`.)*
   - On every other exercise the camera is KWAZO Pro's; counting by hand stays free on all of them. The list stays these 20
     until Kd changes it: a new exercise is not free by itself.
   - Replaces "one of each movement" and "the starter set is not a fixed list" (`rulings/2026-12-14-21e-iv-b.md`,

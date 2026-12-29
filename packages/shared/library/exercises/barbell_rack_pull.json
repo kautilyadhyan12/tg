@@ -42,6 +42,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 273085,
+    "page": "https://strengthlevel.com/strength-standards/rack-pull",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Barbell Rack Pull",

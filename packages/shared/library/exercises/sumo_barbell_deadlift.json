@@ -44,6 +44,11 @@
   "energy": {
     "compendium": "02052"
   },
+  "lifts": {
+    "count": 852835,
+    "page": "https://strengthlevel.com/strength-standards/sumo-deadlift",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Sumo Barbell Deadlift",
@@ -339,5 +344,6 @@
         0.903
       ]
     ]
-  }
+  },
+  "starter": true
 }

@@ -43,6 +43,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 2162181,
+    "page": "https://strengthlevel.com/strength-standards/bent-over-row",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Bent-Over Barbell Row",
@@ -311,5 +316,6 @@
         0.908
       ]
     ]
-  }
+  },
+  "starter": true
 }

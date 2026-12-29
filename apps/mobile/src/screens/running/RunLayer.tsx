@@ -83,7 +83,7 @@ import { currentPace, indoorSumsAt, marksOf, pacing, saveRequestOf, sentOf, sums
 import { indoorPace, stepsAMinute } from "./indoorSteps";
 import { runMotionNative } from "./runMotionNative";
 import { TreadmillCard } from "./IndoorParts";
-import { clock, distance, pace, paceWord, runName, runWhen, unitWord, METRES_PER_MILE } from "./runWords";
+import { clock, distance, pace, paceWord, runName, runPicture, runWhen, unitWord, METRES_PER_MILE } from "./runWords";
 import { useProNow } from "../pro/ProTeaser";
 import { SharePage } from "../share/SharePage";
 
@@ -1023,7 +1023,7 @@ function Summary({ run, units, kg, saved, onSaved, onDone }: { run: LiveRun; uni
       <ScrollView ref={scroller} contentContainerStyle={[styles.summaryBody, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
         <StripPicture strip={clockStrip} style={styles.bleed}>
           <PictureTop
-            picture="greekrun"
+            picture={runPicture(startedAt)}
             tall={0.7}
             eyebrow={runWhen(startedAt)}
             foot={

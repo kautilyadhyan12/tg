@@ -5,7 +5,7 @@ import { EXERCISE_MUSCLES, phoneLibraryEntrySchema, readPhoneLibrary, type Phone
 import { describe, expect, it, vi } from "vitest";
 import { DEEP_UNDER, DRAWN_MUSCLES, litMuscles, sideFor } from "../src/library/figure";
 import { FIGURES } from "../src/library/figures";
-import { normalise, searchExercises } from "../src/library/search";
+import { normalise, orderWords, searchExercises } from "../src/library/search";
 import { forgetHeldCopy, keptText, LIBRARY_PATH, offered, readCopy, readKept, refreshLibrary, SLICE_MS, slices, type LibraryFile } from "../src/library/store";
 import { cameraWithProWords, effortOf, equipmentLine, muscleLine, muscleNames, plainWord, splitMistake, targetLine } from "../src/library/words";
 import type { Answer, Request, Shape } from "../src/session/calls";
@@ -31,10 +31,10 @@ const real = (id: string): PhoneLibraryEntry => {
   return found;
 };
 
-/** An exercise made from the plank's file with other names: for search cases the real three cannot show. */
+/** An exercise made from the plank's file with other names, its lifts not counted: for search cases the real three cannot show. */
 function named(id: string, name: string, otherNames: string[] = [], change: Partial<PhoneLibraryEntry> = {}): PhoneLibraryEntry {
   const p = real("plank");
-  return { ...p, ...change, id, text: { en: { ...p.text.en, name, otherNames } } };
+  return { ...p, lifts: null, ...change, id, text: { en: { ...p.text.en, name, otherNames } } };
 }
 
 describe("search: name matches first, then other names, then muscles, equipment and kind", () => {
@@ -52,7 +52,7 @@ describe("search: name matches first, then other names, then muscles, equipment 
   const ids = (q: string) => searchExercises(list, q).map((e) => e.id);
   it.each([
     // [what is typed, the order shown]
-    ["", ["ab_wheel", "barbell_curl", "calf_raise", "hollow_hold", "incline_push_up", "plank", "push_up", "pushup_plus", "squat"]],
+    ["", ["barbell_curl", "squat", "plank", "ab_wheel", "calf_raise", "hollow_hold", "incline_push_up", "push_up", "pushup_plus"]],
     ["push-up", ["push_up", "pushup_plus", "incline_push_up"]],
     ["Push up", ["push_up", "pushup_plus", "incline_push_up"]],
     ["pushup", ["push_up", "pushup_plus", "incline_push_up"]],
@@ -70,12 +70,12 @@ describe("search: name matches first, then other names, then muscles, equipment 
     ["vastus", ["squat"]],
     ["barbell", ["barbell_curl"]],
     ["glutes", ["squat"]],
-    ["abs", ["ab_wheel", "hollow_hold", "incline_push_up", "plank", "push_up", "pushup_plus"]],
-    ["strength", ["ab_wheel", "barbell_curl", "calf_raise", "hollow_hold", "incline_push_up", "plank", "push_up", "pushup_plus", "squat"]],
+    ["abs", ["plank", "ab_wheel", "hollow_hold", "incline_push_up", "push_up", "pushup_plus"]],
+    ["strength", ["barbell_curl", "squat", "plank", "ab_wheel", "calf_raise", "hollow_hold", "incline_push_up", "push_up", "pushup_plus"]],
     ["burpee", []],
     // What people type for a muscle (L6): searched as the words it stands for.
     ["quads", ["squat"]],
-    ["core", ["ab_wheel", "hollow_hold", "incline_push_up", "plank", "push_up", "pushup_plus"]],
+    ["core", ["plank", "ab_wheel", "hollow_hold", "incline_push_up", "push_up", "pushup_plus"]],
     ["bis", ["barbell_curl"]],
     ["hams", ["squat"]],
     ["pecs", []],
@@ -84,13 +84,73 @@ describe("search: name matches first, then other names, then muscles, equipment 
     ["calf", ["calf_raise"]],
     ["calves", ["calf_raise"]],
     ["éxercise", []],
-    ["!!!", ["ab_wheel", "barbell_curl", "calf_raise", "hollow_hold", "incline_push_up", "plank", "push_up", "pushup_plus", "squat"]],
+    ["!!!", ["barbell_curl", "squat", "plank", "ab_wheel", "calf_raise", "hollow_hold", "incline_push_up", "push_up", "pushup_plus"]],
   ])("%j → %j", (q, want) => {
     expect(ids(q)).toEqual(want);
   });
 
   it("marks and capitals are ignored both ways", () => {
     expect(normalise("Crème  Brûlée-Curl")).toBe("creme brulee curl");
+  });
+});
+
+describe("63h: the most common first (Kd, 2026-12-29: \"improve the listing of exercises in the libary instead of a to z\")", () => {
+  const logged = (count: number) => ({ lifts: { count } });
+  const names = (list: readonly PhoneLibraryEntry[], q = "") => searchExercises(list, q).map((e) => e.text.en.name);
+
+  it.each<[string, PhoneLibraryEntry[], string[]]>([
+    ["the more logged one, whatever its name", [named("a", "Arm Circle", [], logged(5)), named("z", "Zottman Curl", [], logged(6))], ["Zottman Curl", "Arm Circle"]],
+    ["one with a count before one with none, though it be a count of none", [named("a", "Arm Circle"), named("z", "Zottman Curl", [], logged(0))], ["Zottman Curl", "Arm Circle"]],
+    ["two alike A to Z", [named("z", "Zottman Curl", [], logged(5)), named("a", "Arm Circle", [], logged(5))], ["Arm Circle", "Zottman Curl"]],
+    ["those with none A to Z", [named("z", "Zottman Curl"), named("m", "Mountain Climber"), named("a", "Arm Circle")], ["Arm Circle", "Mountain Climber", "Zottman Curl"]],
+  ])("%s", (_, list, want) => {
+    expect(names(list)).toEqual(want);
+    expect(names([...list].reverse())).toEqual(want);
+  });
+
+  it("the real Library opens on the lifts people log most, and ends with those nobody has counted, A to Z", () => {
+    const library = realLibrary().exercises;
+    const shown = searchExercises(library, "");
+    expect(shown).toHaveLength(library.length);
+    expect(shown.slice(0, 8).map((e) => e.text.en.name)).toEqual([
+      "Flat Bench Press, Medium Grip", "Barbell Back Squat", "Conventional Barbell Deadlift", "Barbell Overhead Press", "Barbell Curl", "Incline Barbell Bench Press", "Bent-Over Barbell Row", "Dumbbell Shoulder Press",
+    ]);
+    const counts = shown.map((e) => e.lifts?.count ?? -1);
+    expect(counts).toEqual([...counts].sort((a, b) => b - a));
+    const last = shown.filter((e) => e.lifts === null).map((e) => e.text.en.name);
+    expect(last.length).toBeGreaterThan(0);
+    expect(shown.slice(-last.length).map((e) => e.text.en.name)).toEqual(last);
+    expect(last).toEqual([...last].sort((a, b) => a.localeCompare(b, "en")));
+  });
+
+  it("a search keeps its best match first, then the most common", () => {
+    // Squat is the whole name; two begin with it; the back squat, logged most of all, is only then.
+    expect(names(realLibrary().exercises, "squat").slice(0, 5)).toEqual(["Squat", "Squat Jump", "Squat Jack", "Barbell Back Squat", "Barbell Front Squat"]);
+    expect(names(realLibrary().exercises, "bench press").slice(0, 3)).toEqual(["Flat Bench Press, Medium Grip", "Incline Barbell Bench Press", "Flat Bench Press, Close Grip"]);
+  });
+
+  // Round one, H2: the line over the cards said "Most common first" over lists that were only A to Z.
+  it.each<[string, PhoneLibraryEntry[], string | null]>([
+    ["two counted: the most common of them is first", [named("a", "Arm Circle", [], logged(5)), named("z", "Zottman Curl", [], logged(6)), named("m", "Mountain Climber")], "Most common first"],
+    ["none counted: A to Z", [named("a", "Arm Circle"), named("z", "Zottman Curl")], "A to Z"],
+    ["one counted among others, first by its count and the rest A to Z: neither is true of the whole", [named("a", "Arm Circle"), named("z", "Zottman Curl", [], logged(6))], null],
+    ["one exercise has no order", [named("z", "Zottman Curl", [], logged(6))], null],
+    ["one exercise with no count neither", [named("a", "Arm Circle")], null],
+    ["nothing", [], null],
+  ])("what the line over the cards says: %s", (_, list, want) => {
+    expect(orderWords(searchExercises(list, ""))).toBe(want);
+  });
+
+  it("the real Library by equipment: the weight plate's and the pipe's say A to Z, the barbell's and the whole one Most common first", () => {
+    const all = searchExercises(realLibrary().exercises, "");
+    const saying = (kit: string) => orderWords(all.filter((e) => e.equipment.includes(kit)));
+    expect([orderWords(all), saying("barbell"), saying("weight_plate"), saying("pvc_pipe"), saying("kettlebell")]).toEqual(["Most common first", "Most common first", "A to Z", "A to Z", null]);
+  });
+
+  it("a list kept on the phone from before the counts is A to Z, as it was", () => {
+    const before = realLibrary().exercises.map((e) => ({ ...e, lifts: null }));
+    expect(names(before)).toEqual(names(before).sort((a, b) => a.localeCompare(b, "en")));
+    expect(orderWords(before)).toBe("A to Z");
   });
 });
 

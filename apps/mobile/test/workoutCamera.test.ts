@@ -448,7 +448,7 @@ describe("leaving the camera in a set", () => {
 describe("the choice is kept for the whole workout", () => {
   const one = (e: RunExercise, rest: number | null = 0): RunExercise => ({ ...e, sets: sets(1, e.measuredIn === "time" ? 20 : 10, rest) });
   const jump: RunExercise = { ...squat, exercise: "squat_jump", name: "Squat Jump" };
-  /** On the free plan: a movement's starter, and one that is not. */
+  /** On the free plan: one of the 20 free exercises, and one that is not. */
   const starter: RunExercise = { ...one(squat), starter: true };
   const locked: RunExercise = { ...one(jump), starter: false };
   const way = (w: "camera" | "hand", more: object = {}): Press => ({ kind: "way", way: w, ...more });

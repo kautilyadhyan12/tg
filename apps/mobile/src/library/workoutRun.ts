@@ -359,8 +359,8 @@ function advance(r: WorkoutRun, now: number, pressed: boolean, starterOnly: bool
   return { ...run, activeMs: to, totalMs: Math.max(to, capped(startTotal + dt)) };
 }
 
-/** One press, at the phone's clock `now`. `starterOnly`: the person is on the free plan now, whose camera counts only each
- *  movement's starter exercise (21e-iv-b), which says how an exercise beginning with this press is counted. */
+/** One press, at the phone's clock `now`. `starterOnly`: the person is on the free plan now, whose camera counts only the
+ *  20 free exercises (63h), which says how an exercise beginning with this press is counted. */
 export function press(r: WorkoutRun, p: Press, now: number, starterOnly = false): Outcome {
   const run = advance(r, now, true, starterOnly);
   if (run.phase === "done") return { kind: "on", run };

@@ -37,6 +37,11 @@
   "energy": {
     "compendium": "02054"
   },
+  "lifts": {
+    "count": 268761,
+    "page": "https://strengthlevel.com/strength-standards/dumbbell-tricep-extension",
+    "read": "2026-12-29"
+  },
   "text": {
     "en": {
       "name": "Dumbbell Overhead Triceps Extension",
@@ -314,6 +319,5 @@
       null,
       null
     ]
-  },
-  "starter": true
+  }
 }
