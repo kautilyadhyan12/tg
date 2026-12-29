@@ -119,6 +119,10 @@ export interface MatchLimits {
   /** For a movement driven by each side (`BothSides`): a rep of each side is one rep when they lie at the same time for at
    *  least this share of the shorter one. */
   readonly together: number;
+  /** ... or, only where the movement says its hidden arm may be misread (`Movement.drive.hiddenArm`), when one is `brief`, at most
+   *  this share as long as the other, and at least `inside` of it lies within the other. */
+  readonly brief: number;
+  readonly inside: number;
 }
 
 /**
@@ -146,7 +150,9 @@ export interface MatchLimits {
  * barbell good morning's knees went exactly half way). `together` (54m-i, round one): measured on every curl video under every
  * held replay and on every other movement's video, the two arms' reps that count or say something lie together for 0.96 of
  * the shorter at the least; arms taking turns, the next one starting as the other reaches its top, for under 0.45. 0.7 lies
- * half way: any overlap at all joined arms taking turns, so that six curls counted three.
+ * half way: any overlap at all joined arms taking turns, so that six curls counted three. `brief` and `inside` (54o-i, round
+ * one, H2): the phone 28 to 45 degrees further round a seated row, the far elbow is read out and back once more as the near arm lets
+ * the bar go, 0.24 to 0.54 as long as the row itself and 0.53 to 0.68 of it inside the row: seven rows counted eleven.
  */
 export const MATCH_LIMITS: MatchLimits = {
   still: 0.03,
@@ -165,6 +171,8 @@ export const MATCH_LIMITS: MatchLimits = {
   moving: 2000,
   turned: 50,
   together: 0.7,
+  brief: 0.6,
+  inside: 0.45,
 };
 
 export type Verdict =
@@ -481,6 +489,7 @@ function namesOf(read: MovementRead): string[] {
     case "climb":
     case "moved":
     case "fold":
+    case "stood":
     case "sink":
       return read.measures;
     case "gap":
@@ -561,6 +570,7 @@ function readOnSide(read: MovementRead, side: Side): MovementRead {
     case "climb":
     case "moved":
     case "fold":
+    case "stood":
     case "sink":
       return { ...read, measures: on(read.measures) };
     case "gap":
@@ -766,7 +776,7 @@ interface Standing {
    *  that a climb half way up the box read as all the way up. Not the picture's alone either: under eight pictures a second,
    *  shaken points or a phone tilted 15 degrees her box went unread there, and her step-up was unseen. */
   readonly apart: ReadonlyMap<string, number>;
-  /** Each measure a rule reads as "moved" or as a "fold", as "value" reads it, the middle of the moment. */
+  /** Each measure a rule reads as "moved", as a "fold" or as it "stood", as "value" reads it, the middle of the moment. */
   readonly values: ReadonlyMap<string, number>;
 }
 
@@ -1068,7 +1078,7 @@ export class MovementMatcher {
     this.depth = depthRule.atLeast;
     this.watched = [...new Set(movement.rules.flatMap((r) => (r.read.kind === "rise" || r.read.kind === "change" || r.read.kind === "fall" || r.read.kind === "sink" ? r.read.measures : [])))];
     this.asked = movement.rules.flatMap((r) => (r.only === undefined ? [r] : [r, conditionOf(r, r.only)]));
-    this.kept = [...new Set(this.asked.flatMap((r) => (r.read.kind === "moved" || r.read.kind === "fold" ? r.read.measures : [])))];
+    this.kept = [...new Set(this.asked.flatMap((r) => (r.read.kind === "moved" || r.read.kind === "fold" || r.read.kind === "stood" ? r.read.measures : [])))];
     this.leadFor = Math.max(0, ...movement.rules.map((r) => r.before ?? 0));
     this.holding = movement.rules.filter((r) => r.read.kind === "held");
     this.gap = breakOf(movement, limits);
@@ -2180,6 +2190,8 @@ export class MovementMatcher {
       }
       case "moved":
         return standing === null ? null : movedFrom(read.measures, measured, standing);
+      case "stood":
+        return standing === null ? null : mean(read.measures.map((name) => standing.values.get(name) ?? null));
       case "fold": {
         // How far the joints closed for each degree the drive went.
         const d = this.driveOf(measured, this.driveRead);
@@ -2890,13 +2902,20 @@ function joinedRep(a: RepResult, b: RepResult, depth: string): RepResult {
   return { ...told, drive: { ...told.drive, before: [...a.drive.before, ...b.drive.before], other: told === a ? b : a } };
 }
 
+/** Whether two reps of the two sides, this long and lying together this long, ms, are one (`MatchLimits.together`; `brief` and
+ *  `inside` where the hidden arm may be `misread`). */
+function areOne(overlap: number, a: number, b: number, l: MatchLimits, misread: boolean): boolean {
+  const [shorter, longer] = [Math.min(a, b), Math.max(a, b)];
+  return overlap >= l.together * shorter || (misread && shorter <= l.brief * longer && overlap >= l.inside * shorter);
+}
+
 /** How long two reps lie at the same time, each from where its drive passed half its depth to where it came back, ms. */
 const overlapOf = (a: RepResult, b: RepResult): number => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 
 /**
  * A movement driven by each side (`Movement.drive.sides` "each", 54m-i, the curl): a matcher for each side, every measure of
  * both sides read on that side alone, and their reps joined. A rep of either side is a rep; a rep of each side at the same
- * time (`together`: for most of the shorter, `MatchLimits.together`) is one, judged as the side judged furthest along
+ * time (`together`: for most of the shorter, `areOne`) is one, judged as the side judged furthest along
  * (`furthest`): two arms curling together count once, two taking turns count twice, and one arm the camera reads short is
  * never told so while the other counted. A side's rep judged while the other side is in a rep that could still be one with
  * it (`joinable`) is held until that rep is judged or can no longer be, so both are joined before either is told. Every
@@ -2912,13 +2931,15 @@ class BothSides {
   private lastT: number | null = null;
   /** The movement's rule on how far the drive goes (`furthest`). */
   private readonly depth: string;
-  /** The share of the shorter rep two reps lie together for to be one (`MatchLimits.together`). */
-  private readonly share: number;
+  /** When two reps are one (`areOne`). */
+  private readonly limits: MatchLimits;
+  private readonly misread: boolean;
   /** The set has ended (`finish`): each side's last frame, while what is left is given a rep a call. */
   private ended: readonly [MatchFrame, MatchFrame] | null = null;
 
   constructor(movement: Movement, limits: MatchLimits, exercise: ExerciseCamera | null, countedBefore: boolean) {
-    this.share = limits.together;
+    this.limits = limits;
+    this.misread = movement.drive.hiddenArm === "may be misread";
     this.depth = movement.rules.find((r) => r.read.kind === "drop" && r.role === "count")?.name ?? "";
     this.matchers = [
       new MovementMatcher(movementOnSide(movement, "left"), limits, exerciseOnSide(exercise, "left"), countedBefore),
@@ -2963,9 +2984,9 @@ class BothSides {
     return rep === null ? null : { ...this.joined(last, this.ended, rep), seen: false };
   }
 
-  /** Whether two reps of the two sides are one: they lie at the same time for `share` of the shorter at the least. */
+  /** Whether two judged reps of the two sides are one. */
   private together(a: RepResult, b: RepResult): boolean {
-    return overlapOf(a, b) >= this.share * Math.min(a.end - a.start, b.end - b.start);
+    return areOne(overlapOf(a, b), a.end - a.start, b.end - b.start, this.limits, this.misread);
   }
 
   /** Each side's rep judged this frame: joined with the rep of the other side it shares the longest time with (`pairOf`), then with
@@ -3017,16 +3038,17 @@ class BothSides {
   }
 
   /** Whether a side's judged rep could still be one with the other side's rep in progress at `t`: that rep began before this
-   *  one came back, and, still out, has not yet lasted so long that their time together is less than `share` of the shorter
-   *  (still out, it lasts past this one's end, so their time together is already known and only its length grows). One back
-   *  and waiting to be judged is waited for. */
+   *  one came back, and, still out, has not yet lasted so long that they are two (`areOne`; still out, it lasts past this one's end,
+   *  so their time together is already known and only its length grows, until this one may be the brief one). One back and waiting
+   *  to be judged is waited for. */
   private joinable(rep: RepResult, side: 0 | 1, t: number): boolean {
     const other = this.matchers[side === 0 ? 1 : 0];
     const start = other.repStart;
     if (start === null || start > rep.end) return false;
     if (other.repBack !== null) return true;
     const overlap = rep.end - Math.max(rep.start, start);
-    return overlap >= this.share * Math.min(rep.end - rep.start, t - start);
+    const length = rep.end - rep.start;
+    return areOne(overlap, length, t - start, this.limits, this.misread) || (this.misread && overlap >= this.limits.inside * length);
   }
 
   /** The next joined rep to tell, counted as it is told. */

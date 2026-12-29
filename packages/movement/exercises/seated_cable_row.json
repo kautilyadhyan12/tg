@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "id": "seated_cable_row",
+  "version": 1,
+  "movement": "seated-row",
+  "research": "Kd's research file, \"Seated Low Cable Row\" (his folder, Multi-Gym/low row cable), its ten common mistakes, the one on weight and range split in two; its clip is made from low row cable.mp4, filmed from the side; \"seated row variation look at vid\" is the same row with other handles (Kd, 2026-12-28) (54o-i).",
+  "cue": {
+    "words": "Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly.",
+    "source": "Research file, \"Seated Low Cable Row\", procedure: sit with your feet on the platform and knees slightly bent, upright, chest up; pull the handle toward your lower ribs or upper abdomen; drive your elbows back, close to your body; return slowly, about 2 to 3 seconds, letting your arms extend fully."
+  },
+  "mistakes": [
+    {
+      "id": "body_swings",
+      "name": "Swinging the body",
+      "source": "Research file, \"Seated Low Cable Row\": \"Rocking or swinging the torso. Heavy backward lean turns it into momentum with the lower back doing the work. A slight lean of 5 to 10 degrees is acceptable, but no more.\"",
+      "camera": "not checked",
+      "why": "The clip members are shown swings the back about 60 degrees with each pull, so a line at the research file's 5 to 10 would correct everybody who copies it (the plan Kd agreed to, 2026-12-28). And the trunk's lean has no direction: 20 degrees back reads as 20 forward. A back that moves past 50 degrees is another movement, silent."
+    },
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file, \"Seated Low Cable Row\": \"Rounding the lower back when reaching forward. This stresses the lumbar discs.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat or round."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Seated Low Cable Row\": \"Shrugging the shoulders toward the ears, which shifts the work to the upper traps.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "pulls_with_arm",
+      "name": "Pulling with the arm instead of the back",
+      "source": "Research file, \"Seated Low Cable Row\": \"Pulling with the arms only. If your biceps burn but your back doesn't, you're not retracting your shoulder blades first.\"",
+      "camera": "cannot see",
+      "why": "Which muscle does the work is not something the body's points show: a row led by the hand and one led by the elbow bend the arm alike."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Seated Low Cable Row\": \"Elbows flaring too far on a lat-focused set, or pulling too high toward the chest when targeting lats.\"",
+      "camera": "not checked",
+      "why": "How far the elbows open depends on the handle: with a wide bar they flare by design, and both ways are proper here. From the side a flared elbow points at the phone, where its angle cannot be read."
+    },
+    {
+      "id": "knees_locked",
+      "name": "Locking the knees hard",
+      "source": "Research file, \"Seated Low Cable Row\": \"Locking the knees or fully straightening the legs, which strains the hamstrings and lower back.\"",
+      "camera": "not checked",
+      "why": "The feet, and often the shins, are behind the machine or below the picture, so the knee is not read in most rows, and no video in Kd's folders shows locked knees to set a line from."
+    },
+    {
+      "id": "lean_back",
+      "name": "Leaning back or over-arching",
+      "source": "Research file, \"Seated Low Cable Row\": \"Hyperextending the back at the end of the pull (leaning too far back with an arched spine).\"",
+      "camera": "not checked",
+      "why": "The trunk's lean has no direction: 20 degrees back reads as 20 degrees forward, and a proper row begins with a slight lean forward."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Seated Low Cable Row\": \"Using too much weight with a short range of motion.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."
+    },
+    {
+      "id": "short_range",
+      "name": "Short range of motion",
+      "source": "Research file, \"Seated Low Cable Row\": \"Using too much weight with a short range of motion.\"",
+      "camera": "counting",
+      "rule": "depth"
+    },
+    {
+      "id": "yanked_forward",
+      "name": "Letting the weight yank you forward",
+      "source": "Research file, \"Seated Low Cable Row\": \"Letting the weight stack slam or yank you forward on the return, which can round your spine.\"",
+      "camera": "not checked",
+      "why": "How fast the arms go back is not timed for form: no video in Kd's folders shows the stack let go to set a line from."
+    },
+    {
+      "id": "head_drops",
+      "name": "Dropping the head or craning the neck",
+      "source": "Research file, \"Seated Low Cable Row\": \"Looking down or craning the neck. Keep your gaze forward with a neutral neck.\"",
+      "camera": "cannot see",
+      "why": "The camera reads no measure of the head or the neck."
+    }
+  ]
+}

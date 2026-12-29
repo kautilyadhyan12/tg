@@ -141,8 +141,12 @@ const NUMBERS: Readonly<Record<string, string>> = {
   "90": "ninety",
 };
 
-/** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word, and "onto" as "on to",
- *  which sound the same (54t-iii: "side on to it" was heard as "side onto it" by both models). */
+/** Words a reader writes as one or as two, which sound the same, each read as the two (54t-iii: "side on to it" was heard as "side onto it"
+ *  by both models; 54o-i: "free hand on a bench" as "freehand on a bench"). */
+const ONE_WORD: Readonly<Record<string, string>> = { onto: "on to", freehand: "free hand" };
+
+/** Words as the read-back is compared: lower case, no punctuation or apostrophes, a lone number as its word, and a word of
+ *  `ONE_WORD` as the two it sounds like. */
 export function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
@@ -151,7 +155,7 @@ export function wordsOf(text: string): string[] {
     .replace(/-/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 0)
-    .flatMap((w) => (w === "onto" ? "on to" : (NUMBERS[w] ?? w)).split(" "));
+    .flatMap((w) => (NUMBERS[w] ?? ONE_WORD[w] ?? w).split(" "));
 }
 
 /** Whether a clip's read-back says exactly its own wording: every word, in order, nothing more. Never near enough: a

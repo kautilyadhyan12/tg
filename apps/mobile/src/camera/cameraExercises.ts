@@ -67,6 +67,10 @@ import smithHipThrustCamera from "@app/movement/exercises/smith_machine_hip_thru
 import smithSplitSquatCamera from "@app/movement/exercises/smith_machine_split_squat.json";
 import machineChestFlyCamera from "@app/movement/exercises/machine_chest_fly.json";
 import machineChestPressCamera from "@app/movement/exercises/machine_chest_press.json";
+import bentOverBarbellRowCamera from "@app/movement/exercises/bent_over_barbell_row.json";
+import oneArmKettlebellRowCamera from "@app/movement/exercises/one_arm_kettlebell_row.json";
+import seatedCableRowCamera from "@app/movement/exercises/seated_cable_row.json";
+import plateLoadedLowRowCamera from "@app/movement/exercises/plate_loaded_low_row.json";
 import smithSquatCamera from "@app/movement/exercises/smith_machine_squat.json";
 import smithCalfRaiseCamera from "@app/movement/exercises/smith_machine_standing_calf_raise.json";
 import squatCamera from "@app/movement/exercises/squat.json";
@@ -86,6 +90,8 @@ import benchPress from "@app/movement/movements/bench-press.json";
 import chestFly from "@app/movement/movements/chest-fly.json";
 import machineFly from "@app/movement/movements/machine-fly.json";
 import machinePress from "@app/movement/movements/machine-press.json";
+import bentOverRow from "@app/movement/movements/bent-over-row.json";
+import seatedRow from "@app/movement/movements/seated-row.json";
 import calfRaise from "@app/movement/movements/calf-raise.json";
 import curl from "@app/movement/movements/curl.json";
 import deadlift from "@app/movement/movements/deadlift.json";
@@ -310,6 +316,10 @@ const inclineDumbbellChestFlyWithCamera = withCamera(chestFly, inclineDumbbellCh
 // side. Each picture shows where its phone stands. The camera counts them.
 const machineChestFlyWithCamera = withCamera(machineFly, machineChestFlyCamera);
 const machineChestPressWithCamera = withCamera(machinePress, machineChestPressCamera);
+const bentOverBarbellRowWithCamera = withCamera(bentOverRow, bentOverBarbellRowCamera);
+const oneArmKettlebellRowWithCamera = withCamera(bentOverRow, oneArmKettlebellRowCamera);
+const seatedCableRowWithCamera = withCamera(seatedRow, seatedCableRowCamera);
+const plateLoadedLowRowWithCamera = withCamera(seatedRow, plateLoadedLowRowCamera);
 
 export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "squat", name: "Squat", ...squatWithCamera, libraryId: "squat", picture: "squat", measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
@@ -380,6 +390,10 @@ export const CAMERA_EXERCISES: readonly CameraExercise[] = [
   { key: "incline-dumbbell-chest-fly", name: "Incline Dumbbell Chest Fly", ...inclineDumbbellChestFlyWithCamera, libraryId: "incline_dumbbell_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "in front" },
   { key: "machine-chest-fly", name: "Machine Chest Fly", ...machineChestFlyWithCamera, libraryId: "machine_chest_fly", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
   { key: "machine-chest-press", name: "Machine Chest Press", ...machineChestPressWithCamera, libraryId: "machine_chest_press", picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed" },
+  { key: "bent-over-barbell-row", name: "Bent-Over Barbell Row", ...bentOverBarbellRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "one-arm-kettlebell-row", name: "One-Arm Kettlebell Row", ...oneArmKettlebellRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "near hand" },
+  { key: "seated-cable-row", name: "Seated Cable Row", ...seatedCableRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
+  { key: "plate-loaded-low-row", name: "Plate-Loaded Low Row", ...plateLoadedLowRowWithCamera, libraryId: null, picture: null, measuredIn: "reps", target: 10, needs: "upper", spot: "fixed", side: "side on" },
   { key: "barbell-push-press", name: "Barbell Push Press", ...barbellPushPressWithCamera, libraryId: "barbell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },
   { key: "kettlebell-push-press", name: "Kettlebell Push Press", ...kettlebellPushPressWithCamera, libraryId: "kettlebell_push_press", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "free" },
   { key: "barbell-push-jerk", name: "Barbell Push Jerk", ...barbellPushJerkWithCamera, libraryId: "barbell_push_jerk", picture: null, measuredIn: "reps", target: 10, needs: "whole", spot: "fixed" },

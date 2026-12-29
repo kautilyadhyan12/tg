@@ -159,6 +159,8 @@ export const HELD_CASES: readonly HeldCase[] = [
       "slower: snatch_balance_barbell_4 0-13.6 s",
       // A machine press done twice as slowly (54n-iii), one forearm rising from beside his chest, written on its video.
       "twice as slow: chest_press_machine_2",
+      // A rope row done twice as slowly (54o-i), written on its video.
+      "twice as slow: row_cable_rope",
       "twice as slow: snatch_balance_barbell_4 0-13.6 s",
     ],
     stillCounted: true,
@@ -209,6 +211,15 @@ export const HELD_CASES: readonly HeldCase[] = [
   // Three of the four fill the picture already and cannot be drawn nearer (measured 2026-12-28): 13 of 14 rows tried, and 40 of 42.
   { name: "machine-fly", videos: 1, untried: ["nearer: fly_machine_5"] },
   { name: "machine-press", videos: 3, untried: ["nearer: chest_press_machine_2", "nearer: chest_press_machine_3 6-15.15 s"] },
+  // The rows (ROADMAP 54o-i): Kd's five row folders, two movements. A moment of a floor video and one of a burpee are told a word under one replay each,
+  // each written on its video. Seven of the rows' own videos fill the picture already and cannot be drawn nearer (measured 2026-12-28):
+  // 111 of 112 rows tried, and 120 of 126.
+  { name: "bent-over-row", videos: 8, told: ["tilted right: usual_v06", "twice as slow: burpee_bar_facing_1 2.95-15.2 s"], untried: ["nearer: row_barbell"] },
+  {
+    name: "seated-row",
+    videos: 9,
+    untried: ["nearer: row_cable_3", "nearer: row_cable_wide_bar", "nearer: row_cable_close_grip", "nearer: row_cable_two_handles", "nearer: row_plate_3", "nearer: row_plate_4 0-16.2 s"],
+  },
   // The push press (ROADMAP 54s-i): Kd's push presses and jerks of his four folders. Seven of its videos fill the picture
   // already: the nearer replay cannot bring them nearer, and leaves them as filmed.
   {

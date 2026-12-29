@@ -6,6 +6,11 @@
 export const WAITING_FOR_PAGE: readonly string[] = [
   // 54u, 2026-12-28.
   "bar_facing_burpee",
+  // 54o-i, the rows (2026-12-28).
+  "bent_over_barbell_row",
+  "one_arm_kettlebell_row",
+  "seated_cable_row",
+  "plate_loaded_low_row",
 ];
 
 /** The exercise the camera counts on the free plan, for a movement brought since that day: the movement's file name, then the
@@ -14,4 +19,6 @@ export const WAITING_FOR_PAGE: readonly string[] = [
 export const FREE_EXERCISE: Readonly<Record<string, string>> = {
   // 54u, 2026-12-28.
   burpee: "bar_facing_burpee",
+  "bent-over-row": "one_arm_kettlebell_row",
+  "seated-row": "seated_cable_row",
 };

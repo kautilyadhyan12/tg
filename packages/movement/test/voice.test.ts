@@ -33,6 +33,7 @@ describe("the worst thing: a clip is kept only when it is heard saying exactly i
     ["a number of two words written as a figure", "45 degree hip extension.", "Forty-five degree hip extension."],
     ["on to written as one word", "Hold the dumbbell in the hand, nearer your phone, side onto it.", "Hold the dumbbell in the hand nearer your phone, side on to it."],
     ["onto written as two", "Rise higher on to your toes to count.", "Rise higher onto your toes to count."],
+    ["two words written as one", "Hinge forward, back flat, freehand on a bench.", "Hinge forward, back flat, free hand on a bench."],
   ] as const)("the same words written another way are the same: %s", (_, heard, wording) => {
     expect(saysIt(heard, wording)).toBe(true);
     expect(wordsOf(heard)).toEqual(wordsOf(wording));
@@ -143,7 +144,7 @@ describe("the lines file and the movement files agree", () => {
     expect(voiceGaps(VOICE, ruleWords(readFiles()))).toEqual([]);
   });
 
-  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the machine chest fly's and press's, 54n-iii; the snatches' and the snatch balance's, 54t-iii; the upper body in view, for the arm exercises, 53l)", () => {
+  it("the sentences the files give, today: each exercise's how-to among them (54a; the squat jack's, 54b; the weight plates', 54c and 54d; the Smith machine's, 54f and 54g; the calf raises', 54h; the squats with a weight's, 54k-i; the overhead presses', 54k-ii; the lunges' and the step-up's, 54k-iii; the hip thrusts' and the decline sit-up's, 54k-iv; the deadlifts', 54l; the good morning's and the hip extension's, with its one correction, 54l-ii; the curls', 54m-i, with their elbows correction, 54m-i-b; the triceps extensions', 54m-ii; the bench presses', 54n-i; the push presses' and the jerks', 54s-i; the thrusters' and the Sots press's, 54s-ii; the kettlebell swings' and the snatch's, 54t-i; the cleans', the high pull's and the clean and jerk's, 54t-ii; the machine chest fly's and press's, 54n-iii; the snatches' and the snatch balance's, 54t-iii; the rows', 54o-i; the upper body in view, for the arm exercises, 53l)", () => {
     expect(ruleWords(readFiles())).toEqual([
       "Ankles hooked under the pads. Lower the bar to your lower chest, then press it back up.",
       "Ankles hooked under the pads. Lower the dumbbells beside your lower chest, then press them back up.",
@@ -173,6 +174,7 @@ describe("the lines file and the movement files agree", () => {
       "Catch it in a full squat to count.",
       "Catch it on your shoulders to count.",
       "Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it.",
+      "Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly.",
       "Curl all the way up to count.",
       "Curl up until your torso is upright, then lower back down slowly.",
       "Dumbbell in your hip crease, upper back on the bench. Drive your hips up until your body is level.",
@@ -191,6 +193,8 @@ describe("the lines file and the movement files agree", () => {
       "Hands one and a half shoulder-widths apart. Lower the bar to your mid-chest, then press it back up.",
       "Hike the bell back between your legs, then snap your hips and let it float to chest height.",
       "Hike the bell back, snap your hips, and punch your hand through to a straight arm overhead.",
+      "Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly.",
+      "Hinge forward, back flat, free hand on a bench. Pull the bell to your hip, then lower it slowly.",
       "Hold a wall for balance if you need to. Rise onto your toes as high as you can, then lower slowly.",
       "Hold the angled grips, elbows at your sides. Curl to your upper chest and lower it slowly.",
       "Hold the bell at your chest with both hands. Squat down, then drive up and press it overhead.",
@@ -204,6 +208,7 @@ describe("the lines file and the movement files agree", () => {
       "Keep your chest up.",
       "Keep your elbows at your sides.",
       "Keep your knees in line with your toes.",
+      "Keep your torso still as you pull.",
       "Keep your upper body in view.",
       "Keep your whole body in view.",
       "Knees soft, weights against your thighs. Push your hips back and keep them close to your legs.",
@@ -220,6 +225,7 @@ describe("the lines file and the movement files agree", () => {
       "Press the plate straight up from your chest until your arms are straight.",
       "Pull the bar from the floor to your shoulders and stand tall. Then dip, drive and lock your arms out overhead.",
       "Pull the bar up to your upper chest to count.",
+      "Pull your elbows further back to count.",
       "Push until your arms are almost straight to count.",
       "Push your hips higher to count.",
       "Raise the plate to shoulder height, elbows soft. Lower it slowly.",
@@ -231,6 +237,7 @@ describe("the lines file and the movement files agree", () => {
       "Sit back, handles level with your chest. Push them forward until your arms are almost straight, then return slowly.",
       "Sit in a deep squat, bar on your upper back. Keep your legs still and press the bar overhead.",
       "Sit tall, elbows close to your body. Curl the weights up, then lower them slowly.",
+      "Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly.",
       "Sit up higher to count.",
       "Stand all the way up on the box to count.",
       "Stand tall, knees soft. Push your hips back and slide the bar down your legs.",
@@ -267,7 +274,7 @@ describe("the lines file and the movement files agree", () => {
 
   it("the script: every wording once, in parts of at most 12 as even as they can be, a pause written for Eleven v4 between two", () => {
     const parts = scriptParts(VOICE);
-    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 29 }, () => 12), 11]);
+    expect(parts.map((p) => p.length)).toEqual([...Array.from({ length: 30 }, () => 12), 10]);
     expect(parts.flat().map((w) => w.words)).toEqual(wordingsOf(VOICE).map((w) => w.words));
     const text = scriptText(parts[0] ?? []);
     expect(text.split(PAUSE).length).toBe(12);

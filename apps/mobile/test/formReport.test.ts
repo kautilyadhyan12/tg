@@ -390,6 +390,8 @@ describe("the words are there for every exercise the camera scores", () => {
     "bench-press": ["elbows", "trunk"], "chest-fly": ["elbows", "trunk"], "front-raise": ["elbows", "knees"], "overhead-press": ["elbows", "knees"], "push-press": ["elbows", null], "sots-press": ["elbows", null],
     "machine-fly": ["hands", "trunk"],
     "machine-press": ["elbows", "trunk"],
+    "bent-over-row": ["elbows", "trunk"],
+    "seated-row": ["elbows", "trunk"],
     curl: ["hands", "elbows"], "triceps-extension": ["hands", "elbows"], clean: ["hands", null], "high-pull": ["hands", null], "clean-and-jerk": ["hands", null], snatch: ["hands", null], "squat-snatch": ["hands", null], "snatch-balance": ["hips", null], "calf-raise": ["feet", "knees"],
   };
 

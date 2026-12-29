@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "id": "bent_over_barbell_row",
+  "version": 1,
+  "movement": "bent-over-row",
+  "research": "Kd's research file, \"Bent-Over Barbell Row\" (his folder, Straight barbell/Bent-Over Barbell Row), its six common mistakes; its clip is made from Bent-Over Barbell Row2.mp4, filmed from the side and a little in front (54o-i).",
+  "cue": {
+    "words": "Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly.",
+    "source": "Research file, \"Bent-Over Barbell Row\", procedure: push your hips back and lower your torso to roughly 30 to 60 degrees above parallel with the floor; keep your spine neutral; bring the bar to your lower ribs or upper abdomen; lower it under control over 2 to 3 seconds until your arms are fully extended."
+  },
+  "mistakes": [
+    {
+      "id": "back_rounds",
+      "name": "Rounding the lower back",
+      "source": "Research file, \"Bent-Over Barbell Row\": \"Rounding the lower back: The biggest injury risk. Reduce the weight and re-brace.\"",
+      "camera": "cannot see",
+      "why": "No point lies on the spine: the camera reads the line from the hips to the shoulders, not whether the back between them is flat or round."
+    },
+    {
+      "id": "rises_as_pulls",
+      "name": "Standing up as you pull",
+      "source": "Research file, \"Bent-Over Barbell Row\": \"Standing up as you pull (\"cheating\"): The torso angle should stay nearly constant. A little body English is okay on the last reps of a hard set, but it shouldn't become the lift.\"",
+      "camera": "checked",
+      "read": {
+        "kind": "value",
+        "measures": [
+          "trunk lean"
+        ]
+      },
+      "at": "rep",
+      "view": "side",
+      "against": "standing",
+      "atLeast": -23,
+      "coach": {
+        "words": "Keep your torso still as you pull."
+      },
+      "from": "Set by form-check: the furthest proper rep that reads it, as filmed and as each replay that sets numbers (-17.12; 9 reps as filmed, 5 people), minus the camera's own room: the same rep's change from as filmed to each such replay, in 99 reps of 100 (81 reps): 5.57; rounded outward."
+    },
+    {
+      "id": "bar_drifts_away",
+      "name": "Letting the bar drift away from the body",
+      "source": "Research file, \"Bent-Over Barbell Row\": \"Bar drifting away from the body: Keep it close, with the path nearly vertical, to protect your lower back.\"",
+      "camera": "not checked",
+      "why": "The bar is not a body point. The hands show where it is, but side on the plate hides the near hand at the top, and only one short clip in Kd's folders shows a bar pulled wrong: too little to set a line from."
+    },
+    {
+      "id": "shoulders_shrug",
+      "name": "Shrugging the shoulders",
+      "source": "Research file, \"Bent-Over Barbell Row\": \"Shrugging the shoulders up toward your ears: This shifts work to the upper traps and away from the lats.\"",
+      "camera": "cannot see",
+      "why": "The shoulder blades are not body points: the camera reads where the shoulders are, not whether they lift toward the ears."
+    },
+    {
+      "id": "flared_elbows",
+      "name": "Flared elbows",
+      "source": "Research file, \"Bent-Over Barbell Row\": \"Flaring elbows too wide: This tends to shift emphasis to the rear delts and stresses the shoulders. A moderate elbow angle (about 45 degrees) is a good default for most people.\"",
+      "camera": "not checked",
+      "why": "From the side an elbow that flares points at the phone, where its angle cannot be read, and the far arm is hidden behind the body."
+    },
+    {
+      "id": "too_heavy",
+      "name": "Going too heavy",
+      "source": "Research file, \"Bent-Over Barbell Row\": \"Using too much weight: Short, jerky reps reduce muscle stimulus and raise injury risk.\"",
+      "camera": "cannot see",
+      "why": "The camera does not read the weight. What a weight too heavy does to the rep (a short one, the torso swinging) is judged as its own."
+    }
+  ]
+}

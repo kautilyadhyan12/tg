@@ -1,7 +1,7 @@
 {
   "format": 1,
   "id": "machine_chest_press",
-  "version": 1,
+  "version": 2,
   "movement": "machine-press",
   "research": "Kd's research file, \"Multi-Gym Chest Press Guide\" (his folder, Multi-Gym/Multi-Gym Chest Press), its twelve common mistakes; its clip is made from Multi-Gym Chest Press3.mp4, filmed from in front and a little to one side (54n-iii).",
   "cue": {

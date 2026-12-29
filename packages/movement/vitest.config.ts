@@ -9,9 +9,12 @@ export const PROOF_FILES = [
   "test/replaysOnPresses.test.ts",
   "test/replaysOnHinges.test.ts",
   "test/replaysOnArms.test.ts",
+  "test/replaysOnChestAndBack.test.ts",
   "test/replaysOnEveryday.test.ts",
   "test/replaysOnRest.test.ts",
   "test/replayTables.test.ts",
+  "test/thrusterTable.test.ts",
+  "test/movementKinds.test.ts",
   "test/movementReplays.test.ts",
   "test/movementHops.test.ts",
   "test/movementHopsHidden.test.ts",
@@ -34,6 +37,7 @@ export const PROOF_FILES = [
   "test/benchPressesProof.test.ts",
   "test/fliesProof.test.ts",
   "test/machineChestProof.test.ts",
+  "test/rowsProof.test.ts",
   "test/plateArmsProof.test.ts",
   "test/overheadPressesProof.test.ts",
   "test/pushPressesProof.test.ts",
@@ -53,22 +57,25 @@ export const PROOF_FILES = [
 
 /** GitHub runs the proof on thirteen machines at once (.github/workflows/ci.yml, PROOF_PART), where a part past 25 minutes is
  *  red. Since 54x the replay tables are worked out video by video, each replayed video read once and every movement counted
- *  on that reading (test/helpers/replayProofs.ts): seven files, each one group of videos, on three machines. Until then
+ *  on that reading (test/helpers/replayProofs.ts): eight files, each one group of videos, on three machines. Until then
  *  every movement had a table of its own, each reading every video again, on a machine of its own: 20 of the proof's 26
  *  machines and 226 of its 280 machine minutes a run (2026-12-12). A new movement's videos join the "rest" group by themselves;
  *  its references join one of the "references" parts. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
 export const PROOF_PARTS: Record<string, string[]> = {
-  "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts"],
-  "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts"],
-  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts"],
+  "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts", "test/replaysOnChestAndBack.test.ts"],
+  // The thruster's table is here for the time: 12.5 minutes, begun last, in a tests' part that took 22.6 of its 25 (54o-i).
+  "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts", "test/thrusterTable.test.ts"],
+  // The movements' kinds are here for the time: in the tests' part 4 of 7 with 54o-i's and 54u's files, they were cut off at 25 minutes.
+  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
   "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],
   // Off the legs' part since 54t-ii, which took 18.9 minutes with the cleans' (every judged set from the floor since its round one).
   "references-hinges": ["test/deadliftsProof.test.ts", "test/goodMorningsProof.test.ts", "test/swingsProof.test.ts", "test/cleansProof.test.ts"],
   "references-arms": ["test/curlsProof.test.ts", "test/tricepsExtensionsProof.test.ts", "test/plateArmsProof.test.ts", "test/fliesProof.test.ts", "test/machineChestProof.test.ts"],
-  "references-presses": ["test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
+  // The rows are here for the time: the arms' part took 15.5 minutes without them, this one 7.3.
+  "references-presses": ["test/rowsProof.test.ts", "test/overheadPressesProof.test.ts", "test/benchPressesProof.test.ts", "test/pushPressesProof.test.ts", "test/thrustersProof.test.ts"],
   // The lock's numbers set from every counted set and its replays ("person", 52d-i), and the proof's run against the camera's
   // own with every set under a still phone's real readings ("camera", 53c), a machine each.
   person: ["test/onePersonProof.test.ts"],

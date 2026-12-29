@@ -33,6 +33,11 @@ const KNOWN: Readonly<Record<string, { readonly replays: readonly string[]; read
     least: 90,
     why: "captions lie over his feet, so the camera guesses the floor: his third squat reads 0.53 of a leg as filmed and 0.66 with fewer pictures, and the score rises by up to 9",
   },
+  "row_plate_4 0-16.2 s": {
+    replays: ["passer-by at the bottom"],
+    least: 94,
+    why: "his first row, begun with a play button over him, goes less far than the rest (68, the set 94); somebody passing just then hides how far, and the set scores 100",
+  },
   fresh_push_press_kettlebell: { replays: ["chip's gap"], least: 90, why: "one press of four is first read late, and its time as short" },
 };
 
