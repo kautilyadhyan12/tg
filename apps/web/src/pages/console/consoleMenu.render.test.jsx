@@ -207,9 +207,34 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
       ['People', ['Members & staff', 'Leads', 'Your website', 'At risk']],
       ['Money', ['Payments overview', 'Sell', 'Memberships', 'Failed payments']],
       ['Community', ['Updates', 'Events', 'Fitness plans', 'Challenges', 'Leaderboard']],
-      ['Manage', ['Reports', 'Settings']],
+      ['Manage', ['Reports']],
     ]);
     expect(moreGroups()).toEqual(['Today', 'People', 'Money', 'Community', 'Manage']);
+  });
+
+  it('Settings is at the menu’s foot, above your name, out of the list that scrolls; on a phone it is under Manage as before', async () => {
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    const rail = screen.getByTestId('console-rail');
+    const link = within(rail).getByRole('link', { name: 'Settings' });
+    expect(link.closest('.c-rail-nav')).toBeNull();
+    expect(link.closest('.c-rail-foot').contains(rail.querySelector('.c-rail-me'))).toBe(true);
+    expect(link.compareDocumentPosition(rail.querySelector('.c-rail-me')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(within(screen.getByTestId('console-more')).getByRole('region', { name: 'Manage' })).getByRole('link', { name: /^Settings/ })).toBeTruthy();
+  });
+
+  it('somebody with Settings and no Reports has Settings at the foot and no empty Manage heading', async () => {
+    await openMore('manager', ['members.read', 'schedule.manage']);
+    expect(railGroups().map(([name]) => name)).not.toContain('Manage');
+    expect(within(screen.getByTestId('console-rail')).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(`${BASE}/settings`);
+  });
+
+  it('the business’s name points on to Your organisations, never up and down as a list does', async () => {
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    for (const place of ['console-rail', 'console-topbar']) {
+      const name = within(screen.getByTestId(place)).getByRole('link', { name: /Switch to another organisation/ });
+      expect(name.querySelector('.lucide-chevron-right')).not.toBeNull();
+      expect(name.querySelector('.lucide-chevrons-up-down')).toBeNull();
+    }
   });
 
   it('a trainer: only the headings that hold a page of theirs, and Manage on a phone for their organisations and account', async () => {
@@ -429,6 +454,14 @@ describe("the menu's groups fold, and stay as you left them on this device", () 
     fireEvent.click(heading('Money'));
     expect(heading('Money').getAttribute('aria-expanded')).toBe('false');
     expect(JSON.parse(window.localStorage.getItem('kwazo.console.folded'))).toEqual(['money', 'today']);
+  });
+
+  it('on Settings, its line at the foot is lit and a folded Manage stays folded', async () => {
+    window.localStorage.setItem('kwazo.console.folded', JSON.stringify(['manage']));
+    await openAt(`${BASE}/settings`);
+    expect(railLink('Settings').className).toContain('c-nav-on');
+    expect(railLink('Settings').className).toContain('c-part-manage');
+    expect(heading('Manage').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('a group open for the page you are on, folded by you there, is kept folded', async () => {

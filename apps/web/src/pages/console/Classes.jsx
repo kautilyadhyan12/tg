@@ -915,17 +915,19 @@ export default function Classes() {
     <div className="c-page c-classes flex flex-col gap-5">
       <header className="c-cls-top">
         <div className="flex flex-col gap-1.5 min-w-0">
-          <p className="c-eyebrow">Today</p>
-          <h1 className="c-h1">Classes</h1>
-          <p className="c-sub">
-            {org.name}
-            {timezone ? (
-              <>
-                {' · '}
-                <ZoneNow zone={timezone} />
-              </>
-            ) : null}
-          </p>
+          <div>
+            <p className="c-eyebrow">Today</p>
+            <h1 className="c-h1">Classes</h1>
+            <p className="c-sub">
+              {org.name}
+              {timezone ? (
+                <>
+                  {' · '}
+                  <ZoneNow zone={timezone} />
+                </>
+              ) : null}
+            </p>
+          </div>
           {allowed ? <BookingRulesLine org={org} orgSlug={orgSlug} privileges={privileges} /> : null}
         </div>
         {showAdd ? (

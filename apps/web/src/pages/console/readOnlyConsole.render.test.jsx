@@ -678,8 +678,8 @@ describe('the roster', () => {
     expect(screen.queryByText(READ_ONLY_NOTE)).toBeNull();
   });
 
-  it('still draws the seat meter — a fact, not a control', async () => {
-    orgService.getMine.mockResolvedValue(mineIs(PAYING));
+  it('still draws the seat meter for whoever manages the plan — a fact, not a control', async () => {
+    orgService.getMine.mockResolvedValue(mineIs({ ...PAYING, privileges: [...PAYING.privileges, 'billing.manage'] }));
     renderConsole(Members, '/console/iron-house/members?view=app');
 
     expect(await screen.findByTestId('seat-meter')).toBeTruthy();
