@@ -1,0 +1,23 @@
+# 2026-12-29 · The camera follows the phone, upright or on its side: the plan (exercise folder 1; branch `phone-on-its-side-plan`)
+
+- **Why:** Kd asked how the camera works for an exercise that needs the phone on its side, since an upright phone does not get
+  the whole of a lying body, and asked for a plan before any building. A plan only: no code, on Fable 5.2 at his go.
+- **Read, 2026-12-29:** on a phone the app is held upright (`apps/mobile/plugins/screenTurn.js`, `modules/screen-turn`); only a
+  tablet or an opened folding phone turns, and the camera is set up again when one does (`PoseCameraView.kt`, `turns`). The
+  picture the model reads on a phone is 480 by 640. No exercise's data asks for a phone on its side. Which way is down is
+  already read from the phone's own sensor with every answer (`apps/mobile/src/camera/poseFrame.ts`, `downOf`).
+- **Measured, 2026-12-29:** of the 320 readings of Kd's real videos in `packages/movement/test/movement-points`, 91 are wider
+  than tall, 227 taller than wide and 2 square (each file's own `picture` width and height, read by a script). The proof passes on
+  all of them, so the count holds on a wide picture today; what is missing is the phone's camera screen.
+- **Not tried:** a phone laid on its side today. Its picture reaches the model a quarter turn round; whether a count holds so is
+  unverified.
+- **Planned (ROADMAP 53q), Kd's go:** 53q-i, the camera screen turns with the phone, Android and iPhone, the wide screen drawn and
+  shown to him first; 53q-ii, each exercise's own way from its real videos, the one line before the set, and the new line in the
+  list of spec Part 2 §12.4. Both **Ordinary**; **Opus xhigh** (53q-ii's rule that picks an exercise's way is a threshold).
+- **Worst thing, for 53q-i's first test:** a member's proper reps not counted after the phone is turned. The same set counts the
+  same upright and on its side, and a turn in the middle of a set keeps its count.
+- **Kd's click-through, 53q-i:** the phone in his hand, sitting: open the camera, turn the phone, watch it turn. He is never asked
+  to stand the phone or to exercise; the count on wide pictures is the laptop's proof on his real wide videos.
+- **Open, for 53q-i's own plan:** a member whose phone has its screen's turning switched off still gets the turn on the camera
+  screen (the camera reads the phone's sensor itself); a phone lying nearly flat keeps the way it last had.
+- **Next in this folder:** 53q-i.
