@@ -19,10 +19,12 @@ import MemberListPerson from './MemberListPerson';
 import { canRemoveMembers, viewerPrivileges } from './consoleView';
 import { placeTo } from './consolePlaces';
 import { addDays } from './hoursView';
+import { NEXT_WEEK, PREVIOUS_WEEK } from './personalTrainingView';
 import {
   canGoForward,
   classSwatch,
   dayDraft,
+  dayHeading,
   dayProblem,
   dayRequest,
   filterWeek,
@@ -517,31 +519,26 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
   return (
     <section className="c-card p-4 md:p-6 flex flex-col gap-5 min-w-0" aria-label="Calendar">
       <div className="c-week-bar">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="c-week-steps">
           <button
             type="button"
             onClick={() => goTo(addDays(lists.weekStart, -7))}
             disabled={loading || lists.weekStart === ''}
-            aria-label="Week before"
-            className="c-icon-btn c-t1"
-            style={{ background: 'var(--btn)', width: 44, height: 44 }}
+            aria-label={PREVIOUS_WEEK}
+            className="c-btn c-btn-s c-week-step"
           >
             <ChevronLeft aria-hidden="true" className="w-[18px] h-[18px]" />
+            {PREVIOUS_WEEK}
           </button>
-          <div className="c-s16 c-w6 c-t1 c-num min-w-[10rem] text-center">{weekTitle(lists.weekStart)}</div>
+          <div className="c-week-name c-s16 c-w6 c-t1 c-num">{weekTitle(lists.weekStart)}</div>
           <button
             type="button"
             onClick={() => goTo(addDays(lists.weekStart, 7))}
             disabled={loading || !canGoForward(lists.weekStart, lists.lastWeekStart)}
-            aria-label="Week after"
-            className="c-icon-btn c-t1"
-            style={{
-              background: 'var(--btn)',
-              width: 44,
-              height: 44,
-              opacity: canGoForward(lists.weekStart, lists.lastWeekStart) ? 1 : 0.35,
-            }}
+            aria-label={NEXT_WEEK}
+            className="c-btn c-btn-s c-week-step"
           >
+            {NEXT_WEEK}
             <ChevronRight aria-hidden="true" className="w-[18px] h-[18px]" />
           </button>
           {thisWeek || lists.weekStart === '' ? null : (
@@ -553,7 +550,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
 
         {lists.sessions.length === 0 && filter === EMPTY_FILTER ? null : (
           <div className="grid grid-cols-2 gap-2 xl:flex xl:ml-auto">
-            <div className="min-w-0 xl:w-[200px]">
+            <div className="min-w-0 xl:w-[172px]">
               <PickList
                 chips={false}
                 label="Show which class"
@@ -562,7 +559,7 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
                 onChange={(classTypeId) => setFilter({ ...filter, classTypeId, className: choices.classes.find((c) => c.value === classTypeId)?.label ?? '' })}
               />
             </div>
-            <div className="min-w-0 xl:w-[200px]">
+            <div className="min-w-0 xl:w-[172px]">
               <PickList
                 chips={false}
                 label="Show which coach"
@@ -584,7 +581,14 @@ export default function ClassWeek({ gymId, org, readOnly, staff, locked, startDa
       {!loading && failed === null ? (
         <>
           {shown.length === 0 ? (
-            <p className="c-s15 c-t2">{lists.sessions.length === 0 ? 'No classes this week.' : 'No classes match.'}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="c-s15 c-t2 m-0">{lists.sessions.length === 0 ? 'No classes this week.' : 'No classes match.'}</p>
+              {lists.sessions.length === 0 && lists.nextClassDay !== null ? (
+                <button type="button" onClick={() => goTo(lists.nextClassDay)} className="c-btn c-btn-p">
+                  {`Next class: ${dayHeading(lists.nextClassDay)}`}
+                </button>
+              ) : null}
+            </div>
           ) : null}
           {/* One list of days: a column each on a wide screen, stacked on a phone. */}
           <div className="c-week-cols c-week-scroll" data-testid="class-week">

@@ -1142,7 +1142,7 @@ export default function PersonalTraining() {
                     setBooking(null);
                     setCancelling(null);
                     setDayWanted(date);
-                    // A day outside the week on screen starts the week it is read from.
+                    // A day outside the week on screen reads the week it is in.
                     if (date < shownWeek.data.from || date > shownWeek.data.to) setFrom(date);
                   }}
                   newLook
@@ -1153,7 +1153,7 @@ export default function PersonalTraining() {
                 type="button"
                 onClick={() => setFrom(addDays(shownWeek.data.from, -7))}
                 disabled={!canGoEarlier(shownWeek.data)}
-                className="c-btn c-btn-s"
+                className="c-btn c-btn-s c-week-step"
               >
                 <ChevronLeft aria-hidden="true" className="w-4 h-4" /> {PREVIOUS_WEEK}
               </button>
@@ -1161,7 +1161,7 @@ export default function PersonalTraining() {
                 type="button"
                 onClick={() => setFrom(addDays(shownWeek.data.from, 7))}
                 disabled={!canGoLater(shownWeek.data)}
-                className="c-btn c-btn-s"
+                className="c-btn c-btn-s c-week-step"
               >
                 {NEXT_WEEK} <ChevronRight aria-hidden="true" className="w-4 h-4" />
               </button>
@@ -1174,7 +1174,7 @@ export default function PersonalTraining() {
 
         {shownWeek?.data ? (
           <>
-            <p className="c-s14 c-t2 m-0">{pastDaysNote(shownWeek.data) ?? bookableUntil(shownWeek.data)}</p>
+            <p className="c-s14 c-t2 m-0">{[bookableUntil(shownWeek.data), pastDaysNote(shownWeek.data)].filter((words) => words !== null).join(' ')}</p>
             {noTimesNote(shownWeek.data, trainer) !== null ? (
               <section className="c-card p-5">
                 <p className="c-s15 c-t2 m-0">{noTimesNote(shownWeek.data, trainer)}</p>
@@ -1198,7 +1198,7 @@ export default function PersonalTraining() {
               return (
                 <>
                   {/* One day at a time: the seven days across, each with what is on it. */}
-                  <div className="flex gap-1.5 md:gap-2" role="group" aria-label="Days of this week" data-testid="pt-days">
+                  <div className="flex gap-0.5 sm:gap-1.5 md:gap-2" role="group" aria-label="Days of this week" data-testid="pt-days">
                     {dayTabs(shownWeek.data).map((tab) => {
                       const on = tab.localDate === day.localDate;
                       return (
@@ -1213,7 +1213,7 @@ export default function PersonalTraining() {
                             setDayWanted(tab.localDate);
                           }}
                           data-testid="pt-day-tab"
-                          className="c-pt-day-tab md:px-2"
+                          className={tab.today ? 'c-pt-day-tab c-pt-today md:px-2' : 'c-pt-day-tab md:px-2'}
                         >
                           <span className={on ? 'c-s14 c-w6 c-t1' : 'c-s14 c-w5 c-t2'}>{tab.today ? 'Today' : tab.weekday}</span>
                           <span className="c-w7 c-t1 c-num" style={{ fontSize: 20, lineHeight: '24px' }}>

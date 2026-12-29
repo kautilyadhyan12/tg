@@ -11,6 +11,7 @@ import {
   HELD_LIVE_MAX,
   LINK_DAY_AHEAD_DAYS,
   MEMBER_LIST_STATUS_CHIPS_MAX,
+  linkHeldMembership,
   type HeldMembershipTypeChoice,
   type MembershipLinkGroup,
 } from "@app/shared";
@@ -24,9 +25,9 @@ import { linkDigest, placePeople, type PlacedPerson, type WordPerson } from "./w
 export interface WordRow {
   word: string;
   people: number;
-  link: { typeId: string; typeName: string; typeArchived: boolean; waiting: number; again: number; ownName: boolean } | null;
+  link: { typeId: string; typeName: string; typeArchived: boolean; waiting: number; toGive: number; again: number; ownName: boolean } | null;
   /** Not linked, and the word is the name of one of the gym's live types. */
-  sameName: { typeId: string; typeName: string; waiting: number; again: number } | null;
+  sameName: { typeId: string; typeName: string; waiting: number; toGive: number; again: number } | null;
 }
 
 /** Whether a stored membership aliased `h` is in use on `today`, as the rule's clock says
@@ -96,12 +97,50 @@ export async function renewedByTheList(tx: TransactionSql, gymId: string, today:
   return rows.map((row) => ({ entryId: row.entry_id, covered: row.covered, waiting: row.waiting }));
 }
 
+/** By word: how many who have never held its type the box would give it to today. The people
+ *  are read a day of the list at a time, and each day is put to the box's own rule
+ *  (`linkHeldMembership`), so the two cannot differ. Holders are taken off by grouping, not by
+ *  a join: a gym's memberships have just been written when this is asked, and Postgres then
+ *  guesses a join wrong. */
+async function toGiveByWord(tx: TransactionSql, gymId: string, today: string, types: readonly HeldMembershipTypeChoice[]): Promise<Map<string, number>> {
+  const rows = await tx<{ key: string; type_id: string; ends_on: string | null; ends_on_kind: string | null; people: number }[]>`
+    WITH pairs AS MATERIALIZED (${PAIRS(tx, gymId)}),
+    each AS (
+      SELECT u.key, u.type_id, u.entry_id, max(u.ends_on) AS ends_on, max(u.ends_on_kind) AS ends_on_kind
+      FROM (
+        SELECT p.key, p.type_id, e.id AS entry_id, e.ends_on, e.ends_on_kind, false AS held
+        FROM gym_member_list_entries e JOIN pairs p ON p.key = lower(e.membership_type)
+        WHERE e.gym_id = ${gymId} AND e.former_at IS NULL
+        UNION ALL
+        SELECT p.key, p.type_id, h.entry_id, NULL::date, NULL::text, true
+        FROM pairs p JOIN gym_held_memberships h ON h.gym_id = ${gymId} AND h.membership_type_id = p.type_id
+      ) u
+      GROUP BY u.key, u.type_id, u.entry_id
+      HAVING NOT bool_or(u.held)
+    )
+    SELECT key, type_id, ends_on::text AS ends_on, ends_on_kind, count(*)::int AS people
+    FROM each
+    WHERE entry_id NOT IN (
+      SELECT h.entry_id FROM gym_held_memberships h
+      WHERE h.gym_id = ${gymId} AND ${IN_USE_TODAY(tx, today)}
+      GROUP BY h.entry_id HAVING count(*) >= ${HELD_LIVE_MAX})
+    GROUP BY key, type_id, ends_on, ends_on_kind`;
+  const live = new Map(types.map((type) => [type.id, type]));
+  const byWord = new Map<string, number>();
+  for (const row of rows) {
+    const type = live.get(row.type_id);
+    if (type === undefined || !linkHeldMembership(type, { endsOn: row.ends_on, endsOnKind: kindOf(row.ends_on_kind) }, false, today).ok) continue;
+    byWord.set(row.key, (byWord.get(row.key) ?? 0) + row.people);
+  }
+  return byWord;
+}
+
 /** The list's membership words in the list's own order, each with its link, and the
  *  gym's live types. `today` is the gym's own day. */
 export async function readWords(sql: Sql, gymId: string, today: string): Promise<{ words: WordRow[]; types: HeldMembershipTypeChoice[] }> {
   return await sql.begin("isolation level repeatable read read only", async (tx) => {
     const rows = await tx<
-      { word: string; people: number; type_id: string | null; linked: boolean | null; type_name: string | null; archived: boolean | null; own_name: boolean | null; waiting: number; again: number }[]
+      { key: string; word: string; people: number; type_id: string | null; linked: boolean | null; type_name: string | null; archived: boolean | null; own_name: boolean | null; waiting: number; again: number }[]
     >`
       WITH mine AS MATERIALIZED (
         SELECT membership_type, listed_seq FROM gym_member_list_entries
@@ -126,7 +165,7 @@ export async function readWords(sql: Sql, gymId: string, today: string): Promise
         WHERE ${RENEWED_BY_THE_LIST(tx, gymId, today)}
         GROUP BY f.key
       )
-      SELECT g.word, g.people, p.type_id, p.linked, t.name AS type_name,
+      SELECT g.key, g.word, g.people, p.type_id, p.linked, t.name AS type_name,
              (t.archived_at IS NOT NULL) AS archived,
              (lower(t.name) = g.key) AS own_name,
              -- The people with the word who have never held that type.
@@ -140,7 +179,9 @@ export async function readWords(sql: Sql, gymId: string, today: string): Promise
       LEFT JOIN gym_membership_types t ON t.gym_id = ${gymId} AND t.id = p.type_id
       ORDER BY g.first_seq
       LIMIT ${MEMBER_LIST_STATUS_CHIPS_MAX}`;
-    const types = await liveTypes(tx, gymId, null);
+    const types = (await liveTypes(tx, gymId, null)).map(typeChoice);
+    // Asked only where somebody waits: a gym with everybody given pays for one read, not two.
+    const toGive = rows.some((row) => row.waiting > 0 && row.archived !== true) ? await toGiveByWord(tx, gymId, today, types) : new Map<string, number>();
     return {
       words: rows.map((row) => ({
         word: row.word,
@@ -148,15 +189,30 @@ export async function readWords(sql: Sql, gymId: string, today: string): Promise
         link:
           row.type_id === null || row.type_name === null || row.linked !== true
             ? null
-            : { typeId: row.type_id, typeName: row.type_name, typeArchived: row.archived === true, waiting: row.waiting, again: row.again, ownName: row.own_name === true },
+            : {
+                typeId: row.type_id,
+                typeName: row.type_name,
+                typeArchived: row.archived === true,
+                waiting: row.waiting,
+                toGive: toGive.get(row.key) ?? 0,
+                again: row.again,
+                ownName: row.own_name === true,
+              },
         sameName:
           row.type_id === null || row.type_name === null || row.linked !== false
             ? null
-            : { typeId: row.type_id, typeName: row.type_name, waiting: row.waiting, again: row.again },
+            : { typeId: row.type_id, typeName: row.type_name, waiting: row.waiting, toGive: toGive.get(row.key) ?? 0, again: row.again },
       })),
-      types: types.map(typeChoice),
+      types,
     };
   });
+}
+
+/** Everybody waiting to be given a membership their list says they have, over every word:
+ *  the bell's count, from the read the Memberships page itself makes. */
+export async function countToGive(sql: Sql, gymId: string, today: string): Promise<number> {
+  const { words } = await readWords(sql, gymId, today);
+  return words.reduce((sum, word) => sum + (word.link ?? word.sameName ?? { toGive: 0 }).toGive, 0);
 }
 
 interface PersonRow {

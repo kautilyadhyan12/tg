@@ -438,7 +438,7 @@ d("a trainer's time off (real Postgres, two api instances)", { timeout: T }, () 
       expect(dayOf(w, "2026-10-11").timeOff.map((o) => [o.fromMinute, o.toMinute])).toEqual([[null, null]]);
       expect(dayOf(w, "2026-10-08").free).toEqual([540, 600, 660, 720]);
       expect(dayOf(w, "2026-10-08").timeOff).toEqual([]);
-      expect(dayOf(w, "2026-10-12").free).toEqual([540, 600, 660, 720]);
+      expect(dayOf(await week(sells, sells.owner, sam, "2026-10-12"), "2026-10-12").free).toEqual([540, 600, 660, 720]);
 
       for (const [day, minute] of [[FRIDAY, 600], [FRIDAY, 660], ["2026-10-10", 540], ["2026-10-11", 720]] as const) {
         const res = await book(sells, sam, maya, { day, minute });
@@ -876,7 +876,8 @@ d("a trainer's time off (real Postgres, two api instances)", { timeout: T }, () 
       made(await book(open, sam, maya, { day: "2026-10-24", minute: 720 }));
       made(await book(open, sam, maya, { day: "2026-10-26", minute: 540 }));
       const w = await week(open, open.owner, sam, "2026-10-24");
-      expect([dayOf(w, "2026-10-24").free, dayOf(w, "2026-10-25").free, dayOf(w, "2026-10-26").free]).toEqual([[540, 600, 660], [], [600, 660, 720]]);
+      const after = await week(open, open.owner, sam, "2026-10-26");
+      expect([dayOf(w, "2026-10-24").free, dayOf(w, "2026-10-25").free, dayOf(after, "2026-10-26").free]).toEqual([[540, 600, 660], [], [600, 660, 720]]);
     },
     T,
   );

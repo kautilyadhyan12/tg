@@ -25,6 +25,7 @@ import {
 } from '../../pages/console/membershipWordsView';
 import ChoiceCards from './ChoiceCards';
 import { ConfirmInline } from './ConsoleStates';
+import { intoView } from './intoView';
 import PickList from './PickList';
 import TickLine from './TickLine';
 import { AskSheet } from './ConsoleBoxes';
@@ -284,6 +285,7 @@ function SetUpChooser({ word, types, canCreate, busy, onExisting, onNew, onCance
 
   return (
     <div
+      ref={intoView}
       role="group"
       aria-label={text.question}
       className="rounded-[14px] p-4 md:p-5 flex flex-col gap-2"
@@ -334,7 +336,7 @@ export function NotSetUp({ rows, types, canCreate, off, busy, choosing, onChoose
           and the people who have it get it, with the renewal or end date from your list.
         </p>
       </div>
-      <ul className="c-items px-4 pb-4 md:px-6 md:pb-6">
+      <ul className="c-items c-items-in">
         {rows.map((word) => {
           const archived = archivedLine(word);
           const again = againWords(word);

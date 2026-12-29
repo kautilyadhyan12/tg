@@ -7,7 +7,7 @@ import {
   isVisibleLines,
   isVisibleText,
 } from '@app/shared';
-import { onlineProblem, onlineRequest } from './classOnlineView';
+import { onlineNeedsLink, onlineProblem, onlineRequest } from './classOnlineView';
 import {
   MONTH_SHORT,
   WEEKDAYS,
@@ -640,6 +640,7 @@ export function weekLists(week) {
     weekStart: typeof week?.weekStart === 'string' ? week.weekStart : '',
     lastWeekStart: typeof week?.lastWeekStart === 'string' ? week.lastWeekStart : '',
     today: typeof week?.today === 'string' ? week.today : '',
+    nextClassDay: typeof week?.nextClassDay === 'string' ? week.nextClassDay : null,
     timezone: typeof week?.timezone === 'string' ? week.timezone : '',
     clockFormat: week?.clockFormat === '12h' ? '12h' : '24h',
   };
@@ -649,6 +650,29 @@ function shortDate(day) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (m === null) return '';
   return `${String(Number(m[3]))} ${MONTH_SHORT[Number(m[2]) - 1] ?? ''}`;
+}
+
+/** WHICH TAB CLASSES OPENS ON with none asked for in the address (33d-ii): the Calendar once a class
+ *  has a time slot that has not ended, else Classes, where one is added. */
+export function openingView(lists) {
+  return lists.entries.some((entry) => entry.schedules.some((s) => s.finished !== true)) ? 'week' : 'list';
+}
+
+/** What a class's line says before it is opened: `3 time slots · Next: Mon 4 Jan`. `tone` is 'warn'
+ *  while the class is not on the calendar. The day alone, never a time: one day's class can have been
+ *  moved to another time. `link`: said when an online time slot still needs its link. */
+export function classLineWords(entry) {
+  const live = entry.schedules.filter((s) => s.finished !== true);
+  const link = live.some((s) => onlineNeedsLink(s)) ? 'Online class · no link yet' : null;
+  if (entry.schedules.length === 0) return { text: 'No time slots yet', tone: 'warn', link };
+  if (live.length === 0) return { text: 'Its time slots have ended', tone: 'warn', link };
+  const slots = live.length === 1 ? '1 time slot' : `${String(live.length)} time slots`;
+  const next = live
+    .flatMap((s) => (Array.isArray(s.nextDates) ? s.nextDates : []))
+    .sort()
+    .at(0);
+  const day = dayHeading(next);
+  return { text: day === '' ? slots : `${slots} · Next: ${whole(day)}`, tone: null, link };
 }
 
 /** `21 – 27 Sep 2026`, `28 Sep – 4 Oct 2026`, or with both years when the week

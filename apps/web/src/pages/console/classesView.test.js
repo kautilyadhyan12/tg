@@ -21,12 +21,14 @@ import {
   CLASS_COLOUR_CHOICES,
   canManageSchedule,
   classDraft,
+  classLineWords,
   classProblem,
   classRequest,
   classSwatch,
   coachChoices,
   coachLine,
   emptyClassDraft,
+  openingView,
   peopleLine,
   placesLine,
   repeatDatesLine,
@@ -668,6 +670,42 @@ describe('the timetable as a whole', () => {
       }),
     ).toMatchObject({ timezone: 'Asia/Kolkata', clockFormat: '12h', horizonDays: 56 });
     expect(timetableLists({ clockFormat: 'roman' }).clockFormat).toBe('24h');
+  });
+});
+
+describe('which tab Classes opens on, and what a class’s line says (33d-ii)', () => {
+  const slotOf = (over = {}) => ({ finished: false, nextDates: ['2027-01-04', '2027-01-06'], online: false, onlineLink: null, ...over });
+  const cls = (...schedules) => ({ type: { name: 'Spin' }, schedules });
+
+  it('opens on the Calendar only once a class has a time slot that has not ended', () => {
+    const over = slotOf({ finished: true, nextDates: [] });
+    const cases = [
+      ['no class at all', { entries: [], archived: [] }, 'list'],
+      ['a class with no time slot', { entries: [cls()], archived: [] }, 'list'],
+      ['only an archived class', { entries: [], archived: [{ name: 'Old' }] }, 'list'],
+      ['a class whose only time slot has ended', { entries: [cls(over)], archived: [] }, 'list'],
+      ['a class with a time slot', { entries: [cls(slotOf())], archived: [] }, 'week'],
+      ['a time slot that starts next month, with no day written yet', { entries: [cls(slotOf({ nextDates: [] }))], archived: [] }, 'week'],
+      ['one with and one without', { entries: [cls(), cls(over, slotOf())], archived: [] }, 'week'],
+    ];
+    for (const [what, lists, view] of cases) expect(openingView(lists), what).toBe(view);
+  });
+
+  it('says how many time slots run and the next day of any of them, or that it is not on the calendar', () => {
+    const said = (entry) => {
+      const { text, tone, link } = classLineWords(entry);
+      return [text.replaceAll('\u00a0', ' '), tone, link];
+    };
+    expect(said(cls())).toEqual(['No time slots yet', 'warn', null]);
+    expect(said(cls(slotOf({ finished: true, nextDates: [] })))).toEqual(['Its time slots have ended', 'warn', null]);
+    expect(said(cls(slotOf()))).toEqual(['1 time slot · Next: Mon 4 Jan', null, null]);
+    // The earliest of them all, whichever time slot it is of; an ended one is not counted.
+    expect(said(cls(slotOf(), slotOf({ nextDates: ['2027-01-02'] }), slotOf({ finished: true, nextDates: [] })))).toEqual(['2 time slots · Next: Sat 2 Jan', null, null]);
+    expect(said(cls(slotOf({ nextDates: [] })))).toEqual(['1 time slot', null, null]);
+    // An online time slot nobody can join yet is said while the line is closed too.
+    expect(said(cls(slotOf({ online: true })))[2]).toBe('Online class · no link yet');
+    expect(said(cls(slotOf({ online: true, onlineLink: 'https://zoom.us/j/1' })))[2]).toBeNull();
+    expect(said(cls(slotOf(), slotOf({ online: true, finished: true })))[2]).toBeNull();
   });
 });
 

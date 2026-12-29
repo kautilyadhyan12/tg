@@ -565,6 +565,30 @@ describe('the box of who gets it', () => {
     expect(onBoxOpened).toHaveBeenCalledTimes(1);
   });
 
+  it('a button on another page leads to a name not set up yet: its question opens, once; one set up meanwhile is said (33d-ii)', async () => {
+    const TERM = type(3, { name: '3 Months', kind: 'one_time', termCount: 3 });
+    orgService.getMembershipTypes.mockResolvedValue({ data: listOf({ types: [TERM] }) });
+    orgService.getMembershipWords.mockResolvedValue(wordsOf([name({ word: 'Student' }), name({ word: 'Quarterly', people: 1 })]));
+    const onBoxOpened = vi.fn();
+    const at = (word, props = {}) => <MembershipTypesPanel org={ORG} readOnly={false} setUp={{ word }} onBoxOpened={onBoxOpened} {...props} />;
+    const { rerender } = render(at('Quarterly'));
+    await waitFor(() => expect(onBoxOpened).toHaveBeenCalledTimes(1));
+    const rowFor = (word) => [...document.querySelectorAll('[data-word-row]')].find((el) => el.getAttribute('data-word-row') === word);
+    await waitFor(() => expect(within(rowFor('Quarterly')).queryByRole('button', { name: /^Set up/ })).toBeNull());
+    expect(within(rowFor('Student')).getByRole('button', { name: /^Set up/ })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(at('Student'));
+    expect(onBoxOpened).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(at('Weekly'));
+    expect((await screen.findByRole('alert')).textContent).toBe('“Weekly” no longer needs setting up.');
+    cleanup();
+    // A business that can only read is led to the row, with nothing opened.
+    render(at('Quarterly', { readOnly: true }));
+    await waitFor(() => expect(onBoxOpened).toHaveBeenCalledTimes(3));
+    expect(within(rowFor('Quarterly')).getByRole('button', { name: /^Set up/ }).disabled).toBe(true);
+  });
+
   it('a gym that can only read is not told it can renew, and its button is off', async () => {
     const TERM = type(3, { name: '3 Months', kind: 'one_time', termCount: 3 });
     await open([TERM], [name({ word: '3 Month Plan', people: 8, link: { typeId: TERM.id, typeName: '3 Months', typeArchived: false, waiting: 0, again: 2, ownName: false } })], { readOnly: true });

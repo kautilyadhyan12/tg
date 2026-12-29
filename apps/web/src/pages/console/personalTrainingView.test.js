@@ -823,7 +823,10 @@ describe('came or no-show (17e-iv-b)', () => {
     expect(canGoEarlier(week)).toBe(true);
     expect(canGoEarlier({ ...week, from: '2026-09-09', to: '2026-09-15' })).toBe(false);
     expect(pastDaysNote(week)).toBeNull();
-    expect(pastDaysNote({ ...week, from: '2026-09-30', to: '2026-10-06' })).toBe('Days that have passed are shown so you can mark who came.');
+    const past = (appointments) => ({ ...week, from: '2026-10-05', to: '2026-10-11', days: [{ localDate: '2026-10-05', appointments }, { localDate: '2026-10-07', appointments: [{}] }] });
+    expect(pastDaysNote(past([{}]))).toBe('Days that have passed are shown so you can mark who came.');
+    // The week starts on Monday, so it nearly always holds a day gone by: with nobody on it, there is nobody to mark (33d-ii).
+    expect(pastDaysNote(past([]))).toBeNull();
   });
 });
 

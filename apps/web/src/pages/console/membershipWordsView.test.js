@@ -29,6 +29,7 @@ import {
   renewalsWaiting,
   startTicks,
   tieButton,
+  toGiveLines,
   typeTies,
   undoWords,
   withSetUpCount,
@@ -92,6 +93,13 @@ describe("the member list's names are part of the gym's one list of memberships"
     expect(typeTies(GOLD, [some])).toEqual([{ word: some, text: 'On your member list this is “Gold” · 42 people. 3 of them have never had it.', give: true, renew: false, first: false, undo: true, own: false }]);
     expect(tieButton(GOLD, typeTies(GOLD, [some])[0])).toEqual({ label: 'See who can get it', aria: 'See who with Gold on your member list can get Gold Monthly', main: false });
     expect(typeTies(GOLD, [counted({ waiting: 1 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 1 of them has never had it.');
+    // Fewer can be given it today than have never had it: the number Members and the bell say is said here too (33d-ii).
+    expect(typeTies(GOLD, [counted({ waiting: 6, toGive: 6 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it.');
+    expect(typeTies(GOLD, [counted({ waiting: 6, toGive: 2 })])[0].text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it. 2 of them can be given it now.');
+    const nobody = typeTies(GOLD, [counted({ waiting: 6, toGive: 0 })])[0];
+    expect(nobody.text).toBe('On your member list this is “Gold” · 42 people. 6 of them have never had it. None of them can be given it now.');
+    // Its button promises no giving: it opens the box that says who, and why not.
+    expect(tieButton(GOLD, nobody)).toMatchObject({ label: 'See why', main: false });
     // Nobody with the name has had it: they are offered it outright.
     const none = counted({ waiting: 42 });
     expect(typeTies(GOLD, [none])).toEqual([{ word: none, text: 'On your member list this is “Gold” · 42 people. They have never had it.', give: true, renew: false, first: true, undo: true, own: false }]);
@@ -205,8 +213,21 @@ describe("the member list's names are part of the gym's one list of memberships"
     const linked = (over) => name({ word: '3 Month Plan', people: 8, link: { typeId: TERM_ID, typeName: '3 Months', typeArchived: false, waiting: 0, again: 0, ownName: false, ...over } });
     // Nothing waits: nothing is said.
     expect(afterImportSteps([linked({})], WORDS)).toEqual([]);
-    // A name that is not set up is not nagged about here: the gym may keep its memberships elsewhere.
+    // A name that is not set up is not nagged about at a gym that sells none here: it may keep its memberships elsewhere.
     expect(afterImportSteps([name({ word: 'Silver' })], WORDS)).toEqual([]);
+    // At one that has set some up, it is said too, once for all such names (33d-ii).
+    expect(afterImportSteps([name({ word: 'Quarterly', people: 1 })], WORDS, [GOLD])).toEqual([
+      {
+        key: 'set-up',
+        typeId: null,
+        word: 'Quarterly',
+        text: '1 member has “Quarterly” on your member list, but it is not one of your memberships yet.',
+        button: 'Set up Quarterly',
+        ask: 'The owner can set it up on the Memberships page.',
+      },
+    ]);
+    // Nobody the box could give it to today: no step sends staff to a box that can do nothing.
+    expect(afterImportSteps([linked({ waiting: 4, toGive: 0 })], WORDS)).toEqual([]);
     expect(afterImportSteps([linked({ typeArchived: true, again: 2 })], WORDS)).toEqual([]);
     expect(afterImportSteps([linked({ again: 2 })], WORDS)).toEqual([
       {
@@ -224,7 +245,7 @@ describe("the member list's names are part of the gym's one list of memberships"
       ask: 'The owner can renew it on the Memberships page.',
     });
     // New people with a name that is set up.
-    expect(afterImportSteps([linked({ waiting: 3 })], WORDS)).toEqual([
+    expect(afterImportSteps([linked({ waiting: 5, toGive: 3 })], WORDS)).toEqual([
       {
         key: `give-${TERM_ID}-3 Month Plan`,
         typeId: TERM_ID,
@@ -235,7 +256,7 @@ describe("the member list's names are part of the gym's one list of memberships"
       },
     ]);
     // One name with renewals AND people who never had it opens one box: one step, which says both.
-    const both = afterImportSteps([linked({ waiting: 3, again: 2 }), name({ word: 'Gold Monthly', people: 4, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 1, again: 0 } })], WORDS);
+    const both = afterImportSteps([linked({ waiting: 3, toGive: 3, again: 2 }), name({ word: 'Gold Monthly', people: 4, sameName: { typeId: GOLD.id, typeName: 'Gold Monthly', waiting: 1, toGive: 1, again: 0 } })], WORDS);
     expect(both.map((s) => s.button)).toEqual(['See who can get it', 'Give them Gold Monthly']);
     expect(both[0].text).toBe("2 members' 3 Months memberships have ended, and your member list shows a later end date for them. 3 members have “3 Month Plan” on your member list and have not been given 3 Months yet.");
     expect(both[0].ask).toBe('The owner can do both on the Memberships page.');
@@ -244,13 +265,47 @@ describe("the member list's names are part of the gym's one list of memberships"
     expect(afterImportSteps([linked({ again: 2 })], { person: 'client', people: 'clients' })[0].text).toBe("2 clients' 3 Months memberships have ended, and your client list shows a later end date for them.");
   });
 
+  it('the line atop Members says every membership still to give, only to whom it can be given, and the names not set up yet (33d-ii)', () => {
+    const WORDS = { person: 'member', people: 'members' };
+    const T = (n) => `22222222-2222-4222-8222-0000000000${String(10 + n)}`;
+    const named = (word, n, over = {}) => name({ word, people: 9, sameName: { typeId: T(n), typeName: word, waiting: 2, toGive: 2, again: 0, ...over } });
+    // Everybody has it, or the ones who don't cannot be given it: no line, whatever else the list holds.
+    for (const words of [[], [named('Monthly', 1, { waiting: 0, toGive: 0 })], [named('Monthly', 1, { waiting: 6, toGive: 0 })], [counted({ typeArchived: true, waiting: 3, toGive: 0 })]]) {
+      expect(toGiveLines(words, [GOLD], WORDS), JSON.stringify(words)).toBeNull();
+    }
+    // Each membership has its own sentence and button, not only the first.
+    expect(toGiveLines([named('Monthly', 1), named('Annual', 2, { toGive: 1 }), named('Weekly', 3, { waiting: 0, toGive: 0 })], [GOLD], WORDS)).toEqual([
+      { key: `give-${T(1)}-Monthly`, typeId: T(1), word: 'Monthly', text: '2 members have Monthly on your member list, but it is not on their pages yet.', button: 'Give them Monthly', ask: 'The owner can give it to them on the Memberships page.' },
+      { key: `give-${T(2)}-Annual`, typeId: T(2), word: 'Annual', text: '1 member has Annual on your member list, but it is not on their page yet.', button: 'Give them Annual', ask: 'The owner can give it to them on the Memberships page.' },
+    ]);
+    // Somebody to renew under the same name is the renewals' own sign; those to give are still said here.
+    expect(toGiveLines([named('Monthly', 1, { again: 4 })], [GOLD], WORDS)).toHaveLength(1);
+    // Many: two said, the rest counted in one, so the line never pushes the list off the page.
+    const many = toGiveLines([1, 2, 3, 4, 5].map((n) => named(`Plan ${String(n)}`, n)), [GOLD], WORDS);
+    expect(many.map((l) => l.text)).toEqual([
+      '2 members have Plan 1 on your member list, but it is not on their pages yet.',
+      '2 members have Plan 2 on your member list, but it is not on their pages yet.',
+      '6 members on your member list have 3 other memberships that are not on their pages yet.',
+    ]);
+    expect(many[2]).toMatchObject({ button: 'See them all', all: true, typeId: null });
+    expect(toGiveLines([1, 2, 3].map((n) => named(`Plan ${String(n)}`, n)), [GOLD], WORDS).map((l) => l.button)).toEqual(['Give them Plan 1', 'Give them Plan 2', 'Give them Plan 3']);
+    // The names not set up: one line for all of them, after the rest, and none at a business that sells none here.
+    const quarterly = name({ word: 'Quarterly', people: 1 });
+    expect(toGiveLines([quarterly], [], WORDS)).toBeNull();
+    expect(toGiveLines([named('Monthly', 1), quarterly], [GOLD], WORDS).map((l) => l.button)).toEqual(['Give them Monthly', 'Set up Quarterly']);
+    expect(toGiveLines([quarterly, name({ word: 'Student' })], [GOLD], WORDS)[0]).toMatchObject({ word: null, text: '“Quarterly” and “Student” on your member list are not set up as memberships yet.', button: 'Set them up' });
+    expect(toGiveLines([quarterly, name({ word: 'Student' }), name({ word: 'Staff' }), name({ word: 'Comp' })], [GOLD], WORDS)[0].text).toBe('“Quarterly”, “Student” and 2 more on your member list are not set up as memberships yet.');
+    // A studio's own word for its people.
+    expect(toGiveLines([named('Monthly', 1)], [GOLD], { person: 'client', people: 'clients' })[0].text).toBe('2 clients have Monthly on your client list, but it is not on their pages yet.');
+  });
+
   it('the sign atop Members names only renewals that wait, one a membership, in the gym\'s own word for its people', () => {
     const TERM_ID = '22222222-2222-4222-8222-000000000003';
     const WORDS = { person: 'member', people: 'members' };
     const linked = (over) => name({ word: '3 Month Plan', people: 8, link: { typeId: TERM_ID, typeName: '3 Months', typeArchived: false, waiting: 0, again: 0, ownName: false, ...over } });
     expect(renewalsWaiting([], WORDS)).toEqual([]);
     expect(renewalsWaiting([linked({})], WORDS)).toEqual([]);
-    // People who never had it may have been left out on purpose: no standing sign for them alone.
+    // People who never had it are no renewal: their own line says them (`toGiveLines`).
     expect(renewalsWaiting([linked({ waiting: 5 })], WORDS)).toEqual([]);
     expect(renewalsWaiting([name({ word: 'Silver' })], WORDS)).toEqual([]);
     expect(renewalsWaiting([linked({ typeArchived: true, again: 2 })], WORDS)).toEqual([]);

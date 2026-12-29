@@ -226,6 +226,81 @@ describe('the sign while a renewal waits', () => {
   });
 });
 
+// 33d-ii: somebody who pressed Done on the import's last screen reads here what is still to do.
+describe('the line while a membership on the list is not on somebody’s page', () => {
+  const MONTHLY = '55555555-5555-4555-8555-555555555501';
+  const ANNUAL = '55555555-5555-4555-8555-555555555502';
+  const own = (typeId, typeName, toGive, over = {}) => ({ word: typeName, people: 3, link: null, sameName: { typeId, typeName, waiting: toGive, toGive, again: 0, ...over } });
+  const OWNER = { name: 'Iron House', slug: 'iron-house', orgType: 'gym', staffRole: 'owner' };
+  const reads = (words) => orgService.getMembershipWords.mockResolvedValue({ data: { words, types: [{ id: MONTHLY, name: 'Monthly' }] } });
+  const drawFor = (gym, props = {}) =>
+    render(
+      <MemoryRouter>
+        <MemberListPanel gymId={GYM} gym={gym} words={WORDS} readOnly={false} refreshKey={0} {...props} />
+      </MemoryRouter>,
+    );
+
+  it('THE WORST THING: with everybody given, or nobody who can be, there is no line', async () => {
+    for (const words of [[own(MONTHLY, 'Monthly', 0)], [own(MONTHLY, 'Monthly', 0, { waiting: 4 })]]) {
+      reads(words);
+      drawFor(OWNER);
+      await screen.findAllByTestId('list-row');
+      await waitFor(() => expect(orgService.getMembershipWords).toHaveBeenCalled());
+      expect(screen.queryByTestId('give-sign')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('says each membership, not only the first, and each button opens its own box; given, it goes', async () => {
+    reads([own(MONTHLY, 'Monthly', 2), own(ANNUAL, 'Annual', 1), { word: 'Quarterly', people: 1, link: null, sameName: null }]);
+    const { rerender } = drawFor(OWNER);
+    const sign = within(await screen.findByTestId('give-sign'));
+    expect(sign.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '2 members have Monthly on your member list, but it is not on their pages yet.Give them Monthly',
+      '1 member has Annual on your member list, but it is not on their page yet.Give them Annual',
+      '1 member has “Quarterly” on your member list, but it is not one of your memberships yet.Set up Quarterly',
+    ]);
+    expect(sign.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      `/console/iron-house/memberships?give=${MONTHLY}&name=Monthly`,
+      `/console/iron-house/memberships?give=${ANNUAL}&name=Annual`,
+      '/console/iron-house/memberships?setup=1&name=Quarterly',
+    ]);
+    reads([own(MONTHLY, 'Monthly', 0), own(ANNUAL, 'Annual', 0)]);
+    rerender(
+      <MemoryRouter>
+        <MemberListPanel gymId={GYM} gym={OWNER} words={WORDS} readOnly={false} refreshKey={1} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.queryByTestId('give-sign')).toBeNull());
+  });
+
+  it('somebody who may not open Memberships reads who can; a gym that can only read sees no button it cannot use', async () => {
+    reads([own(MONTHLY, 'Monthly', 2)]);
+    drawFor({ ...OWNER, staffRole: 'trainer', privileges: ['members.confirm'] });
+    let sign = within(await screen.findByTestId('give-sign'));
+    expect(sign.getByText('2 members have Monthly on your member list, but it is not on their pages yet. The owner can give it to them on the Memberships page.')).toBeTruthy();
+    expect(sign.queryByRole('link')).toBeNull();
+    cleanup();
+    drawFor(OWNER, { readOnly: true });
+    sign = within(await screen.findByTestId('give-sign'));
+    expect(sign.getByText('2 members have Monthly on your member list, but it is not on their pages yet.')).toBeTruthy();
+    expect(sign.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('the end of the first hundred', () => {
+  it('beside Load more, how many of how many are shown; with everybody drawn, neither', async () => {
+    orgService.getMemberListEntries.mockResolvedValueOnce(pageOf([entry('Ada Lovelace'), entry('Bea Hart')], 1183, 'next'));
+    draw();
+    const end = within(await screen.findByTestId('load-more'));
+    expect(end.getByText('Showing 2 of 1,183')).toBeTruthy();
+    orgService.getMemberListEntries.mockResolvedValueOnce(pageOf([entry('Cal Reid')], 3));
+    fireEvent.click(end.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(screen.queryByTestId('load-more')).toBeNull());
+    expect(names()).toHaveLength(3);
+  });
+});
+
 // 5b-v-c's worst thing (spec Part 3 §18.10): staff open one person, then another, and the
 // first one's late answer lands on the second one's page, or a button acts on the first.
 describe("the worst thing on a person's page: two people opened one after the other", () => {

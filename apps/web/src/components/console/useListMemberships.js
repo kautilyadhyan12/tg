@@ -11,6 +11,8 @@ import { againWords, doneWords, undoWords } from '../../pages/console/membership
  *  added, renamed or archived is never shown as it was. */
 export function useListMemberships(gymId, types) {
   const [words, setWords] = useState([]);
+  // Whether the names have been read at all, so "none" is never said before they have.
+  const [read, setRead] = useState(false);
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -23,11 +25,15 @@ export function useListMemberships(gymId, types) {
       orgService
         .getMembershipWords(gymId)
         .then((res) => {
-          if (isLive()) setWords(res.data.words);
+          if (!isLive()) return;
+          setWords(res.data.words);
+          setRead(true);
         })
         // Somebody without the tick to open a member's page sees the price list alone.
         .catch(() => {
-          if (isLive()) setWords([]);
+          if (!isLive()) return;
+          setWords([]);
+          setRead(true);
         }),
     [gymId],
   );
@@ -115,5 +121,5 @@ export function useListMemberships(gymId, types) {
     setError(null);
   };
 
-  return { words, preview, busy, error, done, at, open, give, undo, closeBox };
+  return { words, read, preview, busy, error, done, at, open, give, undo, closeBox };
 }

@@ -618,6 +618,7 @@ async function readWeekOr404(
     today: row.today,
     weekStart: row.weekStart,
     lastWeekStart: row.lastWeekStart,
+    nextClassDay: row.nextClassDay,
     sessions: row.sessions.map((s) => ({
       id: s.id,
       classTypeId: s.classTypeId,

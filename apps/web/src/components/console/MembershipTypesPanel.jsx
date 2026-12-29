@@ -73,6 +73,10 @@ import ChoiceCards from './ChoiceCards';
 import { ConfirmInline, ConsoleFailed, ConsoleLoading } from './ConsoleStates';
 import { StepsPage } from './ConsoleBoxes';
 import CountInput from './CountInput';
+import LineSearch from './LineSearch';
+import OpenLine from './OpenLine';
+import { SEARCH_PAST, lineMatches } from './lineMatches';
+import { useOpenLines } from './useOpenLines';
 import PickList from './PickList';
 import TickLine from './TickLine';
 import BillSettingsCard from './BillSettingsCard';
@@ -791,44 +795,76 @@ function RowNote({ error, done }) {
   );
 }
 
+/** One membership, a line that opens for everything it says (33d-ii): its name, kind, price, Edit
+ *  and Archive are on the line; what somebody has to do about it (the member list's people, what
+ *  the last press did, the question an Archive asks) shows whether it is open or not. */
 /** `form`: this type's own form while it is being changed, or null. `box`: the box of
  *  who gets this type, while it is open. `note`: what the last press about this type did. */
 // `agreementLine`: which of the business's agreements it is signed with, once it has more than
 // one (18u-ii-a); `agreementTo`: Settings, for whoever may open it there.
-function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLine = null, agreementTo = null, sell = null, readOnly, busy, formOpen, ties, note = null, onEdit, onArchive, onGive, onUndo }) {
+function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLine = null, agreementTo = null, sell = null, readOnly, busy, formOpen, ties, note = null, open, onToggle, onEdit, onArchive, onGive, onUndo }) {
   const [asking, setAsking] = useState(false);
+  const inside = useId();
   // Sold in the app (18k-i): the tag while members can buy it; while Square still has to be set up, why not, and the
   // button to that place for whoever may.
   const sold = sell === null ? null : soldInAppWords(type, readOnly ? 'no_plan' : sell.state, orgWords(orgType).it);
   // No plan with us is not Square's to fix: its sentence stands alone (the page says why at the top).
   const fix = sold?.line && !readOnly ? sellInAppHint(sell.state, sell.canConnect).button : null;
   const price = priceParts(type);
+  // The kind and where it is sold are plain words: nothing here needs attention.
+  const said = [
+    kindTag(type),
+    // Ticked to sell in the app and not on sale: said on the line, with why, and the button to put it right, inside.
+    ...(sold?.tag ? [sold.tag] : sold?.line ? [NOT_ON_SALE] : []),
+    // Ticked in Your website (Q1): on it, with Join, only while the website is live and shows Memberships (Q3).
+    ...(type.shownOnPage === true && type.archivedAt === null ? [website === 'live' ? 'On your website' : 'Ticked for your website'] : []),
+  ];
   return (
-    <li className="c-item" data-testid="membership-type-row" data-type-row={type.id}>
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
-        <div className="flex flex-col gap-1 min-w-0 md:flex-1">
-          {/* The kind and "Sold in the app" are plain words: nothing here needs attention. */}
-          <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="c-s15 c-w6 c-t1 break-words min-w-0">{type.name}</span>
-            <span className="c-s14 c-t2">{kindTag(type)}</span>
-            {sold?.tag ? (
-              <>
-                <span className="c-s14 c-t2" aria-hidden="true">
-                  ·
-                </span>
-                <span className="c-s14 c-t2">{sold.tag}</span>
-              </>
-            ) : null}
-            {/* Ticked in Your website (Q1): on it, with Join, only while the website is live and shows Memberships (Q3). */}
-            {type.shownOnPage === true && type.archivedAt === null ? (
-              <>
-                <span className="c-s14 c-t2" aria-hidden="true">
-                  ·
-                </span>
-                <span className="c-s14 c-t2">{website === 'live' ? 'On your website' : 'Ticked for your website'}</span>
-              </>
-            ) : null}
-          </p>
+    <li className="c-item c-item-line" data-testid="membership-type-row" data-type-row={type.id}>
+      <OpenLine
+        open={open}
+        onToggle={onToggle}
+        panelId={inside}
+        name={type.name}
+        sub={said.map((words, i) => (
+          <span key={words}>
+            {i > 0 ? <span aria-hidden="true"> · </span> : null}
+            <span>{words}</span>
+          </span>
+        ))}
+        side={
+          <>
+            <div className="flex flex-col md:items-end md:text-right">
+              <span className="c-s15 c-w6 c-t1 c-num">{price.price}</span>
+              {price.detail !== null ? <span className="c-s14 c-t2">{price.detail}</span> : null}
+            </div>
+            {asking ? null : (
+              <div className="flex flex-wrap gap-2 md:justify-end">
+                <button
+                  type="button"
+                  disabled={readOnly || busy || formOpen}
+                  onClick={() => onEdit(type)}
+                  aria-label={`Edit ${type.name}`}
+                  className="c-btn c-btn-s c-btn-sm"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  disabled={readOnly || busy || formOpen}
+                  onClick={() => setAsking(true)}
+                  aria-label={`Archive ${type.name}`}
+                  className="c-btn c-btn-s c-btn-sm"
+                >
+                  Archive
+                </button>
+              </div>
+            )}
+          </>
+        }
+      />
+      <div id={inside} hidden={!open}>
+        <div className="c-oline-in">
           {type.description ? <p className="c-s14 c-t2 m-0 break-words">{type.description}</p> : null}
           {joiningFeeLine(type) !== null ? <p className="c-s14 c-t2 m-0">{joiningFeeLine(type)}</p> : null}
           {contractLine(type) !== null ? <p className="c-s14 c-t2 m-0">{contractLine(type)}</p> : null}
@@ -857,34 +893,6 @@ function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLin
             </div>
           ) : null}
         </div>
-        <div className="flex flex-col gap-2 flex-shrink-0 md:items-end md:text-right">
-          <div className="flex flex-col">
-            <span className="c-h3">{price.price}</span>
-            {price.detail !== null ? <span className="c-s14 c-t2">{price.detail}</span> : null}
-          </div>
-          {asking ? null : (
-          <div className="flex flex-wrap gap-2 md:justify-end">
-            <button
-              type="button"
-              disabled={readOnly || busy || formOpen}
-              onClick={() => onEdit(type)}
-              aria-label={`Edit ${type.name}`}
-              className="c-btn c-btn-s c-btn-sm"
-            >
-              Edit
-            </button>
-            <button
-              type="button"
-              disabled={readOnly || busy || formOpen}
-              onClick={() => setAsking(true)}
-              aria-label={`Archive ${type.name}`}
-              className="c-btn c-btn-s c-btn-sm"
-            >
-              Archive
-            </button>
-          </div>
-          )}
-        </div>
       </div>
       <TypeTies type={type} ties={ties} off={readOnly || busy || formOpen} busy={busy} onGive={onGive} onUndo={onUndo} />
       {note !== null ? <RowNote error={note.error} done={note.done} /> : null}
@@ -904,6 +912,9 @@ function TypeRow({ type, orgType, website = 'live', taxLine = null, agreementLin
     </li>
   );
 }
+
+/** On the line of a membership ticked to sell in the app that members cannot buy yet. */
+const NOT_ON_SALE = 'Not on sale in the app yet';
 
 /** What the last press did, or why it failed, brought into view: the row that was pressed
  *  may be a long way up the page. */
@@ -967,7 +978,9 @@ export function WebsiteNotShowing({ website, ticked, to }) {
   );
 }
 
-export default function MembershipTypesPanel({ org, readOnly, openBox = null, onBoxOpened, section = null, typePage = null }) {
+/** `setUp`: a button on another page led to the member list's names that are not set up yet:
+ *  `{ word }`, the name whose Set up opens, or null for the whole list of them. */
+export default function MembershipTypesPanel({ org, readOnly, openBox = null, setUp = null, onBoxOpened, section = null, typePage = null }) {
   const gymId = org.id;
   const tabsId = useId();
   const asked = { key: section?.key ?? null, tab: section?.tab ?? 'price' };
@@ -987,6 +1000,10 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
   const [savedNote, setSavedNote] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [showArchived, setShowArchived] = useState(false);
+  // The lines that are open, and what is typed in the search over them. Kept here, so a line is as it
+  // was when a membership's own page closes.
+  const lines = useOpenLines();
+  const [query, setQuery] = useState('');
   // The name from the member list the form was opened for, and the name whose
   // "Set up" question is open.
   const [draftWord, setDraftWord] = useState(null);
@@ -1090,6 +1107,28 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openBox, list, readOnly]);
 
+  // Led here to set a name up (33d-ii): its row in view with the question open, once its names are read.
+  const ledSetUp = useRef(false);
+  const waitingNames = notSetUp(fromList.words);
+  const namesRead = fromList.read;
+  useEffect(() => {
+    if (setUp === null || ledSetUp.current || list === null || !namesRead) return;
+    ledSetUp.current = true;
+    const row = setUp.word === null ? waitingNames[0] : waitingNames.find((w) => w.word === setUp.word);
+    // Set up meanwhile, or gone from the list: said, never a page that does nothing.
+    if (row === undefined) void Promise.resolve().then(() => setActionError(setUp.word === null ? 'Every membership on your member list is set up.' : `“${setUp.word}” no longer needs setting up.`));
+    else {
+      if (setUp.word !== null && !readOnly && row.link === null && list.types.length > 0) void Promise.resolve().then(() => setChoosing(row.word));
+      const place = [...document.querySelectorAll('[data-word-row]')].find((el) => el.getAttribute('data-word-row') === row.word) ?? null;
+      if (place !== null && typeof place.scrollIntoView === 'function') place.scrollIntoView({ block: 'center' });
+      const button = place?.querySelector('button') ?? null;
+      if (button !== null && !button.disabled) button.focus({ preventScroll: true });
+    }
+    onBoxOpened?.();
+    // Once: `ledSetUp` holds it, whatever the page draws again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setUp, list, namesRead]);
+
   // Who gets a type is asked in a box in the middle; what the last press did is said in that
   // type's row while it is on the page, and under the list otherwise.
   const liveIds = (list?.types ?? []).map((t) => t.id);
@@ -1125,6 +1164,8 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     const made = draft.id === null ? saved.types.find((t) => !had.has(t.id)) : undefined;
     // Back on the price list at the type's own row, where what happened is said.
     if (made !== undefined) backTo.current = { type: made.id };
+    // Its line has to be on the page to say so: a search it does not answer is cleared.
+    if (!lineMatches([body.name, body.description], query)) setQuery('');
     closeForm();
     if (draft.id !== null) setSavedNote({ typeId: draft.id, text: body.raise !== undefined ? raisedNote(saved.raised ?? 0, body.raise.noticeDays) : 'Saved.' });
     else if (forWord === null && made !== undefined) setSavedNote({ typeId: made.id, text: 'Added to your price list.' });
@@ -1254,6 +1295,11 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     />
   ) : null;
   const summary = withSetUpCount(typesSummary(list), fromList.words);
+  const noteOf = (type) =>
+    noteRow === type.id ? { error: fromList.error, done: fromList.done } : savedNote?.typeId === type.id ? { error: savedNote.error ?? null, done: savedNote.text } : null;
+  const searchable = (list?.types.length ?? 0) > SEARCH_PAST;
+  // A line with something to say about the last press stays, whatever is typed.
+  const shownTypes = (list?.types ?? []).filter((t) => !searchable || lineMatches([t.name, t.description, kindTag(t)], query) || noteOf(t) !== null);
   // The country is a box in Settings' details section ("Gym details", "Studio details"),
   // for whoever may change them: its button opens Settings there, at that box.
   const countryTo = placeFor(org.slug, viewerPrivileges(org), 'country');
@@ -1351,9 +1397,19 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
               {summary ? <span className="c-s14 c-t3">{summary}</span> : null}
             </div>
             <WebsiteNotShowing website={list.website ?? 'live'} ticked={list.types.some((t) => t.shownOnPage === true)} to={websiteTo} />
-            {list.types.length > 0 ? (
-              <ul className="c-items px-4 pb-4 md:px-6 md:pb-6">
-                {list.types.map((type) => (
+            {searchable ? (
+              <div className="px-4 pb-4 md:px-6">
+                <LineSearch label="Search your memberships" value={query} onChange={setQuery} />
+              </div>
+            ) : null}
+            {searchable && shownTypes.length === 0 ? (
+              <p className="c-s15 c-t2 m-0 px-5 pb-5 md:px-6 md:pb-6" role="status">
+                No memberships match.
+              </p>
+            ) : null}
+            {shownTypes.length > 0 ? (
+              <ul className="c-items c-items-in">
+                {shownTypes.map((type) => (
                   <TypeRow
                     key={type.id}
                     type={type}
@@ -1367,7 +1423,9 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
                     busy={anyBusy}
                     formOpen={locked}
                     ties={typeTies(type, fromList.words, !readOnly)}
-                    note={noteRow === type.id ? { error: fromList.error, done: fromList.done } : savedNote?.typeId === type.id ? { error: savedNote.error ?? null, done: savedNote.text } : null}
+                    note={noteOf(type)}
+                    open={lines.isOpen(type.id, list.types.length)}
+                    onToggle={() => lines.setOpen(type.id, !lines.isOpen(type.id, list.types.length))}
                     onGive={(word, t) => void fromList.open(word.word, t.id)}
                     onUndo={(word) => void fromList.undo(word)}
                     onEdit={(t) => startDraft(draftFromType(t))}
@@ -1378,7 +1436,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
                   />
                 ))}
               </ul>
-            ) : (
+            ) : list.types.length > 0 ? null : (
               <p className="c-s15 c-t2 m-0 px-5 pb-5 md:px-6 md:pb-6" style={{ maxWidth: 640 }}>
                 You haven&apos;t added anything yet. Add each thing you sell, with your own name and price: a monthly
                 membership, a 10-class pack, a day pass, a free trial week.
@@ -1387,7 +1445,7 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
           </section>
 
           <NotSetUp
-            rows={notSetUp(fromList.words)}
+            rows={waitingNames}
             types={list.types}
             canCreate={list.currency !== null && canAddType(list)}
             off={readOnly || anyBusy || locked}
