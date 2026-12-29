@@ -35,7 +35,7 @@ function TrialBox({ business, onChanged, onClose, onShut }) {
       onChanged(await adminService.setTrialDay(business.id, { lastDay: picked, seen: again ? null : business.plan.lastDay }), again);
     } catch (err) {
       if (isDoorShut(err)) onShut();
-      setProblem(errorText(err, "We couldn't reach the server, so we don't know if that saved. Press it again: it is safe to press twice."));
+      setProblem(errorText(err, "That didn't save. Please try again."));
       setBusy(false);
     }
   };

@@ -37,7 +37,7 @@ function usePress() {
     }
   };
 }
-const LOST = "We couldn't reach the server. Please try again.";
+const FAILED = "That didn't work. Please try again.";
 
 /** What a press made: the codes, to copy now. */
 function Made({ codes, line, onDone }) {
@@ -85,7 +85,7 @@ function LongerTrial({ onMade, onShut }) {
       setMade({ codes: answer.codes, days: whole(days), until: answer.usableUntil });
     } catch (err) {
       if (isDoorShut(err)) onShut();
-      setProblem(errorText(err, LOST));
+      setProblem(errorText(err, FAILED));
     } finally {
       setBusy(false);
       onMade();
@@ -158,7 +158,7 @@ function SecondTrial({ onMade, onShut }) {
       setMade({ ...answer, email: email.trim() });
     } catch (err) {
       if (isDoorShut(err)) onShut();
-      setProblem(errorText(err, LOST));
+      setProblem(errorText(err, FAILED));
     } finally {
       setBusy(false);
       onMade();
@@ -216,7 +216,7 @@ function CodeRow({ code, onChanged, onShut }) {
       setAsking(false);
     } catch (err) {
       if (isDoorShut(err)) onShut();
-      setProblem(errorText(err, LOST));
+      setProblem(errorText(err, FAILED));
     } finally {
       setBusy(false);
     }
