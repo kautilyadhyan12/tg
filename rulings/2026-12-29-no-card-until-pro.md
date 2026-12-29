@@ -51,8 +51,15 @@ What was done, the plan for 63h and the six faults Kd named: `handoff/2026-12-29
   Google's yes is offered only where their own written rule allows it; "other apps do it" is not that.
 - 2026-12-29 · **63h is one job: the 20 free exercises and the Library's order together** (Kd: *"yes to all"*), on Opus
   5.6 xhigh.
-- 2026-12-29 · **Six faults Kd named the same day** are on ROADMAP as 39f, 21o, 62e and 21p; his "cant reach the server"
-  in the store's app and the new badges wait for his answers (the handoff has each one's cause as found).
-- 2026-12-29 · **All five jobs are built in feature folder 1, not in the folders whose lists their pages are on** (Kd,
+- 2026-12-29 · **Six faults Kd named the same day:** four are ROADMAP 21o, one job; his "cant reach the server" in the
+  store's app waits for the pages' names; the badges are item 45, below (the handoff has each one's cause as found).
+- 2026-12-29 · **All of these jobs are built in feature folder 1, not in the folders whose lists their pages are on** (Kd,
   shown them across three folders: *"instaed of giving these jobs scattered everytwhere needs to build them here"*). For
-  these five it replaces "a terminal never takes another folder's job" (CLAUDE.md §8).
+  these jobs it replaces "a terminal never takes another folder's job" (CLAUDE.md §8).
+- 2026-12-29 · **The order in feature folder 1: the four faults as one job (21o), then 63h, then the badges** (Kd: *"save
+  theses things i will start in a new terminal and say build the next thing after the two job you mentioned the badges jobs
+  need to be done"*). *The terminal's own, his to overrule:* they come before 21n-i, which was that folder's next job.
+- 2026-12-29 · **The rewards rules of 2026-12-23 are to be built: ROADMAP item 45** (the same words; earlier that day:
+  *"some new badges job was planned was it not done ? not showing in the app"*). He has named them, as
+  `rulings/2026-12-24-44-places-redesign-plan.md` left it to him (marked there). *The terminal's own, his to overrule:* two
+  jobs, the server's rules first (a rule that thresholds, with its review), then the phone's pages and medals (a screen job).

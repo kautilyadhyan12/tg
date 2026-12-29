@@ -29,7 +29,8 @@
 - **Shown and not chosen:** nine no-equipment exercises that would make "15 of 20" (push-ups 2,928,475 · crunches 659,540 ·
   sit-ups 645,823 · jumping-jack 227,062 · lunge 193,244 · burpees 181,740 · russian-twist 167,464 · lying-leg-raise 164,010
   · glute-bridge 163,297); Kd chose 6 and 14 of what exists.
-- **The six faults, each as found in the code that day:**
+- **The six faults, each as found in the code that day** (1, 2, 3 and 5 are ROADMAP 21o, ONE job; the numbers 39f, 62e and
+  21p below were folded into it the same day):
   1. **39f, no Share where a run is saved.** Share is drawn only on the Running tab's "is saved." line, once the server has
      the run (`RunningTab.tsx`, the `savedRow`), and on the run's own page. A workout's `Summary.tsx` shows Share on the same
      page once it is saved, camera or by hand, so only the run is at fault.
@@ -46,4 +47,13 @@
   6. **New badges: never asked to be built.** The rules for points, badges and the streak were passed on paper on
      2026-12-23 (feature folder 2's `reviews/2026-12-23-rewards/rules.md`) and recorded as Kd's to name
      (`rulings/2026-12-24-44-places-redesign-plan.md`). Kd was asked whether to build them now.
-- **Open:** Kd's answers to faults 4 and 6. **Next:** all five in feature folder 1 (Kd), each started by name.
+- **Open:** Kd's answers to faults 4 and 6. **Next, in feature folder 1, at "build the next thing" (Kd):** 21o (the four faults, one
+  screen job, Opus 5.6 high) → 63h → 45a → 45b, then 21n-i as before.
+- **Item 45, the rewards, redone.** The rules Kd passed on paper are feature folder 2's `reviews/2026-12-23-rewards/rules.md`:
+  21 badges in up to four stages, the streak in weeks with its freezes, the points table, the screens and words that change,
+  and what the builder must know. Beside it: `badges-1` to `badges-3` (the shelves, a badge, an upgrade), `medals_new.py` and
+  `medals/` (72 new pictures; what they add to the app's size is not measured), and `rewards-1` to `rewards-3` (the Dashboard,
+  after a workout, notifications), which were drawn and NOT passed: 45b shows Kd those before building them. Open inside the
+  rules, his at the build: whether the planned days are ringed or only counted, and a shortest workout that earns points (not
+  checked). The worst thing, its first tests: a badge or level shown that was not earned, one taken away, or a reward for
+  training with no rest or for eating too little.
