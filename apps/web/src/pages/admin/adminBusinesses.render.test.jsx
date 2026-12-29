@@ -200,7 +200,7 @@ describe('Free trial codes, at the top of Businesses', () => {
     expect(adminService.makeSecondTrialCode.mock.calls[0][0]).toMatchObject({ email: 'omar@example.com', note: 'Zen Yoga' });
     expect(adminService.setTrialDay).not.toHaveBeenCalled();
     // The list at the top is read again, so the code is there.
-    expect(adminService.trialCodes).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(adminService.trialCodes).toHaveBeenCalledTimes(1), SLOW);
     fireEvent.click(screen.getByRole('button', { name: "Start Fit Hub's free trial again" }));
     expect(screen.queryByRole('button', { name: 'Make a code for this owner' })).toBeNull();
   });

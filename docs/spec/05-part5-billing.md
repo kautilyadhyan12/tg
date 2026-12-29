@@ -477,7 +477,7 @@ history intact.
 are kept for their reasons). Kd makes codes on his admin page, for businesses only. A code for a longer first free trial (16 to
 365 days, a note, a last day to use it) works once, for whichever business types it where it starts its free trial or chooses its
 plan; it never gives a second one. A second-trial code is for one owner's email address: 15 days, used within 14. Both are rows of
-`second_trial_codes`, kept only as hashes; the trial is an ordinary free trial (`provider` 'none', 5 photo scans a member for the
+`second_trial_codes`, looked up by hash and kept locked until used, so that his page can show and copy an unused one; the trial is an ordinary free trial (`provider` 'none', 5 photo scans a member for the
 whole of it), and the check on a business's first people leaves it alone. On the same page Kd moves a running free trial's last
 day, or starts one again that ended and never paid (`subscriptions.trial_given_at`). Nobody is emailed, and a business that has
 paid for a plan is never touched. A payment made in a provider's test mode is kept as one (`subscriptions.sandbox`) and never
