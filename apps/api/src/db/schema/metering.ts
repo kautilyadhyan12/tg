@@ -47,7 +47,7 @@ export const apiCostEvents = pgTable(
 
 /** EMPTY, AND READ BY NOTHING since migration 0303 (ROADMAP Stage 2 item 14c; Kd, 2026-12-29: everybody has what their plan
  *  gives): Kd's own numbers of meal scans and route plans a day (0226). It is here only because the version of the server
- *  before 0303 reads it while an update runs; 14d's migration drops it, and with it its lines in `privacy/`. */
+ *  before 0303 reads it during an update; 14d's migration drops it, and with it its lines in `privacy/`. */
 export const usageLimits = pgTable(
   "usage_limits",
   {
