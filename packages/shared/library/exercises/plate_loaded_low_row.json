@@ -1,0 +1,296 @@
+{
+  "id": "plate_loaded_low_row",
+  "status": "live",
+  "kind": "strength",
+  "level": "beginner",
+  "muscles": {
+    "main": [
+      "lats",
+      "rhomboids",
+      "middle_traps",
+      "lower_traps",
+      "teres_major"
+    ],
+    "also": [
+      "rear_delts",
+      "biceps",
+      "brachialis",
+      "brachioradialis",
+      "forearm_flexors"
+    ],
+    "steady": [
+      "abs",
+      "obliques",
+      "transverse_abdominis",
+      "glute_max",
+      "lower_back"
+    ]
+  },
+  "equipment": [
+    "machine"
+  ],
+  "set": {
+    "measuredIn": "reps",
+    "weight": "usually",
+    "eachSide": false,
+    "start": {
+      "sets": 3,
+      "reps": 12
+    }
+  },
+  "energy": {
+    "compendium": "02054"
+  },
+  "text": {
+    "en": {
+      "name": "Plate-Loaded Low Row",
+      "otherNames": [
+        "Low row machine",
+        "Seated plate-loaded low row",
+        "Chest-supported low row"
+      ],
+      "about": "You sit at a machine with your chest on a pad and pull two handles back to your ribs. The pad holds your body still, so your lower back does much less and your upper back does the work.",
+      "steps": [
+        "Put the same weight on each side. Begin lighter than you think you need.",
+        "Set the seat so that your hands finish beside your lower ribs when you pull.",
+        "Set the chest pad so that you can just reach the handles with straight arms and your chest on the pad.",
+        "Sit tall with your chest on the pad, your feet flat and your shoulders down. Take the handles.",
+        "Breathe out, pull your shoulder blades back and drive your elbows back until your hands reach your lower ribs.",
+        "Squeeze your shoulder blades together for a second. Keep your chest on the pad.",
+        "Breathe in and let the handles go back slowly, for 2 to 3 seconds, until your arms are straight."
+      ],
+      "mistakes": [
+        {
+          "id": "chest_off_pad",
+          "says": "Chest comes off the pad to pull further, which brings your lower back in. Stay against it and use less weight."
+        },
+        {
+          "id": "seat_height",
+          "says": "Seat too high or too low, so your arms or the top of your shoulders do the work. Set it so your hands finish by your lower ribs."
+        },
+        {
+          "id": "shoulders_shrug",
+          "says": "Shoulders lift towards your ears, so the top of your shoulders does the work instead of your back. Keep them down."
+        },
+        {
+          "id": "uses_momentum",
+          "says": "Yanking or jerking the handles. Start each pull smoothly and stay in control."
+        },
+        {
+          "id": "pulls_with_arm",
+          "says": "Pulling with your arms only, so your biceps tire before your back. Pull your shoulder blades back first."
+        },
+        {
+          "id": "short_range",
+          "says": "Short reps from too much weight, so your back misses the stretch. Let your arms straighten, then pull to your ribs."
+        },
+        {
+          "id": "upper_back_rounds",
+          "says": "Weight drags you forward and rounds your upper back. Let the handles go back slowly and keep your chest up."
+        },
+        {
+          "id": "lean_back",
+          "says": "Leaning back away from the pad at the end, which arches your back too much. Finish with your chest on the pad."
+        },
+        {
+          "id": "grip",
+          "says": "Gripping too hard, which tires your forearms first. Think of your hands as hooks."
+        },
+        {
+          "id": "uneven_pull",
+          "says": "One arm pulls ahead of the other. Move both handles at the same speed."
+        }
+      ],
+      "cautions": [
+        "Do one or two light sets first to warm up.",
+        "If you have a shoulder, elbow or back problem, check with a doctor or physiotherapist first. Stop if you feel sharp pain."
+      ]
+    }
+  },
+  "sources": [
+    {
+      "name": "Western University, Campus Recreation, Equipment Guides: Low-Lateral Row",
+      "url": "https://www.uwo.ca/campusrec/orientation/equipment_guides/backlats.html"
+    },
+    {
+      "name": "RRC Polytech, Campus Well-Being: Plate-Loaded Chest Supported Row",
+      "url": "https://www.rrc.ca/well-being/2026/06/22/how-to-the-fitness-centre-5-plate-loaded-chest-supported-row/"
+    }
+  ],
+  "clip": {
+    "file": "3aaf6d1c3d747d2c3a663581676c63bb18df73bcb083befaacada5a996e66e68.mp4",
+    "width": 1280,
+    "height": 720,
+    "bytes": 304074,
+    "seconds": 4,
+    "mark": "left",
+    "wall": {
+      "left": [
+        "#D2D2D3",
+        "#D2D2D3",
+        "#D2D2D3",
+        "#D3D3D4",
+        "#D2D2D3",
+        "#D2D2D3",
+        "#D2D2D3",
+        "#D2D2D2",
+        "#D1D0D2"
+      ],
+      "right": [
+        "#D2D2D3",
+        "#D4D3D4",
+        "#D3D3D4",
+        "#D4D3D4",
+        "#D4D3D4",
+        "#D3D3D4",
+        "#D2D2D3",
+        "#D2D2D3",
+        "#D1D0D2"
+      ]
+    }
+  },
+  "picture": {
+    "file": "1af611e6b3c99817976980d1caded9355809bc7039a3df5a8b4c12a5a0b7e319.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 48838,
+    "ground": "#D2D2D3",
+    "wall": {
+      "left": [
+        "#D2D2D3",
+        "#D2D2D4",
+        "#D3D2D4",
+        "#D3D2D4",
+        "#D2D2D3",
+        "#D2D2D3",
+        "#D3D2D4",
+        "#D3D2D4",
+        "#D2D1D2"
+      ],
+      "right": [
+        "#D2D2D3",
+        "#D3D2D4",
+        "#D3D3D4",
+        "#D3D2D4",
+        "#D3D2D4",
+        "#D3D3D4",
+        "#D3D3D4",
+        "#D2D2D3",
+        "#D2D1D2"
+      ]
+    },
+    "small": {
+      "file": "826dbe820dcf20f92abbf87b73f86783b0f7b19f833bacaa7b9cf4afab8a5521.webp",
+      "width": 432,
+      "height": 244,
+      "bytes": 8284
+    }
+  },
+  "tracked": {
+    "file": "b2adb8956d50cbdf902e4da411e65fb00c91da0b6faf9baabd64dabe62fa54d0.webp",
+    "width": 1280,
+    "height": 720,
+    "bytes": 31210,
+    "points": [
+      [
+        0.631,
+        0.275
+      ],
+      [
+        0.635,
+        0.251
+      ],
+      [
+        0.638,
+        0.25
+      ],
+      [
+        0.64,
+        0.249
+      ],
+      [
+        0.633,
+        0.252
+      ],
+      [
+        0.634,
+        0.251
+      ],
+      [
+        0.635,
+        0.25
+      ],
+      [
+        0.661,
+        0.251
+      ],
+      [
+        0.655,
+        0.254
+      ],
+      [
+        0.641,
+        0.295
+      ],
+      [
+        0.639,
+        0.297
+      ],
+      [
+        0.708,
+        0.362
+      ],
+      [
+        0.672,
+        0.386
+      ],
+      [
+        0.749,
+        0.529
+      ],
+      null,
+      [
+        0.642,
+        0.556
+      ],
+      null,
+      [
+        0.621,
+        0.572
+      ],
+      null,
+      [
+        0.614,
+        0.549
+      ],
+      null,
+      [
+        0.619,
+        0.541
+      ],
+      null,
+      [
+        0.737,
+        0.683
+      ],
+      [
+        0.706,
+        0.678
+      ],
+      [
+        0.564,
+        0.724
+      ],
+      null,
+      [
+        0.542,
+        0.984
+      ],
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}
