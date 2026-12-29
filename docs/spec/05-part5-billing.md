@@ -473,7 +473,17 @@ the trial (RULINGS 2026-09-30). Lapse without payment → `TRIAL_LAPSED` → Par
 Reactivation within 90 days of archive → new checkout
 on the *same* subscription row (`expired → active` via `ACTIVATED`),
 history intact.
-**6.2 Pilot codes (the hand-sold Jorhat play, v1 §9.2):** admin issues
+**6.2 Free trial codes, as built** (Kd, 2026-12-29, `rulings/2026-12-29-14d.md`; ROADMAP Stage 2 item 14d; the older words below
+are kept for their reasons). Kd makes codes on his admin page, for businesses only. A code for a longer first free trial (16 to
+365 days, a note, a last day to use it) works once, for whichever business types it where it starts its free trial or chooses its
+plan; it never gives a second one. A second-trial code is for one owner's email address: 15 days, used within 14. Both are rows of
+`second_trial_codes`, kept only as hashes; the trial is an ordinary free trial (`provider` 'none', 5 photo scans a member for the
+whole of it), and the check on a business's first people leaves it alone. On the same page Kd moves a running free trial's last
+day, or starts one again that ended and never paid (`subscriptions.trial_given_at`). Nobody is emailed, and a business that has
+paid for a plan is never touched. A payment made in a provider's test mode is kept as one (`subscriptions.sandbox`) and never
+counted as paying.
+
+**6.2 as first written · Pilot codes (the hand-sold Jorhat play, v1 §9.2):** admin issues
 `pilot_codes` rows (30–90 d, org-type-scoped, single-redemption default);
 redeemed at onboarding step 2 → `trialing` with `provider='pilot'` and the
 long `trial_ends_at`. Everything downstream — banners, D-5/D-1 nudges,
