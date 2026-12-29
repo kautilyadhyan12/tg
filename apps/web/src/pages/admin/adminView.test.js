@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   allowanceWords,
-  confirmWords,
+  changeWords,
   costWords,
   dayTotalsWords,
   dayWords,
-  doneWords,
   minutesWords,
-  namesWords,
+  monthCostWords,
   openUntilWords,
   planWords,
   todayIn,
@@ -21,10 +20,10 @@ const person = (name, over = {}) => ({
   id: `id-${name}`,
   name,
   email: `${name.toLowerCase()}@gmail.com`,
-  ownPlan: null,
+  own: null,
   gyms: [],
-  mealScans: { window: 'month', limit: 3, yours: false },
-  routePlans: { window: 'month', limit: 2, yours: false },
+  mealScans: { window: 'month', limit: 3 },
+  routePlans: { window: 'month', limit: 2 },
   ...over,
 });
 
@@ -68,54 +67,47 @@ describe('the admin page words', () => {
     expect(openUntilWords(new Date(2026, 10, 9, 5, 56).toISOString(), new Date(2026, 10, 8, 17, 56))).toBe('5:56 am tomorrow');
   });
 
-  it('names the plan: free, their own, through a gym, or both', () => {
-    expect(planWords(person('Asha'))).toBe('Free');
-    expect(planWords(person('Asha', { ownPlan: 'month' }))).toBe('$10 a month');
-    expect(planWords(person('Asha', { ownPlan: 'year' }))).toBe('$110 a year');
-    expect(planWords(person('Asha', { gyms: ['Iron Gym', 'Zen Studio'] }))).toBe('Member of Iron Gym, Zen Studio');
-    expect(planWords(person('Asha', { ownPlan: 'month', gyms: ['Iron Gym'] }))).toBe('$10 a month · Member of Iron Gym');
+  it('names the plan: how they pay, at which store and the day it renews or ends; a business; or Free', () => {
+    const pays = (over = {}) => ({ interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z', test: false, ...over });
+    const cases = [
+      [{}, 'Free'],
+      [{ own: pays() }, 'Pro, paid monthly on Google Play, renews 14 Jan 2027'],
+      [{ own: pays({ interval: 'year', from: 'app_store' }) }, 'Pro, paid yearly on the App Store, renews 14 Jan 2027'],
+      [{ own: pays({ from: 'app_store', renews: false }) }, 'Pro, paid monthly on the App Store, ends 14 Jan 2027'],
+      [{ own: pays({ status: 'past_due' }) }, 'Pro, paid monthly on Google Play, the last payment failed'],
+      // A store's test purchase takes no money: never "paid", and its few minutes' renewal day is not said.
+      [{ own: pays({ test: true }) }, 'Pro, a test purchase on Google Play'],
+      [{ own: pays({ test: true, from: 'app_store', status: 'past_due' }), gyms: ['Iron Gym'] }, 'Pro, a test purchase on the App Store · Covered by Iron Gym'],
+      [{ own: pays({ from: 'elsewhere', periodEnd: null }) }, 'Pro, paid monthly outside the app stores'],
+      [{ gyms: ['Asana Studio', 'Iron Gym'] }, 'Covered by Asana Studio, Iron Gym'],
+      [{ own: pays(), gyms: ['Asana Studio'] }, 'Pro, paid monthly on Google Play, renews 14 Jan 2027 · Covered by Asana Studio'],
+    ];
+    for (const [over, words] of cases) expect(planWords(person('Asha', over))).toBe(words);
   });
 
-  it('says what they get and whether it is your number', () => {
-    expect(allowanceWords({ window: 'month', limit: 3, yours: false })).toBe('3 a month');
-    expect(allowanceWords({ window: 'day', limit: 15, yours: true })).toBe('15 a day · set by you');
-    expect(allowanceWords({ window: 'day', limit: 0, yours: true })).toBe('0 a day · set by you');
+  it("the month's cost in dollars and cents", () => {
+    expect([0, 1, 9999, 10000, 4123456, 1000000000].map(monthCostWords)).toEqual(['$0', 'Under $0.01', 'Under $0.01', '$0.01', '$4.12', '$1000.00']);
+  });
+
+  it('What you did: each change in one sentence; a deleted account or business is said', () => {
+    const base = { id: '1', at: '2026-12-29T10:00:00.000Z' };
+    const maya = { name: 'Maya Patel', email: 'maya@gmail.com' };
+    const cases = [
+      [{ kind: 'limit', person: maya, feature: 'meal_scan', perDay: 15 }, 'Set meal scans to 15 a day for Maya Patel'],
+      [{ kind: 'limit', person: maya, feature: 'route_gen', perDay: null }, "Put Maya Patel back on their plan's route plans"],
+      [{ kind: 'limit', person: null, feature: 'meal_scan', perDay: 0 }, 'Set meal scans to 0 a day for a deleted account'],
+      [{ kind: 'website_taken_down', business: 'Iron House' }, 'Took down the website of Iron House'],
+      [{ kind: 'website_put_back', business: 'Iron House' }, 'Put the website of Iron House back online'],
+      [{ kind: 'report_done', business: null }, 'Marked a report about the website of a deleted business as done'],
+    ];
+    for (const [change, words] of cases) expect(changeWords({ ...base, ...change })).toBe(words);
+  });
+
+  it('says what their plan gives them', () => {
+    expect(allowanceWords({ window: 'month', limit: 3 })).toBe('3 a month');
+    expect(allowanceWords({ window: 'day', limit: 15 })).toBe('15 a day');
     // A member of a business on its free trial (4a-i): the trial's whole, never "a trial".
-    expect(allowanceWords({ window: 'trial', limit: 5, yours: false })).toBe('5 in a free trial');
-  });
-
-  it('names a few people, then how many more', () => {
-    expect(namesWords([person('Asha')])).toBe('Asha');
-    expect(namesWords([person('Asha'), person('Ben')])).toBe('Asha and Ben');
-    expect(namesWords(['A', 'B', 'C', 'D', 'E'].map((n) => person(n)))).toBe('A, B, C, D and E');
-    expect(namesWords(['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => person(n)))).toBe('A, B, C, D, E and 2 more');
-    expect(namesWords([{ id: 'x', name: '', email: 'x@gmail.com' }])).toBe('x@gmail.com');
-  });
-
-  it('before setting: who changes and who already has that number', () => {
-    const asha = person('Asha');
-    const ben = person('Ben', { mealScans: { window: 'day', limit: 15, yours: true } });
-    const chen = person('Chen', { mealScans: { window: 'day', limit: 15, yours: false } });
-    const w = confirmWords([asha, ben, chen], 'meal_scan', 15);
-    expect(w.change.map((p) => p.name)).toEqual(['Asha', 'Chen']);
-    expect(w.question).toBe('Give 2 people 15 meal scans a day?');
-    expect(w.changeLine).toBe('Asha and Chen');
-    expect(w.stayLine).toBe('No change for Ben: already 15 a day.');
-  });
-
-  it('before taking back: only those on your number change', () => {
-    const asha = person('Asha', { routePlans: { window: 'day', limit: 5, yours: true } });
-    const ben = person('Ben');
-    const w = confirmWords([asha, ben], 'route_gen', null);
-    expect(w.question).toBe("Put 1 person back on their plan's route plans?");
-    expect(w.stayLine).toBe("No change for Ben: already on their plan's route plans.");
-  });
-
-  it('after: what happened, in one place', () => {
-    expect(doneWords({ changed: 2, unchanged: 1, notFound: 0 }, 'meal_scan', 15)).toBe('2 people now have 15 meal scans a day. 1 person already had it.');
-    expect(doneWords({ changed: 1, unchanged: 0, notFound: 0 }, 'route_gen', 0)).toBe('1 person now has 0 route plans a day.');
-    expect(doneWords({ changed: 1, unchanged: 0, notFound: 0 }, 'meal_scan', null)).toBe("1 person is back on their plan's meal scans.");
-    expect(doneWords({ changed: 0, unchanged: 0, notFound: 1 }, 'meal_scan', 5)).toBe('Nothing changed. 1 person could not be changed: the account was deleted.');
+    expect(allowanceWords({ window: 'trial', limit: 5 })).toBe('5 in a free trial');
   });
 });
 

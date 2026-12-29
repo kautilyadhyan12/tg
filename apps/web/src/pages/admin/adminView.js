@@ -2,12 +2,7 @@
 // them as the page shows them.
 import { sameZone } from '@app/shared';
 
-export const FEATURES = {
-  meal_scan: { label: 'Meal scans', words: 'meal scans' },
-  route_gen: { label: 'Route plans', words: 'route plans' },
-};
-
-export const NAMES_SHOWN = 5;
+const FEATURE_WORDS = { meal_scan: 'meal scans', route_gen: 'route plans' };
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const time = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -21,67 +16,57 @@ export function openUntilWords(iso, now = new Date()) {
 }
 export const dateTimeWords = (iso) => (iso === null ? 'Not recorded' : `${day.format(new Date(iso))}, ${time.format(new Date(iso))}`);
 
-const people = (n) => (n === 1 ? '1 person' : `${String(n)} people`);
+const STORE = { google_play: 'on Google Play', app_store: 'on the App Store', elsewhere: 'outside the app stores' };
 
-/** What the person's plan is: their own $10 plan, the gyms they get it through, or Free. */
+/** The KWAZO Pro they bought: how they pay, where, and the day it renews or ends (14c). A store's test purchase takes no
+ *  money, so it is never "paid" (its round one's H1). */
+function ownWords(own) {
+  if (own.test) return `Pro, a test purchase ${STORE[own.from]}`;
+  const on = own.periodEnd === null ? null : dateWords(own.periodEnd);
+  const paid = `Pro, paid ${own.interval === 'year' ? 'yearly' : 'monthly'} ${STORE[own.from]}`;
+  if (own.status === 'past_due') return `${paid}, the last payment failed`;
+  return on === null ? paid : `${paid}, ${own.renews ? 'renews' : 'ends'} ${on}`;
+}
+
+/** What the person has: KWAZO Pro they pay for, the businesses that cover them, or Free (14c). */
 export function planWords(person) {
   const parts = [];
-  if (person.ownPlan === 'month') parts.push('$10 a month');
-  if (person.ownPlan === 'year') parts.push('$110 a year');
-  if (person.gyms.length > 0) parts.push(`Member of ${person.gyms.join(', ')}`);
+  if (person.own !== null) parts.push(ownWords(person.own));
+  if (person.gyms.length > 0) parts.push(`Covered by ${person.gyms.join(', ')}`);
   return parts.length === 0 ? 'Free' : parts.join(' · ');
 }
 
-/** "15 a day", "3 a month", "5 in a free trial" (a member of a business on its free trial, 4a-i), and
- *  whether the number is Kd's own. */
+/** The list's filters (14c): the server's name for each kind, the words on its button, and nobody's words under it. */
+export const PLAN_FILTERS = [
+  { plan: null, count: 'everyone', label: 'Everyone', nobody: 'Nobody has signed up yet.' },
+  { plan: 'paying', count: 'paying', label: 'Paying', nobody: 'Nobody pays for KWAZO Pro yet.' },
+  // Shown once there is one: testers and the stores' reviewers, whose test purchases take no money.
+  { plan: 'test', count: 'test', label: 'Test purchases', nobody: 'Nobody has KWAZO Pro by a test purchase.', onlyWithSome: true },
+  { plan: 'business', count: 'business', label: 'Covered by a business', nobody: 'Nobody is covered by a business yet.' },
+  { plan: 'free', count: 'free', label: 'Free', nobody: 'Nobody is on the free plan.' },
+];
+
+/** "15 a day", "3 a month", "5 in a free trial" (a member of a business on its free trial, 4a-i). */
 export function allowanceWords(allowance) {
-  const per = allowance.window === 'trial' ? 'in a free trial' : `a ${allowance.window}`;
-  return `${String(allowance.limit)} ${per}${allowance.yours ? ' · set by you' : ''}`;
+  return `${String(allowance.limit)} ${allowance.window === 'trial' ? 'in a free trial' : `a ${allowance.window}`}`;
 }
 
-/** "Asha, Ben and 3 more". */
-export function namesWords(list) {
-  const names = list.map((p) => p.name || p.email || 'No name');
-  if (names.length <= NAMES_SHOWN) return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `${names.slice(0, NAMES_SHOWN).join(', ')} and ${String(names.length - NAMES_SHOWN)} more`;
-}
-
-const allowanceOf = (person, feature) => (feature === 'meal_scan' ? person.mealScans : person.routePlans);
-
-/** Before a press: who will change and who will not, with the reason, in the box's words.
- *  `perDay` null is "back to their plan's number". */
-export function confirmWords(chosen, feature, perDay) {
-  const what = FEATURES[feature].words;
-  const already = (p) => {
-    const a = allowanceOf(p, feature);
-    return perDay === null ? !a.yours : a.yours && a.window === 'day' && a.limit === perDay;
-  };
-  const change = chosen.filter((p) => !already(p));
-  const stay = chosen.filter(already);
-  const question =
-    perDay === null
-      ? `Put ${people(change.length)} back on their plan's ${what}?`
-      : `Give ${people(change.length)} ${String(perDay)} ${what} a day?`;
-  const stayReason = perDay === null ? `already on their plan's ${what}` : `already ${String(perDay)} a day`;
-  return {
-    change,
-    stay,
-    question,
-    changeLine: change.length === 0 ? null : namesWords(change),
-    stayLine: stay.length === 0 ? null : `No change for ${namesWords(stay)}: ${stayReason}.`,
-  };
-}
-
-/** After a press, in the same place: what happened, in one sentence or two. */
-export function doneWords(result, feature, perDay) {
-  const what = FEATURES[feature].words;
-  const parts = [];
-  if (result.changed === 0) parts.push('Nothing changed.');
-  else if (perDay === null) parts.push(`${people(result.changed)} ${result.changed === 1 ? 'is' : 'are'} back on their plan's ${what}.`);
-  else parts.push(`${people(result.changed)} now ${result.changed === 1 ? 'has' : 'have'} ${String(perDay)} ${what} a day.`);
-  if (result.unchanged > 0) parts.push(`${people(result.unchanged)} already had it.`);
-  if (result.notFound > 0) parts.push(`${people(result.notFound)} could not be changed: the account was deleted.`);
-  return parts.join(' ');
+/** One line of What you did (14c). */
+export function changeWords(change) {
+  const who = change.person ? change.person.name || change.person.email || 'somebody with no name' : 'a deleted account';
+  const business = change.business ?? 'a deleted business';
+  switch (change.kind) {
+    case 'limit':
+      return change.perDay === null
+        ? `Put ${who} back on their plan's ${FEATURE_WORDS[change.feature]}`
+        : `Set ${FEATURE_WORDS[change.feature]} to ${String(change.perDay)} a day for ${who}`;
+    case 'website_taken_down':
+      return `Took down the website of ${business}`;
+    case 'website_put_back':
+      return `Put the website of ${business} back online`;
+    default:
+      return `Marked a report about the website of ${business} as done`;
+  }
 }
 
 // ── Each person's days (14a-ii) ──────────────────────────────────────────────
@@ -107,6 +92,12 @@ export function minutesWords(minutes) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `${String(h)} h` : `${String(h)} h ${String(m)} min`;
+}
+
+/** A month's cost in dollars and cents: "$4.12", or "Under $0.01". */
+export function monthCostWords(micro) {
+  if (micro === 0) return '$0';
+  return micro < 10000 ? 'Under $0.01' : `$${(micro / 1000000).toFixed(2)}`;
 }
 
 /** Micro-dollars as dollars to the ten-thousandth of a dollar: "$0", "Under $0.0001", "$0.0005". */

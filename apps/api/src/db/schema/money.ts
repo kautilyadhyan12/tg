@@ -150,15 +150,17 @@ export const subscriptions = pgTable(
     /** A new owner's plan chosen before the handed-over plan it follows ended (4b-vi-a, migration
      *  `0145`): its first payment is at that plan's end, which then ends in our records. */
     followsSubscriptionId: uuid("follows_subscription_id"),
-    /** Which store sold a plan bought in the app (21e-ii, migration `0279`): Google Play, the App
-     *  Store, or Kd's own gift from RevenueCat's dashboard. Null on every other row. The phone says
-     *  where it is managed by it, and a gift does not renew. */
+    /** Which store sold a plan bought in the app (21e-ii, migration `0279`): Google Play or the App
+     *  Store, the only two that do (`0303`). Null on every other row. The phone says where it is
+     *  managed by it. */
     store: text("store"),
+    /** A store's test purchase (migration `0303`): it gives the plan and takes no money. */
+    sandbox: boolean("sandbox").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
     check("subscriptions_owner_type_check", sql`${t.ownerType} IN ('user','gym')`),
-    check("subscriptions_store_check", sql`${t.store} IS NULL OR (${t.provider} = 'revenuecat' AND ${t.store} IN ('play_store','app_store','promotional'))`),
+    check("subscriptions_store_check", sql`${t.store} IS NULL OR (${t.provider} = 'revenuecat' AND ${t.store} IN ('play_store','app_store'))`),
     check(
       "subscriptions_status_check",
       sql`${t.status} IN ('trialing','active','past_due','canceled','expired')`,

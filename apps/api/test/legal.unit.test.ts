@@ -4,6 +4,7 @@
 // the policy names, or said here to send nothing about a person; and every table the Day-14 purge keeps
 // (privacy/tables.ts) is covered by a line of "How long we keep it". A new outside service or a new kept
 // table fails here until the policy says so.
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import {
   KEPT_AFTER_DELETION,
   KWAZO_IS,
   LEGAL_FACTS,
+  LEGAL_UPDATED_ON,
   OPENAI_ABUSE_KEEP_DAYS,
   OUTSIDE_SERVICES,
   SERVER_LOG_MOST_MEGABYTES,
@@ -27,6 +29,7 @@ import {
   GYM_CAN_SEE,
   GYM_NEVER_SEES,
   GYM_SEES_IF_YOU_ALLOW,
+  adminChangesResponseSchema,
   adminDayResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
@@ -654,6 +657,15 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(said).not.toMatch(/workout/i);
   });
 
+  it("the words move with their date: Last updated, and the version a person agrees to, never name two different texts", () => {
+    const words = [privacyPolicy(), termsOfUse(), washingtonHealthDataPolicy()].map((d) => ({ title: d.title, lead: d.lead, sections: d.sections }));
+    const hash = createHash("sha256").update(JSON.stringify(words)).digest("hex").slice(0, 16);
+    // Red? The words of the Privacy Policy, the Terms or Washington's policy changed, here or through a number they are
+    // written from. Set LEGAL_UPDATED_ON to the day of the change, and write that day and the new hash here. It is the
+    // version people agree to (`appAge.ts`), so an app from before it is told to update at sign-up (RUNBOOK/test-server.md).
+    expect({ on: LEGAL_UPDATED_ON, hash }).toEqual({ on: "2026-12-27", hash: "9a87d04a3e8e453d" });
+  });
+
   it("the administrator's day counts: the policy names each kind the admin page counts, and the page reads only who, which kind and when", () => {
     const saved = /function savedBetween[\s\S]*?\r?\n}\r?\n/.exec(repoText("apps/api/src/modules/admin/repo.ts"))?.[0] ?? "";
     const tables = [...saved.matchAll(/ FROM ([a-z_]+) [a-z]+\r?$/gm)].map((m) => m[1] ?? "");
@@ -672,18 +684,22 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(said).toContain("saved each day, without their contents");
   });
 
-  it("everything the admin page's three people routes send about a person is a line of 8.5's list", () => {
+  it("everything the admin page's four people routes send about a person is a line of 8.5's list", () => {
     const fields = (s: unknown, at: string): string[] => {
       if (s instanceof z.ZodObject) return Object.entries(s.shape).flatMap(([k, v]) => [`${at}${k}`, ...fields(v, `${at}${k}.`)]);
       if (s instanceof z.ZodArray) return fields(s.element, at);
       if (s instanceof z.ZodNullable || s instanceof z.ZodOptional) return fields(s.unwrap(), at);
+      if (s instanceof z.ZodUnion) return s.options.flatMap((o) => fields(o, at));
       return [];
     };
-    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema].flatMap((s) => fields(s, ""));
+    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema, adminChangesResponseSchema].flatMap((s) => fields(s, ""));
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
+    const plan = "Subscription or plan information.";
     // Each field, and the line of 8.5 that names it; null for what says nothing about a person (lists, pages, a day's totals).
     const LINE: Record<string, string | null> = {
+      changes: null, "changes.kind": null, "changes.id": null, "changes.at": null, "changes.business": null, "changes.person": null,
+      "changes.person.name": "Name.", "changes.person.email": "Email address.",
       people: null, next: null, day: null, today: null, days: null, "days.day": null, person: null, totals: null,
       "totals.people": null, "totals.minutes": null, "totals.mealScans": null, "totals.routePlans": null, "totals.costMicro": null,
       id: null, "person.id": null, "people.id": null,
@@ -691,7 +707,6 @@ describe("what the rewrite added is the code's own (15b)", () => {
       email: "Email address.", "person.email": "Email address.", "people.email": "Email address.",
       signedUpAt: "Account registration or sign-up date.", "people.signedUpAt": "Account registration or sign-up date.",
       lastSeenAt: "Most recent visit or activity.", "people.lastSeenAt": "Most recent visit or activity.",
-      "people.ownPlan": "Subscription or plan information.",
       "people.gyms": "The businesses they belong to.",
       zone: "Their device's time zone.", zoneFromPhone: "Their device's time zone.",
       "days.minutes": "Time spent using the Application.", "people.minutes": "Time spent using the Application.",
@@ -700,7 +715,9 @@ describe("what the rewrite added is the code's own (15b)", () => {
     };
     const lineOf = (field: string): string | null | undefined => {
       if (Object.hasOwn(LINE, field)) return LINE[field];
-      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit|yours))?$/.test(field)) return usage;
+      if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit))?$/.test(field)) return usage;
+      if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd|test))?)$/.test(field)) return plan;
+      if (/^changes\.(?:feature|perDay)$/.test(field)) return usage;
       if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
       return undefined;
     };
