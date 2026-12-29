@@ -12,6 +12,9 @@ import { App } from "../../src/App";
 import { NOTE_CHECK_WAIT_MS, NOTE_WORDS } from "../../src/screens/BeforeYouStart";
 import { RAVI, fakeServer, kept, lost, memoryStore, never, profile, refusal, tokens, type Route } from "../kit";
 
+/** The sign-in kept on the phone, with what the Dashboard has read since: no business (21o). */
+const keptAlone = { ...(JSON.parse(kept(2, RAVI, START_VERSION)) as Record<string, unknown>), belongs: false };
+
 // Before you start (14e-i): the date of birth, the fitness notice and "I agree". The worst thing it could
 // do: let somebody under the app's age in, or keep anything about a person it turned away.
 
@@ -214,7 +217,9 @@ describe("giving the date and agreeing", () => {
     expect(body["agreed"]).not.toHaveProperty("parent");
     expect(Object.keys(body).sort()).toEqual(["agreed", "appVersion", "dateOfBirth", "locale", "timeZone"]);
     expect(sent?.headers.authorization).toBe("Bearer access-2");
-    expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
+    await waitFor(() => {
+      expect(JSON.parse(store.value ?? "")).toEqual(keptAlone);
+    });
   });
 
   it("a saved date under 18 (14e-i-c round one): its box says an older date is KWAZO's to change, with the address", async () => {
@@ -321,7 +326,7 @@ describe("giving the date and agreeing", () => {
     const { store } = await openApp({ "/v1/users/me": ticked });
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     await waitFor(() => {
-      expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
+      expect(JSON.parse(store.value ?? "")).toEqual(keptAlone);
     });
   });
 
