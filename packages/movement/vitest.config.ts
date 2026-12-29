@@ -63,11 +63,13 @@ export const PROOF_FILES = [
  *  its references join one of the "references" parts. "rest" is whatever the named parts leave, and a part named here has
  *  to be in ci.yml's matrix, or the proof refuses to start (vitest.proof.config.ts). */
 export const PROOF_PARTS: Record<string, string[]> = {
-  "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts", "test/replaysOnChestAndBack.test.ts"],
+  // The hinges are here for the time, and the arms on the presses' part: see "replays-rest".
+  "replays-squat": ["test/replaysOnSquat.test.ts", "test/replaysOnEveryday.test.ts", "test/replaysOnChestAndBack.test.ts", "test/replaysOnHinges.test.ts"],
   // The thruster's table is here for the time: 12.5 minutes, begun last, in a tests' part that took 22.6 of its 25 (54o-i).
-  "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts", "test/thrusterTable.test.ts"],
-  // The movements' kinds are here for the time: in the tests' part 4 of 7 with 54o-i's and 54u's files, they were cut off at 25 minutes.
-  "replays-rest": ["test/replaysOnHinges.test.ts", "test/replaysOnArms.test.ts", "test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
+  "replays-presses": ["test/replaysOnSquatKin.test.ts", "test/replaysOnPresses.test.ts", "test/thrusterTable.test.ts", "test/replaysOnArms.test.ts"],
+  // Two files, so both begin at once. vitest begins the biggest file on disk first, and replaysOnRest, the longest to run, is
+  // one of the smallest: with the hinges and the arms here too it began 11.5 minutes in and was cut off at 25 (2026-12-29).
+  "replays-rest": ["test/replaysOnRest.test.ts", "test/movementKinds.test.ts"],
   // Each exercise's references (its camera file on its own videos), by the kind of movement.
   "references-squats": ["test/weightedSquatsProof.test.ts", "test/smithMachineProof.test.ts", "test/smithSplitSquatProof.test.ts", "test/weightPlatesProof.test.ts", "test/burpeeProof.test.ts"],
   "references-legs": ["test/calfRaiseProof.test.ts", "test/lungesStepUpProof.test.ts", "test/hipThrustsSitUpProof.test.ts", "test/snatchesProof.test.ts"],

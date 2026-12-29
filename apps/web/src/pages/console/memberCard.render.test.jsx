@@ -179,7 +179,7 @@ describe('Card on file: what it says', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace card' }));
     expect(await screen.findByText('Replace Visa ending 1111')).toBeTruthy();
     expect(screen.getByText('The new card takes the place of Visa ending 1111.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove card' }));
     expect(await screen.findByText('Remove Visa ending 1111 from Tara Singh?')).toBeTruthy();
@@ -290,7 +290,7 @@ describe('Card on file: what it says', () => {
     await screen.findByRole('alert');
     // The server kept the card; only its answer was lost.
     orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('Card on file: Visa ending 1111 · expires 12/2028')).toBeTruthy();
     expect(orgService.getMemberCard).toHaveBeenCalledTimes(2);
   });
@@ -305,7 +305,7 @@ describe('Card on file: what it says', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
     await screen.findByRole('alert');
     orgService.getMemberCard.mockRejectedValue({ response: { status: 500, data: {} } });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText("We couldn't load their card on file.")).toBeTruthy();
     expect(screen.queryByText('No card on file')).toBeNull();
   });
@@ -337,7 +337,7 @@ describe('Card on file: what it says', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save card' }));
     await screen.findByRole('alert');
     orgService.getMemberCard.mockReturnValue(answer({ card: VISA }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(await screen.findByText('No card on file')).toBeTruthy();
     expect(orgService.getMemberCard).toHaveBeenCalledTimes(1);
   });

@@ -45,7 +45,8 @@ function paymentStep(held, canBill, readOnly) {
       membershipId: m.id,
       tone: 'warn',
       title: 'Payment due',
-      detail: since === null ? m.typeName : `Since ${shortDay(since)} · ${m.typeName}`,
+      // A day still to come is when it is due, not since when (a membership that starts later).
+      detail: since === null ? m.typeName : `${since > held.today ? 'Due' : 'Since'} ${shortDay(since)} · ${m.typeName}`,
       note: [moreLine, canBill ? null : NO_PAYMENTS_LINE].filter((x) => x !== null).join(' ') || null,
       button: null,
     };

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { Loader2, RotateCcw } from 'lucide-react';
 import { CARD_REFUND_TERMINAL_WORDS, cardName, cardRefundEndedLine, cardRefundSentLine } from '@app/shared';
 import { errorCode, errorText, orgService } from '../../api/orgsApi';
+import PickField from '../../components/console/PickField';
 import PlaceLink from '../../components/console/PlaceLink';
 import TerminalRefundWait from './TerminalRefundWait';
 import { payTerminalName } from './terminalPayView';
@@ -84,9 +85,10 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readKey, currency]);
 
-  const back = (
+  /** Cancel, or Close where there is nothing here to cancel. */
+  const back = (words) => (
     <button type="button" className={PLAIN} disabled={busy} onClick={onClose} data-autofocus>
-      Back
+      {words}
     </button>
   );
   const note = (
@@ -109,7 +111,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
           </span>
         )}
         {connect ? paymentsTo !== null ? <PlaceLink to={paymentsTo}>Open Square settings</PlaceLink> : <span className="c-s14 c-t2">Ask the owner to connect Square.</span> : null}
-        <div className="c-inbox-a">{back}</div>
+        <div className="c-inbox-a">{back(problem === null ? 'Cancel' : 'Close')}</div>
       </div>
     );
   }
@@ -160,7 +162,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
         {paymentsTo !== null ? <PlaceLink to={paymentsTo}>Open Square settings</PlaceLink> : null}
         <div className="c-inbox-a">
           {note}
-          {back}
+          {back('Close')}
         </div>
       </div>
     );
@@ -178,7 +180,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
         ) : null}
         <div className="c-inbox-a">
           {blockNotes(check.block) ? note : null}
-          {back}
+          {back('Close')}
         </div>
       </div>
     );
@@ -244,41 +246,24 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
           <input className="c-input" type="text" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value.slice(0, 12) }))} />
         </label>
       )}
-      <label className="c-field">
-        <span className="c-label">Why it is being refunded</span>
-        <select className="c-sel" value={draft.reason} onChange={(e) => setDraft((d) => ({ ...d, reason: e.target.value }))}>
-          <option value="">Choose one</option>
-          {reasons.map((reason) => (
-            <option key={reason.value} value={reason.value}>
-              {reason.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <PickField label="Why it is being refunded" placeholder="Choose one" options={reasons} value={draft.reason} onChange={(reason) => setDraft((d) => ({ ...d, reason }))} />
       {shelves.map((shelf) => (
-        <label key={shelf.key} className="c-field">
-          <span className="c-label">{shelf.label}</span>
-          <select className="c-sel" value={draft.shelf?.[shelf.key] ?? '0'} onChange={(e) => setDraft((d) => ({ ...d, shelf: { ...d.shelf, [shelf.key]: e.target.value } }))}>
-            {shelf.choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField
+          key={shelf.key}
+          label={shelf.label}
+          options={shelf.choices}
+          value={draft.shelf?.[shelf.key] ?? '0'}
+          onChange={(count) => setDraft((d) => ({ ...d, shelf: { ...d.shelf, [shelf.key]: count } }))}
+        />
       ))}
       {check.onTerminal === true && check.terminals.length > 1 ? (
-        <label className="c-field">
-          <span className="c-label">{CARD_REFUND_TERMINAL_WORDS.terminal_label}</span>
-          <select className="c-sel" value={draft.terminalId} onChange={(e) => setDraft((d) => ({ ...d, terminalId: e.target.value }))}>
-            <option value="">Choose one</option>
-            {check.terminals.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.serial === null ? payTerminalName(t) : `${payTerminalName(t)} · ${t.serial}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        <PickField
+          label={CARD_REFUND_TERMINAL_WORDS.terminal_label}
+          placeholder="Choose one"
+          options={check.terminals.map((t) => ({ value: t.id, label: t.serial === null ? payTerminalName(t) : `${payTerminalName(t)} · ${t.serial}` }))}
+          value={draft.terminalId}
+          onChange={(terminalId) => setDraft((d) => ({ ...d, terminalId }))}
+        />
       ) : null}
       {draft.tried && wrong !== null ? (
         <span className="c-s14" style={{ color: 'var(--bad)' }} role="alert">
@@ -296,7 +281,7 @@ export function RefundToCardBox({ gymId, readKey, read, press, currency, words: 
           {cardRefundButton(money, check, draft, method)}
         </button>
         {check.onTerminal === true ? note : null}
-        {back}
+        {back('Cancel')}
       </div>
     </form>
   );
