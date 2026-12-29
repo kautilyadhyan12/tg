@@ -6,7 +6,8 @@
   a month, 7 days of history, 2 saved workouts of 5; 30 of the Library's 84 exercises carried `starter`; the camera has a
   file for 83 of the 84 (not Plank) and for 5 with no page yet; 6 camera exercises need no equipment. The Library with no
   search is A to Z (`apps/mobile/src/library/search.ts`).
-- **63h, the plan Kd said yes to** (exercise folder 2, one job, Ordinary, Opus 5.6 xhigh: a rule that picks what is free):
+- **63h, the plan Kd said yes to** (feature folder 1 by his word the same day; one job, Ordinary, Opus 5.6 xhigh: a rule that
+  picks what is free; both exercise folders add exercise files meanwhile, so whoever merges second takes `master` in):
   1. A free person's camera counts the ruling's 20; on any other exercise Start with camera says "Live form check comes
      with KWAZO Pro." as 21e-iv-b built it. Counting by hand stays free on all.
   2. `starter` stays on exactly those 20 files and comes off the others; a test holds the list by name: 20, each one a
@@ -45,4 +46,4 @@
   6. **New badges: never asked to be built.** The rules for points, badges and the streak were passed on paper on
      2026-12-23 (feature folder 2's `reviews/2026-12-23-rewards/rules.md`) and recorded as Kd's to name
      (`rulings/2026-12-24-44-places-redesign-plan.md`). Kd was asked whether to build them now.
-- **Open:** Kd's answers to faults 4 and 6. **Next:** each job is started by name in its own folder.
+- **Open:** Kd's answers to faults 4 and 6. **Next:** all five in feature folder 1 (Kd), each started by name.

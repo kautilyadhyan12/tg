@@ -49,8 +49,10 @@ What was done, the plan for 63h and the six faults Kd named: `handoff/2026-12-29
 - 2026-12-29 · **Nothing is built that waits on a store's uncertain answer; only what is certain** (Kd: *"we should not be
   building something in uncertainity witng for apple needs to do things that are certain"*). A plan that needs Apple's or
   Google's yes is offered only where their own written rule allows it; "other apps do it" is not that.
-- 2026-12-29 · **63h is one job, in exercise folder 2** (Kd: *"yes to all"*): the 20 free exercises and the Library's
-  order together, on Opus 5.6 xhigh.
+- 2026-12-29 · **63h is one job: the 20 free exercises and the Library's order together** (Kd: *"yes to all"*), on Opus
+  5.6 xhigh.
 - 2026-12-29 · **Six faults Kd named the same day** are on ROADMAP as 39f, 21o, 62e and 21p; his "cant reach the server"
-  in the store's app and the new badges wait for his answers (the handoff has each one's cause as found). *The terminal's
-  own, his to overrule:* each job is in the folder whose list its page is on.
+  in the store's app and the new badges wait for his answers (the handoff has each one's cause as found).
+- 2026-12-29 · **All five jobs are built in feature folder 1, not in the folders whose lists their pages are on** (Kd,
+  shown them across three folders: *"instaed of giving these jobs scattered everytwhere needs to build them here"*). For
+  these five it replaces "a terminal never takes another folder's job" (CLAUDE.md §8).
