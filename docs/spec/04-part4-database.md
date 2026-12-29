@@ -869,6 +869,16 @@ more). **Export** (the other DPDP right): a worker builds a JSON zip of
 every user-owned table above + profile, delivered via signed URL, 7-day
 expiry. Both flows exist at launch, not later (2B §7).
 
+**A blocked person, as built** (Kd, 2026-12-29, `rulings/2026-12-29-14e.md`; ROADMAP Stage 2 item 14e). Kd blocks somebody
+abusive on his admin page. `users.blocked_at` is set and `users.status` stays 'active': nothing is deleted, their gym still has
+them, and Unblock empties the column. Every session ends at once (`refresh_tokens.revoked_reason` 'blocked') and every step that
+begins or renews one asks the column under the account's own row, so a sign-in under way as the block lands begins nothing. Each
+list of members that other members see asks it beside `status`. `person_blocks` keeps each block: the reason, picked from five and
+told to the person, Kd's own note, and when it ended; it goes with the account, and the person's own download holds it without the
+note. A blocked person may still delete their account. Its Day 14 job then writes `blocked_sign_ins`: a hash of the address and of
+each Google or Apple account linked to it, with no name and no account, so that none of them starts a new account until 365 days
+after the deletion was asked for.
+
 ---
 
 ## 6. Sizing (why Neon's small tiers hold for a long time)

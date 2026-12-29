@@ -38,7 +38,7 @@ const toast = (await import('react-hot-toast')).default;
 const Login = (await import('./Login')).default;
 const { PublicRoute } = await import('../components/common/ProtectedRoute');
 const { rememberReturn } = await import('./landingRoute');
-const { noteIfBlocked } = await import('../context/blockedNotice');
+const { NOTICE_LASTS_MS, noteIfBlocked } = await import('../context/blockedNotice');
 const { accountBlockedWords } = await import('@app/shared');
 const { noteSignedOutUnused, readSharedTick, rememberSharedTick } = await import('../context/sharedComputer');
 
@@ -560,11 +560,23 @@ describe('Shared computer, on the sign-in page', () => {
   it("a person KWAZO has blocked reads why, whether their sign-in was ended or Google's was refused, and not on the next visit (14e)", () => {
     const words = accountBlockedWords('abuse');
     noteIfBlocked({ error: 'account_blocked', message: words });
-    drawLogin();
-    expect(screen.getByTestId('account-blocked').textContent).toBe(words);
-    cleanup();
-    drawLogin();
-    expect(screen.queryByTestId('account-blocked')).toBeNull();
+    const clock = vi.spyOn(Date, 'now');
+    try {
+      drawLogin();
+      expect(screen.getByTestId('account-blocked').textContent).toBe(words);
+      // The page that was open draws this one, then the browser loads it afresh: it still says why.
+      cleanup();
+      drawLogin();
+      expect(screen.getByTestId('account-blocked').textContent).toBe(words);
+      cleanup();
+      // Half a minute on, whoever opens it is not told it of themselves.
+      clock.mockReturnValue(Date.now() + NOTICE_LASTS_MS);
+      drawLogin();
+      expect(screen.queryByTestId('account-blocked')).toBeNull();
+    } finally {
+      clock.mockRestore();
+      window.sessionStorage.clear();
+    }
     cleanup();
     drawLogin('/login?error=account_blocked&reason=spam');
     expect(screen.getByTestId('account-blocked').textContent).toBe(accountBlockedWords('spam'));

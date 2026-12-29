@@ -314,7 +314,16 @@ export function registerAuthRoutes(
         requestId: req.id,
       });
     }
-    const { tokens, userId, sharedComputer } = await service.refresh(authDeps, raw, requestMeta(req));
+    let renewed: service.RefreshedSession;
+    try {
+      renewed = await service.refresh(authDeps, raw, requestMeta(req));
+    } catch (err) {
+      // A blocked person is told once on this browser (14e): with the cookies left, the sign-in page would say it again to
+      // whoever opens it next at a shared computer.
+      if (err instanceof AccountBlockedError) clearSessionCookies(reply, deps.config);
+      throw err;
+    }
+    const { tokens, userId, sharedComputer } = renewed;
     setSessionCookies(reply, deps.config, tokens, sharedComputer);
     // A browser signed in already is this account's: one signed in before new sign-in alerts were built is learned here,
     // quietly, so its next sign-in is not taken for a new browser.

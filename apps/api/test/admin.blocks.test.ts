@@ -298,7 +298,10 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
     expect((await send("/v1/auth/me", undefined, { accessToken: samHeld.access }, "GET")).statusCode).toBe(401);
     expect((await app().inject({ method: "GET", url: "/v1/entitlements/me", headers: { authorization: `Bearer ${samHeld.phone.accessToken}` } })).statusCode).toBe(401);
     const told: Reply = { ...refused, status: 401 };
-    expect(read(await send("/v1/auth/refresh", undefined, { refreshToken: samHeld.refresh }))).toEqual(told);
+    const renewed = await send("/v1/auth/refresh", undefined, { refreshToken: samHeld.refresh });
+    expect(read(renewed)).toEqual(told);
+    // Told once on this browser, which keeps nothing of Sam's: the next person at a shared computer is never told it of themselves.
+    expect(renewed.cookies.filter((c) => c.value === "" && c.maxAge === 0).map((c) => c.name).sort()).toEqual(["accessToken", "refreshToken"]);
     expect(read(await send("/v1/auth/refresh", { refreshToken: samHeld.phone.refreshToken }))).toEqual(told);
     // Told again however often it asks.
     expect(read(await send("/v1/auth/refresh", { refreshToken: samHeld.phone.refreshToken }))).toEqual(told);
@@ -353,6 +356,8 @@ d("Kd blocks a person (real Postgres)", { timeout: 120_000 }, () => {
       ["a code", () => send("/v1/auth/code/verify", { email: sam.email, code })],
       ["Google", () => byGooglePhone(sam.google, sam.email)],
       ["Apple", () => byApple(sam.apple, sam.email)],
+      // No address to prove, so nothing looks at the account again before the session itself is begun.
+      ["Apple with the address hidden", () => byApple(sam.apple, null)],
       ["a password", () => byPassword(sam.email)],
     ];
     for (const [way, signIn] of ways) {

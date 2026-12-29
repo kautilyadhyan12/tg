@@ -8,7 +8,7 @@ import { LEGAL_PATHS, SIGN_IN_CODE_RULES, SIGN_IN_ROBOT_WORDS } from '@app/share
 import { afterSignIn } from './landingRoute';
 import { useRobotCheck } from './useRobotCheck';
 import { useConsoleLook } from '../components/console/useConsoleLook';
-import { blockedByAddress, forgetBlockedNotice, readBlockedNotice } from '../context/blockedNotice';
+import { blockedByAddress, readBlockedNotice } from '../context/blockedNotice';
 import { SHARED_TICK_LABEL, SHARED_TICK_LINE, SIGNED_OUT_UNUSED, forgetSignedOutUnused, readSharedTick, readSignedOutUnused, rememberSharedTick } from '../context/sharedComputer';
 
 // ONE "GET STARTED" SCREEN (Kd, 2026-09-07). Sign-up and sign-in are the same
@@ -61,9 +61,6 @@ export default function Login() {
   // KWAZO has blocked this person (14e): their sign-in was ended, or Google's was refused. It stays on the page, unlike the
   // passing word below, until they ask for a code.
   const [blocked] = useState(() => blockedByAddress(searchParams) ?? readBlockedNotice());
-  useEffect(() => {
-    forgetBlockedNotice();
-  }, []);
 
   // Surface a Google sign-in error passed back by the OAuth callback, once.
   useEffect(() => {
