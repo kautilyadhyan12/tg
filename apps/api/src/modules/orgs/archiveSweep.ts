@@ -95,8 +95,11 @@
 // plan, and a plan starting between that read and the write would be missed —
 // the UPDATE waits on `startGymTrial`'s `FOR UPDATE`, but that transaction
 // writes `subscriptions` and not `gyms`, so no row version changes and Postgres
-// re-checks nothing. **It is unreachable today and that is an argument, not a
-// hope**: the only writer that can give a gym a live plan is `startGymTrial`,
+// re-checks nothing. **Since 14d it can be reached: Kd's own press gives a gym whose
+// trial ended a new one (`admin/businessesRepo.ts` `setTrialDay`), and since payments a
+// plan paid for does too. The archive is switched off (RULINGS 2026-10-02): whoever
+// switches it on closes this first.** It was unreachable when this was written, because
+// the only writer that could give a gym a live plan was `startGymTrial`,
 // and it refuses any owner who has ever had a trial (`trial_ends_at IS NOT
 // NULL`, regardless of status) — so a gym four months past its own plan ending
 // cannot acquire one. The day a payment path exists it becomes reachable, and

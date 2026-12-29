@@ -80,7 +80,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
   const silent = { info: () => undefined, warn: () => undefined, error: () => undefined };
   /** One run of the worker's job; `aheadMs` runs it that far in the future (see the Paddle
    *  suite: an event's `not_before` is Postgres's clock, so at least a second ahead). */
-  const runWorker = (aheadMs = 1000) =>
+  const runWorker = (aheadMs = 1000, keyId = KEY_ID) =>
     processRazorpayEvents({
       report: (err) => {
         reported.push(err.message);
@@ -88,7 +88,7 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       sql,
       redis: createMemoryRedis(),
       paddle: null,
-      razorpay: { api: razorpay, keyId: KEY_ID },
+      razorpay: { api: razorpay, keyId },
       log: silent,
       now: () => new Date(Date.now() + aheadMs),
     });
@@ -302,6 +302,21 @@ d("an Indian gym pays through Razorpay (real Postgres, fake Razorpay)", () => {
       const cleared = await patch(`/v1/orgs/${gymId}`, { billingMobile: null }, user.cookies);
       expect(JSON.parse(cleared.body)).toMatchObject({ billingMobile: null });
       expect((await sql`SELECT billing_mobile FROM gyms WHERE id = ${gymId}`)[0]).toEqual({ billing_mobile: null });
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    "a plan paid for with Razorpay's test key is kept as a test, and one paid for with a live key is not (14d)",
+    async () => {
+      for (const keyId of [KEY_ID, KEY_ID.replace("test", "live")]) {
+        const a = await owner();
+        const { subscriptionId } = opened(await checkout(a.gymId, a.cookies, BIG));
+        razorpay.authenticate(subscriptionId);
+        await signedWebhook(subscriptionId);
+        await runWorker(1000, keyId);
+        expect(await sql`SELECT status, sandbox FROM subscriptions WHERE provider_ref = ${subscriptionId}`).toEqual([{ status: "active", sandbox: keyId === KEY_ID }]);
+      }
     },
     TEST_TIMEOUT_MS,
   );

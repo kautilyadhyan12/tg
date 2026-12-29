@@ -29,10 +29,16 @@ import {
   GYM_CAN_SEE,
   GYM_NEVER_SEES,
   GYM_SEES_IF_YOU_ALLOW,
+  adminBusinessesResponseSchema,
   adminChangesResponseSchema,
+  adminCodeResponseSchema,
+  adminCodesResponseSchema,
   adminDayResponseSchema,
+  adminMakeCodesResponseSchema,
   adminPeopleResponseSchema,
   adminPersonDaysResponseSchema,
+  adminSecondTrialResponseSchema,
+  adminTrialDayResponseSchema,
   WEIGH_IN_KG_LEAST,
   WEIGH_IN_KG_MOST,
   WEIGH_INS_BACK_DAYS,
@@ -684,7 +690,7 @@ describe("what the rewrite added is the code's own (15b)", () => {
     expect(said).toContain("saved each day, without their contents");
   });
 
-  it("everything the admin page's four people routes send about a person is a line of 8.5's list", () => {
+  it("everything the admin page's people, businesses and codes routes send about a person is a line of 8.5's list", () => {
     const fields = (s: unknown, at: string): string[] => {
       if (s instanceof z.ZodObject) return Object.entries(s.shape).flatMap(([k, v]) => [`${at}${k}`, ...fields(v, `${at}${k}.`)]);
       if (s instanceof z.ZodArray) return fields(s.element, at);
@@ -692,7 +698,10 @@ describe("what the rewrite added is the code's own (15b)", () => {
       if (s instanceof z.ZodUnion) return s.options.flatMap((o) => fields(o, at));
       return [];
     };
-    const sent = [adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema, adminChangesResponseSchema].flatMap((s) => fields(s, ""));
+    const sent = [
+      adminPeopleResponseSchema, adminPersonDaysResponseSchema, adminDayResponseSchema, adminChangesResponseSchema,
+      adminBusinessesResponseSchema, adminTrialDayResponseSchema, adminCodesResponseSchema, adminCodeResponseSchema, adminMakeCodesResponseSchema, adminSecondTrialResponseSchema,
+    ].flatMap((s) => fields(s, ""));
     const usage = "Meal-scanning and route-planning usage, and the daily limits that apply to them.";
     const saved = "The number of meals, food labels, runs, workouts, and body measurements saved each day, without their contents.";
     const plan = "Subscription or plan information.";
@@ -718,6 +727,14 @@ describe("what the rewrite added is the code's own (15b)", () => {
       if (/^(?:days|people)\.(?:mealScans|routePlans)(?:\.(?:window|limit))?$/.test(field)) return usage;
       if (/^people\.(?:own(?:\.(?:interval|from|status|renews|periodEnd|test))?)$/.test(field)) return plan;
       if (/^changes\.(?:feature|perDay)$/.test(field)) return usage;
+      // 14d: a business's owner is a person; the business itself, its plan and its free trial codes are not. Kd's own note on a
+      // code can name whoever it is for.
+      if (/^business(?:es)?\.ownerName$/.test(field) || /^(?:changes|codes?)\.note$/.test(field)) return "Name.";
+      if (/^business(?:es)?\.ownerEmail$/.test(field)) return "Email address.";
+      if (/^business(?:es)?(?:\.(?:id|name|city|signedUpAt|members|plan(?:\.(?:kind|lastDay|state|on|paid))?|give|today))?$/.test(field)) return null;
+      if (/^changes\.(?:from|to|count|days|firstLetters)$/.test(field)) return null;
+      if (/^codes?(?:\.(?:id|code|firstLetters|days|madeAt|usableUntil|state|used(?:\.(?:business|at))?))?$/.test(field)) return null;
+      if (field === "usableUntil" || field === "hasAccount") return null;
       if (/^(?:days|people)\.used(?:\.[a-zA-Z]+)?$/.test(field)) return saved;
       return undefined;
     };

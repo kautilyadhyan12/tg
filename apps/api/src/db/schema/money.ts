@@ -138,6 +138,9 @@ export const subscriptions = pgTable(
     /** Who started this free trial: the gym's owner then (4b-ii, migration `0139`, by a trigger).
      *  A gym handed over stays counted against them. */
     trialStartedBy: uuid("trial_started_by"),
+    /** When Kd last set this free trial's last day on his admin page (14d, migration `0304`): he has looked at the business,
+     *  so the first-people check leaves its trial alone. Null on every other row. */
+    trialGivenAt: timestamp("trial_given_at", { withTimezone: true }),
     /** Handed to another owner (4b-iii-a, migration `0141`): the plan stops renewing and stays
      *  paid to the end of its month. Who paid for it, and when Paddle confirmed it ends. */
     handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
@@ -154,7 +157,8 @@ export const subscriptions = pgTable(
      *  Store, the only two that do (`0303`). Null on every other row. The phone says where it is
      *  managed by it. */
     store: text("store"),
-    /** A store's test purchase (migration `0303`): it gives the plan and takes no money. */
+    /** A test payment, which gives the plan and takes no money: a store's (migration `0303`), or a business's while Paddle or
+     *  Razorpay is in its test mode (14d). The admin page never counts it as paying. */
     sandbox: boolean("sandbox").notNull().default(false),
     createdAt: createdAt(),
   },
@@ -230,17 +234,27 @@ export const subscriptions = pgTable(
   ],
 );
 
-/** A second-trial code Kd made for a real owner of two gyms (Stage 3 item 2e-i, migration
- *  `0134`). Only hashes: the code's, and the owner's `trial_person_key`'s. Used once. */
+/** The free trial codes Kd makes, each used once: a second free trial for a real owner of two gyms (Stage 3 item 2e-i,
+ *  migration `0134`; `person_hash`, the hash of their `trial_person_key`), or a longer first free trial for whichever business
+ *  types it (14d, migration `0304`; `trial_days`). A typed code is looked up by its hash. The code itself is kept locked
+ *  (`modules/admin/codeBox.ts`) until it is used or cancelled, so that his page can show it; `first_letters` and the note are how
+ *  he knows it after that, and the batch is the press that made it. */
 export const secondTrialCodes = pgTable(
   "second_trial_codes",
   {
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     codeHash: text("code_hash").notNull(),
-    personHash: text("person_hash").notNull(),
+    personHash: text("person_hash"),
+    trialDays: smallint("trial_days"),
+    codeLocked: text("code_locked"),
+    firstLetters: text("first_letters"),
+    note: text("note").notNull().default(""),
     createdAt: createdAt(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    batchId: uuid("batch_id"),
+    batchNumber: smallint("batch_number"),
     subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
   },
   (t) => [
@@ -250,6 +264,13 @@ export const secondTrialCodes = pgTable(
     check("second_trial_codes_person_hash_check", sql`${t.personHash} ~ '^[0-9a-f]{64}$'`),
     check("second_trial_codes_expires_check", sql`${t.expiresAt} > ${t.createdAt}`),
     check("second_trial_codes_used_check", sql`(${t.usedAt} IS NULL) = (${t.subscriptionId} IS NULL)`),
+    check("second_trial_codes_kind_check", sql`(${t.personHash} IS NULL) <> (${t.trialDays} IS NULL)`),
+    check("second_trial_codes_trial_days_check", sql`${t.trialDays} IS NULL OR ${t.trialDays} BETWEEN 1 AND 365`),
+    check("second_trial_codes_note_check", sql`char_length(${t.note}) <= 100`),
+    check("second_trial_codes_cancelled_check", sql`${t.cancelledAt} IS NULL OR ${t.usedAt} IS NULL`),
+    check("second_trial_codes_batch_check", sql`(${t.batchId} IS NULL) = (${t.batchNumber} IS NULL)`),
+    unique("second_trial_codes_batch_uq").on(t.batchId, t.batchNumber),
+    index("second_trial_codes_newest_idx").on(t.createdAt.desc(), t.id.desc()),
   ],
 );
 

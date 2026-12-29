@@ -1,6 +1,6 @@
 // The admin page's words (ROADMAP Stage 2 item 14a-i), worked out here so the table test reads
 // them as the page shows them.
-import { sameZone } from '@app/shared';
+import { GYM_TRIAL_DAYS, sameZone } from '@app/shared';
 
 const FEATURE_WORDS = { meal_scan: 'meal scans', route_gen: 'route plans' };
 
@@ -64,9 +64,101 @@ export function changeWords(change) {
       return `Took down the website of ${business}`;
     case 'website_put_back':
       return `Put the website of ${business} back online`;
+    case 'trial_day':
+      return `Moved the last day of ${business}'s free trial from ${calendarWords(change.from)} to ${calendarWords(change.to)}`;
+    case 'trial_again':
+      return `Started ${business}'s free trial again, to ${calendarWords(change.to)}`;
+    case 'codes_made':
+      return `${codesMadeWords(change)}${noteWords(change.note)}`;
+    case 'code_cancelled':
+      return `Cancelled the free trial code ${codeName(change.firstLetters)}${noteWords(change.note)}`;
     default:
       return `Marked a report about the website of ${business} as done`;
   }
+}
+
+// ── Businesses, and the free trial codes (14d) ───────────────────────────────
+
+const calendarDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** A business's own calendar day, `YYYY-MM-DD`, as "12 Jan 2027", whatever this browser's time zone. */
+export const calendarWords = (ymd) => calendarDay.format(new Date(`${ymd}T00:00:00Z`));
+
+/** Whole days from one calendar day to another. */
+export const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/** Where a business stands, in one line. */
+export function businessPlanWords(business) {
+  const { plan, today } = business;
+  const on = plan.on ? calendarWords(plan.on) : null;
+  switch (plan.kind) {
+    case 'trial':
+      if (plan.lastDay === null) return 'Free trial, no last day';
+      return `Free trial, ${plan.lastDay < today ? 'its last day was' : 'ends'} ${calendarWords(plan.lastDay)}`;
+    case 'paying':
+    case 'test': {
+      const paying = plan.kind === 'test' ? 'Paying in test mode' : 'Paying';
+      if (plan.state === 'failed') return `${paying}, the last payment failed`;
+      if (on === null) return paying;
+      if (plan.state === 'starts') return `${paying}, first payment ${on}`;
+      return plan.state === 'ends' ? `${paying}, ends ${on}` : `${paying}, next payment ${on}`;
+    }
+    case 'ended': {
+      const ended = on === null ? 'Ended' : `Ended ${on}`;
+      if (plan.paid === 'owes') return `${ended}, a payment is overdue`;
+      return plan.paid === 'before' ? `${ended}, paid before` : `${ended}, never paid`;
+    }
+    case 'closed':
+      return 'Closed';
+    default:
+      return 'Free trial not started';
+  }
+}
+
+/** The list's filters: the server's name for each kind, the words on its button, and the words when there is none. */
+export const BUSINESS_FILTERS = [
+  { plan: null, count: 'everyone', label: 'All', nobody: 'No business has signed up yet.' },
+  { plan: 'trial', count: 'trial', label: 'Free trial', nobody: 'No business is on its free trial.' },
+  { plan: 'paying', count: 'paying', label: 'Paying', nobody: 'No business pays yet.' },
+  // Payments made while Paddle or Razorpay is in its test mode take no money.
+  { plan: 'test', count: 'test', label: 'Paying in test mode', nobody: 'No business pays in test mode.', onlyWithSome: true },
+  { plan: 'ended', count: 'ended', label: 'Ended', nobody: "No business's free trial or plan has ended." },
+  { plan: 'none', count: 'none', label: 'Not started', nobody: 'Every business has started its free trial or a plan.' },
+  { plan: 'closed', count: 'closed', label: 'Closed', nobody: 'No business is closed.', onlyWithSome: true },
+];
+
+const days = (n) => `${String(n)} ${n === 1 ? 'day' : 'days'}`;
+
+/** What a picked last day will do, before it is saved: "It will end on 28 Jan 2027, 16 days later than now." */
+export function newDayWords(business, picked) {
+  if (business.give === 'again') return `It will run until ${calendarWords(picked)}, ${days(daysBetween(business.today, picked))} from today.`;
+  const moved = daysBetween(business.plan.lastDay, picked);
+  if (moved === 0) return `It ends on ${calendarWords(picked)} already.`;
+  return `It will end on ${calendarWords(picked)}, ${days(Math.abs(moved))} ${moved > 0 ? 'later' : 'earlier'} than now.`;
+}
+
+/** A code as Kd knows it again: its first letters. One made by the old command kept none. */
+export const codeName = (firstLetters) => (firstLetters === null ? 'with no letters kept' : `${firstLetters}…`);
+
+/** What a code gives. */
+export const codeForWords = (code) => (code.days === null ? `Second free trial, ${String(GYM_TRIAL_DAYS)} days` : `First free trial, ${String(code.days)} days`);
+
+/** What a second-trial code made for this email does, in one line. */
+export const secondCodeWords = (email, made) =>
+  `It gives ${days(GYM_TRIAL_DAYS)} free and works once, for ${email} only, until ${dateWords(made.usableUntil)}.${
+    made.hasAccount ? '' : ' Nobody has a confirmed account with this email yet: the code works once they sign in with it.'
+  }`;
+
+/** Where a code stands: "Not used, works until 28 Jan 2027". */
+export function codeStateWords(code) {
+  if (code.state === 'used') return `Used by ${code.used.business ?? 'a deleted business'}, ${dateWords(code.used.at)}`;
+  if (code.state === 'cancelled') return 'Cancelled';
+  return code.state === 'too_late' ? `Not used in time, stopped ${dateWords(code.usableUntil)}` : `Not used, works until ${dateWords(code.usableUntil)}`;
+}
+
+const noteWords = (note) => (note === '' ? '' : ` (${note})`);
+function codesMadeWords({ count, days: trialDays }) {
+  if (trialDays === null) return 'Made a code for a second free trial';
+  return count === 1 ? `Made a code for a free trial of ${days(trialDays)}` : `Made ${String(count)} codes for a free trial of ${days(trialDays)}`;
 }
 
 // ── Each person's days (14a-ii) ──────────────────────────────────────────────
@@ -108,7 +200,7 @@ export function costWords(micro) {
   return `$${String(Math.floor(units / 10000))}.${String(units % 10000).padStart(4, '0')}`;
 }
 
-const addDays = (day, n) => {
+export const addDays = (day, n) => {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 };

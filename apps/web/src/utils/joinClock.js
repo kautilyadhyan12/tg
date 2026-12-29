@@ -69,9 +69,21 @@
  *
  *  **This is the only place in the file that decides what day something is on.**
  *  Every day word below goes through it; the rule at the top of the file is
- *  enforced by there being nowhere else to do it. */
-function localDayIndex(ms) {
+ *  enforced by there being nowhere else to do it.
+ *
+ *  `timeZone`: the day on that zone's clock instead, for a day that is a business's own (its free trial's last day);
+ *  a zone this browser cannot read falls back to the viewer's. */
+function localDayIndex(ms, timeZone) {
   const d = new Date(ms);
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d);
+      const part = (type) => Number(parts.find((p) => p.type === type).value);
+      return Date.UTC(part('year'), part('month') - 1, part('day')) / 86400000;
+    } catch {
+      // The viewer's own, below.
+    }
+  }
   return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
 }
 
@@ -83,7 +95,7 @@ function elapsedDays(fromIso, now) {
   return Math.floor((now - from.getTime()) / 86400000);
 }
 
-/** Calendar days between two instants, in the viewer's zone. Negative when the
+/** Calendar days between two instants, in the viewer's zone, or in `timeZone`. Negative when the
  *  first is earlier. Null if either is unreadable.
  *
  *  **EXPORTED, and the export is the rule holding rather than leaking.** The
@@ -100,9 +112,9 @@ function elapsedDays(fromIso, now) {
  *  It is the only export here that is not a sentence, and callers outside this
  *  file must keep it that way: take the NUMBER and write your own words. A
  *  console banner and a join request do not share a vocabulary. */
-export function calendarDaysBetween(fromMs, toMs) {
+export function calendarDaysBetween(fromMs, toMs, timeZone) {
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return null;
-  return localDayIndex(toMs) - localDayIndex(fromMs);
+  return localDayIndex(toMs, timeZone) - localDayIndex(fromMs, timeZone);
 }
 
 /** How long an applicant has been waiting, for the queue's own row.

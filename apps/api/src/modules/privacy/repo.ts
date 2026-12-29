@@ -10,6 +10,7 @@
 //
 // Every statement is keyed by the owning userId (R3.2). The whole set runs
 // inside ONE transaction per user (§5.2), supplied by the caller.
+import { UNUSED_CODE_NOTE_KEEP_DAYS } from "../../retention.js";
 import type { Sql, TransactionSql } from "postgres";
 import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
 
@@ -276,14 +277,20 @@ export async function deleteAddressKeyedRows(tx: TransactionSql, userId: string)
   await tx`DELETE FROM sign_in_codes WHERE user_id = ${userId}`;
   // A second-trial code (2e-i) keeps the SHA-256 of the address's trial key, which a guess
   // of the address can be checked against. An unused one goes; a used one stays, as the
-  // record of the trial it started, with its own id's hash in place of the address's.
+  // record of the trial it started, with its own id's hash in place of the address's, and without
+  // the note Kd wrote beside it (14d), which may name them.
   await tx`
     DELETE FROM second_trial_codes
     WHERE used_at IS NULL
       AND person_hash = encode(sha256(convert_to((SELECT trial_person_key FROM users WHERE id = ${userId}), 'UTF8')), 'hex')`;
   await tx`
-    UPDATE second_trial_codes SET person_hash = encode(sha256(convert_to(id::text, 'UTF8')), 'hex')
+    UPDATE second_trial_codes SET note = '', person_hash = encode(sha256(convert_to(id::text, 'UTF8')), 'hex')
     WHERE person_hash = encode(sha256(convert_to((SELECT trial_person_key FROM users WHERE id = ${userId}), 'UTF8')), 'hex')`;
+  // The note on any code that started a free trial of theirs goes too: Kd may have written their name in it (14d).
+  await tx`
+    UPDATE second_trial_codes c SET note = ''
+    FROM subscriptions s
+    WHERE s.id = c.subscription_id AND s.trial_started_by = ${userId}`;
 }
 
 /** §5.2: "anonymize `users` row to a tombstone (email→null, display_name→
@@ -524,6 +531,18 @@ export async function deleteExpiredWebsiteReports(sql: Sql, now: Date): Promise<
   const rows = await sql<{ id: string }[]>`
     DELETE FROM website_reports
     WHERE created_at <= ${now}::timestamptz - make_interval(days => ${WEBSITE_REPORT_KEEP_DAYS})
+    RETURNING id`;
+  return rows.length;
+}
+
+/** The note on a free trial code nobody used (14d), UNUSED_CODE_NOTE_KEEP_DAYS after it was cancelled or its last day passed, and the
+ *  code itself where it ran out. A used code's note goes with the account whose free trial it started
+ *  (`deleteAddressKeyedRows`). */
+export async function emptyOldCodeNotes(sql: Sql, now: Date): Promise<number> {
+  const rows = await sql<{ id: string }[]>`
+    UPDATE second_trial_codes SET note = '', code_locked = NULL
+    WHERE used_at IS NULL AND (note <> '' OR code_locked IS NOT NULL)
+      AND LEAST(cancelled_at, expires_at) <= ${now}::timestamptz - make_interval(days => ${UNUSED_CODE_NOTE_KEEP_DAYS})
     RETURNING id`;
   return rows.length;
 }

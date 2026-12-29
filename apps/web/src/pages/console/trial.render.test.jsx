@@ -214,6 +214,22 @@ describe('the plan card', () => {
     expect(screen.queryByTestId('console-banner')).toBeNull();
   });
 
+  it("names the free trial's last day on the business's own clock, not the reader's (14d)", async () => {
+    // The last second of a day in Chicago is the next day already on this computer's clock (the tests run on India's).
+    const lastSecond = '2027-01-29T05:59:59.000Z';
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2027-01-10T18:00:00.000Z') });
+    try {
+      orgService.getMine.mockResolvedValue(mineIs({ ...ORG, ownerTrialUsed: true, subscription: { status: 'trialing', trialEndsAt: lastSecond, seatCap: 2000 }, seatsUsed: 12 }));
+      renderConsole(Overview);
+      const on = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      const card = await screen.findByRole('region', { name: 'Plan' });
+      expect(card.textContent).toContain(`Ends ${on('2027-01-28')}`);
+      expect(card.textContent).not.toContain(on('2027-01-29'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('is not drawn at all for somebody without the billing tick', async () => {
     // §2.2's Billing row. A manager who may run the roster sees no billing card
     // — not a disabled one, which is the defect §2.2's own rules warn about.
