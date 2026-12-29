@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 30,
+  "version": 31,
   "voice": {
     "name": "Korina",
     "model": "Eleven v4",
@@ -237,6 +237,16 @@
     { "id": "name_bar_facing_burpee", "when": "name", "wordings": ["Bar-facing burpee."] },
     { "id": "how_bar_facing_burpee", "when": "rule", "wordings": ["Chest and thighs to the floor, jump your feet in, then jump over the bar with both feet and turn to face it."] },
     { "id": "chest_to_floor", "when": "rule", "wordings": ["Lower your chest to the floor to count.", "Take your chest all the way to the floor to count."] },
-    { "id": "jump_over_bar", "when": "rule", "wordings": ["Jump over the bar with both feet to count.", "Finish with a two-foot jump over the bar to count."] }
+    { "id": "jump_over_bar", "when": "rule", "wordings": ["Jump over the bar with both feet to count.", "Finish with a two-foot jump over the bar to count."] },
+    { "id": "name_bent_over_barbell_row", "when": "name", "wordings": ["Bent-over barbell row."] },
+    { "id": "name_one_arm_kettlebell_row", "when": "name", "wordings": ["One-arm kettlebell row."] },
+    { "id": "name_seated_cable_row", "when": "name", "wordings": ["Seated cable row."] },
+    { "id": "name_plate_loaded_low_row", "when": "name", "wordings": ["Plate-loaded low row."] },
+    { "id": "how_bent_over_barbell_row", "when": "rule", "wordings": ["Hinge at your hips, back flat, arms straight. Pull the bar to your lower ribs, then lower it slowly."] },
+    { "id": "how_one_arm_kettlebell_row", "when": "rule", "wordings": ["Hinge forward, back flat, free hand on a bench. Pull the bell to your hip, then lower it slowly."] },
+    { "id": "how_seated_cable_row", "when": "rule", "wordings": ["Sit tall, knees slightly bent. Pull the handle to your waist, elbows close, then let your arms straighten slowly."] },
+    { "id": "how_plate_loaded_low_row", "when": "rule", "wordings": ["Chest on the pad, feet flat. Drive your elbows back until your hands reach your ribs, then return slowly."] },
+    { "id": "pull_further_back", "when": "rule", "wordings": ["Pull your elbows further back to count.", "Pull a little further back to count."] },
+    { "id": "torso_still", "when": "rule", "wordings": ["Keep your torso still as you pull."] }
   ]
 }

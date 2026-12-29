@@ -75,7 +75,7 @@
       },
       "short": "Curl all the way up to count.",
       "unseen": "Keep your upper body in view.",
-      "from": "Set by movement-check from its standard, 78 (its source beside it), used as it is. The people's shallowest rep reads 85.89."
+      "from": "Set by movement-check from the form standard, 78 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 85.89."
     },
     {
       "name": "elbow bends",
@@ -87,9 +87,28 @@
           "both elbows"
         ]
       },
-      "atMost": 133,
+      "atMost": 130,
       "seen": "when-seen",
-      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (149.16: movementCheck.ts `keptOut`), nearer than the usual room (118.75; standing 166.58)."
+      "from": "Set by movement-check from 17 people's videos (scripts/movementVideos.ts), as filmed and as each replay that sets numbers (scripts/replays.ts), 365 reps: half way to the nearest rep of another movement, as filmed, that only this rule keeps out (142.75: movementCheck.ts `keptOut`), nearer than the usual room (118.75; standing 166.58)."
+    },
+    {
+      "name": "forearm does the bending",
+      "role": "match",
+      "at": "bottom",
+      "read": {
+        "kind": "fold",
+        "measures": [
+          "both elbows"
+        ]
+      },
+      "atMost": 1.6,
+      "seen": "when-seen",
+      "standard": {
+        "at": 1.6,
+        "room": "none",
+        "source": "Not fitted: half way between the most a curl's elbow closes for each degree its forearm rises, 1.12 under any replay, and the least a seated row's does, 1.96 (54o-i): in a curl the forearm turns about a still elbow; in a row the elbow goes back and the forearm hardly turns, and a rower was told \"Curl all the way up to count.\"."
+      },
+      "from": "Set by movement-check from its standard, 1.6 (its source beside it), used as it is. The people's furthest rep reads 1.12."
     },
     {
       "name": "upper arm stays",
@@ -136,8 +155,8 @@
         "room": "none",
         "source": "Not fitted: half way between the furthest a proper curl moves the trunk, 42.58 as filmed and under every held replay, and the least Kd sitting up on a bed does, 51.91 under every held replay (told the curl's words): the people's own room, 56, let it in."
       },
-      "from": "Set by movement-check from its standard, 47 (its source beside it), used as it is. The people's furthest rep reads 38.93.",
-      "before": 1000
+      "before": 1000,
+      "from": "Set by movement-check from its standard, 47 (its source beside it), used as it is. The people's furthest rep reads 38.93."
     },
     {
       "name": "hips stay",
@@ -169,14 +188,14 @@
         ]
       },
       "atMost": 0.21,
-      "before": 1000,
       "seen": "when-seen",
       "standard": {
         "at": 0.21,
         "room": "none",
         "source": "For the words alone, never the count: a hang clean done with the curl chosen breaks \"upper arm stays\" alone, the rep told \"Keep your elbows at your sides.\"; its hips sink 0.30 of a leg into the catch (Barbell Hang Power Clean1). A seated curler's may read 0.23 from the floor by the camera's flicker: his curls count, and a drift there is told nothing (54t-ii, the re-check's N1)."
       },
-      "from": "Set by movement-check from its standard, 0.21 (its source beside it), used as it is."
+      "before": 1000,
+      "from": "Set by movement-check from the form standard, 0.21 (its source beside it, which says why it takes no room of its own), used as it is; rounded the forgiving way. The people's shallowest rep reads 0.19."
     },
     {
       "name": "takes its time",

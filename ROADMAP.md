@@ -205,12 +205,16 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 11. [ ] ~~Photo sharing to the gym (one-week life, reactions only, report-and-remove)~~ (**item 19b since 2026-09-22**), the photo/stats editor.
 12. [ ] ~~Reports section~~ (**item 21 since 2026-09-22**); billing section buttons; the seat cap re-counted (**by 4c's rule since 2026-09-21**); the two sweeps run in production configuration.
 13. ~~The invite card~~ — **moved to Stage 5 item 7** the same day it was planned (Kd, 2026-09-13); the emailed invitation (items 3 and 5) is the main path instead.
-14. **Kd's admin panel** (split 2026-11-07, Kd: its base before Google's closed test, Stage 5 item 21d; `rulings/2026-11-07-21-closed-test-early.md` keeps the line as first written).
+14. **Kd's admin panel** (split 2026-11-07, Kd: its base before Google's closed test, Stage 5 item 21d; `rulings/2026-11-07-21-closed-test-early.md` keeps the line as first written). **More control, planned 2026-12-29** (Kd, `rulings/2026-12-29-14-admin-control-plan.md`; `handoff/2026-12-29-14-admin-control-plan.md` before any plan): 14c to 14f, and 14b, are built in feature folder 2 (Kd: *"it will be built here"*), in the order 14c → 14d → 14e → 14b → 14f, before the stores' release and before a business is given the console. The web folders take no job on the admin page.
     - 14a. **The admin page's base** (split 2026-11-08 in two; Kd: no tester plan, he sets each person's own numbers; `rulings/2026-11-08-14a-i.md` keeps the line as first written).
       - 14a-i. [x] **The people and their numbers, at their own door** — merged 2026-11-08 (PR #501).
       - 14a-ii. [x] **Each person's days** — merged 2026-11-08 (PR #504); the two extra passes over all of 14a done, merged 2026-11-08 (PR #506).
       - 14a-iii. [x] **What each person used on a day** — merged 2026-11-17 (PR #575).
-    - 14b. [ ] **The "have a look" warnings** (Stage 3 item 2e-ii), newest first, and Kd clears one (Kd, 2026-10-17); read in the worker or from a cache, never inside a request (about 150 ms of the server's own time a read at 20,000 gyms; 2h, security L5). Last, as before.
+    - 14b. [ ] **The "have a look" warnings** (Stage 3 item 2e-ii), newest first, and Kd clears one (Kd, 2026-10-17); read in the worker or from a cache, never inside a request (about 150 ms of the server's own time a read at 20,000 gyms; 2h, security L5). Last, as before. **With it since 2026-12-29: Close a business and open it again** (its owners are emailed; `handoff/2026-12-29-14-admin-control-plan.md`). Feature folder 2, after 14e. Risky; Opus xhigh.
+    - 14c. [ ] **Who pays, and KWAZO Pro free from Kd**: each person's row says Free, Pro paid (monthly or yearly, at which store, the day it renews or ends), Pro free from Kd until a day, or covered by a business, with a filter and a count of each and the month's AI cost; Kd ticks people and gives KWAZO Pro free for the days he chooses, and takes it back; What you did lists every change he made on the admin page. Feature folder 2, first. Risky; Opus xhigh.
+    - 14d. [ ] **Businesses and their plans**: every business with its owner, its members and its plan (a free trial and its last day, paying and its next payment, or ended), with search, filters and counts; Kd adds days to a free trial or picks its last day; one-time codes for a longer free trial, typed where a business chooses its plan, and the second-trial code made on the page in place of the command. After 14c. Risky; Opus xhigh.
+    - 14e. [ ] **Block a person**: Kd blocks somebody abusive, who is signed out everywhere and let in by no way of signing in until he unblocks them; the phone and the website say so in one line. After 14d. Risky; Opus xhigh.
+    - 14f. [ ] **The two extra passes over 14c, 14d, 14e and 14b**, once, before the stores' release and before a business is given the console.
 15. [ ] **Gym management features** (Kd, RULINGS 2026-09-19: *"it will be a management app but the management feature we will built later"*). What a gym runs its members with: plans, fees, start, renewal and expiry dates, payments and who has paid, reminders. The member list (items 3 and 5) is its first piece and already serves a gym with no other software; this line adds the rest. Not planned yet: a Fable planning chat first, which also settles with Kd where it sits in the order and how it meets Stage 3 item 3 (the gym marks a member paid) and Stage 2 items 8 and 9 (classes; the gym's own prices). The upload then learns those columns (spec Part 3 §9.11). **2026-09-21: the upload learns them NOW** — the file's membership type, dates and payment-status word are kept by 3a-v (Part 2 of the re-plan, spec §11); what is left of this line — plans as things a gym sells, taking payments, reminders — is planned in Parts 4, 5 and 7.
 
 16. **Check-in at the front desk** (RULINGS 2026-09-21, Part 3 of the re-plan; spec Part 3 §12). After 3a-v-b — a visit hangs on the durable member record. Every card Opus xhigh; the two extra passes run once over 16a–16c before any gym uses it.
@@ -709,7 +713,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
 19. [ ] **The real site under heavy load, before launch** (Kd, 2026-10-24): the live server tested with thousands of pretend staff and members at once, at launch size, then 10 and 100 times it; more than one api server; alarms when answers slow down. After item 1. Meal photos too (Kd, 2026-10-30): a waiting line so a rush waits seconds instead of being refused, and OpenAI's top level ($500 of credit, 30,000 requests a minute).
 20. [ ] **Cheaper scan models tried on Kd's eight plates** (2026-10-30): today's price list has vision models below Luna, none tested. Foods found, calories and cost side by side, for cents; the choice is Kd's.
 21. [ ] **A lost database connection must not end the api** (item 33's data pass, 2026-11-01): `postgres` 3.4.9 threw uncaught when a connection ended during a transaction, and every gym stops with it. Read upstream's fix, then a test that ends one.
-22. [ ] **A daily ceiling on what the scanner spends** (before publishing, not the closed test: Kd 2026-11-09, each tester's own scan limit on the admin page caps the test) (item 33's security pass, 2026-11-01): past Kd's amount scanning turns off and Sentry is told; refuse a photo over about 2,000 px.
+22. [ ] **A daily ceiling on what the scanner spends** (before publishing, not the closed test: Kd 2026-11-09, each tester's own scan limit on the admin page caps the test) (item 33's security pass, 2026-11-01): past Kd's amount scanning turns off and Sentry is told; refuse a photo over about 2,000 px. Its switch, the day's spend and Kd's amount are shown on the admin page (Kd, 2026-12-29, `rulings/2026-12-29-14-admin-control-plan.md`).
 23. [ ] **Every other route's body, read before sign-in** (item 33's security pass, 2026-11-01): the photo routes settle who is asking first; the others read up to Fastify's limit first. Measure at full size. And a lost reply to a photo scan costs a use (its data pass, L11): plan it.
 24. [x] **The old password sign-in closed on the server** — merged 2026-12-05 (PR #742).
 25. [x] **Shared computer and Switch person** — merged 2026-12-05 (PR #745).
@@ -859,6 +863,8 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
       - 21n-iii. [ ] **Smooth screens and a limit on storage**: the three slowest screens of 21n-i's sheet put right and measured again; the map's, the pictures' and the web view's own stores at set sizes, so the whole app stays under 200 MB on a member's phone.
 
 **Feature folder 2 — `D:\Projects\ai-home-gym-b`: the member's own day.**
+
+**Also this folder's since 2026-12-29 (Kd, `rulings/2026-12-29-14-admin-control-plan.md`): Stage 2's admin jobs 14c, 14d, 14e, 14b and 14f, in that order, before the stores' release.**
 
 30. **Goals, server side** (Stage 1's 5a; split 2026-10-12). It needs no phone, so it is this folder's first job.
     - 30a. [x] **Keep, change, remove and measure a goal** — merged 2026-10-13 (PR #233).
@@ -1139,7 +1145,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
         - 54n-ii. [x] **The dumbbell chest flies** (2: decline, incline) — merged 2026-12-22 (PR #875).
         - 54n-iii. [x] **The machine chest fly and the machine chest press** (2) — merged 2026-12-28 (PR #927).
     - 54o. **Pulling** (exercise folder 2)**:**
-        - 54o-i. [ ] **Rows** (5): bent-over barbell, one-arm kettlebell, the three seated rows.
+        - 54o-i. [x] **Rows** (4) — merged 2026-12-29 (PR #932).
         - 54o-ii. [ ] **Pulls from above** (4): lat pulldown, reverse-grip, straight-arm, cable face pull.
     - 54p. [ ] **Straight arms** (4; exercise folder 2): the weight-plate halo (54e until 2026-12-03) and the kettlebell halo, the PVC pass-through, the chest-supported reverse fly.
     - 54q. **On the bars and the captain's chair** (exercise folder 2)**:**
