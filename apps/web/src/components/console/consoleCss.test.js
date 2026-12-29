@@ -52,18 +52,16 @@ describe('what each width shows', () => {
     expect(declarations('.c-main', COMPUTER)['margin-left']).toBe(declarations('.c-rail', COMPUTER).width);
   });
 
-  it('a tablet held upright: the menu is a slim strip with every page’s name, and the page starts where it ends', () => {
-    const TABLET = '(min-width: 768px) and (max-width: 1023px) and (min-height: 600px)';
-    const strip = declarations('.c-rail', TABLET);
-    expect(parseInt(strip.width, 10)).toBeLessThanOrEqual(130);
-    expect(declarations('.c-main', TABLET)['margin-left']).toBe(strip.width);
+  it('the slim menu has every page’s name, and the page starts where it ends', () => {
+    const slim = declarations('.c-slim .c-rail', COMPUTER);
+    expect(parseInt(slim.width, 10)).toBeLessThanOrEqual(130);
+    expect(declarations('.c-slim .c-main', COMPUTER)['margin-left']).toBe(slim.width);
     // A picture over its name: the name is never hidden, and a long one takes a second line.
-    expect(declarations('.c-rail .c-nav', TABLET)).toMatchObject({ 'flex-direction': 'column', height: 'auto', 'min-height': '44px' });
-    expect(declarations('.c-rail .c-nav > .c-ell', TABLET)).toMatchObject({ 'white-space': 'normal' });
-    expect(declarations('.c-rail .c-nav > .c-ell', TABLET).display).toBeUndefined();
-    // The menu's rules for a mouse come first, or a mouse would squash the strip's lines.
-    const css = root.toString();
-    expect(css.indexOf(`@media ${TABLET}`)).toBeGreaterThan(css.indexOf('.c-rail-grp-btn {\n    min-height: 26px'));
+    expect(declarations('.c-slim .c-rail .c-nav', COMPUTER)).toMatchObject({ 'flex-direction': 'column', height: 'auto', 'min-height': '44px' });
+    expect(declarations('.c-slim .c-rail .c-nav > .c-ell', COMPUTER)).toMatchObject({ 'white-space': 'normal' });
+    root.walkRules(/\.c-slim .*\.c-nav > \.c-ell/, (rule) => rule.walkDecls('display', (d) => expect(d.value).not.toBe('none')));
+    // The way to open it again stays in sight at every height.
+    root.walkRules(/c-switcher-arrows/, (rule) => rule.walkDecls('display', (d) => expect(d.value).not.toBe('none')));
   });
 
   it('the menu’s foot, with Settings, stays in sight: beside the list, and over it in a window under 600 px tall', () => {

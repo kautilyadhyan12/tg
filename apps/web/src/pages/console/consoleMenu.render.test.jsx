@@ -175,8 +175,7 @@ describe('the gym box at the top of the menu', () => {
     );
     // The page's own answer comes only once the person's gyms have been read.
     expect(await screen.findByText(/couldn't find an organisation you run/i)).toBeTruthy();
-    const box = within(screen.getByTestId('console-rail')).getByRole('link', { name: /Switch to another organisation/ });
-    expect(within(box).getByText('Gym console')).toBeTruthy();
+    expect(within(screen.getByTestId('menu-top')).getByText('Gym console')).toBeTruthy();
     expect(within(screen.getByTestId('console-topbar')).getByText('Gym console')).toBeTruthy();
     expect(screen.queryByText('Iron House')).toBeNull();
   });
@@ -228,13 +227,12 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
     expect(within(screen.getByTestId('console-rail')).getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(`${BASE}/settings`);
   });
 
-  it('the business’s name points on to Your organisations, never up and down as a list does', async () => {
+  it('on a phone the business’s name points on to Your organisations, never up and down as a list does', async () => {
     await openMore('owner', [...ROLE_PRIVILEGES.owner]);
-    for (const place of ['console-rail', 'console-topbar']) {
-      const name = within(screen.getByTestId(place)).getByRole('link', { name: /Switch to another organisation/ });
-      expect(name.querySelector('.lucide-chevron-right')).not.toBeNull();
-      expect(name.querySelector('.lucide-chevrons-up-down')).toBeNull();
-    }
+    const name = within(screen.getByTestId('console-topbar')).getByRole('link', { name: /Switch to another organisation/ });
+    expect(name.getAttribute('href')).toBe('/console');
+    expect(name.querySelector('.lucide-chevron-right')).not.toBeNull();
+    expect(name.querySelector('.lucide-chevrons-up-down')).toBeNull();
   });
 
   it('a trainer: only the headings that hold a page of theirs, and Manage on a phone for their organisations and account', async () => {
@@ -263,10 +261,8 @@ describe('the menu in five groups (spec Part 3 §17.10 rule 7)', () => {
 });
 
 describe('the way out is always there', () => {
-  it('on a computer: Sign out and Your organisations under your name in the menu, and the gym name goes to your organisations', async () => {
+  it('on a computer: Sign out and Your organisations under your name in the menu', async () => {
     await openMore('trainer', [...ROLE_PRIVILEGES.trainer]);
-    const rail = screen.getByTestId('console-rail');
-    expect(within(rail).getByRole('link', { name: /Iron House/ }).getAttribute('href')).toBe('/console');
     const you = openYou();
     expect(within(you).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Your account', `${BASE}/account`],
@@ -401,6 +397,63 @@ describe('New, in the bar across the top (spec Part 3 §17.11)', () => {
     const box = screen.getByRole('dialog', { name: 'New' });
     expect(within(box).queryAllByRole('link')).toEqual([]);
     expect(box.textContent).toContain('This gym needs a plan before anything here can be changed.');
+  });
+});
+
+describe('pressing the business’s name at the top of the menu makes it slim, and wide again (Kd, 2026-12-29)', () => {
+  const top = () => screen.getByTestId('menu-top');
+  const slim = () => document.querySelector('.c-console').classList.contains('c-slim');
+  const pages = () => hrefs(screen.getByTestId('console-rail')).sort();
+  /** A window whose size the browser can tell: a tablet held upright, or not. */
+  const windowIs = (tablet) =>
+    vi.stubGlobal('matchMedia', (query) => ({ matches: tablet && query.includes('max-width: 1023px'), addEventListener() {}, removeEventListener() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+  const again = async () => {
+    cleanup();
+    resetConsoleOrgs();
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+  };
+
+  it('stays on the page, loses no page, says which way it goes, and is kept on this device', async () => {
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    const all = pages();
+    expect([slim(), top().getAttribute('aria-label'), top().getAttribute('aria-expanded')]).toEqual([false, 'Iron House. Collapse menu', 'true']);
+    fireEvent.click(top());
+    expect([slim(), top().getAttribute('aria-label'), top().getAttribute('aria-expanded')]).toEqual([true, 'Iron House. Expand menu', 'false']);
+    expect(pages()).toEqual(all);
+    expect(screen.getByTestId('console-more')).toBeTruthy();
+    expect(within(openYou()).getByRole('link', { name: 'Your organisations' }).getAttribute('href')).toBe('/console');
+    await again();
+    expect(slim()).toBe(true);
+    fireEvent.click(top());
+    expect(slim()).toBe(false);
+    await again();
+    expect(slim()).toBe(false);
+  });
+
+  it('a tablet held upright opens slim, and what is chosen there is not the computer’s choice', async () => {
+    windowIs(true);
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    expect(slim()).toBe(true);
+    fireEvent.click(top());
+    expect(slim()).toBe(false);
+    await again();
+    expect(slim()).toBe(false);
+    windowIs(false);
+    await again();
+    expect(slim()).toBe(false);
+    fireEvent.click(top());
+    windowIs(true);
+    await again();
+    expect(slim()).toBe(false);
+  });
+
+  it.each([['{"not":"a list"'], ['"computer"'], ['["sofa"]'], ['null']])('whatever else the browser kept (%s) is ignored', async (kept) => {
+    window.localStorage.setItem('kwazo.console.menuWidth', kept);
+    await openMore('owner', [...ROLE_PRIVILEGES.owner]);
+    expect(slim()).toBe(false);
+    fireEvent.click(top());
+    expect(slim()).toBe(true);
   });
 });
 

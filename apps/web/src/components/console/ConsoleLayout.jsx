@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { orgWords } from '@app/shared';
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom';
-import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
+import { Bell, Search, Building2, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronsUpDown, CircleCheck, Ellipsis, LogOut, Plus, UserRound, UsersRound } from 'lucide-react';
 import AskName from './AskName';
 import ConsoleBanner from './ConsoleBanner';
 import { BusinessTermsLine } from './BusinessTerms';
@@ -11,6 +11,7 @@ import SizeDecisionPrompt from './SizeDecisionPrompt';
 import { OpenUnder } from './ConsoleBoxes';
 import { PAGE_ICONS } from './consoleIcons';
 import { railScroller, scrollToShow } from './railScroll';
+import { useSlimMenu } from './slimMenu';
 import { useAuth } from '../../context/AuthContext';
 import { useConsoleOrg } from '../../pages/console/useConsoleOrg';
 import { useConsoleSignOut } from '../../pages/console/consoleSignOut';
@@ -45,28 +46,46 @@ import { avatarClass, withTone } from '../../pages/console/personTone';
 // The role comes from the same kept list of gyms the screen inside reads
 // (`pages/console/consoleOrgs.js`), so the shell asks the server nothing of its own.
 
-/** The gym's name at the top of the menu: tapping it opens "Your organisations", a page, so its
- *  arrow points on and never up and down as a list's does. With no gym to name (still loading, or
- *  an address that is not one of the person's gyms) it says whose console this is. */
-function GymSwitcher({ org, fallback, compact }) {
-  const place = org ? [org.city, orgTypeLabel(org.orgType)].filter(Boolean).join(' · ') : '';
+/** The gym's name at the top of a phone: tapping it opens "Your organisations". With no gym to name
+ *  (still loading, or an address that is not one of the person's gyms) it says whose console this is. */
+function GymSwitcher({ org, fallback }) {
   const title = org?.name ?? fallback;
   const label = `${title}${org?.city ? `, ${org.city}` : ''}. Switch to another organisation`;
   return (
-    <Link to="/console" aria-label={label} className={compact ? 'c-topbar-gym' : 'c-switcher'}>
+    <Link to="/console" aria-label={label} className="c-topbar-gym">
       <span className="c-gymicon">
-        <Building2 size={compact ? 18 : 20} />
+        <Building2 size={18} />
       </span>
       <span className="c-switcher-text">
-        <span className={`${compact ? 'c-s16' : 'c-s15'} c-w6 c-ell`}>{title}</span>
-        {!compact && place ? (
+        <span className="c-s16 c-w6 c-ell">{title}</span>
+      </span>
+      <ChevronRight size={16} style={{ color: 'var(--rail-t3)' }} />
+    </Link>
+  );
+}
+
+/** The gym's name at the top of the menu: pressing it makes the menu slim, and wide again (Kd, 33d-i's
+ *  click-through). Your organisations is under your name at the menu's foot. */
+function MenuTop({ org, fallback, slim, onPress }) {
+  const place = org ? [org.city, orgTypeLabel(org.orgType)].filter(Boolean).join(' · ') : '';
+  const title = org?.name ?? fallback;
+  const does = slim ? 'Expand menu' : 'Collapse menu';
+  const Arrows = slim ? ChevronsRight : ChevronsLeft;
+  return (
+    <button type="button" className="c-switcher" title={does} aria-label={`${title}. ${does}`} aria-expanded={!slim} onClick={onPress} data-testid="menu-top">
+      <span className="c-gymicon">
+        <Building2 size={20} />
+      </span>
+      <span className="c-switcher-text">
+        <span className="c-s15 c-w6 c-ell">{title}</span>
+        {place ? (
           <span className="c-s14 c-ell" style={{ color: 'var(--rail-t3)' }}>
             {place}
           </span>
         ) : null}
       </span>
-      <ChevronRight size={16} style={{ color: 'var(--rail-t3)' }} />
-    </Link>
+      <Arrows size={18} aria-hidden="true" className="c-switcher-arrows" />
+    </button>
   );
 }
 
@@ -417,6 +436,7 @@ function ConsoleShell({ look, children }) {
   // is never folded away: arriving on it shows its group open for this visit only, and the
   // device keeps their choice.
   const [folded, setFolded] = useState(() => readFolded(deviceStore()));
+  const [slim, turnMenu] = useSlimMenu(deviceStore());
   const current = menu?.pages.find((p) => pathname === p.to || (!p.end && pathname.startsWith(`${p.to}/`))) ?? null;
   const currentGroup = current?.group ?? null;
   // Settings is a line of its own at the menu's foot (33d-i): being on it opens no group.
@@ -458,7 +478,7 @@ function ConsoleShell({ look, children }) {
   }, []);
   useEffect(() => {
     showLitLine();
-  }, [showLitLine, pathname, pageCount]);
+  }, [showLitLine, pathname, pageCount, slim]);
 
   // You, at the menu's foot: your name opens Your account (Delete account is in it, 19b-ii),
   // Your organisations, Switch person and Sign out.
@@ -476,10 +496,10 @@ function ConsoleShell({ look, children }) {
   );
 
   return (
-    <div className={`c-console t-${look}`}>
+    <div className={`c-console t-${look}${slim ? ' c-slim' : ''}`}>
       {/* ── The menu, on a computer ─────────────────────────────────────────── */}
       <aside ref={railRef} className="c-rail" data-testid="console-rail">
-        {menu ? <GymSwitcher org={org} fallback={consoleName} /> : <div className="c-rail-title">{consoleName}</div>}
+        {menu ? <MenuTop org={org} fallback={consoleName} slim={slim} onPress={turnMenu} /> : <div className="c-rail-title">{consoleName}</div>}
 
         {menu ? (
           <nav aria-label="Console" className="c-rail-box">
@@ -520,7 +540,7 @@ function ConsoleShell({ look, children }) {
             <SearchField key={`phone:${visit}`} phone orgSlug={orgSlug} people={people} catalogue={catalogue} placeholder={placeholder} onLeave={() => setPhoneSearch(false)} />
           ) : menu ? (
             <>
-              <GymSwitcher org={org} fallback={consoleName} compact />
+              <GymSwitcher org={org} fallback={consoleName} />
               <span className="c-topbar-end">
                 <button type="button" className="c-bell" aria-label="Search" onClick={() => setPhoneSearch(true)} data-testid="console-search-phone">
                   <Search size={20} aria-hidden="true" />

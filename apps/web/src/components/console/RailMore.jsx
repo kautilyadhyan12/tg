@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { namesBelow, railScroller } from './railScroll';
 
 /** Under the menu's list while the list is longer than its window (33d-i): the names of the parts further down, and a
- *  press goes to them. At the end the same strip goes back to the top, so it never leaves from under the finger and a
- *  second press never lands on a page. The keyboard needs neither: moving from line to line brings each one into view.
+ *  press goes to them. At the end the strip is gone (Kd, 33d-i's click-through) and its room stays empty, so the list
+ *  does not move and a second press lands on no page. The keyboard needs neither: Tab brings each line into view.
  *  `pages` names the lines the list has now, so it is measured again when they change. The strip takes its room from the
  *  list when it comes, so the lit page is brought back into view then (`onShown`). */
 export default function RailMore({ railRef, listRef, footRef, pages, onShown }) {
@@ -52,7 +52,7 @@ export default function RailMore({ railRef, listRef, footRef, pages, onShown }) 
   }, [there, onShown]);
 
   if (shown === null) return null;
-  const atEnd = shown === '';
+  if (shown === '') return <div ref={strip} className="c-rail-more c-rail-more-end" aria-hidden="true" data-testid="rail-more-end" />;
   const press = () => {
     const box = railScroller(railRef.current, listRef.current);
     if (box === null) return;
@@ -61,14 +61,14 @@ export default function RailMore({ railRef, listRef, footRef, pages, onShown }) 
     const end = box.scrollHeight - box.clientHeight;
     const next = box.scrollTop + Math.max(80, seen - 60);
     // Under 60 px short of the end it goes to the end: the last lines never need a press of their own.
-    box.scrollTo({ top: atEnd ? 0 : end - next <= 60 ? end : next, behavior: calm ? 'auto' : 'smooth' });
+    box.scrollTo({ top: end - next <= 60 ? end : next, behavior: calm ? 'auto' : 'smooth' });
   };
   return (
     <button ref={strip} type="button" className="c-rail-more" tabIndex={-1} aria-hidden="true" onClick={press} data-testid="rail-more">
-      {/* The names need the menu's whole width: a tablet's slim strip says More. */}
-      <span className={atEnd ? 'c-ell' : 'c-ell c-rail-more-names'}>{atEnd ? 'Back to top' : shown}</span>
-      {atEnd ? null : <span className="c-rail-more-short">More</span>}
-      {atEnd ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      {/* The names need the menu's whole width: the slim menu says More. */}
+      <span className="c-ell c-rail-more-names">{shown}</span>
+      <span className="c-rail-more-short">More</span>
+      <ChevronDown size={16} />
     </button>
   );
 }

@@ -435,6 +435,9 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 .c-rail-more:hover { background: var(--rail-on); color: var(--rail-on-t); }
 .c-rail-more svg { flex: none; }
 .c-rail-more-short { display: none; }
+/* At the end of the list: the strip's room stays, empty, and the line under the list is under it. */
+.c-rail-more.c-rail-more-end { border-bottom: 1px solid var(--rail-line); border-radius: 0; background: none; }
+.c-rail-foot:has(> .c-rail-more-end) { border-top-color: transparent; }
 
 /* You: your initials, your name and role. Pressing it opens Your account, Your organisations
    and Sign out. */
@@ -567,7 +570,14 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   border: 1px solid var(--rail-card-line);
   color: var(--rail-t1);
   min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  flex: none;
+  font: inherit;
+  text-align: left;
 }
+.c-switcher:hover { background: var(--rail-hover); }
+.c-switcher-arrows { flex: none; color: var(--rail-t2); }
 
 .c-switcher-text {
   display: flex;
@@ -813,41 +823,49 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   }
 }
 
-/* A tablet held upright, or a window that narrow (33d-i): the menu is a slim strip, each page its picture with its name
-   under it, so the page beside it has the room. The groups, their counts and the foot are the same. */
-@media (min-width: 768px) and (max-width: 1023px) and (min-height: 600px) {
-  .c-rail {
+/* The slim menu (33d-i): each page is its picture with its name under it, so the page beside it has the room. A tablet held
+   upright opens with it, and pressing the top of the menu turns it on or off on any computer or tablet (`slimMenu.js`).
+   The groups, their counts and the foot are the same. */
+@media (min-width: 768px) {
+  .c-slim .c-rail {
     width: 128px;
     padding: 10px 6px 6px;
   }
-  .c-main {
+  .c-slim .c-main {
     margin-left: 128px;
   }
-  .c-rail .c-switcher,
-  .c-rail .c-rail-me {
+  .c-slim .c-rail .c-switcher,
+  .c-slim .c-rail .c-rail-me {
     flex-direction: column;
     gap: 4px;
     padding: 6px 2px;
     text-align: center;
   }
-  .c-rail .c-switcher-text,
-  .c-rail .c-rail-you {
+  .c-slim .c-rail .c-switcher-text,
+  .c-slim .c-rail .c-rail-you {
     flex: none;
     align-self: stretch;
     gap: 0;
   }
-  .c-rail .c-switcher-text > :first-child {
+  .c-slim .c-rail .c-switcher-text > :first-child {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .c-rail .c-switcher > svg,
-  .c-rail .c-rail-me > svg {
+  .c-slim .c-rail .c-switcher {
+    position: relative;
+  }
+  .c-slim .c-rail .c-switcher-arrows {
+    position: absolute;
+    top: 14px;
+    right: 6px;
+  }
+  .c-slim .c-rail .c-rail-me > svg {
     display: none;
   }
-  .c-rail .c-nav {
+  .c-slim .c-rail .c-nav {
     position: relative;
     flex-direction: column;
     flex-wrap: nowrap;
@@ -859,46 +877,76 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
     line-height: 18px;
     text-align: center;
   }
-  .c-rail .c-nav > .c-ell {
+  .c-slim .c-rail .c-nav > .c-ell {
     flex: none;
     max-width: 100%;
     white-space: normal;
   }
-  .c-rail .c-nav > .c-count,
-  .c-rail .c-nav > .c-glow-dot {
+  .c-slim .c-rail .c-nav > .c-count,
+  .c-slim .c-rail .c-nav > .c-glow-dot {
     position: absolute;
     top: 3px;
     left: calc(50% + 10px);
     margin: 0;
   }
-  .c-rail .c-nav:has(> .c-setup-tag) {
+  .c-slim .c-rail .c-nav:has(> .c-setup-tag) {
     flex-wrap: nowrap;
     padding: 5px 2px;
   }
-  .c-rail .c-nav:has(> .c-setup-tag) > .c-ell {
+  .c-slim .c-rail .c-nav:has(> .c-setup-tag) > .c-ell {
     flex: none;
   }
-  .c-rail .c-nav > .c-setup-tag {
+  .c-slim .c-rail .c-nav > .c-setup-tag {
     margin: 2px 0 0;
   }
-  .c-rail-grp {
+  .c-slim .c-rail-grp {
     margin: 0;
     letter-spacing: 0.02em;
   }
-  .c-rail-grp-btn {
+  .c-slim .c-rail-grp-btn {
     gap: 2px;
     padding: 0 4px;
   }
-  .c-rail-more {
+  .c-slim .c-rail-more {
     justify-content: center;
     gap: 4px;
     padding: 0 4px;
   }
-  .c-rail-more-names {
+  .c-slim .c-rail-more-names {
     display: none;
   }
-  .c-rail-more-short {
+  .c-slim .c-rail-more-short {
     display: inline;
+  }
+}
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .c-slim .c-rail .c-nav {
+    gap: 0;
+    min-height: 40px;
+    padding: 3px 2px;
+  }
+}
+/* A laptop's window: the room goes to the pages. Where the business is and your name are on the bar and the page beside it. */
+@media (min-width: 768px) and (max-height: 799px) {
+  .c-slim .c-rail .c-switcher-text > :nth-child(2) {
+    display: none;
+  }
+  .c-slim .c-rail .c-rail-me {
+    min-height: 44px;
+    padding: 4px 2px;
+  }
+  .c-slim .c-rail .c-rail-you {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (min-width: 768px) and (max-height: 599px) {
+  .c-slim .c-rail {
+    padding-bottom: 0;
+    scroll-padding-bottom: 148px;
   }
 }
 
@@ -2677,7 +2725,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 }
 .c-findbar-input::placeholder { color: var(--t3); }
 /* A hint longer than its box ends in "…", never in the middle of what it says. */
-.c-page input:placeholder-shown { text-overflow: ellipsis; }
+.c-console input:placeholder-shown { text-overflow: ellipsis; }
 .c-findbar-keys {
   flex: none;
   padding: 2px 8px;

@@ -313,7 +313,7 @@ describe('the forced trial prompt', () => {
     // The shell's own controls are in the document — this is the escape route
     // being closed, not an absence of anywhere to escape to.
     const rail = screen.getByTestId('console-rail');
-    expect(within(rail).getAllByRole('link', { name: /Switch to another organisation/ }).length).toBeGreaterThan(0);
+    expect(within(rail).getByTestId('menu-top')).not.toBeNull();
     expect(rail.querySelector('button.c-rail-me')).not.toBeNull();
 
     // Tab off the LAST control wraps to the FIRST instead of leaving for the rail.

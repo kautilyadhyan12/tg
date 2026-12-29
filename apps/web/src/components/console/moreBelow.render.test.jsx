@@ -90,12 +90,18 @@ describe('the strip under the menu’s list', () => {
     expect(screen.getByTestId('rail-more').textContent).toContain('More in Manage');
   });
 
-  it('at the end it stays where it is and goes back to the top, so a second press never lands on a page', () => {
+  it('at the end it is gone, and its room stays empty with nothing to press, so a second press never lands on a page', () => {
     render(<Menu onShown={() => {}} />);
     const list = lay(750, 350);
-    expect(screen.getByTestId('rail-more').textContent).toBe('Back to top');
-    fireEvent.click(screen.getByTestId('rail-more'));
-    expect(list.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(screen.queryByTestId('rail-more')).toBeNull();
+    const room = screen.getByTestId('rail-more-end');
+    expect(room.textContent).toBe('');
+    expect(room.closest('button, a')).toBeNull();
+    fireEvent.click(room);
+    expect(list.scrollTo).not.toHaveBeenCalled();
+    // Scrolled up again, it is back.
+    lay(750, 0);
+    expect(screen.getByTestId('rail-more').textContent).toContain('Money, Community, Manage');
   });
 
   it('is not there where the whole menu fits, and never keeps itself there by its own height', () => {
