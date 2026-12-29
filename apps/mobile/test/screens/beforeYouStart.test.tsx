@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
@@ -9,6 +10,7 @@ import {
   TERMS_VERSION,
 } from "@app/shared";
 import { App } from "../../src/App";
+import { colours } from "../../src/look/colours";
 import { NOTE_CHECK_WAIT_MS, NOTE_WORDS } from "../../src/screens/BeforeYouStart";
 import { RAVI, fakeServer, kept, lost, memoryStore, never, profile, refusal, tokens, type Route } from "../kit";
 
@@ -320,6 +322,17 @@ describe("giving the date and agreeing", () => {
     await press(START_WORDS.agreeButton);
     expect((await screen.findAllByText("Can’t connect. Check your internet and try again.")).length).toBeGreaterThan(0);
     noTabs();
+  });
+
+  // Kd, 2026-12-29: "it is looking like a warning it is human sychology and will think it is danger".
+  it("the page is the app's own dark box, never the sign-in's orange one, and says every word of the note", async () => {
+    await openApp({ "/v1/users/me": notTicked });
+    const box = await screen.findByTestId("before-you-start");
+    expect(StyleSheet.flatten(box.props.style as StyleProp<ViewStyle>).backgroundColor).toBe(colours.raised);
+    expect(screen.queryByTestId("sign-in-column")).toBeNull();
+    expect(within(box).getByText(NOTE_WORDS)).toBeTruthy();
+    expect(within(box).getByText(START_WORDS.terms)).toBeTruthy();
+    expect(within(box).getByText(START_WORDS.privacy)).toBeTruthy();
   });
 
   it("a person who gave it all in the browser goes straight to the tabs, and the phone remembers it", async () => {
