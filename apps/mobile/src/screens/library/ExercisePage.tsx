@@ -128,14 +128,14 @@ export function ExercisePage({
   const countedWay = countedBy(entry, reach);
   const counted = COUNTED_WORDS[countedWay];
 
-  // Its own picture (62a), once it has come: shown whole, the name under it. Until then, and for an exercise with none,
-  // the app's picture of its kind with the name over its foot, as before.
+  // Its own picture (62a), shown whole, the name under it: its plain wall and floor until it has come, never another
+  // exercise's photo (21o). An exercise with none keeps the app's picture of its kind with the name over its foot.
   const ownUri = useOwnPicture(entry.picture);
   // Its voice (53k), and its camera question's picture where the camera counts it (53m-i), asked for as its page opens: Start is on
   // this page. One the camera does not count never opens the question, so its picture is never downloaded (53m-i's review, D3).
   const question = questionPictureOf(entry);
   useKeepMedia(question === null ? voiceFiles(entry.voice) : [...voiceFiles(entry.voice), question]);
-  const own = entry.picture !== null && ownUri !== null ? { ...entry.picture, uri: ownUri } : null;
+  const own = entry.picture === null ? null : { ...entry.picture, uri: ownUri };
   // Its clip (62b), once it has come, plays over the picture, looping with no sound; the button at the band's corner
   // stops and starts it. With the phone's Remove animations on it waits for that button.
   const clipReady = useClipReady(entry.clip);

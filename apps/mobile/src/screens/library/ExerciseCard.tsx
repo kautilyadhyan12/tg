@@ -7,7 +7,7 @@ import { litMuscles, sideFor, type Sex } from "../../library/figure";
 import type { Plan } from "../../library/myWorkout";
 import { EFFORT_FLAMES, EFFORT_WORDS, effortOf, kindWord, levelPlates, levelWord, muscleNames, targetLine } from "../../library/words";
 import { Flames, Plates } from "./Marks";
-import { ExerciseThumb, useListPicture } from "./ExerciseImage";
+import { ExerciseThumb } from "./ExerciseImage";
 import { PictureGround } from "../../look/PictureGround";
 import { MuscleFigure } from "./MuscleFigure";
 
@@ -35,15 +35,16 @@ export function ExerciseCard({
   const target = targetLine(entry, true, yours);
   const level = levelWord(entry.level);
   const muscles = muscleNames(entry.muscles.main);
-  // Its own picture (62a) is fitted whole beside the small muscle box, never under it, on the picture's own colour.
-  const own = useListPicture(entry.picture) !== null;
+  // Its own picture (62a) is fitted whole beside the small muscle box, never under it, on the picture's own colour, which is
+  // there from the first (21o): the card does not change its shape as the picture comes.
+  const own = entry.picture !== null;
   const say = [en.name, level, muscles, target, effort === null ? null : EFFORT_WORDS[effort]].filter((s) => s !== null && s !== "").join(", ");
   return (
     <View style={styles.card}>
       {/* The card and its plus are two buttons side by side, never one inside the other, so a screen reader reaches both. */}
       <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onOpen} style={({ pressed }) => [styles.open, pressed ? styles.pressed : null]}>
         <View style={styles.top}>
-          {own && entry.picture !== null ? <PictureGround shape={entry.picture} ground={entry.picture.ground} wall={entry.picture.wall} floor={entry.picture.floor} beside={sex === null ? 0 : BESIDE} testID={`card-ground-${entry.id}`} /> : null}
+          {entry.picture !== null ? <PictureGround shape={entry.picture} ground={entry.picture.ground} wall={entry.picture.wall} floor={entry.picture.floor} beside={sex === null ? 0 : BESIDE} testID={`card-ground-${entry.id}`} /> : null}
           <ExerciseThumb id={entry.id} kind={entry.kind} picture={entry.picture} style={own && sex !== null ? styles.photoBeside : styles.photo} />
           {/* The person's own figure only: none until their setup answer is known, never the other one. */}
           {sex === null ? null : (

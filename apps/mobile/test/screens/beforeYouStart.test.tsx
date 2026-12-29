@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import {
   CURRENT_DISCLAIMER_VERSION,
   CURRENT_PARENT_VERSION,
@@ -9,8 +10,12 @@ import {
   TERMS_VERSION,
 } from "@app/shared";
 import { App } from "../../src/App";
+import { colours } from "../../src/look/colours";
 import { NOTE_CHECK_WAIT_MS, NOTE_WORDS } from "../../src/screens/BeforeYouStart";
 import { RAVI, fakeServer, kept, lost, memoryStore, never, profile, refusal, tokens, type Route } from "../kit";
+
+/** The sign-in kept on the phone, with what the Dashboard has read since: no business (21o). */
+const keptAlone = { ...(JSON.parse(kept(2, RAVI, START_VERSION)) as Record<string, unknown>), belongs: false };
 
 // Before you start (14e-i): the date of birth, the fitness notice and "I agree". The worst thing it could
 // do: let somebody under the app's age in, or keep anything about a person it turned away.
@@ -214,7 +219,9 @@ describe("giving the date and agreeing", () => {
     expect(body["agreed"]).not.toHaveProperty("parent");
     expect(Object.keys(body).sort()).toEqual(["agreed", "appVersion", "dateOfBirth", "locale", "timeZone"]);
     expect(sent?.headers.authorization).toBe("Bearer access-2");
-    expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
+    await waitFor(() => {
+      expect(JSON.parse(store.value ?? "")).toEqual(keptAlone);
+    });
   });
 
   it("a saved date under 18 (14e-i-c round one): its box says an older date is KWAZO's to change, with the address", async () => {
@@ -317,11 +324,22 @@ describe("giving the date and agreeing", () => {
     noTabs();
   });
 
+  // Kd, 2026-12-29: "it is looking like a warning it is human sychology and will think it is danger".
+  it("the page is the app's own dark box, never the sign-in's orange one, and says every word of the note", async () => {
+    await openApp({ "/v1/users/me": notTicked });
+    const box = await screen.findByTestId("before-you-start");
+    expect(StyleSheet.flatten(box.props.style as StyleProp<ViewStyle>).backgroundColor).toBe(colours.raised);
+    expect(screen.queryByTestId("sign-in-column")).toBeNull();
+    expect(within(box).getByText(NOTE_WORDS)).toBeTruthy();
+    expect(within(box).getByText(START_WORDS.terms)).toBeTruthy();
+    expect(within(box).getByText(START_WORDS.privacy)).toBeTruthy();
+  });
+
   it("a person who gave it all in the browser goes straight to the tabs, and the phone remembers it", async () => {
     const { store } = await openApp({ "/v1/users/me": ticked });
     expect(await screen.findByRole("tab", { name: "Dashboard" })).toBeTruthy();
     await waitFor(() => {
-      expect(JSON.parse(store.value ?? "")).toEqual(JSON.parse(kept(2, RAVI, START_VERSION)));
+      expect(JSON.parse(store.value ?? "")).toEqual(keptAlone);
     });
   });
 

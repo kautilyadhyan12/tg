@@ -4,6 +4,7 @@ import { badgeListSchema, gamificationMeSchema, myOrgsResponseSchema, runRecords
 import { CoverPage } from "../../look/CoverPage";
 import { useMotion } from "../../look/Motion";
 import { useRead } from "../dashboard/useRead";
+import { useSession } from "../../session/SessionProvider";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { WORLDWIDE_SHOWN, badgeCountWords, tabsShown, type TabKey } from "./achievementsRules";
 import { BadgesTab } from "./BadgesTab";
@@ -60,6 +61,7 @@ function Top({ tab, onTab, badges, board }: { tab: TabKey; onTab: (t: TabKey) =>
 }
 
 function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string | null) => void; onBoard: (shown: boolean) => void }) {
+  const { session } = useSession();
   const zoneSaved = useZoneSaved();
   const badges = useRead(ACHIEVEMENTS_READS.badges, badgeListSchema, zoneSaved);
   const countWords = badges.read.kind === "ok" ? badgeCountWords(badges.read.data.badges) : null;
@@ -68,8 +70,9 @@ function Tabs({ tab, onCount, onBoard }: { tab: TabKey; onCount: (words: string 
   }, [countWords, onCount]);
   const challenges = useRead(ACHIEVEMENTS_READS.challenges, weeklyChallengesSchema);
   const places = useRead(ACHIEVEMENTS_READS.places, myOrgsResponseSchema);
-  // A read that failed keeps the tab, so its Try again is there; no gym hides it until the worldwide board is shown.
-  const boardShown = places.read.kind === "loading" ? null : places.read.kind === "failed" || WORLDWIDE_SHOWN || places.read.data.orgs.some((o) => o.isMember);
+  // A read that failed keeps the tab, so its Try again is there, but for somebody this phone knows has no business (21o); no
+  // gym hides it until the worldwide board is shown.
+  const boardShown = places.read.kind === "loading" ? null : WORLDWIDE_SHOWN || (places.read.kind === "failed" ? session.belongs() !== false : places.read.data.orgs.some((o) => o.isMember));
   useEffect(() => {
     if (boardShown !== null) onBoard(boardShown);
   }, [boardShown, onBoard]);

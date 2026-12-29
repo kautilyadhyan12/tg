@@ -20,10 +20,11 @@ import {
 import { appVersion } from "../appExtra";
 import { CopyContext } from "./ThisCopy";
 import { Button } from "../look/Button";
+import { Card } from "../look/Card";
 import { colours, sizes } from "../look/colours";
 import { Icon } from "../look/Icon";
 import { Sheet } from "../look/Sheet";
-import { Said, SignInBox } from "../look/SignInBox";
+import { READABLE, READABLE_MOST } from "../look/sizing";
 import { Tick } from "../look/Tick";
 import { Txt } from "../look/Txt";
 import { phoneLanguageTag, phoneTimeZone } from "../session/phoneTimeZone";
@@ -214,8 +215,9 @@ function BeforeYouStart({
       contentContainerStyle={[styles.fill, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
       keyboardShouldPersistTaps="handled"
     >
-      {/* Get started's orange box, alone in the middle of the page (Kd, 2026-12-06: "b and image not needed box in middle"). */}
-      <SignInBox>
+      {/* Alone in the middle of the page (Kd, 2026-12-06: "image not needed box in middle"), in the app's own dark box, orange only
+          where to press: Get started's orange box, with no picture round it, "is looking like a warning" (Kd, 2026-12-29). */}
+      <Card raised testID="before-you-start" style={styles.box}>
         <Txt kind="h1">{START_WORDS.heading}</Txt>
 
         {kept !== null ? (
@@ -232,12 +234,12 @@ function BeforeYouStart({
           >
             <DateDot />
             <View style={styles.dateWords}>
-              <Txt kind="small" colour="onSignIn">
+              <Txt kind="small" colour="textSoft">
                 {START_WORDS.dateLabel}
               </Txt>
               <Txt kind="strong">{dateOfBirthText(kept)}</Txt>
             </View>
-            <Icon name="info" size={18} colour="onOrange" />
+            <Icon name="info" size={18} colour="textSoft" />
           </Pressable>
         ) : (
           <Pressable
@@ -249,11 +251,11 @@ function BeforeYouStart({
           >
             <DateDot />
             <View style={styles.dateWords}>
-              <Txt kind="small" colour="onSignIn">
+              <Txt kind="small" colour="textSoft">
                 {START_WORDS.dateLabel}
               </Txt>
               {shown === null ? (
-                <Txt colour="onSignIn" numberOfLines={1}>
+                <Txt colour="text" numberOfLines={1}>
                   {emptyWords}
                 </Txt>
               ) : (
@@ -262,12 +264,12 @@ function BeforeYouStart({
                 </Txt>
               )}
             </View>
-            <Icon name="down" size={16} colour="onOrange" />
+            <Icon name="down" size={16} colour="textSoft" />
           </Pressable>
         )}
-        {notADate ? <Said tone="bad" words={START_WORDS.notADate} /> : null}
+        {notADate ? <Wrong words={START_WORDS.notADate} /> : null}
 
-        <Txt kind="small" colour="onOrange">
+        <Txt kind="small" colour="text">
           {NOTE_WORDS}
         </Txt>
         {minor ? (
@@ -284,26 +286,29 @@ function BeforeYouStart({
           </View>
         ) : null}
 
-        {problem === "" ? null : <Said tone="bad" words={problem} />}
+        {problem === "" ? null : <Wrong words={problem} />}
         {stillToDo === "" ? null : (
-          <Txt kind="small" colour="onSignIn">
+          <Txt kind="small" colour="textSoft">
             {stillToDo}
           </Txt>
         )}
-        <Txt kind="small" colour="onSignIn">
+        <Txt kind="small" colour="textSoft">
           {START_WORDS.agreeBefore}
-          <Txt kind="small" colour="onOrange" style={styles.legal} onPress={() => { openLegal("terms"); }}>
+          <Txt kind="small" colour="text" style={styles.legal} onPress={() => { openLegal("terms"); }}>
             {START_WORDS.terms}
           </Txt>
           {START_WORDS.agreeMiddle}
-          <Txt kind="small" colour="onOrange" style={styles.legal} onPress={() => { openLegal("privacy"); }}>
+          <Txt kind="small" colour="text" style={styles.legal} onPress={() => { openLegal("privacy"); }}>
             {START_WORDS.privacy}
           </Txt>
           {START_WORDS.agreeAfter}
         </Txt>
-        <Button label={START_WORDS.agreeButton} kind="dark" wide raised disabled={!ready} busy={busy} onPress={() => void send()} />
-        <Button label="Sign out" kind="lightLink" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
-      </SignInBox>
+        {/* Grey until the date is given, then lit. */}
+        <Button label={START_WORDS.agreeButton} wide raised greyOff disabled={!ready} busy={busy} onPress={() => void send()} />
+        {/* The space after the words: measured a hair too narrow on an opened folding phone, Android put "out" on a line of its own, out
+            of sight (as on an exercise's page, 65g). */}
+        <Button label="Sign out " say="Sign out" kind="quiet" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
+      </Card>
 
       <Sheet
         open={keptOpen}
@@ -347,18 +352,29 @@ function BeforeYouStart({
   );
 }
 
+/** What went wrong, under what it is about. */
+function Wrong({ words }: { words: string }) {
+  return (
+    <Txt kind="small" colour="badText">
+      {words}
+    </Txt>
+  );
+}
+
 /** The calendar in its round, on the date's row. */
 function DateDot() {
   return (
     <View style={styles.dot}>
-      <Icon name="calendar" size={18} colour="onOrange" />
+      <Icon name="calendar" size={18} colour="orange" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colours.page },
-  fill: { flexGrow: 1, justifyContent: "center" },
+  fill: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 12 },
+  // On a wide screen a column in the middle, as wide as a page's (21h-iii-a), never stretched across.
+  box: { ...READABLE, maxWidth: READABLE_MOST, padding: 18, gap: 14 },
   date: {
     flexDirection: "row",
     alignItems: "center",
@@ -367,12 +383,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 16,
-    backgroundColor: colours.onSignInRow,
+    borderWidth: 1,
+    borderColor: colours.lineStrong,
+    backgroundColor: colours.field,
   },
-  dateOn: { backgroundColor: colours.onSignInFill },
+  dateOn: { borderColor: colours.orange },
   dateWords: { flex: 1, gap: 2 },
-  dot: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.onSignInFill },
-  parent: { gap: 6, padding: 14, borderRadius: 16, backgroundColor: colours.veil },
+  dot: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.orangeFill },
+  parent: { gap: 6, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colours.lineStrong, backgroundColor: colours.fill },
   legal: { textDecorationLine: "underline" },
   middle: { alignSelf: "center" },
 });

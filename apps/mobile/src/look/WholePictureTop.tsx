@@ -29,7 +29,8 @@ export function WholePictureTop({
   cornerSide = "right",
   testID,
 }: {
-  uri: string;
+  /** Null until it has come: its wall and floor stand alone meanwhile (21o). */
+  uri: string | null;
   width: number;
   height: number;
   ground: string;
@@ -53,7 +54,7 @@ export function WholePictureTop({
     <View style={[styles.band, { backgroundColor: ground, paddingTop: top }]}>
       <View style={{ height: shown }}>
         <PictureGround shape={{ width, height }} ground={ground} wall={wall} floor={floor} below={WHOLE_PICTURE_FOOT} {...(testID === undefined ? {} : { testID: `${testID}-ground` })} />
-        <Image testID={testID} source={{ uri }} resizeMode="contain" style={styles.picture} accessible={false} />
+        {uri === null ? null : <Image testID={testID} source={{ uri }} resizeMode="contain" style={styles.picture} accessible={false} />}
         {over?.(top)}
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fade]} />
