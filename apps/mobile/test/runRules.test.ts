@@ -9,7 +9,7 @@ import { runSums, type RunPause, type RunPoint } from "@app/shared";
 import { AUTO_START, goMetres, nextAutoPause, type AutoPauseChange, type Fix } from "../src/screens/running/autoPause";
 import { realRuns } from "./realRuns";
 import { fitPath, heading, unitMarks } from "../src/screens/running/routeShape";
-import { bestSplitOf, clock, distance, leftOutLine, pace, runName, runWhen, splitLabel } from "../src/screens/running/runWords";
+import { bestSplitOf, clock, distance, leftOutLine, pace, runName, runPicture, runWhen, splitLabel } from "../src/screens/running/runWords";
 
 describe("a run's words", () => {
   it("are the clock, the distance and the pace in the person's own units", () => {
@@ -36,6 +36,11 @@ describe("a run's words", () => {
     expect([4, 5, 11, 12, 16, 17, 20, 21].map((h) => runName(at(h)))).toEqual([
       "Night Run", "Morning Run", "Morning Run", "Afternoon Run", "Afternoon Run", "Evening Run", "Evening Run", "Night Run",
     ]);
+    // The worst thing (Kd, 2026-12-29: "this pic should only be shown when night evening ... not morning"): every hour of the day.
+    const dark = Array.from({ length: 24 }, (_, h) => h).filter((h) => runPicture(at(h)) === "greeknight");
+    expect(dark).toEqual([0, 1, 2, 3, 4, 17, 18, 19, 20, 21, 22, 23]);
+    for (let h = 0; h < 24; h++) expect([h, runPicture(at(h))]).toEqual([h, /Evening|Night/.test(runName(at(h))) ? "greeknight" : "greekrun"]);
+    expect([runPicture(new Date(2026, 10, 4, 4, 59, 59)), runPicture(new Date(2026, 10, 4, 16, 59, 59))]).toEqual(["greeknight", "greekrun"]);
     expect(runWhen(at(7))).toBe("Wed 4 Nov · 7:12 am");
     expect(runWhen(at(0))).toBe("Wed 4 Nov · 12:12 am");
   });

@@ -18,7 +18,8 @@
 // Achievements (35c-iii, 2026-11-05): `goddess` is Kd's "Greek Goddess Flexing in Classical Attire", cut from its white;
 // `greekyoga`, `vikingbell` and `egyptpush` are his painted posters, cut without their carved words.
 // Running (37a, 2026-11-05): `track` is Kd's "Silhouette Sprint and Long Shadow"; `greekrun` his "Ivory Greek
-// chiton running poster", cut above its carved words and its numbers.
+// chiton running poster", cut above its carved words and its numbers; `greeknight` the same painting at nightfall (63h, Kd,
+// 2026-12-29), the same size, for a run begun in the evening or at night.
 // The Gym tab's boxes (43e, 2026-12-21): `gyminbox` to `gymupdates` are Kd's eight stickers on black, one for each thing a
 // place offers, cut to the sticker and shrunk.
 // The pages inside the Gym tab (43f-ii, 2026-12-21): `topinbox` to `topupdates` are the same stickers, made bigger for the
@@ -56,6 +57,7 @@ import foodfloat from "../../assets/pictures/foodfloat.webp";
 import goals from "../../assets/pictures/goals.webp";
 import goalsbox from "../../assets/pictures/goalsbox.webp";
 import goddess from "../../assets/pictures/goddess.webp";
+import greeknight from "../../assets/pictures/greeknight.webp";
 import greekrun from "../../assets/pictures/greekrun.webp";
 import greekyoga from "../../assets/pictures/greekyoga.webp";
 import greenwarrior from "../../assets/pictures/greenwarrior.webp";
@@ -146,6 +148,7 @@ export const pictures = {
   goals,
   goalsbox,
   goddess,
+  greeknight,
   greekrun,
   greekyoga,
   greenwarrior,

@@ -21,7 +21,7 @@ import { SharePage } from "../share/SharePage";
 import { SharePill } from "../share/SharePill";
 import { BestEffortsCard } from "./RecordParts";
 import { FeelCard, NoteCard, PaceCard, RouteCard, RunFigures, SplitsCard } from "./RunParts";
-import { distance, runWhen, unitWord } from "./runWords";
+import { distance, runPicture, runWhen, unitWord } from "./runWords";
 
 export const RUNS_PATH = "/v1/geo/runs";
 const NO_CONNECTION = "No connection. Try again.";
@@ -182,7 +182,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
   const shownName = run === null ? "" : draft.name.trim() === "" ? run.name : draft.name;
   const hero = (
     <PictureTop
-      picture="greekrun"
+      picture={run !== null ? runPicture(new Date(run.startedAt)) : read.kind === "loading" ? null : "greekrun"}
       tall={0.7}
       {...(run === null ? {} : { eyebrow: when })}
       foot={

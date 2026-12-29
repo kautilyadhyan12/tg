@@ -12,7 +12,7 @@ import { lastDaysWords, usePastDays } from "../pro/PastDays";
 import { dayWords } from "../running/RecordParts";
 import { RunPage } from "../running/RunPage";
 import { beatWords, shownRecords, type ShownRecord } from "../running/runRecords";
-import { pace, paceWord } from "../running/runWords";
+import { pace, paceWord, runPicture } from "../running/runWords";
 import { accountUnits } from "../setup/Setup";
 
 // Achievements → Badges' Running shelf (ROADMAP 37c-ii, Kd's "yes" to reviews/37c-ii-records-mock.png): the four
@@ -59,7 +59,7 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
           {Array.from({ length: 3 - row.length }, (_, i) => <View key={`gap${String(i)}`} style={styles.third} />)}
         </View>
       ))}
-      <Sheet open={open !== null} title={open?.name ?? ""} picture={{ name: "greekrun", focus: 0.2 }} onClose={() => { setOpen(null); }}>
+      <Sheet open={open !== null} title={open?.name ?? ""} picture={{ name: open?.record == null ? "greekrun" : runPicture(new Date(open.record.startedAt)), focus: 0.2 }} onClose={() => { setOpen(null); }}>
         {open === null ? null : (
           <RecordBox
             r={open}

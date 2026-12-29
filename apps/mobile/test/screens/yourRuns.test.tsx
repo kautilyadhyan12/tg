@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { AppState, Dimensions } from "react-native";
 import { encodePolyline, routeShape, type RunDetail, type RunRecords } from "@app/shared";
 import { App } from "../../src/App";
+import { pictures } from "../../src/look/pictures";
 import { dayKey, monthWords } from "../../src/screens/running/RunCalendar";
 import { RecordsCard } from "../../src/screens/running/RecordParts";
 import { PaceCard } from "../../src/screens/running/RunParts";
@@ -256,6 +257,32 @@ describe("Your runs", () => {
     expect(screen.getByText(monthWords(s.held.runs[1]?.day.slice(0, 7) ?? ""))).toBeTruthy();
     expect(screen.getByText("1 run · 9.59 km")).toBeTruthy();
     expect(screen.getByText("1 run · 6.96 km")).toBeTruthy();
+  });
+
+  // 63h, Kd 2026-12-29: his nightfall painting over an evening or night run, and never over a morning one.
+  it.each<[string, number, "greeknight" | "greekrun"]>([
+    ["Morning Run", 7, "greekrun"],
+    ["Evening Run", 19, "greeknight"],
+    ["Night Run", 23, "greeknight"],
+  ])("63h: a %s's own page has its own painting, and neither until the run is read", async (name, hour, picture) => {
+    const run = makeRun(1, name, 5, 30, 1);
+    const at = new Date(run.startedAt);
+    at.setHours(hour);
+    const s = runsServer([{ ...run, startedAt: at.toISOString() }]);
+    let give: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { give = resolve; });
+    const ask: Ask = async (url, init) => {
+      if (url.endsWith(`${RUNS}/${run.id}`)) await gate;
+      return s.ask(url, init);
+    };
+    const paintings = () => screen.queryAllByTestId("picture-top-photo", { includeHiddenElements: true }).map((p) => p.props.source as unknown).filter((p) => p === pictures.greekrun || p === pictures.greeknight);
+    await openRunning({ ...s, ask });
+    await fireEvent.press(within(await screen.findByTestId("your-runs")).getByRole("button", { name: new RegExp(`^${name}, `) }));
+    expect(paintings()).toEqual([]);
+    await act(async () => { give(); await gate; });
+    expect(await screen.findByText("Moving time")).toBeTruthy();
+    expect(pictures.greekrun).not.toBe(pictures.greeknight);
+    expect(paintings()).toEqual([pictures[picture]]);
   });
 
   it("a long list reads its next part, and every run of it is there once", async () => {

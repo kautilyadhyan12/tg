@@ -4,6 +4,7 @@ import { AppState, Linking, Platform } from "react-native";
 import type { StyleSpecification } from "@maplibre/maplibre-react-native";
 import { GPS_WORST_ACCURACY_M, HEIGHT_MAP_CREDITS, OPENFREEMAP, RUN_MAX_POINTS, geodesicMetres, runSums, saveRunRequestSchema, type MapSource, type RunClimb, type RunPoint, type RunRecords, type SaveRunRequest } from "@app/shared";
 import { App } from "../../src/App";
+import { pictures } from "../../src/look/pictures";
 import { resetMapSource } from "../../src/screens/running/mapSource";
 import { RUN_BAR_ROOM } from "../../src/screens/running/RunLayer";
 import { MAP_CREDIT_PAGE, MAP_WAIT_MS } from "../../src/screens/running/RunMap";
@@ -693,6 +694,28 @@ describe("a run, Start to Save", () => {
     return runName(new Date(runNow()?.startedAt ?? 0));
   };
   const savedPage = async () => within(await screen.findByTestId("run-saved"));
+
+  // Kd, 2026-12-29: after a run, "i want a evenninng or noght type pic that will show for that times".
+  it.each<[string, number, "greeknight" | "greekrun"]>([
+    ["Morning Run", 6, "greekrun"],
+    ["Afternoon Run", 16, "greekrun"],
+    ["Evening Run", 17, "greeknight"],
+    ["Night Run", 22, "greeknight"],
+  ])("63h: the page after a %s has its own painting, before Save and after it", async (name, hour, picture) => {
+    const clockHour = jest.spyOn(Date.prototype, "getHours").mockReturnValue(hour);
+    try {
+      const paintings = () => screen.queryAllByTestId("picture-top-photo", { includeHiddenElements: true }).map((p) => p.props.source as unknown).filter((p) => p === pictures.greekrun || p === pictures.greeknight);
+      await openRunning(runServer());
+      expect(await finishARun()).toBe(name);
+      expect(await screen.findByRole("button", { name: "Save run" })).toBeTruthy();
+      expect(paintings()).toEqual([pictures[picture]]);
+      await fireEvent.press(screen.getByRole("button", { name: "Save run" }));
+      await savedPage();
+      expect(paintings()).toEqual([pictures[picture]]);
+    } finally {
+      clockHour.mockRestore();
+    }
+  });
 
   it("WORST THING: Share where Save was pressed opens that very run, and nothing on the page can change it any more", async () => {
     const s = runServer();
