@@ -296,8 +296,8 @@ function Doing({ run, units, sound, press, onPutAway, onDiscard, keep }: { run: 
   return (
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.scroll} bounces={false} scrollEventThrottle={STRIP_THROTTLE} onScroll={clockStrip.onScroll}>
-        {/* The page's rule too: its own picture whole once it has come (small, it comes first), the clip over it. */}
-        {own.picture !== null && ownUri !== null ? (
+        {/* The page's rule too: its own picture whole, its plain wall and floor until it has come, the clip over it. */}
+        {own.picture !== null ? (
           <>
             <StripPicture strip={clockStrip}>
               <OwnTop id={exercise.exercise} uri={ownUri} picture={own.picture} clip={reduced === false ? own.clip : null} playing={!run.paused} above={top} />

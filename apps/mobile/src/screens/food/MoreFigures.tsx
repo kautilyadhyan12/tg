@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { dailyAmountsFor, dailyAmountsResponseSchema, type DailyAmountsResponse, type MealItem } from "@app/shared";
+import { dailyAmountsResponseSchema, type DailyAmountsResponse, type MealItem, type MoreNutrient } from "@app/shared";
 import { Icon } from "../../look/Icon";
 import { colours, sizes } from "../../look/colours";
 import { fonts, Txt } from "../../look/Txt";
@@ -43,27 +43,35 @@ interface ListProps {
 /** Two nutrients to a shelf. */
 const shelves = <T,>(lines: readonly T[]): T[][] => Array.from({ length: Math.ceil(lines.length / 2) }, (_, i) => lines.slice(i * 2, i * 2 + 2));
 
-/** The Nutrients page's example under KWAZO Pro (21e-iii): a plan's breakfast, against the published amounts for a
- *  woman of 30. Nobody's own meal. */
-const EXAMPLE_ITEMS = [
-  {
-    name: "Oatmeal, soy milk, raspberries and peanuts",
-    canonical: "example",
-    nutritionSource: "usda" as const,
-    more: { fiberG: 12.7, sugarsG: 7.5, satFatG: 2.9, unsatFatG: 17.8, sodiumMg: 144, potassiumMg: 862, calciumMg: 508, ironMg: 4.8, magnesiumMg: 159, vitaminDUg: 4.3 },
-  },
-];
-const EXAMPLE_DAILY = dailyAmountsFor(30, "female");
+/** The Nutrients page's look under KWAZO Pro (21e-iii): the pantry's jars, each filled some way, by name alone. No amount and
+ *  no share is written on it: on a page about the person's own meals they would read as what they ate (21o). */
+const EXAMPLE_JARS: Readonly<Record<MoreNutrient, number>> = { fiberG: 0.5, sugarsG: 0.35, satFatG: 0.3, unsatFatG: 0.6, sodiumMg: 0.25, potassiumMg: 0.4, calciumMg: 0.55, ironMg: 0.45, magnesiumMg: 0.5, vitaminDUg: 0.3 };
+
+function ExampleJars() {
+  return (
+    <View style={styles.list}>
+      {shelves(figureLines([], false, null)).map((shelf) => (
+        <View key={shelf.map((l) => l.key).join("-")} style={styles.shelf}>
+          {shelf.map((line) => (
+            <View key={line.key} style={styles.jar}>
+              <NutrientJar nutrient={line.key} share={EXAMPLE_JARS[line.key]} limit={false} plain />
+              <Txt kind="small" colour="text" style={styles.centre}>
+                {line.name}
+              </Txt>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** The ten figures, or for a free person a look of them fading under KWAZO Pro (21e-iii), in a box's sheet. */
 export function Nutrients(props: ListProps) {
   if (useProNow() === "free") {
     return (
       <ProTeaser place="nutrients" ground={GROUND.sheet} inset={sizes.edge} peek={320}>
-        {/* A row of its own over the jars for the EXAMPLE mark, so it never sits on one. */}
-        <View style={styles.markRow}>
-          <FiguresList items={EXAMPLE_ITEMS} daily={EXAMPLE_DAILY} />
-        </View>
+        <ExampleJars />
       </ProTeaser>
     );
   }
@@ -127,5 +135,4 @@ const styles = StyleSheet.create({
   jar: { flex: 1, alignItems: "center", gap: 2, paddingTop: 8 },
   centre: { textAlign: "center" },
   foot: { gap: 4, paddingTop: 4 },
-  markRow: { paddingTop: 30 },
 });

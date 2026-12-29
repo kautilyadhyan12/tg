@@ -13,6 +13,7 @@ import { App } from "../../src/App";
 import { DONE_SAYS } from "../../src/look/DoneBar";
 import { Gesture, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
+import { pictures } from "../../src/look/pictures";
 import { FIGURES, type FigureName } from "../../src/library/figures";
 import { DOUBLE_TAP_ZOOM, toStage, WHOLE, zoomAbout, type View as Zoom } from "../../src/library/stage";
 import { forgetStores } from "../../src/library/myWorkout";
@@ -204,9 +205,12 @@ describe("62a: each exercise's own picture", () => {
     const rdl = await screen.findByTestId("own-picture-dumbbell_romanian_deadlift");
     expect(uriOf(goblet).endsWith(`/library-media/${gobletFile}`)).toBe(true);
     expect(uriOf(rdl).endsWith(`/library-media/${rdlFile}`)).toBe(true);
-    // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come keeps it too.
+    // An exercise with no picture of its own keeps the app's picture of its kind; one whose picture has not come stands on its
+    // own wall and floor, never under a photo of another exercise (21o).
     expect(screen.getByTestId("kind-picture-plank")).toBeTruthy();
-    expect(screen.getByTestId("kind-picture-squat")).toBeTruthy();
+    expect(screen.queryByTestId("kind-picture-squat")).toBeNull();
+    expect(screen.queryByTestId("own-picture-squat")).toBeNull();
+    expect(screen.getByTestId("card-ground-squat")).toBeTruthy();
     // Only what the list's own files name is asked for: the squat's real picture (65a) and the Barbell Curl's (65f) among them, never a
     // guess; since 53m-i the small one made for the lists.
     const smallOf = (id: string): string => (JSON.parse(readFileSync(`${FOLDER}${id}.json`, "utf8")) as { picture: { small: { file: string } } }).picture.small.file;
@@ -214,14 +218,15 @@ describe("62a: each exercise's own picture", () => {
     expect(asked.every((a) => a.auth?.startsWith("Bearer ") === true)).toBe(true);
   });
 
-  it("what comes under a name that is not that file (swapped) is thrown away: the app's own picture stays", async () => {
+  it("what comes under a name that is not that file (swapped) is thrown away: its own plain wall stays, and no other photo", async () => {
     served.set(gobletFile, RDL);
     served.set(rdlFile, RDL);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
     expect(await screen.findByTestId("own-picture-dumbbell_romanian_deadlift")).toBeTruthy();
     await settle(50);
     expect(screen.queryByTestId("own-picture-kettlebell_goblet_squat")).toBeNull();
-    expect(screen.getByTestId("kind-picture-kettlebell_goblet_squat")).toBeTruthy();
+    expect(screen.queryByTestId("kind-picture-kettlebell_goblet_squat")).toBeNull();
+    expect(screen.getByTestId("card-ground-kettlebell_goblet_squat")).toBeTruthy();
     expect(keptMedia(gobletFile)).toBeNull();
     expect(new File(Paths.document, `library-media/${gobletFile}.part`).exists).toBe(false);
   });
@@ -253,10 +258,37 @@ describe("62a: each exercise's own picture", () => {
     expect(goblet[1]?.auth).not.toBe(goblet[0]?.auth);
   });
 
-  it("a phone without the picture yet shows the app's picture; once it has come it is kept and never asked for again", async () => {
+  // 21o (Kd, 2026-12-29: "first time user when they open the exercise libary and cliks a exercise no matter what exercise they
+  // clik they are shown this picture a women trying to help a men lift a barbell").
+  it("WORST THING: a new phone, no picture come yet: an exercise opened shows no other exercise's photo, on its page or on any card", async () => {
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
     await settle(50);
-    expect(screen.getByTestId("kind-picture-kettlebell_goblet_squat")).toBeTruthy();
+    expect(screen.queryAllByTestId(/^kind-picture-/).map((one) => one.props.testID as string)).toEqual(["kind-picture-plank"]);
+    await openExercise(/^Kettlebell Goblet Squat,/);
+    expect(await screen.findByTestId("page-picture-kettlebell_goblet_squat-ground")).toBeTruthy();
+    expect(screen.queryByTestId("page-picture-kettlebell_goblet_squat")).toBeNull();
+    // The app's own photo of a strength exercise, the bench press with its helper, is drawn nowhere.
+    expect(screen.container.queryAll((node) => node.props["source"] === pictures.benchpress)).toEqual([]);
+    expect(screen.getAllByText("Kettlebell Goblet Squat").length).toBeGreaterThan(0);
+  });
+
+  it("the page shows the list's small picture until the whole one has come", async () => {
+    const SMALL = "the goblet squat's small picture";
+    const smallFile = `${sha(SMALL)}.webp`;
+    served.set(smallFile, SMALL);
+    const goblet = withOwn("kettlebell_goblet_squat.json", gobletFile, "#D5D5D5");
+    const small = { ...goblet, picture: { ...(goblet.picture as Record<string, unknown>), small: { file: smallFile, width: 244, height: 432, bytes: 30 } } };
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([small]) }) }).ask);
+    await screen.findByTestId("own-picture-kettlebell_goblet_squat");
+    await openExercise(/^Kettlebell Goblet Squat,/);
+    expect(uriOf(await screen.findByTestId("page-picture-kettlebell_goblet_squat")).endsWith(smallFile)).toBe(true);
+  });
+
+  it("a phone without the picture yet shows its plain wall; once it has come it is kept and never asked for again", async () => {
+    await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
+    await settle(50);
+    expect(screen.queryByTestId("own-picture-kettlebell_goblet_squat")).toBeNull();
+    expect(screen.getByTestId("card-ground-kettlebell_goblet_squat")).toBeTruthy();
     await screen.unmount();
     served.set(gobletFile, GOBLET);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: both() }) }).ask);
@@ -388,12 +420,14 @@ describe("62a: each exercise's own picture", () => {
     await settle(50);
   });
 
-  it("every exercise in the real folder is offered, each with the app's picture until its own has come", async () => {
+  it("every exercise in the real folder is offered, each on its own plain wall until its picture has come; the app's picture only for one with none", async () => {
     const all = readdirSync(FOLDER);
     await openLibrary(libraryServer({ library: () => ({ status: 200, body: download([], "b".repeat(64), all) }) }).ask);
     await cardsListed(all.length);
     await settle(50);
-    for (const name of all) expect(screen.getByTestId(`kind-picture-${name.replace(/\.json$/, "")}`)).toBeTruthy();
+    const none = all.map((name) => JSON.parse(readFileSync(`${FOLDER}${name}`, "utf8")) as { id: string; picture?: unknown }).filter((e) => (e.picture ?? null) === null).map((e) => e.id);
+    expect(screen.queryAllByTestId(/^kind-picture-/).map((one) => one.props.testID as string)).toEqual(none.map((id) => `kind-picture-${id}`));
+    expect(screen.getAllByTestId(/^card-ground-(?!.*-(wall-left|wall-right|floor|above)$)/)).toHaveLength(all.length - none.length);
   });
 });
 
@@ -855,6 +889,43 @@ describe("53h: kept pictures and clips cleaned up, and fetched two at a time", (
     expect(jest.mocked(File.downloadFileAsync).mock.calls.slice(from).map((call) => call[0].slice(call[0].lastIndexOf("/") + 1))).toEqual(six);
     expect(kept.map((uri) => uri.slice(uri.lastIndexOf("/") + 1))).toEqual([...six, six[0]]);
     expect(six.map((name) => keptMedia(name) !== null)).toEqual([true, true, true, true, true, true]);
+  });
+
+  // 21o: the Library asks for every exercise's small picture as it first opens, and the exercise opened then waited behind them all.
+  it("what the screen shows large never waits behind the lists' pictures or a workout's files; one of those already waiting goes over to it", async () => {
+    const small = Array.from({ length: 9 }, (_, i) => named(`small ${String(i)}`, "webp"));
+    const workout = Array.from({ length: 5 }, (_, i) => named(`workout ${String(i)}`, "mp4"));
+    const page = named("the page's picture", "webp");
+    const clip = named("the page's clip", "mp4");
+    const got = [
+      ...small.map((name) => fetchMedia(extra.apiUrl, name, signIn, "list")),
+      ...workout.map((name) => fetchMedia(extra.apiUrl, name, signIn)),
+    ];
+    await settle(10);
+    // Four small ones and two of the workout's are on their way.
+    expect(held.map((h) => h.name)).toEqual([...small.slice(0, 4), ...workout.slice(0, 2)]);
+    got.push(fetchMedia(extra.apiUrl, page, signIn, "shown"), fetchMedia(extra.apiUrl, clip, signIn, "shown"));
+    await settle(10);
+    expect(held.slice(6).map((h) => h.name)).toEqual([page, clip]);
+    // The workout's last clip, still waiting, is now on the screen: the next to go once the page's picture is in, asked for once.
+    const again = fetchMedia(extra.apiUrl, workout[4] ?? "", signIn, "shown");
+    await act(async () => {
+      held[6]?.land();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(held.slice(8).map((h) => h.name)).toEqual([workout[4]]);
+    const landed = new Set<string>([page]);
+    while (landed.size < small.length + workout.length + 2) {
+      const next = held.find((h) => !landed.has(h.name));
+      if (next === undefined) throw new Error("a file was never asked for");
+      landed.add(next.name);
+      await act(async () => {
+        next.land();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    }
+    await Promise.all([...got, again]);
+    expect(held.map((h) => h.name).sort()).toEqual([...small, ...workout, page, clip].sort());
   });
 
   it("a voice clip never waits behind pictures and clips: it has a line of its own, two at a time (53k)", async () => {

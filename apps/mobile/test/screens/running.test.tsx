@@ -21,6 +21,7 @@ import { phoneTimeZone } from "../../src/session/phoneTimeZone";
 import { SIGNED_IN_ELSEWHERE } from "@app/shared";
 import { RAVI, fakeServer, kept, memoryStore, profile, refusal, setupAnswers, tokens, type Reply, type Route } from "../kit";
 import { realRuns, type RealPoint } from "../realRuns";
+import { phoneBack } from "./windows";
 
 // Record a run (ROADMAP Stage 5 37a), through the whole app. The worst thing on the phone's side:
 // somebody's run, which starts at their front door, shown to another person on the same phone, or a
@@ -106,7 +107,9 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
   // `postHeld`: a save's answer waits for it; `postDown`: the server answers every save with a fault of its own.
   // `listDown`: the list of runs cannot be read (no signal); `meDown`: nor the account; `weightKg`: the account's weight.
   // `free`: the person has no KWAZO Pro (21e-iii); otherwise the server does not say, as before it.
-  const state: { online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null; free: boolean } = {
+  // `refuses`: the server reads a run and will not take it.
+  const state: { refuses: boolean; online: boolean; mapHeld: Promise<void> | null; postHeld: Promise<void> | null; postDown: boolean; climb: RunClimb; records: RunRecords | null; listDown: boolean; meDown: boolean; weightKg: number | null; free: boolean } = {
+    refuses: false,
     free: false,
     listDown: false,
     meDown: false,
@@ -141,6 +144,7 @@ function runServer(user = RAVI, map: MapSource = OPENFREEMAP, setup?: Route) {
         return { status: 200, body: { items: items.slice(-1), nextCursor: null, months: [], total: { runs: items.length, distanceM: 1800 * items.length } } };
       }
       const run = saveRunRequestSchema.parse(body);
+      if (state.refuses) return { status: 400, body: { error: "validation_error", message: "points: invalid", requestId: "r1" } };
       if (!saved.some((r) => r.runId === run.runId)) saved.push(run);
       const sums = runSums(run.points, run.pauses, run.elapsedMs, 60, run.still);
       return {
@@ -643,12 +647,132 @@ describe("a run, Start to Save", () => {
     });
     expect(await screen.findByText(`${name} is saved.`)).toBeTruthy();
     const sentId = s.saved[0]?.runId;
+    // Back on the Running page, past the run's own page and its Share (21o).
+    await fireEvent.press(within(screen.getByTestId("run-saved")).getByRole("button", { name: "Done" }));
     await fireEvent.press(screen.getByRole("button", { name: `Share ${name}` }));
     expect(await screen.findByText("Share your run")).toBeTruthy();
     // The Share page reads the run as the server keeps it.
     await waitFor(() => {
       expect(s.requests.some((r) => r.method === "GET" && r.path === `${PATH}/${sentId ?? ""}`)).toBe(true);
     });
+  });
+
+  // 21o (Kd, 2026-12-29: "in that page there is no share button only after it is saved and i went back"): the page Save is
+  // pressed on stays, with Share on it, until Done.
+  const finishARun = async (seconds = 121) => {
+    await startRunning();
+    await feed(0, seconds, 3);
+    await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+    return runName(new Date(runNow()?.startedAt ?? 0));
+  };
+  const savedPage = async () => within(await screen.findByTestId("run-saved"));
+
+  it("WORST THING: Share where Save was pressed opens that very run, and nothing on the page can change it any more", async () => {
+    const s = runServer();
+    // An older run on the server: never the one shared.
+    s.saved.push(keptRequest(randomUUID(), "2026-11-27T01:42:00.000Z", "Canal loop"));
+    await openRunning(s);
+    const name = await finishARun();
+    const id = runNow()?.runId ?? "";
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(await foot.findByText("Saved to your account")).toBeTruthy();
+    expect(runNow()).toBeNull();
+    // The run's page itself, still there: its own figures under its name.
+    expect(screen.getByText("Moving time")).toBeTruthy();
+    for (const gone of [`Rename ${name}`, "Save run", "Discard run", "4 of 10"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
+    expect(screen.queryByLabelText("Private note")).toBeNull();
+    await fireEvent.press(foot.getByRole("button", { name: `Share ${name}` }));
+    expect(await screen.findByText("Share your run")).toBeTruthy();
+    await waitFor(() => {
+      expect(s.requests.filter((r) => r.method === "GET" && r.path.startsWith(`${PATH}/`) && UUID.test(r.path.slice(PATH.length + 1))).map((r) => r.path)).toEqual([`${PATH}/${id}`]);
+    });
+    await fireEvent.press(foot.getByRole("button", { name: "Done" }));
+    expect(screen.queryByTestId("run-saved")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start run" })).toBeTruthy();
+  });
+
+  it("with no signal the page says the run is on the phone and will be sent, with no Share; Share comes by itself once it is sent", async () => {
+    const s = runServer();
+    await openRunning(s);
+    const name = await finishARun();
+    s.state.online = false;
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(foot.getByText("Saved on this phone")).toBeTruthy();
+    expect(await foot.findByText("It will be sent when you're online.")).toBeTruthy();
+    expect(foot.queryByRole("button", { name: `Share ${name}` })).toBeNull();
+    expect(foot.getByRole("button", { name: "Done" })).toBeTruthy();
+    s.state.online = true;
+    await act(async () => {
+      comeBack();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(await foot.findByText("Saved to your account")).toBeTruthy();
+    expect(foot.getByRole("button", { name: `Share ${name}` })).toBeTruthy();
+  });
+
+  it("while the server has not answered the page says Sending; a server that fails says it is tried again; neither has Share", async () => {
+    const s = runServer();
+    await openRunning(s);
+    const name = await finishARun();
+    const answer: { give: () => void } = { give: () => undefined };
+    s.state.postHeld = new Promise<void>((resolve) => {
+      answer.give = resolve;
+    });
+    s.state.postDown = true;
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(foot.getByText("Sending…")).toBeTruthy();
+    expect(foot.queryByRole("button", { name: `Share ${name}` })).toBeNull();
+    await act(async () => {
+      answer.give();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(await foot.findByText("Not sent yet. Trying again soon.")).toBeTruthy();
+    expect(foot.queryByRole("button", { name: `Share ${name}` })).toBeNull();
+  });
+
+  it("a run the server refuses says it couldn't be saved, with Try again and no Share; sent again and taken, Share comes", async () => {
+    const s = runServer();
+    s.state.refuses = true;
+    await openRunning(s);
+    const name = await finishARun();
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    const foot = await savedPage();
+    expect(await foot.findByText("This run couldn't be saved.")).toBeTruthy();
+    expect(foot.queryByText("Saved to your account")).toBeNull();
+    expect(foot.queryByRole("button", { name: `Share ${name}` })).toBeNull();
+    s.state.refuses = false;
+    await fireEvent.press(foot.getByRole("button", { name: `Send ${name} again` }));
+    expect(await foot.findByText("Saved to your account")).toBeTruthy();
+    expect(foot.getByRole("button", { name: `Share ${name}` })).toBeTruthy();
+    expect(s.saved).toHaveLength(1);
+  });
+
+  it("a new record stays on the page after Save, though the server's records then hold this run", async () => {
+    const s = runServer();
+    const held = (value: number) => ({ runId: "7d9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", name: "Old Run", startedAt: "2026-10-01T01:00:00.000Z", day: "2026-10-01", value, before: null });
+    s.state.records = { k1: null, mile: null, k5: null, k10: null, longest: held(300) };
+    await openRunning(s);
+    await finishARun(301);
+    expect(await screen.findByTestId("new-record-longest")).toBeTruthy();
+    s.state.records = { k1: null, mile: null, k5: null, k10: null, longest: held(5000) };
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    expect(await (await savedPage()).findByText("Saved to your account")).toBeTruthy();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByTestId("new-record-longest")).toBeTruthy();
+  });
+
+  it("the phone's Back leaves the saved page as Done does", async () => {
+    const s = runServer();
+    await openRunning(s);
+    await finishARun();
+    await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
+    await screen.findByTestId("run-saved");
+    await phoneBack();
+    expect(screen.queryByTestId("run-saved")).toBeNull();
   });
 
   it("with no signal, the app opened again with two runs waiting: Your runs is there, says they wait, and See all tells them apart by day, time and distance (the second running hunt, E1 and E2)", async () => {
@@ -858,6 +982,7 @@ describe("a run, Start to Save", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Save run" }));
     // The Running page gives it the same words as Your runs, never "when you're online" (round one, L3).
     expect(await screen.findByText(`${second} is saved on this phone. Not sent yet. Trying again soon.`, {}, { timeout: 4000 })).toBeTruthy();
+    await fireEvent.press(within(screen.getByTestId("run-saved")).getByRole("button", { name: "Done" }));
     await fireEvent.press(await screen.findByRole("button", { name: "See all your runs" }, { timeout: 4000 }));
     expect(await screen.findByText("Not sent yet. Trying again soon.", {}, { timeout: 4000 })).toBeTruthy();
     expect(s.saved).toHaveLength(1);

@@ -9,7 +9,7 @@ import { dayOf, ROOM_BYTES, toRemove, type KeptOne } from "./mediaRoom";
  *  kept by that name in the app's documents folder, for everybody signed in on this phone, and never asked for again.
  *  React Native's own picture sends no headers on Android, so each is downloaded with the person's token first. A
  *  download is kept only when its bytes are the file its name names: a broken or swapped file is thrown away, and the
- *  exercise goes on showing the app's own picture of its kind, or the coach leaves that line unsaid. Two download at a time, and what the newest Library no
+ *  exercise goes on with its picture's own plain wall and floor, or the coach leaves that line unsaid. Two download at a time, and what the newest Library no
  *  longer names is deleted (the camera hunt's D1: the folder only grew, and a workout asked for every file at once). */
 
 export const mediaPath = (file: string): string => `/v1/library/media/${file}`;
@@ -164,28 +164,58 @@ const refusedSignIn = (failure: unknown) => failure instanceof Error && /\b401\b
 /** One download a file, however many screens ask at once; a failed one is asked again the next time it is wanted. */
 const asked = new Map<string, Promise<string>>();
 
-/** At most this many downloads run at once, the rest waiting their turn in the order asked: each is read whole into the
- *  app's memory to be checked (a clip up to 20 MB), and a workout may ask for 50 exercises' pictures and clips at once.
- *  The voice has a line of its own, as many at a time: a voice clip is small (0.1 MB at most), and one asked for as Start is
- *  pressed must not wait behind a workout's pictures and clips (53k). */
-export const AT_ONCE = 2;
-interface Lane {
-  running: number;
-  waiting: (() => void)[];
-}
-const newLane = (): Lane => ({ running: 0, waiting: [] });
-let pictures = newLane();
-let voices = newLane();
-const laneOf = (file: string): Lane => (file.endsWith(".m4a") ? voices : pictures);
+/** What a file is asked for: `shown`, one exercise's own picture or clip that the screen shows large now; `list`, a list's
+ *  small picture; `keep`, one the phone keeps for later (a workout's, as it opens). */
+export type AskedFor = "shown" | "list" | "keep";
 
-/** Runs `job` once fewer than `AT_ONCE` of its line run, in the order asked. */
-function inTurn<T>(lane: Lane, job: () => Promise<T>): Promise<T> {
+/** At most this many downloads of a line run at once, the rest waiting their turn in the order asked: each is read whole into
+ *  the app's memory to be checked (a clip up to 20 MB), and a workout may ask for 50 exercises' pictures and clips at once.
+ *  The voice has a line of its own: a voice clip is small (0.1 MB at most), and one asked for as Start is pressed must not
+ *  wait behind a workout's pictures and clips (53k). So has what the screen shows large (21o): the Library asks for every
+ *  exercise's small picture as it first opens, about 80 of them, and an exercise opened then waited for them all, 14 s or more
+ *  from the live server, under another exercise's photo. The small ones, 13 KB at most, go four at a time. */
+export const AT_ONCE = 2;
+const LIST_AT_ONCE = 4;
+interface Waiting {
+  file: string;
+  /** Starts it in the line given: the line it waited in, or `shown`'s where it is wanted on the screen meanwhile. */
+  go: (lane: Lane) => void;
+}
+interface Lane {
+  readonly most: number;
+  running: number;
+  waiting: Waiting[];
+}
+const newLanes = () => {
+  const lane = (most: number): Lane => ({ most, running: 0, waiting: [] });
+  return { shown: lane(AT_ONCE), list: lane(LIST_AT_ONCE), keep: lane(AT_ONCE), voices: lane(AT_ONCE) };
+};
+let lanes = newLanes();
+const laneOf = (file: string, asked: AskedFor): Lane => (file.endsWith(".m4a") ? lanes.voices : lanes[asked]);
+
+/** Starts `one` where its line has room, or puts it at the line's end. */
+function line(lane: Lane, one: Waiting): void {
+  if (lane.running < lane.most) one.go(lane);
+  else lane.waiting.push(one);
+}
+
+/** A file already waiting in another line, now shown on the screen: it goes over to `shown`'s. */
+function hurry(file: string): void {
+  for (const lane of [lanes.list, lanes.keep]) {
+    const at = lane.waiting.findIndex((one) => one.file === file);
+    const [one] = at < 0 ? [] : lane.waiting.splice(at, 1);
+    if (one !== undefined) line(lanes.shown, one);
+  }
+}
+
+/** Runs `job` once fewer of its line run than its most, in the order asked. */
+function inTurn<T>(first: Lane, file: string, job: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const go = () => {
+    const go = (lane: Lane) => {
       lane.running += 1;
       const next = () => {
         lane.running -= 1;
-        lane.waiting.shift()?.();
+        lane.waiting.shift()?.go(lane);
       };
       void job().then(
         (value) => {
@@ -198,16 +228,14 @@ function inTurn<T>(lane: Lane, job: () => Promise<T>): Promise<T> {
         },
       );
     };
-    if (lane.running < AT_ONCE) go();
-    else lane.waiting.push(go);
+    line(first, { file, go });
   });
 }
 
 /** Forgets the downloads in flight and waiting, and what was shown (a test's fresh start, as a new open of the app). */
 export function forgetAskedMedia(): void {
   asked.clear();
-  pictures = newLane();
-  voices = newLane();
+  lanes = newLanes();
   if (shownTimer !== null) clearTimeout(shownTimer);
   shownTimer = null;
   shown = new Map();
@@ -248,13 +276,16 @@ export async function cleanMedia(named: ReadonlySet<string>): Promise<number> {
 
 /** The file's address on this phone, downloading it first when it is not kept. Refused when it did not come, when
  *  nobody is signed in, or when what came is not the file its name names. */
-export function fetchMedia(apiUrl: string, file: string, signIn: PhotoSignIn, hash: Hasher = sha256): Promise<string> {
+export function fetchMedia(apiUrl: string, file: string, signIn: PhotoSignIn, askedFor: AskedFor = "keep", hash: Hasher = sha256): Promise<string> {
   const kept = keptMedia(file);
   if (kept !== null) return Promise.resolve(kept);
   if (!NAMED.test(file)) return Promise.reject(new Error("not a picture's, clip's or voice clip's name"));
   const had = asked.get(file);
-  if (had !== undefined) return had;
-  const next = inTurn(laneOf(file), () => download(apiUrl, file, signIn, hash));
+  if (had !== undefined) {
+    if (askedFor === "shown") hurry(file);
+    return had;
+  }
+  const next = inTurn(laneOf(file, askedFor), file, () => download(apiUrl, file, signIn, hash));
   asked.set(file, next);
   void next.then(
     () => asked.delete(file),
