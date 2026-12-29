@@ -690,7 +690,8 @@ function useShownPart(ids) {
       }
       const there = list.map((id) => document.getElementById(id)).filter((el) => el !== null);
       if (there.length === 0) return;
-      let on = there[0].id;
+      // The first part of the page, not the first that has loaded: Staff activity is there before the figures are.
+      let on = list[0];
       for (const el of there) if (el.getBoundingClientRect().top <= SHOWN_LINE) on = el.id;
       const page = document.documentElement;
       if (page.scrollHeight > window.innerHeight && window.scrollY + window.innerHeight >= page.scrollHeight - 2) on = there[there.length - 1].id;

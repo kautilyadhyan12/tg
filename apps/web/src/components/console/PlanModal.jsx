@@ -7,6 +7,7 @@ import { applyStartedTrial, refreshConsoleOrgsAfterChange } from '../../pages/co
 import { fullTrialContact, planPriceText, planPromptFor, planSeatLabel, pricesNote, trialOfferText } from '../../pages/console/billingView';
 import ListDownload from './ListDownload';
 import PaymentsDownloadAll from './PaymentsDownloadAll';
+import PlansBelow from './PlansBelow';
 import ManagePaymentButton from './ManagePaymentButton';
 import RazorpayPlanActions from './RazorpayPlanActions';
 import { usePaddleSubscribe } from './usePaddleSubscribe';
@@ -589,6 +590,7 @@ export default function PlanModal({ org, onSignOut, signingOut = false }) {
 
         {/* ── The two ways out, and neither is a way past: pinned at the foot, in sight however long the box ── */}
         <div className="c-ask-foot c-plan-gate-foot">
+          <PlansBelow boxRef={dialogRef} sizes={plans.list?.length ?? 0} />
           <Link to="/console" className="c-btn c-btn-quiet">
             Your organisations
           </Link>

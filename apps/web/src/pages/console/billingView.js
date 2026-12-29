@@ -173,16 +173,9 @@ export function consoleReadOnlyBanner(orgType) {
  *  payment method, or with Pay now for a plan paid through Razorpay (1d-ii). Staff who cannot
  *  manage billing are told who can, never to press a button they are not shown. */
 export function paymentOverdueBanner(orgType, canPay, through = 'paddle') {
-  const words = orgWords(orgType);
-  const fix =
-    through === 'razorpay'
-      ? canPay
-        ? "Press Pay now to pay it; once it's paid, everything opens again by itself."
-        : "Whoever manages billing can pay it; once it's paid, everything opens again by itself."
-      : canPay
-        ? 'Update your payment method to pay now; Paddle also tries your card again by itself.'
-        : 'Whoever manages billing can update the payment method; Paddle also tries the card again by itself.';
-  return `A payment for your ${words.it} is overdue. Nothing here can be changed and your ${words.people} get the free app only until it is paid. ${fix}`;
+  const until = `Payment overdue. Nothing here can be changed and your ${orgWords(orgType).people} get the free app only until`;
+  if (!canPay) return `${until} whoever manages billing pays it.`;
+  return through === 'razorpay' ? `${until} it is paid. Press Pay now to pay it.` : `${until} it is paid. Update your payment method to pay now.`;
 }
 
 /** Paid through Razorpay (an Indian gym, 1d-i). Its bill is paid, its card or bank account
@@ -944,6 +937,27 @@ export function memberMeterText(meter, orgType) {
   return meter.full ? `${line} — your ${w.it} is full, so nobody else can join yet.` : line;
 }
 
+/** The plan's size under Members' title: for whoever manages the plan, and for everybody once the app is full, since
+ *  that stops whoever adds or invites people. */
+export function planSizeLine(org) {
+  const meter = seatMeter(org);
+  if (meter === null) return null;
+  return meter.full || canManageBilling(viewerPrivileges(org)) ? memberMeterText(meter, org?.orgType) : null;
+}
+
+/** A payment that failed, in one line: who tries again, what can be done now, and how long members keep the plan. */
+function failedPaymentText(org, managesPlan) {
+  const words = orgWords(org?.orgType);
+  const keep = `Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after it failed.`;
+  const razorpay = isPaidThroughRazorpay(org);
+  if (managesPlan) {
+    return razorpay ? `Payment failed. Razorpay will try again, or you can pay now. ${keep}` : `Payment failed. Paddle will try your card again, or you can update it. ${keep}`;
+  }
+  return razorpay
+    ? `Payment failed. Razorpay will try again, or whoever manages billing can pay it. ${keep}`
+    : `Payment failed. Paddle will try again, or whoever manages billing can update the card. ${keep}`;
+}
+
 /** Part 3 §4.2, the persistent slot above every console screen. One banner or
  *  none.
  *
@@ -968,6 +982,9 @@ export function memberMeterText(meter, orgType) {
 export function bannerFor(org, now = Date.now()) {
   const sub = org?.subscription;
   const meter = seatMeter(org);
+  // The plan's own news (a free trial, a nearly full plan) is for whoever manages the plan. What stops anybody's work is
+  // for everybody: no plan, a payment overdue or failed, and a full app (Kd, 2026-12-29).
+  const managesPlan = canManageBilling(viewerPrivileges(org));
   // THE WORDS COME OFF THE ORG THIS BANNER IS ABOUT, so no caller has to know
   // there is a vocabulary at all (roadmap 2b).
   const words = orgWords(org?.orgType);
@@ -988,7 +1005,7 @@ export function bannerFor(org, now = Date.now()) {
       tone: 'danger',
       text:
         org?.paymentOverdue === true
-          ? paymentOverdueBanner(org?.orgType, canManageBilling(viewerPrivileges(org)), org?.paymentOverdueThrough ?? 'paddle')
+          ? paymentOverdueBanner(org?.orgType, managesPlan, org?.paymentOverdueThrough ?? 'paddle')
           : consoleReadOnlyBanner(org?.orgType),
       // §4.2 gives this row no dismissal and it would be wrong to invent one:
       // the only dismissible state is `trial_info`, where putting the notice
@@ -1005,20 +1022,14 @@ export function bannerFor(org, now = Date.now()) {
     return {
       key: 'past_due',
       tone: 'warn',
-      ...(canManageBilling(viewerPrivileges(org)) ? { place: 'plan' } : {}),
-      text: isPaidThroughRazorpay(org)
-        ? canManageBilling(viewerPrivileges(org))
-          ? `A payment for your ${words.it} didn't go through. Razorpay tries again by itself, or you can pay now under Plan on the Overview. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`
-          : `A payment for your ${words.it} didn't go through. Razorpay tries again by itself, or whoever manages billing can pay it now. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`
-        : canManageBilling(viewerPrivileges(org))
-        ? `A payment for your ${words.it} didn't go through. Paddle will try your card again by itself, or you can update your payment method under Plan on the Overview. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`
-        : `A payment for your ${words.it} didn't go through. Paddle will try the card again by itself, or whoever manages billing can update the payment method. Your ${words.people} keep everything for ${PAID_PLAN_GRACE_DAYS} days after a failed payment.`,
+      ...(managesPlan ? { place: 'plan' } : {}),
+      text: failedPaymentText(org, managesPlan),
       dismissible: false,
     };
   }
 
   // A trial the gym has paid for needs no warning: the plan it chose starts by itself.
-  if (isTrialing(org) && !isSubscribed(org)) {
+  if (managesPlan && isTrialing(org) && !isSubscribed(org)) {
     const days = trialDaysLeft(sub.trialEndsAt, now);
     if (days !== null && days <= TRIAL_URGENT_DAYS) {
       const date = trialEndDateLabel(sub.trialEndsAt);
@@ -1040,20 +1051,21 @@ export function bannerFor(org, now = Date.now()) {
       const text =
         days < 0
           ? `Your trial is past its end date. Your ${words.people} keep your ${words.it}'s features while it is still running.`
-          : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.` +
-            (canPayDuringTrial(org) ? ' To keep them, choose a plan under Plan on the Overview: you pay today and get its full size at once.' : '');
+          : canPayDuringTrial(org)
+            ? `Trial ends ${date ?? 'soon'}. Choose a plan so your ${words.people} keep your ${words.it}'s features. You pay today, and it starts at once.`
+            : `Trial ends ${date ?? 'soon'}. Your ${words.people} keep your ${words.it}'s features only while a plan is active.`;
       return { key: 'trial_urgent', tone: 'warn', text, dismissible: false, ...(days >= 0 && canPayDuringTrial(org) ? { place: 'plan' } : {}) };
     }
   }
 
-  if (meter?.pressure === true) {
+  if (meter?.pressure === true && (managesPlan || meter.full)) {
     // A business that already holds the biggest size it can buy (`trialMembers` from the server,
     // the biggest size of its own list: 2,000 in dollars, 1,000 in rupees): more is by
     // arrangement, and the banner's button writes to us, for whoever manages billing. On its free
     // trial (4a-i), and paying too (4b-i): Change size would list no bigger size. A trial begun
     // before, or a plan, on a smaller limit can still choose a bigger size.
     const atBiggest = Number.isFinite(org?.trialMembers) && meter.cap >= org.trialMembers;
-    const contact = atBiggest && canManageBilling(viewerPrivileges(org)) ? fullTrialContact() : null;
+    const contact = atBiggest && managesPlan ? fullTrialContact() : null;
     const makeRoom = contact === null && canMakeRoomNow(org);
     return {
       key: 'seat_pressure',
@@ -1073,7 +1085,7 @@ export function bannerFor(org, now = Date.now()) {
     };
   }
 
-  if (isTrialing(org)) {
+  if (managesPlan && isTrialing(org)) {
     const days = trialDaysLeft(sub.trialEndsAt, now);
     if (days === null) return null;
     // §4.2: "(dismissible/day)". The only dismissible state, and the only one

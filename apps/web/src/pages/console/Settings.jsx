@@ -5,6 +5,7 @@ import { orgWords } from '@app/shared';
 import { ConsoleFailed, ConsoleLoading } from '../../components/console/ConsoleStates';
 import { SettingsSectionContext } from '../../components/console/settingsSectionState';
 import { Question } from '../../components/console/ConsoleBoxes';
+import { useFitWindow } from '../../components/console/fitWindow';
 import GymDetailsPanel from '../../components/console/GymDetailsPanel';
 import OpeningHoursPanel from '../../components/console/OpeningHoursPanel';
 import MemberContactPanel from '../../components/console/MemberContactPanel';
@@ -121,6 +122,9 @@ function SettingsPage({ org, orgSlug, section }) {
   const unsaved = Object.values(states).some((s) => s.unsaved);
   // What leaving does once the person says so: an address to open, or what Search or Sign out does.
   const [leaving, setLeaving] = useState(null);
+  // The side list is as tall as the window below it, so its last section is reached without moving the page.
+  const [sideList, setSideList] = useState(null);
+  useFitWindow(sideList);
   const ask = useCallback((to) => setLeaving({ go: typeof to === 'function' ? to : null, to: typeof to === 'string' ? to : null }), []);
   useLeaveGuard(unsaved, ask, pathname);
   // Back to Settings goes back when the list was the screen before (a phone's own Back then
@@ -279,7 +283,7 @@ function SettingsPage({ org, orgSlug, section }) {
       </header>
 
       <div className={`c-set${shown.chosen ? ' c-set-open' : ''}`}>
-        <nav className="c-set-nav" aria-label="Settings sections">
+        <nav ref={setSideList} className="c-set-nav" aria-label="Settings sections">
           {groups.map((group) => (
             <div key={group.key} className="c-set-grp">
               <span className="c-set-grp-t" id={`set-grp-${group.key}`}>

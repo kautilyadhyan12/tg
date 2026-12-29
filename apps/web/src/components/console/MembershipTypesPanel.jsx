@@ -1270,8 +1270,10 @@ export default function MembershipTypesPanel({ org, readOnly, openBox = null, on
     <div className="c-page c-touch-44">
       <header className="c-page-headrow">
         <div className="flex flex-col gap-1.5 min-w-0" style={{ flex: '1 1 360px' }}>
-          <h1 className="c-h1">Memberships</h1>
-          {org.name ? <p className="c-sub">{org.name}</p> : null}
+          <div>
+            <h1 className="c-h1">Memberships</h1>
+            {org.name ? <p className="c-sub">{org.name}</p> : null}
+          </div>
           <p className="c-s15 c-t2 m-0" style={{ maxWidth: 640 }}>
             Your own list of what you sell. You name each one, set its price, and choose how it is paid and what it
             includes.

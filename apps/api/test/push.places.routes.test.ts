@@ -7,7 +7,7 @@
 // they are not booked into, so they turn up to a full class; or move somebody in and never tell
 // them, so they miss it and are counted a no-show. Those are first.
 import { createHash, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import postgres from "postgres";
 import { gymPlacePushDataSchema, verifyCodePhoneResponseSchema, type PhoneSessionTokens } from "@app/shared";
 import { buildApp } from "../src/app.js";
@@ -661,6 +661,13 @@ d("a place in a class or an event, told to the phone (real Postgres)", () => {
     const { holder, inSend, release } = holding(bina);
     const first = sendPlaceNotifications({ sql, sender: holder, now: () => new Date(NOON), gymIds });
     await inSend;
+    // Both are told side by side, so Chen's may come just after Bina's has begun.
+    await vi.waitFor(
+      () => {
+        expect(sentTo(chen)).toHaveLength(1);
+      },
+      { timeout: 10_000 },
+    );
     // Chen was told at once; Bina's is still on its way when Dev gives up a second place.
     clock = NOON + 20_000;
     await cancel(gym, dev, flow);

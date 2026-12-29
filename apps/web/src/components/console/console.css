@@ -46,6 +46,7 @@
 .t-dark {
   --rail-bg: #0D0C0B;
   --rail-line: #211E1B;
+  --rail-divide: #3E3935;
   --rail-t1: #F3F3F3;
   --rail-t2: #CCCCCB;
   --rail-t3: #AFAEAE;
@@ -135,6 +136,7 @@
 .t-light {
   --rail-bg: #FFFFFF;
   --rail-line: #EBEAE9;
+  --rail-divide: #D3CFCA;
   --rail-t1: #191613;
   --rail-t2: #3F3A35;
   --rail-t3: #534E48;
@@ -322,17 +324,32 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 }
 
 /* The pages, in five groups (spec Part 3 §17.10 rule 7). The list scrolls on its own, so the
-   foot under it, your name, stays on screen. */
+   foot under it (Settings, and your name) stays on screen. */
+.c-rail-box {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .c-rail-nav {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 0 -6px;
-  padding: 0 6px;
+  /* The scroll bar keeps to the menu's edge. */
+  margin: 0 -14px 0 -6px;
+  padding: 0 0 0 6px;
+  scrollbar-gutter: stable;
+}
+/* Every line of the open menu is as wide as the next, whatever the scroll bar takes (14 px by mouse, 6 by touch): the
+   menu's 248 px less its border and its edges. */
+.c-rail > *,
+.c-rail-nav > * {
+  box-sizing: border-box;
+  max-width: 221px;
 }
 .c-rail-group {
   display: flex;
@@ -402,9 +419,36 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-top: 10px;
+  padding-top: 6px;
   border-top: 1px solid var(--rail-line);
 }
+/* More of the menu below (33d-i): the names of the parts further down, on the line under the list. */
+.c-rail-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 5px 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: var(--rail-seg);
+  color: var(--rail-t1);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+.c-rail-more:hover { background: var(--rail-on); color: var(--rail-on-t); }
+.c-rail-more svg { flex: none; }
+.c-rail-more-short { display: none; }
+/* At the end of the list: the strip's room stays, empty, and the line under the list is under it. */
+.c-rail-more.c-rail-more-end { border-bottom: 1px solid var(--rail-line); border-radius: 0; background: none; }
+.c-rail-foot:has(> .c-rail-more-end) { border-top-color: transparent; }
 
 /* You: your initials, your name and role. Pressing it opens Your account, Your organisations
    and Sign out. */
@@ -537,7 +581,14 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   border: 1px solid var(--rail-card-line);
   color: var(--rail-t1);
   min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  flex: none;
+  font: inherit;
+  text-align: left;
 }
+.c-switcher:hover { background: var(--rail-hover); }
+.c-switcher-arrows { flex: none; color: var(--rail-t2); }
 
 .c-switcher-text {
   display: flex;
@@ -640,8 +691,8 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 12px 12px;
+    gap: 8px;
+    padding: 12px 14px 8px 12px;
     overflow: hidden;
     background: var(--rail-bg);
     border-right: 1px solid var(--rail-line);
@@ -669,8 +720,8 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
-    min-height: 64px;
-    padding: 10px 32px;
+    min-height: 56px;
+    padding: 6px 32px;
     box-sizing: border-box;
     border-bottom: 1px solid var(--line);
   }
@@ -716,29 +767,37 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
 
 /* A window under 600 px tall (a phone turned sideways, a laptop zoomed in, a short screen):
    the list would show only a few lines above the foot, so the whole menu scrolls as one, and
-   you and Sign out stay at the bottom edge over it. */
+   its foot stays at the bottom edge over it. */
 @media (min-width: 768px) and (max-height: 599px) {
   .c-rail {
     overflow-y: auto;
-    gap: 2px;
+    scrollbar-gutter: stable;
+    padding-right: 0;
     padding-bottom: 0;
+    /* The foot lies over the last lines: Tab stops above it. */
+    scroll-padding-bottom: 148px;
+  }
+  .c-rail-box {
+    flex: 1 0 auto;
   }
   .c-rail-nav {
-    flex: none;
+    flex: 1 0 auto;
+    margin-right: 0;
     overflow: visible;
-    margin: 10px -6px;
   }
   .c-rail-foot {
-    display: contents;
-  }
-  .c-rail-me {
     position: sticky;
     bottom: 0;
     z-index: 1;
-    margin-top: 10px;
-    padding: 10px 0 12px 12px;
-    border-top: 1px solid var(--rail-line);
+    padding-bottom: 6px;
     background: var(--rail-bg);
+  }
+}
+
+/* A phone turned sideways: the lines have the room, and the menu still scrolls. */
+@media (min-width: 768px) and (max-height: 479px) {
+  .c-rail-more {
+    display: none;
   }
 }
 
@@ -750,14 +809,261 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   }
 }
 
-/* A mouse (spec §17.11): a menu line is 36 px and a group's heading 32. A touch screen, or one
-   that cannot tell, keeps 44. */
+/* A mouse (spec §17.11): a menu line is 32 px and a group's heading 26, so a big monitor shows the
+   whole menu and a laptop most of it (33d-i). A touch screen, or one that cannot tell, keeps 44. */
 @media (hover: hover) and (pointer: fine) {
   .c-nav {
-    height: 36px;
+    height: 32px;
+  }
+  .c-rail-nav,
+  .c-rail-group,
+  .c-rail-list {
+    gap: 0;
+  }
+  .c-rail-grp {
+    margin: 7px 0 0;
   }
   .c-rail-grp-btn {
+    min-height: 26px;
+  }
+  .c-rail-more {
+    min-height: 30px;
+  }
+  .c-rail .c-nav:has(> .c-setup-tag) {
     min-height: 32px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    row-gap: 2px;
+  }
+}
+
+/* The collapsed menu (33d-i): one column, everything in it centred on the same line. On a computer it is pictures, and a
+   page's name comes up beside the pointer (`RailTip`); on a tablet or by touch each name is under its picture
+   (`c-slim-named`). A thin line stands where a group's heading was. Which of the two menus shows is `slimMenu.js`'s. */
+.c-rail-tip {
+  position: fixed;
+  left: calc(var(--rail-w, 72px) + 8px);
+  z-index: 60;
+  transform: translateY(-50%);
+  /* A long business name takes a second line. */
+  width: max-content;
+  max-width: min(340px, calc(100vw - var(--rail-w, 72px) - 24px));
+  padding: 6px 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--t1);
+  color: var(--page);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .c-slim {
+    --rail-w: 72px;
+    --rail-tile: 44px;
+  }
+  .c-slim-named {
+    --rail-w: 112px;
+    --rail-tile: 100px;
+  }
+  .c-slim .c-rail {
+    width: var(--rail-w);
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0 8px;
+    scrollbar-width: none;
+  }
+  .c-slim .c-main {
+    margin-left: var(--rail-w);
+  }
+  .c-slim .c-rail-box {
+    width: 100%;
+  }
+  .c-slim .c-rail-nav {
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    scrollbar-width: none;
+  }
+  .c-slim .c-rail-group,
+  .c-slim .c-rail-list {
+    align-items: center;
+    gap: 2px;
+  }
+  .c-slim .c-rail-grp {
+    display: none;
+  }
+  .c-slim .c-rail-group::before {
+    content: '';
+    width: 24px;
+    height: 1px;
+    margin: 5px 0;
+    background: var(--rail-divide);
+  }
+  .c-slim .c-rail .c-nav {
+    position: relative;
+    justify-content: center;
+    width: var(--rail-tile);
+    padding: 0;
+  }
+  .c-slim .c-rail .c-nav > svg {
+    width: 20px;
+    height: 20px;
+  }
+  /* A name that is not shown is still read out. */
+  .c-slim:not(.c-slim-named) .c-rail .c-nav > .c-ell,
+  .c-slim:not(.c-slim-named) .c-rail .c-switcher-text,
+  .c-slim:not(.c-slim-named) .c-rail .c-rail-you {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* What waits sits on the picture's corner. */
+  .c-slim .c-rail .c-nav > .c-count {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 3px);
+    min-width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0 5px;
+    box-shadow: 0 0 0 2px var(--rail-bg);
+  }
+  .c-slim .c-rail .c-nav > .c-glow-dot,
+  .c-slim:not(.c-slim-named) .c-rail .c-nav > .c-setup-tag {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 8px);
+    width: 8px;
+    min-width: 0;
+    height: 8px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--rail-warn);
+    color: transparent;
+    box-shadow: 0 0 0 2px var(--rail-bg);
+  }
+
+  .c-slim .c-rail .c-switcher {
+    flex-direction: column;
+    gap: 3px;
+    width: 52px;
+    padding: 6px 0 3px;
+  }
+  .c-slim .c-rail-title {
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .c-slim .c-rail-foot {
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding-top: 8px;
+  }
+  .c-slim .c-rail-more {
+    justify-content: center;
+    gap: 4px;
+    width: var(--rail-tile);
+    padding: 0;
+  }
+  .c-slim .c-rail-more-end {
+    width: 100%;
+  }
+  .c-slim .c-rail-more-names {
+    display: none;
+  }
+  .c-slim .c-rail .c-rail-me {
+    justify-content: center;
+    width: var(--rail-tile);
+    min-height: 44px;
+    padding: 0;
+  }
+  .c-slim .c-rail .c-rail-me > svg {
+    display: none;
+  }
+
+  /* With its names, on a tablet or by touch. */
+  .c-slim-named .c-rail .c-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 3px;
+    height: auto;
+    min-height: 52px;
+    padding: 6px 2px;
+    line-height: 17px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-nav > .c-ell {
+    flex: none;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .c-slim-named .c-rail .c-nav > .c-setup-tag {
+    margin: 1px 0 0;
+  }
+  .c-slim-named .c-rail .c-switcher {
+    width: var(--rail-tile);
+    padding: 8px 4px 4px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-switcher-text {
+    flex: none;
+    align-self: stretch;
+  }
+  .c-slim-named .c-rail .c-switcher-text > :first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 19px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .c-slim-named .c-rail .c-switcher-text > :nth-child(2),
+  .c-slim-named .c-rail .c-rail-you > :nth-child(2) {
+    display: none;
+  }
+  .c-slim-named .c-rail-more-short {
+    display: inline;
+  }
+  .c-slim-named .c-rail .c-rail-me {
+    flex-direction: column;
+    gap: 3px;
+    padding: 6px 2px;
+    text-align: center;
+  }
+  .c-slim-named .c-rail .c-rail-you {
+    flex: none;
+    align-self: stretch;
+  }
+}
+/* With a mouse the pictures stand closer: 36 px, so a full-size monitor shows them all, and 40 where there is room for it. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .c-slim:not(.c-slim-named) .c-rail .c-nav {
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+  }
+  .c-slim .c-rail-more {
+    min-height: 26px;
+  }
+}
+@media (min-width: 768px) and (max-height: 1039px) and (hover: hover) and (pointer: fine) {
+  .c-slim:not(.c-slim-named) .c-rail .c-nav {
+    height: 36px;
+  }
+}
+@media (min-width: 768px) and (max-height: 599px) {
+  .c-slim .c-rail {
+    padding-bottom: 0;
   }
 }
 
@@ -819,10 +1125,16 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   width: 100%;
   max-width: 760px;
 }
+/* The top of a page is short, so what the page is for is in sight when it opens (33d-i). */
 @media (min-width: 768px) {
   .c-page {
-    gap: 24px;
-    padding: 36px 48px 48px;
+    gap: 18px;
+    padding: 18px 48px 48px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .c-page {
+    padding: 18px 32px 40px;
   }
 }
 
@@ -888,6 +1200,16 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   /* A page's part, over its title, in the colour the menu gives it. */
   color: var(--part, var(--link));
 }
+/* A page's title block (33d-i): the small label on its own line, then the title with its one line beside it, or under it
+   where there is no room. Only a block that holds those and nothing more. */
+.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a)) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a)) > .c-eyebrow { flex: 0 0 100%; }
+.c-page :is(header, div):has(> .c-h1 + .c-sub:last-child):not(:has(> a)) > .c-sub { flex: 0 1 auto; min-width: 0; }
 .c-t1 { color: var(--t1); }
 .c-t2 { color: var(--t2); }
 .c-t3 { color: var(--t3); }
@@ -1641,6 +1963,22 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   color: var(--t1);
 }
 
+/* A notice over a list, in one line where it fits (33d-i): what it is and its button, then why. */
+.c-sign { align-items: baseline; padding: 9px 16px; }
+.c-sign-words { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
+.c-sign-words .c-btn-link { min-height: 0; }
+@media (pointer: coarse), (max-width: 767px) {
+  .c-sign-words .c-btn-link,
+  .c-sign-words .c-lk { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* On a phone what it is takes the line, with its button at the end of it. */
+@media (max-width: 767px) {
+  .c-sign { padding: 4px 14px 10px; }
+  .c-sign-words > :first-child { flex: 1 1 100%; flex-wrap: nowrap; }
+  .c-sign-words > :first-child > :first-child { flex: 1; min-width: 0; }
+  .c-sign-words > :first-child > :nth-child(2) { flex: none; }
+}
+
 /* Review needed (5b-v-d-iv): an amber dot while anybody is left to review, on Members in the
    menu and on the page's sign. Still: the third look has no glow. */
 .c-glow-dot {
@@ -1674,30 +2012,36 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   right: 8px;
 }
 
-/* The banner above every page (Part 3 §4.2): a problem, a deadline or a wall, news. A rounded
-   box at the top of the page (the board `Banners`, V5-c): its picture in the tone's colour, its
-   words in the darkest grey, Open Plan and Dismiss at its end; on a phone the buttons go under
-   the words. */
-.c-banner-at { padding: 12px 16px 0; }
+/* The banner above every page (Part 3 §4.2): a problem, a deadline or a wall, news. One slim
+   line at the top of the page (33d-i): its picture in the tone's colour, its words in the darkest
+   grey, Open Plan and Dismiss at its end. On a phone it has no picture, so its words have the
+   width, and the buttons stay beside them until a very narrow screen puts them under. */
+.c-banner-at { padding: 8px 16px 0; }
 .c-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  padding: 12px 16px;
-  border-radius: 18px;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 3px 5px 3px 14px;
+  box-sizing: border-box;
+  border-radius: 14px;
   border: 1px solid transparent;
 }
-.c-banner-ic { flex: none; width: 20px; height: 20px; }
-.c-banner-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
-.c-banner-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.c-banner-ic { display: none; flex: none; width: 18px; height: 18px; }
+.c-banner-text { flex: 1 1 150px; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
+.c-banner-text:last-child { padding-right: 8px; }
+.c-banner-acts { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.c-banner .c-btn { height: 36px; padding: 0 14px; }
+.c-banner .c-icon-btn { width: 36px; height: 36px; }
 .c-banner-danger { background: var(--bad-bg); color: var(--bad); }
 .c-banner-warn { background: var(--warn-bg); color: var(--warn); }
 .c-banner-info { background: var(--raise); color: var(--t2); }
 @media (min-width: 768px) {
-  .c-banner-at { padding: 16px 32px 0; }
-  .c-banner { padding: 12px 18px; }
+  .c-banner-at { padding: 8px 32px 0; }
+  .c-banner-ic { display: block; }
 }
+.c-banner-at + .c-banner-at { padding-top: 4px; }
 @media (pointer: coarse), (max-width: 767px) {
   .c-banner .c-btn { height: auto; min-height: 44px; }
   .c-banner .c-icon-btn { width: 44px; height: 44px; }
@@ -1744,9 +2088,16 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
    own colour, so nothing behind it can be read; its parts split by a line; its two ways out pinned
    at the foot. */
 .c-scrim.c-scrim-shut { background: var(--page); opacity: 0.96; }
+/* On a computer the box is wide and its sizes stand two beside each other, so all of them are in sight (33d-i). */
+@media (min-width: 768px) {
+  .c-ask.c-plan-gate { width: min(880px, calc(100vw - 48px)); max-width: none; gap: 14px; }
+  .c-plan-gate .c-plan-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c-plan-gate .c-plan-row { padding: 10px 12px 10px 16px; }
+}
 .c-plan-gate-part { padding-top: 16px; border-top: 1px solid var(--line); }
 .c-plan-gate-part:empty { display: none; }
-.c-plan-gate-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.c-plan-gate-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.c-plan-gate-more { display: flex; flex: 1 1 100%; align-items: center; justify-content: center; gap: 6px; margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--link); }
 @media (pointer: coarse), (max-width: 767px) {
   .c-plan-gate-foot .c-btn { min-height: 44px; }
 }
@@ -2490,6 +2841,8 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   font-size: 14px;
 }
 .c-findbar-input::placeholder { color: var(--t3); }
+/* A hint longer than its box ends in "…", never in the middle of what it says. */
+.c-console input:placeholder-shown { text-overflow: ellipsis; }
 .c-findbar-keys {
   flex: none;
   padding: 2px 8px;
@@ -2683,6 +3036,7 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   justify-content: space-between;
   gap: 16px;
 }
+.c-pay-head > :first-child { flex: 1 1 320px; }
 .c-pay-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2802,6 +3156,8 @@ html[data-console-look] body::-webkit-scrollbar-thumb:active,
   justify-content: space-between;
   gap: 16px;
 }
+/* The greeting keeps its room beside Check in; the business's line goes under it where there is none. */
+.c-ov-head > :first-child { flex: 1 1 320px; }
 .c-ov-start {
   display: flex;
   flex-wrap: wrap;
@@ -4082,7 +4438,7 @@ button.c-ov-money-who {
   }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  .c-rep-side .c-snav-wrap { margin: -8px -48px 0; padding: 8px 48px; }
+  .c-rep-side .c-snav-wrap { margin: -8px -32px 0; padding: 8px 32px; }
 }
 /* A part pressed in the side list comes to the top, clear of the row above it on a phone or tablet. */
 .c-rep-part { scroll-margin-top: 76px; }
@@ -4142,7 +4498,7 @@ button.c-ov-money-who {
   .c-set-grp + .c-set-grp { padding-top: 16px; border-top: 1px solid var(--line); }
   .c-set-grp-t { padding: 0 12px; }
   .c-set { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; align-items: start; }
-  .c-set-nav { position: sticky; top: 24px; gap: 16px; max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; }
+  .c-set-nav { position: sticky; top: 24px; gap: 12px; max-height: var(--fit, calc(100vh - 48px)); overflow-y: auto; overscroll-behavior: contain; }
   .c-set-grp ul { gap: 2px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
   .c-set-grp li + li { border-top: 0; }
   .c-set-item { min-height: 0; padding: 9px 12px; border-radius: 14px; }
