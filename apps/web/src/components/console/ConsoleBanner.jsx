@@ -67,8 +67,7 @@ export default function ConsoleBanner({ org }) {
   const tone = TONES[banner.tone] ?? TONES.info;
   const Icon = ICONS[banner.key] ?? AlertTriangle;
 
-  // A rounded box at the top of the page, its words beside its picture and its buttons at the end;
-  // on a phone the button goes under the words (the board `Banners`, V5-c).
+  // One slim line at the top of the page: its picture, its words, and its buttons at the end, on a phone too.
   return (
     <div className="c-banner-at">
       <div role="status" data-testid="console-banner" className={`c-banner ${tone}`}>

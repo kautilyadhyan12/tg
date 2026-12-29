@@ -296,9 +296,9 @@ function AppWord({ view }) {
 function ReviewSign({ review, words }) {
   const { orgSlug } = useParams();
   return (
-    <section className="c-callout items-start" data-testid="review-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <section className="c-callout c-sign" data-testid="review-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{reviewSignWords(review.count, words)}</span>
           <Link to={`/console/${orgSlug}/members/review`} className="c-s14 c-w6 c-lk" data-testid="review-see-who">
@@ -318,9 +318,9 @@ function ReviewSign({ review, words }) {
  *  only read, which is told nothing it cannot do. */
 function RenewalsSign({ sign, to, off }) {
   return (
-    <section className="c-callout items-start" data-testid="renewals-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <section className="c-callout c-sign" data-testid="renewals-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{off ? sign.titleOff : sign.title}</span>
           {to !== null && !off ? (
@@ -340,9 +340,9 @@ function RenewalsSign({ sign, to, off }) {
  *  those people in the list below; once it has, the sign says what can be done with each. */
 function OverSign({ sign, onReview, onShowOwing }) {
   return (
-    <section className="c-callout items-start" data-testid="over-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <section className="c-callout c-sign" data-testid="over-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{sign.title}</span>
           {sign.button !== null ? (
@@ -374,9 +374,9 @@ function OverSign({ sign, onReview, onShowOwing }) {
 function DuplicatesSign({ duplicates }) {
   const { orgSlug } = useParams();
   return (
-    <section className="c-callout items-start" data-testid="duplicates-sign">
-      <span className="c-glow-dot mt-[7px]" aria-hidden="true" />
-      <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <section className="c-callout c-sign" data-testid="duplicates-sign">
+      <span className="c-glow-dot" aria-hidden="true" />
+      <div className="c-sign-words">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="c-s15 c-w6">{duplicatesSignWords(duplicates.count)}</span>
           <Link to={`/console/${orgSlug}/members/duplicates`} className="c-s14 c-w6 c-lk" data-testid="duplicates-review">
@@ -1025,8 +1025,33 @@ export default function MemberListPanel({
     );
   }
 
+  // Who needs a look and how many are shown: at the end of the quick filters' line, or of the tools' where there is none.
+  const totals = (
+    <span className="flex items-center gap-3 ml-auto md:min-h-10">
+      {/* Check these (§18.2), as one quiet link beside the count, as Leads keeps its
+          own line: it shows the people whose tag carries a ⚠. */}
+      {needsCheck > 0 && current ? (
+        <button
+          type="button"
+          onClick={() => seeWho('needs_check')}
+          data-testid="check-these"
+          className="c-btn-link c-s14 c-w6 flex items-center gap-1.5 whitespace-nowrap"
+          style={{ color: 'var(--warn)' }}
+        >
+          <AlertTriangle aria-hidden="true" className="w-4 h-4" />
+          {`${count(needsCheck)} need${needsCheck === 1 ? 's' : ''} attention`}
+        </button>
+      ) : null}
+      {!page.loading && page.error === null ? (
+        <span className="c-s14 c-t2 c-num text-right whitespace-nowrap" data-testid="list-total">
+          {totalWords}
+        </span>
+      ) : null}
+    </span>
+  );
+
   return (
-    <div className={`flex flex-col gap-5 md:gap-6 ${picked > 0 ? 'pb-32 md:pb-0' : ''}`} data-testid="member-list-panel">
+    <div className={`flex flex-col gap-4 ${picked > 0 ? 'pb-32 md:pb-0' : ''}`} data-testid="member-list-panel">
       {(list?.review?.count ?? 0) > 0 ? <ReviewSign review={list.review} words={words} /> : null}
       {(list?.duplicates?.count ?? 0) > 0 ? <DuplicatesSign duplicates={list.duplicates} /> : null}
       {renewalSigns.map((sign) => (
@@ -1044,7 +1069,7 @@ export default function MemberListPanel({
           the list he had to scroll back up to act), as Gmail and HubSpot keep theirs. */}
       <div className="flex flex-col gap-3 c-sticky-tools">
         <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-3">
-          <label className="c-search w-full md:max-w-[460px] md:flex-grow">
+          <label className="c-search w-full md:w-auto md:flex-1 md:min-w-[240px] md:max-w-[460px]">
             <Search aria-hidden="true" className="w-[18px] h-[18px]" />
             <input
               type="search"
@@ -1086,48 +1111,32 @@ export default function MemberListPanel({
                 Sent messages
               </Link>
             ) : null}
-            <span className="flex-grow" />
-            {/* Check these (§18.2), as one quiet link beside the count, as Leads keeps its
-                own line: it shows the people whose tag carries a ⚠. */}
-            {needsCheck > 0 && current ? (
-              <button
-                type="button"
-                onClick={() => seeWho('needs_check')}
-                data-testid="check-these"
-                className="c-btn-link c-s14 c-w6 flex items-center gap-1.5 whitespace-nowrap"
-                style={{ color: 'var(--warn)' }}
-              >
-                <AlertTriangle aria-hidden="true" className="w-4 h-4" />
-                {`${count(needsCheck)} need${needsCheck === 1 ? 's' : ''} attention`}
-              </button>
-            ) : null}
-            {!page.loading && page.error === null ? (
-              <span className="c-s14 c-t2 c-num text-right whitespace-nowrap" data-testid="list-total">
-                {totalWords}
-              </span>
-            ) : null}
+            {quick.length > 1 ? null : totals}
           </div>
         </div>
 
         {quick.length > 1 ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Quick filters" data-testid="quick-filters">
-            {quick.map((q) => (
-              <button
-                key={q.key}
-                type="button"
-                aria-pressed={q.on}
-                onClick={() => {
-                  if (q.key !== 'everyone' || !q.on) change(q.next);
-                }}
-                data-testid={`quick-${q.key}`}
-                className={q.on ? 'c-chip c-chip-on' : 'c-chip'}
-              >
-                {q.warn ? <span className="c-dot c-dot-warn" aria-hidden="true" /> : null}
-                {q.text}{q.count !== null ? ' ' : null}
-                {q.count !== null ? <span className="c-n">{count(q.count)}</span> : null}
-              </button>
-            ))}
-            <span className="c-s14 c-t2">Quick filters</span>
+          <div className="flex flex-wrap md:flex-nowrap items-center md:items-end gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Quick filters" data-testid="quick-filters">
+              {quick.map((q) => (
+                <button
+                  key={q.key}
+                  type="button"
+                  aria-pressed={q.on}
+                  onClick={() => {
+                    if (q.key !== 'everyone' || !q.on) change(q.next);
+                  }}
+                  data-testid={`quick-${q.key}`}
+                  className={q.on ? 'c-chip c-chip-on' : 'c-chip'}
+                >
+                  {q.warn ? <span className="c-dot c-dot-warn" aria-hidden="true" /> : null}
+                  {q.text}{q.count !== null ? ' ' : null}
+                  {q.count !== null ? <span className="c-n">{count(q.count)}</span> : null}
+                </button>
+              ))}
+              <span className="c-s14 c-t2">Quick filters</span>
+            </div>
+            {totals}
           </div>
         ) : null}
 

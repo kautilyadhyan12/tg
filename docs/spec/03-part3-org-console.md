@@ -315,6 +315,8 @@ tier**" (the cost-ceiling-as-upsell mechanism, v1 §8) |
 
 | Healthy | else | no banner |
 
+Its words today are in `billingView.js`; who sees which is §17.13's.
+
 Entitlement truth (restating v1 §8 so support tickets answer themselves):
 on trial/subscription expiry, member entitlements degrade to `free`
 **immediately**; data is never deleted; the console stays read-only 14
@@ -8502,8 +8504,8 @@ one stands; anything it does not mention stays as §17 says.
 - **The menu.** V1-a's five groups stay. Added: a count beside a page only when something
   waits (new leads, members at risk, failed payments, a reported post; Overview's is the number
   of kinds waiting) · a group folds when its heading is pressed and stays as that person left
-  it on that device; nothing is ever folded for them · a line is 36 px tall with a mouse and
-  44 on touch · the foot is the person's name, which opens Your account, Your organisations,
+  it on that device; nothing is ever folded for them · a line is 32 px tall with a mouse and
+  44 on touch (§17.13) · the foot is the person's name, which opens Your account, Your organisations,
   the Light · Dark · Auto switch once it is on (§17.7), and Sign out · **Payments overview** is
   the first line under Money, with a "Set up" tag until a payment provider is connected. The
   counts come from one route (V1-d), whose plan names its size and measures its cost at 20
@@ -8635,6 +8637,36 @@ words, buttons, permissions and Inter are §17.11's; still flat colour, no gradi
 - **A time zone** reads as a place and its hours from GMT, "India · GMT+5:30" (`timeZoneWords.js`, `ZonePick`, `ZoneNow`), and is
   saved as the same code. A new business gets its country's where the country has one main zone; the United States, Canada
   and Australia take the computer's own if it is one of theirs, or ask. Never worked out from the city's name.
+
+### 17.13 The frame every page shares (33d-i, 2026-12-29)
+
+Measured at 1366 × 609, a laptop's window with the browser's own bars. Where this differs from §17.5, §17.10 and §17.11, this
+stands.
+
+- **The menu.** A line is 32 px and a heading 26 with a mouse, 44 on touch. **Settings is at the foot**, above the person's
+  name, always in sight; on a phone it stays under Manage in More. While the list is longer than its window a strip under it
+  names the parts further down ("Money, Community, Manage"; past three, "People, Money and more"), and a press goes on; at the end it is gone and its room stays
+  empty, so nothing moves under the finger. It is for the mouse and the thumb: the keys bring each line into sight by
+  themselves. At 1920 × 950 the whole menu shows.
+- **The collapsed menu.** Pressing the business's name at the top of the menu, or its two arrows, collapses the menu, and
+  pressing it again opens it. Collapsed it is one column 72 px wide with everything centred on the same line: each page its
+  picture, its name beside the pointer or the keys (`RailTip`), what waits on the picture's corner, and a thin line where a
+  group's heading was; every page shows, folded or not. On a tablet's width, or where nothing can point (touch), it is 112
+  px and each name is under its picture. A tablet held upright (768 to 1023 wide, 600 tall or more) opens collapsed and
+  anything wider opens whole; this device keeps a change for each of the two by itself (`slimMenu.js`). Your organisations
+  is under the person's name at the foot.
+- **Edges.** In the open menu every line, the strip, Settings and the person's name start and end at the same place, and the
+  scroll bar keeps to the menu's own edge.
+- **A window under 600 tall**: the whole menu scrolls and its foot stays over it.
+- **A notice above the page** is one line on a computer, its button and its close on the same line. Its words are 128 letters
+  or fewer beside a button and 145 without one, which `planNotices.render.test.jsx` holds.
+- **Who sees a plan's notice** (it replaces who §4.2 implies): the days left of a trial and how full the plan is (Members' "35 of 100
+  members" too) show only to whoever manages the plan. A failed or overdue payment, a full plan, and an ended trial or plan show to all staff.
+- **A page's title block**: the small label, then the title with its one line beside it, or under it where there is no room.
+- **On a phone the business's name** still opens Your organisations, with an arrow pointing on; the two arrows of a list are
+  only for what opens a list there.
+- **Settings' list** is as tall as the window below it (`fitWindow.js`).
+- **The plan box** shows its sizes in two columns where there is room, and its foot says "More plans below" while one is under it.
 - **A panel is titled with its button's words, and its second button is "Cancel"**; one that only shows or lists keeps
   "Close". Taking away a time slot or a session is named whole, "Cancel time slot", so the two are never confused.
 

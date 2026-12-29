@@ -1395,17 +1395,19 @@ export default function PersonalTraining() {
   return (
     <div className="c-page c-pt flex flex-col gap-5">
       <header className="flex flex-col gap-1.5 min-w-0">
-        <p className="c-eyebrow">Today</p>
-        <h1 className="c-h1">{PT_TITLE}</h1>
-        <p className="c-sub">
-          {org.name}
-          {list?.timezone ? (
-            <>
-              {' · '}
-              <ZoneNow zone={list.timezone} />
-            </>
-          ) : null}
-        </p>
+        <div>
+          <p className="c-eyebrow">Today</p>
+          <h1 className="c-h1">{PT_TITLE}</h1>
+          <p className="c-sub">
+            {org.name}
+            {list?.timezone ? (
+              <>
+                {' · '}
+                <ZoneNow zone={list.timezone} />
+              </>
+            ) : null}
+          </p>
+        </div>
         {list !== null ? <p className="c-s15 c-t2 m-0">{list.canManage ? ptIntroManager(org.orgType) : PT_INTRO_OWN}</p> : null}
         {list !== null ? <BookingRulesLine org={org} orgSlug={orgSlug} privileges={privileges} of="pt" freeCancelMinutes={list.freeCancelMinutes} /> : null}
       </header>

@@ -243,6 +243,22 @@ describe('one section at a time, beside the side list', () => {
     expect(screen.queryByRole('textbox', { name: 'Phone number' })).toBeNull();
   });
 
+  it('the side list is as tall as the window below it, and is measured again when the window changes', async () => {
+    const was = window.innerHeight;
+    drawAt();
+    const list = await screen.findByRole('navigation', { name: 'Settings sections' });
+    try {
+      window.innerHeight = 700;
+      fireEvent(window, new Event('resize'));
+      expect(list.style.getPropertyValue('--fit')).toBe('676px');
+      window.innerHeight = 500;
+      fireEvent(window, new Event('resize'));
+      expect(list.style.getPropertyValue('--fit')).toBe('476px');
+    } finally {
+      window.innerHeight = was;
+    }
+  });
+
   it('pressing a section shows it, lights it, and names it in the address', async () => {
     drawAt();
     fireEvent.click(await screen.findByRole('button', { name: /^How members reach you/ }));

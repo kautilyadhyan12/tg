@@ -27,7 +27,7 @@ import {
   offListView,
   seatIsFree,
 } from './consoleView';
-import { canMakeRoomNow, consoleIsReadOnly, memberMeterText, readOnlyNote, seatMeter } from './billingView';
+import { canMakeRoomNow, consoleIsReadOnly, planSizeLine, readOnlyNote, seatMeter } from './billingView';
 import { initialsOf, shortWhen } from './memberListPeople';
 import { addMembershipFrom } from './leadsView';
 import { SidePanel } from '../../components/console/ConsoleBoxes';
@@ -666,9 +666,10 @@ export default function Members() {
   // 2026-09-27: "those personal card should be same in both"); the rest open their panel.
   const openFromRoster = (m) => (canSeeList && m.recordId ? setOpenRecord(m.recordId) : setOpenUserId(m.userId));
   const countLabel = memberCountLabel({ items: state.items, nextCursor: state.nextCursor }, org?.orgType);
-  // §4.3's header meter, off the org row: null for a gym on no plan and a capless band.
+  // §4.3's header meter, off the org row: null for a gym on no plan and a capless band, and for staff who cannot
+  // manage the plan while there is room.
   const meter = seatMeter(org);
-  const meterText = memberMeterText(meter, org?.orgType);
+  const meterText = planSizeLine(org);
   const press = (what) => {
     showTab('list');
     setAction(what);
@@ -676,7 +677,7 @@ export default function Members() {
 
   return (
     <div className="c-page">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="flex flex-col gap-1.5 min-w-0">
           <p className="c-eyebrow">People</p>
           <h1 className="c-h1">{membersPageName(viewerPrivileges(org), org?.orgType)}</h1>
