@@ -247,8 +247,8 @@ locale.
 tiers; `studio`/`clinic` see the **Micro tier, ≤ 25 seats** — price
 proposed at ₹999/mo gym-studio / ₹1,499 clinic, **final numbers ratified
 in Part 5**) → **Start 7-day free trial** (no card required;
-`plans.trial_days`; pilot codes redeemable here extend `trial_ends_at` per
-v1 §9.2).
+`plans.trial_days`; a free trial code from KWAZO, typed here, gives a longer
+one: Part 5 §6.2, as built).
 3. **Branding** — logo upload (PNG/JPG ≤ 2 MB → R2 `gym-assets/`,
 server-resized to 512px; shown live on a member-app preview so the owner
 *sees* the white-labeling immediately).

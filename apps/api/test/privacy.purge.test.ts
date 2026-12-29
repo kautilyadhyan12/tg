@@ -39,7 +39,7 @@ import {
   PII_TABLES,
   USER_LINKED_NOT_PURGED_TABLES,
 } from "../src/modules/privacy/tables.js";
-import { CONSENT_PROOF_RETENTION_DAYS, DPDP_RETENTION_DAYS } from "../src/retention.js";
+import { CONSENT_PROOF_RETENTION_DAYS, DPDP_RETENTION_DAYS, UNUSED_CODE_NOTE_KEEP_DAYS } from "../src/retention.js";
 import { WEBSITE_REPORT_KEEP_DAYS } from "@app/shared";
 
 const url = process.env["DATABASE_URL"];
@@ -424,6 +424,40 @@ d("DPDP Day-14 purge (real Postgres)", () => {
     expect(await left()).toEqual(["nearly"]);
     await run({ now: new Date(Date.now() + 2 * DAY_MS) });
     expect(await left()).toEqual([]);
+  });
+
+  it(`empties the note on a free trial code nobody used, ${String(UNUSED_CODE_NOTE_KEEP_DAYS)} days after it was cancelled or ran out, and not a day before (fake clock)`, { timeout: 60_000 }, async () => {
+    const at = (days: number) => new Date(Date.now() - days * DAY_MS);
+    const K = UNUSED_CODE_NOTE_KEEP_DAYS;
+    const code = async (note: string, expires: Date, cancelled: Date | null): Promise<string> => {
+      const rows = await sql<{ id: string }[]>`
+        INSERT INTO second_trial_codes (code_hash, code_locked, trial_days, note, created_at, expires_at, cancelled_at)
+        VALUES (md5(random()::text) || md5(random()::text), ${cancelled === null ? "v1.locked" : null}, 60, ${note}, ${at(200)}, ${expires}, ${cancelled}) RETURNING id`;
+      return rows[0]?.id ?? "";
+    };
+    const ids = [
+      await code("ran out, due", at(K + 1), null),
+      await code("cancelled, due, with days of use left", at(-20), at(K + 1)),
+      await code("ran out, nearly", at(K - 1), null),
+      await code("cancelled, nearly", at(-20), at(K - 1)),
+      await code("still to be used", at(-20), null),
+    ];
+    const notes = async () => (await sql<{ note: string; locked: boolean }[]>`
+      SELECT note, code_locked IS NOT NULL AS locked FROM second_trial_codes JOIN unnest(${ids}::uuid[]) WITH ORDINALITY AS o(id, n) USING (id) ORDER BY o.n`).map((r) => [r.note, r.locked]);
+    try {
+      expect((await run({ dryRun: true })).codeNotesEmptied).toBe(0);
+      expect((await notes()).map(([note]) => note)).not.toContain("");
+      expect((await run()).codeNotesEmptied).toBeGreaterThanOrEqual(2);
+      const kept = [["ran out, nearly", true], ["cancelled, nearly", false], ["still to be used", true]];
+      expect(await notes()).toEqual([["", false], ["", false], ...kept]);
+      // Nothing left to empty for the same rows on the next night.
+      await run();
+      expect(await notes()).toEqual([["", false], ["", false], ...kept]);
+      await run({ now: new Date(Date.now() + 2 * DAY_MS) });
+      expect(await notes()).toEqual([["", false], ["", false], ["", false], ["", false], ["still to be used", true]]);
+    } finally {
+      await sql`DELETE FROM second_trial_codes WHERE id = ANY(${ids}::uuid[])`;
+    }
   });
 
   /** Consent rows still held for this user. */
@@ -1092,6 +1126,7 @@ describe("purge shortfall (no database)", () => {
     waiverSignaturesExpired: 1,
     cardAgreementsExpired: 0,
     websiteReportsExpired: 0,
+    codeNotesEmptied: 0,
     consentProofExpiryFailed: false,
     photoFilesLeft: 0,
     dryRun: false,

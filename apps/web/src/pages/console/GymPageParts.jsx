@@ -127,7 +127,8 @@ export function Tick({ checked, label, hint = null, disabled, onChange }) {
   );
 }
 
-export function CopyButton({ text, label }) {
+/** `name`: what a screen reader calls the button where several say the same `label`. */
+export function CopyButton({ text, label, name }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -139,7 +140,7 @@ export function CopyButton({ text, label }) {
     }
   };
   return (
-    <button type="button" onClick={copy} className="c-btn c-btn-sm c-btn-s">
+    <button type="button" onClick={copy} aria-label={copied ? undefined : name} className="c-btn c-btn-sm c-btn-s">
       {copied ? <Check aria-hidden="true" className="w-4 h-4" /> : <Copy aria-hidden="true" className="w-4 h-4" />}
       {copied ? 'Copied' : label}
     </button>

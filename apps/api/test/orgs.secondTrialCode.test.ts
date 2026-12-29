@@ -4,7 +4,7 @@
 //
 // THE WORST THING THIS JOB COULD DO: a code Kd made for one owner gives a free trial to somebody
 // else, or works twice. The first test is that.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { normaliseSecondTrialCode, trialPersonKey } from "@app/shared";
@@ -13,6 +13,8 @@ import { loadConfig } from "../src/config.js";
 import { sha256Hex } from "../src/modules/auth/tokens.js";
 import {
   SECOND_TRIAL_CODE_DAYS,
+  firstLettersOf,
+  hasConfirmedAccount,
   makeSecondTrialCode,
   saveSecondTrialCode,
   showSecondTrialCode,
@@ -165,11 +167,11 @@ d("the second-trial code (real Postgres)", () => {
     expect(body(refused).error).toBe("trial_already_used");
     return { owner, second };
   };
-  /** Kd runs the tool for this address. */
+  /** Kd makes one for this address on his admin page (`admin.businesses.test.ts` has the page's own address). */
   const kdMakesCode = async (email: string): Promise<string> => {
     const code = makeSecondTrialCode();
     codesMade.push(sha256Hex(code));
-    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code) });
+    await saveSecondTrialCode(sql, { email, codeHash: sha256Hex(code), codeLocked: "v1.test", firstLetters: firstLettersOf(code), note: "", pressId: randomUUID() });
     return code;
   };
   const body = (res: Res) => JSON.parse(res.body) as { error?: string; message?: string; outcome?: string };
@@ -270,9 +272,14 @@ d("the second-trial code (real Postgres)", () => {
     const code = await kdMakesCode(owner.email);
     expect((await startTrial(owner, gym, code)).statusCode).toBe(200);
     expect((await codeRow(code))?.used_at).toBeNull();
-    // A wrong code typed beside a trial that would start anyway refuses nothing either.
+    // A wrong code beside a trial that would start anyway: refused, and the trial not started with its usual days, since the
+    // code typed may have been one for more (14d).
     const other = await makeOwner();
-    expect((await startTrial(other, await makeGym(other), "hello")).statusCode).toBe(200);
+    const theirs = await makeGym(other);
+    const wrong = await startTrial(other, theirs, "hello");
+    expect([wrong.statusCode, body(wrong).error]).toEqual([409, "trial_code_not_valid"]);
+    expect(await trialsOf(theirs)).toEqual([]);
+    expect((await startTrial(other, theirs)).statusCode).toBe(200);
   });
 
   it(
@@ -311,7 +318,7 @@ d("the second-trial code (real Postgres)", () => {
     expect((await codeRow(code))?.used_at).toBeNull();
   });
 
-  it("the code is kept only as hashes of the code and of the person, and the plans read carries where to write to us", async () => {
+  it("neither the code nor the person's address is in the database as it is, and the plans read carries where to write to us", async () => {
     const { owner, second } = await ownerOfTwo();
     const code = await kdMakesCode(`  ${owner.email.toUpperCase()} `);
     const rows = await sql<{ person_hash: string; whole: string }[]>`
@@ -327,13 +334,13 @@ d("the second-trial code (real Postgres)", () => {
 
   it("says whether the address has an account yet", async () => {
     const owner = await makeOwner();
-    const hashes = [sha256Hex(makeSecondTrialCode()), sha256Hex(makeSecondTrialCode())];
-    codesMade.push(...hashes);
-    expect((await saveSecondTrialCode(sql, { email: owner.email.toUpperCase(), codeHash: hashes[0] ?? "" })).hasAccount).toBe(true);
+    const hash = sha256Hex(makeSecondTrialCode());
+    codesMade.push(hash);
+    expect(await hasConfirmedAccount(sql, owner.email.toUpperCase())).toBe(true);
     const nobody = `${TAG}${run}nobody${randomBytes(3).toString("hex")}@gmail.com`;
-    const saved = await saveSecondTrialCode(sql, { email: nobody, codeHash: hashes[1] ?? "" });
-    expect(saved.hasAccount).toBe(false);
-    const days = (saved.expiresAt.getTime() - Date.now()) / 86_400_000;
+    expect(await hasConfirmedAccount(sql, nobody)).toBe(false);
+    const until = await saveSecondTrialCode(sql, { email: nobody, codeHash: hash, codeLocked: "v1.test", firstLetters: "ABC", note: "", pressId: randomUUID() });
+    const days = (until.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(SECOND_TRIAL_CODE_DAYS - 0.01);
     expect(days).toBeLessThan(SECOND_TRIAL_CODE_DAYS + 0.01);
   });

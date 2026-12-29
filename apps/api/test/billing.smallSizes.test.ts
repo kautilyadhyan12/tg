@@ -405,6 +405,7 @@ d("the two smaller dollar sizes, on the real price list (real Postgres, fake Pad
           snapshot: { status: "active", updatedAt, planId: plan.id, currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), cancelAtPeriodEnd: false },
           checkoutId: checkout.id,
           now: new Date(),
+          sandbox: true,
         });
       const first = await told(new Date());
       expect(first).toMatchObject({ decision: { kind: "duplicate" }, duplicate: true, overSize: { members: 51, seatCap: 50 }, endedFreeTrial: false });

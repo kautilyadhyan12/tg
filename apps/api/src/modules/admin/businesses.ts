@@ -1,0 +1,113 @@
+// Businesses and their plans on the admin page (ROADMAP Stage 2 item 14d; Kd, 2026-12-29): every business with its owner, its
+// members and its plan, and a longer free trial for one of them. Nobody is emailed: Kd tells the business himself.
+import type { FastifyBaseLogger } from "fastify";
+import type { Sql } from "postgres";
+import {
+  ADMIN_TRIAL_DAYS_MOST,
+  type AdminBusiness,
+  type AdminBusinessesQuery,
+  type AdminBusinessesResponse,
+  type AdminBusinessesSummary,
+  type AdminBusinessPlan,
+  type AdminTrialDayRequest,
+} from "@app/shared";
+import { AdminRefusal } from "./refusal.js";
+import * as repo from "./businessesRepo.js";
+import { countUnused } from "./trialCodesRepo.js";
+import { cursorOf, parseCursor } from "./cursor.js";
+
+export interface BusinessesDeps {
+  sql: Sql;
+  log: FastifyBaseLogger;
+  now: () => Date;
+}
+
+export const BUSINESSES_PAGE = 50;
+
+function paidState(row: repo.BusinessRow): "renews" | "ends" | "failed" | "starts" {
+  if (row.status === "past_due") return "failed";
+  if (row.cancel_at_period_end === true) return "ends";
+  return row.status === "trialing" ? "starts" : "renews";
+}
+
+function planOf(row: repo.BusinessRow): AdminBusinessPlan {
+  switch (row.kind) {
+    case "trial":
+      return { kind: "trial", lastDay: row.status === "trialing" ? row.trial_day : null };
+    case "paying":
+    case "test":
+      return { kind: row.kind, state: paidState(row), on: row.period_day };
+    case "ended":
+      return { kind: "ended", on: row.ended_day, paid: row.owes ? "owes" : row.paid ? "before" : "never" };
+    case "none":
+    case "closed":
+      return { kind: row.kind };
+  }
+}
+
+function businessOf(row: repo.BusinessRow): AdminBusiness {
+  const plan = planOf(row);
+  return {
+    id: row.id,
+    name: row.name,
+    city: row.city,
+    ownerName: row.owner_name,
+    ownerEmail: row.owner_email,
+    signedUpAt: row.created_at.toISOString(),
+    members: row.members,
+    plan,
+    give: plan.kind === "trial" && plan.lastDay !== null ? "days" : plan.kind === "ended" && plan.paid === "never" ? "again" : null,
+    today: row.today,
+  };
+}
+
+export async function listBusinesses(deps: BusinessesDeps, query: AdminBusinessesQuery): Promise<AdminBusinessesResponse> {
+  const rows = await repo.listBusinesses(deps.sql, {
+    search: query.search ?? null,
+    kind: query.plan ?? null,
+    only: null,
+    after: parseCursor(query.after),
+    limit: BUSINESSES_PAGE + 1,
+    now: deps.now(),
+  });
+  const page = rows.slice(0, BUSINESSES_PAGE);
+  const last = page[page.length - 1];
+  return { businesses: page.map(businessOf), next: rows.length > BUSINESSES_PAGE && last !== undefined ? cursorOf(last) : null };
+}
+
+export async function businessesSummary(deps: Pick<BusinessesDeps, "sql" | "now">): Promise<AdminBusinessesSummary> {
+  const [counts, codesUnused] = await Promise.all([repo.countBusinesses(deps.sql), countUnused(deps.sql, deps.now())]);
+  const of = (kind: repo.BusinessRow["kind"]): number => counts.get(kind) ?? 0;
+  const kinds = { trial: of("trial"), paying: of("paying"), test: of("test"), ended: of("ended"), none: of("none"), closed: of("closed") };
+  return { everyone: Object.values(kinds).reduce((a, b) => a + b, 0), ...kinds, codesUnused };
+}
+
+/** A free trial's new last day, and the business as it now stands. */
+export async function setTrialDay(deps: BusinessesDeps, adminId: string, gymId: string, body: AdminTrialDayRequest): Promise<AdminBusiness> {
+  const now = deps.now();
+  const done = await repo.setTrialDay(deps.sql, { gymId, adminId, lastDay: body.lastDay, seen: body.seen, daysMost: ADMIN_TRIAL_DAYS_MOST, now });
+  switch (done.kind) {
+    case "done":
+      break;
+    case "not_found":
+      throw new AdminRefusal(404, "not_found", "Business not found");
+    case "day_not_allowed":
+      throw new AdminRefusal(409, "day_not_allowed", `Pick a day from today to ${String(ADMIN_TRIAL_DAYS_MOST)} days ahead. Nothing was changed.`);
+    case "closed":
+      throw new AdminRefusal(409, "business_closed", "This business is closed. Nothing was changed.");
+    case "paying":
+      throw new AdminRefusal(409, "business_paying", "This business isn't on a free trial any more: it has a plan. Nothing was changed.");
+    case "paid_before":
+      throw new AdminRefusal(409, "business_paid_before", "This business has paid for a plan, so it can't have a free trial again. Nothing was changed.");
+    case "never_started":
+      throw new AdminRefusal(409, "trial_never_started", "This business hasn't started its free trial yet. Nothing was changed.");
+    case "changed":
+      throw new AdminRefusal(409, "trial_changed", "This business's free trial has changed since you opened this page. Nothing was changed: check it and try again.");
+    case "no_plan":
+      throw new AdminRefusal(409, "no_plan_for_currency", "There are no plans in this business's currency, so its free trial can't start. Nothing was changed.");
+  }
+  const row = (await repo.listBusinesses(deps.sql, { search: null, kind: null, only: gymId, after: null, limit: 1, now }))[0];
+  if (row === undefined) throw new Error("the business just changed is not in the list");
+  deps.log.info({ event: "admin.trial_day_set", gymId, lastDay: body.lastDay }, "a business's free trial was given a new last day");
+  return businessOf(row);
+}

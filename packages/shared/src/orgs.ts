@@ -708,9 +708,9 @@ export type StartOrgTrialResponse = z.infer<typeof startOrgTrialResponseSchema>;
 export const TRIAL_DEVICE_COOKIE = "trial_mark";
 export const trialDeviceMarkSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
-/** The second-trial code (Stage 3 item 2e-i): ten letters and numbers Kd sends a real owner
- *  of two gyms, written as two groups of five. Nothing that reads like another (I, L, O, 0,
- *  1) is in one. */
+/** A free trial code Kd makes: a second free trial for a real owner of two gyms (Stage 3 item 2e-i), or a longer first one for
+ *  a new business (Stage 2 item 14d). Ten letters and numbers, written as two groups of five. Nothing that reads like
+ *  another (I, L, O, 0, 1) is in one. */
 export const SECOND_TRIAL_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const SECOND_TRIAL_CODE_LENGTH = 10;
 
@@ -723,7 +723,7 @@ export function normaliseSecondTrialCode(typed: string): string | null {
   return code;
 }
 
-/** Starting the gym's free trial. `code` is a second-trial code; a code of the wrong shape is
+/** Starting the gym's free trial. `code` is a free trial code from us, of either kind; one of the wrong shape is
  *  answered as one that is not valid, not as a broken request. */
 export const startOrgTrialRequestSchema = z
   .object({ code: z.string().max(40).optional() })
