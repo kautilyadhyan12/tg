@@ -305,7 +305,9 @@ function BeforeYouStart({
         </Txt>
         {/* Grey until the date is given, then lit. */}
         <Button label={START_WORDS.agreeButton} wide raised greyOff disabled={!ready} busy={busy} onPress={() => void send()} />
-        <Button label="Sign out" kind="quiet" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
+        {/* The space after the words: measured a hair too narrow on an opened folding phone, Android put "out" on a line of its own, out
+            of sight (as on an exercise's page, 65g). */}
+        <Button label="Sign out " say="Sign out" kind="quiet" style={styles.middle} disabled={busy} onPress={() => void session.signOut()} />
       </Card>
 
       <Sheet
