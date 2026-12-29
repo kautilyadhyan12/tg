@@ -110,15 +110,25 @@ const IN_THE_MIDDLE: ReadonlySet<BodyPart> = new Set<BodyPart>(["shoulders", "hi
 
 const middleOf = (at: readonly At[]): At => [at.reduce((n, p) => n + p[0], 0) / at.length, at.reduce((n, p) => n + p[1], 0) / at.length];
 
+/** In a row neither hand comes up to its shoulder: the weight is drawn to the hip and the empty hand leans on a bench or a thigh, its arm
+ *  hanging straight. The arm that pulls is the one whose elbow is drawn higher (65l). Read only where both arms are seen whole, so that
+ *  with the pulling arm unread there is none, never the empty one. */
+const pullingArm = (points: readonly StillPoint[]): 0 | 1 | null => {
+  const whole = ([0, 1] as const).every((arm) => [PAIRS.shoulders[arm], PAIRS.elbows[arm], PAIRS.hands[arm]].every((k) => (points[k] ?? null) !== null));
+  const [left, right] = [points[KP.left_elbow] ?? null, points[KP.right_elbow] ?? null];
+  if (!whole || left === null || right === null || left[1] === right[1]) return null;
+  return left[1] < right[1] ? 0 : 1;
+};
+
 /** The arm holding the weight in an exercise of one hand a set, 0 the left and 1 the right: the higher hand, the picture being the rep at its
- *  furthest, and one raised to its own shoulder at least. The empty hand hangs or reaches out below it, so with the holding hand unread
- *  there is none (54t-iii, round one, L3). */
+ *  furthest, and one raised to its own shoulder at least; with neither raised, the one that pulls. The empty hand hangs or reaches out below
+ *  it, so with the holding hand unread there is none (54t-iii, round one, L3). */
 const holdingArm = (points: readonly StillPoint[]): 0 | 1 | null => {
   const raised = ([0, 1] as const).flatMap((arm) => {
     const [hand, shoulder] = [points[PAIRS.hands[arm]] ?? null, points[PAIRS.shoulders[arm]] ?? null];
     return hand === null || shoulder === null || hand[1] > shoulder[1] ? [] : [{ arm, height: hand[1] }];
   });
-  return raised.reduce<(typeof raised)[number] | null>((a, r) => (a === null || r.height < a.height ? r : a), null)?.arm ?? null;
+  return raised.reduce<(typeof raised)[number] | null>((a, r) => (a === null || r.height < a.height ? r : a), null)?.arm ?? pullingArm(points);
 };
 
 /** Where on the picture a part may be pointed at, as the points themselves are given; none where the picture shows none of it. `oneHand`:

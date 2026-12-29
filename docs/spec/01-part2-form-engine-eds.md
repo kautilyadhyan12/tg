@@ -1671,7 +1671,7 @@ phone and the walk cost a job nearly the same for two exercises as for fourteen,
 
 | The part | Its job | Where it is | What catches it missing |
 |---|---|---|---|
-| Its reference, the clip and picture members see, watched whole and held against its research file and the real videos: the right exercise, good form, where the phone stands; what is wrong told to Kd, who decides whether it is made again (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`) | camera, before its plan; the page job again, before it uses them | Kd's `final` folder, `D:\vidoe referene\<exercise>\final` | by eye, named clip by clip in the plan |
+| Its reference, the clip and picture members see, watched whole and held against its research file and the real videos: the right exercise, good form, where the phone stands, and, held beside the real video it was made from, nobody real in it (65l); what is wrong told to Kd, who decides whether it is made again (Kd, 2026-12-28, `rulings/2026-12-28-54o-i.md`) | camera, before its plan; the page job again, before it uses them | Kd's `final` folder, `D:\vidoe referene\<exercise>\final` | by eye, named clip by clip in the plan |
 | The camera counts it, proven on Kd's real videos and read the same by the phone (§12.5) | camera | `packages/movement/movements`, `exercises` | the proof |
 | Every common mistake of its research file, checked or marked with why; its page shows the same list | camera; its page shows the list once the page job makes it | its camera file, its Library file | `cameraLibraryJoin.test.ts` |
 | Its line in the app: what of the body the camera needs, who moves back, where the phone goes | camera, with `libraryId: null`; the page job joins it to its page | `CAMERA_EXERCISES` | the app does not compile; `finishedExercise.test.ts` |
@@ -5279,7 +5279,7 @@ tests, so GitHub refuses a faulty file.
 | About, steps, mistakes, cautions | in proper wording, each from a named proper source (§11.3 step 5); a caution is its own fact, never a step, and as strong as its source says it (60a); text is kept by language, English first |
 | Clip, still picture | each named by its own sha256, with its shape (and the clip's length, the picture's edge colour); made by job 62a's command from Kd's `final` folder; null until it is ("As built in 62a" below) |
 | Status | live · retired. Before launch a file may simply be deleted (Kd, 2026-11-17: no real members yet); after it, an exercise is retired |
-| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the camera job that brings the movement (`FREE_EXERCISE`, §12.4), and marked by the page job that makes its page; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk; since 54n-iii the Machine Chest Fly and the Machine Chest Press; since 54t-iii the Barbell Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance |
+| Starter | `"starter": true` on one exercise of each movement (ROADMAP Stage 5 21e-iv-b; Kd, `rulings/2026-12-14-21e-iv-b.md`): the camera counts it on the free plan too, and every other exercise only on KWAZO Pro and a paying business's plan. Named in the plan of the camera job that brings the movement (`FREE_EXERCISE`, §12.4), and marked by the page job that makes its page; a movement with none marked has none; missing is not a starter. Kd's eight of 2026-12-14: Squat, Squat Jump, Squat Jack, Calf Raise, Smith Machine Split Squat, Smith Machine Hip Thrust, Dumbbell Romanian Deadlift, Barbell Curl; since 65c the Dumbbell Step-Up; since 65d the Barbell Good Morning, the 45-Degree Hip Extension and the Weighted Sit-Up; since 65e the Dumbbell Shoulder Press, the Plate Front Raise, the Flat Bench Press (Medium Grip) and the Incline Dumbbell Chest Fly; since 65f the Dumbbell Overhead Triceps Extension; since 65g the Barbell Push Press, the Kettlebell Thruster, the Two-Handed Kettlebell Swing, the Dumbbell Power Clean, the Kettlebell Snatch, the Barbell Sots Press, the Barbell Sumo Deadlift High Pull and the Barbell Clean and Jerk; since 54n-iii the Machine Chest Fly and the Machine Chest Press; since 54t-iii the Barbell Power Snatch, the Dumbbell Squat Snatch and the Barbell Snatch Balance; since 65l the Bar-Facing Burpee, the One-Arm Kettlebell Row and the Seated Cable Row |
 
 An exercise's page is written and checked for this file (job 65); the old text is never
 copied across in bulk. A draft may start from the public-domain list free-exercise-db (the
@@ -5608,6 +5608,21 @@ chest flies.
 - **Energy:** the swings and the snatch, a swing carried on overhead, use the Compendium's kettlebell swings (02058, 9.8 MET); the rest its explosive
   lifts (02052, 5.0).
 - **A press's camera question shows the arms overhead** (`--at`): with the bar on the shoulders the lines of the arms lie over each other.
+
+**As built in 65l (2026-12-29; `rulings/2026-12-29-65l.md`).** The first page job: the five exercises the rows and the burpee (54o-i, 54u) left waiting.
+- **Five pages** (Bar-Facing Burpee; Bent-Over Barbell Row; One-Arm Kettlebell Row; Seated Cable Row; Plate-Loaded Low Row), from Kd's research files,
+  checked against the pages of CrossFit, ExRx, PureGym, ACE, Nuffield Health, Western University and RRC Polytech named in each file. Each is joined to its
+  camera file, its mistakes the camera file's in its order. Three are their movements' starters, as their camera jobs chose. Nothing waits for a page.
+- **The burpee is cardio** (its energy the Compendium's burpees, 02020, 7.5 MET); its page says that a step over the bar is not counted with the camera.
+- **The kettlebell row is one hand a set** (`changeHandsEachSet`). At a bench, turning round is not enough to keep the bell in the hand nearer the phone: its
+  page sends the person to the other end of the bench.
+- **The low row's seat** is set by where the hands finish, beside the lower ribs: the sources differ on where its handles begin (Kd's file mid-chest, Western
+  University the hips).
+- **The arm that pulls** (`holdingArm`, `apps/mobile/src/camera/bodyParts.ts`): in a row no hand comes up to its shoulder, so the report had no Range tag for the
+  kettlebell row; with neither hand raised it is the arm whose elbow is drawn higher, read only where both arms are seen whole.
+- **A clip with a real person in it was found and made again.** The Seated Cable Row's was the man of the video it was made from, his shirt and shoes taken off
+  by the maker: his face, his wristband, his shorts' logo. It had been passed as looking like a photo. A clip is held beside its real video from now on (§12.4's list). The
+  new one was made from a copy of that video with the man painted out as a grey figure (`reviews/65l-walk/faceless.py`, not in git), and nothing of him came through.
 
 **As built in 53m-i (2026-12-18; `rulings/2026-12-18-53m-plan.md`, `rulings/2026-12-18-53m-i.md`; planned for 1000 to 2000
 exercises).** Two more files of each exercise, made in the clip's own step so that nobody has to remember them.
