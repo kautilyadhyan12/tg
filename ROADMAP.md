@@ -1193,7 +1193,7 @@ Order (Kd, 2026-09-13, reshaped 2026-09-17; RULINGS both days; Stage 1's food le
     - 63e. [x] **A plus on each exercise's card, and Start on its page** — merged 2026-11-29 (PR #678).
     - 63f. [x] **The Library's bar stays, and an empty workout says what to do** — merged 2026-12-02 (PR #708).
     - 63g. [x] **Sets and reps on an exercise's page, remembered** — merged 2026-12-02 (PR #713).
-    - 63h. [ ] **The camera free on 20 exercises, and the Library's most common first** (Kd, 2026-12-29, `rulings/2026-12-29-no-card-until-pro.md`): the fixed list of 20 in place of one free exercise for each movement; the Library and its search by how common an exercise is. Feature folder 1 (Kd, 2026-12-29), after 21o, one job, Opus 5.6 xhigh; its plan is in `handoff/2026-12-29-no-card-until-pro.md`.
+    - 63h. [x] **The camera free on 20 exercises, and the Library's most common first** — merged 2026-12-29 (PR #945).
 64. **Build a workout, do it, and after it** (Stage 1's 6c; §13.6, §11.8's steps).
     - 64a. **By hand and by timer** (after 61 and 63). Split 2026-11-20 by its terminal in six, each a terminal of its own.
       - 64a-i. [x] **Set up your workout** — merged 2026-11-21 (PR #610).
