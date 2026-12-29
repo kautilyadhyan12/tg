@@ -195,14 +195,15 @@ export function runNameAtHour(hour: number): string {
   if (hour >= 17 && hour < 21) return HOUR_NAMES.evening;
   return HOUR_NAMES.night;
 }
-/** Whether a run that began at this hour is an evening or a night one, by the same hours that name it (63h). */
-export function afterDark(hour: number): boolean {
-  const name = runNameAtHour(hour);
-  return name === HOUR_NAMES.evening || name === HOUR_NAMES.night;
-}
 const hourNames = new Set<string>(Object.values(HOUR_NAMES));
 /** Whether a run still has the name its hour gave it: nobody named it. */
 export const namedByHour = (name: string): boolean => hourNames.has(name);
+/** Whether a run is an evening or a night one (63h): by its name while it still has the one its hour gave it, which was read
+ *  where it was run, and by `hour`, the phone's own now, for one somebody named. */
+export function ranAfterDark(name: string, hour: number): boolean {
+  const byHour = namedByHour(name) ? name : runNameAtHour(hour);
+  return byHour === HOUR_NAMES.evening || byHour === HOUR_NAMES.night;
+}
 
 /** The run's name: what its app called it, else "Treadmill Run" or `nameByHour`'s. */
 export function appRunName(title: string | null, treadmill: boolean, nameByHour: string): string {

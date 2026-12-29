@@ -305,8 +305,14 @@ describe("Achievements → Badges: the Running shelf (37c-ii)", () => {
     expect(screen.getByRole("button", { name: "Open Tempo Run" })).toBeTruthy();
   });
 
-  it.each<[string, number, "greeknight" | "greekrun"]>([["morning", 7, "greekrun"], ["evening", 19, "greeknight"]])("63h: a record set on a run in the %s opens under that run's painting", async (_, hour, picture) => {
-    const set = { ...record(292, null), startedAt: new Date(2026, 9, 20, hour, 5).toISOString() };
+  it.each<[string, number, "greeknight" | "greekrun"]>([
+    ["Tempo Run", 7, "greekrun"],
+    ["Tempo Run", 19, "greeknight"],
+    // Round one, H1: the phone now in another time zone.
+    ["Morning Run", 20, "greekrun"],
+    ["Night Run", 9, "greeknight"],
+  ])("63h: a record set on %s, begun at %i by the phone, opens under that run's painting", async (name, hour, picture) => {
+    const set = { ...record(292, null), name, startedAt: new Date(2026, 9, 20, hour, 5).toISOString() };
     await openAchievements(server({ [ACHIEVEMENTS_READS.records]: ok({ k1: set, mile: null, k5: null, k10: null, longest: null }) }).ask);
     await fireEvent.press(within(await screen.findByTestId("running-shelf")).getByLabelText("Fastest 1K, 4:52"));
     expect(await screen.findByText("Your record")).toBeTruthy();

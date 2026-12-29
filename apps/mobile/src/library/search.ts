@@ -58,6 +58,15 @@ function nameTier(name: string, query: string, words: readonly string[]): number
  *  of its lifts people have logged; those with no count after them, and any two alike, A to Z. */
 const byCommon = (a: PhoneLibraryEntry, b: PhoneLibraryEntry): number => (b.lifts?.count ?? -1) - (a.lifts?.count ?? -1) || a.text.en.name.localeCompare(b.text.en.name, "en");
 
+/** What the line over the cards says of a list in this order, only where it is true of the whole list (63h's round one, H2): the
+ *  most common first where two or more have a count, A to Z where none has; nothing of one exercise, nor of one counted
+ *  before others that are A to Z. */
+export function orderWords(shown: readonly PhoneLibraryEntry[]): "Most common first" | "A to Z" | null {
+  if (shown.length < 2) return null;
+  const counted = shown.filter((e) => e.lifts !== null).length;
+  return counted >= 2 ? "Most common first" : counted === 0 ? "A to Z" : null;
+}
+
 /** Ranks the exercises for a search: the exercise's own name (tiers 0 to 3), then another of its names
  *  (4 to 7), then the muscles it works (main and also), its equipment or kind (8, every word of the search found there). Within a tier,
  *  the most common first. An empty search is every exercise so. */

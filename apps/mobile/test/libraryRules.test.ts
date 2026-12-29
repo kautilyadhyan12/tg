@@ -5,7 +5,7 @@ import { EXERCISE_MUSCLES, phoneLibraryEntrySchema, readPhoneLibrary, type Phone
 import { describe, expect, it, vi } from "vitest";
 import { DEEP_UNDER, DRAWN_MUSCLES, litMuscles, sideFor } from "../src/library/figure";
 import { FIGURES } from "../src/library/figures";
-import { normalise, searchExercises } from "../src/library/search";
+import { normalise, orderWords, searchExercises } from "../src/library/search";
 import { forgetHeldCopy, keptText, LIBRARY_PATH, offered, readCopy, readKept, refreshLibrary, SLICE_MS, slices, type LibraryFile } from "../src/library/store";
 import { cameraWithProWords, effortOf, equipmentLine, muscleLine, muscleNames, plainWord, splitMistake, targetLine } from "../src/library/words";
 import type { Answer, Request, Shape } from "../src/session/calls";
@@ -129,9 +129,28 @@ describe("63h: the most common first (Kd, 2026-12-29: \"improve the listing of e
     expect(names(realLibrary().exercises, "bench press").slice(0, 3)).toEqual(["Flat Bench Press, Medium Grip", "Incline Barbell Bench Press", "Flat Bench Press, Close Grip"]);
   });
 
+  // Round one, H2: the line over the cards said "Most common first" over lists that were only A to Z.
+  it.each<[string, PhoneLibraryEntry[], string | null]>([
+    ["two counted: the most common of them is first", [named("a", "Arm Circle", [], logged(5)), named("z", "Zottman Curl", [], logged(6)), named("m", "Mountain Climber")], "Most common first"],
+    ["none counted: A to Z", [named("a", "Arm Circle"), named("z", "Zottman Curl")], "A to Z"],
+    ["one counted among others, first by its count and the rest A to Z: neither is true of the whole", [named("a", "Arm Circle"), named("z", "Zottman Curl", [], logged(6))], null],
+    ["one exercise has no order", [named("z", "Zottman Curl", [], logged(6))], null],
+    ["one exercise with no count neither", [named("a", "Arm Circle")], null],
+    ["nothing", [], null],
+  ])("what the line over the cards says: %s", (_, list, want) => {
+    expect(orderWords(searchExercises(list, ""))).toBe(want);
+  });
+
+  it("the real Library by equipment: the weight plate's and the pipe's say A to Z, the barbell's and the whole one Most common first", () => {
+    const all = searchExercises(realLibrary().exercises, "");
+    const saying = (kit: string) => orderWords(all.filter((e) => e.equipment.includes(kit)));
+    expect([orderWords(all), saying("barbell"), saying("weight_plate"), saying("pvc_pipe"), saying("kettlebell")]).toEqual(["Most common first", "Most common first", "A to Z", "A to Z", null]);
+  });
+
   it("a list kept on the phone from before the counts is A to Z, as it was", () => {
     const before = realLibrary().exercises.map((e) => ({ ...e, lifts: null }));
     expect(names(before)).toEqual(names(before).sort((a, b) => a.localeCompare(b, "en")));
+    expect(orderWords(before)).toBe("A to Z");
   });
 });
 

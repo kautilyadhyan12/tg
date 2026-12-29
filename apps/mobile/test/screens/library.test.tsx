@@ -1376,7 +1376,7 @@ describe("the Library", () => {
       expect(await screen.findByRole("button", { name: "Show exercises" })).toBeTruthy();
       await fireEvent.press(screen.getByRole("checkbox", { name: /^Beginner, / }));
       await fireEvent.press(await screen.findByRole("button", { name: "Show 1 exercise" }));
-      expect(await screen.findByText("1 exercise · Most common first")).toBeTruthy();
+      expect(await screen.findByText("1 exercise")).toBeTruthy();
       await fireEvent.press(screen.getByRole("button", { name: "Clear all" }));
       await cardsListed(3);
       expect(counts()).toEqual([]);
@@ -1398,7 +1398,7 @@ describe("the Library", () => {
     await cardsListed(4);
     expect(screen.getAllByRole("radio").map((c) => String(c.props.accessibilityLabel))).toEqual(["All", "Strength", "Mobility"]);
     await fireEvent.press(screen.getByRole("radio", { name: "Mobility" }));
-    expect(await screen.findByText("1 exercise · Most common first")).toBeTruthy();
+    expect(await screen.findByText("1 exercise")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Cat-Cow,/ })).toBeTruthy();
   });
 
@@ -1505,7 +1505,7 @@ describe("Filters and Find by muscle (63b)", () => {
     await fireEvent.press(screen.getByRole("checkbox", { name: "No equipment, 1 exercise" }));
     await fireEvent.press(await screen.findByRole("button", { name: "Show 1 exercise" }));
     await waitFor(() => { expect(listed()).toEqual(["Plank"]); });
-    expect(screen.getByText("1 exercise · Most common first")).toBeTruthy();
+    expect(screen.getByText("1 exercise")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
     // Each choice is a tag on the Library; letting one go widens the list again.
     await fireEvent.press(screen.getByRole("button", { name: "Remove No equipment" }));

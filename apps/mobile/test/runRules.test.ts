@@ -41,6 +41,11 @@ describe("a run's words", () => {
     expect(dark).toEqual([0, 1, 2, 3, 4, 17, 18, 19, 20, 21, 22, 23]);
     for (let h = 0; h < 24; h++) expect([h, runPicture(at(h))]).toEqual([h, /Evening|Night/.test(runName(at(h))) ? "greeknight" : "greekrun"]);
     expect([runPicture(new Date(2026, 10, 4, 4, 59, 59)), runPicture(new Date(2026, 10, 4, 16, 59, 59))]).toEqual(["greeknight", "greekrun"]);
+    // Round one, H1: opened in another time zone the phone reads another hour; a run still named by its own hour keeps that hour's painting.
+    expect([
+      runPicture(at(20), "Morning Run"), runPicture(at(20), "Afternoon Run"), runPicture(at(7), "Evening Run"), runPicture(at(7), "Night Run"),
+      runPicture(at(20), "Canal loop"), runPicture(at(7), "Canal loop"), runPicture(at(20), "My evening run"),
+    ]).toEqual(["greekrun", "greekrun", "greeknight", "greeknight", "greeknight", "greekrun", "greeknight"]);
     expect(runWhen(at(7))).toBe("Wed 4 Nov · 7:12 am");
     expect(runWhen(at(0))).toBe("Wed 4 Nov · 12:12 am");
   });

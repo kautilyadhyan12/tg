@@ -59,7 +59,7 @@ export function RunningShelf({ records, again }: { records: RunRecords; again: (
           {Array.from({ length: 3 - row.length }, (_, i) => <View key={`gap${String(i)}`} style={styles.third} />)}
         </View>
       ))}
-      <Sheet open={open !== null} title={open?.name ?? ""} picture={{ name: open?.record == null ? "greekrun" : runPicture(new Date(open.record.startedAt)), focus: 0.2 }} onClose={() => { setOpen(null); }}>
+      <Sheet open={open !== null} title={open?.name ?? ""} picture={{ name: open?.record == null ? "greekrun" : runPicture(new Date(open.record.startedAt), open.record.name), focus: 0.2 }} onClose={() => { setOpen(null); }}>
         {open === null ? null : (
           <RecordBox
             r={open}

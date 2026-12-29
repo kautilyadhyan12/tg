@@ -264,7 +264,10 @@ describe("Your runs", () => {
     ["Morning Run", 7, "greekrun"],
     ["Evening Run", 19, "greeknight"],
     ["Night Run", 23, "greeknight"],
-  ])("63h: a %s's own page has its own painting, and neither until the run is read", async (name, hour, picture) => {
+    // Round one, H1: run at home in the morning, opened far from home where the phone says 8 in the evening; and the other way round.
+    ["Morning Run", 20, "greekrun"],
+    ["Evening Run", 7, "greeknight"],
+  ])("63h: a %s's own page, begun at %i by the phone, has its own painting, and neither until the run is read", async (name, hour, picture) => {
     const run = makeRun(1, name, 5, 30, 1);
     const at = new Date(run.startedAt);
     at.setHours(hour);
@@ -283,6 +286,27 @@ describe("Your runs", () => {
     expect(await screen.findByText("Moving time")).toBeTruthy();
     expect(pictures.greekrun).not.toBe(pictures.greeknight);
     expect(paintings()).toEqual([pictures[picture]]);
+  });
+
+  it("63h's round one, L1: an evening run that cannot be read is never shown the morning painting; read again, it has its own", async () => {
+    const run = makeRun(1, "Evening Run", 5, 30, 1);
+    const at = new Date(run.startedAt);
+    at.setHours(19);
+    const s = runsServer([{ ...run, startedAt: at.toISOString() }]);
+    let online = false;
+    const ask: Ask = (url, init) => {
+      if (!online && url.endsWith(`${RUNS}/${run.id}`)) return Promise.reject(new Error("Network request failed"));
+      return s.ask(url, init);
+    };
+    const paintings = () => screen.queryAllByTestId("picture-top-photo", { includeHiddenElements: true }).map((p) => p.props.source as unknown).filter((p) => p === pictures.greekrun || p === pictures.greeknight);
+    await openRunning({ ...s, ask });
+    await fireEvent.press(within(await screen.findByTestId("your-runs")).getByRole("button", { name: /^Evening Run, / }));
+    const again = await screen.findByRole("button", { name: "Try your run again" }, { timeout: 4000 });
+    expect(paintings()).toEqual([]);
+    online = true;
+    await fireEvent.press(again);
+    expect(await screen.findByText("Moving time")).toBeTruthy();
+    expect(paintings()).toEqual([pictures.greeknight]);
   });
 
   it("a long list reads its next part, and every run of it is there once", async () => {

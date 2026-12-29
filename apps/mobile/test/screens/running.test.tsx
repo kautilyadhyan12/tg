@@ -717,6 +717,27 @@ describe("a run, Start to Save", () => {
     }
   });
 
+  it("63h's round one, T1: a run begun just before 5 pm and finished after it is an afternoon one: the morning painting", async () => {
+    let began = Number.POSITIVE_INFINITY;
+    // Every moment up to the run's start is 4 in the afternoon, and every one after it 5: the clock as the page is drawn says evening.
+    const clockHour = jest.spyOn(Date.prototype, "getHours").mockImplementation(function (this: Date) { return this.getTime() <= began ? 16 : 17; });
+    try {
+      await openRunning(runServer());
+      await startRunning();
+      began = runNow()?.startedAt ?? 0;
+      await feed(0, 121, 3);
+      await fireEvent.press(await screen.findByRole("button", { name: "Pause" }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Finish" }));
+      expect(await screen.findByRole("button", { name: "Save run" })).toBeTruthy();
+      expect([new Date().getHours(), new Date(began).getHours()]).toEqual([17, 16]);
+      expect(screen.getByText("Afternoon Run")).toBeTruthy();
+      const paintings = screen.queryAllByTestId("picture-top-photo", { includeHiddenElements: true }).map((p) => p.props.source as unknown).filter((p) => p === pictures.greekrun || p === pictures.greeknight);
+      expect(paintings).toEqual([pictures.greekrun]);
+    } finally {
+      clockHour.mockRestore();
+    }
+  });
+
   it("WORST THING: Share where Save was pressed opens that very run, and nothing on the page can change it any more", async () => {
     const s = runServer();
     // An older run on the server: never the one shared.

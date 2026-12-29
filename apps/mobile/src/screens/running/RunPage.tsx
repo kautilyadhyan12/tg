@@ -182,7 +182,7 @@ export function RunPage({ runId, units, onClose, onChanged, onDeleted }: {
   const shownName = run === null ? "" : draft.name.trim() === "" ? run.name : draft.name;
   const hero = (
     <PictureTop
-      picture={run !== null ? runPicture(new Date(run.startedAt)) : read.kind === "loading" ? null : "greekrun"}
+      picture={run === null ? null : runPicture(new Date(run.startedAt), run.name)}
       tall={0.7}
       {...(run === null ? {} : { eyebrow: when })}
       foot={

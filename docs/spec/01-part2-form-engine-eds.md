@@ -5993,7 +5993,7 @@ as the testers' store version (17 November) has no Start workout.
 **As built in 63h (2026-12-29; `rulings/2026-12-29-no-card-until-pro.md`, `rulings/2026-12-29-63h.md`).** The Library, its filters and Find by
 muscle list the most common exercise first, by `lifts` (§13.2); one with no count comes after the counted ones, and those and any two alike
 are A to Z. A search keeps its best match first, then the most common. The line over the cards, where one is shown, says "Most common
-first". A list kept on the phone from before the counts is A to Z until the next one comes. The camera is free on 20 exercises by name
+first" where two or more of them have a count, "A to Z" where none has, and no order otherwise or for one exercise (`orderWords`). A list kept on the phone from before the counts is A to Z until the next one comes. The camera is free on 20 exercises by name
 (§13.2, "Free"). A workout already under way keeps the camera it began with: the mark is in the workout, never read again from the list.
 
 **As built in 63b (2026-11-19, Kd's second drawing after his click-through).** Two screens, each from its own place on

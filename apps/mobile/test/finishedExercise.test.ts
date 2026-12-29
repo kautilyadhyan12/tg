@@ -8,7 +8,8 @@ import { WAITING_FOR_PAGE } from "./waitingForPage";
 
 // What every finished camera exercise has (spec Part 2 §12.4, the list of that name; Kd, 2026-12-27,
 // `rulings/2026-12-27-exercise-list.md`). It starts from the camera files on the disk, never from a list kept by hand: a camera
-// file added without its Library page, its pictures, its voice or its report's words is red here, each missing part named. A job that gives exercises something new adds it here and to that list.
+// file added without its Library page, its pictures, its voice or its report's words is red here, each missing part named. A
+// job that gives exercises something new adds it here and to that list.
 //
 // Since 2026-12-28 (Kd, `rulings/2026-12-28-camera-and-page-jobs.md`) a camera job leaves the page, the pictures and the clip
 // to a page job: its exercises are named in `waitingForPage.ts`, and until their page is made they must have every part the
