@@ -232,7 +232,7 @@ d("the Exercise Library on the server (real Postgres)", () => {
     it("the real folder: the old exercises keep their row and id, a new one gets a row the old routes never show", async () => {
       const rows = await sql<{ slug: string; status: string; met: string; old_status: string; old_met: string; family: string | null }[]>`
         SELECT e.slug, l.status, l.met::text AS met, e.status AS old_status, e.met::text AS old_met, e.family
-        FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id ORDER BY e.slug`;
+        FROM library_exercises l JOIN exercises e ON e.id = l.exercise_id ORDER BY e.slug COLLATE "C"`; // the files' order: the database's own passes over the underscore
       // Every file in the folder has its row (the Library grows file by file, job 65).
       expect(rows.map((r) => r.slug)).toEqual(real.exerciseFiles.map((f) => f.name.replace(/\.json$/, "")).sort());
       const of = (slug: string) => rows.find((r) => r.slug === slug);

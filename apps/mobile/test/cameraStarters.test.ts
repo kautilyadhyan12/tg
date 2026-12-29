@@ -18,8 +18,8 @@ const NOT_KNOWN: CameraReach = { here: true, starterOnly: false };
 const FREE: CameraReach = { here: true, starterOnly: true };
 const NO_CAMERA: CameraReach = { here: false, starterOnly: false };
 
-/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, the Dumbbell Step-Up of 65c, 65d's three, 65e's four, 65f's one, 65g's eight, 54n-iii's two and 54t-iii's three. */
-const KDS_STARTERS = ["barbell_clean_and_jerk", "barbell_curl", "barbell_good_morning", "barbell_power_snatch", "barbell_push_press", "barbell_snatch_balance", "barbell_sots_press", "barbell_sumo_deadlift_high_pull", "calf_raise", "dumbbell_overhead_triceps_extension", "dumbbell_power_clean", "dumbbell_romanian_deadlift", "dumbbell_shoulder_press", "dumbbell_squat_snatch", "dumbbell_step_up", "flat_bench_press_medium_grip", "hip_extension_45_degree", "incline_dumbbell_chest_fly", "kettlebell_snatch", "kettlebell_thruster", "machine_chest_fly", "machine_chest_press", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump", "two_handed_kettlebell_swing", "weight_plate_front_raise", "weight_plate_sit_up"];
+/** Kd's starters, one of each movement the Library holds: his eight of 2026-12-14, the Dumbbell Step-Up of 65c, 65d's three, 65e's four, 65f's one, 65g's eight, 54n-iii's two, 54t-iii's three and 65l's three. */
+const KDS_STARTERS = ["bar_facing_burpee", "barbell_clean_and_jerk", "barbell_curl", "barbell_good_morning", "barbell_power_snatch", "barbell_push_press", "barbell_snatch_balance", "barbell_sots_press", "barbell_sumo_deadlift_high_pull", "calf_raise", "dumbbell_overhead_triceps_extension", "dumbbell_power_clean", "dumbbell_romanian_deadlift", "dumbbell_shoulder_press", "dumbbell_squat_snatch", "dumbbell_step_up", "flat_bench_press_medium_grip", "hip_extension_45_degree", "incline_dumbbell_chest_fly", "kettlebell_snatch", "kettlebell_thruster", "machine_chest_fly", "machine_chest_press", "one_arm_kettlebell_row", "seated_cable_row", "smith_machine_hip_thrust", "smith_machine_split_squat", "squat", "squat_jack", "squat_jump", "two_handed_kettlebell_swing", "weight_plate_front_raise", "weight_plate_sit_up"];
 /** The rest the camera counts, by hand on the free plan. */
 const BY_HAND_ON_FREE = [
   "barbell_back_squat",
@@ -36,6 +36,7 @@ const BY_HAND_ON_FREE = [
   "barbell_squat_snatch",
   "barbell_thruster",
   "barbell_zercher_squat",
+  "bent_over_barbell_row",
   "cable_preacher_curl",
   "close_grip_kettlebell_floor_press",
   "conventional_barbell_deadlift",
@@ -60,6 +61,7 @@ const BY_HAND_ON_FREE = [
   "kettlebell_overhead_press",
   "kettlebell_push_press",
   "one_handed_kettlebell_swing",
+  "plate_loaded_low_row",
   "prisoner_squat",
   "pvc_front_squat",
   "pvc_overhead_squat",
