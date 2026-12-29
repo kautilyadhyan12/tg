@@ -15,26 +15,28 @@ export interface PersonRow {
   /** The sign-up instant in whole microseconds, for the next page's cursor. */
   created_us: string;
   last_active_at: Date | null;
-  own: OwnPlanRow | null;
+  own: (OwnPlanRow & { sandbox: boolean }) | null;
   gyms: string[];
 }
 
 /** `%`, `_` and the escape itself, taken literally in a search. */
 export const likeLiteral = (text: string): string => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-/** The one rule for how somebody has the app (14c), for the list's filter and the counts above it: `u` is the person. The
+/** The one rule for how somebody has the app (14c; a store's test purchase is never "paying"), for the list's filter and the counts above it: `u` is the person. The
  *  list's rows say the same from the same rows (`own`, `gyms`); `admin.plans.test.ts` holds the three to one answer. */
 const isKind = (sql: SqlOrTx, kind: AdminPlanKind): PendingQuery<Row[]> => {
   switch (kind) {
     case "paying":
+    case "test":
       return sql`
-        EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due'))`;
+        EXISTS (SELECT 1 FROM subscriptions s WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
+                  AND s.sandbox = ${kind === "test"})`;
     case "business":
       return sql`
         EXISTS (SELECT 1 FROM gym_members m JOIN subscriptions s ON s.owner_type = 'gym' AND s.owner_id = m.gym_id AND s.status IN ('trialing','active','past_due')
                 WHERE m.user_id = u.id AND m.removed_at IS NULL)`;
     case "free":
-      return sql`NOT (${isKind(sql, "paying")} OR ${isKind(sql, "business")})`;
+      return sql`NOT (${isKind(sql, "paying")} OR ${isKind(sql, "test")} OR ${isKind(sql, "business")})`;
   }
 };
 
@@ -46,7 +48,7 @@ export async function listPeople(
   opts: { search: string | null; plan: AdminPlanKind | null; after: { us: string; id: string } | null; limit: number },
 ): Promise<PersonRow[]> {
   const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
-  const rows = await sql<(Omit<PersonRow, "own"> & { own: (Omit<OwnPlanRow, "periodEnd"> & { periodEnd: string | null }) | null })[]>`
+  const rows = await sql<(Omit<PersonRow, "own"> & { own: (Omit<NonNullable<PersonRow["own"]>, "periodEnd"> & { periodEnd: string | null }) | null })[]>`
     WITH page AS (
       SELECT u.id, u.display_name, u.email, u.created_at, u.last_active_at FROM users u
       WHERE u.status = 'active'
@@ -60,7 +62,7 @@ export async function listPeople(
     SELECT u.id, u.display_name, u.email::text AS email, u.created_at, u.last_active_at,
            ((extract(epoch FROM u.created_at) * 1000000)::bigint)::text AS created_us,
            (SELECT json_build_object('provider', s.provider, 'interval', p.interval, 'status', s.status, 'periodEnd', s.current_period_end,
-                                     'cancelAtPeriodEnd', s.cancel_at_period_end, 'store', s.store)
+                                     'cancelAtPeriodEnd', s.cancel_at_period_end, 'store', s.store, 'sandbox', s.sandbox)
              FROM subscriptions s JOIN plans p ON p.id = s.plan_id
              WHERE s.owner_type = 'user' AND s.owner_id = u.id AND s.status IN ('trialing','active','past_due')
              ORDER BY s.created_at DESC, s.id LIMIT 1) AS own,
@@ -77,20 +79,22 @@ export async function listPeople(
 export interface PeopleSummary {
   everyone: number;
   paying: number;
+  test: number;
   business: number;
   free: number;
 }
 
-/** How many people using the app are of each kind; somebody who pays and is covered too is counted under both. */
-export async function countPeople(sql: Sql): Promise<PeopleSummary> {
-  // Each person's two answers are worked out once (MATERIALIZED), then counted.
+/** How many people using the app are of each kind; somebody whom a business covers too is counted under both. */
+export async function countPeople(sql: SqlOrTx): Promise<PeopleSummary> {
+  // Each person's three answers are worked out once (MATERIALIZED), then counted.
   const rows = await sql<PeopleSummary[]>`
     WITH k AS MATERIALIZED (
-      SELECT ${isKind(sql, "paying")} AS paying, ${isKind(sql, "business")} AS business
+      SELECT ${isKind(sql, "paying")} AS paying, ${isKind(sql, "test")} AS test, ${isKind(sql, "business")} AS business
       FROM users u WHERE u.status = 'active'
     )
     SELECT count(*)::int AS everyone, count(*) FILTER (WHERE k.paying)::int AS paying,
-           count(*) FILTER (WHERE k.business)::int AS business, count(*) FILTER (WHERE NOT (k.paying OR k.business))::int AS free
+           count(*) FILTER (WHERE k.test)::int AS test, count(*) FILTER (WHERE k.business)::int AS business,
+           count(*) FILTER (WHERE NOT (k.paying OR k.test OR k.business))::int AS free
     FROM k`;
   const row = rows[0];
   if (row === undefined) throw new Error("the count of people returned no row");
@@ -99,7 +103,7 @@ export async function countPeople(sql: Sql): Promise<PeopleSummary> {
 
 /** What AI has cost since the month began in `zone`, in micro-dollars: the ledger's rows priced by tokens (a route plan is
  *  not AI). */
-export async function aiCostThisMonth(sql: Sql, zone: string): Promise<string> {
+export async function aiCostThisMonth(sql: SqlOrTx, zone: string): Promise<string> {
   const rows = await sql<{ micro: string }[]>`
     SELECT COALESCE(sum(cost_micro), 0)::bigint::text AS micro FROM api_cost_events
     WHERE at >= (date_trunc('month', now() AT TIME ZONE ${zone}) AT TIME ZONE ${zone}) AND unit_type = 'tokens'`;

@@ -5,6 +5,7 @@
 // they paid for as the old ways of giving are taken out. So the first tests: the addresses that gave are gone for Kd too,
 // and a number he once set changes nobody, whatever plan they are on.
 import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import postgres from "postgres";
 import {
@@ -18,6 +19,7 @@ import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { seed } from "../src/db/seed.js";
 import { createMemoryRedis } from "../src/redis.js";
+import { aiCostThisMonth, countPeople } from "../src/modules/admin/repo.js";
 import type { EmailSender } from "../src/modules/auth/email.js";
 import { bustEntitlements } from "../src/modules/entitlements/service.js";
 import { insertStoreRow } from "../src/modules/storePlans/repo.js";
@@ -36,6 +38,7 @@ const baseEnv = {
 const PREFIX = "a14c-";
 const DAY = 24 * 60 * 60 * 1000;
 
+class Rollback extends Error {}
 type App = Awaited<ReturnType<typeof buildApp>>;
 type Person = { userId: string; access: string };
 
@@ -153,7 +156,7 @@ d("how each person has the app (real Postgres)", () => {
   });
 
   /** A plan bought at a store, written by the code that writes a real purchase. */
-  const buy = async (p: Person, over: { store?: string; planCode?: "pro_us_m" | "pro_us_y"; status?: "active" | "past_due"; periodEnd?: Date; cancelled?: boolean } = {}) => {
+  const buy = async (p: Person, over: { store?: string; planCode?: "pro_us_m" | "pro_us_y"; status?: "active" | "past_due"; periodEnd?: Date; cancelled?: boolean; test?: boolean } = {}) => {
     await sql.begin(async (tx) => {
       await insertStoreRow(tx, {
         userId: p.userId,
@@ -165,7 +168,7 @@ d("how each person has the app (real Postgres)", () => {
           periodEnd: over.periodEnd ?? new Date(Date.now() + 20 * DAY),
           cancelAtPeriodEnd: over.cancelled ?? false,
           store: over.store ?? "play_store",
-          sandbox: false,
+          sandbox: over.test ?? false,
           answeredAt: new Date(),
         },
         now: new Date(),
@@ -195,6 +198,30 @@ d("how each person has the app (real Postgres)", () => {
     expect(before.map((b) => b.pro)).toEqual([false, true, true]);
   });
 
+  it("everything the admin page can change, by its address: a new one that writes is added here on purpose, and none gives a person a plan, scans or features", () => {
+    const writes: string[] = [];
+    const walk = (dir: URL) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(new URL(`${entry.name}/`, dir));
+        else if (entry.name.endsWith(".ts")) {
+          const text = readFileSync(new URL(entry.name, dir), "utf8");
+          for (const m of text.matchAll(/\.(post|put|patch|delete|route|all)\b(?:<[^(]*>)?\(\s*["'`](\/v1\/admin\/[^"'`]*)/g)) writes.push(`${m[1] ?? ""} ${m[2] ?? ""}`);
+          // Any other way of writing the address (a list, a constant) is not read above, so it is not used.
+          if (text.includes("/v1/admin/") && !/modules\/admin\/routes\.ts$/.test(new URL(entry.name, dir).pathname)) writes.push(`elsewhere: ${entry.name}`);
+        }
+      }
+    };
+    walk(new URL("../src/", import.meta.url));
+    expect([...writes].sort()).toEqual([
+      "post /v1/admin/door/lock",
+      "post /v1/admin/door/open",
+      "post /v1/admin/door/password",
+      "post /v1/admin/reports/:id/done",
+      "post /v1/admin/websites/:id/put-back",
+      "post /v1/admin/websites/:id/take-down",
+    ]);
+  });
+
   it("WORST THING: a number Kd once set changes nobody: free, paying or a business's member, each has what their plan gives", { timeout: 30_000 }, async () => {
     const plan = async (p: Person) => ({ told: await phone(p), listed: await rowOf(p), packs: (await call({ url: "/v1/nutrition/scan-packs", access: p.access })).json<unknown>() });
     const before = await Promise.all([maya, tom, ria].map(plan));
@@ -215,15 +242,14 @@ d("how each person has the app (real Postgres)", () => {
     }
   });
 
-  it("each kind: the filter, the counts and the row say one thing, person by person", { timeout: 60_000 }, async () => {
-    const summary = async () => adminPeopleSummarySchema.parse((await asAdmin({ url: "/v1/admin/people/summary?zone=UTC" })).json());
-    const before = await summary();
-    // Ria pays for herself beside her business's plan; Nia's own plan is over, so she has none.
+  it("each kind: the filter, the counts and the row say one thing, person by person; a store's test purchase is never paying", { timeout: 60_000 }, async () => {
+    // Ria pays for herself beside her business's plan; Leo has it by a store's test purchase; Nia's own plan is over.
     await buy(ria, { store: "app_store" });
+    await buy(leo, { test: true });
     await sql`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, store) VALUES ('user', ${nia.userId}, ${await planId("pro_us_m")}, 'expired', 'revenuecat', 'play_store')`;
     const kindsOf = (row: Awaited<ReturnType<typeof rowOf>>): AdminPlanKind[] => {
       const kinds: AdminPlanKind[] = [];
-      if (row.own !== null) kinds.push("paying");
+      if (row.own !== null) kinds.push(row.own.test ? "test" : "paying");
       if (row.gyms.length > 0) kinds.push("business");
       return kinds.length === 0 ? ["free"] : kinds;
     };
@@ -232,44 +258,95 @@ d("how each person has the app (real Postgres)", () => {
     expect(said.get(maya.userId)).toEqual(["free"]);
     expect(said.get(nia.userId)).toEqual(["free"]);
     expect(said.get(tom.userId)).toEqual(["paying"]);
+    expect(said.get(leo.userId)).toEqual(["test"]);
     expect(said.get(ria.userId)).toEqual(["paying", "business"]);
-    for (const kind of ["paying", "business", "free"] as const) {
+    for (const kind of ["paying", "test", "business", "free"] as const) {
       const filtered = await list(`&plan=${kind}`);
       expect({ kind, ids: filtered.map((p) => p.id) }).toEqual({ kind, ids: everyone.filter((p) => said.get(p.id)?.includes(kind)).map((p) => p.id) });
     }
-    // Ria moved one count: she pays now, and is still covered.
-    const after = await summary();
-    expect({ paying: after.paying - before.paying, business: after.business - before.business, free: after.free - before.free, everyone: after.everyone - before.everyone }).toEqual({ paying: 1, business: 0, free: 0, everyone: 0 });
     for (const none of ["rich", "gift"]) expect((await asAdmin({ url: `/v1/admin/people?plan=${none}` })).statusCode).toBe(400);
   });
 
-  it("the row says how they pay: the store, monthly or yearly, renewing, ending, or a payment the store could not take", { timeout: 30_000 }, async () => {
+  it("the counts move by exactly the person who changed", { timeout: 30_000 }, async () => {
+    // One moment of the database, which other test files' people cannot move; nothing of it is kept.
+    await sql
+      .begin("isolation level repeatable read", async (tx) => {
+        const add = async (p: Person, test: boolean) => {
+          await tx`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, store, sandbox)
+            VALUES ('user', ${p.userId}, ${await planId("pro_us_m")}, 'active', 'revenuecat', 'play_store', ${test})`;
+        };
+        const moved = async (change: () => Promise<unknown>) => {
+          const before = await countPeople(tx);
+          await change();
+          const after = await countPeople(tx);
+          const by: Record<string, number> = {};
+          for (const kind of ["everyone", "paying", "test", "business", "free"] as const) if (after[kind] !== before[kind]) by[kind] = after[kind] - before[kind];
+          return by;
+        };
+        expect(await moved(() => add(maya, false))).toEqual({ paying: 1, free: -1 });
+        expect(await moved(() => add(leo, true))).toEqual({ test: 1, free: -1 });
+        // Covered already: she pays now too, and is under both.
+        expect(await moved(() => add(ria, false))).toEqual({ paying: 1 });
+        expect(await moved(() => tx`UPDATE gym_members SET removed_at = now() WHERE user_id = ${ria.userId}`)).toEqual({ business: -1 });
+        expect(await moved(() => tx`UPDATE subscriptions SET status = 'expired' WHERE owner_id = ${maya.userId}`)).toEqual({ paying: -1, free: 1 });
+        expect(await moved(() => tx`UPDATE users SET status = 'deleted', deleted_at = now() WHERE id = ${nia.userId}`)).toEqual({ everyone: -1, free: -1 });
+        throw new Rollback();
+      })
+      .catch((err: unknown) => {
+        if (!(err instanceof Rollback)) throw err;
+      });
+    // The page's own address answers the same five and the cost.
+    const summary = adminPeopleSummarySchema.parse((await asAdmin({ url: "/v1/admin/people/summary?zone=UTC" })).json());
+    expect(summary.everyone).toBeGreaterThanOrEqual(6);
+    expect(summary.paying).toBeGreaterThanOrEqual(1);
+  });
+
+  it("the row says how they pay: the store, monthly or yearly, renewing, ending, a payment the store could not take, or a store's test purchase", { timeout: 30_000 }, async () => {
     const ends = new Date(Date.now() + 40 * DAY);
     const cases = [
       { p: maya, over: { store: "play_store", periodEnd: ends }, says: { interval: "month", from: "google_play", status: "active", renews: true, periodEnd: ends.toISOString() } },
       { p: leo, over: { store: "app_store", planCode: "pro_us_y" as const, periodEnd: ends, cancelled: true }, says: { interval: "year", from: "app_store", status: "active", renews: false, periodEnd: ends.toISOString() } },
+      // Their own phone is not told that it is a test.
+      { p: ria, over: { store: "play_store", periodEnd: ends, test: true }, says: { interval: "month", from: "google_play", status: "active", renews: true, periodEnd: ends.toISOString() } },
       { p: nia, over: { store: "app_store", status: "past_due" as const, periodEnd: ends }, says: { interval: "month", from: "app_store", status: "past_due", renews: true, periodEnd: ends.toISOString() } },
     ];
     for (const { p, over, says } of cases) {
       await buy(p, over);
-      expect((await rowOf(p)).own).toEqual(says);
+      expect((await rowOf(p)).own).toEqual({ ...says, test: "test" in over });
       expect((await phone(p)).own).toEqual(says);
     }
   });
 
   it("the month's AI cost: this month's scans in the admin's own zone, not last month's and not a route plan", { timeout: 30_000 }, async () => {
-    const cost = async (zone: string) => adminPeopleSummarySchema.parse((await asAdmin({ url: `/v1/admin/people/summary?zone=${encodeURIComponent(zone)}` })).json()).aiCostMicro;
-    // Two zones, each read against its own month's first instant.
-    for (const zone of ["Asia/Kolkata", "America/Los_Angeles"]) {
-      const before = await cost(zone);
-      const first = sql`(date_trunc('month', now() AT TIME ZONE ${zone}) AT TIME ZONE ${zone})`;
-      await sql`
-        INSERT INTO api_cost_events (at, user_id, feature, provider, units, unit_type, cost_micro) VALUES
-          (${first}, ${maya.userId}, 'meal_scan', 'openai', 100, 'tokens', 700),
-          (${first} - interval '1 second', ${maya.userId}, 'meal_scan', 'openai', 100, 'tokens', 50000),
-          (${first}, ${maya.userId}, 'route_gen', 'ors', 1, 'route', 9)`;
-      expect((await cost(zone)) - before).toBe(700);
-      await sql`DELETE FROM api_cost_events WHERE user_id = ${maya.userId}`;
+    /** The first instant of this month in `zone`, worked out here without the database: midnight there on the 1st, found by
+     *  what a clock there shows at each quarter of an hour around it. */
+    const monthBegan = (zone: string): Date => {
+      const clock = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const shows = (at: number) => Object.fromEntries(clock.formatToParts(at).map((p) => [p.type, p.value]));
+      const now = shows(Date.now());
+      const first = Date.UTC(Number(now["year"]), Number(now["month"]) - 1, 1);
+      for (let at = first - DAY; at <= first + DAY; at += 15 * 60 * 1000) {
+        const there = shows(at);
+        if (there["month"] === now["month"] && there["day"] === "01" && there["hour"] === "00" && there["minute"] === "00") return new Date(at);
+      }
+      throw new Error(`no first of the month found in ${zone}`);
+    };
+    for (const zone of ["Asia/Kolkata", "America/Los_Angeles", "UTC"]) {
+      const first = monthBegan(zone);
+      await sql
+        .begin("isolation level repeatable read", async (tx) => {
+          const before = Number(await aiCostThisMonth(tx, zone));
+          await tx`
+            INSERT INTO api_cost_events (at, user_id, feature, provider, units, unit_type, cost_micro) VALUES
+              (${first}, ${maya.userId}, 'meal_scan', 'openai', 100, 'tokens', 700),
+              (${new Date(first.getTime() - 1000)}, ${maya.userId}, 'meal_scan', 'openai', 100, 'tokens', 50000),
+              (${first}, ${maya.userId}, 'route_gen', 'ors', 1, 'route', 9)`;
+          expect({ zone, more: Number(await aiCostThisMonth(tx, zone)) - before }).toEqual({ zone, more: 700 });
+          throw new Rollback();
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof Rollback)) throw err;
+        });
     }
     expect((await asAdmin({ url: "/v1/admin/people/summary" })).statusCode).toBe(400);
   });

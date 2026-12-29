@@ -154,6 +154,8 @@ export const subscriptions = pgTable(
      *  Store, the only two that do (`0303`). Null on every other row. The phone says where it is
      *  managed by it. */
     store: text("store"),
+    /** A store's test purchase (migration `0303`): it gives the plan and takes no money. */
+    sandbox: boolean("sandbox").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [

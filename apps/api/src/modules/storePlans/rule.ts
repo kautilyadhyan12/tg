@@ -166,6 +166,8 @@ export interface StoreRow {
   planCode: string;
   periodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
+  /** A store's test purchase, which takes no money. */
+  sandbox: boolean;
   answeredAt: Date | null;
 }
 
@@ -189,6 +191,8 @@ export interface StoreTarget {
   answeredAt: Date;
   /** The store that sold it, when it is one that counts; null keeps the row's. */
   store: CountedStore | null;
+  /** Whether what the plan comes from is a store's test purchase; null keeps the row's. */
+  sandbox: boolean | null;
 }
 
 export type StoreDecision =
@@ -222,7 +226,7 @@ export function decideStoreRow(input: { row: StoreRow | null; reading: Reading; 
     if (row === null || !rowLive) return { kind: "ignore", reason: "nothing" };
     return {
       kind: "update",
-      to: { status: "expired", planCode: null, periodEnd: row.periodEnd, cancelAtPeriodEnd: false, answeredAt, store: null },
+      to: { status: "expired", planCode: null, periodEnd: row.periodEnd, cancelAtPeriodEnd: false, answeredAt, store: null, sandbox: null },
       event: "ended",
     };
   }
@@ -246,6 +250,7 @@ export function decideStoreRow(input: { row: StoreRow | null; reading: Reading; 
     cancelAtPeriodEnd: plan.cancelAtPeriodEnd,
     answeredAt,
     store: countedStoreOf(plan.store),
+    sandbox: plan.sandbox,
   };
   const event = change(row, rowLive, to);
   return event === null ? { kind: "ignore", reason: "unchanged" } : { kind: "update", to, event };
@@ -260,7 +265,8 @@ function change(row: StoreRow, rowLive: boolean, to: StoreTarget): StoreEvent | 
     (row.status === to.status || (row.status === "trialing" && to.status === "active")) &&
     (to.planCode === null || row.planCode === to.planCode) &&
     sameEnd &&
-    row.cancelAtPeriodEnd === to.cancelAtPeriodEnd;
+    row.cancelAtPeriodEnd === to.cancelAtPeriodEnd &&
+    (to.sandbox === null || row.sandbox === to.sandbox);
   if (same) return null;
   if (!wantLive) return "updated";
   if (row.status !== "past_due" && to.status === "past_due") return "payment_failed";

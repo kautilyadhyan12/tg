@@ -2,7 +2,7 @@
 // password), never a line in a gym's menu; how each person has the app, and nothing that gives them more. The server's own refusal of everybody else, and the
 // door's rules, are `apps/api/test/admin.routes.test.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 vi.mock('../../api/adminApi', () => ({
@@ -45,7 +45,7 @@ const person = (name, over = {}) => ({
 });
 const asha = person('Asha', { id: 'a1' });
 const ben = person('Ben', { id: 'b1', gyms: ['Iron Gym'], mealScans: { window: 'day', limit: 15 } });
-const chen = person('Chen', { id: 'c1', own: { interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z' }, mealScans: { window: 'day', limit: 15 } });
+const chen = person('Chen', { id: 'c1', own: { interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z', test: false }, mealScans: { window: 'day', limit: 15 } });
 
 function draw(path = '/admin') {
   return render(
@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.mocked(adminService.door).mockResolvedValue(OPEN);
   vi.mocked(adminService.reports).mockResolvedValue({ reports: [], more: false });
   vi.mocked(adminService.people).mockResolvedValue({ people: [asha, ben, chen], next: null });
-  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, business: 800, free: 425, aiCostMicro: 4123456 });
+  vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, aiCostMicro: 4123456 });
 });
 afterEach(() => {
   cleanup();
@@ -416,6 +416,54 @@ describe('how each person has the app (14c)', () => {
     vi.mocked(adminService.people).mockResolvedValue({ people: [], next: null });
     fireEvent.click(within(group).getByRole('button', { name: /^Covered/ }));
     expect(await screen.findByText('Nobody is covered by a business yet.')).toBeTruthy();
+  });
+
+  it('Test purchases is there once somebody has one, and lists them', async () => {
+    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 2, business: 800, free: 423, aiCostMicro: 0 });
+    draw();
+    const chip = await screen.findByRole('button', { name: /^Test purchases/ }, SLOW);
+    expect(chip.textContent).toBe('Test purchases2');
+    vi.mocked(adminService.people).mockResolvedValue({ people: [{ ...chen, own: { ...chen.own, test: true } }], next: null });
+    // The last one goes while he is looking at them: the button he pressed stays.
+    vi.mocked(adminService.peopleSummary).mockResolvedValue({ everyone: 1240, paying: 12, test: 0, business: 800, free: 425, aiCostMicro: 0 });
+    fireEvent.click(chip);
+    expect(await screen.findByText('Pro, a test purchase on Google Play')).toBeTruthy();
+    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', plan: 'test' });
+    expect(screen.getByRole('button', { name: /^Test purchases/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([
+    ['before', ['late', 'paying']],
+    ['after', ['paying', 'late']],
+  ])("a filter pressed while Show more is on its way: the late page is dropped, though it comes %s the filter's own answer", async (_when, order) => {
+    const page = (names, next) => ({ people: names.map((name) => person(name, { id: name })), next });
+    let late;
+    let paying;
+    vi.mocked(adminService.people).mockImplementation(({ plan = null, after = null } = {}) => {
+      if (after === 'everyone-2') return new Promise((r) => (late = r));
+      if (after === 'paying-2') return Promise.resolve(page(['PayerTwo'], null));
+      if (plan === 'paying') return new Promise((r) => (paying = r));
+      return Promise.resolve(page(['FreeNew'], 'everyone-2'));
+    });
+    draw();
+    await screen.findByText('FreeNew', {}, SLOW);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await waitFor(() => expect(late).toBeTypeOf('function'));
+    fireEvent.click(screen.getByRole('button', { name: /^Paying/ }));
+    await waitFor(() => expect(paying).toBeTypeOf('function'));
+    // Before Paying's own answer nobody is shown under it.
+    expect(rowTexts(screen.getByRole('table'))).toEqual([]);
+    const answers = { late: () => late(page(['FreeOld'], 'everyone-3')), paying: () => paying(page(['PayerOne'], 'paying-2')) };
+    for (const which of order) {
+      await act(async () => answers[which]());
+      expect(screen.queryByText('FreeOld')).toBeNull();
+    }
+    expect(rowTexts(screen.getByRole('table')).map((r) => r[0])).toEqual(['PayerOne']);
+    // And the next page asked for is Paying's own.
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    await screen.findByText('PayerTwo');
+    expect(rowTexts(screen.getByRole('table')).map((r) => r[0])).toEqual(['PayerOne', 'PayerTwo']);
+    expect(adminService.people).toHaveBeenLastCalledWith({ search: '', plan: 'paying', after: 'paying-2' });
   });
 
   it('nothing on the page gives a person anything: no tick, no number, no Pro (Kd, 2026-12-29)', async () => {

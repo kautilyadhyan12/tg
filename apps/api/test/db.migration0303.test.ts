@@ -19,11 +19,12 @@ const onRows = statements.filter((s) => s.includes('"usage_limits"') || s.includ
 
 describe("migration 0303", () => {
   it("ends what was given before it tightens the rule, and never drops the table the last version still reads", () => {
-    expect(onRows).toHaveLength(4);
+    expect(onRows).toHaveLength(5);
     expect(onRows[0]).toBe('DELETE FROM "usage_limits";');
     expect(onRows[1]).toMatch(/^UPDATE "subscriptions" SET/);
     expect(onRows[2]).toMatch(/DROP CONSTRAINT "subscriptions_store_check"/);
     expect(onRows[3]).toMatch(/ADD CONSTRAINT "subscriptions_store_check"/);
+    expect(onRows[4]).toBe('ALTER TABLE "subscriptions" ADD COLUMN "sandbox" boolean DEFAULT false NOT NULL;');
     expect(statements.join("\n")).not.toMatch(/DROP TABLE/i);
   });
 });
@@ -46,7 +47,7 @@ d("migration 0303 on plans that are there already", () => {
       { who: "given, running", provider: "revenuecat", status: "active", store: "promotional", ended: null },
       { who: "given, over already", provider: "revenuecat", status: "expired", store: "promotional", ended: ENDED },
     ];
-    type Row = { who: string; provider: string; status: string; store: string | null; ended_at: Date | null };
+    type Row = { who: string; provider: string; status: string; store: string | null; ended_at: Date | null; sandbox?: boolean };
     const seen: { before: Row[]; after: Row[]; numbers: number; refused: string } = { before: [], after: [], numbers: -1, refused: "" };
     await sql
       .begin(async (tx) => {
@@ -71,7 +72,7 @@ d("migration 0303 on plans that are there already", () => {
         if (!(err instanceof Rollback) && seen.refused === "") throw err;
       });
     const given = (r: Row) => r.who.startsWith("given");
-    expect(seen.after.filter((r) => !given(r))).toEqual(seen.before.filter((r) => !given(r)));
+    expect(seen.after.filter((r) => !given(r))).toEqual(seen.before.filter((r) => !given(r)).map((r) => ({ ...r, sandbox: false })));
     expect(seen.after.filter((r) => !given(r))).toHaveLength(6);
     const [over, running] = seen.after.filter(given).sort((a, b) => a.who.localeCompare(b.who));
     expect(over).toMatchObject({ status: "expired", store: null, ended_at: new Date(ENDED) });
@@ -79,5 +80,24 @@ d("migration 0303 on plans that are there already", () => {
     expect(running?.ended_at).toBeInstanceOf(Date);
     expect(seen.numbers).toBe(0);
     expect(seen.refused).toMatch(/subscriptions_store_check/);
+  });
+
+  it("the table people's plans are really in refuses one given in RevenueCat's dashboard, and takes one bought at a store", async () => {
+    const insert = async (store: string): Promise<string> => {
+      let said = "written";
+      await sql
+        .begin(async (tx) => {
+          await tx`INSERT INTO subscriptions (owner_type, owner_id, plan_id, status, provider, store)
+            SELECT 'user', gen_random_uuid(), id, 'active', 'revenuecat', ${store} FROM plans WHERE code = 'pro_us_m'`;
+          throw new Rollback();
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof Rollback)) said = err instanceof Error ? err.message : String(err);
+        });
+      return said;
+    };
+    expect(await insert("promotional")).toMatch(/subscriptions_store_check/);
+    expect(await insert("play_store")).toBe("written");
+    expect(await insert("app_store")).toBe("written");
   });
 });

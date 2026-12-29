@@ -35,6 +35,12 @@ function parseCursor(after: string | undefined): { us: string; id: string } | nu
   return { us: after.slice(0, cut), id: after.slice(cut + 1) };
 }
 
+/** The plan they bought, as their phone shows it, and whether it is a store's test purchase. */
+function ownOf(row: repo.PersonRow["own"]): AdminPerson["own"] {
+  const own = row === null ? null : ownSubscriptionOf(row);
+  return own === null || row === null ? null : { ...own, test: row.sandbox };
+}
+
 export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Promise<AdminPeopleResponse> {
   const rows = await repo.listPeople(deps.sql, {
     search: query.search ?? null,
@@ -53,7 +59,7 @@ export async function listPeople(deps: AdminDeps, query: AdminPeopleQuery): Prom
       email: row.email,
       signedUpAt: row.created_at.toISOString(),
       lastSeenAt: row.last_active_at === null ? null : row.last_active_at.toISOString(),
-      own: row.own === null ? null : ownSubscriptionOf(row.own),
+      own: ownOf(row.own),
       gyms: row.gyms,
       // The limit and how it is counted; a business's free trial (4a-i) is named, never which one.
       mealScans: { window: entitlements.meal_scan.window, limit: entitlements.meal_scan.limit },

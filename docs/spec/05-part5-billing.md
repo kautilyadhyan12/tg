@@ -397,8 +397,7 @@ row goes whatever Redis answers, and one of the plan's own given back takes the 
 
 **As built (ROADMAP Stage 5 21i-ii, 2026-12-15; `apps/mobile/src/screens/food/scanPack.ts`, `ScanPackBox.tsx`): the
 phone.** The meal camera says the day's own scans and the extra ones ("2 of 3 photo scans left today · 150 extra scans.",
-"150 extra photo scans left."); extra scans are named only while usable or offered, so a person Kd set the scans of never
-sees them as usable. Once both are used and the server offers the pack, "Get 150 more photo scans" (with the store's price once it is read, 21l) under the line,
+"150 extra photo scans left."); extra scans are named only while usable or offered. Once both are used and the server offers the pack, "Get 150 more photo scans" (with the store's price once it is read, 21l) under the line,
 and the shutter, open a box from the bottom: Google Play's own price, what the scans are (used after the day's own, no
 end date, 15 a day in total), Buy, Not now. RevenueCat is started for the person when the box opens, by their store id, as
 the KWAZO Pro page does. After Buy the server reads the purchase (`POST /v1/subscription/check`) and only a count of extra
@@ -426,8 +425,8 @@ taken off it (`kwazo_scans_100` still gives 100, and is never on sale), and a pu
 pack is refunded only when its purchase is nowhere in the record, under any product; one listed under a product the server
 does not know gives nothing, takes nothing back and is logged (`scan_pack.unknown_product`). Each purchase is read by itself: one
 of ours that does not read is logged (`scan_pack.unreadable`), the others are given, and nothing is taken back on that answer. Offered to a member of any
-business whose plan is live (`trialing`, `active`, `past_due`), in any currency, with fewer than 15 scans a day of their own
-and none set by Kd; never on KWAZO Pro or the free plan. `onSale` (`productId`, `scans`) tells the phone what to ask its
+business whose plan is live (`trialing`, `active`, `past_due`), in any currency, with fewer than 15 scans a day of their own;
+never on KWAZO Pro or the free plan. `onSale` (`productId`, `scans`) tells the phone what to ask its
 store for and the number to say, so the phone holds neither; until the store has said its price the camera's button says
 none. A phone from before 21l reads the answer as not read and offers nothing. `STORE_PRICES` (`storePrices.ts`) is the one
 written list of these prices, which both RUNBOOKs are read against, and `priceList.unit.test.ts` holds each to Kd's worst
@@ -459,7 +458,8 @@ and it's tested in §14.
 it in the app, through Google Play or the App Store. KWAZO gives nobody KWAZO Pro, more scans or more features, on either
 phone: Apple's rule 3.1.1 says *"Apps may not use their own mechanisms to unlock content or functionality"*, and only what a
 store's written rule plainly allows is built. So a plan given in RevenueCat's dashboard counts as no purchase
-(`COUNTED_STORES`), and Kd's own numbers of scans and route plans for a person (14a-i) are gone: everybody has what their plan
+(`COUNTED_STORES`); a store's test purchase (a licence tester's, TestFlight's, a store's reviewer's) gives the plan, takes no
+money and is never counted as paying (`subscriptions.sandbox`), and Kd's own numbers of scans and route plans for a person (14a-i) are gone: everybody has what their plan
 gives. Businesses' own codes (§6.2) are not touched by this. The admin page says how each person has the app, counts and
 filters each kind, and lists every change Kd made there from `audit_log` (What you did).
 

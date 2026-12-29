@@ -67,9 +67,10 @@ export type AdminReportsResponse = z.infer<typeof adminReportsResponseSchema>;
 /** Where the next page starts: the last row's sign-up instant in microseconds, and its id. */
 export const adminPeopleCursorSchema = z.string().regex(/^\d{1,17}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
 
-/** How a person has the app (14c; Kd, 2026-12-29): they pay for KWAZO Pro themselves, a business covers them, or neither.
- *  Somebody with both is under each; `free` is nobody else's. */
-export const adminPlanKindSchema = z.enum(["paying", "business", "free"]);
+/** How a person has the app (14c; Kd, 2026-12-29): they pay for KWAZO Pro themselves; they have it by a store's test
+ *  purchase, which takes no money (a tester, a store's reviewer); a business covers them; or none of these. Somebody whom a
+ *  business covers too is under both; `free` is nobody else's. */
+export const adminPlanKindSchema = z.enum(["paying", "test", "business", "free"]);
 export type AdminPlanKind = z.infer<typeof adminPlanKindSchema>;
 
 export const adminPeopleQuerySchema = z
@@ -88,8 +89,9 @@ export const adminPersonSchema = z
     email: z.string().nullable(),
     signedUpAt: z.iso.datetime(),
     lastSeenAt: z.iso.datetime().nullable(),
-    /** The KWAZO Pro they bought themselves, while it is live, as their phone shows it. */
-    own: ownSubscriptionSchema.nullable(),
+    /** The KWAZO Pro they bought themselves, while it is live, as their phone shows it, and whether it is a store's test
+     *  purchase (their phone is not told). */
+    own: ownSubscriptionSchema.extend({ test: z.boolean() }).strict().nullable(),
     /** The gyms whose live plan they get, by name. */
     gyms: z.array(z.string()),
     /** What their plan gives them of each. */
@@ -112,6 +114,7 @@ export const adminPeopleSummarySchema = z
   .object({
     everyone: z.number().int().nonnegative(),
     paying: z.number().int().nonnegative(),
+    test: z.number().int().nonnegative(),
     business: z.number().int().nonnegative(),
     free: z.number().int().nonnegative(),
     aiCostMicro: z.number().int().nonnegative(),

@@ -68,13 +68,16 @@ describe('the admin page words', () => {
   });
 
   it('names the plan: how they pay, at which store and the day it renews or ends; a business; or Free', () => {
-    const pays = (over = {}) => ({ interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z', ...over });
+    const pays = (over = {}) => ({ interval: 'month', from: 'google_play', status: 'active', renews: true, periodEnd: '2027-01-14T10:00:00.000Z', test: false, ...over });
     const cases = [
       [{}, 'Free'],
       [{ own: pays() }, 'Pro, paid monthly on Google Play, renews 14 Jan 2027'],
       [{ own: pays({ interval: 'year', from: 'app_store' }) }, 'Pro, paid yearly on the App Store, renews 14 Jan 2027'],
       [{ own: pays({ from: 'app_store', renews: false }) }, 'Pro, paid monthly on the App Store, ends 14 Jan 2027'],
       [{ own: pays({ status: 'past_due' }) }, 'Pro, paid monthly on Google Play, the last payment failed'],
+      // A store's test purchase takes no money: never "paid", and its few minutes' renewal day is not said.
+      [{ own: pays({ test: true }) }, 'Pro, a test purchase on Google Play'],
+      [{ own: pays({ test: true, from: 'app_store', status: 'past_due' }), gyms: ['Iron Gym'] }, 'Pro, a test purchase on the App Store · Covered by Iron Gym'],
       [{ own: pays({ from: 'elsewhere', periodEnd: null }) }, 'Pro, paid monthly outside the app stores'],
       [{ gyms: ['Asana Studio', 'Iron Gym'] }, 'Covered by Asana Studio, Iron Gym'],
       [{ own: pays(), gyms: ['Asana Studio'] }, 'Pro, paid monthly on Google Play, renews 14 Jan 2027 · Covered by Asana Studio'],

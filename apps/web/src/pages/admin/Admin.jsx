@@ -23,41 +23,51 @@ import '../../components/console/console.css';
 const FIRST_PAGE = 50;
 const asked = (search, plan) => ({ search, ...(plan === null ? {} : { plan }) });
 
-/** The list, asked once the door is open; a refusal because the door shut sends it back to the door. */
+const NOTHING_YET = { loading: true, error: null, people: [], next: null, more: false };
+
+/** The list, asked once the door is open; a refusal because the door shut sends it back to the door. What it holds belongs
+ *  to one search and one filter (`key`): under another, the list starts empty, and a page asked for under the last one is
+ *  dropped when it comes. */
 function usePeople(search, plan, onShut) {
-  const [state, setState] = useState({ loading: true, error: null, people: [], next: null, more: false });
+  const key = `${plan ?? 'everyone'}:${search}`;
+  const [state, setState] = useState({ ...NOTHING_YET, key });
   const [attempt, setAttempt] = useState(0);
   const lastRead = useRef(0);
   useEffect(() => {
     let cancelled = false;
     lastRead.current = Date.now();
-    setState((s) => ({ ...s, loading: true, error: null }));
+    // Read again under the same search and filter, what is there stays while it reads.
+    setState((s) => (s.key === key ? { ...s, loading: true, error: null } : { ...NOTHING_YET, key }));
     adminService
       .people(asked(search, plan))
       .then((page) => {
-        if (!cancelled) setState({ loading: false, error: null, people: page.people, next: page.next, more: false });
+        if (!cancelled) setState({ key, loading: false, error: null, people: page.people, next: page.next, more: false });
       })
       .catch((err) => {
         if (cancelled) return;
         if (isDoorShut(err)) onShut();
-        else setState({ loading: false, error: errorText(err, "We couldn't load the people."), people: [], next: null, more: false });
+        else setState({ key, loading: false, error: errorText(err, "We couldn't load the people."), people: [], next: null, more: false });
       });
     return () => {
       cancelled = true;
     };
-  }, [search, plan, attempt, onShut]);
+  }, [search, plan, key, attempt, onShut]);
+  const here = state.key === key ? state : NOTHING_YET;
   const showMore = async () => {
-    if (state.next === null) return;
-    setState((s) => ({ ...s, more: true }));
+    const { next } = here;
+    if (next === null) return;
+    // Only onto the list it was asked from: the same search and filter, ending where it did.
+    const onto = (change) => setState((s) => (s.key === key && s.next === next ? { ...s, ...change(s) } : s));
+    onto(() => ({ more: true, error: null }));
     try {
-      const page = await adminService.people({ ...asked(search, plan), after: state.next });
-      setState((s) => ({ ...s, people: [...s.people, ...page.people], next: page.next, more: false }));
+      const page = await adminService.people({ ...asked(search, plan), after: next });
+      onto((s) => ({ people: [...s.people, ...page.people], next: page.next, more: false }));
     } catch (err) {
       if (isDoorShut(err)) onShut();
-      else setState((s) => ({ ...s, more: false, error: errorText(err, "We couldn't load more people.") }));
+      else onto(() => ({ more: false, error: errorText(err, "We couldn't load more people.") }));
     }
   };
-  return { ...state, lastRead, reload: () => setAttempt((n) => n + 1), showMore };
+  return { ...here, lastRead, reload: () => setAttempt((n) => n + 1), showMore };
 }
 
 function People({ onShut }) {
@@ -95,7 +105,7 @@ function People({ onShut }) {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div role="group" aria-label="Show people by plan" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {PLAN_FILTERS.map((f) => (
+                {PLAN_FILTERS.filter((f) => !f.onlyWithSome || plan === f.plan || summary.data?.[f.count] > 0).map((f) => (
                   <button
                     key={f.label}
                     type="button"
@@ -303,7 +313,7 @@ export default function Admin() {
 
   return (
     <div className={`c-console t-${look}`}>
-      <main className="c-page" style={{ maxWidth: 1240, margin: '0 auto' }}>
+      <main className="c-page c-admin" style={{ maxWidth: 1240, margin: '0 auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <h1 className="c-h1" style={{ margin: 0 }}>Admin</h1>
           {door !== null && door !== 'none' && door.open && door.openUntil ? (

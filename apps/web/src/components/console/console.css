@@ -4052,6 +4052,8 @@ button.c-ov-money-who {
 .c-board-grid .c-tag { white-space: normal; max-width: 100%; }
 /* Column names on the Leaderboard are words a person reads: 14 px, as every other word (V9b). */
 .c-com .c-th { font-size: 14px; line-height: 20px; }
+/* Kd's admin page: its tables' column names are words he reads (14c). */
+.c-admin .c-th { font-size: 14px; line-height: 20px; }
 /* The question before moving people between teams, in that bar: never more than half the window; its names
    scroll inside it. */
 .c-chl-ask { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }

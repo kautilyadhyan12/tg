@@ -650,7 +650,7 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "Email address.",
             "Account registration or sign-up date.",
             "Most recent visit or activity.",
-            "Subscription or plan information, including the store a plan was bought from, whether it renews, and the date it renews or ends.",
+            "Subscription or plan information.",
             "Time spent using the Application.",
             "Meal-scanning and route-planning usage, and the daily limits that apply to them.",
             "The cost to KWAZO of each user's meal scans and route plans.",
@@ -658,7 +658,6 @@ export function privacyPolicy(facts: LegalFacts = LEGAL_FACTS): LegalDocument {
             "The businesses they belong to.",
             "Their device's time zone.",
           ),
-          p("KWAZO keeps a record of each change its personnel make on that page, with the date it was made."),
           p("The administration page does not include the content of what a user records, such as:"),
           list(
             "Responses to health-related screening questions.",

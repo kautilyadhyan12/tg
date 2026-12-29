@@ -18,8 +18,10 @@ export const dateTimeWords = (iso) => (iso === null ? 'Not recorded' : `${day.fo
 
 const STORE = { google_play: 'on Google Play', app_store: 'on the App Store', elsewhere: 'outside the app stores' };
 
-/** The KWAZO Pro they bought: how they pay, where, and the day it renews or ends (14c). */
+/** The KWAZO Pro they bought: how they pay, where, and the day it renews or ends (14c). A store's test purchase takes no
+ *  money, so it is never "paid" (its round one's H1). */
 function ownWords(own) {
+  if (own.test) return `Pro, a test purchase ${STORE[own.from]}`;
   const on = own.periodEnd === null ? null : dateWords(own.periodEnd);
   const paid = `Pro, paid ${own.interval === 'year' ? 'yearly' : 'monthly'} ${STORE[own.from]}`;
   if (own.status === 'past_due') return `${paid}, the last payment failed`;
@@ -38,6 +40,8 @@ export function planWords(person) {
 export const PLAN_FILTERS = [
   { plan: null, count: 'everyone', label: 'Everyone', nobody: 'Nobody has signed up yet.' },
   { plan: 'paying', count: 'paying', label: 'Paying', nobody: 'Nobody pays for KWAZO Pro yet.' },
+  // Shown once there is one: testers and the stores' reviewers, whose test purchases take no money.
+  { plan: 'test', count: 'test', label: 'Test purchases', nobody: 'Nobody has KWAZO Pro by a test purchase.', onlyWithSome: true },
   { plan: 'business', count: 'business', label: 'Covered by a business', nobody: 'Nobody is covered by a business yet.' },
   { plan: 'free', count: 'free', label: 'Free', nobody: 'Nobody is on the free plan.' },
 ];

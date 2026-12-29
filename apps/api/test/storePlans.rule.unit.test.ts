@@ -251,7 +251,7 @@ function several(entitled: string, subs: Record<string, { store: string; ends: n
 // KWAZO Pro by buying it in the app, and no other way (Kd, 2026-12-29).
 describe("WORST THING: only a store that counts gives KWAZO Pro", () => {
   const plan = (r: Reading) => (r.kind === "plan" ? r.plan : null);
-  const live = { status: "active" as const, planCode: "pro_us_m", periodEnd: new Date(NOW + 5 * DAY), cancelAtPeriodEnd: false, answeredAt: new Date(NOW - DAY) };
+  const live = { status: "active" as const, planCode: "pro_us_m", periodEnd: new Date(NOW + 5 * DAY), cancelAtPeriodEnd: false, sandbox: false, answeredAt: new Date(NOW - DAY) };
   const kindOf = (d: ReturnType<typeof decideStoreRow>) => (d.kind === "ignore" ? `ignore:${d.reason}` : `${d.kind}:${d.event}`);
 
   it.each([
@@ -455,7 +455,7 @@ describe("WORST THING (41l): the App Store's plans count only as the App Store s
       kwazo_pro_yearly: { store: "app_store", ends: NOW + 365 * DAY },
     });
     expect(plan(readStorePlan(customer))).toMatchObject({ planCode: "pro_us_y", status: "active", store: "app_store" });
-    const live = { status: "active" as const, planCode: "pro_us_m", periodEnd: new Date(NOW - 1000), cancelAtPeriodEnd: false, answeredAt: new Date(NOW - DAY) };
+    const live = { status: "active" as const, planCode: "pro_us_m", periodEnd: new Date(NOW - 1000), cancelAtPeriodEnd: false, sandbox: false, answeredAt: new Date(NOW - DAY) };
     expect(decideStoreRow({ row: live, reading: readStorePlan(customer), otherLive: false })).toMatchObject({ kind: "update", event: "plan_changed" });
   });
 
@@ -482,6 +482,7 @@ describe("what is written", () => {
     planCode: "pro_us_m",
     periodEnd: T(NOW + 20 * DAY),
     cancelAtPeriodEnd: false,
+    sandbox: false,
     answeredAt: T(NOW - DAY),
     ...over,
   });
@@ -544,7 +545,22 @@ describe("what is written", () => {
       cancelAtPeriodEnd: true,
       answeredAt: T(NOW),
       store: "play_store",
+      sandbox: false,
     });
+  });
+
+  it("a store's test purchase is kept as one, on a first purchase, on a later one of either kind, and through an ending", () => {
+    const testOf = (d: ReturnType<typeof decide>) => (d.kind === "update" ? d.to.sandbox : d.kind === "insert" ? d.plan.sandbox : d.reason);
+    const test = read(answer("kwazo_pro:monthly", { is_sandbox: true }));
+    const real = read(answer("kwazo_pro:monthly", { is_sandbox: false }));
+    expect(testOf(decide(null, test))).toBe(true);
+    expect(testOf(decide(null, real))).toBe(false);
+    // The same plan to the same day, a test before and real now, or the other way: written, never passed over as unchanged.
+    expect(testOf(decide(row({ sandbox: true }), real))).toBe(false);
+    expect(testOf(decide(row({ sandbox: false }), test))).toBe(true);
+    expect(testOf(decide(row({ sandbox: true }), test))).toBe("unchanged");
+    // Ended with no purchase left to say: the row keeps what it was.
+    expect(testOf(decide(row({ sandbox: true }), read(answer(null))))).toBeNull();
   });
 
   it("the store that sold it is written only when it counts, and an ending keeps the row's", () => {

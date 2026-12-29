@@ -98,10 +98,11 @@ export async function readStoreRow(sql: SqlOrTx, userId: string): Promise<StoreR
       code: string;
       current_period_end: Date | null;
       cancel_at_period_end: boolean;
+      sandbox: boolean;
       provider_updated_at: Date | null;
     }[]
   >`
-    SELECT s.id, s.status, p.code, s.current_period_end, s.cancel_at_period_end, s.provider_updated_at
+    SELECT s.id, s.status, p.code, s.current_period_end, s.cancel_at_period_end, s.sandbox, s.provider_updated_at
     FROM subscriptions s JOIN plans p ON p.id = s.plan_id
     WHERE s.owner_type = 'user' AND s.owner_id = ${userId} AND s.provider = 'revenuecat'
     ORDER BY s.created_at DESC, s.id
@@ -114,6 +115,7 @@ export async function readStoreRow(sql: SqlOrTx, userId: string): Promise<StoreR
     planCode: row.code,
     periodEnd: row.current_period_end,
     cancelAtPeriodEnd: row.cancel_at_period_end,
+    sandbox: row.sandbox,
     answeredAt: row.provider_updated_at,
   };
 }
@@ -152,11 +154,11 @@ export async function insertStoreRow(
   const rows = await tx<{ id: string }[]>`
     INSERT INTO subscriptions
       (owner_type, owner_id, plan_id, status, current_period_end, cancel_at_period_end,
-       provider, provider_ref, provider_updated_at, past_due_since, store)
+       provider, provider_ref, provider_updated_at, past_due_since, store, sandbox)
     VALUES
       ('user', ${input.userId}, ${await planId(tx, plan.planCode)}, ${plan.status}, ${plan.periodEnd},
        ${plan.cancelAtPeriodEnd}, 'revenuecat', ${input.recordId}, ${plan.answeredAt},
-       ${plan.status === "past_due" ? input.now : null}, ${countedStoreOf(plan.store)})
+       ${plan.status === "past_due" ? input.now : null}, ${countedStoreOf(plan.store)}, ${plan.sandbox})
     RETURNING id`;
   const id = rows[0]?.id;
   if (id === undefined) throw new Error("the store plan row was not written");
@@ -181,6 +183,7 @@ export async function updateStoreRow(
       cancel_at_period_end = ${to.cancelAtPeriodEnd},
       provider_updated_at = ${to.answeredAt},
       store = COALESCE(${to.store}::text, store),
+      sandbox = COALESCE(${to.sandbox}::boolean, sandbox),
       past_due_since = CASE
         WHEN ${to.status} = 'past_due' THEN COALESCE(past_due_since, ${input.now})
         WHEN ${to.status} = 'expired' THEN past_due_since
