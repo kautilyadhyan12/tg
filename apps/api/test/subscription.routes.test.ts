@@ -293,10 +293,13 @@ d("a person's own subscription on the phone (real Postgres, RevenueCat's answers
     expect((await check(maya.access)).view.own).toMatchObject({ status: "past_due", renews: true });
   });
 
-  it("Kd's own gift is a gift: nothing to manage, and it does not renew", async () => {
+  it("a plan given in RevenueCat's dashboard gives nothing: she is free, on her phone and at every check (14c)", async () => {
     const maya = await signedIn("Maya");
     pays(maya.id, "rc_promo_pro_yearly", { store: "promotional" });
-    expect((await check(maya.access)).view.own).toMatchObject({ interval: "year", from: "gift", renews: false });
+    expect((await check(maya.access)).view.own).toBeNull();
+    expect(await sql`SELECT 1 FROM subscriptions WHERE owner_id = ${maya.id}`).toHaveLength(0);
+    const me = await inject({ url: "/v1/entitlements/me", access: maya.access });
+    expect(me.json<{ source: string; entitlements: { pro_features: boolean } }>()).toMatchObject({ source: "free", entitlements: { pro_features: false } });
   });
 
   it("names the businesses that give the person the app, and only theirs", async () => {

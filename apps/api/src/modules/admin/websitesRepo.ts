@@ -63,9 +63,17 @@ export async function openReports(sql: SqlOrTx, limit: number): Promise<ReportRo
     LIMIT ${limit}`;
 }
 
-/** Marks a report done; false where it was done already or is not there. */
-export async function markReportDone(sql: SqlOrTx, reportId: string): Promise<boolean> {
-  const rows = await sql<{ id: string }[]>`UPDATE website_reports SET handled_at = now() WHERE id = ${reportId} AND handled_at IS NULL RETURNING id`;
+/** Marks a report done, with its note for the admin's own list of changes (14c); false where it was done already or is not
+ *  there. The note names the business as its target only, never in `gym_id`: the business's own log must not show that
+ *  somebody reported its website. */
+export async function markReportDone(sql: SqlOrTx, reportId: string, adminId: string): Promise<boolean> {
+  const rows = await sql<{ one: number }[]>`
+    WITH done AS (
+      UPDATE website_reports SET handled_at = now() WHERE id = ${reportId} AND handled_at IS NULL RETURNING gym_id
+    )
+    INSERT INTO audit_log (actor_user_id, action, target_type, target_id)
+    SELECT ${adminId}, 'admin.website_report_done', 'gym', done.gym_id::text FROM done
+    RETURNING 1 AS one`;
   return rows.length > 0;
 }
 

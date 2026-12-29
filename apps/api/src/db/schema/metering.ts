@@ -45,9 +45,9 @@ export const apiCostEvents = pgTable(
   (t) => [index("api_cost_events_gym_at_idx").on(t.gymId, t.at), index("api_cost_events_user_at_idx").on(t.userId, t.at)],
 );
 
-/** Kd's own number of meal scans or route plans a day for one person, set on the admin page
- *  (ROADMAP Stage 2 item 14a-i, migration 0226). It replaces the plan's number, higher or lower,
- *  until he takes it back; a row with neither number is deleted. */
+/** EMPTY, AND READ BY NOTHING since migration 0303 (ROADMAP Stage 2 item 14c; Kd, 2026-12-29: everybody has what their plan
+ *  gives): Kd's own numbers of meal scans and route plans a day (0226). It is here only because the version of the server
+ *  before 0303 reads it during an update; 14d's migration drops it, and with it its lines in `privacy/`. */
 export const usageLimits = pgTable(
   "usage_limits",
   {

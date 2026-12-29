@@ -28,8 +28,7 @@ export const STORE_PLAN_PRODUCTS = {
   ]),
 } as const;
 
-/** The plan a store's product is: one that store sells, or Kd's gift from RevenueCat's dashboard; null
- *  for anything else, whatever its name. `basePlan`: Google Play's base plan, which RevenueCat's messages
+/** The plan a store's product is, one that store sells; null for anything else, whatever its name. `basePlan`: Google Play's base plan, which RevenueCat's messages
  *  join to the product ("premium_sub:p1m") and its answer sends apart ("the identifier without the suffix
  *  (e.g. premium_sub), and the plan is returned separately in product_plan_identifier (e.g. p1m)", its event
  *  fields page, read 2026-12-25). The answer is what the server reads, so a Google purchase read without it
@@ -37,18 +36,7 @@ export const STORE_PLAN_PRODUCTS = {
 export function storePlanCode(store: string | null | undefined, productId: string, basePlan?: string | null): StorePlanCode | null {
   if (store === "play_store") return STORE_PLAN_PRODUCTS.play_store.get(basePlan === null || basePlan === undefined ? productId : `${productId}:${basePlan}`) ?? null;
   if (store === "app_store") return STORE_PLAN_PRODUCTS.app_store.get(productId) ?? null;
-  if (store === "promotional") return promotionalPlanCode(productId);
   return null;
-}
-
-/** A plan Kd gives from RevenueCat's dashboard (a "promotional" grant, named
- *  `rc_promo_<entitlement>_<duration>`): a year's or longer counts as the yearly plan, any shorter
- *  one as the monthly. A lifetime grant has no end and grants nothing here. */
-export function promotionalPlanCode(productId: string): StorePlanCode | null {
-  const match = /^rc_promo_pro_([a-z_]+)$/.exec(productId);
-  const duration = match?.[1];
-  if (duration === undefined || duration === "lifetime") return null;
-  return duration === "yearly" ? "pro_us_y" : "pro_us_m";
 }
 
 /** The id a person is known by at RevenueCat: their own store id, a random one the server makes for this alone

@@ -1,12 +1,13 @@
 import {
+  adminChangesResponseSchema,
   adminDayResponseSchema,
   adminDoorStateSchema,
   adminPageResponseSchema,
   adminPagesResponseSchema,
   adminReportsResponseSchema,
   adminPeopleResponseSchema,
+  adminPeopleSummarySchema,
   adminPersonDaysResponseSchema,
-  adminSetLimitsResponseSchema,
   adminTakeDownResponseSchema,
 } from '@app/shared';
 import authApi from './authApi';
@@ -59,14 +60,23 @@ export const adminService = {
   putBack: async (gymId) =>
     read(adminPageResponseSchema, (await authApi.post(`/v1/admin/websites/${encodeURIComponent(gymId)}/put-back`)).data, 'the business website'),
 
-  /** One page of the people using the app; `after` is the last page's `next`. */
-  people: async ({ search = '', after = null } = {}) => {
+  /** One page of the people using the app, all of them or those who have it one way (`plan`, 14c); `after` is the last
+   *  page's `next`. */
+  people: async ({ search = '', plan = null, after = null } = {}) => {
     const params = {};
     if (search.trim() !== '') params.search = search.trim();
+    if (plan !== null) params.plan = plan;
     if (after !== null) params.after = after;
     const res = await authApi.get('/v1/admin/people', { params });
     return read(adminPeopleResponseSchema, res.data, 'the people list');
   },
+
+  /** How many people have the app each way, and what AI has cost this month in the admin's own zone (14c). */
+  peopleSummary: async ({ zone }) => read(adminPeopleSummarySchema, (await authApi.get('/v1/admin/people/summary', { params: { zone } })).data, 'the counts'),
+
+  /** What you did, newest first; `before` is the last page's `next` (14c). */
+  changes: async ({ before = null } = {}) =>
+    read(adminChangesResponseSchema, (await authApi.get('/v1/admin/changes', { params: before === null ? {} : { before } })).data, 'what you did'),
 
   /** One person's days, 30 at a time (14a-ii); `before` is the last page's `next`. `zone` is the
    *  admin's own, for a person whose phone has sent none. */
@@ -84,12 +94,6 @@ export const adminService = {
     if (from > 0) params.from = String(from);
     const res = await authApi.get(`/v1/admin/days/${encodeURIComponent(day)}`, { params });
     return read(adminDayResponseSchema, res.data, 'the day');
-  },
-
-  /** Sets one feature's number a day for these people, or with `perDay` null takes it back. */
-  setLimits: async ({ userIds, feature, perDay }) => {
-    const res = await authApi.put('/v1/admin/limits', { userIds, feature, perDay });
-    return read(adminSetLimitsResponseSchema, res.data, 'setting the numbers');
   },
 };
 
