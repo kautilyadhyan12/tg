@@ -5,6 +5,7 @@
 // discount the person did not pick.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { linesOf, pickLine } from '../../test-pickers';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const svc = {
@@ -128,15 +129,17 @@ const discounts = () => {
   showTab('Discounts');
   return screen.getByRole('region', { name: 'Discounts' });
 };
+const DISCOUNT_WORDS = { 'd-summer': /^Summer sale/, 'd-two': /^Two off/ };
 /** "Add a product" is a press on the product's tile on the till; anything else is a box in the sale. */
 const pick = (label, value) => {
+  if (label === 'Discount') return pickLine(label, DISCOUNT_WORDS[value], within(newSale()));
   if (label !== 'Add a product') return fireEvent.change(within(newSale()).getByLabelText(label), { target: { value } });
   showTab('Register');
   return fireEvent.click(within(screen.getByRole('list', { name: 'Products to add' })).getAllByRole('button').find((b) => b.dataset.product === value));
 };
 const takeButton = () => within(newSale()).getByRole('button', { name: /^Take payment/ });
 const summary = () => within(newSale()).getByTestId('sale-summary').textContent;
-const options = (label) => [...within(newSale()).getByLabelText(label).querySelectorAll('option')].map((o) => o.textContent);
+const options = (label) => linesOf(label, within(newSale()));
 
 beforeEach(() => {
   resetConsoleOrgs();
@@ -220,7 +223,7 @@ describe('a sale with a discount', () => {
     pick('Add a product', 'p-towel');
     const [onWater, onTowel] = within(newSale()).getAllByLabelText('Discount');
     expect([onWater.value, onTowel.value]).toEqual(['d-summer', '']);
-    expect(Array.from(onTowel.options).map((o) => o.value)).toEqual(['', 'd-staff', 'd-summer', 'd-towels']);
+    expect(linesOf('Discount', within(onTowel.closest('.c-field')))).toEqual(['No discount', 'Staff · $1.00 off', 'Summer sale · 20% off · code SUMMER20', 'Towels only · 10% off · code TOWEL']);
     fireEvent.click(within(newSale()).getByRole('button', { name: 'Remove Towel' }));
     expect(within(newSale()).getAllByLabelText('Discount').map((d) => d.value)).toEqual(['d-summer']);
   });
@@ -258,6 +261,23 @@ describe('a sale with a discount', () => {
 });
 
 describe('the Discounts list', () => {
+  it.each(['1.5', '-5', '0', '1e1', ''])('a usage limit typed as %j is refused, and nothing is added (33c-ii)', async (typed) => {
+    svc.get.mockResolvedValue(page());
+    open();
+    await screen.findByRole('tab', { name: /^Discounts/ });
+    fireEvent.click(within(discounts()).getByRole('button', { name: /^Add (a|your first) discount/ }));
+    const form = screen.getByRole('form', { name: 'Add a discount' });
+    fireEvent.change(within(form).getByLabelText('Discount name'), { target: { value: 'Members week' } });
+    fireEvent.change(within(form).getByLabelText('Percentage off', { selector: 'input[inputmode]' }), { target: { value: '10' } });
+    fireEvent.click(within(form).getByLabelText('Limit how many times it can be used in total'));
+    fireEvent.change(within(form).getByLabelText('Usage limit'), { target: { value: '25' } });
+    fireEvent.change(within(form).getByLabelText('Usage limit'), { target: { value: typed } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add discount' }));
+    expect(within(form).getByLabelText('Usage limit').value).toBe(typed);
+    expect(within(form).getByLabelText('Usage limit').getAttribute('aria-invalid')).toBe('true');
+    expect(svc.addDiscount).not.toHaveBeenCalled();
+  });
+
   it('lists each discount with what it is, and adds one from the form', async () => {
     svc.get.mockResolvedValue(page({ discounts: [discount({ startsOn: '2026-06-01', endsOn: '2026-12-31', maxUses: 100, uses: 3 }), TOWELS, discount({ id: 'd-old', name: 'Spring', code: null, endsOn: '2026-04-30' })] }));
     open();
@@ -545,7 +565,7 @@ describe('Discounts in the third look (V4a-iii)', () => {
     expect(box.getByLabelText('Discount name').value).toBe('Towels only');
     expect(box.getByLabelText('Promo code (optional)').value).toBe('TOWEL');
     // The discount type is two choices, the picked one lit.
-    expect(box.getByLabelText('Percentage off', { selector: 'input[type="radio"]' }).closest('label').className).toContain('c-choice-on');
+    expect(box.getByLabelText('Percentage off', { selector: 'input[type="radio"]' }).closest('label').className).toContain('c-pickcard-on');
     fireEvent.change(box.getByLabelText('Discount name'), { target: { value: 'Towels only' } });
     fireEvent.click(box.getByRole('button', { name: 'Save discount' }));
     await waitFor(() => expect(svc.changeDiscount).toHaveBeenCalledTimes(1));

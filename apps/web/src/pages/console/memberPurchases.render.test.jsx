@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { fireEvent } from '@testing-library/react';
+import { pickLine } from '../../test-pickers';
 
 const svc = { purchases: vi.fn(), refundSale: vi.fn(), voidSaleRefund: vi.fn() };
 vi.mock('../../api/registerApi', () => ({ registerService: svc }));
@@ -107,7 +108,7 @@ describe("refund a sale from the person's page (18p)", () => {
     // It opens in the middle of the screen, over the page (V4a-ii).
     const form = within(screen.getByTestId("sale-refund-middle")).getByTestId("sale-refund-form");
     expect(box.contains(form)).toBe(false);
-    fireEvent.change(within(form).getByLabelText("Why it was refunded"), { target: { value: "charged_too_much" } });
+    pickLine('Why it was refunded', 'Charged too much', within(form));
     svc.purchases.mockResolvedValue({ sales: [sale({ canUndo: false, canRefund: false, refundedMinor: 431, refunds: [] })], notShown: 0 });
     fireEvent.click(within(form).getByRole("button", { name: "Note refund" }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledWith("g1", "s1", { requestKey: expect.any(String), amountMinor: 431, method: "cash", reason: "charged_too_much", restock: 0 }));
@@ -125,7 +126,7 @@ describe("refund a sale from the person's page (18p)", () => {
     fireEvent.click(within(box).getByRole("button", { name: "More for the sale of 2 × Water" }));
     fireEvent.click(within(box).getByRole("menuitem", { name: /^Refund sale/ }));
     const form = screen.getByTestId("sale-refund-form");
-    fireEvent.change(within(form).getByLabelText("Why it was refunded"), { target: { value: "charged_too_much" } });
+    pickLine('Why it was refunded', 'Charged too much', within(form));
     fireEvent.click(within(form).getByRole("button", { name: "Note refund" }));
     await waitFor(() => expect(svc.refundSale).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(document, { key: "Escape" });
