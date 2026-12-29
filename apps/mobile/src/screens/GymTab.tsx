@@ -161,6 +161,7 @@ export function GymScreen() {
 
   const readMine = useCallback(async () => {
     const number = startRead();
+    const read = session.readNumber();
     const answer = await session.signedIn({ method: "GET", path: "/v1/orgs/mine" }, myOrgsResponseSchema);
     if (!live.current) return;
     setMine(answer.kind === "ok" ? answer : { kind: "failed" });
@@ -169,7 +170,7 @@ export function GymScreen() {
       setKinds(kinds);
       // Each place's count of new messages, kept where it can lose no newer one an Inbox said.
       placesRead(number, answer.data.orgs);
-      await session.keepBelongs(kinds.length > 0);
+      await session.keepBelongs(kinds.length > 0, read);
     }
   }, [session, setKinds, startRead, placesRead]);
 

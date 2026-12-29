@@ -1,19 +1,19 @@
 // What only KWAZO Pro has, as a free person sees it (ROADMAP Stage 5 21e-iii; Kd's drawing of 2026-12-14,
-// reviews/21e-iii-drawing): a look of the thing, from one fixed example marked EXAMPLE, fading into its own box's
-// ground, and over the fade KWAZO Pro, one line from Kd's own list of what it gives, and See KWAZO Pro, which opens the
-// KWAZO Pro page. Only that box; the rest of the page is as it always is. The example is never the person's own
-// numbers, and a screen reader hears only KWAZO Pro, the line and the button.
+// reviews/21e-iii-drawing): a look of the thing, from one fixed example, fading into its own box's ground, and over the
+// fade KWAZO Pro, one line from Kd's own list of what it gives, and See KWAZO Pro, which opens the KWAZO Pro page. Only
+// that box; the rest of the page is as it always is. The example is never the person's own numbers, and since it no longer
+// says EXAMPLE (21o; Kd, 2026-12-29) it shows none that could be read as theirs. A screen reader hears only KWAZO Pro, the
+// line and the button.
 import type { ReactNode } from "react";
 import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "../../look/Button";
-import { colours, raisedShade, sizes } from "../../look/colours";
+import { colours, raisedShade } from "../../look/colours";
 import { Icon } from "../../look/Icon";
 import { Txt } from "../../look/Txt";
 import { useProState, type ProNow } from "./ProState";
 
 /** The button's words: the same as Settings' Subscription part. */
 export const SEE_PRO = "See KWAZO Pro";
-export const EXAMPLE_WORD = "Example";
 
 /** The line under KWAZO Pro in each place, from Kd's own list on the KWAZO Pro page (rulings/2026-12-13-21e-ii.md). */
 export const PRO_LINES = {
@@ -54,8 +54,6 @@ export function ProTeaser({
   ground,
   peek = 150,
   inset = 0,
-  exampleTop = 0,
-  mark = true,
 }: {
   place: TeaserPlace;
   /** The look: one fixed example, the same for everybody. */
@@ -66,10 +64,6 @@ export function ProTeaser({
   peek?: number;
   /** The box's padding at each side, so the fade reaches the box's edges. */
   inset?: number;
-  /** How far down the EXAMPLE mark sits: under a picture at the look's top right, never on it. */
-  exampleTop?: number;
-  /** False: the box draws `ExampleMark` itself, in its title row. */
-  mark?: boolean;
 }) {
   const { open } = useProState();
   const strip = Math.max(PixelRatio.roundToNearestPixel((peek * FADE_SHARE) / STRIPS.length), 1 / PixelRatio.get());
@@ -85,7 +79,6 @@ export function ProTeaser({
             <View key={i} style={[styles.strip, ground, { top: i * strip, height: strip, opacity: (i + 1) / STRIPS.length }]} />
           ))}
         </View>
-        {mark ? <ExampleMark style={[styles.markAt, { top: exampleTop, right: inset }]} /> : null}
       </View>
       <View style={styles.pro}>
         <View style={styles.head}>
@@ -101,31 +94,10 @@ export function ProTeaser({
   );
 }
 
-/** EXAMPLE, over a look made from the example: never read out, as the look is not. */
-export function ExampleMark({ style }: { style?: StyleProp<ViewStyle> }) {
-  return (
-    <View style={[styles.example, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Txt kind="tiny" colour="textSoft" style={styles.exampleWords}>
-        {EXAMPLE_WORD.toUpperCase()}
-      </Txt>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   look: { overflow: "hidden" },
   fade: { position: "absolute" },
   strip: { position: "absolute", left: 0, right: 0 },
-  markAt: { position: "absolute" },
-  example: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: sizes.round,
-    borderWidth: 1,
-    borderColor: colours.lineStrong,
-    backgroundColor: colours.overWords,
-  },
-  exampleWords: { letterSpacing: 1.2, fontSize: 12 },
   pro: { alignItems: "center", gap: 6, marginTop: -18, paddingBottom: 4 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   line: { textAlign: "center", color: colours.textSoft },

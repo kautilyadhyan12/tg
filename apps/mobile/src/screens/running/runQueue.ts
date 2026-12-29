@@ -31,6 +31,8 @@ export interface RunOutboxView {
   failing: string[];
   /** Runs the server took since the app opened, as it saved them, newest first. */
   saved: SavedRun[];
+  /** Runs the server answered were deleted while they waited (from another phone), since the app opened. */
+  deleted: string[];
   refused: RefusedRun[];
   /** Bumped each time the server took a run, so lists of runs are read again. */
   sent: number;
@@ -131,7 +133,7 @@ export function readRunFile(text: string): { waiting: SaveRunRequest[]; refused:
 }
 
 export function createRunOutbox(store: TextStore, send: RunSender, now: () => number = Date.now): RunOutbox {
-  let view: RunOutboxView = { waiting: [], failing: [], saved: [], refused: [], sent: 0, unsaved: false, ready: false };
+  let view: RunOutboxView = { waiting: [], failing: [], saved: [], deleted: [], refused: [], sent: 0, unsaved: false, ready: false };
   const listeners = new Set<() => void>();
   const life = { stopped: false };
   // Read through a function: the outbox may be stopped while a send is away.
@@ -213,7 +215,8 @@ export function createRunOutbox(store: TextStore, send: RunSender, now: () => nu
       } else if (result.kind === "deleted" || result.kind === "kept") {
         // Deleted while it waited, or on the server in words the app cannot read: let go, never said to be
         // refused; lists of runs read again.
-        set({ ...view, waiting, failing, saved: view.saved.filter((r) => r.id !== next.runId), sent: view.sent + 1 });
+        const deleted = result.kind === "deleted" ? [...view.deleted, next.runId] : view.deleted;
+        set({ ...view, waiting, failing, saved: view.saved.filter((r) => r.id !== next.runId), deleted, sent: view.sent + 1 });
       } else {
         const message = result.kind === "refused" ? result.message : REFUSED_WORDS;
         set({ ...view, waiting, failing, refused: [...view.refused, { runId: next.runId, name: next.name, message, run: next }] });

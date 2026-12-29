@@ -28,9 +28,10 @@ export interface PictureBody {
  *  the page under the words. A picture sent with no points (its lines read wrong on the laptop) is shown with none.
  *  The form report shows the same picture (65i-c): `calm`, the lines and rings alone, with no corners and no gold dots, as drawn; `room`,
  *  its own wall and floor run on to the band's edges, in place of the page's black, since its band is too short for a tall picture to
- *  fill; `over`, what it lays on the body, told where the body lies. */
-export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFoot, calm = false, room, over }: { uri: string; tracked: Tracked; width: number; height: number; clearTop: number; clearFoot: number; calm?: boolean; room?: Room | null; over?: (on: PictureBody) => ReactNode }) {
-  const points = tracked.points;
+ *  fill; `over`, what it lays on the body, told where the body lies. `uri` null: the picture has not come yet, and its room stands
+ *  alone, with no lines of a body nobody sees (21o). */
+export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFoot, calm = false, room, over }: { uri: string | null; tracked: Tracked; width: number; height: number; clearTop: number; clearFoot: number; calm?: boolean; room?: Room | null; over?: (on: PictureBody) => ReactNode }) {
+  const points = uri === null ? null : tracked.points;
   const inPicture = points === null ? null : bodyShapes(points, BODY_RULES, ([x, y]) => [x * tracked.width, y * tracked.height]);
   const nose = points?.[BODY_RULES.nose] ?? null;
   const place = stillPlace({ width, height, clearTop, clearFoot }, tracked, inPicture?.box ?? null, nose === null ? null : nose[0] * tracked.width);
@@ -43,7 +44,7 @@ export function QuestionPicture({ uri, tracked, width, height, clearTop, clearFo
     <View testID="camera-ask-picture" style={[styles.band, { width, height }]}>
       {inRoom ? <RoomRound room={room} top={place.top} line={place.top + (place.height * (room.floor?.at ?? tracked.height)) / tracked.height} /> : null}
       {/* Told its exact size and place: an Image laid out by its four edges alone keeps its own size on Android. */}
-      <Image source={{ uri }} style={{ position: "absolute", left: place.left, top: place.top, width: place.width, height: place.height }} accessible={false} />
+      {uri === null ? null : <Image source={{ uri }} style={{ position: "absolute", left: place.left, top: place.top, width: place.width, height: place.height }} accessible={false} />}
       {place.top > 0.5 && !inRoom ? (
         <View testID="camera-ask-top" style={[styles.across, { top: place.top, height: soft, experimental_backgroundImage: `linear-gradient(to bottom, ${colours.page}, ${colours.cameraShadeClear})` }]} />
       ) : null}

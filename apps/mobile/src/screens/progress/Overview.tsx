@@ -7,8 +7,8 @@ import { Rise } from "../../look/Motion";
 import { fonts, Txt, WHOLE_LETTERS } from "../../look/Txt";
 import { useZoneSaved } from "../../session/TimeZoneSync";
 import { useRead } from "../dashboard/useRead";
-import { EXAMPLE_PREDICTIONS } from "../pro/proExamples";
-import { ExampleMark, GROUND, ProTeaser, holdsRead, useProNow } from "../pro/ProTeaser";
+import { EXAMPLE_FORECAST } from "../pro/proExamples";
+import { GROUND, ProTeaser, holdsRead, useProNow } from "../pro/ProTeaser";
 import { ForecastDays } from "./charts";
 import { BandBox, BehindBox, BoxTitle, ReadOr, RingSign } from "./parts";
 import { bestTimeMini, forecastMini, plateauMini, predictionsFrom, weekGoalMini, type Mini } from "./predictionWords";
@@ -41,13 +41,13 @@ export function Overview() {
               icon="sparkles"
               colour="orangeLight"
               title="Predictions"
-              side={free ? <ExampleMark /> : predictions.read.kind === "ok" ? <Txt kind="tiny">{predictionsFrom(predictions.read.data.workouts)}</Txt> : undefined}
+              side={!free && predictions.read.kind === "ok" ? <Txt kind="tiny">{predictionsFrom(predictions.read.data.workouts)}</Txt> : undefined}
             />
           }
         >
           {free ? (
-            <ProTeaser place="predictions" ground={GROUND.box} inset={16} peek={170} mark={false}>
-              <PredictionGrid p={EXAMPLE_PREDICTIONS} />
+            <ProTeaser place="predictions" ground={GROUND.box} inset={16} peek={170}>
+              <ExamplePredictions />
             </ProTeaser>
           ) : (
             <ReadOr read={predictions.read} again={predictions.again} what="Predictions">
@@ -86,6 +86,36 @@ function PredictionGrid({ p }: { p: ProgressPredictions }) {
       <MiniCard title="Weekly goal" mini={goal} wide>
         {goal.steps === null ? null : <Steps done={goal.steps.done} of={goal.steps.of} />}
       </MiniCard>
+    </View>
+  );
+}
+
+/** The predictions' look under KWAZO Pro (21e-iii): each box by its name, with grey lines where its words go. A guess at the
+ *  person's calories or best time of day, made up, would read as theirs (21o). */
+function ExamplePredictions() {
+  return (
+    <View style={styles.grid}>
+      <BlankCard title="Next 7 days">
+        <ForecastDays days={EXAMPLE_FORECAST} />
+      </BlankCard>
+      <BlankCard title="Best time" icon="sun" />
+      <BlankCard title="Plateau detector" wide />
+      <BlankCard title="Weekly goal" wide />
+    </View>
+  );
+}
+
+function BlankCard({ title, icon, wide = false, children }: { title: string; icon?: IconName; wide?: boolean; children?: ReactNode }) {
+  return (
+    <View style={[styles.mini, wide ? styles.miniWide : null]}>
+      <Txt kind="tiny" style={styles.miniTitle}>
+        {title}
+      </Txt>
+      <View style={[styles.valueRow, styles.blankRow]}>
+        {icon === undefined ? null : <Icon name={icon} size={20} colour="orangeLight" />}
+        <View style={styles.blankValue} />
+      </View>
+      {children ?? <View style={styles.blankLine} />}
     </View>
   );
 }
@@ -181,6 +211,9 @@ const styles = StyleSheet.create({
   miniTitle: { fontFamily: fonts.bold, textTransform: "uppercase", letterSpacing: 0.9 },
   valueRow: { flexDirection: "row", alignItems: "baseline", gap: 6, flexWrap: "wrap", marginTop: 2 },
   miniValue: { fontSize: 19 },
+  blankRow: { alignItems: "center", minHeight: 26 },
+  blankValue: { width: 64, height: 14, borderRadius: 7, backgroundColor: colours.track },
+  blankLine: { width: "70%", height: 10, borderRadius: 5, backgroundColor: colours.track },
   steps: { flexDirection: "row", gap: 6, marginVertical: 4 },
   step: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colours.track },
   stepOn: { backgroundColor: colours.orange },
