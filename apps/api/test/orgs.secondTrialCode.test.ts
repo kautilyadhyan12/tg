@@ -340,7 +340,6 @@ d("the second-trial code (real Postgres)", () => {
     const nobody = `${TAG}${run}nobody${randomBytes(3).toString("hex")}@gmail.com`;
     expect(await hasConfirmedAccount(sql, nobody)).toBe(false);
     const until = await saveSecondTrialCode(sql, { email: nobody, codeHash: hash, codeLocked: "v1.test", firstLetters: "ABC", note: "", pressId: randomUUID() });
-    if (until === null) throw new Error("the code was not kept");
     const days = (until.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(SECOND_TRIAL_CODE_DAYS - 0.01);
     expect(days).toBeLessThan(SECOND_TRIAL_CODE_DAYS + 0.01);
