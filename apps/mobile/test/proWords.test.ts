@@ -62,7 +62,6 @@ describe("Settings' Subscription part", () => {
         action: { kind: "manage", label: "Fix in Google Play", url: PLAY },
       },
     ],
-    ["Kd's gift: nothing to manage, and neither monthly nor yearly", view(own({ from: "gift", renews: false })), { plan: "KWAZO Pro", date: { label: "Ends", value: "13 Dec 2027" }, problem: null, note: null, action: null }],
     [
       "bought outside the app stores",
       view(own({ from: "elsewhere" })),
@@ -108,7 +107,6 @@ describe("the Delete account box", () => {
     ["free", view(null)],
     ["a member of a business", view(null, ["Iron Temple"])],
     ["already cancelled: nothing more is charged", view(own({ renews: false }))],
-    ["Kd's gift", view(own({ from: "gift", renews: false }))],
     ["bought elsewhere", view(own({ from: "elsewhere" }))],
     ["not read", null],
   ])("says nothing: %s", (_name, v) => {
@@ -219,8 +217,6 @@ describe("the KWAZO Pro page", () => {
   it.each([
     ["yearly, renewing", own(), "Yearly. Renews on 13 Dec 2027."],
     ["monthly, cancelled", own({ interval: "month", renews: false }), "Monthly. Ends on 13 Dec 2027."],
-    // Seen on Kd's phone (21e-ii's walk): a gift of a year read "Monthly", RevenueCat naming it rc_promo_pro_custom.
-    ["Kd's gift, however RevenueCat names it", own({ from: "gift", interval: "month", renews: false }), "Ends on 13 Dec 2027."],
     ["no end date", own({ periodEnd: null }), "Yearly."],
   ])("under 'You have KWAZO Pro': %s", (_name, o, expected) => {
     if (o === null) throw new Error("a plan is needed here");

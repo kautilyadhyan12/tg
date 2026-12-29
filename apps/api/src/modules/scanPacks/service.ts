@@ -88,38 +88,35 @@ export async function takeExtraScan(sql: Sql, input: { userId: string; now: Date
   return await repo.spendScan(sql, input);
 }
 
-/** How many extra scans the person can still use today: none where Kd set their scans himself. */
+/** How many extra scans the person can still use today. */
 export async function extraUsableToday(sql: Sql, userId: string, now: Date): Promise<number> {
-  const [packs, used, today, setByKd] = await Promise.all([
+  const [packs, used, today] = await Promise.all([
     repo.heldPacks(sql, userId),
     repo.usedCount(sql, userId),
     repo.scannedToday(sql, userId, now),
-    repo.scansSetByKd(sql, userId),
   ]);
-  return setByKd ? 0 : usableToday(scansLeft(packs, used), today);
+  return usableToday(scansLeft(packs, used), today);
 }
 
 /** What `GET /v1/nutrition/scan-packs` answers: the person's own, from their own session, and what is on sale. Offered to
  *  a member of a paying business in any country who has fewer than `MOST_SCANS_A_DAY` scans a day of their own (Kd,
- *  2026-12-25: a person on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro), and never
- *  where Kd set their scans himself: then none are usable either. */
+ *  2026-12-25: a person on KWAZO Pro has 15 a day already, and a person with neither is offered KWAZO Pro). */
 export async function scanPackView(deps: { sql: Sql; redis: RedisLike }, userId: string, now: Date): Promise<ScanPacksView> {
-  const [packs, used, today, member, setByKd, { entitlements }] = await Promise.all([
+  const [packs, used, today, member, { entitlements }] = await Promise.all([
     repo.heldPacks(deps.sql, userId),
     repo.usedCount(deps.sql, userId),
     repo.scannedToday(deps.sql, userId, now),
     repo.memberOfPayingBusiness(deps.sql, userId),
-    repo.scansSetByKd(deps.sql, userId),
     getEntitlements(deps, userId),
   ]);
   const own = entitlements.meal_scan;
   const ownAtMost = own.window === "day" && own.limit >= MOST_SCANS_A_DAY;
   const left = scansLeft(packs, used);
   return {
-    offered: member && !ownAtMost && !setByKd,
+    offered: member && !ownAtMost,
     onSale: { productId: SCAN_PACK_ON_SALE.productId, scans: SCAN_PACK_ON_SALE.scans },
     left,
-    usableToday: setByKd ? 0 : usableToday(left, today),
+    usableToday: usableToday(left, today),
     mostADay: MOST_SCANS_A_DAY,
   };
 }

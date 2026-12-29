@@ -2,8 +2,8 @@
 // Kd's drawing of 2026-12-15, rulings/2026-12-15-21i-ii.md, and rulings/2026-12-25-india-pro-price-plan.md). A rule that picks who is offered what: every class of person, as the
 // server answers for them (`GET /v1/nutrition/photo-scans` and `GET /v1/nutrition/scan-packs`, as 21i-i built them).
 //
-// THE WORST THING: Priya pays $1.99 and the camera hides the scans she bought, or says she has scans she cannot use (Kd set
-// her scans himself on the admin page, 21i-i's H1); or it says a price in the wrong money; or somebody who may not buy them
+// THE WORST THING: Priya pays $1.99 and the camera hides the scans she bought, or says she has scans she cannot use (the
+// server lets none be used and offers no pack); or it says a price in the wrong money; or somebody who may not buy them
 // (KWAZO Pro, the free plan) is offered them; or a member of a business is sent to KWAZO Pro (Kd, 2026-12-13).
 import { describe, expect, it } from "vitest";
 import type { PhotoScansLeft, ScanPacksView } from "@app/shared";
@@ -44,9 +44,9 @@ describe("the camera's line and offer, for every kind of person", () => {
       note: null,
       offer: "none",
     }],
-    // Kd set the person's scans himself: the server offers nothing and lets none be used; the scans bought are not shown.
-    ["WORST THING: Kd set her scans: bought scans never shown as usable", day(0, 0), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
-    ["WORST THING: Kd set her scans to 3, one left: no extra ones beside it", day(1, 3), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: "1 of 3 photo scans left today.", note: null, offer: "none" }],
+    // The server offers nothing and lets none be used: the scans bought are not shown.
+    ["WORST THING: none usable, no pack offered: bought scans never shown as usable", day(0, 0), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "none" }],
+    ["WORST THING: none usable, no pack offered, one of the day's left: no extra ones beside it", day(1, 3), packs({ offered: false, left: 50, usableToday: 0 }), "pro", true, { line: "1 of 3 photo scans left today.", note: null, offer: "none" }],
     // A member of a business outside India (7 a day, the dollar list): offered the pack too (Kd, 2026-12-25), never KWAZO Pro.
     ["a business outside India, today's used: the pack is offered", day(0, 7), packs({ offered: true }), "pro", true, { line: NONE_LEFT_TODAY, note: null, offer: "buy" }],
     ["a business outside India, today's left: nothing offered yet", day(1, 7), packs({ offered: true }), "pro", true, { line: "1 of 7 photo scans left today.", note: null, offer: "none" }],
@@ -101,7 +101,7 @@ describe("whether a photo can be scanned now, and what a label's photo costs", (
     ["today's used, none bought", day(0), packs({ offered: true }), false],
     ["today's used, extra ones usable", day(0), packs({ offered: true, left: 100, usableToday: 12 }), true],
     ["today's used, 15 made", day(0), packs({ offered: true, left: 85, usableToday: 0 }), false],
-    ["Kd set them: none usable", day(0, 0), packs({ left: 50, usableToday: 0 }), false],
+    ["none usable, no pack offered", day(0, 0), packs({ left: 50, usableToday: 0 }), false],
     ["a count not read never stops one", null, null, true],
     ["today's count not read", day(null), null, true],
   ])("%s", (_name, scans, packsView, can) => {

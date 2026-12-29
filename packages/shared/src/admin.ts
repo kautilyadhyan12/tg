@@ -1,12 +1,13 @@
 // The admin page (ROADMAP Stage 2 item 14a-i; Kd, 2026-11-07 and 2026-11-08): Kd's own page, on
-// the website only, listing the people who use the app and setting one person's meal scans or route
-// plans a day. Only what running the app needs: never a health answer, a weight, a photo or a run
-// (14a-iii counts what a person saved, never what it was).
+// the website only, listing the people who use the app and how each has it (14c). It gives nobody a plan,
+// scans or features (Kd, 2026-12-29). Only what running the app needs: never a health answer, a weight, a
+// photo or a run (14a-iii counts what a person saved, never what it was).
 import { z } from "zod";
-import { meteredWindowSchema } from "./entitlements.js";
+import { shownMeterSchema } from "./entitlements.js";
 import { timeZoneNameSchema } from "./appMinutes.js";
 import { calendarDaySchema } from "./plan.js";
 import { FRESH_CODE_MINUTES } from "./auth.js";
+import { ownSubscriptionSchema } from "./subscription.js";
 import { websiteReportReasonSchema } from "./websiteSafety.js";
 
 // ── BUSINESS WEBSITES (Q6; Kd, 2026-12-12, rulings/2026-12-12-q6-plan.md) ──
@@ -63,29 +64,23 @@ export type AdminReport = z.infer<typeof adminReportSchema>;
 export const adminReportsResponseSchema = z.object({ reports: z.array(adminReportSchema).max(ADMIN_REPORTS_LISTED), more: z.boolean() }).strict();
 export type AdminReportsResponse = z.infer<typeof adminReportsResponseSchema>;
 
-/** The most Kd can set a day, either feature: a guard against a typing slip, not a plan. */
-export const ADMIN_LIMIT_MAX = 100;
-
-/** The features he sets: a meal scan (a meal photo or a pack's label) and a run's route plan. */
-export const adminLimitFeatureSchema = z.enum(["meal_scan", "route_gen"]);
-export type AdminLimitFeature = z.infer<typeof adminLimitFeatureSchema>;
-
 /** Where the next page starts: the last row's sign-up instant in microseconds, and its id. */
 export const adminPeopleCursorSchema = z.string().regex(/^\d{1,17}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+
+/** How a person has the app (14c; Kd, 2026-12-29): they pay for KWAZO Pro themselves; they have it by a store's test
+ *  purchase, which takes no money (a tester, a store's reviewer); a business covers them; or none of these. Somebody whom a
+ *  business covers too is under both; `free` is nobody else's. */
+export const adminPlanKindSchema = z.enum(["paying", "test", "business", "free"]);
+export type AdminPlanKind = z.infer<typeof adminPlanKindSchema>;
 
 export const adminPeopleQuerySchema = z
   .object({
     search: z.string().trim().min(1).max(100).optional(),
+    plan: adminPlanKindSchema.optional(),
     after: adminPeopleCursorSchema.optional(),
   })
   .strict();
 export type AdminPeopleQuery = z.infer<typeof adminPeopleQuerySchema>;
-
-/** What a person gets of one feature now, and whether that is Kd's number. */
-export const adminAllowanceSchema = z
-  .object({ window: meteredWindowSchema, limit: z.number().int().nonnegative(), yours: z.boolean() })
-  .strict();
-export type AdminAllowance = z.infer<typeof adminAllowanceSchema>;
 
 export const adminPersonSchema = z
   .object({
@@ -94,12 +89,14 @@ export const adminPersonSchema = z
     email: z.string().nullable(),
     signedUpAt: z.iso.datetime(),
     lastSeenAt: z.iso.datetime().nullable(),
-    /** The $10 plan, monthly or yearly, when they bought it themselves. */
-    ownPlan: z.enum(["month", "year"]).nullable(),
+    /** The KWAZO Pro they bought themselves, while it is live, as their phone shows it, and whether it is a store's test
+     *  purchase (their phone is not told). */
+    own: ownSubscriptionSchema.extend({ test: z.boolean() }).strict().nullable(),
     /** The gyms whose live plan they get, by name. */
     gyms: z.array(z.string()),
-    mealScans: adminAllowanceSchema,
-    routePlans: adminAllowanceSchema,
+    /** What their plan gives them of each. */
+    mealScans: shownMeterSchema,
+    routePlans: shownMeterSchema,
   })
   .strict();
 export type AdminPerson = z.infer<typeof adminPersonSchema>;
@@ -109,25 +106,46 @@ export const adminPeopleResponseSchema = z
   .strict();
 export type AdminPeopleResponse = z.infer<typeof adminPeopleResponseSchema>;
 
-/** Set, or with null take back, one feature's number for these people. */
-export const adminSetLimitsRequestSchema = z
+/** How many people have the app each way, and what AI has cost since the month began in the admin's own zone (14c).
+ *  Somebody who pays and is covered too is counted under both, so the kinds can add up to more than `everyone`. */
+export const adminPeopleSummaryQuerySchema = z.object({ zone: timeZoneNameSchema }).strict();
+export type AdminPeopleSummaryQuery = z.infer<typeof adminPeopleSummaryQuerySchema>;
+export const adminPeopleSummarySchema = z
   .object({
-    userIds: z
-      .array(z.uuid())
-      .min(1)
-      .max(100)
-      .refine((ids) => new Set(ids).size === ids.length, { message: "each person once" }),
-    feature: adminLimitFeatureSchema,
-    perDay: z.number().int().min(0).max(ADMIN_LIMIT_MAX).nullable(),
+    everyone: z.number().int().nonnegative(),
+    paying: z.number().int().nonnegative(),
+    test: z.number().int().nonnegative(),
+    business: z.number().int().nonnegative(),
+    free: z.number().int().nonnegative(),
+    aiCostMicro: z.number().int().nonnegative(),
   })
   .strict();
-export type AdminSetLimitsRequest = z.infer<typeof adminSetLimitsRequestSchema>;
+export type AdminPeopleSummary = z.infer<typeof adminPeopleSummarySchema>;
 
-/** What the press did: changed, already so, or not a person using the app (none, or deleted). */
-export const adminSetLimitsResponseSchema = z
-  .object({ changed: z.number().int().nonnegative(), unchanged: z.number().int().nonnegative(), notFound: z.number().int().nonnegative() })
-  .strict();
-export type AdminSetLimitsResponse = z.infer<typeof adminSetLimitsResponseSchema>;
+// ── What you did (14c): every change made on the admin page, newest first ──
+
+export const ADMIN_CHANGES_PAGE = 50;
+export const adminChangesQuerySchema = z.object({ before: z.string().regex(/^\d{1,18}$/).optional() }).strict();
+export type AdminChangesQuery = z.infer<typeof adminChangesQuerySchema>;
+
+const changeBase = { id: z.string(), at: z.iso.datetime() };
+/** Null: the account was deleted. Only a limit Kd set for a person before 14c has one. */
+const changedPerson = { person: z.object({ name: z.string(), email: z.string().nullable() }).strict().nullable() };
+/** Null: the business is gone. */
+const changedBusiness = { business: z.string().nullable() };
+export const adminChangeSchema = z.discriminatedUnion("kind", [
+  /** His own number of meal scans or route plans a day for a person, or null for back to their plan's: he could set one
+   *  until 14c, and what he did then is still listed. */
+  z
+    .object({ kind: z.literal("limit"), ...changeBase, ...changedPerson, feature: z.enum(["meal_scan", "route_gen"]), perDay: z.number().int().nullable() })
+    .strict(),
+  z.object({ kind: z.literal("website_taken_down"), ...changeBase, ...changedBusiness }).strict(),
+  z.object({ kind: z.literal("website_put_back"), ...changeBase, ...changedBusiness }).strict(),
+  z.object({ kind: z.literal("report_done"), ...changeBase, ...changedBusiness }).strict(),
+]);
+export type AdminChange = z.infer<typeof adminChangeSchema>;
+export const adminChangesResponseSchema = z.object({ changes: z.array(adminChangeSchema).max(ADMIN_CHANGES_PAGE), next: z.string().nullable() }).strict();
+export type AdminChangesResponse = z.infer<typeof adminChangesResponseSchema>;
 
 /** The admin door (Kd, 2026-11-08): a fresh sign-in code, then his own password; open 12 hours. */
 export const ADMIN_PASSWORD_MIN = 12;

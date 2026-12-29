@@ -22,8 +22,7 @@ export const SCAN_PACK_ON_SALE = SCAN_PACK_PRODUCTS[0];
 export const MOST_SCANS_A_DAY = 15;
 
 /** The stores whose one-time purchases give extra scans. RevenueCat's Test Store, which any copy of the app
- *  holding its key buys from for nothing, gives none; nor does a gift from RevenueCat's dashboard, which is an
- *  entitlement and never a purchase of scans. */
+ *  holding its key buys from for nothing, gives none; nor does a plan given in RevenueCat's dashboard. */
 export const SCAN_PACK_STORES = ["play_store", "app_store"] as const;
 export type ScanPackStore = (typeof SCAN_PACK_STORES)[number];
 export const scanPackStoreSchema = z.enum(SCAN_PACK_STORES);
