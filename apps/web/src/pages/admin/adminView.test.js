@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   allowanceWords,
+  businessPlanWords,
   changeWords,
   costWords,
   dayTotalsWords,
   dayWords,
   minutesWords,
   monthCostWords,
+  newDayWords,
   openUntilWords,
   planWords,
   todayIn,
@@ -151,5 +153,53 @@ describe("each person's days, in words (14a-ii)", () => {
     // Item 42: the server answers today's name to a browser that says the old one; the days are still in the admin's zone.
     expect(zoneWords({ zone: 'Asia/Kolkata', zoneFromPhone: false }, 'Asia/Calcutta', winter)).toBe("Their phone hasn't sent its time zone yet, so these days are in yours (India Standard Time).");
     expect(zoneWords({ zone: 'Europe/Kyiv', zoneFromPhone: false }, 'Europe/Kiev', winter)).toBe("Their phone hasn't sent its time zone yet, so these days are in yours (Eastern European Standard Time).");
+  });
+});
+
+describe('businesses and codes (14d)', () => {
+  const at = (plan, today = '2026-12-29') => businessPlanWords({ plan, today });
+  it('says where a business stands, in one line, for every way it can', () => {
+    const paid = (kind, state, on = '2027-02-01') => ({ kind, state, on });
+    const cases = [
+      [{ kind: 'trial', lastDay: '2027-01-12' }, 'Free trial, ends 12 Jan 2027'],
+      [{ kind: 'trial', lastDay: '2026-12-29' }, 'Free trial, ends 29 Dec 2026'],
+      // Over, and not yet ended by the night's run.
+      [{ kind: 'trial', lastDay: '2026-12-28' }, 'Free trial, its last day was 28 Dec 2026'],
+      [{ kind: 'trial', lastDay: null }, 'Free trial, no last day'],
+      [paid('paying', 'renews'), 'Paying, next payment 1 Feb 2027'],
+      [paid('paying', 'ends'), 'Paying, ends 1 Feb 2027'],
+      [paid('paying', 'failed'), 'Paying, the last payment failed'],
+      [paid('paying', 'starts'), 'Paying, first payment 1 Feb 2027'],
+      [paid('paying', 'renews', null), 'Paying'],
+      // Takes no money: never only "Paying".
+      [paid('test', 'renews'), 'Paying in test mode, next payment 1 Feb 2027'],
+      [{ kind: 'ended', on: '2026-11-19', paid: 'never' }, 'Ended 19 Nov 2026, never paid'],
+      [{ kind: 'ended', on: '2026-11-19', paid: 'before' }, 'Ended 19 Nov 2026, paid before'],
+      [{ kind: 'ended', on: null, paid: 'owes' }, 'Ended, a payment is overdue'],
+      [{ kind: 'none' }, 'Free trial not started'],
+      [{ kind: 'closed' }, 'Closed'],
+    ];
+    for (const [plan, words] of cases) expect(at(plan)).toBe(words);
+  });
+
+  it('says what a picked day will do: later, earlier, one day, the same, or from today', () => {
+    const on = { give: 'days', plan: { kind: 'trial', lastDay: '2026-12-31' }, today: '2026-12-29' };
+    expect(newDayWords(on, '2027-01-15')).toBe('It will end on 15 Jan 2027, 15 days later than now.');
+    expect(newDayWords(on, '2027-01-01')).toBe('It will end on 1 Jan 2027, 1 day later than now.');
+    expect(newDayWords(on, '2026-12-29')).toBe('It will end on 29 Dec 2026, 2 days earlier than now.');
+    expect(newDayWords(on, '2026-12-31')).toBe('It ends on 31 Dec 2026 already.');
+    expect(newDayWords({ give: 'again', plan: { kind: 'ended', on: '2026-11-19', paid: 'never' }, today: '2026-12-29' }, '2027-01-28')).toBe('It will run until 28 Jan 2027, 30 days from today.');
+  });
+
+  it('What you did names the business, its days and what a code was for', () => {
+    const cases = [
+      [{ kind: 'trial_day', business: 'Asana Studio', from: '2027-01-12', to: '2027-01-27' }, "Moved the last day of Asana Studio's free trial from 12 Jan 2027 to 27 Jan 2027"],
+      [{ kind: 'trial_again', business: 'Fit Hub', to: '2027-01-28' }, "Started Fit Hub's free trial again, to 28 Jan 2027"],
+      [{ kind: 'codes_made', count: 20, days: 60, note: 'Gyms in Pune' }, 'Made 20 codes for a free trial of 60 days (Gyms in Pune)'],
+      [{ kind: 'codes_made', count: 1, days: 60, note: '' }, 'Made a code for a free trial of 60 days'],
+      [{ kind: 'codes_made', count: 1, days: null, note: 'Raj' }, 'Made a code for a second free trial (Raj)'],
+      [{ kind: 'code_cancelled', firstLetters: 'ABC', note: 'Gyms in Pune' }, 'Cancelled the free trial code ABC… (Gyms in Pune)'],
+    ];
+    for (const [change, words] of cases) expect(changeWords(change)).toBe(words);
   });
 });

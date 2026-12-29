@@ -1,0 +1,182 @@
+// Businesses and their plans on the admin page (ROADMAP Stage 2 item 14d): the list, its counts, and Kd's change to a free
+// trial's last day. What a business is read as here is decided once, in `classified`: the list, its filter and the counts
+// all read it.
+import type { PendingQuery, Row, Sql, TransactionSql } from "postgres";
+import type { AdminBusinessKind } from "@app/shared";
+import { GRACE_EXPIRED } from "../billing/repo.js";
+import { insertFreeTrial, lockOrgRow, trialPlanFor } from "../orgs/repo.js";
+import { likeLiteral } from "./repo.js";
+
+type SqlOrTx = Sql | TransactionSql;
+
+/** Every business with its kind and its plan's facts: `live` is its one live plan, `past` what its ended plans and trials
+ *  say (a payment set aside was never its plan: it has neither a trial's end nor a payment). A payment in a provider's test
+ *  mode took no money, so it is never "paying" and never "paid". */
+const classified = (sql: SqlOrTx): PendingQuery<Row[]> => sql`
+  SELECT g.id, g.name, g.city, g.timezone, g.created_at, g.owner_user_id,
+         live.status, live.trial_ends_at, live.current_period_end, live.cancel_at_period_end,
+         past.ended_at, COALESCE(past.paid, false) AS paid, COALESCE(past.owes, false) AS owes,
+         CASE WHEN g.status <> 'active' THEN 'closed'
+              WHEN live.id IS NOT NULL AND live.provider IN ('none','pilot') THEN 'trial'
+              WHEN live.id IS NOT NULL AND live.sandbox THEN 'test'
+              WHEN live.id IS NOT NULL THEN 'paying'
+              WHEN past.had THEN 'ended'
+              ELSE 'none' END AS kind
+  FROM gyms g
+  LEFT JOIN LATERAL (
+    SELECT s.id, s.status, s.provider, s.sandbox, s.trial_ends_at, s.current_period_end, s.cancel_at_period_end
+    FROM subscriptions s
+    WHERE s.owner_type = 'gym' AND s.owner_id = g.id AND s.status IN ('trialing','active','past_due')
+    LIMIT 1
+  ) live ON true
+  LEFT JOIN LATERAL (
+    -- Our own free trial ended on its last day, though the nightly run that ends it comes some hours after.
+    SELECT count(*) > 0 AS had,
+           max(CASE WHEN s.provider IN ('none','pilot') THEN LEAST(s.ended_at, s.trial_ends_at) ELSE COALESCE(s.ended_at, s.trial_ends_at) END) AS ended_at,
+           bool_or(s.paid_at IS NOT NULL AND NOT s.sandbox) AS paid, bool_or(s.cancel_reason = ${GRACE_EXPIRED}) AS owes
+    FROM subscriptions s
+    WHERE live.id IS NULL AND s.owner_type = 'gym' AND s.owner_id = g.id AND (s.trial_ends_at IS NOT NULL OR s.paid_at IS NOT NULL)
+  ) past ON true`;
+
+export interface BusinessRow {
+  id: string;
+  name: string;
+  city: string | null;
+  owner_name: string | null;
+  owner_email: string | null;
+  created_at: Date;
+  /** The sign-up instant in whole microseconds, for the next page's cursor. */
+  created_us: string;
+  members: number;
+  kind: AdminBusinessKind;
+  /** The live plan's, and null without one. Days are the business's own, in its time zone. */
+  status: "trialing" | "active" | "past_due" | null;
+  trial_day: string | null;
+  period_day: string | null;
+  cancel_at_period_end: boolean | null;
+  ended_day: string | null;
+  paid: boolean;
+  owes: boolean;
+  today: string;
+}
+
+/** One page of the businesses, newest first: all of them, one kind, or those whose name, city or owner matches. The page's
+ *  businesses are picked first, and only theirs are counted for members. */
+export async function listBusinesses(
+  sql: SqlOrTx,
+  opts: { search: string | null; kind: AdminBusinessKind | null; only: string | null; after: { us: string; id: string } | null; limit: number; now: Date },
+): Promise<BusinessRow[]> {
+  const pattern = opts.search === null ? null : `%${likeLiteral(opts.search)}%`;
+  return await sql<BusinessRow[]>`
+    WITH b AS (${classified(sql)}), page AS (
+      SELECT b.*, u.display_name AS owner_name, u.email::text AS owner_email
+      FROM b LEFT JOIN users u ON u.id = b.owner_user_id AND u.status = 'active'
+      WHERE (${opts.only}::uuid IS NULL OR b.id = ${opts.only}::uuid)
+        AND (${opts.kind}::text IS NULL OR b.kind = ${opts.kind}::text)
+        AND (${pattern}::text IS NULL OR b.name ILIKE ${pattern} ESCAPE '\\' OR b.city ILIKE ${pattern} ESCAPE '\\'
+             OR u.display_name ILIKE ${pattern} ESCAPE '\\' OR u.email::text ILIKE ${pattern} ESCAPE '\\')
+        AND (${opts.after?.us ?? null}::bigint IS NULL
+             OR (b.created_at, b.id) < (timestamptz 'epoch' + ${opts.after?.us ?? null}::bigint * interval '1 microsecond', ${opts.after?.id ?? null}::uuid))
+      ORDER BY b.created_at DESC, b.id DESC
+      LIMIT ${opts.limit}
+    )
+    SELECT p.id, p.name, p.city, p.owner_name, p.owner_email, p.created_at, p.kind, p.status, p.cancel_at_period_end, p.paid, p.owes,
+           ((extract(epoch FROM p.created_at) * 1000000)::bigint)::text AS created_us,
+           (SELECT count(*)::int FROM gym_members m WHERE m.gym_id = p.id AND m.removed_at IS NULL) AS members,
+           (p.trial_ends_at AT TIME ZONE p.timezone)::date::text AS trial_day,
+           (p.current_period_end AT TIME ZONE p.timezone)::date::text AS period_day,
+           (p.ended_at AT TIME ZONE p.timezone)::date::text AS ended_day,
+           (${opts.now}::timestamptz AT TIME ZONE p.timezone)::date::text AS today
+    FROM page p
+    ORDER BY p.created_at DESC, p.id DESC`;
+}
+
+/** How many businesses there are of each kind. */
+export async function countBusinesses(sql: SqlOrTx): Promise<Map<AdminBusinessKind, number>> {
+  const rows = await sql<{ kind: AdminBusinessKind; n: number }[]>`SELECT b.kind, count(*)::int AS n FROM (${classified(sql)}) b GROUP BY b.kind`;
+  return new Map(rows.map((r) => [r.kind, r.n]));
+}
+
+export type TrialDayOutcome =
+  | { kind: "done" }
+  | { kind: "not_found" }
+  /** Not a day from the business's own today to `daysMost` ahead. */
+  | { kind: "day_not_allowed" }
+  | { kind: "closed" }
+  | { kind: "paying" }
+  | { kind: "paid_before" }
+  | { kind: "never_started" }
+  /** The page showed something else: a trial that has since ended, moved, or started again. */
+  | { kind: "changed" }
+  | { kind: "no_plan" };
+
+/** Kd sets a free trial's last day: the running one's, or, where it ended and the business never paid, by starting it again.
+ *  The business chosen and no other: every read and write names it. A plan somebody pays for is never touched, whatever the
+ *  page showed. The trial ends with that day, on the business's own clock. A press sent twice finds the day set and changes
+ *  nothing more. */
+export async function setTrialDay(
+  sql: Sql,
+  input: { gymId: string; adminId: string; lastDay: string; seen: string | null; daysMost: number; now: Date },
+): Promise<TrialDayOutcome> {
+  return await sql.begin(async (tx): Promise<TrialDayOutcome> => {
+    await lockOrgRow(tx, input.gymId); // the subscription-writer lock: a payment landing now waits, or is seen below
+    const gyms = await tx<{ status: string; currency_display: string; allowed: boolean; ends_at: Date }[]>`
+      SELECT g.status, g.currency_display,
+             ${input.lastDay}::date BETWEEN t.today AND t.today + ${input.daysMost}::int AS allowed,
+             ((${input.lastDay}::date + 1)::timestamp AT TIME ZONE g.timezone) - interval '1 second' AS ends_at
+      FROM gyms g CROSS JOIN LATERAL (SELECT (${input.now}::timestamptz AT TIME ZONE g.timezone)::date AS today) t
+      WHERE g.id = ${input.gymId}`;
+    const gym = gyms[0];
+    if (gym === undefined) return { kind: "not_found" };
+    if (gym.status !== "active") return { kind: "closed" };
+
+    // The nightly sweep ends trials without the gym's lock, so the plan's own row is locked too.
+    const live = (
+      await tx<{ id: string; status: string; ours: boolean; day: string | null }[]>`
+        SELECT s.id, s.status, s.provider IN ('none','pilot') AS ours, (s.trial_ends_at AT TIME ZONE g.timezone)::date::text AS day
+        FROM subscriptions s JOIN gyms g ON g.id = s.owner_id
+        WHERE s.owner_type = 'gym' AND s.owner_id = ${input.gymId} AND s.status IN ('trialing','active','past_due')
+        FOR UPDATE OF s`
+    )[0];
+    if (live !== undefined) {
+      if (!live.ours || live.status !== "trialing" || live.day === null) return { kind: "paying" };
+      if (live.day === input.lastDay) return { kind: "done" };
+      if (live.day !== input.seen) return { kind: "changed" };
+      if (!gym.allowed) return { kind: "day_not_allowed" };
+      await tx`UPDATE subscriptions SET trial_ends_at = ${gym.ends_at}, trial_given_at = ${input.now} WHERE id = ${live.id} AND owner_id = ${input.gymId}`;
+      await noteTrial(tx, input, "admin.trial_day_set", { from: live.day, to: input.lastDay });
+      return { kind: "done" };
+    }
+
+    const past = (
+      await tx<{ had: boolean; paid: boolean; owes: boolean }[]>`
+        SELECT count(*) > 0 AS had, COALESCE(bool_or(s.paid_at IS NOT NULL AND NOT s.sandbox), false) AS paid,
+               COALESCE(bool_or(s.cancel_reason = ${GRACE_EXPIRED}), false) AS owes
+        FROM subscriptions s
+        WHERE s.owner_type = 'gym' AND s.owner_id = ${input.gymId} AND (s.trial_ends_at IS NOT NULL OR s.paid_at IS NOT NULL)`
+    )[0];
+    if (past === undefined || !past.had) return { kind: "never_started" };
+    if (past.paid || past.owes) return { kind: "paid_before" };
+    if (input.seen !== null) return { kind: "changed" };
+    if (!gym.allowed) return { kind: "day_not_allowed" };
+    // As a new free trial would start today, but for its last day: the trial's own size and its members' scans.
+    const plan = await trialPlanFor(tx, gym.currency_display);
+    if (plan === null) return { kind: "no_plan" };
+    await insertFreeTrial(tx, { gymId: input.gymId, plan, ends: { at: gym.ends_at }, deviceHash: null, givenAt: input.now });
+    await noteTrial(tx, input, "admin.trial_started_again", { to: input.lastDay });
+    return { kind: "done" };
+  });
+}
+
+/** Kept for What you did, with the business in `gym_id` too: its own record of why its trial moved. An `admin.` note is on
+ *  no staff member's activity. */
+async function noteTrial(
+  tx: TransactionSql,
+  input: { gymId: string; adminId: string },
+  action: "admin.trial_day_set" | "admin.trial_started_again",
+  meta: { from?: string; to: string },
+): Promise<void> {
+  await tx`
+    INSERT INTO audit_log (actor_user_id, gym_id, action, target_type, target_id, meta)
+    VALUES (${input.adminId}, ${input.gymId}, ${action}, 'gym', ${input.gymId}, ${tx.json(meta)})`;
+}

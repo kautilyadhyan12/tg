@@ -32,6 +32,7 @@ import {
   seatMeter,
   sizeFittedText,
   sizeKeptText,
+  freeTrialZone,
   trialEndDateLabel,
 } from '../../pages/console/billingView';
 import { viewerPrivileges } from '../../pages/console/consoleView';
@@ -169,7 +170,7 @@ export default function TrialCard({ org }) {
   const words = orgWords(org?.orgType);
   const trialing = isTrialing(org);
   const subscribed = isSubscribed(org);
-  const endsOn = trialing ? trialEndDateLabel(sub.trialEndsAt) : null;
+  const endsOn = trialing ? trialEndDateLabel(sub.trialEndsAt, freeTrialZone(org)) : null;
   const firstPayment = firstPaymentText(sub);
   const nextSize = nextSizeText(sub, org?.orgType);
   const nextPayment = nextPaymentText(sub);

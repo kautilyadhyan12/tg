@@ -1358,6 +1358,7 @@ export async function applyPaddleSubscription(deps: BillingDeps, subscriptionId:
     snapshot,
     checkoutId,
     now: deps.now(),
+    sandbox: paddle.environment === "sandbox",
     follows,
   });
   // The free trial became a paid plan: its members' scans are the plan's at once (4a-i).
@@ -1853,6 +1854,7 @@ async function applyRazorpay(
     foreignCard,
     endedUnplaced,
     now: deps.now(),
+    sandbox: razorpayInTestMode(razorpay),
     replaces:
       sizeCheckout === null
         ? null
@@ -1957,6 +1959,9 @@ function answeredForGood(answer: { kind: "not_found" } | { kind: "refused" } | {
   return answer.kind !== "unavailable" || (answer.status !== null && answer.status >= 200 && answer.status < 300);
 }
 
+/** A test key takes no money: Razorpay says so by the key's own name (`config.ts` holds it to the two). */
+const razorpayInTestMode = (razorpay: RazorpaySettings): boolean => razorpay.keyId.startsWith("rzp_test_");
+
 /** Razorpay took a payment for a month after the gym's plan was to end: the plan ends at the
  *  end of the month it paid for, Razorpay's subscription is cancelled now, and every payment
  *  taken from that end on is refunded in full (`settleOwedRefunds` makes them). */
@@ -1975,6 +1980,7 @@ async function endChargedAfterCancel(
       snapshot: { status: "canceled", updatedAt: input.askedAt, planId: input.planId, currentPeriodEnd: input.placed.currentPeriodEnd, cancelAtPeriodEnd: true },
       checkoutId: null,
       now: deps.now(),
+      sandbox: razorpayInTestMode(razorpay),
     });
   }
   return await setAsideRazorpay(deps, razorpay, sub, input.gymId, "cancelled", {

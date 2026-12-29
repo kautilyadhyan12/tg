@@ -1262,7 +1262,7 @@ export async function startOrgTrial(
   /** The SHA-256 of the browser's trial mark (2c). The route always sends one: a request with
    *  no mark is given a new one. */
   deviceHash: string | null,
-  /** A second-trial code as typed (2e-i), or undefined. Only its SHA-256 goes further. */
+  /** A free trial code from us as typed (2e-i, 14d), or undefined. Only its SHA-256 goes further. */
   typedCode: string | undefined,
 ): Promise<StartOrgTrialResponse> {
   const { org } = await requirePrivilege(deps, gymId, userId, "billing.manage");
@@ -1339,6 +1339,23 @@ export async function startOrgTrial(
       // One answer for a mistyped, used, out-of-date or somebody else's code: the screen
       // beside it says how to ask for a new one.
       throw new OrgsError(409, "trial_code_not_valid", "That code isn't valid. Check it and try again, or ask us for a new one.");
+    case "trial_code_first_only": {
+      // A code for a longer first free trial, typed where a second would be needed: said, so nobody goes on trying it.
+      const words = orgWords(org.orgType);
+      throw new OrgsError(
+        409,
+        "trial_code_first_only",
+        outcome.gymOnly
+          ? `That code is for a first free trial, and this ${words.it} has already had one. Choose a plan, or write to us.`
+          : `That code is for a first free trial, and this ${words.it}'s owner has already had one. Choose a plan, or write to us.`,
+      );
+    }
+    case "trial_already_running":
+      throw new OrgsError(
+        409,
+        "trial_already_running",
+        `This ${orgWords(org.orgType).it}'s free trial has already started, so the code wasn't used. Write to us if it should give you more days.`,
+      );
     case "email_not_confirmed":
       // Only an account from the old password sign-up can be here: the email code and
       // Google both confirm the address. The owner's screen offers the code sign-in;

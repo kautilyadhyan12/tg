@@ -21,6 +21,13 @@ vi.mock('../../api/adminApi', () => ({
     putBack: vi.fn(),
     reports: vi.fn(),
     reportDone: vi.fn(),
+    businesses: vi.fn(),
+    businessesSummary: vi.fn(),
+    setTrialDay: vi.fn(),
+    trialCodes: vi.fn(),
+    makeTrialCodes: vi.fn(),
+    makeSecondTrialCode: vi.fn(),
+    cancelTrialCode: vi.fn(),
   },
   isDoorShut: (err) => err?.response?.status === 403 && err?.response?.data?.error === 'admin_locked',
 }));
